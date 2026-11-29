@@ -4,7 +4,8 @@ Agents send a full snapshot, then deltas (``starglance_shared.patch``) at up to
 10 Hz. The hub keeps each member's latest state and tells viewers:
 
 - the **roster**: a summary of every member (presence, ship, mode, location,
-  warnings...), as patches at most every 100 ms;
+  warnings, the wing they fly with...), as patches at most every 100 ms;
+- the **wings** (spec decision 32), whole, whenever one changes;
 - the **member** a viewer has open: their full state, as patches at most
   every 100 ms;
 - **events** from anyone, immediately.
@@ -107,6 +108,8 @@ class MemberLive:
         """Every lit light, held the same way (the pages pick which to show)."""
         self.sockets: dict[int, web.WebSocketResponse] = {}
         """Connected agents by agent id (a member may run more than one PC)."""
+        self.wing: int | None = None
+        """The wing they fly with (``Database.flying_wings``)."""
 
     @property
     def connected(self) -> bool:
@@ -202,6 +205,7 @@ def summarize(m: MemberLive, now: int, cfg: Config) -> dict:
     presence = m.presence(now, cfg)
     out: dict[str, Any] = {
         **m.info,
+        "wing": m.wing,
         "presence": presence,
         # Only when it matters: a live member's last_seen changes with every message.
         "last_seen": m.last_seen if presence in ("stale", "offline") else None,
@@ -403,12 +407,14 @@ class Fleet:
         self.roster_delta: str | None = None
         """The step from the previous roster version to this one, as sent: worked out once
         per change and the same text for every viewer that's in step (most of them)."""
+        self.wings: list[dict] = []
+        self.wing_of: dict[str, int] = {}
         linked, seen = db.linked_member_ids(), db.member_last_seen()
         for member in db.members():
             if member.active and member.id in linked:
                 live = self.members[member.id] = MemberLive(member)
                 live.last_seen = seen.get(member.id)
-        self.refresh_roster()
+        self.refresh_wings()
 
     # -- agents
 
@@ -416,6 +422,7 @@ class Fleet:
         m = self.members.get(member.id)
         if m is None:
             m = self.members[member.id] = MemberLive(member)
+            m.wing = self.wing_of.get(member.id)
         else:
             m.info = member.public()
         return m
@@ -466,7 +473,22 @@ class Fleet:
         m = self.members.get(member.id)
         if m is not None:
             m.info = member.public()
-            self.refresh_roster()
+        self.refresh_wings()  # wings list their members by name
+
+    def refresh_wings(self) -> None:
+        """Read the wings again after a change: every viewer gets them whole (they're few
+        and change rarely), and each member's wing goes in the roster."""
+        self.wings = self.db.wings()
+        self.wing_of = self.db.flying_wings()
+        for mid, m in self.members.items():
+            m.wing = self.wing_of.get(mid)
+        message = self.wings_message()
+        for viewer in self.viewers:
+            viewer.push(message)
+        self.refresh_roster()
+
+    def wings_message(self) -> dict:
+        return {"type": "wings", "wings": self.wings}
 
     def agent_message(self, m: MemberLive, data: Any) -> dict | None:
         """Apply one message from an agent. Returns a reply to send back, if any."""

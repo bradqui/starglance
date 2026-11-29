@@ -308,6 +308,10 @@
 
   const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
+  function roleName(role: string): string {
+    return role.charAt(0).toUpperCase() + role.slice(1);
+  }
+
   function expires(i: Invite): string {
     if (!i.expires_at) return "never expires";
     const days = Math.ceil((i.expires_at - now) / 86_400_000);
@@ -341,6 +345,7 @@
             >
             <select value={m.role} onchange={(e) => setRole(m, (e.target as HTMLSelectElement).value)} aria-label="Role">
               <option value="member">Member</option>
+              <option value="officer">Officer</option>
               <option value="admin">Admin</option>
             </select>
             {#if m.id !== me.id}
@@ -369,6 +374,7 @@
         </select>
         <select bind:value={invRole} aria-label="Role">
           <option value="member">Member</option>
+          <option value="officer">Officer</option>
           <option value="admin">Admin</option>
         </select>
         <input type="text" bind:value={invNote} placeholder="Note (who it's for)" maxlength="80" />
@@ -388,8 +394,8 @@
         {#each invites as i (i.id)}
           <div class="item">
             <span class="grow"
-              ><b>{i.note ?? (i.role === "admin" ? "Admin invite" : "Invite")}</b>
-              <small>· {i.uses}{i.max_uses ? `/${i.max_uses}` : ""} used · {expires(i)}{i.role === "admin" ? " · admin" : ""}</small></span
+              ><b>{i.note ?? (i.role === "member" ? "Invite" : `${roleName(i.role)} invite`)}</b>
+              <small>· {i.uses}{i.max_uses ? `/${i.max_uses}` : ""} used · {expires(i)}{i.role !== "member" ? ` · ${i.role}` : ""}</small></span
             >
             <button class="btn danger" onclick={() => revokeInvite(i)}>Revoke</button>
           </div>

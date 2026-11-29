@@ -8,6 +8,7 @@ One port (8100), behind a reverse proxy that terminates https.
   ``/auth/*``
 - ``/api/agent/*``, ``/ws/agent``        agents: join, link, telemetry (bearer token)
 - ``/api/me/*``, ``/api/link/<code>``    the signed-in member's account and PCs
+- ``/api/wings``                         wings: start, change, close, members (spec decision 32)
 - ``/api/admin/*``                       admins: members, invites, settings, API keys,
                                          problem reports, the hub's data, closing a hosted org
 - ``/api/v1/*``                          integrations (bots, scripts): API key
@@ -29,7 +30,7 @@ import time
 import zipfile
 from collections import defaultdict, deque
 from pathlib import Path
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 import aiohttp
 from aiohttp import WSMsgType, web
@@ -39,7 +40,18 @@ from . import MIN_AGENT_VERSION, __version__
 from . import reports as reports_mod
 from .auth import SESSION_COOKIE, SNOWFLAKE, Auth, page, valid_next
 from .config import Config
-from .db import API_SCOPES, PAIR_CODE_TTL_S, ROLES, Database, Member, clean_name, now_ms
+from .db import (
+    API_SCOPES,
+    OFFICER_CAN,
+    OFFICER_CAN_DEFAULT,
+    PAIR_CODE_TTL_S,
+    ROLES,
+    WING_COLOURS,
+    Database,
+    Member,
+    clean_name,
+    now_ms,
+)
 from .fleet import Fleet, ProtocolError, Viewer
 
 log = logging.getLogger(__name__)
@@ -213,6 +225,7 @@ class Hub:
                 member = await self.auth.recheck(member)
                 if not member.active:
                     await self.fleet.drop_member(mid, "Your membership is suspended.")
+                    self.fleet.refresh_wings()
             if rounds % 4 == 0:
                 pruned = self.db.prune(
                     self.cfg.event_retention_days, self.cfg.report_retention_days
@@ -277,6 +290,14 @@ class Hub:
                 web.get("/api/me/reports", self.my_reports),
                 web.delete("/api/me/reports/{id}", self.my_report_delete),
                 web.get("/ws/view", self.ws_view),
+                web.put("/api/me/wing", self.my_wing),
+                # wings (spec decision 32)
+                web.get("/api/wings", self.wings),
+                web.post("/api/wings", self.wing_new),
+                web.patch("/api/wings/{id}", self.wing_update),
+                web.delete("/api/wings/{id}", self.wing_close),
+                web.put("/api/wings/{id}/members/{member}", self.wing_member_put),
+                web.delete("/api/wings/{id}/members/{member}", self.wing_member_delete),
                 # admins
                 web.get("/api/admin/members", self.admin_members),
                 web.patch("/api/admin/members/{id}", self.admin_member_update),
@@ -347,6 +368,19 @@ class Hub:
             raise _json_error(403, "admins only")
         return member
 
+    def officer_can(self) -> list[str]:
+        """What officers may do, as the admin set it (Admin -> Settings)."""
+        raw = self.db.setting("officer_can")
+        try:
+            chosen = json.loads(raw) if raw is not None else list(OFFICER_CAN_DEFAULT)
+        except ValueError:
+            chosen = list(OFFICER_CAN_DEFAULT)
+        return [k for k in OFFICER_CAN if k in chosen]
+
+    def can(self, member: Member, what: str) -> bool:
+        """Admins can do everything; officers what the admin allows (``OFFICER_CAN``)."""
+        return member.is_admin or (member.is_officer and what in self.officer_can())
+
     def _agent_member(self, request: web.Request):
         agent = self.db.agent_by_token(_bearer(request))
         member = self.db.member(agent.member_id) if agent else None
@@ -380,6 +414,8 @@ class Hub:
                 if member
                 else None,
                 "discord": self.auth.discord is not None,
+                # What officers may do here, so the page offers what will work.
+                "officer_can": self.officer_can(),
                 # Holders of the Discord member role join by signing in: no invite needed.
                 "discord_join": self.auth.discord is not None and self.auth.discord_autojoin(),
                 "download_url": AGENT_DOWNLOAD_URL,
@@ -618,6 +654,7 @@ class Hub:
     async def _remove(self, member_id: str, reason: str) -> None:
         await self.fleet.drop_member(member_id, reason, forget=True)
         self.db.delete_member(member_id)
+        self.fleet.refresh_wings()
         log.info("Removed member %s", member_id)
 
     async def device_code(self, request: web.Request) -> web.Response:
@@ -795,7 +832,7 @@ class Hub:
         if "role" in body:
             role = body["role"]
             if role not in ROLES:
-                raise _json_error(400, "role is member or admin")
+                raise _json_error(400, "role is member, officer or admin")
             if target.is_admin and role != "admin" and self.db.admin_count() <= 1:
                 raise _json_error(409, "There must be at least one admin.")
             self.db.set_role(target.id, role)
@@ -826,10 +863,144 @@ class Hub:
         await self._remove(target.id, "You were removed from the fleet.")
         return web.json_response({"ok": True})
 
-    def _make_invite(self, body: dict, created_by: str, *, allow_admin: bool) -> web.Response:
+    # -- wings (spec decision 32)
+
+    def _wing(self, request: web.Request) -> dict:
+        wing = self.db.wing(_int(request.match_info["id"]))
+        if wing is None:
+            raise _json_error(404, "no such wing")
+        return wing
+
+    def _wing_fields(self, body: dict, *, wing_id: int | None = None) -> dict:
+        """The wing settings in a request, checked. Creating needs a name, tag and colour."""
+        out: dict = {}
+        if "name" in body or wing_id is None:
+            name = clean_name(str(body.get("name") or ""))
+            if not name:
+                raise _json_error(400, "Give the wing a name.")
+            out["name"] = name
+        if "tag" in body or wing_id is None:
+            tag = "".join(str(body.get("tag") or "").split()).upper()
+            if not WING_TAG.match(tag):
+                raise _json_error(400, "A tag is 2 to 4 letters or digits.")
+            out["tag"] = tag
+        if "colour" in body or wing_id is None:
+            colour = body.get("colour")
+            if colour not in WING_COLOURS:
+                raise _json_error(400, f"colour is one of {', '.join(WING_COLOURS)}")
+            out["colour"] = colour
+        if "description" in body:
+            text = " ".join(str(body["description"] or "").split())
+            if len(text) > 200:
+                raise _json_error(400, "Keep the description under 200 characters.")
+            out["description"] = text or None
+        if "voice" in body:
+            link = str(body["voice"] or "").strip()
+            if link and (len(link) > 300 or not _https_link(link)):
+                raise _json_error(400, "The voice channel is a link starting with https://.")
+            out["voice"] = link or None
+        if "lead" in body:
+            lead = body["lead"] or None
+            if lead is not None:
+                member = self.db.member(str(lead))
+                if member is None or not member.active:
+                    raise _json_error(400, "The lead must be a member of the fleet.")
+            out["lead"] = lead
+        taken = self.db.wing_taken(out.get("name", ""), out.get("tag", ""), but=wing_id)
+        if taken:
+            raise _json_error(409, f"Another wing already has that {taken}.")
+        return out
+
+    async def wings(self, request: web.Request) -> web.Response:
+        await self._member(request)
+        return web.json_response(self.fleet.wings)
+
+    async def wing_new(self, request: web.Request) -> web.Response:
+        member = await self._member(request)
+        if not self.can(member, "wings"):
+            raise _json_error(403, "Only admins, and officers if the admins allow it, start wings.")
+        fields = self._wing_fields(await _body(request))
+        fields.setdefault("lead", member.id)
+        wing_id = self.db.new_wing(fields, member.id)
+        log.info("%s started the wing %s", member.name, fields["name"])
+        self.fleet.refresh_wings()
+        return web.json_response(self.db.wing(wing_id), status=201)
+
+    async def wing_update(self, request: web.Request) -> web.Response:
+        member = await self._member(request)
+        wing = self._wing(request)
+        body = await _body(request)
+        manager = self.can(member, "wings")
+        if not manager and wing["lead"] != member.id:
+            raise _json_error(403, "Only the wing's lead and those who manage wings change it.")
+        if "lead" in body and not manager:
+            raise _json_error(403, "Only those who manage wings change the lead.")
+        self.db.update_wing(wing["id"], self._wing_fields(body, wing_id=wing["id"]))
+        self.fleet.refresh_wings()
+        return web.json_response(self.db.wing(wing["id"]))
+
+    async def wing_close(self, request: web.Request) -> web.Response:
+        member = await self._member(request)
+        wing = self._wing(request)
+        if not self.can(member, "wings"):
+            raise _json_error(403, "Only admins, and officers if the admins allow it, close wings.")
+        self.db.delete_wing(wing["id"])
+        log.info("%s closed the wing %s", member.name, wing["name"])
+        self.fleet.refresh_wings()
+        return web.json_response({"ok": True})
+
+    def _manages_members(self, member: Member, wing: dict) -> bool:
+        return wing["lead"] == member.id or self.can(member, "wing_members")
+
+    async def wing_member_put(self, request: web.Request) -> web.Response:
+        """Add someone to a wing (or let in someone who asked); for yourself without the
+        right to add, ask to join."""
+        member = await self._member(request)
+        wing = self._wing(request)
+        target = self.db.member(request.match_info["member"])
+        if target is None or not target.active:
+            raise _json_error(404, "no such member")
+        if self._manages_members(member, wing):
+            state = "member"
+        elif target.id == member.id:
+            state = "asked"
+        else:
+            raise _json_error(403, "Only the wing's lead and those who manage wings add people.")
+        self.db.set_wing_member(wing["id"], target.id, state)
+        self.fleet.refresh_wings()
+        return web.json_response({"state": self.db.wing_state(wing["id"], target.id)})
+
+    async def wing_member_delete(self, request: web.Request) -> web.Response:
+        """Leave a wing (or take back your request), or take someone out of it."""
+        member = await self._member(request)
+        wing = self._wing(request)
+        target_id = request.match_info["member"]
+        if target_id != member.id and not self._manages_members(member, wing):
+            raise _json_error(403, "Only the wing's lead and those who manage wings remove people.")
+        if not self.db.remove_wing_member(wing["id"], target_id):
+            raise _json_error(404, "not in that wing")
+        self.fleet.refresh_wings()
+        return web.json_response({"ok": True})
+
+    async def my_wing(self, request: web.Request) -> web.Response:
+        """Which of my wings I fly with (null: the first I joined)."""
+        member = await self._member(request)
+        wing_id = (await _body(request)).get("wing")
+        if wing_id is not None:
+            wing_id = _int(str(wing_id))
+            if self.db.wing_state(wing_id, member.id) != "member":
+                raise _json_error(400, "You can only fly with a wing you're in.")
+        self.db.set_flying_with(member.id, wing_id)
+        self.fleet.refresh_wings()
+        return web.json_response({"wing": self.fleet.wing_of.get(member.id)})
+
+    def _make_invite(self, body: dict, created_by: str, *, any_role: bool) -> web.Response:
         role = body.get("role", "member")
-        if role not in ROLES or (role == "admin" and not allow_admin):
-            raise _json_error(400, "role must be member" + (" or admin" if allow_admin else ""))
+        # Integration keys only invite members: a bot can't hand out officer or admin.
+        if role not in ROLES or (role != "member" and not any_role):
+            raise _json_error(
+                400, "role is member, officer or admin" if any_role else "role must be member"
+            )
         days = body.get("days", 7)
         uses = body.get("uses", 1)
         if days is not None and days not in INVITE_DAYS:
@@ -853,7 +1024,7 @@ class Hub:
 
     async def admin_invite_new(self, request: web.Request) -> web.Response:
         admin = await self._admin(request)
-        return self._make_invite(await _body(request), admin.id, allow_admin=True)
+        return self._make_invite(await _body(request), admin.id, any_role=True)
 
     async def admin_invite_revoke(self, request: web.Request) -> web.Response:
         await self._admin(request)
@@ -877,6 +1048,8 @@ class Hub:
                 "discord_autojoin": self.auth.discord_autojoin(),
                 "discord_member_role_id": self.auth.member_role(),
                 "event_retention_days": self.cfg.event_retention_days,
+                "officer_can": self.officer_can(),
+                "officer_options": OFFICER_CAN,
                 "host": self.cfg.host,
                 "close_request": self._close_request(),
             }
@@ -890,6 +1063,11 @@ class Hub:
             self.db.set_setting("org_name", clean_name(str(body["org_name"])) or None)
         if "discord_autojoin" in body:
             self.db.set_setting("discord_autojoin", "1" if body["discord_autojoin"] else None)
+        if "officer_can" in body:
+            chosen = body["officer_can"]
+            if not isinstance(chosen, list) or not set(chosen) <= OFFICER_CAN.keys():
+                raise _json_error(400, f"officer_can is a list of {', '.join(OFFICER_CAN)}")
+            self.db.set_setting("officer_can", json.dumps([k for k in OFFICER_CAN if k in chosen]))
         for key, value in discord.items():
             self.db.set_setting(key, value)
         if discord.keys() - {"discord_member_role_id"}:
@@ -1054,6 +1232,7 @@ class Hub:
                 "t": now_ms(),
                 "org": self.auth.org_name(),
                 "members": list(self.fleet.roster.values()),
+                "wings": self.fleet.wings,
             }
         )
 
@@ -1074,7 +1253,7 @@ class Hub:
 
     async def v1_invite(self, request: web.Request) -> web.Response:
         key = self._api_key(request, "invites")
-        return self._make_invite(await _body(request), f"api:{key['id']}", allow_admin=False)
+        return self._make_invite(await _body(request), f"api:{key['id']}", any_role=False)
 
     async def v1_stream(self, request: web.Request) -> web.StreamResponse:
         self._api_key(request, "read")
@@ -1183,6 +1362,7 @@ class Hub:
         # roster can change while they're under way (the pump then catches it up).
         viewer.sent_roster, viewer.roster_version = fleet.roster, fleet.roster_version
         await ws.send_json({"type": "roster", "members": viewer.sent_roster})
+        await ws.send_json(fleet.wings_message())
         await ws.send_json({"type": "history", "events": list(fleet.recent)})
         fleet.add_viewer(viewer)
         pump = asyncio.create_task(fleet.pump(viewer))
@@ -1223,6 +1403,14 @@ class Hub:
         resp = web.FileResponse(index)  # the page's own routes: /join/..., /link, #m=...
         resp.headers["Cache-Control"] = "no-cache"
         return resp
+
+
+WING_TAG = re.compile(r"^[A-Z0-9]{2,4}$")
+
+
+def _https_link(link: str) -> bool:
+    parts = urlsplit(link)
+    return parts.scheme == "https" and bool(parts.netloc) and " " not in link
 
 
 def _int(value: str) -> int:

@@ -227,6 +227,9 @@ export interface Me {
   avatar: string | null;
 }
 
+/** Permission levels on a hub, lowest first (spec decision 32). */
+export type Role = "member" | "officer" | "admin";
+
 export type Presence = "live" | "idle" | "stale" | "offline";
 
 /** One roster row: what the board shows for a member at a glance. */
@@ -298,7 +301,7 @@ export interface FleetEvent {
 }
 
 export interface Account extends Me {
-  role: "member" | "admin";
+  role: Role;
   active: boolean;
   discord: boolean;
   created_at: number;
