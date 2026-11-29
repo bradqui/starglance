@@ -15,6 +15,7 @@
   import { keepAwake } from "../../lib/wakelock.svelte";
   import Overview from "./Overview.svelte";
   import Roster from "./Roster.svelte";
+  import WingsDialog from "./WingsDialog.svelte";
 
   let {
     mode,
@@ -76,17 +77,19 @@
   const prefs = $derived(store.value);
   let now = $state(Date.now());
   let root: HTMLDivElement;
-  // ?account or ?admin opens that dialog on load (links from docs, screenshots).
+  // ?account, ?admin or ?wings opens that dialog on load (links from docs, screenshots).
   const q = new URLSearchParams(location.search);
   let customizing = $state(!untrack(() => embedded) && q.has("customize"));
-  let dialog = $state<"account" | "admin" | null>(
+  let dialog = $state<"account" | "admin" | "wings" | null>(
     untrack(() => embedded)
       ? null
       : q.has("admin") && untrack(() => me.role) === "admin"
         ? "admin"
         : q.has("account")
           ? "account"
-          : null,
+          : q.has("wings") && !untrack(() => source)
+            ? "wings"
+            : null,
   );
 
   // The open member lives in the address (#m=<id>), so Back returns to the fleet.
@@ -160,6 +163,18 @@
   });
 
   const rows = $derived(Object.values(fleet.roster));
+  // The wing you fly with: the hub says, on your roster row; without a PC linked, the first
+  // you're in.
+  const myWing = $derived(
+    fleet.roster[me.id]?.wing ?? fleet.wings.find((w) => w.members.some((m) => m.id === me.id))?.id ?? null,
+  );
+  // Wings are managed on the hub's page (not the showcase, not the cockpit's relay).
+  const manageWings = !demo && !untrack(() => onHub);
+  let wingOpen = $state<number | null>(null);
+  function openWings(id: number | null = null) {
+    wingOpen = id;
+    dialog = "wings";
+  }
   const myShard = $derived(fleet.roster[me.id]?.location?.shard ?? null);
   const member = $derived(fleet.focus ? (fleet.roster[fleet.focus] ?? null) : null);
   // Depends on the events and who's open, not on their roster row (that changes constantly).
@@ -185,6 +200,9 @@
       onOpen={open}
       onAccount={() => (dialog = "account")}
       onAdmin={() => (dialog = "admin")}
+      onWings={manageWings ? () => openWings() : undefined}
+      wings={fleet.wings}
+      {myWing}
       onCustomize={() => (customizing = true)}
       onSignOut={signOut}
       {onBack}
@@ -195,7 +213,7 @@
     />
     <div class="body">
       <aside>
-        <Roster {rows} focus={fleet.focus} {myShard} {now} onOpen={toggle} />
+        <Roster {rows} focus={fleet.focus} {myShard} {now} wings={fleet.wings} {myWing} onOpen={toggle} />
       </aside>
       <section class="main">
         {#if member}
@@ -221,9 +239,28 @@
             >
           </div>
           {#if view === "cards"}
-            <Cards {rows} meId={me.id} {myShard} {prefs} {now} onOpen={open} orderKey={fleetHub ?? location.host} />
+            <Cards
+              {rows}
+              meId={me.id}
+              {myShard}
+              {prefs}
+              {now}
+              onOpen={open}
+              orderKey={fleetHub ?? location.host}
+              wings={fleet.wings}
+              {myWing}
+            />
           {:else}
-            <Overview roster={fleet.roster} events={fleet.events} {now} destroyed={prefs.destroyed} onOpen={open} />
+            <Overview
+              roster={fleet.roster}
+              events={fleet.events}
+              {now}
+              destroyed={prefs.destroyed}
+              onOpen={open}
+              wings={fleet.wings}
+              {myWing}
+              onWing={manageWings ? openWings : undefined}
+            />
           {/if}
         {/if}
       </section>
@@ -238,6 +275,16 @@
     <AccountDialog {me} discord={mode.discord} onClose={() => (dialog = null)} />
   {:else if dialog === "admin"}
     <AdminDialog {me} onClose={() => (dialog = null)} />
+  {:else if dialog === "wings"}
+    <WingsDialog
+      {me}
+      officerCan={mode.officer_can ?? []}
+      wings={fleet.wings}
+      {rows}
+      {myWing}
+      open={wingOpen}
+      onClose={() => (dialog = null)}
+    />
   {/if}
 </div>
 

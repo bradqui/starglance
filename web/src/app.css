@@ -22,6 +22,14 @@
   --bad-dim: #ff4d5e2b;
   --nav: #a78bfa;
   --scm: #46d3ff;
+  /* wing colours (lib/themes.ts WING) */
+  --wing-cyan: #46d3ff;
+  --wing-blue: #7aa2ff;
+  --wing-violet: #b592ff;
+  --wing-pink: #ff7ab6;
+  --wing-orange: #ff8f45;
+  --wing-amber: #ffc640;
+  --wing-green: #4fdc94;
 
   --stripe: var(--accent);
   --stripe-2: var(--bg);

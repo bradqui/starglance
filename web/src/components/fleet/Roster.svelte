@@ -1,41 +1,62 @@
 <script lang="ts">
   import { ago, LIGHT_NAMES, placeName, ROLE_NAMES } from "../../lib/format";
-  import type { MemberSummary } from "../../lib/types";
+  import type { MemberSummary, Wing } from "../../lib/types";
   import { footLine, groupRoster, type GroupBy } from "./roster";
+  import WingTag from "./WingTag.svelte";
 
   let {
     rows,
     focus,
     myShard,
     now,
+    wings = [],
+    myWing = null,
     onOpen,
   }: {
     rows: MemberSummary[];
     focus: string | null;
     myShard: string | null;
     now: number;
+    /** The fleet's wings (hub 0.11+): a Wing grouping and tags by names. */
+    wings?: Wing[];
+    myWing?: number | null;
     onOpen: (id: string) => void;
   } = $props();
 
-  function initialGroup(): GroupBy {
+  function savedGroup(): GroupBy | null {
     try {
       const g = localStorage.getItem("ft.fleet.group");
-      if (g === "ship" || g === "server" || g === "status" || g === "name") return g;
+      if (g === "wing" || g === "ship" || g === "server" || g === "status" || g === "name") return g;
     } catch {
       /* storage unavailable */
     }
-    return "ship";
+    return null;
   }
-  let by = $state<GroupBy>(initialGroup());
-  $effect(() => {
+  // Until you pick: by wing in a fleet that has wings, else by ship.
+  let picked = $state<GroupBy | null>(savedGroup());
+  const by = $derived<GroupBy>(
+    picked === "wing" && !wings.length ? "ship" : (picked ?? (wings.length ? "wing" : "ship")),
+  );
+  function pick(g: GroupBy) {
+    picked = g;
     try {
-      localStorage.setItem("ft.fleet.group", by);
+      localStorage.setItem("ft.fleet.group", g);
     } catch {
       /* fine */
     }
-  });
+  }
+  const choices = $derived(
+    [
+      ["wing", "Wing"],
+      ["ship", "Ship"],
+      ["server", "Server"],
+      ["status", "Status"],
+      ["name", "A–Z"],
+    ].filter(([id]) => id !== "wing" || wings.length) as [GroupBy, string][],
+  );
 
-  const groups = $derived(groupRoster(rows, by, myShard));
+  const wingById = $derived(new Map(wings.map((w) => [w.id, w])));
+  const groups = $derived(groupRoster(rows, by, myShard, wings, myWing));
 
   function line(m: MemberSummary): string {
     if (m.presence === "offline") return m.last_seen ? `Offline · ${ago(m.last_seen, now)}` : "Offline";
@@ -72,10 +93,8 @@
   <div class="head">
     <span class="label">Roster</span>
     <div class="seg" role="radiogroup" aria-label="Group by">
-      {#each [["ship", "Ship"], ["server", "Server"], ["status", "Status"], ["name", "A–Z"]] as [id, text] (id)}
-        <button class="tap" role="radio" aria-checked={by === id} class:on={by === id} onclick={() => (by = id as GroupBy)}
-          >{text}</button
-        >
+      {#each choices as [id, text] (id)}
+        <button class="tap" role="radio" aria-checked={by === id} class:on={by === id} onclick={() => pick(id)}>{text}</button>
       {/each}
     </div>
   </div>
@@ -84,17 +103,22 @@
     {#each groups as g (g.key)}
       <section class="group" class:mine={g.mine} class:offline={g.key === "offline"}>
         <header>
+          {#if g.wing}<WingTag wing={g.wing} title={false} />{/if}
           <span class="gt">{g.title}</span>
           {#if g.sub}<span class="gs">{g.sub}</span>{/if}
-          <span class="gn">{g.members.length}</span>
+          <span class="gn">{g.count ?? g.members.length}</span>
         </header>
         {#each g.members as m (m.id)}
           {@const md = mode(m)}
           {@const same = !!myShard && m.location?.shard === myShard && m.presence !== "offline"}
+          {@const wing = by !== "wing" && m.wing != null ? wingById.get(m.wing) : undefined}
+          {@const lead = by === "wing" && g.wing?.lead === m.id}
           <button class="row {m.presence}" class:open={focus === m.id} onclick={() => onOpen(m.id)}>
             <span class="pres" title={m.presence}></span>
             <span class="who">
-              <b>{m.name}</b>
+              <b
+                >{#if wing}<WingTag {wing} />{" "}{/if}{m.name}{#if lead}<span class="lead" title="Wing lead">LEAD</span>{/if}</b
+              >
               <small>{line(m)}</small>
             </span>
             <span class="tags">
@@ -210,6 +234,9 @@
   .group.mine header .gt {
     color: var(--good);
   }
+  .group header :global(.wtag) {
+    align-self: center;
+  }
   .gt {
     color: var(--text-2);
     white-space: nowrap;
@@ -289,6 +316,17 @@
   .who b {
     font-size: 0.86rem;
     font-weight: 700;
+  }
+  .lead {
+    margin-left: 5px;
+    padding: 0 3px;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-chip);
+    color: var(--accent);
+    font-size: 0.55rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    vertical-align: 2px;
   }
   .who small {
     font-size: 0.72rem;

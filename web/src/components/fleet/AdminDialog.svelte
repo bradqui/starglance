@@ -46,6 +46,9 @@
     discord_member_role_id: string | null;
     host: HubHost | null;
     close_request: { at: number; by: string } | null;
+    /** What officers may do (spec decision 32), and every choice with its label. */
+    officer_can: string[];
+    officer_options: Record<string, string>;
   }
 
   let members = $state<MemberRow[]>([]);
@@ -240,6 +243,7 @@
         discord_guild_id: settings!.discord_guild_id,
         discord_autojoin: settings!.discord_autojoin,
         discord_member_role_id: settings!.discord_member_role_id,
+        officer_can: settings!.officer_can,
       });
       discordSecret = "";
       saved = true;
@@ -343,7 +347,12 @@
                 {#if !m.active}· <span class="sus">suspended</span>{/if}
               </small></span
             >
-            <select value={m.role} onchange={(e) => setRole(m, (e.target as HTMLSelectElement).value)} aria-label="Role">
+            <select
+              value={m.role}
+              onchange={(e) => setRole(m, (e.target as HTMLSelectElement).value)}
+              aria-label="Role"
+              title="Officers start and run wings, as Settings allows; admins manage everything"
+            >
               <option value="member">Member</option>
               <option value="officer">Officer</option>
               <option value="admin">Admin</option>
@@ -499,6 +508,25 @@
     <section>
       <h3>Org name</h3>
       <div class="row"><input type="text" bind:value={settings.org_name} maxlength="32" /></div>
+    </section>
+    <section>
+      <h3>What officers can do</h3>
+      <p>Officers never manage members, invites, keys or settings. A wing's lead runs their own wing whatever their role.</p>
+      <div class="checks">
+        {#each Object.entries(settings.officer_options) as [key, text] (key)}
+          <label
+            ><input
+              type="checkbox"
+              checked={settings.officer_can.includes(key)}
+              onchange={(e) =>
+                (settings!.officer_can = e.currentTarget.checked
+                  ? [...settings!.officer_can, key]
+                  : settings!.officer_can.filter((k) => k !== key))}
+            />
+            {text}</label
+          >
+        {/each}
+      </div>
     </section>
     <section>
       <h3>Discord</h3>
@@ -729,6 +757,10 @@
   }
   .item.off b {
     color: var(--text-3);
+  }
+  .checks {
+    display: grid;
+    gap: 4px;
   }
   .sus {
     color: var(--warn);

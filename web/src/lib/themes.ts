@@ -72,6 +72,29 @@ const STATUS: Record<Scheme, Required<Pick<Palette, "good" | "warn" | "bad" | "n
   light: { good: "#13925c", warn: "#a86600", bad: "#cf2c3e", nav: "#6b4fd1", shadow: "rgb(20 30 40 / 0.14)" },
 };
 
+/** Wing colours: the same in every theme, so a wing looks like itself wherever it's
+ * shown; chips are filled with --bg text, so light schemes get deeper ones. */
+const WING: Record<Scheme, Record<string, string>> = {
+  dark: {
+    cyan: "#46d3ff",
+    blue: "#7aa2ff",
+    violet: "#b592ff",
+    pink: "#ff7ab6",
+    orange: "#ff8f45",
+    amber: "#ffc640",
+    green: "#4fdc94",
+  },
+  light: {
+    cyan: "#0a7aa3",
+    blue: "#2f5bd0",
+    violet: "#6a45c8",
+    pink: "#be2d72",
+    orange: "#bb5212",
+    amber: "#8a6100",
+    green: "#17804c",
+  },
+};
+
 const all = (...loads: Promise<unknown>[]) => Promise.all(loads);
 
 export const THEMES: Theme[] = [
@@ -621,6 +644,7 @@ export function applyTheme(el: HTMLElement, theme: Theme, scheme: Scheme): void 
     "--stripe": p.stripe,
     "--stripe-2": p.stripe2,
     "--shadow": p.shadow,
+    ...Object.fromEntries(Object.entries(WING[scheme]).map(([k, v]) => [`--wing-${k}`, v])),
     "--font": stack(theme.fonts.body, ui),
     "--font-display": stack(theme.fonts.display, stack(theme.fonts.body, ui)),
     "--mono": stack(theme.fonts.mono, "ui-monospace, Consolas, monospace"),

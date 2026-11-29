@@ -11,9 +11,10 @@
     type Destroyed,
     auec,
   } from "../../lib/format";
-  import type { FleetEvent, MemberSummary } from "../../lib/types";
+  import type { FleetEvent, MemberSummary, Wing } from "../../lib/types";
   import EventIcon from "../EventIcon.svelte";
-  import { crews } from "./roster";
+  import { crews, online, wingOrder } from "./roster";
+  import WingTag from "./WingTag.svelte";
 
   // The fleet with nobody opened: what everyone did this session, and everything as it happens.
   let {
@@ -22,6 +23,9 @@
     now,
     destroyed = "fleet",
     onOpen,
+    wings = [],
+    myWing = null,
+    onWing,
   }: {
     roster: Record<string, MemberSummary>;
     events: FleetEvent[];
@@ -29,9 +33,20 @@
     /** Which ships destroyed show (Customize → Activity). */
     destroyed?: Destroyed;
     onOpen: (id: string) => void;
+    wings?: Wing[];
+    myWing?: number | null;
+    /** The hub's page: open the Wings dialog (on one wing, or none). */
+    onWing?: (id: number | null) => void;
   } = $props();
 
   const rows = $derived(Object.values(roster));
+  const wingList = $derived(
+    wingOrder(wings, rows, myWing).map((w) => ({
+      w,
+      on: rows.filter((m) => m.wing === w.id && online(m)).length,
+      lead: w.lead ? (roster[w.lead]?.name ?? w.members.find((m) => m.id === w.lead)?.name ?? null) : null,
+    })),
+  );
   const totals = $derived.by(() => {
     const t = { kills: 0, contracts: 0, quantum: 0, earned: 0, lost: 0, downed: 0 };
     for (const m of rows) {
@@ -103,6 +118,23 @@
     {/each}
   </section>
 
+  <div class="side">
+  {#if wings.length}
+    <section class="panel wingbox">
+      <div class="feed-head">
+        <span class="label">Wings</span>
+        {#if onWing}<button class="manage" onclick={() => onWing(null)}>Manage</button>{/if}
+      </div>
+      {#each wingList as { w, on, lead } (w.id)}
+        <button class="wing" onclick={() => onWing?.(w.id)} disabled={!onWing}>
+          <WingTag wing={w} title={false} />
+          <b>{w.name}</b>
+          {#if w.id === myWing}<small class="yours">your wing</small>{/if}
+          <span class="wn"><b class="num">{on}</b>/{w.members.length} on{lead ? ` · ${lead}` : ""}</span>
+        </button>
+      {/each}
+    </section>
+  {/if}
   <section class="panel ships">
     <span class="label">Ships out</span>
     {#each shipCrews as crew (crew[0].ship!.id)}
@@ -117,6 +149,7 @@
       <p class="muted">Nobody is in a ship right now.</p>
     {/each}
   </section>
+  </div>
 
   <section class="panel feed">
     <div class="feed-head">
@@ -259,6 +292,62 @@
   .feed {
     grid-template-rows: auto minmax(0, 1fr);
     overflow: hidden;
+  }
+  /* the left column: wings over the ships out */
+  .side {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: var(--gap);
+    min-height: 0;
+  }
+  .side > :only-child {
+    grid-row: 1 / -1;
+  }
+  .wingbox {
+    max-height: 40vh;
+  }
+  .wing {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    width: 100%;
+    padding: 5px 8px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--bg-2);
+    font-size: 0.82rem;
+    text-align: left;
+    cursor: pointer;
+  }
+  .wing:disabled {
+    cursor: default;
+  }
+  .wing > b {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .yours {
+    color: var(--accent);
+    font-size: 0.72rem;
+  }
+  .wn {
+    margin-left: auto;
+    color: var(--text-3);
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+  .wn b {
+    color: var(--text);
+  }
+  .manage {
+    border: 0;
+    background: none;
+    padding: 0;
+    color: var(--accent);
+    font-size: 0.72rem;
+    cursor: pointer;
   }
   .feed-head {
     display: flex;

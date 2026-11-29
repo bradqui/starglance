@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Prefs } from "../../lib/prefs.svelte";
-  import type { MemberSummary } from "../../lib/types";
+  import type { MemberSummary, Wing } from "../../lib/types";
   import MemberCard from "./MemberCard.svelte";
 
   // Everyone's basic numbers side by side, each in the same place every time you look:
@@ -15,6 +15,8 @@
     now,
     onOpen,
     orderKey = "fleet",
+    wings = [],
+    myWing = null,
   }: {
     rows: MemberSummary[];
     meId: string;
@@ -24,6 +26,9 @@
     onOpen: (id: string) => void;
     /** Which fleet's order (the hub): each fleet has its own. */
     orderKey?: string;
+    /** The fleet's wings: a filter, and tags on the cards. */
+    wings?: Wing[];
+    myWing?: number | null;
   } = $props();
 
   const storeKey = $derived(`ft.cards.order.${orderKey}`);
@@ -56,6 +61,15 @@
   });
   let hideOffline = $state(load("ft.cards.hideOffline") === "1");
   $effect(() => store("ft.cards.hideOffline", hideOffline ? "1" : "0"));
+  // One wing's cards ("mine": the one you fly with, whichever it is), or everyone's.
+  let wingFilter = $state(load("ft.cards.wing") ?? "all");
+  $effect(() => store("ft.cards.wing", wingFilter === "all" ? null : wingFilter));
+  const wingById = $derived(new Map(wings.map((w) => [w.id, w])));
+  const wingShown = $derived(
+    wingFilter === "mine" ? myWing : wingById.has(Number(wingFilter)) ? Number(wingFilter) : null,
+  );
+  // A wing that's gone (or none to filter by): everyone again.
+  const filtering = $derived(wingFilter !== "all" && wingShown != null);
 
   const byName = (a: MemberSummary, b: MemberSummary) =>
     a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) || a.id.localeCompare(b.id);
@@ -66,7 +80,9 @@
     const fresh = rows.filter((m) => !pos.has(m.id)).sort(byName); // new to the fleet: at the end
     return [...known, ...fresh];
   });
-  const shown = $derived(hideOffline ? ordered.filter((m) => m.presence !== "offline") : ordered);
+  const shown = $derived(
+    ordered.filter((m) => (!hideOffline || m.presence !== "offline") && (!filtering || m.wing === wingShown)),
+  );
   const names = $derived(new Map(rows.map((r) => [r.id, r.name])));
   const nameOf = (id: string) => names.get(id);
 
@@ -105,6 +121,13 @@
   <span class="label">{custom ? "Your order" : "A to Z"}</span>
   <span class="hint">Drag a card to move it</span>
   {#if custom}<button class="az tap" onclick={alphabetical} title="Back to A to Z">A–Z</button>{/if}
+  {#if wings.length}
+    <select class="wingpick" bind:value={wingFilter} aria-label="Which wing">
+      <option value="all">Every wing</option>
+      {#if myWing != null}<option value="mine">Your wing</option>{/if}
+      {#each wings as w (w.id)}<option value={String(w.id)}>{w.tag} · {w.name}</option>{/each}
+    </select>
+  {/if}
   <label class="hide"><input type="checkbox" bind:checked={hideOffline} /> Hide offline</label>
 </div>
 <div class="cards" role="list">
@@ -128,10 +151,13 @@
         same={!!myShard && m.location?.shard === myShard && m.id !== meId}
         {onOpen}
         {nameOf}
+        wing={m.wing != null ? wingById.get(m.wing) : undefined}
       />
     </div>
   {:else}
-    <p class="empty">{rows.length ? "Nobody's online right now." : "Nobody in this fleet yet."}</p>
+    <p class="empty">
+      {rows.length ? (filtering ? "Nobody from that wing here." : "Nobody's online right now.") : "Nobody in this fleet yet."}
+    </p>
   {/each}
 </div>
 </div>
@@ -172,6 +198,19 @@
     font-size: 0.75rem;
     font-weight: 700;
     cursor: pointer;
+  }
+  .wingpick {
+    margin-left: auto;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-sm);
+    background: var(--bg-2);
+    color: var(--text-2);
+    font: inherit;
+    font-size: 0.75rem;
+    padding: 1px 6px;
+  }
+  .wingpick + .hide {
+    margin-left: 0;
   }
   .hide {
     margin-left: auto;

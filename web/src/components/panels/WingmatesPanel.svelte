@@ -1,11 +1,12 @@
 <script lang="ts">
   // Everyone else in your fleet, one line each, for flying together: what they're in,
-  // their mode, speed and altitude. Your server first. Fed by the agent (the hub's fleet
-  // stream, relayed); only connected while this panel is on screen.
+  // their mode, speed and altitude. Your wing first, then your server. Fed by the agent (the
+  // hub's fleet stream, relayed); only connected while this panel is on screen.
   import type { PanelCtx } from "../../lib/context";
   import { altitude, ROLE_NAMES, speedIn } from "../../lib/format";
   import type { MemberSummary } from "../../lib/types";
   import { footLine } from "../fleet/roster";
+  import WingTag from "../fleet/WingTag.svelte";
   import { fleetPick } from "../../lib/fleetpick.svelte";
   import { view } from "../../lib/remote.svelte";
 
@@ -16,15 +17,21 @@
   const myShard = $derived(meId ? (wing?.roster[meId]?.location?.shard ?? null) : null);
   const names = $derived(new Map(Object.values(wing?.roster ?? {}).map((m) => [m.id, m.name])));
   const nameOf = (id: string) => names.get(id);
+  const myWing = $derived(meId ? (wing?.roster[meId]?.wing ?? null) : null);
+  const wingById = $derived(new Map((wing?.wings ?? []).map((w) => [w.id, w])));
 
   const rows = $derived.by(() => {
     const all = Object.values(wing?.roster ?? {}).filter(
       (m) => m.id !== meId && (m.presence === "live" || m.presence === "stale"),
     );
     const same = (m: MemberSummary) => !!myShard && m.location?.shard === myShard;
+    const mate = (m: MemberSummary) => myWing != null && m.wing === myWing;
     return all.sort(
       (a, b) =>
-        Number(same(b)) - Number(same(a)) || Number(!!b.ship) - Number(!!a.ship) || a.name.localeCompare(b.name),
+        Number(mate(b)) - Number(mate(a)) ||
+        Number(same(b)) - Number(same(a)) ||
+        Number(!!b.ship) - Number(!!a.ship) ||
+        a.name.localeCompare(b.name),
     );
   });
   const idle = $derived(
@@ -72,10 +79,13 @@
       {@const md = mode(m)}
       {@const sp = speedIn(m.ship?.speed, ctx.prefs.speedUnit)}
       {@const alt = altitude(m.ship?.alt)}
+      {@const w = m.wing != null ? wingById.get(m.wing) : undefined}
       <li>
         <button onclick={openFleet} title="Open the fleet">
           <span class="who">
-            <b class:same={!!myShard && m.location?.shard === myShard} class:stale={m.presence === "stale"}>{m.name}</b>
+            <b class:same={!!myShard && m.location?.shard === myShard} class:stale={m.presence === "stale"}
+              >{#if w}<WingTag wing={w} />{" "}{/if}{m.name}</b
+            >
             <small>{what(m)}</small>
           </span>
           {#if m.ship}

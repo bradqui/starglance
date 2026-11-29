@@ -2,8 +2,9 @@
   import Logo from "../Logo.svelte";
   import { chosen, defaultAlerts, type Alerts } from "../../lib/alerts";
   import { LIGHT_NAMES } from "../../lib/format";
-  import type { Account, MemberSummary } from "../../lib/types";
+  import type { Account, MemberSummary, Wing } from "../../lib/types";
   import WindowButtons from "../WindowButtons.svelte";
+  import WingTag from "./WingTag.svelte";
 
   let {
     org,
@@ -14,6 +15,9 @@
     onOpen,
     onAccount,
     onAdmin,
+    onWings,
+    wings = [],
+    myWing = null,
     onCustomize,
     onSignOut,
     onBack,
@@ -32,6 +36,11 @@
     onOpen: (id: string) => void;
     onAccount: () => void;
     onAdmin: () => void;
+    /** The hub's page: the Wings dialog. */
+    onWings?: () => void;
+    wings?: Wing[];
+    /** The wing you fly with: its alarms come first. */
+    myWing?: number | null;
     onCustomize: () => void;
     onSignOut: () => void;
     /** In the cockpit page: back to your own dashboard. */
@@ -53,8 +62,9 @@
    * hit or hostiles on radar; no cautions: thruster damage stays on for minutes), held a
    * second by the hub, and anyone badly hurt. Everything else stays on cards and dashboards. */
   const said = (lights: string[]) => lights.map((l) => LIGHT_NAMES[l] ?? l).join(", ");
+  const wingById = $derived(new Map(wings.map((w) => [w.id, w])));
   const alarms = $derived.by(() => {
-    const out: { id: string; name: string; text: string; level: "bad" | "warn" }[] = [];
+    const out: { id: string; name: string; text: string; level: "bad" | "warn"; wing?: Wing }[] = [];
     for (const m of online) {
       if (!alerts.me && m.id === me.id) continue;
       // An older hub sends only the old fleet alarm: getting hit, radar; warnings.
@@ -63,13 +73,18 @@
       const hurt = alerts.hurt && (m.vitals?.injury === "severe" || (m.vitals?.health != null && m.vitals.health < 0.3));
       if (warning.length || hurt) {
         const text = [said(warning), hurt ? "Badly hurt" : ""].filter(Boolean).join(", ");
-        out.push({ id: m.id, name: m.name, text, level: "bad" });
+        out.push({ id: m.id, name: m.name, text, level: "bad", wing: wingOf(m) });
       } else if (caution.length) {
-        out.push({ id: m.id, name: m.name, text: said(caution), level: "warn" });
+        out.push({ id: m.id, name: m.name, text: said(caution), level: "warn", wing: wingOf(m) });
       }
     }
-    return out.sort((a, b) => (a.level === b.level ? 0 : a.level === "bad" ? -1 : 1));
+    // Your wing's first, then warnings before cautions.
+    const mine = (a: { wing?: Wing }) => Number(myWing != null && a.wing?.id === myWing);
+    return out.sort((a, b) => mine(b) - mine(a) || (a.level === b.level ? 0 : a.level === "bad" ? -1 : 1));
   });
+  function wingOf(m: MemberSummary): Wing | undefined {
+    return m.wing != null ? wingById.get(m.wing) : undefined;
+  }
   const worst = $derived(alarms.some((a) => a.level === "bad") ? "bad" : alarms.length ? "warn" : null);
 
   let menu = $state(false);
@@ -109,7 +124,7 @@
       <span class="tag {worst}">{worst === "bad" ? "Warning" : "Caution"}</span>
       {#each alarms.slice(0, 4) as a (a.id)}
         <button class="who {a.level}" onclick={() => onOpen(a.id)} title="Open {a.name}">
-          <b>{a.name}</b>{a.text}
+          {#if a.wing}<WingTag wing={a.wing} />{/if}<b>{a.name}</b>{a.text}
         </button>
       {/each}
       {#if alarms.length > 4}<span class="more">+{alarms.length - 4}</span>{/if}
@@ -130,6 +145,9 @@
           <button role="menuitem" onclick={() => ((menu = false), onCustomize())}>Theme and layout</button>
           {#if onHub}
             <button role="menuitem" onclick={() => ((menu = false), onHub())}>Open on the hub</button>
+          {/if}
+          {#if onWings && !demo}
+            <button role="menuitem" onclick={() => ((menu = false), onWings())}>Wings</button>
           {/if}
           {#if me.role === "admin" && !demo}
             <button role="menuitem" onclick={() => ((menu = false), onAdmin())}>Admin</button>
@@ -280,6 +298,10 @@
   }
   .who b {
     margin-right: 6px;
+  }
+  .who :global(.wtag) {
+    margin-right: 5px;
+    vertical-align: 1px;
   }
   .who.bad {
     color: color-mix(in srgb, var(--bad) 35%, var(--text));

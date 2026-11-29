@@ -2,9 +2,10 @@
   import { ago, altitude, heading, LIGHT_NAMES, placeText, ROLE_NAMES, speedIn, temp } from "../../lib/format";
   import type { Prefs } from "../../lib/prefs.svelte";
   import { applyTheme, DEFAULT_THEME, THEME_BY_ID, themeForShip, type Scheme, type Theme } from "../../lib/themes";
-  import type { MemberSummary } from "../../lib/types";
+  import type { MemberSummary, Wing } from "../../lib/types";
   import Ring from "../gauges/Ring.svelte";
   import { footLine } from "./roster";
+  import WingTag from "./WingTag.svelte";
 
   // One player at a glance: flight numbers in a ship, body numbers on foot. With
   // "match the ship" on, the card wears its ship's theme.
@@ -16,6 +17,7 @@
     isMe,
     onOpen,
     nameOf = () => undefined,
+    wing,
   }: {
     m: MemberSummary;
     prefs: Prefs;
@@ -26,6 +28,8 @@
     onOpen: (id: string) => void;
     /** A member's display name by id (whose ship someone is aboard). */
     nameOf?: (id: string) => string | undefined;
+    /** The wing they fly with. */
+    wing?: Wing;
   } = $props();
 
   const theme = $derived(
@@ -102,6 +106,7 @@
   <header>
     <span class="pres"></span>
     <b class="name display">{m.name}</b>
+    {#if wing}<WingTag {wing} />{/if}
     {#if isMe}<em>you</em>{/if}
     <span class="tags">
       {#if s?.alarm}
