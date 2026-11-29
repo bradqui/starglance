@@ -1,5 +1,5 @@
 import { applyPatch } from "./patch";
-import type { FleetEvent, Me, MemberSummary, Snapshot, TelemetryEvent } from "./types";
+import type { FleetEvent, Me, MemberSummary, Snapshot, TelemetryEvent, Wing } from "./types";
 
 // A fleet that plays recorded telemetry on a loop instead of talking to a hub: for the
 // showcase page, where there's no server. Same shape as FleetConnection, so the real
@@ -22,6 +22,8 @@ export interface DemoData {
   me: string;
   org: string;
   members: DemoMember[];
+  /** The demo fleet's wings, if it has any. */
+  wings?: Wing[];
 }
 
 interface Playing {
@@ -53,6 +55,7 @@ export class DemoFleet {
   socket = $state<"connecting" | "open" | "closed">("open");
   me = $state.raw<Me | null>(null);
   roster = $state.raw<Record<string, MemberSummary>>({});
+  wings = $state.raw<Wing[]>([]);
   events = $state.raw<FleetEvent[]>([]);
   focus = $state<string | null>(null);
   focusSnap = $state.raw<Snapshot | null>(null);
@@ -66,6 +69,7 @@ export class DemoFleet {
     this.#data = data;
     const me = data.members.find((m) => m.id === data.me);
     this.me = me ? { id: me.id, name: me.name, avatar: null } : null;
+    this.wings = data.wings ?? [];
   }
 
   start(): () => void {

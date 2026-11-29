@@ -68,6 +68,29 @@ STATIC = [
     ("m_pike", "Pike", "idle", None),
     ("m_juno", "Juno", "offline", -2 * 3600 * 1000 - 14 * 60 * 1000),
 ]
+# id, name, tag, colour, lead, about, members (spec decision 32). Pike flies with none.
+WINGS = [
+    (
+        1,
+        "Blackjack",
+        "BLK",
+        "cyan",
+        "m_vale",
+        "Light fighters. Escort for cargo nights.",
+        ["m_vale", "m_rook", "m_ace", "m_juno"],
+    ),
+    (
+        2,
+        "Medevac",
+        "MED",
+        "pink",
+        "m_kestrel",
+        "Medical runs and rescues.",
+        ["m_kestrel", "m_wren", "m_nova"],
+    ),
+    (3, "Prospectors", "PRS", "green", "m_mara", "Mining and hauling.", ["m_mara"]),
+]
+WING_OF = {mid: w[0] for w in WINGS for mid in w[6]}
 
 
 def relabel(state: dict, ship_label, role) -> dict:
@@ -127,6 +150,7 @@ def run(member_id, name, fixture, start, ship_label, role):
             next_ms += STEP_MS
     base = start * 1000
     live = MemberLive(Member(member_id, name, None, "member", 1, 0))
+    live.wing = WING_OF.get(member_id)
     live.sockets = {1: object()}  # connected
     snaps, rows, prev_s, prev_r = [], [], None, None
     for state in samples:
@@ -153,6 +177,7 @@ def run(member_id, name, fixture, start, ship_label, role):
 
 def static(member_id, name, kind, last_seen):
     live = MemberLive(Member(member_id, name, None, "member", 1, 0))
+    live.wing = WING_OF.get(member_id)
     if kind == "idle":
         live.sockets, live.last_seen, live.in_game = {1: object()}, 10**13, False
         row = summarize(live, 10**13, CFG)
@@ -173,7 +198,30 @@ def main() -> None:
         aboard = (by_id[member_id]["rows"][0].get("location") or {}).get("aboard")
         if aboard:
             aboard["owner_id"], aboard["ship_id"] = owner_id, ship_id
-    data = {"step_ms": STEP_MS, "me": "m_rook", "org": "Demo Fleet", "members": members}
+    names = {m["id"]: m["name"] for m in members}
+    wings = [
+        {
+            "id": wid,
+            "kind": "standing",
+            "name": name,
+            "tag": tag,
+            "colour": colour,
+            "description": about,
+            "voice": None,
+            "lead": lead,
+            "created_at": 0,
+            "members": [{"id": mid, "name": names[mid]} for mid in ids],
+            "asked": [],
+        }
+        for wid, name, tag, colour, lead, about, ids in WINGS
+    ]
+    data = {
+        "step_ms": STEP_MS,
+        "me": "m_rook",
+        "org": "Demo Fleet",
+        "members": members,
+        "wings": wings,
+    }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
     print(f"wrote {OUT.relative_to(ROOT)} ({OUT.stat().st_size // 1024} KB)")

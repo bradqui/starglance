@@ -46,6 +46,11 @@
     discord_member_role_id: string | null;
     host: HubHost | null;
     close_request: { at: number; by: string } | null;
+    /** What officers may do (spec decision 32), and every choice with its label. */
+    officer_can: string[];
+    officer_options: Record<string, string>;
+    /** Who may start pick-up wings (spec decision 33). */
+    pickup_starters: "admins" | "officers" | "members";
   }
 
   let members = $state<MemberRow[]>([]);
@@ -240,6 +245,8 @@
         discord_guild_id: settings!.discord_guild_id,
         discord_autojoin: settings!.discord_autojoin,
         discord_member_role_id: settings!.discord_member_role_id,
+        officer_can: settings!.officer_can,
+        pickup_starters: settings!.pickup_starters,
       });
       discordSecret = "";
       saved = true;
@@ -308,6 +315,10 @@
 
   const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
+  function roleName(role: string): string {
+    return role.charAt(0).toUpperCase() + role.slice(1);
+  }
+
   function expires(i: Invite): string {
     if (!i.expires_at) return "never expires";
     const days = Math.ceil((i.expires_at - now) / 86_400_000);
@@ -339,8 +350,14 @@
                 {#if !m.active}· <span class="sus">suspended</span>{/if}
               </small></span
             >
-            <select value={m.role} onchange={(e) => setRole(m, (e.target as HTMLSelectElement).value)} aria-label="Role">
+            <select
+              value={m.role}
+              onchange={(e) => setRole(m, (e.target as HTMLSelectElement).value)}
+              aria-label="Role"
+              title="Officers start and run wings, as Settings allows; admins manage everything"
+            >
               <option value="member">Member</option>
+              <option value="officer">Officer</option>
               <option value="admin">Admin</option>
             </select>
             {#if m.id !== me.id}
@@ -369,6 +386,7 @@
         </select>
         <select bind:value={invRole} aria-label="Role">
           <option value="member">Member</option>
+          <option value="officer">Officer</option>
           <option value="admin">Admin</option>
         </select>
         <input type="text" bind:value={invNote} placeholder="Note (who it's for)" maxlength="80" />
@@ -388,8 +406,8 @@
         {#each invites as i (i.id)}
           <div class="item">
             <span class="grow"
-              ><b>{i.note ?? (i.role === "admin" ? "Admin invite" : "Invite")}</b>
-              <small>· {i.uses}{i.max_uses ? `/${i.max_uses}` : ""} used · {expires(i)}{i.role === "admin" ? " · admin" : ""}</small></span
+              ><b>{i.note ?? (i.role === "member" ? "Invite" : `${roleName(i.role)} invite`)}</b>
+              <small>· {i.uses}{i.max_uses ? `/${i.max_uses}` : ""} used · {expires(i)}{i.role !== "member" ? ` · ${i.role}` : ""}</small></span
             >
             <button class="btn danger" onclick={() => revokeInvite(i)}>Revoke</button>
           </div>
@@ -493,6 +511,37 @@
     <section>
       <h3>Org name</h3>
       <div class="row"><input type="text" bind:value={settings.org_name} maxlength="32" /></div>
+    </section>
+    <section>
+      <h3>What officers can do</h3>
+      <p>Officers never manage members, invites, keys or settings. A wing's lead runs their own wing whatever their role.</p>
+      <div class="checks">
+        {#each Object.entries(settings.officer_options) as [key, text] (key)}
+          <label
+            ><input
+              type="checkbox"
+              checked={settings.officer_can.includes(key)}
+              onchange={(e) =>
+                (settings!.officer_can = e.currentTarget.checked
+                  ? [...settings!.officer_can, key]
+                  : settings!.officer_can.filter((k) => k !== key))}
+            />
+            {text}</label
+          >
+        {/each}
+      </div>
+    </section>
+    <section>
+      <h3>Pick-up wings</h3>
+      <p>Wings for one night: anyone can join, and they close when everyone leaves or has been offline 2 hours.</p>
+      <div class="row">
+        <label for="pickup-starters">Who can start one</label>
+        <select id="pickup-starters" bind:value={settings.pickup_starters}>
+          <option value="members">Everyone</option>
+          <option value="officers">Officers and admins</option>
+          <option value="admins">Admins only</option>
+        </select>
+      </div>
     </section>
     <section>
       <h3>Discord</h3>
@@ -723,6 +772,10 @@
   }
   .item.off b {
     color: var(--text-3);
+  }
+  .checks {
+    display: grid;
+    gap: 4px;
   }
   .sus {
     color: var(--warn);

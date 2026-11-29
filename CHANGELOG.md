@@ -4,6 +4,23 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
+## 0.11.0 (2026-11-29)
+
+Wings: your org's squadrons on the fleet page, and officers to help run them.
+
+### Hub
+
+- **Wings** are your org's squadrons: a name, a short tag in its own colour, a lead, a line about it and a link to its Discord voice channel. Find them under **your name → Wings**. Ask to join one and its lead lets you in; in more than one, pick which you fly with.
+- **Pick-up wings** are for one night: start one, anyone can join without asking, and it closes when everyone leaves or has been offline 2 hours. Admins choose who can start them (everyone, unless they change it).
+- **Your wing first.** The roster groups by wing, with offline wingmates dimmed under their wing. Everyone else's wing shows as a coloured tag by their name. Your wing's alarms come first in the top bar, **Cards** can show just one wing, and the Overview lists the wings with how many are online.
+- **Officers**, a role between member and admin. Make someone an officer under Admin → Members, or send an officer invite. Admins choose what officers can do (start and close wings; add and remove people in any wing); officers never manage members, invites, keys or settings.
+- Bots see the wings, and which wing each member flies with.
+
+### App
+
+- The **Wingmates** panel puts your wing first, with everyone's wing tag.
+- *Show on other devices* on Android: the guide explains why it adds a shortcut rather than an app, and how to install it anyway with a Chrome setting.
+
 ## 0.10.9 (2026-11-28)
 
 The fleet page and *Show on other devices* on a phone's Home Screen, like an app.

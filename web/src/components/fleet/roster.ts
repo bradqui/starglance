@@ -1,14 +1,18 @@
 import { shardLabel } from "../../lib/format";
-import type { MemberSummary } from "../../lib/types";
+import type { MemberSummary, Wing } from "../../lib/types";
 
-export type GroupBy = "ship" | "server" | "status" | "name";
+export type GroupBy = "wing" | "ship" | "server" | "status" | "name";
 
 export interface Group {
   key: string;
   title: string;
   sub?: string;
-  /** Highlight: your own server. */
+  /** Highlight: your own server, your wing. */
   mine?: boolean;
+  /** Grouped by wing: the wing (its tag goes in the header). */
+  wing?: Wing;
+  /** Instead of the member count: "3/4" (online of everyone in a wing). */
+  count?: string;
   members: MemberSummary[];
 }
 
@@ -71,8 +75,55 @@ export function crewTitle(crew: MemberSummary[]): string {
   return crew[0].ship?.model ?? crew[0].location?.aboard?.ship ?? "Ship";
 }
 
-/** The roster's sections: crews by ship, people by server, or by what they're doing. */
-export function groupRoster(rows: MemberSummary[], by: GroupBy, myShard: string | null): Group[] {
+/** The wings in the order the page shows them: yours first, then the busiest. */
+export function wingOrder(wings: Wing[], rows: MemberSummary[], myWing: number | null): Wing[] {
+  const on = new Map<number, number>();
+  for (const m of rows) if (m.wing != null && online(m)) on.set(m.wing, (on.get(m.wing) ?? 0) + 1);
+  return [...wings].sort(
+    (a, b) =>
+      Number(b.id === myWing) - Number(a.id === myWing) ||
+      (on.get(b.id) ?? 0) - (on.get(a.id) ?? 0) ||
+      a.name.localeCompare(b.name),
+  );
+}
+
+/** By wing: each wing with everyone in it, offline members too (dimmed), yours first; then
+ * those in no wing. */
+function groupByWing(rows: MemberSummary[], wings: Wing[], myWing: number | null): Group[] {
+  const known = new Set(wings.map((w) => w.id));
+  const out: Group[] = [];
+  for (const w of wingOrder(wings, rows, myWing)) {
+    const members = rows.filter((m) => m.wing === w.id);
+    if (!members.length) continue;
+    const live = members.filter(online).sort(byRoleThenName);
+    out.push({
+      key: `wing:${w.id}`,
+      title: w.name,
+      sub: [w.id === myWing ? "your wing" : "", w.kind === "pickup" ? "pick-up" : ""].filter(Boolean).join(" · ") || undefined,
+      mine: w.id === myWing,
+      wing: w,
+      // online of everyone in it, linked PC or not (as the Overview's Wings box says)
+      count: `${live.length}/${Math.max(w.members.length, members.length)}`,
+      members: [...live, ...members.filter((m) => !online(m)).sort(byName)],
+    });
+  }
+  const loose = rows.filter((m) => m.wing == null || !known.has(m.wing));
+  const live = loose.filter(online).sort(byName);
+  if (live.length) out.push({ key: "nowing", title: "No wing", members: live });
+  const offline = loose.filter((m) => !online(m)).sort(byName);
+  if (offline.length) out.push({ key: "offline", title: "Offline", members: offline });
+  return out;
+}
+
+/** The roster's sections: crews by ship, people by server or wing, or by what they're doing. */
+export function groupRoster(
+  rows: MemberSummary[],
+  by: GroupBy,
+  myShard: string | null,
+  wings: Wing[] = [],
+  myWing: number | null = null,
+): Group[] {
+  if (by === "wing") return groupByWing(rows, wings, myWing);
   const live = rows.filter(online);
   const offline = rows.filter((m) => !online(m)).sort(byName);
   const out: Group[] = [];

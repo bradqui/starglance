@@ -1,4 +1,4 @@
-"""SQLite storage: members, sign-in, linked PCs, invites, API keys and the event log.
+"""SQLite storage: members, sign-in, linked PCs, invites, wings, API keys and the event log.
 
 Live telemetry is never stored here; it lives in memory (``fleet.py``). Calls are
 synchronous: each is a single indexed statement on a local file, well under a
@@ -30,7 +30,7 @@ MIGRATIONS: list[str] = [
         id              TEXT PRIMARY KEY,
         name            TEXT NOT NULL,
         avatar          TEXT,
-        role            TEXT NOT NULL DEFAULT 'member',  -- member | admin
+        role            TEXT NOT NULL DEFAULT 'member',  -- member | officer | admin
         active          INTEGER NOT NULL DEFAULT 1,      -- 0: suspended (lost the Discord role)
         created_at      INTEGER NOT NULL,
         discord_id      TEXT UNIQUE,
@@ -124,6 +124,31 @@ MIGRATIONS: list[str] = [
     CREATE INDEX reports_member ON reports(member_id, created_at);
     CREATE INDEX reports_created ON reports(created_at);
     """,
+    # 4: wings (spec decision 32): standing squadrons with a lead; a member flies with one
+    """
+    CREATE TABLE wings (
+        id          INTEGER PRIMARY KEY,
+        kind        TEXT NOT NULL DEFAULT 'standing',    -- standing | pickup (op wings later)
+        name        TEXT NOT NULL,
+        tag         TEXT NOT NULL,                       -- 2 to 4 capitals or digits
+        colour      TEXT NOT NULL,                       -- one of WING_COLOURS
+        description TEXT,
+        voice       TEXT,                                -- https link to its voice channel
+        lead_id     TEXT REFERENCES members(id) ON DELETE SET NULL,
+        created_by  TEXT,
+        created_at  INTEGER NOT NULL
+    );
+    CREATE TABLE wing_members (
+        wing_id     INTEGER NOT NULL REFERENCES wings(id) ON DELETE CASCADE,
+        member_id   TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+        state       TEXT NOT NULL DEFAULT 'member',      -- member | asked (asked to join)
+        since       INTEGER NOT NULL,
+        PRIMARY KEY (wing_id, member_id)
+    );
+    CREATE INDEX wing_members_member ON wing_members(member_id);
+    -- Which of their wings a member flies with; NULL: the one they joined first.
+    ALTER TABLE members ADD COLUMN flying_with INTEGER REFERENCES wings(id) ON DELETE SET NULL;
+    """,
 ]
 
 SESSION_DAYS = 30
@@ -132,8 +157,21 @@ PAIR_CODE_TTL_S = 600
 LOGIN_LINK_TTL_S = 120
 # No 0/O, 1/I/L: codes are read off one screen and typed on another.
 CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
-ROLES = ("member", "admin")
+# Permission levels, lowest first (spec decision 32). An org's own ranks come later and each
+# gives one of these; what officers may do is the admin's choice, feature by feature.
+ROLES = ("member", "officer", "admin")
 API_SCOPES = ("read", "invites")
+OFFICER_CAN = {
+    "wings": "Start, change and close standing wings",
+    "wing_members": "Add and remove members of any wing",
+}
+"""What an admin can let officers do (Admin -> Settings); admins can always do all of it."""
+OFFICER_CAN_DEFAULT = ("wings", "wing_members")
+PICKUP_STARTERS = ("admins", "officers", "members")
+"""Who may start a pick-up wing (Admin -> Settings): admins; admins and officers; anyone."""
+WING_KINDS = ("standing", "pickup")
+WING_COLOURS = ("cyan", "blue", "violet", "pink", "orange", "amber", "green")
+"""Wing colours are names; each page theme draws them (--wing-<name>)."""
 
 
 def now_ms() -> int:
@@ -173,10 +211,16 @@ class Member:
     discord_refresh: str | None = None
     discord_expires: int | None = None
     discord_checked: int | None = None
+    flying_with: int | None = None
 
     @property
     def is_admin(self) -> bool:
         return self.role == "admin"
+
+    @property
+    def is_officer(self) -> bool:
+        """An officer or an admin: admins can do everything officers can."""
+        return self.role in ("officer", "admin")
 
     def public(self) -> dict:
         return {"id": self.id, "name": self.name, "avatar": self.avatar}
@@ -787,6 +831,139 @@ class Database:
         return int(row[0]) if row else 0
 
     # -- settings (changed by admins on the page)
+
+    # -- wings
+
+    def wings(self) -> list[dict]:
+        """Every wing with its members and who asked to join (suspended members left out)."""
+        out: dict[int, dict] = {}
+        for row in self.conn.execute("SELECT * FROM wings ORDER BY name COLLATE NOCASE"):
+            out[row["id"]] = {
+                "id": row["id"],
+                "kind": row["kind"],
+                "name": row["name"],
+                "tag": row["tag"],
+                "colour": row["colour"],
+                "description": row["description"],
+                "voice": row["voice"],
+                "lead": row["lead_id"],
+                "created_at": row["created_at"],
+                "members": [],
+                "asked": [],
+            }
+        rows = self.conn.execute(
+            "SELECT w.wing_id, w.member_id, w.state, m.name FROM wing_members w "
+            "JOIN members m ON m.id = w.member_id WHERE m.active = 1 "
+            "ORDER BY w.since, m.name COLLATE NOCASE"
+        )
+        for row in rows:
+            wing = out.get(row["wing_id"])
+            if wing is not None:
+                key = "members" if row["state"] == "member" else "asked"
+                wing[key].append({"id": row["member_id"], "name": row["name"]})
+        return list(out.values())
+
+    def wing(self, wing_id: int) -> dict | None:
+        return next((w for w in self.wings() if w["id"] == wing_id), None)
+
+    def wing_taken(self, name: str, tag: str, but: int | None = None) -> str | None:
+        """'name' or 'tag' if another wing already uses it (names in any case)."""
+        for row in self.conn.execute("SELECT id, name, tag FROM wings"):
+            if row["id"] == but:
+                continue
+            if row["name"].casefold() == name.casefold():
+                return "name"
+            if row["tag"] == tag:
+                return "tag"
+        return None
+
+    def new_wing(self, fields: dict, created_by: str) -> int:
+        cur = self.conn.execute(
+            "INSERT INTO wings (kind, name, tag, colour, description, voice, lead_id, "
+            "created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                fields.get("kind", "standing"),
+                fields["name"],
+                fields["tag"],
+                fields["colour"],
+                fields.get("description"),
+                fields.get("voice"),
+                fields.get("lead"),
+                created_by,
+                now_ms(),
+            ),
+        )
+        wing_id = cur.lastrowid
+        assert wing_id is not None
+        if fields.get("lead"):
+            self.set_wing_member(wing_id, fields["lead"], "member")
+        return wing_id
+
+    def update_wing(self, wing_id: int, fields: dict) -> None:
+        columns = {
+            "name": "name",
+            "tag": "tag",
+            "colour": "colour",
+            "description": "description",
+            "voice": "voice",
+            "lead": "lead_id",
+        }
+        for key, column in columns.items():
+            if key in fields:
+                self.conn.execute(f"UPDATE wings SET {column}=? WHERE id=?", (fields[key], wing_id))
+        if fields.get("lead"):
+            self.set_wing_member(wing_id, fields["lead"], "member")
+
+    def delete_wing(self, wing_id: int) -> bool:
+        return self.conn.execute("DELETE FROM wings WHERE id=?", (wing_id,)).rowcount > 0
+
+    def wing_state(self, wing_id: int, member_id: str) -> str | None:
+        """member | asked | None."""
+        row = self._one(
+            "SELECT state FROM wing_members WHERE wing_id=? AND member_id=?", wing_id, member_id
+        )
+        return row[0] if row else None
+
+    def set_wing_member(self, wing_id: int, member_id: str, state: str) -> None:
+        """Add someone (``member``) or note that they asked to join (``asked``). Asking
+        never demotes someone who's already in."""
+        self.conn.execute(
+            "INSERT INTO wing_members (wing_id, member_id, state, since) VALUES (?, ?, ?, ?) "
+            "ON CONFLICT(wing_id, member_id) DO UPDATE SET state=excluded.state, "
+            "since=excluded.since WHERE wing_members.state <> 'member'",
+            (wing_id, member_id, state, now_ms()),
+        )
+
+    def remove_wing_member(self, wing_id: int, member_id: str) -> bool:
+        gone = self.conn.execute(
+            "DELETE FROM wing_members WHERE wing_id=? AND member_id=?", (wing_id, member_id)
+        ).rowcount
+        if gone:
+            self.conn.execute(
+                "UPDATE wings SET lead_id=NULL WHERE id=? AND lead_id=?", (wing_id, member_id)
+            )
+            self.conn.execute(
+                "UPDATE members SET flying_with=NULL WHERE id=? AND flying_with=?",
+                (member_id, wing_id),
+            )
+        return gone > 0
+
+    def set_flying_with(self, member_id: str, wing_id: int | None) -> None:
+        self.conn.execute("UPDATE members SET flying_with=? WHERE id=?", (wing_id, member_id))
+
+    def flying_wings(self) -> dict[str, int]:
+        """member id -> the wing they fly with: the one they chose, else the first they
+        joined."""
+        out: dict[str, int] = {}
+        rows = self.conn.execute(
+            "SELECT w.member_id, w.wing_id, m.flying_with FROM wing_members w "
+            "JOIN members m ON m.id = w.member_id WHERE w.state='member' ORDER BY w.since"
+        )
+        for row in rows:
+            mid = row["member_id"]
+            if mid not in out or row["flying_with"] == row["wing_id"]:
+                out[mid] = row["wing_id"]
+        return out
 
     def setting(self, key: str) -> str | None:
         row = self._one("SELECT value FROM settings WHERE key=?", key)

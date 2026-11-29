@@ -51,7 +51,7 @@
     <p class="error">{error}</p>
     <p>Ask whoever sent it for a new one.</p>
   {:else if info}
-    <h1>Join {info.org}{info.role === "admin" ? " as admin" : ""}</h1>
+    <h1>Join {info.org}{info.role !== "member" ? ` as ${info.role}` : ""}</h1>
     <p>See who's flying what, where, live, and share your own ship and status with the fleet.</p>
     {#if mode.discord}
       <section>

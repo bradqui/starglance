@@ -227,10 +227,39 @@ export interface Me {
   avatar: string | null;
 }
 
+/** Permission levels on a hub, lowest first (spec decision 32). */
+export type Role = "member" | "officer" | "admin";
+
 export type Presence = "live" | "idle" | "stale" | "offline";
+
+/** Wing colours are names; the page draws them (--wing-<name>, lib/themes.ts). */
+export type WingColour = "cyan" | "blue" | "violet" | "pink" | "orange" | "amber" | "green";
+export const WING_COLOURS: WingColour[] = ["cyan", "blue", "violet", "pink", "orange", "amber", "green"];
+
+/** A wing (spec decision 32). Mirrors hub/starglance_hub/db.py `Database.wings`. */
+export interface Wing {
+  id: number;
+  /** standing: a squadron that stays; pickup: for one night (spec decision 33). */
+  kind: "standing" | "pickup";
+  name: string;
+  /** 2 to 4 capitals or digits. */
+  tag: string;
+  colour: WingColour;
+  description: string | null;
+  /** https link to its voice channel. */
+  voice: string | null;
+  /** Member id. */
+  lead: string | null;
+  created_at: number;
+  members: { id: string; name: string }[];
+  /** Asked to join; the lead or someone who manages wings lets them in. */
+  asked: { id: string; name: string }[];
+}
 
 /** One roster row: what the board shows for a member at a glance. */
 export interface MemberSummary extends Me {
+  /** The wing they fly with (hub 0.11+). */
+  wing?: number | null;
   presence: Presence;
   /** Only when stale or offline. */
   last_seen: number | null;
@@ -298,7 +327,7 @@ export interface FleetEvent {
 }
 
 export interface Account extends Me {
-  role: "member" | "admin";
+  role: Role;
   active: boolean;
   discord: boolean;
   created_at: number;
@@ -323,6 +352,10 @@ export interface HubMode {
   setup: boolean;
   /** Someone else runs this hub for the org (spec decision 28). */
   host?: HubHost | null;
+  /** What officers may do here (Admin → Settings; hub 0.11+). */
+  officer_can?: string[];
+  /** Who may start pick-up wings: admins, officers (and admins) or members (anyone). */
+  pickup_starters?: "admins" | "officers" | "members";
 }
 
 export interface HubHost {

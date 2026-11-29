@@ -4,13 +4,15 @@ Admins manage the fleet from the hub's page: **your name → Admin**.
 
 ## Members
 
-Everyone in the fleet, with their linked PCs and whether they're live. Make someone an admin, **Suspend** them (they can't sign in or send until restored), or **Remove** them, which deletes their PCs and history.
+Everyone in the fleet, with their linked PCs and whether they're live. Give someone a role: **Member**, **Officer** or **Admin**. **Suspend** them (they can't sign in or send until restored), or **Remove** them, which deletes their PCs and history.
+
+Officers help run the fleet without managing it: they never touch members, invites, keys or settings. What they can do is up to you, under **Settings → What officers can do**: start, change and close wings, and add and remove people in any wing. Both are on to begin with.
 
 ![Admin → Members](/shots/app/hub-admin-members.jpg)
 
 ## Invites
 
-Pick how many people can use an invite and how long it lasts, and whether it makes them a member or an admin. **Create** gives you a link to send. Revoke any invite that's still open.
+Pick how many people can use an invite and how long it lasts, and whether it makes them a member, an officer or an admin. **Create** gives you a link to send. Revoke any invite that's still open.
 
 ![Admin → Invites](/shots/app/hub-admin-invites.jpg)
 
@@ -31,13 +33,17 @@ When a member sends a [problem report](/guide/problem-reports) to the fleet's ad
 
 The hub never sends anything to GitHub by itself: an issue is only opened when you do it, from your own browser and GitHub account.
 
+## Wings
+
+Wings are your org's squadrons: **your name → Wings** on the fleet page. Admins, and officers if you let them, start one with a name, a 2 to 4 letter tag, a colour, a line about it, a link to its Discord voice channel, and a lead. The lead runs it from there: changing its details, adding people and letting in those who ask to join. Members can be in several wings and pick which one they fly with. **Pick-up wings** are for one night: anyone can join, and they close when everyone leaves or has been offline 2 hours; you choose who can start them under **Settings**. See [The fleet page](/fleet/fleet-page#wings).
+
 ## Integrations
 
 API keys for a Discord bot, a stream overlay or a script: read the roster and anyone's live state, follow every event as it happens (warnings, kills, contracts, quantum jumps), and hand out invites. Enough to build a `!fleet` command, readiness checks and alerts. The key is shown once; delete it to cut it off. See the [API reference](https://github.com/bradqui/starglance/blob/main/docs/HUB_API.md).
 
 ## Settings
 
-The org's name, Discord options, and the org's data.
+The org's name, what officers can do, who can start pick-up wings (everyone, officers and admins, or admins only), Discord options, and the org's data.
 
 ### Your data
 
