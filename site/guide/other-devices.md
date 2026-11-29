@@ -28,6 +28,18 @@ Starglance can show the cockpit view, and your fleet, to devices on your home ne
 
 The page can go on the tablet's Home Screen too (**Share → Add to Home Screen** on iPad), to open full screen. On Android, **Add to Home screen** in Chrome's menu makes a shortcut that opens in Chrome rather than full screen: Android only installs pages served over https, and this one is plain `http://` on your home network. Your hub's fleet page is https, so it installs as an app on Android too.
 
+::::: details Installing it as an app on Android anyway (Chrome)
+Chrome on Android has a setting that treats one plain `http://` address as if it were secure, which lets it install the page:
+
+1. In Chrome, open `chrome://flags/#unsafely-treat-insecure-origin-as-secure` (**Insecure origins treated as secure**).
+2. Type your PC's address exactly as Starglance shows it, like `http://192.168.1.20:8741`, set the flag to **Enabled**, and tap **Relaunch**.
+3. Open that address, pair if you haven't, then **⋮ → Add to Home screen → Install**.
+
+::: warning
+This weakens a protection Chrome gives you: pages from an address on this list get abilities meant only for secure pages, though their traffic is still unencrypted. **Add only your own PC's address**, nothing else, and remove it if you stop using *Show on other devices*. If your PC's address changes (your router may hand out a new one), update the entry; reserving the address for your PC in your router's settings avoids that.
+:::
+:::::
+
 Windows asks once whether Starglance may use your network: allow it on **private networks**.
 
 - It's off until you switch it on, and only paired devices get in.
