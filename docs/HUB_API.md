@@ -15,7 +15,7 @@ Authorization: Bearer ftk_...
 | Scope | Allows |
 |---|---|
 | `read` | the roster, one member's live state, events (history and live stream) |
-| `invites` | creating member invites (never admin invites) |
+| `invites` | creating member invites (never officer or admin invites) |
 
 Deleting the key on the same page cuts it off immediately.
 
@@ -31,7 +31,7 @@ No key needed. `{"ok": true, "version": "0.1.0"}`.
 
 ### `GET /api/v1/fleet` (read)
 
-Everyone with a linked PC, as the fleet page's roster shows them:
+Everyone with a linked PC, as the fleet page's roster shows them, and the fleet's wings:
 
 ```jsonc
 {
@@ -42,6 +42,7 @@ Everyone with a linked PC, as the fleet page's roster shows them:
       "id": "m_3f2a9c1d4b5e6f70",   // stable member id
       "name": "Ace",
       "avatar": null,               // image URL when they connected Discord
+      "wing": 1,                    // the wing they fly with (an id in "wings"), or null
       "presence": "live",           // live | idle (agent on, not in game) | stale | offline
       "last_seen": null,            // ms; only when stale or offline
       "channel": "LIVE",
@@ -97,6 +98,21 @@ Everyone with a linked PC, as the fleet page's roster shows them:
       "mission": {"title": "Combat Gauntlet - Scenario #1", "objective": "Defeat Hostile Ships"},
       "session": {"kills": 3, "ships_lost": 0, "deaths": 0, "incaps": 0, "contracts": 1,
                   "failed": 0, "earned": 0, "quantum_trips": 2, "system_jumps": 0}
+    }
+  ],
+  "wings": [
+    {
+      "id": 1,
+      "kind": "standing",           // standing (pick-up and op wings may come later)
+      "name": "Blackjack",
+      "tag": "BLK",                 // 2 to 4 capitals or digits
+      "colour": "cyan",             // cyan | blue | violet | pink | orange | amber | green
+      "description": "Light fighters. Escort for cargo nights.",
+      "voice": "https://discord.com/channels/...",   // its voice channel, or null
+      "lead": "m_3f2a9c1d4b5e6f70", // member id, or null
+      "created_at": 1795496765924,
+      "members": [{"id": "m_3f2a9c1d4b5e6f70", "name": "Ace"}],  // everyone in it, PC or not
+      "asked": [{"id": "m_123", "name": "Talon"}]                // asked to join
     }
   ]
 }

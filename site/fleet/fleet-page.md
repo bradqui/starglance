@@ -10,6 +10,7 @@ The fleet page shows everyone in your fleet, live. It's on your hub's address in
 
 On the left, everyone, grouped your way:
 
+- **Wing**: your wing first, then the others, then everyone in no wing. Members who are offline stay under their wing, dimmed, so you can see who's missing. Only when the fleet has wings.
 - **Ship**: crews together under their ship, with everyone's seat. People on foot aboard a ship show with its crew.
 - **Server**: who you can actually meet in game.
 - **Status**: in a ship, on foot, not in game, offline.
@@ -17,15 +18,25 @@ On the left, everyone, grouped your way:
 
 Each row says where someone is ("Pilot · Lorville") and has the things that matter at a glance: on your server, in an armistice zone, a warning, NAV/SCM/QT, fuel and health bars. Click anyone to open their dashboard.
 
+## Wings
+
+A wing is a squadron inside your fleet, with its own tag and colour: **BLK Blackjack**, **MED Medevac**. The fleet page puts your wing first: it leads the roster, its alarms come first in the top bar, and everyone else's tag shows by their name. **Cards** can show just one wing.
+
+**Your name → Wings** lists every wing with its lead, members and voice channel:
+
+- **Ask to join** a wing; its lead lets you in. **Leave** when you're done.
+- In more than one wing? **Fly with this wing** picks the one you show under.
+- A wing's lead changes its details, adds people and lets in those who ask. Admins, and officers if the admins allow it, start and close wings.
+
 ## Overview
 
-Session totals (kills, contracts, quantum trips, aUEC earned, ships lost, downed), the ships out with their crews, and everyone's activity as it happens, with filters.
+Session totals (kills, contracts, quantum trips, aUEC earned, ships lost, downed), the wings with how many of each are online, the ships out with their crews, and everyone's activity as it happens, with filters.
 
 ![Overview](/shots/fleet-overview.jpg)
 
 ## Cards
 
-Everyone's numbers side by side, for flying together: speed on a small arc, altitude, climb rate, heading and G, with fuel and health as rings, and the quantum destination in a ship; health, oxygen, food and water as rings, and injuries, on foot. Drag a card to reorder; **Hide offline** keeps it tidy.
+Everyone's numbers side by side, for flying together: speed on a small arc, altitude, climb rate, heading and G, with fuel and health as rings, and the quantum destination in a ship; health, oxygen, food and water as rings, and injuries, on foot. Drag a card to reorder; **Hide offline** keeps it tidy, and the wing menu shows one wing's cards.
 
 After a quantum jump, a card shows where it ended, dimmed: **Arrived Bounty Beacon · 6m ago**. That's where they arrived, not necessarily where they are now: the game logs arriving, but not leaving. It goes away when they plot a new route, change server or die, or after 20 minutes.
 
@@ -45,7 +56,7 @@ On a big screen (1440p, 4K) the page grows to fill it, everything in proportion,
 
 ## Wingmates
 
-The **Wingmates** panel puts the fleet in your own cockpit view: everyone's ship, mode, speed and altitude next to your own numbers. It's in the Pilot and Combat layouts, or add it in **Settings → Panels**.
+The **Wingmates** panel puts the fleet in your own cockpit view: everyone's ship, mode, speed and altitude next to your own numbers, your wing first. It's in the Pilot and Combat layouts, or add it in **Settings → Panels**.
 
 ## On a phone
 

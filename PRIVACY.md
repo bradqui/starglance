@@ -50,7 +50,7 @@ If you never join a fleet, the agent sends nothing anywhere.
 
 **Whoever runs your org's hub can see everything you share.** That's usually someone in your org; if the sign-in page says **Hosted by**, it's that host, who runs the hub for your org (their privacy and terms page is linked there). The hub keeps:
 
-- your account: display name; your Discord ID and avatar if you connect Discord, and the tokens Discord gives the hub to re-check your server role;
+- your account: display name, role (member, officer or admin), the wings you're in or asked to join and which one you fly with; your Discord ID and avatar if you connect Discord, and the tokens Discord gives the hub to re-check your server role;
 - your linked PCs: name, when last seen, and a hash of each PC's key;
 - the browsers signed in as you: a rough device name ("Safari on iPhone"), how and when they signed in, and when they were last active;
 - fleet events (seat changes, quantum jumps, contracts, kills…) for 30 days, by default;
