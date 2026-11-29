@@ -1472,7 +1472,7 @@ class Hub:
                 "mode": "fleet",
                 "hub_version": __version__,
                 "org": self.auth.org_name(),
-                "me": member.public(),
+                "me": {**member.public(), "role": member.role},
             }
         )
         # What this page has is the roster sent now: noted before the sends, since the

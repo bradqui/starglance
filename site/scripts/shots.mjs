@@ -11,7 +11,7 @@
 //   demo   the cockpit and fleet demos (recorded data, no servers)
 //   clips  short looping videos (.webm) from the demos, with a poster (.jpg)
 //   app    the real agent and hub on this PC, for what the demos can't show (Agent
-//          settings, problem reports, the hub's admin): a test hub with test sign-in, a
+//          settings, problem reports, the hub's admin, wings, Fleet settings): a test hub with test sign-in, a
 //          fake game playing the bundled recordings, and an agent linked to it, all in a
 //          temporary folder. The agent gets a fake StarCitizen folder and a made-up handle,
 //          and its settings are shown with a generic install path, so nothing from this
@@ -316,6 +316,31 @@ async function appShots(browser) {
     );
     await until(`${agentUrl}/api/agent/settings`);
 
+    // Wings: two standing wings (Ace leads Blackjack), a pick-up wing for tonight, an officer,
+    // and someone asking to join.
+    const call = async (who, method, p, data) => {
+      const r = await who.request.fetch(`${hubUrl}${p}`, { method, data, headers: { Origin: hubUrl } });
+      if (!r.ok()) throw new Error(`${method} ${p}: ${r.status()} ${await r.text()}`);
+      return r.json();
+    };
+    const as = async (name) => {
+      const c = await browser.newContext();
+      await (await c.newPage()).goto(`${hubUrl}/auth/dev?name=${name}`);
+      return c;
+    };
+    const talon = await as("Talon");
+    const ids = Object.fromEntries((await call(ap, "GET", "/api/admin/members")).map((m) => [m.name, m.id]));
+    await call(ap, "PATCH", `/api/admin/members/${ids.Kestrel}`, { role: "officer" });
+    const blk = await call(ap, "POST", "/api/wings", {
+      name: "Blackjack", tag: "BLK", colour: "cyan", lead: ids.Ace,
+      description: "Light fighters. Escort for cargo nights.", voice: "https://discord.com/channels/1/2",
+    });
+    for (const n of ["Vale", "Kestrel"]) await call(ap, "PUT", `/api/wings/${blk.id}/members/${ids[n]}`);
+    await call(ap, "POST", "/api/wings", { name: "Medevac", tag: "MED", colour: "pink", lead: ids.Wren, description: "Medical runs and rescues." });
+    await call(talon, "PUT", `/api/wings/${blk.id}/members/${ids.Talon}`);
+    await call(talon, "POST", "/api/wings", { kind: "pickup", name: "Salvage crew", tag: "SLV", colour: "orange" });
+    await talon.close();
+
     const agent = await browser.newContext({ viewport: { width: 1400, height: 900 } });
     // Show a generic install, whatever the agent found.
     await agent.route("**/api/agent/settings", async (route) => {
@@ -353,6 +378,23 @@ async function appShots(browser) {
     await sleep(3500);
     await shot(page, "app/cockpit-fleet-view");
 
+    // Your own wings, from the app: the Wings dialog (join, leave, fly with).
+    await page.locator("header .me .toggle").click();
+    await page.getByRole("menuitem", { name: "Wings" }).click();
+    await sleep(1200);
+    await shot(page, "app/cockpit-wings");
+    await page.keyboard.press("Escape");
+
+    // Fleet settings: what the app opens in its own window (the hub's /manage, signed in
+    // with a one-time link), sized like that window.
+    const opened = await (await page.request.post(`${agentUrl}/api/fleet/open`, { headers: { Origin: agentUrl } })).json();
+    const settings = await browser.newContext({ viewport: { width: 1000, height: 740 } });
+    const sp = await settings.newPage();
+    await sp.goto(`${opened.url}?next=${encodeURIComponent("/manage#wings")}`);
+    await sleep(2500);
+    await shot(sp, "app/fleet-settings");
+    await settings.close();
+
     // The hub, as the admin.
     await ap.goto(`${hubUrl}/?admin`);
     await sleep(2000);
@@ -369,6 +411,17 @@ async function appShots(browser) {
     await ap.goto(`${hubUrl}/?account`);
     await sleep(2000);
     await shot(ap, "app/hub-account");
+
+    // Officers and pick-up wings, under Admin -> Settings (on the Fleet settings page).
+    await ap.goto(`${hubUrl}/manage#admin/settings`);
+    await sleep(2000);
+    await shot(ap, "app/hub-admin-settings");
+    // Wings on the hub's page, as the admin (the request to join is waiting).
+    await ap.goto(`${hubUrl}/?wings`);
+    await sleep(2500);
+    await ap.locator(".pick", { hasText: "Blackjack" }).click();
+    await sleep(800);
+    await shot(ap, "app/hub-wings");
 
     // The invite page, as a new member sees it.
     const guest = await browser.newContext({ viewport: { width: 1280, height: 800 } });

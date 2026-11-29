@@ -30,6 +30,7 @@
     fleetHub = null,
     onPickFleet,
     wingAction,
+    onSettings,
   }: {
     mode: HubMode;
     me: Account;
@@ -50,6 +51,8 @@
     onPickFleet?: (hub: string) => void;
     /** The cockpit page: join, leave or fly with a wing through this PC (decision 34). */
     wingAction?: (action: "join" | "leave" | "fly", wing: number) => Promise<unknown>;
+    /** The cockpit page: open Fleet settings (the hub's /manage) on a section (decision 35). */
+    onSettings?: (section: string) => void;
   } = $props();
 
   // Overview (totals, ships, activity) or Cards (everyone's numbers), remembered per browser.
@@ -208,6 +211,7 @@
       onWings={wingsDialog ? () => openWings() : undefined}
       wings={fleet.wings}
       {myWing}
+      {onSettings}
       onCustomize={() => (customizing = true)}
       onSignOut={signOut}
       {onBack}
@@ -290,7 +294,7 @@
       {myWing}
       open={wingOpen}
       act={manageWings ? undefined : wingAction}
-      {onHub}
+      onHub={onSettings ? () => onSettings(wingOpen != null ? `wings/${wingOpen}` : "wings") : onHub}
       onClose={() => (dialog = null)}
     />
   {/if}

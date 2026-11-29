@@ -88,6 +88,55 @@ def test_the_page_may_only_open_web_links(monkeypatch):
     assert opened == ["https://fleet.example.org/auth/token/x"]
 
 
+def test_fleet_settings_open_only_web_pages(monkeypatch):
+    opened = []
+    monkeypatch.setattr(app.webbrowser, "open", opened.append)
+    api = app.Api()  # no window (a plain run): the browser
+    assert api.open_settings("https://fleet.example.org/auth/token/x?next=/manage") is True
+    assert api.open_settings("file:///C:/x.html") is False
+    assert api.open_settings(None) is False
+    assert opened == ["https://fleet.example.org/auth/token/x?next=/manage"]
+
+    class Window:
+        def __init__(self, url):
+            self.url, self.shown = url, 0
+            self.events = type("E", (), {"closed": Hooks()})()
+
+        def load_url(self, url):
+            self.url = url
+
+        def show(self):
+            self.shown += 1
+
+        def restore(self):
+            pass
+
+    class Hooks(list):
+        def __iadd__(self, fn):
+            self.append(fn)
+            return self
+
+    made = []
+
+    class Webview:
+        def create_window(self, title, url, **kw):
+            assert "js_api" not in kw, "the hub's page must not reach the app"
+            made.append(Window(url))
+            return made[-1]
+
+    a = app.App.__new__(app.App)
+    a.webview, a.settings = Webview(), None
+    api = app.Api(a)
+    api.open_settings("https://h/one", "Demo Fleet settings")
+    api.open_settings("https://h/two", "Demo Fleet settings")
+    assert len(made) == 1 and made[0].url == "https://h/two" and made[0].shown == 1
+    for fn in made[0].events.closed:
+        fn()
+    assert a.settings is None
+    api.open_settings("https://h/three")
+    assert len(made) == 2
+
+
 def test_icon_draws():
     pytest.importorskip("PIL")
     img = app.draw_icon(32)

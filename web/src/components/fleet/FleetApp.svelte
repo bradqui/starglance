@@ -6,11 +6,12 @@
   import Board from "./Board.svelte";
   import JoinPage from "./JoinPage.svelte";
   import LinkPage from "./LinkPage.svelte";
+  import ManagePage from "./ManagePage.svelte";
   import SignIn from "./SignIn.svelte";
   import Welcome from "./Welcome.svelte";
 
   // The hub's page: join with an invite, sign in, set up a PC (new members land there, and
-  // /setup), confirm a PC link, or watch the fleet.
+  // /setup), confirm a PC link, Fleet settings (/manage: what the app opens), or watch the fleet.
   let { mode }: { mode: HubMode } = $props();
   const path = location.pathname.replace(/\/+$/, "");
   const join = /^\/join\/([A-Za-z0-9_-]+)$/.exec(path);
@@ -52,6 +53,8 @@
   <SignIn {mode} />
 {:else if path === "/link"}
   <LinkPage {mode} me={mode.me} />
+{:else if path === "/manage"}
+  <ManagePage {mode} me={mode.me} />
 {:else if setup}
   <Welcome {mode} me={mode.me} onDone={setupDone} />
 {:else}

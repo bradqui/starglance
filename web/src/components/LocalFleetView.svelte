@@ -5,7 +5,7 @@
   import { api } from "../lib/api";
   import { FleetConnection } from "../lib/fleet.svelte";
   import { fleetPick } from "../lib/fleetpick.svelte";
-  import { openOnHub } from "../lib/hub";
+  import { openOnHub, openSettings } from "../lib/hub";
   import { view } from "../lib/remote.svelte";
   import type { PrefsStore } from "../lib/prefs.svelte";
   import type { Account, HubMode } from "../lib/types";
@@ -27,7 +27,7 @@
   onMount(() => fleet.start());
 
   const me = $derived<Account | null>(
-    fleet.me ? { ...fleet.me, role: "member", active: true, discord: false, created_at: 0 } : null,
+    fleet.me ? { ...fleet.me, role: fleet.me.role ?? "member", active: true, discord: false, created_at: 0 } : null,
   );
   // Your own wings, through this PC's key (spec decision 34): join, leave, fly with. Not on
   // other devices: Show on other devices is view only.
@@ -58,6 +58,7 @@
       {onBack}
       onHub={view.remote ? undefined : () => openOnHub(hub)}
       wingAction={view.remote ? undefined : wingAction}
+      onSettings={view.remote ? undefined : (section) => openSettings(hub, section, `${fleet.org ?? "Fleet"} settings`)}
       fleets={fleetPick.choices}
       fleetHub={hub}
       onPickFleet={(h) => fleetPick.pick(h)}

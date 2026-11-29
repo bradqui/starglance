@@ -4,6 +4,21 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
+## 0.11.1 (2026-11-29)
+
+Wings and fleet settings from inside Starglance.
+
+### App
+
+- **Join, leave and fly with wings without leaving the app.** In the fleet view, **your name → Wings**. Asking to join a standing wing still waits for its lead; a pick-up wing lets you straight in.
+- **Fleet settings** in the fleet view's menu opens your fleet's settings in a window of their own, already signed in: your account and the wings, and for admins, everything under **Admin** (members, invites, reports, integrations, settings). Admins get an **Admin** entry in the menu too.
+- A wing's **Voice channel** button opens in your browser, where Discord is.
+
+### Hub
+
+- A plain **Fleet settings** page, the one Starglance opens: your account, the wings and the admin screens, without the fleet board.
+- Update the hub along with the app: wings from the app and Fleet settings need the hub on 0.11.1.
+
 ## 0.11.0 (2026-11-29)
 
 Wings: your org's squadrons on the fleet page, and officers to help run them.

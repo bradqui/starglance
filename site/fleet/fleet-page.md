@@ -30,6 +30,10 @@ A wing is a squadron inside your fleet, with its own tag and colour: **BLK Black
 
 **Pick-up wings** are for one night: a few people who decide to fly together. **Start a pick-up wing** under **Pick-up · tonight**, give it a name, a tag and a colour, and you lead it; anyone in the fleet can **Join** without asking, and while you're in one you fly with it. It closes when everyone leaves, or after 2 hours with everyone offline. Your admins choose who can start them (everyone, unless they've changed it).
 
+![Wings: a standing wing with someone asking to join, and a pick-up wing for tonight](/shots/app/hub-wings.jpg)
+
+In Starglance itself, the fleet view's **Wings** does the everyday part: join, leave, and fly with ([Inside Starglance](#inside-starglance)).
+
 ## Overview
 
 Session totals (kills, contracts, quantum trips, aUEC earned, ships lost, downed), the wings with how many of each are online, the ships out with their crews, and everyone's activity as it happens, with filters.
@@ -70,6 +74,16 @@ The roster is the page; tap someone to open them full screen. Sign your phone in
 
 ## Inside Starglance
 
-**Fleet** in the cockpit view's top bar shows the fleet in the same window, through your PC's link: no separate sign-in. Its **Wings** menu lets you join, leave and pick which wing you fly with, right there; starting and managing wings is on the hub's page. **Open on the hub** there, or `starglance open`, opens the hub's page in your browser, signed in.
+**Fleet** in the cockpit view's top bar shows the fleet in the same window, through your PC's link: no separate sign-in.
+
+**Your name → Wings** there joins and leaves wings and picks which one you fly with, without leaving the app. (Asking to join a standing wing still waits for its lead.)
+
+![Wings in Starglance's fleet view](/shots/app/cockpit-wings.jpg)
+
+**Your name → Fleet settings** opens your fleet's settings in a window of their own: your account, the wings (starting, changing and managing them) and, for admins, **Admin**, which also has its own entry in the menu. It's your hub's settings page, signed in for you: nothing to type. Close it when you're done; opening it again brings the same window back.
+
+![Fleet settings, opened from Starglance](/shots/app/fleet-settings.jpg)
+
+**Open on the hub**, or `starglance open`, opens the hub's whole fleet page in your browser, signed in: handy for a phone or another screen.
 
 ![The fleet view inside Starglance](/shots/app/cockpit-fleet-view.jpg)

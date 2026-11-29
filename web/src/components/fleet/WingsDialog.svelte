@@ -20,6 +20,7 @@
     open = null,
     act,
     onHub,
+    inline = false,
     onClose,
   }: {
     me: Account;
@@ -38,6 +39,8 @@
     act?: (action: "join" | "leave" | "fly", wing: number) => Promise<unknown>;
     /** Open the hub's page (to manage wings). */
     onHub?: () => void;
+    /** On the Fleet settings page: a section, not a pop-up. */
+    inline?: boolean;
     onClose: () => void;
   } = $props();
 
@@ -191,7 +194,7 @@
   }
 </script>
 
-<Dialog title="Wings" wide {onClose}>
+<Dialog title="Wings" wide {inline} {onClose}>
   <div class="wings">
     <nav aria-label="Wings">
       <h3>Standing</h3>
@@ -218,8 +221,8 @@
       {/if}
       {#if selfOnly && onHub}
         <p class="hubnote">
-          Starting, changing and managing wings is on your fleet's page.
-          <button class="link" onclick={onHub}>Open it</button>
+          Starting, changing and managing wings is in your fleet's settings.
+          <button class="link" onclick={onHub}>Open them</button>
         </p>
       {/if}
     </nav>

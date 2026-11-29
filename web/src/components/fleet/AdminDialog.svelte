@@ -1,15 +1,20 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { api, copy } from "../../lib/api";
   import { ago } from "../../lib/format";
   import { issueUrl, type IssueFields } from "../../lib/issue";
   import type { Account, HubHost } from "../../lib/types";
   import Dialog from "./Dialog.svelte";
 
-  let { me, onClose }: { me: Account; onClose: () => void } = $props();
-
   type Tab = "members" | "invites" | "reports" | "integrations" | "settings";
-  let tab = $state<Tab>("members");
+  let {
+    me,
+    inline = false,
+    initialTab = "members",
+    onClose,
+  }: { me: Account; inline?: boolean; initialTab?: Tab; onClose: () => void } = $props();
+
+  let tab = $state<Tab>(untrack(() => initialTab));
   let error = $state("");
   const now = Date.now();
 
@@ -326,7 +331,7 @@
   }
 </script>
 
-<Dialog title="Admin" wide {onClose}>
+<Dialog title="Admin" wide {inline} {onClose}>
   <nav class="tabs">
     {#each [["members", "Members"], ["invites", "Invites"], ["reports", "Reports"], ["integrations", "Integrations"], ["settings", "Settings"]] as [id, label] (id)}
       <button class="tap" style:--tap="7px" class:on={tab === id} onclick={() => (tab = id as Tab)}
