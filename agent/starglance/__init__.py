@@ -1,3 +1,3 @@
 """Starglance Windows agent."""
 
-__version__ = "0.10.9"
+__version__ = "0.11.0"
