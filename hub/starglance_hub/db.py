@@ -128,7 +128,7 @@ MIGRATIONS: list[str] = [
     """
     CREATE TABLE wings (
         id          INTEGER PRIMARY KEY,
-        kind        TEXT NOT NULL DEFAULT 'standing',    -- standing (pick-up and op wings later)
+        kind        TEXT NOT NULL DEFAULT 'standing',    -- standing | pickup (op wings later)
         name        TEXT NOT NULL,
         tag         TEXT NOT NULL,                       -- 2 to 4 capitals or digits
         colour      TEXT NOT NULL,                       -- one of WING_COLOURS
@@ -167,6 +167,9 @@ OFFICER_CAN = {
 }
 """What an admin can let officers do (Admin -> Settings); admins can always do all of it."""
 OFFICER_CAN_DEFAULT = ("wings", "wing_members")
+PICKUP_STARTERS = ("admins", "officers", "members")
+"""Who may start a pick-up wing (Admin -> Settings): admins; admins and officers; anyone."""
+WING_KINDS = ("standing", "pickup")
 WING_COLOURS = ("cyan", "blue", "violet", "pink", "orange", "amber", "green")
 """Wing colours are names; each page theme draws them (--wing-<name>)."""
 
@@ -876,9 +879,10 @@ class Database:
 
     def new_wing(self, fields: dict, created_by: str) -> int:
         cur = self.conn.execute(
-            "INSERT INTO wings (name, tag, colour, description, voice, lead_id, created_by, "
-            "created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO wings (kind, name, tag, colour, description, voice, lead_id, "
+            "created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
+                fields.get("kind", "standing"),
                 fields["name"],
                 fields["tag"],
                 fields["colour"],

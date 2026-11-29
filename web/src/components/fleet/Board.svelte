@@ -279,6 +279,7 @@
     <WingsDialog
       {me}
       officerCan={mode.officer_can ?? []}
+      pickupStarters={mode.pickup_starters ?? "members"}
       wings={fleet.wings}
       {rows}
       {myWing}

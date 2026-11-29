@@ -49,6 +49,8 @@
     /** What officers may do (spec decision 32), and every choice with its label. */
     officer_can: string[];
     officer_options: Record<string, string>;
+    /** Who may start pick-up wings (spec decision 33). */
+    pickup_starters: "admins" | "officers" | "members";
   }
 
   let members = $state<MemberRow[]>([]);
@@ -244,6 +246,7 @@
         discord_autojoin: settings!.discord_autojoin,
         discord_member_role_id: settings!.discord_member_role_id,
         officer_can: settings!.officer_can,
+        pickup_starters: settings!.pickup_starters,
       });
       discordSecret = "";
       saved = true;
@@ -526,6 +529,18 @@
             {text}</label
           >
         {/each}
+      </div>
+    </section>
+    <section>
+      <h3>Pick-up wings</h3>
+      <p>Wings for one night: anyone can join, and they close when everyone leaves or has been offline 2 hours.</p>
+      <div class="row">
+        <label for="pickup-starters">Who can start one</label>
+        <select id="pickup-starters" bind:value={settings.pickup_starters}>
+          <option value="members">Everyone</option>
+          <option value="officers">Officers and admins</option>
+          <option value="admins">Admins only</option>
+        </select>
       </div>
     </section>
     <section>

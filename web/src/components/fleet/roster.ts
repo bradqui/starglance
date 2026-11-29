@@ -99,7 +99,7 @@ function groupByWing(rows: MemberSummary[], wings: Wing[], myWing: number | null
     out.push({
       key: `wing:${w.id}`,
       title: w.name,
-      sub: w.id === myWing ? "your wing" : undefined,
+      sub: [w.id === myWing ? "your wing" : "", w.kind === "pickup" ? "pick-up" : ""].filter(Boolean).join(" · ") || undefined,
       mine: w.id === myWing,
       wing: w,
       // online of everyone in it, linked PC or not (as the Overview's Wings box says)

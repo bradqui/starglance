@@ -45,6 +45,7 @@ from .db import (
     OFFICER_CAN,
     OFFICER_CAN_DEFAULT,
     PAIR_CODE_TTL_S,
+    PICKUP_STARTERS,
     ROLES,
     WING_COLOURS,
     Database,
@@ -85,6 +86,8 @@ AGENT_MAX_MESSAGE = 64 * 1024
 AGENT_RATE = 40.0
 """Messages per second an agent may send (10 Hz deltas plus bursts of events)."""
 MEMBERSHIP_CHECK_S = 900
+PICKUP_IDLE_MS = 2 * 3600 * 1000
+"""A pick-up wing closes after everyone in it has been offline this long (decision 33)."""
 INVITE_DAYS = {1, 7, 30}
 INVITE_USES = {1, 5, 25}
 
@@ -218,6 +221,7 @@ class Hub:
         while True:
             await asyncio.sleep(MEMBERSHIP_CHECK_S)
             rounds += 1
+            self.close_idle_pickups()
             for mid, live in list(self.fleet.members.items()):
                 member = self.db.member(mid)
                 if member is None or not live.connected:
@@ -377,6 +381,36 @@ class Hub:
             chosen = list(OFFICER_CAN_DEFAULT)
         return [k for k in OFFICER_CAN if k in chosen]
 
+    def pickup_starters(self) -> str:
+        """Who may start a pick-up wing: admins, officers (and admins) or members (anyone)."""
+        value = self.db.setting("pickup_starters")
+        return value if value in PICKUP_STARTERS else "members"
+
+    def can_start_pickup(self, member: Member) -> bool:
+        who = self.pickup_starters()
+        return who == "members" or member.is_admin or (who == "officers" and member.is_officer)
+
+    def close_idle_pickups(self, now: int | None = None) -> list[str]:
+        """Close the pick-up wings whose members have all been offline 2 hours (counted from
+        the wing's start at the earliest). Runs with the hub's housekeeping."""
+        now = now if now is not None else now_ms()
+        seen = self.db.member_last_seen()
+        closed = []
+        for wing in self.db.wings():
+            if wing["kind"] != "pickup":
+                continue
+            ids = [m["id"] for m in wing["members"]]
+            if any(i in self.fleet.members and self.fleet.members[i].connected for i in ids):
+                continue
+            last = max([wing["created_at"], *(seen.get(i) or 0 for i in ids)])
+            if now - last >= PICKUP_IDLE_MS:
+                self.db.delete_wing(wing["id"])
+                closed.append(wing["name"])
+        if closed:
+            log.info("Closed pick-up wings with everyone offline: %s", ", ".join(closed))
+            self.fleet.refresh_wings()
+        return closed
+
     def can(self, member: Member, what: str) -> bool:
         """Admins can do everything; officers what the admin allows (``OFFICER_CAN``)."""
         return member.is_admin or (member.is_officer and what in self.officer_can())
@@ -414,8 +448,10 @@ class Hub:
                 if member
                 else None,
                 "discord": self.auth.discord is not None,
-                # What officers may do here, so the page offers what will work.
+                # What officers may do here, and who starts pick-up wings, so the page
+                # offers what will work.
                 "officer_can": self.officer_can(),
+                "pickup_starters": self.pickup_starters(),
                 # Holders of the Discord member role join by signing in: no invite needed.
                 "discord_join": self.auth.discord is not None and self.auth.discord_autojoin(),
                 "download_url": AGENT_DOWNLOAD_URL,
@@ -917,24 +953,68 @@ class Hub:
 
     async def wing_new(self, request: web.Request) -> web.Response:
         member = await self._member(request)
-        if not self.can(member, "wings"):
-            raise _json_error(403, "Only admins, and officers if the admins allow it, start wings.")
-        fields = self._wing_fields(await _body(request))
-        fields.setdefault("lead", member.id)
-        wing_id = self.db.new_wing(fields, member.id)
-        log.info("%s started the wing %s", member.name, fields["name"])
+        body = await _body(request)
+        kind = body.get("kind", "standing")
+        if kind == "pickup":
+            # For tonight (decision 33): whoever starts it leads it and flies with it.
+            if not self.can_start_pickup(member):
+                raise _json_error(403, "This fleet's admins haven't let you start pick-up wings.")
+            if any(w["kind"] == "pickup" and w["lead"] == member.id for w in self.db.wings()):
+                raise _json_error(409, "You already lead a pick-up wing: close it first.")
+            fields = {**self._wing_fields({**body, "lead": None}), "kind": "pickup"}
+            fields["lead"] = member.id
+            wing_id = self.db.new_wing(fields, member.id)
+            self._fly_pickup(member.id, wing_id)
+        elif kind == "standing":
+            if not self.can(member, "wings"):
+                raise _json_error(
+                    403, "Only admins, and officers if the admins allow it, start standing wings."
+                )
+            fields = self._wing_fields(body)
+            fields.setdefault("lead", member.id)
+            wing_id = self.db.new_wing(fields, member.id)
+        else:
+            raise _json_error(400, "kind is standing or pickup")
+        log.info("%s started the %s wing %s", member.name, kind, fields["name"])
         self.fleet.refresh_wings()
         return web.json_response(self.db.wing(wing_id), status=201)
+
+    def _fly_pickup(self, member_id: str, wing_id: int) -> None:
+        """Joining a pick-up wing means flying with it tonight: out of any other pick-up wing."""
+        for other in self.db.wings():
+            mine = any(m["id"] == member_id for m in other["members"])
+            if other["kind"] == "pickup" and other["id"] != wing_id and mine:
+                self._leave(other, member_id)
+        self.db.set_flying_with(member_id, wing_id)
+
+    def _leave(self, wing: dict, member_id: str) -> bool:
+        """Out of a wing. A pick-up wing hands its lead to whoever joined next, and closes
+        when the last one leaves."""
+        if not self.db.remove_wing_member(wing["id"], member_id):
+            return False
+        if wing["kind"] == "pickup":
+            rest = [m["id"] for m in wing["members"] if m["id"] != member_id]
+            if not rest:
+                self.db.delete_wing(wing["id"])
+                log.info("The pick-up wing %s closed: everyone left", wing["name"])
+            elif wing["lead"] == member_id:
+                self.db.update_wing(wing["id"], {"lead": rest[0]})
+        return True
 
     async def wing_update(self, request: web.Request) -> web.Response:
         member = await self._member(request)
         wing = self._wing(request)
         body = await _body(request)
         manager = self.can(member, "wings")
-        if not manager and wing["lead"] != member.id:
+        lead = wing["lead"] == member.id
+        if not manager and not lead:
             raise _json_error(403, "Only the wing's lead and those who manage wings change it.")
-        if "lead" in body and not manager:
-            raise _json_error(403, "Only those who manage wings change the lead.")
+        if "lead" in body:
+            # A pick-up wing's lead can hand it over, to someone in it.
+            if not manager and wing["kind"] != "pickup":
+                raise _json_error(403, "Only those who manage wings change the lead.")
+            if wing["kind"] == "pickup" and body["lead"] not in {m["id"] for m in wing["members"]}:
+                raise _json_error(400, "A pick-up wing's lead is someone in it.")
         self.db.update_wing(wing["id"], self._wing_fields(body, wing_id=wing["id"]))
         self.fleet.refresh_wings()
         return web.json_response(self.db.wing(wing["id"]))
@@ -942,7 +1022,8 @@ class Hub:
     async def wing_close(self, request: web.Request) -> web.Response:
         member = await self._member(request)
         wing = self._wing(request)
-        if not self.can(member, "wings"):
+        own_pickup = wing["kind"] == "pickup" and wing["lead"] == member.id
+        if not own_pickup and not self.can(member, "wings"):
             raise _json_error(403, "Only admins, and officers if the admins allow it, close wings.")
         self.db.delete_wing(wing["id"])
         log.info("%s closed the wing %s", member.name, wing["name"])
@@ -963,10 +1044,13 @@ class Hub:
         if self._manages_members(member, wing):
             state = "member"
         elif target.id == member.id:
-            state = "asked"
+            # Anyone joins a pick-up wing; a standing wing's lead lets people in.
+            state = "member" if wing["kind"] == "pickup" else "asked"
         else:
             raise _json_error(403, "Only the wing's lead and those who manage wings add people.")
         self.db.set_wing_member(wing["id"], target.id, state)
+        if wing["kind"] == "pickup":
+            self._fly_pickup(target.id, wing["id"])
         self.fleet.refresh_wings()
         return web.json_response({"state": self.db.wing_state(wing["id"], target.id)})
 
@@ -977,7 +1061,7 @@ class Hub:
         target_id = request.match_info["member"]
         if target_id != member.id and not self._manages_members(member, wing):
             raise _json_error(403, "Only the wing's lead and those who manage wings remove people.")
-        if not self.db.remove_wing_member(wing["id"], target_id):
+        if not self._leave(wing, target_id):
             raise _json_error(404, "not in that wing")
         self.fleet.refresh_wings()
         return web.json_response({"ok": True})
@@ -1050,6 +1134,7 @@ class Hub:
                 "event_retention_days": self.cfg.event_retention_days,
                 "officer_can": self.officer_can(),
                 "officer_options": OFFICER_CAN,
+                "pickup_starters": self.pickup_starters(),
                 "host": self.cfg.host,
                 "close_request": self._close_request(),
             }
@@ -1068,6 +1153,10 @@ class Hub:
             if not isinstance(chosen, list) or not set(chosen) <= OFFICER_CAN.keys():
                 raise _json_error(400, f"officer_can is a list of {', '.join(OFFICER_CAN)}")
             self.db.set_setting("officer_can", json.dumps([k for k in OFFICER_CAN if k in chosen]))
+        if "pickup_starters" in body:
+            if body["pickup_starters"] not in PICKUP_STARTERS:
+                raise _json_error(400, f"pickup_starters is one of {', '.join(PICKUP_STARTERS)}")
+            self.db.set_setting("pickup_starters", body["pickup_starters"])
         for key, value in discord.items():
             self.db.set_setting(key, value)
         if discord.keys() - {"discord_member_role_id"}:

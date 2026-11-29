@@ -103,7 +103,7 @@ Everyone with a linked PC, as the fleet page's roster shows them, and the fleet'
   "wings": [
     {
       "id": 1,
-      "kind": "standing",           // standing (pick-up and op wings may come later)
+      "kind": "standing",           // standing | pickup (for one night); op wings may come later
       "name": "Blackjack",
       "tag": "BLK",                 // 2 to 4 capitals or digits
       "colour": "cyan",             // cyan | blue | violet | pink | orange | amber | green

@@ -275,3 +275,104 @@ def test_viewers_see_wings_and_who_flies_with_which(tmp_path):
             assert all(rid not in {m["id"] for m in w["members"]} for w in hub.db.wings())
 
     asyncio.run(main())
+
+
+def test_pickup_wings(tmp_path):
+    async def main():
+        async with (
+            running_hub(tmp_path) as (hub, _srv),
+            browser() as admin,
+            browser() as mara,
+            browser() as kestrel,
+            browser() as pike,
+        ):
+            await sign_in(admin, hub, "Ace")
+            for h, name in ((mara, "Mara"), (kestrel, "Kestrel"), (pike, "Pike")):
+                await sign_in(h, hub, name)
+            mid, kid, pid = [await member_id(h, hub) for h in (mara, kestrel, pike)]
+            salvage = {"kind": "pickup", "name": "Salvage crew", "tag": "slv", "colour": "orange"}
+
+            # Anyone starts one by default; one at a time; they lead it and fly with it.
+            assert (await mode(mara, hub))["pickup_starters"] == "members"
+            async with send(mara, hub, "POST", "/api/wings", {**salvage, "lead": kid}) as r:
+                assert r.status == 201
+                wing = await r.json()
+            assert wing["kind"] == "pickup" and wing["lead"] == mid
+            assert hub.fleet.wing_of[mid] == wing["id"]
+            async with send(
+                mara, hub, "POST", "/api/wings", {**salvage, "name": "X", "tag": "XX"}
+            ) as r:
+                assert r.status == 409
+            async with send(mara, hub, "POST", "/api/wings", {**salvage, "kind": "op"}) as r:
+                assert r.status == 400
+            base = f"/api/wings/{wing['id']}"
+
+            # Anyone joins without asking, and flies with it; a second pick-up wing takes
+            # them out of the first.
+            async with send(kestrel, hub, "PUT", f"{base}/members/{kid}") as r:
+                assert (await r.json())["state"] == "member"
+            assert hub.fleet.wing_of[kid] == wing["id"]
+            async with send(
+                pike, hub, "POST", "/api/wings", {**salvage, "name": "Bounty pair", "tag": "BTY"}
+            ) as r:
+                other = await r.json()
+            async with send(kestrel, hub, "PUT", f"/api/wings/{other['id']}/members/{kid}") as r:
+                assert r.status == 200
+            assert kid not in {m["id"] for m in hub.db.wing(wing["id"])["members"]}
+            async with send(kestrel, hub, "PUT", f"{base}/members/{kid}") as r:
+                assert r.status == 200
+
+            # Members don't close it or take people out; the lead hands over to someone in it.
+            async with send(kestrel, hub, "DELETE", base) as r:
+                assert r.status == 403
+            async with send(kestrel, hub, "DELETE", f"{base}/members/{mid}") as r:
+                assert r.status == 403
+            async with send(mara, hub, "PATCH", base, {"lead": pid}) as r:
+                assert r.status == 400
+            async with send(mara, hub, "PATCH", base, {"lead": kid}) as r:
+                assert (await r.json())["lead"] == kid
+            async with send(mara, hub, "PATCH", base, {"lead": mid}) as r:
+                assert r.status == 403, "not the lead any more"
+
+            # The lead leaving hands it on; the last one leaving closes it.
+            async with send(kestrel, hub, "DELETE", f"{base}/members/{kid}") as r:
+                assert r.status == 200
+            assert hub.db.wing(wing["id"])["lead"] == mid
+            async with send(mara, hub, "DELETE", f"{base}/members/{mid}") as r:
+                assert r.status == 200
+            assert hub.db.wing(wing["id"]) is None
+
+            # The lead closes their own; admins can limit who starts them.
+            async with send(pike, hub, "DELETE", f"/api/wings/{other['id']}") as r:
+                assert r.status == 200
+            for bad in ("everyone", None):
+                async with send(
+                    admin, hub, "PUT", "/api/admin/settings", {"pickup_starters": bad}
+                ) as r:
+                    assert r.status == 400
+            async with send(
+                admin, hub, "PUT", "/api/admin/settings", {"pickup_starters": "officers"}
+            ) as r:
+                assert (await r.json())["pickup_starters"] == "officers"
+            async with send(pike, hub, "POST", "/api/wings", salvage) as r:
+                assert r.status == 403
+            assert await set_role(admin, hub, pid, "officer") == 200
+            async with send(pike, hub, "POST", "/api/wings", salvage) as r:
+                assert r.status == 201
+                left = await r.json()
+
+            # Everyone offline for 2 hours: it closes; standing wings never do.
+            async with send(
+                admin,
+                hub,
+                "POST",
+                "/api/wings",
+                {"name": "Blackjack", "tag": "BLK", "colour": "cyan"},
+            ) as r:
+                standing = await r.json()
+            start = left["created_at"]
+            assert hub.close_idle_pickups(now=start + 3600 * 1000) == []
+            assert hub.close_idle_pickups(now=start + 2 * 3600 * 1000) == ["Salvage crew"]
+            assert [w["id"] for w in hub.db.wings()] == [standing["id"]]
+
+    asyncio.run(main())

@@ -24,9 +24,11 @@ A wing is a squadron inside your fleet, with its own tag and colour: **BLK Black
 
 **Your name → Wings** lists every wing with its lead, members and voice channel:
 
-- **Ask to join** a wing; its lead lets you in. **Leave** when you're done.
+- **Ask to join** a standing wing; its lead lets you in. **Leave** when you're done.
 - In more than one wing? **Fly with this wing** picks the one you show under.
-- A wing's lead changes its details, adds people and lets in those who ask. Admins, and officers if the admins allow it, start and close wings.
+- A wing's lead changes its details, adds people and lets in those who ask. Admins, and officers if the admins allow it, start and close standing wings.
+
+**Pick-up wings** are for one night: a few people who decide to fly together. **Start a pick-up wing** under **Pick-up · tonight**, give it a name, a tag and a colour, and you lead it; anyone in the fleet can **Join** without asking, and while you're in one you fly with it. It closes when everyone leaves, or after 2 hours with everyone offline. Your admins choose who can start them (everyone, unless they've changed it).
 
 ## Overview
 

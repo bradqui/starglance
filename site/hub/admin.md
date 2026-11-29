@@ -35,7 +35,7 @@ The hub never sends anything to GitHub by itself: an issue is only opened when y
 
 ## Wings
 
-Wings are your org's squadrons: **your name → Wings** on the fleet page. Admins, and officers if you let them, start one with a name, a 2 to 4 letter tag, a colour, a line about it, a link to its Discord voice channel, and a lead. The lead runs it from there: changing its details, adding people and letting in those who ask to join. Members can be in several wings and pick which one they fly with. See [The fleet page](/fleet/fleet-page#wings).
+Wings are your org's squadrons: **your name → Wings** on the fleet page. Admins, and officers if you let them, start one with a name, a 2 to 4 letter tag, a colour, a line about it, a link to its Discord voice channel, and a lead. The lead runs it from there: changing its details, adding people and letting in those who ask to join. Members can be in several wings and pick which one they fly with. **Pick-up wings** are for one night: anyone can join, and they close when everyone leaves or has been offline 2 hours; you choose who can start them under **Settings**. See [The fleet page](/fleet/fleet-page#wings).
 
 ## Integrations
 
@@ -43,7 +43,7 @@ API keys for a Discord bot, a stream overlay or a script: read the roster and an
 
 ## Settings
 
-The org's name, what officers can do, Discord options, and the org's data.
+The org's name, what officers can do, who can start pick-up wings (everyone, officers and admins, or admins only), Discord options, and the org's data.
 
 ### Your data
 

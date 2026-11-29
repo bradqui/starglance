@@ -130,6 +130,7 @@
           <WingTag wing={w} title={false} />
           <b>{w.name}</b>
           {#if w.id === myWing}<small class="yours">your wing</small>{/if}
+          {#if w.kind === "pickup"}<small class="kind">pick-up</small>{/if}
           <span class="wn"><b class="num">{on}</b>/{w.members.length} on{lead ? ` · ${lead}` : ""}</span>
         </button>
       {/each}
@@ -330,6 +331,10 @@
   }
   .yours {
     color: var(--accent);
+    font-size: 0.72rem;
+  }
+  .kind {
+    color: var(--text-3);
     font-size: 0.72rem;
   }
   .wn {

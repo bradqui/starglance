@@ -239,7 +239,8 @@ export const WING_COLOURS: WingColour[] = ["cyan", "blue", "violet", "pink", "or
 /** A wing (spec decision 32). Mirrors hub/starglance_hub/db.py `Database.wings`. */
 export interface Wing {
   id: number;
-  kind: "standing";
+  /** standing: a squadron that stays; pickup: for one night (spec decision 33). */
+  kind: "standing" | "pickup";
   name: string;
   /** 2 to 4 capitals or digits. */
   tag: string;
@@ -353,6 +354,8 @@ export interface HubMode {
   host?: HubHost | null;
   /** What officers may do here (Admin → Settings; hub 0.11+). */
   officer_can?: string[];
+  /** Who may start pick-up wings: admins, officers (and admins) or members (anyone). */
+  pickup_starters?: "admins" | "officers" | "members";
 }
 
 export interface HubHost {

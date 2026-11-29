@@ -5,11 +5,14 @@
   import Dialog from "./Dialog.svelte";
   import WingTag from "./WingTag.svelte";
 
-  // Wings (spec decision 32): everyone sees them, asks to join and picks which of theirs they
-  // fly with; a wing's lead runs it; admins, and officers if allowed, start and close them.
+  // Wings (spec decisions 32, 33): everyone sees them, asks to join and picks which of theirs
+  // they fly with; a wing's lead runs it; admins, and officers if allowed, start and close
+  // standing wings. Pick-up wings are for one night: anyone joins, whoever the admins allow
+  // starts one, and it closes when everyone leaves or has been offline 2 hours.
   let {
     me,
     officerCan = [],
+    pickupStarters = "members",
     wings,
     rows,
     myWing,
@@ -19,6 +22,8 @@
     me: Account;
     /** What officers may do here (/api/mode). */
     officerCan?: string[];
+    /** Who may start pick-up wings: admins, officers (and admins) or members (anyone). */
+    pickupStarters?: string;
     wings: Wing[];
     /** The roster: who's online, and who can be added. */
     rows: MemberSummary[];
@@ -32,10 +37,17 @@
   const canStart = $derived(can("wings"));
   const managesMembers = (w: Wing) => w.lead === me.id || can("wing_members");
   const canEdit = (w: Wing) => w.lead === me.id || canStart;
+  const canClose = (w: Wing) => canStart || (w.kind === "pickup" && w.lead === me.id);
   const inWing = (w: Wing, id = me.id) => w.members.some((m) => m.id === id);
   const asked = (w: Wing, id = me.id) => w.asked.some((m) => m.id === id);
+  const canStartPickup = $derived(
+    pickupStarters === "members" || me.role === "admin" || (pickupStarters === "officers" && me.role === "officer"),
+  );
+  const standing = $derived(wings.filter((w) => w.kind !== "pickup"));
+  const pickups = $derived(wings.filter((w) => w.kind === "pickup"));
+  const leadsPickup = $derived(pickups.some((w) => w.lead === me.id));
 
-  let selected = $state<number | "new" | null>(untrack(() => open ?? myWing ?? wings[0]?.id ?? null));
+  let selected = $state<number | "new" | "pickup" | null>(untrack(() => open ?? myWing ?? wings[0]?.id ?? null));
   // Opened before the wings arrived (a link with ?wings): your wing, once they're here.
   $effect(() => {
     if (selected === null && wings.length) selected = untrack(() => myWing ?? wings[0].id);
@@ -97,8 +109,12 @@
   });
 
   async function create() {
+    const body =
+      selected === "pickup"
+        ? { kind: "pickup", name: form.name, tag: form.tag, colour: form.colour, description: form.description, voice: form.voice }
+        : { ...form, kind: "standing", lead: form.lead || null };
     await run(async () => {
-      const made = await api<Wing>("POST", "/api/wings", { ...form, lead: form.lead || null });
+      const made = await api<Wing>("POST", "/api/wings", body);
       selected = made.id;
     });
   }
@@ -110,7 +126,8 @@
       description: form.description,
       voice: form.voice,
     };
-    if (canStart) body.lead = form.lead || null;
+    // Managers pick any lead; a pick-up wing's lead can hand it to someone in it.
+    if (canStart || (w.kind === "pickup" && w.lead === me.id)) body.lead = form.lead || null;
     await run(async () => {
       await api("PATCH", `/api/wings/${w.id}`, body);
       editing = false;
@@ -118,6 +135,7 @@
   }
   async function close(w: Wing) {
     if (!confirm(`Close ${w.name}? Its members stay in the fleet; the wing is gone.`)) return;
+    editing = false;
     await run(async () => {
       await api("DELETE", `/api/wings/${w.id}`);
       selected = wings.find((x) => x.id !== w.id)?.id ?? null;
@@ -137,7 +155,10 @@
     adding = "";
   }
   async function leave(w: Wing) {
-    if (w.lead === me.id && !confirm(`You lead ${w.name}. Leave it without a lead?`)) return;
+    if (w.kind === "pickup") {
+      // The lead passes to whoever joined next; the last one out closes it.
+      if (w.members.length === 1 && !confirm(`You're the last in ${w.name}: leaving closes it.`)) return;
+    } else if (w.lead === me.id && !confirm(`You lead ${w.name}. Leave it without a lead?`)) return;
     await drop(w, me.id);
   }
   const flyWith = (w: Wing) => run(() => api("PUT", "/api/me/wing", { wing: w.id }));
@@ -154,29 +175,46 @@
     <nav aria-label="Wings">
       <h3>Standing</h3>
       <div class="list">
-        {#each wings as w (w.id)}
-          <button class="pick" class:on={selected === w.id} onclick={() => (selected = w.id)}>
-            <WingTag wing={w} title={false} />
-            <b>{w.name}</b>
-            {#if w.id === myWing}<small class="you">your wing</small>{/if}
-            {#if managesMembers(w) && w.asked.length}<span class="count" title="Asked to join">{w.asked.length}</span>{/if}
-            <span class="n">{w.members.length}</span>
-          </button>
+        {#each standing as w (w.id)}
+          {@render pick(w)}
         {:else}
-          <p>No wings yet.{canStart ? "" : " Admins start them."}</p>
+          <p>None yet.{canStart ? "" : " Admins start them."}</p>
         {/each}
       </div>
       {#if canStart}
         <button class="btn new" class:on={selected === "new"} onclick={() => (selected = "new")}>+ New standing wing</button>
       {/if}
+      <h3 class="apart-h">Pick-up · tonight</h3>
+      <div class="list">
+        {#each pickups as w (w.id)}
+          {@render pick(w)}
+        {:else}
+          <p>None right now.</p>
+        {/each}
+      </div>
+      {#if canStartPickup && !leadsPickup}
+        <button class="btn new" class:on={selected === "pickup"} onclick={() => (selected = "pickup")}>+ Start a pick-up wing</button>
+      {/if}
     </nav>
 
     <div class="detail">
-      {#if selected === "new"}
+      {#if selected === "pickup"}
+        <section>
+          <h3>Start a pick-up wing</h3>
+          <p>
+            For tonight: you lead it and anyone in the fleet can join. It closes when everyone leaves, or after 2 hours with
+            everyone offline.
+          </p>
+          {@render fields(null)}
+          <div class="row actions">
+            <button class="btn primary" disabled={busy || !form.name.trim() || !form.tag.trim()} onclick={create}>Start and join</button>
+          </div>
+        </section>
+      {:else if selected === "new"}
         <section>
           <h3>New standing wing</h3>
           <p>A squadron that stays: its members fly together and see each other first on the fleet page.</p>
-          {@render fields(true)}
+          {@render fields(rows)}
           <div class="row actions">
             <button class="btn primary" disabled={busy || !form.name.trim() || !form.tag.trim()} onclick={create}>Start the wing</button>
           </div>
@@ -186,7 +224,7 @@
           <div class="title">
             <WingTag {wing} title={false} />
             <b class="display">{wing.name}</b>
-            <small>standing · lead {nameOf(wing.lead) ?? "none"}</small>
+            <small>{wing.kind === "pickup" ? "pick-up · tonight" : "standing"} · lead {nameOf(wing.lead) ?? "none"}</small>
           </div>
           {#if wing.description}<p class="desc">{wing.description}</p>{/if}
           <div class="row">
@@ -203,13 +241,15 @@
             {:else if asked(wing)}
               <span class="ok">You asked to join</span>
               <button class="btn" disabled={busy} onclick={() => drop(wing!, me.id)}>Take it back</button>
-            {:else if managesMembers(wing)}
+            {:else if managesMembers(wing) || wing.kind === "pickup"}
               <button class="btn primary" disabled={busy} onclick={() => put(wing!, me.id)}>Join</button>
             {:else}
               <button class="btn primary" disabled={busy} onclick={() => put(wing!, me.id)}>Ask to join</button>
             {/if}
             {#if canEdit(wing) && !editing}
               <button class="btn" onclick={() => (editing = true)}>Change</button>
+            {:else if canClose(wing) && !editing}
+              <button class="btn danger" disabled={busy} onclick={() => close(wing!)}>Close</button>
             {/if}
           </div>
         </section>
@@ -217,11 +257,11 @@
         {#if editing}
           <section>
             <h3>Change {wing.name}</h3>
-            {@render fields(canStart)}
+            {@render fields(canStart ? rows : wing.kind === "pickup" && wing.lead === me.id ? wing.members : null)}
             <div class="row actions">
               <button class="btn primary" disabled={busy} onclick={() => save(wing!)}>Save</button>
               <button class="btn" onclick={() => (editing = false)}>Cancel</button>
-              {#if canStart}<button class="btn danger apart" disabled={busy} onclick={() => close(wing!)}>Close the wing</button>{/if}
+              {#if canClose(wing)}<button class="btn danger apart" disabled={busy} onclick={() => close(wing!)}>Close the wing</button>{/if}
             </div>
           </section>
         {/if}
@@ -276,7 +316,18 @@
   </div>
 </Dialog>
 
-{#snippet fields(withLead: boolean)}
+{#snippet pick(w: Wing)}
+  <button class="pick" class:on={selected === w.id} onclick={() => (selected = w.id)}>
+    <WingTag wing={w} title={false} />
+    <b>{w.name}</b>
+    {#if w.id === myWing}<small class="you">your wing</small>{/if}
+    {#if managesMembers(w) && w.asked.length}<span class="count" title="Asked to join">{w.asked.length}</span>{/if}
+    <span class="n">{w.members.length}</span>
+  </button>
+{/snippet}
+
+<!-- leadFrom: who can be picked as lead; null: no lead field -->
+{#snippet fields(leadFrom: { id: string; name: string }[] | null)}
   <div class="fields">
     <span>Name</span>
     <input type="text" bind:value={form.name} maxlength="32" placeholder="Blackjack" />
@@ -308,11 +359,11 @@
     <input type="text" bind:value={form.description} maxlength="200" placeholder="Light fighters. Escort for cargo nights." />
     <span>Voice</span>
     <input type="text" bind:value={form.voice} placeholder="https://discord.com/channels/…" aria-label="Voice channel link" />
-    {#if withLead}
+    {#if leadFrom}
       <span>Lead</span>
       <select bind:value={form.lead}>
-        <option value="">Nobody</option>
-        {#each [...rows].sort((a, b) => a.name.localeCompare(b.name)) as r (r.id)}<option value={r.id}>{r.name}</option>{/each}
+        {#if leadFrom === rows}<option value="">Nobody</option>{/if}
+        {#each [...leadFrom].sort((a, b) => a.name.localeCompare(b.name)) as r (r.id)}<option value={r.id}>{r.name}</option>{/each}
       </select>
     {/if}
   </div>
@@ -362,6 +413,9 @@
   }
   .new {
     justify-self: start;
+  }
+  .apart-h {
+    margin-top: 12px;
   }
   .you,
   .ok {
