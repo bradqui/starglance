@@ -151,3 +151,45 @@ def test_a_page_opened_later_hears_the_fleet_link():
             await server.stop()
 
     asyncio.run(main())
+
+
+def test_your_wings_from_the_fleet_view():
+    """The cockpit's fleet view joins, leaves and flies with wings through the agent, which
+    asks the hub with the PC's key (spec decision 34). Other websites can't."""
+
+    async def main():
+        from starglance.fleetlink import LinkError
+
+        calls = []
+
+        async def fleet_wing(hub, action, wing):
+            calls.append((hub, action, wing))
+            if action == "bad":
+                raise LinkError("action is join, leave or fly")
+            return {"state": "member"}
+
+        server = LocalServer(Pipeline(), port=0, web_dir=Path("does-not-exist"))
+        await server.start()
+        url = f"http://127.0.0.1:{server.port}/api/fleet/wing"
+        try:
+            async with aiohttp.ClientSession() as http:
+                async with http.post(url, json={"action": "join", "wing": 3}) as r:
+                    assert r.status == 404, "not linked yet"
+                server.fleet_wing = fleet_wing
+                async with http.post(
+                    f"{url}?hub=https://h", json={"action": "join", "wing": 3}
+                ) as r:
+                    assert r.status == 200 and (await r.json())["state"] == "member"
+                async with http.post(url, json={"action": "bad", "wing": 3}) as r:
+                    assert r.status == 400
+                async with http.post(
+                    url,
+                    json={"action": "leave", "wing": 3},
+                    headers={"Origin": "https://evil.example"},
+                ) as r:
+                    assert r.status == 403
+            assert calls == [("https://h", "join", 3), (None, "bad", 3)]
+        finally:
+            await server.stop()
+
+    asyncio.run(main())

@@ -112,6 +112,12 @@ class Uplink:
         ):
             yield ws
 
+    async def wing(self, action: str, wing: int | None) -> dict:
+        """Join, leave or fly with a wing, as this PC's member (the cockpit's fleet view)."""
+        from .fleetlink import wing_action
+
+        return await wing_action(self.hub_url, self.token, action, wing)
+
     async def login_link(self) -> str:
         """A one-time address that opens the fleet page signed in (the cockpit's Fleet chip)."""
         from .fleetlink import login_link

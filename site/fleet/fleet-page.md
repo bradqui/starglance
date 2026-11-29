@@ -70,6 +70,6 @@ The roster is the page; tap someone to open them full screen. Sign your phone in
 
 ## Inside Starglance
 
-**Fleet** in the cockpit view's top bar shows the fleet in the same window, through your PC's link: no separate sign-in. **Open on the hub** there, or `starglance open`, opens the hub's page in your browser, signed in.
+**Fleet** in the cockpit view's top bar shows the fleet in the same window, through your PC's link: no separate sign-in. Its **Wings** menu lets you join, leave and pick which wing you fly with, right there; starting and managing wings is on the hub's page. **Open on the hub** there, or `starglance open`, opens the hub's page in your browser, signed in.
 
 ![The fleet view inside Starglance](/shots/app/cockpit-fleet-view.jpg)

@@ -29,6 +29,7 @@
     fleets = [],
     fleetHub = null,
     onPickFleet,
+    wingAction,
   }: {
     mode: HubMode;
     me: Account;
@@ -47,6 +48,8 @@
     fleets?: { hub: string; label: string }[];
     fleetHub?: string | null;
     onPickFleet?: (hub: string) => void;
+    /** The cockpit page: join, leave or fly with a wing through this PC (decision 34). */
+    wingAction?: (action: "join" | "leave" | "fly", wing: number) => Promise<unknown>;
   } = $props();
 
   // Overview (totals, ships, activity) or Cards (everyone's numbers), remembered per browser.
@@ -168,8 +171,10 @@
   const myWing = $derived(
     fleet.roster[me.id]?.wing ?? fleet.wings.find((w) => w.members.some((m) => m.id === me.id))?.id ?? null,
   );
-  // Wings are managed on the hub's page (not the showcase, not the cockpit's relay).
+  // Wings are managed on the hub's page (not the showcase, not the cockpit's relay); the
+  // cockpit does your own: join, leave, fly with.
   const manageWings = !demo && !untrack(() => onHub);
+  const wingsDialog = manageWings || !!untrack(() => wingAction);
   let wingOpen = $state<number | null>(null);
   function openWings(id: number | null = null) {
     wingOpen = id;
@@ -200,7 +205,7 @@
       onOpen={open}
       onAccount={() => (dialog = "account")}
       onAdmin={() => (dialog = "admin")}
-      onWings={manageWings ? () => openWings() : undefined}
+      onWings={wingsDialog ? () => openWings() : undefined}
       wings={fleet.wings}
       {myWing}
       onCustomize={() => (customizing = true)}
@@ -259,7 +264,7 @@
               onOpen={open}
               wings={fleet.wings}
               {myWing}
-              onWing={manageWings ? openWings : undefined}
+              onWing={wingsDialog ? openWings : undefined}
             />
           {/if}
         {/if}
@@ -284,6 +289,8 @@
       {rows}
       {myWing}
       open={wingOpen}
+      act={manageWings ? undefined : wingAction}
+      {onHub}
       onClose={() => (dialog = null)}
     />
   {/if}

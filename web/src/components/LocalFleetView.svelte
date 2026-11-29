@@ -2,6 +2,7 @@
   // One fleet in the cockpit page: that hub's fleet board, fed by this PC's agent (it signs
   // in to the hub with the PC's link and relays the stream). Same board as the hub's page.
   import { onMount } from "svelte";
+  import { api } from "../lib/api";
   import { FleetConnection } from "../lib/fleet.svelte";
   import { fleetPick } from "../lib/fleetpick.svelte";
   import { openOnHub } from "../lib/hub";
@@ -28,6 +29,12 @@
   const me = $derived<Account | null>(
     fleet.me ? { ...fleet.me, role: "member", active: true, discord: false, created_at: 0 } : null,
   );
+  // Your own wings, through this PC's key (spec decision 34): join, leave, fly with. Not on
+  // other devices: Show on other devices is view only.
+  function wingAction(action: "join" | "leave" | "fly", wing: number): Promise<unknown> {
+    return api("POST", `/api/fleet/wing${hub ? `?hub=${encodeURIComponent(hub)}` : ""}`, { action, wing });
+  }
+
   const mode = $derived<HubMode>({
     mode: "fleet",
     hub_version: "",
@@ -50,6 +57,7 @@
       defaultView="cards"
       {onBack}
       onHub={view.remote ? undefined : () => openOnHub(hub)}
+      wingAction={view.remote ? undefined : wingAction}
       fleets={fleetPick.choices}
       fleetHub={hub}
       onPickFleet={(h) => fleetPick.pick(h)}

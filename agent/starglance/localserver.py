@@ -5,6 +5,8 @@
 - ``/api/state``  the latest of everything, as JSON
 - ``/api/mode``   ``{"mode": "local"}``: the same page is served by the hub in fleet mode
 - ``/api/fleet/open``  POST: a one-time link to the fleet page, signed in (when linked)
+- ``/api/fleet/wing?hub=``  POST ``{"action": "join" | "leave" | "fly", "wing": id}``: your own
+  wings in that fleet, through the PC's key (spec decision 34); not on *Show on other devices*
 - ``/api/agent/settings`` GET, and POST ``/api/agent/share``, ``/fleet``, ``/join``,
   ``/leave``, ``/telemetry``: the cockpit's Agent settings (``control.AgentControl``);
   the fleet ones name a fleet by its ``hub``
@@ -144,6 +146,7 @@ class LocalServer:
                 web.get("/api/state", self.api_state),
                 web.get("/api/mode", self._api_mode),
                 web.post("/api/fleet/open", self._fleet_open),
+                web.post("/api/fleet/wing", self._fleet_wing),
                 web.get("/ws/fleet", self._fleet_ws),
                 web.get("/api/agent/settings", self._agent_settings),
                 web.post("/api/agent/share", self._agent_share),
@@ -178,6 +181,8 @@ class LocalServer:
         """async (hub URL | None) -> one-time sign-in URL for that fleet's page."""
         self.fleet_view = None
         """(hub URL | None) -> async context giving that hub's fleet WebSocket, or None."""
+        self.fleet_wing = None
+        """async (hub URL | None, action, wing id | None) -> the hub's answer: your own wings."""
         self.on_show = None
         """The Windows app: () -> bring its window forward (starting it again does this)."""
         self.control = None
@@ -214,6 +219,17 @@ class LocalServer:
         except Exception as exc:  # the hub is down, the token was revoked...
             return web.json_response({"error": str(exc)}, status=502)
         return web.json_response({"url": url})
+
+    async def _fleet_wing(self, request: web.Request) -> web.Response:
+        if self.fleet_wing is None:
+            return web.json_response({"error": "not linked to a fleet"}, status=404)
+        return await self._agent_call(
+            request,
+            lambda b: self.fleet_wing(
+                request.query.get("hub") or None, str(b.get("action", "")), b.get("wing")
+            ),
+            needs_control=False,
+        )
 
     async def _fleet_ws(self, request: web.Request) -> web.WebSocketResponse:
         return await self.fleet_stream(request)
@@ -276,10 +292,12 @@ class LocalServer:
 
     # -- Agent settings (the cockpit page's Agent tab)
 
-    async def _agent_call(self, request: web.Request, action) -> web.Response:
+    async def _agent_call(
+        self, request: web.Request, action, *, needs_control: bool = True
+    ) -> web.Response:
         from .fleetlink import LinkError
 
-        if self.control is None:
+        if needs_control and self.control is None:
             return web.json_response({"error": "settings aren't available here"}, status=404)
         if request.method == "POST" and request.content_type != "application/json":
             return web.json_response({"error": "expected JSON"}, status=415)

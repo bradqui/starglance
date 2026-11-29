@@ -277,6 +277,7 @@ class Hub:
                 web.post("/api/agent/unlink", self.agent_unlink),
                 web.get("/ws/agent", self.ws_agent),
                 web.post("/api/agent/report", self.agent_report),
+                web.post("/api/agent/wing", self.agent_wing),
                 # the signed-in member
                 web.get("/api/link/{code}", self.link_info),
                 web.post("/api/link/{code}/confirm", self.link_confirm),
@@ -1041,6 +1042,9 @@ class Hub:
         target = self.db.member(request.match_info["member"])
         if target is None or not target.active:
             raise _json_error(404, "no such member")
+        return web.json_response({"state": self._put_wing_member(member, wing, target)})
+
+    def _put_wing_member(self, member: Member, wing: dict, target: Member) -> str | None:
         if self._manages_members(member, wing):
             state = "member"
         elif target.id == member.id:
@@ -1052,7 +1056,7 @@ class Hub:
         if wing["kind"] == "pickup":
             self._fly_pickup(target.id, wing["id"])
         self.fleet.refresh_wings()
-        return web.json_response({"state": self.db.wing_state(wing["id"], target.id)})
+        return self.db.wing_state(wing["id"], target.id)
 
     async def wing_member_delete(self, request: web.Request) -> web.Response:
         """Leave a wing (or take back your request), or take someone out of it."""
@@ -1061,22 +1065,46 @@ class Hub:
         target_id = request.match_info["member"]
         if target_id != member.id and not self._manages_members(member, wing):
             raise _json_error(403, "Only the wing's lead and those who manage wings remove people.")
-        if not self._leave(wing, target_id):
+        self._drop_wing_member(wing, target_id)
+        return web.json_response({"ok": True})
+
+    def _drop_wing_member(self, wing: dict, member_id: str) -> None:
+        if not self._leave(wing, member_id):
             raise _json_error(404, "not in that wing")
         self.fleet.refresh_wings()
-        return web.json_response({"ok": True})
 
     async def my_wing(self, request: web.Request) -> web.Response:
         """Which of my wings I fly with (null: the first I joined)."""
         member = await self._member(request)
-        wing_id = (await _body(request)).get("wing")
+        wing_id = self._fly_with(member, (await _body(request)).get("wing"))
+        return web.json_response({"wing": wing_id})
+
+    def _fly_with(self, member: Member, wing_id) -> int | None:
         if wing_id is not None:
             wing_id = _int(str(wing_id))
             if self.db.wing_state(wing_id, member.id) != "member":
                 raise _json_error(400, "You can only fly with a wing you're in.")
         self.db.set_flying_with(member.id, wing_id)
         self.fleet.refresh_wings()
-        return web.json_response({"wing": self.fleet.wing_of.get(member.id)})
+        return self.fleet.wing_of.get(member.id)
+
+    async def agent_wing(self, request: web.Request) -> web.Response:
+        """The app's fleet view, with the PC's key (spec decision 34): join, leave, or fly
+        with a wing, for yourself only. Managing wings stays on this page."""
+        _, member = self._agent_member(request)
+        body = await _body(request)
+        action = body.get("action")
+        if action == "fly":
+            return web.json_response({"wing": self._fly_with(member, body.get("wing"))})
+        if action not in ("join", "leave"):
+            raise _json_error(400, "action is join, leave or fly")
+        wing = self.db.wing(_int(str(body.get("wing"))))
+        if wing is None:
+            raise _json_error(404, "no such wing")
+        if action == "leave":
+            self._drop_wing_member(wing, member.id)
+            return web.json_response({"state": None})
+        return web.json_response({"state": self._put_wing_member(member, wing, member)})
 
     def _make_invite(self, body: dict, created_by: str, *, any_role: bool) -> web.Response:
         role = body.get("role", "member")
