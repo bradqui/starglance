@@ -4,25 +4,40 @@
   let {
     title,
     wide = false,
+    inline = false,
     onClose,
     children,
-  }: { title: string; wide?: boolean; onClose: () => void; children: Snippet } = $props();
+  }: {
+    title: string;
+    wide?: boolean;
+    /** On the Fleet settings page: a section of the page, not a pop-up (no scrim, no ×). */
+    inline?: boolean;
+    onClose: () => void;
+    children: Snippet;
+  } = $props();
 
   function onKey(e: KeyboardEvent) {
-    if (e.key === "Escape") onClose();
+    if (e.key === "Escape" && !inline) onClose();
   }
 </script>
 
 <svelte:window onkeydown={onKey} />
 
-<div class="scrim" onclick={onClose} role="presentation"></div>
-<div class="dialog" class:wide role="dialog" aria-modal="true" aria-label={title}>
-  <header>
-    <h2>{title}</h2>
-    <button class="x tap" style:--tap-x="10px" onclick={onClose} aria-label="Close">×</button>
-  </header>
-  <div class="body">{@render children()}</div>
-</div>
+{#if inline}
+  <section class="dialog inline" aria-label={title}>
+    <header><h2>{title}</h2></header>
+    <div class="body">{@render children()}</div>
+  </section>
+{:else}
+  <div class="scrim" onclick={onClose} role="presentation"></div>
+  <div class="dialog" class:wide role="dialog" aria-modal="true" aria-label={title}>
+    <header>
+      <h2>{title}</h2>
+      <button class="x tap" style:--tap-x="10px" onclick={onClose} aria-label="Close">×</button>
+    </header>
+    <div class="body">{@render children()}</div>
+  </div>
+{/if}
 
 <style>
   .scrim {
@@ -50,6 +65,16 @@
   }
   .dialog.wide {
     width: min(860px, calc(calc(100vw / var(--z, 1)) - 32px));
+  }
+  .dialog.inline {
+    position: static;
+    transform: none;
+    width: auto;
+    max-height: none;
+    z-index: auto;
+  }
+  .dialog.inline .body {
+    overflow: visible;
   }
   header {
     display: flex;

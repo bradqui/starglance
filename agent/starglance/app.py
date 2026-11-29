@@ -258,6 +258,18 @@ class Api:
             return True
         return False
 
+    def open_settings(self, url: str, title: str = "") -> bool:
+        """Fleet settings (spec decision 35): the hub's settings page in a window of its own,
+        or the browser without the app's window. http(s) only."""
+        if not isinstance(url, str) or not url.startswith(("https://", "http://")):
+            return False
+        a = self._app
+        if a is not None and a.webview is not None:
+            a.open_settings(url, str(title or "")[:80])
+        else:
+            webbrowser.open(url)
+        return True
+
     def state(self) -> dict:
         a = self._app
         return {
@@ -317,6 +329,8 @@ class App:
         self.failed: str | None = None
         self.webview = None
         self.window = None
+        self.settings = None
+        """The Fleet settings window, while it's open (one at a time)."""
         self.maximized = False
         self.icon = None
         self.quitting = False
@@ -385,6 +399,34 @@ class App:
 
     def _set_maximized(self, on: bool) -> None:
         self.maximized = on
+
+    def open_settings(self, url: str, title: str) -> None:
+        """The hub's Fleet settings page, in its own window with a normal frame: a settings
+        window, not a second fleet view. Opening it again reuses it. It gets no js_api: a
+        hub's page can't reach the app."""
+        w = self.settings
+        if w is not None:
+            try:
+                w.load_url(url)
+                w.show()
+                w.restore()
+                return
+            except Exception:  # noqa: BLE001 (closed under us)
+                self.settings = None
+        w = self.webview.create_window(
+            title or f"Fleet settings · {APP_NAME}",
+            url,
+            width=1000,
+            height=740,
+            min_size=(560, 480),
+            background_color=BG,
+        )
+        w.events.closed += lambda: self._settings_closed(w)
+        self.settings = w
+
+    def _settings_closed(self, window) -> None:
+        if self.settings is window:
+            self.settings = None
 
     def show(self, hash_: str | None = None, script: str | None = None) -> None:
         if self.window is None:
@@ -553,6 +595,9 @@ class App:
                 self.icon.stop()
         if self.loop is not None and self.stop is not None:
             self.loop.call_soon_threadsafe(self.stop.set)
+        if self.settings is not None:
+            with contextlib.suppress(Exception):
+                self.settings.destroy()
         if self.window is not None:
             with contextlib.suppress(Exception):
                 self.window.destroy()

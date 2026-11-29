@@ -5,7 +5,12 @@
   import type { Account } from "../../lib/types";
   import Dialog from "./Dialog.svelte";
 
-  let { me, discord, onClose }: { me: Account; discord: boolean; onClose: () => void } = $props();
+  let {
+    me,
+    discord,
+    inline = false,
+    onClose,
+  }: { me: Account; discord: boolean; inline?: boolean; onClose: () => void } = $props();
 
   interface Pc {
     id: number;
@@ -129,7 +134,7 @@
   const left = $derived(deviceCode ? Math.max(0, Math.round((deviceCode.until - now) / 1000)) : 0);
 </script>
 
-<Dialog title="Your account" {onClose}>
+<Dialog title="Your account" {inline} {onClose}>
   {#if error}<p class="error">{error}</p>{/if}
 
   <section>

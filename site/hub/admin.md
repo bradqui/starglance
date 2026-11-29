@@ -1,6 +1,6 @@
 # Admin
 
-Admins manage the fleet from the hub's page: **your name → Admin**.
+Admins manage the fleet from the hub's page, **your name → Admin**, or from Starglance: in the fleet view, **your name → Admin** opens it in a settings window of its own, signed in for you ([Fleet settings](/fleet/fleet-page#inside-starglance)). Everything on this page works in both.
 
 ## Members
 
@@ -44,6 +44,8 @@ API keys for a Discord bot, a stream overlay or a script: read the roster and an
 ## Settings
 
 The org's name, what officers can do, who can start pick-up wings (everyone, officers and admins, or admins only), Discord options, and the org's data.
+
+![Admin → Settings: what officers can do, and pick-up wings](/shots/app/hub-admin-settings.jpg)
 
 ### Your data
 

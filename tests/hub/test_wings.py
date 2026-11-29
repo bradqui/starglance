@@ -376,3 +376,61 @@ def test_pickup_wings(tmp_path):
             assert [w["id"] for w in hub.db.wings()] == [standing["id"]]
 
     asyncio.run(main())
+
+
+def test_your_own_wings_with_the_pcs_key(tmp_path):
+    """The app's fleet view: join, leave, fly with, as yourself only (decision 34)."""
+
+    async def main():
+        async with (
+            running_hub(tmp_path) as (hub, _srv),
+            browser() as admin,
+            browser() as rook,
+        ):
+            await sign_in(admin, hub, "Ace")
+            await sign_in(rook, hub, "Rook")
+            rid = await member_id(rook, hub)
+            token = await link_agent(hub, rook)
+            async with send(
+                admin,
+                hub,
+                "POST",
+                "/api/wings",
+                {"name": "Blackjack", "tag": "BLK", "colour": "cyan"},
+            ) as r:
+                blk = (await r.json())["id"]
+            async with send(
+                admin,
+                hub,
+                "POST",
+                "/api/wings",
+                {"kind": "pickup", "name": "Salvage", "tag": "SLV", "colour": "orange"},
+            ) as r:
+                slv = (await r.json())["id"]
+            url = f"{hub.cfg.hub_url}/api/agent/wing"
+            async with aiohttp.ClientSession(headers={"Authorization": f"Bearer {token}"}) as pc:
+
+                async def act(action, wing):
+                    async with pc.post(url, json={"action": action, "wing": wing}) as r:
+                        return r.status, await r.json()
+
+                # A standing wing: asking; a pick-up wing: in, and flying with it.
+                assert await act("join", blk) == (200, {"state": "asked"})
+                assert await act("join", slv) == (200, {"state": "member"})
+                assert hub.fleet.wing_of[rid] == slv
+                assert (await act("fly", blk))[0] == 400, "not in Blackjack yet"
+                async with send(admin, hub, "PUT", f"/api/wings/{blk}/members/{rid}") as r:
+                    assert r.status == 200
+                assert await act("fly", blk) == (200, {"wing": blk})
+                assert await act("leave", slv) == (200, {"state": None})
+                assert hub.db.wing(slv) is not None, "Ace is still in it"
+                assert (await act("leave", slv))[0] == 404
+                assert (await act("close", blk))[0] == 400
+                assert (await act("join", 999))[0] == 404
+            async with (
+                aiohttp.ClientSession() as nobody,
+                nobody.post(url, json={"action": "join", "wing": blk}) as r,
+            ):
+                assert r.status == 401
+
+    asyncio.run(main())

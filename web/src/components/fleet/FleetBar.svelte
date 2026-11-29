@@ -16,6 +16,7 @@
     onAccount,
     onAdmin,
     onWings,
+    onSettings,
     wings = [],
     myWing = null,
     onCustomize,
@@ -36,8 +37,10 @@
     onOpen: (id: string) => void;
     onAccount: () => void;
     onAdmin: () => void;
-    /** The hub's page: the Wings dialog. */
+    /** The Wings dialog (the hub's page; your own wings in the cockpit page). */
     onWings?: () => void;
+    /** The cockpit page: Fleet settings, in their own window (the hub's /manage). */
+    onSettings?: (section: string) => void;
     wings?: Wing[];
     /** The wing you fly with: its alarms come first. */
     myWing?: number | null;
@@ -146,8 +149,14 @@
           {#if onHub}
             <button role="menuitem" onclick={() => ((menu = false), onHub())}>Open on the hub</button>
           {/if}
-          {#if onWings && !demo}
+          {#if onWings}
             <button role="menuitem" onclick={() => ((menu = false), onWings())}>Wings</button>
+          {/if}
+          {#if onSettings}
+            <button role="menuitem" onclick={() => ((menu = false), onSettings("account"))}>Fleet settings</button>
+            {#if me.role === "admin"}
+              <button role="menuitem" onclick={() => ((menu = false), onSettings("admin"))}>Admin</button>
+            {/if}
           {/if}
           {#if me.role === "admin" && !demo}
             <button role="menuitem" onclick={() => ((menu = false), onAdmin())}>Admin</button>

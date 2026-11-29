@@ -20,6 +20,8 @@ interface AppApi {
   set_frameless(on: boolean): Promise<AppState>;
   set_autostart(on: boolean): Promise<AppState>;
   open_external(url: string): Promise<boolean>;
+  /** Fleet settings: the hub's settings page in its own window (spec decision 35). */
+  open_settings(url: string, title: string): Promise<boolean>;
 }
 
 declare global {

@@ -1,0 +1,199 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { FleetConnection } from "../../lib/fleet.svelte";
+  import { PrefsStore } from "../../lib/prefs.svelte";
+  import { applyTheme, DEFAULT_THEME, forcedTheme, THEME_BY_ID } from "../../lib/themes";
+  import type { Account, HubMode } from "../../lib/types";
+  import Logo from "../Logo.svelte";
+  import AccountDialog from "./AccountDialog.svelte";
+  import AdminDialog from "./AdminDialog.svelte";
+  import WingsDialog from "./WingsDialog.svelte";
+
+  // Fleet settings (/manage, spec decision 35): your account, wings and, for admins, the admin
+  // screens, as a plain settings page with no fleet board. The app opens it in a window of its
+  // own, signed in with a one-time link, so it never looks like a second copy of the app.
+  // #account, #wings[/<id>], #admin[/<tab>] pick the section.
+  let { mode, me }: { mode: HubMode; me: Account } = $props();
+
+  type Section = "account" | "wings" | "admin";
+  type AdminTab = "members" | "invites" | "reports" | "integrations" | "settings";
+  const ADMIN_TABS: AdminTab[] = ["members", "invites", "reports", "integrations", "settings"];
+
+  function fromHash(): { section: Section; detail: string } {
+    const [s, detail = ""] = location.hash.replace(/^#/, "").split("/");
+    const section: Section = s === "wings" || (s === "admin" && me.role === "admin") ? s : "account";
+    return { section, detail };
+  }
+  let place = $state(fromHash());
+  function go(section: Section) {
+    place = { section, detail: "" };
+    history.replaceState(null, "", `#${section}`);
+  }
+  const adminTab = $derived(
+    ADMIN_TABS.includes(place.detail as AdminTab) ? (place.detail as AdminTab) : ("members" as AdminTab),
+  );
+  const wingId = $derived(place.detail && /^\d+$/.test(place.detail) ? Number(place.detail) : null);
+
+  // The wings and who's online come from the fleet's live stream, as on the fleet page.
+  const fleet = new FleetConnection();
+  const rows = $derived(Object.values(fleet.roster));
+  const myWing = $derived(
+    fleet.roster[me.id]?.wing ?? fleet.wings.find((w) => w.members.some((m) => m.id === me.id))?.id ?? null,
+  );
+
+  // Plain: the house theme, in your dark or light choice.
+  const store = new PrefsStore();
+  $effect(() => {
+    const forced = forcedTheme();
+    applyTheme(document.documentElement, forced.theme ?? THEME_BY_ID[DEFAULT_THEME], forced.scheme ?? store.value.scheme);
+    document.title = `${mode.org} settings · Starglance`;
+  });
+  onMount(() => {
+    const stop = fleet.start();
+    const onHash = () => (place = fromHash());
+    addEventListener("hashchange", onHash);
+    return () => {
+      stop();
+      removeEventListener("hashchange", onHash);
+    };
+  });
+  $effect(() => {
+    if (fleet.signedOut) location.reload(); // back to the sign-in page
+  });
+
+  const sections = $derived<[Section, string][]>([
+    ["account", "Your account"],
+    ["wings", "Wings"],
+    ...(me.role === "admin" ? ([["admin", "Admin"]] as [Section, string][]) : []),
+  ]);
+  const noop = () => {};
+</script>
+
+<div class="manage">
+  <header>
+    <Logo />
+    <div class="what">
+      <b class="display">{mode.org} settings</b>
+      <small>{location.host} · signed in as {me.name}</small>
+    </div>
+  </header>
+  <div class="body">
+    <nav aria-label="Settings">
+      {#each sections as [id, label] (id)}
+        <button class:on={place.section === id} aria-current={place.section === id ? "page" : undefined} onclick={() => go(id)}
+          >{label}</button
+        >
+      {/each}
+    </nav>
+    <main>
+      {#if place.section === "wings"}
+        {#key wingId}
+          <WingsDialog
+            inline
+            {me}
+            officerCan={mode.officer_can ?? []}
+            pickupStarters={mode.pickup_starters ?? "members"}
+            wings={fleet.wings}
+            {rows}
+            {myWing}
+            open={wingId}
+            onClose={noop}
+          />
+        {/key}
+      {:else if place.section === "admin"}
+        {#key adminTab}
+          <AdminDialog inline {me} initialTab={adminTab} onClose={noop} />
+        {/key}
+      {:else}
+        <AccountDialog inline {me} discord={mode.discord} onClose={noop} />
+      {/if}
+    </main>
+  </div>
+</div>
+
+<style>
+  .manage {
+    min-height: calc(100dvh - var(--safe-top) - var(--safe-bottom));
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+  }
+  header :global(svg) {
+    width: 30px;
+    height: 30px;
+  }
+  .what {
+    display: grid;
+    line-height: 1.2;
+  }
+  .what b {
+    font-size: 1.05rem;
+  }
+  .what small {
+    color: var(--text-3);
+    font-size: 0.78rem;
+  }
+  .body {
+    display: grid;
+    grid-template-columns: 190px minmax(0, 1fr);
+    gap: 20px;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 18px 20px 32px;
+  }
+  nav {
+    display: grid;
+    align-content: start;
+    gap: 2px;
+  }
+  nav button {
+    text-align: left;
+    padding: 8px 12px;
+    border: 0;
+    border-left: 2px solid transparent;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    background: none;
+    color: var(--text-2);
+    font: inherit;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+  nav button.on {
+    color: var(--text);
+    border-left-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 9%, transparent);
+    font-weight: 700;
+  }
+  @media (hover: hover) {
+    nav button:hover {
+      color: var(--text);
+    }
+  }
+  @media (max-width: 640px) {
+    .body {
+      grid-template-columns: minmax(0, 1fr);
+      padding: 12px;
+    }
+    nav {
+      grid-auto-flow: column;
+      justify-content: start;
+      border-bottom: 1px solid var(--line);
+    }
+    nav button {
+      border-left: 0;
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+    }
+    nav button.on {
+      border-bottom-color: var(--accent);
+    }
+  }
+</style>

@@ -105,6 +105,7 @@ class AgentControl:
         server.control = self
         server.fleet_open = self.login_link
         server.fleet_view = self.fleet_view
+        server.fleet_wing = self.wing
 
     # -- the uplinks
 
@@ -180,6 +181,17 @@ class AgentControl:
         if uplink is None:
             raise LinkError("Not sending to that fleet.")
         return await uplink.login_link()
+
+    async def wing(self, hub_url: str | None, action: str, wing: int | None) -> dict:
+        """Join, leave or fly with a wing in that fleet, for this PC's member only."""
+        if action not in ("join", "leave", "fly"):
+            raise ValueError("action is join, leave or fly")
+        if wing is not None and (not isinstance(wing, int) or isinstance(wing, bool)):
+            raise ValueError("wing is a number")
+        uplink = self._uplink(hub_url)
+        if uplink is None:
+            raise LinkError("Not sending to that fleet.")
+        return await uplink.wing(action, wing)
 
     def fleet_view(self, hub_url: str | None = None):
         """An async context giving that hub's fleet stream, or None (not in that fleet)."""

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { api } from "../../lib/api";
+  import { appWindow } from "../../lib/appwin.svelte";
   import { WING_COLOURS, type Account, type MemberSummary, type Wing, type WingColour } from "../../lib/types";
   import Dialog from "./Dialog.svelte";
   import WingTag from "./WingTag.svelte";
@@ -17,6 +18,9 @@
     rows,
     myWing,
     open = null,
+    act,
+    onHub,
+    inline = false,
     onClose,
   }: {
     me: Account;
@@ -30,18 +34,28 @@
     myWing: number | null;
     /** Open on this wing. */
     open?: number | null;
+    /** The cockpit page: your own wings only (join, leave, fly with), through this PC's key;
+     * starting and managing wings stays on the hub's page. */
+    act?: (action: "join" | "leave" | "fly", wing: number) => Promise<unknown>;
+    /** Open the hub's page (to manage wings). */
+    onHub?: () => void;
+    /** On the Fleet settings page: a section, not a pop-up. */
+    inline?: boolean;
     onClose: () => void;
   } = $props();
 
-  const can = (what: string) => me.role === "admin" || (me.role === "officer" && officerCan.includes(what));
+  const selfOnly = untrack(() => !!act);
+  const can = (what: string) =>
+    !selfOnly && (me.role === "admin" || (me.role === "officer" && officerCan.includes(what)));
   const canStart = $derived(can("wings"));
-  const managesMembers = (w: Wing) => w.lead === me.id || can("wing_members");
-  const canEdit = (w: Wing) => w.lead === me.id || canStart;
-  const canClose = (w: Wing) => canStart || (w.kind === "pickup" && w.lead === me.id);
+  const managesMembers = (w: Wing) => !selfOnly && (w.lead === me.id || can("wing_members"));
+  const canEdit = (w: Wing) => !selfOnly && (w.lead === me.id || canStart);
+  const canClose = (w: Wing) => !selfOnly && (canStart || (w.kind === "pickup" && w.lead === me.id));
   const inWing = (w: Wing, id = me.id) => w.members.some((m) => m.id === id);
   const asked = (w: Wing, id = me.id) => w.asked.some((m) => m.id === id);
   const canStartPickup = $derived(
-    pickupStarters === "members" || me.role === "admin" || (pickupStarters === "officers" && me.role === "officer"),
+    !selfOnly &&
+      (pickupStarters === "members" || me.role === "admin" || (pickupStarters === "officers" && me.role === "officer")),
   );
   const standing = $derived(wings.filter((w) => w.kind !== "pickup"));
   const pickups = $derived(wings.filter((w) => w.kind === "pickup"));
@@ -147,8 +161,11 @@
   const addable = $derived(
     wing ? rows.filter((r) => !inWing(wing, r.id)).sort((a, b) => a.name.localeCompare(b.name)) : [],
   );
-  const put = (w: Wing, id: string) => run(() => api("PUT", `/api/wings/${w.id}/members/${id}`));
-  const drop = (w: Wing, id: string) => run(() => api("DELETE", `/api/wings/${w.id}/members/${id}`));
+  // Yourself, from the cockpit page: through the PC (act); everything else on the hub's page.
+  const put = (w: Wing, id: string) =>
+    run(() => (act && id === me.id ? act("join", w.id) : api("PUT", `/api/wings/${w.id}/members/${id}`)));
+  const drop = (w: Wing, id: string) =>
+    run(() => (act && id === me.id ? act("leave", w.id) : api("DELETE", `/api/wings/${w.id}/members/${id}`)));
   async function add(w: Wing) {
     if (!adding) return;
     await put(w, adding);
@@ -161,7 +178,14 @@
     } else if (w.lead === me.id && !confirm(`You lead ${w.name}. Leave it without a lead?`)) return;
     await drop(w, me.id);
   }
-  const flyWith = (w: Wing) => run(() => api("PUT", "/api/me/wing", { wing: w.id }));
+  // In the Windows app, links open in your browser (where Discord is), not in the app.
+  function voice(e: MouseEvent, url: string) {
+    const app = appWindow.api?.open_external;
+    if (!app) return;
+    e.preventDefault();
+    void app(url);
+  }
+  const flyWith = (w: Wing) => run(() => (act ? act("fly", w.id) : api("PUT", "/api/me/wing", { wing: w.id })));
 
   function presence(id: string): string {
     const r = byId.get(id);
@@ -170,7 +194,7 @@
   }
 </script>
 
-<Dialog title="Wings" wide {onClose}>
+<Dialog title="Wings" wide {inline} {onClose}>
   <div class="wings">
     <nav aria-label="Wings">
       <h3>Standing</h3>
@@ -194,6 +218,12 @@
       </div>
       {#if canStartPickup && !leadsPickup}
         <button class="btn new" class:on={selected === "pickup"} onclick={() => (selected = "pickup")}>+ Start a pick-up wing</button>
+      {/if}
+      {#if selfOnly && onHub}
+        <p class="hubnote">
+          Starting, changing and managing wings is in your fleet's settings.
+          <button class="link" onclick={onHub}>Open them</button>
+        </p>
       {/if}
     </nav>
 
@@ -229,7 +259,9 @@
           {#if wing.description}<p class="desc">{wing.description}</p>{/if}
           <div class="row">
             {#if wing.voice}
-              <a class="btn" href={wing.voice} target="_blank" rel="noopener noreferrer">Voice channel</a>
+              <a class="btn" href={wing.voice} target="_blank" rel="noopener noreferrer" onclick={(e) => voice(e, wing!.voice!)}
+                >Voice channel</a
+              >
             {/if}
             {#if inWing(wing)}
               {#if mineCount > 1 && wing.id !== myWing}
@@ -416,6 +448,19 @@
   }
   .apart-h {
     margin-top: 12px;
+  }
+  .hubnote {
+    margin-top: 10px;
+    font-size: 0.78rem;
+  }
+  .link {
+    border: 0;
+    background: none;
+    padding: 0;
+    color: var(--accent);
+    font: inherit;
+    cursor: pointer;
+    text-decoration: underline;
   }
   .you,
   .ok {

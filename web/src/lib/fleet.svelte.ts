@@ -1,5 +1,5 @@
 import { applyPatch } from "./patch";
-import type { FleetEvent, Me, MemberSummary, Snapshot, TelemetryEvent, Wing } from "./types";
+import type { FleetEvent, Me, MemberSummary, Role, Snapshot, TelemetryEvent, Wing } from "./types";
 
 const MAX_EVENTS = 200;
 
@@ -8,7 +8,8 @@ const MAX_EVENTS = 200;
  * view in the cockpit page; the agent signs in to the hub with the PC's link. */
 export class FleetConnection {
   socket = $state<"connecting" | "open" | "closed">("connecting");
-  me = $state.raw<Me | null>(null);
+  /** Who you are; role in the hello from hub 0.11.1 (the app then offers Admin). */
+  me = $state.raw<(Me & { role?: Role }) | null>(null);
   /** The org's name (from the hub's hello). */
   org = $state<string | null>(null);
   /** Local only: this PC isn't linked to a fleet. */
@@ -126,7 +127,7 @@ export class FleetConnection {
   #handle(msg: { type: string } & Record<string, unknown>): void {
     switch (msg.type) {
       case "hello":
-        this.me = msg.me as Me;
+        this.me = msg.me as Me & { role?: Role };
         this.org = (msg.org as string | undefined) ?? null;
         this.unlinked = false;
         this.problem = null;

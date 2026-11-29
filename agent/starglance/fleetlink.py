@@ -410,6 +410,21 @@ async def login_link(hub_url: str, token: str) -> str:
     return body["url"]
 
 
+async def wing_action(hub_url: str, token: str, action: str, wing: int | None) -> dict:
+    """Join, leave or fly with a wing, as this PC's member (spec decision 34)."""
+    async with aiohttp.ClientSession(
+        timeout=aiohttp.ClientTimeout(total=15), headers={"Authorization": f"Bearer {token}"}
+    ) as http:
+        status, body = await _post(
+            http, f"{hub_url}/api/agent/wing", {"action": action, "wing": wing}
+        )
+    if status == 404 and "error" not in body:
+        raise LinkError("Your fleet's hub can't do this yet: ask its admin to update it.")
+    if status != 200:
+        raise LinkError(body.get("error") or f"The hub refused ({status}).")
+    return body
+
+
 async def check_pc_link(hub_url: str, code: str) -> dict:
     """Whose link this is (org, member), from the hub, before you confirm it."""
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as http:
