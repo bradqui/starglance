@@ -268,6 +268,8 @@ export interface Wing {
   members: { id: string; name: string }[];
   /** Asked to join; the lead or someone who manages wings lets them in. */
   asked: { id: string; name: string }[];
+  /** Ops it was brought to and flew in the last 30 days (decision 43). */
+  ops_30d?: number;
 }
 
 export type OpKind = "cargo" | "mining" | "salvage" | "bounty" | "combat" | "rescue" | "training" | "social";
@@ -293,6 +295,8 @@ export interface Op {
   /** With an audience: everyone else sees it from then (null: never). */
   everyone_at: number | null;
   state: OpState;
+  /** Signing up without a slot puts you in the reserve; off: everyone picks a slot (decision 43). */
+  reserve?: boolean;
   commander: string | null;
   /** Can do everything the commander can (decision 42). */
   deputy?: string | null;
@@ -301,7 +305,17 @@ export interface Op {
   posted_at: number | null;
   started_at: number | null;
   ended_at: number | null;
-  wings: { id: number; name: string; tag: string; colour: WingColour; lead: string | null; standing: number | null }[];
+  /** The op's teams (the API calls them wings). standing: the org's wing it was brought from
+   * (standing or pick-up); held_until: its places are for that wing's members until then. */
+  wings: {
+    id: number;
+    name: string;
+    tag: string;
+    colour: WingColour;
+    lead: string | null;
+    standing: number | null;
+    held_until?: number | null;
+  }[];
   slots: { id: number; wing: number; parent: number | null; role: string; ship_kind: ShipKind; ship: string | null; count: number }[];
   signups: {
     member: string;
@@ -322,6 +336,8 @@ export interface Op {
   names?: Record<string, string>;
   /** Written when it ended, if it ran (kept until deleted). */
   report?: OpReport | null;
+  /** Members of the wings brought, invited to their wing's team when it was posted. */
+  invited?: { member: string; name: string; wing: number | null; by: string | null; at: number }[];
 }
 
 /** An op's after-action report (spec decision 40). Mirrors ops.py `write_report`. */
@@ -346,6 +362,8 @@ export interface OpReport {
     downed: number;
   }[];
   timeline: { t: number; kind: string; text: string }[];
+  /** The wings brought to it, and how many of their members flew (decision 43). */
+  wings?: { id: number; name: string; tag: string; colour: WingColour; flew: number }[];
 }
 
 /** One roster row: what the board shows for a member at a glance. */

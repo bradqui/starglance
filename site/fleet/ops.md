@@ -31,11 +31,22 @@ Admins plan ops, and so do officers unless an admin has switched that off (**Adm
 - **Meeting point**, **server region**, **notes**.
 - **Commander**: who runs it on the night, and a **deputy** if you like: someone who can do everything the commander can, and steps in if they drop.
 - **Who sees it**: the whole fleet, or just some standing wings. Give those wings a head start by setting when everyone else can see it too.
-- **Teams and slots**: an op's own groups, such as Cargo and Escort. Each team has a tag, a colour and a lead; each slot a role, the ship it asks for (search every ship in the game, a kind of ship with FleetYards, any ship, or on foot) and how many. **+ crew** adds crew slots under a ship, such as turret gunners on a hauler. **+ A team from a wing** starts a team from one of your standing wings, with its name, tag and lead. A team belongs to the op: anyone can be on it, in a wing or not.
+- **Teams and slots**: an op's own groups, such as Cargo and Escort. Each team has a tag, a colour and a lead; each slot a role, the ship it asks for (search every ship in the game, a kind of ship with FleetYards, any ship, or on foot) and how many. **+ crew** adds crew slots under a ship, such as turret gunners on a hauler. **+ Bring a wing** makes a team from one of your wings, standing or pick-up: see below. A team belongs to the op: anyone can be on it, in a wing or not.
+
+- **Reserve** (on unless you switch it off): people can sign up without a slot, and the commander sends them where they're needed. Off, everyone picks a slot.
 
 **Save draft** keeps it to those who plan ops; **Post op** shows it to the fleet. **Copy an earlier op** starts from one you've run before.
 
 ![Planning an op: teams, slots, and kinds of ship with how many members own one](/shots/app/op-planner.jpg)
+
+### Bringing a wing
+
+**+ Bring a wing** turns one of your wings into a team for this op, in one step:
+
+- The team takes the wing's name, tag, colour and lead. Change any of them for this op if you like.
+- Its places are **for the wing's members first**, until a time you choose (a day before the op, to start with). Others who pick one wait on its waitlist, and move up when that time comes if there's room. Clear the time to open it to everyone.
+- When the op is posted, every member of the wing who hasn't signed up is **invited**: the op shows them "You're invited", even if it's only for some wings, and Discord bots hear who was invited.
+- When it's over, the after-action report says which wings were brought and how many of their members flew, on any team, and each wing shows how many ops it flew in the last 30 days.
 
 ## On the night: the Command view
 
@@ -64,6 +75,8 @@ What you can do in an op comes from your part in it:
 - The **commander** and the **deputy** can do everything: change it, start and end it, move anyone, hand command to someone else, name a deputy (in **Change**).
 - A **team's lead** calls ready checks and moves people within their team.
 - Everyone else manages their own sign-up and answers ready checks.
+
+Only the commander and the deputy move people out of the **reserve**: it's outside every team.
 
 Those who plan ops can change an op until it starts. Once it's live, they have **Take command**: it makes them the commander, at any time, for when the commander has dropped and nobody else is there to run it. Leading a standing wing gives no say in an op by itself; a team's lead does.
 

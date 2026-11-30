@@ -256,6 +256,20 @@ MIGRATIONS: list[str] = [
     """
     ALTER TABLE ops ADD COLUMN deputy_id TEXT REFERENCES members(id) ON DELETE SET NULL;
     """,
+    # 11: bringing a wing (decision 43): a team's places held for its wing, the wing's members
+    # invited; and an op's reserve (signing up without a slot), on unless switched off
+    """
+    ALTER TABLE ops ADD COLUMN reserve INTEGER NOT NULL DEFAULT 1;
+    ALTER TABLE op_wings ADD COLUMN held_until INTEGER;  -- the wing's members only until then
+    CREATE TABLE op_invites (
+        op_id        INTEGER NOT NULL REFERENCES ops(id) ON DELETE CASCADE,
+        member_id    TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+        wing_id      INTEGER REFERENCES op_wings(id) ON DELETE SET NULL,  -- the team
+        by_id        TEXT,
+        at           INTEGER NOT NULL,
+        PRIMARY KEY (op_id, member_id)
+    );
+    """,
 ]
 
 SESSION_DAYS = 30
@@ -1047,6 +1061,10 @@ class Database:
             if wing is not None:
                 key = "members" if row["state"] == "member" else "asked"
                 wing[key].append({"id": row["member_id"], "name": row["name"]})
+        # Credit (decision 43): the ops each wing was brought to and flew, last 30 days.
+        credit = self.wing_credit(now_ms() - 30 * 86_400_000)
+        for wing in out.values():
+            wing["ops_30d"] = credit.get(wing["id"], 0)
         return list(out.values())
 
     def wing(self, wing_id: int) -> dict | None:
@@ -1177,9 +1195,24 @@ class Database:
                 "colour": w["colour"],
                 "lead": w["lead_id"],
                 "standing": w["standing_id"],
+                "held_until": w["held_until"],
             }
             for w in self.conn.execute(
                 "SELECT * FROM op_wings WHERE op_id=? ORDER BY position, id", (op_id,)
+            )
+        ]
+        invited = [
+            {
+                "member": i["member_id"],
+                "name": i["name"],
+                "wing": i["wing_id"],
+                "by": i["by_id"],
+                "at": i["at"],
+            }
+            for i in self.conn.execute(
+                "SELECT i.*, m.name FROM op_invites i JOIN members m ON m.id = i.member_id "
+                "WHERE i.op_id=? AND m.active=1 ORDER BY i.at, m.name COLLATE NOCASE",
+                (op_id,),
             )
         ]
         slots = [
@@ -1226,6 +1259,7 @@ class Database:
             "audience": json.loads(row["audience"]),
             "everyone_at": row["everyone_at"],
             "state": row["state"],
+            "reserve": bool(row["reserve"]),
             "commander": row["commander_id"],
             "deputy": row["deputy_id"],
             "created_by": row["created_by"],
@@ -1245,6 +1279,7 @@ class Database:
             "wings": wings,
             "slots": slots,
             "signups": signups,
+            "invited": invited,
         }
 
     # -- after-action reports (decision 40)
@@ -1357,6 +1392,7 @@ class Database:
             "everyone_at",
             "commander_id",
             "deputy_id",
+            "reserve",
         )
         values = [fields.get(c) for c in cols] + [json.dumps(fields.get("audience") or [])]
         self.conn.execute("BEGIN")
@@ -1383,6 +1419,7 @@ class Database:
                     "colour": w["colour"],
                     "lead_id": w.get("lead"),
                     "standing_id": w.get("standing"),
+                    "held_until": w.get("held_until"),
                 },
             )
             slot_ids: dict[str, int] = {}
@@ -1466,6 +1503,25 @@ class Database:
             ).rowcount
             > 0
         )
+
+    def add_invites(self, op_id: int, invites: list[tuple[str, int]], by: str | None) -> None:
+        """Invite members to an op, each to a team (``(member, op wing id)``); someone
+        already invited stays invited where they were."""
+        t = now_ms()
+        self.conn.executemany(
+            "INSERT OR IGNORE INTO op_invites (op_id, member_id, wing_id, by_id, at) "
+            "VALUES (?, ?, ?, ?, ?)",
+            [(op_id, mid, wing, by, t) for mid, wing in invites],
+        )
+
+    def wing_credit(self, since: int) -> dict[int, int]:
+        """How many ops each wing was brought to and flew, from the reports since then."""
+        out: dict[int, int] = {}
+        for row in self.conn.execute("SELECT data FROM op_reports WHERE created_at >= ?", (since,)):
+            for w in json.loads(row["data"]).get("wings") or []:
+                if w.get("flew"):
+                    out[w["id"]] = out.get(w["id"], 0) + 1
+        return out
 
     def set_waitlist(self, op_id: int, member_id: str, waitlist: bool) -> None:
         self.conn.execute(

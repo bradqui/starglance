@@ -211,7 +211,7 @@
         {/each}
         {#if loose.length}
           <section class="wing">
-            <header><b>No team</b></header>
+            <header><b>Reserve</b></header>
             {#each loose as p (p.member)}{@render person(p, undefined, null)}{/each}
           </section>
         {/if}

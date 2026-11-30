@@ -639,3 +639,156 @@ def test_deputies_and_taking_command(tmp_path):
                 assert ops[0]["summary"]["deputy"] == "Kestrel"
 
     asyncio.run(main())
+
+
+def test_bringing_a_wing_and_the_reserve(tmp_path):
+    """Decision 43: a team brought from a wing holds its places for the wing's members until a
+    time and invites them when the op is posted; the reserve; the wings brought get credit."""
+
+    async def main():
+        async with (
+            running_hub(tmp_path) as (hub, _srv),
+            browser() as admin,
+            browser() as rook,
+            browser() as vale,
+            browser() as kes,
+        ):
+            await sign_in(admin, hub, "Ace")
+            await sign_in(rook, hub, "Rook")
+            await sign_in(vale, hub, "Vale")
+            await sign_in(kes, hub, "Kestrel")
+            aid, rid, vid, kid = [await member_id(h, hub) for h in (admin, rook, vale, kes)]
+            _, blk = await call(
+                admin,
+                hub,
+                "POST",
+                "/api/wings",
+                {"name": "Blackjack", "tag": "BLK", "colour": "pink", "lead": rid},
+            )
+            for mid in (rid, vid):
+                assert (await call(admin, hub, "PUT", f"/api/wings/{blk['id']}/members/{mid}"))[
+                    0
+                ] == 200
+            _, other = await call(
+                admin,
+                hub,
+                "POST",
+                "/api/wings",
+                {"name": "Medevac", "tag": "MED", "colour": "green"},
+            )
+
+            # Cargo is brought from Blackjack, held for it for an hour; only Blackjack sees it.
+            soon = now_ms() + 3 * HOUR
+            body = plan(
+                starts_at=soon,
+                audience=[blk["id"]],
+                wings=[
+                    {
+                        "key": "cgo",
+                        "name": "Blackjack",
+                        "tag": "BLK",
+                        "colour": "pink",
+                        "lead": rid,
+                        "standing": blk["id"],
+                        "held_until": now_ms() + HOUR,
+                    },
+                    {"key": "esc", "name": "Escort", "tag": "ESC", "colour": "violet"},
+                ],
+            )
+            bad = {
+                **body,
+                "wings": [{**body["wings"][1], "held_until": now_ms()}, body["wings"][0]],
+            }
+            assert (await call(admin, hub, "POST", "/api/ops", bad))[0] == 400, "held needs a wing"
+            _, op = await call(admin, hub, "POST", "/api/ops", body)
+            base = f"/api/ops/{op['id']}"
+            assert op["invited"] == [] and op["reserve"] is True, "a draft invites nobody"
+
+            # Posting invites the wing's members; bots hear who.
+            _, op = await call(admin, hub, "POST", f"{base}/post")
+            assert {i["name"] for i in op["invited"]} == {"Rook", "Vale"}
+            ev = hub.db.integration_events()[-1]
+            assert ev["kind"] == "op_invited" and sorted(ev["data"]["invited"]) == ["Rook", "Vale"]
+            assert ev["data"]["wing"] == "Blackjack" and ev["data"]["by"] == "Ace"
+            # Changing it again invites nobody twice.
+            await call(admin, hub, "PUT", base, resend(op))
+            assert [e["kind"] for e in hub.db.integration_events()].count("op_invited") == 1
+
+            # Kestrel isn't in Blackjack: a Blackjack place waits until the hold ends.
+            hauler = next(s["id"] for s in op["slots"] if s["role"] == "Hauler pilot")
+            gunner = next(s["id"] for s in op["slots"] if s["role"] == "Turret gunner")
+            seen = await (await kes.get(f"{hub.cfg.hub_url}/api/ops")).json()
+            assert seen == [], "for Blackjack only"
+            seen = await (await vale.get(f"{hub.cfg.hub_url}/api/ops")).json()
+            assert [o["id"] for o in seen] == [op["id"]]
+            st, res = await call(admin, hub, "PUT", base, resend(op, audience=[]))
+            assert st == 200, res
+            _, o = await call(
+                kes, hub, "PUT", f"{base}/signup", {"slot": gunner, "answer": "going"}
+            )
+            mine = next(s for s in o["signups"] if s["member"] == kid)
+            assert mine["waitlist"] is True
+            _, o = await call(
+                vale, hub, "PUT", f"{base}/signup", {"slot": hauler, "answer": "going"}
+            )
+            assert not next(s for s in o["signups"] if s["member"] == vid)["waitlist"]
+            hub.ops.tick(now=now_ms() + HOUR + 1000)
+            assert not next(s for s in hub.db.op(op["id"])["signups"] if s["member"] == kid)[
+                "waitlist"
+            ]
+
+            # The reserve: signing up without a slot, unless it's switched off.
+            _, o = await call(rook, hub, "PUT", f"{base}/signup", {"answer": "going"})
+            assert next(s for s in o["signups"] if s["member"] == rid)["slot"] is None
+            await call(
+                admin,
+                hub,
+                "PUT",
+                base,
+                resend(op, audience=[], reserve=False),
+            )
+            assert (await call(rook, hub, "PUT", f"{base}/signup", {"answer": "maybe"}))[0] == 400
+            assert (await call(admin, hub, "PUT", f"{base}/signups/{vid}", {"slot": None}))[
+                0
+            ] == 400
+
+            # The report credits Blackjack: both its members flew (on two teams).
+            await call(admin, hub, "POST", f"{base}/start")
+            hub.ops.crew = lambda mid: {"in_game": True, "ship": "Arrow", "earned": None}
+            hub.ops.tick()
+            _, o = await call(admin, hub, "POST", f"{base}/end")
+            assert o["report"]["wings"] == [
+                {"id": blk["id"], "name": "Blackjack", "tag": "BLK", "colour": "pink", "flew": 2}
+            ]
+            wings = {w["name"]: w for w in hub.db.wings()}
+            assert wings["Blackjack"]["ops_30d"] == 1 and wings["Medevac"]["ops_30d"] == 0
+            assert other["id"] != blk["id"]
+
+    asyncio.run(main())
+
+
+def resend(op: dict, **over) -> dict:
+    """An op's plan as the planner sends it back, keeping its teams' and slots' ids."""
+    return {
+        **{k: op[k] for k in ("title", "kind", "starts_at", "length_min", "meeting", "region")},
+        "audience": op["audience"],
+        "reserve": op["reserve"],
+        "commander": op["commander"],
+        "wings": [
+            {
+                "key": str(w["id"]),
+                **{k: w[k] for k in ("name", "tag", "colour", "lead", "standing", "held_until")},
+            }
+            for w in op["wings"]
+        ],
+        "slots": [
+            {
+                "key": str(t["id"]),
+                "wing": str(t["wing"]),
+                "parent": str(t["parent"]) if t["parent"] else None,
+                **{k: t[k] for k in ("role", "ship_kind", "ship", "count")},
+            }
+            for t in op["slots"]
+        ],
+        **over,
+    }
