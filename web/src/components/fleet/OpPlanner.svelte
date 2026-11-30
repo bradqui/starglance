@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { api } from "../../lib/api";
-  import { fromLocalInput, knownShips, LENGTHS, lengthText, OP_KINDS, REGIONS, toLocalInput } from "../../lib/ops";
+  import { fromLocalInput, gameShips, knownShips, LENGTHS, lengthText, OP_KINDS, REGIONS, toLocalInput } from "../../lib/ops";
   import { WING_COLOURS, type Account, type MemberSummary, type Op, type OpKind, type ShipKind, type Wing, type WingColour } from "../../lib/types";
   import Dialog from "./Dialog.svelte";
   import WingTag from "./WingTag.svelte";
@@ -126,7 +126,9 @@
       (a, b) => a.name.localeCompare(b.name),
     ),
   );
-  const ships = $derived(knownShips(rows, ops));
+  let game = $state<string[]>([]);
+  onMount(() => void gameShips().then((s) => (game = s)));
+  const ships = $derived(knownShips(rows, ops, game));
   const meetings = $derived(
     [...new Set(rows.map((r) => r.location?.landing ?? r.location?.last_arrived?.destination).filter((x): x is string => !!x))].sort(),
   );

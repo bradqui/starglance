@@ -384,3 +384,31 @@ def test_viewers_and_the_app(tmp_path):
                 assert rid not in {s["member"] for s in hub.db.op(op["id"])["signups"]}
 
     asyncio.run(main())
+
+
+def test_ship_names_from_members_games(tmp_path):
+    """Agents hand over the game's ship names; LIVE's list isn't replaced by PTU's."""
+
+    async def main():
+        async with running_hub(tmp_path) as (hub, _srv), browser() as rook:
+            await sign_in(rook, hub, "Rook")
+            token = await link_agent(hub, rook)
+            url = f"{hub.cfg.hub_url}/api/agent/ships"
+            async with aiohttp.ClientSession(headers={"Authorization": f"Bearer {token}"}) as pc:
+
+                async def give(channel, names):
+                    async with pc.post(url, json={"channel": channel, "names": names}) as r:
+                        return r.status, await r.json()
+
+                assert (await give("LIVE", "Aegis Gladius"))[0] == 400
+                assert (await give("PTU", ["Aegis Gladius", "Unreleased Thing"]))[1]["count"] == 2
+                assert (await give("LIVE", ["Aegis  Gladius", "Drake Cutlass Black"]))[1][
+                    "count"
+                ] == 2
+                assert (await give("PTU", ["Aegis Gladius", "Unreleased Thing"]))[1][
+                    "kept"
+                ] == "LIVE"
+            ships = await (await rook.get(f"{hub.cfg.hub_url}/api/ships")).json()
+            assert ships == ["Aegis Gladius", "Drake Cutlass Black"]
+
+    asyncio.run(main())

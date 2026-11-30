@@ -102,7 +102,19 @@ export function clashes(op: Op, ops: Op[], me: string): Op[] {
   );
 }
 
-/** Ship names to offer: what the fleet is flying and what ops asked for and brought. */
+let gameList: Promise<string[]> | null = null;
+/** Every ship in the game (spec decision 37): the hub's list from members' game files, or
+ * in the app, this PC's own. Asked once per page; nothing (an older hub) is fine. */
+export function gameShips(): Promise<string[]> {
+  gameList ??= fetch("/api/ships")
+    .then((r) => (r.ok ? r.json() : []))
+    .then((list) => (Array.isArray(list) ? list.filter((x): x is string => typeof x === "string") : []))
+    .catch(() => []);
+  return gameList;
+}
+
+/** Ship names to offer: every ship in the game, and what the fleet is flying and what ops
+ * asked for and brought. */
 export function knownShips(rows: MemberSummary[], ops: Op[], more: string[] = []): string[] {
   const names = new Set(more);
   for (const r of rows) if (r.ship?.model) names.add(r.ship.model);

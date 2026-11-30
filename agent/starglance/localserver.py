@@ -3,6 +3,7 @@
 - ``/``      the built web UI (web/dist), in local mode
 - ``/ws``    WebSocket: state, then every snapshot (~17/s) and event as they happen
 - ``/api/state``  the latest of everything, as JSON
+- ``/api/ships``  the game's ship names, from its own files (spec decision 37)
 - ``/api/mode``   ``{"mode": "local"}``: the same page is served by the hub in fleet mode
 - ``/api/fleet/open``  POST: a one-time link to the fleet page, signed in (when linked)
 - ``/api/fleet/wing?hub=``  POST ``{"action": "join" | "leave" | "fly", "wing": id}``: your own
@@ -146,6 +147,7 @@ class LocalServer:
             [
                 web.get("/ws", self._ws),
                 web.get("/api/state", self.api_state),
+                web.get("/api/ships", self._ships),
                 web.get("/api/mode", self._api_mode),
                 web.post("/api/fleet/open", self._fleet_open),
                 web.post("/api/fleet/wing", self._fleet_wing),
@@ -460,6 +462,12 @@ class LocalServer:
 
     async def _api_mode(self, _request: web.Request) -> web.Response:
         return web.json_response({"mode": "local", "agent_version": __version__})
+
+    async def _ships(self, _request: web.Request) -> web.Response:
+        from .places import ship_names
+
+        names = getattr(self.pipeline, "names", None)
+        return web.json_response(ship_names(names) if names is not None else [])
 
     async def api_state(self, _request: web.Request) -> web.Response:
         body = {

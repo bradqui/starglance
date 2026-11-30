@@ -310,6 +310,7 @@ class Hub:
                 web.post("/api/agent/report", self.agent_report),
                 web.post("/api/agent/wing", self.agent_wing),
                 web.post("/api/agent/op", self.agent_op),
+                web.post("/api/agent/ships", self.agent_ships),
                 # the signed-in member
                 web.get("/api/link/{code}", self.link_info),
                 web.post("/api/link/{code}/confirm", self.link_confirm),
@@ -1202,9 +1203,11 @@ class Hub:
         return self._op_call(self.ops.move, member, op_id, who, slot)
 
     async def ships(self, request: web.Request) -> web.Response:
-        """Ship names for the planner and sign-ups: what the fleet has flown and asked for."""
+        """Ship names for the planner and sign-ups: every ship in the game (from members'
+        game files, spec decision 37), and what the fleet has flown and asked for."""
         await self._member(request)
-        names = {
+        names = set(self.ship_catalog().get("names", []))
+        names |= {
             row["ship"]["model"]
             for row in self.fleet.roster.values()
             if row.get("ship") and row["ship"].get("model")
@@ -1213,6 +1216,35 @@ class Hub:
             names |= {s["ship"] for s in op["slots"] if s["ship"]}
             names |= {s["ship"] for s in op["signups"] if s["ship"]}
         return web.json_response(sorted(names, key=str.casefold))
+
+    def ship_catalog(self) -> dict:
+        try:
+            return json.loads(self.db.setting("ship_catalog") or "{}")
+        except ValueError:
+            return {}
+
+    async def agent_ships(self, request: web.Request) -> web.Response:
+        """An agent hands over the game's ship names (spec decision 37). The newest list
+        wins, but one from LIVE isn't replaced by a test server's (PTU's unreleased ships)."""
+        _, member = self._agent_member(request)
+        body = await _body(request)
+        names = body.get("names")
+        if (
+            not isinstance(names, list)
+            or not 0 < len(names) <= 3000
+            or not all(isinstance(n, str) and 0 < len(n) <= 80 for n in names)
+        ):
+            raise _json_error(400, "names is a list of ship names")
+        channel = str(body.get("channel") or "")[:16] or None
+        held = self.ship_catalog()
+        if held.get("channel") == "LIVE" and channel != "LIVE":
+            return web.json_response({"ok": True, "kept": "LIVE"})
+        listed = sorted({" ".join(n.split()) for n in names}, key=str.casefold)
+        self.db.set_setting(
+            "ship_catalog",
+            json.dumps({"channel": channel, "names": listed, "at": now_ms(), "from": member.id}),
+        )
+        return web.json_response({"ok": True, "count": len(listed)})
 
     async def agent_op(self, request: web.Request) -> web.Response:
         """The app's fleet view, with the PC's key: sign up for an op, or withdraw, as

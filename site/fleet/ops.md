@@ -9,7 +9,7 @@ Ops are on the fleet page's **Ops** tab, on your hub and in Starglance's fleet v
 Open an op from the list to see when and where it is, its notes, and its wings with their **slots**: a role, the ship it asks for, how many, and who's in each.
 
 1. Click a slot with an open place (or come without one).
-2. Pick the ship you'll bring: search the list, or type one.
+2. Pick the ship you'll bring: search the list (every ship in the game), or type one.
 3. **Going**, **Maybe** or **Can't**, and a note if you like.
 4. **Sign up**.
 
@@ -25,7 +25,7 @@ Admins plan ops, and so do officers unless an admin has switched that off (**Adm
 - **Meeting point**, **server region**, **notes**.
 - **Commander**: who runs it on the night.
 - **Who sees it**: the whole fleet, or just some standing wings. Give those wings a head start by setting when everyone else can see it too.
-- **Wings and slots**: each wing has a tag, a colour and a lead; each slot a role, the ship it asks for (a ship from the list, any ship, or on foot) and how many. **+ crew** adds crew slots under a ship, such as turret gunners on a hauler. **+ A standing wing** brings in one of your wings with its name, tag and lead.
+- **Wings and slots**: each wing has a tag, a colour and a lead; each slot a role, the ship it asks for (search every ship in the game, or any ship, or on foot) and how many. **+ crew** adds crew slots under a ship, such as turret gunners on a hauler. **+ A standing wing** brings in one of your wings with its name, tag and lead.
 
 **Save draft** keeps it to those who plan ops; **Post op** shows it to the fleet. **Copy an earlier op** starts from one you've run before.
 

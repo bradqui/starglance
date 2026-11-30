@@ -196,3 +196,20 @@ def test_jumps_route_starts_and_servers_move_you():
     assert s.location(2100, False).body == "Daymar", "where the jump ended"
     s.respawned()
     assert s.location(2200, False).body is None
+
+
+def test_ship_names_from_the_game_files():
+    from starglance.places import Names, ship_names
+
+    names = Names(
+        {
+            "vehicle_nameaegs_gladius": "Aegis Gladius",
+            "vehicle_nameaegs_gladius_short": "Gladius",
+            "vehicle_nameaegs_avenger_dead": "Advocacy Avenger",
+            "vehicle_namedrak_caterpillar_pu_hijacked": "KRF Inmate Transport",
+            "vehicle_nameanvl_c8x_pisces_expedition": "Anvil C8X Pisces Expedition",
+            "vehicle_namegrin_utv": "Greycat UTV",
+            "stanton1_lorville": "Lorville",
+        }
+    )
+    assert ship_names(names) == ["Aegis Gladius", "Anvil C8X Pisces Expedition", "Greycat UTV"]

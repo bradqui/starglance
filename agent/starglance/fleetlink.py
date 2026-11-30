@@ -438,6 +438,18 @@ async def op_action(hub_url: str, token: str, body: dict) -> dict:
     return answer
 
 
+async def send_ships(hub_url: str, token: str, channel: str | None, names: list[str]) -> bool:
+    """Give the hub the game's ship names (spec decision 37). False if it didn't take them
+    (an older hub has no such route)."""
+    async with aiohttp.ClientSession(
+        timeout=aiohttp.ClientTimeout(total=20), headers={"Authorization": f"Bearer {token}"}
+    ) as http:
+        status, _ = await _post(
+            http, f"{hub_url}/api/agent/ships", {"channel": channel, "names": names}
+        )
+    return status == 200
+
+
 async def check_pc_link(hub_url: str, code: str) -> dict:
     """Whose link this is (org, member), from the hub, before you confirm it."""
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as http:

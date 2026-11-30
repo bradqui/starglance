@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { api } from "../../lib/api";
   import {
     ANSWER_NAMES,
     clashes,
+    gameShips,
     knownShips,
     lengthText,
     mySignup,
@@ -51,7 +52,9 @@
   const names = $derived(new Map(rows.map((r) => [r.id, r.name])));
   const nameOf = (id: string | null) =>
     id ? (names.get(id) ?? op.signups.find((s) => s.member === id)?.name ?? null) : null;
-  const ships = $derived(knownShips(rows, ops));
+  let game = $state<string[]>([]);
+  onMount(() => void gameShips().then((s) => (game = s)));
+  const ships = $derived(knownShips(rows, ops, game));
   const others = $derived(clashes(op, ops, me.id));
   const leads = $derived(new Set(op.wings.filter((w) => w.lead === me.id).map((w) => w.id)));
   const canMove = (wingId: number) => runs || (!signupAct && leads.has(wingId));
