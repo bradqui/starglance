@@ -27,6 +27,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 from . import __version__, hotkey, paths
+from .fleetlink import hub_session
 from .recent import (
     KEEP_MS,
     MARK_AFTER_MS,
@@ -376,7 +377,7 @@ class Reports:
         data = await asyncio.to_thread(d.path.read_bytes)
         try:
             async with (
-                aiohttp.ClientSession(
+                hub_session(
                     timeout=aiohttp.ClientTimeout(total=60),
                     headers={"Authorization": f"Bearer {token}"},
                 ) as http,
