@@ -18,6 +18,7 @@
   } from "../../lib/ops";
   import { fits, matchModel, myShips, type FyModel, type Hangar } from "../../lib/fleetyards";
   import type { Account, MemberSummary, Op, OpAnswer, Wing } from "../../lib/types";
+  import OpReportView from "./OpReport.svelte";
   import WingTag from "./WingTag.svelte";
 
   // One op: when and where, its wings and slots with who's in each, signing up (pick a slot,
@@ -60,7 +61,7 @@
   const ships = $derived(knownShips(rows, ops, game));
   const others = $derived(clashes(op, ops, me.id));
   const leads = $derived(new Set(op.wings.filter((w) => w.lead === me.id).map((w) => w.id)));
-  const canMove = (wingId: number) => runs || (!signupAct && leads.has(wingId));
+  const canMove = (wingId: number) => open && (runs || (!signupAct && leads.has(wingId)));
   const audience = $derived(
     op.audience.length
       ? `${op.audience.map((id) => wings.find((w) => w.id === id)?.name ?? "a wing").join(", ")}${
@@ -131,6 +132,9 @@
   const waiting = $derived(op.signups.filter((s) => s.waitlist));
 </script>
 
+{#if op.report}
+  <OpReportView {op} report={op.report} canDelete={plansOps(me, officerCan) && !signupAct} />
+{/if}
 <div class="op">
   <section class="plan">
     <header>

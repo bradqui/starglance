@@ -187,6 +187,7 @@ class Hub:
             hub_url=lambda: self.cfg.hub_url,
             on_change=self.push_ops,
             on_event=self.fleet.tap,
+            crew=self._crew_now,
         )
         self.http: aiohttp.ClientSession | None = None
         self.auth = Auth(cfg, self.db, None)
@@ -228,6 +229,18 @@ class Hub:
                 except Exception:
                     log.exception("FleetYards refresh failed")
             await asyncio.sleep(1800)
+
+    def _crew_now(self, member_id: str) -> dict | None:
+        """For an op's minute: in game, the ship they're in or aboard, aUEC earned so far."""
+        row = self.fleet.roster.get(member_id)
+        if row is None:
+            return None
+        ship = (row.get("ship") or {}).get("model") or (
+            (row.get("location") or {}).get("aboard") or {}
+        ).get("ship")
+        session = row.get("session") or {}
+        earned = session.get("earned") if "uec" in (row.get("shares") or []) else None
+        return {"in_game": row["presence"] in ("live", "stale"), "ship": ship, "earned": earned}
 
     def push_ops(self) -> None:
         """After any change to an op: every viewer gets the ops they may see, whole."""
@@ -353,6 +366,8 @@ class Hub:
                 web.delete("/api/ops/{id}/signup", self.op_withdraw),
                 web.put("/api/ops/{id}/signups/{member}", self.op_move),
                 web.post("/api/ops/{id}/ready-check", self.op_ready_check),
+                web.get("/api/ops/past", self.ops_past),
+                web.delete("/api/ops/{id}/report", self.op_report_delete),
                 web.put("/api/ops/{id}/ready", self.op_ready),
                 web.get("/api/ships", self.ships),
                 web.get("/api/fleetyards", self.fleetyards_hangar),
@@ -755,6 +770,7 @@ class Hub:
 
     async def _remove(self, member_id: str, reason: str) -> None:
         await self.fleet.drop_member(member_id, reason, forget=True)
+        self.ops.forget_member(member_id)
         self.db.delete_member(member_id)
         self.fleet.refresh_wings()
         self.push_ops()
@@ -1222,6 +1238,16 @@ class Hub:
         if slot is not None:
             slot = _int(str(slot))
         return self._op_call(self.ops.move, member, op_id, who, slot)
+
+    async def ops_past(self, request: web.Request) -> web.Response:
+        member = await self._member(request)
+        before = request.query.get("before")
+        return web.json_response(self.ops.past(member, _int(before) if before else None))
+
+    async def op_report_delete(self, request: web.Request) -> web.Response:
+        member = await self._member(request)
+        self._op_call(self.ops.delete_report, member, _int(request.match_info["id"]))
+        return web.json_response({"ok": True})
 
     async def op_ready_check(self, request: web.Request) -> web.Response:
         member = await self._member(request)

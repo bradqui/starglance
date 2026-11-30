@@ -223,6 +223,23 @@ MIGRATIONS: list[str] = [
     ALTER TABLE ops ADD COLUMN ready_check_by TEXT;
     ALTER TABLE op_signups ADD COLUMN ready_at INTEGER;
     """,
+    # 8: after-action reports (decision 40): who flew an op, written up when it ends
+    """
+    CREATE TABLE op_crew (                               -- sampled every minute while live
+        op_id        INTEGER NOT NULL REFERENCES ops(id) ON DELETE CASCADE,
+        member_id    TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+        minutes      INTEGER NOT NULL DEFAULT 0,         -- in game, during the op
+        ships        TEXT NOT NULL DEFAULT '[]',         -- JSON: the ships they flew, in order
+        earned_first INTEGER,                            -- session aUEC earned (if shared)
+        earned_last  INTEGER,
+        PRIMARY KEY (op_id, member_id)
+    );
+    CREATE TABLE op_reports (                            -- kept until deleted
+        op_id        INTEGER PRIMARY KEY REFERENCES ops(id) ON DELETE CASCADE,
+        created_at   INTEGER NOT NULL,
+        data         TEXT NOT NULL
+    );
+    """,
 ]
 
 SESSION_DAYS = 30
@@ -1130,6 +1147,7 @@ class Database:
             "reminded_at": row["reminded_at"],
             "ready_check_at": row["ready_check_at"],
             "ready_check_by": row["ready_check_by"],
+            "report": self.op_report(op_id),
             # Names of the people it mentions, for pages that don't have them on the roster.
             "names": self._names(
                 [row["commander_id"], row["ready_check_by"], row["created_by"]]
@@ -1139,6 +1157,91 @@ class Database:
             "slots": slots,
             "signups": signups,
         }
+
+    # -- after-action reports (decision 40)
+
+    def add_crew_minute(self, op_id: int, member_id: str, ship: str | None, earned) -> None:
+        row = self._one(
+            "SELECT ships, earned_first FROM op_crew WHERE op_id=? AND member_id=?",
+            op_id,
+            member_id,
+        )
+        ships = json.loads(row["ships"]) if row else []
+        if ship and (not ships or ships[-1] != ship):
+            ships.append(ship)
+        first = row["earned_first"] if row and row["earned_first"] is not None else earned
+        self.conn.execute(
+            "INSERT INTO op_crew (op_id, member_id, minutes, ships, earned_first, earned_last) "
+            "VALUES (?, ?, 1, ?, ?, ?) ON CONFLICT(op_id, member_id) DO UPDATE SET "
+            "minutes=minutes+1, ships=excluded.ships, earned_first=excluded.earned_first, "
+            "earned_last=COALESCE(excluded.earned_last, op_crew.earned_last)",
+            (op_id, member_id, json.dumps(ships[-12:]), first, earned),
+        )
+
+    def op_crew(self, op_id: int) -> list[dict]:
+        return [
+            {
+                "member": r["member_id"],
+                "name": r["name"],
+                "minutes": r["minutes"],
+                "ships": json.loads(r["ships"]),
+                "earned": (r["earned_last"] - r["earned_first"])
+                if r["earned_last"] is not None and r["earned_first"] is not None
+                else None,
+            }
+            for r in self.conn.execute(
+                "SELECT c.*, m.name FROM op_crew c JOIN members m ON m.id = c.member_id "
+                "WHERE c.op_id=?",
+                (op_id,),
+            )
+        ]
+
+    def events_between(self, member_ids: list[str], t0: int, t1: int) -> list[dict]:
+        if not member_ids:
+            return []
+        rows = self.conn.execute(
+            f"SELECT member_id, t, kind, data FROM events WHERE t BETWEEN ? AND ? AND member_id "
+            f"IN ({','.join('?' * len(member_ids))}) ORDER BY t, id",
+            (t0, t1, *member_ids),
+        )
+        return [
+            {
+                "member": r["member_id"],
+                "t": r["t"],
+                "kind": r["kind"],
+                "data": json.loads(r["data"]),
+            }
+            for r in rows
+        ]
+
+    def save_op_report(self, op_id: int, data: dict) -> None:
+        self.conn.execute(
+            "INSERT INTO op_reports (op_id, created_at, data) VALUES (?, ?, ?) "
+            "ON CONFLICT(op_id) DO UPDATE SET data=excluded.data",
+            (op_id, now_ms(), json.dumps(data)),
+        )
+
+    def op_report(self, op_id: int) -> dict | None:
+        row = self._one("SELECT data FROM op_reports WHERE op_id=?", op_id)
+        return json.loads(row[0]) if row else None
+
+    def delete_op_report(self, op_id: int) -> bool:
+        return self.conn.execute("DELETE FROM op_reports WHERE op_id=?", (op_id,)).rowcount > 0
+
+    def reports_naming(self, member_id: str) -> list[tuple[int, dict]]:
+        rows = self.conn.execute(
+            "SELECT op_id, data FROM op_reports WHERE data LIKE ?", (f'%"{member_id}"%',)
+        )
+        return [(r["op_id"], json.loads(r["data"])) for r in rows]
+
+    def past_ops(self, before: int, limit: int = 50) -> list[dict]:
+        """Ops that ended with a report, latest first: for the list of past ops."""
+        rows = self.conn.execute(
+            "SELECT o.id FROM ops o JOIN op_reports r ON r.op_id = o.id "
+            "WHERE COALESCE(o.ended_at, o.starts_at) < ? ORDER BY o.ended_at DESC LIMIT ?",
+            (before, limit),
+        ).fetchall()
+        return [op for op in (self.op(r["id"]) for r in rows) if op]
 
     def _names(self, ids: list[str | None]) -> dict[str, str]:
         want = sorted({i for i in ids if i})

@@ -304,6 +304,31 @@ export interface Op {
   ready_check_by?: string | null;
   /** Names of the members it mentions (commander, leads, who called the ready check). */
   names?: Record<string, string>;
+  /** Written when it ended, if it ran (kept until deleted). */
+  report?: OpReport | null;
+}
+
+/** An op's after-action report (spec decision 40). Mirrors ops.py `write_report`. */
+export interface OpReport {
+  started_at: number;
+  ended_at: number;
+  minutes: number;
+  commander: string | null;
+  totals: { flew: number; earned: number | null; contracts: number; quantum: number; kills: number; lost: number; downed: number };
+  people: {
+    member: string;
+    name: string;
+    role: string | null;
+    wing: string | null;
+    colour: WingColour | null;
+    minutes: number;
+    ships: string[];
+    earned: number | null;
+    kills: number;
+    lost: number;
+    downed: number;
+  }[];
+  timeline: { t: number; kind: string; text: string }[];
 }
 
 /** One roster row: what the board shows for a member at a glance. */

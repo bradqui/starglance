@@ -61,6 +61,14 @@ The commander can run all of this from Starglance while in game: start, ready ch
 
 ![The Command view in Starglance, for the commander](/shots/app/cockpit-command.jpg)
 
+## After the op: the report
+
+When the commander ends an op, its page gets an **after-action report**: who flew and for how long, the ships they flew, kills, ships lost, contracts done, quantum trips, aUEC earned (only for those who share aUEC), and a timeline. While the op runs, the hub notes every minute who's in game and in what; the rest comes from the fleet's events during the op.
+
+![An op's after-action report](/shots/app/op-report.jpg)
+
+**Copy for Discord** copies it as a message ready to paste; **Download** saves it as a text file. Reports are kept until an admin, or someone who plans ops, deletes one, so older ops keep theirs: **Older ops and their reports** at the bottom of the Ops tab. A member who deletes their account is taken out of every report.
+
 ## FleetYards
 
 If your org keeps its fleet on [FleetYards](https://fleetyards.net), an admin can switch it on: **Admin → Settings → FleetYards**, with your fleet's name from its FleetYards address. The fleet has to be public there. Then:

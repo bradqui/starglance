@@ -560,6 +560,15 @@ async function appShots(browser) {
     await page.getByRole("tab", { name: /Command/ }).click();
     await sleep(1200);
     await shot(page, "app/cockpit-command");
+
+    // The op runs a little over a minute (the hub notes who's flying each minute), then ends:
+    // its after-action report.
+    console.log("  waiting 70 s for the op to run");
+    await sleep(70_000);
+    await call(ap, "POST", `/api/ops/${op.id}/end`);
+    await ap.goto(`${hubUrl}/#op=${op.id}`);
+    await sleep(2500);
+    await shot(ap, "app/op-report");
     await ap.getByRole("tab", { name: /Overview/ }).click();
 
     // The invite page, as a new member sees it.

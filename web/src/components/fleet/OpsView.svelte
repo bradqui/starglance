@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { onMount } from "svelte";
+  import { api } from "../../lib/api";
   import { lengthText, mySignup, opTime, opWhen, openPlaces, placesTotal, plansOps, slotPeople, sortOps, STATE_NAMES, ANSWER_NAMES } from "../../lib/ops";
   import type { Hangar } from "../../lib/fleetyards";
   import type { Account, MemberSummary, Op, Wing } from "../../lib/types";
@@ -42,8 +44,24 @@
   } = $props();
 
   const canPlan = $derived(plansOps(me, officerCan));
-  const groups = $derived(sortOps(ops));
-  const open = $derived(openId != null ? ops.find((o) => o.id === openId) : undefined);
+  // Older ops with reports (kept until deleted), past what the live list carries: the hub's
+  // page asks for them; the app shows the recent ones.
+  let older = $state<Op[]>([]);
+  let olderDone = $state(false);
+  async function loadOlder() {
+    const oldest = [...ops, ...older].filter((o) => o.state === "ended").reduce((m, o) => Math.min(m, o.ended_at ?? o.starts_at), Date.now());
+    const more = await api<Op[]>("GET", `/api/ops/past?before=${oldest}`).catch(() => [] as Op[]);
+    const have = new Set([...ops, ...older].map((o) => o.id));
+    older = [...older, ...more.filter((o) => !have.has(o.id))];
+    olderDone = more.length === 0;
+  }
+  const all = $derived([...ops, ...older.filter((o) => !ops.some((x) => x.id === o.id))]);
+  const groups = $derived(sortOps(all));
+  const open = $derived(openId != null ? all.find((o) => o.id === openId) : undefined);
+  // A link to an old op (#op=<id>) that the live list doesn't carry: fetch the past ones.
+  onMount(() => {
+    if (openId != null && !ops.some((o) => o.id === openId) && !signupAct) void loadOlder();
+  });
   let planning = $state<Op | "new" | null>(null);
   $effect(() => {
     if (startPlanning && canPlan && !planElsewhere) planning = "new";
@@ -94,8 +112,11 @@
       {#each groups.drafts as op (op.id)}{@render card(op)}{/each}
     {/if}
     {#if groups.past.length}
-      <span class="label sub">Recent</span>
+      <span class="label sub">Past ops</span>
       {#each groups.past as op (op.id)}{@render card(op)}{/each}
+    {/if}
+    {#if !signupAct && !olderDone}
+      <button class="older" onclick={loadOlder}>Older ops and their reports</button>
     {/if}
   </div>
 {/if}
@@ -127,6 +148,7 @@
       <span class="kind">{op.kind}</span>
       <b class="title">{op.title}</b>
       {#if op.state !== "posted"}<span class="state {op.state}">{STATE_NAMES[op.state]}</span>{/if}
+      {#if op.report}<span class="state report">Report</span>{/if}
       <span class="when">{opTime(op.starts_at)} · {opWhen(op, now)}</span>
     </span>
     <span class="meta">
@@ -225,6 +247,20 @@
   }
   .state.live {
     color: var(--good);
+  }
+  .state.report {
+    color: var(--accent);
+  }
+  .older {
+    justify-self: start;
+    border: 0;
+    background: none;
+    padding: 0;
+    color: var(--accent);
+    font: inherit;
+    font-size: 0.82rem;
+    cursor: pointer;
+    text-decoration: underline;
   }
   .when {
     margin-left: auto;
