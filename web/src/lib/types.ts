@@ -294,6 +294,8 @@ export interface Op {
   everyone_at: number | null;
   state: OpState;
   commander: string | null;
+  /** Can do everything the commander can (decision 42). */
+  deputy?: string | null;
   created_by: string | null;
   created_at: number;
   posted_at: number | null;
@@ -316,7 +318,7 @@ export interface Op {
   /** The latest ready check, and who called it (decision 39). */
   ready_check_at?: number | null;
   ready_check_by?: string | null;
-  /** Names of the members it mentions (commander, leads, who called the ready check). */
+  /** Names of the members it mentions (commander, deputy, leads, who called the ready check). */
   names?: Record<string, string>;
   /** Written when it ended, if it ran (kept until deleted). */
   report?: OpReport | null;
@@ -328,6 +330,7 @@ export interface OpReport {
   ended_at: number;
   minutes: number;
   commander: string | null;
+  deputy?: string | null;
   totals: { flew: number; earned: number | null; contracts: number; quantum: number; kills: number; lost: number; downed: number };
   people: {
     member: string;

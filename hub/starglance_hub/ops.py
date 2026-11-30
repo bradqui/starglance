@@ -11,9 +11,13 @@ members' (``member`` null): ``event_scheduled``, ``event_starting`` (30 minutes 
 ``op_slots_open`` (with it, if places are open), ``event_started``, ``op_ready_check``,
 ``event_ended``, ``event_cancelled``. It posts nothing anywhere itself.
 
-While an op runs, the commander (or a wing's lead, or a planner) calls a **ready check**
-(decision 39): everyone signed up answers Ready; what the game can see (in game, on the op's
-server, in the ship, at the meeting point) the page ticks by itself.
+While an op runs, the commander (or a wing's lead) calls a **ready check** (decision 39):
+everyone signed up answers Ready; what the game can see (in game, on the op's server, in the
+ship, at the meeting point) the page ticks by itself.
+
+Who can act (decision 42): the commander and the deputy run the op; a wing's lead (a *team*
+on the page) runs their wing. Planners run an op until it starts; once it's live they act
+only by taking command, which they can do at any time.
 """
 
 from __future__ import annotations
@@ -87,6 +91,16 @@ class Ops:
     def plans(self, member: Member) -> bool:
         return self.can(member, "ops")
 
+    @staticmethod
+    def commands(member: Member, op: dict) -> bool:
+        """The op's commander or deputy."""
+        return member.id in (op["commander"], op["deputy"])
+
+    def runs(self, member: Member, op: dict) -> bool:
+        """May change and run the whole op: its commander or deputy; planners until it's
+        live (after that, they take command first)."""
+        return self.commands(member, op) or (self.plans(member) and op["state"] != "live")
+
     def visible(self, member: Member, op: dict, wings: set[int] | None = None) -> bool:
         """Planners see every op, drafts too; others posted ops for them: everyone's, or
         their standing wings' (and everyone's once ``everyone_at`` has passed). Whoever has
@@ -95,7 +109,7 @@ class Ops:
             return True
         if op["state"] == "draft":
             return False
-        if member.id == op["commander"] or any(w["lead"] == member.id for w in op["wings"]):
+        if self.commands(member, op) or any(w["lead"] == member.id for w in op["wings"]):
             return True
         if any(s["member"] == member.id for s in op["signups"]):
             return True
@@ -117,6 +131,7 @@ class Ops:
             raise OpError(403, "Only admins, and officers if the admins allow it, plan ops.")
         fields, wings, slots = self._checked(body)
         fields.setdefault("commander_id", member.id)
+        self._check_command({"state": "draft"}, fields["commander_id"], fields.get("deputy_id"))
         fields["created_by"] = member.id
         op_id = self.db.save_op(None, fields, wings, slots)
         log.info("%s planned the op %s", member.name, fields["title"])
@@ -127,13 +142,19 @@ class Ops:
 
     def change(self, member: Member, op_id: int, body: dict) -> dict:
         op = self.get(op_id)
-        if not (self.plans(member) or op["commander"] == member.id):
-            raise OpError(403, "Only the op's commander and those who plan ops change it.")
+        if not self.runs(member, op):
+            raise OpError(
+                403,
+                "Only the op's commander and deputy change it once it's live."
+                if self.plans(member)
+                else "Only the op's commander, its deputy and those who plan ops change it.",
+            )
         if op["state"] in ("ended", "cancelled"):
             raise OpError(409, "This op is over.")
         fields, wings, slots = self._checked(body)
-        if not self.plans(member):  # a commander runs the op; planners choose who that is
-            fields["commander_id"] = op["commander"]
+        fields.setdefault("commander_id", op["commander"])
+        fields.setdefault("deputy_id", op["deputy"])
+        self._check_command(op, fields["commander_id"], fields["deputy_id"])
         self.db.save_op(op_id, fields, wings, slots)
         self._settle(op_id)
         self.on_change()
@@ -143,6 +164,8 @@ class Ops:
         op = self.get(op_id)
         if not self.plans(member):
             raise OpError(403, "Only those who plan ops delete them.")
+        if not self.runs(member, op):
+            raise OpError(403, "It's live: take command first, or end it.")
         self.db.delete_op(op_id)
         log.info("%s deleted the op %s", member.name, op["title"])
         self.on_change()
@@ -151,7 +174,7 @@ class Ops:
         """post (a draft) | start | end | cancel."""
         op = self.get(op_id)
         state, now = op["state"], now_ms()
-        runs = self.plans(member) or op["commander"] == member.id
+        runs = self.runs(member, op)
         if action == "post":
             if not self.plans(member):
                 raise OpError(403, "Only those who plan ops post them.")
@@ -161,20 +184,25 @@ class Ops:
             self._event("event_scheduled", op_id)
         elif action == "start":
             if not runs:
-                raise OpError(403, "Only the op's commander starts it.")
+                raise OpError(403, "Only the op's commander or deputy starts it.")
             if state != "posted":
                 raise OpError(409, "Only a posted op that hasn't started can start.")
             self.db.set_op(op_id, state="live", started_at=now)
             self._event("event_started", op_id)
         elif action == "end":
             if not runs:
-                raise OpError(403, "Only the op's commander ends it.")
+                raise OpError(403, "Only the op's commander or deputy ends it.")
             if state not in ("posted", "live"):
                 raise OpError(409, "It isn't running.")
             self._end(op_id, now, auto=False)
         elif action == "cancel":
-            if not self.plans(member):
-                raise OpError(403, "Only those who plan ops cancel them.")
+            if not (self.plans(member) and runs):
+                raise OpError(
+                    403,
+                    "It's live: take command first, or end it."
+                    if self.plans(member)
+                    else "Only those who plan ops cancel them.",
+                )
             if state not in ("posted", "live"):
                 raise OpError(409, "Only a posted op can be cancelled (delete a draft).")
             self.db.set_op(op_id, state="cancelled", ended_at=now)
@@ -189,14 +217,44 @@ class Ops:
         """Ask everyone in the op whether they're ready (answers before now don't count)."""
         op = self.get(op_id)
         leads = any(w["lead"] == member.id for w in op["wings"])
-        if not (self.plans(member) or op["commander"] == member.id or leads):
-            raise OpError(403, "The commander and the wing leads call ready checks.")
+        if not (self.runs(member, op) or leads):
+            raise OpError(403, "The commander, the deputy and the team leads call ready checks.")
         if op["state"] not in ("posted", "live"):
             raise OpError(409, "It isn't running.")
         self.db.set_op(op_id, ready_check_at=now_ms(), ready_check_by=member.id)
         self._event("op_ready_check", op_id, by=member.name)
         self.on_change()
         return self.get(op_id)
+
+    def command(self, member: Member, op_id: int, body: dict) -> dict:
+        """Who commands the op and who is its deputy, at any time until it's over: the
+        commander or deputy hand over or name one; a planner can also take command (or
+        give it) at any time, live or not."""
+        op = self.get(op_id)
+        if not (self.commands(member, op) or self.plans(member)):
+            raise OpError(403, "Only the commander, the deputy and those who plan ops do that.")
+        if op["state"] in ("ended", "cancelled"):
+            raise OpError(409, "This op is over.")
+        commander, deputy = op["commander"], op["deputy"]
+        if "commander" in body:
+            commander = self._member_id(body["commander"], "The commander")
+        if "deputy" in body:
+            deputy = self._member_id(body["deputy"], "The deputy")
+        if deputy is not None and deputy == commander and "deputy" not in body:
+            deputy = None  # the deputy took command
+        self._check_command(op, commander, deputy)
+        self.db.set_op(op_id, commander_id=commander, deputy_id=deputy)
+        if commander != op["commander"]:
+            log.info("%s gave command of %s to %s", member.name, op["title"], commander)
+        self.on_change()
+        return self.get(op_id)
+
+    @staticmethod
+    def _check_command(op: dict, commander: str | None, deputy: str | None) -> None:
+        if op["state"] == "live" and commander is None:
+            raise OpError(400, "A live op needs a commander.")
+        if deputy is not None and deputy == commander:
+            raise OpError(400, "The deputy is someone other than the commander.")
 
     def ready(self, member: Member, op_id: int, ready: bool) -> dict:
         """Your answer to the ready check."""
@@ -226,10 +284,12 @@ class Ops:
     # -- after-action reports (decision 40)
 
     def crew_ids(self, op: dict) -> list[str]:
-        """Who takes part: signed up Going or Maybe (not waiting), and the commander."""
+        """Who takes part: signed up Going or Maybe (not waiting), the commander and the
+        deputy."""
         ids = [s["member"] for s in op["signups"] if s["answer"] != "cant" and not s["waitlist"]]
-        if op["commander"] and op["commander"] not in ids:
-            ids.append(op["commander"])
+        for mid in (op["commander"], op["deputy"]):
+            if mid and mid not in ids:
+                ids.append(mid)
         return ids
 
     def sample(self, op: dict) -> None:
@@ -307,9 +367,13 @@ class Ops:
                 {
                     "member": mid,
                     "name": names.get(mid) or (cr["name"] if cr else "?"),
-                    "role": "Commander"
-                    if mid == op["commander"] and not slot
-                    else (slot["role"] if slot else None),
+                    "role": slot["role"]
+                    if slot
+                    else "Commander"
+                    if mid == op["commander"]
+                    else "Deputy"
+                    if mid == op["deputy"]
+                    else None,
                     "wing": wings[slot["wing"]]["tag"] if slot else None,
                     "colour": wings[slot["wing"]]["colour"] if slot else None,
                     "minutes": min(cr["minutes"], longest) if cr else 0,
@@ -326,6 +390,7 @@ class Ops:
             "ended_at": t1,
             "minutes": longest,
             "commander": names.get(op["commander"]) if op["commander"] else None,
+            "deputy": names.get(op["deputy"]) if op["deputy"] else None,
             "totals": {
                 "flew": len(flew),
                 "earned": sum(earned) if earned else None,
@@ -393,6 +458,8 @@ class Ops:
         f["everyone_at"] = everyone
         if "commander" in body:
             f["commander_id"] = self._member_id(body["commander"], "The commander")
+        if "deputy" in body:
+            f["deputy_id"] = self._member_id(body["deputy"], "The deputy")
 
         wings, keys = [], set()
         for w in body.get("wings") or []:
@@ -518,8 +585,9 @@ class Ops:
         return self.get(op["id"])
 
     def move(self, actor: Member, op_id: int, member_id: str, slot: int | None) -> dict:
-        """The commander, a planner, or a wing's lead (within their wing) puts someone in a
-        slot, even a full one (the slot then has more than asked: their call)."""
+        """The commander, the deputy, a planner before it's live, or a wing's lead (within
+        their wing) puts someone in a slot, even a full one (the slot then has more than
+        asked: their call)."""
         op = self.get(op_id)
         mine = next((s for s in op["signups"] if s["member"] == member_id), None)
         if mine is None:
@@ -527,11 +595,11 @@ class Ops:
         slots = {s["id"]: s for s in op["slots"]}
         if slot is not None and slot not in slots:
             raise OpError(400, "That slot isn't in this op.")
-        if not (self.plans(actor) or op["commander"] == actor.id):
+        if not self.runs(actor, op):
             leads = {w["id"] for w in op["wings"] if w["lead"] == actor.id}
             wing_of = lambda sid: slots[sid]["wing"] if sid in slots else None  # noqa: E731
             if not leads or wing_of(slot) not in leads or wing_of(mine["slot"]) not in leads:
-                raise OpError(403, "Only the commander, or a wing's lead within their wing.")
+                raise OpError(403, "Only the commander, or a team's lead within their team.")
         answer = mine["answer"] if mine["answer"] != "cant" else "going"
         self.db.set_signup(
             op_id,
@@ -615,6 +683,7 @@ class Ops:
 
     def summary(self, op: dict) -> dict:
         commander = self.db.member(op["commander"]) if op["commander"] else None
+        deputy = self.db.member(op["deputy"]) if op["deputy"] else None
         return {
             "id": op["id"],
             "title": op["title"],
@@ -625,6 +694,7 @@ class Ops:
             "meeting": op["meeting"],
             "region": op["region"],
             "commander": commander.name if commander else None,
+            "deputy": deputy.name if deputy else None,
             "url": f"{self.hub_url()}/#op={op['id']}",
         }
 

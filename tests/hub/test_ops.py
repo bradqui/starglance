@@ -561,3 +561,81 @@ def test_after_action_reports(tmp_path):
             assert quiet["report"] is None
 
     asyncio.run(main())
+
+
+def test_deputies_and_taking_command(tmp_path):
+    """Decision 42: the commander and the deputy run the op; planners run it until it's live,
+    then act only by taking command, which they can do at any time."""
+
+    async def main():
+        async with (
+            running_hub(tmp_path) as (hub, _srv),
+            browser() as admin,
+            browser() as rook,
+            browser() as vale,
+            browser() as kes,
+        ):
+            await sign_in(admin, hub, "Ace")
+            await sign_in(rook, hub, "Rook")
+            await sign_in(vale, hub, "Vale")
+            await sign_in(kes, hub, "Kestrel")
+            aid, rid, vid, kid = [await member_id(h, hub) for h in (admin, rook, vale, kes)]
+
+            # A deputy in the plan; never the commander too.
+            bad = plan(commander=rid, deputy=rid, post=True)
+            assert (await call(admin, hub, "POST", "/api/ops", bad))[0] == 400
+            _, op = await call(
+                admin, hub, "POST", "/api/ops", plan(commander=rid, deputy=vid, post=True)
+            )
+            base = f"/api/ops/{op['id']}"
+            assert op["deputy"] == vid and op["names"][vid] == "Vale"
+
+            # The deputy sees it, starts it and calls a ready check; Kestrel can't.
+            assert (await call(kes, hub, "POST", f"{base}/start"))[0] == 403
+            assert (await call(kes, hub, "PUT", f"{base}/command", {"deputy": kid}))[0] == 403
+            _, live = await call(vale, hub, "POST", f"{base}/start")
+            assert live["state"] == "live"
+            assert (await call(vale, hub, "POST", f"{base}/ready-check"))[0] == 200
+
+            # Live: a planner who isn't commanding can't change, cancel or delete it...
+            change = plan(commander=rid, deputy=vid)
+            assert (await call(admin, hub, "PUT", base, change))[0] == 403
+            assert (await call(admin, hub, "POST", f"{base}/cancel"))[0] == 403
+            assert (await call(admin, hub, "DELETE", base))[0] == 403
+            assert (await call(admin, hub, "POST", f"{base}/end"))[0] == 403
+            # ...but the deputy can change it.
+            assert (await call(vale, hub, "PUT", base, change))[0] == 200
+
+            # The commander hands command to the deputy; the deputy's place empties.
+            _, o = await call(rook, hub, "PUT", f"{base}/command", {"commander": vid})
+            assert o["commander"] == vid and o["deputy"] is None
+            assert (await call(rook, hub, "POST", f"{base}/end"))[0] == 403, "not any more"
+            # A live op always has a commander.
+            assert (await call(vale, hub, "PUT", f"{base}/command", {"commander": None}))[0] == 400
+
+            # The admin takes command at any time, and names a deputy.
+            _, o = await call(
+                admin, hub, "PUT", f"{base}/command", {"commander": aid, "deputy": kid}
+            )
+            assert o["commander"] == aid and o["deputy"] == kid
+            assert (await call(vale, hub, "POST", f"{base}/end"))[0] == 403
+            _, o = await call(kes, hub, "POST", f"{base}/end")
+            assert o["state"] == "ended"
+            people = {p["name"]: p["role"] for p in o["report"]["people"]}
+            assert people["Ace"] == "Commander" and people["Kestrel"] == "Deputy"
+            assert o["report"]["deputy"] == "Kestrel"
+
+            # Over: nobody changes who commands it.
+            assert (await call(admin, hub, "PUT", f"{base}/command", {"commander": rid}))[0] == 409
+
+            # Bots see the deputy.
+            made = await call(
+                admin, hub, "POST", "/api/admin/keys", {"name": "Bot", "scopes": ["read"]}
+            )
+            async with aiohttp.ClientSession(
+                headers={"Authorization": f"Bearer {made[1]['key']}"}
+            ) as bot:
+                ops = await (await bot.get(f"{hub.cfg.hub_url}/api/v1/ops")).json()
+                assert ops[0]["summary"]["deputy"] == "Kestrel"
+
+    asyncio.run(main())

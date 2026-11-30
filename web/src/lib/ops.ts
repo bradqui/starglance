@@ -22,8 +22,15 @@ export function plansOps(me: Account, officerCan: string[]): boolean {
   return me.role === "admin" || (me.role === "officer" && officerCan.includes("ops"));
 }
 
+/** The op's commander or deputy (decision 42). */
+export function commandsOp(op: Op, me: Account): boolean {
+  return op.commander === me.id || (!!op.deputy && op.deputy === me.id);
+}
+
+/** May change and run the whole op: its commander or deputy; planners until it's live
+ * (then they take command first). */
 export function runsOp(op: Op, me: Account, officerCan: string[]): boolean {
-  return plansOps(me, officerCan) || op.commander === me.id;
+  return commandsOp(op, me) || (plansOps(me, officerCan) && op.state !== "live");
 }
 
 /** "Tue 25 Nov, 20:00" in your own time. */

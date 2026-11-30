@@ -3,7 +3,7 @@
   import { checksFor, commandOps, inOp, isReady, opShard, type Check, type Checks } from "../../lib/command";
   import { eventText, since, LIGHT_NAMES } from "../../lib/format";
   import type { Hangar } from "../../lib/fleetyards";
-  import { opWhen, plansOps, shipText } from "../../lib/ops";
+  import { commandsOp, opWhen, plansOps, shipText } from "../../lib/ops";
   import type { Account, FleetEvent, MemberSummary, Op, Rank } from "../../lib/types";
   import RankChip from "./RankChip.svelte";
   import WingTag from "./WingTag.svelte";
@@ -11,8 +11,9 @@
   // The Command view (spec decision 39): a live op wing by wing, each player with what the
   // game shows (in game, on the op's server, in the ship, at the meeting point, fuel), the
   // ready check, who isn't on the op's server yet, the op's alarms and activity. Everyone who
-  // sees the op sees this; the commander, wing leads and planners have the controls. In the
-  // cockpit page the controls go through this PC (act).
+  // sees the op sees this; the commander, the deputy and team leads have the controls
+  // (decision 42), and planners can take command. In the cockpit page the controls go
+  // through this PC (act), and taking command stays on the hub's page.
   let {
     ops,
     roster,
@@ -45,7 +46,10 @@
   const ids = $derived(people.map((s) => s.member));
   const shard = $derived(op ? opShard(op, roster, ids) : null);
   const leads = $derived(new Set(op?.wings.filter((w) => w.lead).map((w) => w.lead as string) ?? []));
-  const runs = $derived(!!op && (op.commander === me.id || (plansOps(me, officerCan) && !act)));
+  const commands = $derived(!!op && commandsOp(op, me));
+  const plans = $derived(plansOps(me, officerCan) && !act);
+  const runs = $derived(!!op && (commands || (plans && op.state !== "live")));
+  const canTake = $derived(plans && !commands);
   const callsReady = $derived(runs || (!!op && leads.has(me.id)));
   const canMove = (wingId: number) => runs || (!!op && op.wings.some((w) => w.id === wingId && w.lead === me.id));
   const mine = $derived(op?.signups.find((s) => s.member === me.id && s.answer !== "cant" && !s.waitlist));
@@ -93,7 +97,7 @@
   const activity = $derived.by(() => {
     if (!op) return [];
     const from = op.started_at ?? op.ready_check_at ?? op.starts_at - 3600_000;
-    const who = new Set([...ids, ...(op.commander ? [op.commander] : [])]);
+    const who = new Set([...ids, ...[op.commander, op.deputy].filter((x): x is string => !!x)]);
     const out: { t: number; who: string; text: string }[] = events
       .filter((e) => e.t >= from && who.has(e.member))
       .map((e) => ({ t: e.t, who: name(e.member) ?? "?", text: eventText(e.kind, e.data) }));
@@ -117,6 +121,7 @@
       else if (action === "ready_check") await api("POST", `/api/ops/${id}/ready-check`);
       else if (action === "ready") await api("PUT", `/api/ops/${id}/ready`, extra);
       else if (action === "move") await api("PUT", `/api/ops/${id}/signups/${extra.member}`, { slot: extra.slot });
+      else if (action === "command") await api("PUT", `/api/ops/${id}/command`, extra);
       else await api("POST", `/api/ops/${id}/${action}`);
     } catch (e) {
       error = (e as Error).message;
@@ -149,7 +154,7 @@
       <span class="kind">{op.kind}</span>
       <b class="title display">{op.title}</b>
       <span class="state {op.state}">{op.state === "live" ? `Live · ${opWhen(op, now).replace("live for ", "")}` : `Due ${opWhen(op, now)}`}</span>
-      <span class="meta">{[op.meeting, op.region].filter(Boolean).join(" · ")}{op.commander ? ` · Commander ` : ""}<b>{name(op.commander) ?? ""}</b></span>
+      <span class="meta">{[op.meeting, op.region].filter(Boolean).join(" · ")}{op.commander ? ` · Commander ` : ""}<b>{name(op.commander) ?? ""}</b>{op.deputy ? ` · Deputy ` : ""}<b>{name(op.deputy ?? null) ?? ""}</b></span>
       <span class="grow"></span>
       {#if op.ready_check_at}<span class="readyn">Ready <b>{readyCount}/{people.length}</b></span>{/if}
       {#if mine && op.ready_check_at}
@@ -162,6 +167,7 @@
       {#if callsReady}<button class="btn primary" disabled={busy} onclick={() => call("ready_check")}>Ready check</button>{/if}
       {#if runs && op.state === "posted"}<button class="btn" disabled={busy} onclick={() => call("start")}>Start the op</button>{/if}
       {#if runs && op.state === "live"}<button class="btn danger" disabled={busy} onclick={() => call("end", {}, `End ${op.title} now?`)}>End op</button>{/if}
+      {#if canTake}<button class="btn" disabled={busy} onclick={() => call("command", { commander: me.id }, `Take command of ${op.title}? ${name(op.commander) ?? "The commander"} won't be commanding it any more.`)}>Take command</button>{/if}
     </header>
     <div class="strip">
       <span class="label">On the op's server</span>
@@ -205,7 +211,7 @@
         {/each}
         {#if loose.length}
           <section class="wing">
-            <header><b>No slot</b></header>
+            <header><b>No team</b></header>
             {#each loose as p (p.member)}{@render person(p, undefined, null)}{/each}
           </section>
         {/if}

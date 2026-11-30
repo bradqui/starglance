@@ -366,6 +366,7 @@ class Hub:
                 web.delete("/api/ops/{id}/signup", self.op_withdraw),
                 web.put("/api/ops/{id}/signups/{member}", self.op_move),
                 web.post("/api/ops/{id}/ready-check", self.op_ready_check),
+                web.put("/api/ops/{id}/command", self.op_command),
                 web.get("/api/ops/past", self.ops_past),
                 web.delete("/api/ops/{id}/report", self.op_report_delete),
                 web.put("/api/ops/{id}/ready", self.op_ready),
@@ -1285,6 +1286,13 @@ class Hub:
         if slot is not None:
             slot = _int(str(slot))
         return self._op_call(self.ops.move, member, op_id, who, slot)
+
+    async def op_command(self, request: web.Request) -> web.Response:
+        """Hand over command, name a deputy, or (a planner) take command: the hub's page
+        only, so a PC's key never takes command (decision 35)."""
+        member = await self._member(request)
+        op_id = _int(request.match_info["id"])
+        return self._op_call(self.ops.command, member, op_id, await _body(request))
 
     async def ops_past(self, request: web.Request) -> web.Response:
         member = await self._member(request)

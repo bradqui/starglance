@@ -10,6 +10,7 @@
     mySignup,
     opTime,
     opWhen,
+    commandsOp,
     plansOps,
     runsOp,
     shipText,
@@ -51,6 +52,8 @@
 
   const plans = $derived(plansOps(me, officerCan) && !signupAct);
   const runs = $derived(runsOp(op, me, officerCan) && !signupAct);
+  // Planners take command of an op at any time; once it's live, that's how they act on it.
+  const canTake = $derived(plans && !commandsOp(op, me) && (op.state === "posted" || op.state === "live"));
   const open = $derived(op.state === "posted" || op.state === "live");
   const mine = $derived(mySignup(op, me.id));
   const names = $derived(new Map(rows.map((r) => [r.id, r.name])));
@@ -106,6 +109,10 @@
     if (ask && !confirm(ask)) return;
     return run(() => api("POST", `/api/ops/${op.id}/${action}`));
   };
+  const takeCommand = () => {
+    if (!confirm(`Take command of ${op.title}?${op.commander ? ` ${nameOf(op.commander) ?? "The commander"} won't be commanding it any more.` : ""}`)) return;
+    return run(() => api("PUT", `/api/ops/${op.id}/command`, { commander: me.id }));
+  };
   const remove = () => {
     if (!confirm(`Delete ${op.title}? Its sign-ups go with it.`)) return;
     return run(async () => {
@@ -142,7 +149,9 @@
       <span class="kind">{op.kind}</span>
       <h2 class="display">{op.title}</h2>
       {#if op.state !== "posted"}<span class="state {op.state}">{STATE_NAMES[op.state]}</span>{/if}
-      {#if op.commander}<span class="cmdr">Commander <b>{nameOf(op.commander)}</b></span>{/if}
+      {#if op.commander || op.deputy}<span class="cmdr"
+          >{#if op.commander}Commander <b>{nameOf(op.commander)}</b>{/if}{#if op.commander && op.deputy}{" · "}{/if}{#if op.deputy}Deputy <b>{nameOf(op.deputy)}</b>{/if}</span
+        >{/if}
     </header>
     <p class="meta">
       {opTime(op.starts_at)} <small>your time</small> · {opWhen(op, now)} · {lengthText(op.length_min)}{op.meeting
@@ -155,10 +164,12 @@
         {#if op.state === "draft" && plans}<button class="btn primary" disabled={busy} onclick={() => act("post")}>Post it</button>{/if}
         {#if op.state === "posted" && runs}<button class="btn primary" disabled={busy} onclick={() => act("start")}>Start the op</button>{/if}
         {#if open && runs}<button class="btn" disabled={busy} onclick={() => act("end", `End ${op.title} now?`)}>End</button>{/if}
-        {#if op.state !== "ended" && op.state !== "cancelled"}<button class="btn" onclick={onEdit}>Change</button>{/if}
-        {#if open && plans}<button class="btn" disabled={busy} onclick={() => act("cancel", `Cancel ${op.title}? Everyone sees it's off.`)}>Cancel op</button>{/if}
-        {#if plans}<button class="btn danger" disabled={busy} onclick={remove}>Delete</button>{/if}
+        {#if runs && op.state !== "ended" && op.state !== "cancelled"}<button class="btn" onclick={onEdit}>Change</button>{/if}
+        {#if canTake}<button class="btn" disabled={busy} onclick={takeCommand}>Take command</button>{/if}
+        {#if open && plans && runs}<button class="btn" disabled={busy} onclick={() => act("cancel", `Cancel ${op.title}? Everyone sees it's off.`)}>Cancel op</button>{/if}
+        {#if plans && runs}<button class="btn danger" disabled={busy} onclick={remove}>Delete</button>{/if}
       </div>
+      {#if plans && !runs}<p class="muted">It's live: the commander and the deputy run it. Take command to change it.</p>{/if}
     {/if}
 
     <table>
@@ -169,7 +180,7 @@
             <td colspan="3">
               <WingTag wing={w} title={false} />
               <b>{w.name}</b>
-              <small>{w.lead ? `lead ${nameOf(w.lead) ?? "?"}` : "no lead yet"}</small>
+              <small>{w.lead ? `led by ${nameOf(w.lead) ?? "?"}` : "no lead yet"}</small>
             </td>
           </tr>
           {#each op.slots.filter((s) => s.wing === w.id) as s (s.id)}
@@ -206,7 +217,7 @@
     </table>
     {#if !op.slots.length}<p class="muted">No slots: just say whether you're coming.</p>{/if}
     <p class="lists">
-      {#if loose.length}<span><b>Coming, no slot:</b> {loose.map((s) => s.name).join(", ")}</span>{/if}
+      {#if loose.length}<span><b>Coming, no slot yet:</b> {loose.map((s) => s.name).join(", ")}</span>{/if}
       {#if waiting.length}<span><b>Waitlist:</b> {waiting.map((s) => s.name).join(", ")}</span>{/if}
       {#if cant.length}<span><b>Can't make it:</b> {cant.map((s) => s.name).join(", ")}</span>{/if}
     </p>
