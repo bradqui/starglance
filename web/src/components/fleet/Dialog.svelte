@@ -156,6 +156,11 @@
     color: var(--bg);
     font-weight: 800;
   }
+  .body :global(.btn:disabled) {
+    opacity: 0.4;
+    cursor: default;
+    border-color: var(--line-2);
+  }
   @media (hover: hover) {
     .body :global(.btn.danger:hover) {
       border-color: var(--bad);

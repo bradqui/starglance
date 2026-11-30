@@ -411,6 +411,7 @@ class Fleet:
         per change and the same text for every viewer that's in step (most of them)."""
         self.wings: list[dict] = []
         self.wing_of: dict[str, int] = {}
+        self.ranks: list[dict] = db.ranks()
         linked, seen = db.linked_member_ids(), db.member_last_seen()
         for member in db.members():
             if member.active and member.id in linked:
@@ -491,6 +492,21 @@ class Fleet:
 
     def wings_message(self) -> dict:
         return {"type": "wings", "wings": self.wings}
+
+    def refresh_ranks(self) -> None:
+        """After the ladder or someone's rank changed: every viewer gets the ranks, and
+        everyone's row their rank (decision 41)."""
+        self.ranks = self.db.ranks()
+        for member in self.db.members():
+            if member.id in self.members:
+                self.members[member.id].info = member.public()
+        message = self.ranks_message()
+        for viewer in self.viewers:
+            viewer.push(message)
+        self.refresh_wings()
+
+    def ranks_message(self) -> dict:
+        return {"type": "ranks", "ranks": self.ranks}
 
     def agent_message(self, m: MemberLive, data: Any) -> dict | None:
         """Apply one message from an agent. Returns a reply to send back, if any."""

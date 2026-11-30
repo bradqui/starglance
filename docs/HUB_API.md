@@ -31,7 +31,7 @@ No key needed. `{"ok": true, "version": "0.1.0"}`.
 
 ### `GET /api/v1/fleet` (read)
 
-Everyone with a linked PC, as the fleet page's roster shows them, and the fleet's wings:
+Everyone with a linked PC, as the fleet page's roster shows them, the fleet's wings and its ranks:
 
 ```jsonc
 {
@@ -43,6 +43,7 @@ Everyone with a linked PC, as the fleet page's roster shows them, and the fleet'
       "name": "Ace",
       "avatar": null,               // image URL when they connected Discord
       "wing": 1,                    // the wing they fly with (an id in "wings"), or null
+      "rank": 2,                    // their rank (an id in "ranks"), or null
       "presence": "live",           // live | idle (agent on, not in game) | stale | offline
       "last_seen": null,            // ms; only when stale or offline
       "channel": "LIVE",
@@ -113,6 +114,16 @@ Everyone with a linked PC, as the fleet page's roster shows them, and the fleet'
       "created_at": 1795496765924,
       "members": [{"id": "m_3f2a9c1d4b5e6f70", "name": "Ace"}],  // everyone in it, PC or not
       "asked": [{"id": "m_123", "name": "Talon"}]                // asked to join
+    }
+  ],
+  "ranks": [                        // the org's own ranks, highest first ([] when it has none)
+    {
+      "id": 2,
+      "name": "Lieutenant",
+      "short": "LT",                // 2 to 4 capitals or digits, shown by names
+      "level": "officer",           // the permission level it gives: member | officer | admin
+      "starting": false,            // new members start at it
+      "members": 3                  // how many hold it
     }
   ]
 }

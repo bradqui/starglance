@@ -240,6 +240,18 @@ MIGRATIONS: list[str] = [
         data         TEXT NOT NULL
     );
     """,
+    # 9: the org's own ranks (decision 41), each giving one permission level
+    """
+    CREATE TABLE ranks (
+        id           INTEGER PRIMARY KEY,
+        position     INTEGER NOT NULL,                   -- 0 is the highest
+        name         TEXT NOT NULL,
+        short        TEXT NOT NULL,                      -- 2 to 4 capitals or digits
+        level        TEXT NOT NULL DEFAULT 'member',     -- member | officer | admin
+        starting     INTEGER NOT NULL DEFAULT 0          -- new members get it (one rank)
+    );
+    ALTER TABLE members ADD COLUMN rank_id INTEGER REFERENCES ranks(id) ON DELETE SET NULL;
+    """,
 ]
 
 SESSION_DAYS = 30
@@ -305,6 +317,7 @@ class Member:
     discord_checked: int | None = None
     flying_with: int | None = None
     fleetyards: str | None = None
+    rank_id: int | None = None
 
     @property
     def is_admin(self) -> bool:
@@ -316,7 +329,7 @@ class Member:
         return self.role in ("officer", "admin")
 
     def public(self) -> dict:
-        return {"id": self.id, "name": self.name, "avatar": self.avatar}
+        return {"id": self.id, "name": self.name, "avatar": self.avatar, "rank": self.rank_id}
 
     def account(self) -> dict:
         return {
@@ -420,6 +433,9 @@ class Database:
                 now_ms(),
             ),
         )
+        start = self._one("SELECT id, level FROM ranks WHERE starting=1")
+        if start is not None and start["level"] == (role if role in ROLES else "member"):
+            self.conn.execute("UPDATE members SET rank_id=? WHERE id=?", (start["id"], mid))
         member = self.member(mid)
         assert member is not None
         return member
@@ -446,7 +462,75 @@ class Database:
         self.conn.execute("UPDATE members SET fleetyards=? WHERE id=?", (username, member_id))
 
     def set_role(self, member_id: str, role: str) -> None:
-        self.conn.execute("UPDATE members SET role=? WHERE id=?", (role, member_id))
+        """A permission level set directly: a rank (which would say otherwise) is cleared."""
+        self.conn.execute("UPDATE members SET role=?, rank_id=NULL WHERE id=?", (role, member_id))
+
+    # -- ranks (decision 41)
+
+    def ranks(self) -> list[dict]:
+        rows = self.conn.execute(
+            "SELECT r.*, (SELECT COUNT(*) FROM members m WHERE m.rank_id = r.id AND m.active = 1) "
+            "AS members FROM ranks r ORDER BY position, id"
+        )
+        return [
+            {
+                "id": r["id"],
+                "name": r["name"],
+                "short": r["short"],
+                "level": r["level"],
+                "starting": bool(r["starting"]),
+                "members": r["members"],
+            }
+            for r in rows
+        ]
+
+    def set_rank(self, member_id: str, rank_id: int | None) -> None:
+        """Give a member a rank, and the permission level it carries."""
+        if rank_id is None:
+            self.conn.execute("UPDATE members SET rank_id=NULL WHERE id=?", (member_id,))
+            return
+        self.conn.execute(
+            "UPDATE members SET rank_id=?, role=(SELECT level FROM ranks WHERE id=?) WHERE id=?",
+            (rank_id, rank_id, member_id),
+        )
+
+    def save_ranks(self, ranks: list[dict]) -> None:
+        """Replace the ladder: ``key`` is an existing rank's id as text (kept, its members
+        with it) or new; ranks left out are removed (their members keep their level). Every
+        member's level follows their rank. Raises ValueError, changing nothing, if no active
+        admin would be left."""
+        self.conn.execute("BEGIN")
+        try:
+            keep = []
+            for i, r in enumerate(ranks):
+                row = (i, r["name"], r["short"], r["level"], int(bool(r.get("starting"))))
+                key = str(r.get("key") or "")
+                if key.isdigit() and self._one("SELECT 1 FROM ranks WHERE id=?", int(key)):
+                    self.conn.execute(
+                        "UPDATE ranks SET position=?, name=?, short=?, level=?, starting=? "
+                        "WHERE id=?",
+                        (*row, int(key)),
+                    )
+                    keep.append(int(key))
+                else:
+                    cur = self.conn.execute(
+                        "INSERT INTO ranks (position, name, short, level, starting) "
+                        "VALUES (?, ?, ?, ?, ?)",
+                        row,
+                    )
+                    keep.append(cur.lastrowid)
+            marks = ",".join("?" * len(keep)) or "NULL"
+            self.conn.execute(f"DELETE FROM ranks WHERE id NOT IN ({marks})", keep)
+            self.conn.execute(
+                "UPDATE members SET role=(SELECT level FROM ranks WHERE id=members.rank_id) "
+                "WHERE rank_id IS NOT NULL"
+            )
+            if self.admin_count() < 1:
+                raise ValueError("That would leave the fleet without an admin.")
+            self.conn.execute("COMMIT")
+        except BaseException:
+            self.conn.execute("ROLLBACK")
+            raise
 
     def set_active(self, member_id: str, active: bool) -> None:
         self.conn.execute("UPDATE members SET active=? WHERE id=?", (int(active), member_id))

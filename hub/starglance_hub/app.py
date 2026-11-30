@@ -382,6 +382,8 @@ class Hub:
                 web.delete("/api/wings/{id}/members/{member}", self.wing_member_delete),
                 # admins
                 web.get("/api/admin/members", self.admin_members),
+                web.get("/api/admin/ranks", self.admin_ranks_get),
+                web.put("/api/admin/ranks", self.admin_ranks),
                 web.patch("/api/admin/members/{id}", self.admin_member_update),
                 web.delete("/api/admin/members/{id}", self.admin_member_delete),
                 web.get("/api/admin/invites", self.admin_invites),
@@ -955,6 +957,15 @@ class Hub:
             if target.is_admin and role != "admin" and self.db.admin_count() <= 1:
                 raise _json_error(409, "There must be at least one admin.")
             self.db.set_role(target.id, role)
+        if "rank" in body:
+            rank = body["rank"]
+            ranks = {r["id"]: r for r in self.db.ranks()}
+            if rank is not None and rank not in ranks:
+                raise _json_error(400, "no such rank")
+            level = ranks[rank]["level"] if rank is not None else target.role
+            if target.is_admin and level != "admin" and self.db.admin_count() <= 1:
+                raise _json_error(409, "There must be at least one admin.")
+            self.db.set_rank(target.id, rank)
         if "active" in body:
             active = bool(body["active"])
             if target.id == admin.id and not active:
@@ -968,7 +979,43 @@ class Hub:
         updated = self.db.member(target.id)
         assert updated is not None
         self.fleet.rename(updated)
+        if "rank" in body or "role" in body:
+            self.fleet.refresh_ranks()
         return web.json_response(updated.account())
+
+    async def admin_ranks_get(self, request: web.Request) -> web.Response:
+        await self._admin(request)
+        return web.json_response(self.db.ranks())
+
+    async def admin_ranks(self, request: web.Request) -> web.Response:
+        """The org's ranks, whole (decision 41): names and order are theirs, each gives one
+        permission level, one can be the starting rank for new members."""
+        await self._admin(request)
+        body = await _body(request)
+        ranks = body.get("ranks")
+        if not isinstance(ranks, list) or len(ranks) > 20:
+            raise _json_error(400, "ranks is a list (up to 20).")
+        clean, names, shorts = [], set(), set()
+        for r in ranks:
+            name = clean_name(str(r.get("name") or ""))
+            short = "".join(str(r.get("short") or "").split()).upper()
+            if not name or not WING_TAG.match(short) or r.get("level") not in ROLES:
+                raise _json_error(
+                    400, "Each rank needs a name, a 2 to 4 letter short form and a level."
+                )
+            if name.casefold() in names or short in shorts:
+                raise _json_error(409, "Two ranks have the same name or short form.")
+            names.add(name.casefold())
+            shorts.add(short)
+            clean.append({**r, "name": name, "short": short})
+        if sum(bool(r.get("starting")) for r in clean) > 1:
+            raise _json_error(400, "Only one rank can be the starting rank.")
+        try:
+            self.db.save_ranks(clean)
+        except ValueError as exc:
+            raise _json_error(409, str(exc)) from None
+        self.fleet.refresh_ranks()
+        return web.json_response(self.db.ranks())
 
     async def admin_member_delete(self, request: web.Request) -> web.Response:
         admin = await self._admin(request)
@@ -1648,6 +1695,7 @@ class Hub:
                 "org": self.auth.org_name(),
                 "members": list(self.fleet.roster.values()),
                 "wings": self.fleet.wings,
+                "ranks": self.fleet.ranks,
             }
         )
 
@@ -1777,6 +1825,7 @@ class Hub:
         # roster can change while they're under way (the pump then catches it up).
         viewer.sent_roster, viewer.roster_version = fleet.roster, fleet.roster_version
         await ws.send_json({"type": "roster", "members": viewer.sent_roster})
+        await ws.send_json(fleet.ranks_message())
         await ws.send_json(fleet.wings_message())
         await ws.send_json(self._ops_message(member))
         await ws.send_json({"type": "history", "events": list(fleet.recent)})

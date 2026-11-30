@@ -4,7 +4,8 @@
   import { eventText, since, LIGHT_NAMES } from "../../lib/format";
   import type { Hangar } from "../../lib/fleetyards";
   import { opWhen, plansOps, shipText } from "../../lib/ops";
-  import type { Account, FleetEvent, MemberSummary, Op } from "../../lib/types";
+  import type { Account, FleetEvent, MemberSummary, Op, Rank } from "../../lib/types";
+  import RankChip from "./RankChip.svelte";
   import WingTag from "./WingTag.svelte";
 
   // The Command view (spec decision 39): a live op wing by wing, each player with what the
@@ -21,6 +22,7 @@
     now,
     hangar = { on: false },
     act,
+    ranks = [],
     onOpenMember,
   }: {
     ops: Op[];
@@ -31,6 +33,7 @@
     now: number;
     hangar?: Hangar;
     act?: (body: Record<string, unknown>) => Promise<unknown>;
+    ranks?: Rank[];
     onOpenMember: (id: string) => void;
   } = $props();
 
@@ -224,12 +227,15 @@
 {#snippet person(p: Op["signups"][number], s: Op["slots"][number] | undefined, wingId: number | null)}
   {@const r = roster[p.member]}
   {@const c = checks.get(p.member)}
+  {@const rank = r?.rank != null ? ranks.find((x) => x.id === r.rank) : undefined}
   <div class="who">
     <div class="line1">
       <small class="role">{s ? `${s.parent !== null ? "↳ " : ""}${s.role}` : "No slot"}</small>
       {#if op.ready_check_at}<span class="rd" class:yes={isReady(op, p)} title={isReady(op, p) ? "Ready" : "Not answered"}>{isReady(op, p) ? "✓" : "·"}</span>{/if}
     </div>
-    <button class="nm" onclick={() => onOpenMember(p.member)}>{p.name}{#if p.answer === "maybe"}<em>maybe</em>{/if}</button>
+    <button class="nm" onclick={() => onOpenMember(p.member)}
+      >{p.name}{#if rank}{" "}<RankChip {rank} />{/if}{#if p.answer === "maybe"}<em>maybe</em>{/if}</button
+    >
     <small class="doing">
       {#if !r}no PC linked{:else if r.ship}{r.ship.model}{r.ship.master_mode ? ` · ${r.ship.master_mode}` : ""}{r.location?.landing ? ` · ${r.location.landing}` : ""}{:else if r.presence === "offline"}offline{:else if r.presence === "idle"}agent on · not in game{:else}{r.location?.aboard ? `aboard ${r.location.aboard.ship}` : "on foot"}{r.location?.landing ? ` · ${r.location.landing}` : ""}{/if}
       {#if s}<span class="asks"> · wants {shipText(s, op)}</span>{/if}

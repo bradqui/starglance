@@ -53,7 +53,7 @@ The **Tip** link in the app's and the fleet page's headers only opens the projec
 
 **Whoever runs your org's hub can see everything you share.** That's usually someone in your org; if the sign-in page says **Hosted by**, it's that host, who runs the hub for your org (their privacy and terms page is linked there). The hub keeps:
 
-- your account: display name, role (member, officer or admin), the wings you're in or asked to join and which one you fly with, your FleetYards username if you enter one; your Discord ID and avatar if you connect Discord, and the tokens Discord gives the hub to re-check your server role;
+- your account: display name, role (member, officer or admin) and your org rank if it has ranks, the wings you're in or asked to join and which one you fly with, your FleetYards username if you enter one; your Discord ID and avatar if you connect Discord, and the tokens Discord gives the hub to re-check your server role;
 - ops: the ones planned in the fleet, and your sign-ups (slot, the ship you'll bring, Going / Maybe / Can't, your note);
 - after-action reports of ops you took part in: your name, slot, how long you were in game during the op, the ships you flew, your kills, ships lost and downs during it, and the aUEC you earned if you share aUEC. Kept until an admin deletes the report; deleting your account takes you out of every report;
 - your linked PCs: name, when last seen, and a hash of each PC's key;

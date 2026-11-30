@@ -225,6 +225,20 @@ export interface Me {
   id: string;
   name: string;
   avatar: string | null;
+  /** Their rank (hub 1.0+), an id in the fleet's ranks. */
+  rank?: number | null;
+}
+
+/** One of the org's ranks (spec decision 41): its own name, a short form, the level it gives. */
+export interface Rank {
+  id: number;
+  name: string;
+  short: string;
+  level: Role;
+  /** New members start at it. */
+  starting: boolean;
+  /** How many members hold it. */
+  members: number;
 }
 
 /** Permission levels on a hub, lowest first (spec decision 32). */

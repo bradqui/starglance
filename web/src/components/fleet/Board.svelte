@@ -266,7 +266,7 @@
     />
     <div class="body">
       <aside>
-        <Roster {rows} focus={fleet.focus} {myShard} {now} wings={fleet.wings} {myWing} onOpen={toggle} />
+        <Roster {rows} focus={fleet.focus} {myShard} {now} wings={fleet.wings} {myWing} ranks={fleet.ranks} onOpen={toggle} />
       </aside>
       <section class="main">
         {#if member}
@@ -316,6 +316,7 @@
               {now}
               {hangar}
               act={manageWings ? undefined : opAction}
+              ranks={fleet.ranks}
               onOpenMember={open}
             />
           {:else if view === "hangar" && hangar.on}
@@ -345,6 +346,7 @@
               orderKey={fleetHub ?? location.host}
               wings={fleet.wings}
               {myWing}
+              ranks={fleet.ranks}
             />
           {:else}
             <Overview

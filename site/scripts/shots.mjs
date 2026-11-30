@@ -379,7 +379,20 @@ async function appShots(browser) {
     };
     const talon = await as("Talon");
     const ids = Object.fromEntries((await call(ap, "GET", "/api/admin/members")).map((m) => [m.name, m.id]));
-    await call(ap, "PATCH", `/api/admin/members/${ids.Kestrel}`, { role: "officer" });
+    // The org's ranks (Rook the admin an admiral, Kestrel a lieutenant, so an officer), shown by
+    // names everywhere. Everyone else keeps the member level.
+    const ranks = await call(ap, "PUT", "/api/admin/ranks", { ranks: [
+      { key: "a", name: "Admiral", short: "ADM", level: "admin" },
+      { key: "c", name: "Captain", short: "CPT", level: "officer" },
+      { key: "l", name: "Lieutenant", short: "LT", level: "officer" },
+      { key: "p", name: "Pilot", short: "PLT", level: "member" },
+      { key: "r", name: "Recruit", short: "RCT", level: "member", starting: true },
+    ] });
+    const rank = Object.fromEntries(ranks.map((r) => [r.name, r.id]));
+    for (const [n, r] of [["Rook", "Admiral"], ["Kestrel", "Lieutenant"], ["Ace", "Pilot"], ["Wren", "Pilot"], ["Mara", "Pilot"],
+      ["Vale", "Recruit"], ["Pike", "Recruit"], ["Talon", "Recruit"]]) {
+      if (ids[n]) await call(ap, "PATCH", `/api/admin/members/${ids[n]}`, { rank: rank[r] });
+    }
     const blk = await call(ap, "POST", "/api/wings", {
       name: "Blackjack", tag: "BLK", colour: "cyan", lead: ids.Ace,
       description: "Light fighters. Escort for cargo nights.", voice: "https://discord.com/channels/1/2",
@@ -495,7 +508,7 @@ async function appShots(browser) {
     await ap.goto(`${hubUrl}/?admin`);
     await sleep(2000);
     await shot(ap, "app/hub-admin-members");
-    for (const [tab, name] of [["Invites", "app/hub-admin-invites"], ["Reports", "app/hub-admin-reports"]]) {
+    for (const [tab, name] of [["Ranks", "app/hub-admin-ranks"], ["Invites", "app/hub-admin-invites"], ["Reports", "app/hub-admin-reports"]]) {
       await ap.getByRole("button", { name: new RegExp(`^${tab}`) }).first().click();
       await sleep(1200);
       if (tab === "Reports") {

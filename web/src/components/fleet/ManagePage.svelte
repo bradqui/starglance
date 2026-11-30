@@ -18,8 +18,8 @@
   let { mode, me }: { mode: HubMode; me: Account } = $props();
 
   type Section = "account" | "wings" | "ops" | "admin";
-  type AdminTab = "members" | "invites" | "reports" | "integrations" | "settings";
-  const ADMIN_TABS: AdminTab[] = ["members", "invites", "reports", "integrations", "settings"];
+  type AdminTab = "members" | "ranks" | "invites" | "reports" | "integrations" | "settings";
+  const ADMIN_TABS: AdminTab[] = ["members", "ranks", "invites", "reports", "integrations", "settings"];
 
   function fromHash(): { section: Section; detail: string } {
     const [s, detail = ""] = location.hash.replace(/^#/, "").split("/");

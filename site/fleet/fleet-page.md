@@ -11,6 +11,7 @@ The fleet page shows everyone in your fleet, live. It's on your hub's address in
 On the left, everyone, grouped your way:
 
 - **Wing**: your wing first, then the others, then everyone in no wing. Members who are offline stay under their wing, dimmed, so you can see who's missing. Only when the fleet has wings.
+- **Rank**: highest first, as your org ranks people, offline members dimmed. Only when the org has [ranks](/hub/admin#ranks).
 - **Ship**: crews together under their ship, with everyone's seat. People on foot aboard a ship show with its crew.
 - **Server**: who you can actually meet in game.
 - **Status**: in a ship, on foot, not in game, offline.

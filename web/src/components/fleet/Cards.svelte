@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Prefs } from "../../lib/prefs.svelte";
-  import type { MemberSummary, Wing } from "../../lib/types";
+  import type { MemberSummary, Rank, Wing } from "../../lib/types";
   import MemberCard from "./MemberCard.svelte";
 
   // Everyone's basic numbers side by side, each in the same place every time you look:
@@ -17,6 +17,7 @@
     orderKey = "fleet",
     wings = [],
     myWing = null,
+    ranks = [],
   }: {
     rows: MemberSummary[];
     meId: string;
@@ -29,6 +30,7 @@
     /** The fleet's wings: a filter, and tags on the cards. */
     wings?: Wing[];
     myWing?: number | null;
+    ranks?: Rank[];
   } = $props();
 
   const storeKey = $derived(`ft.cards.order.${orderKey}`);
@@ -152,6 +154,7 @@
         {onOpen}
         {nameOf}
         wing={m.wing != null ? wingById.get(m.wing) : undefined}
+        rank={m.rank != null ? ranks.find((r) => r.id === m.rank) : undefined}
       />
     </div>
   {:else}
