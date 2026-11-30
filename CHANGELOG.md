@@ -4,6 +4,14 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
+## Unreleased
+
+### App
+
+- **Safer links from a hub.** Starglance only opens addresses on your fleet's own hub, never anything else a hub might send, and it no longer follows a hub's redirects.
+- **Sharing switches cover everything.** Events now follow your sharing choices exactly: with Ship off, ship events (taking off, landing, warnings, fuel) stay on your PC too, and with Vitals off, so do downed and dead.
+- Starglance's local settings can only be changed from its own window or page.
+
 ## 1.1.0 (2026-11-30)
 
 Starglance 1.1: the live op. Run one op well from forming up to the report, give every team its objectives, and see all the fleet's running ops at a glance.
