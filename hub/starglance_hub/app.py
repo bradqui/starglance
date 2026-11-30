@@ -54,6 +54,7 @@ from .db import (
     now_ms,
 )
 from .fleet import Fleet, ProtocolError, Viewer
+from .fleetyards import USERNAME, FleetYards, FleetYardsError
 from .ops import OpError, Ops
 
 log = logging.getLogger(__name__)
@@ -179,6 +180,7 @@ class Hub:
         self.cfg = cfg
         self.db = db or Database(cfg.db_path)
         self.fleet = Fleet(cfg, self.db)
+        self.fleetyards = FleetYards(self.db, cfg.fleetyards_api, on_change=lambda: None)
         self.ops = Ops(
             self.db,
             can=self.can,
@@ -202,6 +204,7 @@ class Hub:
             asyncio.create_task(self.fleet.run()),
             asyncio.create_task(self._housekeeping()),
             asyncio.create_task(self._ops_clock()),
+            asyncio.create_task(self._fleetyards_clock()),
         ]
         for problem in self.cfg.problems():
             log.warning(problem)
@@ -215,6 +218,16 @@ class Hub:
                 self.ops.tick()
             except Exception:
                 log.exception("The ops clock failed")
+
+    async def _fleetyards_clock(self) -> None:
+        """FleetYards' data, when an admin switched it on: what's due, every half hour."""
+        while True:
+            if self.http is not None and self.fleetyards.fleet():
+                try:
+                    await self.fleetyards.refresh(self.http)
+                except Exception:
+                    log.exception("FleetYards refresh failed")
+            await asyncio.sleep(1800)
 
     def push_ops(self) -> None:
         """After any change to an op: every viewer gets the ops they may see, whole."""
@@ -311,6 +324,7 @@ class Hub:
                 web.post("/api/agent/wing", self.agent_wing),
                 web.post("/api/agent/op", self.agent_op),
                 web.post("/api/agent/ships", self.agent_ships),
+                web.get("/api/agent/fleetyards", self.agent_fleetyards),
                 # the signed-in member
                 web.get("/api/link/{code}", self.link_info),
                 web.post("/api/link/{code}/confirm", self.link_confirm),
@@ -339,6 +353,9 @@ class Hub:
                 web.delete("/api/ops/{id}/signup", self.op_withdraw),
                 web.put("/api/ops/{id}/signups/{member}", self.op_move),
                 web.get("/api/ships", self.ships),
+                web.get("/api/fleetyards", self.fleetyards_hangar),
+                web.put("/api/me/fleetyards", self.my_fleetyards),
+                web.post("/api/admin/fleetyards/refresh", self.admin_fleetyards_refresh),
                 # wings (spec decision 32)
                 web.get("/api/wings", self.wings),
                 web.post("/api/wings", self.wing_new),
@@ -497,6 +514,8 @@ class Hub:
                 # offers what will work.
                 "officer_can": self.officer_can(),
                 "pickup_starters": self.pickup_starters(),
+                # FleetYards' data is on (the Hangar tab, kinds of ship in ops).
+                "fleetyards": bool(self.fleetyards.fleet()),
                 # Holders of the Discord member role join by signing in: no invite needed.
                 "discord_join": self.auth.discord is not None and self.auth.discord_autojoin(),
                 "download_url": AGENT_DOWNLOAD_URL,
@@ -1246,6 +1265,69 @@ class Hub:
         )
         return web.json_response({"ok": True, "count": len(listed)})
 
+    # -- FleetYards (decision 38)
+
+    def _fleetyards_status(self) -> dict:
+        cache = self.fleetyards.cache()
+        return {
+            "fleet": self.fleetyards.fleet(),
+            "updated_at": cache.get("fleet_at"),
+            "ships": len(cache.get("vehicles") or []),
+            "error": cache.get("error"),
+        }
+
+    async def _set_fleetyards(self, admin: Member, slug: str) -> None:
+        if not slug:
+            self.db.set_setting("fleetyards_fleet", None)
+            self.db.set_setting("fleetyards_cache", None)
+            log.info("%s switched FleetYards off", admin.name)
+            return
+        if slug == self.fleetyards.fleet():
+            return
+        assert self.http is not None
+        try:
+            await self.fleetyards.check(self.http, slug)
+        except FleetYardsError as exc:
+            raise _json_error(400, str(exc)) from None
+        self.db.set_setting("fleetyards_fleet", slug)
+        log.info("%s switched FleetYards on for the fleet %s", admin.name, slug)
+        task = asyncio.create_task(self.fleetyards.refresh(self.http, force=True))
+        self._tasks.append(task)
+
+    def _hangar(self) -> dict:
+        handles = {
+            mid: row["handle"] for mid, row in self.fleet.roster.items() if row.get("handle")
+        }
+        return self.fleetyards.hangar([m for m in self.db.members() if m.active], handles)
+
+    async def fleetyards_hangar(self, request: web.Request) -> web.Response:
+        """The fleet's ships from FleetYards and the catalog, when it's on."""
+        await self._member(request)
+        return web.json_response(self._hangar())
+
+    async def agent_fleetyards(self, request: web.Request) -> web.Response:
+        """The same, for the app's fleet view (the PC's key)."""
+        self._agent_member(request)
+        return web.json_response(self._hangar())
+
+    async def my_fleetyards(self, request: web.Request) -> web.Response:
+        """Your FleetYards username, so the fleet's ships on FleetYards are matched to you."""
+        member = await self._member(request)
+        name = str((await _body(request)).get("username") or "").strip()
+        if name and not USERNAME.match(name):
+            raise _json_error(400, "That's not a FleetYards username.")
+        self.db.set_fleetyards(member.id, name or None)
+        updated = self.db.member(member.id)
+        assert updated is not None
+        return web.json_response(updated.account())
+
+    async def admin_fleetyards_refresh(self, request: web.Request) -> web.Response:
+        await self._admin(request)
+        if not self.fleetyards.fleet() or self.http is None:
+            raise _json_error(409, "FleetYards is off.")
+        await self.fleetyards.refresh(self.http, force=True)
+        return web.json_response(self._fleetyards_status())
+
     async def agent_op(self, request: web.Request) -> web.Response:
         """The app's fleet view, with the PC's key: sign up for an op, or withdraw, as
         yourself (spec decision 36). Planning stays on the hub's page."""
@@ -1326,6 +1408,7 @@ class Hub:
                 "officer_can": self.officer_can(),
                 "officer_options": OFFICER_CAN,
                 "pickup_starters": self.pickup_starters(),
+                "fleetyards": self._fleetyards_status(),
                 "host": self.cfg.host,
                 "close_request": self._close_request(),
             }
@@ -1344,6 +1427,8 @@ class Hub:
             if not isinstance(chosen, list) or not set(chosen) <= OFFICER_CAN.keys():
                 raise _json_error(400, f"officer_can is a list of {', '.join(OFFICER_CAN)}")
             self.db.set_setting("officer_can", json.dumps([k for k in OFFICER_CAN if k in chosen]))
+        if "fleetyards_fleet" in body:
+            await self._set_fleetyards(admin, str(body["fleetyards_fleet"] or "").strip().lower())
         if "pickup_starters" in body:
             if body["pickup_starters"] not in PICKUP_STARTERS:
                 raise _json_error(400, f"pickup_starters is one of {', '.join(PICKUP_STARTERS)}")

@@ -140,6 +140,11 @@ class Uplink:
         except Exception as exc:  # the hub is busy or down: next connection tries again
             log.debug("Ship names to %s: %s", self.hub_url, exc)
 
+    async def fleetyards(self) -> dict:
+        from .fleetlink import fleetyards
+
+        return await fleetyards(self.hub_url, self.token)
+
     async def login_link(self) -> str:
         """A one-time address that opens the fleet page signed in (the cockpit's Fleet chip)."""
         from .fleetlink import login_link

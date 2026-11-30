@@ -107,6 +107,7 @@ class AgentControl:
         server.fleet_view = self.fleet_view
         server.fleet_wing = self.wing
         server.fleet_op = self.op
+        server.fleet_yards = self.fleetyards
 
     # -- the uplinks
 
@@ -204,6 +205,11 @@ class AgentControl:
         if uplink is None:
             raise LinkError("Not sending to that fleet.")
         return await uplink.op({k: body[k] for k in keep if k in body})
+
+    async def fleetyards(self, hub_url: str | None) -> dict:
+        """That fleet's ships from FleetYards, through its hub (off: ``{"on": False}``)."""
+        uplink = self._uplink(hub_url)
+        return await uplink.fleetyards() if uplink is not None else {"on": False}
 
     def fleet_view(self, hub_url: str | None = None):
         """An async context giving that hub's fleet stream, or None (not in that fleet)."""

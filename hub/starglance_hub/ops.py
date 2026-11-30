@@ -25,7 +25,10 @@ log = logging.getLogger(__name__)
 KINDS = ("cargo", "mining", "salvage", "bounty", "combat", "rescue", "training", "social")
 REGIONS = ("US", "EU", "Asia", "Australia")
 ANSWERS = ("going", "maybe", "cant")
-SHIP_KINDS = ("model", "any", "foot", "crew")
+SHIP_KINDS = ("model", "kind", "any", "foot", "crew")
+KIND_SPEC = re.compile(r"^([a-z_]{0,24})/([a-z_]{0,24})/(\d{0,6})$")
+"""A kind of ship (FleetYards' data, decision 38): type/size/least cargo in SCU, each
+optional: ``combat/medium/``, ``transport//96``."""
 TAG = re.compile(r"^[A-Z0-9]{2,4}$")
 
 REMIND_MS = 30 * 60_000
@@ -266,12 +269,14 @@ class Ops:
                 raise OpError(400, f"ship_kind is one of {', '.join(SHIP_KINDS)}")
             if not isinstance(count, int) or not 1 <= count <= MAX_COUNT:
                 raise OpError(400, f"A slot is for 1 to {MAX_COUNT} people.")
-            ship = _text(s.get("ship"), 60, "A ship") if kind == "model" else None
+            ship = _text(s.get("ship"), 60, "A ship") if kind in ("model", "kind") else None
             if kind == "model" and not ship:
                 raise OpError(400, "Name the ship that slot asks for.")
+            if kind == "kind" and (not ship or not KIND_SPEC.match(ship) or ship == "//"):
+                raise OpError(400, "Say what kind of ship: a type, a size or the cargo it needs.")
             parent = s.get("parent")
             if kind == "crew":
-                if parent not in kinds or kinds[parent][0] in ("crew", "foot"):
+                if parent not in kinds or kinds[parent][0] not in ("model", "kind", "any"):
                     raise OpError(400, "A crew slot hangs under a ship's slot, listed before it.")
                 if kinds[parent][1] != s["wing"]:
                     raise OpError(400, "A crew slot is in the same wing as its ship.")

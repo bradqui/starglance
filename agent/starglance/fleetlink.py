@@ -450,6 +450,20 @@ async def send_ships(hub_url: str, token: str, channel: str | None, names: list[
     return status == 200
 
 
+async def fleetyards(hub_url: str, token: str) -> dict:
+    """The fleet's ships from FleetYards, as the hub has them (spec decision 38)."""
+    async with (
+        aiohttp.ClientSession(
+            timeout=aiohttp.ClientTimeout(total=20), headers={"Authorization": f"Bearer {token}"}
+        ) as http,
+        http.get(f"{hub_url}/api/agent/fleetyards") as resp,
+    ):
+        if resp.status != 200:
+            return {"on": False}
+        data = await resp.json(content_type=None)
+        return data if isinstance(data, dict) else {"on": False}
+
+
 async def check_pc_link(hub_url: str, code: str) -> dict:
     """Whose link this is (org, member), from the hub, before you confirm it."""
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as http:

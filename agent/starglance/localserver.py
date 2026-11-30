@@ -4,6 +4,7 @@
 - ``/ws``    WebSocket: state, then every snapshot (~17/s) and event as they happen
 - ``/api/state``  the latest of everything, as JSON
 - ``/api/ships``  the game's ship names, from its own files (spec decision 37)
+- ``/api/fleetyards?hub=``  that fleet's ships from FleetYards, through its hub (decision 38)
 - ``/api/mode``   ``{"mode": "local"}``: the same page is served by the hub in fleet mode
 - ``/api/fleet/open``  POST: a one-time link to the fleet page, signed in (when linked)
 - ``/api/fleet/wing?hub=``  POST ``{"action": "join" | "leave" | "fly", "wing": id}``: your own
@@ -148,6 +149,7 @@ class LocalServer:
                 web.get("/ws", self._ws),
                 web.get("/api/state", self.api_state),
                 web.get("/api/ships", self._ships),
+                web.get("/api/fleetyards", self._fleetyards),
                 web.get("/api/mode", self._api_mode),
                 web.post("/api/fleet/open", self._fleet_open),
                 web.post("/api/fleet/wing", self._fleet_wing),
@@ -188,6 +190,8 @@ class LocalServer:
         """(hub URL | None) -> async context giving that hub's fleet WebSocket, or None."""
         self.fleet_op = None
         """async (hub URL | None, body) -> the hub's answer: your own op sign-up."""
+        self.fleet_yards = None
+        """async (hub URL | None) -> that fleet's ships from FleetYards (decision 38)."""
         self.fleet_wing = None
         """async (hub URL | None, action, wing id | None) -> the hub's answer: your own wings."""
         self.on_show = None
@@ -468,6 +472,15 @@ class LocalServer:
 
         names = getattr(self.pipeline, "names", None)
         return web.json_response(ship_names(names) if names is not None else [])
+
+    async def _fleetyards(self, request: web.Request) -> web.Response:
+        if self.fleet_yards is None:
+            return web.json_response({"on": False})
+        try:
+            return web.json_response(await self.fleet_yards(request.query.get("hub") or None))
+        except Exception as exc:  # the hub is down
+            log.info("FleetYards through the hub: %s", exc)
+            return web.json_response({"on": False})
 
     async def api_state(self, _request: web.Request) -> web.Response:
         body = {

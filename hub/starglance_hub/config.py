@@ -41,6 +41,8 @@ class Config:
     a member who loses it is suspended."""
     discord_api: str = "https://discord.com/api/v10"
     discord_authorize: str = "https://discord.com/oauth2/authorize"
+    fleetyards_api: str = "https://api.fleetyards.net"
+    """FleetYards' public API (decision 38): used only once an admin enters a fleet."""
 
     # Optional: someone else runs this hub for the org (spec decision 28).
     host_name: str | None = None

@@ -213,6 +213,10 @@ MIGRATIONS: list[str] = [
     );
     CREATE INDEX hub_events_t ON hub_events(t);
     """,
+    # 6: a member's FleetYards username, to match the fleet's ships to them (decision 38)
+    """
+    ALTER TABLE members ADD COLUMN fleetyards TEXT;
+    """,
 ]
 
 SESSION_DAYS = 30
@@ -277,6 +281,7 @@ class Member:
     discord_expires: int | None = None
     discord_checked: int | None = None
     flying_with: int | None = None
+    fleetyards: str | None = None
 
     @property
     def is_admin(self) -> bool:
@@ -296,6 +301,7 @@ class Member:
             "role": self.role,
             "active": bool(self.active),
             "discord": self.discord_id is not None,
+            "fleetyards": self.fleetyards,
             "created_at": self.created_at,
         }
 
@@ -412,6 +418,9 @@ class Database:
 
     def rename(self, member_id: str, name: str) -> None:
         self.conn.execute("UPDATE members SET name=? WHERE id=?", (clean_name(name), member_id))
+
+    def set_fleetyards(self, member_id: str, username: str | None) -> None:
+        self.conn.execute("UPDATE members SET fleetyards=? WHERE id=?", (username, member_id))
 
     def set_role(self, member_id: str, role: str) -> None:
         self.conn.execute("UPDATE members SET role=? WHERE id=?", (role, member_id))
