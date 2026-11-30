@@ -555,6 +555,10 @@ class Fleet:
         message = {"type": "event", **record}
         for viewer in self.viewers:
             viewer.push(message)
+        self.tap(record)
+
+    def tap(self, record: dict) -> None:
+        """An event for integrations (the API's stream): members' and the hub's own (ops)."""
         for tap in list(self.taps):
             try:
                 tap(record)

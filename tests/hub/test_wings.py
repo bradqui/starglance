@@ -70,9 +70,9 @@ def test_officers(tmp_path):
                 assert refused.status == 400
 
             # What officers may do is the admin's choice, and the page is told.
-            assert (await mode(rook, hub))["officer_can"] == ["wings", "wing_members"]
+            assert (await mode(rook, hub))["officer_can"] == ["ops", "wings", "wing_members"]
             settings = await (await admin.get(f"{hub.cfg.hub_url}/api/admin/settings")).json()
-            assert set(settings["officer_options"]) == {"wings", "wing_members"}
+            assert set(settings["officer_options"]) == {"ops", "wings", "wing_members"}
             async with send(admin, hub, "PUT", "/api/admin/settings", {"officer_can": ["x"]}) as r:
                 assert r.status == 400
             async with send(admin, hub, "PUT", "/api/admin/settings", {"officer_can": []}) as r:
