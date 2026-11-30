@@ -1125,6 +1125,67 @@ def test_unwritable_database_says_why(tmp_path):
     assert "Can't open the database" in str(stop.value)
 
 
+def test_what_an_agent_sends_is_checked_and_capped(tmp_path):
+    """A delta is stored as the model makes it (a number sent as text, unknown keys); event
+    data is small and its time no later than the hub's clock; one member can't open
+    endless fleet views."""
+    from starglance_hub.app import MAX_VIEWS_PER_MEMBER
+    from starglance_hub.db import now_ms as hub_now
+
+    async def main():
+        async with running_hub(tmp_path) as (hub, _srv), browser() as viewer:
+            await sign_in(viewer, hub, "Ace")
+            token = await link_agent(hub, viewer)
+            snap = ship_snapshot()
+            async with aiohttp.ClientSession() as http, agent_socket(http, hub, token) as agent:
+                await until(agent, lambda d: d["type"] == "welcome")
+                await agent.send_json({"type": "hello", "v": 1, "agent_version": "t"})
+                await agent.send_json(snap)
+                t = snap["t"] + 100
+                patch = {"t": t, "ship": {"flight": {"speed": "321.5"}, "junk": {"x": "y" * 500}}}
+                await agent.send_json({"type": "delta", "v": 1, "t": t, "patch": patch})
+                big = {
+                    "type": "event",
+                    "v": 1,
+                    "t": 1,
+                    "kind": "takeoff",
+                    "data": {"x": "y" * 4000},
+                }
+                await agent.send_json(big)
+                later = hub_now() + 10 * 86_400_000
+                await agent.send_json({"type": "event", "v": 1, "t": later, "kind": "landed"})
+                await asyncio.sleep(0.3)
+            (mid,) = hub.fleet.members
+            state = hub.fleet.member_state(mid)
+            assert state["ship"]["flight"]["speed"] == 321.5, "stored as a number"
+            assert "junk" not in state["ship"], "unknown keys aren't kept"
+            assert hub.fleet.refresh_roster() in (True, False)  # the roster still builds
+            kinds = [e["kind"] for e in hub.fleet.recent]
+            assert "takeoff" not in kinds, "oversized event data refused"
+            landed = next(e for e in hub.fleet.recent if e["kind"] == "landed")
+            assert landed["t"] <= hub_now() + 60_000, "clamped to the hub's clock"
+
+            views = []
+            try:
+                for _ in range(MAX_VIEWS_PER_MEMBER):
+                    views.append(
+                        await viewer.ws_connect(
+                            ws_url(hub, "/ws/view"), headers={"Origin": hub.cfg.origin}
+                        )
+                    )
+                with contextlib.suppress(aiohttp.WSServerHandshakeError):
+                    extra = await viewer.ws_connect(
+                        ws_url(hub, "/ws/view"), headers={"Origin": hub.cfg.origin}
+                    )
+                    await extra.close()
+                    raise AssertionError("one view too many was let in")
+            finally:
+                for v in views:
+                    await v.close()
+
+    asyncio.run(main())
+
+
 async def closed(ws, timeout: float = 5.0) -> bool:
     """Whether the hub closes this WebSocket (messages already on the way are skipped)."""
     loop = asyncio.get_running_loop()

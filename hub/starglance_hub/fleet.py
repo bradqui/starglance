@@ -546,10 +546,12 @@ class Fleet:
                     raise ProtocolError("delta without a patch")
                 merged = apply_patch(m.snapshot, enforce_sharing(dict(patch), m.share))
                 try:
-                    Snapshot.model_validate(merged)
+                    snap = Snapshot.model_validate(merged)
                 except ValidationError:
                     return {"type": "resync"}
-                self._set_snapshot(m, merged)
+                # What the model made of it, not what was sent: numbers as numbers, unknown
+                # keys gone (a patch can't grow the hub's memory or break the roster).
+                self._set_snapshot(m, snap.model_dump(mode="json", by_alias=True))
                 return None
             if kind == "event":
                 event = Event.model_validate(data)
@@ -573,8 +575,10 @@ class Fleet:
             self.refresh_roster()
 
     def add_event(self, member_id: str, event: Event) -> None:
-        record = {"member": member_id, "t": event.t, "kind": event.kind, "data": event.data}
-        self.db.add_event(member_id, event.t, event.kind, event.data)
+        # The hub's clock bounds it: an event from the future would never be pruned.
+        t = min(event.t, now_ms() + 60_000)
+        record = {"member": member_id, "t": t, "kind": event.kind, "data": event.data}
+        self.db.add_event(member_id, t, event.kind, event.data)
         self.recent.append(record)
         message = {"type": "event", **record}
         for viewer in self.viewers:
@@ -629,7 +633,16 @@ class Fleet:
 
     def refresh_roster(self) -> bool:
         now = now_ms()
-        roster = {mid: summarize(m, now, self.cfg) for mid, m in self.members.items()}
+        roster = {}
+        for mid, m in self.members.items():
+            try:
+                roster[mid] = summarize(m, now, self.cfg)
+            except Exception:
+                # One member's bad state mustn't stop the whole roster: drop it, and their
+                # agent sends a fresh snapshot (resync) with its next delta.
+                log.exception("Couldn't summarize %s; dropping their snapshot", mid)
+                m.snapshot = None
+                roster[mid] = summarize(m, now, self.cfg)
         resolve_aboard(roster)
         if roster == self.roster:
             return False

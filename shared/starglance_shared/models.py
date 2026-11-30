@@ -10,9 +10,10 @@ right now"; it is never a stand-in for zero.
 
 from __future__ import annotations
 
+import json
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 SCHEMA_VERSION = 1
 
@@ -79,7 +80,8 @@ Deployment = Literal["retracted", "deploying", "deployed", "retracting"]
 
 
 class _Model(BaseModel):
-    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+    # Unknown keys are dropped; no text field is longer than any game text could be.
+    model_config = ConfigDict(extra="ignore", populate_by_name=True, str_max_length=1000)
 
 
 # ---------------------------------------------------------------- snapshot parts
@@ -389,12 +391,23 @@ EventKind = Literal[
 ]
 
 
+EVENT_DATA_MAX = 2048
+"""An event's data, as JSON, is at most this many bytes: events are small facts."""
+
+
 class Event(_Model):
     type: Literal["event"] = "event"
     v: int = SCHEMA_VERSION
     t: int
     kind: EventKind
     data: dict = Field(default_factory=dict)
+
+    @field_validator("data")
+    @classmethod
+    def _small(cls, value: dict) -> dict:
+        if len(json.dumps(value, separators=(",", ":"), default=str)) > EVENT_DATA_MAX:
+            raise ValueError(f"event data over {EVENT_DATA_MAX} bytes")
+        return value
 
 
 class Hello(_Model):

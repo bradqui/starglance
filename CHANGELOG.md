@@ -8,6 +8,7 @@ Each release's notes on GitHub, and its announcement, come from its section here
 
 ### Hub
 
+- **Sturdier against bad data.** The hub checks and trims what each PC sends, so one member's broken or oversized data can't freeze the fleet page or fill the server: events are kept small and on the hub's clock, broken problem reports count against the day's limit, the fleet's ship list can't be wiped by one PC, and a member can have up to 12 fleet pages open at once.
 - **Suspending and removing members sticks.** A suspended member can't sign back in with Discord, and anyone suspended or removed is cut off at once, open pages included. Unlinking a PC or deleting an API key closes what they had open, too.
 - When your org's membership follows a Discord role, members can't disconnect Discord to step around it, and a Discord account that stops answering the hub's checks for a day counts as having lost the role.
 - Sign-in links only ever lead to pages on your own hub.
