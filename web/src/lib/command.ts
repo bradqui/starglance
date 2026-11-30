@@ -2,6 +2,7 @@
 // shows: in game, on the op's server, in the ship the slot asks for (or crewing it), at the
 // meeting point, fuel. A check the player doesn't share is unknown, never failed.
 import { fits, matchModel, type Hangar } from "./fleetyards";
+import { shipText } from "./ops";
 import type { MemberSummary, Op } from "./types";
 
 export type Check = "good" | "warn" | "bad" | "unknown";
@@ -152,4 +153,99 @@ export function commandOps(ops: Op[], now: number): Op[] {
   return ops
     .filter((o) => opSoon(o, now))
     .sort((a, b) => Number(b.state === "live") - Number(a.state === "live") || a.starts_at - b.starts_at);
+}
+
+/** A fix Needs you offers: a move (slot null: the reserve), taking someone off, or a swap
+ * (someone from the reserve into a slot, the one there to the reserve). */
+export type Fix =
+  | { label: string; kind: "move"; member: string; slot: number | null }
+  | { label: string; kind: "remove"; member: string; ask: string }
+  | { label: string; kind: "swap"; member: string; with: string; slot: number };
+
+export interface Need {
+  key: string;
+  /** The team it's about (null: the reserve). */
+  team: number | null;
+  text: string;
+  tone: "bad" | "warn";
+  fixes: Fix[];
+}
+
+/** Needs you (decision 46): what's wrong in the op, from the same checks as Readiness, each
+ * with what would fix it from the reserve. Fixes are for those who run the op; a team's lead
+ * sees their own team's (decision 45's rights: the reserve is the commander's). Worst first. */
+export function needsYou(
+  op: Op,
+  roster: Record<string, MemberSummary>,
+  shard: string | null,
+  hangar: Hangar,
+  check: (member: string) => Checks | undefined,
+): Need[] {
+  const people = inOp(op);
+  const reserve = people.filter((s) => s.slot === null);
+  const inGame = (id: string) => check(id)?.game === "good";
+  const reserveOn = op.reserve !== false;
+  const teamOf = (slotId: number | null) => op.slots.find((s) => s.id === slotId)?.wing ?? null;
+  // Who from the reserve would fit a slot: in game first, then in the right ship.
+  const fitting = (slot: Op["slots"][number]) =>
+    reserve
+      .map((s) => ({ s, c: checksFor(op, slot, s.member, roster, shard, hangar) }))
+      .sort((a, b) => Number(b.c.game === "good") - Number(a.c.game === "good") || Number(b.c.ship === "good") - Number(a.c.ship === "good"))
+      .map((x) => x.s);
+  const out: Need[] = [];
+  for (const p of people) {
+    if (p.slot === null) continue;
+    const slot = op.slots.find((s) => s.id === p.slot)!;
+    const c = check(p.member);
+    const r = roster[p.member];
+    const swaps = (why: (s: Op["signups"][number]) => boolean): Fix[] =>
+      reserveOn
+        ? fitting(slot)
+            .filter(why)
+            .slice(0, 2)
+            .map((s) => ({ label: `Swap in ${s.name}`, kind: "swap" as const, member: p.member, with: s.member, slot: slot.id }))
+        : [];
+    if (!r || c?.game !== "good") {
+      out.push({
+        key: `game:${p.member}`,
+        team: teamOf(p.slot),
+        text: `${p.name} ${!r ? "has no PC linked" : r.presence === "offline" ? "is offline" : "isn't in game"}`,
+        tone: "bad",
+        fixes: [
+          ...swaps((s) => inGame(s.member)),
+          ...(reserveOn ? [{ label: "To reserve", kind: "move" as const, member: p.member, slot: null }] : []),
+          { label: "Remove", kind: "remove", member: p.member, ask: `Take ${p.name} off ${op.title}?` },
+        ],
+      });
+      continue;
+    }
+    if (c.ship === "bad") {
+      out.push({
+        key: `ship:${p.member}`,
+        team: teamOf(p.slot),
+        text: `${p.name} isn't in ${slot.ship_kind === "crew" ? "the ship they crew" : `the ship for ${slot.role} (${shipText(slot, op)})`}`,
+        tone: "bad",
+        fixes: swaps((s) => checksFor(op, slot, s.member, roster, shard, hangar).ship === "good"),
+      });
+    }
+    if (c.srv === "bad") out.push({ key: `srv:${p.member}`, team: teamOf(p.slot), text: `${p.name} is on another server`, tone: "warn", fixes: [] });
+    if (c.fuel === "warn") out.push({ key: `fuel:${p.member}`, team: teamOf(p.slot), text: `${p.name} is low on fuel`, tone: "warn", fixes: [] });
+    if (c.meet === "bad" && op.phase !== "running")
+      out.push({ key: `meet:${p.member}`, team: teamOf(p.slot), text: `${p.name} isn't at ${op.meeting ?? "the meeting point"}`, tone: "warn", fixes: [] });
+  }
+  for (const slot of op.slots) {
+    const taken = people.filter((s) => s.slot === slot.id).length;
+    if (taken >= slot.count) continue;
+    const team = op.wings.find((w) => w.id === slot.wing);
+    out.push({
+      key: `open:${slot.id}`,
+      team: slot.wing,
+      text: `${team?.name ?? "A team"}: ${slot.role} ${slot.count - taken > 1 ? `×${slot.count - taken} ` : ""}open`,
+      tone: "warn",
+      fixes: fitting(slot)
+        .slice(0, 2)
+        .map((s) => ({ label: `Send ${s.name}`, kind: "move" as const, member: s.member, slot: slot.id })),
+    });
+  }
+  return out.sort((a, b) => Number(b.tone === "bad") - Number(a.tone === "bad"));
 }

@@ -949,3 +949,53 @@ def test_team_objectives(tmp_path):
             ]
 
     asyncio.run(main())
+
+
+def test_commander_tools(tmp_path):
+    """Decision 46: the commander takes someone off the op and adds a team during it; others
+    can't; the app can too."""
+
+    async def main():
+        async with (
+            running_hub(tmp_path) as (hub, _srv),
+            browser() as admin,
+            browser() as rook,
+            browser() as vale,
+        ):
+            await sign_in(admin, hub, "Ace")
+            await sign_in(rook, hub, "Rook")
+            await sign_in(vale, hub, "Vale")
+            rid, vid = await member_id(rook, hub), await member_id(vale, hub)
+            _, op = await call(admin, hub, "POST", "/api/ops", plan(commander=rid, post=True))
+            base = f"/api/ops/{op['id']}"
+            hauler = next(s["id"] for s in op["slots"] if s["role"] == "Hauler pilot")
+            await call(vale, hub, "PUT", f"{base}/signup", {"slot": hauler, "answer": "going"})
+            await call(rook, hub, "POST", f"{base}/start")
+
+            # A team mid-op: the commander only; tag from the name; one slot.
+            assert (await call(vale, hub, "POST", f"{base}/teams", {"name": "Salvage"}))[0] == 403
+            assert (await call(rook, hub, "POST", f"{base}/teams", {"name": ""}))[0] == 400
+            _, o = await call(rook, hub, "POST", f"{base}/teams", {"name": "Salvage", "count": 2})
+            team = o["wings"][-1]
+            assert team["name"] == "Salvage" and team["tag"] == "SAL"
+            slot = next(s for s in o["slots"] if s["wing"] == team["id"])
+            assert slot["role"] == "Member" and slot["count"] == 2
+
+            # Taking someone off: the commander; withdrawing is the member's own route.
+            assert (await call(vale, hub, "DELETE", f"{base}/signups/{vid}"))[0] == 403
+            _, o = await call(rook, hub, "DELETE", f"{base}/signups/{vid}")
+            assert not o["signups"]
+            assert (await call(rook, hub, "DELETE", f"{base}/signups/{vid}"))[0] == 404
+
+            # From the app, as commander.
+            token = await link_agent(hub, rook)
+            async with (
+                aiohttp.ClientSession(headers={"Authorization": f"Bearer {token}"}) as pc,
+                pc.post(
+                    f"{hub.cfg.hub_url}/api/agent/op",
+                    json={"action": "team", "op": op["id"], "name": "Medical", "tag": "MED"},
+                ) as r,
+            ):
+                assert r.status == 200 and (await r.json())["wings"][-1]["tag"] == "MED"
+
+    asyncio.run(main())

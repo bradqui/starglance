@@ -31,6 +31,9 @@ change is kept for the report's timeline, and bots hear it (``op_phase``).
 Team objectives (decision 45): each team has a numbered queue, written into the plan or added
 during the op by the commander, the deputy or the team's lead; while the op is live, the
 team's people (and those who run it) tick one done, with a short note.
+
+Commander tools (decision 46): those who run the op can take someone off it, and add a team
+while it runs; the page works out what needs them (Needs you) from the checks.
 """
 
 from __future__ import annotations
@@ -821,6 +824,48 @@ class Ops:
         self._settle(op_id)
         self.on_change()
         return self.get(op["id"])
+
+    def remove(self, actor: Member, op_id: int, member_id: str) -> dict:
+        """Those who run the op take someone off it (Needs you: "not in game, remove")."""
+        op = self.get(op_id)
+        if not self.runs(actor, op):
+            raise OpError(403, "Only the commander and the deputy take people off the op.")
+        if op["state"] in ("ended", "cancelled"):
+            raise OpError(409, "This op is over.")
+        if not self.db.delete_signup(op_id, member_id):
+            raise OpError(404, "They haven't signed up.")
+        log.info("%s took %s off %s", actor.name, member_id, op["title"])
+        self._settle(op_id)
+        self.on_change()
+        return self.get(op_id)
+
+    def add_team(self, actor: Member, op_id: int, body: dict) -> dict:
+        """Those who run the op add a team while it runs (or before), with one slot."""
+        op = self.get(op_id)
+        if not self.runs(actor, op):
+            raise OpError(403, "Only the commander and the deputy add teams.")
+        if op["state"] in ("ended", "cancelled"):
+            raise OpError(409, "This op is over.")
+        if len(op["wings"]) >= MAX_WINGS:
+            raise OpError(400, f"Up to {MAX_WINGS} teams.")
+        name = clean_name(str(body.get("name") or ""))
+        tag = "".join(str(body.get("tag") or name[:3]).split()).upper()
+        tag = re.sub(r"[^A-Z0-9]", "", tag)[:4]
+        colour = body.get("colour") or WING_COLOURS[len(op["wings"]) % len(WING_COLOURS)]
+        if not name or not TAG.match(tag) or colour not in WING_COLOURS:
+            raise OpError(400, "A team needs a name, a 2 to 4 letter tag and a colour.")
+        role = " ".join(str(body.get("role") or "Member").split())[:40]
+        count = body.get("count", 4)
+        if not isinstance(count, int) or not 1 <= count <= MAX_COUNT:
+            raise OpError(400, f"A slot is for 1 to {MAX_COUNT} people.")
+        lead = self._member_id(body.get("lead"), "The team's lead")
+        self.db.add_team(
+            op_id,
+            {"name": name, "tag": tag, "colour": colour, "lead": lead},
+            {"role": role, "count": count},
+        )
+        self.on_change()
+        return self.get(op_id)
 
     def move(self, actor: Member, op_id: int, member_id: str, slot: int | None) -> dict:
         """The commander, the deputy, a planner before it's live, or a wing's lead (within
