@@ -174,6 +174,23 @@ So the normalizer infers `flight.quantum` as: `thr` major, `qdrv` lit (NAV), and
   - `external_temperature` read -273.15 in space;
   - `breathable_atmosphere` turned false outside.
 
+## Direct or inferred
+
+What an op's objectives may tick themselves on (spec decision 49, `hub/starglance_hub/ops.py` `AUTO`): only what the game gives **directly**, or a Game.log line with a **stable** pattern. What the agent pieces together is **inferred**, and isn't offered.
+
+| Signal | Comes from | Kind | Rule |
+|---|---|---|---|
+| In game | the telemetry stream arriving | direct | `in_game` |
+| In a ship (seated, or aboard) | `actor` seat and vehicle | direct | `in_ships` |
+| Hydrogen fuel | `flight.instruments.hydrogen_fuel` | direct | `fuel` |
+| In an armistice zone | Game.log `Entering / Leaving Armistice Zone` | stable line | `left_armistice` |
+| Contract completed | Game.log `Contract Complete: <title>` | stable line | `contract` |
+| Kills | Game.log kill lines (as the events count them) | stable line | `kills` |
+| Where you are (landing area, planet or moon) | Game.log inventory requests and planet cells, named from `global.ini` | inferred | `arrive` (not offered) |
+| Quantum travel and arrival | the normalizer's rule above, Game.log route and arrival lines | inferred | `quantum` (not offered) |
+
+When the game's telemetry gives location and quantum travel directly (expected with 5.0), mark `arrive` and `quantum` `"direct"` in `AUTO`: they're written and tested, and are offered once marked.
+
 ## Game.log
 
 The game's own debug log (`<channel>/Game.log`, a new file each launch; older ones in `logbackups/`). It isn't an API, but it carries what the telemetry stream doesn't. `agent/starglance/gamelog.py` follows it read-only and keeps only lines it recognises. Most useful lines are on-screen notifications, written as `<UpdateNotificationItem> Notification "<text>" [n], Action: Next` (then again with `StartFade` and `Remove`; we read only `Next`). Some notification texts contain a newline, so the line continues on the next log line, which starts with a timestamp and no tag; the reader joins them.

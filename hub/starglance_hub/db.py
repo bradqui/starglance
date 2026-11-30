@@ -310,6 +310,10 @@ MIGRATIONS: list[str] = [
     );
     ALTER TABLE op_invites ADD COLUMN declined_at INTEGER;
     """,
+    # 15: objectives that tick themselves (decision 49): the rule, JSON {"kind", "value"}
+    """
+    ALTER TABLE op_objectives ADD COLUMN auto TEXT;
+    """,
 ]
 
 SESSION_DAYS = 30
@@ -1357,6 +1361,7 @@ class Database:
                     "done_at": o["done_at"],
                     "done_by": o["done_by"],
                     "note": o["note"],
+                    "auto": json.loads(o["auto"]) if o["auto"] else None,
                 }
                 for o in self.conn.execute(
                     "SELECT * FROM op_objectives WHERE op_id=? ORDER BY wing_id, position, id",
@@ -1535,6 +1540,7 @@ class Database:
                         "position": i,
                         "wing_id": wing_ids[o["wing"]],
                         "text": o["text"],
+                        "auto": json.dumps(o["auto"]) if o.get("auto") else None,
                         "added_by": fields.get("created_by") or fields.get("by"),
                     },
                 )
@@ -1669,15 +1675,17 @@ class Database:
                     out[w["id"]] = out.get(w["id"], 0) + 1
         return out
 
-    def add_objective(self, op_id: int, wing_id: int, text: str, by: str) -> int:
+    def add_objective(
+        self, op_id: int, wing_id: int, text: str, by: str, auto: dict | None = None
+    ) -> int:
         row = self._one(
             "SELECT COALESCE(MAX(position), -1) + 1 AS n FROM op_objectives WHERE wing_id=?",
             wing_id,
         )
         cur = self.conn.execute(
-            "INSERT INTO op_objectives (op_id, wing_id, position, text, added_by) "
-            "VALUES (?, ?, ?, ?, ?)",
-            (op_id, wing_id, row["n"] if row else 0, text, by),
+            "INSERT INTO op_objectives (op_id, wing_id, position, text, added_by, auto) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (op_id, wing_id, row["n"] if row else 0, text, by, json.dumps(auto) if auto else None),
         )
         assert cur.lastrowid is not None
         return cur.lastrowid

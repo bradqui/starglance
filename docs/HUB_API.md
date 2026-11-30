@@ -206,7 +206,9 @@ Posted, running and recently ended or cancelled ops (not drafts), each whole, pl
   "requests": [{"member": "m_...", "name": "Juno", "wing": 1, "note": "Gladius ready", "at": 1795500000000}],
   "away": [],                                       // its people on another live op right now
   // Each team's objectives in order; done_by is a member id, note their note.
-  "objectives": [{"id": 3, "wing": 1, "text": "Clear the route", "done_at": null, "done_by": null, "note": null}],
+  // auto: it ticks itself when this holds (in_game, in_ships, fuel, left_armistice, contract, kills).
+  "objectives": [{"id": 3, "wing": 1, "text": "Clear the route", "done_at": null, "done_by": null, "note": null,
+                  "auto": {"kind": "kills", "value": 2}}],
   "ready_check_at": 1795500090000, "ready_check_by": "m_...",   // the latest ready check, or null
   "summary": {"id": 7, "title": "Cargo night", "kind": "cargo", "state": "posted", "starts_at": 1795500000000,
               "length_min": 120, "meeting": "Seraphim Station", "region": "US", "commander": "Vale",
@@ -230,7 +232,7 @@ The hub's own events come on the same feed as members' (`/api/v1/events` and the
 | `event_starting` | 30 minutes before it starts | |
 | `op_slots_open` | with `event_starting`, if places are open | `open`: `[{"wing", "role", "ship", "open"}]` |
 | `event_started` | its commander starts it (it's forming) | |
-| `op_objective` | someone ticks one of a team's objectives done | `team`, `objective` (its words), `note` (or null), `by` |
+| `op_objective` | someone ticks one of a team's objectives done, or the game does | `team`, `objective` (its words), `note` (or null), `by` (null when the game ticked it), `auto` (the rule, when the game did) |
 | `op_phase` | the commander says **Go** (`running`) or goes back to forming to regroup (`forming`) | `phase`, `by` |
 | `op_ready_check` | the commander, the deputy or a wing's lead calls a ready check | `by` (their name) |
 | `event_ended` | its commander ends it, or it ends by itself 2 hours after its planned length | `going`, `minutes` (how long it ran; null if it never started), `auto`, `report` (the after-action report's totals: `objectives` done and `objectives_of` (how many there were), `flew`, `contracts`, `earned`, `quantum`, `kills`, `lost`, `downed`; null if it never started) |

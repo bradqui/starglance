@@ -1069,3 +1069,139 @@ def test_live_ops_asking_and_inviting(tmp_path):
             assert (await call(rook, hub, "POST", f"{A}/invites", {"member": kid}))[0] == 409
 
     asyncio.run(main())
+
+
+def test_objectives_that_tick_themselves(tmp_path):
+    """Decision 49: rules on direct data and stable Game.log lines tick an objective while the
+    op is live, from the team's own people; inferred ones aren't offered; unticking by hand
+    switches the rule off."""
+
+    async def main():
+        async with (
+            running_hub(tmp_path) as (hub, _srv),
+            browser() as admin,
+            browser() as rook,
+            browser() as vale,
+        ):
+            await sign_in(admin, hub, "Ace")
+            await sign_in(rook, hub, "Rook")
+            await sign_in(vale, hub, "Vale")
+            rid, vid = await member_id(rook, hub), await member_id(vale, hub)
+            rules = [
+                {
+                    "key": "s",
+                    "wing": "cgo",
+                    "text": "Everyone in ships",
+                    "auto": {"kind": "in_ships"},
+                },
+                {
+                    "key": "f",
+                    "wing": "cgo",
+                    "text": "Fuel up",
+                    "auto": {"kind": "fuel", "value": 90},
+                },
+                {
+                    "key": "a",
+                    "wing": "cgo",
+                    "text": "Leave the station",
+                    "auto": {"kind": "left_armistice"},
+                },
+                {
+                    "key": "c",
+                    "wing": "cgo",
+                    "text": "Deliver",
+                    "auto": {"kind": "contract", "value": "cargo"},
+                },
+                {
+                    "key": "k",
+                    "wing": "esc",
+                    "text": "Two kills",
+                    "auto": {"kind": "kills", "value": 2},
+                },
+            ]
+            inferred = [
+                {
+                    "key": "q",
+                    "wing": "cgo",
+                    "text": "Jump",
+                    "auto": {"kind": "quantum", "value": "Area18"},
+                }
+            ]
+            assert (await call(admin, hub, "POST", "/api/ops", plan(objectives=inferred)))[0] == 400
+            bad = [{**rules[1], "auto": {"kind": "fuel", "value": 150}}]
+            assert (await call(admin, hub, "POST", "/api/ops", plan(objectives=bad)))[0] == 400
+            _, op = await call(
+                admin, hub, "POST", "/api/ops", plan(commander=rid, post=True, objectives=rules)
+            )
+            base = f"/api/ops/{op['id']}"
+            hauler = next(s["id"] for s in op["slots"] if s["role"] == "Hauler pilot")
+            fighter = next(s["id"] for s in op["slots"] if s["role"] == "Fighter pilot")
+            await call(vale, hub, "PUT", f"{base}/signup", {"slot": hauler, "answer": "going"})
+            await call(rook, hub, "PUT", f"{base}/signup", {"slot": fighter, "answer": "going"})
+
+            rows = {
+                vid: {
+                    "presence": "live",
+                    "ship": {"model": "C2 Hercules", "h2_fuel": 0.5},
+                    "location": {"armistice": True},
+                },
+                rid: {"presence": "live", "ship": None, "location": {"armistice": True}},
+            }
+            hub.ops.roster_row = lambda mid: rows.get(mid)
+            hub.ops.tick()  # posted, not live: nothing ticks
+            done = lambda: {o["text"] for o in hub.db.op(op["id"])["objectives"] if o["done_at"]}  # noqa: E731
+            assert done() == set()
+
+            await call(rook, hub, "POST", f"{base}/start")
+            hub.ops.tick()
+            assert done() == {"Everyone in ships"}, "Vale is the whole of Cargo"
+            ev = hub.db.integration_events()[-1]
+            assert ev["kind"] == "op_objective" and ev["data"]["auto"] == "in_ships"
+
+            rows[vid] = {
+                **rows[vid],
+                "ship": {"model": "C2 Hercules", "h2_fuel": 0.95},
+                "location": {"armistice": False},
+            }
+            started = hub.db.op(op["id"])["started_at"]
+            hub.db.add_event(
+                vid, started + 1000, "contract_complete", {"title": "Deliver cargo to Area18"}
+            )
+            hub.db.add_event(rid, started + 2000, "kill", {"target": "Cutlass Black"})
+            hub.ops.tick(now=started + 10_000)
+            assert done() == {"Everyone in ships", "Fuel up", "Leave the station", "Deliver"}
+            hub.db.add_event(rid, started + 3000, "kill", {"target": "Arrow"})
+            hub.ops.tick(now=started + 10_000)
+            assert "Two kills" in done()
+
+            # Unticked by hand: the rule is off, so it stays unticked.
+            fuel = next(o for o in hub.db.op(op["id"])["objectives"] if o["text"] == "Fuel up")
+            _, o = await call(vale, hub, "PUT", f"{base}/objectives/{fuel['id']}", {"done": False})
+            fuel = next(x for x in o["objectives"] if x["id"] == fuel["id"])
+            assert fuel["auto"] is None and fuel["done_at"] is None
+            hub.ops.tick(now=started + 20_000)
+            assert "Fuel up" not in done()
+
+            # The report says which the game ticked.
+            _, o = await call(rook, hub, "POST", f"{base}/end")
+            texts = [t["text"] for t in o["report"]["timeline"] if t["kind"] == "objective"]
+            assert "Cargo: Everyone in ships done (by the game)" in texts
+
+    asyncio.run(main())
+
+
+def test_inferred_rules_wait_for_direct_data():
+    """Decision 49: arriving somewhere and quantum arrivals are written, but not offered while
+    location is pieced together; marking them direct is all 5.0 needs."""
+    from starglance_hub import ops
+
+    assert ops.AUTO["arrive"] == "inferred" and ops.AUTO["quantum"] == "inferred"
+    assert "arrive" not in ops.AUTO_OFFERED and "quantum" not in ops.AUTO_OFFERED
+    assert {
+        "in_game",
+        "in_ships",
+        "fuel",
+        "left_armistice",
+        "contract",
+        "kills",
+    } <= ops.AUTO_OFFERED

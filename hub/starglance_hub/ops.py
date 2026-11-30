@@ -35,6 +35,12 @@ team's people (and those who run it) tick one done, with a short note.
 Commander tools (decision 46): those who run the op can take someone off it, and add a team
 while it runs; the page works out what needs them (Needs you) from the checks.
 
+Objectives that tick themselves (decision 49): an objective can carry a rule (``AUTO``)
+checked every minute while the op is live against its team's people: only data the game
+gives directly, or Game.log lines with a stable pattern. Rules on data the agent pieces
+together (where someone is, quantum arrivals) are written but not offered until the game's
+telemetry gives them directly.
+
 Live ops (decision 47): you're **on** one live op at a time (``op_on``; the minute clock
 counts you only there), though you can be signed up for several. Anyone who can see a live
 or posted op can **ask to join** it (``op_requests``), which the commander, the deputy or
@@ -71,6 +77,22 @@ MAX_WINGS, MAX_SLOTS, MAX_COUNT = 12, 60, 20
 MAX_OBJECTIVES = 20
 """Per team."""
 
+AUTO: dict[str, str] = {
+    "in_game": "direct",  # everyone on the team in game
+    "in_ships": "direct",  # everyone on the team in a ship (seated or aboard)
+    "fuel": "direct",  # everyone in a ship has at least `value` % hydrogen fuel
+    "left_armistice": "log",  # everyone on the team out of an armistice zone
+    "contract": "log",  # someone on the team completes a contract (its title has `value`)
+    "kills": "log",  # the team's kills since the op started reach `value`
+    "arrive": "inferred",  # everyone on the team at a place named `value`
+    "quantum": "inferred",  # everyone on the team arrived by quantum at `value`
+}
+"""Objectives that tick themselves (decision 49): what each rule rests on. "direct": the
+game's telemetry; "log": a Game.log line with a stable pattern (docs/FIELDS.md); "inferred":
+pieced together by the agent, so not offered. When the game's telemetry gives location and
+quantum directly (5.0), mark those "direct" and they're offered."""
+AUTO_OFFERED = frozenset(k for k, v in AUTO.items() if v != "inferred")
+
 
 class OpError(Exception):
     """A request the rules refuse: ``status`` for the HTTP answer."""
@@ -90,6 +112,7 @@ class Ops:
         on_change: Callable[[], None],
         on_event: Callable[[dict], None],
         crew: Callable[[str], dict | None] = lambda _mid: None,
+        roster_row: Callable[[str], dict | None] = lambda _mid: None,
     ) -> None:
         self.db = db
         self.can = can
@@ -100,6 +123,8 @@ class Ops:
         """An event for integrations (Fleet's taps: the API's stream)."""
         self.crew = crew
         """member id -> {"in_game", "ship", "earned"} from the live roster, or None."""
+        self.roster_row = roster_row
+        """member id -> their live roster row (fleet.summarize), or None: for auto-ticks."""
 
     # -- reading
 
@@ -359,7 +384,7 @@ class Ops:
             raise OpError(400, "Say what the objective is.")
         if sum(o["wing"] == wing for o in op["objectives"]) >= MAX_OBJECTIVES:
             raise OpError(400, f"Up to {MAX_OBJECTIVES} objectives a team.")
-        self.db.add_objective(op_id, wing, text, member.id)
+        self.db.add_objective(op_id, wing, text, member.id, _auto(body.get("auto")))
         self.on_change()
         return self.get(op_id)
 
@@ -378,6 +403,11 @@ class Ops:
             if not text:
                 raise OpError(400, "Say what the objective is.")
             self.db.set_objective(objective_id, text=text)
+        if "auto" in body:
+            if not leads:
+                raise OpError(403, "The commander, the deputy and the team's lead set that.")
+            rule = _auto(body["auto"])
+            self.db.set_objective(objective_id, auto=json.dumps(rule) if rule else None)
         if "done" in body or "note" in body:
             if not (leads or self._in_team(member, op, obj["wing"])):
                 raise OpError(403, "The team's people tick its objectives.")
@@ -392,6 +422,9 @@ class Ops:
                 done_by=(obj["done_by"] if was else member.id) if done else None,
                 note=note,
             )
+            if was and not done and obj["auto"]:
+                # Unticked by hand: the game got it wrong, so it doesn't tick it again.
+                self.db.set_objective(objective_id, auto=None)
             if done and not was:
                 team = next(w for w in op["wings"] if w["id"] == obj["wing"])
                 self._event(
@@ -404,6 +437,88 @@ class Ops:
                 )
         self.on_change()
         return self.get(op_id)
+
+    def auto_tick(self, op: dict, now: int | None = None) -> bool:
+        """Tick the objectives whose rule holds now (decision 49); True if any did."""
+        now = now if now is not None else now_ms()
+        todo = [o for o in op["objectives"] if o["auto"] and not o["done_at"]]
+        if not todo:
+            return False
+        slots = {s["id"]: s["wing"] for s in op["slots"]}
+        away = set(op["away"])
+        ticked = False
+        for o in todo:
+            rule = o["auto"]
+            if AUTO.get(rule.get("kind")) in (None, "inferred"):
+                continue
+            people = [
+                s["member"]
+                for s in op["signups"]
+                if slots.get(s["slot"]) == o["wing"]
+                and s["answer"] != "cant"
+                and not s["waitlist"]
+                and s["member"] not in away
+            ]
+            if not people or not self._holds(rule, people, op, now):
+                continue
+            self.db.set_objective(o["id"], done_at=now, done_by=None)
+            team = next(w for w in op["wings"] if w["id"] == o["wing"])
+            self._event(
+                "op_objective",
+                op["id"],
+                team=team["name"],
+                objective=o["text"],
+                note=None,
+                by=None,
+                auto=rule["kind"],
+            )
+            ticked = True
+        return ticked
+
+    def _holds(self, rule: dict, people: list[str], op: dict, now: int) -> bool:
+        """Does the rule hold for these people now? Anything not known (not shared, no PC)
+        means no: a rule only ticks on what the game says."""
+        kind, value = rule["kind"], rule.get("value")
+        rows = [self.roster_row(mid) for mid in people]
+        if kind in ("contract", "kills"):
+            events = self.db.events_between(people, op["started_at"] or now, now)
+            if kind == "kills":
+                return sum(e["kind"] == "kill" for e in events) >= int(value or 1)
+            want = str(value or "").casefold()
+            return any(
+                e["kind"] == "contract_complete"
+                and want in str((e["data"] or {}).get("title") or "").casefold()
+                for e in events
+            )
+        if any(r is None for r in rows):
+            return False
+        in_game = [r["presence"] in ("live", "stale") for r in rows]
+        if kind == "in_game":
+            return all(in_game)
+        if not all(in_game):
+            return False
+        if kind == "in_ships":
+            return all(r.get("ship") or (r.get("location") or {}).get("aboard") for r in rows)
+        if kind == "fuel":
+            fuel = [(r.get("ship") or {}).get("h2_fuel") for r in rows]
+            return all(f is not None and f * 100 >= int(value or 0) for f in fuel)
+        if kind == "left_armistice":
+            return all((r.get("location") or {}).get("armistice") is False for r in rows)
+        place = str(value or "").casefold()
+        if kind == "arrive":
+            return bool(place) and all(
+                place in str((r.get("location") or {}).get("landing") or "").casefold()
+                for r in rows
+            )
+        if kind == "quantum":
+            started = op["started_at"] or now
+            arrivals = [(r.get("location") or {}).get("last_arrived") or {} for r in rows]
+            return bool(place) and all(
+                (a.get("since") or 0) >= started
+                and place in str(a.get("destination") or "").casefold()
+                for a in arrivals
+            )
+        return False
 
     def delete_objective(self, member: Member, op_id: int, objective_id: int) -> dict:
         op = self.get(op_id)
@@ -501,7 +616,8 @@ class Ops:
                         "t": o["done_at"],
                         "kind": "objective",
                         "text": f"{team_of[o['wing']]['name']}: {o['text']} done"
-                        + (f" ({o['note']})" if o["note"] else ""),
+                        + (f" ({o['note']})" if o["note"] else "")
+                        + (" (by the game)" if o.get("auto") and not o["done_by"] else ""),
                     }
                 )
         for e in events:
@@ -775,7 +891,9 @@ class Ops:
                 text = _text(o.get("text"), 80, "An objective")
                 if not text:
                     raise OpError(400, "Each objective needs a few words.")
-                objectives.append({"key": key, "wing": o["wing"], "text": text})
+                objectives.append(
+                    {"key": key, "wing": o["wing"], "text": text, "auto": _auto(o.get("auto"))}
+                )
             for k in keys:
                 if sum(o["wing"] == k for o in objectives) > MAX_OBJECTIVES:
                     raise OpError(400, f"Up to {MAX_OBJECTIVES} objectives a team.")
@@ -1095,6 +1213,8 @@ class Ops:
             end = op["starts_at"] + op["length_min"] * 60_000
             if op["state"] == "live":
                 self.sample(op)
+                if self.auto_tick(op, now):
+                    changed = True
             if any(w["held_until"] for w in op["wings"]) and self._settle(op["id"], now):
                 changed = True  # a team's hold ran out: those waiting move up
             if now >= end + GRACE_MS:
@@ -1151,6 +1271,29 @@ class Ops:
         data = {"op": self.summary(self.get(op_id)), **extra}
         self.db.add_hub_event(t, kind, data)
         self.on_event({"member": None, "t": t, "kind": kind, "data": data})
+
+
+def _auto(value) -> dict | None:
+    """An objective's rule (decision 49), checked: one of the offered kinds, with its value."""
+    if not value:
+        return None
+    if not isinstance(value, dict) or value.get("kind") not in AUTO_OFFERED:
+        raise OpError(
+            400, f"An objective ticks itself on one of: {', '.join(sorted(AUTO_OFFERED))}."
+        )
+    kind, v = value["kind"], value.get("value")
+    if kind == "fuel":
+        if not isinstance(v, int) or isinstance(v, bool) or not 1 <= v <= 100:
+            raise OpError(400, "Fuel is a percentage, 1 to 100.")
+        return {"kind": kind, "value": v}
+    if kind == "kills":
+        if not isinstance(v, int) or isinstance(v, bool) or not 1 <= v <= 999:
+            raise OpError(400, "Kills is a number, 1 to 999.")
+        return {"kind": kind, "value": v}
+    if kind in ("contract", "arrive", "quantum"):
+        text = _text(v, 60, "The name")
+        return {"kind": kind, "value": text} if text or kind == "contract" else None
+    return {"kind": kind}
 
 
 def _text(value, limit: int, what: str, *, lines: bool = False) -> str | None:

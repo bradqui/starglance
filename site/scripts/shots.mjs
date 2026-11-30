@@ -424,7 +424,7 @@ async function appShots(browser) {
         { wing: "c", text: "Load 96 SCU at Seraphim" },
         { wing: "c", text: "Jump to Area18" },
         { wing: "c", text: "Unload at Riker Memorial" },
-        { wing: "e", text: "Clear the route" },
+        { wing: "e", text: "Clear the route", auto: { kind: "kills", value: 2 } },
         { wing: "e", text: "Escort the hauler to Area18" },
       ],
       post: true,
