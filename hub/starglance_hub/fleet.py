@@ -373,12 +373,18 @@ def _words(name: str | None) -> set[str]:
 
 class Viewer:
     def __init__(
-        self, ws: web.WebSocketResponse, member: Member, session: str | None = None
+        self,
+        ws: web.WebSocketResponse,
+        member: Member,
+        session: str | None = None,
+        agent_id: int | None = None,
     ) -> None:
         self.ws = ws
         self.member_id = member.id
         self.session = session
         """The browser session's public id; None for a PC's agent relaying it."""
+        self.agent_id = agent_id
+        """The PC whose agent relays it (its key opened it), or None for a browser."""
         self.focus: str | None = None
         self.sent_roster: dict[str, dict] = {}
         self.roster_version = -1
@@ -607,6 +613,19 @@ class Fleet:
                 keep is not None and v.session != keep
             ):
                 await v.ws.close(code=4001, message=b"signed out")
+
+    async def close_member_views(self, member_id: str, reason: str) -> None:
+        """A member was suspended, lost the role or was removed: every fleet view they
+        have open closes, browsers and PCs' relays alike."""
+        for v in list(self.viewers):
+            if v.member_id == member_id:
+                await v.ws.close(code=4003, message=reason.encode()[:120])
+
+    async def close_agent_views(self, agent_id: int) -> None:
+        """A PC was unlinked: the fleet view its key opened closes."""
+        for v in list(self.viewers):
+            if v.agent_id == agent_id:
+                await v.ws.close(code=4001, message=b"This PC was unlinked.")
 
     def set_focus(self, viewer: Viewer, member_id: str | None) -> None:
         viewer.focus = member_id if member_id in self.members else None

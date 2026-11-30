@@ -104,6 +104,11 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
     pipeline = Pipeline()
     server = LocalServer(pipeline, port=args.ui_port, playhead=playhead)
     await server.start()
+    # The app's second copy proves it's this Windows account with this run's secret.
+    with contextlib.suppress(OSError):
+        secret_file = paths.data_dir() / "local-secret"
+        secret_file.parent.mkdir(parents=True, exist_ok=True)
+        secret_file.write_text(server.secret, encoding="utf-8")
     loop = asyncio.get_running_loop()
     if playhead is not None:
         reader = ReplaySource(pipeline, loop, playhead)

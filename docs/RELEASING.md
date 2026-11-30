@@ -28,7 +28,7 @@ Agents learn of the release from GitHub's "latest release" (they check at start 
    ```
 
 3. The [Release workflow](../.github/workflows/release.yml) then:
-   - checks the tag matches the versions;
+   - checks the tag is a release tag (`v1.2.3`) on `main`, matches the versions, and isn't released already (a tag that is gets nothing pushed or published again);
    - runs the tests;
    - builds the web UI and `starglance.exe`;
    - signs the exe (only if SignPath is set up, below; releases are unsigned for now);
