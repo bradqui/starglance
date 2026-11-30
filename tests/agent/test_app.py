@@ -7,12 +7,25 @@ import threading
 from pathlib import Path
 
 import pytest
-from starglance import app
+from starglance import app, paths
 from starglance.localserver import LocalServer
 from starglance.runtime import Pipeline
 
 
-def test_a_second_launch_shows_the_running_one(tmp_path):
+@pytest.fixture(autouse=True)
+def _no_real_browser(monkeypatch):
+    """No test opens the real browser: already_running falls back to it when a hand-off
+    fails, which would open tabs on the desktop of whoever runs the tests."""
+    monkeypatch.setattr(app.webbrowser, "open", lambda *_a, **_k: True)
+
+
+def _share_secret(server) -> None:
+    """What `serve` does after starting: this run's secret, for the app's second copy."""
+    (paths.data_dir() / "local-secret").write_text(server.secret, encoding="utf-8")
+
+
+def test_a_second_launch_shows_the_running_one(tmp_path, monkeypatch):
+    monkeypatch.setenv("STARGLANCE_HOME", str(tmp_path))
     shown = threading.Event()
     port_box = {}
     ready = threading.Event()
@@ -22,6 +35,7 @@ def test_a_second_launch_shows_the_running_one(tmp_path):
             server = LocalServer(Pipeline(), port=0, web_dir=tmp_path / "none")
             server.on_show = shown.set
             await server.start()
+            _share_secret(server)
             port_box["port"] = server.port
             ready.set()
             await asyncio.sleep(3)
@@ -46,6 +60,7 @@ def test_nothing_running(monkeypatch):
 
 def test_a_plain_run_opens_in_the_browser(tmp_path, monkeypatch):
     """`starglance run` (no app window) is running: show it in the browser instead."""
+    monkeypatch.setenv("STARGLANCE_HOME", str(tmp_path))
     opened = []
     monkeypatch.setattr(app.webbrowser, "open", opened.append)
     ready = threading.Event()
@@ -55,6 +70,7 @@ def test_a_plain_run_opens_in_the_browser(tmp_path, monkeypatch):
         async def main() -> None:
             server = LocalServer(Pipeline(), port=0, web_dir=tmp_path / "none")
             await server.start()
+            _share_secret(server)
             port_box["port"] = server.port
             ready.set()
             await asyncio.sleep(2)
@@ -187,9 +203,10 @@ def test_page_state_without_a_window():
     assert state == {"frameless": False, "on_top": False, "maximized": False, "autostart": None}
 
 
-def test_a_second_launch_hands_its_link_to_the_running_one(tmp_path):
+def test_a_second_launch_hands_its_link_to_the_running_one(tmp_path, monkeypatch):
     """Windows starts a second copy with a starglance:// link: it passes the link on (the
     running app shows its window and asks about it) and quits."""
+    monkeypatch.setenv("STARGLANCE_HOME", str(tmp_path))
     got: list[str] = []
     shown = threading.Event()
     port_box = {}
@@ -206,6 +223,7 @@ def test_a_second_launch_hands_its_link_to_the_running_one(tmp_path):
             server.on_show = shown.set
             server.control = Control()
             await server.start()
+            _share_secret(server)
             port_box["port"] = server.port
             ready.set()
             await asyncio.sleep(3)

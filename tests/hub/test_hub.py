@@ -1018,7 +1018,10 @@ def test_agent_settings_two_fleets(tmp_path, monkeypatch):
             await server.start()
             base = f"http://127.0.0.1:{server.port}/api/agent"
             try:
-                async with aiohttp.ClientSession() as page:
+                # The cockpit page: its own Origin (local changes need it).
+                async with aiohttp.ClientSession(
+                    headers={"Origin": f"http://127.0.0.1:{server.port}"}
+                ) as page:
                     state = await (await page.get(f"{base}/settings")).json()
                     assert state["fleets"] == []
 
