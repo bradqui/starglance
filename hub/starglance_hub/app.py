@@ -361,7 +361,7 @@ class Hub:
                 web.post("/api/ops", self.op_new),
                 web.put("/api/ops/{id}", self.op_change),
                 web.delete("/api/ops/{id}", self.op_delete),
-                web.post("/api/ops/{id}/{action:post|start|end|cancel}", self.op_act),
+                web.post("/api/ops/{id}/{action:post|start|go|regroup|end|cancel}", self.op_act),
                 web.put("/api/ops/{id}/signup", self.op_sign_up),
                 web.delete("/api/ops/{id}/signup", self.op_withdraw),
                 web.put("/api/ops/{id}/signups/{member}", self.op_move),
@@ -1437,13 +1437,15 @@ class Hub:
             return self._op_call(self.ops.ready, member, op_id, bool(body.get("ready", True)))
         if action == "ready_check":
             return self._op_call(self.ops.ready_check, member, op_id)
-        if action in ("start", "end"):
+        if action in ("start", "go", "regroup", "end"):
             return self._op_call(self.ops.act, member, op_id, action)
         if action == "move":
             slot = body.get("slot")
             slot = _int(str(slot)) if slot is not None else None
             return self._op_call(self.ops.move, member, op_id, str(body.get("member")), slot)
-        raise _json_error(400, "action is signup, withdraw, ready, ready_check, start, end or move")
+        raise _json_error(
+            400, "action is signup, withdraw, ready, ready_check, start, go, regroup, end or move"
+        )
 
     async def v1_ops(self, request: web.Request) -> web.Response:
         """Posted, running and recently ended ops (not drafts), whole."""

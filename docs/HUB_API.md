@@ -184,7 +184,9 @@ Posted, running and recently ended or cancelled ops (not drafts), each whole, pl
 ```jsonc
 [{
   "id": 7, "title": "Cargo night", "kind": "cargo",   // cargo mining salvage bounty combat rescue training social
-  "state": "posted",                                // posted | live | ended | cancelled
+  "state": "live",                                  // posted | live | ended | cancelled
+  "phase": "forming",                               // while live: forming | running; else null
+  "phases": [{"t": 1795500000000, "phase": "forming", "by": "Vale"}],   // each change, the start first
   "starts_at": 1795500000000, "length_min": 120,    // ms, UTC; planned length
   "meeting": "Seraphim Station", "region": "US", "notes": "...",
   "audience": [], "everyone_at": null,              // standing wing ids it's for ([]: everyone)
@@ -207,7 +209,7 @@ Posted, running and recently ended or cancelled ops (not drafts), each whole, pl
 }]
 ```
 
-An op that ran has its after-action report in `report` once it ends: `started_at`, `ended_at`, `minutes`, `commander`, `deputy`, `totals` (as in `event_ended`), `people` (each: `member`, `name`, `role`, `wing`, `minutes` flown, `ships`, `kills`, `lost`, `downed`, `earned`: null unless they share aUEC) `timeline` (`t`, `kind`: kill, lost, downed, contract, quantum; `text`) and `wings`: each wing brought to it (`id`, `name`, `tag`, `colour`) with how many of its members flew (`flew`), on any team.
+An op that ran has its after-action report in `report` once it ends: `started_at`, `ended_at`, `minutes`, `commander`, `deputy`, `totals` (as in `event_ended`), `people` (each: `member`, `name`, `role`, `wing`, `minutes` flown, `ships`, `kills`, `lost`, `downed`, `earned`: null unless they share aUEC) `timeline` (`t`, `kind`: kill, lost, downed, contract, quantum, phase; `text`) and `wings`: each wing brought to it (`id`, `name`, `tag`, `colour`) with how many of its members flew (`flew`), on any team.
 
 `ship_kind` is `model` (the ship in `ship`), `kind` (a kind of ship from FleetYards' data, `ship` as `type/size/least cargo in SCU`, each part optional: `combat/small/`, `transport//96`), `any`, `foot`, or `crew` (aboard the `parent` slot's ship). `answer` is `going`, `maybe` or `cant`; `slot` null is the reserve; `waitlist` is true while the slot is full, or while its team is held for a wing the member isn't in. `invited` are the members of a brought wing, invited to its team when the op was posted.
 
@@ -221,7 +223,8 @@ The hub's own events come on the same feed as members' (`/api/v1/events` and the
 | `op_invited` | a wing is brought to a posted op: its members not yet signed up are invited | `team`, `wing` (names), `invited` (their names), `by` |
 | `event_starting` | 30 minutes before it starts | |
 | `op_slots_open` | with `event_starting`, if places are open | `open`: `[{"wing", "role", "ship", "open"}]` |
-| `event_started` | its commander starts it | |
+| `event_started` | its commander starts it (it's forming) | |
+| `op_phase` | the commander says **Go** (`running`) or goes back to forming to regroup (`forming`) | `phase`, `by` |
 | `op_ready_check` | the commander, the deputy or a wing's lead calls a ready check | `by` (their name) |
 | `event_ended` | its commander ends it, or it ends by itself 2 hours after its planned length | `going`, `minutes` (how long it ran; null if it never started), `auto`, `report` (the after-action report's totals: `flew`, `contracts`, `earned`, `quantum`, `kills`, `lost`, `downed`; null if it never started) |
 | `event_cancelled` | it's called off | |

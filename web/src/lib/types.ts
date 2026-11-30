@@ -295,6 +295,10 @@ export interface Op {
   /** With an audience: everyone else sees it from then (null: never). */
   everyone_at: number | null;
   state: OpState;
+  /** While live (decision 44): forming (gathering, ready checks), then running. */
+  phase?: "forming" | "running" | null;
+  /** Each change of phase, the first being the start. */
+  phases?: { t: number; phase: "forming" | "running"; by: string }[];
   /** Signing up without a slot puts you in the reserve; off: everyone picks a slot (decision 43). */
   reserve?: boolean;
   commander: string | null;

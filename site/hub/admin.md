@@ -16,7 +16,7 @@ Your org's own ranks: Admiral, Captain, Lieutenant, or whatever yours are. List 
 
 Once you have ranks, the Members tab gets a rank for each person. Choosing their rank sets their level, so promoting someone is one choice; change a rank's level and everyone holding it changes with it. Pick a level directly and they lose the rank. Removing a rank leaves its people their level. The hub won't let a change leave the fleet without an admin.
 
-Ranks show beside names on the roster, the cards and the Command view, and **Group by → Rank** lists the fleet by them.
+Ranks show beside names on the roster, the cards and an op's Readiness view, and **Group by → Rank** lists the fleet by them.
 
 ![Admin → Ranks](/shots/app/hub-admin-ranks.jpg)
 

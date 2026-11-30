@@ -15,7 +15,7 @@
   import { keepAwake } from "../../lib/wakelock.svelte";
   import Overview from "./Overview.svelte";
   import { fetchHangar, type Hangar } from "../../lib/fleetyards";
-  import { commandOps } from "../../lib/command";
+  import { commandOps, myOp } from "../../lib/command";
   import CommandView from "./CommandView.svelte";
   import HangarView from "./HangarView.svelte";
   import OpsView from "./OpsView.svelte";
@@ -216,8 +216,12 @@
   }
   onMount(loadHangar);
   const liveOps = $derived(fleet.ops.some((o) => o.state === "live"));
-  // The Command view (decision 39): while an op is live, or due within the hour.
-  const commanding = $derived(showOps && commandOps(fleet.ops, now).length > 0);
+  // The op's own tab (decisions 39, 44), named after it: your op (live, just ended, or your
+  // next one); without one, a live op (or one due within the hour) to watch.
+  const yourOp = $derived(showOps ? myOp(fleet.ops, me.id, now) : undefined);
+  const watching = $derived(showOps && !yourOp ? commandOps(fleet.ops, now) : []);
+  let pickedOp = $state<number | null>(null);
+  const tabOp = $derived(yourOp ?? watching.find((o) => o.id === pickedOp) ?? watching[0]);
   // Wings are managed on the hub's page (not the showcase, not the cockpit's relay); the
   // cockpit does your own: join, leave, fly with.
   const manageWings = !demo && !untrack(() => onHub);
@@ -295,9 +299,15 @@
                 >Ops{#if liveOps}<span class="live-dot" title="An op is live"></span>{/if}</button
               >
             {/if}
-            {#if commanding}
-              <button class="tap" role="tab" aria-selected={view === "command"} class:on={view === "command"} onclick={() => setView("command")}
-                >Command{#if liveOps}<span class="live-dot" title="An op is live"></span>{/if}</button
+            {#if tabOp}
+              <button
+                class="tap optab"
+                role="tab"
+                aria-selected={view === "command"}
+                class:on={view === "command"}
+                title={tabOp.title}
+                onclick={() => setView("command")}
+                ><span class="optitle">{tabOp.title}</span>{#if tabOp.state === "live"}<span class="live-dot" title="Live"></span>{/if}</button
               >
             {/if}
             {#if hangar.on}
@@ -306,9 +316,13 @@
               >
             {/if}
           </div>
-          {#if view === "command" && commanding}
+          {#if view === "command" && tabOp}
             <CommandView
-              ops={fleet.ops}
+              op={tabOp}
+              others={watching.filter((o) => o.id !== tabOp.id)}
+              onPick={(id) => (pickedOp = id)}
+              onOpenOp={(id) => (setView("ops"), openOp(id))}
+              wings={fleet.wings}
               roster={fleet.roster}
               events={fleet.events}
               {me}
@@ -450,6 +464,16 @@
     color: var(--bg);
     background: var(--accent);
     border-color: var(--accent);
+  }
+  .optab {
+    display: inline-flex;
+    align-items: center;
+    max-width: 16em;
+  }
+  .optitle {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .live-dot {
     display: inline-block;

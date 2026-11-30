@@ -792,3 +792,50 @@ def resend(op: dict, **over) -> dict:
         ],
         **over,
     }
+
+
+def test_forming_running_done(tmp_path):
+    """Decision 44: Start opens forming, Go moves to running, and back to regroup; each change
+    is on the report's timeline and the bots' feed; the app can do it too."""
+
+    async def main():
+        async with (
+            running_hub(tmp_path) as (hub, _srv),
+            browser() as admin,
+            browser() as rook,
+        ):
+            await sign_in(admin, hub, "Ace")
+            await sign_in(rook, hub, "Rook")
+            _, op = await call(admin, hub, "POST", "/api/ops", plan(post=True))
+            base = f"/api/ops/{op['id']}"
+            assert op["phase"] is None
+            assert (await call(admin, hub, "POST", f"{base}/go"))[0] == 409, "not started"
+            _, o = await call(admin, hub, "POST", f"{base}/start")
+            assert o["state"] == "live" and o["phase"] == "forming"
+            assert (await call(rook, hub, "POST", f"{base}/go"))[0] == 403
+            assert (await call(admin, hub, "POST", f"{base}/regroup"))[0] == 409
+            _, o = await call(admin, hub, "POST", f"{base}/go")
+            assert o["phase"] == "running"
+            ev = hub.db.integration_events()[-1]
+            assert ev["kind"] == "op_phase" and ev["data"]["phase"] == "running"
+            _, o = await call(admin, hub, "POST", f"{base}/regroup")
+            assert o["phase"] == "forming"
+            assert [p["phase"] for p in o["phases"]] == ["forming", "running", "forming"]
+
+            # The app goes too, as commander, with the PC's key.
+            token = await link_agent(hub, admin)
+            async with (
+                aiohttp.ClientSession(headers={"Authorization": f"Bearer {token}"}) as pc,
+                pc.post(
+                    f"{hub.cfg.hub_url}/api/agent/op", json={"action": "go", "op": op["id"]}
+                ) as r,
+            ):
+                assert r.status == 200 and (await r.json())["phase"] == "running"
+
+            _, o = await call(admin, hub, "POST", f"{base}/end")
+            assert o["phase"] is None
+            kinds = [t["kind"] for t in o["report"]["timeline"]]
+            assert kinds.count("phase") == 3
+            assert "Go, running" in o["report"]["timeline"][0]["text"]
+
+    asyncio.run(main())
