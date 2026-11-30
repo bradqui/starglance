@@ -6,6 +6,12 @@ Each release's notes on GitHub, and its announcement, come from its section here
 
 ## Unreleased
 
+### Hub
+
+- **Suspending and removing members sticks.** A suspended member can't sign back in with Discord, and anyone suspended or removed is cut off at once, open pages included. Unlinking a PC or deleting an API key closes what they had open, too.
+- When your org's membership follows a Discord role, members can't disconnect Discord to step around it, and a Discord account that stops answering the hub's checks for a day counts as having lost the role.
+- Sign-in links only ever lead to pages on your own hub.
+
 ### App
 
 - **Safer links from a hub.** Starglance only opens addresses on your fleet's own hub, never anything else a hub might send, and it no longer follows a hub's redirects.

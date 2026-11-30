@@ -1123,3 +1123,146 @@ def test_unwritable_database_says_why(tmp_path):
     with pytest.raises(SystemExit) as stop:
         Database(tmp_path)  # a folder: as unopenable as an unwritable one
     assert "Can't open the database" in str(stop.value)
+
+
+async def closed(ws, timeout: float = 5.0) -> bool:
+    """Whether the hub closes this WebSocket (messages already on the way are skipped)."""
+    loop = asyncio.get_running_loop()
+    end = loop.time() + timeout
+    while loop.time() < end:
+        msg = await asyncio.wait_for(ws.receive(), end - loop.time())
+        if msg.type in (
+            aiohttp.WSMsgType.CLOSE,
+            aiohttp.WSMsgType.CLOSED,
+            aiohttp.WSMsgType.CLOSING,
+        ):
+            return True
+    return False
+
+
+def test_suspension_and_removal_stick(tmp_path):
+    """An admin's suspension holds against Discord sign-in; suspending closes the member's
+    open fleet views; Discord can't be disconnected to dodge the role; a re-check that
+    keeps failing counts as the role lost."""
+
+    async def main():
+        discord = FakeDiscord()
+        await discord.server.start_server()
+        base = str(discord.server.make_url("")).rstrip("/")
+        try:
+            async with (
+                running_hub(
+                    tmp_path,
+                    discord_client_id="cid",
+                    discord_client_secret="csecret",
+                    discord_guild_id="1",
+                    discord_member_role_id="42",
+                    discord_api=f"{base}/api",
+                    discord_authorize=f"{base}/authorize",
+                ) as (hub, _srv),
+                browser() as admin,
+            ):
+                await sign_in(admin, hub, "Admin")
+                code = await make_invite(admin, hub, uses=5)
+                status, ace = await discord_sign_in(hub, base, "ace", mode="join", invite=code)
+                assert status == 302
+                aid = (await mode(ace, hub))["me"]["id"]
+
+                # Discord can't be disconnected while membership follows the role.
+                r = await ace.post(
+                    f"{hub.cfg.hub_url}/api/me/discord/disconnect",
+                    headers={"Origin": hub.cfg.origin},
+                )
+                assert r.status == 409
+
+                # Ace has the fleet open; the admin suspends them: the view closes.
+                view = await ace.ws_connect(
+                    ws_url(hub, "/ws/view"), headers={"Origin": hub.cfg.origin}
+                )
+                await until(view, lambda d: d["type"] == "hello")
+                r = await admin.patch(
+                    f"{hub.cfg.hub_url}/api/admin/members/{aid}",
+                    json={"active": False},
+                    headers={"Origin": hub.cfg.origin},
+                )
+                assert r.status == 200
+                assert await closed(view)
+
+                # Discord sign-in (role still held) doesn't bring them back.
+                status, again = await discord_sign_in(hub, base, "ace")
+                assert status == 403 and not hub.db.member(aid).active
+                # Nor does the hourly re-check.
+                await hub.auth.recheck(hub.db.member(aid), force=True)
+                assert not hub.db.member(aid).active
+                # The admin lets them back.
+                await admin.patch(
+                    f"{hub.cfg.hub_url}/api/admin/members/{aid}",
+                    json={"active": True},
+                    headers={"Origin": hub.cfg.origin},
+                )
+                assert hub.db.member(aid).active
+
+                # Authorisation taken back in Discord: re-checks fail; after a day of them,
+                # the role counts as lost.
+                discord.apps["cid"] = "rotated"  # every token refresh now fails
+                hub.db.conn.execute("UPDATE members SET discord_expires=0 WHERE id=?", (aid,))
+                from starglance_hub.auth import RECHECK_GIVE_UP
+
+                for _ in range(RECHECK_GIVE_UP - 1):
+                    await hub.auth.recheck(hub.db.member(aid), force=True)
+                assert hub.db.member(aid).active, "a blip isn't a lost role"
+                await hub.auth.recheck(hub.db.member(aid), force=True)
+                assert not hub.db.member(aid).active
+                for s in (ace, again):
+                    await s.close()
+        finally:
+            await discord.server.close()
+
+    asyncio.run(main())
+
+
+def test_unlinking_a_pc_and_deleting_a_key_close_their_streams(tmp_path):
+    async def main():
+        async with running_hub(tmp_path) as (hub, _srv), browser() as admin:
+            await sign_in(admin, hub, "Ace")
+            token = await link_agent(hub, admin)
+            agent_id = hub.db.agent_by_token(token).id
+            async with aiohttp.ClientSession(headers={"Authorization": f"Bearer {token}"}) as pc:
+                relay = await pc.ws_connect(ws_url(hub, "/ws/view"))
+                await until(relay, lambda d: d["type"] == "hello")
+                r = await admin.post(
+                    f"{hub.cfg.hub_url}/api/me/agents/{agent_id}/revoke",
+                    headers={"Origin": hub.cfg.origin},
+                )
+                assert r.status == 200
+                assert await closed(relay)
+
+            made = await post(admin, hub, "/api/admin/keys", {"name": "Bot", "scopes": ["read"]})
+            key = await made.json()
+            async with aiohttp.ClientSession(
+                headers={"Authorization": f"Bearer {key['key']}"}
+            ) as bot:
+                stream = await bot.ws_connect(ws_url(hub, "/api/v1/events/stream"))
+                await asyncio.sleep(0.2)
+                gone = await admin.delete(
+                    f"{hub.cfg.hub_url}/api/admin/keys/{key['id']}",
+                    headers={"Origin": hub.cfg.origin},
+                )
+                assert gone.status == 200
+                assert await closed(stream)
+
+    asyncio.run(main())
+
+
+def test_sign_in_never_sends_you_off_the_hub():
+    from starglance_hub.auth import valid_next
+
+    assert valid_next("/manage#wings") == "/manage#wings"
+    for bad in (
+        "//evil.example",
+        "/\t/evil.example",
+        "/\n/evil.example",
+        "https://evil.example",
+        r"/\evil",
+    ):
+        assert valid_next(bad) == "/", bad

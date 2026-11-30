@@ -41,6 +41,8 @@ SESSION_COOKIE = "ft_session"
 
 STATE_COOKIE = "ft_oauth"
 RECHECK_MS = 3_600_000
+RECHECK_GIVE_UP = 24
+"""Hourly re-checks in a row without an answer before the role counts as lost."""
 SCOPES = "identify guilds.members.read"
 
 
@@ -248,11 +250,16 @@ class Auth:
                 )
             ident = await self.discord.guild_member(token or "")
         except (PermissionError, web.HTTPException, aiohttp.ClientError) as exc:
-            # Can't ask Discord right now: keep what we knew, try again later.
-            log.warning("Couldn't re-check %s with Discord: %s", member.id, exc)
+            # Can't ask Discord right now: keep what we knew, try again later. But an
+            # authorisation that keeps failing (taken back in Discord) can't dodge the
+            # role check for ever: after a day of failures, it counts as the role lost.
+            failures = self.db.discord_failed(member.id)
+            log.warning("Couldn't re-check %s with Discord (%d): %s", member.id, failures, exc)
+            if failures < RECHECK_GIVE_UP or not member.active:
+                return self.db.member(member.id) or member
+            ident = None
+        else:
             self.db.discord_checked(member.id)
-            return self.db.member(member.id) or member
-        self.db.discord_checked(member.id)
         ok = self.role_ok(ident)
         if ok != bool(member.active):
             log.info("%s %s the Discord member role", member.id, "regained" if ok else "lost")
@@ -331,7 +338,8 @@ class Auth:
             member = self.db.member(me.id)
         elif existing is not None:
             if not existing.active:
-                self.db.set_active(existing.id, True)  # role checked just above
+                # Role checked just above. An admin's suspension still holds (set_active).
+                self.db.set_active(existing.id, True)
             self.db.discord_checked(existing.id, **tokens)
             member = self.db.member(existing.id)
         elif mode == "join" and invite_code:
@@ -351,6 +359,8 @@ class Auth:
                 "Ask an admin for an invite link, then choose “Use Discord” on it.",
             )
         assert member is not None
+        if not member.active:  # an admin suspended them: Discord doesn't bring them back
+            return page(403, "Suspended", "Your membership is suspended. Ask an admin.")
         resp = web.HTTPFound(valid_next(next_url or "/"))
         self.sign_in(resp, member, request, "discord")
         resp.del_cookie(STATE_COOKIE, path="/auth/")
@@ -361,6 +371,8 @@ def valid_next(value: str) -> str:
     """Only same-site paths: never redirect off the hub after sign-in."""
     if not value.startswith("/") or value.startswith("//") or "\\" in value:
         return "/"
+    if any(ord(c) <= 0x20 or ord(c) == 0x7F for c in value):
+        return "/"  # browsers drop tabs and newlines: "/\t/evil.example" is "//evil.example"
     return value
 
 

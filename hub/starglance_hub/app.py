@@ -196,6 +196,8 @@ class Hub:
         self.setup_url: str | None = None
         self._tasks: list[asyncio.Task] = []
         self._limits: dict[tuple[str, str], deque[float]] = defaultdict(deque)
+        self._key_streams: dict[int, set[web.WebSocketResponse]] = {}
+        """Integrations' open event streams, by API key: closed when the key is deleted."""
 
     # -- lifecycle
 
@@ -287,6 +289,7 @@ class Hub:
                 member = await self.auth.recheck(member)
                 if not member.active:
                     await self.fleet.drop_member(mid, "Your membership is suspended.")
+                    await self.fleet.close_member_views(mid, "Your membership is suspended.")
                     self.fleet.refresh_wings()
             if rounds % 4 == 0:
                 pruned = self.db.prune(
@@ -786,6 +789,7 @@ class Hub:
 
     async def _remove(self, member_id: str, reason: str) -> None:
         await self.fleet.drop_member(member_id, reason, forget=True)
+        await self.fleet.close_member_views(member_id, reason)
         self.ops.forget_member(member_id)
         self.db.delete_member(member_id)
         self.fleet.refresh_wings()
@@ -798,6 +802,11 @@ class Hub:
 
     async def discord_disconnect(self, request: web.Request) -> web.Response:
         member = await self._member(request)
+        if self.auth.member_role() and not member.is_admin:
+            # Membership here follows the Discord role: disconnecting would skip the check.
+            raise _json_error(
+                409, "This fleet's membership follows a Discord role, so Discord stays connected."
+            )
         self.db.set_discord(member.id, None)
         return web.json_response({"ok": True})
 
@@ -850,6 +859,7 @@ class Hub:
         agent, member = self._agent_member(request)
         self.db.revoke_agent(agent.id, member.id)
         await self.fleet.drop_agent(member.id, agent.id, "This PC left the fleet.")
+        await self.fleet.close_agent_views(agent.id)
         return web.json_response({"ok": True})
 
     # -- problem reports (docs/REPORTS.md): members send them, admins read them
@@ -938,6 +948,7 @@ class Hub:
         if not self.db.revoke_agent(agent_id, member.id):
             raise _json_error(404, "no such PC")
         await self.fleet.drop_agent(member.id, agent_id, "This PC was unlinked.")
+        await self.fleet.close_agent_views(agent_id)
         return web.json_response({"ok": True})
 
     # -- admins
@@ -984,10 +995,11 @@ class Hub:
             active = bool(body["active"])
             if target.id == admin.id and not active:
                 raise _json_error(409, "You can't suspend yourself.")
-            self.db.set_active(target.id, active)
+            self.db.set_suspended(target.id, not active)
             if not active:
                 self.db.end_member_sessions(target.id)
                 await self.fleet.drop_member(target.id, "Your membership is suspended.")
+                await self.fleet.close_member_views(target.id, "Your membership is suspended.")
         if "name" in body and clean_name(str(body["name"])):
             self.db.rename(target.id, str(body["name"]))
         updated = self.db.member(target.id)
@@ -1782,8 +1794,11 @@ class Hub:
 
     async def admin_key_delete(self, request: web.Request) -> web.Response:
         await self._admin(request)
-        if not self.db.delete_api_key(_int(request.match_info["id"])):
+        key_id = _int(request.match_info["id"])
+        if not self.db.delete_api_key(key_id):
             raise _json_error(404, "no such key")
+        for ws in list(self._key_streams.pop(key_id, set())):
+            await ws.close(code=4001, message=b"This API key was deleted.")
         return web.json_response({"ok": True})
 
     # -- integrations (docs/HUB_API.md)
@@ -1820,9 +1835,10 @@ class Hub:
         return self._make_invite(await _body(request), f"api:{key['id']}", any_role=False)
 
     async def v1_stream(self, request: web.Request) -> web.StreamResponse:
-        self._api_key(request, "read")
+        key = self._api_key(request, "read")
         ws = web.WebSocketResponse(heartbeat=25)
         await ws.prepare(request)
+        self._key_streams.setdefault(key["id"], set()).add(ws)
         queue: asyncio.Queue[dict] = asyncio.Queue(maxsize=500)
 
         def tap(record: dict) -> None:
@@ -1842,6 +1858,7 @@ class Hub:
         finally:
             self.fleet.taps.discard(tap)
             sender.cancel()
+            self._key_streams.get(key["id"], set()).discard(ws)
         return ws
 
     # -- agents' telemetry
@@ -1904,14 +1921,16 @@ class Hub:
         # A browser signs in with its session; a linked PC's agent with its token, for the
         # fleet view in its local dashboard (it relays this stream to 127.0.0.1).
         session = None
+        agent_id = None
         if _bearer(request):
-            _, member = self._agent_member(request)
+            agent, member = self._agent_member(request)
+            agent_id = agent.id
         else:
             member = await self._member(request)
             session = self.db.session_public_id(request.cookies.get(SESSION_COOKIE, ""))
         ws = web.WebSocketResponse(heartbeat=25, max_msg_size=4096)
         await ws.prepare(request)
-        viewer = Viewer(ws, member, session)
+        viewer = Viewer(ws, member, session, agent_id)
         fleet = self.fleet
         await ws.send_json(
             {
