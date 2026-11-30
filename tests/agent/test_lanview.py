@@ -109,6 +109,7 @@ def test_pair_watch_and_remove():
                 ("GET", "/api/agent/settings"),
                 ("POST", "/api/fleet/open"),
                 ("POST", "/api/fleet/wing"),
+                ("POST", "/api/fleet/op"),
                 ("POST", "/api/app/show"),
             ]:
                 async with device.request(method, f"{url}{path}", json={}) as r:

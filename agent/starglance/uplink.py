@@ -118,6 +118,12 @@ class Uplink:
 
         return await wing_action(self.hub_url, self.token, action, wing)
 
+    async def op(self, body: dict) -> dict:
+        """Sign up for an op, or withdraw, as this PC's member (the cockpit's fleet view)."""
+        from .fleetlink import op_action
+
+        return await op_action(self.hub_url, self.token, body)
+
     async def login_link(self) -> str:
         """A one-time address that opens the fleet page signed in (the cockpit's Fleet chip)."""
         from .fleetlink import login_link

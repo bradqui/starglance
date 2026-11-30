@@ -193,3 +193,35 @@ def test_your_wings_from_the_fleet_view():
             await server.stop()
 
     asyncio.run(main())
+
+
+def test_your_op_sign_up_from_the_fleet_view():
+    """Signing up for an op from the cockpit goes through the agent (spec decision 36)."""
+
+    async def main():
+        seen = []
+
+        async def fleet_op(hub, body):
+            seen.append((hub, body))
+            return {"id": body["op"], "signups": []}
+
+        server = LocalServer(Pipeline(), port=0, web_dir=Path("does-not-exist"))
+        await server.start()
+        url = f"http://127.0.0.1:{server.port}/api/fleet/op"
+        try:
+            async with aiohttp.ClientSession() as http:
+                async with http.post(url, json={"action": "signup", "op": 1}) as r:
+                    assert r.status == 404, "not linked yet"
+                server.fleet_op = fleet_op
+                body = {"action": "signup", "op": 4, "slot": 9, "answer": "going"}
+                async with http.post(f"{url}?hub=https://h", json=body) as r:
+                    assert r.status == 200 and (await r.json())["id"] == 4
+                async with http.post(
+                    url, json=body, headers={"Origin": "https://evil.example"}
+                ) as r:
+                    assert r.status == 403
+            assert seen == [("https://h", body)]
+        finally:
+            await server.stop()
+
+    asyncio.run(main())

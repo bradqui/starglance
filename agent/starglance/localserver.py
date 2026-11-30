@@ -7,6 +7,8 @@
 - ``/api/fleet/open``  POST: a one-time link to the fleet page, signed in (when linked)
 - ``/api/fleet/wing?hub=``  POST ``{"action": "join" | "leave" | "fly", "wing": id}``: your own
   wings in that fleet, through the PC's key (spec decision 34); not on *Show on other devices*
+- ``/api/fleet/op?hub=``  POST ``{"action": "signup" | "withdraw", "op": id, ...}``: your own
+  sign-up for an op, the same way (spec decision 36)
 - ``/api/agent/settings`` GET, and POST ``/api/agent/share``, ``/fleet``, ``/join``,
   ``/leave``, ``/telemetry``: the cockpit's Agent settings (``control.AgentControl``);
   the fleet ones name a fleet by its ``hub``
@@ -147,6 +149,7 @@ class LocalServer:
                 web.get("/api/mode", self._api_mode),
                 web.post("/api/fleet/open", self._fleet_open),
                 web.post("/api/fleet/wing", self._fleet_wing),
+                web.post("/api/fleet/op", self._fleet_op),
                 web.get("/ws/fleet", self._fleet_ws),
                 web.get("/api/agent/settings", self._agent_settings),
                 web.post("/api/agent/share", self._agent_share),
@@ -181,6 +184,8 @@ class LocalServer:
         """async (hub URL | None) -> one-time sign-in URL for that fleet's page."""
         self.fleet_view = None
         """(hub URL | None) -> async context giving that hub's fleet WebSocket, or None."""
+        self.fleet_op = None
+        """async (hub URL | None, body) -> the hub's answer: your own op sign-up."""
         self.fleet_wing = None
         """async (hub URL | None, action, wing id | None) -> the hub's answer: your own wings."""
         self.on_show = None
@@ -228,6 +233,15 @@ class LocalServer:
             lambda b: self.fleet_wing(
                 request.query.get("hub") or None, str(b.get("action", "")), b.get("wing")
             ),
+            needs_control=False,
+        )
+
+    async def _fleet_op(self, request: web.Request) -> web.Response:
+        if self.fleet_op is None:
+            return web.json_response({"error": "not linked to a fleet"}, status=404)
+        return await self._agent_call(
+            request,
+            lambda b: self.fleet_op(request.query.get("hub") or None, b),
             needs_control=False,
         )
 
