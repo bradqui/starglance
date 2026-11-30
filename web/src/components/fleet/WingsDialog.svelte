@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { webUrl } from "../../lib/safe";
   import { untrack } from "svelte";
   import { api } from "../../lib/api";
   import { appWindow } from "../../lib/appwin.svelte";
@@ -262,8 +263,8 @@
           </div>
           {#if wing.description}<p class="desc">{wing.description}</p>{/if}
           <div class="row">
-            {#if wing.voice}
-              <a class="btn" href={wing.voice} target="_blank" rel="noopener noreferrer" onclick={(e) => voice(e, wing!.voice!)}
+            {#if webUrl(wing.voice)}
+              <a class="btn" href={webUrl(wing.voice)} target="_blank" rel="noopener noreferrer" onclick={(e) => voice(e, webUrl(wing!.voice)!)}
                 >Voice channel</a
               >
             {/if}

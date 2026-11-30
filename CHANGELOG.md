@@ -19,6 +19,9 @@ Each release's notes on GitHub, and its announcement, come from its section here
 
 ### App
 
+- Joining a fleet by a plain `http://` address works only for a hub on your own PC or network; anywhere else needs `https://`.
+- Problem reports also hide your Windows user name, IPv6 addresses and your hub's name.
+- Fleet pages only show web links and pictures from your hub when they're secure (https).
 - **Safer links from a hub.** Starglance only opens addresses on your fleet's own hub, never anything else a hub might send, and it no longer follows a hub's redirects.
 - **Sharing switches cover everything.** Events now follow your sharing choices exactly: with Ship off, ship events (taking off, landing, warnings, fuel) stay on your PC too, and with Vitals off, so do downed and dead.
 - Starglance's local settings can only be changed from its own window or page.

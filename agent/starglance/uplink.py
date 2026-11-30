@@ -58,6 +58,10 @@ def ws_url(hub_url: str, path: str = "/ws/agent") -> str:
     return base + path
 
 
+FLEET_VIEW_MAX_MESSAGE = 8 * 1024 * 1024
+"""The fleet stream's biggest message (a whole roster, a long history): bounded all the same."""
+
+
 def update_notice(welcome: dict) -> dict | None:
     """The hub says which agent is current (it's released with the hub): newer than this
     one -> {"version", "url"} for the cockpit's update chip. Only from the hub you linked
@@ -110,7 +114,7 @@ class Uplink:
                 ws_url(self.hub_url, "/ws/view"),
                 headers={"Authorization": f"Bearer {self.token}"},
                 heartbeat=25,
-                max_msg_size=0,
+                max_msg_size=FLEET_VIEW_MAX_MESSAGE,
             ) as ws,
         ):
             yield ws

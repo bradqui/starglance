@@ -277,3 +277,19 @@ def test_a_replay_records_nothing(home):
     reports = Reports(pipeline, live=False)
     assert pipeline.recorder is None
     assert reports.status()["available"] is False
+
+
+def test_reports_drop_ipv6_hub_hosts_and_the_login_name(monkeypatch):
+    from starglance.redact import Redactor
+
+    monkeypatch.setenv("USERNAME", "jdoe")
+    red = Redactor(hubs=["https://fleet.example.org"])
+    text = red.text(
+        "Cannot connect to host fleet.example.org:443 from fe80::1c2b:3a4d:5e6f:7a8b%12 "
+        "and 2001:db8::8a2e:370:7334; C:\\Temp\\jdoe\\x.log by jdoe"
+    )
+    assert "fleet.example.org" not in text and "<hub-1>" in text
+    assert "fe80::" not in text and "2001:db8" not in text and "<ipv6>" in text
+    assert "jdoe" not in text
+    # Times and versions aren't mistaken for addresses.
+    assert red.text("at 12:34:56, version 4.0.2") == "at 12:34:56, version 4.0.2"

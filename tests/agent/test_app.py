@@ -274,3 +274,22 @@ def test_links_are_registered_for_this_exe(monkeypatch):
                 winreg.DeleteKey(winreg.HKEY_CURRENT_USER, scratch + sub)
         with contextlib.suppress(OSError):
             winreg.DeleteKey(winreg.HKEY_CURRENT_USER, r"Software\StarglanceTest")
+
+
+def test_a_link_start_takes_nothing_else(monkeypatch):
+    """Windows starts the app with a starglance:// link alone: anything more is refused."""
+    import argparse
+
+    started = []
+    monkeypatch.setattr(app, "already_running", lambda *a, **k: started.append(a) or True)
+    monkeypatch.setattr(app, "_log_to_file", lambda *_a: None)
+    link = "starglance://link?hub=https%3A%2F%2Ffleet.example.org&code=" + "a" * 43
+    args = argparse.Namespace(open_link=link, ui_port=8740, updated=False, verbose=False)
+    monkeypatch.setattr(
+        app.sys, "argv", ["starglance.exe", "app", "--open-link", link, "--path", "\\\\evil\\share"]
+    )
+    app.run_app(args)
+    assert started == [], "refused before anything ran"
+    monkeypatch.setattr(app.sys, "argv", ["starglance.exe", "app", "--open-link", link])
+    app.run_app(args)
+    assert started, "a plain link start goes ahead"

@@ -4,8 +4,8 @@
 #   cd web && npm ci && npm run build && cd ..
 #   uv run --extra app --with pyinstaller pyinstaller packaging/starglance.spec
 #
-# Output: dist/starglance.exe. The release workflow builds it on GitHub's Windows runners
-# and sends it to SignPath for signing (docs/CODE_SIGNING.md).
+# Output: dist/starglance.exe. The release workflow builds it on GitHub's Windows runners;
+# it's sent to SignPath for signing only once that's set up (docs/CODE_SIGNING.md).
 import sys
 from pathlib import Path
 

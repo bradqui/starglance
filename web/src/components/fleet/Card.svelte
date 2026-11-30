@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { webUrl } from "../../lib/safe";
   import Logo from "../Logo.svelte";
   import type { Snippet } from "svelte";
   import type { HubHost } from "../../lib/types";
@@ -23,7 +24,7 @@
   </section>
   {#if host}
     <p class="host">
-      Hosted by {host.name}{#if host.url}{" · "}<a href={host.url} target="_blank" rel="noopener noreferrer"
+      Hosted by {host.name}{#if webUrl(host.url)}{" · "}<a href={webUrl(host.url)} target="_blank" rel="noopener noreferrer"
           >Privacy and terms</a
         >{/if}
     </p>
