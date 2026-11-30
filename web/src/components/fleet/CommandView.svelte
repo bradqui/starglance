@@ -57,6 +57,12 @@
   const readiness = $derived(tab === "readiness" && soon);
   const phaseSince = $derived(op.phases?.length ? op.phases[op.phases.length - 1].t : op.started_at);
   const wingName = (id: number | null) => wings.find((w) => w.id === id)?.name ?? "its wing";
+  // Team objectives (decision 45): each team's queue; progress across teams.
+  const objectives = $derived(op.objectives ?? []);
+  const objDone = $derived(objectives.filter((o) => o.done_at).length);
+  const objectivesOf = (wingId: number) => objectives.filter((o) => o.wing === wingId);
+  let adding = $state<Record<number, string>>({});
+  let notes = $state<Record<number, string>>({});
 
   const people = $derived(inOp(op));
   const ids = $derived(people.map((s) => s.member));
@@ -68,6 +74,13 @@
   const leads = $derived(new Set(op.wings.filter((w) => w.lead).map((w) => w.lead as string)));
   const callsReady = $derived(runs || leads.has(me.id));
   const canMove = (wingId: number) => runs || op.wings.some((w) => w.id === wingId && w.lead === me.id);
+  /** Adds and changes a team's objectives: those who run the op, and the team's lead. */
+  const leadsTeam = (wingId: number) => canMove(wingId);
+  /** Ticks them: those, and the team's people, while the op is live. */
+  const ticks = (wingId: number) =>
+    op.state === "live" &&
+    (leadsTeam(wingId) ||
+      op.signups.some((s) => s.member === me.id && s.answer !== "cant" && !s.waitlist && op.slots.find((x) => x.id === s.slot)?.wing === wingId));
   const mine = $derived(op.signups.find((s) => s.member === me.id && s.answer !== "cant" && !s.waitlist));
   const name = (id: string | null) =>
     id ? (roster[id]?.name ?? op.signups.find((s) => s.member === id)?.name ?? op.names?.[id] ?? "?") : null;
@@ -119,6 +132,9 @@
       out.push({ t: op.ready_check_at, who: name(op.ready_check_by ?? null) ?? "?", text: "Called a ready check" });
       for (const s of people) if (isReady(op, s)) out.push({ t: s.ready_at!, who: s.name, text: "Ready" });
     }
+    for (const o of objectives) {
+      if (o.done_at) out.push({ t: o.done_at, who: name(o.done_by) ?? "?", text: `${o.text}: done${o.note ? ` (${o.note})` : ""}` });
+    }
     for (const [i, p] of (op.phases ?? []).entries()) {
       out.push({ t: p.t, who: p.by, text: i === 0 ? "Started the op: forming" : p.phase === "running" ? "Go: running" : "Back to forming" });
     }
@@ -139,6 +155,8 @@
       else if (action === "ready") await api("PUT", `/api/ops/${id}/ready`, extra);
       else if (action === "move") await api("PUT", `/api/ops/${id}/signups/${extra.member}`, { slot: extra.slot });
       else if (action === "command") await api("PUT", `/api/ops/${id}/command`, extra);
+      else if (action === "objective" && extra.id == null) await api("POST", `/api/ops/${id}/objectives`, extra);
+      else if (action === "objective") await api("PUT", `/api/ops/${id}/objectives/${extra.id}`, { ...extra, id: undefined });
       else await api("POST", `/api/ops/${id}/${action}`);
     } catch (e) {
       error = (e as Error).message;
@@ -194,6 +212,7 @@
           : ""}<b>{name(op.commander) ?? ""}</b>{op.deputy ? " · Deputy " : ""}<b>{name(op.deputy ?? null) ?? ""}</b></span
       >
       <span class="grow"></span>
+      {#if objectives.length}<span class="readyn" title="Objectives done, every team">Objectives <b>{objDone}/{objectives.length}</b></span>{/if}
       {#if soon && people.length}<span class="readyn" title="On the op's server">Server <b>{gathering.on.length}/{people.length}</b></span>{/if}
       {#if op.ready_check_at}<span class="readyn">Ready <b>{readyCount}/{people.length}</b></span>{/if}
     </header>
@@ -258,6 +277,59 @@
               <span class="lead">{name(w.lead) ?? "no lead"}{#if w.lead}<em>LEAD</em>{/if}</span>
             </header>
             {#if held}<small class="held">{wingName(w.standing)} only until {opTime(held)}</small>{/if}
+            {#if !readiness && (objectivesOf(w.id).length || leadsTeam(w.id))}
+              {@const list = objectivesOf(w.id)}
+              <ol class="objs">
+                {#each list as o, i (o.id)}
+                  <li class:done={!!o.done_at}>
+                    {#if ticks(w.id)}
+                      <input
+                        type="checkbox"
+                        checked={!!o.done_at}
+                        disabled={busy}
+                        aria-label="{o.text}: done"
+                        onchange={(e) => call("objective", { id: o.id, done: e.currentTarget.checked })}
+                      />
+                    {:else}
+                      <span class="onum">{o.done_at ? "✓" : i + 1}</span>
+                    {/if}
+                    <span class="obody">
+                      <span class="otext">{o.text}</span>
+                      {#if o.note || (o.done_at && o.done_by)}<small class="ometa">{[o.note, o.done_at ? name(o.done_by) : null].filter(Boolean).join(" · ")}</small>{/if}
+                    </span>
+                    {#if o.done_at && !o.note && ticks(w.id)}
+                      <input
+                        class="onote"
+                        type="text"
+                        maxlength="120"
+                        placeholder="Note"
+                        aria-label="A note on {o.text}"
+                        bind:value={notes[o.id]}
+                        onkeydown={(e) => {
+                          if (e.key === "Enter" && notes[o.id]?.trim()) call("objective", { id: o.id, note: notes[o.id].trim() });
+                        }}
+                      />
+                    {/if}
+                  </li>
+                {/each}
+                {#if leadsTeam(w.id) && op.state !== "ended" && op.state !== "cancelled"}
+                  <li class="add">
+                    <input
+                      type="text"
+                      maxlength="80"
+                      placeholder="+ Objective"
+                      aria-label="Add an objective to {w.name}"
+                      bind:value={adding[w.id]}
+                      onkeydown={async (e) => {
+                        if (e.key !== "Enter" || !adding[w.id]?.trim()) return;
+                        await call("objective", { wing: w.id, text: adding[w.id].trim() });
+                        if (!error) adding[w.id] = "";
+                      }}
+                    />
+                  </li>
+                {/if}
+              </ol>
+            {/if}
             {#each slots as s (s.id)}
               {@const here = people.filter((p) => p.slot === s.id)}
               {#each here as p (p.member)}
@@ -455,6 +527,63 @@
     border-bottom: 1px solid var(--line);
     color: var(--warn);
     font-size: 0.74rem;
+  }
+  .objs {
+    list-style: none;
+    margin: 0;
+    padding: 6px 10px;
+    display: grid;
+    gap: 3px;
+    border-bottom: 1px solid var(--line);
+    background: color-mix(in srgb, var(--w, var(--line-2)) 6%, transparent);
+  }
+  .objs li {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    font-size: 0.85rem;
+    min-width: 0;
+  }
+  .objs li.done .otext {
+    color: var(--text-3);
+    text-decoration: line-through;
+    text-decoration-color: var(--line-2);
+  }
+  .objs .obody {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+  }
+  .objs .ometa {
+    color: var(--text-2);
+    font-size: 0.74rem;
+  }
+  .onum {
+    width: 14px;
+    text-align: right;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--text-3);
+  }
+  .objs input[type="checkbox"] {
+    margin: 3px 0 0;
+    accent-color: var(--good);
+  }
+  .objs input[type="text"] {
+    min-width: 0;
+    padding: 2px 6px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-sm);
+    background: var(--bg-2);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.8rem;
+  }
+  .objs .onote {
+    width: 9em;
+  }
+  .objs li.add input {
+    flex: 1;
   }
   .wing.reserve {
     border-top-style: dashed;

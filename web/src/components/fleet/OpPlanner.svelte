@@ -51,6 +51,11 @@
     ship: string;
     count: number;
   }
+  interface ObjectiveDraft {
+    key: string;
+    wing: string;
+    text: string;
+  }
   interface Form {
     title: string;
     kind: OpKind;
@@ -66,6 +71,7 @@
     notes: string;
     wings: WingDraft[];
     slots: SlotDraft[];
+    objectives: ObjectiveDraft[];
   }
 
   let n = 0;
@@ -105,6 +111,7 @@
         ship: s.ship ?? "",
         count: s.count,
       })),
+      objectives: (o.objectives ?? []).map((x) => ({ key: key(x.id), wing: key(x.wing), text: x.text })),
     };
   }
   function blank(): Form {
@@ -124,6 +131,7 @@
       notes: "",
       wings: [{ key: w, name: "Main", tag: "OP", colour: "cyan", lead: "", standing: null, held: "" }],
       slots: [{ key: fresh(), wing: w, parent: "", role: "Pilot", ship_kind: "any", ship: "", count: 4 }],
+      objectives: [],
     };
   }
   let form = $state<Form>(untrack(() => (op ? fromOp(op, false) : blank())));
@@ -201,6 +209,12 @@
   function removeWing(key: string) {
     form.wings = form.wings.filter((w) => w.key !== key);
     form.slots = form.slots.filter((s) => s.wing !== key);
+    form.objectives = form.objectives.filter((o) => o.wing !== key);
+  }
+  const objectivesOf = (wing: string) => form.objectives.filter((o) => o.wing === wing);
+  function addObjective(wing: string) {
+    const last = Math.max(-1, ...form.objectives.map((o, i) => (o.wing === wing ? i : -1)));
+    form.objectives.splice(last >= 0 ? last + 1 : form.objectives.length, 0, { key: fresh(), wing, text: "" });
   }
   function addSlot(wing: string, parent: SlotDraft | null = null) {
     const slot: SlotDraft = {
@@ -257,6 +271,7 @@
         ship: s.ship_kind === "model" ? s.ship : null,
         count: Number(s.count),
       })),
+      objectives: form.objectives.filter((o) => o.text.trim()),
       post,
     };
     error = "";
@@ -423,6 +438,16 @@
             </div>
           {/each}
           <button class="mini" onclick={() => addSlot(w.key)}>+ Slot</button>
+          <div class="objs">
+            {#each objectivesOf(w.key) as o, i (o.key)}
+              <div class="orow">
+                <span class="on">{i + 1}</span>
+                <input type="text" bind:value={o.text} maxlength="80" placeholder="Load 96 SCU at Seraphim" aria-label="Objective {i + 1}" />
+                <button class="x" onclick={() => (form.objectives = form.objectives.filter((x) => x.key !== o.key))} aria-label="Remove the objective">×</button>
+              </div>
+            {/each}
+            <button class="mini" onclick={() => addObjective(w.key)}>+ Objective</button>
+          </div>
         </div>
       {/each}
       <datalist id="op-plan-ships">{#each ships as s (s)}<option value={s}></option>{/each}</datalist>
@@ -530,6 +555,28 @@
     margin: 2px 0 4px;
     font-size: 0.78rem;
     color: var(--text-2);
+  }
+  .objs {
+    display: grid;
+    gap: 4px;
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px dashed var(--line);
+  }
+  .orow {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px;
+  }
+  .orow .on {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--text-3);
+    text-align: right;
+  }
+  .objs > .mini {
+    justify-self: start;
   }
   label.held {
     display: flex;

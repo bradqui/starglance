@@ -367,6 +367,9 @@ class Hub:
                 web.put("/api/ops/{id}/signups/{member}", self.op_move),
                 web.post("/api/ops/{id}/ready-check", self.op_ready_check),
                 web.put("/api/ops/{id}/command", self.op_command),
+                web.post("/api/ops/{id}/objectives", self.op_objective_new),
+                web.put("/api/ops/{id}/objectives/{oid}", self.op_objective),
+                web.delete("/api/ops/{id}/objectives/{oid}", self.op_objective_delete),
                 web.get("/api/ops/past", self.ops_past),
                 web.delete("/api/ops/{id}/report", self.op_report_delete),
                 web.put("/api/ops/{id}/ready", self.op_ready),
@@ -1294,6 +1297,21 @@ class Hub:
         op_id = _int(request.match_info["id"])
         return self._op_call(self.ops.command, member, op_id, await _body(request))
 
+    async def op_objective_new(self, request: web.Request) -> web.Response:
+        member = await self._member(request)
+        op_id = _int(request.match_info["id"])
+        return self._op_call(self.ops.add_objective, member, op_id, await _body(request))
+
+    async def op_objective(self, request: web.Request) -> web.Response:
+        member = await self._member(request)
+        op_id, oid = _int(request.match_info["id"]), _int(request.match_info["oid"])
+        return self._op_call(self.ops.objective, member, op_id, oid, await _body(request))
+
+    async def op_objective_delete(self, request: web.Request) -> web.Response:
+        member = await self._member(request)
+        op_id, oid = _int(request.match_info["id"]), _int(request.match_info["oid"])
+        return self._op_call(self.ops.delete_objective, member, op_id, oid)
+
     async def ops_past(self, request: web.Request) -> web.Response:
         member = await self._member(request)
         before = request.query.get("before")
@@ -1439,12 +1457,20 @@ class Hub:
             return self._op_call(self.ops.ready_check, member, op_id)
         if action in ("start", "go", "regroup", "end"):
             return self._op_call(self.ops.act, member, op_id, action)
+        if action == "objective":  # tick one, or add one (decision 45)
+            if body.get("id") is None:
+                return self._op_call(self.ops.add_objective, member, op_id, body)
+            oid = _int(str(body.get("id")))
+            change = {k: body[k] for k in ("done", "note") if k in body}
+            return self._op_call(self.ops.objective, member, op_id, oid, change)
         if action == "move":
             slot = body.get("slot")
             slot = _int(str(slot)) if slot is not None else None
             return self._op_call(self.ops.move, member, op_id, str(body.get("member")), slot)
         raise _json_error(
-            400, "action is signup, withdraw, ready, ready_check, start, go, regroup, end or move"
+            400,
+            "action is signup, withdraw, ready, ready_check, start, go, regroup, end, move "
+            "or objective",
         )
 
     async def v1_ops(self, request: web.Request) -> web.Response:

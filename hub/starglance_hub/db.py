@@ -277,6 +277,21 @@ MIGRATIONS: list[str] = [
     ALTER TABLE ops ADD COLUMN phases TEXT NOT NULL DEFAULT '[]';  -- JSON [{t, phase, by}]
     UPDATE ops SET phase = 'running' WHERE state = 'live';
     """,
+    # 13: team objectives (decision 45): each team's numbered queue, ticked done with a note
+    """
+    CREATE TABLE op_objectives (
+        id           INTEGER PRIMARY KEY,
+        op_id        INTEGER NOT NULL REFERENCES ops(id) ON DELETE CASCADE,
+        wing_id      INTEGER NOT NULL REFERENCES op_wings(id) ON DELETE CASCADE,  -- the team
+        position     INTEGER NOT NULL,
+        text         TEXT NOT NULL,
+        done_at      INTEGER,
+        done_by      TEXT,                                -- member id
+        note         TEXT,
+        added_by     TEXT
+    );
+    CREATE INDEX op_objectives_op ON op_objectives(op_id);
+    """,
 ]
 
 SESSION_DAYS = 30
@@ -1289,6 +1304,20 @@ class Database:
             "slots": slots,
             "signups": signups,
             "invited": invited,
+            "objectives": [
+                {
+                    "id": o["id"],
+                    "wing": o["wing_id"],
+                    "text": o["text"],
+                    "done_at": o["done_at"],
+                    "done_by": o["done_by"],
+                    "note": o["note"],
+                }
+                for o in self.conn.execute(
+                    "SELECT * FROM op_objectives WHERE op_id=? ORDER BY wing_id, position, id",
+                    (op_id,),
+                )
+            ],
         }
 
     # -- after-action reports (decision 40)
@@ -1450,6 +1479,20 @@ class Database:
                 f"DELETE FROM op_slots WHERE op_id=? AND id NOT IN ({','.join('?' * len(keep))})",
                 (op_id, *keep),
             )
+            # Objectives (decision 45), when the plan has them: kept by id (with whether
+            # they're done), in order within their team; left out = removed.
+            if fields.get("objectives") is not None:
+                self._save_rows(
+                    "op_objectives",
+                    op_id,
+                    fields["objectives"],
+                    lambda o, i: {
+                        "position": i,
+                        "wing_id": wing_ids[o["wing"]],
+                        "text": o["text"],
+                        "added_by": fields.get("created_by") or fields.get("by"),
+                    },
+                )
             self.conn.execute("COMMIT")
         except BaseException:
             self.conn.execute("ROLLBACK")
@@ -1531,6 +1574,28 @@ class Database:
                 if w.get("flew"):
                     out[w["id"]] = out.get(w["id"], 0) + 1
         return out
+
+    def add_objective(self, op_id: int, wing_id: int, text: str, by: str) -> int:
+        row = self._one(
+            "SELECT COALESCE(MAX(position), -1) + 1 AS n FROM op_objectives WHERE wing_id=?",
+            wing_id,
+        )
+        cur = self.conn.execute(
+            "INSERT INTO op_objectives (op_id, wing_id, position, text, added_by) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (op_id, wing_id, row["n"] if row else 0, text, by),
+        )
+        assert cur.lastrowid is not None
+        return cur.lastrowid
+
+    def set_objective(self, objective_id: int, **fields) -> None:
+        sets = ", ".join(f"{c}=?" for c in fields)
+        self.conn.execute(
+            f"UPDATE op_objectives SET {sets} WHERE id=?", (*fields.values(), objective_id)
+        )
+
+    def delete_objective(self, objective_id: int) -> None:
+        self.conn.execute("DELETE FROM op_objectives WHERE id=?", (objective_id,))
 
     def set_waitlist(self, op_id: int, member_id: str, waitlist: bool) -> None:
         self.conn.execute(

@@ -12,6 +12,7 @@
 
   const t = $derived(report.totals);
   const tiles = $derived([
+    ...(t.objectives_of ? [{ n: `${t.objectives}/${t.objectives_of}`, label: "Objectives", tone: t.objectives === t.objectives_of ? "good" : "" }] : []),
     { n: t.flew, label: "Flew" },
     { n: t.contracts, label: "Contracts done" },
     { n: t.earned != null ? auec(t.earned) : "—", label: "aUEC earned" },
@@ -28,6 +29,7 @@
       `**${op.title}**: after-action report`,
       `${opTime(report.started_at)} to ${clock(report.ended_at)} (${lengthText(report.minutes)})${report.commander ? ` · Commander ${report.commander}` : ""}${report.deputy ? ` · Deputy ${report.deputy}` : ""}`,
       [
+        t.objectives_of ? `${t.objectives}/${t.objectives_of} objectives` : null,
         `${t.flew} flew`,
         `${t.contracts} contracts`,
         t.earned != null ? `${auec(t.earned)} aUEC` : null,
@@ -156,7 +158,7 @@
   }
   .tiles {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
     gap: 4px;
   }
   .tile {

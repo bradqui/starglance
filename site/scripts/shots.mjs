@@ -420,6 +420,13 @@ async function appShots(browser) {
         { key: "f", wing: "e", role: "Fighter pilot", ship_kind: "kind", ship: "combat/small/", count: 3 },
         { key: "md", wing: "m", role: "Medic", ship_kind: "model", ship: "Drake Cutlass Red", count: 1 },
       ],
+      objectives: [
+        { wing: "c", text: "Load 96 SCU at Seraphim" },
+        { wing: "c", text: "Jump to Area18" },
+        { wing: "c", text: "Unload at Riker Memorial" },
+        { wing: "e", text: "Clear the route" },
+        { wing: "e", text: "Escort the hauler to Area18" },
+      ],
       post: true,
     });
     const slotOf = (role) => op.slots.find((s) => s.role === role).id;
@@ -560,6 +567,9 @@ async function appShots(browser) {
     const ace = await as("Ace");
     await call(ace, "POST", `/api/ops/${op.id}/start`);
     await call(ace, "POST", `/api/ops/${op.id}/ready-check`);
+    // Cargo's first objective done, with a note (decision 45).
+    const loaded = op.objectives.find((o) => o.text.startsWith("Load"));
+    await call(ace, "PUT", `/api/ops/${op.id}/objectives/${loaded.id}`, { done: true, note: "96 SCU aboard" });
     await ace.close();
     for (const name of ["Vale", "Mara", "Ace"]) {
       const c = await as(name);

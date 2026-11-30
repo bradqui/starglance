@@ -33,6 +33,7 @@ Admins plan ops, and so do officers unless an admin has switched that off (**Adm
 - **Who sees it**: the whole fleet, or just some standing wings. Give those wings a head start by setting when everyone else can see it too.
 - **Teams and slots**: an op's own groups, such as Cargo and Escort. Each team has a tag, a colour and a lead; each slot a role, the ship it asks for (search every ship in the game, a kind of ship with FleetYards, any ship, or on foot) and how many. **+ crew** adds crew slots under a ship, such as turret gunners on a hauler. **+ Bring a wing** makes a team from one of your wings, standing or pick-up: see below. A team belongs to the op: anyone can be on it, in a wing or not.
 
+- **Objectives** for each team, in order: "Load 96 SCU at Seraphim", "Jump to Area18". See below.
 - **Reserve** (on unless you switch it off): people can sign up without a slot, and the commander sends them where they're needed. Off, everyone picks a slot.
 
 **Save draft** keeps it to those who plan ops; **Post op** shows it to the fleet. **Copy an earlier op** starts from one you've run before.
@@ -58,6 +59,14 @@ It has two views:
 - **Readiness** (an hour before and while it runs) shows every check for everyone.
 
 ![An op's tab, Overview](/shots/app/op-overview.jpg)
+
+### Objectives
+
+Each team has its own numbered list of what it has to get done. Planners write them into the plan; during the op, the commander, the deputy or the team's lead adds more (**+ Objective** under the team, type and press Enter).
+
+While the op is live, forming or running, the team's people tick one off when it's done, and can add a short note ("96 SCU aboard"). The commander, the deputy and the team's lead can tick any of the team's. The top of the tab shows how many are done across every team, each tick goes in the op's activity, and Discord bots hear it. Ticking works in Starglance too.
+
+The after-action report counts them ("4/5 objectives") and puts each on its timeline with its note.
 
 ### Forming, running, done
 

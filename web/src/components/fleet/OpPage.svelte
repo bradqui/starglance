@@ -147,6 +147,8 @@
   const waiting = $derived(op.signups.filter((s) => s.waitlist));
 </script>
 
+<!-- One root: the board's page area sizes its first view row by content. -->
+<div class="oppage">
 {#if op.report}
   <OpReportView {op} report={op.report} canDelete={plansOps(me, officerCan) && !signupAct} />
 {/if}
@@ -192,6 +194,15 @@
               {#if heldUntil(w, now)}<small class="held">· {wingName(w.standing)} only until {opTime(heldUntil(w, now)!)}</small>{/if}
             </td>
           </tr>
+          {#if op.objectives?.some((o) => o.wing === w.id)}
+            <tr class="objrow">
+              <td colspan="3">
+                <ol class="objlist">
+                  {#each op.objectives.filter((o) => o.wing === w.id) as o (o.id)}<li class:done={!!o.done_at}>{o.text}</li>{/each}
+                </ol>
+              </td>
+            </tr>
+          {/if}
           {#each op.slots.filter((s) => s.wing === w.id) as s (s.id)}
             {@const people = slotPeople(op, s)}
             <tr class="slot" class:picked={slot === s.id && open} class:pickable={open} onclick={() => pick(s.id)}>
@@ -304,8 +315,13 @@
     {#if error}<p class="error">{error}</p>{/if}
   </aside>
 </div>
+</div>
 
 <style>
+  .oppage {
+    display: grid;
+    align-content: start;
+  }
   .op {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 300px;
@@ -586,6 +602,19 @@
     font-size: 0.8rem;
     cursor: pointer;
     text-decoration: underline;
+  }
+  .objlist {
+    margin: 0;
+    padding-left: 1.6em;
+    font-size: 0.82rem;
+    color: var(--text-2);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 18px;
+  }
+  .objlist li.done {
+    text-decoration: line-through;
+    color: var(--text-3);
   }
   .invite {
     margin: 0 0 8px;
