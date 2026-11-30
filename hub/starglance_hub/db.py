@@ -252,6 +252,10 @@ MIGRATIONS: list[str] = [
     );
     ALTER TABLE members ADD COLUMN rank_id INTEGER REFERENCES ranks(id) ON DELETE SET NULL;
     """,
+    # 10: an op's deputy (decision 42), who can do everything its commander can
+    """
+    ALTER TABLE ops ADD COLUMN deputy_id TEXT REFERENCES members(id) ON DELETE SET NULL;
+    """,
 ]
 
 SESSION_DAYS = 30
@@ -1223,6 +1227,7 @@ class Database:
             "everyone_at": row["everyone_at"],
             "state": row["state"],
             "commander": row["commander_id"],
+            "deputy": row["deputy_id"],
             "created_by": row["created_by"],
             "created_at": row["created_at"],
             "posted_at": row["posted_at"],
@@ -1234,7 +1239,7 @@ class Database:
             "report": self.op_report(op_id),
             # Names of the people it mentions, for pages that don't have them on the roster.
             "names": self._names(
-                [row["commander_id"], row["ready_check_by"], row["created_by"]]
+                [row["commander_id"], row["deputy_id"], row["ready_check_by"], row["created_by"]]
                 + [w["lead"] for w in wings]
             ),
             "wings": wings,
@@ -1351,6 +1356,7 @@ class Database:
             "notes",
             "everyone_at",
             "commander_id",
+            "deputy_id",
         )
         values = [fields.get(c) for c in cols] + [json.dumps(fields.get("audience") or [])]
         self.conn.execute("BEGIN")

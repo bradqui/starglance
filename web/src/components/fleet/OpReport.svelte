@@ -26,7 +26,7 @@
   function text(): string {
     const lines = [
       `**${op.title}**: after-action report`,
-      `${opTime(report.started_at)} to ${clock(report.ended_at)} (${lengthText(report.minutes)})${report.commander ? ` · Commander ${report.commander}` : ""}`,
+      `${opTime(report.started_at)} to ${clock(report.ended_at)} (${lengthText(report.minutes)})${report.commander ? ` · Commander ${report.commander}` : ""}${report.deputy ? ` · Deputy ${report.deputy}` : ""}`,
       [
         `${t.flew} flew`,
         `${t.contracts} contracts`,
@@ -77,7 +77,7 @@
 <section class="aar">
   <header>
     <span class="label">After-action report</span>
-    <small>{opTime(report.started_at)} to {clock(report.ended_at)} · {lengthText(report.minutes)}{report.commander ? ` · Commander ${report.commander}` : ""}</small>
+    <small>{opTime(report.started_at)} to {clock(report.ended_at)} · {lengthText(report.minutes)}{report.commander ? ` · Commander ${report.commander}` : ""}{report.deputy ? ` · Deputy ${report.deputy}` : ""}</small>
     <span class="grow"></span>
     <button class="btn" onclick={copyText}>{copied ? "Copied" : "Copy for Discord"}</button>
     {#if !appWindow.inApp}<button class="btn" onclick={download}>Download</button>{/if}

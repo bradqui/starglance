@@ -8,14 +8,14 @@ Ops are on the fleet page's **Ops** tab, on your hub and in Starglance's fleet v
 
 ## Signing up
 
-Open an op from the list to see when and where it is, its notes, and its wings with their **slots**: a role, the ship it asks for, how many, and who's in each.
+Open an op from the list to see when and where it is, its notes, and its **teams** with their **slots**: a role, the ship it asks for, how many, and who's in each.
 
 1. Click a slot with an open place (or come without one).
 2. Pick the ship you'll bring: search the list (every ship in the game), or type one.
 3. **Going**, **Maybe** or **Can't**, and a note if you like.
 4. **Sign up**.
 
-![An op: its wings and slots, who's in each, and signing up](/shots/app/op-page.jpg)
+![An op: its teams and slots, who's in each, and signing up](/shots/app/op-page.jpg)
 
 Change any of it later with **Update**, or **Withdraw**. If the slot is already full you go on its **waitlist**, and move up by yourself when a place opens. Signed up for another op at the same time? The page warns you, but lets you.
 
@@ -29,17 +29,17 @@ Admins plan ops, and so do officers unless an admin has switched that off (**Adm
 
 - **Title**, **kind** (cargo, mining, salvage, bounty, combat, rescue, training, social), **when** (in your own time; everyone sees it in theirs) and **how long**.
 - **Meeting point**, **server region**, **notes**.
-- **Commander**: who runs it on the night.
+- **Commander**: who runs it on the night, and a **deputy** if you like: someone who can do everything the commander can, and steps in if they drop.
 - **Who sees it**: the whole fleet, or just some standing wings. Give those wings a head start by setting when everyone else can see it too.
-- **Wings and slots**: each wing has a tag, a colour and a lead; each slot a role, the ship it asks for (search every ship in the game, a kind of ship with FleetYards, any ship, or on foot) and how many. **+ crew** adds crew slots under a ship, such as turret gunners on a hauler. **+ A standing wing** brings in one of your wings with its name, tag and lead.
+- **Teams and slots**: an op's own groups, such as Cargo and Escort. Each team has a tag, a colour and a lead; each slot a role, the ship it asks for (search every ship in the game, a kind of ship with FleetYards, any ship, or on foot) and how many. **+ crew** adds crew slots under a ship, such as turret gunners on a hauler. **+ A team from a wing** starts a team from one of your standing wings, with its name, tag and lead. A team belongs to the op: anyone can be on it, in a wing or not.
 
 **Save draft** keeps it to those who plan ops; **Post op** shows it to the fleet. **Copy an earlier op** starts from one you've run before.
 
-![Planning an op: wings, slots, and kinds of ship with how many members own one](/shots/app/op-planner.jpg)
+![Planning an op: teams, slots, and kinds of ship with how many members own one](/shots/app/op-planner.jpg)
 
 ## On the night: the Command view
 
-An hour before an op is due, and while it runs, the fleet page has a **Command** tab: the op wing by wing, everyone in it with what the game shows about them.
+An hour before an op is due, and while it runs, the fleet page has a **Command** tab: the op team by team, everyone in it with what the game shows about them.
 
 ![The Command view of a live op](/shots/app/command.jpg)
 
@@ -51,13 +51,23 @@ Each player gets a row of checks:
 - **MEET**: at the meeting point (the place they're at, or last arrived at, has its name).
 - **FUEL**: fuel, amber when it's low.
 
-Green is yes, red is no, and a dashed one means they don't share that, so nobody can tell: never counted as a no. Above the wings, **On the op's server** says who's there and who isn't yet (not in game, on another server, no PC linked), so the group can regroup before it leaves. Warnings from anyone in the op (getting hit, badly hurt) show beneath, and the op's activity runs down the side.
+Green is yes, red is no, and a dashed one means they don't share that, so nobody can tell: never counted as a no. Above the teams, **On the op's server** says who's there and who isn't yet (not in game, on another server, no PC linked), so the group can regroup before it leaves. Warnings from anyone in the op (getting hit, badly hurt) show beneath, and the op's activity runs down the side.
 
-**Ready check**: the commander or a wing's lead asks; everyone in the op answers **I'm ready** at the top, on the hub's page or in Starglance, and gets a tick by their name; the top says how many are ready. A new ready check starts the count again.
+**Ready check**: the commander, the deputy or a team's lead asks; everyone in the op answers **I'm ready** at the top, on the hub's page or in Starglance, and gets a tick by their name; the top says how many are ready. A new ready check starts the count again.
 
-The commander (and anyone who plans ops) has **Start the op** and **End op**. If nobody ends it, it ends by itself 2 hours after its planned length. The commander can move people between slots, and a wing's lead within their wing. **Change** and **Cancel op** are on the op's page.
+The commander and the deputy have **Start the op** and **End op**. If nobody ends it, it ends by itself 2 hours after its planned length. They can move people between slots, and a team's lead within their team. **Change** and **Cancel op** are on the op's page.
 
-The commander can run all of this from Starglance while in game: start, ready check, move people, end. Planning, cancelling and deleting stay on the hub's page (or Fleet settings).
+### Who can do what
+
+What you can do in an op comes from your part in it:
+
+- The **commander** and the **deputy** can do everything: change it, start and end it, move anyone, hand command to someone else, name a deputy (in **Change**).
+- A **team's lead** calls ready checks and moves people within their team.
+- Everyone else manages their own sign-up and answers ready checks.
+
+Those who plan ops can change an op until it starts. Once it's live, they have **Take command**: it makes them the commander, at any time, for when the commander has dropped and nobody else is there to run it. Leading a standing wing gives no say in an op by itself; a team's lead does.
+
+The commander and the deputy can run all of this from Starglance while in game: start, ready check, move people, end. Planning, handing over or taking command, cancelling and deleting stay on the hub's page (or Fleet settings).
 
 ![The Command view in Starglance, for the commander](/shots/app/cockpit-command.jpg)
 

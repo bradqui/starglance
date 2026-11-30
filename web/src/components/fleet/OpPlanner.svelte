@@ -7,8 +7,10 @@
   import Dialog from "./Dialog.svelte";
   import WingTag from "./WingTag.svelte";
 
-  // Plan an op, or change one (spec decision 36): when and where, who it's for, and its wings
-  // with their slots: a role, the ship it asks for, how many. Crew slots hang under a ship.
+  // Plan an op, or change one (spec decision 36): when and where, who it's for, who commands
+  // it (and their deputy, decision 42), and its teams with their slots: a role, the ship it
+  // asks for, how many. Crew slots hang under a ship. The page calls an op's groups teams;
+  // the API still calls them wings.
   let {
     op = null,
     ops,
@@ -55,6 +57,7 @@
     meeting: string;
     region: string;
     commander: string;
+    deputy: string;
     audience: number[];
     everyone: string;
     notes: string;
@@ -76,6 +79,7 @@
       meeting: o.meeting ?? "",
       region: o.region ?? "",
       commander: o.commander ?? "",
+      deputy: o.deputy ?? "",
       audience: [...o.audience],
       everyone: o.everyone_at && !copy ? toLocalInput(o.everyone_at) : "",
       notes: o.notes ?? "",
@@ -108,6 +112,7 @@
       meeting: "",
       region: "",
       commander: me.id,
+      deputy: "",
       audience: [],
       everyone: "",
       notes: "",
@@ -221,6 +226,7 @@
       region: form.region || null,
       notes: form.notes,
       commander: form.commander || null,
+      deputy: form.deputy && form.deputy !== form.commander ? form.deputy : null,
       audience: form.audience,
       everyone_at: everyone,
       wings: form.wings.map((w) => ({ ...w, lead: w.lead || null })),
@@ -277,11 +283,18 @@
         >
         <label
           >Commander<select bind:value={form.commander}>
-            <option value="">Nobody yet</option>
+            {#if op?.state !== "live"}<option value="">Nobody yet</option>{/if}
             {#each people as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
           </select></label
         >
       </div>
+      <label
+        >Deputy<select bind:value={form.deputy}>
+          <option value="">None</option>
+          {#each people.filter((p) => p.id !== form.commander) as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+        </select></label
+      >
+      <small class="hint">Can do everything the commander can, and steps in if they drop.</small>
       <div class="lbl">Who sees it</div>
       {#if standing.length}
         <div class="checks">
@@ -310,13 +323,13 @@
     </section>
 
     <section class="slots">
-      <div class="lbl">Wings and slots</div>
+      <div class="lbl">Teams and slots</div>
       {#each form.wings as w (w.key)}
         <div class="wing">
           <div class="wrow">
             <WingTag wing={{ tag: w.tag || "—", colour: w.colour, name: w.name }} />
             <input class="tag" type="text" value={w.tag} oninput={(e) => (w.tag = e.currentTarget.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4))} placeholder="TAG" aria-label="Tag" />
-            <input class="name" type="text" bind:value={w.name} maxlength="32" placeholder="Wing name" aria-label="Wing name" />
+            <input class="name" type="text" bind:value={w.name} maxlength="32" placeholder="Team name" aria-label="Team name" />
             <select bind:value={w.colour} aria-label="Colour">
               {#each WING_COLOURS as c (c)}<option value={c}>{c}</option>{/each}
             </select>
@@ -324,7 +337,7 @@
               <option value="">Lead: nobody yet</option>
               {#each people as p (p.id)}<option value={p.id}>Lead: {p.name}</option>{/each}
             </select>
-            <button class="x" onclick={() => removeWing(w.key)} aria-label="Remove the wing">×</button>
+            <button class="x" onclick={() => removeWing(w.key)} aria-label="Remove the team">×</button>
           </div>
           {#each slotsOf(w.key) as s (s.key)}
             <div class="srow" class:crew={s.ship_kind === "crew"}>
@@ -372,10 +385,10 @@
       {/each}
       <datalist id="op-plan-ships">{#each ships as s (s)}<option value={s}></option>{/each}</datalist>
       <div class="row">
-        <button class="btn" onclick={() => addWing()}>+ Wing</button>
+        <button class="btn" onclick={() => addWing()}>+ Team</button>
         {#if standing.length}
-          <select bind:value={fromStanding} onchange={addStanding} aria-label="Add a standing wing">
-            <option value="">+ A standing wing…</option>
+          <select bind:value={fromStanding} onchange={addStanding} aria-label="Add a team from a standing wing">
+            <option value="">+ A team from a wing…</option>
             {#each standing as w (w.id)}<option value={String(w.id)}>{w.tag} · {w.name}</option>{/each}
           </select>
         {/if}

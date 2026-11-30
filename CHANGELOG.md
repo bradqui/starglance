@@ -4,6 +4,14 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
+## Unreleased
+
+### Hub
+
+- **Deputies.** An op can have a deputy, chosen when it's planned or named later: they can do everything the commander can, and step in if the commander drops.
+- **Take command.** Once an op is live, only its commander and deputy run it. Admins, and officers who plan ops, can **Take command** at any time, for when the commander has dropped and nobody else is there. The commander can also hand command to someone else.
+- An op's groups are now called **teams** on the page (Cargo, Escort...), to tell them apart from your org's wings. A team can still start from a standing wing.
+
 ## 1.0.0 (2026-11-29)
 
 Starglance 1.0: run the op on the night, get a report when it's over, and give your org its own ranks.
