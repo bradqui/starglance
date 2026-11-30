@@ -35,6 +35,11 @@
     return api("POST", `/api/fleet/wing${hub ? `?hub=${encodeURIComponent(hub)}` : ""}`, { action, wing });
   }
 
+  // Your sign-up for an op, the same way (spec decision 36).
+  function opAction(body: Record<string, unknown>): Promise<unknown> {
+    return api("POST", `/api/fleet/op${hub ? `?hub=${encodeURIComponent(hub)}` : ""}`, body);
+  }
+
   const mode = $derived<HubMode>({
     mode: "fleet",
     hub_version: "",
@@ -58,6 +63,7 @@
       {onBack}
       onHub={view.remote ? undefined : () => openOnHub(hub)}
       wingAction={view.remote ? undefined : wingAction}
+      opAction={view.remote ? undefined : opAction}
       onSettings={view.remote ? undefined : (section) => openSettings(hub, section, `${fleet.org ?? "Fleet"} settings`)}
       fleets={fleetPick.choices}
       fleetHub={hub}

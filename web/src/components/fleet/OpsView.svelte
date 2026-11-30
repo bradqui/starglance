@@ -1,0 +1,270 @@
+<script lang="ts">
+  import { lengthText, mySignup, opTime, opWhen, openPlaces, placesTotal, plansOps, slotPeople, sortOps, STATE_NAMES, ANSWER_NAMES } from "../../lib/ops";
+  import type { Account, MemberSummary, Op, Wing } from "../../lib/types";
+  import OpPage from "./OpPage.svelte";
+  import OpPlanner from "./OpPlanner.svelte";
+
+  // The Ops tab (spec decision 36): what's coming up, an op's page with signing up, and (for
+  // those who plan ops) the planner. In the cockpit page, signing up goes through this PC
+  // (signupAct) and planning opens Fleet settings (planElsewhere).
+  let {
+    ops,
+    wings,
+    rows,
+    me,
+    officerCan = [],
+    now,
+    openId = null,
+    onOpenOp,
+    signupAct,
+    planElsewhere,
+    startPlanning = false,
+  }: {
+    ops: Op[];
+    wings: Wing[];
+    rows: MemberSummary[];
+    me: Account;
+    officerCan?: string[];
+    now: number;
+    /** The op shown (#op=<id>), or the list. */
+    openId?: number | null;
+    onOpenOp: (id: number | null) => void;
+    /** The cockpit page: sign up / withdraw through this PC's key. */
+    signupAct?: (body: Record<string, unknown>) => Promise<unknown>;
+    /** The cockpit page: planning opens Fleet settings ("new" or an op's id). */
+    planElsewhere?: (what: number | "new") => void;
+    /** Fleet settings opened on "plan an op": the planner shows at once. */
+    startPlanning?: boolean;
+  } = $props();
+
+  const canPlan = $derived(plansOps(me, officerCan));
+  const groups = $derived(sortOps(ops));
+  const open = $derived(openId != null ? ops.find((o) => o.id === openId) : undefined);
+  let planning = $state<Op | "new" | null>(null);
+  $effect(() => {
+    if (startPlanning && canPlan && !planElsewhere) planning = "new";
+  });
+  function plan(what: Op | "new") {
+    if (planElsewhere) planElsewhere(what === "new" ? "new" : what.id);
+    else planning = what;
+  }
+  const names = $derived(new Map(rows.map((r) => [r.id, r.name])));
+  function nameOf(op: Op, id: string | null): string | null {
+    if (!id) return null;
+    return names.get(id) ?? op.signups.find((s) => s.member === id)?.name ?? (id === me.id ? me.name : null);
+  }
+  function needs(op: Op): string[] {
+    const out: string[] = [];
+    for (const s of op.slots) if (slotPeople(op, s).open > 0 && !out.includes(s.role)) out.push(s.role);
+    return out;
+  }
+</script>
+
+{#if open}
+  <OpPage
+    op={open}
+    {ops}
+    {wings}
+    {rows}
+    {me}
+    {officerCan}
+    {now}
+    {signupAct}
+    onBack={() => onOpenOp(null)}
+    onEdit={() => plan(open)}
+  />
+{:else}
+  <div class="ops">
+    <div class="head">
+      <span class="label">Upcoming ops</span>
+      {#if canPlan}<button class="plan" onclick={() => plan("new")}>+ Plan an op</button>{/if}
+    </div>
+    {#each groups.upcoming as op (op.id)}
+      {@render card(op)}
+    {:else}
+      <p class="muted">No ops planned.{canPlan ? " Plan one for the fleet." : ""}</p>
+    {/each}
+    {#if groups.drafts.length}
+      <span class="label sub">Drafts · only those who plan ops see these</span>
+      {#each groups.drafts as op (op.id)}{@render card(op)}{/each}
+    {/if}
+    {#if groups.past.length}
+      <span class="label sub">Recent</span>
+      {#each groups.past as op (op.id)}{@render card(op)}{/each}
+    {/if}
+  </div>
+{/if}
+
+{#if planning}
+  <OpPlanner
+    op={planning === "new" ? null : planning}
+    {ops}
+    {wings}
+    {rows}
+    {me}
+    {officerCan}
+    onClose={() => (planning = null)}
+    onSaved={(id) => {
+      planning = null;
+      onOpenOp(id);
+    }}
+  />
+{/if}
+
+{#snippet card(op: Op)}
+  {@const total = placesTotal(op)}
+  {@const filled = total - openPlaces(op)}
+  {@const mine = mySignup(op, me.id)}
+  {@const still = needs(op)}
+  <button class="card {op.state}" onclick={() => onOpenOp(op.id)}>
+    <span class="top">
+      <span class="kind">{op.kind}</span>
+      <b class="title">{op.title}</b>
+      {#if op.state !== "posted"}<span class="state {op.state}">{STATE_NAMES[op.state]}</span>{/if}
+      <span class="when">{opTime(op.starts_at)} · {opWhen(op, now)}</span>
+    </span>
+    <span class="meta">
+      {[op.meeting, op.region, lengthText(op.length_min), nameOf(op, op.commander) ? `Commander ${nameOf(op, op.commander)}` : null]
+        .filter(Boolean)
+        .join(" · ")}
+    </span>
+    {#if total}
+      <span class="fill"><i style:--v={filled / total}></i><small>{filled} of {total} places</small></span>
+    {/if}
+    <span class="foot">
+      {#if still.length && op.state !== "ended" && op.state !== "cancelled"}<span class="needs">Still needs: {still.slice(0, 3).join(", ")}</span>{/if}
+      {#if mine}<span class="you {mine.answer}">You: {mine.waitlist ? "waitlist" : ANSWER_NAMES[mine.answer]}</span>{/if}
+    </span>
+  </button>
+{/snippet}
+
+<style>
+  .ops {
+    display: grid;
+    align-content: start;
+    gap: 6px;
+  }
+  .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .label.sub {
+    margin-top: 10px;
+  }
+  .plan {
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: var(--bg);
+    border-radius: var(--radius-sm);
+    padding: 4px 12px;
+    font-weight: 800;
+    font-size: 0.8rem;
+    cursor: pointer;
+  }
+  .muted {
+    color: var(--text-3);
+    font-size: 0.88rem;
+    margin: 4px 0;
+  }
+  .card {
+    display: grid;
+    gap: 4px;
+    width: 100%;
+    text-align: left;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+    cursor: pointer;
+  }
+  .card.live {
+    border-color: var(--good);
+  }
+  .card.ended,
+  .card.cancelled {
+    opacity: 0.65;
+  }
+  @media (hover: hover) {
+    .card:hover {
+      border-color: var(--accent);
+    }
+  }
+  .top {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .kind {
+    padding: 0 5px;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-chip);
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .title {
+    font-size: 1rem;
+  }
+  .state {
+    font-size: 0.66rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-3);
+  }
+  .state.live {
+    color: var(--good);
+  }
+  .when {
+    margin-left: auto;
+    color: var(--text-2);
+    font-size: 0.8rem;
+  }
+  .meta {
+    color: var(--text-2);
+    font-size: 0.82rem;
+  }
+  .fill {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .fill i {
+    flex: 1;
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--accent) calc(var(--v) * 100%), var(--line) 0);
+  }
+  .fill small {
+    color: var(--text-2);
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+  .foot {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    font-size: 0.78rem;
+  }
+  .needs {
+    color: var(--warn);
+  }
+  .you {
+    margin-left: auto;
+    padding: 0 6px;
+    border-radius: var(--radius-chip);
+    border: 1px solid currentColor;
+    color: var(--text-2);
+  }
+  .you.going {
+    color: var(--good);
+  }
+  .you.maybe {
+    color: var(--warn);
+  }
+</style>

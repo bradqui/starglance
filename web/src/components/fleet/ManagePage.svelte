@@ -7,21 +7,23 @@
   import Logo from "../Logo.svelte";
   import AccountDialog from "./AccountDialog.svelte";
   import AdminDialog from "./AdminDialog.svelte";
+  import OpsView from "./OpsView.svelte";
   import WingsDialog from "./WingsDialog.svelte";
 
   // Fleet settings (/manage, spec decision 35): your account, wings and, for admins, the admin
   // screens, as a plain settings page with no fleet board. The app opens it in a window of its
   // own, signed in with a one-time link, so it never looks like a second copy of the app.
-  // #account, #wings[/<id>], #admin[/<tab>] pick the section.
+  // #account, #wings[/<id>], #ops[/new | /<id>], #admin[/<tab>] pick the section.
   let { mode, me }: { mode: HubMode; me: Account } = $props();
 
-  type Section = "account" | "wings" | "admin";
+  type Section = "account" | "wings" | "ops" | "admin";
   type AdminTab = "members" | "invites" | "reports" | "integrations" | "settings";
   const ADMIN_TABS: AdminTab[] = ["members", "invites", "reports", "integrations", "settings"];
 
   function fromHash(): { section: Section; detail: string } {
     const [s, detail = ""] = location.hash.replace(/^#/, "").split("/");
-    const section: Section = s === "wings" || (s === "admin" && me.role === "admin") ? s : "account";
+    const section: Section =
+      s === "wings" || s === "ops" || (s === "admin" && me.role === "admin") ? s : "account";
     return { section, detail };
   }
   let place = $state(fromHash());
@@ -33,6 +35,7 @@
     ADMIN_TABS.includes(place.detail as AdminTab) ? (place.detail as AdminTab) : ("members" as AdminTab),
   );
   const wingId = $derived(place.detail && /^\d+$/.test(place.detail) ? Number(place.detail) : null);
+  let now = $state(Date.now());
 
   // The wings and who's online come from the fleet's live stream, as on the fleet page.
   const fleet = new FleetConnection();
@@ -52,8 +55,10 @@
     const stop = fleet.start();
     const onHash = () => (place = fromHash());
     addEventListener("hashchange", onHash);
+    const timer = setInterval(() => (now = Date.now()), 30_000);
     return () => {
       stop();
+      clearInterval(timer);
       removeEventListener("hashchange", onHash);
     };
   });
@@ -64,6 +69,7 @@
   const sections = $derived<[Section, string][]>([
     ["account", "Your account"],
     ["wings", "Wings"],
+    ["ops", "Ops"],
     ...(me.role === "admin" ? ([["admin", "Admin"]] as [Section, string][]) : []),
   ]);
   const noop = () => {};
@@ -86,7 +92,24 @@
       {/each}
     </nav>
     <main>
-      {#if place.section === "wings"}
+      {#if place.section === "ops"}
+        {#key place.detail}
+          <OpsView
+            ops={fleet.ops}
+            wings={fleet.wings}
+            {rows}
+            {me}
+            officerCan={mode.officer_can ?? []}
+            {now}
+            openId={wingId}
+            onOpenOp={(id) => {
+              place = { section: "ops", detail: id === null ? "" : String(id) };
+              history.replaceState(null, "", id === null ? "#ops" : `#ops/${id}`);
+            }}
+            startPlanning={place.detail === "new"}
+          />
+        {/key}
+      {:else if place.section === "wings"}
         {#key wingId}
           <WingsDialog
             inline

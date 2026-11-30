@@ -6,7 +6,7 @@ Admins manage the fleet from the hub's page, **your name → Admin**, or from St
 
 Everyone in the fleet, with their linked PCs and whether they're live. Give someone a role: **Member**, **Officer** or **Admin**. **Suspend** them (they can't sign in or send until restored), or **Remove** them, which deletes their PCs and history.
 
-Officers help run the fleet without managing it: they never touch members, invites, keys or settings. What they can do is up to you, under **Settings → What officers can do**: start, change and close wings, and add and remove people in any wing. Both are on to begin with.
+Officers help run the fleet without managing it: they never touch members, invites, keys or settings. What they can do is up to you, under **Settings → What officers can do**: plan [ops](/fleet/ops) and name their commanders, start, change and close wings, and add and remove people in any wing. All on to begin with.
 
 ![Admin → Members](/shots/app/hub-admin-members.jpg)
 

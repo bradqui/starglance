@@ -256,6 +256,48 @@ export interface Wing {
   asked: { id: string; name: string }[];
 }
 
+export type OpKind = "cargo" | "mining" | "salvage" | "bounty" | "combat" | "rescue" | "training" | "social";
+export type OpState = "draft" | "posted" | "live" | "ended" | "cancelled";
+export type OpAnswer = "going" | "maybe" | "cant";
+/** model: that ship; any: any ship; foot: on foot; crew: aboard the parent slot's ship. */
+export type ShipKind = "model" | "any" | "foot" | "crew";
+
+/** An op (spec decision 36). Mirrors hub/starglance_hub/db.py `Database._op`. */
+export interface Op {
+  id: number;
+  title: string;
+  kind: OpKind;
+  /** ms, UTC. */
+  starts_at: number;
+  length_min: number;
+  meeting: string | null;
+  region: string | null;
+  notes: string | null;
+  /** Standing wings it's for; empty: everyone. */
+  audience: number[];
+  /** With an audience: everyone else sees it from then (null: never). */
+  everyone_at: number | null;
+  state: OpState;
+  commander: string | null;
+  created_by: string | null;
+  created_at: number;
+  posted_at: number | null;
+  started_at: number | null;
+  ended_at: number | null;
+  wings: { id: number; name: string; tag: string; colour: WingColour; lead: string | null; standing: number | null }[];
+  slots: { id: number; wing: number; parent: number | null; role: string; ship_kind: ShipKind; ship: string | null; count: number }[];
+  signups: {
+    member: string;
+    name: string;
+    slot: number | null;
+    answer: OpAnswer;
+    ship: string | null;
+    note: string | null;
+    waitlist: boolean;
+    at: number;
+  }[];
+}
+
 /** One roster row: what the board shows for a member at a glance. */
 export interface MemberSummary extends Me {
   /** The wing they fly with (hub 0.11+). */
