@@ -266,3 +266,12 @@ export function needsYou(
   }
   return out.sort((a, b) => Number(b.tone === "bad") - Number(a.tone === "bad"));
 }
+
+/** Who's on which live op (decision 48): each live op's people, less those on another one. */
+export function liveOpOf(ops: Op[]): Map<string, Op> {
+  const out = new Map<string, Op>();
+  for (const o of ops.filter((x) => x.state === "live").sort((a, b) => a.starts_at - b.starts_at)) {
+    for (const id of crewOf(o)) if (!(o.away ?? []).includes(id) && !out.has(id)) out.set(id, o);
+  }
+  return out;
+}

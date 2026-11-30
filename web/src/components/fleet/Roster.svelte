@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ago, LIGHT_NAMES, placeName, ROLE_NAMES } from "../../lib/format";
-  import type { MemberSummary, Rank, Wing } from "../../lib/types";
+  import type { MemberSummary, Op, Rank, Wing } from "../../lib/types";
   import RankChip from "./RankChip.svelte";
   import { footLine, groupRoster, type GroupBy } from "./roster";
   import WingTag from "./WingTag.svelte";
@@ -13,6 +13,8 @@
     wings = [],
     myWing = null,
     ranks = [],
+    ops = [],
+    me = null,
     onOpen,
   }: {
     rows: MemberSummary[];
@@ -24,27 +26,36 @@
     myWing?: number | null;
     /** The org's ranks (hub 1.0+): a Rank grouping and short forms by names. */
     ranks?: Rank[];
+    /** The fleet's ops (decision 48): an Op grouping while one is live. */
+    ops?: Op[];
+    me?: string | null;
     onOpen: (id: string) => void;
   } = $props();
+  const anyLive = $derived(ops.some((o) => o.state === "live"));
 
   function savedGroup(): GroupBy | null {
     try {
       const g = localStorage.getItem("ft.fleet.group");
-      if (g === "wing" || g === "rank" || g === "ship" || g === "server" || g === "status" || g === "name") return g;
+      if (g === "op" || g === "wing" || g === "rank" || g === "ship" || g === "server" || g === "status" || g === "name") return g;
     } catch {
       /* storage unavailable */
     }
     return null;
   }
-  // Until you pick: by wing in a fleet that has wings, else by ship.
+  // Until you pick: by wing in a fleet that has wings, else by ship. While an op is live, by
+  // op, unless you've picked something else since this page opened.
   let picked = $state<GroupBy | null>(savedGroup());
+  let pickedNow = $state<GroupBy | null>(null);
   const by = $derived<GroupBy>(
-    (picked === "wing" && !wings.length) || (picked === "rank" && !ranks.length)
-      ? "ship"
-      : (picked ?? (wings.length ? "wing" : "ship")),
+    anyLive && (pickedNow ?? "op") === "op"
+      ? "op"
+      : (picked === "wing" && !wings.length) || (picked === "rank" && !ranks.length) || (picked === "op" && !anyLive)
+        ? "ship"
+        : ((pickedNow ?? picked) ?? (wings.length ? "wing" : "ship")),
   );
   function pick(g: GroupBy) {
     picked = g;
+    pickedNow = g;
     try {
       localStorage.setItem("ft.fleet.group", g);
     } catch {
@@ -53,18 +64,19 @@
   }
   const choices = $derived(
     [
+      ["op", "Op"],
       ["wing", "Wing"],
       ["rank", "Rank"],
       ["ship", "Ship"],
       ["server", "Server"],
       ["status", "Status"],
       ["name", "A–Z"],
-    ].filter(([id]) => (id !== "wing" || wings.length) && (id !== "rank" || ranks.length)) as [GroupBy, string][],
+    ].filter(([id]) => (id !== "op" || anyLive) && (id !== "wing" || wings.length) && (id !== "rank" || ranks.length)) as [GroupBy, string][],
   );
 
   const wingById = $derived(new Map(wings.map((w) => [w.id, w])));
   const rankById = $derived(new Map(ranks.map((r) => [r.id, r])));
-  const groups = $derived(groupRoster(rows, by, myShard, wings, myWing, ranks));
+  const groups = $derived(groupRoster(rows, by, myShard, wings, myWing, ranks, ops, me));
 
   function line(m: MemberSummary): string {
     if (m.presence === "offline") return m.last_seen ? `Offline · ${ago(m.last_seen, now)}` : "Offline";
@@ -189,6 +201,7 @@
   }
   .seg {
     display: flex;
+    max-width: 100%;
     border: 1px solid var(--line-2);
     border-radius: var(--radius-sm);
     overflow: hidden;
@@ -212,9 +225,11 @@
     color: var(--text-3);
     font-size: 0.66rem;
     font-weight: 700;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
-    padding: 3px 8px;
+    /* up to seven of them (Op while one is live) in the roster's width */
+    flex: 1 1 auto;
+    padding: 3px 5px;
     white-space: nowrap;
     cursor: pointer;
   }

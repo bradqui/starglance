@@ -584,6 +584,10 @@ async function appShots(browser) {
     await ap.getByRole("tab", { name: "Readiness" }).click();
     await sleep(800);
     await shot(ap, "app/command");
+    // The fleet while it runs: On ops in the top bar, the roster by op, wings and activity.
+    await ap.getByRole("tab", { name: "Overview", exact: true }).first().click();
+    await sleep(800);
+    await shot(ap, "app/fleet-live");
     await page.goto(`${agentUrl}/#fleet`);
     await sleep(3500);
     await page.getByRole("tab", { name: op.title }).click();

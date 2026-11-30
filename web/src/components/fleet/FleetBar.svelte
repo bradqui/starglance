@@ -29,6 +29,7 @@
     onPickFleet,
     alerts = defaultAlerts().fleet,
     only = null,
+    onOps = null,
   }: {
     org: string;
     me: Account;
@@ -59,6 +60,8 @@
     alerts?: Alerts["fleet"];
     /** While you're on a live op: only its people's alarms (decision 47). */
     only?: string[] | null;
+    /** While an op is live: how many are on one (decision 48). */
+    onOps?: number | null;
   } = $props();
 
   const online = $derived(rows.filter((m) => m.presence !== "offline"));
@@ -126,6 +129,7 @@
     <span class="kv"><b>Online</b><span class="num">{online.length}<small>/{rows.length}</small></span></span>
     <span class="kv"><b>In game</b><span class="num">{inGame.length}</span></span>
     <span class="kv"><b>In ships</b><span class="num">{inShips.length}</span></span>
+    {#if onOps != null}<span class="kv onops"><b>On ops</b><span class="num">{onOps}</span></span>{/if}
   </div>
 
   {#if alarms.length}
