@@ -101,7 +101,8 @@ export function mySignup(op: Op, me: string): Signup | undefined {
 
 /** Invited to a team (a wing was brought) and not signed up yet. */
 export function myInvite(op: Op, me: string): NonNullable<Op["invited"]>[number] | undefined {
-  return mySignup(op, me) ? undefined : op.invited?.find((i) => i.member === me);
+  const s = mySignup(op, me);
+  return s && s.answer !== "cant" ? undefined : op.invited?.find((i) => i.member === me && !i.declined_at);
 }
 
 /** A team's places still held for the wing it was brought from: until when, or null. */

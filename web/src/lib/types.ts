@@ -343,7 +343,11 @@ export interface Op {
   /** Each team's queue, in order (decision 45). wing: the team; done_by: a member id. */
   objectives?: { id: number; wing: number; text: string; done_at: number | null; done_by: string | null; note: string | null }[];
   /** Members of the wings brought, invited to their wing's team when it was posted. */
-  invited?: { member: string; name: string; wing: number | null; by: string | null; at: number }[];
+  invited?: { member: string; name: string; wing: number | null; by: string | null; at: number; declined_at?: number | null }[];
+  /** Asked to join (decision 47): a team, or any (null). */
+  requests?: { member: string; name: string; wing: number | null; note: string | null; at: number }[];
+  /** Its people who are on another live op right now. */
+  away?: string[];
 }
 
 /** An op's after-action report (spec decision 40). Mirrors ops.py `write_report`. */

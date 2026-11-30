@@ -4,6 +4,7 @@
   import { lengthText, myInvite, mySignup, opTime, opWhen, openPlaces, placesTotal, plansOps, slotPeople, sortOps, STATE_NAMES, ANSWER_NAMES } from "../../lib/ops";
   import type { Hangar } from "../../lib/fleetyards";
   import type { Account, MemberSummary, Op, Wing } from "../../lib/types";
+  import LiveNow from "./LiveNow.svelte";
   import OpPage from "./OpPage.svelte";
   import OpPlanner from "./OpPlanner.svelte";
 
@@ -23,6 +24,7 @@
     planElsewhere,
     startPlanning = false,
     hangar = { on: false },
+    onOpenLive,
   }: {
     ops: Op[];
     wings: Wing[];
@@ -41,7 +43,10 @@
     startPlanning?: boolean;
     /** FleetYards' data, when on: kinds of ship, who owns what. */
     hangar?: Hangar;
+    /** Live now's Open: show a live op in the op's tab. */
+    onOpenLive?: (id: number) => void;
   } = $props();
+  const liveOps = $derived(ops.filter((o) => o.state === "live"));
 
   const canPlan = $derived(plansOps(me, officerCan));
   // Older ops with reports (kept until deleted), past what the live list carries: the hub's
@@ -98,11 +103,12 @@
   />
 {:else}
   <div class="ops">
+    <LiveNow ops={liveOps} {rows} {me} {now} {hangar} act={signupAct} onOpen={(id) => (onOpenLive ? onOpenLive(id) : onOpenOp(id))} />
     <div class="head">
       <span class="label">Upcoming ops</span>
       {#if canPlan}<button class="plan" onclick={() => plan("new")}>+ Plan an op</button>{/if}
     </div>
-    {#each groups.upcoming as op (op.id)}
+    {#each groups.upcoming.filter((o) => o.state !== "live") as op (op.id)}
       {@render card(op)}
     {:else}
       <p class="muted">No ops planned.{canPlan ? " Plan one for the fleet." : ""}</p>

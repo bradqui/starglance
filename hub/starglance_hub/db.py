@@ -292,6 +292,24 @@ MIGRATIONS: list[str] = [
     );
     CREATE INDEX op_objectives_op ON op_objectives(op_id);
     """,
+    # 14: live ops (decision 47): which live op each member is on, asking to join one, and
+    # declining an invite
+    """
+    CREATE TABLE op_on (
+        member_id    TEXT PRIMARY KEY REFERENCES members(id) ON DELETE CASCADE,
+        op_id        INTEGER NOT NULL REFERENCES ops(id) ON DELETE CASCADE,
+        at           INTEGER NOT NULL
+    );
+    CREATE TABLE op_requests (
+        op_id        INTEGER NOT NULL REFERENCES ops(id) ON DELETE CASCADE,
+        member_id    TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+        wing_id      INTEGER REFERENCES op_wings(id) ON DELETE SET NULL,  -- the team, or any
+        note         TEXT,
+        at           INTEGER NOT NULL,
+        PRIMARY KEY (op_id, member_id)
+    );
+    ALTER TABLE op_invites ADD COLUMN declined_at INTEGER;
+    """,
 ]
 
 SESSION_DAYS = 30
@@ -1230,6 +1248,7 @@ class Database:
                 "wing": i["wing_id"],
                 "by": i["by_id"],
                 "at": i["at"],
+                "declined_at": i["declined_at"],
             }
             for i in self.conn.execute(
                 "SELECT i.*, m.name FROM op_invites i JOIN members m ON m.id = i.member_id "
@@ -1304,6 +1323,32 @@ class Database:
             "slots": slots,
             "signups": signups,
             "invited": invited,
+            "requests": [
+                {
+                    "member": r["member_id"],
+                    "name": r["name"],
+                    "wing": r["wing_id"],
+                    "note": r["note"],
+                    "at": r["at"],
+                }
+                for r in self.conn.execute(
+                    "SELECT r.*, m.name FROM op_requests r JOIN members m ON m.id = r.member_id "
+                    "WHERE r.op_id=? AND m.active=1 ORDER BY r.at",
+                    (op_id,),
+                )
+            ],
+            # Members of this op who are on another live op right now (decision 47).
+            "away": [
+                r["member_id"]
+                for r in self.conn.execute(
+                    "SELECT o.member_id FROM op_on o JOIN ops x ON x.id = o.op_id "
+                    "WHERE o.op_id != ? AND x.state = 'live' AND (o.member_id IN "
+                    "(SELECT member_id FROM op_signups WHERE op_id = ?) OR o.member_id IN "
+                    "(SELECT commander_id FROM ops WHERE id = ? UNION SELECT deputy_id FROM ops "
+                    "WHERE id = ?))",
+                    (op_id, op_id, op_id, op_id),
+                )
+            ],
             "objectives": [
                 {
                     "id": o["id"],
@@ -1564,6 +1609,55 @@ class Database:
             "INSERT OR IGNORE INTO op_invites (op_id, member_id, wing_id, by_id, at) "
             "VALUES (?, ?, ?, ?, ?)",
             [(op_id, mid, wing, by, t) for mid, wing in invites],
+        )
+
+    def invite_to_op(self, op_id: int, member_id: str, wing: int | None, by: str) -> None:
+        """One invite, sent again if they'd declined an earlier one."""
+        self.conn.execute(
+            "INSERT INTO op_invites (op_id, member_id, wing_id, by_id, at) VALUES (?, ?, ?, ?, ?) "
+            "ON CONFLICT(op_id, member_id) DO UPDATE SET wing_id=excluded.wing_id, "
+            "by_id=excluded.by_id, at=excluded.at, declined_at=NULL",
+            (op_id, member_id, wing, by, now_ms()),
+        )
+
+    def decline_invite(self, op_id: int, member_id: str) -> bool:
+        return (
+            self.conn.execute(
+                "UPDATE op_invites SET declined_at=? WHERE op_id=? AND member_id=?",
+                (now_ms(), op_id, member_id),
+            ).rowcount
+            > 0
+        )
+
+    def on_live(self, member_id: str) -> int | None:
+        row = self._one(
+            "SELECT o.op_id FROM op_on o JOIN ops x ON x.id = o.op_id "
+            "WHERE o.member_id=? AND x.state='live'",
+            member_id,
+        )
+        return row["op_id"] if row else None
+
+    def set_on(self, member_id: str, op_id: int) -> None:
+        self.conn.execute(
+            "INSERT INTO op_on (member_id, op_id, at) VALUES (?, ?, ?) "
+            "ON CONFLICT(member_id) DO UPDATE SET op_id=excluded.op_id, at=excluded.at",
+            (member_id, op_id, now_ms()),
+        )
+
+    def set_request(self, op_id: int, member_id: str, wing: int | None, note: str | None) -> None:
+        self.conn.execute(
+            "INSERT INTO op_requests (op_id, member_id, wing_id, note, at) VALUES (?, ?, ?, ?, ?) "
+            "ON CONFLICT(op_id, member_id) DO UPDATE SET wing_id=excluded.wing_id, "
+            "note=excluded.note, at=excluded.at",
+            (op_id, member_id, wing, note, now_ms()),
+        )
+
+    def delete_request(self, op_id: int, member_id: str) -> bool:
+        return (
+            self.conn.execute(
+                "DELETE FROM op_requests WHERE op_id=? AND member_id=?", (op_id, member_id)
+            ).rowcount
+            > 0
         )
 
     def wing_credit(self, since: int) -> dict[int, int]:

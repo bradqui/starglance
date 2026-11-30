@@ -138,6 +138,7 @@ export function onOp(o: Op, me: string): boolean {
 export function myOp(ops: Op[], me: string, now: number): Op | undefined {
   const mine = ops.filter((o) => onOp(o, me));
   return (
+    mine.find((o) => o.state === "live" && !(o.away ?? []).includes(me)) ??
     mine.find((o) => o.state === "live") ??
     mine
       .filter((o) => o.state === "ended" && o.report && (o.ended_at ?? 0) > now - 2 * 3600_000)
@@ -146,6 +147,22 @@ export function myOp(ops: Op[], me: string, now: number): Op | undefined {
       .filter((o) => o.state === "posted" || (o.state === "draft" && (o.commander === me || o.deputy === me)))
       .sort((a, b) => a.starts_at - b.starts_at)[0]
   );
+}
+
+/** Your live ops when you haven't said which you're on (decision 47): two or more, none
+ * of them left for another. The page asks. */
+export function undecided(ops: Op[], me: string): Op[] {
+  const mine = ops.filter((o) => o.state === "live" && onOp(o, me) && !(o.away ?? []).includes(me));
+  return mine.length > 1 ? mine : [];
+}
+
+/** Who's in your live op (for the top bar's alarms): signed up and not waiting, the
+ * commander and the deputy. */
+export function crewOf(op: Op): string[] {
+  return [
+    ...op.signups.filter((s) => s.answer !== "cant" && !s.waitlist).map((s) => s.member),
+    ...[op.commander, op.deputy].filter((x): x is string => !!x),
+  ];
 }
 
 /** The ops a Command view is for: live ones, or posted ones due within the hour. */

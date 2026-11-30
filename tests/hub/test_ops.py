@@ -999,3 +999,73 @@ def test_commander_tools(tmp_path):
                 assert r.status == 200 and (await r.json())["wings"][-1]["tag"] == "MED"
 
     asyncio.run(main())
+
+
+def test_live_ops_asking_and_inviting(tmp_path):
+    """Decision 47: you're on one live op (the clock counts you there only); asking to join,
+    answered by the commander or the team's lead; invites, which can be declined."""
+
+    async def main():
+        async with (
+            running_hub(tmp_path) as (hub, _srv),
+            browser() as admin,
+            browser() as rook,
+            browser() as vale,
+            browser() as kes,
+            browser() as juno,
+        ):
+            await sign_in(admin, hub, "Ace")
+            for h, n in ((rook, "Rook"), (vale, "Vale"), (kes, "Kestrel"), (juno, "Juno")):
+                await sign_in(h, hub, n)
+            rid, vid, kid, jid = [await member_id(h, hub) for h in (rook, vale, kes, juno)]
+            _, a = await call(admin, hub, "POST", "/api/ops", plan(commander=rid, post=True))
+            _, b = await call(
+                admin, hub, "POST", "/api/ops", plan(title="Bunker sweep", commander=rid, post=True)
+            )
+            A, B = f"/api/ops/{a['id']}", f"/api/ops/{b['id']}"
+            await call(vale, hub, "PUT", f"{A}/signup", {"answer": "going"})
+            await call(vale, hub, "PUT", f"{B}/signup", {"answer": "going"})
+            await call(rook, hub, "POST", f"{A}/start")
+            await call(rook, hub, "POST", f"{B}/start")
+
+            # Vale is on Bunker sweep: Cargo night lists them away; its clock skips them.
+            assert (await call(kes, hub, "POST", f"{A}/on"))[0] == 403, "not in it"
+            _, o = await call(vale, hub, "POST", f"{B}/on")
+            assert hub.db.op(a["id"])["away"] == [vid] and o["away"] == []
+            hub.ops.crew = lambda mid: {"in_game": True, "ship": "Arrow", "earned": None}
+            hub.ops.tick()
+            assert {c["member"] for c in hub.db.op_crew(b["id"])} == {vid, rid}
+            assert vid not in {c["member"] for c in hub.db.op_crew(a["id"])}
+
+            # Kestrel asks to join Escort; bots hear; Vale (not the lead) can't answer.
+            escort = next(w["id"] for w in a["wings"] if w["name"] == "Escort")
+            _, o = await call(
+                kes, hub, "PUT", f"{A}/ask", {"wing": escort, "note": "Gladius ready"}
+            )
+            assert o["requests"][0]["member"] == kid
+            ev = hub.db.integration_events()[-1]
+            assert ev["kind"] == "op_join_request" and ev["data"]["team"] == "Escort"
+            assert (await call(vale, hub, "PUT", f"{A}/requests/{kid}", {"accept": True}))[0] == 403
+            _, o = await call(rook, hub, "PUT", f"{A}/requests/{kid}", {"accept": True})
+            mine = next(s for s in o["signups"] if s["member"] == kid)
+            fighter = next(s["id"] for s in o["slots"] if s["role"] == "Fighter pilot")
+            assert mine["slot"] == fighter and mine["answer"] == "going" and not o["requests"]
+            assert hub.db.on_live(kid) == a["id"], "joining a live op puts you on it"
+            assert (await call(kes, hub, "PUT", f"{A}/ask", {}))[0] == 409, "already in"
+
+            # Juno asks; declined.
+            await call(juno, hub, "PUT", f"{A}/ask", {})
+            _, o = await call(rook, hub, "PUT", f"{A}/requests/{jid}", {"accept": False})
+            assert not o["requests"] and all(s["member"] != jid for s in o["signups"])
+
+            # Invites: the commander invites Juno, who declines; invited again, it's back.
+            assert (await call(vale, hub, "POST", f"{A}/invites", {"member": jid}))[0] == 403
+            _, o = await call(rook, hub, "POST", f"{A}/invites", {"member": jid, "wing": escort})
+            assert o["invited"][-1]["member"] == jid and o["invited"][-1]["declined_at"] is None
+            _, o = await call(juno, hub, "DELETE", f"{A}/invite")
+            assert o["invited"][-1]["declined_at"]
+            _, o = await call(rook, hub, "POST", f"{A}/invites", {"member": jid})
+            assert o["invited"][-1]["declined_at"] is None
+            assert (await call(rook, hub, "POST", f"{A}/invites", {"member": kid}))[0] == 409
+
+    asyncio.run(main())

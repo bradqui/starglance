@@ -34,6 +34,11 @@ team's people (and those who run it) tick one done, with a short note.
 
 Commander tools (decision 46): those who run the op can take someone off it, and add a team
 while it runs; the page works out what needs them (Needs you) from the checks.
+
+Live ops (decision 47): you're **on** one live op at a time (``op_on``; the minute clock
+counts you only there), though you can be signed up for several. Anyone who can see a live
+or posted op can **ask to join** it (``op_requests``), which the commander, the deputy or
+the team's lead accepts or declines; they can also **invite** someone, who can decline.
 """
 
 from __future__ import annotations
@@ -133,6 +138,8 @@ class Ops:
         if any(s["member"] == member.id for s in op["signups"]):
             return True
         if any(i["member"] == member.id for i in op["invited"]):
+            return True
+        if any(r["member"] == member.id for r in op["requests"]):
             return True
         if not op["audience"]:
             return True
@@ -419,6 +426,7 @@ class Ops:
             return
         have = {s["member"] for s in op["signups"]} | {i["member"] for i in op["invited"]}
         org = {w["id"]: w for w in self.db.wings()}
+        # (a declined invite stays: bringing the wing again doesn't ask them twice)
         for team in op["wings"]:
             wing = org.get(team["standing"]) if team["standing"] else None
             if wing is None:
@@ -461,8 +469,12 @@ class Ops:
         return ids
 
     def sample(self, op: dict) -> None:
-        """A minute of a live op: who's in game, in what, and their aUEC earned so far."""
+        """A minute of a live op: who's in game, in what, and their aUEC earned so far; not
+        those who are on another live op right now (decision 47)."""
+        away = set(op["away"])
         for mid in self.crew_ids(op):
+            if mid in away:
+                continue
             info = self.crew(mid)
             if info and info.get("in_game"):
                 self.db.add_crew_minute(op["id"], mid, info.get("ship"), info.get("earned"))
@@ -813,7 +825,144 @@ class Ops:
             note=note,
             waitlist=int(bool(waitlist)),
         )
+        self.db.delete_request(op_id, member.id)
+        if (
+            op["state"] == "live"
+            and answer != "cant"
+            and (body.get("on") or not self._on_live(member.id))
+        ):
+            self.db.set_on(member.id, op_id)
         self._settle(op_id)
+        self.on_change()
+        return self.get(op_id)
+
+    # -- live ops (decision 47)
+
+    def _part(self, member_id: str, op: dict) -> bool:
+        """Has a part in it: commands it, leads a team, or signed up (not "can't")."""
+        return (
+            member_id in (op["commander"], op["deputy"])
+            or any(w["lead"] == member_id for w in op["wings"])
+            or any(s["member"] == member_id and s["answer"] != "cant" for s in op["signups"])
+        )
+
+    def _on_live(self, member_id: str) -> int | None:
+        """The live op this member is on, if they chose one that's still live."""
+        return self.db.on_live(member_id)
+
+    def be_on(self, member: Member, op_id: int) -> dict:
+        """You're on this live op now (and so not on another): the clock counts you here."""
+        op = self.get(op_id)
+        if op["state"] != "live":
+            raise OpError(409, "It isn't live.")
+        if not self._part(member.id, op):
+            raise OpError(403, "You aren't in this op: sign up or ask to join first.")
+        self.db.set_on(member.id, op_id)
+        self.on_change()
+        return self.get(op_id)
+
+    def ask(self, member: Member, op_id: int, body: dict) -> dict:
+        """Ask to join (a team, or wherever): the commander, the deputy and that team's lead
+        see it; bots hear it (``op_join_request``)."""
+        op = self.get(op_id)
+        if not self.visible(member, op):
+            raise OpError(404, "no such op")
+        if op["state"] not in ("posted", "live"):
+            raise OpError(409, "It isn't open.")
+        if any(s["member"] == member.id and s["answer"] != "cant" for s in op["signups"]):
+            raise OpError(409, "You're already in it.")
+        wing = body.get("wing")
+        if wing is not None and wing not in {w["id"] for w in op["wings"]}:
+            raise OpError(400, "That team isn't in this op.")
+        note = _text(body.get("note"), 120, "The note")
+        self.db.set_request(op_id, member.id, wing, note)
+        team = next((w["name"] for w in op["wings"] if w["id"] == wing), None)
+        self._event("op_join_request", op_id, by=member.name, team=team, note=note)
+        self.on_change()
+        return self.get(op_id)
+
+    def cancel_ask(self, member: Member, op_id: int) -> dict:
+        self.get(op_id)
+        if not self.db.delete_request(op_id, member.id):
+            raise OpError(404, "You hadn't asked.")
+        self.on_change()
+        return self.get(op_id)
+
+    def answer(self, actor: Member, op_id: int, member_id: str, accept: bool) -> dict:
+        """The commander, the deputy, or the lead of the team asked for, accepts (signs them
+        up: the team's first open slot, else the reserve) or declines."""
+        op = self.get(op_id)
+        req = next((r for r in op["requests"] if r["member"] == member_id), None)
+        if req is None:
+            raise OpError(404, "They haven't asked.")
+        leads = req["wing"] is not None and any(
+            w["id"] == req["wing"] and w["lead"] == actor.id for w in op["wings"]
+        )
+        if not (self.runs(actor, op) or leads):
+            raise OpError(403, "The commander, the deputy and the team's lead answer requests.")
+        if accept:
+            if op["state"] not in ("posted", "live"):
+                raise OpError(409, "It isn't open.")
+            slots = [s for s in op["slots"] if req["wing"] is None or s["wing"] == req["wing"]]
+            slot = next((s["id"] for s in slots if self._taken(op, s["id"]) < s["count"]), None)
+            if slot is None and not op["reserve"]:
+                slot = slots[0]["id"] if slots else None
+            if slot is None and not op["reserve"] and op["slots"]:
+                raise OpError(409, "No open place, and this op has no reserve.")
+            self.db.set_signup(
+                op_id,
+                member_id,
+                slot_id=slot,
+                answer="going",
+                ship=None,
+                note=req["note"],
+                waitlist=0,
+            )
+            if op["state"] == "live" and not self._on_live(member_id):
+                self.db.set_on(member_id, op_id)
+            self._settle(op_id)
+        self.db.delete_request(op_id, member_id)
+        self.on_change()
+        return self.get(op_id)
+
+    def invite(self, actor: Member, op_id: int, body: dict) -> dict:
+        """The commander, the deputy, or a team's lead (to their team) invites someone; bots
+        hear it (``op_invited``)."""
+        op = self.get(op_id)
+        if op["state"] not in ("posted", "live"):
+            raise OpError(409, "It isn't open.")
+        wing = body.get("wing")
+        if wing is not None and wing not in {w["id"] for w in op["wings"]}:
+            raise OpError(400, "That team isn't in this op.")
+        leads = wing is not None and any(
+            w["id"] == wing and w["lead"] == actor.id for w in op["wings"]
+        )
+        if not (self.runs(actor, op) or leads):
+            raise OpError(403, "The commander, the deputy and the team leads invite people.")
+        mid = self._member_id(body.get("member"), "Who you invite")
+        if mid is None:
+            raise OpError(400, "Who do you invite?")
+        if any(s["member"] == mid and s["answer"] != "cant" for s in op["signups"]):
+            raise OpError(409, "They're already in it.")
+        self.db.invite_to_op(op_id, mid, wing, actor.id)
+        who = self.db.member(mid)
+        team = next((w["name"] for w in op["wings"] if w["id"] == wing), None)
+        self._event(
+            "op_invited",
+            op_id,
+            team=team,
+            wing=None,
+            invited=[who.name if who else "?"],
+            by=actor.name,
+        )
+        self.on_change()
+        return self.get(op_id)
+
+    def decline(self, member: Member, op_id: int) -> dict:
+        """Not now: your invite to it goes away (until someone invites you again)."""
+        self.get(op_id)
+        if not self.db.decline_invite(op_id, member.id):
+            raise OpError(404, "You weren't invited.")
         self.on_change()
         return self.get(op_id)
 
