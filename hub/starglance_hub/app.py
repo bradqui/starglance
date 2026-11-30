@@ -54,6 +54,8 @@ from .db import (
     now_ms,
 )
 from .fleet import Fleet, ProtocolError, Viewer
+from .fleetyards import USERNAME, FleetYards, FleetYardsError
+from .ops import OpError, Ops
 
 log = logging.getLogger(__name__)
 
@@ -178,6 +180,14 @@ class Hub:
         self.cfg = cfg
         self.db = db or Database(cfg.db_path)
         self.fleet = Fleet(cfg, self.db)
+        self.fleetyards = FleetYards(self.db, cfg.fleetyards_api, on_change=lambda: None)
+        self.ops = Ops(
+            self.db,
+            can=self.can,
+            hub_url=lambda: self.cfg.hub_url,
+            on_change=self.push_ops,
+            on_event=self.fleet.tap,
+        )
         self.http: aiohttp.ClientSession | None = None
         self.auth = Auth(cfg, self.db, None)
         self.web_dir = cfg.web_dir or default_web_dir()
@@ -193,10 +203,44 @@ class Hub:
         self._tasks = [
             asyncio.create_task(self.fleet.run()),
             asyncio.create_task(self._housekeeping()),
+            asyncio.create_task(self._ops_clock()),
+            asyncio.create_task(self._fleetyards_clock()),
         ]
         for problem in self.cfg.problems():
             log.warning(problem)
         self.refresh_setup()
+
+    async def _ops_clock(self) -> None:
+        """Every minute: op reminders, and ending ops nobody ended (ops.py)."""
+        while True:
+            await asyncio.sleep(60)
+            try:
+                self.ops.tick()
+            except Exception:
+                log.exception("The ops clock failed")
+
+    async def _fleetyards_clock(self) -> None:
+        """FleetYards' data, when an admin switched it on: what's due, every half hour."""
+        while True:
+            if self.http is not None and self.fleetyards.fleet():
+                try:
+                    await self.fleetyards.refresh(self.http)
+                except Exception:
+                    log.exception("FleetYards refresh failed")
+            await asyncio.sleep(1800)
+
+    def push_ops(self) -> None:
+        """After any change to an op: every viewer gets the ops they may see, whole."""
+        current = self.ops.current()
+        for viewer in self.fleet.viewers:
+            member = self.db.member(viewer.member_id)
+            if member is not None:
+                viewer.push(self._ops_message(member, current))
+
+    def _ops_message(self, member: Member, current: list[dict] | None = None) -> dict:
+        wings = self.db.member_wing_ids(member.id)
+        ops = current if current is not None else self.ops.current()
+        return {"type": "ops", "ops": [o for o in ops if self.ops.visible(member, o, wings)]}
 
     def refresh_setup(self) -> None:
         """No admin yet: make (and log) a one-time link that creates the first admin."""
@@ -278,6 +322,9 @@ class Hub:
                 web.get("/ws/agent", self.ws_agent),
                 web.post("/api/agent/report", self.agent_report),
                 web.post("/api/agent/wing", self.agent_wing),
+                web.post("/api/agent/op", self.agent_op),
+                web.post("/api/agent/ships", self.agent_ships),
+                web.get("/api/agent/fleetyards", self.agent_fleetyards),
                 # the signed-in member
                 web.get("/api/link/{code}", self.link_info),
                 web.post("/api/link/{code}/confirm", self.link_confirm),
@@ -296,6 +343,19 @@ class Hub:
                 web.delete("/api/me/reports/{id}", self.my_report_delete),
                 web.get("/ws/view", self.ws_view),
                 web.put("/api/me/wing", self.my_wing),
+                # ops (spec decision 36)
+                web.get("/api/ops", self.ops_list),
+                web.post("/api/ops", self.op_new),
+                web.put("/api/ops/{id}", self.op_change),
+                web.delete("/api/ops/{id}", self.op_delete),
+                web.post("/api/ops/{id}/{action:post|start|end|cancel}", self.op_act),
+                web.put("/api/ops/{id}/signup", self.op_sign_up),
+                web.delete("/api/ops/{id}/signup", self.op_withdraw),
+                web.put("/api/ops/{id}/signups/{member}", self.op_move),
+                web.get("/api/ships", self.ships),
+                web.get("/api/fleetyards", self.fleetyards_hangar),
+                web.put("/api/me/fleetyards", self.my_fleetyards),
+                web.post("/api/admin/fleetyards/refresh", self.admin_fleetyards_refresh),
                 # wings (spec decision 32)
                 web.get("/api/wings", self.wings),
                 web.post("/api/wings", self.wing_new),
@@ -327,6 +387,7 @@ class Hub:
                 web.get("/api/v1/fleet", self.v1_fleet),
                 web.get("/api/v1/members/{id}", self.v1_member),
                 web.get("/api/v1/events", self.v1_events),
+                web.get("/api/v1/ops", self.v1_ops),
                 web.get("/api/v1/events/stream", self.v1_stream),
                 web.post("/api/v1/invites", self.v1_invite),
                 # the page
@@ -453,6 +514,8 @@ class Hub:
                 # offers what will work.
                 "officer_can": self.officer_can(),
                 "pickup_starters": self.pickup_starters(),
+                # FleetYards' data is on (the Hangar tab, kinds of ship in ops).
+                "fleetyards": bool(self.fleetyards.fleet()),
                 # Holders of the Discord member role join by signing in: no invite needed.
                 "discord_join": self.auth.discord is not None and self.auth.discord_autojoin(),
                 "download_url": AGENT_DOWNLOAD_URL,
@@ -692,6 +755,7 @@ class Hub:
         await self.fleet.drop_member(member_id, reason, forget=True)
         self.db.delete_member(member_id)
         self.fleet.refresh_wings()
+        self.push_ops()
         log.info("Removed member %s", member_id)
 
     async def device_code(self, request: web.Request) -> web.Response:
@@ -1106,6 +1170,187 @@ class Hub:
             return web.json_response({"state": None})
         return web.json_response({"state": self._put_wing_member(member, wing, member)})
 
+    # -- ops (spec decision 36; the rules are in ops.py)
+
+    @staticmethod
+    def _op_call(fn, *args):
+        try:
+            return web.json_response(fn(*args))
+        except OpError as exc:
+            raise _json_error(exc.status, str(exc)) from None
+
+    async def ops_list(self, request: web.Request) -> web.Response:
+        member = await self._member(request)
+        return web.json_response(self._ops_message(member)["ops"])
+
+    async def op_new(self, request: web.Request) -> web.Response:
+        member = await self._member(request)
+        resp = self._op_call(self.ops.plan, member, await _body(request))
+        resp.set_status(201)
+        return resp
+
+    async def op_change(self, request: web.Request) -> web.Response:
+        member = await self._member(request)
+        op_id = _int(request.match_info["id"])
+        return self._op_call(self.ops.change, member, op_id, await _body(request))
+
+    async def op_delete(self, request: web.Request) -> web.Response:
+        member = await self._member(request)
+        self._op_call(self.ops.delete, member, _int(request.match_info["id"]))
+        return web.json_response({"ok": True})
+
+    async def op_act(self, request: web.Request) -> web.Response:
+        member = await self._member(request)
+        op_id, action = _int(request.match_info["id"]), request.match_info["action"]
+        return self._op_call(self.ops.act, member, op_id, action)
+
+    async def op_sign_up(self, request: web.Request) -> web.Response:
+        member = await self._member(request)
+        op_id = _int(request.match_info["id"])
+        return self._op_call(self.ops.sign_up, member, op_id, await _body(request))
+
+    async def op_withdraw(self, request: web.Request) -> web.Response:
+        member = await self._member(request)
+        return self._op_call(self.ops.withdraw, member, _int(request.match_info["id"]))
+
+    async def op_move(self, request: web.Request) -> web.Response:
+        member = await self._member(request)
+        op_id, who = _int(request.match_info["id"]), request.match_info["member"]
+        slot = (await _body(request)).get("slot")
+        if slot is not None:
+            slot = _int(str(slot))
+        return self._op_call(self.ops.move, member, op_id, who, slot)
+
+    async def ships(self, request: web.Request) -> web.Response:
+        """Ship names for the planner and sign-ups: every ship in the game (from members'
+        game files, spec decision 37), and what the fleet has flown and asked for."""
+        await self._member(request)
+        names = set(self.ship_catalog().get("names", []))
+        names |= {
+            row["ship"]["model"]
+            for row in self.fleet.roster.values()
+            if row.get("ship") and row["ship"].get("model")
+        }
+        for op in self.ops.current():
+            names |= {s["ship"] for s in op["slots"] if s["ship"]}
+            names |= {s["ship"] for s in op["signups"] if s["ship"]}
+        return web.json_response(sorted(names, key=str.casefold))
+
+    def ship_catalog(self) -> dict:
+        try:
+            return json.loads(self.db.setting("ship_catalog") or "{}")
+        except ValueError:
+            return {}
+
+    async def agent_ships(self, request: web.Request) -> web.Response:
+        """An agent hands over the game's ship names (spec decision 37). The newest list
+        wins, but one from LIVE isn't replaced by a test server's (PTU's unreleased ships)."""
+        _, member = self._agent_member(request)
+        body = await _body(request)
+        names = body.get("names")
+        if (
+            not isinstance(names, list)
+            or not 0 < len(names) <= 3000
+            or not all(isinstance(n, str) and 0 < len(n) <= 80 for n in names)
+        ):
+            raise _json_error(400, "names is a list of ship names")
+        channel = str(body.get("channel") or "")[:16] or None
+        held = self.ship_catalog()
+        if held.get("channel") == "LIVE" and channel != "LIVE":
+            return web.json_response({"ok": True, "kept": "LIVE"})
+        listed = sorted({" ".join(n.split()) for n in names}, key=str.casefold)
+        self.db.set_setting(
+            "ship_catalog",
+            json.dumps({"channel": channel, "names": listed, "at": now_ms(), "from": member.id}),
+        )
+        return web.json_response({"ok": True, "count": len(listed)})
+
+    # -- FleetYards (decision 38)
+
+    def _fleetyards_status(self) -> dict:
+        cache = self.fleetyards.cache()
+        return {
+            "fleet": self.fleetyards.fleet(),
+            "updated_at": cache.get("fleet_at"),
+            "ships": len(cache.get("vehicles") or []),
+            "error": cache.get("error"),
+        }
+
+    async def _set_fleetyards(self, admin: Member, slug: str) -> None:
+        if not slug:
+            self.db.set_setting("fleetyards_fleet", None)
+            self.db.set_setting("fleetyards_cache", None)
+            log.info("%s switched FleetYards off", admin.name)
+            return
+        if slug == self.fleetyards.fleet():
+            return
+        assert self.http is not None
+        try:
+            await self.fleetyards.check(self.http, slug)
+        except FleetYardsError as exc:
+            raise _json_error(400, str(exc)) from None
+        self.db.set_setting("fleetyards_fleet", slug)
+        log.info("%s switched FleetYards on for the fleet %s", admin.name, slug)
+        task = asyncio.create_task(self.fleetyards.refresh(self.http, force=True))
+        self._tasks.append(task)
+
+    def _hangar(self) -> dict:
+        handles = {
+            mid: row["handle"] for mid, row in self.fleet.roster.items() if row.get("handle")
+        }
+        return self.fleetyards.hangar([m for m in self.db.members() if m.active], handles)
+
+    async def fleetyards_hangar(self, request: web.Request) -> web.Response:
+        """The fleet's ships from FleetYards and the catalog, when it's on."""
+        await self._member(request)
+        return web.json_response(self._hangar())
+
+    async def agent_fleetyards(self, request: web.Request) -> web.Response:
+        """The same, for the app's fleet view (the PC's key)."""
+        self._agent_member(request)
+        return web.json_response(self._hangar())
+
+    async def my_fleetyards(self, request: web.Request) -> web.Response:
+        """Your FleetYards username, so the fleet's ships on FleetYards are matched to you."""
+        member = await self._member(request)
+        name = str((await _body(request)).get("username") or "").strip()
+        if name and not USERNAME.match(name):
+            raise _json_error(400, "That's not a FleetYards username.")
+        self.db.set_fleetyards(member.id, name or None)
+        updated = self.db.member(member.id)
+        assert updated is not None
+        return web.json_response(updated.account())
+
+    async def admin_fleetyards_refresh(self, request: web.Request) -> web.Response:
+        await self._admin(request)
+        if not self.fleetyards.fleet() or self.http is None:
+            raise _json_error(409, "FleetYards is off.")
+        await self.fleetyards.refresh(self.http, force=True)
+        return web.json_response(self._fleetyards_status())
+
+    async def agent_op(self, request: web.Request) -> web.Response:
+        """The app's fleet view, with the PC's key: sign up for an op, or withdraw, as
+        yourself (spec decision 36). Planning stays on the hub's page."""
+        _, member = self._agent_member(request)
+        body = await _body(request)
+        op_id = _int(str(body.get("op")))
+        if body.get("action") == "signup":
+            return self._op_call(self.ops.sign_up, member, op_id, body)
+        if body.get("action") == "withdraw":
+            return self._op_call(self.ops.withdraw, member, op_id)
+        raise _json_error(400, "action is signup or withdraw")
+
+    async def v1_ops(self, request: web.Request) -> web.Response:
+        """Posted, running and recently ended ops (not drafts), whole."""
+        self._api_key(request, "read")
+        return web.json_response(
+            [
+                {**op, "summary": self.ops.summary(op)}
+                for op in self.ops.current()
+                if op["state"] != "draft"
+            ]
+        )
+
     def _make_invite(self, body: dict, created_by: str, *, any_role: bool) -> web.Response:
         role = body.get("role", "member")
         # Integration keys only invite members: a bot can't hand out officer or admin.
@@ -1163,6 +1408,7 @@ class Hub:
                 "officer_can": self.officer_can(),
                 "officer_options": OFFICER_CAN,
                 "pickup_starters": self.pickup_starters(),
+                "fleetyards": self._fleetyards_status(),
                 "host": self.cfg.host,
                 "close_request": self._close_request(),
             }
@@ -1181,6 +1427,8 @@ class Hub:
             if not isinstance(chosen, list) or not set(chosen) <= OFFICER_CAN.keys():
                 raise _json_error(400, f"officer_can is a list of {', '.join(OFFICER_CAN)}")
             self.db.set_setting("officer_can", json.dumps([k for k in OFFICER_CAN if k in chosen]))
+        if "fleetyards_fleet" in body:
+            await self._set_fleetyards(admin, str(body["fleetyards_fleet"] or "").strip().lower())
         if "pickup_starters" in body:
             if body["pickup_starters"] not in PICKUP_STARTERS:
                 raise _json_error(400, f"pickup_starters is one of {', '.join(PICKUP_STARTERS)}")
@@ -1366,7 +1614,7 @@ class Hub:
         self._api_key(request, "read")
         since = _int(request.query.get("since", "0"))
         limit = max(1, min(500, _int(request.query.get("limit", "100"))))
-        return web.json_response(self.db.recent_events(limit, since))
+        return web.json_response(self.db.integration_events(limit, since))
 
     async def v1_invite(self, request: web.Request) -> web.Response:
         key = self._api_key(request, "invites")
@@ -1480,6 +1728,7 @@ class Hub:
         viewer.sent_roster, viewer.roster_version = fleet.roster, fleet.roster_version
         await ws.send_json({"type": "roster", "members": viewer.sent_roster})
         await ws.send_json(fleet.wings_message())
+        await ws.send_json(self._ops_message(member))
         await ws.send_json({"type": "history", "events": list(fleet.recent)})
         fleet.add_viewer(viewer)
         pump = asyncio.create_task(fleet.pump(viewer))

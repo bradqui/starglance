@@ -1,0 +1,151 @@
+// Ops on the page (spec decision 36): labels, times, who's where, and what you may do.
+import { kindText } from "./fleetyards";
+import type { Account, MemberSummary, Op, OpAnswer, OpKind, OpState } from "./types";
+
+export const OP_KINDS: OpKind[] = ["cargo", "mining", "salvage", "bounty", "combat", "rescue", "training", "social"];
+export const REGIONS = ["US", "EU", "Asia", "Australia"];
+export const STATE_NAMES: Record<OpState, string> = {
+  draft: "Draft",
+  posted: "Posted",
+  live: "Live",
+  ended: "Ended",
+  cancelled: "Cancelled",
+};
+export const ANSWER_NAMES: Record<OpAnswer, string> = { going: "Going", maybe: "Maybe", cant: "Can't" };
+export const LENGTHS = [30, 60, 90, 120, 180, 240, 360, 480];
+
+type Slot = Op["slots"][number];
+type Signup = Op["signups"][number];
+
+/** Who may plan ops (and see drafts): admins; officers if the admin allows. */
+export function plansOps(me: Account, officerCan: string[]): boolean {
+  return me.role === "admin" || (me.role === "officer" && officerCan.includes("ops"));
+}
+
+export function runsOp(op: Op, me: Account, officerCan: string[]): boolean {
+  return plansOps(me, officerCan) || op.commander === me.id;
+}
+
+/** "Tue 25 Nov, 20:00" in your own time. */
+export function opTime(ms: number): string {
+  return new Date(ms).toLocaleString(undefined, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+/** "in 2h 10m", "in 3 days", "started 20m ago". */
+export function opWhen(op: Op, now: number): string {
+  if (op.state === "live") return op.started_at ? `live for ${span(now - op.started_at)}` : "live";
+  if (op.state === "ended" || op.state === "cancelled") return STATE_NAMES[op.state].toLowerCase();
+  const d = op.starts_at - now;
+  return d >= 0 ? `in ${span(d)}` : `was due ${span(-d)} ago`;
+}
+
+function span(ms: number): string {
+  const m = Math.round(ms / 60_000);
+  if (m < 60) return `${m}m`;
+  if (m < 48 * 60) return `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`;
+  return `${Math.round(m / 1440)} days`;
+}
+
+export function lengthText(min: number): string {
+  return min < 60 ? `${min}m` : `${Math.floor(min / 60)}h${min % 60 ? ` ${min % 60}m` : ""}`;
+}
+
+/** What a slot asks for, in words. */
+export function shipText(slot: Slot, op: Op): string {
+  if (slot.ship_kind === "model") return slot.ship ?? "A ship";
+  if (slot.ship_kind === "kind") return kindText(slot.ship);
+  if (slot.ship_kind === "foot") return "On foot";
+  if (slot.ship_kind === "crew") {
+    const parent = op.slots.find((s) => s.id === slot.parent);
+    if (parent?.ship_kind === "model" && parent.ship) return `Crew on the ${parent.ship}`;
+    return parent?.role ? `Crew for the ${parent.role.toLowerCase()}` : "Crew on that ship";
+  }
+  return "Any ship";
+}
+
+/** Who's in a slot (not waiting), who waits, and how many places are open. */
+export function slotPeople(op: Op, slot: Slot): { in: Signup[]; waiting: Signup[]; open: number } {
+  const here = op.signups.filter((s) => s.slot === slot.id && s.answer !== "cant");
+  const inSlot = here.filter((s) => !s.waitlist);
+  return { in: inSlot, waiting: here.filter((s) => s.waitlist), open: Math.max(0, slot.count - inSlot.length) };
+}
+
+export function openPlaces(op: Op): number {
+  return op.slots.reduce((n, s) => n + slotPeople(op, s).open, 0);
+}
+
+export function placesTotal(op: Op): number {
+  return op.slots.reduce((n, s) => n + s.count, 0);
+}
+
+export function going(op: Op): number {
+  return op.signups.filter((s) => s.answer === "going" && !s.waitlist).length;
+}
+
+export function mySignup(op: Op, me: string): Signup | undefined {
+  return op.signups.find((s) => s.member === me);
+}
+
+/** Your other ops at the same time (going or maybe), for the warning on signing up. */
+export function clashes(op: Op, ops: Op[], me: string): Op[] {
+  const end = (o: Op) => o.starts_at + o.length_min * 60_000;
+  return ops.filter(
+    (o) =>
+      o.id !== op.id &&
+      (o.state === "posted" || o.state === "live") &&
+      o.starts_at < end(op) &&
+      op.starts_at < end(o) &&
+      o.signups.some((s) => s.member === me && s.answer !== "cant"),
+  );
+}
+
+let gameList: Promise<string[]> | null = null;
+/** Every ship in the game (spec decision 37): the hub's list from members' game files, or
+ * in the app, this PC's own. Asked once per page; nothing (an older hub) is fine. */
+export function gameShips(): Promise<string[]> {
+  gameList ??= fetch("/api/ships")
+    .then((r) => (r.ok ? r.json() : []))
+    .then((list) => (Array.isArray(list) ? list.filter((x): x is string => typeof x === "string") : []))
+    .catch(() => []);
+  return gameList;
+}
+
+/** Ship names to offer: every ship in the game, and what the fleet is flying and what ops
+ * asked for and brought. */
+export function knownShips(rows: MemberSummary[], ops: Op[], more: string[] = []): string[] {
+  const names = new Set(more);
+  for (const r of rows) if (r.ship?.model) names.add(r.ship.model);
+  for (const o of ops) {
+    for (const s of o.slots) if (s.ship) names.add(s.ship);
+    for (const s of o.signups) if (s.ship) names.add(s.ship);
+  }
+  return [...names].sort((a, b) => a.localeCompare(b));
+}
+
+/** Coming up first (live, then soonest), then drafts, then the past (latest first). */
+export function sortOps(ops: Op[]): { upcoming: Op[]; drafts: Op[]; past: Op[] } {
+  const upcoming = ops
+    .filter((o) => o.state === "posted" || o.state === "live")
+    .sort((a, b) => Number(b.state === "live") - Number(a.state === "live") || a.starts_at - b.starts_at);
+  const drafts = ops.filter((o) => o.state === "draft").sort((a, b) => a.starts_at - b.starts_at);
+  const past = ops
+    .filter((o) => o.state === "ended" || o.state === "cancelled")
+    .sort((a, b) => (b.ended_at ?? b.starts_at) - (a.ended_at ?? a.starts_at));
+  return { upcoming, drafts, past };
+}
+
+/** A datetime-local input's value for a time, and back. */
+export function toLocalInput(ms: number): string {
+  const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60_000);
+  return d.toISOString().slice(0, 16);
+}
+export function fromLocalInput(value: string): number | null {
+  const t = new Date(value).getTime();
+  return Number.isFinite(t) ? t : null;
+}

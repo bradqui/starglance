@@ -215,6 +215,27 @@ class Names:
         return newer[0] if newer else found.get(f"{planet}_transfer")
 
 
+# ---------------------------------------------------------------- ships
+
+
+_NOT_A_SHIP = re.compile(r"_dead$|_pu_|hijacked", re.I)
+"""Story and AI variants that share a ship's name space but aren't ships players fly."""
+
+
+def ship_names(names: Names) -> list[str]:
+    """Every ship and vehicle in the game, by its full name ("Aegis Gladius"), from the
+    same text file as the places: for ops' ship requests and sign-ups (spec decision 37).
+    Keys are ``vehicle_name<class>``; ``..._short`` ones are the short forms."""
+    out = set()
+    for key, value in names.names.items():
+        if not key.startswith("vehicle_name") or key.endswith("_short"):
+            continue
+        if _NOT_A_SHIP.search(key) or not value.strip():
+            continue
+        out.add(value.strip())
+    return sorted(out, key=str.casefold)
+
+
 # ---------------------------------------------------------------- per game build
 
 

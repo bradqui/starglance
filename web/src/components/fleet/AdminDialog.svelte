@@ -56,6 +56,8 @@
     officer_options: Record<string, string>;
     /** Who may start pick-up wings (spec decision 33). */
     pickup_starters: "admins" | "officers" | "members";
+    /** FleetYards (spec decision 38): the fleet it reads, and how that went. */
+    fleetyards: { fleet: string | null; updated_at: number | null; ships: number; error: string | null };
   }
 
   let members = $state<MemberRow[]>([]);
@@ -87,7 +89,10 @@
     invites: async () => (invites = await api<Invite[]>("GET", "/api/admin/invites")),
     reports: async () => (reports = await api<Report[]>("GET", "/api/admin/reports").catch(() => [])),
     integrations: async () => (keys = await api<Key[]>("GET", "/api/admin/keys")),
-    settings: async () => (settings = await api<Settings>("GET", "/api/admin/settings")),
+    settings: async () => {
+      settings = await api<Settings>("GET", "/api/admin/settings");
+      fyFleet = settings.fleetyards?.fleet ?? "";
+    },
   };
   onMount(() => run(async () => Promise.all(Object.values(load).map((f) => f()))));
 
@@ -252,11 +257,23 @@
         discord_member_role_id: settings!.discord_member_role_id,
         officer_can: settings!.officer_can,
         pickup_starters: settings!.pickup_starters,
+        fleetyards_fleet: fyFleet.trim(),
       });
+      fyFleet = settings.fleetyards?.fleet ?? "";
       discordSecret = "";
       saved = true;
       setTimeout(() => (saved = false), 1500);
     });
+  }
+  let fyFleet = $state("");
+  let fyBusy = $state(false);
+  async function fyRefresh() {
+    fyBusy = true;
+    await run(async () => {
+      const status = await api<Settings["fleetyards"]>("POST", "/api/admin/fleetyards/refresh");
+      if (settings) settings.fleetyards = status;
+    });
+    fyBusy = false;
   }
   async function discordOff() {
     if (!confirm("Turn off Discord sign-in? Members sign in with their PCs' links or codes instead.")) return;
@@ -549,6 +566,26 @@
       </div>
     </section>
     <section>
+      <h3>FleetYards</h3>
+      <p>
+        Show your org's ships from <a href="https://fleetyards.net" target="_blank" rel="noopener noreferrer">FleetYards</a>: who owns
+        what (a Hangar tab on the fleet page), and ships by kind when planning ops ("medium combat", "96 SCU or more"). Your fleet must
+        be public there. The hub then reads FleetYards' public data every few hours; it sends nothing about your members.
+      </p>
+      <div class="row">
+        <input type="text" bind:value={fyFleet} placeholder="Your fleet's name in its FleetYards address" aria-label="FleetYards fleet" />
+      </div>
+      {#if settings.fleetyards?.fleet}
+        <p class="fystatus">
+          On: {settings.fleetyards.ships} ships{settings.fleetyards.updated_at ? `, updated ${ago(settings.fleetyards.updated_at, now)}` : ", reading…"}.
+          {#if settings.fleetyards.error}<span class="closing">{settings.fleetyards.error}</span>{/if}
+          <button class="btn" disabled={fyBusy} onclick={fyRefresh}>{fyBusy ? "Reading…" : "Refresh now"}</button>
+        </p>
+      {:else}
+        <p class="fystatus">Off. Empty to switch it off again.</p>
+      {/if}
+    </section>
+    <section>
       <h3>Discord</h3>
       {#if settings.discord}
         <p>On: members can connect Discord and sign in with it, through your own Discord application.</p>
@@ -781,6 +818,10 @@
   .checks {
     display: grid;
     gap: 4px;
+  }
+  .fystatus {
+    margin-top: 6px;
+    font-size: 0.82rem;
   }
   .sus {
     color: var(--warn);

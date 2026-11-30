@@ -14,7 +14,7 @@ Authorization: Bearer ftk_...
 
 | Scope | Allows |
 |---|---|
-| `read` | the roster, one member's live state, events (history and live stream) |
+| `read` | the roster, one member's live state, ops, events (history and live stream) |
 | `invites` | creating member invites (never officer or admin invites) |
 
 Deleting the key on the same page cuts it off immediately.
@@ -164,6 +164,45 @@ Useful kinds for alerts:
 | `game_start`, `game_exit`, `seat_enter`, `seat_leave`, `ship_change`, `takeoff`, `landed` | (seat events: `seat`, `role`) |
 
 The full list is `EventKind` in `shared/starglance_shared/models.py`. A member's events only arrive if they share that category.
+
+### `GET /api/v1/ops` (read)
+
+Posted, running and recently ended or cancelled ops (not drafts), each whole, plus a `summary`:
+
+```jsonc
+[{
+  "id": 7, "title": "Cargo night", "kind": "cargo",   // cargo mining salvage bounty combat rescue training social
+  "state": "posted",                                // posted | live | ended | cancelled
+  "starts_at": 1795500000000, "length_min": 120,    // ms, UTC; planned length
+  "meeting": "Seraphim Station", "region": "US", "notes": "...",
+  "audience": [], "everyone_at": null,              // standing wing ids it's for ([]: everyone)
+  "commander": "m_3f2a9c1d4b5e6f70",
+  "wings": [{"id": 1, "name": "Escort", "tag": "ESC", "colour": "violet", "lead": "m_...", "standing": 3}],
+  "slots": [{"id": 4, "wing": 1, "parent": null, "role": "Fighter pilot", "ship_kind": "any", "ship": null, "count": 2}],
+  "signups": [{"member": "m_...", "name": "Vale", "slot": 4, "answer": "going", "ship": "F7C Hornet Mk II",
+               "note": null, "waitlist": false, "at": 1795490000000}],
+  "summary": {"id": 7, "title": "Cargo night", "kind": "cargo", "state": "posted", "starts_at": 1795500000000,
+              "length_min": 120, "meeting": "Seraphim Station", "region": "US", "commander": "Vale",
+              "url": "https://fleet.example.org/#op=7"}
+}]
+```
+
+`ship_kind` is `model` (the ship in `ship`), `kind` (a kind of ship from FleetYards' data, `ship` as `type/size/least cargo in SCU`, each part optional: `combat/small/`, `transport//96`), `any`, `foot`, or `crew` (aboard the `parent` slot's ship). `answer` is `going`, `maybe` or `cant`; `waitlist` is true while the slot is full.
+
+### Ops events
+
+The hub's own events come on the same feed as members' (`/api/v1/events` and the stream), with `"member": null` and the op's `summary` as `data.op`:
+
+| Kind | When | Also in `data` |
+|---|---|---|
+| `event_scheduled` | an op is posted | |
+| `event_starting` | 30 minutes before it starts | |
+| `op_slots_open` | with `event_starting`, if places are open | `open`: `[{"wing", "role", "ship", "open"}]` |
+| `event_started` | its commander starts it | |
+| `event_ended` | its commander ends it, or it ends by itself 2 hours after its planned length | `going`, `minutes` (how long it ran; null if it never started), `auto` |
+| `event_cancelled` | it's called off | |
+
+Link people to `data.op.url`: it opens the op on the fleet page.
 
 ### `POST /api/v1/invites` (invites)
 

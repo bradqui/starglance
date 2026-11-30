@@ -84,6 +84,8 @@ class Uplink:
         on_status: Callable[[dict], None] | None = None,
     ) -> None:
         self.pipeline = pipeline
+        self.ships_sent = False
+        """The game's ship names went to this hub (once a run: spec decision 37)."""
         self.hub_url = hub_url.rstrip("/")
         self.token = token
         self.share = set(share)
@@ -117,6 +119,31 @@ class Uplink:
         from .fleetlink import wing_action
 
         return await wing_action(self.hub_url, self.token, action, wing)
+
+    async def op(self, body: dict) -> dict:
+        """Sign up for an op, or withdraw, as this PC's member (the cockpit's fleet view)."""
+        from .fleetlink import op_action
+
+        return await op_action(self.hub_url, self.token, body)
+
+    async def _send_ships(self, names) -> None:
+        from .fleetlink import send_ships
+        from .places import ship_names
+
+        listed = ship_names(names)
+        if not listed:
+            self.ships_sent = True
+            return
+        try:
+            self.ships_sent = await send_ships(self.hub_url, self.token, self.channel, listed)
+            log.info("Sent %d ship names to %s", len(listed), self.hub_url)
+        except Exception as exc:  # the hub is busy or down: next connection tries again
+            log.debug("Ship names to %s: %s", self.hub_url, exc)
+
+    async def fleetyards(self) -> dict:
+        from .fleetlink import fleetyards
+
+        return await fleetyards(self.hub_url, self.token)
 
     async def login_link(self) -> str:
         """A one-time address that opens the fleet page signed in (the cockpit's Fleet chip)."""
@@ -223,6 +250,7 @@ class Uplink:
                             self._set_status(state="rejected", message=data.get("message"))
 
         receiver = asyncio.create_task(receive())
+        ships: asyncio.Task | None = None
         last_full = last_sent = last_state = 0.0
         was_in_game = False
         try:
@@ -230,6 +258,14 @@ class Uplink:
                 with contextlib.suppress(asyncio.TimeoutError):
                     await asyncio.wait_for(self._wake.wait(), timeout=self.interval)
                 self._wake.clear()
+                if (
+                    ships is None
+                    and not self.ships_sent
+                    and self.status.get("state") == "connected"
+                ):
+                    names = getattr(self.pipeline, "names", None)
+                    if names is not None:
+                        ships = asyncio.create_task(self._send_ships(names))
                 while self._events:
                     event = self._events[0]
                     await ws.send_str(event.model_dump_json(by_alias=True))

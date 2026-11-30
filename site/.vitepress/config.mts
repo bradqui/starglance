@@ -55,6 +55,7 @@ export default defineConfig({
         items: [
           { text: "Joining a fleet", link: "/fleet/joining" },
           { text: "The fleet page", link: "/fleet/fleet-page" },
+          { text: "Ops", link: "/fleet/ops" },
         ],
       },
       {

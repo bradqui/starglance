@@ -1,5 +1,5 @@
 import { applyPatch } from "./patch";
-import type { FleetEvent, Me, MemberSummary, Role, Snapshot, TelemetryEvent, Wing } from "./types";
+import type { FleetEvent, Me, MemberSummary, Op, Role, Snapshot, TelemetryEvent, Wing } from "./types";
 
 const MAX_EVENTS = 200;
 
@@ -27,6 +27,8 @@ export class FleetConnection {
   roster = $state.raw<Record<string, MemberSummary>>({});
   /** The fleet's wings (hub 0.11+). */
   wings = $state.raw<Wing[]>([]);
+  /** The ops you may see (hub 0.12+). */
+  ops = $state.raw<Op[]>([]);
   events = $state.raw<FleetEvent[]>([]);
   /** The member open in the detail view, and their full state. */
   focus = $state<string | null>(null);
@@ -146,6 +148,9 @@ export class FleetConnection {
         break;
       case "wings":
         this.wings = msg.wings as Wing[];
+        break;
+      case "ops":
+        this.ops = msg.ops as Op[];
         break;
       case "history":
         this.events = (msg.events as FleetEvent[]).slice(-MAX_EVENTS);

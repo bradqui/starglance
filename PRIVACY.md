@@ -19,7 +19,8 @@ It never reads game memory, never touches Easy Anti-Cheat and never sends anythi
 - **Other devices**, only if you switch on *Show on other devices* (Settings → Agent): the same view, view only, on your home network (port 8741), to devices you've paired with a code shown on this PC. A paired device can also mark a moment for a problem report, which only tells this PC to keep those minutes; reports are made and sent on this PC. The connection is plain HTTP, so someone who can watch your network's traffic could see it too. Switching it off closes the port.
 - **To the hubs of the fleets you join, and nowhere else.** A hub's address comes from that org: in its invite link, or in the **Link this PC** link its page hands to Starglance. Opening such a link makes Starglance ask that hub whose link it is (the org's name and your name there), so it can ask you to confirm; nothing else is sent until you choose **Join**. You can be in several fleets (one per org); each hub gets only what you share with that fleet, and nothing while you've switched that fleet off. To each, it sends:
   - when you join: your display name and your PC's name, so you can tell your PCs apart;
-  - while it runs: what you choose to share with that fleet (Agent settings, or `starglance share --hub <fleet>`). The categories are status (in game, on foot or seated, your seat, your in-game handle), ship, weapons, vitals, uec, location, mission and combat. Everything is on by default. Anything you switch off never leaves your PC.
+  - while it runs: what you choose to share with that fleet (Agent settings, or `starglance share --hub <fleet>`). The categories are status (in game, on foot or seated, your seat, your in-game handle), ship, weapons, vitals, uec, location, mission and combat. Everything is on by default. Anything you switch off never leaves your PC;
+  - once each time it starts: the game's list of ship names, read from your game's own files (the same file as place names), so ops can offer every ship. It's the game's list, nothing about you or what you own.
 - **Update notices**: when it starts and every few hours, and when you click **Check now** (Settings → Agent → Updates), the agent asks this project's GitHub page which release is the latest (one request to `github.com/bradqui/starglance/releases/latest`; the answer is a redirect naming the version). GitHub sees your IP address and that it's Starglance, as for any web request; nothing about you or your game is sent. Switch it off under **Settings → Agent → Updates → Check for new versions**. Your org's hub also says which agent version is current.
 - **Updates**, only when you click **Update** or switch on *Update automatically* (Settings → Agent; off by default): the app downloads that version's `starglance.exe` and its checksum file from this project's GitHub releases, and nothing else. GitHub sees the download, as for any download from a browser; nothing about you or your game is sent. The address is fixed in the app; a hub can only say which version is current, not where to download it.
 
@@ -50,12 +51,15 @@ If you never join a fleet, the agent sends nothing anywhere.
 
 **Whoever runs your org's hub can see everything you share.** That's usually someone in your org; if the sign-in page says **Hosted by**, it's that host, who runs the hub for your org (their privacy and terms page is linked there). The hub keeps:
 
-- your account: display name, role (member, officer or admin), the wings you're in or asked to join and which one you fly with; your Discord ID and avatar if you connect Discord, and the tokens Discord gives the hub to re-check your server role;
+- your account: display name, role (member, officer or admin), the wings you're in or asked to join and which one you fly with, your FleetYards username if you enter one; your Discord ID and avatar if you connect Discord, and the tokens Discord gives the hub to re-check your server role;
+- ops: the ones planned in the fleet, and your sign-ups (slot, the ship you'll bring, Going / Maybe / Can't, your note);
 - your linked PCs: name, when last seen, and a hash of each PC's key;
 - the browsers signed in as you: a rough device name ("Safari on iPhone"), how and when they signed in, and when they were last active;
 - fleet events (seat changes, quantum jumps, contracts, kills…) for 30 days, by default;
 - problem reports you chose to send to the admins, for 30 days by default; you can delete yours under **Your account**;
 - live state (what you share right now) in memory only, while you're online.
+
+If the org's admins switch on **FleetYards** (Admin → Settings), the hub reads the org's public fleet from FleetYards every few hours: its ships and their owners' FleetYards usernames, and FleetYards' ship catalog. Its requests name only the fleet; nothing about members is sent. Otherwise the hub contacts nothing but Discord, and only if the org set up Discord sign-in.
 
 Org members see the fleet page. The org's admins can also manage members and invites, can create API keys for bots, which can read the same fleet information, and can download the hub's whole database (Admin → Settings → Download everything) as a backup or to move the org to another hub; the download leaves out Discord tokens.
 

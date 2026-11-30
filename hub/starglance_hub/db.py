@@ -1,4 +1,4 @@
-"""SQLite storage: members, sign-in, linked PCs, invites, wings, API keys and the event log.
+"""SQLite storage: members, sign-in, linked PCs, invites, wings, ops, API keys and the event log.
 
 Live telemetry is never stored here; it lives in memory (``fleet.py``). Calls are
 synchronous: each is a single indexed statement on a local file, well under a
@@ -149,6 +149,74 @@ MIGRATIONS: list[str] = [
     -- Which of their wings a member flies with; NULL: the one they joined first.
     ALTER TABLE members ADD COLUMN flying_with INTEGER REFERENCES wings(id) ON DELETE SET NULL;
     """,
+    # 5: ops (spec decision 36): planned with wings and slots, signed up for, run by a commander
+    """
+    CREATE TABLE ops (
+        id           INTEGER PRIMARY KEY,
+        title        TEXT NOT NULL,
+        kind         TEXT NOT NULL,                      -- cargo | mining | ... (ops.KINDS)
+        starts_at    INTEGER NOT NULL,                   -- ms, UTC
+        length_min   INTEGER NOT NULL,                   -- planned length
+        meeting      TEXT,                               -- the meeting point
+        region       TEXT,                               -- server region (ops.REGIONS)
+        notes        TEXT,
+        audience     TEXT NOT NULL DEFAULT '[]',         -- JSON standing wing ids; []: everyone
+        everyone_at  INTEGER,                            -- with an audience: everyone from then
+        state        TEXT NOT NULL DEFAULT 'draft',      -- draft posted live ended cancelled
+        commander_id TEXT REFERENCES members(id) ON DELETE SET NULL,
+        created_by   TEXT,
+        created_at   INTEGER NOT NULL,
+        posted_at    INTEGER,
+        started_at   INTEGER,
+        ended_at     INTEGER,
+        reminded_at  INTEGER                             -- the 30-minute reminder went out
+    );
+    CREATE INDEX ops_starts ON ops(starts_at);
+    CREATE TABLE op_wings (
+        id           INTEGER PRIMARY KEY,
+        op_id        INTEGER NOT NULL REFERENCES ops(id) ON DELETE CASCADE,
+        position     INTEGER NOT NULL,
+        name         TEXT NOT NULL,
+        tag          TEXT NOT NULL,
+        colour       TEXT NOT NULL,
+        lead_id      TEXT REFERENCES members(id) ON DELETE SET NULL,
+        standing_id  INTEGER REFERENCES wings(id) ON DELETE SET NULL
+    );
+    CREATE TABLE op_slots (
+        id           INTEGER PRIMARY KEY,
+        op_id        INTEGER NOT NULL REFERENCES ops(id) ON DELETE CASCADE,
+        wing_id      INTEGER NOT NULL REFERENCES op_wings(id) ON DELETE CASCADE,
+        parent_id    INTEGER REFERENCES op_slots(id) ON DELETE CASCADE,  -- crew: the ship's slot
+        position     INTEGER NOT NULL,
+        role         TEXT NOT NULL,
+        ship_kind    TEXT NOT NULL,                      -- model | any | foot | crew
+        ship         TEXT,                               -- the model asked for
+        count        INTEGER NOT NULL DEFAULT 1
+    );
+    CREATE TABLE op_signups (
+        op_id        INTEGER NOT NULL REFERENCES ops(id) ON DELETE CASCADE,
+        member_id    TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+        slot_id      INTEGER REFERENCES op_slots(id) ON DELETE SET NULL,
+        answer       TEXT NOT NULL,                      -- going | maybe | cant
+        ship         TEXT,
+        note         TEXT,
+        waitlist     INTEGER NOT NULL DEFAULT 0,
+        at           INTEGER NOT NULL,
+        PRIMARY KEY (op_id, member_id)
+    );
+    -- Events from the hub itself (ops), for integrations; members' own are in events.
+    CREATE TABLE hub_events (
+        id           INTEGER PRIMARY KEY,
+        t            INTEGER NOT NULL,
+        kind         TEXT NOT NULL,
+        data         TEXT NOT NULL
+    );
+    CREATE INDEX hub_events_t ON hub_events(t);
+    """,
+    # 6: a member's FleetYards username, to match the fleet's ships to them (decision 38)
+    """
+    ALTER TABLE members ADD COLUMN fleetyards TEXT;
+    """,
 ]
 
 SESSION_DAYS = 30
@@ -162,11 +230,12 @@ CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
 ROLES = ("member", "officer", "admin")
 API_SCOPES = ("read", "invites")
 OFFICER_CAN = {
+    "ops": "Plan ops and name their commanders",
     "wings": "Start, change and close standing wings",
     "wing_members": "Add and remove members of any wing",
 }
 """What an admin can let officers do (Admin -> Settings); admins can always do all of it."""
-OFFICER_CAN_DEFAULT = ("wings", "wing_members")
+OFFICER_CAN_DEFAULT = ("ops", "wings", "wing_members")
 PICKUP_STARTERS = ("admins", "officers", "members")
 """Who may start a pick-up wing (Admin -> Settings): admins; admins and officers; anyone."""
 WING_KINDS = ("standing", "pickup")
@@ -212,6 +281,7 @@ class Member:
     discord_expires: int | None = None
     discord_checked: int | None = None
     flying_with: int | None = None
+    fleetyards: str | None = None
 
     @property
     def is_admin(self) -> bool:
@@ -231,6 +301,7 @@ class Member:
             "role": self.role,
             "active": bool(self.active),
             "discord": self.discord_id is not None,
+            "fleetyards": self.fleetyards,
             "created_at": self.created_at,
         }
 
@@ -347,6 +418,9 @@ class Database:
 
     def rename(self, member_id: str, name: str) -> None:
         self.conn.execute("UPDATE members SET name=? WHERE id=?", (clean_name(name), member_id))
+
+    def set_fleetyards(self, member_id: str, username: str | None) -> None:
+        self.conn.execute("UPDATE members SET fleetyards=? WHERE id=?", (username, member_id))
 
     def set_role(self, member_id: str, role: str) -> None:
         self.conn.execute("UPDATE members SET role=? WHERE id=?", (role, member_id))
@@ -767,6 +841,7 @@ class Database:
     def prune(self, retention_days: int, report_days: int = 30) -> int:
         cutoff = now_ms() - retention_days * 86_400_000
         n = self.conn.execute("DELETE FROM events WHERE t < ?", (cutoff,)).rowcount
+        self.conn.execute("DELETE FROM hub_events WHERE t < ?", (cutoff,))
         self.conn.execute(
             "DELETE FROM reports WHERE created_at < ?", (now_ms() - report_days * 86_400_000,)
         )
@@ -964,6 +1039,252 @@ class Database:
             if mid not in out or row["flying_with"] == row["wing_id"]:
                 out[mid] = row["wing_id"]
         return out
+
+    # -- ops (ops.py has the rules; this is storage)
+
+    def ops(self, since: int) -> list[dict]:
+        """Ops still to come or running, and the ones that ended or were cancelled since
+        ``since`` (ms), each whole: its wings, slots and sign-ups."""
+        rows = self.conn.execute(
+            "SELECT * FROM ops WHERE state IN ('draft', 'posted', 'live') "
+            "OR COALESCE(ended_at, starts_at) >= ? ORDER BY starts_at, id",
+            (since,),
+        ).fetchall()
+        return [self._op(r) for r in rows]
+
+    def op(self, op_id: int) -> dict | None:
+        row = self._one("SELECT * FROM ops WHERE id=?", op_id)
+        return self._op(row) if row else None
+
+    def _op(self, row: sqlite3.Row) -> dict:
+        op_id = row["id"]
+        wings = [
+            {
+                "id": w["id"],
+                "name": w["name"],
+                "tag": w["tag"],
+                "colour": w["colour"],
+                "lead": w["lead_id"],
+                "standing": w["standing_id"],
+            }
+            for w in self.conn.execute(
+                "SELECT * FROM op_wings WHERE op_id=? ORDER BY position, id", (op_id,)
+            )
+        ]
+        slots = [
+            {
+                "id": s["id"],
+                "wing": s["wing_id"],
+                "parent": s["parent_id"],
+                "role": s["role"],
+                "ship_kind": s["ship_kind"],
+                "ship": s["ship"],
+                "count": s["count"],
+            }
+            for s in self.conn.execute(
+                "SELECT * FROM op_slots WHERE op_id=? ORDER BY position, id", (op_id,)
+            )
+        ]
+        signups = [
+            {
+                "member": s["member_id"],
+                "name": s["name"],
+                "slot": s["slot_id"],
+                "answer": s["answer"],
+                "ship": s["ship"],
+                "note": s["note"],
+                "waitlist": bool(s["waitlist"]),
+                "at": s["at"],
+            }
+            for s in self.conn.execute(
+                "SELECT s.*, m.name FROM op_signups s JOIN members m ON m.id = s.member_id "
+                "WHERE s.op_id=? AND m.active=1 ORDER BY s.at",
+                (op_id,),
+            )
+        ]
+        return {
+            "id": op_id,
+            "title": row["title"],
+            "kind": row["kind"],
+            "starts_at": row["starts_at"],
+            "length_min": row["length_min"],
+            "meeting": row["meeting"],
+            "region": row["region"],
+            "notes": row["notes"],
+            "audience": json.loads(row["audience"]),
+            "everyone_at": row["everyone_at"],
+            "state": row["state"],
+            "commander": row["commander_id"],
+            "created_by": row["created_by"],
+            "created_at": row["created_at"],
+            "posted_at": row["posted_at"],
+            "started_at": row["started_at"],
+            "ended_at": row["ended_at"],
+            "reminded_at": row["reminded_at"],
+            "wings": wings,
+            "slots": slots,
+            "signups": signups,
+        }
+
+    def save_op(self, op_id: int | None, fields: dict, wings: list[dict], slots: list[dict]) -> int:
+        """Create an op, or replace its plan, in one transaction. ``wings`` and ``slots``
+        carry a ``key``: an existing one's id as text keeps it (and its sign-ups), anything
+        else is new; slots name their wing and parent by key. What's left out is removed
+        (its sign-ups lose their slot)."""
+        cols = (
+            "title",
+            "kind",
+            "starts_at",
+            "length_min",
+            "meeting",
+            "region",
+            "notes",
+            "everyone_at",
+            "commander_id",
+        )
+        values = [fields.get(c) for c in cols] + [json.dumps(fields.get("audience") or [])]
+        self.conn.execute("BEGIN")
+        try:
+            if op_id is None:
+                cur = self.conn.execute(
+                    f"INSERT INTO ops ({', '.join(cols)}, audience, created_by, created_at) "
+                    f"VALUES ({', '.join('?' * (len(cols) + 3))})",
+                    (*values, fields.get("created_by"), now_ms()),
+                )
+                op_id = cur.lastrowid
+                assert op_id is not None
+            else:
+                sets = ", ".join(f"{c}=?" for c in cols)
+                self.conn.execute(f"UPDATE ops SET {sets}, audience=? WHERE id=?", (*values, op_id))
+            wing_ids = self._save_rows(
+                "op_wings",
+                op_id,
+                wings,
+                lambda w, i: {
+                    "position": i,
+                    "name": w["name"],
+                    "tag": w["tag"],
+                    "colour": w["colour"],
+                    "lead_id": w.get("lead"),
+                    "standing_id": w.get("standing"),
+                },
+            )
+            slot_ids: dict[str, int] = {}
+            # Ships first, so crew slots can name them as their parent.
+            ordered = sorted(enumerate(slots), key=lambda p: p[1].get("parent") is not None)
+            for i, s in ordered:
+                row = {
+                    "position": i,
+                    "wing_id": wing_ids[s["wing"]],
+                    "parent_id": slot_ids.get(s.get("parent")) if s.get("parent") else None,
+                    "role": s["role"],
+                    "ship_kind": s["ship_kind"],
+                    "ship": s.get("ship"),
+                    "count": s["count"],
+                }
+                slot_ids[s["key"]] = self._save_row("op_slots", op_id, s["key"], row)
+            keep = tuple(slot_ids.values()) or (-1,)
+            self.conn.execute(
+                f"DELETE FROM op_slots WHERE op_id=? AND id NOT IN ({','.join('?' * len(keep))})",
+                (op_id, *keep),
+            )
+            self.conn.execute("COMMIT")
+        except BaseException:
+            self.conn.execute("ROLLBACK")
+            raise
+        return op_id
+
+    def _save_rows(self, table: str, op_id: int, items: list[dict], row) -> dict[str, int]:
+        ids = {
+            it["key"]: self._save_row(table, op_id, it["key"], row(it, i))
+            for i, it in enumerate(items)
+        }
+        keep = tuple(ids.values()) or (-1,)
+        self.conn.execute(
+            f"DELETE FROM {table} WHERE op_id=? AND id NOT IN ({','.join('?' * len(keep))})",
+            (op_id, *keep),
+        )
+        return ids
+
+    def _save_row(self, table: str, op_id: int, key: str, row: dict) -> int:
+        """Update the row whose id is ``key`` if it's this op's, else insert one."""
+        if key.isdigit() and self._one(
+            f"SELECT 1 FROM {table} WHERE id=? AND op_id=?", int(key), op_id
+        ):
+            sets = ", ".join(f"{c}=?" for c in row)
+            self.conn.execute(f"UPDATE {table} SET {sets} WHERE id=?", (*row.values(), int(key)))
+            return int(key)
+        cols = ", ".join(row)
+        cur = self.conn.execute(
+            f"INSERT INTO {table} (op_id, {cols}) VALUES (?, {', '.join('?' * len(row))})",
+            (op_id, *row.values()),
+        )
+        assert cur.lastrowid is not None
+        return cur.lastrowid
+
+    def set_op(self, op_id: int, **fields) -> None:
+        """Update an op's own columns (state, times)."""
+        sets = ", ".join(f"{c}=?" for c in fields)
+        self.conn.execute(f"UPDATE ops SET {sets} WHERE id=?", (*fields.values(), op_id))
+
+    def delete_op(self, op_id: int) -> bool:
+        return self.conn.execute("DELETE FROM ops WHERE id=?", (op_id,)).rowcount > 0
+
+    def set_signup(self, op_id: int, member_id: str, **fields) -> None:
+        cols = ("slot_id", "answer", "ship", "note", "waitlist")
+        values = [fields.get(c) for c in cols]
+        self.conn.execute(
+            f"INSERT INTO op_signups (op_id, member_id, {', '.join(cols)}, at) "
+            f"VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(op_id, member_id) DO UPDATE SET "
+            + ", ".join(f"{c}=excluded.{c}" for c in cols)
+            + ", at=CASE WHEN op_signups.slot_id IS excluded.slot_id THEN op_signups.at "
+            "ELSE excluded.at END",
+            (op_id, member_id, *values, now_ms()),
+        )
+
+    def set_waitlist(self, op_id: int, member_id: str, waitlist: bool) -> None:
+        self.conn.execute(
+            "UPDATE op_signups SET waitlist=? WHERE op_id=? AND member_id=?",
+            (int(waitlist), op_id, member_id),
+        )
+
+    def delete_signup(self, op_id: int, member_id: str) -> bool:
+        return (
+            self.conn.execute(
+                "DELETE FROM op_signups WHERE op_id=? AND member_id=?", (op_id, member_id)
+            ).rowcount
+            > 0
+        )
+
+    def member_wing_ids(self, member_id: str) -> set[int]:
+        """The standing and pick-up wings a member is in."""
+        return {
+            r[0]
+            for r in self.conn.execute(
+                "SELECT wing_id FROM wing_members WHERE member_id=? AND state='member'",
+                (member_id,),
+            )
+        }
+
+    # -- the hub's own events (ops), for integrations
+
+    def add_hub_event(self, t: int, kind: str, data: dict) -> None:
+        self.conn.execute(
+            "INSERT INTO hub_events (t, kind, data) VALUES (?, ?, ?)", (t, kind, json.dumps(data))
+        )
+
+    def integration_events(self, limit: int = 100, since: int | None = None) -> list[dict]:
+        """Members' events and the hub's (``member`` null), oldest first."""
+        rows = self.conn.execute(
+            "SELECT member_id AS member, t, kind, data, id, 0 AS hub FROM events WHERE t > ? "
+            "UNION ALL SELECT NULL, t, kind, data, id, 1 FROM hub_events WHERE t > ? "
+            "ORDER BY t DESC, hub DESC, id DESC LIMIT ?",
+            (since or 0, since or 0, limit),
+        ).fetchall()
+        return [
+            {"member": r["member"], "t": r["t"], "kind": r["kind"], "data": json.loads(r["data"])}
+            for r in reversed(rows)
+        ]
 
     def setting(self, key: str) -> str | None:
         row = self._one("SELECT value FROM settings WHERE key=?", key)

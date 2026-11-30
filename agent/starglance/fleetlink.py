@@ -425,6 +425,45 @@ async def wing_action(hub_url: str, token: str, action: str, wing: int | None) -
     return body
 
 
+async def op_action(hub_url: str, token: str, body: dict) -> dict:
+    """Sign up for an op, or withdraw, as this PC's member (spec decision 36)."""
+    async with aiohttp.ClientSession(
+        timeout=aiohttp.ClientTimeout(total=15), headers={"Authorization": f"Bearer {token}"}
+    ) as http:
+        status, answer = await _post(http, f"{hub_url}/api/agent/op", body)
+    if status == 404 and "error" not in answer:
+        raise LinkError("Your fleet's hub can't do this yet: ask its admin to update it.")
+    if status != 200:
+        raise LinkError(answer.get("error") or f"The hub refused ({status}).")
+    return answer
+
+
+async def send_ships(hub_url: str, token: str, channel: str | None, names: list[str]) -> bool:
+    """Give the hub the game's ship names (spec decision 37). False if it didn't take them
+    (an older hub has no such route)."""
+    async with aiohttp.ClientSession(
+        timeout=aiohttp.ClientTimeout(total=20), headers={"Authorization": f"Bearer {token}"}
+    ) as http:
+        status, _ = await _post(
+            http, f"{hub_url}/api/agent/ships", {"channel": channel, "names": names}
+        )
+    return status == 200
+
+
+async def fleetyards(hub_url: str, token: str) -> dict:
+    """The fleet's ships from FleetYards, as the hub has them (spec decision 38)."""
+    async with (
+        aiohttp.ClientSession(
+            timeout=aiohttp.ClientTimeout(total=20), headers={"Authorization": f"Bearer {token}"}
+        ) as http,
+        http.get(f"{hub_url}/api/agent/fleetyards") as resp,
+    ):
+        if resp.status != 200:
+            return {"on": False}
+        data = await resp.json(content_type=None)
+        return data if isinstance(data, dict) else {"on": False}
+
+
 async def check_pc_link(hub_url: str, code: str) -> dict:
     """Whose link this is (org, member), from the hub, before you confirm it."""
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as http:

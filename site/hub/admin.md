@@ -6,7 +6,7 @@ Admins manage the fleet from the hub's page, **your name → Admin**, or from St
 
 Everyone in the fleet, with their linked PCs and whether they're live. Give someone a role: **Member**, **Officer** or **Admin**. **Suspend** them (they can't sign in or send until restored), or **Remove** them, which deletes their PCs and history.
 
-Officers help run the fleet without managing it: they never touch members, invites, keys or settings. What they can do is up to you, under **Settings → What officers can do**: start, change and close wings, and add and remove people in any wing. Both are on to begin with.
+Officers help run the fleet without managing it: they never touch members, invites, keys or settings. What they can do is up to you, under **Settings → What officers can do**: plan [ops](/fleet/ops) and name their commanders, start, change and close wings, and add and remove people in any wing. All on to begin with.
 
 ![Admin → Members](/shots/app/hub-admin-members.jpg)
 
@@ -43,7 +43,7 @@ API keys for a Discord bot, a stream overlay or a script: read the roster and an
 
 ## Settings
 
-The org's name, what officers can do, who can start pick-up wings (everyone, officers and admins, or admins only), Discord options, and the org's data.
+The org's name, what officers can do, who can start pick-up wings (everyone, officers and admins, or admins only), [FleetYards](/fleet/ops#fleetyards) (your fleet's name there, to show who owns what and plan ops by kind of ship), Discord options, and the org's data.
 
 ![Admin → Settings: what officers can do, and pick-up wings](/shots/app/hub-admin-settings.jpg)
 

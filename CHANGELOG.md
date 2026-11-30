@@ -4,6 +4,24 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
+## 0.12.0 (2026-11-29)
+
+Ops: plan your org's nights, sign up with the ship you'll bring, and run them.
+
+### Hub
+
+- **Ops**, on a new **Ops** tab. An op has a time (everyone sees it in their own), a meeting point, notes, a commander, and wings with **slots**: a role, the ship it asks for, how many. Crew slots hang under a ship, like turret gunners on a hauler.
+- **Sign up** for a slot with the ship you'll bring (search every ship in the game), **Going**, **Maybe** or **Can't**, and a note. A full slot puts you on its waitlist, and you move up by yourself when a place opens.
+- **Planning** is for admins, and officers unless an admin switches that off. Show an op to the whole fleet, or to some standing wings first. Save a draft, or copy an earlier op.
+- **On the night** the commander starts and ends the op; if nobody ends it, it ends by itself 2 hours after its planned length. The commander can move people between slots, and a wing's lead within their wing.
+- **FleetYards**, if your org keeps its fleet there (public): an admin enters its name under Admin → Settings. You get a **Hangar** tab with who owns what, slots that ask for a kind of ship ("small combat", "96 SCU or more") with how many members own one, and your own ships to pick from when signing up. Enter your FleetYards username under Your account if it isn't the same as your name.
+- **Discord bots** can follow ops: the hub announces when one is posted, 30 minutes before it starts (with any places still open), and when it starts, ends or is called off.
+
+### App
+
+- **Sign up for ops in the fleet view**: the Ops tab works there too. Planning an op opens Fleet settings.
+- Starglance tells your fleet's hub the game's list of ships (from your game's own files), so ops can offer every ship.
+
 ## 0.11.1 (2026-11-29)
 
 Wings and fleet settings from inside Starglance.

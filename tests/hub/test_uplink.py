@@ -74,6 +74,17 @@ def test_replay_through_pipeline_and_uplink(tmp_path, monkeypatch):
                 sent = [e.kind for e in pipeline.recent if event_shared(e, share)]
                 assert sent and [e["kind"] for e in hub.fleet.recent] == sent
 
+                # The game's ship names reach the hub once (spec decision 37).
+                from starglance.places import Names
+
+                pipeline.set_names(Names({"vehicle_nameaegs_gladius": "Aegis Gladius"}))
+                for _ in range(50):
+                    if uplink.ships_sent:
+                        break
+                    await asyncio.sleep(0.1)
+                assert hub.ship_catalog()["names"] == ["Aegis Gladius"]
+                assert hub.ship_catalog()["channel"] == "LIVE"
+
                 # The viewer that has this member open received their ship.
                 member = await until(view, lambda d: d["type"] in ("member", "member_delta"))
                 assert member["id"] == mid

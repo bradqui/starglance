@@ -14,6 +14,9 @@
   import MemberView from "./MemberView.svelte";
   import { keepAwake } from "../../lib/wakelock.svelte";
   import Overview from "./Overview.svelte";
+  import { fetchHangar, type Hangar } from "../../lib/fleetyards";
+  import HangarView from "./HangarView.svelte";
+  import OpsView from "./OpsView.svelte";
   import Roster from "./Roster.svelte";
   import WingsDialog from "./WingsDialog.svelte";
 
@@ -31,6 +34,8 @@
     onPickFleet,
     wingAction,
     onSettings,
+    opAction,
+    hangarUrl,
   }: {
     mode: HubMode;
     me: Account;
@@ -53,14 +58,18 @@
     wingAction?: (action: "join" | "leave" | "fly", wing: number) => Promise<unknown>;
     /** The cockpit page: open Fleet settings (the hub's /manage) on a section (decision 35). */
     onSettings?: (section: string) => void;
+    /** The cockpit page: sign up for an op through this PC (decision 36). */
+    opAction?: (body: Record<string, unknown>) => Promise<unknown>;
+    /** Where FleetYards' data comes from: the hub's /api/fleetyards, or the agent's relay. */
+    hangarUrl?: string;
   } = $props();
 
   // Overview (totals, ships, activity) or Cards (everyone's numbers), remembered per browser.
-  type View = "overview" | "cards";
+  type View = "overview" | "cards" | "ops" | "hangar";
   function savedView(): View {
     try {
       const v = localStorage.getItem("ft.fleet.view");
-      if (v === "overview" || v === "cards") return v;
+      if (v === "overview" || v === "cards" || v === "ops" || v === "hangar") return v;
     } catch {
       /* storage unavailable */
     }
@@ -98,10 +107,25 @@
             : null,
   );
 
-  // The open member lives in the address (#m=<id>), so Back returns to the fleet.
+  // The open member lives in the address (#m=<id>), so Back returns to the fleet; an op
+  // too (#op=<id>: the links bots post).
   function fromHash(): string | null {
     const m = /^#m=(.+)$/.exec(location.hash);
     return m ? decodeURIComponent(m[1]) : null;
+  }
+  function opFromHash(): number | null {
+    const m = /^#op=(\d+)$/.exec(location.hash);
+    return m ? Number(m[1]) : null;
+  }
+  const opAtStart = untrack(() => embedded) ? null : opFromHash();
+  let opOpen = $state<number | null>(opAtStart);
+  if (opAtStart !== null) view = "ops";
+  function openOp(id: number | null) {
+    opOpen = id;
+    if (!embedded) {
+      if (id !== null) history.pushState(null, "", `#op=${id}`);
+      else if (location.hash.startsWith("#op=")) history.pushState(null, "", location.pathname);
+    }
   }
   function open(id: string | null) {
     if (id === fleet.focus) return;
@@ -125,15 +149,21 @@
 
   onMount(() => {
     const stop = fleet.start();
-    const onPop = () => fleet.open(fromHash());
+    const onPop = () => {
+      fleet.open(fromHash());
+      opOpen = opFromHash();
+      if (opOpen !== null) view = "ops";
+    };
     if (!embedded) {
       fleet.open(fromHash());
       addEventListener("popstate", onPop);
+      addEventListener("hashchange", onPop); // a pasted #op= link while the page is open
     }
     const timer = setInterval(() => (now = Date.now()), 1000);
     return () => {
       stop();
       removeEventListener("popstate", onPop);
+      removeEventListener("hashchange", onPop);
       clearInterval(timer);
     };
   });
@@ -174,6 +204,16 @@
   const myWing = $derived(
     fleet.roster[me.id]?.wing ?? fleet.wings.find((w) => w.members.some((m) => m.id === me.id))?.id ?? null,
   );
+  // Ops: on the hub's page and in the cockpit, not the showcase (no hub behind it).
+  const showOps = !demo || !!untrack(() => onHub);
+  // FleetYards' data (decision 38), when the hub has it on: asked once, and on the tab.
+  const fyUrl = untrack(() => hangarUrl) ?? (demo ? null : "/api/fleetyards");
+  let hangar = $state<Hangar>({ on: false });
+  function loadHangar() {
+    if (fyUrl) void fetchHangar(fyUrl).then((h) => (hangar = h));
+  }
+  onMount(loadHangar);
+  const liveOps = $derived(fleet.ops.some((o) => o.state === "live"));
   // Wings are managed on the hub's page (not the showcase, not the cockpit's relay); the
   // cockpit does your own: join, leave, fly with.
   const manageWings = !demo && !untrack(() => onHub);
@@ -246,8 +286,34 @@
             <button class="tap" role="tab" aria-selected={view === "cards"} class:on={view === "cards"} onclick={() => setView("cards")}
               >Cards</button
             >
+            {#if showOps}
+              <button class="tap" role="tab" aria-selected={view === "ops"} class:on={view === "ops"} onclick={() => setView("ops")}
+                >Ops{#if liveOps}<span class="live-dot" title="An op is live"></span>{/if}</button
+              >
+            {/if}
+            {#if hangar.on}
+              <button class="tap" role="tab" aria-selected={view === "hangar"} class:on={view === "hangar"} onclick={() => (setView("hangar"), loadHangar())}
+                >Hangar</button
+              >
+            {/if}
           </div>
-          {#if view === "cards"}
+          {#if view === "hangar" && hangar.on}
+            <HangarView {hangar} {rows} {now} />
+          {:else if view === "ops" && showOps}
+            <OpsView
+              ops={fleet.ops}
+              wings={fleet.wings}
+              {rows}
+              {me}
+              officerCan={mode.officer_can ?? []}
+              {now}
+              openId={opOpen}
+              onOpenOp={openOp}
+              {hangar}
+              signupAct={manageWings ? undefined : opAction}
+              planElsewhere={onSettings ? (what) => onSettings(what === "new" ? "ops/new" : `ops/${what}`) : undefined}
+            />
+          {:else if view === "cards"}
             <Cards
               {rows}
               meId={me.id}
@@ -281,7 +347,7 @@
   {/if}
 
   {#if dialog === "account"}
-    <AccountDialog {me} discord={mode.discord} onClose={() => (dialog = null)} />
+    <AccountDialog {me} discord={mode.discord} fleetyards={!!mode.fleetyards} onClose={() => (dialog = null)} />
   {:else if dialog === "admin"}
     <AdminDialog {me} onClose={() => (dialog = null)} />
   {:else if dialog === "wings"}
@@ -361,6 +427,15 @@
     color: var(--bg);
     background: var(--accent);
     border-color: var(--accent);
+  }
+  .live-dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-left: 6px;
+    border-radius: 50%;
+    background: var(--good);
+    vertical-align: 1px;
   }
   @container page (max-width: 1100px) {
     .body {
