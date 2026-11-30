@@ -340,6 +340,8 @@ export interface Op {
   names?: Record<string, string>;
   /** Written when it ended, if it ran (kept until deleted). */
   report?: OpReport | null;
+  /** Each team's queue, in order (decision 45). wing: the team; done_by: a member id. */
+  objectives?: { id: number; wing: number; text: string; done_at: number | null; done_by: string | null; note: string | null }[];
   /** Members of the wings brought, invited to their wing's team when it was posted. */
   invited?: { member: string; name: string; wing: number | null; by: string | null; at: number }[];
 }
@@ -351,7 +353,7 @@ export interface OpReport {
   minutes: number;
   commander: string | null;
   deputy?: string | null;
-  totals: { flew: number; earned: number | null; contracts: number; quantum: number; kills: number; lost: number; downed: number };
+  totals: { objectives?: number; objectives_of?: number; flew: number; earned: number | null; contracts: number; quantum: number; kills: number; lost: number; downed: number };
   people: {
     member: string;
     name: string;

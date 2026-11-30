@@ -519,6 +519,8 @@ def test_after_action_reports(tmp_path):
             _, ended = await call(admin, hub, "POST", f"{base}/end")
             report = ended["report"]
             assert report["totals"] == {
+                "objectives": 0,
+                "objectives_of": 0,
                 "flew": 2,
                 "earned": 8000,
                 "contracts": 1,
@@ -837,5 +839,113 @@ def test_forming_running_done(tmp_path):
             kinds = [t["kind"] for t in o["report"]["timeline"]]
             assert kinds.count("phase") == 3
             assert "Go, running" in o["report"]["timeline"][0]["text"]
+
+    asyncio.run(main())
+
+
+def test_team_objectives(tmp_path):
+    """Decision 45: planned objectives kept across changes; added by the commander or the
+    team's lead; ticked by the team's people while live, with a note; in the report and the
+    bots' feed; from the app too."""
+
+    async def main():
+        async with (
+            running_hub(tmp_path) as (hub, _srv),
+            browser() as admin,
+            browser() as rook,
+            browser() as vale,
+            browser() as kes,
+        ):
+            await sign_in(admin, hub, "Ace")
+            await sign_in(rook, hub, "Rook")
+            await sign_in(vale, hub, "Vale")
+            await sign_in(kes, hub, "Kestrel")
+            rid, vid = await member_id(rook, hub), await member_id(vale, hub)
+            body = plan(
+                post=True,
+                wings=[
+                    {"key": "cgo", "name": "Cargo", "tag": "CGO", "colour": "green", "lead": rid},
+                    {"key": "esc", "name": "Escort", "tag": "ESC", "colour": "violet"},
+                ],
+                objectives=[
+                    {"key": "a", "wing": "cgo", "text": "Load 96 SCU at Seraphim"},
+                    {"key": "b", "wing": "cgo", "text": "Jump to Area18"},
+                    {"key": "c", "wing": "esc", "text": "Clear the route"},
+                ],
+            )
+            bad = {**body, "objectives": [{"wing": "nope", "text": "x"}]}
+            assert (await call(admin, hub, "POST", "/api/ops", bad))[0] == 400
+            _, op = await call(admin, hub, "POST", "/api/ops", body)
+            base = f"/api/ops/{op['id']}"
+            assert [o["text"] for o in op["objectives"]] == [
+                "Load 96 SCU at Seraphim",
+                "Jump to Area18",
+                "Clear the route",
+            ]
+            cargo = next(w["id"] for w in op["wings"] if w["name"] == "Cargo")
+            hauler = next(s["id"] for s in op["slots"] if s["role"] == "Hauler pilot")
+            await call(vale, hub, "PUT", f"{base}/signup", {"slot": hauler, "answer": "going"})
+
+            # The team's lead adds one; others can't.
+            new = {"wing": cargo, "text": "Unload at Area18"}
+            assert (await call(vale, hub, "POST", f"{base}/objectives", new))[0] == 403
+            _, op = await call(rook, hub, "POST", f"{base}/objectives", new)
+            load = op["objectives"][0]
+            assert op["objectives"][2]["text"] == "Unload at Area18"
+
+            # Ticked only while live, by the team's people.
+            tick = {"done": True, "note": "96 SCU aboard"}
+            assert (await call(vale, hub, "PUT", f"{base}/objectives/{load['id']}", tick))[0] == 409
+            await call(admin, hub, "POST", f"{base}/start")
+            assert (await call(kes, hub, "PUT", f"{base}/objectives/{load['id']}", tick))[0] == 403
+            _, op = await call(vale, hub, "PUT", f"{base}/objectives/{load['id']}", tick)
+            done = op["objectives"][0]
+            assert done["done_at"] and done["done_by"] == vid and done["note"] == "96 SCU aboard"
+            ev = hub.db.integration_events()[-1]
+            assert ev["kind"] == "op_objective" and ev["data"]["objective"] == load["text"]
+            assert ev["data"]["by"] == "Vale" and ev["data"]["team"] == "Cargo"
+
+            # Changing the plan keeps what's done; leaving one out removes it.
+            keep = [
+                {"key": str(o["id"]), "text": o["text"]}
+                for o in op["objectives"]
+                if o["text"] != "Clear the route"
+            ]
+            keep = [{**o, "wing": str(cargo)} for o in keep]
+            _, op = await call(
+                admin,
+                hub,
+                "PUT",
+                base,
+                {**resend(op), "objectives": keep},
+            )
+            assert [o["text"] for o in op["objectives"]] == [
+                "Load 96 SCU at Seraphim",
+                "Jump to Area18",
+                "Unload at Area18",
+            ]
+            assert op["objectives"][0]["done_at"] == done["done_at"]
+
+            # The app ticks one too (the PC's key, for its member).
+            token = await link_agent(hub, vale)
+            jump = op["objectives"][1]
+            async with (
+                aiohttp.ClientSession(headers={"Authorization": f"Bearer {token}"}) as pc,
+                pc.post(
+                    f"{hub.cfg.hub_url}/api/agent/op",
+                    json={"action": "objective", "op": op["id"], "id": jump["id"], "done": True},
+                ) as r,
+            ):
+                assert r.status == 200
+
+            # The report: progress, and each tick on the timeline.
+            _, o = await call(admin, hub, "POST", f"{base}/end")
+            assert o["report"]["totals"]["objectives"] == 2
+            assert o["report"]["totals"]["objectives_of"] == 3
+            texts = [t["text"] for t in o["report"]["timeline"] if t["kind"] == "objective"]
+            assert texts == [
+                "Cargo: Load 96 SCU at Seraphim done (96 SCU aboard)",
+                "Cargo: Jump to Area18 done",
+            ]
 
     asyncio.run(main())

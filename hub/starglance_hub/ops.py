@@ -27,6 +27,10 @@ members are invited when the op is posted. Signing up without a slot puts you in
 A live op has a phase (decision 44): Start opens **forming** (gathering, ready checks), **Go**
 moves it to **running**, and it can go back to forming to regroup; End makes it done. Each
 change is kept for the report's timeline, and bots hear it (``op_phase``).
+
+Team objectives (decision 45): each team has a numbered queue, written into the plan or added
+during the op by the commander, the deputy or the team's lead; while the op is live, the
+team's people (and those who run it) tick one done, with a short note.
 """
 
 from __future__ import annotations
@@ -56,6 +60,8 @@ GRACE_MS = 2 * 3600_000
 KEEP_MS = 14 * 86_400_000
 """Ended and cancelled ops stay on the page this long."""
 MAX_WINGS, MAX_SLOTS, MAX_COUNT = 12, 60, 20
+MAX_OBJECTIVES = 20
+"""Per team."""
 
 
 class OpError(Exception):
@@ -143,6 +149,7 @@ class Ops:
             raise OpError(403, "Only admins, and officers if the admins allow it, plan ops.")
         fields, wings, slots = self._checked(body)
         fields.setdefault("commander_id", member.id)
+        fields["by"] = member.id
         self._check_command({"state": "draft"}, fields["commander_id"], fields.get("deputy_id"))
         fields["created_by"] = member.id
         op_id = self.db.save_op(None, fields, wings, slots)
@@ -166,6 +173,7 @@ class Ops:
         fields, wings, slots = self._checked(body)
         fields.setdefault("commander_id", op["commander"])
         fields.setdefault("deputy_id", op["deputy"])
+        fields["by"] = member.id
         self._check_command(op, fields["commander_id"], fields["deputy_id"])
         self.db.save_op(op_id, fields, wings, slots)
         self._settle(op_id)
@@ -308,6 +316,96 @@ class Ops:
             report=report["totals"] if report else None,
         )
 
+    # -- team objectives (decision 45)
+
+    def _leads(self, member: Member, op: dict, wing_id: int) -> bool:
+        """Runs the op, or leads that team."""
+        return self.runs(member, op) or any(
+            w["id"] == wing_id and w["lead"] == member.id for w in op["wings"]
+        )
+
+    def _in_team(self, member: Member, op: dict, wing_id: int) -> bool:
+        slots = {s["id"]: s["wing"] for s in op["slots"]}
+        return any(
+            s["member"] == member.id
+            and s["answer"] != "cant"
+            and not s["waitlist"]
+            and slots.get(s["slot"]) == wing_id
+            for s in op["signups"]
+        )
+
+    def add_objective(self, member: Member, op_id: int, body: dict) -> dict:
+        """The commander, the deputy or the team's lead adds one at the end of its queue."""
+        op = self.get(op_id)
+        wing = body.get("wing")
+        if wing not in {w["id"] for w in op["wings"]}:
+            raise OpError(400, "That team isn't in this op.")
+        if not self._leads(member, op, wing):
+            raise OpError(403, "The commander, the deputy and the team's lead add objectives.")
+        if op["state"] in ("ended", "cancelled"):
+            raise OpError(409, "This op is over.")
+        text = _text(body.get("text"), 80, "An objective")
+        if not text:
+            raise OpError(400, "Say what the objective is.")
+        if sum(o["wing"] == wing for o in op["objectives"]) >= MAX_OBJECTIVES:
+            raise OpError(400, f"Up to {MAX_OBJECTIVES} objectives a team.")
+        self.db.add_objective(op_id, wing, text, member.id)
+        self.on_change()
+        return self.get(op_id)
+
+    def objective(self, member: Member, op_id: int, objective_id: int, body: dict) -> dict:
+        """Tick it done (or not), with a note: the team's people, its lead, and those who
+        run the op, while it's live. Change its words: the lead and those who run it."""
+        op = self.get(op_id)
+        obj = next((o for o in op["objectives"] if o["id"] == objective_id), None)
+        if obj is None:
+            raise OpError(404, "no such objective")
+        leads = self._leads(member, op, obj["wing"])
+        if "text" in body:
+            if not leads:
+                raise OpError(403, "The commander, the deputy and the team's lead change it.")
+            text = _text(body.get("text"), 80, "An objective")
+            if not text:
+                raise OpError(400, "Say what the objective is.")
+            self.db.set_objective(objective_id, text=text)
+        if "done" in body or "note" in body:
+            if not (leads or self._in_team(member, op, obj["wing"])):
+                raise OpError(403, "The team's people tick its objectives.")
+            if op["state"] != "live":
+                raise OpError(409, "Objectives are ticked while the op is live.")
+            note = _text(body.get("note"), 120, "The note") if "note" in body else obj["note"]
+            done = bool(body["done"]) if "done" in body else obj["done_at"] is not None
+            was = obj["done_at"] is not None
+            self.db.set_objective(
+                objective_id,
+                done_at=(obj["done_at"] or now_ms()) if done else None,
+                done_by=(obj["done_by"] if was else member.id) if done else None,
+                note=note,
+            )
+            if done and not was:
+                team = next(w for w in op["wings"] if w["id"] == obj["wing"])
+                self._event(
+                    "op_objective",
+                    op_id,
+                    team=team["name"],
+                    objective=obj["text"],
+                    note=note,
+                    by=member.name,
+                )
+        self.on_change()
+        return self.get(op_id)
+
+    def delete_objective(self, member: Member, op_id: int, objective_id: int) -> dict:
+        op = self.get(op_id)
+        obj = next((o for o in op["objectives"] if o["id"] == objective_id), None)
+        if obj is None:
+            raise OpError(404, "no such objective")
+        if not self._leads(member, op, obj["wing"]):
+            raise OpError(403, "The commander, the deputy and the team's lead remove them.")
+        self.db.delete_objective(objective_id)
+        self.on_change()
+        return self.get(op_id)
+
     # -- bringing a wing (decision 43)
 
     def _invite(self, op_id: int, by: Member) -> None:
@@ -379,6 +477,18 @@ class Ops:
         counts = {mid: {"kills": 0, "lost": 0, "downed": 0} for mid in ids}
         totals = {"contracts": 0, "quantum": 0, "kills": 0, "lost": 0, "downed": 0}
         timeline = []
+        team_of = {w["id"]: w for w in op["wings"]}
+        objectives = op.get("objectives") or []
+        for o in objectives:
+            if o["done_at"] and t0 <= o["done_at"] <= t1:
+                timeline.append(
+                    {
+                        "t": o["done_at"],
+                        "kind": "objective",
+                        "text": f"{team_of[o['wing']]['name']}: {o['text']} done"
+                        + (f" ({o['note']})" if o["note"] else ""),
+                    }
+                )
         for e in events:
             c = counts.get(e["member"])
             if c is None:
@@ -487,6 +597,8 @@ class Ops:
             "commander": names.get(op["commander"]) if op["commander"] else None,
             "deputy": names.get(op["deputy"]) if op["deputy"] else None,
             "totals": {
+                "objectives": sum(o["done_at"] is not None for o in objectives),
+                "objectives_of": len(objectives),
                 "flew": len(flew),
                 "earned": sum(earned) if earned else None,
                 **totals,
@@ -635,6 +747,24 @@ class Ops:
             )
         if len(slots) > MAX_SLOTS:
             raise OpError(400, f"Up to {MAX_SLOTS} slots.")
+        if "objectives" in body:
+            objectives = []
+            seen: set[str] = set()
+            for i, o in enumerate(body.get("objectives") or []):
+                key = str(o.get("key") or f"new{i}")
+                if key in seen:
+                    raise OpError(400, "Each objective needs its own key.")
+                seen.add(key)
+                if o.get("wing") not in keys:
+                    raise OpError(400, "Each objective belongs to one of the op's teams.")
+                text = _text(o.get("text"), 80, "An objective")
+                if not text:
+                    raise OpError(400, "Each objective needs a few words.")
+                objectives.append({"key": key, "wing": o["wing"], "text": text})
+            for k in keys:
+                if sum(o["wing"] == k for o in objectives) > MAX_OBJECTIVES:
+                    raise OpError(400, f"Up to {MAX_OBJECTIVES} objectives a team.")
+            f["objectives"] = objectives
         return f, wings, slots
 
     def _member_id(self, value, what: str) -> str | None:
