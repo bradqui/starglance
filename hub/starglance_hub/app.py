@@ -85,6 +85,8 @@ new address's redirect to your Discord application and enter its client secret a
 
 HUB = web.AppKey("hub", "Hub")
 AGENT_MAX_MESSAGE = 64 * 1024
+MAX_VIEWS_PER_MEMBER = 12
+"""Fleet pages (and PC relays) one member can have open at once."""
 AGENT_RATE = 40.0
 """Messages per second an agent may send (10 Hz deltas plus bursts of events)."""
 MEMBERSHIP_CHECK_S = 900
@@ -868,9 +870,16 @@ class Hub:
         data = b"".join(chunks)
         if self.db.reports_since(member.id, now_ms() - 86_400_000) >= reports_mod.PER_DAY:
             raise _json_error(429, "That's a lot of reports today: try again tomorrow.")
+        tries = self._limits[("report-bad", member.id)]
+        while tries and time.monotonic() - tries[0] > 86_400:
+            tries.popleft()
+        if len(tries) >= reports_mod.PER_DAY:
+            raise _json_error(429, "That's a lot of reports today: try again tomorrow.")
         try:
-            summary = reports_mod.check(data)
+            # Checking a zip (up to its unpacked limit) is work: not on the event loop.
+            summary = await asyncio.to_thread(reports_mod.check, data)
         except reports_mod.BadReport as exc:
+            tries.append(time.monotonic())  # broken uploads count against the day too
             raise _json_error(400, str(exc)) from None
         report_id = self.db.add_report(member.id, agent.machine, summary, data)
         log.info("Problem report %d from %s (%d bytes)", report_id, member.name, len(data))
@@ -1417,6 +1426,15 @@ class Hub:
         if held.get("channel") == "LIVE" and channel != "LIVE":
             return web.json_response({"ok": True, "kept": "LIVE"})
         listed = sorted({" ".join(n.split()) for n in names}, key=str.casefold)
+        # Games add ships and rarely drop them: a list from the same channel missing much of
+        # the one held isn't a newer game, so it doesn't replace it.
+        before = set(held.get("names") or [])
+        if (
+            before
+            and held.get("channel") == channel
+            and len(before & set(listed)) < 0.9 * len(before)
+        ):
+            return web.json_response({"ok": True, "kept": "held"})
         self.db.set_setting(
             "ship_catalog",
             json.dumps({"channel": channel, "names": listed, "at": now_ms(), "from": member.id}),
@@ -1909,6 +1927,8 @@ class Hub:
         else:
             member = await self._member(request)
             session = self.db.session_public_id(request.cookies.get(SESSION_COOKIE, ""))
+        if sum(v.member_id == member.id for v in self.fleet.viewers) >= MAX_VIEWS_PER_MEMBER:
+            raise _json_error(429, "Too many fleet pages open: close some and reload.")
         ws = web.WebSocketResponse(heartbeat=25, max_msg_size=4096)
         await ws.prepare(request)
         viewer = Viewer(ws, member, session)

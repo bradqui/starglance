@@ -4,6 +4,12 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
+## Unreleased
+
+### Hub
+
+- **Sturdier against bad data.** The hub checks and trims what each PC sends, so one member's broken or oversized data can't freeze the fleet page or fill the server: events are kept small and on the hub's clock, broken problem reports count against the day's limit, the fleet's ship list can't be wiped by one PC, and a member can have up to 12 fleet pages open at once.
+
 ## 1.1.0 (2026-11-30)
 
 Starglance 1.1: the live op. Run one op well from forming up to the report, give every team its objectives, and see all the fleet's running ops at a glance.
