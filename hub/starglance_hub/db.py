@@ -1643,6 +1643,20 @@ class Database:
         )
         return row["op_id"] if row else None
 
+    def clear_on(self, member_id: str, op_id: int) -> None:
+        """They left that op (withdrew, can't come, were taken off): not on it any more."""
+        self.conn.execute("DELETE FROM op_on WHERE member_id=? AND op_id=?", (member_id, op_id))
+
+    def wing_joined(self, wing_id: int) -> dict[str, int]:
+        """When each member joined a wing."""
+        return {
+            r["member_id"]: r["since"]
+            for r in self.conn.execute(
+                "SELECT member_id, since FROM wing_members WHERE wing_id=? AND state='member'",
+                (wing_id,),
+            )
+        }
+
     def set_on(self, member_id: str, op_id: int) -> None:
         self.conn.execute(
             "INSERT INTO op_on (member_id, op_id, at) VALUES (?, ?, ?) "

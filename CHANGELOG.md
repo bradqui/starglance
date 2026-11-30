@@ -4,6 +4,12 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
+## Unreleased
+
+### Hub
+
+- **Tidier ops.** Requests to join are seen only by those who answer them; asking again doesn't ping the commander again; after **Not now**, the same op can't invite you again for an hour; an op started without a commander makes whoever started it the commander; objectives stay as they were once an op is over. Changes of command are announced to Discord bots.
+
 ## 1.1.0 (2026-11-30)
 
 Starglance 1.1: the live op. Run one op well from forming up to the report, give every team its objectives, and see all the fleet's running ops at a glance.
