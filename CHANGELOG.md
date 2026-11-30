@@ -8,6 +8,7 @@ Each release's notes on GitHub, and its announcement, come from its section here
 
 ### Hub
 
+- **Linking another PC asks you to type its code.** After `starglance link`, the hub's Link a PC page asks for the code your PC shows, instead of opening with it filled in, and says when and from which PC the request came.
 - **Sign-in codes are longer** (8 characters, like ABCD-1234), and if lots of wrong codes arrive at once from anywhere, codes pause for a few minutes.
 - Self-hosting behind Cloudflare: see `HUB_CLIENT_IP` in `deploy/.env.example` for how the hub tells visitors apart.
 - **Sturdier against bad data.** The hub checks and trims what each PC sends, so one member's broken or oversized data can't freeze the fleet page or fill the server: events are kept small and on the hub's clock, broken problem reports count against the day's limit, the fleet's ship list can't be wiped by one PC, and a member can have up to 12 fleet pages open at once.

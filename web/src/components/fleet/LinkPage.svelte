@@ -1,47 +1,52 @@
 <script lang="ts">
-  import { onMount } from "svelte";
   import { api } from "../../lib/api";
   import type { HubMode, Me } from "../../lib/types";
   import Card from "./Card.svelte";
 
-  // /link?code=ABCD-1234: the browser half of `starglance link <hub>` (another PC).
+  // /link: the browser half of `starglance link <hub>` (another PC). You type the code your
+  // PC shows: never a code from the address, so a link someone sends can't link their PC
+  // to you with one click.
   let { mode, me }: { mode: HubMode; me: Me } = $props();
 
-  const code = new URLSearchParams(location.search).get("code") ?? "";
-  let info = $state<{ code: string; machine: string; confirmed: boolean } | null>(null);
-  let phase = $state<"loading" | "ready" | "done" | "error">("loading");
+  let typed = $state("");
+  let info = $state<{ code: string; machine: string; started_at?: number; confirmed: boolean } | null>(null);
+  let phase = $state<"typing" | "ready" | "done" | "error">("typing");
   let error = $state("");
+  let busy = $state(false);
 
-  onMount(async () => {
-    if (!code) {
-      phase = "error";
-      error = "This page needs the code your agent showed. Run starglance link again.";
-      return;
-    }
+  async function check(e: Event) {
+    e.preventDefault();
+    error = "";
+    busy = true;
     try {
-      info = await api("GET", `/api/link/${encodeURIComponent(code)}`);
+      info = await api("GET", `/api/link/${encodeURIComponent(typed.trim())}`);
       phase = info!.confirmed ? "done" : "ready";
-    } catch (e) {
-      error = (e as Error).message;
-      phase = "error";
+    } catch (err) {
+      error = (err as Error).message;
+    } finally {
+      busy = false;
     }
-  });
+  }
 
   async function confirm() {
+    if (!info) return;
     try {
-      await api("POST", `/api/link/${encodeURIComponent(code)}/confirm`);
+      await api("POST", `/api/link/${encodeURIComponent(info.code)}/confirm`);
       phase = "done";
     } catch (e) {
       error = (e as Error).message;
       phase = "error";
     }
   }
+  const ago = (t?: number) => {
+    if (!t) return "";
+    const s = Math.max(0, Math.round((Date.now() - t) / 1000));
+    return s < 60 ? `${s} s ago` : `${Math.round(s / 60)} min ago`;
+  };
 </script>
 
 <Card title={mode.org} subtitle="Link a PC" host={mode.host}>
-  {#if phase === "loading"}
-    <p>Checking the code…</p>
-  {:else if phase === "error"}
+  {#if phase === "error"}
     <h1>Can't link</h1>
     <p class="error">{error}</p>
     <p><a href="/">Go to the fleet</a></p>
@@ -49,20 +54,32 @@
     <h1>Linked</h1>
     <p><b>{info?.machine}</b> now sends your telemetry to the fleet. The agent picks it up in a few seconds; you can close this tab.</p>
     <p><a href="/">Go to the fleet</a></p>
-  {:else if info}
+  {:else if phase === "ready" && info}
     <h1>Link <b>{info.machine}</b> to {me.name}?</h1>
-    <p>Check this is the code your agent shows:</p>
-    <div class="code">{info.code}</div>
-    <p>Only confirm a code you started yourself: a linked PC sends data as you.</p>
+    <p>Asked {ago(info.started_at)} by a PC named <b>{info.machine}</b>.</p>
+    <p>Only link a PC you're sitting at: a linked PC sends data as you, and can open the fleet page as you.</p>
     <div class="row">
       <button class="btn primary" onclick={confirm}>Link this PC</button>
       <a class="btn" href="/">Cancel</a>
     </div>
+  {:else}
+    <h1>Link a PC</h1>
+    <p>Type the code Starglance shows on the PC you're linking (it ran <code>starglance link</code>).</p>
+    <form onsubmit={check}>
+      <input class="code" bind:value={typed} placeholder="ABCD-1234" maxlength="10" autocomplete="off" required aria-label="The code your PC shows" />
+      {#if error}<p class="error">{error}</p>{/if}
+      <div class="row">
+        <button class="btn primary" disabled={busy || !typed.trim()}>Next</button>
+        <a class="btn" href="/">Cancel</a>
+      </div>
+    </form>
   {/if}
 </Card>
 
 <style>
   .code {
+    width: 100%;
+    color: var(--accent);
     font-family: var(--mono);
     font-size: 2rem;
     font-weight: 800;
