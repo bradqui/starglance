@@ -4,26 +4,31 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
-## Unreleased
+## 1.1.0 (2026-11-30)
+
+Starglance 1.1: the live op. Run one op well from forming up to the report, give every team its objectives, and see all the fleet's running ops at a glance.
 
 ### Hub
 
-- **Deputies.** An op can have a deputy, chosen when it's planned or named later: they can do everything the commander can, and step in if the commander drops.
-- **Take command.** Once an op is live, only its commander and deputy run it. Admins, and officers who plan ops, can **Take command** at any time, for when the commander has dropped and nobody else is there. The commander can also hand command to someone else.
-- An op's groups are now called **teams** on the page (Cargo, Escort...), to tell them apart from your org's wings.
-- **Bring a wing.** When planning an op, **+ Bring a wing** makes a team from any of your wings, standing or pick-up, with its name, tag, colour and lead. Its places are kept for the wing's members until a time you choose, and when the op is posted every member of the wing gets invited. Discord bots hear who was invited.
-- **Wings get credit.** After-action reports say which wings were brought and how many of their members flew, and each wing shows how many ops it flew in the last 30 days.
-- **Your op gets its own tab**, named after it ("Cargo night"), from when you sign up: your next op, the live one once it starts, and its report for two hours after. It replaces the Command tab. **Overview** shows each team with who's in it and only what's wrong (not in game, wrong server, wrong ship, no PC linked); **Readiness** shows every check, as the Command view did.
-- **Forming, running, done.** Starting an op now opens it **forming** while people gather and answer ready checks; **Go** sets it **running**, and **Back to forming** regroups after a wipe. Each change shows in the op's activity and its report's timeline, and Discord bots hear it. The commander can do this from the app too.
-- **Team objectives.** Each team in an op can have a list of objectives ("Load 96 SCU at Seraphim", "Jump to Area18"), written into the plan or added during the op by the commander or the team's lead. The team ticks them off as they go, with a short note if they like, on the page or in the app. The op's tab shows how many are done, Discord bots hear each one, and the after-action report counts them.
+- **Your op gets its own tab**, named after it ("Cargo night"), from when you sign up: your next op, the live one once it starts, and its report for two hours after it ends. It replaces the Command tab. **Overview** shows each team with who's in it and only what's wrong (not in game, wrong server, wrong ship, no PC linked); **Readiness** shows every check, as the Command view did.
+- **Forming, running, done.** Starting an op opens it **forming** while people gather and answer ready checks; **Go** sets it **running**, and **Back to forming** regroups after a wipe. Each change shows in the op's activity and on its report.
+- **Team objectives.** Each team can have a list of objectives ("Load 96 SCU at Seraphim", "Jump to Area18"), written into the plan or added during the op by the commander or the team's lead. The team ticks them off as they go, with a short note if they like. The op's tab shows how many are done, and the report counts them.
+- **Objectives that tick themselves** when the game says they're done: everyone in game or in a ship, everyone's fuel above a level, everyone out of the armistice zone, a contract completed, or a number of kills. Only things the game reports directly count; arriving somewhere will follow when the game reports locations itself. Untick a wrong one and it stays unticked.
 - **Needs you.** The commander gets a list of what's wrong in the op, worst first, with a fix next to each: swap in someone from the reserve for a player who isn't in game or is in the wrong ship, send a reserve to an open slot, or take someone off the op. Team leads see their own team's list.
 - **Move people by dragging** them between teams or to the reserve (or with **Send to…** on a phone), and add a team while the op runs with **+ Team**.
+- **Reserve.** Signing up without a slot puts you in the op's reserve, and the commander sends reserves where they're needed. Planners can switch the reserve off, so everyone picks a slot.
+- **Deputies and taking command.** An op can have a deputy, chosen when it's planned or named later, who can do everything the commander can. Once an op is live, only its commander and deputy run it; admins, and officers who plan ops, can **Take command** at any time, for when the commander has dropped. The commander can also hand command to someone else.
+- **Teams, and bringing a wing.** An op's groups are now called **teams** (Cargo, Escort...), to tell them apart from your org's wings. **+ Bring a wing** makes a team from any of your wings, standing or pick-up, with its name, tag, colour and lead; its places are kept for the wing's members until a time you choose, and when the op is posted every member of the wing is invited.
+- **Wings get credit.** After-action reports say which wings were brought and how many of their members flew, and each wing shows how many ops it flew in the last 30 days.
 - **Live now.** Running ops are listed at the top of the Ops tab with their teams, objectives, problems and the places they still need. **Ask to join** one (a team or anywhere) and its commander or team lead can accept you, or **Open** it to watch.
 - **Invite people** who are online but not on the op: commanders and team leads get a list beside the teams. Invited players see **Join** and **Not now**.
 - **One live op at a time.** You can sign up for several, but you're on one live op at a time: if two of yours start, the page asks which. Your minutes count only there, and the top bar's alarms are only about that op's people.
 - **The fleet page shows ops.** While an op runs, the top bar counts who's **On ops**, the roster groups by op (pick another grouping any time), each wing says how many of its people are on which op, and fleet activity has a filter for each live op.
-- **Objectives that tick themselves.** An objective can tick itself when the game says it's done: everyone in game or in a ship, everyone's fuel above a level, everyone out of the armistice zone, a contract completed, or a number of kills. Only things the game reports directly count; arriving somewhere will follow when the game reports locations itself. Untick a wrong one and it stays unticked.
-- **Reserve.** Signing up without a slot now puts you in the op's reserve, and the commander sends reserves where they're needed. Planners can switch the reserve off, so everyone has to pick a slot.
+- Discord bots hear more: phase changes, objectives done (by people or by the game), requests to join, and invites.
+
+### App
+
+- **All of it in the fleet view.** Your op's tab, Go and back to forming, ticking objectives, Needs you's fixes, moving people, + Team, Live now, asking to join, answering requests and inviting all work from Starglance while you play. Taking command stays on the hub's page. Your fleet's hub needs to be on 1.1 too.
 
 ## 1.0.0 (2026-11-29)
 
