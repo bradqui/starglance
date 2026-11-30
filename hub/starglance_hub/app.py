@@ -85,6 +85,10 @@ new address's redirect to your Discord application and enter its client secret a
 
 HUB = web.AppKey("hub", "Hub")
 AGENT_MAX_MESSAGE = 64 * 1024
+LIMITS_KEPT = 5000
+"""Rate-limit buckets kept before the idle ones are forgotten."""
+CODE_MISSES_PER_10_MIN = 100
+"""Wrong short codes (sign-in, link) from everyone together before codes pause."""
 MAX_VIEWS_PER_MEMBER = 12
 """Fleet pages (and PC relays) one member can have open at once."""
 AGENT_RATE = 40.0
@@ -125,16 +129,43 @@ def _proxied(peer: str) -> bool:
     return ip.is_loopback or ip.is_private
 
 
-def client_ip(request: web.Request) -> str:
-    """The visitor's address, for rate limits: behind the proxy (and maybe Cloudflare), from
-    its forwarded headers; otherwise the peer."""
+_OUR_NETWORKS = [
+    ipaddress.ip_network(n)
+    for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7", "fe80::/10")
+]
+
+
+def _public(addr: str) -> bool:
+    """Not one of our own hops (loopback, a private network): a visitor, or their CDN."""
+    try:
+        ip = ipaddress.ip_address(addr)
+    except ValueError:
+        return False
+    return not ip.is_loopback and not any(ip in n for n in _OUR_NETWORKS if n.version == ip.version)
+
+
+def client_ip(request: web.Request, mode: str = "forwarded") -> str:
+    """The visitor's address, for rate limits (HUB_CLIENT_IP).
+
+    - ``forwarded`` (default): behind our proxies, the right-most public address in
+      X-Forwarded-For. Each proxy appends who it heard from, so a visitor can only add
+      entries on the left: the first public one from the right is the real visitor (or the
+      CDN that brought them), never a claim.
+    - ``cloudflare``: CF-Connecting-IP, which Cloudflare sets. Only safe when nothing but
+      Cloudflare can reach the proxy (otherwise anyone can send the header).
+    - ``peer``: the connection itself (no proxy in front).
+    """
     peer = request.remote or ""
-    if _proxied(peer):
-        forwarded = (
-            request.headers.get("CF-Connecting-IP")
-            or request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
-        )
-        return forwarded or peer
+    if mode == "peer" or not _proxied(peer):
+        return peer
+    if mode == "cloudflare":
+        cf = request.headers.get("CF-Connecting-IP", "").strip()
+        if cf:
+            return cf
+    hops = [h.strip() for h in request.headers.get("X-Forwarded-For", "").split(",")]
+    for hop in reversed(hops):
+        if _public(hop):
+            return hop
     return peer
 
 
@@ -302,8 +333,11 @@ class Hub:
 
     def _limited(self, request: web.Request, bucket: str, per_minute: int) -> None:
         """Per-address limit on guessable things (codes, invites)."""
-        hits = self._limits[(bucket, client_ip(request))]
         now = time.monotonic()
+        if len(self._limits) > LIMITS_KEPT:  # forget visitors not seen for a minute
+            for key in [k for k, v in self._limits.items() if not v or now - v[-1] > 60]:
+                del self._limits[key]
+        hits = self._limits[(bucket, client_ip(request, self.cfg.client_ip))]
         while hits and now - hits[0] > 60:
             hits.popleft()
         if len(hits) >= per_minute:
@@ -599,11 +633,26 @@ class Hub:
         self.auth.sign_in(resp, member, request, "invite")
         return resp
 
+    def _codes_guarded(self) -> None:
+        """However many addresses guesses come from, codes stop working for everyone for a
+        while after too many wrong ones: guessing a code takes far more tries than that."""
+        misses = self._limits[("code-miss", "*")]
+        now = time.monotonic()
+        while misses and now - misses[0] > 600:
+            misses.popleft()
+        if len(misses) >= CODE_MISSES_PER_10_MIN:
+            raise _json_error(429, "Too many wrong codes just now: wait a few minutes.")
+
+    def _code_missed(self) -> None:
+        self._limits[("code-miss", "*")].append(time.monotonic())
+
     async def signin_code(self, request: web.Request) -> web.Response:
         """Sign this browser in with a code from a device that's signed in already."""
         self._limited(request, "signin", 10)
+        self._codes_guarded()
         member = self.db.use_signin_code(str((await _body(request)).get("code", "")))
         if member is None or not member.active:
+            self._code_missed()
             raise _json_error(404, "That code has expired or was mistyped.")
         resp = web.json_response({"ok": True, "me": member.account()})
         self.auth.sign_in(resp, member, request, "code")
@@ -745,8 +794,11 @@ class Hub:
 
     async def link_info(self, request: web.Request) -> web.Response:
         await self._member(request)
+        self._limited(request, "link-code", 10)
+        self._codes_guarded()
         row = self.db.link_code(request.match_info["code"])
         if row is None:
+            self._code_missed()
             raise _json_error(404, "This code has expired or was mistyped.")
         return web.json_response(
             {
@@ -759,7 +811,10 @@ class Hub:
 
     async def link_confirm(self, request: web.Request) -> web.Response:
         member = await self._member(request)
+        self._limited(request, "link-code", 10)
+        self._codes_guarded()
         if not self.db.confirm_link_code(request.match_info["code"], member.id):
+            self._code_missed()
             raise _json_error(404, "This code has expired or was already used.")
         return web.json_response({"ok": True})
 

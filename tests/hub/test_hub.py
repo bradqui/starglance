@@ -1104,16 +1104,23 @@ def test_visitors_behind_docker_get_their_own_rate_limit():
     from aiohttp.test_utils import make_mocked_request
     from starglance_hub.app import client_ip
 
-    def visitor(peer, **headers):
+    def visitor(peer, mode="forwarded", **headers):
         req = make_mocked_request("GET", "/", headers=headers)
         req._transport_peername = (peer, 50000)  # what request.remote reads
-        return client_ip(req.clone(remote=peer))
+        return client_ip(req.clone(remote=peer), mode)
 
     assert visitor("172.18.0.1", **{"X-Forwarded-For": "203.0.113.7, 172.18.0.1"}) == "203.0.113.7"
-    assert visitor("127.0.0.1", **{"CF-Connecting-IP": "198.51.100.2"}) == "198.51.100.2"
     assert visitor("172.18.0.1") == "172.18.0.1"
     # Straight from the internet: its own claims are ignored.
     assert visitor("93.184.215.14", **{"X-Forwarded-For": "1.2.3.4"}) == "93.184.215.14"
+    # A visitor's own X-Forwarded-For entries are on the left: the proxy's is used.
+    spoof = {"X-Forwarded-For": "1.2.3.4, 9.9.9.9, 203.0.113.7, 172.18.0.1"}
+    assert visitor("172.18.0.1", **spoof) == "203.0.113.7"
+    # CF-Connecting-IP only when the hub is told only Cloudflare reaches it.
+    cf = {"CF-Connecting-IP": "198.51.100.2", "X-Forwarded-For": "203.0.113.9"}
+    assert visitor("127.0.0.1", **cf) == "203.0.113.9"
+    assert visitor("127.0.0.1", "cloudflare", **cf) == "198.51.100.2"
+    assert visitor("127.0.0.1", "peer", **cf) == "127.0.0.1"
 
 
 def test_unwritable_database_says_why(tmp_path):
@@ -1123,6 +1130,34 @@ def test_unwritable_database_says_why(tmp_path):
     with pytest.raises(SystemExit) as stop:
         Database(tmp_path)  # a folder: as unopenable as an unwritable one
     assert "Can't open the database" in str(stop.value)
+
+
+def test_guessing_codes_from_many_addresses_pauses_codes(tmp_path):
+    """Sign-in codes are 8 characters, and wrong ones from everywhere together pause codes,
+    however many addresses they come from."""
+    from starglance_hub.app import CODE_MISSES_PER_10_MIN
+
+    async def main():
+        async with running_hub(tmp_path) as (hub, _srv), browser() as ace, browser() as guesser:
+            await sign_in(ace, hub, "Ace")
+            code = (await (await post(ace, hub, "/api/me/device-code")).json())["code"]
+            assert len(code.replace("-", "")) == 8
+            for i in range(CODE_MISSES_PER_10_MIN):
+                fake = {"X-Forwarded-For": f"198.18.{i // 250}.{i % 250 + 1}"}
+                async with guesser.post(
+                    f"{hub.cfg.hub_url}/api/signin/code",
+                    json={"code": "WRNG-CODE"},
+                    headers={"Origin": hub.cfg.origin, **fake},
+                ) as r:
+                    assert r.status == 404, r.status
+            async with guesser.post(
+                f"{hub.cfg.hub_url}/api/signin/code",
+                json={"code": code},
+                headers={"Origin": hub.cfg.origin, "X-Forwarded-For": "198.19.0.1"},
+            ) as r:
+                assert r.status == 429, "paused, even for the right code"
+
+    asyncio.run(main())
 
 
 def test_what_an_agent_sends_is_checked_and_capped(tmp_path):
