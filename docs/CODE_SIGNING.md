@@ -9,7 +9,7 @@
 
 `starglance.exe`, the Windows agent attached to each [release](https://github.com/bradqui/starglance/releases), is built by the [Release workflow](../.github/workflows/release.yml) on GitHub-hosted runners, from a tagged commit of this public repository. The build runs the tests, builds the web UI, and packages the agent with PyInstaller. The same workflow run records the attestation and the file's SHA-256 (`SHA256SUMS.txt`) and publishes the release. Nobody uploads an exe by hand.
 
-The exe contains this project's code plus open-source dependencies, unmodified, as installed from PyPI and npm. The full list is in `pyproject.toml`, `uv.lock` and `web/package-lock.json`, and the build uses PyInstaller's own open-source bootloader.
+The exe contains this project's code plus open-source dependencies, unmodified, as installed from PyPI and npm. The full list is in `pyproject.toml`, `uv.lock` (PyInstaller included, in the `build` group) and `web/package-lock.json`; the release build installs exactly those (`uv sync --locked`, `npm ci`), with actions pinned by commit, and the build uses PyInstaller's own open-source bootloader. The hub image installs from `uv.lock` with hashes, on base images pinned by digest.
 
 ## Checking a download
 
@@ -39,7 +39,7 @@ Programs packaged with PyInstaller, especially unsigned ones, are sometimes flag
 |---|---|
 | Committers, reviewers and release managers | [@bradqui](https://github.com/bradqui) (owner) |
 
-Changes from anyone else come in as pull requests and are reviewed by a committer before merging. Releases are tagged from `main` after the merge. Everyone in these roles uses multi-factor authentication on GitHub.
+Changes from anyone else come in as pull requests and are reviewed by a committer before merging. Releases are tagged from `main` after the merge; the release workflow refuses a tag that isn't on `main`. Everyone in these roles uses multi-factor authentication on GitHub.
 
 ## If releases are signed later
 
