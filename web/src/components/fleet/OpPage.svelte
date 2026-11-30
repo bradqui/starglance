@@ -11,6 +11,8 @@
     opTime,
     opWhen,
     commandsOp,
+    heldUntil,
+    myInvite,
     plansOps,
     runsOp,
     shipText,
@@ -124,6 +126,12 @@
     run(() => api("PUT", `/api/ops/${op.id}/signups/${member}`, { slot: to === "" ? null : Number(to) }));
 
   const chosen = $derived(op.slots.find((s) => s.id === slot));
+  const invite = $derived(myInvite(op, me.id));
+  const inviteTeam = $derived(invite ? op.wings.find((w) => w.id === invite.wing) : undefined);
+  const teamOf = (slotId: number | null | undefined) => op.wings.find((w) => w.id === op.slots.find((s) => s.id === slotId)?.wing);
+  const reserve = $derived(op.reserve !== false);
+  /** The org's wing a team was brought from, by name ("its wing" if it's gone). */
+  const wingName = (id: number | null | undefined) => wings.find((w) => w.id === id)?.name ?? "its wing";
   // Your own ships on FleetYards, marked when they fit the slot you picked.
   const mineOnFy = $derived(hangar.on ? myShips(hangar, me.id) : []);
   function fitsSlot(m: FyModel): boolean | null {
@@ -181,6 +189,7 @@
               <WingTag wing={w} title={false} />
               <b>{w.name}</b>
               <small>{w.lead ? `led by ${nameOf(w.lead) ?? "?"}` : "no lead yet"}</small>
+              {#if heldUntil(w, now)}<small class="held">· {wingName(w.standing)} only until {opTime(heldUntil(w, now)!)}</small>{/if}
             </td>
           </tr>
           {#each op.slots.filter((s) => s.wing === w.id) as s (s.id)}
@@ -217,7 +226,7 @@
     </table>
     {#if !op.slots.length}<p class="muted">No slots: just say whether you're coming.</p>{/if}
     <p class="lists">
-      {#if loose.length}<span><b>Coming, no slot yet:</b> {loose.map((s) => s.name).join(", ")}</span>{/if}
+      {#if loose.length}<span><b>Reserve:</b> {loose.map((s) => s.name).join(", ")}</span>{/if}
       {#if waiting.length}<span><b>Waitlist:</b> {waiting.map((s) => s.name).join(", ")}</span>{/if}
       {#if cant.length}<span><b>Can't make it:</b> {cant.map((s) => s.name).join(", ")}</span>{/if}
     </p>
@@ -226,9 +235,16 @@
   <aside class="signup">
     {#if open}
       <h3>{mine ? "Your sign-up" : "Sign up"}</h3>
+      {#if invite}
+        <p class="invite">
+          {nameOf(invite.by) ?? "Someone"} brought {wingName(inviteTeam?.standing)}: you're invited{inviteTeam && inviteTeam.name !== wingName(inviteTeam.standing)
+            ? ` to ${inviteTeam.name}`
+            : ""}.
+        </p>
+      {/if}
       <p class="pickhint">
-        {#if answer === "cant"}You're telling them you can't make it.{:else if chosen}Slot: <b>{chosen.role}</b> ({shipText(chosen, op)}){:else if op.slots.length}Pick a slot on the left, or come without one.{:else}Say whether you're coming.{/if}
-        {#if chosen && answer !== "cant"}<button class="link" onclick={() => (slot = null)}>no slot</button>{/if}
+        {#if answer === "cant"}You're telling them you can't make it.{:else if chosen}Slot: <b>{chosen.role}</b> ({shipText(chosen, op)}){:else if op.slots.length}{reserve ? "Pick a slot on the left, or come as reserve." : "Pick a slot on the left."}{:else}Say whether you're coming.{/if}
+        {#if chosen && answer !== "cant" && reserve}<button class="link" onclick={() => (slot = null)}>reserve instead</button>{/if}
       </p>
       {#if answer !== "cant" && mineOnFy.length}
         <div class="field">
@@ -267,7 +283,15 @@
         <button class="btn primary" disabled={busy} onclick={signUp}>{mine ? "Update" : "Sign up"}</button>
         {#if mine}<button class="btn" disabled={busy} onclick={withdraw}>Withdraw</button>{/if}
       </div>
-      {#if mine?.waitlist}<p class="warn">That slot is full: you're on its waitlist, and move up when a place opens.</p>{/if}
+      {#if mine?.waitlist}
+        {@const team = teamOf(mine.slot)}
+        {@const held = team ? heldUntil(team, now) : null}
+        <p class="warn">
+          {held
+            ? `${team!.name} is for ${wingName(team!.standing)} until ${opTime(held)}: you're on the waitlist, and move up then if there's room.`
+            : "That slot is full: you're on its waitlist, and move up when a place opens."}
+        </p>
+      {/if}
     {:else}
       <p class="muted">
         {op.state === "draft"
@@ -562,6 +586,17 @@
     font-size: 0.8rem;
     cursor: pointer;
     text-decoration: underline;
+  }
+  .invite {
+    margin: 0 0 8px;
+    padding: 6px 8px;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-size: 0.85rem;
+  }
+  small.held {
+    color: var(--warn);
   }
   .warn {
     color: var(--warn);

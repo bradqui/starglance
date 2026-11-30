@@ -99,6 +99,16 @@ export function mySignup(op: Op, me: string): Signup | undefined {
   return op.signups.find((s) => s.member === me);
 }
 
+/** Invited to a team (a wing was brought) and not signed up yet. */
+export function myInvite(op: Op, me: string): NonNullable<Op["invited"]>[number] | undefined {
+  return mySignup(op, me) ? undefined : op.invited?.find((i) => i.member === me);
+}
+
+/** A team's places still held for the wing it was brought from: until when, or null. */
+export function heldUntil(team: Op["wings"][number], now: number): number | null {
+  return team.standing && team.held_until && team.held_until > now ? team.held_until : null;
+}
+
 /** Your other ops at the same time (going or maybe), for the warning on signing up. */
 export function clashes(op: Op, ops: Op[], me: string): Op[] {
   const end = (o: Op) => o.starts_at + o.length_min * 60_000;

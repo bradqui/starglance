@@ -18,6 +18,11 @@ ship, at the meeting point) the page ticks by itself.
 Who can act (decision 42): the commander and the deputy run the op; a wing's lead (a *team*
 on the page) runs their wing. Planners run an op until it starts; once it's live they act
 only by taking command, which they can do at any time.
+
+Bringing a wing (decision 43): a team made from one of the org's wings (``standing``, a
+standing or pick-up wing) can hold its places for that wing's members until a time, and its
+members are invited when the op is posted. Signing up without a slot puts you in the op's
+**reserve**, unless the planner switched it off. A report credits the wings brought.
 """
 
 from __future__ import annotations
@@ -113,6 +118,8 @@ class Ops:
             return True
         if any(s["member"] == member.id for s in op["signups"]):
             return True
+        if any(i["member"] == member.id for i in op["invited"]):
+            return True
         if not op["audience"]:
             return True
         if op["everyone_at"] is not None and now_ms() >= op["everyone_at"]:
@@ -157,6 +164,7 @@ class Ops:
         self._check_command(op, fields["commander_id"], fields["deputy_id"])
         self.db.save_op(op_id, fields, wings, slots)
         self._settle(op_id)
+        self._invite(op_id, member)
         self.on_change()
         return self.get(op_id)
 
@@ -182,6 +190,7 @@ class Ops:
                 raise OpError(409, "It's already posted.")
             self.db.set_op(op_id, state="posted", posted_at=now)
             self._event("event_scheduled", op_id)
+            self._invite(op_id, member)
         elif action == "start":
             if not runs:
                 raise OpError(403, "Only the op's commander or deputy starts it.")
@@ -280,6 +289,46 @@ class Ops:
             auto=auto,
             report=report["totals"] if report else None,
         )
+
+    # -- bringing a wing (decision 43)
+
+    def _invite(self, op_id: int, by: Member) -> None:
+        """Invite the members of each wing brought to a posted op who aren't signed up or
+        invited yet, to that wing's team; bots hear of it (``op_invited``)."""
+        op = self.get(op_id)
+        if op["state"] not in ("posted", "live"):
+            return
+        have = {s["member"] for s in op["signups"]} | {i["member"] for i in op["invited"]}
+        org = {w["id"]: w for w in self.db.wings()}
+        for team in op["wings"]:
+            wing = org.get(team["standing"]) if team["standing"] else None
+            if wing is None:
+                continue
+            new = [m for m in wing["members"] if m["id"] not in have]
+            if not new:
+                continue
+            have |= {m["id"] for m in new}
+            self.db.add_invites(op_id, [(m["id"], team["id"]) for m in new], by.id)
+            self._event(
+                "op_invited",
+                op_id,
+                team=team["name"],
+                wing=wing["name"],
+                invited=[m["name"] for m in new],
+                by=by.name,
+            )
+
+    def _held_from(self, op: dict, slot_id: int | None, member_id: str, now: int) -> bool:
+        """Is that slot's team still held for its wing, and this member not in the wing?"""
+        if slot_id is None:
+            return False
+        slot = next((s for s in op["slots"] if s["id"] == slot_id), None)
+        team = next((w for w in op["wings"] if slot and w["id"] == slot["wing"]), None)
+        if not team or not team["standing"] or not team["held_until"]:
+            return False
+        if now >= team["held_until"]:
+            return False
+        return team["standing"] not in self.db.member_wing_ids(member_id)
 
     # -- after-action reports (decision 40)
 
@@ -385,6 +434,23 @@ class Ops:
             )
         flew = [p for p in people if p["minutes"]]
         earned = [p["earned"] for p in flew if isinstance(p["earned"], int)]
+        # Credit (decision 43): each wing brought, and how many of its members flew (on
+        # any team).
+        org = {w["id"]: w for w in self.db.wings()}
+        flyers = {p["member"] for p in flew}
+        brought = []
+        for wid in dict.fromkeys(t["standing"] for t in op["wings"] if t["standing"]):
+            w = org.get(wid)
+            if w:
+                brought.append(
+                    {
+                        "id": wid,
+                        "name": w["name"],
+                        "tag": w["tag"],
+                        "colour": w["colour"],
+                        "flew": len(flyers & {m["id"] for m in w["members"]}),
+                    }
+                )
         report = {
             "started_at": t0,
             "ended_at": t1,
@@ -398,6 +464,7 @@ class Ops:
             },
             "people": sorted(people, key=lambda p: (-p["minutes"], p["name"].casefold())),
             "timeline": timeline[-80:],
+            "wings": brought,
         }
         self.db.save_op_report(op["id"], report)
         return report
@@ -447,7 +514,9 @@ class Ops:
             raise OpError(400, f"region is one of {', '.join(REGIONS)}")
         f["region"] = region
         f["notes"] = _text(body.get("notes"), 1000, "The notes", lines=True)
-        standing = {w["id"] for w in self.db.wings() if w["kind"] == "standing"}
+        org = self.db.wings()
+        standing = {w["id"] for w in org if w["kind"] == "standing"}
+        any_wing = {w["id"] for w in org}
         audience = body.get("audience") or []
         if not isinstance(audience, list) or not set(audience) <= standing:
             raise OpError(400, "audience is a list of standing wings.")
@@ -460,6 +529,7 @@ class Ops:
             f["commander_id"] = self._member_id(body["commander"], "The commander")
         if "deputy" in body:
             f["deputy_id"] = self._member_id(body["deputy"], "The deputy")
+        f["reserve"] = 0 if body.get("reserve") is False else 1
 
         wings, keys = [], set()
         for w in body.get("wings") or []:
@@ -470,8 +540,13 @@ class Ops:
                 raise OpError(400, "Each wing needs its own key.")
             if not name or not TAG.match(tag) or w.get("colour") not in WING_COLOURS:
                 raise OpError(400, "Each wing needs a name, a 2 to 4 letter tag and a colour.")
-            if w.get("standing") is not None and w["standing"] not in standing:
-                raise OpError(400, "That standing wing is gone.")
+            if w.get("standing") is not None and w["standing"] not in any_wing:
+                raise OpError(400, "That wing is gone.")
+            held = w.get("held_until")
+            if held is not None and (
+                not isinstance(held, int) or isinstance(held, bool) or w.get("standing") is None
+            ):
+                raise OpError(400, "held_until is a time (ms), for a team brought from a wing.")
             keys.add(key)
             wings.append(
                 {
@@ -481,6 +556,7 @@ class Ops:
                     "colour": w["colour"],
                     "lead": self._member_id(w.get("lead"), "A wing's lead"),
                     "standing": w.get("standing"),
+                    "held_until": held,
                 }
             )
         if len(wings) > MAX_WINGS:
@@ -557,12 +633,15 @@ class Ops:
             slot = None
         elif slot is not None and slot not in {s["id"] for s in op["slots"]}:
             raise OpError(400, "That slot isn't in this op.")
+        elif slot is None and not op["reserve"] and op["slots"]:
+            raise OpError(400, "Pick a slot: this op has no reserve.")
         ship = _text(body.get("ship"), 60, "The ship")
         note = _text(body.get("note"), 200, "The note")
         mine = next((s for s in op["signups"] if s["member"] == member.id), None)
         same_place = mine is not None and mine["slot"] == slot and mine["answer"] != "cant"
         full = slot is not None and not same_place and self._taken(op, slot) >= self._size(op, slot)
-        waitlist = (mine["waitlist"] if same_place else full) if slot is not None else False
+        held = not same_place and self._held_from(op, slot, member.id, now_ms())
+        waitlist = (mine["waitlist"] if same_place else full or held) if slot is not None else False
         self.db.set_signup(
             op_id,
             member.id,
@@ -595,6 +674,8 @@ class Ops:
         slots = {s["id"]: s for s in op["slots"]}
         if slot is not None and slot not in slots:
             raise OpError(400, "That slot isn't in this op.")
+        if slot is None and not op["reserve"]:
+            raise OpError(400, "This op has no reserve.")
         if not self.runs(actor, op):
             leads = {w["id"] for w in op["wings"] if w["lead"] == actor.id}
             wing_of = lambda sid: slots[sid]["wing"] if sid in slots else None  # noqa: E731
@@ -623,19 +704,31 @@ class Ops:
             for s in op["signups"]
         )
 
-    def _settle(self, op_id: int) -> None:
+    def _settle(self, op_id: int, now: int | None = None) -> bool:
         """Waitlists after a change: whoever waits moves up into a free place, first come
-        first served; nobody without a slot, or who can't come, waits."""
+        first served, except into a team still held for its wing (decision 43); nobody
+        without a slot, or who can't come, waits. True if anyone moved."""
+        now = now if now is not None else now_ms()
         op = self.get(op_id)
+        moved = False
         for s in op["signups"]:
             if s["waitlist"] and (s["slot"] is None or s["answer"] == "cant"):
                 self.db.set_waitlist(op_id, s["member"], False)
+                moved = True
         op = self.get(op_id)
         for slot in op["slots"]:
             free = slot["count"] - self._taken(op, slot["id"])
-            waiting = [s for s in op["signups"] if s["slot"] == slot["id"] and s["waitlist"]]
+            waiting = [
+                s
+                for s in op["signups"]
+                if s["slot"] == slot["id"]
+                and s["waitlist"]
+                and not self._held_from(op, slot["id"], s["member"], now)
+            ]
             for s in waiting[: max(0, free)]:
                 self.db.set_waitlist(op_id, s["member"], False)
+                moved = True
+        return moved
 
     # -- the clock
 
@@ -649,6 +742,8 @@ class Ops:
             end = op["starts_at"] + op["length_min"] * 60_000
             if op["state"] == "live":
                 self.sample(op)
+            if any(w["held_until"] for w in op["wings"]) and self._settle(op["id"], now):
+                changed = True  # a team's hold ran out: those waiting move up
             if now >= end + GRACE_MS:
                 self._end(op["id"], now, auto=True)
                 log.info("The op %s ended by itself", op["title"])
