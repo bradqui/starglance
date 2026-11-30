@@ -4,6 +4,13 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
+## 0.12.1 (2026-11-29)
+
+More ways to look at the fleet's hangar.
+
+- The **Hangar** tab (with FleetYards on) groups the fleet's ships by **type**, **owner**, **maker** or **size**, or as one A–Z list. By owner you see each person's ships; FleetYards users who aren't linked to a member come last, so you can spot who still needs to enter their FleetYards username.
+- Sort by name, most owned, size or cargo, and narrow it to a type, a size, fleet members only, or what's being flown right now. The page remembers your choices.
+
 ## 0.12.0 (2026-11-29)
 
 Ops: plan your org's nights, sign up with the ship you'll bring, and run them.
