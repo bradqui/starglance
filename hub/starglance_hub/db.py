@@ -314,6 +314,13 @@ MIGRATIONS: list[str] = [
     """
     ALTER TABLE op_objectives ADD COLUMN auto TEXT;
     """,
+    # 16: an admin's suspension, apart from the Discord role (which only sets `active`), and
+    # how many Discord re-checks in a row couldn't get an answer
+    """
+    ALTER TABLE members ADD COLUMN suspended INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE members ADD COLUMN discord_failures INTEGER NOT NULL DEFAULT 0;
+    UPDATE members SET suspended = 1 WHERE active = 0;
+    """,
 ]
 
 SESSION_DAYS = 30
@@ -380,6 +387,9 @@ class Member:
     flying_with: int | None = None
     fleetyards: str | None = None
     rank_id: int | None = None
+    suspended: int = 0
+    """An admin suspended them: only an admin brings them back (not Discord)."""
+    discord_failures: int = 0
 
     @property
     def is_admin(self) -> bool:
@@ -595,7 +605,28 @@ class Database:
             raise
 
     def set_active(self, member_id: str, active: bool) -> None:
-        self.conn.execute("UPDATE members SET active=? WHERE id=?", (int(active), member_id))
+        """Membership by the Discord role. A member an admin suspended stays inactive."""
+        self.conn.execute(
+            "UPDATE members SET active=? WHERE id=? AND (suspended=0 OR ?=0)",
+            (int(active), member_id, int(active)),
+        )
+
+    def set_suspended(self, member_id: str, suspended: bool) -> None:
+        """An admin suspends (or lets back) a member."""
+        self.conn.execute(
+            "UPDATE members SET suspended=?, active=? WHERE id=?",
+            (int(suspended), int(not suspended), member_id),
+        )
+
+    def discord_failed(self, member_id: str) -> int:
+        """One more re-check that couldn't get an answer: how many in a row now."""
+        self.conn.execute(
+            "UPDATE members SET discord_failures = discord_failures + 1, discord_checked=? "
+            "WHERE id=?",
+            (now_ms(), member_id),
+        )
+        row = self._one("SELECT discord_failures FROM members WHERE id=?", member_id)
+        return row["discord_failures"] if row else 0
 
     def delete_member(self, member_id: str) -> None:
         """Remove a member and everything about them (PCs, sessions, events)."""
@@ -635,7 +666,7 @@ class Database:
         expires: int | None = None,
     ) -> None:
         self.conn.execute(
-            """UPDATE members SET discord_checked=?,
+            """UPDATE members SET discord_checked=?, discord_failures=0,
                    discord_access=COALESCE(?, discord_access),
                    discord_refresh=COALESCE(?, discord_refresh),
                    discord_expires=COALESCE(?, discord_expires)

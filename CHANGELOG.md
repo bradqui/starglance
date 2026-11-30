@@ -4,6 +4,14 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
+## Unreleased
+
+### Hub
+
+- **Suspending and removing members sticks.** A suspended member can't sign back in with Discord, and anyone suspended or removed is cut off at once, open pages included. Unlinking a PC or deleting an API key closes what they had open, too.
+- When your org's membership follows a Discord role, members can't disconnect Discord to step around it, and a Discord account that stops answering the hub's checks for a day counts as having lost the role.
+- Sign-in links only ever lead to pages on your own hub.
+
 ## 1.1.0 (2026-11-30)
 
 Starglance 1.1: the live op. Run one op well from forming up to the report, give every team its objectives, and see all the fleet's running ops at a glance.
