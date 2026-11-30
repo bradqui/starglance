@@ -154,6 +154,11 @@ def test_a_page_opened_later_hears_the_fleet_link():
     asyncio.run(main())
 
 
+def PAGE(server) -> dict:  # noqa: N802
+    """What the cockpit page sends: its own Origin (changes need it, or the run's secret)."""
+    return {"Origin": f"http://127.0.0.1:{server.port}"}
+
+
 def test_your_wings_from_the_fleet_view():
     """The cockpit's fleet view joins, leaves and flies with wings through the agent, which
     asks the hub with the PC's key (spec decision 34). Other websites can't."""
@@ -174,14 +179,18 @@ def test_your_wings_from_the_fleet_view():
         url = f"http://127.0.0.1:{server.port}/api/fleet/wing"
         try:
             async with aiohttp.ClientSession() as http:
-                async with http.post(url, json={"action": "join", "wing": 3}) as r:
+                async with http.post(
+                    url, json={"action": "join", "wing": 3}, headers=PAGE(server)
+                ) as r:
                     assert r.status == 404, "not linked yet"
                 server.fleet_wing = fleet_wing
                 async with http.post(
-                    f"{url}?hub=https://h", json={"action": "join", "wing": 3}
+                    f"{url}?hub=https://h", json={"action": "join", "wing": 3}, headers=PAGE(server)
                 ) as r:
                     assert r.status == 200 and (await r.json())["state"] == "member"
-                async with http.post(url, json={"action": "bad", "wing": 3}) as r:
+                async with http.post(
+                    url, json={"action": "bad", "wing": 3}, headers=PAGE(server)
+                ) as r:
                     assert r.status == 400
                 async with http.post(
                     url,
@@ -211,11 +220,13 @@ def test_your_op_sign_up_from_the_fleet_view():
         url = f"http://127.0.0.1:{server.port}/api/fleet/op"
         try:
             async with aiohttp.ClientSession() as http:
-                async with http.post(url, json={"action": "signup", "op": 1}) as r:
+                async with http.post(
+                    url, json={"action": "signup", "op": 1}, headers=PAGE(server)
+                ) as r:
                     assert r.status == 404, "not linked yet"
                 server.fleet_op = fleet_op
                 body = {"action": "signup", "op": 4, "slot": 9, "answer": "going"}
-                async with http.post(f"{url}?hub=https://h", json=body) as r:
+                async with http.post(f"{url}?hub=https://h", json=body, headers=PAGE(server)) as r:
                     assert r.status == 200 and (await r.json())["id"] == 4
                 async with http.post(
                     url, json=body, headers={"Origin": "https://evil.example"}
@@ -279,5 +290,103 @@ def test_op_actions_from_the_app_reach_the_hub():
         assert sent == bodies, "every field passed on, the unknown one dropped"
         with pytest.raises(ValueError):
             await control.op("https://h", {"action": "command", "op": 1, "commander": "m_1"})
+
+    asyncio.run(main())
+
+
+def test_changes_need_the_page_or_this_runs_secret():
+    """A POST with no page Origin (a redirected request, another program) changes nothing
+    unless it carries this run's secret; reading stays open."""
+
+    async def main():
+        server = LocalServer(Pipeline(), port=0, web_dir=Path("does-not-exist"))
+        shown = []
+        server.on_show = lambda: shown.append(1)
+        await server.start()
+        base = f"http://127.0.0.1:{server.port}"
+        try:
+            async with aiohttp.ClientSession() as http:
+                async with http.get(f"{base}/api/state") as r:
+                    assert r.status == 200, "reads need nothing"
+                async with http.post(f"{base}/api/app/show", json={}) as r:
+                    assert r.status == 403
+                async with http.post(
+                    f"{base}/api/app/show", json={}, headers={"X-Starglance-Secret": "wrong"}
+                ) as r:
+                    assert r.status == 403
+                async with http.post(
+                    f"{base}/api/app/show", json={}, headers={"X-Starglance-Secret": server.secret}
+                ) as r:
+                    assert r.status == 200
+                async with http.post(f"{base}/api/app/show", json={}, headers=PAGE(server)) as r:
+                    assert r.status == 200
+            assert len(shown) == 2
+        finally:
+            await server.stop()
+
+    asyncio.run(main())
+
+
+def test_hub_addresses_are_the_hubs_own():
+    """An address a hub sends to open (confirm page, sign-in link): http(s) on its origin."""
+    from starglance.fleetlink import LinkError, hub_address
+
+    hub = "https://fleet.example.org"
+    assert (
+        hub_address(hub, "https://fleet.example.org/link?code=1")
+        == "https://fleet.example.org/link?code=1"
+    )
+    assert hub_address(hub, "https://FLEET.example.org:443/x")
+    for bad in (
+        "javascript:alert(1)",
+        "file:///C:/Windows/System32/calc.exe",
+        r"\\server\share\x.exe",
+        "ms-settings:",
+        "https://evil.example/x",
+        "http://fleet.example.org/x",
+        "https://fleet.example.org:8443/x",
+        "https://user:pw@fleet.example.org/x",
+        None,
+    ):
+        with pytest.raises(LinkError):
+            hub_address(hub, bad)
+
+
+def test_hub_requests_dont_follow_redirects():
+    """A hub answering with a redirect (aimed at this PC's own local API) fails the call;
+    the redirect target is never asked."""
+    from aiohttp import web as aioweb
+    from starglance.fleetlink import LinkError, login_link
+
+    async def main():
+        hits = []
+
+        async def target(request):
+            hits.append(request.path)
+            return aioweb.json_response({"ok": True})
+
+        async def hub(request):
+            raise aioweb.HTTPFound(f"http://127.0.0.1:{t_port}/api/agent/telemetry")
+
+        t_app, h_app = aioweb.Application(), aioweb.Application()
+        t_app.router.add_route("*", "/{tail:.*}", target)
+        h_app.router.add_post("/api/agent/login-link", hub)
+        runners = []
+        ports = []
+        for a in (t_app, h_app):
+            r = aioweb.AppRunner(a)
+            await r.setup()
+            site = aioweb.TCPSite(r, "127.0.0.1", 0)
+            await site.start()
+            runners.append(r)
+            ports.append(r.addresses[0][1])
+        t_port, h_port = ports
+        try:
+            with pytest.raises((LinkError, aiohttp.ClientError)):
+                await login_link(f"http://127.0.0.1:{h_port}", "token")
+            assert hits == [], "the redirect wasn't followed"
+        finally:
+            for r in runners:
+                await r.cleanup()
 
     asyncio.run(main())

@@ -62,7 +62,7 @@
     <h3>I have a code</h3>
     <p>From <b>Your account → Sign in on another device</b>, on a device that's signed in.</p>
     <form class="row" onsubmit={useCode}>
-      <input bind:value={code} placeholder="ABC-123" maxlength="8" autocomplete="one-time-code" required />
+      <input bind:value={code} placeholder="ABCD-1234" maxlength="10" autocomplete="one-time-code" required />
       <button class="btn">Sign in</button>
     </form>
   </section>

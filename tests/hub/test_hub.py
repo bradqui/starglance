@@ -1018,7 +1018,10 @@ def test_agent_settings_two_fleets(tmp_path, monkeypatch):
             await server.start()
             base = f"http://127.0.0.1:{server.port}/api/agent"
             try:
-                async with aiohttp.ClientSession() as page:
+                # The cockpit page: its own Origin (local changes need it).
+                async with aiohttp.ClientSession(
+                    headers={"Origin": f"http://127.0.0.1:{server.port}"}
+                ) as page:
                     state = await (await page.get(f"{base}/settings")).json()
                     assert state["fleets"] == []
 
@@ -1101,16 +1104,23 @@ def test_visitors_behind_docker_get_their_own_rate_limit():
     from aiohttp.test_utils import make_mocked_request
     from starglance_hub.app import client_ip
 
-    def visitor(peer, **headers):
+    def visitor(peer, mode="forwarded", **headers):
         req = make_mocked_request("GET", "/", headers=headers)
         req._transport_peername = (peer, 50000)  # what request.remote reads
-        return client_ip(req.clone(remote=peer))
+        return client_ip(req.clone(remote=peer), mode)
 
     assert visitor("172.18.0.1", **{"X-Forwarded-For": "203.0.113.7, 172.18.0.1"}) == "203.0.113.7"
-    assert visitor("127.0.0.1", **{"CF-Connecting-IP": "198.51.100.2"}) == "198.51.100.2"
     assert visitor("172.18.0.1") == "172.18.0.1"
     # Straight from the internet: its own claims are ignored.
     assert visitor("93.184.215.14", **{"X-Forwarded-For": "1.2.3.4"}) == "93.184.215.14"
+    # A visitor's own X-Forwarded-For entries are on the left: the proxy's is used.
+    spoof = {"X-Forwarded-For": "1.2.3.4, 9.9.9.9, 203.0.113.7, 172.18.0.1"}
+    assert visitor("172.18.0.1", **spoof) == "203.0.113.7"
+    # CF-Connecting-IP only when the hub is told only Cloudflare reaches it.
+    cf = {"CF-Connecting-IP": "198.51.100.2", "X-Forwarded-For": "203.0.113.9"}
+    assert visitor("127.0.0.1", **cf) == "203.0.113.9"
+    assert visitor("127.0.0.1", "cloudflare", **cf) == "198.51.100.2"
+    assert visitor("127.0.0.1", "peer", **cf) == "127.0.0.1"
 
 
 def test_unwritable_database_says_why(tmp_path):
@@ -1120,3 +1130,235 @@ def test_unwritable_database_says_why(tmp_path):
     with pytest.raises(SystemExit) as stop:
         Database(tmp_path)  # a folder: as unopenable as an unwritable one
     assert "Can't open the database" in str(stop.value)
+
+
+def test_guessing_codes_from_many_addresses_pauses_codes(tmp_path):
+    """Sign-in codes are 8 characters, and wrong ones from everywhere together pause codes,
+    however many addresses they come from."""
+    from starglance_hub.app import CODE_MISSES_PER_10_MIN
+
+    async def main():
+        async with running_hub(tmp_path) as (hub, _srv), browser() as ace, browser() as guesser:
+            await sign_in(ace, hub, "Ace")
+            code = (await (await post(ace, hub, "/api/me/device-code")).json())["code"]
+            assert len(code.replace("-", "")) == 8
+            for i in range(CODE_MISSES_PER_10_MIN):
+                fake = {"X-Forwarded-For": f"198.18.{i // 250}.{i % 250 + 1}"}
+                async with guesser.post(
+                    f"{hub.cfg.hub_url}/api/signin/code",
+                    json={"code": "WRNG-CODE"},
+                    headers={"Origin": hub.cfg.origin, **fake},
+                ) as r:
+                    assert r.status == 404, r.status
+            async with guesser.post(
+                f"{hub.cfg.hub_url}/api/signin/code",
+                json={"code": code},
+                headers={"Origin": hub.cfg.origin, "X-Forwarded-For": "198.19.0.1"},
+            ) as r:
+                assert r.status == 429, "paused, even for the right code"
+
+    asyncio.run(main())
+
+
+def test_what_an_agent_sends_is_checked_and_capped(tmp_path):
+    """A delta is stored as the model makes it (a number sent as text, unknown keys); event
+    data is small and its time no later than the hub's clock; one member can't open
+    endless fleet views."""
+    from starglance_hub.app import MAX_VIEWS_PER_MEMBER
+    from starglance_hub.db import now_ms as hub_now
+
+    async def main():
+        async with running_hub(tmp_path) as (hub, _srv), browser() as viewer:
+            await sign_in(viewer, hub, "Ace")
+            token = await link_agent(hub, viewer)
+            snap = ship_snapshot()
+            async with aiohttp.ClientSession() as http, agent_socket(http, hub, token) as agent:
+                await until(agent, lambda d: d["type"] == "welcome")
+                await agent.send_json({"type": "hello", "v": 1, "agent_version": "t"})
+                await agent.send_json(snap)
+                t = snap["t"] + 100
+                patch = {"t": t, "ship": {"flight": {"speed": "321.5"}, "junk": {"x": "y" * 500}}}
+                await agent.send_json({"type": "delta", "v": 1, "t": t, "patch": patch})
+                big = {
+                    "type": "event",
+                    "v": 1,
+                    "t": 1,
+                    "kind": "takeoff",
+                    "data": {"x": "y" * 4000},
+                }
+                await agent.send_json(big)
+                later = hub_now() + 10 * 86_400_000
+                await agent.send_json({"type": "event", "v": 1, "t": later, "kind": "landed"})
+                await asyncio.sleep(0.3)
+            (mid,) = hub.fleet.members
+            state = hub.fleet.member_state(mid)
+            assert state["ship"]["flight"]["speed"] == 321.5, "stored as a number"
+            assert "junk" not in state["ship"], "unknown keys aren't kept"
+            assert hub.fleet.refresh_roster() in (True, False)  # the roster still builds
+            kinds = [e["kind"] for e in hub.fleet.recent]
+            assert "takeoff" not in kinds, "oversized event data refused"
+            landed = next(e for e in hub.fleet.recent if e["kind"] == "landed")
+            assert landed["t"] <= hub_now() + 60_000, "clamped to the hub's clock"
+
+            views = []
+            try:
+                for _ in range(MAX_VIEWS_PER_MEMBER):
+                    views.append(
+                        await viewer.ws_connect(
+                            ws_url(hub, "/ws/view"), headers={"Origin": hub.cfg.origin}
+                        )
+                    )
+                with contextlib.suppress(aiohttp.WSServerHandshakeError):
+                    extra = await viewer.ws_connect(
+                        ws_url(hub, "/ws/view"), headers={"Origin": hub.cfg.origin}
+                    )
+                    await extra.close()
+                    raise AssertionError("one view too many was let in")
+            finally:
+                for v in views:
+                    await v.close()
+
+    asyncio.run(main())
+
+
+async def closed(ws, timeout: float = 5.0) -> bool:
+    """Whether the hub closes this WebSocket (messages already on the way are skipped)."""
+    loop = asyncio.get_running_loop()
+    end = loop.time() + timeout
+    while loop.time() < end:
+        msg = await asyncio.wait_for(ws.receive(), end - loop.time())
+        if msg.type in (
+            aiohttp.WSMsgType.CLOSE,
+            aiohttp.WSMsgType.CLOSED,
+            aiohttp.WSMsgType.CLOSING,
+        ):
+            return True
+    return False
+
+
+def test_suspension_and_removal_stick(tmp_path):
+    """An admin's suspension holds against Discord sign-in; suspending closes the member's
+    open fleet views; Discord can't be disconnected to dodge the role; a re-check that
+    keeps failing counts as the role lost."""
+
+    async def main():
+        discord = FakeDiscord()
+        await discord.server.start_server()
+        base = str(discord.server.make_url("")).rstrip("/")
+        try:
+            async with (
+                running_hub(
+                    tmp_path,
+                    discord_client_id="cid",
+                    discord_client_secret="csecret",
+                    discord_guild_id="1",
+                    discord_member_role_id="42",
+                    discord_api=f"{base}/api",
+                    discord_authorize=f"{base}/authorize",
+                ) as (hub, _srv),
+                browser() as admin,
+            ):
+                await sign_in(admin, hub, "Admin")
+                code = await make_invite(admin, hub, uses=5)
+                status, ace = await discord_sign_in(hub, base, "ace", mode="join", invite=code)
+                assert status == 302
+                aid = (await mode(ace, hub))["me"]["id"]
+
+                # Discord can't be disconnected while membership follows the role.
+                r = await ace.post(
+                    f"{hub.cfg.hub_url}/api/me/discord/disconnect",
+                    headers={"Origin": hub.cfg.origin},
+                )
+                assert r.status == 409
+
+                # Ace has the fleet open; the admin suspends them: the view closes.
+                view = await ace.ws_connect(
+                    ws_url(hub, "/ws/view"), headers={"Origin": hub.cfg.origin}
+                )
+                await until(view, lambda d: d["type"] == "hello")
+                r = await admin.patch(
+                    f"{hub.cfg.hub_url}/api/admin/members/{aid}",
+                    json={"active": False},
+                    headers={"Origin": hub.cfg.origin},
+                )
+                assert r.status == 200
+                assert await closed(view)
+
+                # Discord sign-in (role still held) doesn't bring them back.
+                status, again = await discord_sign_in(hub, base, "ace")
+                assert status == 403 and not hub.db.member(aid).active
+                # Nor does the hourly re-check.
+                await hub.auth.recheck(hub.db.member(aid), force=True)
+                assert not hub.db.member(aid).active
+                # The admin lets them back.
+                await admin.patch(
+                    f"{hub.cfg.hub_url}/api/admin/members/{aid}",
+                    json={"active": True},
+                    headers={"Origin": hub.cfg.origin},
+                )
+                assert hub.db.member(aid).active
+
+                # Authorisation taken back in Discord: re-checks fail; after a day of them,
+                # the role counts as lost.
+                discord.apps["cid"] = "rotated"  # every token refresh now fails
+                hub.db.conn.execute("UPDATE members SET discord_expires=0 WHERE id=?", (aid,))
+                from starglance_hub.auth import RECHECK_GIVE_UP
+
+                for _ in range(RECHECK_GIVE_UP - 1):
+                    await hub.auth.recheck(hub.db.member(aid), force=True)
+                assert hub.db.member(aid).active, "a blip isn't a lost role"
+                await hub.auth.recheck(hub.db.member(aid), force=True)
+                assert not hub.db.member(aid).active
+                for s in (ace, again):
+                    await s.close()
+        finally:
+            await discord.server.close()
+
+    asyncio.run(main())
+
+
+def test_unlinking_a_pc_and_deleting_a_key_close_their_streams(tmp_path):
+    async def main():
+        async with running_hub(tmp_path) as (hub, _srv), browser() as admin:
+            await sign_in(admin, hub, "Ace")
+            token = await link_agent(hub, admin)
+            agent_id = hub.db.agent_by_token(token).id
+            async with aiohttp.ClientSession(headers={"Authorization": f"Bearer {token}"}) as pc:
+                relay = await pc.ws_connect(ws_url(hub, "/ws/view"))
+                await until(relay, lambda d: d["type"] == "hello")
+                r = await admin.post(
+                    f"{hub.cfg.hub_url}/api/me/agents/{agent_id}/revoke",
+                    headers={"Origin": hub.cfg.origin},
+                )
+                assert r.status == 200
+                assert await closed(relay)
+
+            made = await post(admin, hub, "/api/admin/keys", {"name": "Bot", "scopes": ["read"]})
+            key = await made.json()
+            async with aiohttp.ClientSession(
+                headers={"Authorization": f"Bearer {key['key']}"}
+            ) as bot:
+                stream = await bot.ws_connect(ws_url(hub, "/api/v1/events/stream"))
+                await asyncio.sleep(0.2)
+                gone = await admin.delete(
+                    f"{hub.cfg.hub_url}/api/admin/keys/{key['id']}",
+                    headers={"Origin": hub.cfg.origin},
+                )
+                assert gone.status == 200
+                assert await closed(stream)
+
+    asyncio.run(main())
+
+
+def test_sign_in_never_sends_you_off_the_hub():
+    from starglance_hub.auth import valid_next
+
+    assert valid_next("/manage#wings") == "/manage#wings"
+    for bad in (
+        "//evil.example",
+        "/\t/evil.example",
+        "/\n/evil.example",
+        "https://evil.example",
+        r"/\evil",
+    ):
+        assert valid_next(bad) == "/", bad

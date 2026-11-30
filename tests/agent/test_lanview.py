@@ -34,7 +34,8 @@ async def _agent(work, web_dir: Path = Path("does-not-exist")):
 
 
 async def _settings(http, server, path, body):
-    async with http.post(f"http://127.0.0.1:{server.port}/api/agent/{path}", json=body) as r:
+    page = f"http://127.0.0.1:{server.port}"  # the cockpit page asks (its Origin)
+    async with http.post(f"{page}/api/agent/{path}", json=body, headers={"Origin": page}) as r:
         assert r.status == 200, await r.text()
         return (await r.json())["lan"]
 
