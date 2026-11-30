@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { webUrl } from "../../lib/safe";
   import Logo from "../Logo.svelte";
   import { chosen, defaultAlerts, type Alerts } from "../../lib/alerts";
   import { LIGHT_NAMES } from "../../lib/format";
@@ -151,7 +152,7 @@
     </span>
     <div class="me">
       <button class="toggle tap" onclick={() => (menu = !menu)} aria-expanded={menu}>
-        {#if me.avatar}<img src={me.avatar} alt="" />{/if}{me.name}
+        {#if webUrl(me.avatar)}<img src={webUrl(me.avatar)} alt="" />{/if}{me.name}
       </button>
       {#if menu}
         <div class="menu" role="menu">

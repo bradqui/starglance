@@ -4,6 +4,14 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
+## Unreleased
+
+### App
+
+- Joining a fleet by a plain `http://` address works only for a hub on your own PC or network; anywhere else needs `https://`.
+- Problem reports also hide your Windows user name, IPv6 addresses and your hub's name.
+- Fleet pages only show web links and pictures from your hub when they're secure (https).
+
 ## 1.1.0 (2026-11-30)
 
 Starglance 1.1: the live op. Run one op well from forming up to the report, give every team its objectives, and see all the fleet's running ops at a glance.

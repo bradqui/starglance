@@ -40,7 +40,7 @@ from pathlib import Path
 import aiohttp
 from starglance_shared import RELEASES_URL, version_tuple
 
-from . import __version__, paths
+from . import __version__, paths, winenv
 
 log = logging.getLogger(__name__)
 
@@ -149,7 +149,7 @@ def authenticode(path: Path) -> tuple[str, str | None]:
     )
     try:
         out = subprocess.run(
-            ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+            [winenv.system_tool("powershell"), "-NoProfile", "-NonInteractive", "-Command", script],
             env={**os.environ, "SG_FILE": str(path)},
             capture_output=True,
             text=True,
@@ -216,7 +216,7 @@ def game_running() -> bool:
         return False
     try:
         out = subprocess.run(
-            ["tasklist", "/FI", "IMAGENAME eq StarCitizen.exe", "/NH"],
+            [winenv.system_tool("tasklist"), "/FI", "IMAGENAME eq StarCitizen.exe", "/NH"],
             capture_output=True,
             text=True,
             timeout=15,

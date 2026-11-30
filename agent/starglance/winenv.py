@@ -76,3 +76,16 @@ def broadcast_env_change() -> None:
 def _require_windows() -> None:
     if not _IS_WINDOWS:
         raise OSError("The game's environment variable can only be set on Windows.")
+
+
+def system_tool(name: str) -> str:
+    """A Windows tool by its full path, never by bare name (Windows looks in the app's own
+    folder first, which may be Downloads)."""
+    import os
+
+    root = os.environ.get("SYSTEMROOT") or r"C:\Windows"
+    where = {
+        "powershell": os.path.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
+        "explorer": os.path.join(root, "explorer.exe"),
+    }
+    return where.get(name, os.path.join(root, "System32", f"{name}.exe"))

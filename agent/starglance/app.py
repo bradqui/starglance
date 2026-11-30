@@ -761,6 +761,14 @@ def _after_update(port: int) -> None:
 def run_app(args) -> None:
     _log_to_file(getattr(args, "verbose", False))
     log.info("Starglance %s starting", __version__)
+    link = getattr(args, "open_link", None)
+    if link is not None:
+        # Windows starts us with a starglance:// link and nothing else: anything more (a
+        # crafted link smuggling options) is refused, and the link must be ours.
+        extra = [a for a in sys.argv[1:] if a not in ("app", "--open-link", link)]
+        if extra or not str(link).lower().startswith("starglance:"):
+            log.warning("Refused a start with a link and other options: %s", extra)
+            return
     if getattr(args, "updated", False):
         log.info("Updated: waiting for the previous version to quit")
         _after_update(args.ui_port)

@@ -30,9 +30,11 @@ If you never join a fleet, the agent sends nothing anywhere.
 
 The **Tip** link in the app's and the fleet page's headers only opens the project's Ko-fi page in your browser. Starglance never contacts Ko-fi, and nothing about you goes with the link.
 
+The app's window is Microsoft Edge WebView2, part of Windows: like Edge, it may contact Microsoft for its own updates and safety checks. Starglance itself sends it nothing about you.
+
 **What it stores on your PC**
 
-- The key that links this PC to your org's hub, in Windows Credential Manager.
+- The key that links this PC to your org's hub, in Windows Credential Manager (if Credential Manager can't be used, in a file in the folder below).
 - Its settings (hub address, what you share, your display name), its window's size and position, the page's own storage (your dashboard layouts and theme), caches and a log file, all in `%LOCALAPPDATA%\Starglance`.
 - **Paired devices**, if you use *Show on other devices*: for each, a rough name ("Safari on iPad"), when it was paired and last seen, and a hash of its key, in `other-devices.json` in the same folder. The device keeps the key in a cookie.
 - **Updates**: whether automatic updates are on, and the last version installed that way, in `updates.json`. While updating, the previous exe sits next to the new one as `starglance.old.exe` for a few seconds.

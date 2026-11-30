@@ -261,11 +261,20 @@ def parse_target(target: str) -> tuple[str, str | None]:
         target = "https://" + target
     m = _INVITE.match(target)
     if m:
+        _https_unless_local(urlsplit(target))
         return (m.group(1) + (m.group(2) or "")).rstrip("/"), m.group(3)
     parts = urlsplit(target)
     if not parts.netloc:
         raise LinkError(f"That doesn't look like a hub address or invite link: {target}")
+    _https_unless_local(parts)
     return f"{parts.scheme}://{parts.netloc}{parts.path}".rstrip("/"), None
+
+
+def _https_unless_local(parts) -> None:
+    """Plain http carries the PC's key and telemetry in clear: only for a hub on this PC
+    or the home network."""
+    if parts.scheme == "http" and not _local_host(parts.hostname or ""):
+        raise LinkError("Hubs use https (plain http only for one on this PC or your network).")
 
 
 APP_LINK_SCHEME = "starglance"
@@ -273,6 +282,13 @@ APP_LINK_SCHEME = "starglance"
 
 def is_app_link(target: str) -> bool:
     return target.strip().lower().startswith(f"{APP_LINK_SCHEME}:")
+
+
+def _number(value: object, default: float) -> float:
+    try:
+        return float(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return default
 
 
 def _local_host(host: str) -> bool:
@@ -385,7 +401,7 @@ async def link(
         loop = asyncio.get_running_loop()
         deadline = loop.time() + min(timeout_s, float(start.get("expires_in", 600)))
         while loop.time() < deadline:
-            await asyncio.sleep(float(start.get("interval", 3)))
+            await asyncio.sleep(min(max(_number(start.get("interval"), 3), 1), 10))
             try:
                 _status, result = await _post(
                     http, f"{hub_url}/api/agent/link/poll", {"device_code": start["device_code"]}

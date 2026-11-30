@@ -18,9 +18,11 @@ lines the agent doesn't recognise can't be found, which is why the report is pre
 
 from __future__ import annotations
 
+import os
 import re
 from collections.abc import Iterable
 from typing import Any
+from urllib.parse import urlsplit
 
 from .gamelog import parse_line, who
 
@@ -40,6 +42,12 @@ _VERSION_BEFORE = re.compile(r"Version:\s*$")
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _URL = re.compile(r"\b(https?|wss?)://([^/\s'\"<>]+)")
 _USER_PATH = re.compile(r"([A-Za-z]:[\\/]+Users[\\/]+)([^\\/\s'\"]+)", re.IGNORECASE)
+_H = r"[0-9A-Fa-f]{1,4}"
+# An IPv6 address: eight groups, or "::" shortening them; times (12:34:56) aren't either.
+_IPV6 = re.compile(
+    rf"(?<![\w:.])(?:(?:{_H}:){{7}}{_H}|(?:{_H}:){{1,6}}:(?:{_H}:){{0,5}}{_H}|::(?:{_H}:){{0,6}}{_H}"
+    rf"|(?:{_H}:){{1,7}}:)(?:%\w+)?(?![\w:])"
+)
 
 
 def players_in(lines: Iterable[str], handle: str | None = None) -> list[str]:
@@ -90,8 +98,16 @@ class Redactor:
                 self.names[name] = f"player-{n}"
         if pc and len(pc) >= 2:
             self.names.setdefault(pc, "<pc>")
+        login = os.environ.get("USERNAME") or os.environ.get("USER")
+        if login and len(login) >= 3:
+            self.names.setdefault(login, "<user>")
         self._names = self._alternation(self.names)
         self.hubs = {h.rstrip("/"): f"<hub-{i}>" for i, h in enumerate(dict.fromkeys(hubs), 1) if h}
+        # Their bare host names too (a connection error names the host, not the address).
+        for i, h in enumerate(dict.fromkeys(hubs), 1):
+            host = urlsplit(h).hostname if h else None
+            if host and host not in self.hubs:
+                self.hubs[host] = f"<hub-{i}>"
         self.fleets = {
             f: f"<fleet-{i}>" for i, f in enumerate(dict.fromkeys(fleets), 1) if f and len(f) >= 2
         }
@@ -114,6 +130,7 @@ class Redactor:
         s = _URL.sub(self._url, s)
         s = _IDS.sub(lambda m: f"{m.group('key')}{m.group('sep')}<id>", s)
         s = _IP.sub(self._ip, s)
+        s = _IPV6.sub("<ipv6>", s)
         s = _EMAIL.sub("<email>", s)
         s = _USER_PATH.sub(r"\1<user>", s)
         if self._names is not None:

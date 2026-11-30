@@ -165,3 +165,14 @@ def test_the_app_asks_before_linking(tmp_path, monkeypatch):
                 await server.stop()
 
     asyncio.run(main())
+
+
+def test_plain_http_hubs_only_on_this_pc_or_the_lan():
+    import pytest
+
+    assert fleetlink.parse_target("http://192.168.1.5:8100")[0] == "http://192.168.1.5:8100"
+    assert fleetlink.parse_target("http://localhost:8100/join/abc")[1] == "abc"
+    for bad in ("http://fleet.example.org", "http://fleet.example.org/join/abc"):
+        with pytest.raises(fleetlink.LinkError):
+            fleetlink.parse_target(bad)
+    assert fleetlink.parse_target("fleet.example.org")[0] == "https://fleet.example.org"

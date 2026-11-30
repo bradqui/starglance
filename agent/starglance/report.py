@@ -26,7 +26,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlencode
 
-from . import __version__, hotkey, paths
+from . import __version__, hotkey, paths, winenv
 from .recent import (
     KEEP_MS,
     MARK_AFTER_MS,
@@ -588,4 +588,4 @@ def show_in_folder(path: Path) -> None:
     import subprocess
 
     with contextlib.suppress(OSError):
-        subprocess.Popen(["explorer", "/select,", str(path)])  # noqa: S603, S607
+        subprocess.Popen([winenv.system_tool("explorer"), "/select,", str(path)])  # noqa: S603
