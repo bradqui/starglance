@@ -524,6 +524,10 @@ async function appShots(browser) {
     await ap.getByRole("tab", { name: "Hangar" }).click();
     await sleep(1200);
     await shot(ap, "app/hangar");
+    await ap.getByRole("radio", { name: "Owner" }).click();
+    await sleep(600);
+    await shot(ap, "app/hangar-owners");
+    await ap.getByRole("radio", { name: "Type" }).click();
     await ap.getByRole("tab", { name: /Overview/ }).click();
 
     // The invite page, as a new member sees it.

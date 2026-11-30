@@ -45,13 +45,15 @@ The commander (and anyone who plans ops) has **Start the op** and **End**. If no
 
 If your org keeps its fleet on [FleetYards](https://fleetyards.net), an admin can switch it on: **Admin → Settings → FleetYards**, with your fleet's name from its FleetYards address. The fleet has to be public there. Then:
 
-- The fleet page gets a **Hangar** tab: every ship in the fleet's FleetYards hangar, by type, with who owns it and who's flying one right now.
+- The fleet page gets a **Hangar** tab: every ship in the fleet's FleetYards hangar, with who owns it and who's flying one right now. Group it by **type**, **owner**, **maker** or **size** (or one A–Z list), sort by name, how many are owned, size or cargo, and narrow it to a type, a size, fleet members only, or what's being flown now. The page remembers your choices.
 - A slot can ask for **a kind of ship** instead of a model: a type, a size and the least cargo, like "small combat ship" or "transport ship, 96 SCU or more". The planner shows how many members own one.
 - Signing up lists your own ships, ticked when they fit.
 
 Ships are matched to members by the FleetYards username they enter under **Your account**, or else when it's the same as their name or in-game handle. The hub reads FleetYards' public data every few hours and keeps the last copy if FleetYards can't be reached; it sends nothing about your members. "Owns" means it's in their FleetYards hangar, not that they're flying it.
 
-![The fleet's hangar, from FleetYards](/shots/app/hangar.jpg)
+![The fleet's hangar, from FleetYards, by type](/shots/app/hangar.jpg)
+
+![The same hangar, by owner](/shots/app/hangar-owners.jpg)
 
 ## Reminders in Discord
 
