@@ -365,6 +365,8 @@ class Hub:
                 web.put("/api/ops/{id}/signup", self.op_sign_up),
                 web.delete("/api/ops/{id}/signup", self.op_withdraw),
                 web.put("/api/ops/{id}/signups/{member}", self.op_move),
+                web.delete("/api/ops/{id}/signups/{member}", self.op_remove),
+                web.post("/api/ops/{id}/teams", self.op_team_new),
                 web.post("/api/ops/{id}/ready-check", self.op_ready_check),
                 web.put("/api/ops/{id}/command", self.op_command),
                 web.post("/api/ops/{id}/objectives", self.op_objective_new),
@@ -1312,6 +1314,16 @@ class Hub:
         op_id, oid = _int(request.match_info["id"]), _int(request.match_info["oid"])
         return self._op_call(self.ops.delete_objective, member, op_id, oid)
 
+    async def op_remove(self, request: web.Request) -> web.Response:
+        member = await self._member(request)
+        op_id, who = _int(request.match_info["id"]), request.match_info["member"]
+        return self._op_call(self.ops.remove, member, op_id, who)
+
+    async def op_team_new(self, request: web.Request) -> web.Response:
+        member = await self._member(request)
+        op_id = _int(request.match_info["id"])
+        return self._op_call(self.ops.add_team, member, op_id, await _body(request))
+
     async def ops_past(self, request: web.Request) -> web.Response:
         member = await self._member(request)
         before = request.query.get("before")
@@ -1463,14 +1475,18 @@ class Hub:
             oid = _int(str(body.get("id")))
             change = {k: body[k] for k in ("done", "note") if k in body}
             return self._op_call(self.ops.objective, member, op_id, oid, change)
+        if action == "remove":
+            return self._op_call(self.ops.remove, member, op_id, str(body.get("member")))
+        if action == "team":
+            return self._op_call(self.ops.add_team, member, op_id, body)
         if action == "move":
             slot = body.get("slot")
             slot = _int(str(slot)) if slot is not None else None
             return self._op_call(self.ops.move, member, op_id, str(body.get("member")), slot)
         raise _json_error(
             400,
-            "action is signup, withdraw, ready, ready_check, start, go, regroup, end, move "
-            "or objective",
+            "action is signup, withdraw, ready, ready_check, start, go, regroup, end, move, "
+            "remove, team or objective",
         )
 
     async def v1_ops(self, request: web.Request) -> web.Response:

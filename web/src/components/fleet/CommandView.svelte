@@ -1,6 +1,6 @@
 <script lang="ts">
   import { api } from "../../lib/api";
-  import { checksFor, inOp, isReady, opShard, opSoon, type Check, type Checks } from "../../lib/command";
+  import { checksFor, inOp, isReady, needsYou, opShard, opSoon, type Check, type Checks, type Fix } from "../../lib/command";
   import { eventText, since, LIGHT_NAMES } from "../../lib/format";
   import type { Hangar } from "../../lib/fleetyards";
   import { commandsOp, heldUntil, opTime, opWhen, plansOps, shipText } from "../../lib/ops";
@@ -94,6 +94,38 @@
   });
   const readyCount = $derived(people.filter((s) => isReady(op, s)).length);
 
+  // Needs you (decision 46): the commander and deputy see the whole op's, with fixes; a
+  // team's lead sees their own team's.
+  const myTeams = $derived(new Set(op.wings.filter((w) => w.lead === me.id).map((w) => w.id)));
+  const needs = $derived.by(() => {
+    if (!soon || (!runs && !myTeams.size)) return [];
+    const all = needsYou(op, roster, shard, hangar, (id) => checks.get(id));
+    return runs ? all : all.filter((n) => n.team !== null && myTeams.has(n.team)).map((n) => ({ ...n, fixes: [] }));
+  });
+  async function fix(f: Fix) {
+    if (f.kind === "move") await call("move", { member: f.member, slot: f.slot });
+    else if (f.kind === "remove") await call("remove", { member: f.member }, f.ask);
+    else {
+      await call("move", { member: f.with, slot: f.slot });
+      if (!error) await call("move", { member: f.member, slot: null });
+    }
+  }
+
+  // Dragging people between teams (those who run the op): onto a team, its first open slot
+  // (or its first slot, which then has one more than asked); onto the reserve, no slot.
+  let dragging = $state<string | null>(null);
+  let over = $state<number | "reserve" | null>(null);
+  function dropOn(team: number | "reserve") {
+    const who = dragging;
+    dragging = over = null;
+    if (!who) return;
+    if (team === "reserve") return call("move", { member: who, slot: null });
+    const slots = op.slots.filter((s) => s.wing === team);
+    const open = slots.find((s) => people.filter((p) => p.slot === s.id).length < s.count) ?? slots[0];
+    if (open && people.find((p) => p.member === who)?.slot !== open.id) return call("move", { member: who, slot: open.id });
+  }
+  let newTeam = $state("");
+
   // Server gathering: who isn't with the op yet.
   const gathering = $derived.by(() => {
     const on: string[] = [];
@@ -155,6 +187,8 @@
       else if (action === "ready") await api("PUT", `/api/ops/${id}/ready`, extra);
       else if (action === "move") await api("PUT", `/api/ops/${id}/signups/${extra.member}`, { slot: extra.slot });
       else if (action === "command") await api("PUT", `/api/ops/${id}/command`, extra);
+      else if (action === "remove") await api("DELETE", `/api/ops/${id}/signups/${extra.member}`);
+      else if (action === "team") await api("POST", `/api/ops/${id}/teams`, extra);
       else if (action === "objective" && extra.id == null) await api("POST", `/api/ops/${id}/objectives`, extra);
       else if (action === "objective") await api("PUT", `/api/ops/${id}/objectives/${extra.id}`, { ...extra, id: undefined });
       else await api("POST", `/api/ops/${id}/${action}`);
@@ -270,7 +304,18 @@
         {#each op.wings as w (w.id)}
           {@const slots = op.slots.filter((s) => s.wing === w.id)}
           {@const held = heldUntil(w, now)}
-          <section class="wing" style:--w="var(--wing-{w.colour})">
+          <section
+            class="wing"
+            class:over={over === w.id}
+            style:--w="var(--wing-{w.colour})"
+            role="group"
+            aria-label={w.name}
+            ondragover={(e) => {
+              if (dragging) (e.preventDefault(), (over = w.id));
+            }}
+            ondragleave={() => over === w.id && (over = null)}
+            ondrop={(e) => (e.preventDefault(), dropOn(w.id))}
+          >
             <header>
               <WingTag wing={w} title={false} />
               <b>{w.name}</b>
@@ -342,14 +387,52 @@
           </section>
         {/each}
         {#if loose.length || op.reserve !== false}
-          <section class="wing reserve">
+          <section
+            class="wing reserve"
+            class:over={over === "reserve"}
+            role="group"
+            aria-label="Reserve"
+            ondragover={(e) => {
+              if (dragging && op.reserve !== false) (e.preventDefault(), (over = "reserve"));
+            }}
+            ondragleave={() => over === "reserve" && (over = null)}
+            ondrop={(e) => (e.preventDefault(), dropOn("reserve"))}
+          >
             <header><b>Reserve</b><span class="lead">{loose.length || "nobody"}</span></header>
             {#each loose as p (p.member)}
               {#if readiness}{@render person(p, undefined, null)}{:else}{@render brief(p, undefined, null)}{/if}
             {/each}
           </section>
         {/if}
+        {#if runs && op.state !== "ended" && op.state !== "cancelled" && !readiness}
+          <form
+            class="addteam"
+            onsubmit={async (e) => {
+              e.preventDefault();
+              if (!newTeam.trim()) return;
+              await call("team", { name: newTeam.trim() });
+              if (!error) newTeam = "";
+            }}
+          >
+            <input type="text" maxlength="32" placeholder="New team, e.g. Salvage" aria-label="New team's name" bind:value={newTeam} />
+            <button class="btn" type="submit" disabled={busy || !newTeam.trim()}>+ Team</button>
+          </form>
+        {/if}
       </div>
+      <div class="side">
+      {#if needs.length}
+        <aside class="needs" aria-label="Needs you">
+          <span class="label">Needs you <b>{needs.length}</b></span>
+          <ul>
+            {#each needs as n (n.key)}
+              <li class={n.tone}>
+                <span>{n.text}</span>
+                {#each n.fixes as f (f.label)}<button class="btn" disabled={busy} onclick={() => fix(f)}>{f.label}</button>{/each}
+              </li>
+            {/each}
+          </ul>
+        </aside>
+      {/if}
       <aside class="activity">
         <span class="label">The op's activity</span>
         <ol>
@@ -360,15 +443,16 @@
           {/each}
         </ol>
       </aside>
+      </div>
     </div>
   </div>
 {/if}
 
 {#snippet moveTo(p: Op["signups"][number], wingId: number | null)}
   {#if (wingId !== null && canMove(wingId)) || (wingId === null && runs)}
-    <select class="move" value="" aria-label="Move {p.name}" onchange={(e) => call("move", { member: p.member, slot: e.currentTarget.value === "none" ? null : Number(e.currentTarget.value) })}>
-      <option value="" disabled>Move…</option>
-      {#each op.slots as t (t.id)}<option value={String(t.id)}>{op.wings.find((w) => w.id === t.wing)?.tag} · {t.role}</option>{/each}
+    <select class="move" value="" aria-label="Send {p.name} to" onchange={(e) => call("move", { member: p.member, slot: e.currentTarget.value === "none" ? null : Number(e.currentTarget.value) })}>
+      <option value="" disabled>Send to…</option>
+      {#each op.slots.filter((t) => runs || t.wing === wingId) as t (t.id)}<option value={String(t.id)}>{op.wings.find((w) => w.id === t.wing)?.tag} · {t.role}</option>{/each}
       {#if op.reserve !== false && runs}<option value="none">Reserve</option>{/if}
     </select>
   {/if}
@@ -378,7 +462,17 @@
   {@const r = roster[p.member]}
   {@const bad = soon ? failing(checks.get(p.member)) : []}
   {@const c = checks.get(p.member)}
-  <div class="who brief">
+  <div
+    class="who brief"
+    class:dragging={dragging === p.member}
+    draggable={runs ? "true" : undefined}
+    role="listitem"
+    ondragstart={(e) => {
+      dragging = p.member;
+      e.dataTransfer?.setData("text/plain", p.name);
+    }}
+    ondragend={() => (dragging = over = null)}
+  >
     <div class="line1">
       <button class="nm" onclick={() => onOpenMember(p.member)}
         >{p.name}{#if p.answer === "maybe"}<em>maybe</em>{/if}</button
@@ -584,6 +678,76 @@
   }
   .objs li.add input {
     flex: 1;
+  }
+  .wing.over {
+    outline: 2px dashed var(--accent);
+    outline-offset: -2px;
+  }
+  .who.brief[draggable="true"] {
+    cursor: grab;
+  }
+  .who.dragging {
+    opacity: 0.5;
+  }
+  .addteam {
+    display: flex;
+    gap: 6px;
+    align-self: start;
+    padding: 8px 10px;
+    border: 1px dashed var(--line-2);
+    border-radius: var(--radius);
+  }
+  .addteam input {
+    flex: 1;
+    min-width: 0;
+    padding: 3px 7px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-sm);
+    background: var(--bg-2);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.82rem;
+  }
+  .side {
+    display: grid;
+    gap: var(--gap);
+    align-content: start;
+  }
+  .needs {
+    padding: 8px 12px;
+    border: 1px solid var(--warn);
+    border-radius: var(--radius);
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+  }
+  .needs .label b {
+    margin-left: 4px;
+    color: var(--warn);
+  }
+  .needs ul {
+    list-style: none;
+    margin: 6px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 5px;
+  }
+  .needs li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+    font-size: 0.82rem;
+    padding-left: 8px;
+    border-left: 2px solid var(--warn);
+  }
+  .needs li.bad {
+    border-left-color: var(--bad);
+  }
+  .needs li span {
+    flex: 1 1 100%;
+  }
+  .needs .btn {
+    padding: 1px 8px;
+    font-size: 0.75rem;
   }
   .wing.reserve {
     border-top-style: dashed;

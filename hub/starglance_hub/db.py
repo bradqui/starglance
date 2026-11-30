@@ -1603,6 +1603,35 @@ class Database:
             (int(waitlist), op_id, member_id),
         )
 
+    def add_team(self, op_id: int, team: dict, slot: dict) -> int:
+        """A team added during the op (decision 46), at the end, with one slot."""
+        row = self._one(
+            "SELECT COALESCE(MAX(position), -1) + 1 AS n FROM op_wings WHERE op_id=?", op_id
+        )
+        cur = self.conn.execute(
+            "INSERT INTO op_wings (op_id, position, name, tag, colour, lead_id) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                op_id,
+                row["n"] if row else 0,
+                team["name"],
+                team["tag"],
+                team["colour"],
+                team.get("lead"),
+            ),
+        )
+        wing_id = cur.lastrowid
+        assert wing_id is not None
+        n = self._one(
+            "SELECT COALESCE(MAX(position), -1) + 1 AS n FROM op_slots WHERE op_id=?", op_id
+        )
+        self.conn.execute(
+            "INSERT INTO op_slots (op_id, wing_id, position, role, ship_kind, count) "
+            "VALUES (?, ?, ?, ?, 'any', ?)",
+            (op_id, wing_id, n["n"] if n else 0, slot["role"], slot["count"]),
+        )
+        return wing_id
+
     def delete_signup(self, op_id: int, member_id: str) -> bool:
         return (
             self.conn.execute(

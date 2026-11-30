@@ -68,6 +68,21 @@ While the op is live, forming or running, the team's people tick one off when it
 
 The after-action report counts them ("4/5 objectives") and puts each on its timeline with its note.
 
+### Needs you
+
+From an hour before the op, the commander and the deputy get a **Needs you** list beside the teams: what's wrong, worst first, each with a fix where there is one.
+
+- Someone not in game, offline or without a PC: **Swap in** someone from the reserve who's in game, **To reserve**, or **Remove** them from the op.
+- Someone in the wrong ship: **Swap in** someone from the reserve who's in the right one.
+- A slot still open: **Send** someone from the reserve.
+- Someone on another server, low on fuel, or not at the meeting point while forming: shown, for you to sort out on comms.
+
+A team's lead sees their own team's list, without the fixes: the reserve is the commander's.
+
+### Moving people
+
+The commander and the deputy drag people from one team to another (onto the team: they take its first open slot), or onto the reserve. **Send to…** under each person does the same from a list, on a phone or with the keyboard; a team's lead sends people within their team. **+ Team** at the end of the teams adds one while the op runs, with places for four.
+
 ### Forming, running, done
 
 **Start the op** opens it **forming**: people gather, the commander calls ready checks. **Go** moves it to **running**. If things go wrong, **Back to forming** regroups, and Go again when ready. **End op** makes it done, and the tab shows its report. The phase and how long it's been in it show at the top, and each change goes on the op's activity, the report's timeline, and to Discord bots.
@@ -102,7 +117,7 @@ Only the commander and the deputy move people out of the **reserve**: it's outsi
 
 Those who plan ops can change an op until it starts. Once it's live, they have **Take command**: it makes them the commander, at any time, for when the commander has dropped and nobody else is there to run it. Leading a standing wing gives no say in an op by itself; a team's lead does.
 
-The commander and the deputy can run all of this from Starglance while in game: start, Go, back to forming, ready check, move people, end. Planning, handing over or taking command, cancelling and deleting stay on the hub's page (or Fleet settings).
+The commander and the deputy can run all of this from Starglance while in game: start, Go, back to forming, ready check, Needs you, move people, add a team, end. Planning, handing over or taking command, cancelling and deleting stay on the hub's page (or Fleet settings).
 
 ![The op's tab in Starglance, for the commander](/shots/app/cockpit-command.jpg)
 
