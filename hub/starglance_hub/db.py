@@ -348,14 +348,20 @@ def sha256(value: str) -> str:
     return hashlib.sha256(value.encode()).hexdigest()
 
 
+SHORT_CODE_LEN = 8
+"""Typed codes (sign in another device, link a PC): 31^8, about 2^40 (decision 50)."""
+
+
 def new_short_code() -> str:
-    raw = "".join(secrets.choice(CODE_ALPHABET) for _ in range(6))
-    return f"{raw[:3]}-{raw[3:]}"
+    raw = "".join(secrets.choice(CODE_ALPHABET) for _ in range(SHORT_CODE_LEN))
+    half = SHORT_CODE_LEN // 2
+    return f"{raw[:half]}-{raw[half:]}"
 
 
 def normalize_code(code: str) -> str:
     raw = "".join(ch for ch in code.upper() if ch.isalnum())
-    return f"{raw[:3]}-{raw[3:]}" if len(raw) == 6 else code.strip().upper()
+    half = SHORT_CODE_LEN // 2
+    return f"{raw[:half]}-{raw[half:]}" if len(raw) == SHORT_CODE_LEN else code.strip().upper()
 
 
 def clean_name(name: str) -> str:
