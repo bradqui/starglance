@@ -22,6 +22,7 @@ Each release's notes on GitHub, and its announcement, come from its section here
 - **Invite people** who are online but not on the op: commanders and team leads get a list beside the teams. Invited players see **Join** and **Not now**.
 - **One live op at a time.** You can sign up for several, but you're on one live op at a time: if two of yours start, the page asks which. Your minutes count only there, and the top bar's alarms are only about that op's people.
 - **The fleet page shows ops.** While an op runs, the top bar counts who's **On ops**, the roster groups by op (pick another grouping any time), each wing says how many of its people are on which op, and fleet activity has a filter for each live op.
+- **Objectives that tick themselves.** An objective can tick itself when the game says it's done: everyone in game or in a ship, everyone's fuel above a level, everyone out of the armistice zone, a contract completed, or a number of kills. Only things the game reports directly count; arriving somewhere will follow when the game reports locations itself. Untick a wrong one and it stays unticked.
 - **Reserve.** Signing up without a slot now puts you in the op's reserve, and the commander sends reserves where they're needed. Planners can switch the reserve off, so everyone has to pick a slot.
 
 ## 1.0.0 (2026-11-29)

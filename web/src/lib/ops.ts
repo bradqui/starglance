@@ -1,6 +1,6 @@
 // Ops on the page (spec decision 36): labels, times, who's where, and what you may do.
 import { kindText } from "./fleetyards";
-import type { Account, MemberSummary, Op, OpAnswer, OpKind, OpState } from "./types";
+import type { Account, AutoRule, MemberSummary, Op, OpAnswer, OpKind, OpState } from "./types";
 
 export const OP_KINDS: OpKind[] = ["cargo", "mining", "salvage", "bounty", "combat", "rescue", "training", "social"];
 export const REGIONS = ["US", "EU", "Asia", "Australia"];
@@ -166,4 +166,25 @@ export function toLocalInput(ms: number): string {
 export function fromLocalInput(value: string): number | null {
   const t = new Date(value).getTime();
   return Number.isFinite(t) ? t : null;
+}
+
+/** The rules an objective can tick itself on (decision 49), as the hub offers them: what the
+ * game says directly, or a stable Game.log line. Where someone is and quantum arrivals wait
+ * until the game's telemetry gives them directly. */
+export const AUTO_KINDS: { kind: AutoRule["kind"]; label: string; value?: "percent" | "count" | "text" }[] = [
+  { kind: "in_game", label: "Everyone's in game" },
+  { kind: "in_ships", label: "Everyone's in a ship" },
+  { kind: "fuel", label: "Everyone's fuel at least", value: "percent" },
+  { kind: "left_armistice", label: "Everyone's out of armistice" },
+  { kind: "contract", label: "A contract is done", value: "text" },
+  { kind: "kills", label: "Kills reach", value: "count" },
+];
+
+/** "ticks itself: everyone's fuel at least 90%". */
+export function autoText(rule: AutoRule | null | undefined): string | null {
+  if (!rule) return null;
+  const k = AUTO_KINDS.find((x) => x.kind === rule.kind);
+  if (!k) return null;
+  const v = rule.value;
+  return `${k.label}${k.value === "percent" ? ` ${v}%` : k.value === "count" ? ` ${v}` : k.value === "text" && v ? ` (${v})` : ""}`;
 }

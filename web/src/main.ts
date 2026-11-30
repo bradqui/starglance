@@ -1,7 +1,5 @@
 import { mount } from "svelte";
 import "./app.css";
-import App from "./App.svelte";
-import FleetApp from "./components/fleet/FleetApp.svelte";
 import type { HubMode } from "./lib/types";
 
 // One page, two homes: the agent serves it on 127.0.0.1 (your own cockpit view),
@@ -18,4 +16,7 @@ async function detectMode(): Promise<HubMode | null> {
 
 const target = document.getElementById("app")!;
 const hub = await detectMode();
-export default hub ? mount(FleetApp, { target, props: { mode: hub } }) : mount(App, { target });
+// Each home loads only its own code (the shared parts are split out by the build).
+export default hub
+  ? mount((await import("./components/fleet/FleetApp.svelte")).default, { target, props: { mode: hub } })
+  : mount((await import("./App.svelte")).default, { target });

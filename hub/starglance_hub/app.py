@@ -188,6 +188,7 @@ class Hub:
             on_change=self.push_ops,
             on_event=self.fleet.tap,
             crew=self._crew_now,
+            roster_row=lambda mid: self.fleet.roster.get(mid),
         )
         self.http: aiohttp.ClientSession | None = None
         self.auth = Auth(cfg, self.db, None)

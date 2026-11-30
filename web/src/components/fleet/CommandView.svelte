@@ -3,7 +3,7 @@
   import { checksFor, inOp, isReady, needsYou, onOp, opShard, opSoon, type Check, type Checks, type Fix } from "../../lib/command";
   import { eventText, since, LIGHT_NAMES } from "../../lib/format";
   import type { Hangar } from "../../lib/fleetyards";
-  import { commandsOp, heldUntil, myInvite, opTime, opWhen, plansOps, shipText, slotPeople } from "../../lib/ops";
+  import { autoText, commandsOp, heldUntil, myInvite, opTime, opWhen, plansOps, shipText, slotPeople } from "../../lib/ops";
   import type { Account, FleetEvent, MemberSummary, Op, Rank, Wing } from "../../lib/types";
   import OpReportView from "./OpReport.svelte";
   import RankChip from "./RankChip.svelte";
@@ -390,7 +390,15 @@
                     {/if}
                     <span class="obody">
                       <span class="otext">{o.text}</span>
-                      {#if o.note || (o.done_at && o.done_by)}<small class="ometa">{[o.note, o.done_at ? name(o.done_by) : null].filter(Boolean).join(" · ")}</small>{/if}
+                      {#if o.note || o.done_at || o.auto}<small class="ometa"
+                          >{[
+                            o.note,
+                            o.done_at ? (o.done_by ? name(o.done_by) : "by the game") : null,
+                            !o.done_at && o.auto ? `ticks itself: ${autoText(o.auto)?.toLowerCase()}` : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}</small
+                        >{/if}
                     </span>
                     {#if o.done_at && !o.note && ticks(w.id)}
                       <input

@@ -84,6 +84,16 @@ While the op is live, forming or running, the team's people tick one off when it
 
 The after-action report counts them ("4/5 objectives") and puts each on its timeline with its note.
 
+**Objectives that tick themselves.** In the planner, an objective can tick itself when something the game reports holds for everyone on its team:
+
+- everyone's in game, or in a ship;
+- everyone's fuel is at least a level you set;
+- everyone's out of the armistice zone (they've left the station);
+- someone on the team completes a contract (whose name has the words you give, if you give any);
+- the team's kills since the op started reach a number.
+
+The hub checks every minute while the op is live (forming or running), and the tick says "by the game". If it got one wrong, untick it: it won't tick itself again. Anyone who doesn't share that information, or has no PC linked, keeps it from ticking. "Arrive at a place" and "quantum to a place" will come once the game reports where you are directly; today Starglance pieces that together, which isn't sure enough to tick an objective.
+
 ### Needs you
 
 From an hour before the op, the commander and the deputy get a **Needs you** list beside the teams: what's wrong, worst first, each with a fix where there is one.

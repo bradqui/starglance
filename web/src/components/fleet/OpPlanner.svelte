@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { api } from "../../lib/api";
-  import { fromLocalInput, gameShips, knownShips, LENGTHS, lengthText, OP_KINDS, REGIONS, toLocalInput } from "../../lib/ops";
+  import { AUTO_KINDS, fromLocalInput, gameShips, knownShips, LENGTHS, lengthText, OP_KINDS, REGIONS, toLocalInput } from "../../lib/ops";
   import { WING_COLOURS, type Account, type MemberSummary, type Op, type OpKind, type ShipKind, type Wing, type WingColour } from "../../lib/types";
   import { catalogValues, fits, kindSpec, matchModel, ownersOf, parseKind, type Hangar } from "../../lib/fleetyards";
   import Dialog from "./Dialog.svelte";
@@ -55,6 +55,9 @@
     key: string;
     wing: string;
     text: string;
+    /** Ticks itself on (decision 49), "" for by hand, and its value. */
+    auto: string;
+    value: string;
   }
   interface Form {
     title: string;
@@ -111,7 +114,13 @@
         ship: s.ship ?? "",
         count: s.count,
       })),
-      objectives: (o.objectives ?? []).map((x) => ({ key: key(x.id), wing: key(x.wing), text: x.text })),
+      objectives: (o.objectives ?? []).map((x) => ({
+        key: key(x.id),
+        wing: key(x.wing),
+        text: x.text,
+        auto: x.auto?.kind ?? "",
+        value: x.auto?.value != null ? String(x.auto.value) : "",
+      })),
     };
   }
   function blank(): Form {
@@ -214,7 +223,7 @@
   const objectivesOf = (wing: string) => form.objectives.filter((o) => o.wing === wing);
   function addObjective(wing: string) {
     const last = Math.max(-1, ...form.objectives.map((o, i) => (o.wing === wing ? i : -1)));
-    form.objectives.splice(last >= 0 ? last + 1 : form.objectives.length, 0, { key: fresh(), wing, text: "" });
+    form.objectives.splice(last >= 0 ? last + 1 : form.objectives.length, 0, { key: fresh(), wing, text: "", auto: "", value: "" });
   }
   function addSlot(wing: string, parent: SlotDraft | null = null) {
     const slot: SlotDraft = {
@@ -271,7 +280,14 @@
         ship: s.ship_kind === "model" ? s.ship : null,
         count: Number(s.count),
       })),
-      objectives: form.objectives.filter((o) => o.text.trim()),
+      objectives: form.objectives
+        .filter((o) => o.text.trim())
+        .map(({ auto, value, ...o }) => {
+          const k = AUTO_KINDS.find((x) => x.kind === auto);
+          if (!k) return { ...o, auto: null };
+          const v = k.value === "text" ? value.trim() || null : k.value ? Number(value) || (k.value === "percent" ? 50 : 1) : undefined;
+          return { ...o, auto: { kind: k.kind, value: v } };
+        }),
       post,
     };
     error = "";
@@ -444,6 +460,15 @@
                 <span class="on">{i + 1}</span>
                 <input type="text" bind:value={o.text} maxlength="80" placeholder="Load 96 SCU at Seraphim" aria-label="Objective {i + 1}" />
                 <button class="x" onclick={() => (form.objectives = form.objectives.filter((x) => x.key !== o.key))} aria-label="Remove the objective">×</button>
+                <span class="auto">
+                  <select bind:value={o.auto} aria-label="Objective {i + 1} ticks itself when">
+                    <option value="">Ticked by hand</option>
+                    {#each AUTO_KINDS as a (a.kind)}<option value={a.kind}>Ticks itself: {a.label.toLowerCase()}</option>{/each}
+                  </select>
+                  {#if AUTO_KINDS.find((x) => x.kind === o.auto)?.value === "percent"}<input class="num" type="number" min="1" max="100" bind:value={o.value} placeholder="90" aria-label="Fuel, percent" />%{/if}
+                  {#if AUTO_KINDS.find((x) => x.kind === o.auto)?.value === "count"}<input class="num" type="number" min="1" max="999" bind:value={o.value} placeholder="2" aria-label="How many kills" />{/if}
+                  {#if AUTO_KINDS.find((x) => x.kind === o.auto)?.value === "text"}<input type="text" maxlength="60" bind:value={o.value} placeholder="Its name has… (optional)" aria-label="The contract's name has" />{/if}
+                </span>
               </div>
             {/each}
             <button class="mini" onclick={() => addObjective(w.key)}>+ Objective</button>
@@ -568,6 +593,22 @@
     grid-template-columns: 18px minmax(0, 1fr) auto;
     align-items: center;
     gap: 6px;
+  }
+  .orow .auto {
+    grid-column: 2 / -1;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.78rem;
+    color: var(--text-3);
+  }
+  .orow .auto select {
+    font-size: 0.75rem;
+    padding: 2px 6px;
+  }
+  .orow .auto .num {
+    width: 4.5em;
+    padding: 2px 6px;
   }
   .orow .on {
     font-family: var(--mono);

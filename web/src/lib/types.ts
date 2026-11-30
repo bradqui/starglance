@@ -341,13 +341,29 @@ export interface Op {
   /** Written when it ended, if it ran (kept until deleted). */
   report?: OpReport | null;
   /** Each team's queue, in order (decision 45). wing: the team; done_by: a member id. */
-  objectives?: { id: number; wing: number; text: string; done_at: number | null; done_by: string | null; note: string | null }[];
+  objectives?: {
+    id: number;
+    wing: number;
+    text: string;
+    done_at: number | null;
+    /** null when the game ticked it (auto) or nobody did. */
+    done_by: string | null;
+    note: string | null;
+    /** Ticks itself when this holds (decision 49). */
+    auto?: AutoRule | null;
+  }[];
   /** Members of the wings brought, invited to their wing's team when it was posted. */
   invited?: { member: string; name: string; wing: number | null; by: string | null; at: number; declined_at?: number | null }[];
   /** Asked to join (decision 47): a team, or any (null). */
   requests?: { member: string; name: string; wing: number | null; note: string | null; at: number }[];
   /** Its people who are on another live op right now. */
   away?: string[];
+}
+
+/** An objective's rule (decision 49): ops.py AUTO. */
+export interface AutoRule {
+  kind: "in_game" | "in_ships" | "fuel" | "left_armistice" | "contract" | "kills" | "arrive" | "quantum";
+  value?: number | string | null;
 }
 
 /** An op's after-action report (spec decision 40). Mirrors ops.py `write_report`. */
