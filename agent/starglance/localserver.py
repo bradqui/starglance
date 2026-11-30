@@ -39,8 +39,10 @@ localhost (stops DNS rebinding) and a browser Origin must be this server
 from __future__ import annotations
 
 import asyncio
+import hmac
 import json
 import logging
+import secrets
 from collections import deque
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -118,8 +120,14 @@ def _host_ok(request: web.Request, port: int) -> bool:
 def _origin_ok(request: web.Request, port: int) -> bool:
     origin = request.headers.get("Origin")
     if origin is None:
-        return True  # not a browser page (curl, overlay tools)
+        return True  # not a browser page (curl, overlay tools): reads only, see _guard
     return origin in {f"http://{h}:{port}" for h in LOCAL_HOSTS}
+
+
+SECRET_HEADER = "X-Starglance-Secret"
+"""Changes without a page's Origin (the app's second copy handing over a link) carry this
+run's secret, which only this Windows account can read (paths.data_dir()/local-secret)."""
+READS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
 def _hub_error(exc: Exception) -> str:
@@ -143,6 +151,7 @@ class LocalServer:
         self.pipeline = pipeline
         self.playhead = playhead
         self.port = port
+        self.secret = secrets.token_urlsafe(24)
         self.web_dir = web_dir or paths.web_dist_dir()
         self.app = web.Application(middlewares=[self._guard])
         self.app.add_routes(
@@ -219,6 +228,14 @@ class LocalServer:
             return web.Response(status=403, text="Local access only.")
         if not _origin_ok(request, self.port):
             return web.Response(status=403, text="Cross-origin access refused.")
+        if (
+            request.method not in READS
+            and "Origin" not in request.headers
+            and not hmac.compare_digest(request.headers.get(SECRET_HEADER, ""), self.secret)
+        ):
+            # Not our page and not this run's secret: a redirected request, or another
+            # program. Reading stays open (overlays); changing anything doesn't.
+            return web.Response(status=403, text="Local changes come from the cockpit page.")
         return await handler(request)
 
     # -- routes

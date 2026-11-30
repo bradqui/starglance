@@ -408,6 +408,8 @@ def test_ship_names_from_members_games(tmp_path):
                 assert (await give("PTU", ["Aegis Gladius", "Unreleased Thing"]))[1][
                     "kept"
                 ] == "LIVE"
+                # A LIVE list missing most of the held one doesn't wipe it.
+                assert (await give("LIVE", ["Aegis Gladius"]))[1]["kept"] == "held"
             ships = await (await rook.get(f"{hub.cfg.hub_url}/api/ships")).json()
             assert ships == ["Aegis Gladius", "Drake Cutlass Black"]
 

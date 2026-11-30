@@ -2,14 +2,15 @@
 # Build from the repo root:  docker build -f hub/Dockerfile -t starglance-hub .
 # deploy/docker-compose.yml does this for you.
 
-FROM node:24-slim AS web
+# Base images pinned by digest (Dependabot updates them).
+FROM node:24-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS web
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm install --no-audit --no-fund
 COPY web/ ./
 RUN npm run build
 
-FROM python:3.12-slim
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PYTHONPATH=/app/hub:/app/shared \
@@ -18,11 +19,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     HUB_WEB_DIR=/app/web
 WORKDIR /app
 
-# Dependencies pinned by uv.lock (the same versions the tests ran with).
+# Dependencies pinned by uv.lock (the same versions the tests ran with), with their hashes.
 COPY pyproject.toml uv.lock ./
 RUN pip install --no-cache-dir uv==0.9.25 \
-    && uv export --frozen --no-dev --no-emit-project --no-hashes -o /tmp/requirements.txt \
-    && pip install --no-cache-dir -r /tmp/requirements.txt \
+    && uv export --frozen --no-dev --no-emit-project -o /tmp/requirements.txt \
+    && pip install --no-cache-dir --require-hashes -r /tmp/requirements.txt \
     && pip uninstall -y uv && rm /tmp/requirements.txt
 
 COPY shared/ shared/

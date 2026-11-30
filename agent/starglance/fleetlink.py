@@ -331,6 +331,46 @@ def _save_link(hub_url: str, result: dict) -> Fleet:
     return fleet
 
 
+# Hubs never redirect the agent (a redirect could aim this PC's own request at its local
+# settings API, or somewhere on the home network): any redirect answer fails the request.
+async def _refuse_redirect(_session, _ctx, params) -> None:
+    raise aiohttp.ClientError(
+        f"The hub tried to redirect to {params.response.headers.get('Location')!r}."
+    )
+
+
+NO_REDIRECTS = aiohttp.TraceConfig()
+NO_REDIRECTS.on_request_redirect.append(_refuse_redirect)
+
+
+def hub_session(**kw) -> aiohttp.ClientSession:
+    """An HTTP session for talking to a hub: redirects refused (requests and WebSockets)."""
+    return aiohttp.ClientSession(trace_configs=[NO_REDIRECTS], **kw)
+
+
+def hub_address(hub_url: str, url: object) -> str:
+    """An address a hub sent for this PC to open (a confirm page, a sign-in link): only
+    http(s), and only on that hub's own origin. Anything else is refused, never opened."""
+    if not isinstance(url, str):
+        raise LinkError("The hub sent no address.")
+    want, got = urlsplit(hub_url), urlsplit(url)
+    same = (
+        got.scheme in ("http", "https")
+        and got.scheme == want.scheme
+        and (got.hostname or "").lower() == (want.hostname or "").lower()
+        and (got.port or _default_port(got.scheme)) == (want.port or _default_port(want.scheme))
+        and not got.username
+        and not got.password
+    )
+    if not same:
+        raise LinkError("The hub sent an address that isn't its own: not opened.")
+    return url
+
+
+def _default_port(scheme: str) -> int:
+    return 443 if scheme == "https" else 80
+
+
 async def _post(http: aiohttp.ClientSession, url: str, body: dict) -> tuple[int, dict]:
     try:
         async with http.post(url, json=body) as resp:
@@ -348,7 +388,7 @@ async def _post(http: aiohttp.ClientSession, url: str, body: dict) -> tuple[int,
 
 async def join(hub_url: str, invite: str, name: str, *, machine: str | None = None) -> Fleet:
     """Accept an invite from this PC: creates the account and links the PC."""
-    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=20)) as http:
+    async with hub_session(timeout=aiohttp.ClientTimeout(total=20)) as http:
         status, body = await _post(
             http,
             f"{hub_url}/api/agent/join",
@@ -372,16 +412,17 @@ async def link(
 ) -> Fleet:
     """Link this PC to an existing account: confirm the shown code on the hub's page."""
     hub_url = hub_url.rstrip("/")
-    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=20)) as http:
+    async with hub_session(timeout=aiohttp.ClientTimeout(total=20)) as http:
         status, start = await _post(
             http, f"{hub_url}/api/agent/link/start", {"machine": machine or machine_name()}
         )
         if status != 200:
             raise LinkError(start.get("error") or f"The hub refused ({status}).")
-        say(f"Your code: {start['user_code']}")
-        say(f"Confirm it at {start['verify_url']} (sign in there if you need to)")
+        verify = hub_address(hub_url, start.get("verify_url"))
+        say(f"Open {verify} (sign in there if you need to)")
+        say(f"and type this code: {start['user_code']}")
         if open_browser:
-            webbrowser.open(start["verify_url"])
+            webbrowser.open(verify)
         loop = asyncio.get_running_loop()
         deadline = loop.time() + min(timeout_s, float(start.get("expires_in", 600)))
         while loop.time() < deadline:
@@ -401,18 +442,18 @@ async def link(
 
 async def login_link(hub_url: str, token: str) -> str:
     """A one-time address that opens the hub's page signed in as this PC's member."""
-    async with aiohttp.ClientSession(
+    async with hub_session(
         timeout=aiohttp.ClientTimeout(total=15), headers={"Authorization": f"Bearer {token}"}
     ) as http:
         status, body = await _post(http, f"{hub_url}/api/agent/login-link", {})
     if status != 200 or "url" not in body:
         raise LinkError(body.get("error") or f"The hub refused ({status}).")
-    return body["url"]
+    return hub_address(hub_url, body["url"])
 
 
 async def wing_action(hub_url: str, token: str, action: str, wing: int | None) -> dict:
     """Join, leave or fly with a wing, as this PC's member (spec decision 34)."""
-    async with aiohttp.ClientSession(
+    async with hub_session(
         timeout=aiohttp.ClientTimeout(total=15), headers={"Authorization": f"Bearer {token}"}
     ) as http:
         status, body = await _post(
@@ -427,7 +468,7 @@ async def wing_action(hub_url: str, token: str, action: str, wing: int | None) -
 
 async def op_action(hub_url: str, token: str, body: dict) -> dict:
     """Sign up for an op, or withdraw, as this PC's member (spec decision 36)."""
-    async with aiohttp.ClientSession(
+    async with hub_session(
         timeout=aiohttp.ClientTimeout(total=15), headers={"Authorization": f"Bearer {token}"}
     ) as http:
         status, answer = await _post(http, f"{hub_url}/api/agent/op", body)
@@ -441,7 +482,7 @@ async def op_action(hub_url: str, token: str, body: dict) -> dict:
 async def send_ships(hub_url: str, token: str, channel: str | None, names: list[str]) -> bool:
     """Give the hub the game's ship names (spec decision 37). False if it didn't take them
     (an older hub has no such route)."""
-    async with aiohttp.ClientSession(
+    async with hub_session(
         timeout=aiohttp.ClientTimeout(total=20), headers={"Authorization": f"Bearer {token}"}
     ) as http:
         status, _ = await _post(
@@ -453,7 +494,7 @@ async def send_ships(hub_url: str, token: str, channel: str | None, names: list[
 async def fleetyards(hub_url: str, token: str) -> dict:
     """The fleet's ships from FleetYards, as the hub has them (spec decision 38)."""
     async with (
-        aiohttp.ClientSession(
+        hub_session(
             timeout=aiohttp.ClientTimeout(total=20), headers={"Authorization": f"Bearer {token}"}
         ) as http,
         http.get(f"{hub_url}/api/agent/fleetyards") as resp,
@@ -466,7 +507,7 @@ async def fleetyards(hub_url: str, token: str) -> dict:
 
 async def check_pc_link(hub_url: str, code: str) -> dict:
     """Whose link this is (org, member), from the hub, before you confirm it."""
-    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as http:
+    async with hub_session(timeout=aiohttp.ClientTimeout(total=15)) as http:
         status, body = await _post(http, f"{hub_url}/api/agent/pc-link/check", {"code": code})
     if status != 200:
         raise LinkError(body.get("error") or f"The hub refused ({status}).")
@@ -476,7 +517,7 @@ async def check_pc_link(hub_url: str, code: str) -> dict:
 async def redeem_pc_link(hub_url: str, code: str, *, machine: str | None = None) -> Fleet:
     """You confirmed a link from the hub's page: this PC gets its key (the link works once)."""
     old = load_token(hub_url)
-    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=20)) as http:
+    async with hub_session(timeout=aiohttp.ClientTimeout(total=20)) as http:
         status, body = await _post(
             http,
             f"{hub_url}/api/agent/pc-link/redeem",

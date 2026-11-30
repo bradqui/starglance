@@ -20,8 +20,10 @@ async def link_with_command(hub, viewer) -> str:
     codes: asyncio.Queue[str] = asyncio.Queue()
 
     def say(line: str) -> None:
-        if line.startswith("Your code: "):
-            codes.put_nowait(line.removeprefix("Your code: "))
+        if line.startswith("and type this code: "):
+            codes.put_nowait(line.removeprefix("and type this code: "))
+        elif line.startswith("Open "):
+            assert line.split()[1].endswith("/link"), "the address never carries the code"
 
     task = asyncio.create_task(
         fleetlink.link(hub.cfg.hub_url, machine="TEST-PC", open_browser=False, say=say)
@@ -251,3 +253,24 @@ def test_update_notice_only_for_a_newer_agent():
     assert update_notice({}) is None
     # Only an https link from the hub; else the project's releases page.
     assert update_notice({"latest_agent": newer, "download": "javascript:x"})["url"] == RELEASES_URL
+
+
+def test_every_event_kind_has_a_share_category():
+    """Each event leaves the PC only under its own category (PRIVACY.md): every kind is
+    mapped, and switching a category off stops its events, Status included."""
+    import typing
+
+    from starglance_shared import EVENT_CATEGORY, SHARE_CATEGORIES, Event, event_shared
+    from starglance_shared.models import EventKind
+
+    kinds = set(typing.get_args(EventKind))
+    assert kinds - set(EVENT_CATEGORY) == set(), "every kind needs a category"
+    assert set(EVENT_CATEGORY.values()) <= set(SHARE_CATEGORIES)
+    everything = set(SHARE_CATEGORIES)
+    for kind, category in EVENT_CATEGORY.items():
+        e = Event(t=0, kind=kind)
+        assert event_shared(e, everything)
+        assert not event_shared(e, everything - {category}), kind
+    # What the review saw slip through: ship and vitals events under Status alone.
+    assert not event_shared(Event(t=0, kind="ship_change"), ["status"])
+    assert not event_shared(Event(t=0, kind="downed"), ["status", "combat"])

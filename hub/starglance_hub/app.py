@@ -85,6 +85,12 @@ new address's redirect to your Discord application and enter its client secret a
 
 HUB = web.AppKey("hub", "Hub")
 AGENT_MAX_MESSAGE = 64 * 1024
+LIMITS_KEPT = 5000
+"""Rate-limit buckets kept before the idle ones are forgotten."""
+CODE_MISSES_PER_10_MIN = 100
+"""Wrong short codes (sign-in, link) from everyone together before codes pause."""
+MAX_VIEWS_PER_MEMBER = 12
+"""Fleet pages (and PC relays) one member can have open at once."""
 AGENT_RATE = 40.0
 """Messages per second an agent may send (10 Hz deltas plus bursts of events)."""
 MEMBERSHIP_CHECK_S = 900
@@ -123,16 +129,43 @@ def _proxied(peer: str) -> bool:
     return ip.is_loopback or ip.is_private
 
 
-def client_ip(request: web.Request) -> str:
-    """The visitor's address, for rate limits: behind the proxy (and maybe Cloudflare), from
-    its forwarded headers; otherwise the peer."""
+_OUR_NETWORKS = [
+    ipaddress.ip_network(n)
+    for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7", "fe80::/10")
+]
+
+
+def _public(addr: str) -> bool:
+    """Not one of our own hops (loopback, a private network): a visitor, or their CDN."""
+    try:
+        ip = ipaddress.ip_address(addr)
+    except ValueError:
+        return False
+    return not ip.is_loopback and not any(ip in n for n in _OUR_NETWORKS if n.version == ip.version)
+
+
+def client_ip(request: web.Request, mode: str = "forwarded") -> str:
+    """The visitor's address, for rate limits (HUB_CLIENT_IP).
+
+    - ``forwarded`` (default): behind our proxies, the right-most public address in
+      X-Forwarded-For. Each proxy appends who it heard from, so a visitor can only add
+      entries on the left: the first public one from the right is the real visitor (or the
+      CDN that brought them), never a claim.
+    - ``cloudflare``: CF-Connecting-IP, which Cloudflare sets. Only safe when nothing but
+      Cloudflare can reach the proxy (otherwise anyone can send the header).
+    - ``peer``: the connection itself (no proxy in front).
+    """
     peer = request.remote or ""
-    if _proxied(peer):
-        forwarded = (
-            request.headers.get("CF-Connecting-IP")
-            or request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
-        )
-        return forwarded or peer
+    if mode == "peer" or not _proxied(peer):
+        return peer
+    if mode == "cloudflare":
+        cf = request.headers.get("CF-Connecting-IP", "").strip()
+        if cf:
+            return cf
+    hops = [h.strip() for h in request.headers.get("X-Forwarded-For", "").split(",")]
+    for hop in reversed(hops):
+        if _public(hop):
+            return hop
     return peer
 
 
@@ -196,6 +229,8 @@ class Hub:
         self.setup_url: str | None = None
         self._tasks: list[asyncio.Task] = []
         self._limits: dict[tuple[str, str], deque[float]] = defaultdict(deque)
+        self._key_streams: dict[int, set[web.WebSocketResponse]] = {}
+        """Integrations' open event streams, by API key: closed when the key is deleted."""
 
     # -- lifecycle
 
@@ -292,6 +327,7 @@ class Hub:
                 member = await self.auth.recheck(member)
                 if not member.active:
                     await self.fleet.drop_member(mid, "Your membership is suspended.")
+                    await self.fleet.close_member_views(mid, "Your membership is suspended.")
                     self.fleet.refresh_wings()
             if rounds % 4 == 0:
                 pruned = self.db.prune(
@@ -302,8 +338,11 @@ class Hub:
 
     def _limited(self, request: web.Request, bucket: str, per_minute: int) -> None:
         """Per-address limit on guessable things (codes, invites)."""
-        hits = self._limits[(bucket, client_ip(request))]
         now = time.monotonic()
+        if len(self._limits) > LIMITS_KEPT:  # forget visitors not seen for a minute
+            for key in [k for k, v in self._limits.items() if not v or now - v[-1] > 60]:
+                del self._limits[key]
+        hits = self._limits[(bucket, client_ip(request, self.cfg.client_ip))]
         while hits and now - hits[0] > 60:
             hits.popleft()
         if len(hits) >= per_minute:
@@ -599,11 +638,26 @@ class Hub:
         self.auth.sign_in(resp, member, request, "invite")
         return resp
 
+    def _codes_guarded(self) -> None:
+        """However many addresses guesses come from, codes stop working for everyone for a
+        while after too many wrong ones: guessing a code takes far more tries than that."""
+        misses = self._limits[("code-miss", "*")]
+        now = time.monotonic()
+        while misses and now - misses[0] > 600:
+            misses.popleft()
+        if len(misses) >= CODE_MISSES_PER_10_MIN:
+            raise _json_error(429, "Too many wrong codes just now: wait a few minutes.")
+
+    def _code_missed(self) -> None:
+        self._limits[("code-miss", "*")].append(time.monotonic())
+
     async def signin_code(self, request: web.Request) -> web.Response:
         """Sign this browser in with a code from a device that's signed in already."""
         self._limited(request, "signin", 10)
+        self._codes_guarded()
         member = self.db.use_signin_code(str((await _body(request)).get("code", "")))
         if member is None or not member.active:
+            self._code_missed()
             raise _json_error(404, "That code has expired or was mistyped.")
         resp = web.json_response({"ok": True, "me": member.account()})
         self.auth.sign_in(resp, member, request, "code")
@@ -662,7 +716,9 @@ class Hub:
             {
                 "user_code": code,
                 "device_code": secret,
-                "verify_url": f"{self.cfg.hub_url}/link?code={code}",
+                # Not the code: the member types the one their own PC shows, so nobody can
+                # send them a ready-made "confirm" link for someone else's PC.
+                "verify_url": f"{self.cfg.hub_url}/link",
                 "interval": 3,
                 "expires_in": 600,
             }
@@ -745,13 +801,17 @@ class Hub:
 
     async def link_info(self, request: web.Request) -> web.Response:
         await self._member(request)
+        self._limited(request, "link-code", 10)
+        self._codes_guarded()
         row = self.db.link_code(request.match_info["code"])
         if row is None:
+            self._code_missed()
             raise _json_error(404, "This code has expired or was mistyped.")
         return web.json_response(
             {
                 "code": row["code"],
                 "machine": row["machine"],
+                "started_at": row["created_at"],
                 "expires_at": row["expires_at"],
                 "confirmed": row["member_id"] is not None,
             }
@@ -759,7 +819,10 @@ class Hub:
 
     async def link_confirm(self, request: web.Request) -> web.Response:
         member = await self._member(request)
+        self._limited(request, "link-code", 10)
+        self._codes_guarded()
         if not self.db.confirm_link_code(request.match_info["code"], member.id):
+            self._code_missed()
             raise _json_error(404, "This code has expired or was already used.")
         return web.json_response({"ok": True})
 
@@ -791,6 +854,7 @@ class Hub:
 
     async def _remove(self, member_id: str, reason: str) -> None:
         await self.fleet.drop_member(member_id, reason, forget=True)
+        await self.fleet.close_member_views(member_id, reason)
         self.ops.forget_member(member_id)
         self.db.delete_member(member_id)
         self.fleet.refresh_wings()
@@ -803,6 +867,11 @@ class Hub:
 
     async def discord_disconnect(self, request: web.Request) -> web.Response:
         member = await self._member(request)
+        if self.auth.member_role() and not member.is_admin:
+            # Membership here follows the Discord role: disconnecting would skip the check.
+            raise _json_error(
+                409, "This fleet's membership follows a Discord role, so Discord stays connected."
+            )
         self.db.set_discord(member.id, None)
         return web.json_response({"ok": True})
 
@@ -855,6 +924,7 @@ class Hub:
         agent, member = self._agent_member(request)
         self.db.revoke_agent(agent.id, member.id)
         await self.fleet.drop_agent(member.id, agent.id, "This PC left the fleet.")
+        await self.fleet.close_agent_views(agent.id)
         return web.json_response({"ok": True})
 
     # -- problem reports (docs/REPORTS.md): members send them, admins read them
@@ -873,9 +943,16 @@ class Hub:
         data = b"".join(chunks)
         if self.db.reports_since(member.id, now_ms() - 86_400_000) >= reports_mod.PER_DAY:
             raise _json_error(429, "That's a lot of reports today: try again tomorrow.")
+        tries = self._limits[("report-bad", member.id)]
+        while tries and time.monotonic() - tries[0] > 86_400:
+            tries.popleft()
+        if len(tries) >= reports_mod.PER_DAY:
+            raise _json_error(429, "That's a lot of reports today: try again tomorrow.")
         try:
-            summary = reports_mod.check(data)
+            # Checking a zip (up to its unpacked limit) is work: not on the event loop.
+            summary = await asyncio.to_thread(reports_mod.check, data)
         except reports_mod.BadReport as exc:
+            tries.append(time.monotonic())  # broken uploads count against the day too
             raise _json_error(400, str(exc)) from None
         report_id = self.db.add_report(member.id, agent.machine, summary, data)
         log.info("Problem report %d from %s (%d bytes)", report_id, member.name, len(data))
@@ -943,6 +1020,7 @@ class Hub:
         if not self.db.revoke_agent(agent_id, member.id):
             raise _json_error(404, "no such PC")
         await self.fleet.drop_agent(member.id, agent_id, "This PC was unlinked.")
+        await self.fleet.close_agent_views(agent_id)
         return web.json_response({"ok": True})
 
     # -- admins
@@ -989,10 +1067,11 @@ class Hub:
             active = bool(body["active"])
             if target.id == admin.id and not active:
                 raise _json_error(409, "You can't suspend yourself.")
-            self.db.set_active(target.id, active)
+            self.db.set_suspended(target.id, not active)
             if not active:
                 self.db.end_member_sessions(target.id)
                 await self.fleet.drop_member(target.id, "Your membership is suspended.")
+                await self.fleet.close_member_views(target.id, "Your membership is suspended.")
         if "name" in body and clean_name(str(body["name"])):
             self.db.rename(target.id, str(body["name"]))
         updated = self.db.member(target.id)
@@ -1422,6 +1501,15 @@ class Hub:
         if held.get("channel") == "LIVE" and channel != "LIVE":
             return web.json_response({"ok": True, "kept": "LIVE"})
         listed = sorted({" ".join(n.split()) for n in names}, key=str.casefold)
+        # Games add ships and rarely drop them: a list from the same channel missing much of
+        # the one held isn't a newer game, so it doesn't replace it.
+        before = set(held.get("names") or [])
+        if (
+            before
+            and held.get("channel") == channel
+            and len(before & set(listed)) < 0.9 * len(before)
+        ):
+            return web.json_response({"ok": True, "kept": "held"})
         self.db.set_setting(
             "ship_catalog",
             json.dumps({"channel": channel, "names": listed, "at": now_ms(), "from": member.id}),
@@ -1787,8 +1875,11 @@ class Hub:
 
     async def admin_key_delete(self, request: web.Request) -> web.Response:
         await self._admin(request)
-        if not self.db.delete_api_key(_int(request.match_info["id"])):
+        key_id = _int(request.match_info["id"])
+        if not self.db.delete_api_key(key_id):
             raise _json_error(404, "no such key")
+        for ws in list(self._key_streams.pop(key_id, set())):
+            await ws.close(code=4001, message=b"This API key was deleted.")
         return web.json_response({"ok": True})
 
     # -- integrations (docs/HUB_API.md)
@@ -1825,9 +1916,10 @@ class Hub:
         return self._make_invite(await _body(request), f"api:{key['id']}", any_role=False)
 
     async def v1_stream(self, request: web.Request) -> web.StreamResponse:
-        self._api_key(request, "read")
+        key = self._api_key(request, "read")
         ws = web.WebSocketResponse(heartbeat=25)
         await ws.prepare(request)
+        self._key_streams.setdefault(key["id"], set()).add(ws)
         queue: asyncio.Queue[dict] = asyncio.Queue(maxsize=500)
 
         def tap(record: dict) -> None:
@@ -1847,6 +1939,7 @@ class Hub:
         finally:
             self.fleet.taps.discard(tap)
             sender.cancel()
+            self._key_streams.get(key["id"], set()).discard(ws)
         return ws
 
     # -- agents' telemetry
@@ -1909,14 +2002,18 @@ class Hub:
         # A browser signs in with its session; a linked PC's agent with its token, for the
         # fleet view in its local dashboard (it relays this stream to 127.0.0.1).
         session = None
+        agent_id = None
         if _bearer(request):
-            _, member = self._agent_member(request)
+            agent, member = self._agent_member(request)
+            agent_id = agent.id
         else:
             member = await self._member(request)
             session = self.db.session_public_id(request.cookies.get(SESSION_COOKIE, ""))
+        if sum(v.member_id == member.id for v in self.fleet.viewers) >= MAX_VIEWS_PER_MEMBER:
+            raise _json_error(429, "Too many fleet pages open: close some and reload.")
         ws = web.WebSocketResponse(heartbeat=25, max_msg_size=4096)
         await ws.prepare(request)
-        viewer = Viewer(ws, member, session)
+        viewer = Viewer(ws, member, session, agent_id)
         fleet = self.fleet
         await ws.send_json(
             {
