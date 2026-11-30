@@ -48,11 +48,24 @@ Admins plan ops, and so do officers unless an admin has switched that off (**Adm
 - When the op is posted, every member of the wing who hasn't signed up is **invited**: the op shows them "You're invited", even if it's only for some wings, and Discord bots hear who was invited.
 - When it's over, the after-action report says which wings were brought and how many of their members flew, on any team, and each wing shows how many ops it flew in the last 30 days.
 
-## On the night: the Command view
+## Your op's tab
 
-An hour before an op is due, and while it runs, the fleet page has a **Command** tab: the op team by team, everyone in it with what the game shows about them.
+Once you're in an op (signed up, commanding it or leading a team), the fleet page gets a tab named after it, "Cargo night". It's your next op until one goes live, then the live one, and for two hours after it ends, its report. If you aren't in any op, the tab shows one that's live (or due within the hour), so you can watch.
 
-![The Command view of a live op](/shots/app/command.jpg)
+It has two views:
+
+- **Overview** opens first: each team with who's in it, their slot and ship, and only what's wrong with them (not in game, on another server, in the wrong ship, no PC linked), so a glance says who needs a hand. The **Reserve** is beside the teams.
+- **Readiness** (an hour before and while it runs) shows every check for everyone.
+
+![An op's tab, Overview](/shots/app/op-overview.jpg)
+
+### Forming, running, done
+
+**Start the op** opens it **forming**: people gather, the commander calls ready checks. **Go** moves it to **running**. If things go wrong, **Back to forming** regroups, and Go again when ready. **End op** makes it done, and the tab shows its report. The phase and how long it's been in it show at the top, and each change goes on the op's activity, the report's timeline, and to Discord bots.
+
+### Readiness
+
+![Readiness: every check for everyone in a live op](/shots/app/command.jpg)
 
 Each player gets a row of checks:
 
@@ -66,7 +79,7 @@ Green is yes, red is no, and a dashed one means they don't share that, so nobody
 
 **Ready check**: the commander, the deputy or a team's lead asks; everyone in the op answers **I'm ready** at the top, on the hub's page or in Starglance, and gets a tick by their name; the top says how many are ready. A new ready check starts the count again.
 
-The commander and the deputy have **Start the op** and **End op**. If nobody ends it, it ends by itself 2 hours after its planned length. They can move people between slots, and a team's lead within their team. **Change** and **Cancel op** are on the op's page.
+The commander and the deputy have **Start the op**, **Go**, **Back to forming** and **End op**. If nobody ends it, it ends by itself 2 hours after its planned length. They can move people between slots, and a team's lead within their team. **Details** opens the op's page, with **Change**, **Cancel op** and signing up.
 
 ### Who can do what
 
@@ -80,9 +93,9 @@ Only the commander and the deputy move people out of the **reserve**: it's outsi
 
 Those who plan ops can change an op until it starts. Once it's live, they have **Take command**: it makes them the commander, at any time, for when the commander has dropped and nobody else is there to run it. Leading a standing wing gives no say in an op by itself; a team's lead does.
 
-The commander and the deputy can run all of this from Starglance while in game: start, ready check, move people, end. Planning, handing over or taking command, cancelling and deleting stay on the hub's page (or Fleet settings).
+The commander and the deputy can run all of this from Starglance while in game: start, Go, back to forming, ready check, move people, end. Planning, handing over or taking command, cancelling and deleting stay on the hub's page (or Fleet settings).
 
-![The Command view in Starglance, for the commander](/shots/app/cockpit-command.jpg)
+![The op's tab in Starglance, for the commander](/shots/app/cockpit-command.jpg)
 
 ## After the op: the report
 

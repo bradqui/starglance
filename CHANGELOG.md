@@ -13,6 +13,8 @@ Each release's notes on GitHub, and its announcement, come from its section here
 - An op's groups are now called **teams** on the page (Cargo, Escort...), to tell them apart from your org's wings.
 - **Bring a wing.** When planning an op, **+ Bring a wing** makes a team from any of your wings, standing or pick-up, with its name, tag, colour and lead. Its places are kept for the wing's members until a time you choose, and when the op is posted every member of the wing gets invited. Discord bots hear who was invited.
 - **Wings get credit.** After-action reports say which wings were brought and how many of their members flew, and each wing shows how many ops it flew in the last 30 days.
+- **Your op gets its own tab**, named after it ("Cargo night"), from when you sign up: your next op, the live one once it starts, and its report for two hours after. It replaces the Command tab. **Overview** shows each team with who's in it and only what's wrong (not in game, wrong server, wrong ship, no PC linked); **Readiness** shows every check, as the Command view did.
+- **Forming, running, done.** Starting an op now opens it **forming** while people gather and answer ready checks; **Go** sets it **running**, and **Back to forming** regroups after a wipe. Each change shows in the op's activity and its report's timeline, and Discord bots hear it. The commander can do this from the app too.
 - **Reserve.** Signing up without a slot now puts you in the op's reserve, and the commander sends reserves where they're needed. Planners can switch the reserve off, so everyone has to pick a slot.
 
 ## 1.0.0 (2026-11-29)

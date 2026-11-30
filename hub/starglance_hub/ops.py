@@ -23,10 +23,15 @@ Bringing a wing (decision 43): a team made from one of the org's wings (``standi
 standing or pick-up wing) can hold its places for that wing's members until a time, and its
 members are invited when the op is posted. Signing up without a slot puts you in the op's
 **reserve**, unless the planner switched it off. A report credits the wings brought.
+
+A live op has a phase (decision 44): Start opens **forming** (gathering, ready checks), **Go**
+moves it to **running**, and it can go back to forming to regroup; End makes it done. Each
+change is kept for the report's timeline, and bots hear it (``op_phase``).
 """
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 from collections.abc import Callable
@@ -179,7 +184,7 @@ class Ops:
         self.on_change()
 
     def act(self, member: Member, op_id: int, action: str) -> dict:
-        """post (a draft) | start | end | cancel."""
+        """post (a draft) | start | go | regroup | end | cancel."""
         op = self.get(op_id)
         state, now = op["state"], now_ms()
         runs = self.runs(member, op)
@@ -197,7 +202,16 @@ class Ops:
             if state != "posted":
                 raise OpError(409, "Only a posted op that hasn't started can start.")
             self.db.set_op(op_id, state="live", started_at=now)
+            self._phase(op, "forming", member, now)
             self._event("event_started", op_id)
+        elif action in ("go", "regroup"):
+            if not runs:
+                raise OpError(403, "Only the op's commander or deputy does that.")
+            want, was = ("running", "forming") if action == "go" else ("forming", "running")
+            if state != "live" or op["phase"] != was:
+                raise OpError(409, f"It isn't {was}.")
+            self._phase(op, want, member, now)
+            self._event("op_phase", op_id, phase=want, by=member.name)
         elif action == "end":
             if not runs:
                 raise OpError(403, "Only the op's commander or deputy ends it.")
@@ -217,10 +231,14 @@ class Ops:
             self.db.set_op(op_id, state="cancelled", ended_at=now)
             self._event("event_cancelled", op_id)
         else:
-            raise OpError(400, "action is post, start, end or cancel")
+            raise OpError(400, "action is post, start, go, regroup, end or cancel")
         log.info("%s: %s %s", member.name, action, op["title"])
         self.on_change()
         return self.get(op_id)
+
+    def _phase(self, op: dict, phase: str, by: Member, now: int) -> None:
+        phases = [*op["phases"], {"t": now, "phase": phase, "by": by.name}]
+        self.db.set_op(op["id"], phase=phase, phases=json.dumps(phases[-50:]))
 
     def ready_check(self, member: Member, op_id: int) -> dict:
         """Ask everyone in the op whether they're ready (answers before now don't count)."""
@@ -406,6 +424,17 @@ class Ops:
                         "text": f"{who} arrived at {d.get('destination') or 'the destination'}",
                     }
                 )
+        for p in op["phases"][1:]:  # the first is the start itself
+            if p["t"] <= t1:
+                timeline.append(
+                    {
+                        "t": p["t"],
+                        "kind": "phase",
+                        "text": f"{p['by']}: "
+                        + ("Go, running" if p["phase"] == "running" else "back to forming"),
+                    }
+                )
+        timeline.sort(key=lambda x: x["t"])
         # Sampled each minute, so a short op can count a minute more than it lasted.
         longest = max(1, -(-(t1 - t0) // 60_000))
         people = []

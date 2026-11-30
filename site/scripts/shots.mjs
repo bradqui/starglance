@@ -437,7 +437,7 @@ async function appShots(browser) {
     }
     await call(ap, "POST", "/api/ops", {
       title: "Bunker sweep", kind: "combat", starts_at: starts + 3 * 86400e3, length_min: 180, meeting: "Everus Harbor",
-      region: "EU", wings: [], slots: [], post: true,
+      region: "EU", commander: ids.Ace, wings: [], slots: [], post: true,
     });
 
     const agent = await browser.newContext({ viewport: { width: 1400, height: 900 } });
@@ -554,10 +554,13 @@ async function appShots(browser) {
     await shot(ap, "app/hangar-owners");
     await ap.getByRole("radio", { name: "Type" }).click();
 
-    // On the night: the op starts, the commander calls a ready check; the Command view on the
-    // hub's page, and in the commander's app.
-    await call(ap, "POST", `/api/ops/${op.id}/start`);
-    await call(ap, "POST", `/api/ops/${op.id}/ready-check`);
+    // On the night: the op starts, the commander calls a ready check; the op's own tab
+    // (Overview, then Readiness) on the hub's page, and in the commander's app.
+    // Ace commands it: once it's live, the admin (Rook) only watches (decision 42).
+    const ace = await as("Ace");
+    await call(ace, "POST", `/api/ops/${op.id}/start`);
+    await call(ace, "POST", `/api/ops/${op.id}/ready-check`);
+    await ace.close();
     for (const name of ["Vale", "Mara", "Ace"]) {
       const c = await as(name);
       await call(c, "PUT", `/api/ops/${op.id}/ready`, { ready: true });
@@ -565,12 +568,15 @@ async function appShots(browser) {
     }
     await ap.goto(`${hubUrl}/?board`); // past the "set up Starglance" steps (no PC linked)
     await sleep(2500);
-    await ap.getByRole("tab", { name: /Command/ }).click();
+    await ap.getByRole("tab", { name: op.title }).click();
     await sleep(1200);
+    await shot(ap, "app/op-overview");
+    await ap.getByRole("tab", { name: "Readiness" }).click();
+    await sleep(800);
     await shot(ap, "app/command");
     await page.goto(`${agentUrl}/#fleet`);
     await sleep(3500);
-    await page.getByRole("tab", { name: /Command/ }).click();
+    await page.getByRole("tab", { name: op.title }).click();
     await sleep(1200);
     await shot(page, "app/cockpit-command");
 
@@ -578,7 +584,9 @@ async function appShots(browser) {
     // its after-action report.
     console.log("  waiting 70 s for the op to run");
     await sleep(70_000);
-    await call(ap, "POST", `/api/ops/${op.id}/end`);
+    const ender = await as("Ace");
+    await call(ender, "POST", `/api/ops/${op.id}/end`);
+    await ender.close();
     await ap.goto(`${hubUrl}/#op=${op.id}`);
     await sleep(2500);
     await shot(ap, "app/op-report");

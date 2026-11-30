@@ -270,6 +270,13 @@ MIGRATIONS: list[str] = [
         PRIMARY KEY (op_id, member_id)
     );
     """,
+    # 12: a live op's phase (decision 44): forming (gathering, ready checks), then running;
+    # and when each change happened, for the report's timeline
+    """
+    ALTER TABLE ops ADD COLUMN phase TEXT;                 -- forming | running, while live
+    ALTER TABLE ops ADD COLUMN phases TEXT NOT NULL DEFAULT '[]';  -- JSON [{t, phase, by}]
+    UPDATE ops SET phase = 'running' WHERE state = 'live';
+    """,
 ]
 
 SESSION_DAYS = 30
@@ -1259,6 +1266,8 @@ class Database:
             "audience": json.loads(row["audience"]),
             "everyone_at": row["everyone_at"],
             "state": row["state"],
+            "phase": row["phase"] if row["state"] == "live" else None,
+            "phases": json.loads(row["phases"]),
             "reserve": bool(row["reserve"]),
             "commander": row["commander_id"],
             "deputy": row["deputy_id"],

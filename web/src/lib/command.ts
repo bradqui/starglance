@@ -116,9 +116,40 @@ export function isReady(op: Op, s: Signup): boolean {
   return !!op.ready_check_at && !!s.ready_at && s.ready_at >= op.ready_check_at;
 }
 
+/** Live, or posted and due within the hour: the checks mean something. */
+export function opSoon(o: Op, now: number): boolean {
+  return o.state === "live" || (o.state === "posted" && o.starts_at - now <= 3600_000 && o.starts_at + o.length_min * 60_000 > now);
+}
+
+/** Your part in an op: commanding it, leading a team, or signed up (not "can't"). */
+export function onOp(o: Op, me: string): boolean {
+  return (
+    o.commander === me ||
+    o.deputy === me ||
+    o.wings.some((w) => w.lead === me) ||
+    o.signups.some((s) => s.member === me && s.answer !== "cant")
+  );
+}
+
+/** The op your op tab is about (decision 44): the live one you're on; else one you were on
+ * that ended in the last 2 hours (its report); else the next one you're on, from when it's
+ * posted (a draft too, if you command it). */
+export function myOp(ops: Op[], me: string, now: number): Op | undefined {
+  const mine = ops.filter((o) => onOp(o, me));
+  return (
+    mine.find((o) => o.state === "live") ??
+    mine
+      .filter((o) => o.state === "ended" && o.report && (o.ended_at ?? 0) > now - 2 * 3600_000)
+      .sort((a, b) => (b.ended_at ?? 0) - (a.ended_at ?? 0))[0] ??
+    mine
+      .filter((o) => o.state === "posted" || (o.state === "draft" && (o.commander === me || o.deputy === me)))
+      .sort((a, b) => a.starts_at - b.starts_at)[0]
+  );
+}
+
 /** The ops a Command view is for: live ones, or posted ones due within the hour. */
 export function commandOps(ops: Op[], now: number): Op[] {
   return ops
-    .filter((o) => o.state === "live" || (o.state === "posted" && o.starts_at - now <= 3600_000 && o.starts_at + o.length_min * 60_000 > now))
+    .filter((o) => opSoon(o, now))
     .sort((a, b) => Number(b.state === "live") - Number(a.state === "live") || a.starts_at - b.starts_at);
 }

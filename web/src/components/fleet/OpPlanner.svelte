@@ -372,8 +372,9 @@
             {@const from = orgWing(w.standing)}
             <div class="brought">
               <span
-                >Brought from <b>{from?.name ?? "a wing"}</b>{#if from}: its {from.members.length} member{from.members.length === 1 ? " is" : "s are"}
-                  invited when the op is posted{/if}.</span
+                >Brought from <b>{from?.name ?? "a wing"}</b>{#if from}: {op && op.state !== "draft"
+                    ? "its members who haven't signed up are invited when you save"
+                    : `its ${from.members.length} member${from.members.length === 1 ? " is" : "s are"} invited when the op is posted`}{/if}.</span
               >
               <label class="held"
                 >Its members only until<input type="datetime-local" bind:value={w.held} aria-label="Places held for the wing until" /></label
