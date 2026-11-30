@@ -378,8 +378,8 @@ async def link(
         )
         if status != 200:
             raise LinkError(start.get("error") or f"The hub refused ({status}).")
-        say(f"Your code: {start['user_code']}")
-        say(f"Confirm it at {start['verify_url']} (sign in there if you need to)")
+        say(f"Open {start['verify_url']} (sign in there if you need to)")
+        say(f"and type this code: {start['user_code']}")
         if open_browser:
             webbrowser.open(start["verify_url"])
         loop = asyncio.get_running_loop()

@@ -4,6 +4,12 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
+## Unreleased
+
+### Hub
+
+- **Linking another PC asks you to type its code.** After `starglance link`, the hub's Link a PC page asks for the code your PC shows, instead of opening with it filled in, and says when and from which PC the request came.
+
 ## 1.1.0 (2026-11-30)
 
 Starglance 1.1: the live op. Run one op well from forming up to the report, give every team its objectives, and see all the fleet's running ops at a glance.

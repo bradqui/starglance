@@ -657,7 +657,9 @@ class Hub:
             {
                 "user_code": code,
                 "device_code": secret,
-                "verify_url": f"{self.cfg.hub_url}/link?code={code}",
+                # Not the code: the member types the one their own PC shows, so nobody can
+                # send them a ready-made "confirm" link for someone else's PC.
+                "verify_url": f"{self.cfg.hub_url}/link",
                 "interval": 3,
                 "expires_in": 600,
             }
@@ -747,6 +749,7 @@ class Hub:
             {
                 "code": row["code"],
                 "machine": row["machine"],
+                "started_at": row["created_at"],
                 "expires_at": row["expires_at"],
                 "confirmed": row["member_id"] is not None,
             }

@@ -20,8 +20,10 @@ async def link_with_command(hub, viewer) -> str:
     codes: asyncio.Queue[str] = asyncio.Queue()
 
     def say(line: str) -> None:
-        if line.startswith("Your code: "):
-            codes.put_nowait(line.removeprefix("Your code: "))
+        if line.startswith("and type this code: "):
+            codes.put_nowait(line.removeprefix("and type this code: "))
+        elif line.startswith("Open "):
+            assert line.split()[1].endswith("/link"), "the address never carries the code"
 
     task = asyncio.create_task(
         fleetlink.link(hub.cfg.hub_url, machine="TEST-PC", open_browser=False, say=say)
