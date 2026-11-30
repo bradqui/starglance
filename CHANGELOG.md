@@ -18,6 +18,9 @@ Each release's notes on GitHub, and its announcement, come from its section here
 - **Team objectives.** Each team in an op can have a list of objectives ("Load 96 SCU at Seraphim", "Jump to Area18"), written into the plan or added during the op by the commander or the team's lead. The team ticks them off as they go, with a short note if they like, on the page or in the app. The op's tab shows how many are done, Discord bots hear each one, and the after-action report counts them.
 - **Needs you.** The commander gets a list of what's wrong in the op, worst first, with a fix next to each: swap in someone from the reserve for a player who isn't in game or is in the wrong ship, send a reserve to an open slot, or take someone off the op. Team leads see their own team's list.
 - **Move people by dragging** them between teams or to the reserve (or with **Send to…** on a phone), and add a team while the op runs with **+ Team**.
+- **Live now.** Running ops are listed at the top of the Ops tab with their teams, objectives, problems and the places they still need. **Ask to join** one (a team or anywhere) and its commander or team lead can accept you, or **Open** it to watch.
+- **Invite people** who are online but not on the op: commanders and team leads get a list beside the teams. Invited players see **Join** and **Not now**.
+- **One live op at a time.** You can sign up for several, but you're on one live op at a time: if two of yours start, the page asks which. Your minutes count only there, and the top bar's alarms are only about that op's people.
 - **Reserve.** Signing up without a slot now puts you in the op's reserve, and the commander sends reserves where they're needed. Planners can switch the reserve off, so everyone has to pick a slot.
 
 ## 1.0.0 (2026-11-29)

@@ -15,7 +15,8 @@
   import { keepAwake } from "../../lib/wakelock.svelte";
   import Overview from "./Overview.svelte";
   import { fetchHangar, type Hangar } from "../../lib/fleetyards";
-  import { commandOps, myOp } from "../../lib/command";
+  import { commandOps, crewOf, myOp, undecided } from "../../lib/command";
+  import { api } from "../../lib/api";
   import CommandView from "./CommandView.svelte";
   import HangarView from "./HangarView.svelte";
   import OpsView from "./OpsView.svelte";
@@ -219,9 +220,28 @@
   // The op's own tab (decisions 39, 44), named after it: your op (live, just ended, or your
   // next one); without one, a live op (or one due within the hour) to watch.
   const yourOp = $derived(showOps ? myOp(fleet.ops, me.id, now) : undefined);
-  const watching = $derived(showOps && !yourOp ? commandOps(fleet.ops, now) : []);
+  const watching = $derived(showOps ? commandOps(fleet.ops, now) : []);
+  // An op opened from Live now (or the tab's picker) shows instead, while it's live.
   let pickedOp = $state<number | null>(null);
-  const tabOp = $derived(yourOp ?? watching.find((o) => o.id === pickedOp) ?? watching[0]);
+  const tabOp = $derived(
+    watching.find((o) => o.id === pickedOp) ?? yourOp ?? watching[0],
+  );
+  const tabOthers = $derived(
+    [...watching, ...(yourOp ? [yourOp] : [])].filter((o, i, all) => o.id !== tabOp?.id && all.findIndex((x) => x.id === o.id) === i),
+  );
+  // Two of your ops live and you haven't said which you're on (decision 47): ask.
+  const deciding = $derived(showOps ? undecided(fleet.ops, me.id) : []);
+  async function beOn(id: number) {
+    try {
+      if (opAction && !manageWings) await opAction({ action: "on", op: id });
+      else await api("POST", `/api/ops/${id}/on`);
+      pickedOp = null;
+    } catch {
+      /* the next ops message says how it stands */
+    }
+  }
+  // While you're on a live op, the top bar's alarms are only about its people.
+  const alarmOnly = $derived(yourOp?.state === "live" && !(yourOp.away ?? []).includes(me.id) ? crewOf(yourOp) : null);
   // Wings are managed on the hub's page (not the showcase, not the cockpit's relay); the
   // cockpit does your own: join, leave, fly with.
   const manageWings = !demo && !untrack(() => onHub);
@@ -248,6 +268,7 @@
   <main class:detail={!!member}>
     <FleetBar
       alerts={prefs.alerts.fleet}
+      only={alarmOnly}
       org={mode.org}
       {me}
       {rows}
@@ -287,6 +308,14 @@
             nameOf={(id) => fleet.roster[id]?.name}
           />
         {:else}
+          <!-- One row of the page area: the prompt (if any) and the tabs. -->
+          <div class="tabsrow">
+          {#if deciding.length}
+            <div class="deciding" role="alert">
+              <span>{deciding.length === 2 ? "Two" : deciding.length} of your ops are live. Which are you on?</span>
+              {#each deciding as o (o.id)}<button onclick={() => beOn(o.id)}>{o.title}</button>{/each}
+            </div>
+          {/if}
           <div class="views" role="tablist" aria-label="Fleet view">
             <button class="tap" role="tab" aria-selected={view === "overview"} class:on={view === "overview"} onclick={() => setView("overview")}
               >Overview</button
@@ -316,11 +345,12 @@
               >
             {/if}
           </div>
+          </div>
           {#if view === "command" && tabOp}
             <CommandView
               op={tabOp}
-              others={watching.filter((o) => o.id !== tabOp.id)}
-              onPick={(id) => (pickedOp = id)}
+              others={tabOthers}
+              onPick={(id) => (pickedOp = id === yourOp?.id ? null : id)}
               onOpenOp={(id) => (setView("ops"), openOp(id))}
               wings={fleet.wings}
               roster={fleet.roster}
@@ -348,6 +378,7 @@
               {hangar}
               signupAct={manageWings ? undefined : opAction}
               planElsewhere={onSettings ? (what) => onSettings(what === "new" ? "ops/new" : `ops/${what}`) : undefined}
+              onOpenLive={(id) => ((pickedOp = id), setView("command"))}
             />
           {:else if view === "cards"}
             <Cards
@@ -464,6 +495,28 @@
     color: var(--bg);
     background: var(--accent);
     border-color: var(--accent);
+  }
+  .tabsrow {
+    display: grid;
+  }
+  .deciding {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    margin-bottom: 6px;
+    padding: 6px 10px;
+    border: 1px solid var(--warn);
+    border-radius: var(--radius);
+    font-size: 0.85rem;
+  }
+  .deciding button {
+    border: 1px solid var(--accent);
+    background: var(--bg-2);
+    color: var(--text);
+    border-radius: var(--radius-sm);
+    padding: 2px 10px;
+    cursor: pointer;
   }
   .optab {
     display: inline-flex;

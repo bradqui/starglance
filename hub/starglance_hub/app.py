@@ -367,6 +367,13 @@ class Hub:
                 web.put("/api/ops/{id}/signups/{member}", self.op_move),
                 web.delete("/api/ops/{id}/signups/{member}", self.op_remove),
                 web.post("/api/ops/{id}/teams", self.op_team_new),
+                # live ops (decision 47)
+                web.post("/api/ops/{id}/on", self.op_on),
+                web.put("/api/ops/{id}/ask", self.op_ask),
+                web.delete("/api/ops/{id}/ask", self.op_ask_cancel),
+                web.put("/api/ops/{id}/requests/{member}", self.op_answer),
+                web.post("/api/ops/{id}/invites", self.op_invite),
+                web.delete("/api/ops/{id}/invite", self.op_decline),
                 web.post("/api/ops/{id}/ready-check", self.op_ready_check),
                 web.put("/api/ops/{id}/command", self.op_command),
                 web.post("/api/ops/{id}/objectives", self.op_objective_new),
@@ -1324,6 +1331,34 @@ class Hub:
         op_id = _int(request.match_info["id"])
         return self._op_call(self.ops.add_team, member, op_id, await _body(request))
 
+    async def op_on(self, request: web.Request) -> web.Response:
+        member = await self._member(request)
+        return self._op_call(self.ops.be_on, member, _int(request.match_info["id"]))
+
+    async def op_ask(self, request: web.Request) -> web.Response:
+        member = await self._member(request)
+        op_id = _int(request.match_info["id"])
+        return self._op_call(self.ops.ask, member, op_id, await _body(request))
+
+    async def op_ask_cancel(self, request: web.Request) -> web.Response:
+        member = await self._member(request)
+        return self._op_call(self.ops.cancel_ask, member, _int(request.match_info["id"]))
+
+    async def op_answer(self, request: web.Request) -> web.Response:
+        member = await self._member(request)
+        op_id, who = _int(request.match_info["id"]), request.match_info["member"]
+        accept = bool((await _body(request)).get("accept"))
+        return self._op_call(self.ops.answer, member, op_id, who, accept)
+
+    async def op_invite(self, request: web.Request) -> web.Response:
+        member = await self._member(request)
+        op_id = _int(request.match_info["id"])
+        return self._op_call(self.ops.invite, member, op_id, await _body(request))
+
+    async def op_decline(self, request: web.Request) -> web.Response:
+        member = await self._member(request)
+        return self._op_call(self.ops.decline, member, _int(request.match_info["id"]))
+
     async def ops_past(self, request: web.Request) -> web.Response:
         member = await self._member(request)
         before = request.query.get("before")
@@ -1475,6 +1510,19 @@ class Hub:
             oid = _int(str(body.get("id")))
             change = {k: body[k] for k in ("done", "note") if k in body}
             return self._op_call(self.ops.objective, member, op_id, oid, change)
+        if action == "on":
+            return self._op_call(self.ops.be_on, member, op_id)
+        if action == "ask":
+            return self._op_call(self.ops.ask, member, op_id, body)
+        if action == "cancel_ask":
+            return self._op_call(self.ops.cancel_ask, member, op_id)
+        if action == "answer":
+            who = str(body.get("member"))
+            return self._op_call(self.ops.answer, member, op_id, who, bool(body.get("accept")))
+        if action == "invite":
+            return self._op_call(self.ops.invite, member, op_id, body)
+        if action == "decline":
+            return self._op_call(self.ops.decline, member, op_id)
         if action == "remove":
             return self._op_call(self.ops.remove, member, op_id, str(body.get("member")))
         if action == "team":
@@ -1486,7 +1534,7 @@ class Hub:
         raise _json_error(
             400,
             "action is signup, withdraw, ready, ready_check, start, go, regroup, end, move, "
-            "remove, team or objective",
+            "remove, team, objective, on, ask, cancel_ask, answer, invite or decline",
         )
 
     async def v1_ops(self, request: web.Request) -> web.Response:

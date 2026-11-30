@@ -201,7 +201,10 @@ Posted, running and recently ended or cancelled ops (not drafts), each whole, pl
   "signups": [{"member": "m_...", "name": "Vale", "slot": 4, "answer": "going", "ship": "F7C Hornet Mk II",
                "note": null, "waitlist": false, "at": 1795490000000,
                "ready_at": 1795500100000}],          // answered the latest ready check if >= ready_check_at
-  "invited": [{"member": "m_...", "name": "Kestrel", "wing": 1, "by": "m_...", "at": 1795490000000}],
+  "invited": [{"member": "m_...", "name": "Kestrel", "wing": 1, "by": "m_...", "at": 1795490000000,
+               "declined_at": null}],                // "Not now": when they said no
+  "requests": [{"member": "m_...", "name": "Juno", "wing": 1, "note": "Gladius ready", "at": 1795500000000}],
+  "away": [],                                       // its people on another live op right now
   // Each team's objectives in order; done_by is a member id, note their note.
   "objectives": [{"id": 3, "wing": 1, "text": "Clear the route", "done_at": null, "done_by": null, "note": null}],
   "ready_check_at": 1795500090000, "ready_check_by": "m_...",   // the latest ready check, or null
@@ -222,7 +225,8 @@ The hub's own events come on the same feed as members' (`/api/v1/events` and the
 | Kind | When | Also in `data` |
 |---|---|---|
 | `event_scheduled` | an op is posted | |
-| `op_invited` | a wing is brought to a posted op: its members not yet signed up are invited | `team`, `wing` (names), `invited` (their names), `by` |
+| `op_invited` | a wing is brought to a posted op (its members not yet signed up), or the commander, the deputy or a team's lead invites someone | `team`, `wing` (names; null when not by bringing a wing), `invited` (their names), `by` |
+| `op_join_request` | someone asks to join a posted or live op | `by` (their name), `team` (or null: any), `note` |
 | `event_starting` | 30 minutes before it starts | |
 | `op_slots_open` | with `event_starting`, if places are open | `open`: `[{"wing", "role", "ship", "open"}]` |
 | `event_started` | its commander starts it (it's forming) | |

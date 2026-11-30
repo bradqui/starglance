@@ -49,9 +49,25 @@ Admins plan ops, and so do officers unless an admin has switched that off (**Adm
 - When the op is posted, every member of the wing who hasn't signed up is **invited**: the op shows them "You're invited", even if it's only for some wings, and Discord bots hear who was invited.
 - When it's over, the after-action report says which wings were brought and how many of their members flew, on any team, and each wing shows how many ops it flew in the last 30 days.
 
+## Live now
+
+While ops are running, the top of the Ops tab lists them under **Live now**: each one's phase, teams and how full they are, objectives done, problems, and the places it still needs ("Needs 2 × Fighter pilot"). With more than three, each is one line; click it to open it.
+
+- **Open** shows it in the op's tab, even if it isn't yours.
+- **Ask to join**, for a team or anywhere: the commander, the deputy and that team's lead see your request under **Needs you** and accept (you get the team's first open place, else the reserve) or decline. Discord bots hear about requests too.
+- **Join** if you were invited, or **Not now**.
+
+### One live op at a time
+
+You can sign up for as many ops as you like, but you're **on** one live op at a time: the hub counts your minutes for that one's report, and the top bar's alarms are only about its people. If two of your ops are live at once, the page asks which one you're on. **Switch to this one** moves you; the minutes you already flew stay in the other's report. Joining a live op while you're on another asks first.
+
+### Inviting
+
+The commander, the deputy and the team leads see who's online but not on the op, beside the teams, and can **Invite** them (a lead, to their own team). The invite shows on the op's tab and in Live now for that player, with **Join** and **Not now**; bots hear about it too.
+
 ## Your op's tab
 
-Once you're in an op (signed up, commanding it or leading a team), the fleet page gets a tab named after it, "Cargo night". It's your next op until one goes live, then the live one, and for two hours after it ends, its report. If you aren't in any op, the tab shows one that's live (or due within the hour), so you can watch.
+Once you're in an op (signed up, commanding it or leading a team), the fleet page gets a tab named after it, "Cargo night". It's your next op until one goes live, then the live one you're on, and for two hours after it ends, its report. If you aren't in any op, the tab shows one that's live (or due within the hour), so you can watch; **Open** in Live now, or the list at the top of the tab, shows another.
 
 It has two views:
 

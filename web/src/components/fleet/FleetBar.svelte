@@ -28,6 +28,7 @@
     fleetHub = null,
     onPickFleet,
     alerts = defaultAlerts().fleet,
+    only = null,
   }: {
     org: string;
     me: Account;
@@ -56,6 +57,8 @@
     onPickFleet?: (hub: string) => void;
     /** Which lights the header shows (Customize → Header alerts). */
     alerts?: Alerts["fleet"];
+    /** While you're on a live op: only its people's alarms (decision 47). */
+    only?: string[] | null;
   } = $props();
 
   const online = $derived(rows.filter((m) => m.presence !== "offline"));
@@ -69,8 +72,10 @@
   const wingById = $derived(new Map(wings.map((w) => [w.id, w])));
   const alarms = $derived.by(() => {
     const out: { id: string; name: string; text: string; level: "bad" | "warn"; wing?: Wing }[] = [];
+    const within = only ? new Set(only) : null;
     for (const m of online) {
       if (!alerts.me && m.id === me.id) continue;
+      if (within && !within.has(m.id)) continue;
       // An older hub sends only the old fleet alarm: getting hit, radar; warnings.
       const lit = m.ship?.alerts ?? Object.fromEntries((m.ship?.fleet_lights ?? []).map((l) => [l, "major" as const]));
       const { warning, caution } = chosen(lit, alerts);

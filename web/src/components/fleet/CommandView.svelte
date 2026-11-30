@@ -1,9 +1,9 @@
 <script lang="ts">
   import { api } from "../../lib/api";
-  import { checksFor, inOp, isReady, needsYou, opShard, opSoon, type Check, type Checks, type Fix } from "../../lib/command";
+  import { checksFor, inOp, isReady, needsYou, onOp, opShard, opSoon, type Check, type Checks, type Fix } from "../../lib/command";
   import { eventText, since, LIGHT_NAMES } from "../../lib/format";
   import type { Hangar } from "../../lib/fleetyards";
-  import { commandsOp, heldUntil, opTime, opWhen, plansOps, shipText } from "../../lib/ops";
+  import { commandsOp, heldUntil, myInvite, opTime, opWhen, plansOps, shipText, slotPeople } from "../../lib/ops";
   import type { Account, FleetEvent, MemberSummary, Op, Rank, Wing } from "../../lib/types";
   import OpReportView from "./OpReport.svelte";
   import RankChip from "./RankChip.svelte";
@@ -126,6 +126,37 @@
   }
   let newTeam = $state("");
 
+  // Live ops (decision 47): requests to join (the commander and deputy see all, a team's lead
+  // their team's), people online who aren't on the op (to invite), and your own invite or
+  // the other live op you're on.
+  const requests = $derived((op.requests ?? []).filter((r) => runs || (r.wing !== null && myTeams.has(r.wing))));
+  const open = $derived(op.state === "posted" || op.state === "live");
+  const canInvite = $derived(open && (runs || myTeams.size > 0));
+  const outside = $derived(
+    canInvite
+      ? Object.values(roster)
+          .filter(
+            (r) =>
+              r.presence !== "offline" &&
+              r.id !== me.id &&
+              !onOp(op, r.id) &&
+              !(op.invited ?? []).some((i) => i.member === r.id && !i.declined_at) &&
+              !(op.requests ?? []).some((q) => q.member === r.id),
+          )
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .slice(0, 12)
+      : [],
+  );
+  const myInv = $derived(open ? myInvite(op, me.id) : undefined);
+  const away = $derived((op.away ?? []).includes(me.id));
+  const onOther = $derived(others.find((o) => o.state === "live" && onOp(o, me.id) && !(o.away ?? []).includes(me.id)));
+  const teamName = (id: number | null) => (id === null ? null : (op.wings.find((w) => w.id === id)?.name ?? null));
+  function join() {
+    if (onOther && !confirm(`You're on ${onOther.title}. Switch to ${op.title}?`)) return;
+    const slot = op.slots.find((s) => (myInv?.wing == null || s.wing === myInv.wing) && slotPeople(op, s).open > 0);
+    return call("signup", { answer: "going", slot: slot?.id ?? null, on: true });
+  }
+
   // Server gathering: who isn't with the op yet.
   const gathering = $derived.by(() => {
     const on: string[] = [];
@@ -189,6 +220,11 @@
       else if (action === "command") await api("PUT", `/api/ops/${id}/command`, extra);
       else if (action === "remove") await api("DELETE", `/api/ops/${id}/signups/${extra.member}`);
       else if (action === "team") await api("POST", `/api/ops/${id}/teams`, extra);
+      else if (action === "answer") await api("PUT", `/api/ops/${id}/requests/${extra.member}`, { accept: extra.accept });
+      else if (action === "invite") await api("POST", `/api/ops/${id}/invites`, extra);
+      else if (action === "decline") await api("DELETE", `/api/ops/${id}/invite`);
+      else if (action === "on") await api("POST", `/api/ops/${id}/on`);
+      else if (action === "signup") await api("PUT", `/api/ops/${id}/signup`, extra);
       else if (action === "objective" && extra.id == null) await api("POST", `/api/ops/${id}/objectives`, extra);
       else if (action === "objective") await api("PUT", `/api/ops/${id}/objectives/${extra.id}`, { ...extra, id: undefined });
       else await api("POST", `/api/ops/${id}/${action}`);
@@ -250,6 +286,20 @@
       {#if soon && people.length}<span class="readyn" title="On the op's server">Server <b>{gathering.on.length}/{people.length}</b></span>{/if}
       {#if op.ready_check_at}<span class="readyn">Ready <b>{readyCount}/{people.length}</b></span>{/if}
     </header>
+    {#if myInv}
+      <div class="banner">
+        <span
+          >{name(myInv.by) ?? "Someone"} invites you{teamName(myInv.wing) ? ` to ${teamName(myInv.wing)}` : ""}.</span
+        >
+        <button class="btn primary" disabled={busy} onclick={join}>Join</button>
+        <button class="btn" disabled={busy} onclick={() => call("decline")}>Not now</button>
+      </div>
+    {:else if away && op.state === "live"}
+      <div class="banner">
+        <span>You're on another live op{onOther ? `, ${onOther.title}` : ""}. Your minutes there count there.</span>
+        <button class="btn primary" disabled={busy} onclick={() => call("on", {}, `Switch to ${op.title}?`)}>Switch to this one</button>
+      </div>
+    {/if}
     <div class="controls">
       <div class="views" role="tablist" aria-label="View">
         <button role="tab" aria-selected={tab === "overview"} class:on={tab === "overview"} onclick={() => (tab = "overview")}>Overview</button>
@@ -420,14 +470,40 @@
         {/if}
       </div>
       <div class="side">
-      {#if needs.length}
+      {#if needs.length || requests.length}
         <aside class="needs" aria-label="Needs you">
-          <span class="label">Needs you <b>{needs.length}</b></span>
+          <span class="label">Needs you <b>{needs.length + requests.length}</b></span>
           <ul>
+            {#each requests as r (r.member)}
+              <li class="ask">
+                <span
+                  >{r.name} asks to join {teamName(r.wing) ?? "the op"}{r.note ? ` · "${r.note}"` : ""}</span
+                >
+                <button class="btn" disabled={busy} onclick={() => call("answer", { member: r.member, accept: true })}>Accept</button>
+                <button class="btn" disabled={busy} onclick={() => call("answer", { member: r.member, accept: false })}>Decline</button>
+              </li>
+            {/each}
             {#each needs as n (n.key)}
               <li class={n.tone}>
                 <span>{n.text}</span>
                 {#each n.fixes as f (f.label)}<button class="btn" disabled={busy} onclick={() => fix(f)}>{f.label}</button>{/each}
+              </li>
+            {/each}
+          </ul>
+        </aside>
+      {/if}
+      {#if outside.length}
+        <aside class="outside" aria-label="Online, not on the op">
+          <span class="label">Online, not on the op</span>
+          <ul>
+            {#each outside as r (r.id)}
+              <li>
+                <span>{r.name}{r.ship ? ` · ${r.ship.model}` : ""}</span>
+                <button
+                  class="btn"
+                  disabled={busy}
+                  onclick={() => call("invite", { member: r.id, wing: runs ? null : ([...myTeams][0] ?? null) })}>Invite</button
+                >
               </li>
             {/each}
           </ul>
@@ -738,6 +814,47 @@
     font-size: 0.82rem;
     padding-left: 8px;
     border-left: 2px solid var(--warn);
+  }
+  .needs li.ask {
+    border-left-color: var(--accent);
+  }
+  .banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 6px 12px;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius);
+    font-size: 0.85rem;
+  }
+  .outside {
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+  }
+  .outside ul {
+    list-style: none;
+    margin: 6px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 4px;
+  }
+  .outside li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.82rem;
+  }
+  .outside li span {
+    flex: 1;
+    min-width: 0;
+    color: var(--text-2);
+  }
+  .outside .btn {
+    padding: 1px 8px;
+    font-size: 0.75rem;
   }
   .needs li.bad {
     border-left-color: var(--bad);
