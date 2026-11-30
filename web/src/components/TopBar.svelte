@@ -5,6 +5,7 @@
   import { openOnHub } from "../lib/hub";
   import { markNow, openReport } from "../lib/reports";
   import { view } from "../lib/remote.svelte";
+  import TipLink from "./TipLink.svelte";
   import WindowButtons from "./WindowButtons.svelte";
   import LocationChips from "./LocationChips.svelte";
   import type { AgentState, ReportsStatus, Snapshot, UpdaterStatus, UplinkStatus } from "../lib/types";
@@ -227,6 +228,7 @@
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 14.5V2 M3.5 2.5h9l-2 3 2 3h-9" /></svg>
       </button>
     {/if}
+    <TipLink />
     <span class="conn" class:live title={agent?.message ?? ""}>
       <span class="dot"></span>{statusText}
     </span>

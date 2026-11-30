@@ -28,6 +28,8 @@ It never reads game memory, never touches Easy Anti-Cheat and never sends anythi
 
 If you never join a fleet, the agent sends nothing anywhere.
 
+The **Tip** link in the app's and the fleet page's headers only opens the project's Ko-fi page in your browser. Starglance never contacts Ko-fi, and nothing about you goes with the link.
+
 **What it stores on your PC**
 
 - The key that links this PC to your org's hub, in Windows Credential Manager.
