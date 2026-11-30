@@ -543,12 +543,36 @@ EVENT_CATEGORY: dict[str, str] = {
         "mission",
     ),
     **dict.fromkeys(["kill", "vehicle_destroyed", "ship_lost", "death"], "combat"),
-    **dict.fromkeys(["injury", "healed", "incapacitated"], "vitals"),
+    **dict.fromkeys(["injury", "healed", "incapacitated", "downed", "dead", "respawn"], "vitals"),
+    **dict.fromkeys(
+        [
+            "seat_enter",
+            "seat_leave",
+            "ship_change",
+            "mode_change",
+            "quantum_start",
+            "quantum_end",
+            "takeoff",
+            "landed",
+            "warning_on",
+            "warning_off",
+            "hull_threshold",
+            "fuel_threshold",
+            "hangar_ready",
+            "hangar_queue",
+        ],
+        "ship",
+    ),
+    **dict.fromkeys(["game_start", "game_exit", "spawn"], "status"),
+    "blueprint": "mission",
     "reward": "uec",
 }
-"""Events about a share category; the rest follow "status"."""
+"""The share category each event kind belongs to. Every kind has one (a test checks): an
+event leaves the PC only if its category is shared."""
 
 
 def event_shared(event: Event, share: set[str] | list[str]) -> bool:
-    """Whether a member's sharing settings allow this event to leave their PC."""
-    return EVENT_CATEGORY.get(event.kind, "status") in set(share)
+    """Whether a member's sharing settings allow this event to leave their PC. A kind with
+    no category never does (a new kind must be given one first)."""
+    category = EVENT_CATEGORY.get(event.kind)
+    return category is not None and category in set(share)

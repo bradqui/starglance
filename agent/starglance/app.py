@@ -103,6 +103,12 @@ def _local(
     if method == "POST":
         req.add_header("Content-Type", "application/json")
         req.data = json.dumps(body or {}).encode()
+        # The running copy's secret (localserver.SECRET_HEADER): changes need it or a page.
+        with contextlib.suppress(OSError):
+            req.add_header(
+                "X-Starglance-Secret",
+                (paths.data_dir() / "local-secret").read_text(encoding="utf-8").strip(),
+            )
     try:
         with urlopen(req, timeout=timeout) as resp:  # noqa: S310 (our own 127.0.0.1)
             return json.loads(resp.read() or b"{}")

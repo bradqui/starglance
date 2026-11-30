@@ -26,6 +26,7 @@ from .fleetlink import (
     LinkError,
     check_pc_link,
     game_handle,
+    hub_session,
     is_app_link,
     join,
     link,
@@ -518,9 +519,7 @@ class AgentControl:
             await self._stop(fleet.hub_url, unlinked=True)
             if token:
                 with contextlib.suppress(aiohttp.ClientError, asyncio.TimeoutError):
-                    async with aiohttp.ClientSession(
-                        timeout=aiohttp.ClientTimeout(total=10)
-                    ) as http:
+                    async with hub_session(timeout=aiohttp.ClientTimeout(total=10)) as http:
                         await http.post(
                             f"{fleet.hub_url}/api/agent/unlink",
                             headers={"Authorization": f"Bearer {token}"},

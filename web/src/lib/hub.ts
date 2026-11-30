@@ -4,6 +4,12 @@
  * opens in the default browser; in a browser, in a new tab. */
 import { appWindow } from "./appwin.svelte";
 
+/** Only a web address is ever opened from a hub's answer (never javascript:, file: or an
+ * app link). The agent already checks it's the hub's own; this is the page's own check. */
+function web(url: unknown): string | null {
+  return typeof url === "string" && /^https?:\/\//i.test(url) ? url : null;
+}
+
 export async function openOnHub(hub?: string | null): Promise<void> {
   const url = `/api/fleet/open${hub ? `?hub=${encodeURIComponent(hub)}` : ""}`;
   const app = appWindow.api?.open_external;
@@ -11,14 +17,16 @@ export async function openOnHub(hub?: string | null): Promise<void> {
     const body = await fetch(url, { method: "POST" })
       .then((r) => r.json())
       .catch(() => ({}));
-    if (body.url) await app(body.url);
+    const link = web(body.url);
+    if (link) await app(link);
     return;
   }
   const tab = window.open("about:blank", "_blank");
   try {
     const r = await fetch(url, { method: "POST" });
     const body = await r.json();
-    if (body.url && tab) tab.location.href = body.url;
+    const link = web(body.url);
+    if (link && tab) tab.location.href = link;
     else tab?.close();
   } catch {
     tab?.close();
@@ -36,14 +44,16 @@ export async function openSettings(hub: string | null | undefined, section: stri
     const body = await fetch(url, { method: "POST" })
       .then((r) => r.json())
       .catch(() => ({}));
-    if (body.url) await app(next(body.url), title);
+    const link = web(body.url);
+    if (link) await app(next(link), title);
     return;
   }
   const tab = window.open("about:blank", "_blank");
   try {
     const r = await fetch(url, { method: "POST" });
     const body = await r.json();
-    if (body.url && tab) tab.location.href = next(body.url);
+    const link = web(body.url);
+    if (link && tab) tab.location.href = next(link);
     else tab?.close();
   } catch {
     tab?.close();
