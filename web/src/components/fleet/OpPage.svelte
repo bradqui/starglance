@@ -16,6 +16,7 @@
     slotPeople,
     STATE_NAMES,
   } from "../../lib/ops";
+  import { fits, matchModel, myShips, type FyModel, type Hangar } from "../../lib/fleetyards";
   import type { Account, MemberSummary, Op, OpAnswer, Wing } from "../../lib/types";
   import WingTag from "./WingTag.svelte";
 
@@ -30,6 +31,7 @@
     officerCan = [],
     now,
     signupAct,
+    hangar = { on: false },
     onBack,
     onEdit,
   }: {
@@ -41,6 +43,7 @@
     officerCan?: string[];
     now: number;
     signupAct?: (body: Record<string, unknown>) => Promise<unknown>;
+    hangar?: Hangar;
     onBack: () => void;
     onEdit: () => void;
   } = $props();
@@ -113,6 +116,16 @@
     run(() => api("PUT", `/api/ops/${op.id}/signups/${member}`, { slot: to === "" ? null : Number(to) }));
 
   const chosen = $derived(op.slots.find((s) => s.id === slot));
+  // Your own ships on FleetYards, marked when they fit the slot you picked.
+  const mineOnFy = $derived(hangar.on ? myShips(hangar, me.id) : []);
+  function fitsSlot(m: FyModel): boolean | null {
+    const s = chosen;
+    if (!s || s.ship_kind === "any") return s ? true : null;
+    if (s.ship_kind === "kind") return fits(m, s.ship);
+    if (s.ship_kind === "model") return matchModel(s.ship, [m]) !== undefined;
+    return null;
+  }
+  const fyName = (m: FyModel) => (m.maker ? `${m.maker} ${m.name}` : m.name);
   const loose = $derived(op.signups.filter((s) => s.slot === null && s.answer !== "cant"));
   const cant = $derived(op.signups.filter((s) => s.answer === "cant"));
   const waiting = $derived(op.signups.filter((s) => s.waitlist));
@@ -202,6 +215,19 @@
         {#if answer === "cant"}You're telling them you can't make it.{:else if chosen}Slot: <b>{chosen.role}</b> ({shipText(chosen, op)}){:else if op.slots.length}Pick a slot on the left, or come without one.{:else}Say whether you're coming.{/if}
         {#if chosen && answer !== "cant"}<button class="link" onclick={() => (slot = null)}>no slot</button>{/if}
       </p>
+      {#if answer !== "cant" && mineOnFy.length}
+        <div class="field">
+          <span>Your ships (FleetYards)</span>
+          <div class="mine">
+            {#each mineOnFy as m (m.slug)}
+              {@const ok = fitsSlot(m)}
+              <button class:on={ship === fyName(m)} class:no={ok === false} onclick={() => (ship = fyName(m))}
+                >{m.name}{#if ok}<small> ✓</small>{/if}</button
+              >
+            {/each}
+          </div>
+        </div>
+      {/if}
       {#if answer !== "cant"}
         <label class="field"
           ><span>The ship you'll bring</span>
@@ -434,6 +460,29 @@
     color: var(--text);
     font: inherit;
     font-size: 0.88rem;
+  }
+  .mine {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .mine button {
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-chip);
+    background: var(--bg-2);
+    color: var(--text);
+    padding: 2px 8px;
+    font-size: 0.8rem;
+    cursor: pointer;
+  }
+  .mine button small {
+    color: var(--good);
+  }
+  .mine button.no {
+    color: var(--text-3);
+  }
+  .mine button.on {
+    border-color: var(--accent);
   }
   .answers {
     display: flex;

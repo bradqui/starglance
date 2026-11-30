@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount } from "svelte";
+  import { onDestroy, onMount, untrack } from "svelte";
   import { api } from "../../lib/api";
   import { ago } from "../../lib/format";
   import type { Account } from "../../lib/types";
@@ -8,9 +8,10 @@
   let {
     me,
     discord,
+    fleetyards = false,
     inline = false,
     onClose,
-  }: { me: Account; discord: boolean; inline?: boolean; onClose: () => void } = $props();
+  }: { me: Account; discord: boolean; fleetyards?: boolean; inline?: boolean; onClose: () => void } = $props();
 
   interface Pc {
     id: number;
@@ -71,6 +72,18 @@
       await api("PATCH", "/api/me", { name });
       saved = true;
       setTimeout(() => (saved = false), 1500);
+    } catch (e) {
+      error = (e as Error).message;
+    }
+  }
+  let fyName = $state(untrack(() => me.fleetyards ?? ""));
+  let fySaved = $state(false);
+  async function saveFleetYards() {
+    error = "";
+    try {
+      await api("PUT", "/api/me/fleetyards", { username: fyName.trim() });
+      fySaved = true;
+      setTimeout(() => (fySaved = false), 1500);
     } catch (e) {
       error = (e as Error).message;
     }
@@ -144,6 +157,16 @@
       <button class="btn" type="submit">{saved ? "Saved" : "Save"}</button>
     </form>
   </section>
+  {#if fleetyards}
+    <section>
+      <h3>FleetYards</h3>
+      <p>Your username on FleetYards, so the fleet's ships there show as yours. Leave it empty if it's the same as your name here.</p>
+      <form class="row" onsubmit={(e) => (e.preventDefault(), saveFleetYards())}>
+        <input type="text" bind:value={fyName} maxlength="64" placeholder="Your FleetYards username" />
+        <button class="btn" type="submit">{fySaved ? "Saved" : "Save"}</button>
+      </form>
+    </section>
+  {/if}
 
   <section>
     <h3>Your PCs</h3>

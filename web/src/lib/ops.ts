@@ -1,4 +1,5 @@
 // Ops on the page (spec decision 36): labels, times, who's where, and what you may do.
+import { kindText } from "./fleetyards";
 import type { Account, MemberSummary, Op, OpAnswer, OpKind, OpState } from "./types";
 
 export const OP_KINDS: OpKind[] = ["cargo", "mining", "salvage", "bounty", "combat", "rescue", "training", "social"];
@@ -58,10 +59,12 @@ export function lengthText(min: number): string {
 /** What a slot asks for, in words. */
 export function shipText(slot: Slot, op: Op): string {
   if (slot.ship_kind === "model") return slot.ship ?? "A ship";
+  if (slot.ship_kind === "kind") return kindText(slot.ship);
   if (slot.ship_kind === "foot") return "On foot";
   if (slot.ship_kind === "crew") {
     const parent = op.slots.find((s) => s.id === slot.parent);
-    return parent?.ship_kind === "model" && parent.ship ? `Crew on the ${parent.ship}` : "Crew on that ship";
+    if (parent?.ship_kind === "model" && parent.ship) return `Crew on the ${parent.ship}`;
+    return parent?.role ? `Crew for the ${parent.role.toLowerCase()}` : "Crew on that ship";
   }
   return "Any ship";
 }

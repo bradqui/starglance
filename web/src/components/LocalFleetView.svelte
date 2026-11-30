@@ -64,6 +64,7 @@
       onHub={view.remote ? undefined : () => openOnHub(hub)}
       wingAction={view.remote ? undefined : wingAction}
       opAction={view.remote ? undefined : opAction}
+      hangarUrl={view.remote ? "" : `/api/fleetyards${hub ? `?hub=${encodeURIComponent(hub)}` : ""}`}
       onSettings={view.remote ? undefined : (section) => openSettings(hub, section, `${fleet.org ?? "Fleet"} settings`)}
       fleets={fleetPick.choices}
       fleetHub={hub}

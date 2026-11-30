@@ -128,7 +128,7 @@
           <AdminDialog inline {me} initialTab={adminTab} onClose={noop} />
         {/key}
       {:else}
-        <AccountDialog inline {me} discord={mode.discord} onClose={noop} />
+        <AccountDialog inline {me} discord={mode.discord} fleetyards={!!mode.fleetyards} onClose={noop} />
       {/if}
     </main>
   </div>

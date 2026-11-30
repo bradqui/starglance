@@ -14,6 +14,8 @@
   import MemberView from "./MemberView.svelte";
   import { keepAwake } from "../../lib/wakelock.svelte";
   import Overview from "./Overview.svelte";
+  import { fetchHangar, type Hangar } from "../../lib/fleetyards";
+  import HangarView from "./HangarView.svelte";
   import OpsView from "./OpsView.svelte";
   import Roster from "./Roster.svelte";
   import WingsDialog from "./WingsDialog.svelte";
@@ -33,6 +35,7 @@
     wingAction,
     onSettings,
     opAction,
+    hangarUrl,
   }: {
     mode: HubMode;
     me: Account;
@@ -57,14 +60,16 @@
     onSettings?: (section: string) => void;
     /** The cockpit page: sign up for an op through this PC (decision 36). */
     opAction?: (body: Record<string, unknown>) => Promise<unknown>;
+    /** Where FleetYards' data comes from: the hub's /api/fleetyards, or the agent's relay. */
+    hangarUrl?: string;
   } = $props();
 
   // Overview (totals, ships, activity) or Cards (everyone's numbers), remembered per browser.
-  type View = "overview" | "cards" | "ops";
+  type View = "overview" | "cards" | "ops" | "hangar";
   function savedView(): View {
     try {
       const v = localStorage.getItem("ft.fleet.view");
-      if (v === "overview" || v === "cards" || v === "ops") return v;
+      if (v === "overview" || v === "cards" || v === "ops" || v === "hangar") return v;
     } catch {
       /* storage unavailable */
     }
@@ -201,6 +206,13 @@
   );
   // Ops: on the hub's page and in the cockpit, not the showcase (no hub behind it).
   const showOps = !demo || !!untrack(() => onHub);
+  // FleetYards' data (decision 38), when the hub has it on: asked once, and on the tab.
+  const fyUrl = untrack(() => hangarUrl) ?? (demo ? null : "/api/fleetyards");
+  let hangar = $state<Hangar>({ on: false });
+  function loadHangar() {
+    if (fyUrl) void fetchHangar(fyUrl).then((h) => (hangar = h));
+  }
+  onMount(loadHangar);
   const liveOps = $derived(fleet.ops.some((o) => o.state === "live"));
   // Wings are managed on the hub's page (not the showcase, not the cockpit's relay); the
   // cockpit does your own: join, leave, fly with.
@@ -279,8 +291,15 @@
                 >Ops{#if liveOps}<span class="live-dot" title="An op is live"></span>{/if}</button
               >
             {/if}
+            {#if hangar.on}
+              <button class="tap" role="tab" aria-selected={view === "hangar"} class:on={view === "hangar"} onclick={() => (setView("hangar"), loadHangar())}
+                >Hangar</button
+              >
+            {/if}
           </div>
-          {#if view === "ops" && showOps}
+          {#if view === "hangar" && hangar.on}
+            <HangarView {hangar} {rows} {now} />
+          {:else if view === "ops" && showOps}
             <OpsView
               ops={fleet.ops}
               wings={fleet.wings}
@@ -290,6 +309,7 @@
               {now}
               openId={opOpen}
               onOpenOp={openOp}
+              {hangar}
               signupAct={manageWings ? undefined : opAction}
               planElsewhere={onSettings ? (what) => onSettings(what === "new" ? "ops/new" : `ops/${what}`) : undefined}
             />
@@ -327,7 +347,7 @@
   {/if}
 
   {#if dialog === "account"}
-    <AccountDialog {me} discord={mode.discord} onClose={() => (dialog = null)} />
+    <AccountDialog {me} discord={mode.discord} fleetyards={!!mode.fleetyards} onClose={() => (dialog = null)} />
   {:else if dialog === "admin"}
     <AdminDialog {me} onClose={() => (dialog = null)} />
   {:else if dialog === "wings"}

@@ -3,6 +3,7 @@
   import { api } from "../../lib/api";
   import { fromLocalInput, gameShips, knownShips, LENGTHS, lengthText, OP_KINDS, REGIONS, toLocalInput } from "../../lib/ops";
   import { WING_COLOURS, type Account, type MemberSummary, type Op, type OpKind, type ShipKind, type Wing, type WingColour } from "../../lib/types";
+  import { catalogValues, fits, kindSpec, matchModel, ownersOf, parseKind, type Hangar } from "../../lib/fleetyards";
   import Dialog from "./Dialog.svelte";
   import WingTag from "./WingTag.svelte";
 
@@ -14,6 +15,7 @@
     wings,
     rows,
     me,
+    hangar = { on: false },
     onClose,
     onSaved,
   }: {
@@ -23,6 +25,7 @@
     rows: MemberSummary[];
     me: Account;
     officerCan?: string[];
+    hangar?: Hangar;
     onClose: () => void;
     onSaved: (id: number) => void;
   } = $props();
@@ -121,17 +124,41 @@
   }
 
   const standing = $derived(wings.filter((w) => w.kind === "standing"));
-  const people = $derived(
-    [...rows.map((r) => ({ id: r.id, name: r.name })), ...(rows.some((r) => r.id === me.id) ? [] : [{ id: me.id, name: me.name }])].sort(
-      (a, b) => a.name.localeCompare(b.name),
-    ),
-  );
+  // Everyone the page knows by name: the roster, wings' members (PC or not), sign-ups, you.
+  const people = $derived.by(() => {
+    const all = new Map<string, string>([[me.id, me.name]]);
+    for (const r of rows) all.set(r.id, r.name);
+    for (const w of wings) for (const m of w.members) all.set(m.id, m.name);
+    for (const o of ops) for (const s of o.signups) all.set(s.member, s.name);
+    return [...all].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+  });
   let game = $state<string[]>([]);
   onMount(() => void gameShips().then((s) => (game = s)));
   const ships = $derived(knownShips(rows, ops, game));
   const meetings = $derived(
     [...new Set(rows.map((r) => r.location?.landing ?? r.location?.last_arrived?.destination).filter((x): x is string => !!x))].sort(),
   );
+
+  // -- FleetYards: kinds of ship, and who owns one
+  const values = $derived(catalogValues(hangar));
+  function setKind(s: SlotDraft, part: "cls" | "size" | "cargo", value: string) {
+    const k = parseKind(s.ship);
+    if (part === "cargo") k.cargo = value ? Math.max(0, Math.round(Number(value))) || null : null;
+    else k[part] = value;
+    s.ship = kindSpec(k);
+  }
+  function owners(s: SlotDraft): string | null {
+    if (!hangar.on) return null;
+    const models = hangar.models ?? [];
+    const o =
+      s.ship_kind === "kind"
+        ? ownersOf(hangar, (m) => fits(m, s.ship))
+        : s.ship_kind === "model" && s.ship
+          ? ownersOf(hangar, (m) => matchModel(s.ship, [m]) !== undefined || m === matchModel(s.ship, models))
+          : null;
+    if (!o) return null;
+    return o.people ? `${o.people} own${o.people === 1 ? "s" : ""} one: ${o.names.slice(0, 3).join(", ")}` : "nobody owns one";
+  }
 
   // -- wings and slots
   function addWing(from: Wing | null = null) {
@@ -304,27 +331,40 @@
               <input type="text" bind:value={s.role} maxlength="40" placeholder="Role" aria-label="Role" />
               {#if s.ship_kind === "crew"}
                 <select bind:value={s.parent} aria-label="Crew on">
-                  {#each slotsOf(w.key).filter((p) => p.ship_kind === "model" || p.ship_kind === "any") as p (p.key)}
+                  {#each slotsOf(w.key).filter((p) => p.ship_kind === "model" || p.ship_kind === "kind" || p.ship_kind === "any") as p (p.key)}
                     <option value={p.key}>Crew on: {p.role || "a ship"}</option>
                   {/each}
                 </select>
               {:else}
-                <select bind:value={s.ship_kind} aria-label="Ship">
+                <select bind:value={s.ship_kind} onchange={() => (s.ship = s.ship_kind === "kind" ? "//" : "")} aria-label="Ship">
                   <option value="model">A ship:</option>
+                  {#if hangar.on}<option value="kind">A kind of ship:</option>{/if}
                   <option value="any">Any ship</option>
                   <option value="foot">On foot</option>
                 </select>
               {/if}
-              {#if s.ship_kind === "model"}
-                <input type="text" list="op-plan-ships" bind:value={s.ship} maxlength="60" placeholder="Search ships" aria-label="Which ship" />
-              {:else}
-                <span></span>
-              {/if}
               <input class="count" type="number" min="1" max="20" bind:value={s.count} aria-label="How many" />
               <span class="sbtn">
-                {#if s.ship_kind === "model" || s.ship_kind === "any"}<button class="mini" onclick={() => addSlot(w.key, s)} title="Add crew for this ship">+ crew</button>{/if}
+                {#if s.ship_kind === "model" || s.ship_kind === "kind" || s.ship_kind === "any"}<button class="mini" onclick={() => addSlot(w.key, s)} title="Add crew for this ship">+ crew</button>{/if}
                 <button class="x" onclick={() => removeSlot(s.key)} aria-label="Remove the slot">×</button>
               </span>
+              {#if s.ship_kind === "model"}
+                <input class="line" type="text" list="op-plan-ships" bind:value={s.ship} maxlength="60" placeholder="Search ships" aria-label="Which ship" />
+              {:else if s.ship_kind === "kind"}
+                {@const k = parseKind(s.ship)}
+                <span class="kindpick line">
+                  <select value={k.cls} onchange={(e) => setKind(s, "cls", e.currentTarget.value)} aria-label="Type">
+                    <option value="">Any type</option>
+                    {#each values.classes as c (c)}<option value={c}>{c.replaceAll("_", " ")}</option>{/each}
+                  </select>
+                  <select value={k.size} onchange={(e) => setKind(s, "size", e.currentTarget.value)} aria-label="Size">
+                    <option value="">Any size</option>
+                    {#each values.sizes as z (z)}<option value={z}>{z.replaceAll("_", " ")}</option>{/each}
+                  </select>
+                  <input type="number" min="0" value={k.cargo ?? ""} oninput={(e) => setKind(s, "cargo", e.currentTarget.value)} placeholder="At least … SCU" aria-label="At least this much cargo, SCU" />
+                </span>
+              {/if}
+              {#if owners(s)}<small class="owners">{owners(s)}</small>{/if}
             </div>
           {/each}
           <button class="mini" onclick={() => addSlot(w.key)}>+ Slot</button>
@@ -475,17 +515,34 @@
   .wrow .name {
     flex: 1;
   }
+  /* role | ship request | how many | buttons; then the ship (or kind) on a line of its own */
   .srow {
     display: grid;
-    grid-template-columns: minmax(0, 1.2fr) 120px minmax(0, 1.2fr) 52px auto;
-    gap: 6px;
+    grid-template-columns: minmax(0, 1fr) 150px 52px auto;
+    gap: 4px 6px;
     align-items: center;
+    padding: 4px 0;
+    border-top: 1px solid var(--line);
+  }
+  .srow .line {
+    grid-column: 1 / 4;
   }
   .srow.crew {
     padding-left: 18px;
   }
   .count {
     width: 52px;
+  }
+  .kindpick {
+    display: grid;
+    grid-template-columns: 1fr 1fr 120px;
+    gap: 4px;
+  }
+  .owners {
+    grid-column: 1 / -1;
+    color: var(--text-3);
+    font-size: 0.74rem;
+    margin-top: -2px;
   }
   .sbtn {
     display: flex;
@@ -533,7 +590,7 @@
       grid-template-columns: minmax(0, 1fr);
     }
     .srow {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr) 120px 52px auto;
     }
   }
 </style>

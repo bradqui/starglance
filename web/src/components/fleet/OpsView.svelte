@@ -1,5 +1,6 @@
 <script lang="ts">
   import { lengthText, mySignup, opTime, opWhen, openPlaces, placesTotal, plansOps, slotPeople, sortOps, STATE_NAMES, ANSWER_NAMES } from "../../lib/ops";
+  import type { Hangar } from "../../lib/fleetyards";
   import type { Account, MemberSummary, Op, Wing } from "../../lib/types";
   import OpPage from "./OpPage.svelte";
   import OpPlanner from "./OpPlanner.svelte";
@@ -19,6 +20,7 @@
     signupAct,
     planElsewhere,
     startPlanning = false,
+    hangar = { on: false },
   }: {
     ops: Op[];
     wings: Wing[];
@@ -35,6 +37,8 @@
     planElsewhere?: (what: number | "new") => void;
     /** Fleet settings opened on "plan an op": the planner shows at once. */
     startPlanning?: boolean;
+    /** FleetYards' data, when on: kinds of ship, who owns what. */
+    hangar?: Hangar;
   } = $props();
 
   const canPlan = $derived(plansOps(me, officerCan));
@@ -70,6 +74,7 @@
     {officerCan}
     {now}
     {signupAct}
+    {hangar}
     onBack={() => onOpenOp(null)}
     onEdit={() => plan(open)}
   />
@@ -103,6 +108,7 @@
     {rows}
     {me}
     {officerCan}
+    {hangar}
     onClose={() => (planning = null)}
     onSaved={(id) => {
       planning = null;

@@ -11,7 +11,8 @@
 //   demo   the cockpit and fleet demos (recorded data, no servers)
 //   clips  short looping videos (.webm) from the demos, with a poster (.jpg)
 //   app    the real agent and hub on this PC, for what the demos can't show (Agent
-//          settings, problem reports, the hub's admin, wings, Fleet settings): a test hub with test sign-in, a
+//          settings, problem reports, the hub's admin, wings, Fleet settings, ops, the hangar): a test hub
+//          with test sign-in and a stand-in FleetYards (made-up owners), a
 //          fake game playing the bundled recordings, and an agent linked to it, all in a
 //          temporary folder. The agent gets a fake StarCitizen folder and a made-up handle,
 //          and its settings are shown with a generic install path, so nothing from this
@@ -228,6 +229,41 @@ async function clips(browser) {
   });
 }
 
+// -- a stand-in for FleetYards' public API (made-up owners; ship facts only)
+
+const FY_MODELS = [
+  ["aegs-gladius", "Gladius", "Aegis", "combat", "small", 0],
+  ["anvl-hornet-f7c-mk-ii", "F7C Hornet Mk II", "Anvil", "combat", "small", 2],
+  ["anvl-arrow", "Arrow", "Anvil", "combat", "small", 0],
+  ["drak-cutlass-black", "Cutlass Black", "Drake", "multi", "medium", 46],
+  ["drak-cutlass-red", "Cutlass Red", "Drake", "support", "medium", 12],
+  ["crus-c2-hercules", "C2 Hercules", "Crusader", "transport", "large", 696],
+  ["misc-freelancer-max", "Freelancer MAX", "MISC", "transport", "medium", 120],
+  ["misc-prospector", "Prospector", "MISC", "industrial", "small", 32],
+].map(([slug, name, maker, cls, size, cargo]) => ({
+  slug, name, scIdentifier: slug.replaceAll("-", "_"), classification: cls, foci: [], crew: { value: 1 },
+  manufacturer: { name: maker, shortName: maker, code: slug.slice(0, 4).toUpperCase() },
+  metrics: { size, cargo },
+}));
+const FY_SHIPS = [
+  ["Ace", "aegs-gladius"], ["Ace", "drak-cutlass-black"], ["Vale", "anvl-hornet-f7c-mk-ii"],
+  ["Kestrel", "crus-c2-hercules"], ["Kestrel", "drak-cutlass-red"], ["Wren", "anvl-arrow"],
+  ["Talon", "misc-prospector"], ["Talon", "misc-freelancer-max"], ["Sable", "aegs-gladius"],
+].map(([username, slug]) => ({ username, loaner: false, model: FY_MODELS.find((m) => m.slug === slug) }));
+function fleetyards() {
+  const page = (items) => ({ items, meta: { pagination: { totalPages: 1, currentPage: 1 } } });
+  const server = http.createServer((req, res) => {
+    const p = new URL(req.url, "http://x").pathname;
+    const body =
+      p === "/v1/models" ? page(FY_MODELS)
+      : p === "/v1/public/fleets/demo-fleet" ? { name: "Demo Fleet", slug: "demo-fleet", publicFleet: true }
+      : p === "/v1/public/fleets/demo-fleet/vehicles" ? page(FY_SHIPS)
+      : null;
+    res.writeHead(body ? 200 : 404, { "Content-Type": "application/json" }).end(JSON.stringify(body ?? {}));
+  });
+  return new Promise((resolve) => server.listen(4191, "127.0.0.1", () => resolve(server)));
+}
+
 // -- the real agent and hub
 
 function start(name, cmd, args, env = {}) {
@@ -277,6 +313,7 @@ async function appShots(browser) {
   );
   const agentEnv = { STARGLANCE_HOME: path.join(tmp, "agent") };
   const procs = [];
+  let fy = null;
   try {
     procs.push(
       start("hub", "uv", ["run", "python", "-m", "starglance_hub"], {
@@ -286,9 +323,11 @@ async function appShots(browser) {
         HUB_URL: hubUrl,
         HUB_ORG_NAME: "Demo Fleet",
         HUB_WEB_DIR: path.join(ROOT, "web", "dist"),
+        HUB_FLEETYARDS_API: "http://127.0.0.1:4191",
       }),
     );
     procs.push(start("game", "uv", ["run", "python", "tools/replay.py", "--port", "2953"]));
+    fy = await fleetyards();
     await until(`${hubUrl}/api/health`);
 
     // The admin, and a few members (test sign-in by name).
@@ -341,6 +380,41 @@ async function appShots(browser) {
     await call(talon, "POST", "/api/wings", { kind: "pickup", name: "Salvage crew", tag: "SLV", colour: "orange" });
     await talon.close();
 
+    // FleetYards on, and an op: Ace commands, Kestrel hauls, a fighter place is still open.
+    await call(ap, "PUT", "/api/admin/settings", { fleetyards_fleet: "demo-fleet" });
+    const starts = Math.ceil((Date.now() + 26 * 3600e3) / 1800e3) * 1800e3;
+    const op = await call(ap, "POST", "/api/ops", {
+      title: "Cargo night", kind: "cargo", starts_at: starts, length_min: 120, meeting: "Seraphim Station", region: "US",
+      notes: "Hauling from Seraphim to Area18.\nEscorts stay within 5 km. Comms on #ops.", commander: ids.Ace,
+      wings: [
+        { key: "c", name: "Cargo", tag: "CGO", colour: "green", lead: ids.Kestrel },
+        { key: "e", name: "Escort", tag: "ESC", colour: "violet", lead: ids.Ace, standing: blk.id },
+        { key: "m", name: "Medical", tag: "MED", colour: "pink" },
+      ],
+      slots: [
+        { key: "h", wing: "c", role: "Hauler pilot", ship_kind: "kind", ship: "transport//96", count: 1 },
+        { key: "g", wing: "c", parent: "h", role: "Turret gunner", ship_kind: "crew", count: 2 },
+        { key: "f", wing: "e", role: "Fighter pilot", ship_kind: "kind", ship: "combat/small/", count: 3 },
+        { key: "md", wing: "m", role: "Medic", ship_kind: "model", ship: "Drake Cutlass Red", count: 1 },
+      ],
+      post: true,
+    });
+    const slotOf = (role) => op.slots.find((s) => s.role === role).id;
+    for (const [name, body] of [
+      ["Kestrel", { slot: slotOf("Hauler pilot"), answer: "going", ship: "Crusader C2 Hercules" }],
+      ["Vale", { slot: slotOf("Fighter pilot"), answer: "going", ship: "Anvil F7C Hornet Mk II" }],
+      ["Wren", { slot: slotOf("Turret gunner"), answer: "maybe", note: "might be late" }],
+      ["Talon", { answer: "cant" }],
+    ]) {
+      const c = await as(name);
+      await call(c, "PUT", `/api/ops/${op.id}/signup`, body);
+      await c.close();
+    }
+    await call(ap, "POST", "/api/ops", {
+      title: "Bunker sweep", kind: "combat", starts_at: starts + 3 * 86400e3, length_min: 180, meeting: "Everus Harbor",
+      region: "EU", wings: [], slots: [], post: true,
+    });
+
     const agent = await browser.newContext({ viewport: { width: 1400, height: 900 } });
     // Show a generic install, whatever the agent found.
     await agent.route("**/api/agent/settings", async (route) => {
@@ -385,6 +459,16 @@ async function appShots(browser) {
     await shot(page, "app/cockpit-wings");
     await page.keyboard.press("Escape");
 
+    // Signing up for an op from the app: your FleetYards ships, ticked when they fit.
+    await page.getByRole("tab", { name: /Ops/ }).click();
+    await sleep(800);
+    await page.locator(".card", { hasText: "Cargo night" }).click();
+    await sleep(800);
+    await page.locator("tr.slot td:first-child", { hasText: "Fighter pilot" }).click();
+    await sleep(500);
+    await shot(page, "app/cockpit-op");
+    await page.getByRole("tab", { name: /Cards/ }).click();
+
     // Fleet settings: what the app opens in its own window (the hub's /manage, signed in
     // with a one-time link), sized like that window.
     const opened = await (await page.request.post(`${agentUrl}/api/fleet/open`, { headers: { Origin: agentUrl } })).json();
@@ -422,6 +506,25 @@ async function appShots(browser) {
     await ap.locator(".pick", { hasText: "Blackjack" }).click();
     await sleep(800);
     await shot(ap, "app/hub-wings");
+    await ap.keyboard.press("Escape");
+
+    // Ops on the hub's page: the list, an op, the planner; and the hangar from FleetYards.
+    await ap.goto(`${hubUrl}/#op=${op.id}`);
+    await sleep(2500);
+    await shot(ap, "app/op-page");
+    await ap.getByRole("button", { name: "‹ Ops" }).click();
+    await sleep(800);
+    await shot(ap, "app/ops-list");
+    await ap.locator(".card", { hasText: "Cargo night" }).click();
+    await sleep(800);
+    await ap.getByRole("button", { name: "Change" }).click();
+    await sleep(1000);
+    await shot(ap, "app/op-planner");
+    await ap.keyboard.press("Escape");
+    await ap.getByRole("tab", { name: "Hangar" }).click();
+    await sleep(1200);
+    await shot(ap, "app/hangar");
+    await ap.getByRole("tab", { name: /Overview/ }).click();
 
     // The invite page, as a new member sees it.
     const guest = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -455,6 +558,7 @@ async function appShots(browser) {
     await fresh.getByRole("button", { name: "Cancel" }).click();
   } finally {
     procs.forEach(kill);
+    fy?.close();
     await sleep(1500);
     fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
   }

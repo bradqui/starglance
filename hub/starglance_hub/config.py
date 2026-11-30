@@ -111,6 +111,8 @@ class Config:
             host_url=_env("HUB_HOST_URL"),
             dev_login=_env("HUB_DEV_LOGIN", "0") == "1",
             event_retention_days=int(_env("HUB_EVENT_RETENTION_DAYS", "30") or 30),
+            # For testing against a stand-in: FleetYards' API address.
+            fleetyards_api=_env("HUB_FLEETYARDS_API", cls.fleetyards_api) or cls.fleetyards_api,
             report_retention_days=int(_env("HUB_REPORT_RETENTION_DAYS", "30") or 30),
         )
 

@@ -4,6 +4,8 @@ An **op** is something your org does together at a set time: a cargo night, a bu
 
 Ops are on the fleet page's **Ops** tab, on your hub and in Starglance's fleet view.
 
+![The Ops tab: what's coming up, how full each op is, what it still needs](/shots/app/ops-list.jpg)
+
 ## Signing up
 
 Open an op from the list to see when and where it is, its notes, and its wings with their **slots**: a role, the ship it asks for, how many, and who's in each.
@@ -13,9 +15,13 @@ Open an op from the list to see when and where it is, its notes, and its wings w
 3. **Going**, **Maybe** or **Can't**, and a note if you like.
 4. **Sign up**.
 
+![An op: its wings and slots, who's in each, and signing up](/shots/app/op-page.jpg)
+
 Change any of it later with **Update**, or **Withdraw**. If the slot is already full you go on its **waitlist**, and move up by yourself when a place opens. Signed up for another op at the same time? The page warns you, but lets you.
 
-You can sign up from Starglance itself, in the fleet view: no need to open the hub's page.
+You can sign up from Starglance itself, in the fleet view: no need to open the hub's page. If your org uses [FleetYards](#fleetyards), your own ships there are listed to pick from, ticked when they fit the slot.
+
+![Signing up from Starglance, with your FleetYards ships](/shots/app/cockpit-op.jpg)
 
 ## Planning an op
 
@@ -25,13 +31,27 @@ Admins plan ops, and so do officers unless an admin has switched that off (**Adm
 - **Meeting point**, **server region**, **notes**.
 - **Commander**: who runs it on the night.
 - **Who sees it**: the whole fleet, or just some standing wings. Give those wings a head start by setting when everyone else can see it too.
-- **Wings and slots**: each wing has a tag, a colour and a lead; each slot a role, the ship it asks for (search every ship in the game, or any ship, or on foot) and how many. **+ crew** adds crew slots under a ship, such as turret gunners on a hauler. **+ A standing wing** brings in one of your wings with its name, tag and lead.
+- **Wings and slots**: each wing has a tag, a colour and a lead; each slot a role, the ship it asks for (search every ship in the game, a kind of ship with FleetYards, any ship, or on foot) and how many. **+ crew** adds crew slots under a ship, such as turret gunners on a hauler. **+ A standing wing** brings in one of your wings with its name, tag and lead.
 
 **Save draft** keeps it to those who plan ops; **Post op** shows it to the fleet. **Copy an earlier op** starts from one you've run before.
+
+![Planning an op: wings, slots, and kinds of ship with how many members own one](/shots/app/op-planner.jpg)
 
 ## On the night
 
 The commander (and anyone who plans ops) has **Start the op** and **End**. If nobody ends it, it ends by itself 2 hours after its planned length. The commander and the op's planners can **Change** it and move people between slots; a wing's lead can move people within their wing. **Cancel op** tells everyone it's off.
+
+## FleetYards
+
+If your org keeps its fleet on [FleetYards](https://fleetyards.net), an admin can switch it on: **Admin → Settings → FleetYards**, with your fleet's name from its FleetYards address. The fleet has to be public there. Then:
+
+- The fleet page gets a **Hangar** tab: every ship in the fleet's FleetYards hangar, by type, with who owns it and who's flying one right now.
+- A slot can ask for **a kind of ship** instead of a model: a type, a size and the least cargo, like "small combat ship" or "transport ship, 96 SCU or more". The planner shows how many members own one.
+- Signing up lists your own ships, ticked when they fit.
+
+Ships are matched to members by the FleetYards username they enter under **Your account**, or else when it's the same as their name or in-game handle. The hub reads FleetYards' public data every few hours and keeps the last copy if FleetYards can't be reached; it sends nothing about your members. "Owns" means it's in their FleetYards hangar, not that they're flying it.
+
+![The fleet's hangar, from FleetYards](/shots/app/hangar.jpg)
 
 ## Reminders in Discord
 

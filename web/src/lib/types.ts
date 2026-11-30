@@ -259,8 +259,9 @@ export interface Wing {
 export type OpKind = "cargo" | "mining" | "salvage" | "bounty" | "combat" | "rescue" | "training" | "social";
 export type OpState = "draft" | "posted" | "live" | "ended" | "cancelled";
 export type OpAnswer = "going" | "maybe" | "cant";
-/** model: that ship; any: any ship; foot: on foot; crew: aboard the parent slot's ship. */
-export type ShipKind = "model" | "any" | "foot" | "crew";
+/** model: that ship; kind: a kind of ship (FleetYards: "type/size/least cargo"); any: any
+ * ship; foot: on foot; crew: aboard the parent slot's ship. */
+export type ShipKind = "model" | "kind" | "any" | "foot" | "crew";
 
 /** An op (spec decision 36). Mirrors hub/starglance_hub/db.py `Database._op`. */
 export interface Op {
@@ -372,6 +373,8 @@ export interface Account extends Me {
   role: Role;
   active: boolean;
   discord: boolean;
+  /** Your FleetYards username (hub 0.12+), to match the fleet's ships to you. */
+  fleetyards?: string | null;
   created_at: number;
   /** PCs linked to this account (in /api/mode only). */
   pcs?: number;
@@ -396,6 +399,8 @@ export interface HubMode {
   host?: HubHost | null;
   /** What officers may do here (Admin → Settings; hub 0.11+). */
   officer_can?: string[];
+  /** FleetYards' data is on (hub 0.12+): the Hangar tab, kinds of ship in ops. */
+  fleetyards?: boolean;
   /** Who may start pick-up wings: admins, officers (and admins) or members (anyone). */
   pickup_starters?: "admins" | "officers" | "members";
 }
