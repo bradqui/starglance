@@ -1066,6 +1066,12 @@ def test_live_ops_asking_and_inviting(tmp_path):
             assert o["invited"][-1]["member"] == jid and o["invited"][-1]["declined_at"] is None
             _, o = await call(juno, hub, "DELETE", f"{A}/invite")
             assert o["invited"][-1]["declined_at"]
+            # Not invited again straight after "Not now"; after an hour, yes.
+            assert (await call(rook, hub, "POST", f"{A}/invites", {"member": jid}))[0] == 409
+            hub.db.conn.execute(
+                "UPDATE op_invites SET declined_at = declined_at - 3600001 WHERE member_id=?",
+                (jid,),
+            )
             _, o = await call(rook, hub, "POST", f"{A}/invites", {"member": jid})
             assert o["invited"][-1]["declined_at"] is None
             assert (await call(rook, hub, "POST", f"{A}/invites", {"member": kid}))[0] == 409
@@ -1207,3 +1213,113 @@ def test_inferred_rules_wait_for_direct_data():
         "contract",
         "kills",
     } <= ops.AUTO_OFFERED
+
+
+def test_the_1_1_review_fixes(tmp_path):
+    """Requests seen only by those who answer them; bots pinged once per request; a live op
+    always has a commander; nothing changes once an op is over; leaving an op leaves being
+    on it; planners only take command of a live op; ids are whole numbers; a pick-up wing
+    joined after posting gets no invite or held place."""
+
+    async def main():
+        async with (
+            running_hub(tmp_path) as (hub, _srv),
+            browser() as admin,
+            browser() as rook,
+            browser() as vale,
+            browser() as kes,
+        ):
+            await sign_in(admin, hub, "Ace")
+            await sign_in(rook, hub, "Rook")
+            await sign_in(vale, hub, "Vale")
+            await sign_in(kes, hub, "Kestrel")
+            rid, vid, kid = [await member_id(h, hub) for h in (rook, vale, kes)]
+
+            # No commander in the plan: whoever starts it commands it.
+            _, op = await call(admin, hub, "POST", "/api/ops", plan(commander=None, post=True))
+            base = f"/api/ops/{op['id']}"
+            assert op["commander"] is None
+            _, o = await call(admin, hub, "POST", f"{base}/start")
+            assert o["commander"] == (await member_id(admin, hub))
+
+            # Kestrel asks twice: one ping. Vale (no part in it) doesn't see the request.
+            await call(kes, hub, "PUT", f"{base}/ask", {"note": "Gladius ready"})
+            await call(kes, hub, "PUT", f"{base}/ask", {"note": "Gladius ready!"})
+            kinds = [e["kind"] for e in hub.db.integration_events()]
+            assert kinds.count("op_join_request") == 1
+            seen = await (await vale.get(f"{hub.cfg.hub_url}/api/ops")).json()
+            assert seen[0]["requests"] == []
+            mine = await (await kes.get(f"{hub.cfg.hub_url}/api/ops")).json()
+            assert [r["member"] for r in mine[0]["requests"]] == [kid]
+            ruled = await (await admin.get(f"{hub.cfg.hub_url}/api/ops")).json()
+            assert [r["member"] for r in ruled[0]["requests"]] == [kid]
+
+            # Wrong types are a 400, not a crash.
+            assert (await call(kes, hub, "PUT", f"{base}/ask", {"wing": [1]}))[0] == 400
+
+            # On a live op a planner who isn't commanding can't just change the deputy.
+            await set_role(admin, hub, rid, "officer")
+            assert (await call(rook, hub, "PUT", f"{base}/command", {"deputy": vid}))[0] == 403
+            _, o = await call(
+                rook, hub, "PUT", f"{base}/command", {"commander": rid, "deputy": vid}
+            )
+            assert o["commander"] == rid and o["deputy"] == vid
+            assert hub.db.integration_events()[-1]["kind"] == "op_command"
+
+            # Withdrawing leaves being on it.
+            await call(kes, hub, "PUT", f"{base}/signup", {"answer": "going"})
+            assert hub.db.on_live(kid) == op["id"]
+            await call(kes, hub, "DELETE", f"{base}/signup")
+            assert hub.db.on_live(kid) is None
+
+            # Over: objectives can't be reworded or removed.
+            cargo = next(w["id"] for w in o["wings"] if w["name"] == "Cargo")
+            _, o = await call(
+                rook, hub, "POST", f"{base}/objectives", {"wing": cargo, "text": "Load"}
+            )
+            oid = o["objectives"][0]["id"]
+            await call(rook, hub, "POST", f"{base}/end")
+            assert (await call(rook, hub, "PUT", f"{base}/objectives/{oid}", {"text": "x"}))[
+                0
+            ] == 409
+            assert (await call(rook, hub, "DELETE", f"{base}/objectives/{oid}"))[0] == 409
+
+            # A pick-up wing: only those in it before the op was posted are invited and held.
+            _, salv = await call(
+                rook,
+                hub,
+                "POST",
+                "/api/wings",
+                {"kind": "pickup", "name": "Salvage", "tag": "SLV", "colour": "orange"},
+            )
+            later = plan(
+                post=True,
+                wings=[
+                    {
+                        "key": "s",
+                        "name": "Salvage",
+                        "tag": "SLV",
+                        "colour": "orange",
+                        "standing": salv["id"],
+                        "held_until": hub_now_plus(3600_000),
+                    }
+                ],
+                slots=[{"key": "p", "wing": "s", "role": "Pilot", "ship_kind": "any", "count": 2}],
+            )
+            _, op2 = await call(admin, hub, "POST", "/api/ops", later)
+            assert [i["member"] for i in op2["invited"]] == [rid]
+            # Kestrel joins the pick-up wing now, after posting.
+            await call(kes, hub, "PUT", f"/api/wings/{salv['id']}/members/{kid}")
+            _, o2 = await call(admin, hub, "PUT", f"/api/ops/{op2['id']}", resend(op2))
+            assert [i["member"] for i in o2["invited"]] == [rid], "no invite for joining late"
+            pilot = o2["slots"][0]["id"]
+            _, o2 = await call(
+                kes, hub, "PUT", f"/api/ops/{op2['id']}/signup", {"slot": pilot, "answer": "going"}
+            )
+            assert next(s for s in o2["signups"] if s["member"] == kid)["waitlist"] is True
+
+    asyncio.run(main())
+
+
+def hub_now_plus(ms: int) -> int:
+    return now_ms() + ms

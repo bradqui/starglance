@@ -289,7 +289,12 @@ class Hub:
     def _ops_message(self, member: Member, current: list[dict] | None = None) -> dict:
         wings = self.db.member_wing_ids(member.id)
         ops = current if current is not None else self.ops.current()
-        return {"type": "ops", "ops": [o for o in ops if self.ops.visible(member, o, wings)]}
+        return {
+            "type": "ops",
+            "ops": [
+                self.ops.for_viewer(member, o) for o in ops if self.ops.visible(member, o, wings)
+            ],
+        }
 
     def refresh_setup(self) -> None:
         """No admin yet: make (and log) a one-time link that creates the first admin."""

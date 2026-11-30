@@ -76,6 +76,8 @@ KEEP_MS = 14 * 86_400_000
 MAX_WINGS, MAX_SLOTS, MAX_COUNT = 12, 60, 20
 MAX_OBJECTIVES = 20
 """Per team."""
+REINVITE_AFTER_MS = 3600_000
+"""After "Not now", the same op doesn't invite them again for an hour."""
 
 AUTO: dict[str, str] = {
     "in_game": "direct",  # everyone on the team in game
@@ -140,6 +142,33 @@ class Ops:
     def plans(self, member: Member) -> bool:
         return self.can(member, "ops")
 
+    def _seen(self, member: Member, op_id: int) -> dict:
+        """The op, if this member can see it; otherwise as if it didn't exist (nothing
+        about an op you can't see is told by a different answer)."""
+        op = self.get(op_id)
+        if not self.visible(member, op):
+            raise OpError(404, "no such op")
+        return op
+
+    def for_viewer(self, member: Member, op: dict) -> dict:
+        """The op as this member may see it: requests to join, and invites someone said no
+        to, only for those who answer them (the commander, the deputy, that team's lead) and
+        the person themselves. Integrations get the whole op."""
+        if self.runs(member, op) or self.commands(member, op):
+            return op
+        teams = {w["id"] for w in op["wings"] if w["lead"] == member.id}
+        return {
+            **op,
+            "requests": [
+                r for r in op["requests"] if r["member"] == member.id or r["wing"] in teams
+            ],
+            "invited": [
+                i
+                for i in op["invited"]
+                if i["member"] == member.id or not i.get("declined_at") or i["wing"] in teams
+            ],
+        }
+
     @staticmethod
     def commands(member: Member, op: dict) -> bool:
         """The op's commander or deputy."""
@@ -175,7 +204,9 @@ class Ops:
 
     def for_member(self, member: Member) -> list[dict]:
         wings = self.db.member_wing_ids(member.id)
-        return [op for op in self.current() if self.visible(member, op, wings)]
+        return [
+            self.for_viewer(member, op) for op in self.current() if self.visible(member, op, wings)
+        ]
 
     # -- planning
 
@@ -244,6 +275,8 @@ class Ops:
                 raise OpError(403, "Only the op's commander or deputy starts it.")
             if state != "posted":
                 raise OpError(409, "Only a posted op that hasn't started can start.")
+            if op["commander"] is None:  # a live op always has a commander: who started it
+                self.db.set_op(op_id, commander_id=member.id)
             self.db.set_op(op_id, state="live", started_at=now)
             self._phase(op, "forming", member, now)
             self._event("event_started", op_id)
@@ -300,11 +333,20 @@ class Ops:
         """Who commands the op and who is its deputy, at any time until it's over: the
         commander or deputy hand over or name one; a planner can also take command (or
         give it) at any time, live or not."""
-        op = self.get(op_id)
+        op = self._seen(member, op_id)
         if not (self.commands(member, op) or self.plans(member)):
             raise OpError(403, "Only the commander, the deputy and those who plan ops do that.")
         if op["state"] in ("ended", "cancelled"):
             raise OpError(409, "This op is over.")
+        taking = body.get("commander") == member.id
+        if (
+            op["state"] == "live"
+            and not self.commands(member, op)
+            and "deputy" in body
+            and not taking
+        ):
+            # Decision 42: on a live op a planner only takes (or gives) command.
+            raise OpError(403, "Take command first; then name a deputy.")
         commander, deputy = op["commander"], op["deputy"]
         if "commander" in body:
             commander = self._member_id(body["commander"], "The commander")
@@ -314,8 +356,16 @@ class Ops:
             deputy = None  # the deputy took command
         self._check_command(op, commander, deputy)
         self.db.set_op(op_id, commander_id=commander, deputy_id=deputy)
-        if commander != op["commander"]:
-            log.info("%s gave command of %s to %s", member.name, op["title"], commander)
+        if commander != op["commander"] or deputy != op["deputy"]:
+            log.info("%s: %s commands %s, %s deputy", member.name, commander, op["title"], deputy)
+            names = self.get(op_id)["names"]
+            self._event(
+                "op_command",
+                op_id,
+                commander=names.get(commander) if commander else None,
+                deputy=names.get(deputy) if deputy else None,
+                by=member.name,
+            )
         self.on_change()
         return self.get(op_id)
 
@@ -371,8 +421,10 @@ class Ops:
 
     def add_objective(self, member: Member, op_id: int, body: dict) -> dict:
         """The commander, the deputy or the team's lead adds one at the end of its queue."""
-        op = self.get(op_id)
-        wing = body.get("wing")
+        op = self._seen(member, op_id)
+        wing = _id(body.get("wing"))
+        if not any(self._leads(member, op, w["id"]) for w in op["wings"]):
+            raise OpError(403, "The commander, the deputy and the team's lead add objectives.")
         if wing not in {w["id"] for w in op["wings"]}:
             raise OpError(400, "That team isn't in this op.")
         if not self._leads(member, op, wing):
@@ -391,10 +443,12 @@ class Ops:
     def objective(self, member: Member, op_id: int, objective_id: int, body: dict) -> dict:
         """Tick it done (or not), with a note: the team's people, its lead, and those who
         run the op, while it's live. Change its words: the lead and those who run it."""
-        op = self.get(op_id)
+        op = self._seen(member, op_id)
         obj = next((o for o in op["objectives"] if o["id"] == objective_id), None)
         if obj is None:
             raise OpError(404, "no such objective")
+        if op["state"] in ("ended", "cancelled"):
+            raise OpError(409, "This op is over.")
         leads = self._leads(member, op, obj["wing"])
         if "text" in body:
             if not leads:
@@ -521,10 +575,12 @@ class Ops:
         return False
 
     def delete_objective(self, member: Member, op_id: int, objective_id: int) -> dict:
-        op = self.get(op_id)
+        op = self._seen(member, op_id)
         obj = next((o for o in op["objectives"] if o["id"] == objective_id), None)
         if obj is None:
             raise OpError(404, "no such objective")
+        if op["state"] in ("ended", "cancelled"):
+            raise OpError(409, "This op is over.")
         if not self._leads(member, op, obj["wing"]):
             raise OpError(403, "The commander, the deputy and the team's lead remove them.")
         self.db.delete_objective(objective_id)
@@ -546,7 +602,12 @@ class Ops:
             wing = org.get(team["standing"]) if team["standing"] else None
             if wing is None:
                 continue
-            new = [m for m in wing["members"] if m["id"] not in have]
+            joined = self.db.wing_joined(wing["id"])
+            new = [
+                m
+                for m in wing["members"]
+                if m["id"] not in have and self._counts_for(wing, joined.get(m["id"]), op)
+            ]
             if not new:
                 continue
             have |= {m["id"] for m in new}
@@ -570,7 +631,20 @@ class Ops:
             return False
         if now >= team["held_until"]:
             return False
-        return team["standing"] not in self.db.member_wing_ids(member_id)
+        if team["standing"] not in self.db.member_wing_ids(member_id):
+            return True
+        wing = next((w for w in self.db.wings() if w["id"] == team["standing"]), None)
+        since = self.db.wing_joined(team["standing"]).get(member_id)
+        return wing is None or not self._counts_for(wing, since, op)
+
+    @staticmethod
+    def _counts_for(wing: dict, since: int | None, op: dict) -> bool:
+        """Anyone can join a pick-up wing at once, so for invites and held places only those
+        in it before the op was posted count (a standing wing's lead lets people in)."""
+        if wing["kind"] != "pickup":
+            return True
+        posted = op.get("posted_at") or op.get("created_at") or 0
+        return since is not None and since <= posted
 
     # -- after-action reports (decision 40)
 
@@ -759,7 +833,7 @@ class Ops:
         """Past ops with reports, latest first, beyond what the page already has."""
         wings = self.db.member_wing_ids(member.id)
         ops = self.db.past_ops(before if before is not None else now_ms())
-        return [op for op in ops if self.visible(member, op, wings)]
+        return [self.for_viewer(member, op) for op in ops if self.visible(member, op, wings)]
 
     def _checked(self, body: dict) -> tuple[dict, list[dict], list[dict]]:
         """The plan in a request, checked: the op's fields, its wings and slots."""
@@ -881,12 +955,15 @@ class Ops:
         if "objectives" in body:
             objectives = []
             seen: set[str] = set()
-            for i, o in enumerate(body.get("objectives") or []):
+            listed = body.get("objectives") or []
+            if not isinstance(listed, list) or not all(isinstance(o, dict) for o in listed):
+                raise OpError(400, "objectives is a list of objectives.")
+            for i, o in enumerate(listed):
                 key = str(o.get("key") or f"new{i}")
                 if key in seen:
                     raise OpError(400, "Each objective needs its own key.")
                 seen.add(key)
-                if o.get("wing") not in keys:
+                if not isinstance(o.get("wing"), str) or o.get("wing") not in keys:
                     raise OpError(400, "Each objective belongs to one of the op's teams.")
                 text = _text(o.get("text"), 80, "An objective")
                 if not text:
@@ -944,11 +1021,9 @@ class Ops:
             waitlist=int(bool(waitlist)),
         )
         self.db.delete_request(op_id, member.id)
-        if (
-            op["state"] == "live"
-            and answer != "cant"
-            and (body.get("on") or not self._on_live(member.id))
-        ):
+        if answer == "cant":
+            self.db.clear_on(member.id, op_id)
+        elif op["state"] == "live" and (body.get("on") or not self._on_live(member.id)):
             self.db.set_on(member.id, op_id)
         self._settle(op_id)
         self.on_change()
@@ -982,20 +1057,20 @@ class Ops:
     def ask(self, member: Member, op_id: int, body: dict) -> dict:
         """Ask to join (a team, or wherever): the commander, the deputy and that team's lead
         see it; bots hear it (``op_join_request``)."""
-        op = self.get(op_id)
-        if not self.visible(member, op):
-            raise OpError(404, "no such op")
+        op = self._seen(member, op_id)
         if op["state"] not in ("posted", "live"):
             raise OpError(409, "It isn't open.")
         if any(s["member"] == member.id and s["answer"] != "cant" for s in op["signups"]):
             raise OpError(409, "You're already in it.")
-        wing = body.get("wing")
+        wing = _id(body.get("wing"))
         if wing is not None and wing not in {w["id"] for w in op["wings"]}:
             raise OpError(400, "That team isn't in this op.")
         note = _text(body.get("note"), 120, "The note")
+        before = next((r for r in op["requests"] if r["member"] == member.id), None)
         self.db.set_request(op_id, member.id, wing, note)
-        team = next((w["name"] for w in op["wings"] if w["id"] == wing), None)
-        self._event("op_join_request", op_id, by=member.name, team=team, note=note)
+        if before is None or before["wing"] != wing:  # bots hear a request once
+            team = next((w["name"] for w in op["wings"] if w["id"] == wing), None)
+            self._event("op_join_request", op_id, by=member.name, team=team, note=note)
         self.on_change()
         return self.get(op_id)
 
@@ -1009,7 +1084,9 @@ class Ops:
     def answer(self, actor: Member, op_id: int, member_id: str, accept: bool) -> dict:
         """The commander, the deputy, or the lead of the team asked for, accepts (signs them
         up: the team's first open slot, else the reserve) or declines."""
-        op = self.get(op_id)
+        op = self._seen(actor, op_id)
+        if not (self.runs(actor, op) or any(w["lead"] == actor.id for w in op["wings"])):
+            raise OpError(403, "The commander, the deputy and the team's lead answer requests.")
         req = next((r for r in op["requests"] if r["member"] == member_id), None)
         if req is None:
             raise OpError(404, "They haven't asked.")
@@ -1046,10 +1123,12 @@ class Ops:
     def invite(self, actor: Member, op_id: int, body: dict) -> dict:
         """The commander, the deputy, or a team's lead (to their team) invites someone; bots
         hear it (``op_invited``)."""
-        op = self.get(op_id)
+        op = self._seen(actor, op_id)
+        if not (self.runs(actor, op) or any(w["lead"] == actor.id for w in op["wings"])):
+            raise OpError(403, "The commander, the deputy and the team leads invite people.")
         if op["state"] not in ("posted", "live"):
             raise OpError(409, "It isn't open.")
-        wing = body.get("wing")
+        wing = _id(body.get("wing"))
         if wing is not None and wing not in {w["id"] for w in op["wings"]}:
             raise OpError(400, "That team isn't in this op.")
         leads = wing is not None and any(
@@ -1062,6 +1141,18 @@ class Ops:
             raise OpError(400, "Who do you invite?")
         if any(s["member"] == mid and s["answer"] != "cant" for s in op["signups"]):
             raise OpError(409, "They're already in it.")
+        said_no = next(
+            (
+                i["declined_at"]
+                for i in op["invited"]
+                if i["member"] == mid and i.get("declined_at")
+            ),
+            None,
+        )
+        if said_no and now_ms() - said_no < REINVITE_AFTER_MS:
+            raise OpError(409, "They said not now: ask them another way, or later.")
+        if any(i["member"] == mid and not i.get("declined_at") for i in op["invited"]):
+            return self.get(op_id)  # already invited: nothing new to tell anyone
         self.db.invite_to_op(op_id, mid, wing, actor.id)
         who = self.db.member(mid)
         team = next((w["name"] for w in op["wings"] if w["id"] == wing), None)
@@ -1088,6 +1179,7 @@ class Ops:
         op = self.get(op_id)
         if not self.db.delete_signup(op_id, member.id):
             raise OpError(404, "You weren't signed up.")
+        self.db.clear_on(member.id, op_id)
         self._settle(op_id)
         self.on_change()
         return self.get(op["id"])
@@ -1101,6 +1193,7 @@ class Ops:
             raise OpError(409, "This op is over.")
         if not self.db.delete_signup(op_id, member_id):
             raise OpError(404, "They haven't signed up.")
+        self.db.clear_on(member_id, op_id)
         log.info("%s took %s off %s", actor.name, member_id, op["title"])
         self._settle(op_id)
         self.on_change()
@@ -1138,7 +1231,7 @@ class Ops:
         """The commander, the deputy, a planner before it's live, or a wing's lead (within
         their wing) puts someone in a slot, even a full one (the slot then has more than
         asked: their call)."""
-        op = self.get(op_id)
+        op = self._seen(actor, op_id)
         mine = next((s for s in op["signups"] if s["member"] == member_id), None)
         if mine is None:
             raise OpError(404, "They haven't signed up.")
@@ -1273,11 +1366,24 @@ class Ops:
         self.on_event({"member": None, "t": t, "kind": kind, "data": data})
 
 
+def _id(value) -> int | None:
+    """An id from a request: a whole number (not true/false), or None."""
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise OpError(400, "Ids are whole numbers.")
+    return value
+
+
 def _auto(value) -> dict | None:
     """An objective's rule (decision 49), checked: one of the offered kinds, with its value."""
     if not value:
         return None
-    if not isinstance(value, dict) or value.get("kind") not in AUTO_OFFERED:
+    if (
+        not isinstance(value, dict)
+        or not isinstance(value.get("kind"), str)
+        or value["kind"] not in AUTO_OFFERED
+    ):
         raise OpError(
             400, f"An objective ticks itself on one of: {', '.join(sorted(AUTO_OFFERED))}."
         )

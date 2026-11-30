@@ -228,6 +228,7 @@ The hub's own events come on the same feed as members' (`/api/v1/events` and the
 |---|---|---|
 | `event_scheduled` | an op is posted | |
 | `op_invited` | a wing is brought to a posted op (its members not yet signed up), or the commander, the deputy or a team's lead invites someone | `team`, `wing` (names; null when not by bringing a wing), `invited` (their names), `by` |
+| `op_command` | who commands a live or posted op, or its deputy, changes | `commander`, `deputy` (names, or null), `by` |
 | `op_join_request` | someone asks to join a posted or live op | `by` (their name), `team` (or null: any), `note` |
 | `event_starting` | 30 minutes before it starts | |
 | `op_slots_open` | with `event_starting`, if places are open | `open`: `[{"wing", "role", "ship", "open"}]` |

@@ -8,6 +8,7 @@ Each release's notes on GitHub, and its announcement, come from its section here
 
 ### Hub
 
+- **Tidier ops.** Requests to join are seen only by those who answer them; asking again doesn't ping the commander again; after **Not now**, the same op can't invite you again for an hour; an op started without a commander makes whoever started it the commander; objectives stay as they were once an op is over. Changes of command are announced to Discord bots.
 - **Linking another PC asks you to type its code.** After `starglance link`, the hub's Link a PC page asks for the code your PC shows, instead of opening with it filled in, and says when and from which PC the request came.
 - **Sign-in codes are longer** (8 characters, like ABCD-1234), and if lots of wrong codes arrive at once from anywhere, codes pause for a few minutes.
 - Self-hosting behind Cloudflare: see `HUB_CLIENT_IP` in `deploy/.env.example` for how the hub tells visitors apart.
