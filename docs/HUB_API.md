@@ -31,7 +31,7 @@ No key needed. `{"ok": true, "version": "0.1.0"}`.
 
 ### `GET /api/v1/fleet` (read)
 
-Everyone with a linked PC, as the fleet page's roster shows them, and the fleet's wings:
+Everyone with a linked PC, as the fleet page's roster shows them, the fleet's wings and its ranks:
 
 ```jsonc
 {
@@ -43,6 +43,7 @@ Everyone with a linked PC, as the fleet page's roster shows them, and the fleet'
       "name": "Ace",
       "avatar": null,               // image URL when they connected Discord
       "wing": 1,                    // the wing they fly with (an id in "wings"), or null
+      "rank": 2,                    // their rank (an id in "ranks"), or null
       "presence": "live",           // live | idle (agent on, not in game) | stale | offline
       "last_seen": null,            // ms; only when stale or offline
       "channel": "LIVE",
@@ -114,6 +115,16 @@ Everyone with a linked PC, as the fleet page's roster shows them, and the fleet'
       "members": [{"id": "m_3f2a9c1d4b5e6f70", "name": "Ace"}],  // everyone in it, PC or not
       "asked": [{"id": "m_123", "name": "Talon"}]                // asked to join
     }
+  ],
+  "ranks": [                        // the org's own ranks, highest first ([] when it has none)
+    {
+      "id": 2,
+      "name": "Lieutenant",
+      "short": "LT",                // 2 to 4 capitals or digits, shown by names
+      "level": "officer",           // the permission level it gives: member | officer | admin
+      "starting": false,            // new members start at it
+      "members": 3                  // how many hold it
+    }
   ]
 }
 ```
@@ -180,12 +191,16 @@ Posted, running and recently ended or cancelled ops (not drafts), each whole, pl
   "wings": [{"id": 1, "name": "Escort", "tag": "ESC", "colour": "violet", "lead": "m_...", "standing": 3}],
   "slots": [{"id": 4, "wing": 1, "parent": null, "role": "Fighter pilot", "ship_kind": "any", "ship": null, "count": 2}],
   "signups": [{"member": "m_...", "name": "Vale", "slot": 4, "answer": "going", "ship": "F7C Hornet Mk II",
-               "note": null, "waitlist": false, "at": 1795490000000}],
+               "note": null, "waitlist": false, "at": 1795490000000,
+               "ready_at": 1795500100000}],          // answered the latest ready check if >= ready_check_at
+  "ready_check_at": 1795500090000, "ready_check_by": "m_...",   // the latest ready check, or null
   "summary": {"id": 7, "title": "Cargo night", "kind": "cargo", "state": "posted", "starts_at": 1795500000000,
               "length_min": 120, "meeting": "Seraphim Station", "region": "US", "commander": "Vale",
               "url": "https://fleet.example.org/#op=7"}
 }]
 ```
+
+An op that ran has its after-action report in `report` once it ends: `started_at`, `ended_at`, `minutes`, `commander`, `totals` (as in `event_ended`), `people` (each: `member`, `name`, `role`, `wing`, `minutes` flown, `ships`, `kills`, `lost`, `downed`, `earned`: null unless they share aUEC) and `timeline` (`t`, `kind`: kill, lost, downed, contract, quantum; `text`).
 
 `ship_kind` is `model` (the ship in `ship`), `kind` (a kind of ship from FleetYards' data, `ship` as `type/size/least cargo in SCU`, each part optional: `combat/small/`, `transport//96`), `any`, `foot`, or `crew` (aboard the `parent` slot's ship). `answer` is `going`, `maybe` or `cant`; `waitlist` is true while the slot is full.
 
@@ -199,7 +214,8 @@ The hub's own events come on the same feed as members' (`/api/v1/events` and the
 | `event_starting` | 30 minutes before it starts | |
 | `op_slots_open` | with `event_starting`, if places are open | `open`: `[{"wing", "role", "ship", "open"}]` |
 | `event_started` | its commander starts it | |
-| `event_ended` | its commander ends it, or it ends by itself 2 hours after its planned length | `going`, `minutes` (how long it ran; null if it never started), `auto` |
+| `op_ready_check` | the commander or a wing's lead calls a ready check | `by` (their name) |
+| `event_ended` | its commander ends it, or it ends by itself 2 hours after its planned length | `going`, `minutes` (how long it ran; null if it never started), `auto`, `report` (the after-action report's totals: `flew`, `contracts`, `earned`, `quantum`, `kills`, `lost`, `downed`; null if it never started) |
 | `event_cancelled` | it's called off | |
 
 Link people to `data.op.url`: it opens the op on the fleet page.

@@ -1,7 +1,7 @@
 import { shardLabel } from "../../lib/format";
-import type { MemberSummary, Wing } from "../../lib/types";
+import type { MemberSummary, Rank, Wing } from "../../lib/types";
 
-export type GroupBy = "wing" | "ship" | "server" | "status" | "name";
+export type GroupBy = "wing" | "rank" | "ship" | "server" | "status" | "name";
 
 export interface Group {
   key: string;
@@ -115,15 +115,42 @@ function groupByWing(rows: MemberSummary[], wings: Wing[], myWing: number | null
   return out;
 }
 
-/** The roster's sections: crews by ship, people by server or wing, or by what they're doing. */
+/** By rank, highest first (the org's own order), offline members dimmed in their rank; then
+ * those without one. */
+function groupByRank(rows: MemberSummary[], ranks: Rank[]): Group[] {
+  const out: Group[] = [];
+  for (const r of ranks) {
+    const members = rows.filter((m) => m.rank === r.id);
+    if (!members.length) continue;
+    const live = members.filter(online).sort(byName);
+    out.push({
+      key: `rank:${r.id}`,
+      title: r.name,
+      sub: r.short,
+      count: `${live.length}/${members.length}`,
+      members: [...live, ...members.filter((m) => !online(m)).sort(byName)],
+    });
+  }
+  const known = new Set(ranks.map((r) => r.id));
+  const rest = rows.filter((m) => m.rank == null || !known.has(m.rank));
+  if (rest.length) {
+    const live = rest.filter(online).sort(byName);
+    out.push({ key: "norank", title: "No rank", count: `${live.length}/${rest.length}`, members: [...live, ...rest.filter((m) => !online(m)).sort(byName)] });
+  }
+  return out;
+}
+
+/** The roster's sections: crews by ship, people by server, wing or rank, or by what they're doing. */
 export function groupRoster(
   rows: MemberSummary[],
   by: GroupBy,
   myShard: string | null,
   wings: Wing[] = [],
   myWing: number | null = null,
+  ranks: Rank[] = [],
 ): Group[] {
   if (by === "wing") return groupByWing(rows, wings, myWing);
+  if (by === "rank") return groupByRank(rows, ranks);
   const live = rows.filter(online);
   const offline = rows.filter((m) => !online(m)).sort(byName);
   const out: Group[] = [];

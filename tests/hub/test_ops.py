@@ -412,3 +412,152 @@ def test_ship_names_from_members_games(tmp_path):
             assert ships == ["Aegis Gladius", "Drake Cutlass Black"]
 
     asyncio.run(main())
+
+
+def test_ready_checks_and_running_the_op_from_the_app(tmp_path):
+    """Decision 39: the commander calls a ready check, players answer; the commander runs
+    the op from the app with the PC's key, but can't plan with it."""
+
+    async def main():
+        async with (
+            running_hub(tmp_path) as (hub, _srv),
+            browser() as admin,
+            browser() as rook,
+            browser() as vale,
+        ):
+            await sign_in(admin, hub, "Ace")
+            await sign_in(rook, hub, "Rook")
+            await sign_in(vale, hub, "Vale")
+            rid, vid = await member_id(rook, hub), await member_id(vale, hub)
+            token = await link_agent(hub, rook)
+            _, op = await call(admin, hub, "POST", "/api/ops", plan(commander=rid, post=True))
+            base = f"/api/ops/{op['id']}"
+            await call(vale, hub, "PUT", f"{base}/signup", {"answer": "going"})
+
+            # Nothing to answer before a check; members don't call one.
+            assert (await call(vale, hub, "PUT", f"{base}/ready", {"ready": True}))[0] == 409
+            assert (await call(vale, hub, "POST", f"{base}/ready-check"))[0] == 403
+
+            url = f"{hub.cfg.hub_url}/api/agent/op"
+            async with aiohttp.ClientSession(headers={"Authorization": f"Bearer {token}"}) as pc:
+
+                async def app(action, **body):
+                    async with pc.post(url, json={"action": action, "op": op["id"], **body}) as r:
+                        return r.status, await r.json()
+
+                # The commander, in game: start, call a ready check.
+                assert (await app("start"))[1]["state"] == "live"
+                status, o = await app("ready_check")
+                assert status == 200 and o["ready_check_by"] == rid and o["ready_check_at"]
+                assert hub.db.integration_events()[-1]["kind"] == "op_ready_check"
+
+                # Vale answers on the page; un-answers; answers again.
+                _, o = await call(vale, hub, "PUT", f"{base}/ready", {"ready": True})
+                assert next(s for s in o["signups"] if s["member"] == vid)["ready_at"]
+                _, o = await call(vale, hub, "PUT", f"{base}/ready", {"ready": False})
+                assert next(s for s in o["signups"] if s["member"] == vid)["ready_at"] is None
+
+                # Moving people from the app, as commander; planning isn't possible there.
+                fighter = next(s["id"] for s in op["slots"] if s["role"] == "Fighter pilot")
+                assert (await app("move", member=vid, slot=fighter))[0] == 200
+                assert (await app("post"))[0] == 400
+                assert (await app("cancel"))[0] == 400
+                assert (await app("end"))[1]["state"] == "ended"
+                # Not signed up: no answer to give.
+                assert (await app("ready", ready=True))[0] in (404, 409)
+
+    asyncio.run(main())
+
+
+def test_after_action_reports(tmp_path):
+    """Decision 40: a live op samples who's in game each minute; ending it writes a report
+    from that and the event log; it's kept until deleted, and leaves with a deleted account."""
+
+    async def main():
+        async with (
+            running_hub(tmp_path) as (hub, _srv),
+            browser() as admin,
+            browser() as rook,
+            browser() as vale,
+        ):
+            await sign_in(admin, hub, "Ace")
+            await sign_in(rook, hub, "Rook")
+            await sign_in(vale, hub, "Vale")
+            aid, rid, vid = [await member_id(h, hub) for h in (admin, rook, vale)]
+            _, op = await call(admin, hub, "POST", "/api/ops", plan(commander=aid, post=True))
+            base = f"/api/ops/{op['id']}"
+            fighter = next(s["id"] for s in op["slots"] if s["role"] == "Fighter pilot")
+            hauler = next(s["id"] for s in op["slots"] if s["role"] == "Hauler pilot")
+            await call(rook, hub, "PUT", f"{base}/signup", {"slot": fighter, "answer": "going"})
+            await call(vale, hub, "PUT", f"{base}/signup", {"slot": hauler, "answer": "going"})
+            await call(admin, hub, "POST", f"{base}/start")
+
+            # Three minutes: Rook flies two ships and earns; Vale is in for one minute.
+            live = {
+                rid: [
+                    {"in_game": True, "ship": "Gladius", "earned": 1000},
+                    {"in_game": True, "ship": "Arrow", "earned": 6000},
+                    {"in_game": True, "ship": "Arrow", "earned": 9000},
+                ],
+                vid: [
+                    {"in_game": False},
+                    {"in_game": True, "ship": "C2 Hercules", "earned": None},
+                    {"in_game": False},
+                ],
+            }
+            for minute in range(3):
+                hub.ops.crew = lambda mid, m=minute: (live.get(mid) or [None] * 3)[m]
+                hub.ops.tick()
+            started = hub.db.op(op["id"])["started_at"] - 300_000  # the op ran 5 minutes
+            hub.db.set_op(op["id"], started_at=started)
+            hub.db.add_event(rid, started + 1000, "kill", {"target": "Cutlass Black"})
+            hub.db.add_event(rid, started + 2000, "ship_lost", {"ship": "Gladius"})
+            hub.db.add_event(vid, started + 3000, "contract_complete", {"title": "Deliver cargo"})
+            hub.db.add_event(vid, started + 4000, "quantum_arrived", {"destination": "Area18"})
+            hub.db.add_event(vid, started - 60_000, "kill", {"target": "before the op"})
+
+            _, ended = await call(admin, hub, "POST", f"{base}/end")
+            report = ended["report"]
+            assert report["totals"] == {
+                "flew": 2,
+                "earned": 8000,
+                "contracts": 1,
+                "quantum": 1,
+                "kills": 1,
+                "lost": 1,
+                "downed": 0,
+            }
+            people = {p["name"]: p for p in report["people"]}
+            assert people["Rook"]["minutes"] == 3 and people["Rook"]["ships"] == [
+                "Gladius",
+                "Arrow",
+            ]
+            assert people["Rook"]["earned"] == 8000 and people["Rook"]["role"] == "Fighter pilot"
+            assert people["Vale"]["minutes"] == 1 and people["Vale"]["earned"] is None, "not shared"
+            assert people["Ace"]["role"] == "Commander" and people["Ace"]["minutes"] == 0
+            assert [t["kind"] for t in report["timeline"]] == [
+                "kill",
+                "lost",
+                "contract",
+                "quantum",
+            ]
+            assert hub.db.integration_events()[-1]["data"]["report"]["flew"] == 2
+
+            # Kept: the past list has it; members can't delete it, planners can.
+            past = await (await vale.get(f"{hub.cfg.hub_url}/api/ops/past")).json()
+            assert [o["id"] for o in past] == [op["id"]]
+            assert (await call(vale, hub, "DELETE", f"{base}/report"))[0] == 403
+
+            # A member who deletes their account leaves the report.
+            async with send(rook, hub, "DELETE", "/api/me") as r:
+                assert r.status == 200
+            assert "Rook" not in {p["name"] for p in hub.db.op_report(op["id"])["people"]}
+            assert (await call(admin, hub, "DELETE", f"{base}/report"))[0] == 200
+            assert hub.db.op_report(op["id"]) is None
+
+            # An op that never started has no report.
+            _, quiet = await call(admin, hub, "POST", "/api/ops", plan(post=True))
+            _, quiet = await call(admin, hub, "POST", f"/api/ops/{quiet['id']}/end")
+            assert quiet["report"] is None
+
+    asyncio.run(main())

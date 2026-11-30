@@ -18,6 +18,7 @@
   } from "../../lib/ops";
   import { fits, matchModel, myShips, type FyModel, type Hangar } from "../../lib/fleetyards";
   import type { Account, MemberSummary, Op, OpAnswer, Wing } from "../../lib/types";
+  import OpReportView from "./OpReport.svelte";
   import WingTag from "./WingTag.svelte";
 
   // One op: when and where, its wings and slots with who's in each, signing up (pick a slot,
@@ -54,13 +55,13 @@
   const mine = $derived(mySignup(op, me.id));
   const names = $derived(new Map(rows.map((r) => [r.id, r.name])));
   const nameOf = (id: string | null) =>
-    id ? (names.get(id) ?? op.signups.find((s) => s.member === id)?.name ?? null) : null;
+    id ? (names.get(id) ?? op.signups.find((s) => s.member === id)?.name ?? op.names?.[id] ?? null) : null;
   let game = $state<string[]>([]);
   onMount(() => void gameShips().then((s) => (game = s)));
   const ships = $derived(knownShips(rows, ops, game));
   const others = $derived(clashes(op, ops, me.id));
   const leads = $derived(new Set(op.wings.filter((w) => w.lead === me.id).map((w) => w.id)));
-  const canMove = (wingId: number) => runs || (!signupAct && leads.has(wingId));
+  const canMove = (wingId: number) => open && (runs || (!signupAct && leads.has(wingId)));
   const audience = $derived(
     op.audience.length
       ? `${op.audience.map((id) => wings.find((w) => w.id === id)?.name ?? "a wing").join(", ")}${
@@ -131,6 +132,9 @@
   const waiting = $derived(op.signups.filter((s) => s.waitlist));
 </script>
 
+{#if op.report}
+  <OpReportView {op} report={op.report} canDelete={plansOps(me, officerCan) && !signupAct} />
+{/if}
 <div class="op">
   <section class="plan">
     <header>

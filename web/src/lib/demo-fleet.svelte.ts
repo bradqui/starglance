@@ -1,5 +1,5 @@
 import { applyPatch } from "./patch";
-import type { FleetEvent, Me, MemberSummary, Op, Snapshot, TelemetryEvent, Wing } from "./types";
+import type { FleetEvent, Me, MemberSummary, Op, Rank, Snapshot, TelemetryEvent, Wing } from "./types";
 
 // A fleet that plays recorded telemetry on a loop instead of talking to a hub: for the
 // showcase page, where there's no server. Same shape as FleetConnection, so the real
@@ -57,6 +57,7 @@ export class DemoFleet {
   roster = $state.raw<Record<string, MemberSummary>>({});
   wings = $state.raw<Wing[]>([]);
   ops = $state.raw<Op[]>([]);
+  ranks = $state.raw<Rank[]>([]);
   events = $state.raw<FleetEvent[]>([]);
   focus = $state<string | null>(null);
   focusSnap = $state.raw<Snapshot | null>(null);

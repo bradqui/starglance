@@ -15,6 +15,8 @@
   import { keepAwake } from "../../lib/wakelock.svelte";
   import Overview from "./Overview.svelte";
   import { fetchHangar, type Hangar } from "../../lib/fleetyards";
+  import { commandOps } from "../../lib/command";
+  import CommandView from "./CommandView.svelte";
   import HangarView from "./HangarView.svelte";
   import OpsView from "./OpsView.svelte";
   import Roster from "./Roster.svelte";
@@ -65,11 +67,11 @@
   } = $props();
 
   // Overview (totals, ships, activity) or Cards (everyone's numbers), remembered per browser.
-  type View = "overview" | "cards" | "ops" | "hangar";
+  type View = "overview" | "cards" | "ops" | "hangar" | "command";
   function savedView(): View {
     try {
       const v = localStorage.getItem("ft.fleet.view");
-      if (v === "overview" || v === "cards" || v === "ops" || v === "hangar") return v;
+      if (v === "overview" || v === "cards" || v === "ops" || v === "hangar" || v === "command") return v;
     } catch {
       /* storage unavailable */
     }
@@ -214,6 +216,8 @@
   }
   onMount(loadHangar);
   const liveOps = $derived(fleet.ops.some((o) => o.state === "live"));
+  // The Command view (decision 39): while an op is live, or due within the hour.
+  const commanding = $derived(showOps && commandOps(fleet.ops, now).length > 0);
   // Wings are managed on the hub's page (not the showcase, not the cockpit's relay); the
   // cockpit does your own: join, leave, fly with.
   const manageWings = !demo && !untrack(() => onHub);
@@ -262,7 +266,7 @@
     />
     <div class="body">
       <aside>
-        <Roster {rows} focus={fleet.focus} {myShard} {now} wings={fleet.wings} {myWing} onOpen={toggle} />
+        <Roster {rows} focus={fleet.focus} {myShard} {now} wings={fleet.wings} {myWing} ranks={fleet.ranks} onOpen={toggle} />
       </aside>
       <section class="main">
         {#if member}
@@ -291,13 +295,31 @@
                 >Ops{#if liveOps}<span class="live-dot" title="An op is live"></span>{/if}</button
               >
             {/if}
+            {#if commanding}
+              <button class="tap" role="tab" aria-selected={view === "command"} class:on={view === "command"} onclick={() => setView("command")}
+                >Command{#if liveOps}<span class="live-dot" title="An op is live"></span>{/if}</button
+              >
+            {/if}
             {#if hangar.on}
               <button class="tap" role="tab" aria-selected={view === "hangar"} class:on={view === "hangar"} onclick={() => (setView("hangar"), loadHangar())}
                 >Hangar</button
               >
             {/if}
           </div>
-          {#if view === "hangar" && hangar.on}
+          {#if view === "command" && commanding}
+            <CommandView
+              ops={fleet.ops}
+              roster={fleet.roster}
+              events={fleet.events}
+              {me}
+              officerCan={mode.officer_can ?? []}
+              {now}
+              {hangar}
+              act={manageWings ? undefined : opAction}
+              ranks={fleet.ranks}
+              onOpenMember={open}
+            />
+          {:else if view === "hangar" && hangar.on}
             <HangarView {hangar} {rows} {now} />
           {:else if view === "ops" && showOps}
             <OpsView
@@ -324,6 +346,7 @@
               orderKey={fleetHub ?? location.host}
               wings={fleet.wings}
               {myWing}
+              ranks={fleet.ranks}
             />
           {:else}
             <Overview

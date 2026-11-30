@@ -187,6 +187,7 @@ class Hub:
             hub_url=lambda: self.cfg.hub_url,
             on_change=self.push_ops,
             on_event=self.fleet.tap,
+            crew=self._crew_now,
         )
         self.http: aiohttp.ClientSession | None = None
         self.auth = Auth(cfg, self.db, None)
@@ -228,6 +229,18 @@ class Hub:
                 except Exception:
                     log.exception("FleetYards refresh failed")
             await asyncio.sleep(1800)
+
+    def _crew_now(self, member_id: str) -> dict | None:
+        """For an op's minute: in game, the ship they're in or aboard, aUEC earned so far."""
+        row = self.fleet.roster.get(member_id)
+        if row is None:
+            return None
+        ship = (row.get("ship") or {}).get("model") or (
+            (row.get("location") or {}).get("aboard") or {}
+        ).get("ship")
+        session = row.get("session") or {}
+        earned = session.get("earned") if "uec" in (row.get("shares") or []) else None
+        return {"in_game": row["presence"] in ("live", "stale"), "ship": ship, "earned": earned}
 
     def push_ops(self) -> None:
         """After any change to an op: every viewer gets the ops they may see, whole."""
@@ -352,6 +365,10 @@ class Hub:
                 web.put("/api/ops/{id}/signup", self.op_sign_up),
                 web.delete("/api/ops/{id}/signup", self.op_withdraw),
                 web.put("/api/ops/{id}/signups/{member}", self.op_move),
+                web.post("/api/ops/{id}/ready-check", self.op_ready_check),
+                web.get("/api/ops/past", self.ops_past),
+                web.delete("/api/ops/{id}/report", self.op_report_delete),
+                web.put("/api/ops/{id}/ready", self.op_ready),
                 web.get("/api/ships", self.ships),
                 web.get("/api/fleetyards", self.fleetyards_hangar),
                 web.put("/api/me/fleetyards", self.my_fleetyards),
@@ -365,6 +382,8 @@ class Hub:
                 web.delete("/api/wings/{id}/members/{member}", self.wing_member_delete),
                 # admins
                 web.get("/api/admin/members", self.admin_members),
+                web.get("/api/admin/ranks", self.admin_ranks_get),
+                web.put("/api/admin/ranks", self.admin_ranks),
                 web.patch("/api/admin/members/{id}", self.admin_member_update),
                 web.delete("/api/admin/members/{id}", self.admin_member_delete),
                 web.get("/api/admin/invites", self.admin_invites),
@@ -753,6 +772,7 @@ class Hub:
 
     async def _remove(self, member_id: str, reason: str) -> None:
         await self.fleet.drop_member(member_id, reason, forget=True)
+        self.ops.forget_member(member_id)
         self.db.delete_member(member_id)
         self.fleet.refresh_wings()
         self.push_ops()
@@ -937,6 +957,15 @@ class Hub:
             if target.is_admin and role != "admin" and self.db.admin_count() <= 1:
                 raise _json_error(409, "There must be at least one admin.")
             self.db.set_role(target.id, role)
+        if "rank" in body:
+            rank = body["rank"]
+            ranks = {r["id"]: r for r in self.db.ranks()}
+            if rank is not None and rank not in ranks:
+                raise _json_error(400, "no such rank")
+            level = ranks[rank]["level"] if rank is not None else target.role
+            if target.is_admin and level != "admin" and self.db.admin_count() <= 1:
+                raise _json_error(409, "There must be at least one admin.")
+            self.db.set_rank(target.id, rank)
         if "active" in body:
             active = bool(body["active"])
             if target.id == admin.id and not active:
@@ -950,7 +979,43 @@ class Hub:
         updated = self.db.member(target.id)
         assert updated is not None
         self.fleet.rename(updated)
+        if "rank" in body or "role" in body:
+            self.fleet.refresh_ranks()
         return web.json_response(updated.account())
+
+    async def admin_ranks_get(self, request: web.Request) -> web.Response:
+        await self._admin(request)
+        return web.json_response(self.db.ranks())
+
+    async def admin_ranks(self, request: web.Request) -> web.Response:
+        """The org's ranks, whole (decision 41): names and order are theirs, each gives one
+        permission level, one can be the starting rank for new members."""
+        await self._admin(request)
+        body = await _body(request)
+        ranks = body.get("ranks")
+        if not isinstance(ranks, list) or len(ranks) > 20:
+            raise _json_error(400, "ranks is a list (up to 20).")
+        clean, names, shorts = [], set(), set()
+        for r in ranks:
+            name = clean_name(str(r.get("name") or ""))
+            short = "".join(str(r.get("short") or "").split()).upper()
+            if not name or not WING_TAG.match(short) or r.get("level") not in ROLES:
+                raise _json_error(
+                    400, "Each rank needs a name, a 2 to 4 letter short form and a level."
+                )
+            if name.casefold() in names or short in shorts:
+                raise _json_error(409, "Two ranks have the same name or short form.")
+            names.add(name.casefold())
+            shorts.add(short)
+            clean.append({**r, "name": name, "short": short})
+        if sum(bool(r.get("starting")) for r in clean) > 1:
+            raise _json_error(400, "Only one rank can be the starting rank.")
+        try:
+            self.db.save_ranks(clean)
+        except ValueError as exc:
+            raise _json_error(409, str(exc)) from None
+        self.fleet.refresh_ranks()
+        return web.json_response(self.db.ranks())
 
     async def admin_member_delete(self, request: web.Request) -> web.Response:
         admin = await self._admin(request)
@@ -1221,6 +1286,25 @@ class Hub:
             slot = _int(str(slot))
         return self._op_call(self.ops.move, member, op_id, who, slot)
 
+    async def ops_past(self, request: web.Request) -> web.Response:
+        member = await self._member(request)
+        before = request.query.get("before")
+        return web.json_response(self.ops.past(member, _int(before) if before else None))
+
+    async def op_report_delete(self, request: web.Request) -> web.Response:
+        member = await self._member(request)
+        self._op_call(self.ops.delete_report, member, _int(request.match_info["id"]))
+        return web.json_response({"ok": True})
+
+    async def op_ready_check(self, request: web.Request) -> web.Response:
+        member = await self._member(request)
+        return self._op_call(self.ops.ready_check, member, _int(request.match_info["id"]))
+
+    async def op_ready(self, request: web.Request) -> web.Response:
+        member = await self._member(request)
+        ready = bool((await _body(request)).get("ready", True))
+        return self._op_call(self.ops.ready, member, _int(request.match_info["id"]), ready)
+
     async def ships(self, request: web.Request) -> web.Response:
         """Ship names for the planner and sign-ups: every ship in the game (from members'
         game files, spec decision 37), and what the fleet has flown and asked for."""
@@ -1329,16 +1413,29 @@ class Hub:
         return web.json_response(self._fleetyards_status())
 
     async def agent_op(self, request: web.Request) -> web.Response:
-        """The app's fleet view, with the PC's key: sign up for an op, or withdraw, as
-        yourself (spec decision 36). Planning stays on the hub's page."""
+        """The app's fleet view, with the PC's key (spec decisions 36, 39): sign up or
+        withdraw, answer a ready check; and, for whoever the op's rules allow (its commander,
+        a wing's lead), run it: start, end, call a ready check, move people. Planning,
+        posting, cancelling and deleting stay on the hub's page."""
         _, member = self._agent_member(request)
         body = await _body(request)
         op_id = _int(str(body.get("op")))
-        if body.get("action") == "signup":
+        action = body.get("action")
+        if action == "signup":
             return self._op_call(self.ops.sign_up, member, op_id, body)
-        if body.get("action") == "withdraw":
+        if action == "withdraw":
             return self._op_call(self.ops.withdraw, member, op_id)
-        raise _json_error(400, "action is signup or withdraw")
+        if action == "ready":
+            return self._op_call(self.ops.ready, member, op_id, bool(body.get("ready", True)))
+        if action == "ready_check":
+            return self._op_call(self.ops.ready_check, member, op_id)
+        if action in ("start", "end"):
+            return self._op_call(self.ops.act, member, op_id, action)
+        if action == "move":
+            slot = body.get("slot")
+            slot = _int(str(slot)) if slot is not None else None
+            return self._op_call(self.ops.move, member, op_id, str(body.get("member")), slot)
+        raise _json_error(400, "action is signup, withdraw, ready, ready_check, start, end or move")
 
     async def v1_ops(self, request: web.Request) -> web.Response:
         """Posted, running and recently ended ops (not drafts), whole."""
@@ -1598,6 +1695,7 @@ class Hub:
                 "org": self.auth.org_name(),
                 "members": list(self.fleet.roster.values()),
                 "wings": self.fleet.wings,
+                "ranks": self.fleet.ranks,
             }
         )
 
@@ -1727,6 +1825,7 @@ class Hub:
         # roster can change while they're under way (the pump then catches it up).
         viewer.sent_roster, viewer.roster_version = fleet.roster, fleet.roster_version
         await ws.send_json({"type": "roster", "members": viewer.sent_roster})
+        await ws.send_json(fleet.ranks_message())
         await ws.send_json(fleet.wings_message())
         await ws.send_json(self._ops_message(member))
         await ws.send_json({"type": "history", "events": list(fleet.recent)})

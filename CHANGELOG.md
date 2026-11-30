@@ -4,6 +4,23 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
+## 1.0.0 (2026-11-29)
+
+Starglance 1.0: run the op on the night, get a report when it's over, and give your org its own ranks.
+
+### Hub
+
+- **The Command view.** While an op is live, or starting within the hour, a **Command** tab shows everyone in it, wing by wing, with five checks each: in game, on the op's server, in the right ship, at the meeting point, and fuel. A check someone doesn't share shows dashed, never as a failure. A line at the top says who isn't on the op's server yet and why, and alarms and the op's activity sit beside it.
+- **Ready checks.** The commander, a wing's lead or a planner calls one; everyone answers **I'm ready** and the count goes up. Discord bots hear about it too.
+- **After-action reports.** When an op ends, the hub writes its report: how many flew, contracts done, aUEC earned (only from those who share it), quantum trips, kills, ships lost, and a row for each person with their ships and minutes flown, plus a timeline. **Copy for Discord** gives it ready to paste. Reports are kept until an admin, or whoever plans ops, deletes them; older ops and their reports are under **Older ops** on the Ops tab.
+- **Org ranks.** Admins set your org's own ranks under **Admin → Ranks** (or start from a sample): a name, a short form like LT, and the level it gives (member, officer or admin). Give someone a rank on the Members tab and their level follows, so a promotion is one choice. New members can start at a rank. Ranks show beside names, and the roster can be grouped by rank.
+- Bots get the ranks, ready checks and report totals through the integration API.
+
+### App
+
+- **Run the op from the game.** The Command view is in the fleet view too. As commander you can call a ready check, start and end the op, and move people, without opening a browser. Everyone can answer **I'm ready** from it.
+- A small **Tip** link in the header, if you'd like to support Starglance on Ko-fi. It's only a link: nothing is loaded from Ko-fi.
+
 ## 0.12.1 (2026-11-29)
 
 More ways to look at the fleet's hangar.

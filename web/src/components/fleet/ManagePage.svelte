@@ -5,6 +5,7 @@
   import { applyTheme, DEFAULT_THEME, forcedTheme, THEME_BY_ID } from "../../lib/themes";
   import type { Account, HubMode } from "../../lib/types";
   import Logo from "../Logo.svelte";
+  import TipLink from "../TipLink.svelte";
   import AccountDialog from "./AccountDialog.svelte";
   import AdminDialog from "./AdminDialog.svelte";
   import OpsView from "./OpsView.svelte";
@@ -17,8 +18,8 @@
   let { mode, me }: { mode: HubMode; me: Account } = $props();
 
   type Section = "account" | "wings" | "ops" | "admin";
-  type AdminTab = "members" | "invites" | "reports" | "integrations" | "settings";
-  const ADMIN_TABS: AdminTab[] = ["members", "invites", "reports", "integrations", "settings"];
+  type AdminTab = "members" | "ranks" | "invites" | "reports" | "integrations" | "settings";
+  const ADMIN_TABS: AdminTab[] = ["members", "ranks", "invites", "reports", "integrations", "settings"];
 
   function fromHash(): { section: Section; detail: string } {
     const [s, detail = ""] = location.hash.replace(/^#/, "").split("/");
@@ -82,6 +83,8 @@
       <b class="display">{mode.org} settings</b>
       <small>{location.host} · signed in as {me.name}</small>
     </div>
+    <span class="grow"></span>
+    <TipLink />
   </header>
   <div class="body">
     <nav aria-label="Settings">
@@ -152,6 +155,9 @@
   header :global(svg) {
     width: 30px;
     height: 30px;
+  }
+  .grow {
+    flex: 1;
   }
   .what {
     display: grid;

@@ -3,6 +3,7 @@
   import { chosen, defaultAlerts, type Alerts } from "../../lib/alerts";
   import { LIGHT_NAMES } from "../../lib/format";
   import type { Account, MemberSummary, Wing } from "../../lib/types";
+  import TipLink from "../TipLink.svelte";
   import WindowButtons from "../WindowButtons.svelte";
   import WingTag from "./WingTag.svelte";
 
@@ -135,6 +136,7 @@
   {/if}
 
   <div class="right">
+    <TipLink />
     <span class="conn" class:live={socket === "open"} title={socket === "open" ? "Connected to the hub" : "Reconnecting"}>
       <span class="dot"></span>{socket === "open" ? "Live" : "Reconnecting"}
     </span>

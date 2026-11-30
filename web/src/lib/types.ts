@@ -225,6 +225,20 @@ export interface Me {
   id: string;
   name: string;
   avatar: string | null;
+  /** Their rank (hub 1.0+), an id in the fleet's ranks. */
+  rank?: number | null;
+}
+
+/** One of the org's ranks (spec decision 41): its own name, a short form, the level it gives. */
+export interface Rank {
+  id: number;
+  name: string;
+  short: string;
+  level: Role;
+  /** New members start at it. */
+  starting: boolean;
+  /** How many members hold it. */
+  members: number;
 }
 
 /** Permission levels on a hub, lowest first (spec decision 32). */
@@ -296,7 +310,39 @@ export interface Op {
     note: string | null;
     waitlist: boolean;
     at: number;
+    /** Answered the ready check (ready when at or after ready_check_at). */
+    ready_at?: number | null;
   }[];
+  /** The latest ready check, and who called it (decision 39). */
+  ready_check_at?: number | null;
+  ready_check_by?: string | null;
+  /** Names of the members it mentions (commander, leads, who called the ready check). */
+  names?: Record<string, string>;
+  /** Written when it ended, if it ran (kept until deleted). */
+  report?: OpReport | null;
+}
+
+/** An op's after-action report (spec decision 40). Mirrors ops.py `write_report`. */
+export interface OpReport {
+  started_at: number;
+  ended_at: number;
+  minutes: number;
+  commander: string | null;
+  totals: { flew: number; earned: number | null; contracts: number; quantum: number; kills: number; lost: number; downed: number };
+  people: {
+    member: string;
+    name: string;
+    role: string | null;
+    wing: string | null;
+    colour: WingColour | null;
+    minutes: number;
+    ships: string[];
+    earned: number | null;
+    kills: number;
+    lost: number;
+    downed: number;
+  }[];
+  timeline: { t: number; kind: string; text: string }[];
 }
 
 /** One roster row: what the board shows for a member at a glance. */
@@ -307,6 +353,8 @@ export interface MemberSummary extends Me {
   /** Only when stale or offline. */
   last_seen: number | null;
   channel: string | null;
+  /** The categories they share (hub 1.0+): status, ship, weapons, vitals, uec, location... */
+  shares?: string[];
   locomotion: Status["locomotion"] | null;
   role: SeatRole | null;
   handle?: string | null;

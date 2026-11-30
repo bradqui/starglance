@@ -217,6 +217,41 @@ MIGRATIONS: list[str] = [
     """
     ALTER TABLE members ADD COLUMN fleetyards TEXT;
     """,
+    # 7: ready checks (decision 39): when one was called and by whom; each player's answer
+    """
+    ALTER TABLE ops ADD COLUMN ready_check_at INTEGER;
+    ALTER TABLE ops ADD COLUMN ready_check_by TEXT;
+    ALTER TABLE op_signups ADD COLUMN ready_at INTEGER;
+    """,
+    # 8: after-action reports (decision 40): who flew an op, written up when it ends
+    """
+    CREATE TABLE op_crew (                               -- sampled every minute while live
+        op_id        INTEGER NOT NULL REFERENCES ops(id) ON DELETE CASCADE,
+        member_id    TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+        minutes      INTEGER NOT NULL DEFAULT 0,         -- in game, during the op
+        ships        TEXT NOT NULL DEFAULT '[]',         -- JSON: the ships they flew, in order
+        earned_first INTEGER,                            -- session aUEC earned (if shared)
+        earned_last  INTEGER,
+        PRIMARY KEY (op_id, member_id)
+    );
+    CREATE TABLE op_reports (                            -- kept until deleted
+        op_id        INTEGER PRIMARY KEY REFERENCES ops(id) ON DELETE CASCADE,
+        created_at   INTEGER NOT NULL,
+        data         TEXT NOT NULL
+    );
+    """,
+    # 9: the org's own ranks (decision 41), each giving one permission level
+    """
+    CREATE TABLE ranks (
+        id           INTEGER PRIMARY KEY,
+        position     INTEGER NOT NULL,                   -- 0 is the highest
+        name         TEXT NOT NULL,
+        short        TEXT NOT NULL,                      -- 2 to 4 capitals or digits
+        level        TEXT NOT NULL DEFAULT 'member',     -- member | officer | admin
+        starting     INTEGER NOT NULL DEFAULT 0          -- new members get it (one rank)
+    );
+    ALTER TABLE members ADD COLUMN rank_id INTEGER REFERENCES ranks(id) ON DELETE SET NULL;
+    """,
 ]
 
 SESSION_DAYS = 30
@@ -282,6 +317,7 @@ class Member:
     discord_checked: int | None = None
     flying_with: int | None = None
     fleetyards: str | None = None
+    rank_id: int | None = None
 
     @property
     def is_admin(self) -> bool:
@@ -293,7 +329,7 @@ class Member:
         return self.role in ("officer", "admin")
 
     def public(self) -> dict:
-        return {"id": self.id, "name": self.name, "avatar": self.avatar}
+        return {"id": self.id, "name": self.name, "avatar": self.avatar, "rank": self.rank_id}
 
     def account(self) -> dict:
         return {
@@ -397,6 +433,9 @@ class Database:
                 now_ms(),
             ),
         )
+        start = self._one("SELECT id, level FROM ranks WHERE starting=1")
+        if start is not None and start["level"] == (role if role in ROLES else "member"):
+            self.conn.execute("UPDATE members SET rank_id=? WHERE id=?", (start["id"], mid))
         member = self.member(mid)
         assert member is not None
         return member
@@ -423,7 +462,75 @@ class Database:
         self.conn.execute("UPDATE members SET fleetyards=? WHERE id=?", (username, member_id))
 
     def set_role(self, member_id: str, role: str) -> None:
-        self.conn.execute("UPDATE members SET role=? WHERE id=?", (role, member_id))
+        """A permission level set directly: a rank (which would say otherwise) is cleared."""
+        self.conn.execute("UPDATE members SET role=?, rank_id=NULL WHERE id=?", (role, member_id))
+
+    # -- ranks (decision 41)
+
+    def ranks(self) -> list[dict]:
+        rows = self.conn.execute(
+            "SELECT r.*, (SELECT COUNT(*) FROM members m WHERE m.rank_id = r.id AND m.active = 1) "
+            "AS members FROM ranks r ORDER BY position, id"
+        )
+        return [
+            {
+                "id": r["id"],
+                "name": r["name"],
+                "short": r["short"],
+                "level": r["level"],
+                "starting": bool(r["starting"]),
+                "members": r["members"],
+            }
+            for r in rows
+        ]
+
+    def set_rank(self, member_id: str, rank_id: int | None) -> None:
+        """Give a member a rank, and the permission level it carries."""
+        if rank_id is None:
+            self.conn.execute("UPDATE members SET rank_id=NULL WHERE id=?", (member_id,))
+            return
+        self.conn.execute(
+            "UPDATE members SET rank_id=?, role=(SELECT level FROM ranks WHERE id=?) WHERE id=?",
+            (rank_id, rank_id, member_id),
+        )
+
+    def save_ranks(self, ranks: list[dict]) -> None:
+        """Replace the ladder: ``key`` is an existing rank's id as text (kept, its members
+        with it) or new; ranks left out are removed (their members keep their level). Every
+        member's level follows their rank. Raises ValueError, changing nothing, if no active
+        admin would be left."""
+        self.conn.execute("BEGIN")
+        try:
+            keep = []
+            for i, r in enumerate(ranks):
+                row = (i, r["name"], r["short"], r["level"], int(bool(r.get("starting"))))
+                key = str(r.get("key") or "")
+                if key.isdigit() and self._one("SELECT 1 FROM ranks WHERE id=?", int(key)):
+                    self.conn.execute(
+                        "UPDATE ranks SET position=?, name=?, short=?, level=?, starting=? "
+                        "WHERE id=?",
+                        (*row, int(key)),
+                    )
+                    keep.append(int(key))
+                else:
+                    cur = self.conn.execute(
+                        "INSERT INTO ranks (position, name, short, level, starting) "
+                        "VALUES (?, ?, ?, ?, ?)",
+                        row,
+                    )
+                    keep.append(cur.lastrowid)
+            marks = ",".join("?" * len(keep)) or "NULL"
+            self.conn.execute(f"DELETE FROM ranks WHERE id NOT IN ({marks})", keep)
+            self.conn.execute(
+                "UPDATE members SET role=(SELECT level FROM ranks WHERE id=members.rank_id) "
+                "WHERE rank_id IS NOT NULL"
+            )
+            if self.admin_count() < 1:
+                raise ValueError("That would leave the fleet without an admin.")
+            self.conn.execute("COMMIT")
+        except BaseException:
+            self.conn.execute("ROLLBACK")
+            raise
 
     def set_active(self, member_id: str, active: bool) -> None:
         self.conn.execute("UPDATE members SET active=? WHERE id=?", (int(active), member_id))
@@ -1095,6 +1202,7 @@ class Database:
                 "note": s["note"],
                 "waitlist": bool(s["waitlist"]),
                 "at": s["at"],
+                "ready_at": s["ready_at"],
             }
             for s in self.conn.execute(
                 "SELECT s.*, m.name FROM op_signups s JOIN members m ON m.id = s.member_id "
@@ -1121,10 +1229,112 @@ class Database:
             "started_at": row["started_at"],
             "ended_at": row["ended_at"],
             "reminded_at": row["reminded_at"],
+            "ready_check_at": row["ready_check_at"],
+            "ready_check_by": row["ready_check_by"],
+            "report": self.op_report(op_id),
+            # Names of the people it mentions, for pages that don't have them on the roster.
+            "names": self._names(
+                [row["commander_id"], row["ready_check_by"], row["created_by"]]
+                + [w["lead"] for w in wings]
+            ),
             "wings": wings,
             "slots": slots,
             "signups": signups,
         }
+
+    # -- after-action reports (decision 40)
+
+    def add_crew_minute(self, op_id: int, member_id: str, ship: str | None, earned) -> None:
+        row = self._one(
+            "SELECT ships, earned_first FROM op_crew WHERE op_id=? AND member_id=?",
+            op_id,
+            member_id,
+        )
+        ships = json.loads(row["ships"]) if row else []
+        if ship and (not ships or ships[-1] != ship):
+            ships.append(ship)
+        first = row["earned_first"] if row and row["earned_first"] is not None else earned
+        self.conn.execute(
+            "INSERT INTO op_crew (op_id, member_id, minutes, ships, earned_first, earned_last) "
+            "VALUES (?, ?, 1, ?, ?, ?) ON CONFLICT(op_id, member_id) DO UPDATE SET "
+            "minutes=minutes+1, ships=excluded.ships, earned_first=excluded.earned_first, "
+            "earned_last=COALESCE(excluded.earned_last, op_crew.earned_last)",
+            (op_id, member_id, json.dumps(ships[-12:]), first, earned),
+        )
+
+    def op_crew(self, op_id: int) -> list[dict]:
+        return [
+            {
+                "member": r["member_id"],
+                "name": r["name"],
+                "minutes": r["minutes"],
+                "ships": json.loads(r["ships"]),
+                "earned": (r["earned_last"] - r["earned_first"])
+                if r["earned_last"] is not None and r["earned_first"] is not None
+                else None,
+            }
+            for r in self.conn.execute(
+                "SELECT c.*, m.name FROM op_crew c JOIN members m ON m.id = c.member_id "
+                "WHERE c.op_id=?",
+                (op_id,),
+            )
+        ]
+
+    def events_between(self, member_ids: list[str], t0: int, t1: int) -> list[dict]:
+        if not member_ids:
+            return []
+        rows = self.conn.execute(
+            f"SELECT member_id, t, kind, data FROM events WHERE t BETWEEN ? AND ? AND member_id "
+            f"IN ({','.join('?' * len(member_ids))}) ORDER BY t, id",
+            (t0, t1, *member_ids),
+        )
+        return [
+            {
+                "member": r["member_id"],
+                "t": r["t"],
+                "kind": r["kind"],
+                "data": json.loads(r["data"]),
+            }
+            for r in rows
+        ]
+
+    def save_op_report(self, op_id: int, data: dict) -> None:
+        self.conn.execute(
+            "INSERT INTO op_reports (op_id, created_at, data) VALUES (?, ?, ?) "
+            "ON CONFLICT(op_id) DO UPDATE SET data=excluded.data",
+            (op_id, now_ms(), json.dumps(data)),
+        )
+
+    def op_report(self, op_id: int) -> dict | None:
+        row = self._one("SELECT data FROM op_reports WHERE op_id=?", op_id)
+        return json.loads(row[0]) if row else None
+
+    def delete_op_report(self, op_id: int) -> bool:
+        return self.conn.execute("DELETE FROM op_reports WHERE op_id=?", (op_id,)).rowcount > 0
+
+    def reports_naming(self, member_id: str) -> list[tuple[int, dict]]:
+        rows = self.conn.execute(
+            "SELECT op_id, data FROM op_reports WHERE data LIKE ?", (f'%"{member_id}"%',)
+        )
+        return [(r["op_id"], json.loads(r["data"])) for r in rows]
+
+    def past_ops(self, before: int, limit: int = 50) -> list[dict]:
+        """Ops that ended with a report, latest first: for the list of past ops."""
+        rows = self.conn.execute(
+            "SELECT o.id FROM ops o JOIN op_reports r ON r.op_id = o.id "
+            "WHERE COALESCE(o.ended_at, o.starts_at) < ? ORDER BY o.ended_at DESC LIMIT ?",
+            (before, limit),
+        ).fetchall()
+        return [op for op in (self.op(r["id"]) for r in rows) if op]
+
+    def _names(self, ids: list[str | None]) -> dict[str, str]:
+        want = sorted({i for i in ids if i})
+        if not want:
+            return {}
+        rows = self.conn.execute(
+            f"SELECT id, name FROM members WHERE id IN ({','.join('?' * len(want))})", want
+        )
+        return {r["id"]: r["name"] for r in rows}
 
     def save_op(self, op_id: int | None, fields: dict, wings: list[dict], slots: list[dict]) -> int:
         """Create an op, or replace its plan, in one transaction. ``wings`` and ``slots``
@@ -1240,6 +1450,15 @@ class Database:
             + ", at=CASE WHEN op_signups.slot_id IS excluded.slot_id THEN op_signups.at "
             "ELSE excluded.at END",
             (op_id, member_id, *values, now_ms()),
+        )
+
+    def set_ready(self, op_id: int, member_id: str, at: int | None) -> bool:
+        return (
+            self.conn.execute(
+                "UPDATE op_signups SET ready_at=? WHERE op_id=? AND member_id=?",
+                (at, op_id, member_id),
+            ).rowcount
+            > 0
         )
 
     def set_waitlist(self, op_id: int, member_id: str, waitlist: bool) -> None:

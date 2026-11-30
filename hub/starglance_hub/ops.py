@@ -8,8 +8,12 @@ takes a waitlist, and the first in line moves up when a place opens.
 
 The hub tells integrations (bots) through its own events, on the same stream as
 members' (``member`` null): ``event_scheduled``, ``event_starting`` (30 minutes before),
-``op_slots_open`` (with it, if places are open), ``event_started``, ``event_ended``,
-``event_cancelled``. It posts nothing anywhere itself.
+``op_slots_open`` (with it, if places are open), ``event_started``, ``op_ready_check``,
+``event_ended``, ``event_cancelled``. It posts nothing anywhere itself.
+
+While an op runs, the commander (or a wing's lead, or a planner) calls a **ready check**
+(decision 39): everyone signed up answers Ready; what the game can see (in game, on the op's
+server, in the ship, at the meeting point) the page ticks by itself.
 """
 
 from __future__ import annotations
@@ -57,6 +61,7 @@ class Ops:
         hub_url: Callable[[], str],
         on_change: Callable[[], None],
         on_event: Callable[[dict], None],
+        crew: Callable[[str], dict | None] = lambda _mid: None,
     ) -> None:
         self.db = db
         self.can = can
@@ -65,6 +70,8 @@ class Ops:
         """Every viewer should get the ops again (Fleet.push_ops)."""
         self.on_event = on_event
         """An event for integrations (Fleet's taps: the API's stream)."""
+        self.crew = crew
+        """member id -> {"in_game", "ship", "earned"} from the live roster, or None."""
 
     # -- reading
 
@@ -178,18 +185,177 @@ class Ops:
         self.on_change()
         return self.get(op_id)
 
+    def ready_check(self, member: Member, op_id: int) -> dict:
+        """Ask everyone in the op whether they're ready (answers before now don't count)."""
+        op = self.get(op_id)
+        leads = any(w["lead"] == member.id for w in op["wings"])
+        if not (self.plans(member) or op["commander"] == member.id or leads):
+            raise OpError(403, "The commander and the wing leads call ready checks.")
+        if op["state"] not in ("posted", "live"):
+            raise OpError(409, "It isn't running.")
+        self.db.set_op(op_id, ready_check_at=now_ms(), ready_check_by=member.id)
+        self._event("op_ready_check", op_id, by=member.name)
+        self.on_change()
+        return self.get(op_id)
+
+    def ready(self, member: Member, op_id: int, ready: bool) -> dict:
+        """Your answer to the ready check."""
+        op = self.get(op_id)
+        if op["ready_check_at"] is None:
+            raise OpError(409, "Nobody has asked for a ready check.")
+        if not self.db.set_ready(op_id, member.id, now_ms() if ready else None):
+            raise OpError(404, "You aren't signed up for this op.")
+        self.on_change()
+        return self.get(op_id)
+
     def _end(self, op_id: int, now: int, *, auto: bool) -> None:
         self.db.set_op(op_id, state="ended", ended_at=now)
         op = self.get(op_id)
         going = sum(s["answer"] == "going" and not s["waitlist"] for s in op["signups"])
         started = op["started_at"]
+        report = self.write_report(op) if started else None
         self._event(
             "event_ended",
             op_id,
             going=going,
             minutes=round((now - started) / 60_000) if started else None,
             auto=auto,
+            report=report["totals"] if report else None,
         )
+
+    # -- after-action reports (decision 40)
+
+    def crew_ids(self, op: dict) -> list[str]:
+        """Who takes part: signed up Going or Maybe (not waiting), and the commander."""
+        ids = [s["member"] for s in op["signups"] if s["answer"] != "cant" and not s["waitlist"]]
+        if op["commander"] and op["commander"] not in ids:
+            ids.append(op["commander"])
+        return ids
+
+    def sample(self, op: dict) -> None:
+        """A minute of a live op: who's in game, in what, and their aUEC earned so far."""
+        for mid in self.crew_ids(op):
+            info = self.crew(mid)
+            if info and info.get("in_game"):
+                self.db.add_crew_minute(op["id"], mid, info.get("ship"), info.get("earned"))
+
+    def write_report(self, op: dict) -> dict:
+        """The after-action report: totals, a timeline, a row per person; kept with the op."""
+        t0, t1 = op["started_at"], op["ended_at"]
+        crew = {c["member"]: c for c in self.db.op_crew(op["id"])}
+        ids = self.crew_ids(op)
+        events = self.db.events_between(ids, t0, t1)
+        slots = {s["id"]: s for s in op["slots"]}
+        wings = {w["id"]: w for w in op["wings"]}
+        signup = {s["member"]: s for s in op["signups"]}
+        names = {**op.get("names", {}), **{s["member"]: s["name"] for s in op["signups"]}}
+        counts = {mid: {"kills": 0, "lost": 0, "downed": 0} for mid in ids}
+        totals = {"contracts": 0, "quantum": 0, "kills": 0, "lost": 0, "downed": 0}
+        timeline = []
+        for e in events:
+            c = counts.get(e["member"])
+            if c is None:
+                continue
+            k, d, who = e["kind"], e["data"], names.get(e["member"], "?")
+            if k == "kill":
+                c["kills"] += 1
+                totals["kills"] += 1
+                timeline.append(
+                    {"t": e["t"], "kind": "kill", "text": f"{who}: {d.get('target') or 'a kill'}"}
+                )
+            elif k == "ship_lost":
+                c["lost"] += 1
+                totals["lost"] += 1
+                timeline.append(
+                    {"t": e["t"], "kind": "lost", "text": f"{who} lost {d.get('ship') or 'a ship'}"}
+                )
+            elif k in ("death", "incapacitated"):
+                c["downed"] += 1
+                totals["downed"] += 1
+                timeline.append(
+                    {
+                        "t": e["t"],
+                        "kind": "downed",
+                        "text": f"{who} {'died' if k == 'death' else 'was downed'}",
+                    }
+                )
+            elif k == "contract_complete":
+                totals["contracts"] += 1
+                timeline.append(
+                    {
+                        "t": e["t"],
+                        "kind": "contract",
+                        "text": f"{who}: {d.get('title') or 'contract'} done",
+                    }
+                )
+            elif k == "quantum_arrived":
+                totals["quantum"] += 1
+                timeline.append(
+                    {
+                        "t": e["t"],
+                        "kind": "quantum",
+                        "text": f"{who} arrived at {d.get('destination') or 'the destination'}",
+                    }
+                )
+        # Sampled each minute, so a short op can count a minute more than it lasted.
+        longest = max(1, -(-(t1 - t0) // 60_000))
+        people = []
+        for mid in ids:
+            s, cr, c = signup.get(mid), crew.get(mid), counts[mid]
+            slot = slots.get(s["slot"]) if s and s["slot"] else None
+            people.append(
+                {
+                    "member": mid,
+                    "name": names.get(mid) or (cr["name"] if cr else "?"),
+                    "role": "Commander"
+                    if mid == op["commander"] and not slot
+                    else (slot["role"] if slot else None),
+                    "wing": wings[slot["wing"]]["tag"] if slot else None,
+                    "colour": wings[slot["wing"]]["colour"] if slot else None,
+                    "minutes": min(cr["minutes"], longest) if cr else 0,
+                    "ships": (cr["ships"] if cr else [])
+                    or ([s["ship"]] if s and s["ship"] else []),
+                    "earned": cr["earned"] if cr else None,
+                    **c,
+                }
+            )
+        flew = [p for p in people if p["minutes"]]
+        earned = [p["earned"] for p in flew if isinstance(p["earned"], int)]
+        report = {
+            "started_at": t0,
+            "ended_at": t1,
+            "minutes": longest,
+            "commander": names.get(op["commander"]) if op["commander"] else None,
+            "totals": {
+                "flew": len(flew),
+                "earned": sum(earned) if earned else None,
+                **totals,
+            },
+            "people": sorted(people, key=lambda p: (-p["minutes"], p["name"].casefold())),
+            "timeline": timeline[-80:],
+        }
+        self.db.save_op_report(op["id"], report)
+        return report
+
+    def delete_report(self, member: Member, op_id: int) -> None:
+        self.get(op_id)
+        if not self.plans(member):
+            raise OpError(403, "Admins and those who plan ops delete reports.")
+        if not self.db.delete_op_report(op_id):
+            raise OpError(404, "That op has no report.")
+        self.on_change()
+
+    def forget_member(self, member_id: str) -> None:
+        """A member deleted their account: their name and numbers leave the reports."""
+        for op_id, report in self.db.reports_naming(member_id):
+            report["people"] = [p for p in report["people"] if p["member"] != member_id]
+            self.db.save_op_report(op_id, report)
+
+    def past(self, member: Member, before: int | None = None) -> list[dict]:
+        """Past ops with reports, latest first, beyond what the page already has."""
+        wings = self.db.member_wing_ids(member.id)
+        ops = self.db.past_ops(before if before is not None else now_ms())
+        return [op for op in ops if self.visible(member, op, wings)]
 
     def _checked(self, body: dict) -> tuple[dict, list[dict], list[dict]]:
         """The plan in a request, checked: the op's fields, its wings and slots."""
@@ -413,6 +579,8 @@ class Ops:
             if op["state"] not in ("posted", "live"):
                 continue
             end = op["starts_at"] + op["length_min"] * 60_000
+            if op["state"] == "live":
+                self.sample(op)
             if now >= end + GRACE_MS:
                 self._end(op["id"], now, auto=True)
                 log.info("The op %s ended by itself", op["title"])

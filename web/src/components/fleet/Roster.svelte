@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ago, LIGHT_NAMES, placeName, ROLE_NAMES } from "../../lib/format";
-  import type { MemberSummary, Wing } from "../../lib/types";
+  import type { MemberSummary, Rank, Wing } from "../../lib/types";
+  import RankChip from "./RankChip.svelte";
   import { footLine, groupRoster, type GroupBy } from "./roster";
   import WingTag from "./WingTag.svelte";
 
@@ -11,6 +12,7 @@
     now,
     wings = [],
     myWing = null,
+    ranks = [],
     onOpen,
   }: {
     rows: MemberSummary[];
@@ -20,13 +22,15 @@
     /** The fleet's wings (hub 0.11+): a Wing grouping and tags by names. */
     wings?: Wing[];
     myWing?: number | null;
+    /** The org's ranks (hub 1.0+): a Rank grouping and short forms by names. */
+    ranks?: Rank[];
     onOpen: (id: string) => void;
   } = $props();
 
   function savedGroup(): GroupBy | null {
     try {
       const g = localStorage.getItem("ft.fleet.group");
-      if (g === "wing" || g === "ship" || g === "server" || g === "status" || g === "name") return g;
+      if (g === "wing" || g === "rank" || g === "ship" || g === "server" || g === "status" || g === "name") return g;
     } catch {
       /* storage unavailable */
     }
@@ -35,7 +39,9 @@
   // Until you pick: by wing in a fleet that has wings, else by ship.
   let picked = $state<GroupBy | null>(savedGroup());
   const by = $derived<GroupBy>(
-    picked === "wing" && !wings.length ? "ship" : (picked ?? (wings.length ? "wing" : "ship")),
+    (picked === "wing" && !wings.length) || (picked === "rank" && !ranks.length)
+      ? "ship"
+      : (picked ?? (wings.length ? "wing" : "ship")),
   );
   function pick(g: GroupBy) {
     picked = g;
@@ -48,15 +54,17 @@
   const choices = $derived(
     [
       ["wing", "Wing"],
+      ["rank", "Rank"],
       ["ship", "Ship"],
       ["server", "Server"],
       ["status", "Status"],
       ["name", "A–Z"],
-    ].filter(([id]) => id !== "wing" || wings.length) as [GroupBy, string][],
+    ].filter(([id]) => (id !== "wing" || wings.length) && (id !== "rank" || ranks.length)) as [GroupBy, string][],
   );
 
   const wingById = $derived(new Map(wings.map((w) => [w.id, w])));
-  const groups = $derived(groupRoster(rows, by, myShard, wings, myWing));
+  const rankById = $derived(new Map(ranks.map((r) => [r.id, r])));
+  const groups = $derived(groupRoster(rows, by, myShard, wings, myWing, ranks));
 
   function line(m: MemberSummary): string {
     if (m.presence === "offline") return m.last_seen ? `Offline · ${ago(m.last_seen, now)}` : "Offline";
@@ -113,11 +121,12 @@
           {@const same = !!myShard && m.location?.shard === myShard && m.presence !== "offline"}
           {@const wing = by !== "wing" && m.wing != null ? wingById.get(m.wing) : undefined}
           {@const lead = by === "wing" && g.wing?.lead === m.id}
+          {@const rank = by !== "rank" && m.rank != null ? rankById.get(m.rank) : undefined}
           <button class="row {m.presence}" class:open={focus === m.id} onclick={() => onOpen(m.id)}>
             <span class="pres" title={m.presence}></span>
             <span class="who">
               <b
-                >{#if wing}<WingTag {wing} />{" "}{/if}{m.name}{#if lead}<span class="lead" title="Wing lead">LEAD</span>{/if}</b
+                >{#if wing}<WingTag {wing} />{" "}{/if}{m.name}{#if rank}{" "}<RankChip {rank} />{/if}{#if lead}<span class="lead" title="Wing lead">LEAD</span>{/if}</b
               >
               <small>{line(m)}</small>
             </span>

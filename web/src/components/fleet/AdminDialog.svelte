@@ -3,10 +3,10 @@
   import { api, copy } from "../../lib/api";
   import { ago } from "../../lib/format";
   import { issueUrl, type IssueFields } from "../../lib/issue";
-  import type { Account, HubHost } from "../../lib/types";
+  import type { Account, HubHost, Rank, Role } from "../../lib/types";
   import Dialog from "./Dialog.svelte";
 
-  type Tab = "members" | "invites" | "reports" | "integrations" | "settings";
+  type Tab = "members" | "ranks" | "invites" | "reports" | "integrations" | "settings";
   let {
     me,
     inline = false,
@@ -86,6 +86,10 @@
   }
   const load = {
     members: async () => (members = await api<MemberRow[]>("GET", "/api/admin/members")),
+    ranks: async () => {
+      ranks = await api<Rank[]>("GET", "/api/admin/ranks").catch(() => []);
+      ladder = ranks.map(draft);
+    },
     invites: async () => (invites = await api<Invite[]>("GET", "/api/admin/invites")),
     reports: async () => (reports = await api<Report[]>("GET", "/api/admin/reports").catch(() => [])),
     integrations: async () => (keys = await api<Key[]>("GET", "/api/admin/keys")),
@@ -103,6 +107,12 @@
       await load.members();
     });
   }
+  async function setRank(m: MemberRow, value: string) {
+    await run(async () => {
+      await api("PATCH", `/api/admin/members/${m.id}`, { rank: value ? Number(value) : null });
+      await Promise.all([load.members(), load.ranks()]);
+    });
+  }
   async function setActive(m: MemberRow, active: boolean) {
     await run(async () => {
       await api("PATCH", `/api/admin/members/${m.id}`, { active });
@@ -115,6 +125,75 @@
       await api("DELETE", `/api/admin/members/${m.id}`);
       await load.members();
     });
+  }
+
+  // -- ranks (spec decision 41): the org's own ladder, highest first, each giving a level
+  interface Draft {
+    key: string;
+    name: string;
+    short: string;
+    level: Role;
+    starting: boolean;
+    members: number;
+  }
+  let ranks = $state<Rank[]>([]);
+  let ladder = $state<Draft[]>([]);
+  let ranksSaved = $state(false);
+  let fresh = 0;
+  const draft = (r: Rank): Draft => ({
+    key: String(r.id),
+    name: r.name,
+    short: r.short,
+    level: r.level,
+    starting: r.starting,
+    members: r.members,
+  });
+  const ladderChanged = $derived(JSON.stringify(ladder) !== JSON.stringify(ranks.map(draft)));
+  function addRank() {
+    ladder = [...ladder, { key: `new${++fresh}`, name: "", short: "", level: "member", starting: false, members: 0 }];
+  }
+  function moveRank(i: number, by: number) {
+    const next = [...ladder];
+    [next[i], next[i + by]] = [next[i + by], next[i]];
+    ladder = next;
+  }
+  function dropRank(i: number) {
+    const r = ladder[i];
+    const who = `${r.members} member${r.members === 1 ? "" : "s"}`;
+    if (r.members && !confirm(`Remove ${r.name || "this rank"}? Its ${who} keep their level, with no rank.`)) return;
+    ladder = ladder.filter((_, j) => j !== i);
+  }
+  function setStarting(i: number, on: boolean) {
+    ladder = ladder.map((r, j) => ({ ...r, starting: on && j === i }));
+  }
+  async function saveRanks() {
+    await run(async () => {
+      ranks = await api<Rank[]>("PUT", "/api/admin/ranks", {
+        ranks: ladder.map(({ key, name, short, level, starting }) => ({ key, name, short, level, starting })),
+      });
+      ladder = ranks.map(draft);
+      await load.members();
+      ranksSaved = true;
+      setTimeout(() => (ranksSaved = false), 1500);
+    });
+  }
+  /** A sample ladder to start from. */
+  function sampleLadder() {
+    const sample: [string, string, Role][] = [
+      ["Admiral", "ADM", "admin"],
+      ["Captain", "CPT", "officer"],
+      ["Lieutenant", "LT", "officer"],
+      ["Pilot", "PLT", "member"],
+      ["Recruit", "RCT", "member"],
+    ];
+    ladder = sample.map(([name, short, level], i) => ({
+      key: `new${++fresh}`,
+      name,
+      short,
+      level,
+      starting: i === sample.length - 1,
+      members: 0,
+    }));
   }
 
   // -- invites
@@ -350,7 +429,7 @@
 
 <Dialog title="Admin" wide {inline} {onClose}>
   <nav class="tabs">
-    {#each [["members", "Members"], ["invites", "Invites"], ["reports", "Reports"], ["integrations", "Integrations"], ["settings", "Settings"]] as [id, label] (id)}
+    {#each [["members", "Members"], ["ranks", "Ranks"], ["invites", "Invites"], ["reports", "Reports"], ["integrations", "Integrations"], ["settings", "Settings"]] as [id, label] (id)}
       <button class="tap" style:--tap="7px" class:on={tab === id} onclick={() => (tab = id as Tab)}
         >{label}{#if id === "reports" && newReports}<span class="count">{newReports}</span>{/if}</button
       >
@@ -372,11 +451,24 @@
                 {#if !m.active}· <span class="sus">suspended</span>{/if}
               </small></span
             >
+            {#if ranks.length}
+              <select
+                value={m.rank != null ? String(m.rank) : ""}
+                onchange={(e) => setRank(m, (e.target as HTMLSelectElement).value)}
+                aria-label="Rank"
+                title="Their rank, which gives its level (Ranks tab)"
+              >
+                <option value="">No rank</option>
+                {#each ranks as r (r.id)}<option value={String(r.id)}>{r.name}</option>{/each}
+              </select>
+            {/if}
             <select
               value={m.role}
               onchange={(e) => setRole(m, (e.target as HTMLSelectElement).value)}
               aria-label="Role"
-              title="Officers start and run wings, as Settings allows; admins manage everything"
+              title={m.rank != null
+                ? "Set by their rank; choosing a level here takes the rank away"
+                : "Officers start and run wings, as Settings allows; admins manage everything"}
             >
               <option value="member">Member</option>
               <option value="officer">Officer</option>
@@ -388,6 +480,66 @@
             {/if}
           </div>
         {/each}
+      </div>
+    </section>
+  {:else if tab === "ranks"}
+    <section>
+      <p>
+        Your org's own ranks, highest first. Each one gives a level (member, officer or admin), so promoting someone is choosing
+        their rank on the Members tab. Ranks show by members' names, and the roster can be grouped by them. New members can start
+        at one rank; those invited as officers or admins start without one.
+      </p>
+      <div class="ladder">
+        {#each ladder as r, i (r.key)}
+          <div class="rung">
+            <span class="moves">
+              <button class="btn icon" disabled={i === 0} onclick={() => moveRank(i, -1)} aria-label="Move up" title="Move up"
+                >▲</button
+              >
+              <button
+                class="btn icon"
+                disabled={i === ladder.length - 1}
+                onclick={() => moveRank(i, 1)}
+                aria-label="Move down"
+                title="Move down">▼</button
+              >
+            </span>
+            <input class="rname" type="text" bind:value={r.name} placeholder="Name (e.g. Lieutenant)" maxlength="32" aria-label="Name" />
+            <input
+              class="rshort"
+              type="text"
+              bind:value={r.short}
+              oninput={() => (r.short = r.short.toUpperCase())}
+              placeholder="LT"
+              maxlength="4"
+              aria-label="Short form"
+              title="2 to 4 capitals or digits, shown by names"
+            />
+            <select bind:value={r.level} aria-label="Level">
+              <option value="member">Member</option>
+              <option value="officer">Officer</option>
+              <option value="admin">Admin</option>
+            </select>
+            <label title="New members start at this rank"
+              ><input type="radio" name="starting" checked={r.starting} onchange={(e) => setStarting(i, e.currentTarget.checked)} />
+              Start</label
+            >
+            <small class="held">{r.members ? `${r.members} member${r.members === 1 ? "" : "s"}` : ""}</small>
+            <button class="btn danger" onclick={() => dropRank(i)}>Remove</button>
+          </div>
+        {:else}
+          <p>No ranks yet: members have only their level.</p>
+        {/each}
+      </div>
+      <div class="row">
+        <button class="btn" onclick={addRank} disabled={ladder.length >= 20}>Add a rank</button>
+        {#if !ladder.length}<button class="btn" onclick={sampleLadder}>Start from a sample</button>{/if}
+        {#if ladder.some((r) => r.starting)}<button class="btn" onclick={() => setStarting(-1, false)}>No starting rank</button>{/if}
+        <span class="grow"></span>
+        {#if ladderChanged}<button class="btn" onclick={() => (ladder = ranks.map(draft))}>Undo</button>{/if}
+        <button class="btn primary" disabled={!ladderChanged && !ranksSaved} onclick={saveRanks}
+          >{ranksSaved ? "Saved" : "Save ranks"}</button
+        >
       </div>
     </section>
   {:else if tab === "invites"}
@@ -811,6 +963,42 @@
     max-width: 520px;
     font-size: 0.82rem;
     color: var(--text-2);
+  }
+  .ladder {
+    display: grid;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .rung {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .moves {
+    display: inline-flex;
+    gap: 2px;
+  }
+  .btn.icon {
+    padding: 0 6px;
+    font-size: 0.6rem;
+  }
+  .rname {
+    flex: 1 1 160px;
+    min-width: 0;
+  }
+  .rshort {
+    width: 5.5em;
+    font-family: var(--mono);
+    text-transform: uppercase;
+  }
+  .held {
+    min-width: 6.5em;
+    color: var(--text-3);
+    font-size: 0.75rem;
+  }
+  .row .grow {
+    flex: 1;
   }
   .item.off b {
     color: var(--text-3);

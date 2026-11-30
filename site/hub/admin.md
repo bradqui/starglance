@@ -10,6 +10,16 @@ Officers help run the fleet without managing it: they never touch members, invit
 
 ![Admin → Members](/shots/app/hub-admin-members.jpg)
 
+## Ranks
+
+Your org's own ranks: Admiral, Captain, Lieutenant, or whatever yours are. List them highest first, each with a name, a 2 to 4 letter short form (shown by people's names) and the level it gives: member, officer or admin. **Start from a sample** if you'd like something to edit. Tick **Start** on one and new members begin at it.
+
+Once you have ranks, the Members tab gets a rank for each person. Choosing their rank sets their level, so promoting someone is one choice; change a rank's level and everyone holding it changes with it. Pick a level directly and they lose the rank. Removing a rank leaves its people their level. The hub won't let a change leave the fleet without an admin.
+
+Ranks show beside names on the roster, the cards and the Command view, and **Group by → Rank** lists the fleet by them.
+
+![Admin → Ranks](/shots/app/hub-admin-ranks.jpg)
+
 ## Invites
 
 Pick how many people can use an invite and how long it lasts, and whether it makes them a member, an officer or an admin. **Create** gives you a link to send. Revoke any invite that's still open.
