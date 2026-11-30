@@ -39,7 +39,7 @@ Programs packaged with PyInstaller, especially unsigned ones, are sometimes flag
 |---|---|
 | Committers, reviewers and release managers | [@bradqui](https://github.com/bradqui) (owner) |
 
-Changes from anyone else come in as pull requests and are reviewed by a committer before merging. Releases are tagged from `main` after the merge; the release workflow refuses a tag that isn't on `main`, and publishing waits for approval in the repository's **release** environment. Everyone in these roles uses multi-factor authentication on GitHub.
+Changes from anyone else come in as pull requests and are reviewed by a committer before merging. Releases are tagged from `main` after the merge; the release workflow refuses a tag that isn't on `main`. Everyone in these roles uses multi-factor authentication on GitHub.
 
 ## If releases are signed later
 

@@ -11,10 +11,9 @@ name: Release
 # Run it by hand with dry_run to try a change to this workflow: everything is built, nothing
 # is signed, attested, pushed or published.
 #
-# Locks on the path from a tag to every player's PC: the tag must be on main; publishing
-# waits in the "release" environment (Settings -> Environments: required reviewers);
-# actions are pinned by commit; installs follow the lockfiles; a release that already
-# exists is never pushed over (image tags included).
+# Locks on the path from a tag to every player's PC: the tag must be on main; actions are
+# pinned by commit; installs follow the lockfiles; a release that already exists is never
+# pushed over (image tags included).
 
 on:
   push:
@@ -158,20 +157,9 @@ jobs:
     outputs:
       signed: ${{ steps.sign.outcome == 'success' }}
 
-  # Publishing waits here for the release environment's reviewers (Settings -> Environments
-  # -> release). The exe builds meanwhile; nothing is pushed or published before approval.
-  approve:
-    needs: version
-    if: ${{ !inputs.dry_run && needs.version.outputs.published != 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    environment: release
-    steps:
-      - run: echo "Approved to publish ${{ needs.version.outputs.tag }}"
-
   hub-image:
-    needs: [version, approve]
-    if: ${{ always() && needs.version.result == 'success' && (needs.approve.result == 'success' || inputs.dry_run) }}
+    needs: version
+    if: ${{ inputs.dry_run || needs.version.outputs.published != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -205,8 +193,7 @@ jobs:
       image: ${{ steps.name.outputs.image }}
 
   release:
-    needs: [version, approve, agent, hub-image]
-    if: ${{ always() && needs.version.result == 'success' && needs.agent.result == 'success' && needs.hub-image.result == 'success' && (needs.approve.result == 'success' || inputs.dry_run) }}
+    needs: [version, agent, hub-image]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
