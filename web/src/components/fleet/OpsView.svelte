@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api } from "../../lib/api";
-  import { lengthText, mySignup, opTime, opWhen, openPlaces, placesTotal, plansOps, slotPeople, sortOps, STATE_NAMES, ANSWER_NAMES } from "../../lib/ops";
+  import { lengthText, myInvite, mySignup, opTime, opWhen, openPlaces, placesTotal, plansOps, slotPeople, sortOps, STATE_NAMES, ANSWER_NAMES } from "../../lib/ops";
   import type { Hangar } from "../../lib/fleetyards";
   import type { Account, MemberSummary, Op, Wing } from "../../lib/types";
   import OpPage from "./OpPage.svelte";
@@ -161,7 +161,8 @@
     {/if}
     <span class="foot">
       {#if still.length && op.state !== "ended" && op.state !== "cancelled"}<span class="needs">Still needs: {still.slice(0, 3).join(", ")}</span>{/if}
-      {#if mine}<span class="you {mine.answer}">You: {mine.waitlist ? "waitlist" : ANSWER_NAMES[mine.answer]}</span>{/if}
+      {#if mine}<span class="you {mine.answer}">You: {mine.waitlist ? "waitlist" : ANSWER_NAMES[mine.answer]}</span>
+      {:else if myInvite(op, me.id)}<span class="you invited">You're invited</span>{/if}
     </span>
   </button>
 {/snippet}
@@ -302,6 +303,9 @@
     border-radius: var(--radius-chip);
     border: 1px solid currentColor;
     color: var(--text-2);
+  }
+  .you.invited {
+    color: var(--accent);
   }
   .you.going {
     color: var(--good);

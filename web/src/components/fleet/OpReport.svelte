@@ -37,6 +37,7 @@
       ]
         .filter(Boolean)
         .join(" · "),
+      ...(report.wings?.length ? [`Wings: ${report.wings.map((w) => `${w.name} (${w.flew} flew)`).join(", ")}`] : []),
       "",
       ...report.people
         .filter((p) => p.minutes || p.role === "Commander")
@@ -83,6 +84,12 @@
     {#if !appWindow.inApp}<button class="btn" onclick={download}>Download</button>{/if}
     {#if canDelete}<button class="btn danger" onclick={remove}>Delete</button>{/if}
   </header>
+  {#if report.wings?.length}
+    <p class="brought">
+      <span class="label">Wings</span>
+      {#each report.wings as w (w.id)}<span class="wtag" style:--w="var(--wing-{w.colour})">{w.tag}</span> {w.name} <small>{w.flew} flew</small>{" "}{/each}
+    </p>
+  {/if}
   <div class="tiles">
     {#each tiles as x (x.label)}
       <div class="tile {x.tone ?? ''}"><b class="num display">{x.n}</b><span class="label">{x.label}</span></div>
@@ -246,6 +253,18 @@
   }
   tr.absent td {
     color: var(--text-3);
+  }
+  .brought {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 6px;
+    margin: 0;
+    font-size: 0.85rem;
+  }
+  .brought small {
+    color: var(--text-3);
+    margin-right: 8px;
   }
   .wtag {
     display: inline-block;

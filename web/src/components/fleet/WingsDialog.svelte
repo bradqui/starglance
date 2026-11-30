@@ -254,7 +254,11 @@
           <div class="title">
             <WingTag {wing} title={false} />
             <b class="display">{wing.name}</b>
-            <small>{wing.kind === "pickup" ? "pick-up · tonight" : "standing"} · lead {nameOf(wing.lead) ?? "none"}</small>
+            <small
+              >{wing.kind === "pickup" ? "pick-up · tonight" : "standing"} · lead {nameOf(wing.lead) ?? "none"}{wing.ops_30d
+                ? ` · ${wing.ops_30d} op${wing.ops_30d === 1 ? "" : "s"} in 30 days`
+                : ""}</small
+            >
           </div>
           {#if wing.description}<p class="desc">{wing.description}</p>{/if}
           <div class="row">

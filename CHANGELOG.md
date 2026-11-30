@@ -10,7 +10,10 @@ Each release's notes on GitHub, and its announcement, come from its section here
 
 - **Deputies.** An op can have a deputy, chosen when it's planned or named later: they can do everything the commander can, and step in if the commander drops.
 - **Take command.** Once an op is live, only its commander and deputy run it. Admins, and officers who plan ops, can **Take command** at any time, for when the commander has dropped and nobody else is there. The commander can also hand command to someone else.
-- An op's groups are now called **teams** on the page (Cargo, Escort...), to tell them apart from your org's wings. A team can still start from a standing wing.
+- An op's groups are now called **teams** on the page (Cargo, Escort...), to tell them apart from your org's wings.
+- **Bring a wing.** When planning an op, **+ Bring a wing** makes a team from any of your wings, standing or pick-up, with its name, tag, colour and lead. Its places are kept for the wing's members until a time you choose, and when the op is posted every member of the wing gets invited. Discord bots hear who was invited.
+- **Wings get credit.** After-action reports say which wings were brought and how many of their members flew, and each wing shows how many ops it flew in the last 30 days.
+- **Reserve.** Signing up without a slot now puts you in the op's reserve, and the commander sends reserves where they're needed. Planners can switch the reserve off, so everyone has to pick a slot.
 
 ## 1.0.0 (2026-11-29)
 

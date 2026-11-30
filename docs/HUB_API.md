@@ -104,7 +104,7 @@ Everyone with a linked PC, as the fleet page's roster shows them, the fleet's wi
   "wings": [
     {
       "id": 1,
-      "kind": "standing",           // standing | pickup (for one night); op wings may come later
+      "kind": "standing",           // standing | pickup (for one night)
       "name": "Blackjack",
       "tag": "BLK",                 // 2 to 4 capitals or digits
       "colour": "cyan",             // cyan | blue | violet | pink | orange | amber | green
@@ -113,7 +113,8 @@ Everyone with a linked PC, as the fleet page's roster shows them, the fleet's wi
       "lead": "m_3f2a9c1d4b5e6f70", // member id, or null
       "created_at": 1795496765924,
       "members": [{"id": "m_3f2a9c1d4b5e6f70", "name": "Ace"}],  // everyone in it, PC or not
-      "asked": [{"id": "m_123", "name": "Talon"}]                // asked to join
+      "asked": [{"id": "m_123", "name": "Talon"}],               // asked to join
+      "ops_30d": 6                  // ops it was brought to and flew, last 30 days
     }
   ],
   "ranks": [                        // the org's own ranks, highest first ([] when it has none)
@@ -189,11 +190,16 @@ Posted, running and recently ended or cancelled ops (not drafts), each whole, pl
   "audience": [], "everyone_at": null,              // standing wing ids it's for ([]: everyone)
   "commander": "m_3f2a9c1d4b5e6f70",
   "deputy": null,                                   // can do everything the commander can
-  "wings": [{"id": 1, "name": "Escort", "tag": "ESC", "colour": "violet", "lead": "m_...", "standing": 3}],
+  "reserve": true,                                  // signing up without a slot: the reserve
+  // The op's teams ("wings" here): standing is the org's wing (standing or pick-up) it was
+  // brought from, held_until when its places stop being for that wing's members only.
+  "wings": [{"id": 1, "name": "Escort", "tag": "ESC", "colour": "violet", "lead": "m_...", "standing": 3,
+             "held_until": null}],
   "slots": [{"id": 4, "wing": 1, "parent": null, "role": "Fighter pilot", "ship_kind": "any", "ship": null, "count": 2}],
   "signups": [{"member": "m_...", "name": "Vale", "slot": 4, "answer": "going", "ship": "F7C Hornet Mk II",
                "note": null, "waitlist": false, "at": 1795490000000,
                "ready_at": 1795500100000}],          // answered the latest ready check if >= ready_check_at
+  "invited": [{"member": "m_...", "name": "Kestrel", "wing": 1, "by": "m_...", "at": 1795490000000}],
   "ready_check_at": 1795500090000, "ready_check_by": "m_...",   // the latest ready check, or null
   "summary": {"id": 7, "title": "Cargo night", "kind": "cargo", "state": "posted", "starts_at": 1795500000000,
               "length_min": 120, "meeting": "Seraphim Station", "region": "US", "commander": "Vale",
@@ -201,9 +207,9 @@ Posted, running and recently ended or cancelled ops (not drafts), each whole, pl
 }]
 ```
 
-An op that ran has its after-action report in `report` once it ends: `started_at`, `ended_at`, `minutes`, `commander`, `deputy`, `totals` (as in `event_ended`), `people` (each: `member`, `name`, `role`, `wing`, `minutes` flown, `ships`, `kills`, `lost`, `downed`, `earned`: null unless they share aUEC) and `timeline` (`t`, `kind`: kill, lost, downed, contract, quantum; `text`).
+An op that ran has its after-action report in `report` once it ends: `started_at`, `ended_at`, `minutes`, `commander`, `deputy`, `totals` (as in `event_ended`), `people` (each: `member`, `name`, `role`, `wing`, `minutes` flown, `ships`, `kills`, `lost`, `downed`, `earned`: null unless they share aUEC) `timeline` (`t`, `kind`: kill, lost, downed, contract, quantum; `text`) and `wings`: each wing brought to it (`id`, `name`, `tag`, `colour`) with how many of its members flew (`flew`), on any team.
 
-`ship_kind` is `model` (the ship in `ship`), `kind` (a kind of ship from FleetYards' data, `ship` as `type/size/least cargo in SCU`, each part optional: `combat/small/`, `transport//96`), `any`, `foot`, or `crew` (aboard the `parent` slot's ship). `answer` is `going`, `maybe` or `cant`; `waitlist` is true while the slot is full.
+`ship_kind` is `model` (the ship in `ship`), `kind` (a kind of ship from FleetYards' data, `ship` as `type/size/least cargo in SCU`, each part optional: `combat/small/`, `transport//96`), `any`, `foot`, or `crew` (aboard the `parent` slot's ship). `answer` is `going`, `maybe` or `cant`; `slot` null is the reserve; `waitlist` is true while the slot is full, or while its team is held for a wing the member isn't in. `invited` are the members of a brought wing, invited to its team when the op was posted.
 
 ### Ops events
 
@@ -212,6 +218,7 @@ The hub's own events come on the same feed as members' (`/api/v1/events` and the
 | Kind | When | Also in `data` |
 |---|---|---|
 | `event_scheduled` | an op is posted | |
+| `op_invited` | a wing is brought to a posted op: its members not yet signed up are invited | `team`, `wing` (names), `invited` (their names), `by` |
 | `event_starting` | 30 minutes before it starts | |
 | `op_slots_open` | with `event_starting`, if places are open | `open`: `[{"wing", "role", "ship", "open"}]` |
 | `event_started` | its commander starts it | |

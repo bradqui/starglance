@@ -39,6 +39,8 @@
     colour: WingColour;
     lead: string;
     standing: number | null;
+    /** Its places are for the wing's members until then (datetime-local), or "". */
+    held: string;
   }
   interface SlotDraft {
     key: string;
@@ -58,6 +60,7 @@
     region: string;
     commander: string;
     deputy: string;
+    reserve: boolean;
     audience: number[];
     everyone: string;
     notes: string;
@@ -80,6 +83,7 @@
       region: o.region ?? "",
       commander: o.commander ?? "",
       deputy: o.deputy ?? "",
+      reserve: o.reserve ?? true,
       audience: [...o.audience],
       everyone: o.everyone_at && !copy ? toLocalInput(o.everyone_at) : "",
       notes: o.notes ?? "",
@@ -90,6 +94,7 @@
         colour: w.colour,
         lead: w.lead ?? "",
         standing: w.standing,
+        held: w.held_until && !copy ? toLocalInput(w.held_until) : "",
       })),
       slots: o.slots.map((s) => ({
         key: key(s.id),
@@ -113,10 +118,11 @@
       region: "",
       commander: me.id,
       deputy: "",
+      reserve: true,
       audience: [],
       everyone: "",
       notes: "",
-      wings: [{ key: w, name: "Main", tag: "OP", colour: "cyan", lead: "", standing: null }],
+      wings: [{ key: w, name: "Main", tag: "OP", colour: "cyan", lead: "", standing: null, held: "" }],
       slots: [{ key: fresh(), wing: w, parent: "", role: "Pilot", ship_kind: "any", ship: "", count: 4 }],
     };
   }
@@ -129,6 +135,8 @@
   }
 
   const standing = $derived(wings.filter((w) => w.kind === "standing"));
+  const pickups = $derived(wings.filter((w) => w.kind === "pickup"));
+  const orgWing = (id: number | null) => (id === null ? undefined : wings.find((w) => w.id === id));
   // Everyone the page knows by name: the roster, wings' members (PC or not), sign-ups, you.
   const people = $derived.by(() => {
     const all = new Map<string, string>([[me.id, me.name]]);
@@ -165,8 +173,12 @@
     return o.people ? `${o.people} own${o.people === 1 ? "s" : ""} one: ${o.names.slice(0, 3).join(", ")}` : "nobody owns one";
   }
 
-  // -- wings and slots
+  // -- teams and slots
+  /** Bring a wing (decision 43): its name, tag, colour and lead; its places held for its
+   * members until a day before (if that's still ahead); its members invited once posted. */
   function addWing(from: Wing | null = null) {
+    const starts = fromLocalInput(form.starts);
+    const hold = starts !== null && starts - 86_400_000 > Date.now() ? toLocalInput(starts - 86_400_000) : "";
     form.wings.push({
       key: fresh(),
       name: from?.name ?? "",
@@ -174,11 +186,15 @@
       colour: from?.colour ?? WING_COLOURS[form.wings.length % WING_COLOURS.length],
       lead: from?.lead ?? "",
       standing: from?.id ?? null,
+      held: from ? hold : "",
     });
+    if (from && !form.slots.some((s) => s.wing === form.wings[form.wings.length - 1].key)) {
+      addSlot(form.wings[form.wings.length - 1].key);
+    }
   }
   let fromStanding = $state("");
   function addStanding() {
-    const w = standing.find((x) => String(x.id) === fromStanding);
+    const w = wings.find((x) => String(x.id) === fromStanding);
     if (w) addWing(w);
     fromStanding = "";
   }
@@ -227,9 +243,14 @@
       notes: form.notes,
       commander: form.commander || null,
       deputy: form.deputy && form.deputy !== form.commander ? form.deputy : null,
+      reserve: form.reserve,
       audience: form.audience,
       everyone_at: everyone,
-      wings: form.wings.map((w) => ({ ...w, lead: w.lead || null })),
+      wings: form.wings.map(({ held, ...w }) => ({
+        ...w,
+        lead: w.lead || null,
+        held_until: w.standing !== null && held ? fromLocalInput(held) : null,
+      })),
       slots: form.slots.map((s) => ({
         ...s,
         parent: s.ship_kind === "crew" ? s.parent || null : null,
@@ -319,6 +340,14 @@
       {:else}
         <small class="hint">Whole fleet.</small>
       {/if}
+      <label class="check"
+        ><input type="checkbox" bind:checked={form.reserve} /> Reserve</label
+      >
+      <small class="hint"
+        >{form.reserve
+          ? "People can sign up without a slot; the commander sends them where they're needed."
+          : "Everyone picks a slot to sign up."}</small
+      >
       <label>Notes<textarea bind:value={form.notes} rows="4" maxlength="1000" placeholder="Hauling from Seraphim to Area18. Comms on #ops."></textarea></label>
     </section>
 
@@ -339,6 +368,18 @@
             </select>
             <button class="x" onclick={() => removeWing(w.key)} aria-label="Remove the team">×</button>
           </div>
+          {#if w.standing !== null}
+            {@const from = orgWing(w.standing)}
+            <div class="brought">
+              <span
+                >Brought from <b>{from?.name ?? "a wing"}</b>{#if from}: its {from.members.length} member{from.members.length === 1 ? " is" : "s are"}
+                  invited when the op is posted{/if}.</span
+              >
+              <label class="held"
+                >Its members only until<input type="datetime-local" bind:value={w.held} aria-label="Places held for the wing until" /></label
+              >
+            </div>
+          {/if}
           {#each slotsOf(w.key) as s (s.key)}
             <div class="srow" class:crew={s.ship_kind === "crew"}>
               <input type="text" bind:value={s.role} maxlength="40" placeholder="Role" aria-label="Role" />
@@ -386,10 +427,17 @@
       <datalist id="op-plan-ships">{#each ships as s (s)}<option value={s}></option>{/each}</datalist>
       <div class="row">
         <button class="btn" onclick={() => addWing()}>+ Team</button>
-        {#if standing.length}
-          <select bind:value={fromStanding} onchange={addStanding} aria-label="Add a team from a standing wing">
-            <option value="">+ A team from a wing…</option>
-            {#each standing as w (w.id)}<option value={String(w.id)}>{w.tag} · {w.name}</option>{/each}
+        {#if wings.length}
+          <select bind:value={fromStanding} onchange={addStanding} aria-label="Bring a wing">
+            <option value="">+ Bring a wing…</option>
+            <optgroup label="Standing wings">
+              {#each standing as w (w.id)}<option value={String(w.id)}>{w.tag} · {w.name}</option>{/each}
+            </optgroup>
+            {#if pickups.length}
+              <optgroup label="Pick-up wings">
+                {#each pickups as w (w.id)}<option value={String(w.id)}>{w.tag} · {w.name}</option>{/each}
+              </optgroup>
+            {/if}
           </select>
         {/if}
       </div>
@@ -472,6 +520,25 @@
     display: grid;
     grid-template-columns: 1.5fr 1fr;
     gap: 8px;
+  }
+  .brought {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    margin: 2px 0 4px;
+    font-size: 0.78rem;
+    color: var(--text-2);
+  }
+  label.held {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    text-transform: none;
+    letter-spacing: 0;
+    font-weight: 400;
+    font-size: 0.78rem;
+    color: var(--text-2);
   }
   .hint {
     color: var(--text-3);
