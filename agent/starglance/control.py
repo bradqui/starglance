@@ -195,13 +195,59 @@ class AgentControl:
             raise LinkError("Not sending to that fleet.")
         return await uplink.wing(action, wing)
 
+    # What the fleet view may ask of an op through this PC's key, and the fields passed on;
+    # the hub's rules decide who may do which (spec decisions 36, 39, 42 to 47, 49).
+    OP_ACTIONS = (
+        "signup",
+        "withdraw",
+        "ready",
+        "ready_check",
+        "start",
+        "go",
+        "regroup",
+        "end",
+        "move",
+        "remove",
+        "team",
+        "objective",
+        "on",
+        "ask",
+        "cancel_ask",
+        "answer",
+        "invite",
+        "decline",
+    )
+    OP_FIELDS = (
+        "action",
+        "op",
+        "slot",
+        "answer",
+        "ship",
+        "note",
+        "ready",
+        "member",
+        "on",
+        "id",
+        "done",
+        "text",
+        "auto",
+        "wing",
+        "accept",
+        "name",
+        "tag",
+        "colour",
+        "role",
+        "count",
+        "lead",
+    )
+
     async def op(self, hub_url: str | None, body: dict) -> dict:
-        """Sign up for an op in that fleet, or withdraw, for this PC's member only."""
+        """An op in that fleet, for this PC's member: sign up, answer, and (for whoever the
+        op's rules allow) run it."""
         action = body.get("action")
-        actions = ("signup", "withdraw", "ready", "ready_check", "start", "end", "move")
-        if action not in actions:
-            raise ValueError(f"action is one of {', '.join(actions)}")
-        keep = ("action", "op", "slot", "answer", "ship", "note", "ready", "member")
+        if action not in self.OP_ACTIONS:
+            raise ValueError(f"action is one of {', '.join(self.OP_ACTIONS)}")
+        keep = self.OP_FIELDS
         uplink = self._uplink(hub_url)
         if uplink is None:
             raise LinkError("Not sending to that fleet.")

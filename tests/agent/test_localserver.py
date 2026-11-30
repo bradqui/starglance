@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 import aiohttp
+import pytest
 from starglance.localserver import LocalServer
 from starglance.replay import ReplayServer
 from starglance.runtime import GameReader, Pipeline
@@ -223,5 +224,60 @@ def test_your_op_sign_up_from_the_fleet_view():
             assert seen == [("https://h", body)]
         finally:
             await server.stop()
+
+    asyncio.run(main())
+
+
+def test_op_actions_from_the_app_reach_the_hub():
+    """Everything the fleet view does in an op goes through the agent to the hub with its
+    fields (1.1: phases, objectives, commander tools, live ops), and nothing else does."""
+    from starglance.control import AgentControl
+
+    async def main():
+        sent = []
+
+        class FakeUplink:
+            async def op(self, body):
+                sent.append(body)
+                return {"ok": True}
+
+        server = LocalServer(Pipeline(), port=0, web_dir=Path("does-not-exist"))
+        control = AgentControl(Pipeline(), server, install=None, uplink_wanted=False, announce=str)
+        control.uplinks["https://h"] = FakeUplink()
+        bodies = [
+            {"action": "go", "op": 1},
+            {"action": "regroup", "op": 1},
+            {"action": "objective", "op": 1, "id": 5, "done": True, "note": "96 SCU aboard"},
+            {
+                "action": "objective",
+                "op": 1,
+                "wing": 2,
+                "text": "Clear the route",
+                "auto": {"kind": "kills", "value": 2},
+            },
+            {"action": "remove", "op": 1, "member": "m_1"},
+            {
+                "action": "team",
+                "op": 1,
+                "name": "Salvage",
+                "tag": "SAL",
+                "colour": "orange",
+                "role": "Pilot",
+                "count": 2,
+                "lead": "m_2",
+            },
+            {"action": "on", "op": 1},
+            {"action": "ask", "op": 1, "wing": 2, "note": "Gladius ready"},
+            {"action": "cancel_ask", "op": 1},
+            {"action": "answer", "op": 1, "member": "m_3", "accept": True},
+            {"action": "invite", "op": 1, "member": "m_4", "wing": 2},
+            {"action": "decline", "op": 1},
+            {"action": "signup", "op": 1, "answer": "going", "slot": 3, "on": True},
+        ]
+        for body in bodies:
+            await control.op("https://h", {**body, "sneaky": "x"})
+        assert sent == bodies, "every field passed on, the unknown one dropped"
+        with pytest.raises(ValueError):
+            await control.op("https://h", {"action": "command", "op": 1, "commander": "m_1"})
 
     asyncio.run(main())
