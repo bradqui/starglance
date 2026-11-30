@@ -37,9 +37,29 @@ Admins plan ops, and so do officers unless an admin has switched that off (**Adm
 
 ![Planning an op: wings, slots, and kinds of ship with how many members own one](/shots/app/op-planner.jpg)
 
-## On the night
+## On the night: the Command view
 
-The commander (and anyone who plans ops) has **Start the op** and **End**. If nobody ends it, it ends by itself 2 hours after its planned length. The commander and the op's planners can **Change** it and move people between slots; a wing's lead can move people within their wing. **Cancel op** tells everyone it's off.
+An hour before an op is due, and while it runs, the fleet page has a **Command** tab: the op wing by wing, everyone in it with what the game shows about them.
+
+![The Command view of a live op](/shots/app/command.jpg)
+
+Each player gets a row of checks:
+
+- **GAME**: in game.
+- **SRV**: on the op's server: the commander's, or, while the commander isn't in game, the one most of the op is on.
+- **SHIP**: in the ship their slot asks for (a model, a kind of ship, any ship), or aboard their pilot's ship for a crew slot.
+- **MEET**: at the meeting point (the place they're at, or last arrived at, has its name).
+- **FUEL**: fuel, amber when it's low.
+
+Green is yes, red is no, and a dashed one means they don't share that, so nobody can tell: never counted as a no. Above the wings, **On the op's server** says who's there and who isn't yet (not in game, on another server, no PC linked), so the group can regroup before it leaves. Warnings from anyone in the op (getting hit, badly hurt) show beneath, and the op's activity runs down the side.
+
+**Ready check**: the commander or a wing's lead asks; everyone in the op answers **I'm ready** at the top, on the hub's page or in Starglance, and gets a tick by their name; the top says how many are ready. A new ready check starts the count again.
+
+The commander (and anyone who plans ops) has **Start the op** and **End op**. If nobody ends it, it ends by itself 2 hours after its planned length. The commander can move people between slots, and a wing's lead within their wing. **Change** and **Cancel op** are on the op's page.
+
+The commander can run all of this from Starglance while in game: start, ready check, move people, end. Planning, cancelling and deleting stay on the hub's page (or Fleet settings).
+
+![The Command view in Starglance, for the commander](/shots/app/cockpit-command.jpg)
 
 ## FleetYards
 

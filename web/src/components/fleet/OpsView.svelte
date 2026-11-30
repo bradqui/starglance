@@ -55,7 +55,7 @@
   const names = $derived(new Map(rows.map((r) => [r.id, r.name])));
   function nameOf(op: Op, id: string | null): string | null {
     if (!id) return null;
-    return names.get(id) ?? op.signups.find((s) => s.member === id)?.name ?? (id === me.id ? me.name : null);
+    return names.get(id) ?? op.signups.find((s) => s.member === id)?.name ?? op.names?.[id] ?? (id === me.id ? me.name : null);
   }
   function needs(op: Op): string[] {
     const out: string[] = [];

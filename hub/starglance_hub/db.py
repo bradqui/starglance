@@ -217,6 +217,12 @@ MIGRATIONS: list[str] = [
     """
     ALTER TABLE members ADD COLUMN fleetyards TEXT;
     """,
+    # 7: ready checks (decision 39): when one was called and by whom; each player's answer
+    """
+    ALTER TABLE ops ADD COLUMN ready_check_at INTEGER;
+    ALTER TABLE ops ADD COLUMN ready_check_by TEXT;
+    ALTER TABLE op_signups ADD COLUMN ready_at INTEGER;
+    """,
 ]
 
 SESSION_DAYS = 30
@@ -1095,6 +1101,7 @@ class Database:
                 "note": s["note"],
                 "waitlist": bool(s["waitlist"]),
                 "at": s["at"],
+                "ready_at": s["ready_at"],
             }
             for s in self.conn.execute(
                 "SELECT s.*, m.name FROM op_signups s JOIN members m ON m.id = s.member_id "
@@ -1121,10 +1128,26 @@ class Database:
             "started_at": row["started_at"],
             "ended_at": row["ended_at"],
             "reminded_at": row["reminded_at"],
+            "ready_check_at": row["ready_check_at"],
+            "ready_check_by": row["ready_check_by"],
+            # Names of the people it mentions, for pages that don't have them on the roster.
+            "names": self._names(
+                [row["commander_id"], row["ready_check_by"], row["created_by"]]
+                + [w["lead"] for w in wings]
+            ),
             "wings": wings,
             "slots": slots,
             "signups": signups,
         }
+
+    def _names(self, ids: list[str | None]) -> dict[str, str]:
+        want = sorted({i for i in ids if i})
+        if not want:
+            return {}
+        rows = self.conn.execute(
+            f"SELECT id, name FROM members WHERE id IN ({','.join('?' * len(want))})", want
+        )
+        return {r["id"]: r["name"] for r in rows}
 
     def save_op(self, op_id: int | None, fields: dict, wings: list[dict], slots: list[dict]) -> int:
         """Create an op, or replace its plan, in one transaction. ``wings`` and ``slots``
@@ -1240,6 +1263,15 @@ class Database:
             + ", at=CASE WHEN op_signups.slot_id IS excluded.slot_id THEN op_signups.at "
             "ELSE excluded.at END",
             (op_id, member_id, *values, now_ms()),
+        )
+
+    def set_ready(self, op_id: int, member_id: str, at: int | None) -> bool:
+        return (
+            self.conn.execute(
+                "UPDATE op_signups SET ready_at=? WHERE op_id=? AND member_id=?",
+                (at, op_id, member_id),
+            ).rowcount
+            > 0
         )
 
     def set_waitlist(self, op_id: int, member_id: str, waitlist: bool) -> None:

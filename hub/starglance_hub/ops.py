@@ -8,8 +8,12 @@ takes a waitlist, and the first in line moves up when a place opens.
 
 The hub tells integrations (bots) through its own events, on the same stream as
 members' (``member`` null): ``event_scheduled``, ``event_starting`` (30 minutes before),
-``op_slots_open`` (with it, if places are open), ``event_started``, ``event_ended``,
-``event_cancelled``. It posts nothing anywhere itself.
+``op_slots_open`` (with it, if places are open), ``event_started``, ``op_ready_check``,
+``event_ended``, ``event_cancelled``. It posts nothing anywhere itself.
+
+While an op runs, the commander (or a wing's lead, or a planner) calls a **ready check**
+(decision 39): everyone signed up answers Ready; what the game can see (in game, on the op's
+server, in the ship, at the meeting point) the page ticks by itself.
 """
 
 from __future__ import annotations
@@ -175,6 +179,29 @@ class Ops:
         else:
             raise OpError(400, "action is post, start, end or cancel")
         log.info("%s: %s %s", member.name, action, op["title"])
+        self.on_change()
+        return self.get(op_id)
+
+    def ready_check(self, member: Member, op_id: int) -> dict:
+        """Ask everyone in the op whether they're ready (answers before now don't count)."""
+        op = self.get(op_id)
+        leads = any(w["lead"] == member.id for w in op["wings"])
+        if not (self.plans(member) or op["commander"] == member.id or leads):
+            raise OpError(403, "The commander and the wing leads call ready checks.")
+        if op["state"] not in ("posted", "live"):
+            raise OpError(409, "It isn't running.")
+        self.db.set_op(op_id, ready_check_at=now_ms(), ready_check_by=member.id)
+        self._event("op_ready_check", op_id, by=member.name)
+        self.on_change()
+        return self.get(op_id)
+
+    def ready(self, member: Member, op_id: int, ready: bool) -> dict:
+        """Your answer to the ready check."""
+        op = self.get(op_id)
+        if op["ready_check_at"] is None:
+            raise OpError(409, "Nobody has asked for a ready check.")
+        if not self.db.set_ready(op_id, member.id, now_ms() if ready else None):
+            raise OpError(404, "You aren't signed up for this op.")
         self.on_change()
         return self.get(op_id)
 

@@ -198,9 +198,10 @@ class AgentControl:
     async def op(self, hub_url: str | None, body: dict) -> dict:
         """Sign up for an op in that fleet, or withdraw, for this PC's member only."""
         action = body.get("action")
-        if action not in ("signup", "withdraw"):
-            raise ValueError("action is signup or withdraw")
-        keep = ("action", "op", "slot", "answer", "ship", "note")
+        actions = ("signup", "withdraw", "ready", "ready_check", "start", "end", "move")
+        if action not in actions:
+            raise ValueError(f"action is one of {', '.join(actions)}")
+        keep = ("action", "op", "slot", "answer", "ship", "note", "ready", "member")
         uplink = self._uplink(hub_url)
         if uplink is None:
             raise LinkError("Not sending to that fleet.")

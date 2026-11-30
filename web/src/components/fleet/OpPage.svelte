@@ -54,7 +54,7 @@
   const mine = $derived(mySignup(op, me.id));
   const names = $derived(new Map(rows.map((r) => [r.id, r.name])));
   const nameOf = (id: string | null) =>
-    id ? (names.get(id) ?? op.signups.find((s) => s.member === id)?.name ?? null) : null;
+    id ? (names.get(id) ?? op.signups.find((s) => s.member === id)?.name ?? op.names?.[id] ?? null) : null;
   let game = $state<string[]>([]);
   onMount(() => void gameShips().then((s) => (game = s)));
   const ships = $derived(knownShips(rows, ops, game));

@@ -180,7 +180,9 @@ Posted, running and recently ended or cancelled ops (not drafts), each whole, pl
   "wings": [{"id": 1, "name": "Escort", "tag": "ESC", "colour": "violet", "lead": "m_...", "standing": 3}],
   "slots": [{"id": 4, "wing": 1, "parent": null, "role": "Fighter pilot", "ship_kind": "any", "ship": null, "count": 2}],
   "signups": [{"member": "m_...", "name": "Vale", "slot": 4, "answer": "going", "ship": "F7C Hornet Mk II",
-               "note": null, "waitlist": false, "at": 1795490000000}],
+               "note": null, "waitlist": false, "at": 1795490000000,
+               "ready_at": 1795500100000}],          // answered the latest ready check if >= ready_check_at
+  "ready_check_at": 1795500090000, "ready_check_by": "m_...",   // the latest ready check, or null
   "summary": {"id": 7, "title": "Cargo night", "kind": "cargo", "state": "posted", "starts_at": 1795500000000,
               "length_min": 120, "meeting": "Seraphim Station", "region": "US", "commander": "Vale",
               "url": "https://fleet.example.org/#op=7"}
@@ -199,6 +201,7 @@ The hub's own events come on the same feed as members' (`/api/v1/events` and the
 | `event_starting` | 30 minutes before it starts | |
 | `op_slots_open` | with `event_starting`, if places are open | `open`: `[{"wing", "role", "ship", "open"}]` |
 | `event_started` | its commander starts it | |
+| `op_ready_check` | the commander or a wing's lead calls a ready check | `by` (their name) |
 | `event_ended` | its commander ends it, or it ends by itself 2 hours after its planned length | `going`, `minutes` (how long it ran; null if it never started), `auto` |
 | `event_cancelled` | it's called off | |
 

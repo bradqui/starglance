@@ -412,3 +412,58 @@ def test_ship_names_from_members_games(tmp_path):
             assert ships == ["Aegis Gladius", "Drake Cutlass Black"]
 
     asyncio.run(main())
+
+
+def test_ready_checks_and_running_the_op_from_the_app(tmp_path):
+    """Decision 39: the commander calls a ready check, players answer; the commander runs
+    the op from the app with the PC's key, but can't plan with it."""
+
+    async def main():
+        async with (
+            running_hub(tmp_path) as (hub, _srv),
+            browser() as admin,
+            browser() as rook,
+            browser() as vale,
+        ):
+            await sign_in(admin, hub, "Ace")
+            await sign_in(rook, hub, "Rook")
+            await sign_in(vale, hub, "Vale")
+            rid, vid = await member_id(rook, hub), await member_id(vale, hub)
+            token = await link_agent(hub, rook)
+            _, op = await call(admin, hub, "POST", "/api/ops", plan(commander=rid, post=True))
+            base = f"/api/ops/{op['id']}"
+            await call(vale, hub, "PUT", f"{base}/signup", {"answer": "going"})
+
+            # Nothing to answer before a check; members don't call one.
+            assert (await call(vale, hub, "PUT", f"{base}/ready", {"ready": True}))[0] == 409
+            assert (await call(vale, hub, "POST", f"{base}/ready-check"))[0] == 403
+
+            url = f"{hub.cfg.hub_url}/api/agent/op"
+            async with aiohttp.ClientSession(headers={"Authorization": f"Bearer {token}"}) as pc:
+
+                async def app(action, **body):
+                    async with pc.post(url, json={"action": action, "op": op["id"], **body}) as r:
+                        return r.status, await r.json()
+
+                # The commander, in game: start, call a ready check.
+                assert (await app("start"))[1]["state"] == "live"
+                status, o = await app("ready_check")
+                assert status == 200 and o["ready_check_by"] == rid and o["ready_check_at"]
+                assert hub.db.integration_events()[-1]["kind"] == "op_ready_check"
+
+                # Vale answers on the page; un-answers; answers again.
+                _, o = await call(vale, hub, "PUT", f"{base}/ready", {"ready": True})
+                assert next(s for s in o["signups"] if s["member"] == vid)["ready_at"]
+                _, o = await call(vale, hub, "PUT", f"{base}/ready", {"ready": False})
+                assert next(s for s in o["signups"] if s["member"] == vid)["ready_at"] is None
+
+                # Moving people from the app, as commander; planning isn't possible there.
+                fighter = next(s["id"] for s in op["slots"] if s["role"] == "Fighter pilot")
+                assert (await app("move", member=vid, slot=fighter))[0] == 200
+                assert (await app("post"))[0] == 400
+                assert (await app("cancel"))[0] == 400
+                assert (await app("end"))[1]["state"] == "ended"
+                # Not signed up: no answer to give.
+                assert (await app("ready", ready=True))[0] in (404, 409)
+
+    asyncio.run(main())

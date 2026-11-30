@@ -296,7 +296,14 @@ export interface Op {
     note: string | null;
     waitlist: boolean;
     at: number;
+    /** Answered the ready check (ready when at or after ready_check_at). */
+    ready_at?: number | null;
   }[];
+  /** The latest ready check, and who called it (decision 39). */
+  ready_check_at?: number | null;
+  ready_check_by?: string | null;
+  /** Names of the members it mentions (commander, leads, who called the ready check). */
+  names?: Record<string, string>;
 }
 
 /** One roster row: what the board shows for a member at a glance. */
@@ -307,6 +314,8 @@ export interface MemberSummary extends Me {
   /** Only when stale or offline. */
   last_seen: number | null;
   channel: string | null;
+  /** The categories they share (hub 1.0+): status, ship, weapons, vitals, uec, location... */
+  shares?: string[];
   locomotion: Status["locomotion"] | null;
   role: SeatRole | null;
   handle?: string | null;

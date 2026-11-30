@@ -354,6 +354,16 @@ async function appShots(browser) {
         "--channel", "LIVE", "--game-port", "2953", "--ui-port", "8760"], agentEnv),
     );
     await until(`${agentUrl}/api/agent/settings`);
+    // Two more players with Starglance running (recordings), so the Command view has live
+    // checks to show: Mara in a ship, Pike on foot.
+    for (const [i, name, recording] of [[1, "Mara", "cruise-nav-scm"], [2, "Pike", "on-foot"]]) {
+      const env = { STARGLANCE_HOME: path.join(tmp, `agent-${name}`) };
+      await run("uv", ["run", "python", "-c", `"${link}"`, "link", invite, "--name", name, "--no-browser"], env);
+      procs.push(
+        start(`agent-${name}`, "uv", ["run", "python", "-c", `"${link}"`, "run", "--replay",
+          path.join("fixtures", `${recording}.jsonl.gz`), "--uplink", "--ui-port", String(8770 + i)], env),
+      );
+    }
 
     // Wings: two standing wings (Ace leads Blackjack), a pick-up wing for tonight, an officer,
     // and someone asking to join.
@@ -401,7 +411,9 @@ async function appShots(browser) {
     });
     const slotOf = (role) => op.slots.find((s) => s.role === role).id;
     for (const [name, body] of [
-      ["Kestrel", { slot: slotOf("Hauler pilot"), answer: "going", ship: "Crusader C2 Hercules" }],
+      ["Mara", { slot: slotOf("Hauler pilot"), answer: "going", ship: "Crusader C2 Hercules" }],
+      ["Pike", { slot: slotOf("Turret gunner"), answer: "going" }],
+      ["Ace", { slot: slotOf("Fighter pilot"), answer: "going", ship: "Aegis Gladius" }],
       ["Vale", { slot: slotOf("Fighter pilot"), answer: "going", ship: "Anvil F7C Hornet Mk II" }],
       ["Wren", { slot: slotOf("Turret gunner"), answer: "maybe", note: "might be late" }],
       ["Talon", { answer: "cant" }],
@@ -528,6 +540,26 @@ async function appShots(browser) {
     await sleep(600);
     await shot(ap, "app/hangar-owners");
     await ap.getByRole("radio", { name: "Type" }).click();
+
+    // On the night: the op starts, the commander calls a ready check; the Command view on the
+    // hub's page, and in the commander's app.
+    await call(ap, "POST", `/api/ops/${op.id}/start`);
+    await call(ap, "POST", `/api/ops/${op.id}/ready-check`);
+    for (const name of ["Vale", "Mara", "Ace"]) {
+      const c = await as(name);
+      await call(c, "PUT", `/api/ops/${op.id}/ready`, { ready: true });
+      await c.close();
+    }
+    await ap.goto(`${hubUrl}/?board`); // past the "set up Starglance" steps (no PC linked)
+    await sleep(2500);
+    await ap.getByRole("tab", { name: /Command/ }).click();
+    await sleep(1200);
+    await shot(ap, "app/command");
+    await page.goto(`${agentUrl}/#fleet`);
+    await sleep(3500);
+    await page.getByRole("tab", { name: /Command/ }).click();
+    await sleep(1200);
+    await shot(page, "app/cockpit-command");
     await ap.getByRole("tab", { name: /Overview/ }).click();
 
     // The invite page, as a new member sees it.

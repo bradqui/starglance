@@ -352,6 +352,8 @@ class Hub:
                 web.put("/api/ops/{id}/signup", self.op_sign_up),
                 web.delete("/api/ops/{id}/signup", self.op_withdraw),
                 web.put("/api/ops/{id}/signups/{member}", self.op_move),
+                web.post("/api/ops/{id}/ready-check", self.op_ready_check),
+                web.put("/api/ops/{id}/ready", self.op_ready),
                 web.get("/api/ships", self.ships),
                 web.get("/api/fleetyards", self.fleetyards_hangar),
                 web.put("/api/me/fleetyards", self.my_fleetyards),
@@ -1221,6 +1223,15 @@ class Hub:
             slot = _int(str(slot))
         return self._op_call(self.ops.move, member, op_id, who, slot)
 
+    async def op_ready_check(self, request: web.Request) -> web.Response:
+        member = await self._member(request)
+        return self._op_call(self.ops.ready_check, member, _int(request.match_info["id"]))
+
+    async def op_ready(self, request: web.Request) -> web.Response:
+        member = await self._member(request)
+        ready = bool((await _body(request)).get("ready", True))
+        return self._op_call(self.ops.ready, member, _int(request.match_info["id"]), ready)
+
     async def ships(self, request: web.Request) -> web.Response:
         """Ship names for the planner and sign-ups: every ship in the game (from members'
         game files, spec decision 37), and what the fleet has flown and asked for."""
@@ -1329,16 +1340,29 @@ class Hub:
         return web.json_response(self._fleetyards_status())
 
     async def agent_op(self, request: web.Request) -> web.Response:
-        """The app's fleet view, with the PC's key: sign up for an op, or withdraw, as
-        yourself (spec decision 36). Planning stays on the hub's page."""
+        """The app's fleet view, with the PC's key (spec decisions 36, 39): sign up or
+        withdraw, answer a ready check; and, for whoever the op's rules allow (its commander,
+        a wing's lead), run it: start, end, call a ready check, move people. Planning,
+        posting, cancelling and deleting stay on the hub's page."""
         _, member = self._agent_member(request)
         body = await _body(request)
         op_id = _int(str(body.get("op")))
-        if body.get("action") == "signup":
+        action = body.get("action")
+        if action == "signup":
             return self._op_call(self.ops.sign_up, member, op_id, body)
-        if body.get("action") == "withdraw":
+        if action == "withdraw":
             return self._op_call(self.ops.withdraw, member, op_id)
-        raise _json_error(400, "action is signup or withdraw")
+        if action == "ready":
+            return self._op_call(self.ops.ready, member, op_id, bool(body.get("ready", True)))
+        if action == "ready_check":
+            return self._op_call(self.ops.ready_check, member, op_id)
+        if action in ("start", "end"):
+            return self._op_call(self.ops.act, member, op_id, action)
+        if action == "move":
+            slot = body.get("slot")
+            slot = _int(str(slot)) if slot is not None else None
+            return self._op_call(self.ops.move, member, op_id, str(body.get("member")), slot)
+        raise _json_error(400, "action is signup, withdraw, ready, ready_check, start, end or move")
 
     async def v1_ops(self, request: web.Request) -> web.Response:
         """Posted, running and recently ended ops (not drafts), whole."""

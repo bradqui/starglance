@@ -210,6 +210,8 @@ def summarize(m: MemberLive, now: int, cfg: Config) -> dict:
         # Only when it matters: a live member's last_seen changes with every message.
         "last_seen": m.last_seen if presence in ("stale", "offline") else None,
         "channel": m.channel,
+        # What they share (categories), so a page can tell "not shared" from "not there".
+        "shares": sorted(m.share),
         "locomotion": status.get("locomotion"),
         "role": status.get("role"),
         "handle": status.get("handle"),
