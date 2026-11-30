@@ -373,12 +373,18 @@ def _words(name: str | None) -> set[str]:
 
 class Viewer:
     def __init__(
-        self, ws: web.WebSocketResponse, member: Member, session: str | None = None
+        self,
+        ws: web.WebSocketResponse,
+        member: Member,
+        session: str | None = None,
+        agent_id: int | None = None,
     ) -> None:
         self.ws = ws
         self.member_id = member.id
         self.session = session
         """The browser session's public id; None for a PC's agent relaying it."""
+        self.agent_id = agent_id
+        """The PC whose agent relays it (its key opened it), or None for a browser."""
         self.focus: str | None = None
         self.sent_roster: dict[str, dict] = {}
         self.roster_version = -1
@@ -540,10 +546,12 @@ class Fleet:
                     raise ProtocolError("delta without a patch")
                 merged = apply_patch(m.snapshot, enforce_sharing(dict(patch), m.share))
                 try:
-                    Snapshot.model_validate(merged)
+                    snap = Snapshot.model_validate(merged)
                 except ValidationError:
                     return {"type": "resync"}
-                self._set_snapshot(m, merged)
+                # What the model made of it, not what was sent: numbers as numbers, unknown
+                # keys gone (a patch can't grow the hub's memory or break the roster).
+                self._set_snapshot(m, snap.model_dump(mode="json", by_alias=True))
                 return None
             if kind == "event":
                 event = Event.model_validate(data)
@@ -567,8 +575,10 @@ class Fleet:
             self.refresh_roster()
 
     def add_event(self, member_id: str, event: Event) -> None:
-        record = {"member": member_id, "t": event.t, "kind": event.kind, "data": event.data}
-        self.db.add_event(member_id, event.t, event.kind, event.data)
+        # The hub's clock bounds it: an event from the future would never be pruned.
+        t = min(event.t, now_ms() + 60_000)
+        record = {"member": member_id, "t": t, "kind": event.kind, "data": event.data}
+        self.db.add_event(member_id, t, event.kind, event.data)
         self.recent.append(record)
         message = {"type": "event", **record}
         for viewer in self.viewers:
@@ -604,13 +614,35 @@ class Fleet:
             ):
                 await v.ws.close(code=4001, message=b"signed out")
 
+    async def close_member_views(self, member_id: str, reason: str) -> None:
+        """A member was suspended, lost the role or was removed: every fleet view they
+        have open closes, browsers and PCs' relays alike."""
+        for v in list(self.viewers):
+            if v.member_id == member_id:
+                await v.ws.close(code=4003, message=reason.encode()[:120])
+
+    async def close_agent_views(self, agent_id: int) -> None:
+        """A PC was unlinked: the fleet view its key opened closes."""
+        for v in list(self.viewers):
+            if v.agent_id == agent_id:
+                await v.ws.close(code=4001, message=b"This PC was unlinked.")
+
     def set_focus(self, viewer: Viewer, member_id: str | None) -> None:
         viewer.focus = member_id if member_id in self.members else None
         viewer.wake.set()
 
     def refresh_roster(self) -> bool:
         now = now_ms()
-        roster = {mid: summarize(m, now, self.cfg) for mid, m in self.members.items()}
+        roster = {}
+        for mid, m in self.members.items():
+            try:
+                roster[mid] = summarize(m, now, self.cfg)
+            except Exception:
+                # One member's bad state mustn't stop the whole roster: drop it, and their
+                # agent sends a fresh snapshot (resync) with its next delta.
+                log.exception("Couldn't summarize %s; dropping their snapshot", mid)
+                m.snapshot = None
+                roster[mid] = summarize(m, now, self.cfg)
         resolve_aboard(roster)
         if roster == self.roster:
             return False

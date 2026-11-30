@@ -6,11 +6,25 @@ Each release's notes on GitHub, and its announcement, come from its section here
 
 ## Unreleased
 
+### Hub
+
+- **Tidier ops.** Requests to join are seen only by those who answer them; asking again doesn't ping the commander again; after **Not now**, the same op can't invite you again for an hour; an op started without a commander makes whoever started it the commander; objectives stay as they were once an op is over. Changes of command are announced to Discord bots.
+- **Linking another PC asks you to type its code.** After `starglance link`, the hub's Link a PC page asks for the code your PC shows, instead of opening with it filled in, and says when and from which PC the request came.
+- **Sign-in codes are longer** (8 characters, like ABCD-1234), and if lots of wrong codes arrive at once from anywhere, codes pause for a few minutes.
+- Self-hosting behind Cloudflare: see `HUB_CLIENT_IP` in `deploy/.env.example` for how the hub tells visitors apart.
+- **Sturdier against bad data.** The hub checks and trims what each PC sends, so one member's broken or oversized data can't freeze the fleet page or fill the server: events are kept small and on the hub's clock, broken problem reports count against the day's limit, the fleet's ship list can't be wiped by one PC, and a member can have up to 12 fleet pages open at once.
+- **Suspending and removing members sticks.** A suspended member can't sign back in with Discord, and anyone suspended or removed is cut off at once, open pages included. Unlinking a PC or deleting an API key closes what they had open, too.
+- When your org's membership follows a Discord role, members can't disconnect Discord to step around it, and a Discord account that stops answering the hub's checks for a day counts as having lost the role.
+- Sign-in links only ever lead to pages on your own hub.
+
 ### App
 
 - Joining a fleet by a plain `http://` address works only for a hub on your own PC or network; anywhere else needs `https://`.
 - Problem reports also hide your Windows user name, IPv6 addresses and your hub's name.
 - Fleet pages only show web links and pictures from your hub when they're secure (https).
+- **Safer links from a hub.** Starglance only opens addresses on your fleet's own hub, never anything else a hub might send, and it no longer follows a hub's redirects.
+- **Sharing switches cover everything.** Events now follow your sharing choices exactly: with Ship off, ship events (taking off, landing, warnings, fuel) stay on your PC too, and with Vitals off, so do downed and dead.
+- Starglance's local settings can only be changed from its own window or page.
 
 ## 1.1.0 (2026-11-30)
 

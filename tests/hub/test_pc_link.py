@@ -119,7 +119,10 @@ def test_the_app_asks_before_linking(tmp_path, monkeypatch):
             await server.start()
             base = f"http://127.0.0.1:{server.port}/api"
             try:
-                async with aiohttp.ClientSession() as app:
+                # The app's second copy and its page: this run's secret (localserver.SECRET_HEADER).
+                async with aiohttp.ClientSession(
+                    headers={"X-Starglance-Secret": server.secret}
+                ) as app:
                     # Another website can't hand the running app a link.
                     r = await app.post(
                         f"{base}/app/link",

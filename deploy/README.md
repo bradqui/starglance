@@ -64,7 +64,7 @@ ProxyPass        /  http://127.0.0.1:8100/ upgrade=websocket
 ProxyPassReverse /  http://127.0.0.1:8100/
 ```
 
-Redirect plain http to https. **Cloudflare's proxy** (orange cloud) works: set SSL/TLS to **Full (strict)**, keep WebSockets on, and turn **Bot Fight Mode off** (it blocks agents). Get the certificate first with the record DNS-only (gray) if your server issues its own.
+Redirect plain http to https. **Cloudflare's proxy** (orange cloud) works: set SSL/TLS to **Full (strict)**, keep WebSockets on, and turn **Bot Fight Mode off** (it blocks agents). If only Cloudflare can reach your server (a firewall allowing just [Cloudflare's addresses](https://www.cloudflare.com/ips/), or Authenticated Origin Pulls), set `HUB_CLIENT_IP=cloudflare` so rate limits see each visitor; otherwise leave it, and they see the address your proxy forwards. Get the certificate first with the record DNS-only (gray) if your server issues its own.
 
 ## 3. Bring your org in
 

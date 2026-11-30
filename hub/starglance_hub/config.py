@@ -30,6 +30,9 @@ class Config:
     web_dir: Path | None = None
     org_name: str = "Fleet"
     """Shown on the sign-in and join pages. Admins can change it on the page."""
+    client_ip: str = "forwarded"
+    """How the hub tells visitors apart for rate limits: forwarded | cloudflare | peer
+    (app.client_ip). "cloudflare" only when nothing but Cloudflare can reach the proxy."""
 
     # Optional: "Sign in with Discord", and members kept in step with a Discord role.
     # Defaults: the org's admins can set (or change) all four on the admin page.
@@ -103,6 +106,7 @@ class Config:
             data_dir=Path(_env("HUB_DATA_DIR", "data") or "data"),
             web_dir=Path(web) if web else None,
             org_name=_env("HUB_ORG_NAME", cls.org_name) or cls.org_name,
+            client_ip=(_env("HUB_CLIENT_IP", cls.client_ip) or cls.client_ip).lower(),
             discord_client_id=_env("DISCORD_CLIENT_ID"),
             discord_client_secret=_env("DISCORD_CLIENT_SECRET"),
             discord_guild_id=_env("DISCORD_GUILD_ID"),
@@ -119,6 +123,8 @@ class Config:
     def problems(self) -> list[str]:
         """Settings worth a warning in the startup log."""
         out = []
+        if self.client_ip not in ("forwarded", "cloudflare", "peer"):
+            out.append(f"HUB_CLIENT_IP {self.client_ip!r} isn't forwarded, cloudflare or peer.")
         if self.dev_login and self.secure:
             out.append("HUB_DEV_LOGIN is ignored on an https hub.")
         if any([self.discord_client_id, self.discord_client_secret, self.discord_guild_id]) and (

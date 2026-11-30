@@ -38,6 +38,7 @@ from starglance_shared import (
 )
 
 from . import __version__
+from .fleetlink import hub_session
 
 log = logging.getLogger(__name__)
 
@@ -108,7 +109,7 @@ class Uplink:
         """The hub's fleet stream (/ws/view) as this PC's member, for the local fleet view.
         Opened only while a local page shows the fleet; the agent relays it to 127.0.0.1."""
         async with (
-            aiohttp.ClientSession() as http,
+            hub_session() as http,
             http.ws_connect(
                 ws_url(self.hub_url, "/ws/view"),
                 headers={"Authorization": f"Bearer {self.token}"},
@@ -185,7 +186,7 @@ class Uplink:
 
     async def _run(self) -> None:
         backoff = 1.0
-        async with aiohttp.ClientSession() as http:
+        async with hub_session() as http:
             while True:
                 self._set_status(state="connecting", message=None)
                 try:
