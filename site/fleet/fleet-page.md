@@ -10,6 +10,7 @@ The fleet page shows everyone in your fleet, live. It's on your hub's address in
 
 On the left, everyone, grouped your way:
 
+- **Op**, while an [op](/fleet/ops) is live: each running op with who's on it, then those online on no op, then offline. It's the grouping while an op runs, until you pick another.
 - **Wing**: your wing first, then the others, then everyone in no wing. Members who are offline stay under their wing, dimmed, so you can see who's missing. Only when the fleet has wings.
 - **Rank**: highest first, as your org ranks people, offline members dimmed. Only when the org has [ranks](/hub/admin#ranks).
 - **Ship**: crews together under their ship, with everyone's seat. People on foot aboard a ship show with its crew.
@@ -37,7 +38,11 @@ In Starglance itself, the fleet view's **Wings** does the everyday part: join, l
 
 ## Overview
 
-Session totals (kills, contracts, quantum trips, aUEC earned, ships lost, downed), the wings with how many of each are online, the ships out with their crews, and everyone's activity as it happens, with filters.
+Session totals (kills, contracts, quantum trips, aUEC earned, ships lost, downed), the wings with how many of each are online (and, while ops run, how many are on each: "2 on Cargo night"), the ships out with their crews, and everyone's activity as it happens, with filters, including one for each live op.
+
+While an op is live, the top bar also counts **On ops**: how many online are on one.
+
+![The fleet while an op runs: On ops, the roster by op, wings and activity](/shots/app/fleet-live.jpg)
 
 ![Overview](/shots/fleet-overview.jpg)
 

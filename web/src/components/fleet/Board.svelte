@@ -15,7 +15,7 @@
   import { keepAwake } from "../../lib/wakelock.svelte";
   import Overview from "./Overview.svelte";
   import { fetchHangar, type Hangar } from "../../lib/fleetyards";
-  import { commandOps, crewOf, myOp, undecided } from "../../lib/command";
+  import { commandOps, crewOf, liveOpOf, myOp, undecided } from "../../lib/command";
   import { api } from "../../lib/api";
   import CommandView from "./CommandView.svelte";
   import HangarView from "./HangarView.svelte";
@@ -240,6 +240,12 @@
       /* the next ops message says how it stands */
     }
   }
+  // On ops (decision 48): while one is live, how many online are on one.
+  const onOps = $derived.by(() => {
+    if (!showOps || !fleet.ops.some((o) => o.state === "live")) return null;
+    const of = liveOpOf(fleet.ops);
+    return rows.filter((r) => r.presence !== "offline" && of.has(r.id)).length;
+  });
   // While you're on a live op, the top bar's alarms are only about its people.
   const alarmOnly = $derived(yourOp?.state === "live" && !(yourOp.away ?? []).includes(me.id) ? crewOf(yourOp) : null);
   // Wings are managed on the hub's page (not the showcase, not the cockpit's relay); the
@@ -269,6 +275,7 @@
     <FleetBar
       alerts={prefs.alerts.fleet}
       only={alarmOnly}
+      {onOps}
       org={mode.org}
       {me}
       {rows}
@@ -291,7 +298,18 @@
     />
     <div class="body">
       <aside>
-        <Roster {rows} focus={fleet.focus} {myShard} {now} wings={fleet.wings} {myWing} ranks={fleet.ranks} onOpen={toggle} />
+        <Roster
+          {rows}
+          focus={fleet.focus}
+          {myShard}
+          {now}
+          wings={fleet.wings}
+          {myWing}
+          ranks={fleet.ranks}
+          ops={showOps ? fleet.ops : []}
+          me={me.id}
+          onOpen={toggle}
+        />
       </aside>
       <section class="main">
         {#if member}
@@ -403,6 +421,7 @@
               wings={fleet.wings}
               {myWing}
               onWing={wingsDialog ? openWings : undefined}
+              ops={showOps ? fleet.ops : []}
             />
           {/if}
         {/if}

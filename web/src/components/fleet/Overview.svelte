@@ -11,7 +11,8 @@
     type Destroyed,
     auec,
   } from "../../lib/format";
-  import type { FleetEvent, MemberSummary, Wing } from "../../lib/types";
+  import { liveOpOf } from "../../lib/command";
+  import type { FleetEvent, MemberSummary, Op, Wing } from "../../lib/types";
   import EventIcon from "../EventIcon.svelte";
   import { crews, online, wingOrder } from "./roster";
   import WingTag from "./WingTag.svelte";
@@ -26,6 +27,7 @@
     wings = [],
     myWing = null,
     onWing,
+    ops = [],
   }: {
     roster: Record<string, MemberSummary>;
     events: FleetEvent[];
@@ -37,7 +39,20 @@
     myWing?: number | null;
     /** The hub's page: open the Wings dialog (on one wing, or none). */
     onWing?: (id: number | null) => void;
+    /** The fleet's ops (decision 48): where wings' people are, activity by op. */
+    ops?: Op[];
   } = $props();
+  const opOf = $derived(liveOpOf(ops));
+  const liveOps = $derived(ops.filter((o) => o.state === "live"));
+  /** "3 on Cargo night": a wing's members on each live op. */
+  function onOps(w: Wing): string {
+    const n = new Map<string, number>();
+    for (const m of w.members) {
+      const op = opOf.get(m.id);
+      if (op) n.set(op.title, (n.get(op.title) ?? 0) + 1);
+    }
+    return [...n].map(([t, k]) => `${k} on ${t}`).join(", ");
+  }
 
   const rows = $derived(Object.values(roster));
   const wingList = $derived(
@@ -74,7 +89,12 @@
     { label: "Downed", value: totals.downed, tone: totals.downed ? "bad" : "" },
   ]);
 
-  let filter = $state<EventCategory | "all">("all");
+  let filter = $state<EventCategory | "all" | `op:${number}`>("all");
+  /** An op's filter: its people's events since it started. */
+  function ofOp(e: FleetEvent, id: number): boolean {
+    const op = liveOps.find((o) => o.id === id);
+    return !!op && opOf.get(e.member)?.id === id && e.t >= (op.started_at ?? 0);
+  }
   /** One explosion once: drop "destroyed nearby" when a member's own kill or loss says it,
    * or another member already reported it (same ship id; older agents: same ship and shooter). */
   function oncePerExplosion(list: FleetEvent[]): FleetEvent[] {
@@ -97,7 +117,8 @@
       events.filter(
         (e) =>
           e.kind !== "game_start" &&
-          (filter === "all" || eventCategory(e.kind) === filter) &&
+          (filter === "all" ||
+            (filter.startsWith("op:") ? ofOp(e, Number(filter.slice(3))) : eventCategory(e.kind) === filter)) &&
           destroyedShown(e.kind, e.data, destroyed),
       ),
     )
@@ -132,6 +153,7 @@
           {#if w.id === myWing}<small class="yours">your wing</small>{/if}
           {#if w.kind === "pickup"}<small class="kind">pick-up</small>{/if}
           <span class="wn"><b class="num">{on}</b>/{w.members.length} on{lead ? ` · ${lead}` : ""}</span>
+          {#if onOps(w)}<small class="onop">{onOps(w)}</small>{/if}
         </button>
       {/each}
     </section>
@@ -159,6 +181,9 @@
         <button class:on={filter === "all"} onclick={() => (filter = "all")}>All</button>
         {#each CATEGORIES.filter((c) => c.id !== "you") as c (c.id)}
           <button class:on={filter === c.id} onclick={() => (filter = c.id)}>{c.label}</button>
+        {/each}
+        {#each liveOps as o (o.id)}
+          <button class="opf" class:on={filter === `op:${o.id}`} onclick={() => (filter = `op:${o.id}`)}>{o.title}</button>
         {/each}
       </div>
     </div>
@@ -309,6 +334,7 @@
   }
   .wing {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 7px;
     width: 100%;
@@ -375,6 +401,15 @@
     text-transform: uppercase;
     padding: 2px 7px;
     cursor: pointer;
+  }
+  .onop {
+    flex-basis: 100%;
+    padding-left: 2px;
+    color: var(--good);
+    font-size: 0.74rem;
+  }
+  .filters button.opf {
+    border-color: color-mix(in srgb, var(--good) 50%, var(--line-2));
   }
   .filters button.on {
     color: var(--accent);

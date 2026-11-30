@@ -1,7 +1,8 @@
 import { shardLabel } from "../../lib/format";
-import type { MemberSummary, Rank, Wing } from "../../lib/types";
+import { liveOpOf } from "../../lib/command";
+import type { MemberSummary, Op, Rank, Wing } from "../../lib/types";
 
-export type GroupBy = "wing" | "rank" | "ship" | "server" | "status" | "name";
+export type GroupBy = "op" | "wing" | "rank" | "ship" | "server" | "status" | "name";
 
 export interface Group {
   key: string;
@@ -140,6 +141,32 @@ function groupByRank(rows: MemberSummary[], ranks: Rank[]): Group[] {
   return out;
 }
 
+/** By op (decision 48): each live op with who's on it (offline ones dimmed), then those
+ * online on no op, then offline. */
+function groupByOp(rows: MemberSummary[], ops: Op[], me: string | null): Group[] {
+  const of = liveOpOf(ops);
+  const out: Group[] = [];
+  for (const op of ops.filter((o) => o.state === "live").sort((a, b) => a.starts_at - b.starts_at)) {
+    const members = rows.filter((m) => of.get(m.id)?.id === op.id);
+    if (!members.length) continue;
+    const live = members.filter(online).sort(byRoleThenName);
+    out.push({
+      key: `op:${op.id}`,
+      title: op.title,
+      sub: op.phase === "forming" ? "forming" : "running",
+      mine: !!me && of.get(me)?.id === op.id,
+      count: `${live.length}/${members.length}`,
+      members: [...live, ...members.filter((m) => !online(m)).sort(byName)],
+    });
+  }
+  const rest = rows.filter((m) => !of.has(m.id));
+  const live = rest.filter(online).sort(byName);
+  if (live.length) out.push({ key: "noop", title: "Not on an op", members: live });
+  const offline = rest.filter((m) => !online(m)).sort(byName);
+  if (offline.length) out.push({ key: "offline", title: "Offline", members: offline });
+  return out;
+}
+
 /** The roster's sections: crews by ship, people by server, wing or rank, or by what they're doing. */
 export function groupRoster(
   rows: MemberSummary[],
@@ -148,7 +175,10 @@ export function groupRoster(
   wings: Wing[] = [],
   myWing: number | null = null,
   ranks: Rank[] = [],
+  ops: Op[] = [],
+  me: string | null = null,
 ): Group[] {
+  if (by === "op") return groupByOp(rows, ops, me);
   if (by === "wing") return groupByWing(rows, wings, myWing);
   if (by === "rank") return groupByRank(rows, ranks);
   const live = rows.filter(online);
