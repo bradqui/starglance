@@ -4,7 +4,7 @@ Starglance: Star Citizen ship and crew status, open source (MIT): Windows agent 
 
 ## Hard rules
 
-- Do **not** copy code from `TheBanjolorian/7hills-link`. It has no license, so implement from the documented behavior only.
+- Do **not** copy code from `TheBanjolorian/7hills-link` (no license) or `citizenspooner/SpoonerSystems-Beta` (all rights reserved; its licence also forbids presenting its design as your own, so don't imitate its look either). Implement from documented behavior only.
 - Agent local servers bind `127.0.0.1` only. The single exception is *Show on other devices* (`lanview.py`, spec decision 21): opt-in, paired devices only, view only, with one exception: **Mark this moment** (`POST /api/mark`, decision 25), which only adds a mark to this PC's recent buffer. Never add another route there that changes anything. There is no command path from the network to the game, ever.
 - Everything is shared by default, but any category a member switches off never leaves the agent.
 - Fixtures must be scrubbed of aUEC and player names before they are committed (handle `TestPilot`, others `Wingmate`; `tests/test_fixtures.py` checks). Raw captures go in the gitignored `captures/` folder.
