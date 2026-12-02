@@ -100,7 +100,7 @@
       <div>
         <b>Open it</b>
         <small
-          >If Windows says it protected your PC, choose <b>More info → Run anyway</b> (Starglance isn't code-signed yet). It opens
+          >If Windows says it protected your PC, choose <b>More info → Run anyway</b> (Windows warns about a new release until enough people have run it). It opens
           in its own window. If Windows says <b>Smart App Control</b> blocked it, see
           <a href="https://www.starglance.app/guide/updates#if-smart-app-control-blocks-it" target="_blank" rel="noopener noreferrer"
             >what to do</a

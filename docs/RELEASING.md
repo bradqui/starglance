@@ -31,7 +31,7 @@ Agents learn of the release from GitHub's "latest release" (they check at start 
    - checks the tag is a release tag (`v1.2.3`) on `main`, matches the versions, and isn't released already (a tag that is gets nothing pushed or published again);
    - runs the tests;
    - builds the web UI and `starglance.exe`;
-   - signs the program files inside the exe and the exe itself, and checks every one (only once [code signing](#code-signing) is set up; releases are unsigned until then);
+   - signs the program files inside the exe and the exe itself, and checks every one ([code signing](#code-signing), since 1.2.4; a copy of this repository without the signing variables builds the same exe unsigned);
    - records a build attestation for the exe (`actions/attest`), so anyone can check where it came from;
    - pushes the hub image;
    - publishes the GitHub release with the exe and `SHA256SUMS.txt`, its notes starting with the changelog section;
@@ -80,7 +80,7 @@ After a release, check it end to end: download `starglance.exe` and `SHA256SUMS.
 
 ## Code signing
 
-Releases are unsigned until the setup below is done; [CODE_SIGNING.md](CODE_SIGNING.md) says publicly what's signed, by whom and how to check a download. Keep it true: when the first signed release ships, change its opening, the README, and the docs site's *Getting started*, *Updating* and FAQ pages, which all say releases aren't signed.
+Releases are signed from 1.2.4 on; [CODE_SIGNING.md](CODE_SIGNING.md) says publicly what's signed, by whom and how to check a download. Keep it true, along with the README and the docs site's *Getting started*, *Updating* and FAQ pages, which say the same.
 
 The choice (spec decision 59) is **Azure Artifact Signing**, Basic: $9.99 a month for 5,000 signatures. Individuals must be in the US or Canada and pass an ID check; the certificate shows the publisher's legal name, city, state and country. The others looked at:
 

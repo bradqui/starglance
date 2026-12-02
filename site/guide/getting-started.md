@@ -11,7 +11,7 @@ Start with the link your org gave you (an invite, or its hub's address): open it
 Download **starglance.exe** from the [latest release](https://github.com/bradqui/starglance/releases/latest). It can stay in Downloads: the first time you open it, Starglance installs itself for you (next step).
 
 ::: info Windows may warn you the first time
-Starglance isn't code-signed (a certificate costs money every year), so the first time you run it Windows SmartScreen may say it "protected your PC". Choose **More info → Run anyway**. Updates Starglance installs itself don't show this. To check the file first, see [Checking a download](/guide/updates#checking-a-download). If **Smart App Control** blocks it outright, see [If Smart App Control blocks it](/guide/updates#if-smart-app-control-blocks-it).
+Starglance is code-signed, but Windows SmartScreen may still say it "protected your PC" the first time you run a new release, until enough people have run it. Choose **More info → Run anyway**. Updates Starglance installs itself don't show this. To check the file first, see [Checking a download](/guide/updates#checking-a-download). If **Smart App Control** blocks it outright, see [If Smart App Control blocks it](/guide/updates#if-smart-app-control-blocks-it).
 :::
 
 ## 2. Start it
