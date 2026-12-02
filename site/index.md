@@ -68,5 +68,5 @@ features:
 Both views run live in your browser, on telemetry recorded in game: [the cockpit view](https://www.starglance.app/demo/cockpit.html) and [the fleet page](https://www.starglance.app/demo/).
 
 ::: warning A fan-made tool
-Starglance isn't affiliated with or endorsed by Cloud Imperium Games. The game's telemetry is an undocumented feature that any patch can change. Read [Know before you use it](/know-before).
+Starglance isn't affiliated with or endorsed by Cloud Imperium Games: it's made by the community, for the community. The game's telemetry is an undocumented feature that any patch can change. Read [Know before you use it](/know-before).
 :::

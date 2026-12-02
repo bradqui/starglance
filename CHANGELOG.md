@@ -19,6 +19,7 @@ Each release's notes on GitHub, and its announcement, come from its section here
 
 ### App
 
+- Settings now end with Cloud Imperium's **Made by the Community** badge and its fan-site notice: Starglance is an unofficial fan project. The fleet page's settings show it too.
 - Joining a fleet by a plain `http://` address works only for a hub on your own PC or network; anywhere else needs `https://`.
 - Problem reports also hide your Windows user name, IPv6 addresses and your hub's name.
 - Fleet pages only show web links and pictures from your hub when they're secure (https).

@@ -73,3 +73,9 @@
   color: var(--vp-c-text-2);
   margin-top: 4px;
 }
+
+/* Cloud Imperium's "Made by the Community" badge above the fan-site notice in the footer. */
+.VPFooter .community-badge {
+  display: inline-block;
+  margin-bottom: 8px;
+}
