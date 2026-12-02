@@ -89,3 +89,14 @@ def system_tool(name: str) -> str:
         "explorer": os.path.join(root, "explorer.exe"),
     }
     return where.get(name, os.path.join(root, "System32", f"{name}.exe"))
+
+
+def tool_env(**extra: str) -> dict[str, str]:
+    """The environment for a Windows tool, plus ``extra``. Without PSModulePath: started
+    from PowerShell 7 (a terminal, or anything it started), the app inherits PowerShell 7's
+    module folders, and Windows PowerShell then can't load its own commands
+    (Get-AuthenticodeSignature fails, so a signature can't be read)."""
+    import os
+
+    env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
+    return {**env, **extra}

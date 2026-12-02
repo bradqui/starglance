@@ -11,13 +11,15 @@ Updating to it:
    GitHub release. The address is fixed here, built from the version number: never one a
    hub names, so a hub can't hand out software. It's only ever a newer official release;
 2. checks the checksum, and, when this exe is signed, that the new one is signed by the
-   same publisher (Windows' Authenticode check). A broken signature is always refused;
+   same publisher (Windows' Authenticode check; ``check_signature``). A broken signature
+   is always refused;
 3. renames the running exe to ``<name>.old.exe`` (Windows allows renaming a running exe),
    puts the new one in its place under the same name, starts it and quits. The new one
    waits for the old to let go of the port, then deletes the old file. Start with Windows
    points at the same path, so it carries on. If Windows won't start the new one (Smart
-   App Control blocks programs it doesn't recognise, and releases aren't code-signed yet),
-   the old one goes back in its place and keeps running, and the error says why.
+   App Control blocks programs it doesn't recognise unless they're code-signed, which
+   releases are only once signing is set up: docs/CODE_SIGNING.md), the old one goes back
+   in its place and keeps running, and the error says why.
 
 Only in the packaged app (``starglance.exe``); from source, Update opens the releases page.
 Automatic updates are off unless switched on, and then only happen while the game isn't
@@ -152,7 +154,7 @@ def authenticode(path: Path) -> tuple[str, str | None]:
     try:
         out = subprocess.run(
             [winenv.system_tool("powershell"), "-NoProfile", "-NonInteractive", "-Command", script],
-            env={**os.environ, "SG_FILE": str(path)},
+            env=winenv.tool_env(SG_FILE=str(path)),
             capture_output=True,
             text=True,
             timeout=60,
@@ -164,18 +166,31 @@ def authenticode(path: Path) -> tuple[str, str | None]:
     return status.strip() or "Unknown", subject.strip() or None
 
 
-def check_signature(new: Path, current: Path, *, verdict=authenticode) -> None:
-    """A signed app only accepts an update signed by the same publisher; before signing,
-    an unsigned one. A signature that's there but broken is always refused."""
+ALSO_TRUSTED: frozenset[str] = frozenset()
+"""Publishers a signed copy accepts updates from besides its own, each a certificate's
+subject exactly as Windows gives it. Empty: it's how the publisher could ever change (another
+certificate, or a new city in this one): a release signed by the old publisher names the new
+one here, and the releases after it are signed by the new one (docs/RELEASING.md)."""
+
+
+def check_signature(
+    new: Path, current: Path, *, verdict=authenticode, also: frozenset[str] = ALSO_TRUSTED
+) -> bool:
+    """A signed app only accepts an update signed by the same publisher (or one it was built
+    to trust as well); an unsigned one accepts either, so the first signed release reaches
+    everyone as a normal update. A signature that's there but broken is always refused.
+    Publishers are compared by their certificate's subject, never its thumbprint: the
+    certificates are reissued every few days. Returns whether the update is signed."""
     mine, my_signer = verdict(current)
     theirs, their_signer = verdict(new)
     if mine == "Valid":
-        if theirs != "Valid" or their_signer != my_signer:
+        if theirs != "Valid" or not their_signer or their_signer not in {my_signer, *also}:
             raise UpdateError(
                 f"The download isn't signed by Starglance's publisher ({theirs}): not installed."
             )
     elif theirs not in ("Valid", "NotSigned"):
         raise UpdateError(f"The download's signature is broken ({theirs}): not installed.")
+    return theirs == "Valid"
 
 
 def old_path(exe: Path) -> Path:
@@ -224,12 +239,18 @@ def smart_app_control() -> str | None:
     return {0: "off", 1: "on", 2: "evaluation"}.get(value)
 
 
-def blocked_message(exc: OSError, version: str, sac: str | None) -> str:
+def blocked_message(exc: OSError, version: str, sac: str | None, *, signed: bool = False) -> str:
     """Why the new version didn't start, in words a player can act on."""
     if getattr(exc, "winerror", None) in _BLOCKED or sac == "on":
+        why = (
+            "Smart App Control or another security policy on this PC, even though the "
+            "download is code-signed"
+            if signed
+            else "Smart App Control blocks programs it doesn't recognise yet, and this "
+            "download isn't code-signed"
+        )
         return (
-            f"Windows blocked {version} from starting (Smart App Control blocks programs it "
-            "doesn't recognise yet, and Starglance's downloads aren't code-signed yet). "
+            f"Windows blocked {version} from starting ({why}). "
             f"You're still on {__version__}; nothing was changed."
         )
     return f"Windows wouldn't start {version} ({exc}). You're still on {__version__}."
@@ -422,7 +443,7 @@ class Updater:
             self._set("downloading", progress=0.0)
             await self._download(version, new)
             self._set("checking")
-            await asyncio.to_thread(check_signature, new, self.exe, verdict=self.verdict)
+            signed = await asyncio.to_thread(check_signature, new, self.exe, verdict=self.verdict)
             self._set("installing")
             try:
                 install(new, self.exe)
@@ -444,7 +465,7 @@ class Updater:
                     # Windows refuses.
                     restore(self.exe)
                     sac = await asyncio.to_thread(smart_app_control)
-                    raise UpdateError(blocked_message(exc, version, sac)) from exc
+                    raise UpdateError(blocked_message(exc, version, sac, signed=signed)) from exc
         except (TimeoutError, UpdateError, aiohttp.ClientError, OSError) as exc:
             with contextlib.suppress(OSError):
                 new.unlink()
