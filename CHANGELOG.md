@@ -4,6 +4,12 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
+## Unreleased
+
+### App
+
+- **If Windows blocks an update, you keep the version you had.** With Windows 11's Smart App Control on, Windows can refuse to start a new version of Starglance (it isn't code-signed yet). Starglance now puts your current version back and the top bar's **Update failed** says why, instead of leaving the blocked one to start next time. If an earlier version left you unable to start Starglance after a failed update, see the docs site's *Updating* page (rename `starglance.old.exe` back to `starglance.exe`).
+
 ## 1.2.3 (2026-12-01)
 
 ### App and hub

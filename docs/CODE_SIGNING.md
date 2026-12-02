@@ -3,6 +3,7 @@
 **Releases of `starglance.exe` aren't code-signed.** A signing certificate costs money every year, and the free program for open-source projects ([SignPath Foundation](https://signpath.org)) takes projects once they have a wider following. Starglance may apply again later. Until then:
 
 - Windows SmartScreen may warn the first time you run a download: choose **More info → Run anyway**. Updates that Starglance installs itself don't show the warning.
+- Windows 11's **Smart App Control** goes further: it blocks a program Microsoft doesn't recognise unless it's signed by a trusted publisher, so a brand-new release can't run at all on a PC with it on, an update included. When Windows refuses to start the update, the updater puts the running version back under the app's name (1.2.4 and later) and says why; players can switch Smart App Control off or wait for Windows to recognise the release (the docs site's *Updating* page). Signing is the lasting fix.
 - Every release has a **build attestation** instead: a record, signed by GitHub, that the exact file was built by this repository's release workflow from that release's tag. You can check it yourself (below).
 
 ## How releases are built
