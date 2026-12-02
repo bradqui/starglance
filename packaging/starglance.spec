@@ -4,8 +4,13 @@
 #   cd web && npm ci && npm run build && cd ..
 #   uv run --extra app --with pyinstaller pyinstaller packaging/starglance.spec
 #
-# Output: dist/starglance.exe. The release workflow builds it on GitHub's Windows runners;
-# it's sent to SignPath for signing only once that's set up (docs/CODE_SIGNING.md).
+# Output: dist/starglance.exe. The release workflow builds it on GitHub's Windows runners
+# and, once signing is set up, signs it and every program file inside it
+# (docs/CODE_SIGNING.md, presign.py beside this file):
+#
+#   STARGLANCE_STAGE=<folder>   build nothing: copy the program files to sign into <folder>
+#   STARGLANCE_SIGNED=<folder>  pack the (signed) copies in <folder> in place of the originals
+import os
 import sys
 from pathlib import Path
 
@@ -20,7 +25,8 @@ from PyInstaller.utils.win32.versioninfo import (
 )
 
 ROOT = Path(SPECPATH).parent
-sys.path[:0] = [str(ROOT / "agent"), str(ROOT / "shared")]
+sys.path[:0] = [str(ROOT / "agent"), str(ROOT / "shared"), SPECPATH]
+import presign  # noqa: E402
 from starglance import __version__  # noqa: E402
 
 WEB = ROOT / "web" / "dist"
@@ -75,15 +81,25 @@ a = Analysis(
     ],
     excludes=["tkinter", "starglance_hub"],
 )
-pyz = PYZ(a.pure)
-exe = EXE(
-    pyz,
-    a.scripts,
-    a.binaries,
-    a.datas,
-    name="starglance",
-    console=False,  # a windowed app: tray icon and window; output in logs/starglance.log
-    icon=str(ICON),
-    upx=False,  # packed executables look suspicious to antivirus and to signing checks
-    version=version_info,
-)
+STAGE = os.environ.get("STARGLANCE_STAGE")
+SIGNED = os.environ.get("STARGLANCE_SIGNED")
+if STAGE:
+    staged = presign.stage([*a.binaries, *a.datas], Path(STAGE).resolve())
+    print(f"{len(staged)} program files to sign in {STAGE}")
+else:
+    if SIGNED:
+        a.binaries, n = presign.swap(a.binaries, Path(SIGNED).resolve())
+        a.datas, m = presign.swap(a.datas, Path(SIGNED).resolve())
+        print(f"Packing {n + m} program files from {SIGNED}")
+    pyz = PYZ(a.pure)
+    exe = EXE(
+        pyz,
+        a.scripts,
+        a.binaries,
+        a.datas,
+        name="starglance",
+        console=False,  # a windowed app: tray icon and window; output in logs/starglance.log
+        icon=str(ICON),
+        upx=False,  # packed executables look suspicious to antivirus and to signing checks
+        version=version_info,
+    )

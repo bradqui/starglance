@@ -268,7 +268,7 @@ def make_shortcut(lnk: Path, exe: Path) -> None:
         lnk.parent.mkdir(parents=True, exist_ok=True)
         subprocess.run(
             [winenv.system_tool("powershell"), "-NoProfile", "-NonInteractive", "-Command", script],
-            env={**os.environ, "SG_LNK": str(lnk), "SG_EXE": str(exe), "SG_DIR": str(exe.parent)},
+            env=winenv.tool_env(SG_LNK=str(lnk), SG_EXE=str(exe), SG_DIR=str(exe.parent)),
             capture_output=True,
             timeout=60,
             creationflags=_NO_WINDOW,

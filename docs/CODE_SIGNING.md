@@ -1,10 +1,11 @@
 # Code signing and verifying downloads
 
-**Releases of `starglance.exe` aren't code-signed.** A signing certificate costs money every year, and the free program for open-source projects ([SignPath Foundation](https://signpath.org)) takes projects once they have a wider following. Starglance may apply again later. Until then:
+**Releases of `starglance.exe` aren't code-signed yet.** Signing is being set up, with [Azure Artifact Signing](https://learn.microsoft.com/azure/artifact-signing/overview), Microsoft's signing service. Each release's notes say whether it's signed, and [Signed releases](#signed-releases) below says how it works. Until the first signed release:
 
 - Windows SmartScreen may warn the first time you run a download: choose **More info → Run anyway**. Updates that Starglance installs itself don't show the warning.
 - Windows 11's **Smart App Control** goes further: it blocks a program Microsoft doesn't recognise unless it's signed by a trusted publisher, so a brand-new release can't run at all on a PC with it on, an update included. When Windows refuses to start the update, the updater puts the running version back under the app's name (1.2.4 and later) and says why; players can switch Smart App Control off or wait for Windows to recognise the release (the docs site's *Updating* page). Signing is the lasting fix.
-- Every release has a **build attestation** instead: a record, signed by GitHub, that the exact file was built by this repository's release workflow from that release's tag. You can check it yourself (below).
+
+Signed or not, every release has a **build attestation**: a record, signed by GitHub, that the exact file was built by this repository's release workflow from that release's tag. You can check it yourself (below).
 
 ## How releases are built
 
@@ -42,9 +43,27 @@ Programs packaged with PyInstaller, especially unsigned ones, are sometimes flag
 
 Changes from anyone else come in as pull requests and are reviewed by a committer before merging. Releases are tagged from `main` after the merge; the release workflow refuses a tag that isn't on `main`. Everyone in these roles uses multi-factor authentication on GitHub.
 
-## If releases are signed later
+## Signed releases
 
-Starglance's updater installs an unsigned update over an unsigned copy, and once a copy is signed it only accepts updates signed by the same publisher. So the first signed release reaches everyone as a normal update, and from then on the publisher stays the same. This page will say which certificate is used.
+A signed release is signed throughout: the exe, and every program file inside it.
+
+- **Why the files inside.** `starglance.exe` is one file that carries Python and the libraries the app uses, about a hundred `.dll` and `.pyd` files, and unpacks them into a temporary folder each time it starts. Smart App Control checks each of those as it's loaded, so a signature on the exe alone wouldn't be enough.
+- **How.** The files that their makers signed already (Microsoft's, and Python's own) are left as they are. The release workflow signs the rest before they're packed, builds the exe from the signed copies, signs the exe, then unpacks it again and fails the release unless the exe and every program file in it carries a valid, timestamped signature ([`packaging/presign.py`](../packaging/presign.py)).
+- **Who signs.** Azure Artifact Signing, for the maintainer as an individual: Microsoft checks their identity against government ID, and the certificate names them (name, city, state and country). The signing key never leaves Microsoft's service. For each release the workflow signs in to Azure as itself (OpenID Connect), so the repository holds no signing secret, and Azure accepts only this repository's Release workflow, in its `release` environment.
+- **What's signed.** Only releases the Release workflow builds from a tag on `main`. Nothing is signed by hand, and trial runs of the workflow never sign.
+- **Timestamps.** The service's certificates last three days, so every signature is timestamped, which keeps it valid after its certificate has expired.
+
+To check a signed download, in PowerShell:
+
+```
+Get-AuthenticodeSignature starglance.exe | Format-List Status, SignerCertificate
+```
+
+`Status` is `Valid` for a signed release (`NotSigned` for an earlier one). The build attestation and the checksum above apply as before.
+
+Signing doesn't remove SmartScreen's warning at once: Windows stops showing it for a release once enough people have run it.
+
+**Updates.** Starglance's updater installs a signed update over an unsigned copy, and once a copy is signed it only accepts updates signed by the same publisher (the name and country on the certificate: the certificate itself is replaced every few days, and its city and state are left out of the comparison, so a move doesn't stop updates). So the first signed release reaches everyone as a normal update, and from then on the publisher stays the same.
 
 ## Privacy
 

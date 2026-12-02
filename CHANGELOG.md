@@ -10,6 +10,8 @@ Each release's notes on GitHub, and its announcement, come from its section here
 
 - **Starglance installs itself.** The first time you open the download, it copies itself to your Windows user's Programs folder, adds itself to the Start menu and to Windows' installed apps, and offers to delete the copy you downloaded. No more running from Downloads; updates happen in the installed copy. Uninstall it under Settings → Apps (your settings and fleet links are kept). If you already use Starglance, this happens by itself the next time it starts after updating.
 
+- Updating no longer fails with "The download's signature is broken" when Starglance had been started from a PowerShell 7 window.
+
 - **If Windows blocks an update, you keep the version you had.** With Windows 11's Smart App Control on, Windows can refuse to start a new version of Starglance (it isn't code-signed yet). Starglance now puts your current version back and the top bar's **Update failed** says why, instead of leaving the blocked one to start next time. If an earlier version left you unable to start Starglance after a failed update, see the docs site's *Updating* page (rename `starglance.old.exe` back to `starglance.exe`).
 
 ## 1.2.3 (2026-12-01)
