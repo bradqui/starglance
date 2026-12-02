@@ -3,6 +3,7 @@
   import type { DemoFleet } from "../../lib/demo-fleet.svelte";
   import { FleetConnection } from "../../lib/fleet.svelte";
   import { PrefsStore } from "../../lib/prefs.svelte";
+  import { provideDesign } from "../../lib/designs";
   import { applyTheme, DEFAULT_THEME, forcedTheme, THEME_BY_ID } from "../../lib/themes";
   import Customize from "../Customize.svelte";
   import { Trends } from "../../lib/trends.svelte";
@@ -179,14 +180,17 @@
     const snap = fleet.focusSnap;
     untrack(() => trends.push(snap));
   });
-  // The fleet page wears your default theme; an open member's panel can wear their ship's.
+  // The fleet page wears your own theme and design; with Follow the ship, each member's card
+  // and their open panel wear their ship's maker.
+  const forced = forcedTheme();
+  const pageDesign = $derived(forced.design ?? prefs.design);
+  provideDesign(() => pageDesign);
   $effect(() => {
-    const forced = forcedTheme();
     const theme = forced.theme ?? THEME_BY_ID[prefs.theme] ?? THEME_BY_ID[DEFAULT_THEME];
     if (embedded) {
-      if (root) applyTheme(root, theme, forced.scheme ?? prefs.scheme);
+      if (root) applyTheme(root, theme, forced.scheme ?? prefs.scheme, pageDesign);
     } else {
-      applyTheme(document.documentElement, theme, forced.scheme ?? prefs.scheme);
+      applyTheme(document.documentElement, theme, forced.scheme ?? prefs.scheme, pageDesign);
       document.documentElement.classList.toggle("fx", prefs.effects);
     }
   });

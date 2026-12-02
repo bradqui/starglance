@@ -1,7 +1,8 @@
 <script lang="ts">
   import { ago, altitude, heading, LIGHT_NAMES, placeText, ROLE_NAMES, speedIn, temp } from "../../lib/format";
   import type { Prefs } from "../../lib/prefs.svelte";
-  import { applyTheme, DEFAULT_THEME, THEME_BY_ID, themeForShip, type Scheme, type Theme } from "../../lib/themes";
+  import { provideDesign, type DesignId } from "../../lib/designs";
+  import { applyTheme, resolveLook, type Scheme, type Theme } from "../../lib/themes";
   import type { MemberSummary, Rank, Wing } from "../../lib/types";
   import Ring from "../gauges/Ring.svelte";
   import { footLine } from "./roster";
@@ -36,13 +37,14 @@
     rank?: Rank;
   } = $props();
 
-  const theme = $derived(
-    (prefs.matchShip ? themeForShip(m.ship?.id) : null) ?? THEME_BY_ID[prefs.theme] ?? THEME_BY_ID[DEFAULT_THEME],
-  );
+  // Follow the ship: their maker's theme and design; otherwise yours.
+  const look = $derived(resolveLook(prefs, m.ship?.id));
+  provideDesign(() => look.design);
 
-  function themed(node: HTMLElement, p: { theme: Theme; scheme: Scheme }) {
-    applyTheme(node, p.theme, p.scheme);
-    return { update: (q: { theme: Theme; scheme: Scheme }) => applyTheme(node, q.theme, q.scheme) };
+  type Look = { theme: Theme; design: DesignId; scheme: Scheme };
+  function themed(node: HTMLElement, p: Look) {
+    applyTheme(node, p.theme, p.scheme, p.design);
+    return { update: (q: Look) => applyTheme(node, q.theme, q.scheme, q.design) };
   }
 
   const s = $derived(m.ship);
@@ -103,7 +105,7 @@
 <button
   class="card panel-frame {m.presence}"
   class:quiet={!playing}
-  use:themed={{ theme, scheme: prefs.scheme }}
+  use:themed={{ theme: look.theme, design: look.design, scheme: prefs.scheme }}
   onclick={() => onOpen(m.id)}
   title="Open {m.name}"
 >

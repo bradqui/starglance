@@ -6,7 +6,8 @@
   import { LiveConnection } from "./lib/live.svelte";
   import { view } from "./lib/remote.svelte";
   import { PrefsStore } from "./lib/prefs.svelte";
-  import { applyTheme, DEFAULT_THEME, forcedTheme, THEME_BY_ID, themeForShip } from "./lib/themes";
+  import { provideDesign } from "./lib/designs";
+  import { applyTheme, forcedTheme, resolveLook } from "./lib/themes";
   import { Trends } from "./lib/trends.svelte";
   import Customize from "./components/Customize.svelte";
   import Dashboard from "./components/Dashboard.svelte";
@@ -126,17 +127,15 @@
     store.save();
   });
   $effect(() => keepAwake(store.value.awake));
-  // The theme: the maker of the ship you're in (when matching is on), else your default.
+  // The theme and design: following the ship, its maker's; otherwise yours.
   const forced = forcedTheme();
-  const theme = $derived(
-    forced.theme ??
-      (prefs.matchShip ? themeForShip(live.snapshot?.ship?.class) : null) ??
-      THEME_BY_ID[prefs.theme] ??
-      THEME_BY_ID[DEFAULT_THEME],
-  );
+  const look = $derived(resolveLook(prefs, live.snapshot?.ship?.class));
+  const theme = $derived(forced.theme ?? look.theme);
+  const design = $derived(forced.design ?? look.design);
+  provideDesign(() => design);
   $effect(() => {
     const root = document.documentElement;
-    applyTheme(root, theme, forced.scheme ?? prefs.scheme);
+    applyTheme(root, theme, forced.scheme ?? prefs.scheme, design);
     root.classList.toggle("fx", prefs.effects);
   });
 

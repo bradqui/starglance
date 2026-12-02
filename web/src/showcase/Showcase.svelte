@@ -12,7 +12,8 @@
   let fleet = $state.raw<DemoFleet | null>(null);
   let loadError = $state("");
   const store = new PrefsStore();
-  store.value.theme = "SG";
+  store.value.theme = "SL";
+  store.value.design = "precision";
   store.value.scheme = "dark";
   store.value.matchShip = true;
   const prefs = $derived(store.value);

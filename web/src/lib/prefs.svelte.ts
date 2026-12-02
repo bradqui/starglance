@@ -3,14 +3,17 @@ import type { Destroyed } from "./format";
 import type { Focus } from "./phase";
 import { COMPACT_PRESETS, PRESETS, repairLayout, upgradeLayout, type Layout } from "./panels";
 import { readScale, type Scale } from "./scale";
+import { DEFAULT_DESIGN, isDesign, type DesignId } from "./designs";
 import { DEFAULT_THEME, THEME_BY_ID, type Scheme } from "./themes";
 
 export interface Prefs {
-  /** Dark or light; the manufacturer theme supplies everything else. */
+  /** Dark or light. */
   scheme: Scheme;
-  /** Manufacturer theme when you're not in a vehicle (or when matching is off). */
+  /** Your theme: when you're not in a ship, or always with Follow the ship off. */
   theme: string;
-  /** Switch to the manufacturer of the vehicle you're in. */
+  /** Your design (designs.ts), likewise. */
+  design: DesignId;
+  /** Follow the ship: wear the theme and design of the maker of the ship you're in. */
   matchShip: boolean;
   /** Scanlines, glow and sweep animations. */
   effects: boolean;
@@ -37,6 +40,7 @@ export function defaultPrefs(): Prefs {
   return {
     scheme: "dark",
     theme: DEFAULT_THEME,
+    design: DEFAULT_DESIGN,
     matchShip: true,
     effects: true,
     speedUnit: "ms",
@@ -58,7 +62,13 @@ function load(): Prefs {
     if (!raw || typeof raw !== "object") return d;
     return {
       scheme: raw.scheme === "light" ? "light" : "dark",
-      theme: typeof raw.theme === "string" && raw.theme in THEME_BY_ID ? raw.theme : d.theme,
+      // Saved before designs existed, Deep Space was simply the default: those move to
+      // Starlight once. A chosen maker theme stays.
+      theme:
+        typeof raw.theme === "string" && raw.theme in THEME_BY_ID && !(raw.theme === "SG" && !("design" in raw))
+          ? raw.theme
+          : d.theme,
+      design: isDesign(raw.design) ? raw.design : d.design,
       matchShip: typeof raw.matchShip === "boolean" ? raw.matchShip : d.matchShip,
       effects: typeof raw.effects === "boolean" ? raw.effects : d.effects,
       speedUnit: raw.speedUnit === "kmh" ? "kmh" : "ms",

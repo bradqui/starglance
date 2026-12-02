@@ -49,7 +49,12 @@
   const store = new PrefsStore();
   $effect(() => {
     const forced = forcedTheme();
-    applyTheme(document.documentElement, forced.theme ?? THEME_BY_ID[DEFAULT_THEME], forced.scheme ?? store.value.scheme);
+    applyTheme(
+      document.documentElement,
+      forced.theme ?? THEME_BY_ID[DEFAULT_THEME],
+      forced.scheme ?? store.value.scheme,
+      forced.design ?? "precision",
+    );
     document.title = `${mode.org} settings · Starglance`;
   });
   onMount(() => {
