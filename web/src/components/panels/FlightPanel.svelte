@@ -298,6 +298,20 @@
     width: 100%;
     aspect-ratio: auto;
   }
+  /* A narrow box that's wider than tall (Grid's half row beside the fleet roster): one
+     row of instruments, as on a wide one, so each keeps the height there is. */
+  @container panel (max-width: 560px) {
+    .flight.fill,
+    .flight.fill.history {
+      grid-template-columns: minmax(0, 1.3fr) 48px minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-areas:
+        "dial tape vsi g"
+        "trs trs trs trs"
+        "chips chips chips chips";
+      grid-template-rows: minmax(100px, 1fr) auto auto;
+      column-gap: 8px;
+    }
+  }
   @container panel (max-aspect-ratio: 3 / 2) {
     .flight.fill,
     .flight.fill.history {

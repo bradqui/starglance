@@ -81,6 +81,11 @@ describe("layout preferences", () => {
   it("default to Center stage, unpinned", () => {
     expect(defaultPrefs()).toMatchObject({ layout: "center", deckPin: null });
   });
+  it("keep the fleet page's roster open unless folded", () => {
+    expect(defaultPrefs().rosterOpen).toBe(true);
+    expect(parsePrefs({ rosterOpen: false }).rosterOpen).toBe(false);
+    expect(parsePrefs({ rosterOpen: "no" }).rosterOpen).toBe(true);
+  });
   it("keep a saved layout and pin, and drop junk", () => {
     expect(parsePrefs({ layout: "deck", deckPin: "combat" })).toMatchObject({ layout: "deck", deckPin: "combat" });
     expect(parsePrefs({ layout: "tiles", deckPin: "lunch" })).toMatchObject({ layout: "center", deckPin: null });

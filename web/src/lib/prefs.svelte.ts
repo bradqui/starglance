@@ -23,6 +23,8 @@ export interface Prefs {
   speedUnit: "ms" | "kmh";
   /** Hide ship panels when you're not in a ship. */
   autoHide: boolean;
+  /** The fleet page's roster beside the page (false: folded to a narrow rail). */
+  rosterOpen: boolean;
   /** Which warning lights go in your top bar and the fleet header (lib/alerts.ts). */
   alerts: Alerts;
   /** Which ships destroyed show in Activity (lib/format destroyedShown). */
@@ -56,6 +58,7 @@ export function defaultPrefs(): Prefs {
     effects: true,
     speedUnit: "ms",
     autoHide: true,
+    rosterOpen: true,
     alerts: defaultAlerts(),
     destroyed: "fleet",
     awake: false,
@@ -96,6 +99,7 @@ export function parsePrefs(saved: unknown): Prefs {
     effects: typeof raw.effects === "boolean" ? raw.effects : d.effects,
     speedUnit: raw.speedUnit === "kmh" ? "kmh" : "ms",
     autoHide: typeof raw.autoHide === "boolean" ? raw.autoHide : d.autoHide,
+    rosterOpen: typeof raw.rosterOpen === "boolean" ? raw.rosterOpen : d.rosterOpen,
     alerts: loadAlerts(raw.alerts, raw.caution),
     destroyed: ["none", "fleet", "players", "all"].includes(raw.destroyed) ? raw.destroyed : d.destroyed,
     awake: raw.awake === true,
