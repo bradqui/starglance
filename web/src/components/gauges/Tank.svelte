@@ -1,7 +1,9 @@
 <script lang="ts">
   import { pct } from "../../lib/format";
 
-  // A vertical tank for a 0-1 level.
+  // A vertical tank for a 0-1 level. A panel can lay it on its side (FuelPanel in a short
+  // box): the level is --lvl, each mark's place --m, and --tank-dir the way it fills
+  // (designs draw their stripes along it); a design sets the tank's thickness as --tank-w.
   let {
     value,
     label,
@@ -25,10 +27,11 @@
   aria-valuenow={level ?? undefined}
   aria-valuemin={0}
   aria-valuemax={1}
+  style:--lvl={level ?? 0}
 >
   <div class="glass">
-    <div class="fill" style:height="{(level ?? 0) * 100}%"></div>
-    {#each [0.25, 0.5, 0.75] as m (m)}<span class="mark" style:bottom="{m * 100}%"></span>{/each}
+    <div class="fill"></div>
+    {#each [0.25, 0.5, 0.75] as m (m)}<span class="mark" style:--m={m}></span>{/each}
   </div>
   <span class="v num">{level == null ? note : pct(level)}</span>
   <span class="label">{label}</span>
@@ -54,7 +57,7 @@
   }
   .glass {
     position: relative;
-    width: 28px;
+    width: var(--tank-w, 28px);
     height: var(--tank-h, 78px);
     border-radius: 3px;
     border: 1px solid var(--line-2);
@@ -67,9 +70,12 @@
   .fill {
     position: absolute;
     inset: auto 0 0 0;
-    background: linear-gradient(0deg, color-mix(in srgb, var(--c) 45%, transparent), var(--c));
+    height: calc(var(--lvl) * 100%);
+    background: linear-gradient(var(--tank-dir, to top), color-mix(in srgb, var(--c) 45%, transparent), var(--c));
     box-shadow: 0 0 14px color-mix(in srgb, var(--c) 45%, transparent);
-    transition: height 0.4s ease;
+    transition:
+      height 0.4s ease,
+      width 0.4s ease;
   }
   .fill::after {
     content: "";
@@ -84,6 +90,7 @@
   .mark {
     position: absolute;
     left: 0;
+    bottom: calc(var(--m) * 100%);
     width: 8px;
     height: 1px;
     background: var(--text-3);

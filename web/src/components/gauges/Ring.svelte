@@ -14,7 +14,7 @@
   const segs = $derived.by(() => {
     if (!segmented) return null;
     const n = d === "instrument" ? 24 : 30;
-    const on = d === "instrument" ? 0.7 : 0.62;
+    const on = d === "instrument" ? 0.8 : 0.62;
     const r = d === "instrument" ? 25 : 26;
     const lit = Math.round(n * (level ?? 0));
     const st = 360 / n;
@@ -46,7 +46,20 @@
   <div class="dial">
     {#if segs}
       <svg viewBox="0 0 64 64" aria-hidden="true" class="segs {d}">
-        {#if d === "instrument"}<circle class="face" cx="32" cy="32" r="31" />{/if}
+        {#if d === "instrument"}
+          <circle class="face" cx="32" cy="32" r="31" />
+          <!-- Under the segments, so their gaps let a little light through, not black. -->
+          <circle class="under" cx="32" cy="32" r="25" />
+          <circle
+            class="under-lit"
+            cx="32"
+            cy="32"
+            r="25"
+            pathLength="100"
+            stroke-dasharray="{(level ?? 0) * 100} 100"
+            transform="rotate(-90 32 32)"
+          />
+        {/if}
         <path class="seg-off" d={segs.off} />
         <path class="seg-on" d={segs.lit} />
       </svg>
@@ -144,6 +157,18 @@
   }
   .segs.instrument .seg-off {
     stroke: var(--face-off);
+  }
+  .segs .under,
+  .segs .under-lit {
+    fill: none;
+    stroke-width: 6;
+  }
+  .segs .under {
+    stroke: color-mix(in srgb, var(--face-off) 45%, var(--face));
+  }
+  .segs .under-lit {
+    stroke: var(--c);
+    opacity: 0.3;
   }
   .seg-on {
     stroke: var(--c);

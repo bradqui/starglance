@@ -3,9 +3,11 @@
   import type { Face, GunState } from "../../lib/holo/engine";
   import { canDraw, modelsAllowed, modelsChoice } from "../../lib/holo/support.svelte";
   import Bar from "../Bar.svelte";
+  import ShipChips from "../ShipChips.svelte";
   import ShipHolo from "../ShipHolo.svelte";
 
-  let { ctx }: { ctx: ShipCtx } = $props();
+  // chips: false when the Ship panel shows power, engines and gear with the lights below.
+  let { ctx, chips = true }: { ctx: ShipCtx; chips?: boolean } = $props();
 
   // The hologram (decision 53), unless the person chose the drawn outline or this browser
   // can't draw it.
@@ -89,11 +91,7 @@
         <button type="button" class:on={view === "orbit"} aria-pressed={view === "orbit"} onclick={() => (view = "orbit")}>3D</button>
         <button type="button" class:on={view === "top"} aria-pressed={view === "top"} onclick={() => (view = "top")}>Top</button>
       </div>
-      <span class="chip" class:on={ship.powered} class:off={ship.powered !== true}>
-        <span class="dot"></span>{ship.powered ? "Powered" : ship.powered === false ? "Powered down" : "Power ?"}
-      </span>
-      <span class="chip" class:on={engines}>Engines {engines ? "on" : "off"}</span>
-      {#if ship.gear}<span class="chip" class:warn={gearMoving} class:pulse={gearMoving}>Gear {ship.gear}</span>{/if}
+      {#if chips}<ShipChips {ship} show={["power", "engines", "gear"]} column />{/if}
     </div>
     {#if faceLevels}
       {#each faceNames as f (f)}
@@ -141,15 +139,7 @@
       empty={shieldsNote}
       tone={shields.level == null ? (shields.powered ? "accent" : "muted") : "auto"}
     />
-    <div class="chips">
-      <span class="chip" class:on={ship.powered} class:off={ship.powered !== true}>
-        <span class="dot"></span>{ship.powered ? "Powered" : ship.powered === false ? "Powered down" : "Power ?"}
-      </span>
-      <span class="chip" class:on={engines}>Engines {engines ? "on" : "off"}</span>
-      {#if ship.gear}
-        <span class="chip" class:warn={gearMoving} class:pulse={gearMoving}>Gear {ship.gear}</span>
-      {/if}
-    </div>
+    <ShipChips {ship} show={["power", "engines", "gear"]} />
   </div>
 </div>
 {/if}
@@ -180,7 +170,7 @@
     right: 0;
     align-items: flex-end;
   }
-  .chips-box .chip {
+  .chips-box :global(.chip) {
     pointer-events: none;
   }
   .seg {
@@ -262,11 +252,6 @@
     display: grid;
     gap: 9px;
     min-width: 0;
-  }
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
   }
 
   .face {

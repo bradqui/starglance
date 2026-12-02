@@ -88,34 +88,78 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  /* A short box: each reading beside its tank, so the tank keeps the height. */
-  @container panel (max-height: 175px) and (min-width: 300px) {
+  /* A short box (Center stage on a mid-size window): standing up, the tanks would shrink
+     to beads, so they lie on their side, one row each: name, tank, reading. */
+  @container panel (max-height: 140px) {
+    .tanks.fill {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: repeat(3, minmax(0, 1fr));
+      gap: 4px;
+    }
     .tanks.fill :global(.tank) {
-      grid-template-columns: auto minmax(0, auto);
-      grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
-      align-content: stretch;
-      justify-content: center;
-      column-gap: 8px;
-      row-gap: 2px;
+      --tank-dir: to right;
+      grid-template-columns: 5.6em minmax(0, 1fr) 4.4em;
+      grid-template-rows: minmax(0, 1fr);
+      grid-template-areas: "label glass v";
+      align-items: center;
+      column-gap: 10px;
+      height: auto;
+      min-height: 0;
     }
     .tanks.fill :global(.tank .glass) {
-      grid-row: 1 / 3;
-      min-height: 32px;
+      grid-area: glass;
+      width: 100%;
+      height: min(100%, var(--tank-w, 28px), 22px);
+      min-height: 8px;
       max-height: none;
+      align-self: center;
     }
-    .tanks.fill :global(.tank .v) {
-      align-self: end;
-      justify-self: start;
+    .tanks.fill :global(.tank .fill) {
+      inset: 0 auto 0 0;
+      width: calc(var(--lvl) * 100%);
+      height: auto;
+    }
+    .tanks.fill :global(.tank .fill::after) {
+      inset: 0 0 0 auto;
+      width: 2px;
+      height: auto;
+    }
+    .tanks.fill :global(.tank .mark) {
+      bottom: 0;
+      left: calc(var(--m) * 100%);
+      width: 1px;
+      height: 6px;
     }
     .tanks.fill :global(.tank .label) {
-      align-self: start;
+      grid-area: label;
       justify-self: start;
       text-align: left;
-      font-size: 0.6rem;
-      letter-spacing: 0.04em;
+      min-height: 0;
+    }
+    .tanks.fill :global(.tank .v) {
+      grid-area: v;
+      justify-self: end;
+      text-align: right;
+      white-space: nowrap;
+      font-size: 0.88rem;
+      line-height: 1.15;
+    }
+    .tanks.fill :global(.tank.muted .v) {
+      font-size: 0.7rem;
     }
     .range {
-      margin-top: 4px;
+      margin-top: 3px;
+      font-size: 0.7rem;
+      line-height: 1.2;
+    }
+  }
+  /* Very short (Center stage on a 768 px laptop screen): the rows close up. */
+  @container panel (max-height: 90px) {
+    .tanks.fill {
+      gap: 1px;
+    }
+    .range {
+      margin-top: 1px;
     }
   }
   .range {
