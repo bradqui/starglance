@@ -1,4 +1,6 @@
 <script lang="ts">
+  import ShipHolo from "../ShipHolo.svelte";
+  import { canDraw, modelsChoice } from "../../lib/holo/support.svelte";
   // Everyone else in your fleet, one line each, for flying together: what they're in,
   // their mode, speed and altitude. Your wing first, then your server. Fed by the agent (the
   // hub's fleet stream, relayed); only connected while this panel is on screen.
@@ -51,6 +53,9 @@
   }
   const openFleet = () => (location.hash = "#fleet");
   const joinFleet = () => dispatchEvent(new CustomEvent("ft:settings", { detail: "agent" }));
+  // Small holograms of their ships, unless the person chose the drawn outline (or this
+  // browser can't draw them).
+  const showHolo = $derived(modelsChoice(ctx.prefs) !== "outline" && canDraw());
 </script>
 
 {#if !wing || wing.unlinked}
@@ -81,7 +86,12 @@
       {@const alt = altitude(m.ship?.alt)}
       {@const w = m.wing != null ? wingById.get(m.wing) : undefined}
       <li>
-        <button onclick={openFleet} title="Open the fleet">
+        <button onclick={openFleet} title="Open the fleet" class:holo={showHolo}>
+          {#if showHolo}
+            <span class="mini" aria-hidden="true">
+              {#if m.ship}<ShipHolo mini cls={m.ship.id} name={m.ship.model} prefs={ctx.prefs} landed={m.ship.landed === true} />{/if}
+            </span>
+          {/if}
           <span class="who">
             <b class:same={!!myShard && m.location?.shard === myShard} class:stale={m.presence === "stale"}
               >{#if w}<WingTag wing={w} />{" "}{/if}{m.name}</b
@@ -153,6 +163,15 @@
     button:hover {
       border-color: var(--line-2);
     }
+  }
+  /* Each wingmate's ship as a small hologram (decision 53). */
+  button.holo {
+    grid-template-columns: 64px minmax(0, 1fr) auto 4.5em 4.5em auto;
+  }
+  .mini {
+    position: relative;
+    height: 38px;
+    margin: -3px 0;
   }
   .who {
     display: grid;

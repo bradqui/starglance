@@ -58,6 +58,8 @@
     pickup_starters: "admins" | "officers" | "members";
     /** FleetYards (spec decision 38): the fleet it reads, and how that went. */
     fleetyards: { fleet: string | null; updated_at: number | null; ships: number; error: string | null };
+    /** Ship holograms from FleetYards on the fleet page (spec decision 53). */
+    ship_models: boolean;
   }
 
   let members = $state<MemberRow[]>([]);
@@ -336,6 +338,7 @@
         discord_member_role_id: settings!.discord_member_role_id,
         officer_can: settings!.officer_can,
         pickup_starters: settings!.pickup_starters,
+        ship_models: settings!.ship_models,
         fleetyards_fleet: fyFleet.trim(),
       });
       fyFleet = settings.fleetyards?.fleet ?? "";
@@ -736,6 +739,13 @@
       {:else}
         <p class="fystatus">Off. Empty to switch it off again.</p>
       {/if}
+      <div class="checks fymodels">
+        <label
+          ><input type="checkbox" bind:checked={settings.ship_models} />
+          Ship models: members' ships as holograms of the real model, which each visitor's browser loads from FleetYards
+          (each person is asked first). Off: a generic ship for everyone.</label
+        >
+      </div>
     </section>
     <section>
       <h3>Discord</h3>
@@ -1006,6 +1016,9 @@
   .checks {
     display: grid;
     gap: 4px;
+  }
+  .fymodels {
+    margin-top: 10px;
   }
   .fystatus {
     margin-top: 6px;

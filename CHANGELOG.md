@@ -8,6 +8,7 @@ Each release's notes on GitHub, and its announcement, come from its section here
 
 ### Designs and layouts
 
+- **Ship holograms.** Your ship turns in the Ship panel as a hologram of its real model, with its shields around it and its fitted guns on the hull, lit when they're ready; on the ground it shows the landing pose. Your wingmates' ships show small on the Wingmates panel and the fleet page's cards. The models stream from FleetYards, a community site, only once you say yes (the Ship panel asks); until then, a generic ship of our own. Change it under Settings → Display → Ship models.
 - **Three layouts** under Settings → Layout. **Center stage**, the new default, puts big flight instruments in the middle and your ship's systems either side, and fills the screen. **Grid** is the layout you know, arranged your way. **Context deck** keeps Flight and Ship on top and switches the panels below by itself: Combat when you're hit, Ops when you're on a live op, On foot, or Flight (click one to pin it).
 - **Five designs for the dashboard**, each in dark and light: **Precision** (crisp and clean, the closest to before), **Holo** (a projected display with glowing segmented dials and a faint tunnel behind it), **Glass** (frosted panels and dials under glass), **Instrument** (a real cockpit panel with fighter-style needles and backlit warning lights) and **Bold** (big numbers and solid colour). Pick one under Settings → Look.
 - **Follow the ship** (was Match the ship) now brings each maker's own design as well as its colours: Drake flies in Instrument, Origin in Glass, Esperia in Holo, Mirai in Bold. When you're not in a ship, your own design and theme apply.
@@ -18,6 +19,7 @@ Each release's notes on GitHub, and its announcement, come from its section here
 
 ### Hub
 
+- Admins can switch ship models off for the fleet page (Admin → Settings → Ship models): everyone then sees a generic ship.
 - **Tidier ops.** Requests to join are seen only by those who answer them; asking again doesn't ping the commander again; after **Not now**, the same op can't invite you again for an hour; an op started without a commander makes whoever started it the commander; objectives stay as they were once an op is over. Changes of command are announced to Discord bots.
 - **Linking another PC asks you to type its code.** After `starglance link`, the hub's Link a PC page asks for the code your PC shows, instead of opening with it filled in, and says when and from which PC the request came.
 - **Sign-in codes are longer** (8 characters, like ABCD-1234), and if lots of wrong codes arrive at once from anywhere, codes pause for a few minutes.

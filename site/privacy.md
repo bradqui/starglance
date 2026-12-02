@@ -25,6 +25,8 @@ It never reads game memory, never touches Easy Anti-Cheat, and never sends anyth
 
 If you never join a fleet, the agent sends nothing anywhere.
 
+**Ship models**, only if you say yes: the page (not the agent) loads each ship's 3D model from FleetYards, a community site. It asks only for the model; FleetYards sees your IP address, as for any web request. Until you say yes the page draws a generic ship and contacts no one. Change it under **Settings → Display → Ship models**.
+
 **It keeps**, in `%LOCALAPPDATA%\Starglance`: its settings, your dashboard layout, the last 30 minutes of game data for problem reports (aUEC removed; switch it off any time), and the key that links your PC to a hub (in Windows Credential Manager).
 
 ## On your org's hub

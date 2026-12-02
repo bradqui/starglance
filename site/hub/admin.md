@@ -53,7 +53,7 @@ API keys for a Discord bot, a stream overlay or a script: read the roster and an
 
 ## Settings
 
-The org's name, what officers can do, who can start pick-up wings (everyone, officers and admins, or admins only), [FleetYards](/fleet/ops#fleetyards) (your fleet's name there, to show who owns what and plan ops by kind of ship), Discord options, and the org's data.
+The org's name, what officers can do, who can start pick-up wings (everyone, officers and admins, or admins only), [FleetYards](/fleet/ops#fleetyards) (your fleet's name there, to show who owns what and plan ops by kind of ship), **Ship models** (members' ships as holograms of the real models on the fleet page, which each visitor's browser loads from FleetYards after they say yes; off shows a generic ship to everyone), Discord options, and the org's data.
 
 ![Admin → Settings: what officers can do, and pick-up wings](/shots/app/hub-admin-settings.jpg)
 

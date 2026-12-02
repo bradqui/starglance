@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { modelsAllowed } from "../lib/holo/support.svelte";
   import App from "../App.svelte";
   import { DemoLive, type DemoCockpitData } from "../lib/demo-live.svelte";
 
@@ -36,6 +37,9 @@
       error = "The demo recording didn't load. Reload the page to try again.";
     }
   });
+  // The public demos never stream CIG's models from FleetYards (decision 53): the generic
+  // ship only. The real models show in the app and on a fleet's own hub.
+  modelsAllowed.fleetyards = false;
 </script>
 
 {#if live}
