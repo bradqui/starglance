@@ -18,7 +18,7 @@ Updating to it:
    waits for the old to let go of the port, then deletes the old file. Start with Windows
    points at the same path, so it carries on. If Windows won't start the new one (Smart
    App Control blocks programs it doesn't recognise unless they're code-signed, which
-   releases are only once signing is set up: docs/CODE_SIGNING.md), the old one goes back
+   releases are from 1.2.4 on: docs/CODE_SIGNING.md), the old one goes back
    in its place and keeps running, and the error says why.
 
 Only in the packaged app (``starglance.exe``); from source, Update opens the releases page.

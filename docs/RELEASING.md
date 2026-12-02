@@ -31,7 +31,7 @@ Agents learn of the release from GitHub's "latest release" (they check at start 
    - checks the tag is a release tag (`v1.2.3`) on `main`, matches the versions, and isn't released already (a tag that is gets nothing pushed or published again);
    - runs the tests;
    - builds the web UI and `starglance.exe`;
-   - signs the program files inside the exe and the exe itself, and checks every one (only once [code signing](#code-signing) is set up; releases are unsigned until then);
+   - signs the program files inside the exe and the exe itself, and checks every one ([code signing](#code-signing), since 1.2.4; a copy of this repository without the signing variables builds the same exe unsigned);
    - records a build attestation for the exe (`actions/attest`), so anyone can check where it came from;
    - pushes the hub image;
    - publishes the GitHub release with the exe and `SHA256SUMS.txt`, its notes starting with the changelog section;
