@@ -1362,3 +1362,27 @@ def test_sign_in_never_sends_you_off_the_hub():
         r"/\evil",
     ):
         assert valid_next(bad) == "/", bad
+
+
+def test_ship_models_switch(tmp_path):
+    """Admins can switch FleetYards' ship models off for the fleet page (decision 53)."""
+
+    async def main():
+        async with running_hub(tmp_path) as (hub, _srv), browser() as admin, browser() as anon:
+            await sign_in(admin, hub, "Admin")
+            assert (await mode(anon, hub))["ship_models"] is True
+            url = f"{hub.cfg.hub_url}/api/admin/settings"
+            origin = {"Origin": hub.cfg.hub_url}
+            assert (await (await admin.get(url)).json())["ship_models"] is True
+
+            resp = await admin.put(url, json={"ship_models": False}, headers=origin)
+            assert resp.status == 200 and (await resp.json())["ship_models"] is False
+            assert (await mode(anon, hub))["ship_models"] is False
+
+            bad = await admin.put(url, json={"ship_models": "nope"}, headers=origin)
+            assert bad.status == 400
+            back = await admin.put(url, json={"ship_models": True}, headers=origin)
+            assert (await back.json())["ship_models"] is True
+            assert (await mode(anon, hub))["ship_models"] is True
+
+    asyncio.run(main())

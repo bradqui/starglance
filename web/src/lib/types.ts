@@ -496,6 +496,9 @@ export interface HubMode {
   officer_can?: string[];
   /** FleetYards' data is on (hub 0.12+): the Hangar tab, kinds of ship in ops. */
   fleetyards?: boolean;
+  /** Ship holograms from FleetYards may show on this page (hub 1.2+, decision 53); off
+   * when an admin switched them off. */
+  ship_models?: boolean;
   /** Who may start pick-up wings: admins, officers (and admins) or members (anyone). */
   pickup_starters?: "admins" | "officers" | "members";
 }

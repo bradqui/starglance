@@ -2,6 +2,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
+import { draco } from "./draco";
 
 // The demo pages (npm run build:showcase), published on GitHub Pages under /demo/:
 //   index.html    the real fleet page on recorded data, with a write-up around it
@@ -11,7 +12,7 @@ import { svelte } from "@sveltejs/vite-plugin-svelte";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
-  plugins: [svelte()],
+  plugins: [svelte(), draco()],
   root: resolve(__dirname, "demo"),
   base: "./",
   // web/showcase/ holds demo-fleet.json and demo-cockpit.json; they're copied next to the pages.

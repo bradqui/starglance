@@ -3,6 +3,7 @@
   import type { DemoFleet } from "../../lib/demo-fleet.svelte";
   import { FleetConnection } from "../../lib/fleet.svelte";
   import { PrefsStore } from "../../lib/prefs.svelte";
+  import { modelsAllowed } from "../../lib/holo/support.svelte";
   import Backdrop from "../Backdrop.svelte";
   import { provideDesign } from "../../lib/designs";
   import { applyTheme, DEFAULT_THEME, forcedTheme, THEME_BY_ID } from "../../lib/themes";
@@ -186,6 +187,10 @@
   const forced = forcedTheme();
   const pageDesign = $derived(forced.design ?? prefs.design);
   provideDesign(() => pageDesign);
+  // The hub's admin can switch FleetYards' ship models off for its fleet page (decision 53).
+  $effect(() => {
+    if (!embedded && !demo) modelsAllowed.fleetyards = mode.ship_models !== false;
+  });
   $effect(() => {
     const theme = forced.theme ?? THEME_BY_ID[prefs.theme] ?? THEME_BY_ID[DEFAULT_THEME];
     if (embedded) {

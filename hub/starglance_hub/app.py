@@ -520,6 +520,11 @@ class Hub:
             chosen = list(OFFICER_CAN_DEFAULT)
         return [k for k in OFFICER_CAN if k in chosen]
 
+    def ship_models(self) -> bool:
+        """Whether the fleet page may offer ship models from FleetYards (on unless an admin
+        switched them off, spec decision 53)."""
+        return self.db.setting("ship_models_off") != "1"
+
     def pickup_starters(self) -> str:
         """Who may start a pick-up wing: admins, officers (and admins) or members (anyone)."""
         value = self.db.setting("pickup_starters")
@@ -593,6 +598,9 @@ class Hub:
                 "pickup_starters": self.pickup_starters(),
                 # FleetYards' data is on (the Hangar tab, kinds of ship in ops).
                 "fleetyards": bool(self.fleetyards.fleet()),
+                # Ship holograms from FleetYards on this page (spec decision 53): each
+                # visitor's browser loads them, and only if they say yes to it.
+                "ship_models": self.ship_models(),
                 # Holders of the Discord member role join by signing in: no invite needed.
                 "discord_join": self.auth.discord is not None and self.auth.discord_autojoin(),
                 "download_url": AGENT_DOWNLOAD_URL,
@@ -1699,6 +1707,7 @@ class Hub:
                 "officer_can": self.officer_can(),
                 "officer_options": OFFICER_CAN,
                 "pickup_starters": self.pickup_starters(),
+                "ship_models": self.ship_models(),
                 "fleetyards": self._fleetyards_status(),
                 "host": self.cfg.host,
                 "close_request": self._close_request(),
@@ -1720,6 +1729,10 @@ class Hub:
             self.db.set_setting("officer_can", json.dumps([k for k in OFFICER_CAN if k in chosen]))
         if "fleetyards_fleet" in body:
             await self._set_fleetyards(admin, str(body["fleetyards_fleet"] or "").strip().lower())
+        if "ship_models" in body:
+            if not isinstance(body["ship_models"], bool):
+                raise _json_error(400, "ship_models is true or false")
+            self.db.set_setting("ship_models_off", None if body["ship_models"] else "1")
         if "pickup_starters" in body:
             if body["pickup_starters"] not in PICKUP_STARTERS:
                 raise _json_error(400, f"pickup_starters is one of {', '.join(PICKUP_STARTERS)}")
