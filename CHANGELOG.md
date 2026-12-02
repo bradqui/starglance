@@ -4,6 +4,12 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
+## Unreleased
+
+### App
+
+- **Three layouts** under Settings → Layout. **Center stage**, the new default, puts big flight instruments in the middle and your ship's systems either side, and fills the screen. **Grid** is the layout you know, arranged your way. **Context deck** keeps Flight and Ship on top and switches the panels below by itself: Combat when you're hit, Ops when you're on a live op, On foot, or Flight (click one to pin it).
+
 ## 1.2.0 (2026-12-01)
 
 ### Designs

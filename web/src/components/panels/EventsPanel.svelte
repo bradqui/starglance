@@ -1,6 +1,6 @@
 <script lang="ts">
   import { currentObjective, objectiveCount } from "../../lib/missions";
-  import { showing } from "../../lib/panels";
+  import { onScreen } from "../../lib/context";
   import { fly } from "svelte/transition";
   import type { PanelCtx } from "../../lib/context";
   import {
@@ -68,7 +68,7 @@
 
   // The Contract panel isn't on screen: show an active (or just-ended) contract here.
   const pinned = $derived(
-    !showing(ctx.prefs, ctx.compact, "mission") ? (ctx.snap.missions?.[0] ?? null) : null,
+    !onScreen(ctx, "mission") ? (ctx.snap.missions?.[0] ?? null) : null,
   );
   const pinnedObjective = $derived(pinned ? currentObjective(pinned) : null);
   const pinnedCount = $derived(pinned ? objectiveCount(pinned) : null);

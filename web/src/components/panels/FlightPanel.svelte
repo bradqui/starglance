@@ -5,7 +5,7 @@
   import Dial from "../gauges/Dial.svelte";
   import HeadingTape from "../gauges/HeadingTape.svelte";
   import Sparkline from "../gauges/Sparkline.svelte";
-  import { showing } from "../../lib/panels";
+  import { onScreen } from "../../lib/context";
   import { speed as fmtSpeed } from "../../lib/format";
 
   let { ctx }: { ctx: ShipCtx } = $props();
@@ -22,9 +22,9 @@
 
   // The compass and the history live here when their own panels aren't on screen (the
   // built-in layouts since 0.10): the compass along the top, each history under its gauge.
-  const compass = $derived(!showing(ctx.prefs, ctx.compact, "heading"));
+  const compass = $derived(!onScreen(ctx, "heading"));
   // Not in Compact: a narrow VR column has no room for three strips (add Trends there).
-  const history = $derived(!ctx.compact && !showing(ctx.prefs, ctx.compact, "trends"));
+  const history = $derived(!ctx.compact && !onScreen(ctx, "trends"));
   const fmtAlt = (v: number) => (Math.abs(v) >= 10_000 ? `${(v / 1000).toFixed(1)}k` : Math.round(v).toLocaleString());
 
   // Vertical speed as a bar either side of zero, on a log-ish scale (±500 m/s at the ends).
@@ -68,7 +68,7 @@
     />
   </div>
 {/if}
-<div class="flight" class:quantum class:history>
+<div class="flight" class:quantum class:history class:fill={ctx.fill}>
   <div class="dial">
     <Dial
       label="Speed"
@@ -265,6 +265,52 @@
     }
     .dial {
       max-width: 200px;
+    }
+  }
+  /* A fixed layout (Center stage, Context deck): the panel's box is set, and the dials
+     grow to fill it. Wide (the deck's top row): one row of instruments, their history under
+     them. Taller (Center stage): the tape and a big speed dial, climb and G stacked beside. */
+  .flight.fill {
+    flex: 1;
+    min-height: 0;
+    grid-template-columns: minmax(0, 1.3fr) 66px minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto auto;
+  }
+  .fill .dial {
+    max-width: none;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+  }
+  .fill .tape {
+    min-height: 0;
+  }
+  .fill .gcell > :global(svg) {
+    flex: 1;
+    min-height: 0;
+    max-width: none;
+    width: 100%;
+    aspect-ratio: auto;
+  }
+  @container panel (max-aspect-ratio: 3 / 2) {
+    .flight.fill,
+    .flight.fill.history {
+      grid-template-columns: 66px minmax(0, 1.7fr) minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) auto auto;
+      grid-template-areas:
+        "tape dial vsi"
+        "tape dial g"
+        "trs trs trs"
+        "chips chips chips";
+    }
+    .flight.fill .trs {
+      grid-area: trs;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .flight.fill .trs .tr {
+      grid-area: auto;
     }
   }
   /* Wide: no box of its own; each history sits under its gauge in the panel's grid. */
