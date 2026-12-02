@@ -80,6 +80,23 @@ def cmd_app(args) -> None:
     run_app(args)
 
 
+def cmd_uninstall(args) -> None:
+    """Windows' Settings -> Apps -> Uninstall runs this (install.py)."""
+    from .app import _local
+    from .install import uninstall
+
+    def running() -> bool:
+        mode = _local(8740, "/api/mode")
+        return bool(mode and mode.get("mode") == "local")
+
+    result = uninstall(running=running)
+    print(result)
+    if sys.platform == "win32" and getattr(sys, "frozen", False) and sys.stdout is None:
+        import ctypes
+
+        ctypes.windll.user32.MessageBoxW(None, result, "Starglance", 0x40)
+
+
 async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
     """The agent: read the game (or a replay), serve the local view, send to the fleet when
     linked. Until ``stop`` (an asyncio.Event) is set, or forever. ``on_ready(server)`` once
@@ -445,7 +462,19 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--open-link", metavar="URL", help=argparse.SUPPRESS)
     # Started by the previous version after updating: wait for it to quit, then delete it.
     p.add_argument("--updated", action="store_true", help=argparse.SUPPRESS)
+    p.add_argument(
+        "--no-install",
+        action="store_true",
+        help="Run from where it is, without installing into your user's Programs folder",
+    )
+    # Started by a copy that just installed this one: offer to delete that copy.
+    p.add_argument("--installed-from", metavar="PATH", help=argparse.SUPPRESS)
     p.set_defaults(game_port=None, hub=None, no_uplink=False, uplink=False, replay=None)
+
+    p = sub.add_parser(
+        "uninstall", help="Remove the Windows app from this PC (what Settings -> Apps runs)"
+    )
+    p.set_defaults(func=cmd_uninstall)
 
     p = add("run", cmd_run, "Run the agent: read the game, serve the local view")
     p.add_argument("--open", action="store_true", help="Open the local view in your browser")
