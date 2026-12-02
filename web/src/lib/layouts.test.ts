@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { arrange, autoDeck, DECK_HOLD_MS, DeckHold } from "./layouts";
+import { gridRows, PANELS } from "./panels";
 import { defaultPrefs, parsePrefs } from "./prefs.svelte";
 
 const all = () => true;
@@ -83,5 +84,28 @@ describe("layout preferences", () => {
   it("keep a saved layout and pin, and drop junk", () => {
     expect(parsePrefs({ layout: "deck", deckPin: "combat" })).toMatchObject({ layout: "deck", deckPin: "combat" });
     expect(parsePrefs({ layout: "tiles", deckPin: "lunch" })).toMatchObject({ layout: "center", deckPin: null });
+  });
+});
+
+describe("Grid filling the screen", () => {
+  it("rows as the page lays them out, each as tall as its tallest panel likes", () => {
+    const rows = gridRows([
+      { id: "flight", span: 6 },
+      { id: "status", span: 6 },
+      { id: "fuel", span: 3 },
+      { id: "power", span: 3 },
+      { id: "weapons", span: 3 },
+      { id: "vitals", span: 3 },
+      { id: "events", span: 8 },
+      { id: "wingmates", span: 6 }, // doesn't fit beside Activity: a row of its own
+    ]);
+    expect(rows.map((r) => r.ids)).toEqual([
+      ["flight", "status"],
+      ["fuel", "power", "weapons", "vitals"],
+      ["events"],
+      ["wingmates"],
+    ]);
+    expect(rows[0].height).toBe(PANELS.flight.height);
+    expect(rows[0].height).toBeGreaterThan(rows[1].height);
   });
 });

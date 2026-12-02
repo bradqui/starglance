@@ -79,6 +79,12 @@ const STATUS: Record<Scheme, Required<Pick<Palette, "good" | "warn" | "bad" | "n
 
 /** Wing colours: the same in every theme, so a wing looks like itself wherever it's
  * shown; chips are filled with --bg text, so light schemes get deeper ones. */
+/** The logo's own colours (brand/): cyan wings, amber star, whatever the theme. */
+const BRAND: Record<Scheme, { wing: string; star: string }> = {
+  dark: { wing: "#5fd4e8", star: "#f0b45c" },
+  light: { wing: "#0b7f97", star: "#a8661a" },
+};
+
 const WING: Record<Scheme, Record<string, string>> = {
   dark: {
     cyan: "#46d3ff",
@@ -707,6 +713,8 @@ export function applyTheme(el: HTMLElement, theme: Theme, scheme: Scheme, design
     "--boost": p.boost,
     "--shadow": p.shadow,
     ...Object.fromEntries(Object.entries(WING[scheme]).map(([k, v]) => [`--wing-${k}`, v])),
+    "--brand-wing": BRAND[scheme].wing,
+    "--brand-star": BRAND[scheme].star,
     "--font": stack(fonts.body, ui),
     "--font-display": stack(fonts.display, stack(fonts.body, ui)),
     "--mono": stack(fonts.mono, "ui-monospace, Consolas, monospace"),

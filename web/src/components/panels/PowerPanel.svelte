@@ -41,13 +41,15 @@
 {#if total === 0}
   <p class="muted">No power data for this ship.</p>
 {:else}
-  <div class="summary">
-    <span class="count num"><b>{online}</b>/{total}</span>
-    <span class="label">online</span>
-  </div>
   <div class="bus" class:live={plant !== false}>
-    <div class="plant" class:on={plant}>
-      <span class="name">Power plant</span><em>{plant ? "On" : plant === false ? "Off" : "?"}</em>
+    <div class="top">
+      <div class="plant" class:on={plant}>
+        <span class="name">Power plant</span><em>{plant ? "On" : plant === false ? "Off" : "?"}</em>
+      </div>
+      <div class="summary">
+        <span class="count num"><b>{online}</b>/{total}</span>
+        <span class="label">online</span>
+      </div>
     </div>
     <div class="feeds">
       {#each systems as [key, name] (key)}
@@ -66,11 +68,17 @@
 {/if}
 
 <style>
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+    flex-wrap: wrap;
+  }
   .summary {
     display: flex;
     align-items: baseline;
     gap: 6px;
-    margin-bottom: 6px;
   }
   .count {
     font-size: 1.15rem;
@@ -94,7 +102,7 @@
     justify-content: space-between;
     gap: 6px;
     min-width: 0;
-    padding: 2px 9px;
+    padding: 2px 8px;
     border-radius: 999px;
     font-size: 0.74rem;
     font-weight: 550;
@@ -123,27 +131,41 @@
     color: var(--feed);
   }
   .plant {
-    justify-self: start;
     min-width: 150px;
-    margin-bottom: 6px;
+    height: var(--row);
   }
   /* The bus: a spine down from the power plant, and a rail above each row of systems, so
-     every system is fed from the plant directly (never through the one above it). Rows are
-     22 px with 12 px between them: rails sit 5 px into each 34 px step. */
+     every system is fed from the plant directly (never through the one above it). Rows
+     are --row tall with --gy between them; each rail sits 4 to 7 px above its row. */
+  .bus {
+    --row: 22px;
+    --gy: 12px;
+  }
   .feeds {
     --rail: var(--line-2);
     position: relative;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
-    grid-auto-rows: 22px;
-    gap: 12px 6px;
-    padding: 12px 0 0 14px;
+    grid-template-columns: repeat(auto-fill, minmax(106px, 1fr));
+    grid-auto-rows: var(--row);
+    gap: var(--gy) 6px;
+    padding: var(--gy) 0 0 14px;
+    margin-top: 6px;
     background: repeating-linear-gradient(
       to bottom,
-      transparent 0 5px,
-      var(--rail) 5px 8px,
-      transparent 8px 34px
+      transparent 0 calc(var(--gy) - 7px),
+      var(--rail) calc(var(--gy) - 7px) calc(var(--gy) - 4px),
+      transparent calc(var(--gy) - 4px) calc(var(--row) + var(--gy))
     );
+  }
+  /* A short panel (the layouts that fill the screen): tighter rows. */
+  @container panel (max-height: 240px) {
+    .bus {
+      --row: 20px;
+      --gy: 9px;
+    }
+    .feeds {
+      margin-top: 4px;
+    }
   }
   .bus.live .feeds {
     --rail: var(--feed);
@@ -152,8 +174,8 @@
     content: "";
     position: absolute;
     left: 0;
-    top: -6px;
-    bottom: 26px;
+    top: -10px;
+    bottom: calc(var(--row) + 4px);
     width: 3px;
     background: var(--rail);
   }
@@ -168,7 +190,7 @@
     background: var(--feed);
   }
   .sys {
-    height: 22px;
+    height: var(--row);
     box-sizing: border-box;
   }
   .sys.jump {

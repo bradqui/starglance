@@ -132,7 +132,7 @@
 <div class="overview">
   <section class="tiles">
     {#each tiles as t (t.label)}
-      <div class="tile {t.tone}">
+      <div class="tile stat {t.tone}">
         <span class="n num display">{t.value}</span>
         <span class="label">{t.label}</span>
       </div>
@@ -141,9 +141,9 @@
 
   <div class="side">
   {#if wings.length}
-    <section class="panel wingbox">
+    <section class="panel panel-frame wingbox">
       <div class="feed-head">
-        <span class="label">Wings</span>
+        <span class="label panel-title">Wings</span>
         {#if onWing}<button class="manage" onclick={() => onWing(null)}>Manage</button>{/if}
       </div>
       {#each wingList as { w, on, lead } (w.id)}
@@ -158,8 +158,8 @@
       {/each}
     </section>
   {/if}
-  <section class="panel ships">
-    <span class="label">Ships out</span>
+  <section class="panel panel-frame ships">
+    <span class="label panel-title">Ships out</span>
     {#each shipCrews as crew (crew[0].ship!.id)}
       {@const s = crew[0].ship!}
       <button class="ship" onclick={() => onOpen(crew[0].id)}>
@@ -174,9 +174,9 @@
   </section>
   </div>
 
-  <section class="panel feed">
+  <section class="panel panel-frame feed">
     <div class="feed-head">
-      <span class="label">Fleet activity</span>
+      <span class="label panel-title">Fleet activity</span>
       <div class="filters">
         <button class:on={filter === "all"} onclick={() => (filter = "all")}>All</button>
         {#each CATEGORIES.filter((c) => c.id !== "you") as c (c.id)}
@@ -312,7 +312,7 @@
   }
   .alarm.major {
     background: var(--bad);
-    color: #fff;
+    color: var(--on-bad);
     border-color: var(--bad);
   }
   .feed {

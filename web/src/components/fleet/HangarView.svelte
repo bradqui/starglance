@@ -179,7 +179,7 @@
   {#if hangar.error}<p class="warn">{hangar.error} Showing the last copy.</p>{/if}
 
   {#each groups as g (g.key)}
-    <section>
+    <section class="panel-frame">
       <h3>
         {g.title}
         {#if g.outside}<em>not linked to a member</em>{/if}

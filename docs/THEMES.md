@@ -43,11 +43,16 @@ Themes live in [web/src/lib/themes.ts](../web/src/lib/themes.ts): the house them
 | `--radius-sm` | tiles: warning lights, readouts, buttons. The chip corner, capped at 10px for pill brands, so a square tile never becomes a circle its label can't fit |
 | `--border-w --stripe --stripe-2 --shadow` | border width, hazard/safety stripes, soft shadows |
 | `--data --boost` | healthy readings (shields, oxygen, hydrogen) and boost |
+| `--brand-wing --brand-star` | the logo's own colours (cyan wings, amber star; darker in light), the same in every theme |
+| `--scrim --on-bad --discord --on-discord` | behind a dialog, text on the alarm red, Discord's sign-in button |
+| `--frame-edge` | a surface's border when it means something (an alarm, a live op): set it on that surface and every design draws its frame in it. Not inherited |
 | design tokens | what only a design uses, per scheme: Instrument's `--plate-mix --face --face-ink --window --pointer`…, Glass's `--glass-fill --glass-line --glass-hi`…, Holo's `--holo-bg --holo-fill`, Bold's `--on-fill`, and `--lit-hi --lit-lo --on-bad` for lit lamps |
 
 Maker details (`data-deco`, the rules at the end of [web/src/designs.css](../web/src/designs.css)), on top of any design: `mark` (Aegis: a red mark, condensed titles), `circle` (Anvil), `luxe` (Origin), `calm` (Crusader), `rule` (RSI), `hazard` (Drake), `ruled` (MISC), `band` (Argo), `speed` (Mirai), `wide` and `hairline` (Kruger), `glyph` (Esperia), `hex` and `glow` (Aopoa), `diamond` and `glow` (Gatac), `stitch` (Banu), `stripe` (Greycat), `rivets` (Tumbril), `pill` (Consolidated Outland).
 
 Typefaces are bundled (Fontsource packages, latin subset only) and loaded per theme on first use, so the cockpit view works offline and a theme you never use costs nothing.
+
+**Surfaces take the design through hook classes**, the cockpit's and the hub's alike: `panel-frame` on a panel (with `panel-title` on its title: the mark before it, Holo's `//`, Instrument's legend breaking the demarcation line, which is drawn only round a panel with a title), `topbar` on a page's top bar, `stat` on a number tile, `chip` on a chip. A new surface uses these rather than drawing its own background and border, or it stays in Precision's look whatever the design.
 
 Rules for new or changed UI: no literal colours (use tokens, or `color-mix()` of tokens; a colour only a design needs becomes a design token), corners from the three radius tokens, small labels with the `.label` class, ship names and big numbers with `.display`. Check a new panel in all five designs, dark and light (`?design=`, `?scheme=`).
 

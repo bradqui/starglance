@@ -52,7 +52,7 @@
   }
   button.close:hover {
     background: var(--bad);
-    color: #fff;
+    color: var(--on-bad);
   }
   svg {
     width: 12px;

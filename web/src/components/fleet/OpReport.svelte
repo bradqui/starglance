@@ -77,9 +77,9 @@
   }
 </script>
 
-<section class="aar">
+<section class="aar panel-frame">
   <header>
-    <span class="label">After-action report</span>
+    <span class="label panel-title">After-action report</span>
     <small>{opTime(report.started_at)} to {clock(report.ended_at)} · {lengthText(report.minutes)}{report.commander ? ` · Commander ${report.commander}` : ""}{report.deputy ? ` · Deputy ${report.deputy}` : ""}</small>
     <span class="grow"></span>
     <button class="btn" onclick={copyText}>{copied ? "Copied" : "Copy for Discord"}</button>
@@ -94,7 +94,7 @@
   {/if}
   <div class="tiles">
     {#each tiles as x (x.label)}
-      <div class="tile {x.tone ?? ''}"><b class="num display">{x.n}</b><span class="label">{x.label}</span></div>
+      <div class="tile stat {x.tone ?? ''}"><b class="num display">{x.n}</b><span class="label">{x.label}</span></div>
     {/each}
   </div>
   {#if report.timeline.length}

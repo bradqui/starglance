@@ -9,7 +9,7 @@
   import LocationChips from "../LocationChips.svelte";
   import { footLine } from "./roster";
   import { provideDesign } from "../../lib/designs";
-  import { applyTheme, resolveLook } from "../../lib/themes";
+  import { applyTheme, forcedTheme, resolveLook } from "../../lib/themes";
 
   let {
     member,
@@ -39,10 +39,15 @@
   const ship = $derived(snap?.ship ?? null);
   // Their panel wears their ship's maker and its design (Follow the ship), else yours.
   let el: HTMLDivElement;
-  const pane = $derived(resolveLook(prefs, ship?.class));
+  // A preview in the address (?theme=, ?design=, ?scheme=) shows here too.
+  const forced = forcedTheme();
+  const pane = $derived.by(() => {
+    const own = resolveLook(prefs, ship?.class);
+    return { theme: forced.theme ?? own.theme, design: forced.design ?? own.design };
+  });
   provideDesign(() => pane.design);
   $effect(() => {
-    if (el) applyTheme(el, pane.theme, prefs.scheme, pane.design);
+    if (el) applyTheme(el, pane.theme, forced.scheme ?? prefs.scheme, pane.design);
   });
   const ctx = $derived<PanelCtx | null>(
     snap ? { snap, ship, events, trends, prefs, compact: false, now, who: isMe ? undefined : member.name } : null,
@@ -86,7 +91,7 @@
   {#if ctx}
     <Dashboard {ctx} layout={prefs.full} />
   {:else}
-    <section class="none">
+    <section class="none panel-frame">
       <h2>{member.presence === "offline" ? "Offline" : member.presence === "idle" ? "Not in game" : "Waiting for telemetry"}</h2>
       <p>
         {#if member.presence === "offline"}

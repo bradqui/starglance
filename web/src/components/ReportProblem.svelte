@@ -316,7 +316,7 @@
     position: fixed;
     inset: 0;
     z-index: 40;
-    background: #0008;
+    background: var(--scrim);
   }
   .dialog {
     position: fixed;

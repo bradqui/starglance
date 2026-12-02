@@ -14,7 +14,7 @@
 </script>
 
 <main>
-  <section class="card">
+  <section class="card panel-frame">
     <div class="brand">
       <Logo />
       <span class="display">{title}</span>
@@ -151,8 +151,8 @@
     text-align: center;
     padding: 9px;
     border-radius: var(--radius-sm);
-    background: #5865f2;
-    color: #fff;
+    background: var(--discord);
+    color: var(--on-discord);
     font-weight: 700;
     text-decoration: none;
   }

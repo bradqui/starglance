@@ -4,7 +4,7 @@
   import { ago, altitude, heading, LIGHT_NAMES, placeText, ROLE_NAMES, speedIn, temp } from "../../lib/format";
   import type { Prefs } from "../../lib/prefs.svelte";
   import { provideDesign, type DesignId } from "../../lib/designs";
-  import { applyTheme, resolveLook, type Scheme, type Theme } from "../../lib/themes";
+  import { applyTheme, forcedTheme, resolveLook, type Scheme, type Theme } from "../../lib/themes";
   import type { MemberSummary, Rank, Wing } from "../../lib/types";
   import Ring from "../gauges/Ring.svelte";
   import { footLine } from "./roster";
@@ -39,8 +39,13 @@
     rank?: Rank;
   } = $props();
 
-  // Follow the ship: their maker's theme and design; otherwise yours.
-  const look = $derived(resolveLook(prefs, m.ship?.id));
+  // Follow the ship: their maker's theme and design; otherwise yours. A preview in the
+  // address (?theme=, ?design=, ?scheme=) shows on every card, as in the cockpit.
+  const forced = forcedTheme();
+  const look = $derived.by(() => {
+    const own = resolveLook(prefs, m.ship?.id);
+    return { theme: forced.theme ?? own.theme, design: forced.design ?? own.design };
+  });
   provideDesign(() => look.design);
 
   type Look = { theme: Theme; design: DesignId; scheme: Scheme };
@@ -107,7 +112,7 @@
 <button
   class="card panel-frame {m.presence}"
   class:quiet={!playing}
-  use:themed={{ theme: look.theme, design: look.design, scheme: prefs.scheme }}
+  use:themed={{ theme: look.theme, design: look.design, scheme: forced.scheme ?? prefs.scheme }}
   onclick={() => onOpen(m.id)}
   title="Open {m.name}"
 >
@@ -346,7 +351,7 @@
     border-color: var(--warn);
   }
   .alarm.major {
-    color: #fff;
+    color: var(--on-bad);
     background: var(--bad);
     border-color: var(--bad);
     animation: flash 0.8s steps(1) infinite;

@@ -74,7 +74,7 @@
   const pinnedCount = $derived(pinned ? objectiveCount(pinned) : null);
 </script>
 
-<div class="activity">
+<div class="activity" class:fill={ctx.fill}>
   <div class="left">
   {#if pinned}
     <div class="pinned {pinned.state}" title={pinned.title ?? "Contract"}>
@@ -458,6 +458,33 @@
     }
     .right ol {
       max-height: 132px;
+    }
+  }
+  /* A set box (the layouts that fill the screen): the list takes the height that's left
+     and shows the newest that fit, fading out at the bottom; it never scrolls. */
+  .activity.fill {
+    flex: 1 1 0;
+    min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .activity.fill .right {
+    min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr);
+    align-content: stretch;
+  }
+  .activity.fill ol,
+  .activity.fill .right ol {
+    max-height: none;
+    min-height: 0;
+    overflow: hidden;
+    align-content: start;
+    -webkit-mask: linear-gradient(to bottom, #000 calc(100% - 12px), transparent);
+    mask: linear-gradient(to bottom, #000 calc(100% - 12px), transparent);
+  }
+  @container panel (min-width: 760px) {
+    .activity.fill:has(.right) {
+      grid-template-rows: minmax(0, 1fr);
+      align-items: stretch;
     }
   }
 </style>

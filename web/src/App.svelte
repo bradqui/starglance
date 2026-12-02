@@ -22,6 +22,7 @@
   import ReportProblem from "./components/ReportProblem.svelte";
   import ResizeEdges from "./components/ResizeEdges.svelte";
   import TopBar from "./components/TopBar.svelte";
+  import { canFill } from "./lib/fill.svelte";
   import { usePageZoom } from "./lib/pagezoom.svelte";
   import { keepAwake } from "./lib/wakelock.svelte";
 
@@ -208,7 +209,7 @@
 {#if fleetOpen}
   <LocalFleet {store} onBack={() => showFleet(false)} />
 {:else}
-<main class:compact class:replay={live.replay} class:fit={fixedLayout && !waiting && !!ctx}>
+<main class:compact class:replay={live.replay} class:fit={!compact && canFill() && !waiting && !!ctx}>
   <TopBar
     socket={live.socket}
     agent={live.agent}
@@ -254,6 +255,7 @@
       onPin={(d) => (prefs.deckPin = d)}
       editing={customizing}
       {spotlight}
+      fillScreen={canFill()}
     />
   {/if}
 
@@ -286,33 +288,24 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--gap);
   }
-  /* Center stage and the Context deck fill the screen: the dashboard takes what the top
-     bar (and the Focus strip) leave. Not when the page is too narrow or short for them. */
+  /* The dashboard fills the screen: it takes what the top bar (and the Focus strip) leave.
+     Not in Compact, or when the page is too small for it (lib/fill). */
   main.fit {
-    height: calc(100dvh / var(--z, 1));
+    height: calc(100dvh / var(--z, 1) - var(--safe-top) - var(--safe-bottom));
     grid-template-rows: auto auto minmax(0, 1fr);
     align-content: stretch;
   }
   main.fit:not(:has(:global(.focus-strip))) {
     grid-template-rows: auto minmax(0, 1fr);
   }
-  @container page (max-width: 1100px) {
-    main.fit {
-      height: auto;
-    }
-  }
-  @media (max-height: 640px) {
-    main.fit {
-      height: auto;
-    }
-  }
   main.compact {
     max-width: 540px;
     padding: 6px 10px 12px;
     gap: 10px;
   }
+  /* Room for the replay bar (it says how tall it is). */
   main.replay {
-    padding-bottom: 96px;
+    padding-bottom: calc(var(--dock, 108px) + 18px);
   }
   .waiting {
     display: grid;

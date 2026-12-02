@@ -153,7 +153,7 @@
   <OpReportView {op} report={op.report} canDelete={plansOps(me, officerCan) && !signupAct} />
 {/if}
 <div class="op">
-  <section class="plan">
+  <section class="plan panel-frame">
     <header>
       <button class="back" onclick={onBack}>‹ Ops</button>
       <span class="kind">{op.kind}</span>
@@ -243,7 +243,7 @@
     </p>
   </section>
 
-  <aside class="signup">
+  <aside class="signup panel-frame">
     {#if open}
       <h3>{mine ? "Your sign-up" : "Sign up"}</h3>
       {#if invite}

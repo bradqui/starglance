@@ -647,8 +647,11 @@ async function appShots(browser) {
     const fresh = await agent.newPage();
     await fresh.goto(freshUrl);
     await sleep(1500);
-    await fresh.request.post(`${freshUrl}/api/app/link`, { data: { url: pcLink } });
-    await sleep(2500);
+    // As the app hands it over (it sends its run's secret; here, the page's own origin).
+    await fresh.request.post(`${freshUrl}/api/app/link`, { data: { url: pcLink }, headers: { Origin: freshUrl } });
+    // The agent checks the link with the hub first: wait for its question, not a set time.
+    await fresh.getByRole("button", { name: "Cancel" }).waitFor({ timeout: 20_000 });
+    await sleep(600);
     await shot(fresh, "app/link-this-pc");
     await fresh.getByRole("button", { name: "Cancel" }).click();
   } finally {

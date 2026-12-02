@@ -46,7 +46,7 @@
   );
 </script>
 
-<div class="tanks">
+<div class="tanks" class:fill={ctx.fill}>
   <Tank label="Hydrogen" value={f.h2_fuel} note={ctx.ship.power.engines === false ? "Engines off" : "No data"} />
   <Tank label="Quantum" value={f.qt_fuel} note="Not sent" />
   <Tank label="Boost" value={f.boost_reserve} tone="accent" active={f.boost_engaged === true} note="No data" />
@@ -66,6 +66,57 @@
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 6px;
+  }
+  /* A set box (the layouts that fill the screen): the tanks take the height there is. */
+  .tanks.fill {
+    flex: 1 1 0;
+    grid-template-rows: minmax(min-content, 1fr);
+  }
+  .tanks.fill :global(.tank) {
+    height: 100%;
+    grid-template-rows: minmax(40px, 1fr) auto auto;
+  }
+  .tanks.fill :global(.tank .glass) {
+    height: 100%;
+    max-height: 180px;
+    align-self: end;
+  }
+  .tanks.fill :global(.tank .label) {
+    min-height: min-content;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* A short box: each reading beside its tank, so the tank keeps the height. */
+  @container panel (max-height: 175px) and (min-width: 300px) {
+    .tanks.fill :global(.tank) {
+      grid-template-columns: auto minmax(0, auto);
+      grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+      align-content: stretch;
+      justify-content: center;
+      column-gap: 8px;
+      row-gap: 2px;
+    }
+    .tanks.fill :global(.tank .glass) {
+      grid-row: 1 / 3;
+      min-height: 32px;
+      max-height: none;
+    }
+    .tanks.fill :global(.tank .v) {
+      align-self: end;
+      justify-self: start;
+    }
+    .tanks.fill :global(.tank .label) {
+      align-self: start;
+      justify-self: start;
+      text-align: left;
+      font-size: 0.6rem;
+      letter-spacing: 0.04em;
+    }
+    .range {
+      margin-top: 4px;
+    }
   }
   .range {
     margin: 6px 0 0;

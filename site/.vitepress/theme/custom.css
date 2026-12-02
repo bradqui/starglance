@@ -1,24 +1,46 @@
-/* The house colours (the app's Deep Space theme): ice cyan leads, amber is the star. */
-:root {
-  --vp-c-brand-1: #5fd4e8;
-  --vp-c-brand-2: #82deee;
-  --vp-c-brand-3: #5fd4e8;
-  --vp-c-brand-soft: rgba(95, 212, 232, 0.16);
-  --vp-button-brand-text: #071016;
-  --vp-button-brand-hover-text: #071016;
-  --vp-button-brand-active-text: #071016;
-  --vp-home-hero-name-color: transparent;
-  --vp-home-hero-name-background: linear-gradient(120deg, #a6ecf7 10%, #5fd4e8 60%, #2fa3b8);
+/* The house colours (the app's Starlight theme, the default): warm midnight, amber leads,
+   ice cyan for details. The logo keeps its own cyan and amber (logo.svg). */
+html.dark {
+  --vp-c-bg: #0b0b10;
+  --vp-c-bg-alt: #101017;
+  --vp-c-bg-elv: #16161f;
+  --vp-c-bg-soft: #16161f;
+  --vp-c-divider: #2a2a37;
+  --vp-c-border: #3b3b4b;
+  --vp-c-gutter: #08080c;
+  --vp-c-text-1: #f1eee7;
+  --vp-c-text-2: #aaa7b4;
+  --vp-c-text-3: #6f6c7c;
 }
-:root:not(.dark) {
-  --vp-c-brand-1: #0b7f97;
-  --vp-c-brand-2: #096d82;
-  --vp-c-brand-3: #0b7f97;
-  --vp-c-brand-soft: rgba(11, 127, 151, 0.12);
+:root {
+  --vp-c-bg: #fbf9f4;
+  --vp-c-bg-alt: #f4f1ea;
+  --vp-c-bg-elv: #ffffff;
+  --vp-c-bg-soft: #ebe6dc;
+  --vp-c-divider: #ddd6c8;
+  --vp-c-border: #c4baa8;
+  --vp-c-text-1: #16141a;
+  --vp-c-text-2: #4a4652;
+  --vp-c-text-3: #7a7582;
+  --vp-c-brand-1: #a8620f;
+  --vp-c-brand-2: #8f520b;
+  --vp-c-brand-3: #a8620f;
+  --vp-c-brand-soft: rgba(168, 98, 15, 0.12);
   --vp-button-brand-text: #ffffff;
   --vp-button-brand-hover-text: #ffffff;
   --vp-button-brand-active-text: #ffffff;
-  --vp-home-hero-name-background: linear-gradient(120deg, #2fa3b8 10%, #0b7f97 60%, #075b6d);
+  --vp-home-hero-name-color: transparent;
+  --vp-home-hero-name-background: linear-gradient(120deg, #c47a1c 10%, #a8620f 60%, #7a4508);
+}
+html.dark {
+  --vp-c-brand-1: #f0b45c;
+  --vp-c-brand-2: #f5c67f;
+  --vp-c-brand-3: #f0b45c;
+  --vp-c-brand-soft: rgba(240, 180, 92, 0.16);
+  --vp-button-brand-text: #0b0b10;
+  --vp-button-brand-hover-text: #0b0b10;
+  --vp-button-brand-active-text: #0b0b10;
+  --vp-home-hero-name-background: linear-gradient(120deg, #f8d49a 10%, #f0b45c 60%, #c98a2e);
 }
 .vp-doc img,
 .clip video {

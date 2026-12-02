@@ -109,9 +109,9 @@
   }
 </script>
 
-<div class="roster">
+<div class="roster panel-frame">
   <div class="head">
-    <span class="label">Roster</span>
+    <span class="label panel-title">Roster</span>
     <div class="seg" role="radiogroup" aria-label="Group by">
       {#each choices as [id, text] (id)}
         <button class="tap" role="radio" aria-checked={by === id} class:on={by === id} onclick={() => pick(id)}>{text}</button>
@@ -426,7 +426,7 @@
     border-color: var(--warn);
   }
   .alarm.major {
-    color: #fff;
+    color: var(--on-bad);
     background: var(--bad);
     border-color: var(--bad);
     animation: flash 0.8s steps(1) infinite;

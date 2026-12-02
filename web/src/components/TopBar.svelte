@@ -508,14 +508,16 @@
   }
   .alarm.warning .tag {
     background: var(--bad);
-    color: #fff;
+    color: var(--on-bad);
     animation: flash 0.8s steps(1) infinite;
   }
   .top.alarm-caution {
+    --frame-edge: var(--warn);
     border-color: var(--warn);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 40%, transparent);
   }
   .top.alarm-warning {
+    --frame-edge: var(--bad);
     border-color: var(--bad);
     animation: alarm 1s steps(1) infinite;
   }

@@ -194,9 +194,11 @@
     min-height: 40px;
   }
   .top.alarm-warn {
+    --frame-edge: var(--warn);
     border-color: var(--warn);
   }
   .top.alarm-bad {
+    --frame-edge: var(--bad);
     border-color: var(--bad);
     animation: alarm 1s steps(1) infinite;
   }
@@ -298,7 +300,7 @@
   }
   .tag.bad {
     background: var(--bad);
-    color: #fff;
+    color: var(--on-bad);
     animation: flash 0.8s steps(1) infinite;
   }
   .tag.warn {

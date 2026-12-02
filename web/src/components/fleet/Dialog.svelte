@@ -24,13 +24,13 @@
 <svelte:window onkeydown={onKey} />
 
 {#if inline}
-  <section class="dialog inline" aria-label={title}>
+  <section class="dialog inline panel-frame" aria-label={title}>
     <header><h2>{title}</h2></header>
     <div class="body">{@render children()}</div>
   </section>
 {:else}
   <div class="scrim" onclick={onClose} role="presentation"></div>
-  <div class="dialog" class:wide role="dialog" aria-modal="true" aria-label={title}>
+  <div class="dialog panel-frame" class:wide role="dialog" aria-modal="true" aria-label={title}>
     <header>
       <h2>{title}</h2>
       <button class="x tap" style:--tap-x="10px" onclick={onClose} aria-label="Close">×</button>
@@ -43,7 +43,7 @@
   .scrim {
     position: fixed;
     inset: 0;
-    background: #000a;
+    background: var(--scrim);
     z-index: 30;
   }
   .dialog {

@@ -59,7 +59,8 @@ function template(mode: Exclude<LayoutMode, "grid">, aboard: boolean, deck: Deck
         row(["power", 3], ["flight", 6], ["vitals", 3]),
         row(["events", 6], ["mission", 3], ["wingmates", 3]),
       ],
-      rows: "minmax(0, 1.2fr) minmax(0, 0.85fr) minmax(0, 1fr) minmax(0, 0.7fr)",
+      // The deck underneath keeps enough for a few lines on a short screen.
+      rows: "minmax(0, 1.2fr) minmax(0, 0.85fr) minmax(0, 1fr) minmax(min(124px, 22%), 0.7fr)",
     };
   }
   // The deck: a fixed top row, then the rail and the deck's panels.
