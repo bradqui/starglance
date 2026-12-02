@@ -63,7 +63,7 @@ Get-AuthenticodeSignature starglance.exe | Format-List Status, SignerCertificate
 
 Signing doesn't remove SmartScreen's warning at once: Windows stops showing it for a release once enough people have run it.
 
-**Updates.** Starglance's updater installs a signed update over an unsigned copy, and once a copy is signed it only accepts updates signed by the same publisher (the name on the certificate: the certificate itself is replaced every few days). So the first signed release reaches everyone as a normal update, and from then on the publisher stays the same.
+**Updates.** Starglance's updater installs a signed update over an unsigned copy, and once a copy is signed it only accepts updates signed by the same publisher (the name and country on the certificate: the certificate itself is replaced every few days, and its city and state are left out of the comparison, so a move doesn't stop updates). So the first signed release reaches everyone as a normal update, and from then on the publisher stays the same.
 
 ## Privacy
 

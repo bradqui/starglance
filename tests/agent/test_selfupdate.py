@@ -68,12 +68,48 @@ def test_signature_rules(tmp_path):
             check_signature(new, cur, verdict=verdicts(pub, other))
     # Nobody else is trusted unless a release was built to (how a publisher could change).
     assert not selfupdate.ALSO_TRUSTED
-    moved = ("Valid", "CN=Starglance, L=Elsewhere")
-    assert check_signature(new, cur, verdict=verdicts(pub, moved), also=frozenset({moved[1]}))
+    renamed = ("Valid", "CN=Starglance Two")
+    assert check_signature(new, cur, verdict=verdicts(pub, renamed), also=frozenset({renamed[1]}))
     with pytest.raises(UpdateError):
         check_signature(
-            new, cur, verdict=verdicts(pub, ("HashMismatch", moved[1])), also=frozenset({moved[1]})
+            new,
+            cur,
+            verdict=verdicts(pub, ("HashMismatch", renamed[1])),
+            also=frozenset({renamed[1]}),
         )
+
+
+def test_the_publisher_is_the_name_not_the_address(tmp_path):
+    """The city and state on a certificate come from an address, as the issuer spells it:
+    a different spelling or a move mustn't stop updates. The name and country must match."""
+    cur, new = tmp_path / "cur.exe", tmp_path / "new.exe"
+
+    def verdicts(mine, theirs):
+        return lambda p: ("Valid", mine) if p == cur else ("Valid", theirs)
+
+    mine = "CN=Test Pilot, O=Test Pilot, L=Springfield, S=or, C=US"
+    for same in [
+        "CN=Test Pilot, O=Test Pilot, L=Springfield, S=Oregon, C=US",
+        "CN=Test Pilot, O=Test Pilot, L=Shelbyville, S=OR, C=US",
+        "C=US, S=or, L=Springfield, O=Test Pilot, CN=Test Pilot",
+    ]:
+        assert check_signature(new, cur, verdict=verdicts(mine, same))
+    for other in [
+        "CN=Someone Else, O=Test Pilot, L=Springfield, S=or, C=US",
+        "CN=Test Pilot, O=Another Org, L=Springfield, S=or, C=US",
+        "CN=Test Pilot, O=Test Pilot, L=Springfield, S=or, C=CA",
+        "CN=Test Pilot",
+        "O=Test Pilot, C=US",
+    ]:
+        with pytest.raises(UpdateError):
+            check_signature(new, cur, verdict=verdicts(mine, other))
+    # Commas inside a quoted value don't split it.
+    assert selfupdate.publisher('CN="Pilot, Test", O="Pilots, Inc.", S=or, C=US') == (
+        "Pilot, Test",
+        "Pilots, Inc.",
+        "US",
+    )
+    assert selfupdate.publisher(None) is None
 
 
 def test_blocked_message_says_whether_the_download_was_signed():

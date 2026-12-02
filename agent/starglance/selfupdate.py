@@ -168,9 +168,34 @@ def authenticode(path: Path) -> tuple[str, str | None]:
 
 ALSO_TRUSTED: frozenset[str] = frozenset()
 """Publishers a signed copy accepts updates from besides its own, each a certificate's
-subject exactly as Windows gives it. Empty: it's how the publisher could ever change (another
-certificate, or a new city in this one): a release signed by the old publisher names the new
-one here, and the releases after it are signed by the new one (docs/RELEASING.md)."""
+subject as Windows gives it. Empty: it's how the publisher could ever change (another name,
+another certificate service): a release signed by the old publisher names the new one here,
+and the releases after it are signed by the new one (docs/RELEASING.md)."""
+
+
+def publisher(subject: str | None) -> tuple[str, ...] | None:
+    """Who a certificate names, from its subject ("CN=..., O=..., L=..., S=..., C=..."): the
+    name, the organisation and the country. Not the city or state, which the issuer fills in
+    from an address (one certificate says ``S=or`` for Oregon) and may spell differently, or
+    change with a move, the next time the identity is checked: that mustn't cut every
+    installed copy off from updates. A subject with no name in it is kept whole."""
+    if not subject:
+        return None
+    parts: dict[str, str] = {}
+    field, quoted = "", False
+    for ch in subject + ",":
+        if ch == '"':
+            quoted = not quoted
+        elif ch == "," and not quoted:
+            key, eq, value = field.partition("=")
+            if eq:
+                parts.setdefault(key.strip().upper(), value.strip())
+            field = ""
+            continue
+        field += ch
+    if not parts.get("CN"):
+        return (subject,)
+    return (parts["CN"], parts.get("O", ""), parts.get("C", ""))
 
 
 def check_signature(
@@ -179,12 +204,14 @@ def check_signature(
     """A signed app only accepts an update signed by the same publisher (or one it was built
     to trust as well); an unsigned one accepts either, so the first signed release reaches
     everyone as a normal update. A signature that's there but broken is always refused.
-    Publishers are compared by their certificate's subject, never its thumbprint: the
-    certificates are reissued every few days. Returns whether the update is signed."""
+    Publishers are compared by who their certificate names (``publisher``), never by its
+    thumbprint: the certificates are reissued every few days. Returns whether the update is
+    signed."""
     mine, my_signer = verdict(current)
     theirs, their_signer = verdict(new)
     if mine == "Valid":
-        if theirs != "Valid" or not their_signer or their_signer not in {my_signer, *also}:
+        trusted = {publisher(my_signer), *(publisher(s) for s in also)} - {None}
+        if theirs != "Valid" or publisher(their_signer) not in trusted:
             raise UpdateError(
                 f"The download isn't signed by Starglance's publisher ({theirs}): not installed."
             )

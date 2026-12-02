@@ -128,7 +128,7 @@ Once, by the person whose name goes on the certificate. Microsoft's own walk-thr
 
 - **Keep the subscription paid**, between releases too: signing stops when it lapses. Releases already out stay valid either way (their signatures are timestamped, and deleting the account or profile revokes nothing).
 - **The identity check expires.** Microsoft sends reminders from 60 days before; renew it, or certificates stop being issued.
-- **The publisher has to stay the same.** A signed copy only installs updates whose certificate has the same subject (name, city, state, country) as its own. If that must change (a move to another city, another certificate or service): first ship a release, still signed as before, that names the new subject in `selfupdate.ALSO_TRUSTED`; give it time to reach everyone; then sign as the new publisher. Copies that never ran the release in between have to be downloaded again by hand.
+- **The publisher has to stay the same.** A signed copy only installs updates whose certificate names the same publisher as its own: the name (CN), organisation (O) and country (C). The city and state aren't compared (`selfupdate.publisher`): the issuer fills them in from an address in its own spelling, and they'd change with a move. If the name or country must change (a legal name, another certificate service): first ship a release, still signed as before, that names the new subject in `selfupdate.ALSO_TRUSTED`; give it time to reach everyone; then sign as the new publisher. Copies that never ran the release in between have to be downloaded again by hand.
 - If signing ever has to stop, the last signed release should be one whose updater accepts unsigned updates again, or signed copies stay on it for good.
 
 ### SignPath
