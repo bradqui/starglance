@@ -6,8 +6,9 @@ Each release's notes on GitHub, and its announcement, come from its section here
 
 ## Unreleased
 
-### Designs
+### Designs and layouts
 
+- **Three layouts** under Settings → Layout. **Center stage**, the new default, puts big flight instruments in the middle and your ship's systems either side, and fills the screen. **Grid** is the layout you know, arranged your way. **Context deck** keeps Flight and Ship on top and switches the panels below by itself: Combat when you're hit, Ops when you're on a live op, On foot, or Flight (click one to pin it).
 - **Five designs for the dashboard**, each in dark and light: **Precision** (crisp and clean, the closest to before), **Holo** (a projected display with glowing segmented dials and a faint tunnel behind it), **Glass** (frosted panels and dials under glass), **Instrument** (a real cockpit panel with fighter-style needles and backlit warning lights) and **Bold** (big numbers and solid colour). Pick one under Settings → Look.
 - **Follow the ship** (was Match the ship) now brings each maker's own design as well as its colours: Drake flies in Instrument, Origin in Glass, Esperia in Holo, Mirai in Bold. When you're not in a ship, your own design and theme apply.
 - **Starlight**, a new Starglance theme (warm midnight with amber), is the new default. If you were on Deep Space, you'll find yourself on Starlight once; Deep Space is still there under Settings → Look.

@@ -436,7 +436,7 @@
   </main>
 
   {#if customizing}
-    <Customize {store} compact={false} selfAlerts={embedded} onClose={() => (customizing = false)} />
+    <Customize {store} compact={false} selfAlerts={embedded} layouts={false} onClose={() => (customizing = false)} />
   {/if}
 
   {#if dialog === "account"}

@@ -3,6 +3,7 @@
   import { COMPACT_PRESETS, PANELS, PRESETS, SPANS, type Layout, type Span } from "../lib/panels";
   import type { PrefsStore } from "../lib/prefs.svelte";
   import { DESIGNS } from "../lib/designs";
+  import { LAYOUT_MODES } from "../lib/layouts";
   import { palette, THEMES } from "../lib/themes";
   import DesignPreview from "./DesignPreview.svelte";
   import type { Destroyed } from "../lib/format";
@@ -23,6 +24,7 @@
     updater = null,
     tab: startTab = "dashboard",
     selfAlerts = true,
+    layouts = true,
   }: {
     store: PrefsStore;
     compact: boolean;
@@ -34,6 +36,8 @@
     tab?: "dashboard" | "agent";
     /** Header alerts: your top bar's columns too (the cockpit view, not the hub's page). */
     selfAlerts?: boolean;
+    /** The layout choice (the cockpit view; the fleet page's member panes are always Grid). */
+    layouts?: boolean;
   } = $props();
   const zoom = $derived(pageZoom.value);
   let tab = $state<"dashboard" | "agent">("dashboard");
@@ -152,8 +156,37 @@
     </div>
   </section>
 
+  {#if layouts && !compact}
+    <section>
+      <h3>Layout</h3>
+      <div class="modes" role="radiogroup" aria-label="Layout">
+        {#each LAYOUT_MODES as m (m.id)}
+          <button
+            class="preset mode"
+            class:on={prefs.layout === m.id}
+            role="radio"
+            aria-checked={prefs.layout === m.id}
+            onclick={() => (prefs.layout = m.id)}
+          >
+            <span class="mini {m.id}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+            <b>{m.name}</b><span>{m.blurb}</span>
+          </button>
+        {/each}
+      </div>
+      {#if prefs.layout === "center"}
+        <p class="hint">Fills the screen. Panels that have nothing to show (ship panels on foot, Wingmates without a fleet) make room for the others.</p>
+      {:else if prefs.layout === "deck"}
+        <p class="hint">
+          The deck under Flight and Ship switches by itself: Combat when you're hit or under fire, Ops when you're on a live op,
+          On foot, otherwise Flight. Click a deck on its rail to pin it there; click it again to let it switch.
+        </p>
+      {/if}
+    </section>
+  {/if}
+
+  {#if !layouts || compact || prefs.layout === "grid"}
   <section>
-    <h3>Layouts</h3>
+    <h3>{layouts && !compact ? "Grid presets" : "Layouts"}</h3>
     <div class="presets">
       {#each presets as p (p.id)}
         <button class="preset" onclick={() => applyPreset(p.layout)}>
@@ -200,6 +233,7 @@
       {/each}
     </ul>
   </section>
+  {/if}
 
   <section>
     <h3>Flight phases</h3>
@@ -494,6 +528,77 @@
   .arrow:disabled {
     opacity: 0.35;
     cursor: default;
+  }
+  .modes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .mode {
+    display: grid;
+    align-content: start;
+    gap: 3px;
+  }
+  .mode.on {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+  }
+  /* A sketch of each layout: five blocks. */
+  .mini {
+    display: grid;
+    gap: 2px;
+    height: 34px;
+    margin-bottom: 4px;
+  }
+  .mini i {
+    background: var(--line-2);
+    border-radius: 1px;
+  }
+  .mini.center {
+    grid-template-columns: 1fr 2fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    grid-template-areas: "a b c" "d b e";
+  }
+  .mini.grid {
+    grid-template-columns: 2fr 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    grid-template-areas: "a a b" "c d e";
+  }
+  .mini.deck {
+    grid-template-columns: 0.6fr 1fr 1fr 1fr;
+    grid-template-rows: 1.3fr 1fr;
+    grid-template-areas: "a a a b" "c d e e";
+  }
+  .mini i:nth-child(1) {
+    grid-area: a;
+  }
+  .mini i:nth-child(2) {
+    grid-area: b;
+    background: var(--accent);
+    opacity: 0.6;
+  }
+  .mini i:nth-child(3) {
+    grid-area: c;
+  }
+  .mini i:nth-child(4) {
+    grid-area: d;
+  }
+  .mini i:nth-child(5) {
+    grid-area: e;
+  }
+  .mini.deck i:nth-child(3) {
+    background: var(--accent);
+    opacity: 0.6;
+  }
+  .mini.deck i:nth-child(2),
+  .mini.grid i:nth-child(2) {
+    background: var(--line-2);
+    opacity: 1;
+  }
+  .mini.grid i:nth-child(1),
+  .mini.deck i:nth-child(1) {
+    background: var(--accent);
+    opacity: 0.6;
   }
   .designs {
     display: grid;

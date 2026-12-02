@@ -1,6 +1,7 @@
 import { defaultAlerts, loadAlerts, type Alerts } from "./alerts";
 import type { Destroyed } from "./format";
 import type { Focus } from "./phase";
+import { DEFAULT_LAYOUT, isDeck, isLayout, type Deck, type LayoutMode } from "./layouts";
 import { COMPACT_PRESETS, PRESETS, repairLayout, upgradeLayout, type Layout } from "./panels";
 import { readScale, type Scale } from "./scale";
 import { DEFAULT_DESIGN, isDesign, type DesignId } from "./designs";
@@ -30,6 +31,11 @@ export interface Prefs {
   focus: Focus;
   /** The page's size: Auto fits big screens (lib/scale), or a fixed zoom. */
   scale: Scale;
+  /** The full view's layout: Center stage, Grid (`full`) or Context deck (lib/layouts). */
+  layout: LayoutMode;
+  /** The Context deck held on one deck, or null: it switches by itself. */
+  deckPin: Deck | null;
+  /** Grid's arrangement. */
   full: Layout;
   compact: Layout;
 }
@@ -50,6 +56,8 @@ export function defaultPrefs(): Prefs {
     awake: false,
     focus: "off",
     scale: "auto",
+    layout: DEFAULT_LAYOUT,
+    deckPin: null,
     full: structuredClone(PRESETS[0].layout),
     compact: structuredClone(COMPACT_PRESETS[0].layout),
   };
@@ -87,6 +95,8 @@ export function parsePrefs(saved: unknown): Prefs {
     awake: raw.awake === true,
     focus: ["spot", "strip", "both"].includes(raw.focus) ? raw.focus : "off",
     scale: readScale(raw.scale),
+    layout: isLayout(raw.layout) ? raw.layout : d.layout,
+    deckPin: isDeck(raw.deckPin) ? raw.deckPin : null,
     full: upgradeLayout(repairLayout(raw.full, d.full)),
     compact: upgradeLayout(repairLayout(raw.compact, d.compact)),
   };

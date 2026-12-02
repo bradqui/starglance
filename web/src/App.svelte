@@ -14,6 +14,8 @@
   import Dashboard from "./components/Dashboard.svelte";
   import FocusStrip from "./components/FocusStrip.svelte";
   import { COMBAT_HOLD_MS, inCombat, phaseOf, SPOTLIGHT } from "./lib/phase";
+  import { autoDeck, DeckHold, isDeck, isLayout, type Deck } from "./lib/layouts";
+  import { myOp } from "./lib/command";
   import LinkOffer from "./components/LinkOffer.svelte";
   import LocalFleet from "./components/LocalFleet.svelte";
   import ReplayBar from "./components/ReplayBar.svelte";
@@ -140,15 +142,22 @@
     root.classList.toggle("fx", prefs.effects);
   });
 
-  // The page's size (Settings -> Look -> Size): Auto zooms big screens to fill them like
+  // The page's size (Settings -> Display -> Size): Auto zooms big screens to fill them like
   // 1080p does. The whole page zooms (Settings, the replay bar, the fleet view too).
   usePageZoom(() => ({ scale: prefs.scale, compact: compact && !fleetOpen }));
 
   // Wingmates: the fleet, relayed by the agent, only while that panel is on screen.
+  // `?layout=deck&deck=combat` in the address: preview a layout (and a deck) without saving.
+  const q = new URLSearchParams(location.search);
+  const forcedLayout = isLayout(q.get("layout")) ? (q.get("layout") as typeof prefs.layout) : null;
+  const forcedDeck = isDeck(q.get("deck")) ? (q.get("deck") as Deck) : null;
+  const layoutMode = $derived(forcedLayout ?? prefs.layout);
+  // (The fixed layouts always have room for it, and the Context deck needs the ops.)
+  const fixedLayout = $derived(!compact && layoutMode !== "grid");
   const wingShown = $derived(
     !fleetOpen &&
       Object.keys(live.uplinks).length > 0 &&
-      (compact ? prefs.compact : prefs.full).some((s) => s.id === "wingmates" && !s.hidden),
+      (fixedLayout || (compact ? prefs.compact : prefs.full).some((s) => s.id === "wingmates" && !s.hidden)),
   );
   let wing = $state<FleetConnection | null>(null);
   $effect(() => {
@@ -171,7 +180,17 @@
   $effect(() => {
     if (snap && inCombat(snap)) combatUntil = Date.now() + COMBAT_HOLD_MS;
   });
-  const phase = $derived(prefs.focus === "off" ? null : phaseOf(snap, combatUntil, now));
+  const phaseNow = $derived(phaseOf(snap, combatUntil, now));
+  const phase = $derived(prefs.focus === "off" ? null : phaseNow);
+  // The Context deck: what you're doing picks it (held still for 5 s, combat at once),
+  // unless you've pinned one.
+  const inLiveOp = $derived.by(() => {
+    const me = wing?.me?.id;
+    return !!me && myOp(wing?.ops ?? [], me, now)?.state === "live";
+  });
+  const hold = new DeckHold();
+  const deckPin = $derived(forcedDeck ?? prefs.deckPin);
+  const deck = $derived<Deck>(deckPin ?? hold.next(autoDeck(phaseNow, inLiveOp), now));
   const spotlight = $derived(
     phase && (prefs.focus === "spot" || prefs.focus === "both") ? SPOTLIGHT[phase] : null,
   );
@@ -189,7 +208,7 @@
 {#if fleetOpen}
   <LocalFleet {store} onBack={() => showFleet(false)} />
 {:else}
-<main class:compact class:replay={live.replay}>
+<main class:compact class:replay={live.replay} class:fit={fixedLayout && !waiting && !!ctx}>
   <TopBar
     socket={live.socket}
     agent={live.agent}
@@ -226,7 +245,16 @@
     </section>
   {:else}
     {#if strip && phase && !customizing}<FocusStrip {ctx} {phase} />{/if}
-    <Dashboard {ctx} layout={compact ? prefs.compact : prefs.full} editing={customizing} {spotlight} />
+    <Dashboard
+      {ctx}
+      layout={compact ? prefs.compact : prefs.full}
+      mode={layoutMode}
+      {deck}
+      {deckPin}
+      onPin={(d) => (prefs.deckPin = d)}
+      editing={customizing}
+      {spotlight}
+    />
   {/if}
 
 </main>
@@ -257,6 +285,26 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--gap);
+  }
+  /* Center stage and the Context deck fill the screen: the dashboard takes what the top
+     bar (and the Focus strip) leave. Not when the page is too narrow or short for them. */
+  main.fit {
+    height: calc(100dvh / var(--z, 1));
+    grid-template-rows: auto auto minmax(0, 1fr);
+    align-content: stretch;
+  }
+  main.fit:not(:has(:global(.focus-strip))) {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  @container page (max-width: 1100px) {
+    main.fit {
+      height: auto;
+    }
+  }
+  @media (max-height: 640px) {
+    main.fit {
+      height: auto;
+    }
   }
   main.compact {
     max-width: 540px;
