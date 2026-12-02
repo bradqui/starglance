@@ -15,7 +15,9 @@ Updating to it:
 3. renames the running exe to ``<name>.old.exe`` (Windows allows renaming a running exe),
    puts the new one in its place under the same name, starts it and quits. The new one
    waits for the old to let go of the port, then deletes the old file. Start with Windows
-   points at the same path, so it carries on.
+   points at the same path, so it carries on. If Windows won't start the new one (Smart
+   App Control blocks programs it doesn't recognise, and releases aren't code-signed yet),
+   the old one goes back in its place and keeps running, and the error says why.
 
 Only in the packaged app (``starglance.exe``); from source, Update opens the releases page.
 Automatic updates are off unless switched on, and then only happen while the game isn't
@@ -192,6 +194,45 @@ def install(new: Path, exe: Path) -> Path:
         os.replace(old, exe)  # put it back
         raise
     return old
+
+
+def restore(exe: Path) -> None:
+    """Undo ``install``: the previous exe back under its own name, over the new one (which
+    never ran). Renaming the running exe back is allowed, as renaming it away was."""
+    os.replace(old_path(exe), exe)
+
+
+# Windows' answers when a policy, not a fault, stops a program starting: Smart App Control
+# and App Control for Business (code integrity), Software Restriction Policies, AppLocker.
+_BLOCKED = {4551, 4556, 1260, 225}
+
+
+def smart_app_control() -> str | None:
+    """Smart App Control's state: "on", "evaluation" or "off" (None: not Windows, or no
+    such setting)."""
+    if sys.platform != "win32":
+        return None
+    try:
+        import winreg
+
+        with winreg.OpenKey(
+            winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\CI\Policy"
+        ) as key:
+            value, _ = winreg.QueryValueEx(key, "VerifiedAndReputablePolicyState")
+    except OSError:
+        return None
+    return {0: "off", 1: "on", 2: "evaluation"}.get(value)
+
+
+def blocked_message(exc: OSError, version: str, sac: str | None) -> str:
+    """Why the new version didn't start, in words a player can act on."""
+    if getattr(exc, "winerror", None) in _BLOCKED or sac == "on":
+        return (
+            f"Windows blocked {version} from starting (Smart App Control blocks programs it "
+            "doesn't recognise yet, and Starglance's downloads aren't code-signed yet). "
+            f"You're still on {__version__}; nothing was changed."
+        )
+    return f"Windows wouldn't start {version} ({exc}). You're still on {__version__}."
 
 
 def remove_old(exe: Path, *, tries: int = 30, wait_s: float = 2.0) -> bool:
@@ -391,11 +432,19 @@ class Updater:
                     "Starglance write there. Move it to a folder of your own (Documents, say) "
                     "and update again, or download it from the releases page."
                 ) from exc
-            self.tried = version
+            self.tried = version  # tried once: automatic updates don't try it again
             _save(installed=version)
             self.announce(f"Updated to {version}: restarting.")
             if self.relaunch is not None:
-                self.relaunch()
+                try:
+                    self.relaunch()
+                except OSError as exc:
+                    # Starting it failed: this copy is still running from <name>.old.exe.
+                    # Put it back, or the next start (Start with Windows) would be the one
+                    # Windows refuses.
+                    restore(self.exe)
+                    sac = await asyncio.to_thread(smart_app_control)
+                    raise UpdateError(blocked_message(exc, version, sac)) from exc
         except (TimeoutError, UpdateError, aiohttp.ClientError, OSError) as exc:
             with contextlib.suppress(OSError):
                 new.unlink()

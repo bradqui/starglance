@@ -162,6 +162,39 @@ def test_update_from_the_hubs_word(tmp_path, monkeypatch):
     assert "downloading" in states and "checking" in states and "installing" in states
 
 
+def test_a_blocked_new_version_puts_the_old_one_back(tmp_path, monkeypatch):
+    """Smart App Control refuses to start the new exe: the old one goes back under the
+    app's own name (Start with Windows starts that), and the error says why."""
+
+    async def main():
+        runner, url = await _release(b"the new version" * 1000)
+        monkeypatch.setattr(selfupdate, "DOWNLOAD", url)
+        monkeypatch.setattr(selfupdate, "smart_app_control", lambda: "on")
+        u, exe = _updater(tmp_path, Pipeline(), [])
+
+        def blocked():
+            err = OSError("An Application Control policy has blocked this file")
+            err.winerror = 4551
+            raise err
+
+        u.relaunch = blocked
+        u.available = NEW
+        try:
+            u.start()
+            await u._task
+            return u, exe
+        finally:
+            await runner.cleanup()
+
+    u, exe = asyncio.run(main())
+    assert u.state == "error"
+    assert "Smart App Control" in u.error and __version__ in u.error
+    assert exe.read_bytes() == b"the old version"
+    assert not old_path(exe).exists()
+    assert not exe.with_name("starglance.new.exe").exists()
+    assert u.tried == NEW, "automatic updates don't try it again by themselves"
+
+
 def test_a_bad_download_is_not_installed(tmp_path, monkeypatch):
     async def main():
         runner, url = await _release(b"tampered", sums=f"{'00' * 32}  starglance.exe\n")

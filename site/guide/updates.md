@@ -29,6 +29,14 @@ Without the CLI, compare the file's SHA-256 with the release's `SHA256SUMS.txt`.
 Get-FileHash starglance.exe
 ```
 
+## If Smart App Control blocks it
+
+Windows 11's **Smart App Control** (Windows Security → App & browser control) only lets a program run if Microsoft already recognises it or it's code-signed. Starglance isn't signed yet, so a brand-new release can be blocked for a while: "Smart App Control blocked an app that may be unsafe".
+
+- **When Starglance updates itself**, it puts your current version back if Windows won't start the new one, and the top bar says **Update failed** (hover it, or see **Settings → Agent → Updates**, for why). You keep running the version you had. Versions before 1.2.4 didn't put it back: if Starglance won't start after a failed update, open the folder it's in, delete `starglance.exe` and rename `starglance.old.exe` to `starglance.exe`.
+- **To update anyway**, you can switch Smart App Control off in Windows Security, run the new version, and switch it back on. Current Windows 11 lets you turn it back on; older builds needed Windows reset to do that, so check before you switch it off, and decide for yourself: it's a security feature.
+- Or wait: Windows comes to recognise a release as more people run it, and signed releases are planned.
+
 ## If your antivirus flags it
 
 Programs packaged like Starglance (Python, with PyInstaller), especially unsigned ones, are sometimes flagged by antivirus software though nothing is wrong. If Microsoft Defender flags a release:
