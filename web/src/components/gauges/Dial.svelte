@@ -483,7 +483,7 @@
     font-weight: 600;
     letter-spacing: 0.5px;
   }
-  /* Effects off (Settings → Look): no glows; the blurred copies that make them go too. */
+  /* Effects off (Settings → Display): no glows; the blurred copies that make them go too. */
   :global(html:not(.fx)) .fx-glow {
     filter: none;
   }

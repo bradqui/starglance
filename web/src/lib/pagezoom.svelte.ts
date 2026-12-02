@@ -1,4 +1,4 @@
-// The page's zoom (Settings -> Look -> Size): one place for the cockpit, the hub's fleet
+// The page's zoom (Settings -> Display -> Size): one place for the cockpit, the hub's fleet
 // page and the demos, so they all fill a big screen the same way (lib/scale).
 import { autoScale, type Scale } from "./scale";
 

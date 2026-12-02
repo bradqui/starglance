@@ -18,7 +18,7 @@
   $effect(() => {
     document.title = `${mode.org} · Starglance`;
   });
-  // Big screens: the same Size setting as the cockpit (Settings -> Look -> Size).
+  // Big screens: the same Size setting as the cockpit (Settings -> Display -> Size).
   const store = new PrefsStore();
 
   // New here (no PC yet): the setup steps first, until they're done or skipped.
