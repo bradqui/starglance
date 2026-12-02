@@ -280,6 +280,11 @@
     <button class="reset" onclick={() => store.reset()}>Reset everything</button>
   </footer>
   {/if}
+
+  <p class="fan">
+    <img src="/made-by-the-community.png" alt="Made by the Community" width="56" height="56" />
+    <span>This is an unofficial Star Citizen fan site, not affiliated with the Cloud Imperium group of companies. All content on this site not authored by its host or users are property of their respective owners. Star Citizen is a trademark of Cloud Imperium Rights LLC.</span>
+  </p>
 </aside>
 
 <style>
@@ -527,6 +532,23 @@
     display: flex;
     align-items: center;
     gap: 12px;
+  }
+  /* Cloud Imperium asks fan projects to say they're unofficial (their Fankit FAQ). */
+  .fan {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 18px 0 4px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    font-size: 0.7rem;
+    line-height: 1.45;
+    color: var(--text-3);
+  }
+  .fan img {
+    flex: none;
+    width: 56px;
+    height: 56px;
   }
   .reset {
     border: 1px solid color-mix(in srgb, var(--bad) 45%, transparent);

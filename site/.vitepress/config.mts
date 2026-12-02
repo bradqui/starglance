@@ -79,7 +79,8 @@ export default defineConfig({
     editLink: { pattern: `${repo}/edit/main/site/:path`, text: "Suggest a change to this page" },
     footer: {
       message:
-        "Not affiliated with Cloud Imperium Games. Star Citizen is a trademark of Cloud Imperium Rights LLC. MIT licensed.",
+        '<img class="community-badge" src="/made-by-the-community.png" alt="Made by the Community" width="72" height="72"><br>' +
+        "This is an unofficial Star Citizen fan site, not affiliated with the Cloud Imperium group of companies. All content on this site not authored by its host or users are property of their respective owners. Star Citizen is a trademark of Cloud Imperium Rights LLC. Starglance is MIT licensed.",
     },
     outline: { level: [2, 3] },
   },

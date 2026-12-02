@@ -282,7 +282,7 @@
 
   <footer>
     <p>
-      Not affiliated with Cloud Imperium Games. Star Citizen is a trademark of Cloud Imperium Rights LLC. Source:
+      This is an unofficial Star Citizen fan site, not affiliated with the Cloud Imperium group of companies. All content on this site not authored by its host or users are property of their respective owners. Star Citizen is a trademark of Cloud Imperium Rights LLC. Source:
       <a href="https://github.com/bradqui/starglance" target="_blank" rel="noopener">github.com/bradqui/starglance</a>
     </p>
   </footer>
