@@ -53,6 +53,11 @@
     { id: "strip", label: "Focus strip" },
     { id: "both", label: "Both" },
   ];
+  const SHIP_MODELS: { id: "real" | "generic" | "outline"; label: string; blurb: string }[] = [
+    { id: "real", label: "Real", blurb: "Holograms of the real models, from FleetYards" },
+    { id: "generic", label: "Generic", blurb: "A hologram of our own ship" },
+    { id: "outline", label: "Outline", blurb: "The drawn outline" },
+  ];
   const DESTROYED: { id: Destroyed; label: string }[] = [
     { id: "none", label: "None" },
     { id: "fleet", label: "Fleet" },
@@ -259,6 +264,24 @@
       <input type="checkbox" bind:checked={prefs.effects} />
       <span><b>Effects</b><small>Glows, Holo's backdrop and Glass's blur; off for older PCs and VR overlays</small></span>
     </label>
+    <div class="units">
+      <span class="label">Ship models</span>
+      <div class="seg" role="group" aria-label="Ship models">
+        {#each SHIP_MODELS as o (o.id)}
+          <button
+            class:on={prefs.shipModels === o.id || (o.id === "generic" && prefs.shipModels === "ask")}
+            onclick={() => (prefs.shipModels = o.id)}
+            aria-pressed={prefs.shipModels === o.id}
+            title={o.blurb}>{o.label}</button
+          >
+        {/each}
+      </div>
+    </div>
+    <p class="hint">
+      <b>Real</b>: each ship as a hologram of its real model, loaded by this browser from FleetYards (fleetyards.net), a
+      community site; it's sent only the model's address. <b>Generic</b>: a hologram of our own ship. <b>Outline</b>: the
+      drawn outline, for older PCs.
+    </p>
     <label class="toggle">
       <input type="checkbox" bind:checked={prefs.autoHide} />
       <span><b>Hide ship panels on foot</b><small>Otherwise they wait on standby</small></span>

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import ShipHolo from "../ShipHolo.svelte";
+  import { canDraw, modelsChoice } from "../../lib/holo/support.svelte";
   import { ago, altitude, heading, LIGHT_NAMES, placeText, ROLE_NAMES, speedIn, temp } from "../../lib/format";
   import type { Prefs } from "../../lib/prefs.svelte";
   import { provideDesign, type DesignId } from "../../lib/designs";
@@ -122,6 +124,9 @@
       {#if mode}<span class="mode {mode.cls}">{mode.text}</span>{/if}
     </span>
   </header>
+  {#if playing && s && modelsChoice(prefs) !== "outline" && canDraw()}
+    <span class="card-holo" aria-hidden="true"><ShipHolo mini cls={s.id} name={s.model} {prefs} landed={s.landed === true} /></span>
+  {/if}
   <p class="where">{where}</p>
   {#if playing && place}<p class="place">{place}</p>{/if}
 
@@ -207,7 +212,23 @@
 </button>
 
 <style>
+  /* Their ship as a faint hologram behind the card's numbers (decision 53). */
+  .card-holo {
+    position: absolute;
+    right: 4px;
+    top: 30px;
+    width: 42%;
+    height: 82px;
+    opacity: 0.7;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .card > :not(.card-holo) {
+    position: relative;
+    z-index: 1;
+  }
   .card {
+    position: relative;
     display: grid;
     align-content: start;
     gap: 6px;

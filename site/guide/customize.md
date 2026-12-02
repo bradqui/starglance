@@ -63,6 +63,7 @@ The Focus strip takes about 45 px; everything else fits a 1080p screen as it is.
 ## Display
 
 - **Effects**: the designs' glows, Holo's tunnel and Glass's blur. Switch them off on an older PC or in a VR overlay.
+- **Ship models**: **Real** shows each ship as a hologram of its real model, loaded by this browser from [FleetYards](https://fleetyards.net), a community site (it's sent only which model). **Generic** is a hologram of our own ship; **Outline** the drawn outline, for older PCs. The Ship panel asks the first time.
 - **Hide ship panels on foot**: otherwise they wait on standby.
 - **Keep the screen awake**: for a phone or tablet beside the game, while the page is open. It needs the hub's https page or this PC; on iPhone and iPad, iOS 18.4 or later.
 - **Speed in** m/s or km/h.

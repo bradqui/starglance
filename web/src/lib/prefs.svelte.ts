@@ -7,6 +7,8 @@ import { readScale, type Scale } from "./scale";
 import { DEFAULT_DESIGN, isDesign, type DesignId } from "./designs";
 import { DEFAULT_THEME, THEME_BY_ID, type Scheme } from "./themes";
 
+export type ShipModels = "ask" | "real" | "generic" | "outline";
+
 export interface Prefs {
   /** Dark or light. */
   scheme: Scheme;
@@ -35,6 +37,9 @@ export interface Prefs {
   layout: LayoutMode;
   /** The Context deck held on one deck, or null: it switches by itself. */
   deckPin: Deck | null;
+  /** Ship holograms (decision 53): ask first; real models from FleetYards; our generic
+   * ship; or the drawn outline. */
+  shipModels: ShipModels;
   /** Grid's arrangement. */
   full: Layout;
   compact: Layout;
@@ -58,6 +63,7 @@ export function defaultPrefs(): Prefs {
     scale: "auto",
     layout: DEFAULT_LAYOUT,
     deckPin: null,
+    shipModels: "ask",
     full: structuredClone(PRESETS[0].layout),
     compact: structuredClone(COMPACT_PRESETS[0].layout),
   };
@@ -97,6 +103,7 @@ export function parsePrefs(saved: unknown): Prefs {
     scale: readScale(raw.scale),
     layout: isLayout(raw.layout) ? raw.layout : d.layout,
     deckPin: isDeck(raw.deckPin) ? raw.deckPin : null,
+    shipModels: ["real", "generic", "outline"].includes(raw.shipModels) ? raw.shipModels : "ask",
     full: upgradeLayout(repairLayout(raw.full, d.full)),
     compact: upgradeLayout(repairLayout(raw.compact, d.compact)),
   };

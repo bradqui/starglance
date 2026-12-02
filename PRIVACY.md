@@ -30,6 +30,8 @@ If you never join a fleet, the agent sends nothing anywhere.
 
 The **Tip** link in the app's and the fleet page's headers only opens the project's Ko-fi page in your browser. Starglance never contacts Ko-fi, and nothing about you goes with the link.
 
+**Ship models**, only if you say yes (the Ship panel asks once; Settings → Display → Ship models changes it): the page showing your dashboard (the app's window, a browser on *Show on other devices*, or your org's fleet page) loads each ship's 3D model from FleetYards, a community site: from `api.fleetyards.net`, with the files from `storage.fltyrd.net`. The requests name only the ship model, and for fitted guns the gun's model; FleetYards sees your IP address, as for any web request. The agent itself never contacts FleetYards. Starglance stores no models: your browser caches the files, and the page keeps a list of which game ship is which FleetYards model, for a week. Until you say yes, the page draws a generic ship of its own and contacts no one. The live demos on the docs site ask the same question.
+
 The app's window is Microsoft Edge WebView2, part of Windows: like Edge, it may contact Microsoft for its own updates and safety checks. Starglance itself sends it nothing about you.
 
 **What it stores on your PC**
@@ -63,6 +65,8 @@ The app's window is Microsoft Edge WebView2, part of Windows: like Edge, it may 
 - fleet events (seat changes, quantum jumps, contracts, kills…) for 30 days, by default;
 - problem reports you chose to send to the admins, for 30 days by default; you can delete yours under **Your account**;
 - live state (what you share right now) in memory only, while you're online.
+
+Admins can switch ship models off for the fleet page (Admin → Settings → Ship models); the hub itself never loads them.
 
 If the org's admins switch on **FleetYards** (Admin → Settings), the hub reads the org's public fleet from FleetYards every few hours: its ships and their owners' FleetYards usernames, and FleetYards' ship catalog. Its requests name only the fleet; nothing about members is sent. Otherwise the hub contacts nothing but Discord, and only if the org set up Discord sign-in.
 

@@ -1,8 +1,30 @@
 <script lang="ts">
   import type { ShipCtx } from "../../lib/context";
+  import type { Face, GunState } from "../../lib/holo/engine";
+  import { canDraw, modelsAllowed, modelsChoice } from "../../lib/holo/support.svelte";
   import Bar from "../Bar.svelte";
+  import ShipHolo from "../ShipHolo.svelte";
 
   let { ctx }: { ctx: ShipCtx } = $props();
+
+  // The hologram (decision 53), unless the person chose the drawn outline or this browser
+  // can't draw it.
+  const holo = $derived(modelsChoice(ctx.prefs) !== "outline" && canDraw());
+  let view = $state<"orbit" | "top">("orbit");
+  let note = $state("");
+  const LIT = new Set(["minor", "minor_flashing", "major", "major_flashing"]);
+  // The guns fitted (the telemetry's class names find FleetYards' models of them).
+  const fitted = $derived(
+    (ctx.snap.weapons?.guns ?? []).map((g) => ({
+      cls: g.name,
+      state: (!g.powered ? "off" : g.ready ? "ready" : "notready") as GunState,
+    })),
+  );
+  const faceNames: Face[] = ["front", "right", "rear", "left"];
+  const faceLevels = $derived<Partial<Record<Face, number>> | null>(
+    ctx.ship.shields.faces?.length === 4 ? Object.fromEntries(faceNames.map((f, i) => [f, ctx.ship.shields.faces![i]])) : null,
+  );
+  const labelEls = $state<Partial<Record<Face, HTMLElement>>>({});
 
   const ship = $derived(ctx.ship);
   const shields = $derived(ship.shields);
@@ -42,6 +64,46 @@
   );
 </script>
 
+{#if holo}
+  <div class="stage">
+    <ShipHolo
+      cls={ship.class}
+      name={ship.model}
+      prefs={ctx.prefs}
+      weapons
+      landed={ship.landed === true}
+      {fitted}
+      hit={LIT.has(ship.lights.hit ?? "off") ? "all" : null}
+      shields={faceLevels}
+      shieldsOff={ship.shields.powered !== true}
+      {view}
+      labels={faceLevels ? labelEls : null}
+      onNote={(n) => (note = n)}
+    />
+    <div class="corner hull-box">
+      <Bar label="Hull" value={ship.hull} empty="No data from game" />
+      <span class="label shield-note">Shields · {shields.level != null ? `${Math.round(shields.level * 100)}%` : shieldsNote}</span>
+    </div>
+    <div class="corner chips-box">
+      <div class="seg" role="group" aria-label="Ship view">
+        <button type="button" class:on={view === "orbit"} aria-pressed={view === "orbit"} onclick={() => (view = "orbit")}>3D</button>
+        <button type="button" class:on={view === "top"} aria-pressed={view === "top"} onclick={() => (view = "top")}>Top</button>
+      </div>
+      <span class="chip" class:on={ship.powered} class:off={ship.powered !== true}>
+        <span class="dot"></span>{ship.powered ? "Powered" : ship.powered === false ? "Powered down" : "Power ?"}
+      </span>
+      <span class="chip" class:on={engines}>Engines {engines ? "on" : "off"}</span>
+      {#if ship.gear}<span class="chip" class:warn={gearMoving} class:pulse={gearMoving}>Gear {ship.gear}</span>{/if}
+    </div>
+    {#if faceLevels}
+      {#each faceNames as f (f)}
+        {@const v = faceLevels[f] ?? 0}
+        <span class="face-label" class:low={v < 0.5} bind:this={labelEls[f]}><b class="num display">{Math.round(v * 100)}</b><small class="label">{f}</small></span>
+      {/each}
+    {/if}
+    {#if note && !(modelsChoice(ctx.prefs) === "ask" && modelsAllowed.fleetyards)}<span class="note label">{note}</span>{/if}
+  </div>
+{:else}
 <div class="shipview">
   <svg class="diagram" viewBox="0 0 160 164" role="img" aria-label="Ship diagram: hull {ship.hull ?? 'unknown'}, shields {shieldState}">
     <defs>
@@ -90,8 +152,91 @@
     </div>
   </div>
 </div>
+{/if}
 
 <style>
+  /* The hologram fills the panel; hull and status sit in its corners. */
+  .stage {
+    position: relative;
+    height: 100%;
+    min-height: 190px;
+  }
+  .corner {
+    position: absolute;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .hull-box {
+    left: 0;
+    width: min(42%, 170px);
+  }
+  .hull-box :global(.bar) {
+    pointer-events: none;
+  }
+  .chips-box {
+    right: 0;
+    align-items: flex-end;
+  }
+  .chips-box .chip {
+    pointer-events: none;
+  }
+  .seg {
+    display: inline-flex;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-chip);
+    overflow: hidden;
+  }
+  .seg button {
+    border: 0;
+    background: none;
+    padding: 2px 9px;
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--text-3);
+    cursor: pointer;
+  }
+  .seg button.on {
+    background: var(--accent);
+    color: var(--bg);
+  }
+  .face-label {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    pointer-events: none;
+    visibility: hidden;
+  }
+  .face-label b {
+    font-size: 0.95rem;
+    line-height: 1;
+    text-shadow: 0 0 6px var(--bg);
+  }
+  .face-label small {
+    font-size: 0.52rem;
+  }
+  .face-label.low b {
+    color: var(--warn);
+  }
+  .note {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    z-index: 2;
+    font-size: 0.56rem;
+    pointer-events: none;
+  }
+  .shield-note {
+    font-size: 0.56rem;
+  }
   .shipview {
     display: grid;
     grid-template-columns: minmax(100px, 0.8fr) minmax(0, 1.2fr);
