@@ -145,7 +145,7 @@
     --rail: var(--line-2);
     position: relative;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(106px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
     grid-auto-rows: var(--row);
     gap: var(--gy) 6px;
     padding: var(--gy) 0 0 14px;
@@ -165,6 +165,35 @@
     }
     .feeds {
       margin-top: 4px;
+    }
+  }
+  /* Shorter still (Center stage on a 768 px laptop screen). */
+  @container panel (max-height: 130px) {
+    .bus {
+      --row: 18px;
+      --gy: 7px;
+    }
+    .feeds {
+      margin-top: 3px;
+    }
+  }
+  /* Narrow (Center stage's side column on a mid-size window): the pills close up so three
+     still fit across. */
+  @container panel (max-width: 360px) {
+    .plant,
+    .sys {
+      gap: 4px;
+      padding: 2px 6px;
+      font-size: 0.7rem;
+    }
+    em {
+      font-size: 0.56rem;
+      letter-spacing: 0.06em;
+    }
+    .feeds {
+      grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+      gap: var(--gy) 5px;
+      padding-left: 12px;
     }
   }
   .bus.live .feeds {

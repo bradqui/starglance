@@ -165,7 +165,7 @@ html[data-design="bold"] body {
     box-shadow: 0 0 8px var(--bad);
   }
   .tank .glass.glass.glass {
-    width: 38px;
+    --tank-w: 38px;
     border-radius: 999px;
     border: 0;
     background: var(--glass-well);
@@ -298,8 +298,8 @@ html.fx[data-design="glass"] .panel-frame.panel-frame.panel-frame.panel-frame {
   .tank .fill.fill.fill,
   .bar .fill.fill.fill {
     border-radius: 0;
-    -webkit-mask: repeating-linear-gradient(to top, #000 0 7px, transparent 7px 10px);
-    mask: repeating-linear-gradient(to top, #000 0 7px, transparent 7px 10px);
+    -webkit-mask: repeating-linear-gradient(var(--tank-dir, to top), #000 0 7px, transparent 7px 10px);
+    mask: repeating-linear-gradient(var(--tank-dir, to top), #000 0 7px, transparent 7px 10px);
   }
   .bar .fill.fill.fill {
     -webkit-mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px);
@@ -467,15 +467,17 @@ html.fx [data-design="holo"] .tank .fill {
       inset 0 0 6px color-mix(in srgb, var(--lit-hi) 35%, transparent);
   }
   .tank .glass.glass.glass {
-    width: 26px;
+    --tank-w: 26px;
     border-radius: 2px;
     border: 1px solid var(--well-line);
-    background: repeating-linear-gradient(to top, var(--face-off) 0 7px, transparent 7px 10px), var(--face);
+    background:
+      repeating-linear-gradient(var(--tank-dir, to top), var(--face-off) 0 7px, transparent 7px 10px),
+      var(--face);
     box-shadow: inset 0 0 6px color-mix(in srgb, var(--lit-lo) 60%, transparent);
   }
   .tank .fill.fill.fill {
-    -webkit-mask: repeating-linear-gradient(to top, #000 0 7px, transparent 7px 10px);
-    mask: repeating-linear-gradient(to top, #000 0 7px, transparent 7px 10px);
+    -webkit-mask: repeating-linear-gradient(var(--tank-dir, to top), #000 0 7px, transparent 7px 10px);
+    mask: repeating-linear-gradient(var(--tank-dir, to top), #000 0 7px, transparent 7px 10px);
   }
   .bar .track.track.track {
     border: 0;
@@ -623,7 +625,7 @@ html.fx [data-design="holo"] .tank .fill {
     color: var(--on-bad);
   }
   .tank .glass.glass.glass {
-    width: 52px;
+    --tank-w: 52px;
     border-radius: 14px;
     border: 0;
     background: var(--line);

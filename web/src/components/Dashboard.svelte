@@ -211,6 +211,7 @@
 {#if arrangement}
   <div
     class="dash dash-grid fixed {mode}"
+    class:aboard
     class:stacked={!filling}
     class:two={stackCols === 2}
     style:grid-template-areas={filling ? arrangement.areas.map((a) => `"${a}"`).join(" ") : null}
@@ -338,6 +339,13 @@
   .filling {
     height: 100%;
     min-height: 0;
+  }
+  /* Center stage in a ship on a mid-size window: the side columns keep about 350 px, so
+     Power's pills and Vitals' rings stay full size, taken from Flight, whose dial is bound
+     by the height there anyway. On a big screen they're the usual quarter. */
+  .fixed.center.aboard:not(.stacked) {
+    --side: calc((clamp(25%, 350px, 30%) - 2 * var(--gap)) / 3);
+    grid-template-columns: repeat(3, var(--side)) repeat(6, minmax(0, 1fr)) repeat(3, var(--side));
   }
   .fixed:not(.stacked) > .cell,
   .filling > .cell {
