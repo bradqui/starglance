@@ -54,7 +54,8 @@ export interface HoloOptions {
   /** Small views (cards): no ring, a lower frame rate. */
   mini?: boolean;
   zoom?: number;
-  /** "FleetYards model", "Generic ship", "Couldn't load the model". */
+  /** Only when the generic ship stands in for a real model the person asked for (FleetYards
+   * has none, or it didn't load); "" otherwise: which model it is goes without saying. */
   onNote?: (note: string) => void;
 }
 
@@ -676,10 +677,10 @@ export class HoloView {
       if (slug) {
         got = await this.fromFleetYards(ship, slug, !!ship.landed, token);
         if (!got) return;
-        say("FleetYards model");
+        say("");
       } else {
         got = { root: this.holo(genericShip(), "hull"), fitFrom: null };
-        say(ship.source === "fleetyards" ? "Generic ship · FleetYards has no model for it" : "Generic ship");
+        say(ship.source === "fleetyards" ? "FleetYards has no model of this ship" : "");
       }
       if (token !== this.token) return;
       if (!this.fit || !ship.landed) this.fit = this.fitOf(got.fitFrom ?? got.root);
@@ -691,7 +692,7 @@ export class HoloView {
       const g = this.holo(genericShip(), "hull");
       this.fit = this.fitOf(g);
       this.roots[want] = this.place(g, this.fit);
-      say("Generic ship · couldn't load the model");
+      say(ship.source === "fleetyards" ? "Couldn't load the model from FleetYards" : "");
     }
     this.loaded();
     this.swapTo(this.roots[want]!);

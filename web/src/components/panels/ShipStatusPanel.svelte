@@ -9,8 +9,8 @@
 </script>
 
 <div class="status" class:fill={ctx.fill}>
-  <ShipPanel {ctx} />
-  <div class="lights"><WarningsPanel {ctx} gear={false} /></div>
+  <ShipPanel {ctx} chips={false} />
+  <div class="lights"><WarningsPanel {ctx} status /></div>
 </div>
 
 <style>

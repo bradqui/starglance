@@ -31,13 +31,13 @@ Every panel can be shown, hidden, resized and moved ([Customizing](/guide/custom
 |---|---|
 | **Heading** | A compass tape with your heading. In deep space, where the game has no heading, it says so. |
 | **Flight** | Speed dial with the mode and boost reserve; a slim altitude tape that hatches in the ground when it's near; climb rate as a needle either side of zero; G-force on an arc with the highest G this flight marked; under them, speed, altitude and G over the last three minutes; the compass along the top; atmosphere; flight assists (coupled, G-safe, cruise, proximity, boost); your quantum route and whether you've arrived. (The compass and the history step aside when the Heading or Trends panel is on; Compact leaves the history out.) |
-| **Ship** | Your ship as a turning hologram of its real model, with its shields around it, its guns on the hull (lit when ready) and the warning lights below. **3D** or **Top** switches the view; drag to turn it. The first time, it asks whether to load real models from FleetYards; until you say yes it shows a generic ship ([Customizing](/guide/customize#display)). On the ground it shows the landing pose. |
+| **Ship** | Your ship as a turning hologram of its real model, with its shields around it, its guns on the hull (lit when ready), and below it the warning lights and whether it's powered, its engines, flying or landed, and its gear. **3D** or **Top** switches the view; drag to turn it. The first time, it asks whether to load real models from FleetYards; until you say yes it shows a generic ship ([Customizing](/guide/customize#display)). On the ground it shows the landing pose. |
 | **Hull & shields** | Your ship as an arrow inside a ring of four shield faces (front, sides, back): lit when shields are powered, dashed when they're down. The arrow takes the hull's colour, the engines glow when they're on, and dots show the landing gear. The game doesn't send hull or shield percentages today, so the bars beside it say so. |
 | **Warnings** | The ten warning lights (power, weapons, thrusters, shields, cooling, quantum, radar, proximity, hit, missile), plus flying or landed and the gear. |
 | **Trends** | Speed, altitude and G-force over the last three minutes. |
 | **Fuel** | Hydrogen, quantum fuel and boost, and roughly how long the hydrogen lasts at the burn of the last minute. |
 | **Power** | The power plant feeding each system: a powered system is lit and fed from the bus; one that's off is a dashed outline with no feed. |
-| **Weapons** | A pip per gun around a reticle (lit when ready), gimbals, decoys and noise as dials that empty, and each gun by name. |
+| **Weapons** | How many guns are ready, gimbals, each gun by name with its state (ready, not ready or off), and decoys and noise as bars that empty. |
 | **Vitals** | Health, oxygen, hunger and thirst, heart rate, body temperature, and injuries. |
 | **Environment** | Temperature, gravity, pressure and air outside. |
 | **Contract** | Your current contracts with every objective (a hauling contract can have several), ticked off as they're done, and this session's rewards. |
