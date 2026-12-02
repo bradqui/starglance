@@ -307,8 +307,16 @@
       {fleetHub}
       {onPickFleet}
     />
-    <div class="body">
+    <div class="body" class:folded={!prefs.rosterOpen}>
       <aside>
+        {#if !prefs.rosterOpen}
+          <button class="rail tap" onclick={() => (prefs.rosterOpen = true)} title="Show the roster" aria-label="Show the roster">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" /></svg>
+            <span class="label">Roster</span>
+            <b class="num">{rows.filter((r) => r.presence !== "offline").length}</b>
+          </button>
+        {/if}
+        <div class="roster-slot">
         <Roster
           {rows}
           focus={fleet.focus}
@@ -321,9 +329,16 @@
           me={me.id}
           onOpen={toggle}
         />
+        </div>
+        {#if prefs.rosterOpen}
+          <button class="fold tap" onclick={() => (prefs.rosterOpen = false)} title="Hide the roster" aria-label="Hide the roster">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg>
+          </button>
+        {/if}
       </aside>
       <section class="main">
         {#if member}
+          {#key member.id}
           <MemberView
             {member}
             snap={fleet.focusSnap}
@@ -335,7 +350,9 @@
             isMe={member.id === me.id}
             onClose={() => open(null)}
             nameOf={(id) => fleet.roster[id]?.name}
+            inLiveOp={showOps && myOp(fleet.ops, member.id, now)?.state === "live"}
           />
+          {/key}
         {:else}
           <!-- One row of the page area: the prompt (if any) and the tabs. -->
           <div class="tabsrow">
@@ -441,7 +458,7 @@
   </main>
 
   {#if customizing}
-    <Customize {store} compact={false} selfAlerts={embedded} layouts={false} onClose={() => (customizing = false)} />
+    <Customize {store} compact={false} selfAlerts={embedded} onClose={() => (customizing = false)} />
   {/if}
 
   {#if dialog === "account"}
@@ -491,7 +508,79 @@
     min-height: 0;
   }
   aside {
+    position: relative;
     min-height: 0;
+  }
+  /* A handle on the roster's edge, in the gap beside it: fold it to a rail. */
+  .fold {
+    position: absolute;
+    z-index: 2;
+    top: 50%;
+    right: calc(var(--gap) / -2 - 8px);
+    transform: translateY(-50%);
+    display: grid;
+    place-items: center;
+    width: 16px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-sm);
+    background: var(--panel-2);
+    color: var(--text-3);
+    cursor: pointer;
+    opacity: 0.7;
+  }
+  .fold svg,
+  .rail svg {
+    width: 12px;
+    height: 12px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+  }
+  @media (hover: hover) {
+    .fold:hover {
+      opacity: 1;
+      color: var(--text);
+      border-color: var(--accent);
+    }
+  }
+  .roster-slot {
+    height: 100%;
+  }
+  /* The roster folded to a rail (its button, or the rail to open it again). */
+  .body.folded {
+    grid-template-columns: 36px minmax(0, 1fr);
+  }
+  .folded .roster-slot {
+    display: none;
+  }
+  .rail {
+    height: 100%;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+    color: var(--text-3);
+    cursor: pointer;
+  }
+  .rail .label {
+    writing-mode: vertical-rl;
+  }
+  .rail b {
+    color: var(--good);
+    font-size: 0.8rem;
+  }
+  @media (hover: hover) {
+    .rail:hover {
+      color: var(--text);
+      border-color: var(--accent);
+    }
   }
   .main {
     min-height: 0;
@@ -503,6 +592,10 @@
   }
   .main:has(> :global(.member)) {
     display: block;
+  }
+  /* A member's dashboard filling the space (MemberView): it lays itself out, no scroll. */
+  .main:has(> :global(.member.fill)) {
+    overflow: hidden;
   }
   .views {
     display: flex;
@@ -568,7 +661,7 @@
     vertical-align: 1px;
   }
   @container page (max-width: 1100px) {
-    .body {
+    .body:not(.folded) {
       grid-template-columns: 270px minmax(0, 1fr);
     }
   }
@@ -581,8 +674,17 @@
     .embedded main {
       min-height: 100%;
     }
-    .body {
+    .body,
+    .body.folded {
       grid-template-columns: minmax(0, 1fr);
+    }
+    /* Phones: the roster is the page; folding doesn't apply. */
+    .folded .roster-slot {
+      display: block;
+    }
+    .rail,
+    .fold {
+      display: none;
     }
     main.detail aside,
     main:not(.detail) .main {

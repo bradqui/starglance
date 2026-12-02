@@ -18,7 +18,7 @@ On the left, everyone, grouped your way:
 - **Status**: in a ship, on foot, not in game, offline.
 - **A–Z**.
 
-Each row says where someone is ("Pilot · Lorville") and has the things that matter at a glance: on your server, in an armistice zone, a warning, NAV/SCM/QT, fuel and health bars. Click anyone to open their dashboard.
+Each row says where someone is ("Pilot · Lorville") and has the things that matter at a glance: on your server, in an armistice zone, a warning, NAV/SCM/QT, fuel and health bars. Click anyone to open their dashboard. The handle on the roster's edge folds it to a narrow rail for more room; click the rail to open it again.
 
 ## Wings
 
@@ -56,7 +56,7 @@ After a quantum jump, a card shows where it ended, dimmed: **Arrived Bounty Beac
 
 ## Anyone's dashboard
 
-Click a name to open their dashboard: the same panels as your own cockpit view, in the theme and design of the ship they're flying if you have **Follow the ship** on.
+Click a name to open their dashboard: the same panels as your own cockpit view, in your layout (Center stage, Grid or Context deck, under **Settings → Layout**; the deck follows what *they're* doing), filling the space beside the roster, and in the theme and design of the ship they're flying if you have **Follow the ship** on.
 
 ![A member's dashboard](/shots/fleet-member.jpg)
 

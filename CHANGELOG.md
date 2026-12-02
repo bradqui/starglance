@@ -4,6 +4,14 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
+## Unreleased
+
+### App and hub
+
+- **Your fleet's dashboards in your layout.** Opening someone on the fleet page (in the app or on the hub) now shows their dashboard in the layout you picked, Center stage by default, filling the space beside the roster like your own. On the Context deck it switches with what *they're* doing.
+- **Fold the roster.** A handle on the roster's edge folds it to a narrow rail for more room; click the rail to bring it back.
+- On the hub, Settings now has the Layout choice too.
+
 ## 1.2.2 (2026-12-01)
 
 ### App

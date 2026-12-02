@@ -10,6 +10,9 @@
   import { footLine } from "./roster";
   import { provideDesign } from "../../lib/designs";
   import { applyTheme, forcedTheme, resolveLook } from "../../lib/themes";
+  import { canFill, pageSize } from "../../lib/fill.svelte";
+  import { autoDeck, DeckHold, isLayout, type Deck, type LayoutMode } from "../../lib/layouts";
+  import { COMBAT_HOLD_MS, inCombat, phaseOf } from "../../lib/phase";
 
   let {
     member,
@@ -22,6 +25,7 @@
     isMe,
     onClose,
     nameOf = () => undefined,
+    inLiveOp = false,
   }: {
     member: MemberSummary;
     snap: Snapshot | null;
@@ -34,7 +38,25 @@
     onClose: () => void;
     /** A member's display name by id (whose ship they're aboard). */
     nameOf?: (id: string) => string | undefined;
+    /** They're on a live op (the Context deck shows Ops). */
+    inLiveOp?: boolean;
   } = $props();
+
+  // Their dashboard in your layout (Center stage, Grid or the Context deck), filling the
+  // space beside the roster as your own does (decision 56). The deck follows what they're
+  // doing; a deck you pin here holds only while you look.
+  let combatUntil = $state(0);
+  $effect(() => {
+    if (snap && inCombat(snap)) combatUntil = Date.now() + COMBAT_HOLD_MS;
+  });
+  const hold = new DeckHold();
+  let pin = $state<Deck | null>(null);
+  // `?layout=deck` in the address previews a layout, as in the cockpit.
+  const previewLayout = new URLSearchParams(location.search).get("layout");
+  const layoutMode = $derived<LayoutMode>(isLayout(previewLayout) ? previewLayout : prefs.layout);
+  const deck = $derived<Deck>(pin ?? hold.next(autoDeck(phaseOf(snap, combatUntil, now), inLiveOp), now));
+  // The roster takes 320 px: below this the page is a phone's, and the member stacks.
+  const filling = $derived(canFill() && pageSize().w > 1100);
 
   const ship = $derived(snap?.ship ?? null);
   // Their panel wears their ship's maker and its design (Follow the ship), else yours.
@@ -69,7 +91,7 @@
   );
 </script>
 
-<div class="member" bind:this={el}>
+<div class="member" class:fill={filling && !!ctx} bind:this={el}>
   <header>
     <button class="back tap" onclick={onClose} title="Back to the fleet (Esc)">
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg>
@@ -89,7 +111,15 @@
   </header>
 
   {#if ctx}
-    <Dashboard {ctx} layout={prefs.full} />
+    <Dashboard
+      {ctx}
+      layout={prefs.full}
+      mode={layoutMode}
+      {deck}
+      deckPin={pin}
+      onPin={(d) => (pin = d)}
+      fillScreen={filling}
+    />
   {:else}
     <section class="none panel-frame">
       <h2>{member.presence === "offline" ? "Offline" : member.presence === "idle" ? "Not in game" : "Waiting for telemetry"}</h2>
@@ -117,6 +147,11 @@
     gap: var(--gap);
     align-content: start;
     min-width: 0;
+  }
+  .member.fill {
+    height: 100%;
+    grid-template-rows: auto minmax(0, 1fr);
+    align-content: stretch;
   }
   header {
     display: flex;
