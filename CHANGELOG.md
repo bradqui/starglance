@@ -4,19 +4,18 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
-## Unreleased
+## 1.2.4 (2026-12-02)
 
 ### App
 
+- **Starglance is code-signed.** From this version, `starglance.exe` and every program file inside it carry a signature, which is what Windows 11's Smart App Control asks for before it lets a program run, so it should no longer block Starglance or its updates on PCs that have it on. Updating to it works as usual. Windows SmartScreen may still warn the first time you run a newly downloaded release, until enough people have run it: choose *More info → Run anyway*. How it's signed and how to check a download: [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md).
 - **Starglance installs itself.** The first time you open the download, it copies itself to your Windows user's Programs folder, adds itself to the Start menu and to Windows' installed apps, and offers to delete the copy you downloaded. No more running from Downloads; updates happen in the installed copy. Uninstall it under Settings → Apps (your settings and fleet links are kept). If you already use Starglance, this happens by itself the next time it starts after updating.
-
-- Updating no longer fails with "The download's signature is broken" when Starglance had been started from a PowerShell 7 window.
-
-- **If Windows blocks an update, you keep the version you had.** With Windows 11's Smart App Control on, Windows can refuse to start a new version of Starglance (it isn't code-signed yet). Starglance now puts your current version back and the top bar's **Update failed** says why, instead of leaving the blocked one to start next time. If an earlier version left you unable to start Starglance after a failed update, see the docs site's *Updating* page (rename `starglance.old.exe` back to `starglance.exe`).
 - **A better fit in a mid-size window.** In a window around 1280 by 800, Center stage's side columns now keep enough width that Power and Vitals show at full size instead of shrunken, and the fuel tanks lie on their side as long gauges instead of shrinking to small beads.
 - **Weapons lists every gun again.** Each gun has its own row with its state, even two of the same gun (one can be off while the other is ready). The ring of dots is gone, and decoys and noise are now bars like Hull's, drawn in your design's style.
 - **A clearer Ship panel.** Power, Engines, Flying and Gear are now one row of lamps under the warning lights, so nothing covers the hologram. They all work the same way: lit when that thing is on (gear lights up when it's down, like a cockpit's), dark when it's off, amber while the gear moves. The caption saying which model it is ("Generic ship", "FleetYards model") is gone; it still says when a real model couldn't be shown.
 - **Softer Instrument gauges.** The gaps between the lit segments of tanks, bars and rings are thinner and no longer black.
+- **If Windows blocks an update, you keep the version you had.** With Windows 11's Smart App Control on, Windows can refuse to start a new version of Starglance (releases before this one weren't code-signed). Starglance now puts your current version back and the top bar's **Update failed** says why, instead of leaving the blocked one to start next time. If an earlier version left you unable to start Starglance after a failed update, see the docs site's *Updating* page (rename `starglance.old.exe` back to `starglance.exe`).
+- Updating no longer fails with "The download's signature is broken" when Starglance had been started from a PowerShell 7 window.
 
 ## 1.2.3 (2026-12-01)
 

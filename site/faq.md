@@ -20,7 +20,7 @@ Quantum travel is worked out, not sent by the game, so it can be wrong. Please [
 
 ## Windows says it "protected your PC"
 
-Starglance isn't code-signed. Choose **More info → Run anyway**. To check the file first, see [Checking a download](/guide/updates#checking-a-download).
+That's SmartScreen, which warns about any program that few people have run yet, signed or not (Starglance is code-signed from 1.2.4). Choose **More info → Run anyway**. To check the file first, see [Checking a download](/guide/updates#checking-a-download).
 
 ## My antivirus flagged it
 
