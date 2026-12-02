@@ -4,12 +4,12 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
-## Unreleased
+## 1.2.2 (2026-12-01)
 
 ### App
 
 - **The dashboard fits your window, whatever its size.** In every layout (Grid too) the panels fill the window and nothing scrolls: no more scrollbars in Power, Fuel or Activity on a smaller screen. Lists show the newest that fit, the fuel tanks and dials use the height there is, and a panel short of room draws its contents a little smaller. Only on a phone do the panels stack and the page scroll.
-- The replay bar on the demo no longer covers the bottom row.
+- The replay bar (on the live demo and when replaying a recording) no longer covers the bottom row.
 - In the Instrument design, power systems that are on light up in their line's colour, as in the other designs.
 - The logo keeps its own cyan and amber in every theme (under Starlight it had turned gold).
 - The top bar's red or amber alarm border shows in every design again, not only Precision.
