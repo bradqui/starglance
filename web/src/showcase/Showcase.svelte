@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { modelsAllowed } from "../lib/holo/support.svelte";
   import Board from "../components/fleet/Board.svelte";
   import { DemoFleet, type DemoData } from "../lib/demo-fleet.svelte";
   import { usePageZoom } from "../lib/pagezoom.svelte";
@@ -62,9 +61,6 @@
     fleet?.open(id);
     document.getElementById("demo")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
-  // The public demos never stream CIG's models from FleetYards (decision 53): the generic
-  // ship only. The real models show in the app and on a fleet's own hub.
-  modelsAllowed.fleetyards = false;
 </script>
 
 <div class="page">

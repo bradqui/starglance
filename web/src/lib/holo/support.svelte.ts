@@ -17,7 +17,7 @@ export function canDraw(): boolean {
 }
 
 /** Where this page may get models: the hub's admin can switch FleetYards off for the fleet
- * page, and the public demos never use it (they'd stream CIG's models to anyone). */
+ * page. (The demos ask first, like everywhere else.) */
 export const modelsAllowed = $state({ fleetyards: true });
 
 const CHOICES = ["ask", "real", "generic", "outline"] as const;
@@ -29,7 +29,7 @@ const forced: Choice | null = (() => {
 })();
 
 /** The person's answer, or `?models=real|generic|outline` in the address (a preview, not
- * saved; the public demos still never load real models). */
+ * saved). */
 export function modelsChoice(prefs: { shipModels: Choice }): Choice {
   return forced ?? prefs.shipModels;
 }
