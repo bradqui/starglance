@@ -58,6 +58,7 @@ def is_program(path: Path) -> bool:
 
 def verdicts(folder: Path) -> Verdict:
     """Windows' verdict on the signature inside every file under a folder."""
+    folder = folder.resolve()  # a temp folder can come in its short form (RUNNER~1)
     # Without PSModulePath: under PowerShell 7 (GitHub's runners) it names PowerShell 7's
     # modules, and Windows PowerShell then can't load Get-AuthenticodeSignature.
     env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
@@ -74,7 +75,7 @@ def verdicts(folder: Path) -> Verdict:
     if isinstance(rows, dict):  # one file: PowerShell doesn't make a list of it
         rows = [rows]
     return {
-        Path(r["path"]).relative_to(folder).as_posix(): (
+        Path(r["path"]).resolve().relative_to(folder).as_posix(): (
             r["status"],
             r["signer"] or None,
             bool(r["stamped"]),
