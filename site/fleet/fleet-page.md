@@ -56,7 +56,7 @@ After a quantum jump, a card shows where it ended, dimmed: **Arrived Bounty Beac
 
 ## Anyone's dashboard
 
-Click a name to open their dashboard: the same panels as your own cockpit view, in the theme of the ship they're flying if they have **Match the ship** on.
+Click a name to open their dashboard: the same panels as your own cockpit view, in the theme and design of the ship they're flying if you have **Follow the ship** on.
 
 ![A member's dashboard](/shots/fleet-member.jpg)
 
@@ -64,7 +64,7 @@ Click a name to open their dashboard: the same panels as your own cockpit view, 
 
 The top bar shows anyone's master warning, or a bad injury, as it happens. Click it to go straight to their screen. Which lights count is up to you: **Settings → Header alerts**.
 
-On a big screen (1440p, 4K) the page grows to fill it, everything in proportion, the same as the cockpit view; on a phone the roster is the page and a member opens full screen. **Settings → Look → Size** picks a fixed size instead.
+On a big screen (1440p, 4K) the page grows to fill it, everything in proportion, the same as the cockpit view; on a phone the roster is the page and a member opens full screen. **Settings → Display → Size** picks a fixed size instead.
 
 ## Wingmates
 

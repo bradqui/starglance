@@ -2,7 +2,9 @@
   import { fly } from "svelte/transition";
   import { COMPACT_PRESETS, PANELS, PRESETS, SPANS, type Layout, type Span } from "../lib/panels";
   import type { PrefsStore } from "../lib/prefs.svelte";
+  import { DESIGNS } from "../lib/designs";
   import { palette, THEMES } from "../lib/themes";
+  import DesignPreview from "./DesignPreview.svelte";
   import type { Destroyed } from "../lib/format";
   import type { Focus } from "../lib/phase";
   import type { UpdaterStatus, UplinkStatus } from "../lib/types";
@@ -97,24 +99,30 @@
   {:else}
 
   <section>
-    <h3>Theme</h3>
-    <div class="units">
-      <span class="label">Scheme</span>
-      <div class="seg">
-        <button class:on={prefs.scheme === "dark"} onclick={() => (prefs.scheme = "dark")} aria-pressed={prefs.scheme === "dark"}
-          >Dark</button
-        >
-        <button class:on={prefs.scheme === "light"} onclick={() => (prefs.scheme = "light")} aria-pressed={prefs.scheme === "light"}
-          >Light</button
-        >
-      </div>
-    </div>
+    <h3>Look</h3>
     <label class="toggle">
       <input type="checkbox" bind:checked={prefs.matchShip} />
-      <span><b>Match the ship I'm in</b><small>Take on the maker of whatever you board; back to your default when you get out</small></span>
+      <span><b>Follow the ship</b><small>Each maker's own theme and design; yours when you're not in a ship</small></span>
     </label>
-    <span class="label">{prefs.matchShip ? "On foot, use" : "Theme"}</span>
-    <div class="themes" role="radiogroup" aria-label="Default theme">
+    {#if prefs.matchShip}<p class="hint">When you're not in a ship:</p>{/if}
+    <span class="label">Design</span>
+    <div class="designs" role="radiogroup" aria-label="Design">
+      {#each DESIGNS as d (d.id)}
+        <button
+          class="design"
+          class:on={prefs.design === d.id}
+          onclick={() => (prefs.design = d.id)}
+          role="radio"
+          aria-checked={prefs.design === d.id}
+          title={d.blurb}
+        >
+          <span class="pv" aria-hidden="true"><DesignPreview design={d.id} /></span>
+          <b>{d.name}</b>
+        </button>
+      {/each}
+    </div>
+    <span class="label">Theme</span>
+    <div class="themes" role="radiogroup" aria-label="Theme">
       {#each THEMES as t (t.id)}
         {@const p = palette(t, prefs.scheme)}
         <button
@@ -130,6 +138,17 @@
           <small>{t.tagline}</small>
         </button>
       {/each}
+    </div>
+    <div class="units">
+      <span class="label">Scheme</span>
+      <div class="seg">
+        <button class:on={prefs.scheme === "dark"} onclick={() => (prefs.scheme = "dark")} aria-pressed={prefs.scheme === "dark"}
+          >Dark</button
+        >
+        <button class:on={prefs.scheme === "light"} onclick={() => (prefs.scheme = "light")} aria-pressed={prefs.scheme === "light"}
+          >Light</button
+        >
+      </div>
     </div>
   </section>
 
@@ -201,10 +220,10 @@
     </p>
   </section>
   <section>
-    <h3>Look</h3>
+    <h3>Display</h3>
     <label class="toggle">
       <input type="checkbox" bind:checked={prefs.effects} />
-      <span><b>HUD effects</b><small>Glow, scanlines and animations</small></span>
+      <span><b>Effects</b><small>Glows, Holo's backdrop and Glass's blur; off for older PCs and VR overlays</small></span>
     </label>
     <label class="toggle">
       <input type="checkbox" bind:checked={prefs.autoHide} />
@@ -480,6 +499,35 @@
   .arrow:disabled {
     opacity: 0.35;
     cursor: default;
+  }
+  .designs {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+    margin: 6px 0 10px;
+  }
+  .design {
+    display: grid;
+    justify-items: center;
+    gap: 3px;
+    padding: 6px 2px 5px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-sm);
+    background: var(--bg-2);
+    cursor: pointer;
+    min-width: 0;
+  }
+  .design b {
+    font-size: 0.68rem;
+  }
+  .design .pv {
+    width: 44px;
+    height: 44px;
+    pointer-events: none;
+  }
+  .design.on {
+    border-color: var(--accent);
+    background: var(--accent-dim);
   }
   .themes {
     display: grid;

@@ -4,6 +4,7 @@
   import { DemoFleet, type DemoData } from "../lib/demo-fleet.svelte";
   import { usePageZoom } from "../lib/pagezoom.svelte";
   import { PrefsStore } from "../lib/prefs.svelte";
+  import { DESIGNS } from "../lib/designs";
   import { applyTheme, palette, THEME_BY_ID, THEMES } from "../lib/themes";
   import type { Account, HubMode } from "../lib/types";
   // The write-up around a live demo: the real fleet page, on recorded telemetry
@@ -12,7 +13,8 @@
   let fleet = $state.raw<DemoFleet | null>(null);
   let loadError = $state("");
   const store = new PrefsStore();
-  store.value.theme = "SG";
+  store.value.theme = "SL";
+  store.value.design = "precision";
   store.value.scheme = "dark";
   store.value.matchShip = true;
   const prefs = $derived(store.value);
@@ -87,8 +89,8 @@
         <h2 class="display">Try it</h2>
         <p>
           This is the real fleet page, running on telemetry recorded in game and played on a loop. The cards show
-          everyone's numbers at a glance; click anyone to open their live dashboard. Pick a theme below: with <b>Match the ship</b> on, each pilot shows up in
-          the theme of the ship they're flying.
+          everyone's numbers at a glance; click anyone to open their live dashboard. Pick a design and a theme below: with
+          <b>Follow the ship</b> on, each pilot shows up in the theme and design of the ship they're flying.
         </p>
       </div>
       <div class="switcher" aria-label="Theme">
@@ -102,7 +104,20 @@
               >Light</button
             >
           </div>
-          <label class="check"><input type="checkbox" bind:checked={prefs.matchShip} /> Match the ship each pilot is in</label>
+          <label class="check"><input type="checkbox" bind:checked={prefs.matchShip} /> Follow the ship each pilot is in</label>
+        </div>
+        <span class="lbl">Your design</span>
+        <div class="brands designs" role="radiogroup" aria-label="Your design">
+          {#each DESIGNS as d (d.id)}
+            <button
+              class="brand"
+              class:on={prefs.design === d.id}
+              role="radio"
+              aria-checked={prefs.design === d.id}
+              onclick={() => (prefs.design = d.id)}
+              title={d.blurb}>{d.name}</button
+            >
+          {/each}
         </div>
         <span class="lbl">Your theme</span>
         <div class="brands" role="radiogroup" aria-label="Your theme">

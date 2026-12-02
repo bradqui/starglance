@@ -8,7 +8,8 @@
   import Dashboard from "../Dashboard.svelte";
   import LocationChips from "../LocationChips.svelte";
   import { footLine } from "./roster";
-  import { applyTheme, DEFAULT_THEME, THEME_BY_ID, themeForShip } from "../../lib/themes";
+  import { provideDesign } from "../../lib/designs";
+  import { applyTheme, resolveLook } from "../../lib/themes";
 
   let {
     member,
@@ -36,13 +37,12 @@
   } = $props();
 
   const ship = $derived(snap?.ship ?? null);
-  // Their panel wears their ship's maker (when you match ships), else your default theme.
+  // Their panel wears their ship's maker and its design (Follow the ship), else yours.
   let el: HTMLDivElement;
-  const paneTheme = $derived(
-    (prefs.matchShip ? themeForShip(ship?.class) : null) ?? THEME_BY_ID[prefs.theme] ?? THEME_BY_ID[DEFAULT_THEME],
-  );
+  const pane = $derived(resolveLook(prefs, ship?.class));
+  provideDesign(() => pane.design);
   $effect(() => {
-    if (el) applyTheme(el, paneTheme, prefs.scheme);
+    if (el) applyTheme(el, pane.theme, prefs.scheme, pane.design);
   });
   const ctx = $derived<PanelCtx | null>(
     snap ? { snap, ship, events, trends, prefs, compact: false, now, who: isMe ? undefined : member.name } : null,

@@ -134,8 +134,12 @@ async function demoShots(browser) {
   await shot(page, "replay-events");
   await ctx.close();
 
-  // Themes, light, compact: a fresh context each (preferences live in localStorage).
+  // Designs, themes, light, compact: a fresh context each (preferences live in localStorage).
   for (const [name, q] of [
+    ["design-holo", "theme=SL&design=holo"],
+    ["design-glass", "theme=SL&design=glass"],
+    ["design-instrument", "theme=SL&design=instrument"],
+    ["design-bold", "theme=SL&design=bold"],
     ["theme-drake", "theme=DRAK"],
     ["theme-anvil", "theme=ANVL"],
     ["theme-aegis", "theme=AEGS"],
@@ -212,10 +216,14 @@ async function clips(browser) {
     await ready(page);
     await shot(page, "clip-themes");
     const drawer = page.locator("aside.drawer");
-    await drawer.getByText("Match the ship I'm in").click(); // or the ship's maker wins
-    for (const t of ["Drake", "Anvil", "Aegis", "MISC", "Origin"]) {
+    await drawer.getByText("Follow the ship").click(); // or the ship's maker wins
+    for (const d of ["Holo", "Glass", "Instrument", "Bold", "Precision"]) {
+      await drawer.getByRole("radio", { name: d, exact: true }).click();
+      await sleep(1400);
+    }
+    for (const t of ["Drake", "Anvil", "Origin"]) {
       await drawer.getByRole("radio", { name: new RegExp(t, "i") }).first().click();
-      await sleep(1600);
+      await sleep(1400);
     }
   });
   await clip(browser, "clip-fleet", size, async (page) => {

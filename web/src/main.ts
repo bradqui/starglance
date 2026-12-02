@@ -1,5 +1,6 @@
 import { mount } from "svelte";
 import "./app.css";
+import "./designs.css";
 import type { HubMode } from "./lib/types";
 
 // One page, two homes: the agent serves it on 127.0.0.1 (your own cockpit view),

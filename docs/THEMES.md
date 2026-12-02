@@ -1,24 +1,33 @@
-# Manufacturer themes
+# Designs and themes
 
-The page (cockpit view and fleet page) is themed after Star Citizen's ship makers. A theme sets colours, typefaces, corners, borders, label style and a few small details that make the brand recognisable. The player picks dark or light; everything else comes from the manufacturer.
+The page (cockpit view and fleet page) is drawn in a **design** and coloured by a **theme** (spec decision 52). A design is how things are drawn: panels, dials, warning lights, bars. A theme is whose colours, typefaces, corners and small details: our own two, or one per Star Citizen ship maker. Every maker comes with its own design.
 
-Settings (Customize → Theme, saved per browser):
+Settings (Settings → Look, saved per browser):
 
-- **Scheme**: dark or light.
-- **Match the ship I'm in**: the theme follows the maker of the vehicle you're in, from the vehicle class prefix (`DRAK_Cutlass_Black` → Drake; `VNCL_*` → Esperia, `XIAN_*`/`XNAA_*` → Aopoa). Out of a vehicle, or with matching off, your default applies.
-- **Default theme** (on foot): **Starglance Deep Space**, our own house look (ink blue, ice cyan, amber; Chakra Petch and IBM Plex), or any of the 17 maker themes.
+- **Follow the ship** (on by default): in a ship, its maker's theme and design, from the vehicle class prefix (`DRAK_Cutlass_Black` → Drake; `VNCL_*` → Esperia, `XIAN_*`/`XNAA_*` → Aopoa). Out of a ship, or with it off, yours.
+- **Design**: Precision (the default), Holo, Glass, Instrument or Bold.
+- **Theme**: **Starglance Starlight** (the default: warm midnight, amber, ice cyan), **Starglance Deep Space** (ink blue, ice cyan, amber) or any of the 17 maker themes.
+- **Scheme**: dark or light. Every design has both.
 
-On the fleet page your default themes the page; with matching on, the member you open is shown in their own ship's theme.
+On the fleet page your design and theme draw the page; with Follow the ship, each member's card and their open dashboard wear their ship's maker, design included.
 
-`?theme=DRAK&scheme=light` in the address previews a theme without saving it (handy for screenshots).
+`?theme=DRAK&design=holo&scheme=light` in the address previews without saving (handy for screenshots). A theme alone brings its own design.
 
-## Instruments
+## Designs
 
-A theme's `gauge` picks how its instruments are drawn: `standard`, `glass`, `analog`, `segmented` or `angular` (see `GaugeStyle` in themes.ts). `ArcGauge` (the speed dial) draws every style's layer and the theme's CSS variables (`--gs-<style>`) show one; `MiniArc` (climb rate, G) takes its line weight, ends and segments from `--gs-mini-*`. Because they're variables, a member's panel on the fleet page wears their own ship's instruments inside a page in your theme.
+| Design | Looks like | Makers |
+|---|---|---|
+| Precision | Crisp lines, soft gradients, lamps that glow, thin arcs with fine ticks | Aegis, Anvil, MISC, RSI |
+| Holo | A projected display: corner brackets, segmented glowing arcs, a faint tunnel behind the panels | Banu, C.O., Esperia, Gatac, Aopoa |
+| Glass | Frosted panels, dials under glass with a glowing blade, soft tiles | Crusader, Kruger, Origin |
+| Instrument | Matte plates with demarcation lines, black dials with a fighter pointer and an LED ring that follows it, backlit warning lights | Argo, Drake, Greycat, Tumbril |
+| Bold | Flat colour blocks, very large numbers, solid arcs with a knob | Mirai |
+
+Our own themes take the design's typefaces (Precision: Chakra Petch and IBM Plex; Holo: Oxanium and JetBrains Mono; Glass: Archivo; Instrument: Barlow Semi Condensed and Barlow; Bold: Red Hat Display); a maker keeps its own. **Effects** (Settings → Display) switch off the glows, Holo's tunnel and Glass's blur, for older PCs and VR overlays.
 
 ## How it works
 
-Everything lives in [web/src/lib/themes.ts](../web/src/lib/themes.ts): the house theme (`SG`, the default), the 17 maker themes and `applyTheme(element, theme, scheme)`, which sets CSS custom properties on the page (or on one member's panel) and `data-deco` for the details. Components only ever read tokens:
+Themes live in [web/src/lib/themes.ts](../web/src/lib/themes.ts): the house themes (`SL` Starlight, the default, and `SG` Deep Space), the 17 maker themes and `applyTheme(element, theme, scheme, design)`, which sets CSS custom properties on the page (or on one member's card), `data-design` and `data-deco`. Designs live in [web/src/lib/designs.ts](../web/src/lib/designs.ts): their typefaces, their tokens and a Svelte context (`provideDesign`, `useDesign`) that tells instruments which design to draw (the dial, the rings and the sparklines draw their own markup per design). The page-wide rules for each design are in [web/src/designs.css](../web/src/designs.css), `@scope`d so a card in one design inside a page in another gets only its own. Components only ever read tokens:
 
 | Token | What |
 |---|---|
@@ -33,12 +42,14 @@ Everything lives in [web/src/lib/themes.ts](../web/src/lib/themes.ts): the house
 | `--radius-chip` | chips and badges (may be a pill) |
 | `--radius-sm` | tiles: warning lights, readouts, buttons. The chip corner, capped at 10px for pill brands, so a square tile never becomes a circle its label can't fit |
 | `--border-w --stripe --stripe-2 --shadow` | border width, hazard/safety stripes, soft shadows |
+| `--data --boost` | healthy readings (shields, oxygen, hydrogen) and boost |
+| design tokens | what only a design uses, per scheme: Instrument's `--plate-mix --face --face-ink --window --pointer`…, Glass's `--glass-fill --glass-line --glass-hi`…, Holo's `--holo-bg --holo-fill`, Bold's `--on-fill`, and `--lit-hi --lit-lo --on-bad` for lit lamps |
 
-Details (`data-deco`, rules at the end of [web/src/app.css](../web/src/app.css)): `brackets` and `notch` (Aegis), `circle` (Anvil), `airy` (Origin, Crusader), `rule` (RSI), `hazard` (Drake), `tab` (MISC), `bars` (Argo), `speed` (Mirai), `hairline` (Kruger), `glyph` (Esperia), `hex` and `glow` (Aopoa), `facet` and `glow` (Gatac), `stitch` (Banu), `stripe` (Greycat), `rivets` (Tumbril), `pill` (Consolidated Outland).
+Maker details (`data-deco`, the rules at the end of [web/src/designs.css](../web/src/designs.css)), on top of any design: `mark` (Aegis: a red mark, condensed titles), `circle` (Anvil), `luxe` (Origin), `calm` (Crusader), `rule` (RSI), `hazard` (Drake), `ruled` (MISC), `band` (Argo), `speed` (Mirai), `wide` and `hairline` (Kruger), `glyph` (Esperia), `hex` and `glow` (Aopoa), `diamond` and `glow` (Gatac), `stitch` (Banu), `stripe` (Greycat), `rivets` (Tumbril), `pill` (Consolidated Outland).
 
 Typefaces are bundled (Fontsource packages, latin subset only) and loaded per theme on first use, so the cockpit view works offline and a theme you never use costs nothing.
 
-Rules for new or changed UI: no literal colours (use tokens, or `color-mix()` of tokens), corners from the three radius tokens, small labels with the `.label` class, ship names and big numbers with `.display`.
+Rules for new or changed UI: no literal colours (use tokens, or `color-mix()` of tokens; a colour only a design needs becomes a design token), corners from the three radius tokens, small labels with the `.label` class, ship names and big numbers with `.display`. Check a new panel in all five designs, dark and light (`?design=`, `?scheme=`).
 
 ## What each theme is based on
 

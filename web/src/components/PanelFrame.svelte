@@ -47,7 +47,7 @@
 </script>
 
 <section class="frame panel-frame" class:bare class:editing class:lit class:dim bind:this={el} aria-label={title}>
-  <header>
+  <header class="panel-head">
     <span class="label panel-title">{title}</span>
     {#if editing}
       <div class="tools">

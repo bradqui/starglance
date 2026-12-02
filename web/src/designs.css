@@ -1,0 +1,926 @@
+/* Designs: how the page is drawn (lib/designs.ts, spec decision 52). applyTheme sets
+   data-design on the themed element: <html>, or a member's card on the fleet page. @scope
+   stops each design at a nested themed element, so a card in another design gets only its
+   own. Quadrupled classes keep these above the components' own styles; the maker details
+   at the end (data-deco) come after, so they sit on top of any design.
+
+   Instruments that need their own markup per design (dials, rings, sparklines) read the
+   design from a Svelte context instead (useDesign). Only tokens here: the colours a design
+   needs beyond its theme's (an instrument's face, a glass rim) are design tokens. */
+
+/* ---------------------------------------------------------------- page backgrounds */
+
+html[data-design="precision"],
+html[data-design="precision"] body {
+  background:
+    radial-gradient(1200px 700px at 30% 0%, color-mix(in srgb, var(--accent) 5%, transparent), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
+}
+html[data-design="glass"],
+html[data-design="glass"] body {
+  background:
+    radial-gradient(700px 480px at 12% 8%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%),
+    radial-gradient(800px 520px at 88% 92%, color-mix(in srgb, var(--accent-2) 16%, transparent), transparent 70%),
+    radial-gradient(600px 400px at 60% 40%, color-mix(in srgb, var(--nav) 10%, transparent), transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
+}
+html[data-design="holo"],
+html[data-design="holo"] body {
+  background:
+    radial-gradient(900px 560px at 50% 47%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 70%),
+    var(--holo-bg);
+  background-attachment: fixed;
+}
+html[data-design="instrument"],
+html[data-design="instrument"] body {
+  background: linear-gradient(180deg, var(--page-hi), var(--page-lo));
+  background-attachment: fixed;
+}
+html[data-design="bold"],
+html[data-design="bold"] body {
+  background: var(--bg);
+}
+
+/* ---------------------------------------------------------------- Precision */
+
+@scope ([data-design="precision"]) to ([data-design]) {
+  .panel-frame.panel-frame.panel-frame.panel-frame {
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 4%, transparent);
+  }
+  .panel-frame .panel-title.panel-title.panel-title::before {
+    height: 11px;
+    border-radius: 2px;
+  }
+  .annunciators .light.nominal.nominal {
+    color: var(--text-3);
+    border-color: var(--line);
+    background: transparent;
+  }
+  .annunciators .light.minor.minor,
+  .annunciators .light.minor_flashing.minor_flashing {
+    color: var(--warn);
+    border-color: color-mix(in srgb, var(--warn) 60%, transparent);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--warn) 22%, transparent), color-mix(in srgb, var(--warn) 8%, transparent));
+    box-shadow:
+      0 0 12px color-mix(in srgb, var(--warn) 25%, transparent),
+      inset 0 0 10px color-mix(in srgb, var(--warn) 18%, transparent);
+  }
+  .annunciators .light.major.major,
+  .annunciators .light.major_flashing.major_flashing {
+    color: var(--on-bad);
+    border-color: var(--bad);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--bad) 70%, transparent), color-mix(in srgb, var(--bad) 40%, transparent));
+    box-shadow: 0 0 16px color-mix(in srgb, var(--bad) 45%, transparent);
+  }
+}
+
+/* ---------------------------------------------------------------- Glass */
+
+@scope ([data-design="glass"]) to ([data-design]) {
+  .panel-frame.panel-frame.panel-frame.panel-frame,
+  .topbar.topbar.topbar.topbar {
+    background: color-mix(in srgb, var(--panel-2) 52%, transparent);
+    border: 1px solid var(--glass-line);
+    box-shadow:
+      0 14px 34px var(--glass-shadow),
+      inset 0 1px 0 var(--glass-line);
+  }
+  .panel-frame .panel-title.panel-title.panel-title {
+    font-family: var(--font);
+    font-weight: 500;
+    font-size: 0.68rem;
+    letter-spacing: 0.14em;
+  }
+  .panel-frame .panel-title.panel-title.panel-title::before {
+    display: none;
+  }
+  .label.label.label {
+    font-family: var(--font);
+    letter-spacing: 0.12em;
+  }
+  .display.display.display {
+    font-stretch: 125%;
+  }
+  .chip.chip.chip.chip {
+    font-family: var(--font);
+    letter-spacing: 0.02em;
+    text-transform: none;
+    font-size: 0.74rem;
+    font-weight: 500;
+    border-color: var(--glass-line);
+    background: var(--glass-fill);
+    border-radius: 999px;
+  }
+  .chip.on.on.on.on {
+    color: var(--text);
+  }
+  .chip.on.on.on.on::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--good);
+  }
+  /* Warning lights: a soft tile with a lit bar along its top. */
+  .annunciators .light.light.light {
+    position: relative;
+    border: 0;
+    background: var(--glass-fill);
+    color: var(--text-3);
+    box-shadow: none;
+  }
+  .annunciators .light.light.light::before {
+    content: "";
+    position: absolute;
+    top: 5px;
+    width: 16px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--glass-line);
+  }
+  .annunciators .light .name.name {
+    display: none;
+  }
+  .annunciators .light.minor.minor,
+  .annunciators .light.minor_flashing.minor_flashing {
+    background: color-mix(in srgb, var(--warn) 14%, transparent);
+    color: var(--warn);
+  }
+  .annunciators .light.minor.minor::before,
+  .annunciators .light.minor_flashing.minor_flashing::before {
+    background: var(--warn);
+    box-shadow: 0 0 8px var(--warn);
+  }
+  .annunciators .light.major.major,
+  .annunciators .light.major_flashing.major_flashing {
+    background: color-mix(in srgb, var(--bad) 24%, transparent);
+    color: color-mix(in srgb, var(--bad) 30%, var(--text));
+  }
+  .annunciators .light.major.major::before,
+  .annunciators .light.major_flashing.major_flashing::before {
+    background: var(--bad);
+    box-shadow: 0 0 8px var(--bad);
+  }
+  .tank .glass.glass.glass {
+    width: 38px;
+    border-radius: 999px;
+    border: 0;
+    background: var(--glass-well);
+    box-shadow: inset 0 2px 6px var(--glass-shadow);
+  }
+  .tank .fill.fill.fill {
+    border-radius: 999px;
+  }
+  .bar .track.track.track {
+    border: 0;
+    border-radius: 999px;
+    background: var(--glass-well);
+  }
+  .bar .fill.fill.fill {
+    border-radius: 999px;
+  }
+  .sys.sys.sys,
+  .plant.plant.plant {
+    border: 0;
+    background: var(--glass-fill);
+  }
+  .sys.on.on.on,
+  .plant.on.on.on {
+    background: color-mix(in srgb, var(--feed) 16%, var(--glass-fill));
+  }
+  .guns li.guns-li,
+  .stat.stat.stat,
+  .main.main.main {
+    border: 0;
+    background: var(--glass-fill);
+    border-radius: 12px;
+  }
+  .heading-tape.heading-tape.heading-tape {
+    border: 0;
+    border-radius: 12px;
+    background: var(--glass-well);
+  }
+  .alt-tape.alt-tape.alt-tape {
+    border: 0;
+    border-radius: 12px;
+    background: var(--glass-well);
+  }
+}
+/* The blur costs graphics power: only with effects on (Settings → Look). */
+html.fx [data-design="glass"] .panel-frame.panel-frame.panel-frame.panel-frame,
+html.fx[data-design="glass"] .panel-frame.panel-frame.panel-frame.panel-frame {
+  backdrop-filter: blur(22px) saturate(150%);
+}
+
+/* ---------------------------------------------------------------- Holo */
+
+@scope ([data-design="holo"]) to ([data-design]) {
+  .panel-frame.panel-frame.panel-frame.panel-frame,
+  .topbar.topbar.topbar.topbar {
+    --c: color-mix(in srgb, var(--accent) 85%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+    background:
+      linear-gradient(var(--c) 0 0) top left / 16px 2px no-repeat,
+      linear-gradient(var(--c) 0 0) top left / 2px 16px no-repeat,
+      linear-gradient(var(--c) 0 0) top right / 16px 2px no-repeat,
+      linear-gradient(var(--c) 0 0) top right / 2px 16px no-repeat,
+      linear-gradient(var(--c) 0 0) bottom left / 16px 2px no-repeat,
+      linear-gradient(var(--c) 0 0) bottom left / 2px 16px no-repeat,
+      linear-gradient(var(--c) 0 0) bottom right / 16px 2px no-repeat,
+      linear-gradient(var(--c) 0 0) bottom right / 2px 16px no-repeat,
+      linear-gradient(180deg, color-mix(in srgb, var(--accent) 7%, transparent), color-mix(in srgb, var(--accent) 2%, transparent));
+    background-color: var(--holo-fill);
+    box-shadow: none;
+  }
+  .panel-frame.panel-frame.panel-frame.panel-frame::before,
+  .panel-frame.panel-frame.panel-frame.panel-frame::after {
+    display: none;
+  }
+  .panel-frame .panel-title.panel-title.panel-title {
+    color: var(--accent);
+    letter-spacing: 0.28em;
+  }
+  .panel-frame .panel-title.panel-title.panel-title::before {
+    content: "//";
+    width: auto;
+    height: auto;
+    background: none;
+    box-shadow: none;
+    opacity: 0.6;
+    letter-spacing: 0;
+  }
+  .chip.chip.chip.chip {
+    border-radius: 0;
+    background: none;
+  }
+  .chip.chip.chip.chip::before {
+    content: "[";
+    opacity: 0.6;
+  }
+  .chip.chip.chip.chip::after {
+    content: "]";
+    opacity: 0.6;
+  }
+  .chip.bad.bad.bad {
+    background: color-mix(in srgb, var(--bad) 25%, transparent);
+  }
+  .annunciators .light.light.light {
+    border-radius: 0;
+    border-color: color-mix(in srgb, var(--accent) 18%, transparent);
+    color: color-mix(in srgb, var(--accent) 40%, transparent);
+    background: none;
+    box-shadow: none;
+  }
+  .annunciators .light.minor.minor,
+  .annunciators .light.minor_flashing.minor_flashing {
+    color: var(--warn);
+    border-color: var(--warn);
+    background: color-mix(in srgb, var(--warn) 10%, transparent);
+    box-shadow: inset 0 0 14px color-mix(in srgb, var(--warn) 25%, transparent);
+  }
+  .annunciators .light.major.major,
+  .annunciators .light.major_flashing.major_flashing {
+    color: color-mix(in srgb, var(--bad) 30%, var(--text));
+    border-color: var(--bad);
+    background: color-mix(in srgb, var(--bad) 22%, transparent);
+    box-shadow:
+      inset 0 0 16px color-mix(in srgb, var(--bad) 45%, transparent),
+      0 0 12px color-mix(in srgb, var(--bad) 35%, transparent);
+  }
+  .tank .glass.glass.glass {
+    border-radius: 0;
+    background: none;
+    border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+  .tank .fill.fill.fill,
+  .bar .fill.fill.fill {
+    border-radius: 0;
+    -webkit-mask: repeating-linear-gradient(to top, #000 0 7px, transparent 7px 10px);
+    mask: repeating-linear-gradient(to top, #000 0 7px, transparent 7px 10px);
+  }
+  .bar .fill.fill.fill {
+    -webkit-mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px);
+    mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px);
+  }
+  .bar .track.track.track {
+    border: 0;
+    border-radius: 0;
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+  .sys.sys.sys,
+  .plant.plant.plant {
+    border-radius: 0;
+  }
+  .guns li.guns-li,
+  .stat.stat.stat,
+  .main.main.main {
+    border-radius: 0;
+    background: none;
+    border-color: color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  .heading-tape.heading-tape.heading-tape,
+  .alt-tape.alt-tape.alt-tape {
+    border-radius: 0;
+    background: none;
+    border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+  .heading-tape .caret.caret.caret span {
+    background: none;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    border-radius: 0;
+  }
+  .alt-tape .now.now.now {
+    border-radius: 0;
+    background: none;
+  }
+}
+/* The glow, with effects on. */
+html.fx [data-design="holo"] .panel-title,
+html.fx[data-design="holo"] .panel-title {
+  text-shadow: 0 0 8px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+html.fx [data-design="holo"] .display,
+html.fx[data-design="holo"] .display,
+html.fx[data-design="holo"] .num {
+  text-shadow: 0 0 10px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+html.fx[data-design="holo"] .tank .fill,
+html.fx [data-design="holo"] .tank .fill {
+  filter: drop-shadow(0 0 4px var(--c));
+}
+
+/* ---------------------------------------------------------------- Instrument */
+
+@scope ([data-design="instrument"]) to ([data-design]) {
+  :scope {
+    --plate: color-mix(in srgb, var(--panel) 28%, var(--plate-mix));
+  }
+  .panel-frame.panel-frame.panel-frame.panel-frame,
+  .topbar.topbar.topbar.topbar {
+    border: 1px solid var(--plate-edge);
+    background: var(--plate);
+    box-shadow:
+      inset 0 1px 0 var(--plate-hi),
+      0 1px 0 color-mix(in srgb, var(--plate-hi) 45%, transparent);
+  }
+  /* The white demarcation line around each panel, broken by its legend. */
+  .panel-frame.panel-frame.panel-frame.panel-frame::before {
+    content: "";
+    position: absolute;
+    inset: 15px 7px 7px;
+    width: auto;
+    height: auto;
+    border: 1px solid var(--demarc);
+    border-radius: 3px;
+    opacity: 1;
+    pointer-events: none;
+  }
+  .panel-frame.panel-frame.panel-frame.panel-frame::after {
+    display: none;
+  }
+  .panel-frame header.panel-head {
+    position: relative;
+    z-index: 1;
+  }
+  .panel-frame .panel-title.panel-title.panel-title {
+    color: var(--text);
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    background: var(--plate);
+    padding: 2px 6px;
+    margin-left: -2px;
+  }
+  .panel-frame .panel-title.panel-title.panel-title::before {
+    display: none;
+  }
+  .chip.chip.chip.chip {
+    border-radius: 2px;
+    background: var(--well);
+    border-color: var(--well-line);
+    font-family: var(--font-display);
+    letter-spacing: 0.14em;
+    box-shadow: inset 0 1px 2px color-mix(in srgb, var(--lit-lo) 50%, transparent);
+  }
+  .chip.on.on.on.on {
+    color: var(--good);
+    text-shadow: 0 0 5px color-mix(in srgb, var(--good) 45%, transparent);
+  }
+  .chip.warn.warn.warn {
+    background: color-mix(in srgb, var(--warn) 10%, var(--well));
+    border-color: color-mix(in srgb, var(--warn) 45%, var(--well-line));
+  }
+  .chip.bad.bad.bad {
+    color: var(--on-bad);
+    background: color-mix(in srgb, var(--bad) 30%, var(--well));
+    border-color: var(--bad);
+  }
+  /* A backlit annunciator panel: dark keys, lamps that light up behind their legend. */
+  .annunciators.annunciators.annunciators {
+    background: var(--well);
+    padding: 5px;
+    border-radius: 3px;
+    border: 1px solid var(--plate-edge);
+    box-shadow: inset 0 1px 3px color-mix(in srgb, var(--lit-lo) 60%, transparent);
+  }
+  .annunciators .light.light.light {
+    border-radius: 2px;
+    border: 1px solid var(--plate-edge);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--lamp-off) 85%, var(--lit-hi)), var(--lamp-off));
+    color: var(--lamp-off-ink);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--lit-hi) 5%, transparent);
+  }
+  .annunciators .light .code.code {
+    font-family: var(--font-display);
+  }
+  .annunciators .light.minor.minor,
+  .annunciators .light.minor_flashing.minor_flashing {
+    background: radial-gradient(
+      ellipse at 50% 40%,
+      color-mix(in srgb, var(--warn) 55%, var(--lit-hi)),
+      var(--warn) 70%,
+      color-mix(in srgb, var(--warn) 55%, var(--lit-lo))
+    );
+    color: color-mix(in srgb, var(--warn) 15%, var(--lit-lo));
+    box-shadow:
+      0 0 14px color-mix(in srgb, var(--warn) 45%, transparent),
+      inset 0 0 6px color-mix(in srgb, var(--lit-hi) 35%, transparent);
+  }
+  .annunciators .light.major.major,
+  .annunciators .light.major_flashing.major_flashing {
+    background: radial-gradient(
+      ellipse at 50% 40%,
+      color-mix(in srgb, var(--bad) 45%, var(--lit-hi)),
+      var(--bad) 70%,
+      color-mix(in srgb, var(--bad) 50%, var(--lit-lo))
+    );
+    color: color-mix(in srgb, var(--bad) 15%, var(--lit-lo));
+    box-shadow:
+      0 0 16px color-mix(in srgb, var(--bad) 55%, transparent),
+      inset 0 0 6px color-mix(in srgb, var(--lit-hi) 35%, transparent);
+  }
+  .tank .glass.glass.glass {
+    width: 26px;
+    border-radius: 2px;
+    border: 1px solid var(--well-line);
+    background: repeating-linear-gradient(to top, var(--face-off) 0 7px, transparent 7px 10px), var(--face);
+    box-shadow: inset 0 0 6px color-mix(in srgb, var(--lit-lo) 60%, transparent);
+  }
+  .tank .fill.fill.fill {
+    -webkit-mask: repeating-linear-gradient(to top, #000 0 7px, transparent 7px 10px);
+    mask: repeating-linear-gradient(to top, #000 0 7px, transparent 7px 10px);
+  }
+  .bar .track.track.track {
+    border: 0;
+    border-radius: 0;
+    background: repeating-linear-gradient(90deg, var(--face-off) 0 5px, transparent 5px 7px), var(--face);
+  }
+  .bar .fill.fill.fill {
+    border-radius: 0;
+    -webkit-mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px);
+    mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 7px);
+  }
+  .sys.sys.sys,
+  .plant.plant.plant {
+    border-radius: 3px;
+    border: 1px solid var(--key-edge);
+    background: var(--key);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--lit-hi) 4%, transparent);
+  }
+  .sys.on.on.on,
+  .plant.on.on.on {
+    border-color: var(--key-edge);
+    background: var(--key);
+  }
+  .sys.sys.sys em,
+  .plant.plant.plant em {
+    font-family: var(--font-display);
+    letter-spacing: 0.14em;
+  }
+  .guns li.guns-li,
+  .stat.stat.stat,
+  .main.main.main {
+    background: var(--well);
+    border-color: var(--well-line);
+    border-radius: 3px;
+  }
+  .heading-tape.heading-tape.heading-tape,
+  .alt-tape.alt-tape.alt-tape {
+    background: var(--face);
+    border: 1px solid var(--well-line);
+    border-radius: 3px;
+    --text-3: var(--face-ink-2);
+    --text-2: var(--face-ink);
+    --line-2: var(--face-ink-2);
+  }
+  .heading-tape .caret.caret.caret span,
+  .alt-tape .now.now.now {
+    background: var(--window);
+    color: var(--face-ink);
+    border: 1px solid var(--face-ink-2);
+    border-radius: 2px;
+  }
+}
+
+/* ---------------------------------------------------------------- Bold */
+
+@scope ([data-design="bold"]) to ([data-design]) {
+  .panel-frame.panel-frame.panel-frame.panel-frame {
+    background: var(--panel-2);
+    border-color: transparent;
+    box-shadow: none;
+  }
+  .panel-frame.panel-frame.panel-frame.panel-frame::before,
+  .panel-frame.panel-frame.panel-frame.panel-frame::after {
+    display: none;
+  }
+  .topbar.topbar.topbar.topbar {
+    background: var(--panel);
+    border-color: transparent;
+    border-radius: 14px;
+  }
+  .panel-frame .panel-title.panel-title.panel-title {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 0.95rem;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--text);
+  }
+  .panel-frame .panel-title.panel-title.panel-title::before {
+    display: none;
+  }
+  .label.label.label {
+    font-family: var(--font);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: none;
+    font-size: 0.7rem;
+  }
+  .chip.chip.chip.chip {
+    border: 0;
+    background: var(--line);
+    color: var(--text-2);
+    font-family: var(--font);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: none;
+    font-size: 0.74rem;
+  }
+  .chip.on.on.on.on {
+    background: var(--good);
+    color: var(--on-fill);
+  }
+  .chip.warn.warn.warn {
+    background: var(--warn);
+    color: var(--on-fill);
+  }
+  .chip.nav.nav.nav {
+    background: var(--nav);
+    color: var(--on-fill);
+  }
+  .chip.bad.bad.bad {
+    background: var(--bad);
+    color: var(--on-bad);
+  }
+  .annunciators .light.light.light {
+    border: 0;
+    background: var(--line);
+    color: var(--text-3);
+    border-radius: 10px;
+    box-shadow: none;
+  }
+  .annunciators .light .name.name {
+    display: none;
+  }
+  .annunciators .light .code.code {
+    font-family: var(--font-display);
+    font-weight: 800;
+  }
+  .annunciators .light.minor.minor,
+  .annunciators .light.minor_flashing.minor_flashing {
+    background: var(--warn);
+    color: var(--on-fill);
+  }
+  .annunciators .light.major.major,
+  .annunciators .light.major_flashing.major_flashing {
+    background: var(--bad);
+    color: var(--on-bad);
+  }
+  .tank .glass.glass.glass {
+    width: 52px;
+    border-radius: 14px;
+    border: 0;
+    background: var(--line);
+  }
+  .tank .fill.fill.fill {
+    box-shadow: none;
+  }
+  .bar .track.track.track {
+    height: 10px;
+    border: 0;
+    border-radius: 5px;
+    background: var(--line);
+  }
+  .bar .fill.fill.fill {
+    border-radius: 5px;
+  }
+  .sys.sys.sys,
+  .plant.plant.plant {
+    border: 0;
+    border-radius: 10px;
+    background: var(--line);
+    font-weight: 700;
+  }
+  .sys.on.on.on,
+  .plant.on.on.on {
+    background: color-mix(in srgb, var(--feed) 24%, var(--panel-2));
+  }
+  .guns li.guns-li,
+  .stat.stat.stat,
+  .main.main.main {
+    border: 0;
+    background: var(--line);
+    border-radius: 14px;
+  }
+  .heading-tape.heading-tape.heading-tape,
+  .alt-tape.alt-tape.alt-tape {
+    border: 0;
+    background: var(--line);
+    border-radius: 12px;
+  }
+  .heading-tape .caret.caret.caret span {
+    border-radius: 999px;
+    font-weight: 900;
+  }
+}
+
+/* ---------------------------------------------------------------- maker details
+   Each maker's own touches (themes.ts `deco`), on top of whichever design is showing:
+   they add marks, bands and title details rather than replacing a design's surfaces.
+   Five classes: above the designs' four. */
+
+@scope ([data-deco~="hazard"]) to ([data-deco]) {
+  /* Drake: a yellow top edge, a hazard swatch by each title and along the top bar */
+  .panel-frame.panel-frame.panel-frame.panel-frame.panel-frame {
+    border-top: 3px solid var(--accent);
+  }
+  .panel-frame .panel-title.panel-title.panel-title.panel-title::after {
+    content: "";
+    width: 54px;
+    height: 9px;
+    margin-left: 4px;
+    background: repeating-linear-gradient(-45deg, var(--stripe) 0 6px, var(--stripe-2) 6px 12px);
+  }
+  .topbar.topbar.topbar.topbar.topbar {
+    border-bottom: 5px solid transparent;
+    border-image: repeating-linear-gradient(-45deg, var(--stripe) 0 10px, var(--stripe-2) 10px 20px) 5;
+  }
+}
+@scope ([data-deco~="band"]) to ([data-deco]) {
+  /* Argo: an orange working band along every panel, its title on it */
+  .panel-frame.panel-frame.panel-frame.panel-frame.panel-frame {
+    border-top: 5px solid var(--accent);
+  }
+  .panel-frame .panel-title.panel-title.panel-title.panel-title {
+    background: var(--accent);
+    color: var(--bg);
+    padding: 2px 6px;
+  }
+  .panel-frame .panel-title.panel-title.panel-title.panel-title::before {
+    display: none;
+  }
+}
+@scope ([data-deco~="stitch"]) to ([data-deco]) {
+  /* Banu: stitched seams in brass */
+  .panel-frame.panel-frame.panel-frame.panel-frame.panel-frame {
+    outline: 1px dashed color-mix(in srgb, var(--accent) 40%, transparent);
+    outline-offset: -5px;
+  }
+  .panel-frame .panel-title.panel-title.panel-title.panel-title {
+    color: var(--accent);
+    font-family: var(--font-display);
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+  }
+}
+@scope ([data-design="instrument"][data-deco~="stitch"]) to ([data-deco]) {
+  /* ... and on an instrument panel, the demarcation line is the seam */
+  .panel-frame.panel-frame.panel-frame.panel-frame.panel-frame {
+    outline: none;
+  }
+  .panel-frame.panel-frame.panel-frame.panel-frame.panel-frame::before {
+    border-style: dashed;
+    border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+}
+@scope ([data-deco~="mark"]) to ([data-deco]) {
+  /* Aegis: a red mark on steel, condensed titles */
+  .panel-frame.panel-frame.panel-frame.panel-frame.panel-frame::after {
+    content: "";
+    display: block;
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 28px;
+    height: 3px;
+    border: 0;
+    border-radius: 0;
+    opacity: 1;
+    background: var(--accent-2);
+    box-shadow: 0 0 8px var(--accent-2);
+  }
+  .panel-frame .panel-title.panel-title.panel-title.panel-title {
+    font-family: var(--font-display);
+    font-size: 0.75rem;
+    letter-spacing: 0.3em;
+    color: var(--accent);
+  }
+  .panel-frame .panel-title.panel-title.panel-title.panel-title::before {
+    content: "▮";
+    display: inline;
+    width: auto;
+    height: auto;
+    background: none;
+    box-shadow: none;
+    color: var(--accent-2);
+    opacity: 1;
+    letter-spacing: 0;
+  }
+}
+@scope ([data-deco~="diamond"]) to ([data-deco]) {
+  /* Gatac: a diamond by each title, on clipped corners (the theme's radius) */
+  .panel-frame .panel-title.panel-title.panel-title.panel-title::before {
+    content: "◇";
+    display: inline;
+    width: auto;
+    height: auto;
+    background: none;
+    box-shadow: none;
+    color: var(--accent);
+    opacity: 1;
+  }
+}
+@scope ([data-deco~="luxe"]) to ([data-deco]) {
+  /* Origin: airy, wide-spaced titles in ivory */
+  .panel-frame .panel-title.panel-title.panel-title.panel-title {
+    letter-spacing: 0.32em;
+    font-weight: 400;
+    color: var(--accent);
+  }
+}
+@scope ([data-deco~="calm"]) to ([data-deco]) {
+  /* Crusader: airliner calm, sentence-case titles */
+  .panel-frame .panel-title.panel-title.panel-title.panel-title {
+    text-transform: none;
+    letter-spacing: 0.02em;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .chip.chip.chip.chip.chip {
+    text-transform: none;
+    letter-spacing: 0;
+  }
+}
+@scope ([data-deco~="glyph"]) to ([data-deco]) {
+  /* Esperia: carved serif titles with a glyph */
+  .panel-frame .panel-title.panel-title.panel-title.panel-title {
+    font-family: var(--font-display);
+    font-size: 0.8rem;
+    letter-spacing: 0.18em;
+    color: var(--accent);
+  }
+  .panel-frame .panel-title.panel-title.panel-title.panel-title::before {
+    content: "❖";
+    display: inline;
+    width: auto;
+    height: auto;
+    background: none;
+    box-shadow: none;
+    color: var(--accent-2);
+    opacity: 1;
+  }
+}
+@scope ([data-deco~="pill"]) to ([data-deco]) {
+  /* C.O.: titles on startup pills */
+  .panel-frame .panel-title.panel-title.panel-title.panel-title {
+    background: var(--accent);
+    color: var(--bg);
+    padding: 4px 11px;
+    border-radius: 999px;
+  }
+  .panel-frame .panel-title.panel-title.panel-title.panel-title::before {
+    display: none;
+  }
+}
+@scope ([data-deco~="speed"]) to ([data-deco]) {
+  /* Mirai: racing stripes after each title */
+  .panel-frame .panel-title.panel-title.panel-title.panel-title::after {
+    content: "";
+    width: 46px;
+    height: 10px;
+    margin-left: 6px;
+    transform: skewX(-30deg);
+    background: linear-gradient(90deg, var(--accent) 0 40%, transparent 40% 55%, var(--accent-2) 55% 100%);
+  }
+}
+@scope ([data-deco~="circle"]) to ([data-deco]) {
+  /* Anvil: frontline ring markers */
+  .panel-frame .panel-title.panel-title.panel-title.panel-title {
+    letter-spacing: 0.14em;
+  }
+  .panel-frame .panel-title.panel-title.panel-title.panel-title::before {
+    content: "";
+    display: block;
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--accent);
+    border-radius: 50%;
+    background: none;
+    box-shadow: none;
+    opacity: 1;
+  }
+}
+@scope ([data-deco~="wide"]) to ([data-deco]) {
+  /* Kruger: wide retro-futurist titles */
+  .panel-frame .panel-title.panel-title.panel-title.panel-title {
+    font-family: var(--font-display);
+    font-size: 0.6rem;
+    letter-spacing: 0.24em;
+  }
+}
+@scope ([data-deco~="hairline"]) to ([data-deco]) {
+  /* Kruger: a red hairline across the top, the old livery */
+  .topbar.topbar.topbar.topbar.topbar {
+    box-shadow: inset 0 2px 0 var(--accent-2);
+  }
+}
+@scope ([data-deco~="ruled"]) to ([data-deco]) {
+  /* MISC: modular panels with ruled headers */
+  .panel-frame .panel-head.panel-head.panel-head.panel-head {
+    border-bottom: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+    padding-bottom: 3px;
+  }
+  .panel-frame .panel-title.panel-title.panel-title.panel-title {
+    color: var(--accent);
+  }
+  .panel-frame .panel-title.panel-title.panel-title.panel-title::before {
+    background: var(--accent-2);
+    box-shadow: none;
+  }
+}
+@scope ([data-deco~="rule"]) to ([data-deco]) {
+  /* RSI: the heritage rule after each title */
+  .panel-frame .panel-title.panel-title.panel-title.panel-title {
+    color: var(--accent);
+  }
+  .panel-frame .panel-title.panel-title.panel-title.panel-title::after {
+    content: "";
+    width: 40px;
+    height: 1px;
+    margin-left: 2px;
+    background: color-mix(in srgb, var(--accent) 60%, transparent);
+  }
+}
+@scope ([data-deco~="glow"]) to ([data-deco]) {
+  /* Aopoa, Gatac: a soft glow */
+  .panel-frame.panel-frame.panel-frame.panel-frame.panel-frame {
+    box-shadow:
+      0 0 22px -10px var(--accent),
+      inset 0 0 0 1px color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+}
+@scope ([data-deco~="stripe"]) to ([data-deco]) {
+  /* Greycat: a safety band */
+  .panel-frame.panel-frame.panel-frame.panel-frame.panel-frame {
+    border-top: 4px solid var(--stripe);
+  }
+}
+@scope ([data-deco~="rivets"]) to ([data-deco]) {
+  /* Tumbril: rivets at either end of each panel's title row */
+  .panel-frame .panel-head.panel-head.panel-head.panel-head {
+    background:
+      radial-gradient(circle, var(--line-2) 2px, transparent 2.5px) 0 50% / 8px 8px no-repeat,
+      radial-gradient(circle, var(--line-2) 2px, transparent 2.5px) 100% 50% / 8px 8px no-repeat;
+    padding: 0 12px;
+  }
+}
+
+/* Aopoa: a faint hexagon lattice behind the whole page */
+html[data-deco~="hex"] #app::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.07;
+  background: var(--accent);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='48' viewBox='0 0 28 48'%3E%3Cpath d='M14 0 28 8v16L14 32 0 24V8zM14 32l14 8v16M14 32 0 40v16' fill='none' stroke='black' stroke-width='1.2'/%3E%3C/svg%3E") repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='48' viewBox='0 0 28 48'%3E%3Cpath d='M14 0 28 8v16L14 32 0 24V8zM14 32l14 8v16M14 32 0 40v16' fill='none' stroke='black' stroke-width='1.2'/%3E%3C/svg%3E") repeat;
+}

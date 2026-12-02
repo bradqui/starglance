@@ -6,6 +6,15 @@ Each release's notes on GitHub, and its announcement, come from its section here
 
 ## Unreleased
 
+### Designs
+
+- **Five designs for the dashboard**, each in dark and light: **Precision** (crisp and clean, the closest to before), **Holo** (a projected display with glowing segmented dials and a faint tunnel behind it), **Glass** (frosted panels and dials under glass), **Instrument** (a real cockpit panel with fighter-style needles and backlit warning lights) and **Bold** (big numbers and solid colour). Pick one under Settings → Look.
+- **Follow the ship** (was Match the ship) now brings each maker's own design as well as its colours: Drake flies in Instrument, Origin in Glass, Esperia in Holo, Mirai in Bold. When you're not in a ship, your own design and theme apply.
+- **Starlight**, a new Starglance theme (warm midnight with amber), is the new default. If you were on Deep Space, you'll find yourself on Starlight once; Deep Space is still there under Settings → Look.
+- Consolidated Outland's theme is amber now, and Esperia's a reddish orange after its own screens.
+- On the fleet page, with Follow the ship on, each member's card and dashboard are drawn in their ship maker's design.
+- The speed, climb and G dials are redrawn in every design. HUD effects are now **Effects** under Settings → Display: the glows, Holo's backdrop and Glass's blur (switch them off on an older PC or in a VR overlay).
+
 ### Hub
 
 - **Tidier ops.** Requests to join are seen only by those who answer them; asking again doesn't ping the commander again; after **Not now**, the same op can't invite you again for an hour; an op started without a commander makes whoever started it the commander; objectives stay as they were once an op is over. Changes of command are announced to Discord bots.

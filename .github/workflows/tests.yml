@@ -51,6 +51,7 @@ jobs:
       # (Vite's native bundler bindings), which `npm ci` treats as out of sync.
       - run: npm install --no-audit --no-fund
       - run: npm run check
+      - run: npm test
       - run: npm run build
 
   # The hub's image (deploy/docker-compose.yml builds the same thing on the server).
