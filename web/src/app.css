@@ -1,27 +1,30 @@
-/* Starglance. The tokens below are the RSI dark theme; lib/themes.ts sets the
-   manufacturer themes (colours, typefaces, corners, labels, details) over them. */
+/* Starglance. The tokens below are Starlight dark, the default, for the moment before
+   lib/themes.ts sets the theme and design in use (colours, typefaces, corners, labels,
+   details) over them. */
 :root {
-  --bg: #070b10;
-  --bg-2: #0b1118;
-  --panel: #0f1720;
-  --panel-2: #131d28;
-  --line: #1e2b38;
-  --line-2: #2a3a4b;
-  --text: #e6eef6;
-  --text-2: #9fb0c2;
-  --text-3: #66798d;
+  --bg: #0b0b10;
+  --bg-2: #101017;
+  --panel: #16161f;
+  --panel-2: #1c1c27;
+  --line: #2a2a37;
+  --line-2: #3b3b4b;
+  --text: #f1eee7;
+  --text-2: #aaa7b4;
+  --text-3: #6f6c7c;
 
-  --accent: #46d3ff;
-  --accent-2: #a78bfa;
-  --accent-dim: #46d3ff33;
+  --accent: #f0b45c;
+  --accent-2: #5fd4e8;
+  --accent-dim: #f0b45c33;
+  --data: #5fd4e8;
+  --boost: #f0b45c;
   --good: #3ddc97;
   --good-dim: #3ddc9726;
-  --warn: #ffb020;
-  --warn-dim: #ffb02026;
+  --warn: #ff8a3d;
+  --warn-dim: #ff8a3d26;
   --bad: #ff4d5e;
   --bad-dim: #ff4d5e2b;
   --nav: #a78bfa;
-  --scm: #46d3ff;
+  --scm: #f0b45c;
   /* wing colours (lib/themes.ts WING) */
   --wing-cyan: #46d3ff;
   --wing-blue: #7aa2ff;
@@ -34,6 +37,15 @@
   --stripe: var(--accent);
   --stripe-2: var(--bg);
   --shadow: rgb(0 0 0 / 0.5);
+  /* behind a dialog */
+  --scrim: rgb(0 0 0 / 0.6);
+  /* the logo's own colours (themes.ts BRAND sets them per scheme) */
+  --brand-wing: #5fd4e8;
+  --brand-star: #f0b45c;
+  /* Discord's sign-in button, in Discord's colours */
+  --discord: #5865f2;
+  --on-discord: #ffffff;
+  --on-bad: #ffffff;
 
   --radius: 6px;
   /* tiles: warning lights, readouts, buttons (never a pill) */
@@ -147,6 +159,34 @@ html .display.display {
   font-weight: var(--display-weight);
   font-style: var(--display-style);
   letter-spacing: var(--display-spacing);
+}
+
+/* A surface's border when it means something (an alarm, a live op): the designs draw
+   their own frame edge (designs.css) unless a surface sets this. Not inherited, so it
+   stays on the surface that sets it. */
+@property --frame-edge {
+  syntax: "*";
+  inherits: false;
+}
+/* Every panel-like surface wears its design's frame (designs.css); some draw lines that
+   need it positioned. */
+.panel-frame {
+  position: relative;
+}
+/* A panel's title: a small label after a mark in the accent (each design redraws the
+   mark, designs.css). */
+.panel-frame .panel-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.panel-frame .panel-title::before {
+  content: "";
+  width: 3px;
+  height: 9px;
+  border-radius: 0;
+  background: var(--accent);
+  box-shadow: 0 0 6px var(--accent);
 }
 
 .panel {

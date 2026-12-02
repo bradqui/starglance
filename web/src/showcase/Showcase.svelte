@@ -5,7 +5,7 @@
   import { usePageZoom } from "../lib/pagezoom.svelte";
   import { PrefsStore } from "../lib/prefs.svelte";
   import { DESIGNS } from "../lib/designs";
-  import { applyTheme, palette, THEME_BY_ID, THEMES } from "../lib/themes";
+  import { applyTheme, forcedTheme, palette, THEME_BY_ID, THEMES } from "../lib/themes";
   import type { Account, HubMode } from "../lib/types";
   // The write-up around a live demo: the real fleet page, on recorded telemetry
   // (demo-fleet.json beside the page: tools/demo_fleet.py).
@@ -32,6 +32,12 @@
       : null,
   );
 
+  // The page around the demo wears the house look, Starlight in Precision, as the hub's
+  // own pages do, in the scheme picked below.
+  $effect(() => {
+    applyTheme(document.documentElement, THEME_BY_ID.SL, forcedTheme().scheme ?? prefs.scheme, "precision");
+  });
+
   onMount(async () => {
     try {
       const r = await fetch("./demo-fleet.json");
@@ -40,10 +46,6 @@
     } catch {
       loadError = "The demo data didn't load. Reload the page to try again.";
     }
-    // The page around the demo wears the RSI theme's tokens, without its details.
-    const root = document.documentElement;
-    applyTheme(root, THEME_BY_ID.RSI, "dark");
-    delete root.dataset.deco;
     // #ace, #rook...: open that pilot (a link straight to someone)
     const named = pilots.find((p) => `#${p.who.toLowerCase()}` === location.hash.toLowerCase());
     if (named) setTimeout(() => openPilot(named.id), 50);

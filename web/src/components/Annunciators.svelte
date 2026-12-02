@@ -86,7 +86,7 @@
   }
   .major,
   .major_flashing {
-    color: #fff;
+    color: var(--on-bad);
     background: var(--bad);
     border-color: var(--bad);
     box-shadow: 0 0 22px color-mix(in srgb, var(--bad) 40%, transparent);

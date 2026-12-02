@@ -40,7 +40,7 @@
 
   $effect(() => {
     if (!pulse || !el) return;
-    const color = getComputedStyle(el).getPropertyValue(`--${pulse.tone === "info" ? "accent" : pulse.tone}`).trim() || "#46d3ff";
+    const color = getComputedStyle(el).getPropertyValue(`--${pulse.tone === "info" ? "accent" : pulse.tone}`).trim() || "#f0b45c";
     el.animate(
       [
         { boxShadow: `0 0 0 1px ${color}, 0 0 28px ${color}66`, borderColor: color },
@@ -152,19 +152,6 @@
     gap: 8px;
     min-height: 18px;
     margin-bottom: 6px;
-  }
-  header .label {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  header .label::before {
-    content: "";
-    width: 3px;
-    height: 9px;
-    border-radius: 0;
-    background: var(--accent);
-    box-shadow: 0 0 6px var(--accent);
   }
   .body {
     container: panel / inline-size;

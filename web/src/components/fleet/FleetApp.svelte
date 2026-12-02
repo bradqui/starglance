@@ -2,6 +2,7 @@
   import { untrack } from "svelte";
   import { usePageZoom } from "../../lib/pagezoom.svelte";
   import { PrefsStore } from "../../lib/prefs.svelte";
+  import { applyTheme, DEFAULT_THEME, forcedTheme, THEME_BY_ID } from "../../lib/themes";
   import type { HubMode } from "../../lib/types";
   import Board from "./Board.svelte";
   import JoinPage from "./JoinPage.svelte";
@@ -45,6 +46,22 @@
     if (path === "/setup") history.replaceState(null, "", "/");
   }
   usePageZoom(() => ({ scale: store.value.scale }));
+
+  // Joining, signing in, linking a PC and the first steps wear the house look, Starlight in
+  // Precision, in your dark or light choice (as Fleet settings does). The fleet page and
+  // Fleet settings set their own.
+  const plainPage = $derived(!!join || !mode.me || path === "/link" || (path !== "/manage" && setup));
+  $effect(() => {
+    if (!plainPage) return;
+    const forced = forcedTheme();
+    applyTheme(
+      document.documentElement,
+      forced.theme ?? THEME_BY_ID[DEFAULT_THEME],
+      forced.scheme ?? store.value.scheme,
+      forced.design ?? "precision",
+    );
+    document.documentElement.classList.toggle("fx", store.value.effects);
+  });
 </script>
 
 {#if join}

@@ -83,7 +83,7 @@ html[data-design="bold"] body {
   .panel-frame.panel-frame.panel-frame.panel-frame,
   .topbar.topbar.topbar.topbar {
     background: color-mix(in srgb, var(--panel-2) 52%, transparent);
-    border: 1px solid var(--glass-line);
+    border: 1px solid var(--frame-edge, var(--glass-line));
     box-shadow:
       0 14px 34px var(--glass-shadow),
       inset 0 1px 0 var(--glass-line);
@@ -221,7 +221,7 @@ html.fx[data-design="glass"] .panel-frame.panel-frame.panel-frame.panel-frame {
   .panel-frame.panel-frame.panel-frame.panel-frame,
   .topbar.topbar.topbar.topbar {
     --c: color-mix(in srgb, var(--accent) 85%, transparent);
-    border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+    border: 1px solid var(--frame-edge, color-mix(in srgb, var(--accent) 22%, transparent));
     background:
       linear-gradient(var(--c) 0 0) top left / 16px 2px no-repeat,
       linear-gradient(var(--c) 0 0) top left / 2px 16px no-repeat,
@@ -361,14 +361,15 @@ html.fx [data-design="holo"] .tank .fill {
   }
   .panel-frame.panel-frame.panel-frame.panel-frame,
   .topbar.topbar.topbar.topbar {
-    border: 1px solid var(--plate-edge);
+    border: 1px solid var(--frame-edge, var(--plate-edge));
     background: var(--plate);
     box-shadow:
       inset 0 1px 0 var(--plate-hi),
       0 1px 0 color-mix(in srgb, var(--plate-hi) 45%, transparent);
   }
-  /* The white demarcation line around each panel, broken by its legend. */
-  .panel-frame.panel-frame.panel-frame.panel-frame::before {
+  /* The white demarcation line around each panel, broken by its legend (only round a
+     panel with one: elsewhere it would cross the contents). */
+  .panel-frame.panel-frame.panel-frame.panel-frame:has(.panel-title)::before {
     content: "";
     position: absolute;
     inset: 15px 7px 7px;
@@ -382,7 +383,8 @@ html.fx [data-design="holo"] .tank .fill {
   .panel-frame.panel-frame.panel-frame.panel-frame::after {
     display: none;
   }
-  .panel-frame header.panel-head {
+  .panel-frame header.panel-head,
+  .panel-frame .panel-title {
     position: relative;
     z-index: 1;
   }
@@ -540,7 +542,7 @@ html.fx [data-design="holo"] .tank .fill {
 @scope ([data-design="bold"]) to ([data-design]) {
   .panel-frame.panel-frame.panel-frame.panel-frame {
     background: var(--panel-2);
-    border-color: transparent;
+    border-color: var(--frame-edge, transparent);
     box-shadow: none;
   }
   .panel-frame.panel-frame.panel-frame.panel-frame::before,
@@ -549,7 +551,7 @@ html.fx [data-design="holo"] .tank .fill {
   }
   .topbar.topbar.topbar.topbar {
     background: var(--panel);
-    border-color: transparent;
+    border-color: var(--frame-edge, transparent);
     border-radius: 14px;
   }
   .panel-frame .panel-title.panel-title.panel-title {

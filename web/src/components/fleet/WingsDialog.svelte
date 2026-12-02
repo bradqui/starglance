@@ -474,7 +474,7 @@
   }
   .count {
     padding: 0 5px;
-    border-radius: 8px;
+    border-radius: var(--radius-chip);
     background: var(--accent);
     color: var(--bg);
     font-size: 0.68rem;

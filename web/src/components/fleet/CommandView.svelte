@@ -479,8 +479,8 @@
       </div>
       <div class="side">
       {#if needs.length || requests.length}
-        <aside class="needs" aria-label="Needs you">
-          <span class="label">Needs you <b>{needs.length + requests.length}</b></span>
+        <aside class="needs panel-frame" aria-label="Needs you">
+          <span class="label panel-title">Needs you <b>{needs.length + requests.length}</b></span>
           <ul>
             {#each requests as r (r.member)}
               <li class="ask">
@@ -501,8 +501,8 @@
         </aside>
       {/if}
       {#if outside.length}
-        <aside class="outside" aria-label="Online, not on the op">
-          <span class="label">Online, not on the op</span>
+        <aside class="outside panel-frame" aria-label="Online, not on the op">
+          <span class="label panel-title">Online, not on the op</span>
           <ul>
             {#each outside as r (r.id)}
               <li>
@@ -517,8 +517,8 @@
           </ul>
         </aside>
       {/if}
-      <aside class="activity">
-        <span class="label">The op's activity</span>
+      <aside class="activity panel-frame">
+        <span class="label panel-title">The op's activity</span>
         <ol>
           {#each activity as a, i (i)}
             <li><b>{a.who}</b> <span>{a.text}</span> <time>{since(a.t, now)}</time></li>
@@ -798,6 +798,7 @@
     align-content: start;
   }
   .needs {
+    --frame-edge: var(--warn);
     padding: 8px 12px;
     border: 1px solid var(--warn);
     border-radius: var(--radius);
@@ -906,7 +907,7 @@
   .alarms .tag {
     padding: 1px 6px;
     background: var(--bad);
-    color: #fff;
+    color: var(--on-bad);
     border-radius: var(--radius-chip);
     font-size: 0.7rem;
     font-weight: 800;

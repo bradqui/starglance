@@ -11,6 +11,13 @@ Each release's notes on GitHub, and its announcement, come from its section here
 - **The dashboard fits your window, whatever its size.** In every layout (Grid too) the panels fill the window and nothing scrolls: no more scrollbars in Power, Fuel or Activity on a smaller screen. Lists show the newest that fit, the fuel tanks and dials use the height there is, and a panel short of room draws its contents a little smaller. Only on a phone do the panels stack and the page scroll.
 - The replay bar on the demo no longer covers the bottom row.
 - In the Instrument design, power systems that are on light up in their line's colour, as in the other designs.
+- The logo keeps its own cyan and amber in every theme (under Starlight it had turned gold).
+- The top bar's red or amber alarm border shows in every design again, not only Precision.
+
+### Hub
+
+- The fleet page is drawn in your design throughout: the roster, overview, ops and dialogs now have Holo's brackets, Glass's frosting, Instrument's plates or Bold's blocks, like the dashboard.
+- Joining, signing in, linking a PC and the first steps are in the new Starlight look instead of the old blue.
 
 ## 1.2.1 (2026-12-01)
 

@@ -149,7 +149,7 @@
   {@const filled = total - openPlaces(op)}
   {@const mine = mySignup(op, me.id)}
   {@const still = needs(op)}
-  <button class="card {op.state}" onclick={() => onOpenOp(op.id)}>
+  <button class="card panel-frame {op.state}" onclick={() => onOpenOp(op.id)}>
     <span class="top">
       <span class="kind">{op.kind}</span>
       <b class="title">{op.title}</b>
@@ -214,6 +214,7 @@
     cursor: pointer;
   }
   .card.live {
+    --frame-edge: var(--good);
     border-color: var(--good);
   }
   .card.ended,
