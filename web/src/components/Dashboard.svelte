@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { FILL_MIN_W, pageSize } from "../lib/fill.svelte";
   import { zoomOf } from "../lib/scale";
   import type { Component } from "svelte";
   import { cubicOut } from "svelte/easing";
   import type { PanelCtx } from "../lib/context";
   import { eventPanel, eventTone } from "../lib/format";
   import { arrange, type Deck, type LayoutMode } from "../lib/layouts";
-  import { PANELS, type Layout, type PanelId, type Span } from "../lib/panels";
+  import { gridRows, PANELS, type Layout, type PanelId, type Span } from "../lib/panels";
   import DeckRail from "./DeckRail.svelte";
   import PanelFrame from "./PanelFrame.svelte";
   import EnvironmentPanel from "./panels/EnvironmentPanel.svelte";
@@ -32,6 +33,7 @@
     onPin = () => {},
     editing = false,
     spotlight = null,
+    fillScreen = false,
   }: {
     ctx: PanelCtx;
     /** Grid's arrangement. */
@@ -45,6 +47,9 @@
     editing?: boolean;
     /** Spotlight: the panels that matter in this flight phase (the rest dim). */
     spotlight?: PanelId[] | null;
+    /** Fill the height the page gives it, every panel in a set box (the cockpit, when the
+     * page is big enough: lib/fill). Otherwise panels take their natural heights. */
+    fillScreen?: boolean;
   } = $props();
 
   // A fixed layout: the panels with something to show, arranged; a missing one's space
@@ -67,7 +72,13 @@
     return lastArr;
   });
   const shownSet = $derived(arrangement ? new Set(arrangement.panels) : undefined);
-  const pctx = $derived(arrangement ? { ...ctx, shown: shownSet, fill: true } : ctx);
+  // Every layout but Compact fills the screen: each panel gets a set box (lib/fit). A page
+  // too small for that stacks the panels instead: one column, or two on a wide, short one.
+  const filling = $derived(fillScreen && !ctx.compact);
+  const stackCols = $derived(pageSize().w > FILL_MIN_W ? 2 : 1);
+  const pctx = $derived(
+    arrangement ? { ...ctx, shown: shownSet, fill: filling } : filling ? { ...ctx, fill: true } : ctx,
+  );
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const COMPONENTS: Record<PanelId, Component<{ ctx: any }>> = {
@@ -126,6 +137,13 @@
     close();
     return out;
   });
+
+  // Grid fills the screen too: its rows as laid out, each the height its tallest panel likes.
+  const rowsTemplate = $derived(
+    gridRows(visible.map((s) => ({ id: s.id, span: fill.get(s.id) ?? s.span })))
+      .map((r) => `minmax(0, ${r.height}fr)`)
+      .join(" "),
+  );
 
   /** Slide panels to their new places; no scaling (it stretches the text mid-move). */
   function slide(node: Element, { from, to }: { from: DOMRect; to: DOMRect }) {
@@ -193,20 +211,23 @@
 {#if arrangement}
   <div
     class="dash dash-grid fixed {mode}"
-    style:grid-template-areas={arrangement.areas.map((a) => `"${a}"`).join(" ")}
-    style:grid-template-rows={arrangement.rows}
+    class:stacked={!filling}
+    class:two={stackCols === 2}
+    style:grid-template-areas={filling ? arrangement.areas.map((a) => `"${a}"`).join(" ") : null}
+    style:grid-template-rows={filling ? arrangement.rows : null}
   >
     {#if arrangement.rail}
-      <div class="cell" style:grid-area="rail"><DeckRail {deck} pinned={deckPin} {onPin} /></div>
+      <div class="cell" style:grid-area={filling ? "rail" : null}><DeckRail {deck} pinned={deckPin} {onPin} /></div>
     {/if}
     {#each arrangement.panels as id (id)}
       {@const info = PANELS[id]}
       {@const Panel = COMPONENTS[id]}
-      <div class="cell" style:grid-area={id}>
+      <div class="cell" style:grid-area={filling ? id : null}>
         <PanelFrame
           title={info.title}
           span={12}
           editing={false}
+          fit={filling}
           lit={!editing && !!spotlight && spotlight.includes(id)}
           dim={!editing && !!spotlight && !spotlight.includes(id)}
           pulse={pulses[id] ?? null}
@@ -221,7 +242,13 @@
     {/each}
   </div>
 {:else}
-<div class="dash dash-grid" class:editing class:compact={ctx.compact}>
+<div
+  class="dash dash-grid"
+  class:editing
+  class:compact={ctx.compact}
+  class:filling
+  style:grid-template-rows={filling ? rowsTemplate : null}
+>
   {#each visible as slot (slot.id)}
     {@const info = PANELS[slot.id]}
     {@const Panel = COMPONENTS[slot.id]}
@@ -243,6 +270,7 @@
         title={info.title}
         span={slot.span}
         {editing}
+        fit={filling}
         bare={slot.id === "heading"}
         lit={!editing && !!spotlight && spotlight.includes(slot.id)}
         dim={!editing && !!spotlight && !spotlight.includes(slot.id)}
@@ -254,7 +282,7 @@
         {#if info.ship && !ctx.ship}
           <p class="standby">Standby · not in a ship</p>
         {:else}
-          <Panel {ctx} />
+          <Panel ctx={pctx} />
         {/if}
       </PanelFrame>
     </div>
@@ -303,8 +331,32 @@
   .s11 {
     grid-column: span 11;
   }
-  /* Narrower screens: small panels grow so nothing gets cramped. */
-  @container dash (max-width: 1100px) {
+  /* Center stage, the Context deck and Grid fill the screen: the dashboard takes the
+     height App gives it, and each panel's box is set, so panels lay out inside it and
+     never scroll (PanelFrame's fit). */
+  .fixed:not(.stacked),
+  .filling {
+    height: 100%;
+    min-height: 0;
+  }
+  .fixed:not(.stacked) > .cell,
+  .filling > .cell {
+    min-height: 0;
+    overflow: hidden;
+  }
+  .fixed:not(.stacked) > .cell > :global(.panel-frame),
+  .filling > .cell > :global(.panel-frame) {
+    min-height: 0;
+  }
+  /* Too small to fill (a phone, a small tablet; lib/fill): the panels stack and the page
+     scrolls, the one place it does. */
+  .fixed.stacked > .cell {
+    grid-column: 1 / -1;
+  }
+  .fixed.stacked.two > .cell {
+    grid-column: span 6;
+  }
+  @container page (max-width: 900px) {
     .dash:not(.compact) > .s3,
     .dash:not(.compact) > .s4,
     .dash:not(.compact) > .s5,
@@ -318,7 +370,7 @@
       grid-column: span 12;
     }
   }
-  @container dash (max-width: 640px) {
+  @container page (max-width: 640px) {
     .dash:not(.compact) > .cell {
       grid-column: span 12;
     }
@@ -330,60 +382,6 @@
   }
   .dragging {
     opacity: 0.4;
-  }
-  /* Center stage and the Context deck: fixed areas filling the page's height (App gives
-     it one); each panel's box is set, so panels lay out inside it. */
-  .fixed {
-    height: 100%;
-    min-height: 0;
-  }
-  .fixed > .cell {
-    min-height: 0;
-    overflow: hidden;
-  }
-  .fixed > .cell > :global(.panel-frame) {
-    min-height: 0;
-  }
-  .fixed > .cell > :global(.panel-frame > .body) {
-    min-height: 0;
-    container-type: size;
-    display: flex;
-    flex-direction: column;
-    /* Panels are laid out to fit; on a small screen one may still run over, and then it
-       scrolls inside itself rather than losing its last lines. */
-    overflow-y: auto;
-    scrollbar-width: thin;
-  }
-  /* Too narrow or too short for it: the panels stack, as Grid does on a phone. */
-  @container page (max-width: 1100px) {
-    .fixed {
-      grid-template-areas: none !important;
-      grid-template-rows: none !important;
-      height: auto;
-    }
-    .fixed > .cell {
-      grid-area: auto / 1 / auto / -1 !important;
-      overflow: visible;
-    }
-    .fixed > .cell > :global(.panel-frame > .body) {
-      container-type: inline-size;
-      display: block;
-    }
-  }
-  @media (max-height: 640px) {
-    .fixed {
-      grid-template-areas: none !important;
-      grid-template-rows: none !important;
-      height: auto;
-    }
-    .fixed > .cell {
-      grid-area: auto / auto / auto / span 6 !important;
-      overflow: visible;
-    }
-    .fixed > .cell > :global(.panel-frame > .body) {
-      container-type: inline-size;
-      display: block;
-    }
   }
   .standby {
     margin: 0;

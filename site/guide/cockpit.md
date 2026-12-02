@@ -56,7 +56,7 @@ Three layouts, under **Settings → Layout**:
 - **Grid**: your own arrangement. Start from Pilot, Combat, Explorer or Minimal, then show, hide, resize and drag panels (Heading, Hull & shields, Warnings and Trends are there to add on their own).
 - **Context deck**: Flight and Ship stay on top, and the deck below switches by itself with what you're doing: **Combat** when you're hit or under fire, **Ops** when you're on a live op, **On foot**, otherwise **Flight**. Click a deck on its rail to pin it there; click it again to let it switch.
 
-The dashboard fits on a 1080p screen without scrolling, and on bigger screens (1440p, 4K) it grows to fill them, everything in proportion (**Settings → Display → Size**). On smaller windows, tablets and phones the panels stack into fewer columns.
+Every layout fills the window, whatever its size, and nothing in it scrolls: each panel fits what it shows to its space, lists show the newest that fit, and a panel with less room than it needs draws its contents a little smaller. On bigger screens (1440p, 4K) the whole dashboard grows to fill them, everything in proportion (**Settings → Display → Size**). Only on a phone or a small tablet do the panels stack and the page scroll.
 
 <div class="shots">
   <figure><img src="/shots/cockpit-combat.jpg" alt="The Grid layout, Combat preset"><figcaption>Grid, Combat preset</figcaption></figure>

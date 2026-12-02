@@ -274,7 +274,13 @@
     flex: 1;
     min-height: 0;
     grid-template-columns: minmax(0, 1.3fr) 66px minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) auto auto;
+    grid-template-rows: minmax(112px, 1fr) auto auto;
+  }
+  /* A short box: the dials keep the room, the history goes (Trends shows it). */
+  @container panel (max-height: 300px) {
+    .flight.fill .tr {
+      display: none;
+    }
   }
   .fill .dial {
     max-width: none;
@@ -296,7 +302,7 @@
     .flight.fill,
     .flight.fill.history {
       grid-template-columns: 66px minmax(0, 1.7fr) minmax(0, 1fr);
-      grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) auto auto;
+      grid-template-rows: minmax(84px, 1fr) minmax(84px, 1fr) auto auto;
       grid-template-areas:
         "tape dial vsi"
         "tape dial g"

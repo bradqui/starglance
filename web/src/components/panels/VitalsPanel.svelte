@@ -127,4 +127,17 @@
     color: var(--text-3);
     margin: 0;
   }
+  /* A short, wide panel: each reading on one line. */
+  @container panel (max-height: 170px) and (min-width: 400px) {
+    .stats {
+      margin-top: 6px;
+    }
+    .stat {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 3px 7px;
+    }
+  }
 </style>

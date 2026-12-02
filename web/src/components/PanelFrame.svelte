@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { fit as fitBox } from "../lib/fit";
   import { SPANS, type Span } from "../lib/panels";
 
   let {
@@ -10,6 +11,7 @@
     bare = false,
     lit = false,
     dim = false,
+    fit = false,
     children,
     onSpan,
     onHide,
@@ -25,6 +27,9 @@
     /** Spotlight (Settings → Flight phases): this panel matters now, or doesn't. */
     lit?: boolean;
     dim?: boolean;
+    /** The panel has a set size (the layouts that fill the screen): its contents lay out to
+     * it, never scroll, and are drawn smaller when they still don't fit (lib/fit). */
+    fit?: boolean;
     children: Snippet;
     onSpan?: (s: Span) => void;
     onHide?: () => void;
@@ -65,8 +70,12 @@
       </div>
     {/if}
   </header>
-  <div class="body">
-    {@render children()}
+  <div class="body" class:fitted={fit}>
+    {#if fit}
+      <div class="fit" use:fitBox>{@render children()}</div>
+    {:else}
+      {@render children()}
+    {/if}
   </div>
 </section>
 
@@ -161,6 +170,25 @@
     container: panel / inline-size;
     min-width: 0;
     flex: 1;
+  }
+  .body.fitted {
+    container-type: normal;
+    position: relative;
+    min-height: 0;
+    overflow: hidden;
+  }
+  /* Laid out 1/s larger than the body and scaled by s to cover it exactly; the panel's
+     container queries ask this box. */
+  .fit {
+    container: panel / size;
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: calc(100% / var(--fit-s, 1));
+    height: calc(100% / var(--fit-s, 1));
+    transform: scale(var(--fit-s, 1));
+    transform-origin: 0 0;
+    display: flex;
+    flex-direction: column;
   }
   .editing {
     border-style: dashed;

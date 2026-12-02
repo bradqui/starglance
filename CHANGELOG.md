@@ -4,6 +4,14 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
+## Unreleased
+
+### App
+
+- **The dashboard fits your window, whatever its size.** In every layout (Grid too) the panels fill the window and nothing scrolls: no more scrollbars in Power, Fuel or Activity on a smaller screen. Lists show the newest that fit, the fuel tanks and dials use the height there is, and a panel short of room draws its contents a little smaller. Only on a phone do the panels stack and the page scroll.
+- The replay bar on the demo no longer covers the bottom row.
+- In the Instrument design, power systems that are on light up in their line's colour, as in the other designs.
+
 ## 1.2.1 (2026-12-01)
 
 ### App

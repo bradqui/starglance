@@ -28,6 +28,18 @@
       return { type: cm.type, count: cm.count, frac: top ? cm.count / top : 0 };
     }),
   );
+  // A set box (the layouts that fill the screen): identical guns in the same state share a
+  // row ("2×"); the reticle still shows each one.
+  const rows = $derived.by(() => {
+    const out: { name: string; ready: boolean; powered: boolean; n: number }[] = [];
+    for (const g of w?.guns ?? []) {
+      const name = g.name.replace(/_/g, " ");
+      const same = ctx.fill && out.find((r) => r.name === name && r.ready === g.ready && r.powered === g.powered);
+      if (same) same.n++;
+      else out.push({ name, ready: g.ready, powered: g.powered, n: 1 });
+    }
+    return out;
+  });
   function dial(frac: number): string {
     const R = 17;
     const a0 = (-140 * Math.PI) / 180;
@@ -71,10 +83,10 @@
   </div>
   {#if total}
     <ul class="guns">
-      {#each w.guns as gun, i (i)}
+      {#each rows as gun, i (i)}
         <li class="guns-li" class:ready={gun.ready} class:off={!gun.powered}>
           <span class="led"></span>
-          <span class="gname">{gun.name.replace(/_/g, " ")}</span>
+          <span class="gname">{#if gun.n > 1}<b class="n">{gun.n}×</b> {/if}{gun.name}</span>
           <span class="gstate">{!gun.powered ? "off" : gun.ready ? "ready" : "not ready"}</span>
         </li>
       {/each}
@@ -217,6 +229,24 @@
   }
   .cm .label {
     font-size: 0.58rem;
+  }
+  .n {
+    color: var(--text);
+    font-weight: 700;
+  }
+  /* A short panel: smaller dials, and no footnote. */
+  @container panel (max-height: 200px) {
+    .reticle svg {
+      width: 46px;
+      height: 46px;
+    }
+    .cm svg {
+      width: 40px;
+      height: 36px;
+    }
+    .note {
+      display: none;
+    }
   }
   .note {
     margin: 4px 0 0;

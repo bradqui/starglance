@@ -42,7 +42,7 @@ Kruger and Gatac follow their in-game screens and Argo its documented orange UI.
 **Settings → Layout** picks one of three:
 
 - **Center stage** (the default): Flight large in the middle, your ship's systems either side, Activity, Contract and Wingmates underneath. It fills the screen and rearranges itself on foot.
-- **Grid**: your own arrangement.
+- **Grid**: your own arrangement, filling the screen like the others: each row is as tall as its panels need.
   - **Presets**: start from Pilot, Combat, Explorer or Minimal.
   - **Panels**: show or hide each one, and set its width (¼, ⅓, ½, ⅔ or full).
   - **Move** a panel by dragging it on the dashboard while Settings is open.

@@ -28,10 +28,38 @@
   }
   /* A fixed layout: the hologram takes the room, the lights their own height. */
   .status.fill {
-    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(110px, 1fr) auto;
+  }
+  .status.fill :global(.stage) {
+    min-height: 0;
   }
   .status.fill .lights {
     --tile-h: 56px;
+  }
+  /* A short panel: lower lights, so the hologram keeps some room. */
+  @container panel (max-height: 380px) {
+    .status.fill {
+      gap: 6px;
+    }
+    .status.fill .lights {
+      --tile-h: 38px;
+      --tile-code: 0.85rem;
+      padding-top: 6px;
+    }
+  }
+  /* A wide, short box (Grid's half-width row): the hologram beside the lights. */
+  @container panel (min-aspect-ratio: 2 / 1) {
+    .status.fill {
+      grid-template-rows: minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+      gap: 12px;
+    }
+    .status.fill .lights {
+      border-top: 0;
+      border-left: 1px solid var(--line);
+      padding: 0 0 0 12px;
+      align-content: center;
+    }
   }
   /* More room than the Warnings panel alone: taller lights, easier to read. */
   .lights {

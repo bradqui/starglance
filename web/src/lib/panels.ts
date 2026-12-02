@@ -32,31 +32,41 @@ export interface PanelInfo {
   blurb: string;
   /** Only means something in a ship (can auto-hide on foot). */
   ship: boolean;
+  /** How tall it likes to be beside others, when Grid fills the screen: a row of panels
+   * gets the tallest of its panels' shares of the height. */
+  height: number;
 }
 
 export const PANELS: Record<PanelId, PanelInfo> = {
-  heading: { title: "Heading", blurb: "Compass tape", ship: true },
+  heading: { title: "Heading", blurb: "Compass tape", ship: true, height: 0.4 },
   flight: {
     title: "Flight",
     blurb: "Speed dial, altitude, climb, G; the compass and their history when those panels are off",
     ship: true,
+    height: 1.6,
   },
-  ship: { title: "Hull & shields", blurb: "Ship diagram, hull and shield levels", ship: true },
-  warnings: { title: "Warnings", blurb: "The ten warning lights, gear, landed", ship: true },
-  status: { title: "Ship", blurb: "Hull, shields, power, gear and the ten warning lights", ship: true },
-  trends: { title: "Trends", blurb: "Speed, altitude and G over the last 3 minutes", ship: true },
-  fuel: { title: "Fuel", blurb: "Hydrogen, quantum fuel, boost", ship: true },
-  power: { title: "Power", blurb: "Which ship systems are on", ship: true },
-  weapons: { title: "Weapons", blurb: "Guns, gimbals, countermeasures", ship: true },
-  vitals: { title: "Vitals", blurb: "Health, oxygen, hunger, thirst, heart rate", ship: false },
-  environment: { title: "Environment", blurb: "Temperature, gravity, pressure, air", ship: false },
-  mission: { title: "Contract", blurb: "Current contract, objective, rewards", ship: false },
+  ship: { title: "Hull & shields", blurb: "Ship diagram, hull and shield levels", ship: true, height: 1.3 },
+  warnings: { title: "Warnings", blurb: "The ten warning lights, gear, landed", ship: true, height: 0.8 },
+  status: { title: "Ship", blurb: "Hull, shields, power, gear and the ten warning lights", ship: true, height: 1.5 },
+  trends: { title: "Trends", blurb: "Speed, altitude and G over the last 3 minutes", ship: true, height: 1 },
+  fuel: { title: "Fuel", blurb: "Hydrogen, quantum fuel, boost", ship: true, height: 1 },
+  power: { title: "Power", blurb: "Which ship systems are on", ship: true, height: 1 },
+  weapons: { title: "Weapons", blurb: "Guns, gimbals, countermeasures", ship: true, height: 1 },
+  vitals: { title: "Vitals", blurb: "Health, oxygen, hunger, thirst, heart rate", ship: false, height: 1 },
+  environment: { title: "Environment", blurb: "Temperature, gravity, pressure, air", ship: false, height: 0.8 },
+  mission: { title: "Contract", blurb: "Current contract, objective, rewards", ship: false, height: 1 },
   events: {
     title: "Activity",
     blurb: "What just happened, session counts, filters; your contract when that panel is off",
     ship: false,
+    height: 1.1,
   },
-  wingmates: { title: "Wingmates", blurb: "Your fleet: ship, mode, speed, altitude (when linked)", ship: false },
+  wingmates: {
+    title: "Wingmates",
+    blurb: "Your fleet: ship, mode, speed, altitude (when linked)",
+    ship: false,
+    height: 1,
+  },
 };
 
 export interface Slot {
@@ -160,6 +170,24 @@ export const COMPACT_PRESETS: Preset[] = [
     ]),
   },
 ];
+
+/** Grid's rows as the page lays them out (in order, a panel that doesn't fit the row's
+ * 12 columns starts the next), with each row's share of the height. */
+export function gridRows(slots: { id: PanelId; span: number }[]): { ids: PanelId[]; height: number }[] {
+  const rows: { ids: PanelId[]; height: number }[] = [];
+  let used = 12;
+  for (const s of slots) {
+    if (used + s.span > 12) {
+      rows.push({ ids: [], height: 0 });
+      used = 0;
+    }
+    const r = rows[rows.length - 1];
+    r.ids.push(s.id);
+    r.height = Math.max(r.height, PANELS[s.id].height);
+    used += s.span;
+  }
+  return rows;
+}
 
 /** Is this panel on screen in the layout in use (full or compact)? Panels use it to take
  * over a job when its own panel is off: Flight draws the compass and the history when the

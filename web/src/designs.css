@@ -492,10 +492,18 @@ html.fx [data-design="holo"] .tank .fill {
     background: var(--key);
     box-shadow: inset 0 1px 0 color-mix(in srgb, var(--lit-hi) 4%, transparent);
   }
+  /* A system that's on is a backlit key, in its feed's colour. */
   .sys.on.on.on,
   .plant.on.on.on {
-    border-color: var(--key-edge);
-    background: var(--key);
+    border-color: color-mix(in srgb, var(--feed) 65%, var(--key-edge));
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--feed) 48%, var(--key)),
+      color-mix(in srgb, var(--feed) 32%, var(--key))
+    );
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--lit-hi) 14%, transparent),
+      0 0 calc(var(--glow, 0px) + 2px) color-mix(in srgb, var(--feed) 50%, transparent);
   }
   .sys.sys.sys em,
   .plant.plant.plant em {
