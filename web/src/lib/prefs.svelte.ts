@@ -56,34 +56,40 @@ export function defaultPrefs(): Prefs {
 }
 
 function load(): Prefs {
-  const d = defaultPrefs();
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? "null");
-    if (!raw || typeof raw !== "object") return d;
-    return {
-      scheme: raw.scheme === "light" ? "light" : "dark",
-      // Saved before designs existed, Deep Space was simply the default: those move to
-      // Starlight once. A chosen maker theme stays.
-      theme:
-        typeof raw.theme === "string" && raw.theme in THEME_BY_ID && !(raw.theme === "SG" && !("design" in raw))
-          ? raw.theme
-          : d.theme,
-      design: isDesign(raw.design) ? raw.design : d.design,
-      matchShip: typeof raw.matchShip === "boolean" ? raw.matchShip : d.matchShip,
-      effects: typeof raw.effects === "boolean" ? raw.effects : d.effects,
-      speedUnit: raw.speedUnit === "kmh" ? "kmh" : "ms",
-      autoHide: typeof raw.autoHide === "boolean" ? raw.autoHide : d.autoHide,
-      alerts: loadAlerts(raw.alerts, raw.caution),
-      destroyed: ["none", "fleet", "players", "all"].includes(raw.destroyed) ? raw.destroyed : d.destroyed,
-      awake: raw.awake === true,
-      focus: ["spot", "strip", "both"].includes(raw.focus) ? raw.focus : "off",
-      scale: readScale(raw.scale),
-      full: upgradeLayout(repairLayout(raw.full, d.full)),
-      compact: upgradeLayout(repairLayout(raw.compact, d.compact)),
-    };
+    return parsePrefs(JSON.parse(localStorage.getItem(KEY) ?? "null"));
   } catch {
-    return d;
+    return defaultPrefs();
   }
+}
+
+/** Saved preferences, checked field by field (anything unknown takes its default). */
+export function parsePrefs(saved: unknown): Prefs {
+  const d = defaultPrefs();
+  if (!saved || typeof saved !== "object") return d;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const raw = saved as any; // JSON from storage: every field is checked below
+  return {
+    scheme: raw.scheme === "light" ? "light" : "dark",
+    // Saved before designs existed, Deep Space was simply the default: those move to
+    // Starlight once. A chosen maker theme stays.
+    theme:
+      typeof raw.theme === "string" && raw.theme in THEME_BY_ID && !(raw.theme === "SG" && !("design" in raw))
+        ? raw.theme
+        : d.theme,
+    design: isDesign(raw.design) ? raw.design : d.design,
+    matchShip: typeof raw.matchShip === "boolean" ? raw.matchShip : d.matchShip,
+    effects: typeof raw.effects === "boolean" ? raw.effects : d.effects,
+    speedUnit: raw.speedUnit === "kmh" ? "kmh" : "ms",
+    autoHide: typeof raw.autoHide === "boolean" ? raw.autoHide : d.autoHide,
+    alerts: loadAlerts(raw.alerts, raw.caution),
+    destroyed: ["none", "fleet", "players", "all"].includes(raw.destroyed) ? raw.destroyed : d.destroyed,
+    awake: raw.awake === true,
+    focus: ["spot", "strip", "both"].includes(raw.focus) ? raw.focus : "off",
+    scale: readScale(raw.scale),
+    full: upgradeLayout(repairLayout(raw.full, d.full)),
+    compact: upgradeLayout(repairLayout(raw.compact, d.compact)),
+  };
 }
 
 /** Display preferences, saved in this browser. */

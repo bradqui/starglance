@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run",
     "build:showcase": "vite build --config vite.showcase.config.ts"
   },
   "devDependencies": {
