@@ -6,33 +6,34 @@ Open **Settings** with the sliders button at the top right. The **Dashboard** ta
 
 ![Settings, Dashboard tab, over the cockpit view](/shots/cockpit-customize.jpg)
 
-## Themes
+## Designs and themes
 
-Starglance's own **Deep Space** look (ink blue, ice cyan and amber) is the default. Then seventeen themes, one per ship maker: their colours, typefaces, corners and the details that make each brand recognisable, like Drake's hazard stripes or Argo's metal frame.
+Settings → **Look** sets how the dashboard is drawn (the **design**) and whose colours it wears (the **theme**).
 
-<Clip name="clip-themes" caption="Switching themes: Drake, Anvil, Aegis, MISC, Origin." />
+<Clip name="clip-themes" caption="Switching designs, then themes." />
 
-- **Scheme**: dark or light. Everything else comes from the maker.
-- **Match the ship I'm in**: takes on the maker of whatever you board, and goes back to your own theme when you get out. Your own theme is then the one used *on foot*.
+- **Follow the ship** (on by default): every ship maker has its own theme and design, and Starglance wears them while you're in one of its ships: Drake in Instrument with hazard stripes, Origin in Glass, Esperia in its reddish-orange Holo. When you're not in a ship, your own design and theme apply. Switch it off to use yours everywhere.
+- **Design**: five ways to draw the dashboard.
+
+  | Design | Looks like |
+  |---|---|
+  | Precision | Crisp lines, soft gradients, thin arcs with fine ticks. The default |
+  | Holo | A projected display: corner brackets, segmented glowing arcs, a faint tunnel behind the panels |
+  | Glass | Frosted panels, dials under glass with a glowing blade |
+  | Instrument | A real cockpit panel: fighter-style pointers with an LED ring that follows them, backlit warning lights |
+  | Bold | Flat colour blocks and very large numbers, to read from across the desk |
+
+- **Theme**: Starglance's own **Starlight** (warm midnight, amber and ice cyan; the default) and **Deep Space** (ink blue, ice cyan and amber), or one of seventeen ship makers: their colours, typefaces and the details that make each brand recognisable, like Drake's hazard stripes or Argo's orange working band.
+- **Scheme**: dark or light. Every design has both.
 
 <div class="shots">
-  <figure><img src="/shots/theme-anvil.jpg" alt="Anvil theme"><figcaption>Anvil</figcaption></figure>
-  <figure><img src="/shots/theme-aegis.jpg" alt="Aegis theme"><figcaption>Aegis</figcaption></figure>
-  <figure><img src="/shots/theme-misc.jpg" alt="MISC theme"><figcaption>MISC</figcaption></figure>
-  <figure><img src="/shots/theme-light.jpg" alt="Origin theme, light"><figcaption>Origin, light</figcaption></figure>
+  <figure><img src="/shots/design-holo.jpg" alt="Holo design"><figcaption>Holo</figcaption></figure>
+  <figure><img src="/shots/design-glass.jpg" alt="Glass design"><figcaption>Glass</figcaption></figure>
+  <figure><img src="/shots/design-instrument.jpg" alt="Instrument design"><figcaption>Instrument</figcaption></figure>
+  <figure><img src="/shots/design-bold.jpg" alt="Bold design"><figcaption>Bold</figcaption></figure>
+  <figure><img src="/shots/theme-drake.jpg" alt="Drake theme, in Instrument"><figcaption>Drake (Instrument)</figcaption></figure>
+  <figure><img src="/shots/theme-light.jpg" alt="Origin theme, light, in Glass"><figcaption>Origin, light (Glass)</figcaption></figure>
 </div>
-
-Each theme also draws its **instruments** its own way: the speed dial and the small climb-rate and G gauges.
-
-| Style | Themes | Looks like |
-|---|---|---|
-| Standard | Starglance, RSI, MISC | Bold arcs with a glow |
-| Glass | Origin, Crusader, Mirai, Aopoa, Gatac | Thin lines and a dot |
-| Analog | Drake, Consolidated Outland, Argo, Banu, Greycat | A bezel, a needle and a hazard band near the top |
-| Segmented | Aegis, Tumbril | Lit segments, like a military display |
-| Angular | Anvil, Kruger, Esperia | Corner brackets, square ends and a chevron pointer |
-
-Every style keeps the boost reserve inside the speed dial.
 
 Kruger and Gatac follow their in-game screens and Argo its documented orange UI. The rest interpret the lore; they'll be tuned as we collect screenshots of each maker's screens in game.
 
@@ -52,9 +53,9 @@ Kruger and Gatac follow their in-game screens and Argo its documented orange UI.
 
 The Focus strip takes about 45 px; everything else fits a 1080p screen as it is.
 
-## Look
+## Display
 
-- **HUD effects**: glow, scanlines and animations.
+- **Effects**: the designs' glows, Holo's tunnel and Glass's blur. Switch them off on an older PC or in a VR overlay.
 - **Hide ship panels on foot**: otherwise they wait on standby.
 - **Keep the screen awake**: for a phone or tablet beside the game, while the page is open. It needs the hub's https page or this PC; on iPhone and iPad, iOS 18.4 or later.
 - **Speed in** m/s or km/h.
@@ -83,6 +84,7 @@ Handy for a shortcut or an overlay app:
 | Add to the address | Does |
 |---|---|
 | `?compact=1` | the compact layout |
-| `?theme=DRAK` | that theme, without saving it (`SG` for Deep Space, `AEGS`, `ANVL`, `ORIG`, `RSI`, `CRUS`, `DRAK`, `MISC`, `CNOU`, `ARGO`, `MRAI`, `KRIG`, `ESPR`, `AOPOA`, `GAMA`, `BANU`, `GRIN`, `TMBL`) |
+| `?theme=DRAK` | that theme and its design, without saving them (`SL` for Starlight, `SG` for Deep Space, `AEGS`, `ANVL`, `ORIG`, `RSI`, `CRUS`, `DRAK`, `MISC`, `CNOU`, `ARGO`, `MRAI`, `KRIG`, `ESPR`, `AOPOA`, `GAMA`, `BANU`, `GRIN`, `TMBL`) |
+| `?design=holo` | that design, without saving it (`precision`, `holo`, `glass`, `instrument`, `bold`) |
 | `?scheme=light` | light or dark, without saving it |
 | `?customize` | opens Settings |

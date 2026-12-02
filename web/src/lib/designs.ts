@@ -1,7 +1,7 @@
 // Designs: how the dashboard is drawn, separate from a theme's colours (themes.ts). Five of
 // them: Precision (crisp lines, thin arcs), Holo (a projected display), Glass (frosted
 // panels, dials under glass), Instrument (a real cockpit panel) and Bold (flat colour
-// blocks, big numbers). Spec decision 53; design notes in docs/THEMES.md.
+// blocks, big numbers). Spec decision 52; design notes in docs/THEMES.md.
 //
 // A design is applied with its theme (applyTheme): `data-design` on the element for the
 // page-wide rules in designs.css, tokens for the colours only a design uses (an instrument's

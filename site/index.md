@@ -35,8 +35,8 @@ features:
     link: /fleet/fleet-page
     linkText: The fleet page
   - icon: 🎨
-    title: Seventeen ship-maker themes
-    details: Drake, Anvil, Origin, Aegis and thirteen more, dark or light. It can switch to the maker of whatever you board.
+    title: Five designs, nineteen themes
+    details: Precision, Holo, Glass, Instrument or Bold, in our own themes or seventeen ship makers', dark or light. It can follow the maker of whatever you board.
     link: /guide/customize
     linkText: Customizing
   - icon: 🔒
@@ -62,7 +62,7 @@ features:
 
 <div class="shots">
   <figure><img src="/shots/fleet-cards.jpg" alt="The fleet page: everyone's ship, speed, altitude and fuel on cards, with the roster grouped by ship"><figcaption>The fleet page: everyone at a glance.</figcaption></figure>
-  <figure><img src="/shots/theme-drake.jpg" alt="The cockpit view in the Drake theme, with hazard stripes"><figcaption>One of seventeen themes: Drake.</figcaption></figure>
+  <figure><img src="/shots/theme-drake.jpg" alt="The cockpit view in the Drake theme, with hazard stripes"><figcaption>Drake's theme, in its Instrument design.</figcaption></figure>
 </div>
 
 Both views run live in your browser, on telemetry recorded in game: [the cockpit view](https://www.starglance.app/demo/cockpit.html) and [the fleet page](https://www.starglance.app/demo/).

@@ -1,4 +1,4 @@
-/* Designs: how the page is drawn (lib/designs.ts, spec decision 53). applyTheme sets
+/* Designs: how the page is drawn (lib/designs.ts, spec decision 52). applyTheme sets
    data-design on the themed element: <html>, or a member's card on the fleet page. @scope
    stops each design at a nested themed element, so a card in another design gets only its
    own. Quadrupled classes keep these above the components' own styles; the maker details
