@@ -186,7 +186,8 @@ def publisher(subject: str | None) -> tuple[str, ...] | None:
     for ch in subject + ",":
         if ch == '"':
             quoted = not quoted
-        elif ch == "," and not quoted:
+            continue
+        if ch == "," and not quoted:
             key, eq, value = field.partition("=")
             if eq:
                 parts.setdefault(key.strip().upper(), value.strip())
