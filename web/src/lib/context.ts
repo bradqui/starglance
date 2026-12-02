@@ -1,4 +1,5 @@
 import type { FleetConnection } from "./fleet.svelte";
+import { showing, type PanelId } from "./panels";
 import type { Prefs } from "./prefs.svelte";
 import type { Trends } from "./trends.svelte";
 import type { Ship, Snapshot, TelemetryEvent } from "./types";
@@ -17,6 +18,17 @@ export interface PanelCtx {
   who?: string;
   /** Your cockpit view, linked to a fleet: the fleet, relayed by the agent (Wingmates). */
   wing?: FleetConnection | null;
+  /** The panels on screen in a fixed layout (Center stage, Context deck); the dashboard
+   * sets it. In Grid, `prefs.full` and `prefs.compact` say. */
+  shown?: ReadonlySet<PanelId>;
+  /** A fixed layout: the panel's box has a set height, so instruments fill it. */
+  fill?: boolean;
+}
+
+/** Is this panel on screen? Panels take over a job when its own panel isn't: Flight draws
+ * the compass and the history, Activity shows the contract. */
+export function onScreen(ctx: PanelCtx, id: PanelId): boolean {
+  return ctx.shown ? ctx.shown.has(id) : showing(ctx.prefs, ctx.compact, id);
 }
 
 /** The same, for panels that only render in a ship. */

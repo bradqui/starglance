@@ -120,6 +120,8 @@ async function demoShots(browser) {
   await page.goto(cockpit("at=600&pause&customize"));
   await ready(page);
   await shot(page, "cockpit-customize");
+  // Grid, with its Combat preset (Center stage is the default).
+  await page.locator("aside.drawer").getByRole("radio", { name: /^Grid/ }).click();
   await page.locator("aside.drawer").getByRole("button", { name: /^Combat/ }).first().click();
   await page.locator("aside.drawer button.done").click();
   // Play into the fight so Flight's history under the gauges has something in it.
@@ -127,6 +129,11 @@ async function demoShots(browser) {
   await ready(page);
   await sleep(12_000);
   await shot(page, "cockpit-combat");
+  // The Context deck in the fight: it switches to Combat by itself.
+  await page.goto(cockpit("at=588&layout=deck"));
+  await ready(page);
+  await sleep(12_000);
+  await shot(page, "cockpit-deck");
   await page.goto(replay("at=600&pause"));
   await ready(page);
   await page.getByRole("button", { name: /Events/ }).first().click();

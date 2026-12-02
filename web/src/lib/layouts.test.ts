@@ -1,0 +1,87 @@
+import { describe, expect, it } from "vitest";
+import { arrange, autoDeck, DECK_HOLD_MS, DeckHold } from "./layouts";
+import { defaultPrefs, parsePrefs } from "./prefs.svelte";
+
+const all = () => true;
+const cells = (areas: string[]) => areas.map((a) => a.split(" "));
+
+describe("arrangements", () => {
+  it("Center stage: Flight in the middle, systems either side, the deck under it", () => {
+    const a = arrange("center", { aboard: true, deck: "flight", has: all });
+    expect(a.panels.sort()).toEqual(["events", "flight", "fuel", "mission", "power", "status", "vitals", "weapons", "wingmates"]);
+    const g = cells(a.areas);
+    expect(g.every((r) => r.length === 12)).toBe(true);
+    expect(g[0].slice(3, 9).every((c) => c === "flight")).toBe(true);
+    expect(g[2].slice(3, 9).every((c) => c === "flight")).toBe(true);
+    expect(a.rail).toBe(false);
+  });
+
+  it("gives a missing panel's space to its neighbour", () => {
+    const a = arrange("center", { aboard: true, deck: "flight", has: (id) => id !== "wingmates" });
+    expect(a.panels).not.toContain("wingmates");
+    expect(cells(a.areas)[3].filter((c) => c === "mission").length).toBe(6);
+  });
+
+  it("on foot, Center stage shows what matters on foot", () => {
+    const a = arrange("center", { aboard: false, deck: "foot", has: all });
+    expect(a.panels.sort()).toEqual(["environment", "events", "mission", "vitals", "wingmates"]);
+  });
+
+  it("the deck: Flight and Ship on top, the rail and the deck's panels below", () => {
+    const combat = arrange("deck", { aboard: true, deck: "combat", has: all });
+    expect(combat.rail).toBe(true);
+    expect(combat.panels).toEqual(expect.arrayContaining(["flight", "status", "weapons", "mission", "events"]));
+    expect(arrange("deck", { aboard: true, deck: "flight", has: all }).panels).toEqual(
+      expect.arrayContaining(["fuel", "power", "events"]),
+    );
+    // The rail never takes a missing panel's space.
+    const ops = arrange("deck", { aboard: true, deck: "ops", has: (id) => id !== "mission" });
+    expect(cells(ops.areas)[1].filter((c) => c === "rail").length).toBe(2);
+  });
+
+  it("every area is a rectangle (or the grid won't draw it)", () => {
+    for (const mode of ["center", "deck"] as const)
+      for (const deck of ["flight", "combat", "foot", "ops"] as const)
+        for (const aboard of [true, false])
+          for (const missing of ["wingmates", "mission", "environment", "none"]) {
+            const a = arrange(mode, { aboard, deck, has: (id) => id !== missing });
+            const g = cells(a.areas);
+            for (const id of new Set(g.flat())) {
+              const at = g.flatMap((r, y) => r.flatMap((c, x) => (c === id ? [[x, y]] : [])));
+              const xs = at.map(([x]) => x);
+              const ys = at.map(([, y]) => y);
+              const w = Math.max(...xs) - Math.min(...xs) + 1;
+              const h = Math.max(...ys) - Math.min(...ys) + 1;
+              expect(at.length, `${mode}/${deck}/${aboard}/${missing}: ${id}`).toBe(w * h);
+            }
+          }
+  });
+});
+
+describe("the deck picks itself", () => {
+  it("combat first, then a live op, then on foot, else flight", () => {
+    expect(autoDeck("combat", true)).toBe("combat");
+    expect(autoDeck("cruise", true)).toBe("ops");
+    expect(autoDeck("foot", false)).toBe("foot");
+    expect(autoDeck("quantum", false)).toBe("flight");
+    expect(autoDeck(null, false)).toBe("flight");
+  });
+
+  it("holds still for 5 seconds, except into combat", () => {
+    const h = new DeckHold("flight", 0);
+    expect(h.next("foot", 10_000)).toBe("foot");
+    expect(h.next("flight", 10_000 + 1000)).toBe("foot"); // too soon
+    expect(h.next("combat", 10_000 + 2000)).toBe("combat"); // at once
+    expect(h.next("flight", 10_000 + 2000 + DECK_HOLD_MS)).toBe("flight");
+  });
+});
+
+describe("layout preferences", () => {
+  it("default to Center stage, unpinned", () => {
+    expect(defaultPrefs()).toMatchObject({ layout: "center", deckPin: null });
+  });
+  it("keep a saved layout and pin, and drop junk", () => {
+    expect(parsePrefs({ layout: "deck", deckPin: "combat" })).toMatchObject({ layout: "deck", deckPin: "combat" });
+    expect(parsePrefs({ layout: "tiles", deckPin: "lunch" })).toMatchObject({ layout: "center", deckPin: null });
+  });
+});

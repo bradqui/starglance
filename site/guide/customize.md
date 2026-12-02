@@ -39,9 +39,16 @@ Kruger and Gatac follow their in-game screens and Argo its documented orange UI.
 
 ## Layouts and panels
 
-- **Layouts**: pick Pilot, Combat, Explorer or Minimal to start from (or VR overlay and VR minimal in Compact).
-- **Panels**: show or hide each one, and set its width (¼, ⅓, ½, ⅔ or full).
-- **Move** a panel by dragging it on the dashboard while Settings is open.
+**Settings → Layout** picks one of three:
+
+- **Center stage** (the default): Flight large in the middle, your ship's systems either side, Activity, Contract and Wingmates underneath. It fills the screen and rearranges itself on foot.
+- **Grid**: your own arrangement.
+  - **Presets**: start from Pilot, Combat, Explorer or Minimal.
+  - **Panels**: show or hide each one, and set its width (¼, ⅓, ½, ⅔ or full).
+  - **Move** a panel by dragging it on the dashboard while Settings is open.
+- **Context deck**: Flight and Ship on top; below them a deck that switches by itself between **Flight**, **Combat**, **On foot** and **Ops** (when you're on a live op). Click a deck on its rail to pin it; click it again to let it switch.
+
+Compact (VR overlay and VR minimal) always uses its own Grid.
 
 ## Following the flight
 
@@ -85,6 +92,7 @@ Handy for a shortcut or an overlay app:
 |---|---|
 | `?compact=1` | the compact layout |
 | `?theme=DRAK` | that theme and its design, without saving them (`SL` for Starlight, `SG` for Deep Space, `AEGS`, `ANVL`, `ORIG`, `RSI`, `CRUS`, `DRAK`, `MISC`, `CNOU`, `ARGO`, `MRAI`, `KRIG`, `ESPR`, `AOPOA`, `GAMA`, `BANU`, `GRIN`, `TMBL`) |
+| `?layout=deck` | that layout, without saving it (`center`, `grid`, `deck`); `&deck=combat` holds the deck on one |
 | `?design=holo` | that design, without saving it (`precision`, `holo`, `glass`, `instrument`, `bold`) |
 | `?scheme=light` | light or dark, without saving it |
 | `?customize` | opens Settings |

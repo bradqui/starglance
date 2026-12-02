@@ -4,7 +4,9 @@
   import { cubicOut } from "svelte/easing";
   import type { PanelCtx } from "../lib/context";
   import { eventPanel, eventTone } from "../lib/format";
+  import { arrange, type Deck, type LayoutMode } from "../lib/layouts";
   import { PANELS, type Layout, type PanelId, type Span } from "../lib/panels";
+  import DeckRail from "./DeckRail.svelte";
   import PanelFrame from "./PanelFrame.svelte";
   import EnvironmentPanel from "./panels/EnvironmentPanel.svelte";
   import EventsPanel from "./panels/EventsPanel.svelte";
@@ -24,15 +26,48 @@
   let {
     ctx,
     layout,
+    mode = "grid",
+    deck = "flight",
+    deckPin = null,
+    onPin = () => {},
     editing = false,
     spotlight = null,
   }: {
     ctx: PanelCtx;
+    /** Grid's arrangement. */
     layout: Layout;
+    /** Center stage and the Context deck are fixed arrangements (lib/layouts). */
+    mode?: LayoutMode;
+    /** The Context deck: the deck showing, the pinned one, and pinning. */
+    deck?: Deck;
+    deckPin?: Deck | null;
+    onPin?: (d: Deck | null) => void;
     editing?: boolean;
     /** Spotlight: the panels that matter in this flight phase (the rest dim). */
     spotlight?: PanelId[] | null;
   } = $props();
+
+  // A fixed layout: the panels with something to show, arranged; a missing one's space
+  // goes to its neighbour. Same object until what's arranged really changes.
+  const fixed = $derived(mode !== "grid" && !ctx.compact);
+  const aboard = $derived(!!ctx.ship || !ctx.prefs.autoHide);
+  const hasWing = $derived(!!ctx.wing);
+  let lastKey = "";
+  let lastArr: ReturnType<typeof arrange> | null = null;
+  const arrangement = $derived.by(() => {
+    if (!fixed) return null;
+    const key = `${mode}|${aboard}|${deck}|${hasWing}`;
+    if (key === lastKey && lastArr) return lastArr;
+    lastKey = key;
+    lastArr = arrange(mode as "center" | "deck", {
+      aboard,
+      deck,
+      has: (id) => (id === "wingmates" ? hasWing : PANELS[id].ship ? aboard : true),
+    });
+    return lastArr;
+  });
+  const shownSet = $derived(arrangement ? new Set(arrangement.panels) : undefined);
+  const pctx = $derived(arrangement ? { ...ctx, shown: shownSet, fill: true } : ctx);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const COMPONENTS: Record<PanelId, Component<{ ctx: any }>> = {
@@ -155,6 +190,37 @@
   }
 </script>
 
+{#if arrangement}
+  <div
+    class="dash dash-grid fixed {mode}"
+    style:grid-template-areas={arrangement.areas.map((a) => `"${a}"`).join(" ")}
+    style:grid-template-rows={arrangement.rows}
+  >
+    {#if arrangement.rail}
+      <div class="cell" style:grid-area="rail"><DeckRail {deck} pinned={deckPin} {onPin} /></div>
+    {/if}
+    {#each arrangement.panels as id (id)}
+      {@const info = PANELS[id]}
+      {@const Panel = COMPONENTS[id]}
+      <div class="cell" style:grid-area={id}>
+        <PanelFrame
+          title={info.title}
+          span={12}
+          editing={false}
+          lit={!editing && !!spotlight && spotlight.includes(id)}
+          dim={!editing && !!spotlight && !spotlight.includes(id)}
+          pulse={pulses[id] ?? null}
+        >
+          {#if info.ship && !ctx.ship}
+            <p class="standby">Standby · not in a ship</p>
+          {:else}
+            <Panel ctx={pctx} />
+          {/if}
+        </PanelFrame>
+      </div>
+    {/each}
+  </div>
+{:else}
 <div class="dash dash-grid" class:editing class:compact={ctx.compact}>
   {#each visible as slot (slot.id)}
     {@const info = PANELS[slot.id]}
@@ -194,6 +260,7 @@
     </div>
   {/each}
 </div>
+{/if}
 
 <style>
   .dash {
@@ -263,6 +330,60 @@
   }
   .dragging {
     opacity: 0.4;
+  }
+  /* Center stage and the Context deck: fixed areas filling the page's height (App gives
+     it one); each panel's box is set, so panels lay out inside it. */
+  .fixed {
+    height: 100%;
+    min-height: 0;
+  }
+  .fixed > .cell {
+    min-height: 0;
+    overflow: hidden;
+  }
+  .fixed > .cell > :global(.panel-frame) {
+    min-height: 0;
+  }
+  .fixed > .cell > :global(.panel-frame > .body) {
+    min-height: 0;
+    container-type: size;
+    display: flex;
+    flex-direction: column;
+    /* Panels are laid out to fit; on a small screen one may still run over, and then it
+       scrolls inside itself rather than losing its last lines. */
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  /* Too narrow or too short for it: the panels stack, as Grid does on a phone. */
+  @container page (max-width: 1100px) {
+    .fixed {
+      grid-template-areas: none !important;
+      grid-template-rows: none !important;
+      height: auto;
+    }
+    .fixed > .cell {
+      grid-area: auto / 1 / auto / -1 !important;
+      overflow: visible;
+    }
+    .fixed > .cell > :global(.panel-frame > .body) {
+      container-type: inline-size;
+      display: block;
+    }
+  }
+  @media (max-height: 640px) {
+    .fixed {
+      grid-template-areas: none !important;
+      grid-template-rows: none !important;
+      height: auto;
+    }
+    .fixed > .cell {
+      grid-area: auto / auto / auto / span 6 !important;
+      overflow: visible;
+    }
+    .fixed > .cell > :global(.panel-frame > .body) {
+      container-type: inline-size;
+      display: block;
+    }
   }
   .standby {
     margin: 0;

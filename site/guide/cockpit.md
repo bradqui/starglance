@@ -4,7 +4,7 @@ The cockpit view is your own dashboard. It shows what the game sends about your 
 
 <Demo at="cruise">Open the cockpit view, playing a recorded session</Demo>
 
-![The cockpit view in the Pilot layout](/shots/cockpit-pilot.jpg)
+![The cockpit view in the Center stage layout](/shots/cockpit-pilot.jpg)
 
 ## The top bar
 
@@ -50,16 +50,18 @@ On foot, the view is about you: vitals, environment, contract, activity.
 
 ## Layouts
 
-Four layouts come built in, and you can change any of them:
+Three layouts, under **Settings → Layout**:
 
-- **Pilot**: Flight and Ship side by side across the top, then fuel, power, weapons and vitals, then activity.
-- **Combat**: the same, with Ship first.
-- **Explorer**: Flight with environment and vitals, then activity and fuel.
-- **Minimal**: Flight and Ship.
+- **Center stage** (the default): Flight large in the middle, Ship and Power on the left, Weapons, Fuel and Vitals on the right, and Activity, Contract and Wingmates underneath. It fills the screen; on foot it changes to Vitals, Environment, Contract, Activity and Wingmates.
+- **Grid**: your own arrangement. Start from Pilot, Combat, Explorer or Minimal, then show, hide, resize and drag panels (Heading, Hull & shields, Warnings and Trends are there to add on their own).
+- **Context deck**: Flight and Ship stay on top, and the deck below switches by itself with what you're doing: **Combat** when you're hit or under fire, **Ops** when you're on a live op, **On foot**, otherwise **Flight**. Click a deck on its rail to pin it there; click it again to let it switch.
 
-The whole dashboard fits on a 1080p screen without scrolling, and on bigger screens (1440p, 4K) it grows to fill them, everything in proportion (**Settings → Look → Size**). On smaller windows, tablets and phones the panels rearrange into fewer columns. Heading, Hull & shields, Warnings, Trends and Contract are still there to add on their own in Customize.
+The dashboard fits on a 1080p screen without scrolling, and on bigger screens (1440p, 4K) it grows to fill them, everything in proportion (**Settings → Display → Size**). On smaller windows, tablets and phones the panels stack into fewer columns.
 
-![The Combat layout](/shots/cockpit-combat.jpg)
+<div class="shots">
+  <figure><img src="/shots/cockpit-combat.jpg" alt="The Grid layout, Combat preset"><figcaption>Grid, Combat preset</figcaption></figure>
+  <figure><img src="/shots/cockpit-deck.jpg" alt="The Context deck in combat"><figcaption>Context deck, in a fight</figcaption></figure>
+</div>
 
 **Compact** (top bar) switches to a narrow single column for VR overlays and side screens, with its own layouts: **VR overlay** and **VR minimal**. See [Tablets, phones and VR](/guide/other-devices).
 
