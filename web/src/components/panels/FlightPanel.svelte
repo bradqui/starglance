@@ -2,9 +2,8 @@
   import type { ShipCtx } from "../../lib/context";
   import { niceMax, num, pct, speedIn } from "../../lib/format";
   import AltTape from "../gauges/AltTape.svelte";
-  import ArcGauge from "../gauges/ArcGauge.svelte";
+  import Dial from "../gauges/Dial.svelte";
   import HeadingTape from "../gauges/HeadingTape.svelte";
-  import MiniArc from "../gauges/MiniArc.svelte";
   import Sparkline from "../gauges/Sparkline.svelte";
   import { showing } from "../../lib/panels";
   import { speed as fmtSpeed } from "../../lib/format";
@@ -32,8 +31,22 @@
   const vsiFrac = $derived(
     f.vsi == null ? 0 : Math.sign(f.vsi) * Math.min(1, Math.log10(1 + Math.abs(f.vsi)) / Math.log10(501)),
   );
-  const gScale = $derived(niceMax(Math.max(f.g_max ?? 0, f.g ?? 0, 6), 6));
+  // G: 0 to 12 (red from 9), in fours of a wider round scale if someone pulls more.
+  const gScale = $derived(Math.max(12, Math.ceil(Math.max(f.g_max ?? 0, f.g ?? 0) / 12) * 12));
   const gTone = $derived(f.g == null ? "" : f.g > 9 ? "bad" : f.g > 5 ? "warn" : "");
+  // Labelled steps on the speed scale: as many (3 to 6) as give round numbers.
+  const steps = $derived.by(() => {
+    for (const n of [4, 3, 5, 6]) {
+      const s = scale / n;
+      const m = s / 10 ** Math.floor(Math.log10(s));
+      if ([1, 2, 2.5, 5].some((x) => Math.abs(m - x) < 1e-9)) return n;
+    }
+    return 4;
+  });
+  const tone = $derived(quantum ? "nav" : f.boost_engaged ? "warn" : mode === "NAV" ? "nav" : "accent");
+  const climb = $derived(
+    f.vsi == null || quantum ? "" : Math.abs(f.vsi) < 0.5 ? "Level" : f.vsi > 0 ? "Climbing" : "Descending",
+  );
 
   // Quantum route from Game.log, if the agent has one.
   const route = $derived(ctx.snap.location?.route ?? null);
@@ -57,39 +70,53 @@
 {/if}
 <div class="flight" class:quantum class:history>
   <div class="dial">
-    <ArcGauge
+    <Dial
+      label="Speed"
       value={quantum ? scale : f.speed == null ? null : f.speed * factor}
       max={scale}
+      labels={steps}
       display={quantum ? "QT" : sp.value}
       unit={quantum ? "JUMP" : sp.unit.toUpperCase()}
-      caption={quantum ? "QUANTUM" : (mode ?? (ctx.ship.powered === false ? "OFF" : ""))}
-      tone={quantum ? "nav" : f.boost_engaged ? "warn" : mode === "NAV" ? "nav" : "accent"}
+      mode={quantum ? "QUANTUM" : (mode ?? (ctx.ship.powered === false ? "OFF" : ""))}
+      color="var(--{tone})"
       peak={quantum || !ctx.trends.peakSpeed ? null : ctx.trends.peakSpeed * factor}
-      inner={f.boost_reserve}
-      innerLabel={f.boost_reserve == null ? "" : `BOOST ${pct(f.boost_reserve)}`}
-      tickFormat={(v) => (v >= 1000 ? `${+(v / 1000).toFixed(1)}k` : String(Math.round(v)))}
+      boost={f.boost_reserve}
+      format={(v) => (v >= 1000 ? `${+(v / 1000).toFixed(1)}k` : String(Math.round(v)))}
     />
   </div>
   <div class="tape"><AltTape alt={f.alt} agl={f.radar_alt} /></div>
-  <div class="vsi"><MiniArc
-    label="Vert speed"
-    display={quantum ? "—" : num(f.vsi, 0)}
-    unit="m/s"
-    centred
-    large
-    frac={quantum ? null : vsiFrac}
-    tone={vsiFrac < 0 ? "warn" : "good"}
-  /></div>
-  <div class="g"><MiniArc
-    label="G-force"
-    display={num(f.g, 1)}
-    unit="g"
-    large
-    frac={f.g == null ? null : f.g / gScale}
-    peak={f.g_max ? f.g_max / gScale : null}
-    danger={9 / gScale}
-    tone={gTone === "bad" ? "bad" : gTone === "warn" ? "warn" : "accent"}
-  /></div>
+  <div class="vsi gcell">
+    <span class="label">Vert speed</span>
+    <Dial
+      label="Vertical speed"
+      value={quantum ? null : vsiFrac}
+      min={-1}
+      max={1}
+      zero={0}
+      labels={2}
+      format={(v) => (v === 0 ? "0" : v > 0 ? "500" : "−500")}
+      display={quantum ? "—" : num(f.vsi, 0)}
+      unit="m/s"
+      sub={climb}
+      color={f.vsi != null && f.vsi < -20 ? "var(--warn)" : "var(--data)"}
+    />
+  </div>
+  <div class="g gcell">
+    <span class="label">G-force</span>
+    <Dial
+      label="G-force"
+      value={f.g ?? null}
+      max={gScale}
+      labels={4}
+      format={(v) => String(Math.round(v))}
+      display={num(f.g, 1)}
+      unit="g"
+      sub={f.g_max ? `Peak ${num(f.g_max, 1)}` : ""}
+      peak={f.g_max || null}
+      alarm={9}
+      color={gTone === "bad" ? "var(--bad)" : gTone === "warn" ? "var(--warn)" : "var(--good)"}
+    />
+  </div>
   {#if history}
     <div class="trs">
     <div class="tr sp">
@@ -183,6 +210,23 @@
   .g {
     grid-area: g;
     min-width: 0;
+  }
+  /* Climb and G: a label over a dial that fills the cell, square. */
+  .gcell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-height: 0;
+  }
+  .gcell > .label {
+    align-self: flex-start;
+  }
+  .gcell > :global(svg) {
+    width: 100%;
+    max-width: 180px;
+    height: auto;
+    aspect-ratio: 1;
   }
   .tr {
     min-width: 0;

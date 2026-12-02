@@ -72,7 +72,7 @@
   {#if total}
     <ul class="guns">
       {#each w.guns as gun, i (i)}
-        <li class:ready={gun.ready} class:off={!gun.powered}>
+        <li class="guns-li" class:ready={gun.ready} class:off={!gun.powered}>
           <span class="led"></span>
           <span class="gname">{gun.name.replace(/_/g, " ")}</span>
           <span class="gstate">{!gun.powered ? "off" : gun.ready ? "ready" : "not ready"}</span>

@@ -60,7 +60,7 @@ export interface Theme {
   /** Chips and badges: may be a pill (999px). */
   radiusChip: string;
   border: string;
-  /** Space-separated details: see the [data-deco] rules in app.css. */
+  /** Space-separated details: see the maker details ([data-deco]) at the end of designs.css. */
   deco: string;
   /** The maker's own design (Follow the ship wears it). */
   design: DesignId;
@@ -175,7 +175,7 @@ export const THEMES: Theme[] = [
     radius: "0px",
     radiusChip: "0px",
     border: "1px",
-    deco: "brackets notch",
+    deco: "mark",
     design: "precision",
     dark: { bg: "#0a0c0f", bg2: "#101318", panel: "#14181e", panel2: "#191e25", line: "#262d36", line2: "#39434f", text: "#e8ecf0", text2: "#a5aeb9", text3: "#6c7682", accent: "#dfe6ee", accent2: "#c8393f", boost: "#f0b45c" },
     light: { bg: "#dfe3e8", bg2: "#e9ecf0", panel: "#f4f6f8", panel2: "#ffffff", line: "#c7ced6", line2: "#a9b3be", text: "#0f1318", text2: "#3c4652", text3: "#66717d", accent: "#1b2430", accent2: "#b3262c", boost: "#a8661a" },
@@ -227,7 +227,7 @@ export const THEMES: Theme[] = [
     radius: "14px",
     radiusChip: "8px",
     border: "1px",
-    deco: "airy",
+    deco: "luxe",
     design: "glass",
     home: "light",
     dark: { bg: "#0f1012", bg2: "#141518", panel: "#191a1d", panel2: "#1f2024", line: "#2b2c31", line2: "#3a3c42", text: "#f1efea", text2: "#b3afa6", text3: "#7b7870", accent: "#d8c29a", accent2: "#a7a9ad", good: "#63d6a5", warn: "#f0b860", bad: "#ff6b72", data: "#a7c8d8" },
@@ -280,7 +280,7 @@ export const THEMES: Theme[] = [
     radius: "10px",
     radiusChip: "6px",
     border: "1px",
-    deco: "airy",
+    deco: "calm",
     design: "glass",
     home: "light",
     dark: { bg: "#081226", bg2: "#0c1830", panel: "#10203d", panel2: "#142749", line: "#213761", line2: "#2e4a7c", text: "#eef3ff", text2: "#a9bbdc", text3: "#7083a8", accent: "#7fb2ff", accent2: "#ffd9a8", good: "#4fe0a6", warn: "#ffbe45", bad: "#ff5c6c", boost: "#ffd9a8" },
@@ -332,7 +332,7 @@ export const THEMES: Theme[] = [
     radius: "3px",
     radiusChip: "2px",
     border: "1px",
-    deco: "tab",
+    deco: "ruled",
     design: "precision",
     dark: { bg: "#0c100e", bg2: "#111613", panel: "#151b18", panel2: "#1a211d", line: "#26302b", line2: "#36443d", text: "#e8eee9", text2: "#a6b5ac", text3: "#6e7d74", accent: "#5cc08a", accent2: "#e8dcc0", good: "#3fd3e8", data: "#3fd3e8", boost: "#e8dcc0" },
     light: { bg: "#eceae3", bg2: "#e3e0d6", panel: "#f7f6f1", panel2: "#fffefa", line: "#d6d2c6", line2: "#b8b3a4", text: "#141a16", text2: "#435048", text3: "#6f7a72", accent: "#23794d", accent2: "#8a7a55", good: "#0b7f93", data: "#0b7f93", boost: "#8a7a55" },
@@ -383,7 +383,7 @@ export const THEMES: Theme[] = [
     radius: "0px",
     radiusChip: "0px",
     border: "1px",
-    deco: "bars",
+    deco: "band",
     design: "instrument",
     dark: { bg: "#0a0a0a", bg2: "#111111", panel: "#161616", panel2: "#1c1c1c", line: "#2c2c2c", line2: "#444444", text: "#f0ece6", text2: "#b5ada3", text3: "#7a736b", accent: "#ff7a1a", accent2: "#3a3a3a", warn: "#ffd23f", bad: "#ff4b4b", data: "#3ddc97" },
     light: { bg: "#e3e1de", bg2: "#d6d3cf", panel: "#f3f1ee", panel2: "#fbfaf8", line: "#cdc9c3", line2: "#a8a39c", text: "#141210", text2: "#4a4540", text3: "#77716a", accent: "#c4510a", accent2: "#8c8780", warn: "#9a7400", data: "#13925c" },
@@ -438,7 +438,7 @@ export const THEMES: Theme[] = [
     radius: "8px",
     radiusChip: "999px",
     border: "1px",
-    deco: "hairline",
+    deco: "wide hairline",
     design: "glass",
     home: "light",
     dark: { bg: "#101215", bg2: "#15181c", panel: "#1a1d22", panel2: "#20242a", line: "#2e333a", line2: "#434a53", text: "#f0f2f5", text2: "#b4bac2", text3: "#7a818b", accent: "#7ddc8c", accent2: "#d13b3b", good: "#3fd3e8", data: "#3fd3e8", boost: "#f0b45c" },
@@ -518,7 +518,7 @@ export const THEMES: Theme[] = [
     radius: "10px 0",
     radiusChip: "4px 0",
     border: "1px",
-    deco: "facet glow",
+    deco: "diamond glow",
     design: "holo",
     dark: { bg: "#060b12", bg2: "#0a121c", panel: "#0d1724", panel2: "#111d2d", line: "#1c2c40", line2: "#2a3f58", text: "#eef0ff", text2: "#aab4d6", text3: "#6d789c", accent: "#b77cff", accent2: "#5fd0d8", good: "#4fd49a", bad: "#ff5c7a", nav: "#5fd0d8", boost: "#f0b45c" },
     light: { bg: "#eeeef7", bg2: "#e4e4f1", panel: "#fafaff", panel2: "#ffffff", line: "#dadaea", line2: "#bcbcd6", text: "#121226", text2: "#46466a", text3: "#76769a", accent: "#6b36c9", accent2: "#147f8a", nav: "#147f8a", boost: "#a8661a" },

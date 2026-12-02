@@ -234,16 +234,19 @@ const TOKENS: Record<DesignId, Record<Scheme, Record<string, string>>> = {
   },
 };
 
-const TOKEN_NAMES = [...new Set(Object.values(TOKENS).flatMap((s) => [...Object.keys(s.dark), ...Object.keys(s.light)]))];
+/** Shared by every design: a lit lamp's highlight and shade, and text on a red fill. */
+const COMMON: Record<Scheme, Record<string, string>> = {
+  dark: { "--lit-hi": "#ffffff", "--lit-lo": "#000000", "--on-bad": "#ffffff" },
+  light: { "--lit-hi": "#ffffff", "--lit-lo": "#000000", "--on-bad": "#ffffff" },
+};
 
-/** Every design token for this design and scheme: the design's own values, and a neutral
- * stand-in for the rest (so a nested card never shows its page's design colours). */
+/** Every design token for this design and scheme. Each design sets its own; the others'
+ * tokens are set too (from their own designs, unused), so a nested card never inherits
+ * its page's. */
 export function designTokens(id: DesignId, scheme: Scheme): Record<string, string> {
-  const own = TOKENS[id][scheme];
-  const fallback = TOKENS.instrument[scheme]; // the fullest set; unused by other designs
-  const glass = TOKENS.glass[scheme];
-  const out: Record<string, string> = {};
-  for (const k of TOKEN_NAMES) out[k] = own[k] ?? glass[k] ?? fallback[k] ?? TOKENS.holo[scheme][k] ?? TOKENS.bold[scheme][k];
+  const out: Record<string, string> = { ...COMMON[scheme] };
+  for (const d of DESIGN_IDS) if (d !== id) Object.assign(out, TOKENS[d][scheme]);
+  Object.assign(out, TOKENS[id][scheme]);
   // Which design is showing, as variables (inline/none), for markup that draws every
   // design's layer and lets CSS pick one.
   for (const d of DESIGN_IDS) out[`--ds-${d}`] = d === id ? "inline" : "none";

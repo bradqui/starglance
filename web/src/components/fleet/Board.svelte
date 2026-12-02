@@ -3,6 +3,7 @@
   import type { DemoFleet } from "../../lib/demo-fleet.svelte";
   import { FleetConnection } from "../../lib/fleet.svelte";
   import { PrefsStore } from "../../lib/prefs.svelte";
+  import Backdrop from "../Backdrop.svelte";
   import { provideDesign } from "../../lib/designs";
   import { applyTheme, DEFAULT_THEME, forcedTheme, THEME_BY_ID } from "../../lib/themes";
   import Customize from "../Customize.svelte";
@@ -274,7 +275,8 @@
 
 <svelte:window onkeydown={onKey} />
 
-<div class="board" class:embedded bind:this={root} style:--brackets={embedded ? (prefs.effects ? 1 : 0) : null}>
+{#if !embedded && pageDesign === "holo" && prefs.effects}<Backdrop />{/if}
+<div class="board" class:embedded bind:this={root}>
   <main class:detail={!!member}>
     <FleetBar
       alerts={prefs.alerts.fleet}

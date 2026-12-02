@@ -34,7 +34,7 @@
   const near = $derived(agl != null && agl < 50);
 </script>
 
-<div class="tape" role="img" aria-label={alt == null ? "Altitude: in space" : `Altitude ${shown.value} ${shown.unit}${agl != null ? `, ${Math.round(agl)} m above ground` : ""}`}>
+<div class="tape alt-tape" role="img" aria-label={alt == null ? "Altitude: in space" : `Altitude ${shown.value} ${shown.unit}${agl != null ? `, ${Math.round(agl)} m above ground` : ""}`}>
   <svg viewBox="0 0 {W} {H}" preserveAspectRatio="none" aria-hidden="true">
     <defs>
       <pattern id="ground-{uid}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">

@@ -9,6 +9,7 @@
   import { provideDesign } from "./lib/designs";
   import { applyTheme, forcedTheme, resolveLook } from "./lib/themes";
   import { Trends } from "./lib/trends.svelte";
+  import Backdrop from "./components/Backdrop.svelte";
   import Customize from "./components/Customize.svelte";
   import Dashboard from "./components/Dashboard.svelte";
   import FocusStrip from "./components/FocusStrip.svelte";
@@ -183,6 +184,7 @@
 </script>
 
 <ResizeEdges />
+{#if design === "holo" && prefs.effects}<Backdrop />{/if}
 
 {#if fleetOpen}
   <LocalFleet {store} onBack={() => showFleet(false)} />

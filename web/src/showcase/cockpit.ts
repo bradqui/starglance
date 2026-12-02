@@ -1,5 +1,6 @@
 import { mount } from "svelte";
 import "../app.css";
+import "../designs.css";
 import CockpitDemo from "./CockpitDemo.svelte";
 
 // The cockpit demo page (demo/cockpit.html): the real App on a recorded session.
