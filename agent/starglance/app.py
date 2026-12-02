@@ -657,9 +657,33 @@ class App:
 
     # -- run
 
+    def _installed(self) -> None:
+        """Running from the install folder (install.py): keep its Windows entries, and
+        offer to delete the copy it was installed from."""
+        from . import install
+
+        target = install.installed_exe()
+        exe = Path(sys.executable)
+        if (
+            not getattr(sys, "frozen", False)
+            or target is None
+            or not install.same_path(exe, target)
+        ):
+            return
+        threading.Thread(target=install.register, args=(exe,), name="register", daemon=True).start()
+        original = getattr(self.args, "installed_from", None)
+        if original:
+            threading.Thread(
+                target=install.offer_cleanup,
+                args=(Path(original), exe),
+                name="cleanup",
+                daemon=True,
+            ).start()
+
     def run(self) -> int:
         _refresh_autostart()
         register_links()
+        self._installed()
         self.agent_thread = threading.Thread(target=self._agent, name="agent", daemon=True)
         self.agent_thread.start()
         self.ready.wait(60)
@@ -780,5 +804,10 @@ def run_app(args) -> None:
         _after_update(args.ui_port)
     if already_running(args.ui_port, getattr(args, "open_link", None)):
         log.info("Already running: showed its window")
+        return
+    from .install import maybe_install
+
+    if maybe_install(args):
+        log.info("Started the installed copy; quitting this one")
         return
     sys.exit(App(args).run())

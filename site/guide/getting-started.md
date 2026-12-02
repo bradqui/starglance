@@ -1,6 +1,6 @@
 # Getting started
 
-Starglance runs on the Windows PC you play on. It's one file, `starglance.exe`, with nothing to install.
+Starglance runs on the Windows PC you play on. It's one file, `starglance.exe`, that installs itself the first time you open it.
 
 ::: tip Joining your org's fleet?
 Start with the link your org gave you (an invite, or its hub's address): open it in your browser on this PC and sign in. The page walks you through downloading Starglance and linking it, and Starglance can switch on the game's telemetry in the same step. See [Joining a fleet](/fleet/joining).
@@ -8,7 +8,7 @@ Start with the link your org gave you (an invite, or its hub's address): open it
 
 ## 1. Download it
 
-Download **starglance.exe** from the [latest release](https://github.com/bradqui/starglance/releases/latest) and put it wherever you like, for example in a `Starglance` folder in Documents.
+Download **starglance.exe** from the [latest release](https://github.com/bradqui/starglance/releases/latest). It can stay in Downloads: the first time you open it, Starglance installs itself for you (next step).
 
 ::: info Windows may warn you the first time
 Starglance isn't code-signed (a certificate costs money every year), so the first time you run it Windows SmartScreen may say it "protected your PC". Choose **More info → Run anyway**. Updates Starglance installs itself don't show this. To check the file first, see [Checking a download](/guide/updates#checking-a-download). If **Smart App Control** blocks it outright, see [If Smart App Control blocks it](/guide/updates#if-smart-app-control-blocks-it).
@@ -16,7 +16,9 @@ Starglance isn't code-signed (a certificate costs money every year), so the firs
 
 ## 2. Start it
 
-Double-click it. Starglance opens in its own window, with an icon in the system tray:
+Double-click it. The first time, Starglance copies itself to your user's Programs folder (`%LOCALAPPDATA%\Programs\Starglance`; no admin rights needed), adds itself to the Start menu and to Windows' installed apps, and starts from there. It then offers to delete the copy you downloaded. From then on, start it from the Start menu; it updates itself in that folder. To remove it, use **Settings → Apps → Installed apps → Starglance → Uninstall** (your settings and fleet links are kept, in case you install it again).
+
+Starglance opens in its own window, with an icon in the system tray:
 
 - Closing the window keeps it running in the tray. Starting it again brings the window back.
 - Right-click the tray icon for **Fleet**, **Settings**, **Always on top**, **Hide the title bar**, **Start with Windows**, **Mark this moment**, **Report a problem** and **Quit**.

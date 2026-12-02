@@ -92,7 +92,7 @@
     <li>
       <div>
         <b>Download Starglance</b>
-        <small>One file, <code>starglance.exe</code>, nothing to install. Put it anywhere, say a Starglance folder in Documents.</small>
+        <small>One file, <code>starglance.exe</code>. It can stay in Downloads: opening it installs it for you, with a Start menu entry.</small>
       </div>
       <a class="btn primary" href={download}>Download</a>
     </li>
@@ -101,7 +101,10 @@
         <b>Open it</b>
         <small
           >If Windows says it protected your PC, choose <b>More info → Run anyway</b> (Starglance isn't code-signed yet). It opens
-          in its own window.</small
+          in its own window. If Windows says <b>Smart App Control</b> blocked it, see
+          <a href="https://www.starglance.app/guide/updates#if-smart-app-control-blocks-it" target="_blank" rel="noopener noreferrer"
+            >what to do</a
+          >.</small
         >
       </div>
     </li>
