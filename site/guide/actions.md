@@ -33,17 +33,17 @@ Four pages to start from:
 | **Ship combat** | Weapons, engines and shields up and down, shield faces and reset, reset power, gimbals, master mode, decoys, nearest hostile, lock target, camera |
 | **On foot** | Push to talk, flashlight, visor wipe, third person, exit seat, eject, accept and decline, respawn, rescue |
 
-Change them, delete them or make your own. **Restore ready-made pages** in the editor brings these four back (and forgets yours).
+Change them, delete them or make your own. **Restore** under *Ready-made pages* in the editor brings these four back (and forgets yours).
 
 ## Buttons that show what's on
 
 Where the game says, a button shows it: power, engines, shields and weapons lit when they're on, the gear's switch on *Down* when it's down (amber while it moves), decoupled, G-safe, proximity assist, master mode (NAV or SCM), gimbals. Where the game doesn't say (lights, doors), the button shows no state rather than guess.
 
-## How a press feels
+## How a button behaves
 
-Each button has one of these, chosen by what a stray press would cost; you can change it:
+Each button has one of these behaviors, chosen by what a stray tap would cost; you can change it:
 
-| Press | What it does | Ready-made for |
+| Behavior | What it does | Ready-made for |
 |---|---|---|
 | **Tap** | Fires at once | Most buttons |
 | **Hold** | Held while your finger or mouse button is down | Push to talk |
@@ -70,7 +70,7 @@ The pencil opens the editor:
 
 - **Add**: drag a button type onto the page, or click it. A *Button* presses one action; a *Toggle switch* shows on and off with a label either side; a *Rocker* has two halves (up and down, like Weapons + and −); a *Guarded switch* has a cover to tap open, then a hold to press.
 - **Pick its action**: search in your own words (*gear*, *flares*, *talk*, *quantum*), filter by where you'd use it (flying, combat, on foot…), and see each action's key from your bindings, or why it can't be pressed. The list says how many of the game's actions your bindings let Starglance press.
-- **Move** a button by dragging it, **resize** it by its corner (1×1 up to 6×6), and change its label, type and press on the right.
-- **Pages**: add, rename, reorder, delete; set each page's columns and rows.
+- **Move** a button by dragging it, **resize** it by its corner (1×1 up to 6×6). Select it to change its action, type, behavior, label and size on the right.
+- **Pages**: the tabs along the top switch pages, and **+ Page** adds one. With no button selected, the right side holds the page's own settings: its name, columns and rows, its order, **Delete page**, and **Restore** for the ready-made pages.
 
 Your pages are kept on this PC, so the drawer, the panel and the Actions window always show the same ones. The Actions window in the app can't be typed into (it leaves the keyboard to the game), so edit your pages in the main window.
