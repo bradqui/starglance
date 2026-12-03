@@ -1,5 +1,7 @@
-// The cockpit's Actions: the catalog of actions with your bindings, your pages of buttons
-// (kept by the agent, so every window has the same), and pressing. This PC only (spec §7).
+// Actions: the catalog of actions with your bindings, your pages of buttons (kept by the
+// agent, so every window has the same), and using them. From the PC's own agent (the
+// cockpit, and devices at home: spec decisions 60, 63), or through your fleet's hub for
+// your own ship on its page (decision 64), where the pages can't be edited.
 
 import { readyDeck } from "./defaults";
 import type { Catalog, CatalogAction } from "./info";
@@ -14,6 +16,9 @@ export interface PressResult {
 
 const SAVE_DELAY_MS = 400;
 
+/** Where Actions go: this PC's agent, or the hub, for one member's ship. */
+export type ActionsSource = { kind: "agent" } | { kind: "hub"; member: string };
+
 export class ActionsStore {
   catalog = $state.raw<Catalog | null>(null);
   /** The pages shown: yours, or the ready-made ones until you change anything. */
@@ -22,6 +27,9 @@ export class ActionsStore {
   custom = $state(false);
   loading = $state(false);
   error = $state<string | null>(null);
+  source = $state.raw<ActionsSource>({ kind: "agent" });
+  /** The pages can't be changed here (the hub: edit them on the PC). */
+  readonly = $derived(this.source.kind === "hub");
   #byName = new Map<string, CatalogAction>();
   #saving: ReturnType<typeof setTimeout> | null = null;
   #lastSaved = "";
@@ -33,9 +41,54 @@ export class ActionsStore {
     return this.#byName.get(name);
   }
 
+  /** Use Actions through the hub, on this member's ship (the fleet page). */
+  useHub(member: string): void {
+    const s = this.source;
+    if (s.kind === "hub" && s.member === member) return;
+    this.source = { kind: "hub", member };
+    this.catalog = null;
+    this.#byName = new Map();
+    this.deck = readyDeck();
+    this.custom = false;
+    this.error = null;
+  }
+
+  async #loadHub(member: string): Promise<void> {
+    const r = await fetch(`/api/members/${encodeURIComponent(member)}/actions`, { cache: "no-store" });
+    const body = (await r.json().catch(() => ({}))) as {
+      online?: boolean;
+      catalog?: Catalog | null;
+      deck?: unknown;
+      error?: string;
+    };
+    if (!r.ok) {
+      this.error = body.error ?? "Actions aren't available here.";
+      return;
+    }
+    if (!body.online || !body.catalog) {
+      this.error = "Your PC isn't connected, or Star Citizen isn't running.";
+      return;
+    }
+    this.#byName = new Map(body.catalog.actions.map((a) => [a.name, a]));
+    this.catalog = body.catalog;
+    this.fromAgent(body.deck ?? null);
+    this.error = null;
+  }
+
   async load(): Promise<void> {
     if (this.loading) return;
     this.loading = true;
+    const s = this.source;
+    if (s.kind === "hub") {
+      try {
+        await this.#loadHub(s.member);
+      } catch {
+        this.error = "Can't reach the hub.";
+      } finally {
+        this.loading = false;
+      }
+      return;
+    }
     try {
       const [cat, deck] = await Promise.all([
         fetch("/api/actions").then((r) => r.json() as Promise<Catalog>),
@@ -54,6 +107,7 @@ export class ActionsStore {
 
   /** The catalog again (the picker opens: you may have rebound something in the game). */
   async refreshCatalog(): Promise<void> {
+    if (this.source.kind === "hub") return;
     try {
       const cat = (await (await fetch("/api/actions")).json()) as Catalog;
       this.#byName = new Map(cat.actions.map((a) => [a.name, a]));
@@ -76,6 +130,7 @@ export class ActionsStore {
 
   /** Keep the pages as they are now (called after every change; saves shortly after). */
   changed(): void {
+    if (this.readonly) return;
     this.custom = true;
     if (this.#saving) clearTimeout(this.#saving);
     this.#saving = setTimeout(() => void this.#save(), SAVE_DELAY_MS);
@@ -99,6 +154,7 @@ export class ActionsStore {
 
   /** Back to the ready-made pages (yours are forgotten). */
   async restore(): Promise<void> {
+    if (this.readonly) return;
     if (this.#saving) clearTimeout(this.#saving);
     this.deck = readyDeck();
     this.custom = false;
@@ -111,13 +167,17 @@ export class ActionsStore {
   }
 
   async press(action: string, phase: "tap" | "down" | "up" = "tap"): Promise<PressResult> {
+    const s = this.source;
+    const url = s.kind === "hub" ? `/api/members/${encodeURIComponent(s.member)}/action` : "/api/actions/press";
     try {
-      const r = await fetch("/api/actions/press", {
+      const r = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action, phase }),
       });
-      return (await r.json()) as PressResult;
+      const body = (await r.json().catch(() => ({}))) as Partial<PressResult> & { error?: string };
+      if (typeof body.status === "string") return body as PressResult;
+      return { ok: false, status: "refused", action, message: body.error ?? `Refused (${r.status}).` };
     } catch {
       return { ok: false, status: "offline", action, message: "Can't reach the agent." };
     }
