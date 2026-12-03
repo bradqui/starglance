@@ -6,6 +6,8 @@
     wide = false,
     inline = false,
     onClose,
+    guard,
+    footer,
     children,
   }: {
     title: string;
@@ -13,11 +15,20 @@
     /** On the Fleet settings page: a section of the page, not a pop-up (no scrim, no ×). */
     inline?: boolean;
     onClose: () => void;
+    /** Asked before Esc, the × or a click outside closes it: false keeps it open (a form
+     * with changes asks first, rather than losing them). */
+    guard?: () => boolean;
+    /** The dialog's buttons: a bar that stays at the bottom while the body scrolls. */
+    footer?: Snippet;
     children: Snippet;
   } = $props();
 
+  function close() {
+    if (!guard || guard()) onClose();
+  }
+
   function onKey(e: KeyboardEvent) {
-    if (e.key === "Escape" && !inline) onClose();
+    if (e.key === "Escape" && !inline) close();
   }
 </script>
 
@@ -27,15 +38,17 @@
   <section class="dialog inline panel-frame" aria-label={title}>
     <header><h2>{title}</h2></header>
     <div class="body">{@render children()}</div>
+    {#if footer}<footer class="foot">{@render footer()}</footer>{/if}
   </section>
 {:else}
-  <div class="scrim" onclick={onClose} role="presentation"></div>
-  <div class="dialog panel-frame" class:wide role="dialog" aria-modal="true" aria-label={title}>
+  <div class="scrim" onclick={close} role="presentation"></div>
+  <div class="dialog panel-frame" class:wide class:footed={!!footer} role="dialog" aria-modal="true" aria-label={title}>
     <header>
       <h2>{title}</h2>
-      <button class="x tap" style:--tap-x="10px" onclick={onClose} aria-label="Close">×</button>
+      <button class="x tap" style:--tap-x="10px" onclick={close} aria-label="Close">×</button>
     </header>
     <div class="body">{@render children()}</div>
+    {#if footer}<footer class="foot">{@render footer()}</footer>{/if}
   </div>
 {/if}
 
@@ -64,6 +77,22 @@
     background: var(--panel-2);
     /* Holo's panels are see-through; a pop-up over the dashboard can't be. */
     --holo-fill: var(--bg);
+  }
+  .dialog.footed {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border-top: 1px solid var(--line);
+  }
+  .dialog.inline .foot {
+    position: sticky;
+    bottom: 0;
+    background: var(--panel-2);
   }
   .dialog.wide {
     width: min(860px, calc(calc(100vw / var(--z, 1)) - 32px));
@@ -99,10 +128,12 @@
   }
   /* the buttons in the dialogs' rows: a bigger touch area on phones, as .tap does */
   @media (pointer: coarse) {
-    .body :global(.btn) {
+    .body :global(:is(.btn, .set-btn)),
+    .foot :global(.set-btn) {
       position: relative;
     }
-    .body :global(.btn)::after {
+    .body :global(:is(.btn, .set-btn))::after,
+    .foot :global(.set-btn)::after {
       content: "";
       position: absolute;
       inset: -8px 0;
@@ -170,9 +201,9 @@
       color: var(--bad);
     }
   }
-  .body :global(input[type="text"]),
-  .body :global(input[type="password"]),
-  .body :global(select) {
+  .body :global(input[type="text"]:where(:not(.set-input))),
+  .body :global(input[type="password"]:where(:not(.set-input))),
+  .body :global(select:where(:not(.set-select))) {
     padding: 5px 8px;
     border: 1px solid var(--line-2);
     border-radius: var(--radius-sm);

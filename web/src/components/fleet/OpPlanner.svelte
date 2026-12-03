@@ -1,11 +1,15 @@
 <script lang="ts">
-  import { onMount, untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { api } from "../../lib/api";
-  import { autoRule, fromLocalInput, gameShips, knownShips, LENGTHS, lengthText, OP_KINDS, REGIONS, toLocalInput } from "../../lib/ops";
+  import { autoRule, fromLocalInput, gameShips, knownShips, LENGTHS, lengthText, OP_KINDS, planProblems, REGIONS, slotForHub, toLocalInput } from "../../lib/ops";
   import { WING_COLOURS, type Account, type MemberSummary, type Op, type OpKind, type ShipKind, type Wing, type WingColour } from "../../lib/types";
   import { catalogValues, fits, kindSpec, matchModel, ownersOf, parseKind, type Hangar } from "../../lib/fleetyards";
   import AutoRulePicker from "./AutoRulePicker.svelte";
   import Dialog from "./Dialog.svelte";
+  import Group from "../settings/Group.svelte";
+  import Row from "../settings/Row.svelte";
+  import Seg from "../settings/Seg.svelte";
+  import Toggle from "../settings/Toggle.svelte";
   import WingTag from "./WingTag.svelte";
 
   // Plan an op, or change one (spec decision 36): when and where, who it's for, who commands
@@ -250,12 +254,23 @@
   // -- saving
   let error = $state("");
   let busy = $state(false);
+  /** What's missing, by where to say so (shown once you try to save). */
+  let checked = $state(false);
+  const problems = $derived(checked ? planProblems(form) : new Map<string, string>());
+  /** Changed since it opened: closing asks first. */
+  const opened = untrack(() => JSON.stringify($state.snapshot(form)));
+  let done = $state(false);
+  const dirty = $derived(!done && JSON.stringify($state.snapshot(form)) !== opened);
   async function save(post: boolean) {
-    const starts = fromLocalInput(form.starts);
-    if (starts === null) {
-      error = "Pick when it starts.";
+    checked = true;
+    if (planProblems(form).size) {
+      error = "Some things need fixing: they're marked above.";
+      await tick(); // then show the first one, wherever it is
+      document.querySelector(".plan .set-alert")?.scrollIntoView({ block: "center", behavior: "smooth" });
       return;
     }
+    const starts = fromLocalInput(form.starts);
+    if (starts === null) return;
     const everyone = form.audience.length && form.everyone ? fromLocalInput(form.everyone) : null;
     const body = {
       title: form.title,
@@ -275,12 +290,7 @@
         lead: w.lead || null,
         held_until: w.standing !== null && held ? fromLocalInput(held) : null,
       })),
-      slots: form.slots.map((s) => ({
-        ...s,
-        parent: s.ship_kind === "crew" ? s.parent || null : null,
-        ship: s.ship_kind === "model" ? s.ship : null,
-        count: Number(s.count),
-      })),
+      slots: form.slots.map(slotForHub),
       objectives: form.objectives
         .filter((o) => o.text.trim())
         .map(({ auto, value, ...o }) => ({ ...o, auto: autoRule(auto, value) })),
@@ -290,6 +300,7 @@
     busy = true;
     try {
       const saved = op ? await api<Op>("PUT", `/api/ops/${op.id}`, body) : await api<Op>("POST", "/api/ops", body);
+      done = true;
       onSaved(saved.id);
     } catch (e) {
       error = (e as Error).message;
@@ -299,444 +310,321 @@
   }
 </script>
 
-<Dialog title={op ? `Change ${op.title}` : "Plan an op"} wide {onClose}>
-  <div class="planner">
-    <section class="fields">
-      <label>Title<input type="text" bind:value={form.title} maxlength="60" placeholder="Cargo night" /></label>
-      <div class="lbl">Kind</div>
-      <div class="kinds" role="radiogroup" aria-label="Kind">
-        {#each OP_KINDS as k (k)}
-          <button role="radio" aria-checked={form.kind === k} class:on={form.kind === k} onclick={() => (form.kind = k)}>{k}</button>
-        {/each}
-      </div>
-      <div class="two">
-        <label>Starts<input type="datetime-local" bind:value={form.starts} /></label>
-        <label
-          >Length<select bind:value={form.length}>
-            {#each LENGTHS as l (l)}<option value={l}>{lengthText(l)}</option>{/each}
-          </select></label
-        >
-      </div>
-      <small class="hint">Your time. Everyone sees it in their own.</small>
-      <label
-        >Meeting point<input type="text" list="op-meetings" bind:value={form.meeting} maxlength="80" placeholder="Seraphim Station" /></label
-      >
-      <datalist id="op-meetings">{#each meetings as m (m)}<option value={m}></option>{/each}</datalist>
-      <div class="two">
-        <label
-          >Server region<select bind:value={form.region}>
-            <option value="">Any</option>
-            {#each REGIONS as r (r)}<option value={r}>{r}</option>{/each}
-          </select></label
-        >
-        <label
-          >Commander<select bind:value={form.commander}>
-            {#if op?.state !== "live"}<option value="">Nobody yet</option>{/if}
-            {#each people as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
-          </select></label
-        >
-      </div>
-      <label
-        >Deputy<select bind:value={form.deputy}>
+<Dialog title={op ? `Change ${op.title}` : "Plan an op"} wide {onClose} guard={() => !dirty || confirm("Discard your changes to this op?")}>
+  {#snippet footer()}
+    {#if error}<p class="set-alert foot-error" role="alert">{error}</p>{/if}
+    <span class="grow"></span>
+    {#if op}
+      <button class="set-btn primary" disabled={busy} onclick={() => save(false)}>Save</button>
+    {:else}
+      <button class="set-btn" disabled={busy} onclick={() => save(false)}>Save draft</button>
+      <button class="set-btn primary" disabled={busy} onclick={() => save(true)}>Post op</button>
+    {/if}
+  {/snippet}
+
+  <div class="plan set-page">
+    {#if !op && ops.length}
+      <Group>
+        <Row label="Start from an earlier op" hint="Copies its teams, slots and objectives. You pick the time.">
+          <select class="set-select" bind:value={copyFrom} onchange={copy} aria-label="Copy an earlier op">
+            <option value="">Choose…</option>
+            {#each ops as o (o.id)}<option value={String(o.id)}>{o.title}</option>{/each}
+          </select>
+        </Row>
+      </Group>
+    {/if}
+
+    <Group title="The op">
+      <Row label="Title" stack>
+        <input class="set-input" type="text" bind:value={form.title} maxlength="60" placeholder="Cargo night" aria-label="Title" />
+        {#snippet more()}{#if problems.get("title")}<p class="set-alert">{problems.get("title")}</p>{/if}{/snippet}
+      </Row>
+      <Row label="Kind">
+        <select class="set-select" bind:value={form.kind} aria-label="Kind">
+          {#each OP_KINDS as k (k)}<option value={k}>{k[0].toUpperCase() + k.slice(1)}</option>{/each}
+        </select>
+      </Row>
+      <Row label="Starts" hint="Your time. Everyone sees it in their own.">
+        <input class="set-input when" type="datetime-local" bind:value={form.starts} aria-label="Starts" />
+        {#snippet more()}{#if problems.get("starts")}<p class="set-alert">{problems.get("starts")}</p>{/if}{/snippet}
+      </Row>
+      <Row label="Length">
+        <select class="set-select" bind:value={form.length} aria-label="Length">
+          {#each LENGTHS as l (l)}<option value={l}>{lengthText(l)}</option>{/each}
+        </select>
+      </Row>
+      <Row label="Meeting point" stack>
+        <input class="set-input" type="text" list="op-meetings" bind:value={form.meeting} maxlength="80" placeholder="Seraphim Station" aria-label="Meeting point" />
+      </Row>
+      <Row label="Server region" stack>
+        <Seg label="Server region" fill bind:value={form.region} options={[{ id: "", label: "Any" }, ...REGIONS.map((r) => ({ id: r, label: r }))]} />
+      </Row>
+    </Group>
+    <datalist id="op-meetings">{#each meetings as m (m)}<option value={m}></option>{/each}</datalist>
+
+    <Group title="Command">
+      <Row label="Commander">
+        <select class="set-select" bind:value={form.commander} aria-label="Commander">
+          {#if op?.state !== "live"}<option value="">Nobody yet</option>{/if}
+          {#each people as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+        </select>
+      </Row>
+      <Row label="Deputy" hint="Can do everything the commander can, and steps in if they drop.">
+        <select class="set-select" bind:value={form.deputy} aria-label="Deputy">
           <option value="">None</option>
           {#each people.filter((p) => p.id !== form.commander) as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
-        </select></label
-      >
-      <small class="hint">Can do everything the commander can, and steps in if they drop.</small>
-      <div class="lbl">Who sees it</div>
-      {#if standing.length}
-        <div class="checks">
-          {#each standing as w (w.id)}
-            <label class="check"
-              ><input
-                type="checkbox"
-                checked={form.audience.includes(w.id)}
-                onchange={(e) =>
-                  (form.audience = e.currentTarget.checked ? [...form.audience, w.id] : form.audience.filter((x) => x !== w.id))}
-              />
-              <WingTag wing={w} /> {w.name}</label
-            >
-          {/each}
-        </div>
-        {#if form.audience.length}
-          <label>Everyone else from (optional)<input type="datetime-local" bind:value={form.everyone} /></label>
-          <small class="hint">Empty: only these wings. Set it to give them a head start.</small>
-        {:else}
-          <small class="hint">Whole fleet. Tick standing wings to show it to them only, or first.</small>
-        {/if}
-      {:else}
-        <small class="hint">Whole fleet.</small>
-      {/if}
-      <label class="check"
-        ><input type="checkbox" bind:checked={form.reserve} /> Reserve</label
-      >
-      <small class="hint"
-        >{form.reserve
-          ? "People can sign up without a slot; the commander sends them where they're needed."
-          : "Everyone picks a slot to sign up."}</small
-      >
-      <label>Notes<textarea bind:value={form.notes} rows="4" maxlength="1000" placeholder="Hauling from Seraphim to Area18. Comms on #ops."></textarea></label>
-    </section>
+        </select>
+      </Row>
+    </Group>
 
-    <section class="slots">
-      <div class="lbl">Teams and slots</div>
+    <Group
+      title="Who sees it"
+      note={!standing.length
+        ? "The whole fleet."
+        : form.audience.length
+          ? "Only the wings switched on below, unless you let everyone else in from a time."
+          : "The whole fleet. Switch on standing wings to show it to them only, or first."}
+    >
+      {#each standing as w (w.id)}
+        <label class="set-row">
+          <span class="set-text"
+            ><span class="set-label wingname"><WingTag wing={w} /> {w.name}</span><span class="set-hint"
+              >{w.members.length} member{w.members.length === 1 ? "" : "s"}</span
+            ></span
+          >
+          <input
+            class="set-switch"
+            type="checkbox"
+            role="switch"
+            checked={form.audience.includes(w.id)}
+            onchange={(e) =>
+              (form.audience = e.currentTarget.checked ? [...form.audience, w.id] : form.audience.filter((x) => x !== w.id))}
+          />
+        </label>
+      {/each}
+      {#if form.audience.length}
+        <Row label="Everyone else from" hint="Empty: only these wings. Set a time to give them a head start.">
+          <input class="set-input when" type="datetime-local" bind:value={form.everyone} aria-label="Everyone else from" />
+        </Row>
+      {/if}
+      <Toggle
+        label="Reserve"
+        hint={form.reserve
+          ? "People can sign up without a slot; the commander sends them where they're needed."
+          : "Everyone picks a slot to sign up."}
+        bind:checked={form.reserve}
+      />
+    </Group>
+
+    <Group title="Notes">
+      <Row label="For everyone who signs up" stack>
+        <textarea class="set-input" bind:value={form.notes} rows="3" maxlength="1000" placeholder="Hauling from Seraphim to Area18. Comms on #ops." aria-label="Notes"></textarea>
+      </Row>
+    </Group>
+
+    <section class="set-group">
+      <h3 class="set-title">Teams and slots</h3>
+      <p class="set-note">Each team has its own slots (a role, the ship it needs, how many) and its own objectives.</p>
       {#each form.wings as w (w.key)}
-        <div class="wing">
-          <div class="wrow">
-            <WingTag wing={{ tag: w.tag || "—", colour: w.colour, name: w.name }} />
-            <input class="tag" type="text" value={w.tag} oninput={(e) => (w.tag = e.currentTarget.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4))} placeholder="TAG" aria-label="Tag" />
-            <input class="name" type="text" bind:value={w.name} maxlength="32" placeholder="Team name" aria-label="Team name" />
-            <select bind:value={w.colour} aria-label="Colour">
-              {#each WING_COLOURS as c (c)}<option value={c}>{c}</option>{/each}
-            </select>
-            <select bind:value={w.lead} aria-label="Lead">
-              <option value="">Lead: nobody yet</option>
-              {#each people as p (p.id)}<option value={p.id}>Lead: {p.name}</option>{/each}
-            </select>
-            <button class="x" onclick={() => removeWing(w.key)} aria-label="Remove the team">×</button>
-          </div>
-          {#if w.standing !== null}
-            {@const from = orgWing(w.standing)}
-            <div class="brought">
-              <span
-                >Brought from <b>{from?.name ?? "a wing"}</b>{#if from}: {op && op.state !== "draft"
-                    ? "its members who haven't signed up are invited when you save"
-                    : `its ${from.members.length} member${from.members.length === 1 ? " is" : "s are"} invited when the op is posted`}{/if}.</span
-              >
-              <label class="held"
-                >Its members only until<input type="datetime-local" bind:value={w.held} aria-label="Places held for the wing until" /></label
-              >
+        {@const from = w.standing !== null ? orgWing(w.standing) : null}
+        <div class="set-card team">
+          <Row label="Team" stack>
+            <div class="set-inline head">
+              <WingTag wing={{ tag: w.tag || "—", colour: w.colour, name: w.name }} />
+              <input class="set-input tag" type="text" value={w.tag} oninput={(e) => (w.tag = e.currentTarget.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4))} placeholder="TAG" aria-label="Tag" />
+              <input class="set-input" type="text" bind:value={w.name} maxlength="32" placeholder="Team name" aria-label="Team name" />
             </div>
+            {#snippet more()}{#if problems.get(`team:${w.key}`)}<p class="set-alert">{problems.get(`team:${w.key}`)}</p>{/if}{/snippet}
+          </Row>
+          <Row label="Colour and lead">
+            <select class="set-select" bind:value={w.colour} aria-label="Colour">
+              {#each WING_COLOURS as c (c)}<option value={c}>{c[0].toUpperCase() + c.slice(1)}</option>{/each}
+            </select>
+            <select class="set-select" bind:value={w.lead} aria-label="Lead">
+              <option value="">No lead yet</option>
+              {#each people as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+            </select>
+          </Row>
+          {#if w.standing !== null}
+            <Row
+              label="Brought from {from?.name ?? 'a wing'}"
+              hint={from
+                ? op && op.state !== "draft"
+                  ? "Its members who haven't signed up are invited when you save. Its places are theirs only until this time."
+                  : `Its ${from.members.length} member${from.members.length === 1 ? " is" : "s are"} invited when the op is posted. Its places are theirs only until this time.`
+                : undefined}
+            >
+              <input class="set-input when" type="datetime-local" bind:value={w.held} aria-label="Places held for the wing until" />
+            </Row>
           {/if}
           {#each slotsOf(w.key) as s (s.key)}
-            <div class="srow" class:crew={s.ship_kind === "crew"}>
-              <input type="text" bind:value={s.role} maxlength="40" placeholder="Role" aria-label="Role" />
-              {#if s.ship_kind === "crew"}
-                <select bind:value={s.parent} aria-label="Crew on">
-                  {#each slotsOf(w.key).filter((p) => p.ship_kind === "model" || p.ship_kind === "kind" || p.ship_kind === "any") as p (p.key)}
-                    <option value={p.key}>Crew on: {p.role || "a ship"}</option>
-                  {/each}
-                </select>
-              {:else}
-                <select bind:value={s.ship_kind} onchange={() => (s.ship = s.ship_kind === "kind" ? "//" : "")} aria-label="Ship">
-                  <option value="model">A ship:</option>
-                  {#if hangar.on}<option value="kind">A kind of ship:</option>{/if}
-                  <option value="any">Any ship</option>
-                  <option value="foot">On foot</option>
-                </select>
-              {/if}
-              <input class="count" type="number" min="1" max="20" bind:value={s.count} aria-label="How many" />
-              <span class="sbtn">
-                {#if s.ship_kind === "model" || s.ship_kind === "kind" || s.ship_kind === "any"}<button class="mini" onclick={() => addSlot(w.key, s)} title="Add crew for this ship">+ crew</button>{/if}
-                <button class="x" onclick={() => removeSlot(s.key)} aria-label="Remove the slot">×</button>
-              </span>
-              {#if s.ship_kind === "model"}
-                <input class="line" type="text" list="op-plan-ships" bind:value={s.ship} maxlength="60" placeholder="Search ships" aria-label="Which ship" />
-              {:else if s.ship_kind === "kind"}
-                {@const k = parseKind(s.ship)}
-                <span class="kindpick line">
-                  <select value={k.cls} onchange={(e) => setKind(s, "cls", e.currentTarget.value)} aria-label="Type">
-                    <option value="">Any type</option>
-                    {#each values.classes as c (c)}<option value={c}>{c.replaceAll("_", " ")}</option>{/each}
+            <Row label={s.ship_kind === "crew" ? "Crew" : "Slot"} hint={owners(s) ?? undefined} stack>
+              <div class="set-inline slot" class:crew={s.ship_kind === "crew"}>
+                <input class="set-input role" type="text" bind:value={s.role} maxlength="40" placeholder="Role" aria-label="Role" />
+                {#if s.ship_kind === "crew"}
+                  <select class="set-select" bind:value={s.parent} aria-label="Crew on">
+                    {#each slotsOf(w.key).filter((p) => p.ship_kind === "model" || p.ship_kind === "kind" || p.ship_kind === "any") as p (p.key)}
+                      <option value={p.key}>On: {p.role || "a ship"}</option>
+                    {/each}
                   </select>
-                  <select value={k.size} onchange={(e) => setKind(s, "size", e.currentTarget.value)} aria-label="Size">
-                    <option value="">Any size</option>
-                    {#each values.sizes as z (z)}<option value={z}>{z.replaceAll("_", " ")}</option>{/each}
+                {:else}
+                  <select class="set-select" bind:value={s.ship_kind} onchange={() => (s.ship = s.ship_kind === "kind" ? "//" : "")} aria-label="Ship">
+                    <option value="model">A ship</option>
+                    {#if hangar.on}<option value="kind">A kind of ship</option>{/if}
+                    <option value="any">Any ship</option>
+                    <option value="foot">On foot</option>
                   </select>
-                  <input type="number" min="0" value={k.cargo ?? ""} oninput={(e) => setKind(s, "cargo", e.currentTarget.value)} placeholder="At least … SCU" aria-label="At least this much cargo, SCU" />
-                </span>
-              {/if}
-              {#if owners(s)}<small class="owners">{owners(s)}</small>{/if}
-            </div>
-          {/each}
-          <button class="mini" onclick={() => addSlot(w.key)}>+ Slot</button>
-          <div class="objs">
-            {#each objectivesOf(w.key) as o, i (o.key)}
-              <div class="orow">
-                <span class="on">{i + 1}</span>
-                <input type="text" bind:value={o.text} maxlength="80" placeholder="Load 96 SCU at Seraphim" aria-label="Objective {i + 1}" />
-                <button class="x" onclick={() => (form.objectives = form.objectives.filter((x) => x.key !== o.key))} aria-label="Remove the objective">×</button>
-                <span class="auto"><AutoRulePicker bind:kind={o.auto} bind:value={o.value} label="Objective {i + 1} ticks itself when" /></span>
+                {/if}
+                <input class="set-input count" type="number" min="1" max="20" bind:value={s.count} aria-label="How many" title="How many" />
+                <button class="set-btn icon" onclick={() => removeSlot(s.key)} aria-label="Remove the slot" title="Remove the slot">×</button>
               </div>
-            {/each}
-            <button class="mini" onclick={() => addObjective(w.key)}>+ Objective</button>
+              {#snippet more()}
+                {#if s.ship_kind === "model"}
+                  <input class="set-input" type="text" list="op-plan-ships" bind:value={s.ship} maxlength="60" placeholder="Search ships" aria-label="Which ship" />
+                {:else if s.ship_kind === "kind"}
+                  {@const k = parseKind(s.ship)}
+                  <div class="kindpick">
+                    <select class="set-select" value={k.cls} onchange={(e) => setKind(s, "cls", e.currentTarget.value)} aria-label="Type">
+                      <option value="">Any type</option>
+                      {#each values.classes as c (c)}<option value={c}>{c.replaceAll("_", " ")}</option>{/each}
+                    </select>
+                    <select class="set-select" value={k.size} onchange={(e) => setKind(s, "size", e.currentTarget.value)} aria-label="Size">
+                      <option value="">Any size</option>
+                      {#each values.sizes as z (z)}<option value={z}>{z.replaceAll("_", " ")}</option>{/each}
+                    </select>
+                    <input class="set-input" type="number" min="0" value={k.cargo ?? ""} oninput={(e) => setKind(s, "cargo", e.currentTarget.value)} placeholder="Cargo, SCU" aria-label="At least this much cargo, SCU" />
+                  </div>
+                {/if}
+                {#if problems.get(`slot:${s.key}`)}<p class="set-alert">{problems.get(`slot:${s.key}`)}</p>{/if}
+                {#if s.ship_kind === "model" || s.ship_kind === "kind" || s.ship_kind === "any"}
+                  <button class="set-btn add" onclick={() => addSlot(w.key, s)}>+ Crew</button>
+                {/if}
+              {/snippet}
+            </Row>
+          {/each}
+          {#each objectivesOf(w.key) as o, i (o.key)}
+            <Row label="Objective {i + 1}" stack>
+              <div class="set-inline">
+                <input class="set-input" type="text" bind:value={o.text} maxlength="80" placeholder="Load 96 SCU at Seraphim" aria-label="Objective {i + 1}" />
+                <button class="set-btn icon" onclick={() => (form.objectives = form.objectives.filter((x) => x.key !== o.key))} aria-label="Remove the objective" title="Remove the objective">×</button>
+              </div>
+              {#snippet more()}<AutoRulePicker bind:kind={o.auto} bind:value={o.value} label="Objective {i + 1} ticks itself when" />{/snippet}
+            </Row>
+          {/each}
+          <div class="set-row">
+            <div class="set-control left">
+              <button class="set-btn" onclick={() => addSlot(w.key)}>+ Slot</button>
+              <button class="set-btn" onclick={() => addObjective(w.key)}>+ Objective</button>
+            </div>
+            <div class="set-control">
+              {#if form.wings.length > 1}<button class="set-btn danger" onclick={() => removeWing(w.key)}>Remove team</button>{/if}
+            </div>
           </div>
         </div>
       {/each}
       <datalist id="op-plan-ships">{#each ships as s (s)}<option value={s}></option>{/each}</datalist>
-      <div class="row">
-        <button class="btn" onclick={() => addWing()}>+ Team</button>
-        {#if wings.length}
-          <select bind:value={fromStanding} onchange={addStanding} aria-label="Bring a wing">
-            <option value="">+ Bring a wing…</option>
-            <optgroup label="Standing wings">
-              {#each standing as w (w.id)}<option value={String(w.id)}>{w.tag} · {w.name}</option>{/each}
-            </optgroup>
-            {#if pickups.length}
-              <optgroup label="Pick-up wings">
-                {#each pickups as w (w.id)}<option value={String(w.id)}>{w.tag} · {w.name}</option>{/each}
+      <div class="set-card">
+        <Row label="Another team" hint="Your own, or a wing brought in with its members invited.">
+          <button class="set-btn" onclick={() => addWing()}>+ Team</button>
+          {#if wings.length}
+            <select class="set-select" bind:value={fromStanding} onchange={addStanding} aria-label="Bring a wing">
+              <option value="">Bring a wing…</option>
+              <optgroup label="Standing wings">
+                {#each standing as w (w.id)}<option value={String(w.id)}>{w.tag} · {w.name}</option>{/each}
               </optgroup>
-            {/if}
-          </select>
-        {/if}
+              {#if pickups.length}
+                <optgroup label="Pick-up wings">
+                  {#each pickups as w (w.id)}<option value={String(w.id)}>{w.tag} · {w.name}</option>{/each}
+                </optgroup>
+              {/if}
+            </select>
+          {/if}
+        </Row>
       </div>
     </section>
-  </div>
-  {#if error}<p class="error">{error}</p>{/if}
-  <div class="foot">
-    {#if !op && ops.length}
-      <select bind:value={copyFrom} onchange={copy} aria-label="Copy an earlier op">
-        <option value="">Copy an earlier op…</option>
-        {#each ops as o (o.id)}<option value={String(o.id)}>{o.title}</option>{/each}
-      </select>
-    {/if}
-    <span class="grow"></span>
-    {#if op}
-      <button class="btn primary" disabled={busy} onclick={() => save(false)}>Save</button>
-    {:else}
-      <button class="btn" disabled={busy} onclick={() => save(false)}>Save draft</button>
-      <button class="btn primary" disabled={busy} onclick={() => save(true)}>Post op</button>
-    {/if}
   </div>
 </Dialog>
 
 <style>
-  .planner {
-    display: grid;
-    grid-template-columns: 300px minmax(0, 1fr);
-    gap: 18px;
+  /* The settings kit (settings.css, docs/THEMES.md): the op's settings as groups of rows,
+     then a card per team. */
+  .plan {
+    max-width: 720px;
+    margin: 0 auto;
   }
-  .fields {
-    display: grid;
-    align-content: start;
-    gap: 6px;
+  .when {
+    width: auto;
   }
-  label {
-    display: grid;
-    gap: 3px;
-    font-size: 0.72rem;
-    color: var(--text-3);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    font-weight: 700;
-  }
-  label.check {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    text-transform: none;
-    letter-spacing: 0;
-    font-size: 0.85rem;
-    color: var(--text-2);
-    font-weight: 400;
-  }
-  .lbl {
-    font-size: 0.72rem;
-    color: var(--text-3);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    font-weight: 700;
-  }
-  input,
-  select,
-  textarea {
-    padding: 5px 8px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm);
-    background: var(--bg-2);
-    color: var(--text);
-    font: inherit;
-    font-size: 0.85rem;
-    text-transform: none;
-    letter-spacing: 0;
-    font-weight: 400;
-    min-width: 0;
-  }
-  textarea {
+  textarea.set-input {
     resize: vertical;
+    font-family: inherit;
   }
-  .two {
-    display: grid;
-    grid-template-columns: 1.5fr 1fr;
-    gap: 8px;
-  }
-  .brought {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 10px;
-    margin: 2px 0 4px;
-    font-size: 0.78rem;
-    color: var(--text-2);
-  }
-  .objs {
-    display: grid;
-    gap: 4px;
-    margin-top: 6px;
-    padding-top: 6px;
-    border-top: 1px dashed var(--line);
-  }
-  .orow {
-    display: grid;
-    grid-template-columns: 18px minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 6px;
-  }
-  .orow .auto {
-    grid-column: 2 / -1;
-    display: grid;
+  /* A row of fields under a row's label takes the row's width. */
+  .plan :global(.set-control > .set-inline) {
+    flex: 1;
     min-width: 0;
   }
-  .orow .on {
-    font-family: var(--mono);
-    font-size: 0.72rem;
-    color: var(--text-3);
-    text-align: right;
-  }
-  .objs > .mini {
-    justify-self: start;
-  }
-  label.held {
-    display: flex;
+  .wingname {
+    display: inline-flex;
     align-items: center;
     gap: 6px;
-    text-transform: none;
-    letter-spacing: 0;
-    font-weight: 400;
-    font-size: 0.78rem;
-    color: var(--text-2);
   }
-  .hint {
-    color: var(--text-3);
-    font-size: 0.75rem;
+  .team {
+    margin-bottom: 10px;
   }
-  .kinds {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-  .kinds button {
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-chip);
-    background: var(--bg-2);
-    color: var(--text-2);
+  .head .tag {
+    flex: 0 0 7ch;
     font-family: var(--mono);
-    font-size: 0.66rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
     text-transform: uppercase;
-    padding: 2px 7px;
-    cursor: pointer;
   }
-  .kinds button.on {
-    border-color: var(--accent);
-    color: var(--accent);
+  .head :global(.wingtag),
+  .head > :first-child {
+    flex: none;
+    align-self: center;
   }
-  .checks {
-    display: grid;
-    gap: 3px;
+  .slot.crew {
+    padding-left: 14px;
+    border-left: 2px solid var(--line-2);
   }
-  .slots {
-    display: grid;
-    align-content: start;
-    gap: 8px;
+  .slot .role {
+    flex: 1 1 140px;
   }
-  .wing {
-    display: grid;
-    gap: 4px;
-    padding: 8px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background: var(--bg-2);
+  .slot .set-select {
+    flex: 0 1 150px;
+    min-width: 0;
   }
-  .wrow {
-    display: flex;
-    gap: 6px;
-    align-items: center;
+  .slot .count {
+    flex: 0 0 7ch;
   }
-  .wrow .tag {
-    width: 6ch;
-    font-family: var(--mono);
+  .set-btn.icon {
+    flex: none;
+    width: 30px;
+    padding-inline: 0;
   }
-  .wrow .name {
-    flex: 1;
-  }
-  /* role | ship request | how many | buttons; then the ship (or kind) on a line of its own */
-  .srow {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 150px 52px auto;
-    gap: 4px 6px;
-    align-items: center;
-    padding: 4px 0;
-    border-top: 1px solid var(--line);
-  }
-  .srow .line {
-    grid-column: 1 / 4;
-  }
-  .srow.crew {
-    padding-left: 18px;
-  }
-  .count {
-    width: 52px;
+  .set-btn.add {
+    justify-self: start;
+    border-style: dashed;
+    padding: 3px 10px;
+    font-size: 0.76rem;
+    color: var(--text-2);
   }
   .kindpick {
     display: grid;
-    grid-template-columns: 1fr 1fr 120px;
-    gap: 4px;
+    grid-template-columns: 1fr 1fr 9ch;
+    gap: 6px;
   }
-  .owners {
-    grid-column: 1 / -1;
-    color: var(--text-3);
-    font-size: 0.74rem;
-    margin-top: -2px;
-  }
-  .sbtn {
-    display: flex;
-    gap: 4px;
-  }
-  .mini {
-    justify-self: start;
-    border: 1px dashed var(--line-2);
-    background: none;
-    color: var(--text-2);
-    border-radius: var(--radius-sm);
-    padding: 2px 8px;
-    font-size: 0.75rem;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-  .x {
-    border: 0;
-    background: none;
-    color: var(--text-3);
-    font-size: 1.1rem;
-    cursor: pointer;
-    padding: 0 4px;
-  }
-  .row,
-  .foot {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-  }
-  .foot {
-    margin-top: 14px;
-    padding-top: 10px;
-    border-top: 1px solid var(--line);
+  .set-control.left {
+    justify-content: flex-start;
   }
   .grow {
     flex: 1;
   }
-  .error {
-    color: var(--bad);
-    font-size: 0.85rem;
+  .foot-error {
+    flex: 1 1 260px;
   }
-  @container page (max-width: 900px) {
-    .planner {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .srow {
-      grid-template-columns: minmax(0, 1fr) 120px 52px auto;
+  @media (max-width: 560px) {
+    .kindpick {
+      grid-template-columns: 1fr 1fr;
     }
   }
 </style>
