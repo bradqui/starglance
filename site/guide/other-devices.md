@@ -48,6 +48,12 @@ To check, run `nslookup <your PC's name>` (the name **Secure connection** shows)
 Or, without touching the router, turn on private DNS on the phone (Android: **Private DNS** in the network settings), unless your network blocks it.
 :::
 
+::: details Using your org's own name service
+If your org runs its own name service, set **Secure connection** to **My own name service…** and type the address they give you (it starts with `https://`). Starglance asks the service it used before to forget your PC, deletes the old name, key and certificate, and gets a new name from your org's the next time you pair a device. Devices paired over the old secure address pair again. If your router needs an exception (above), use your org's zone in place of `home.starglance.net`.
+
+Setting **Secure connection** to **Off** works the same way, without a new name: devices then pair over plain `http://` and can only watch. Running a name service: [Running your own name service](/hub/name-service). How it's secured: [Security](/security#phones-and-tablets-at-home).
+:::
+
 The page can go on the tablet's Home Screen too (**Share → Add to Home Screen** on iPad), to open full screen. On Android, Chrome installs it as an app from the secure address; from a plain `http://` address, **Add to Home screen** makes a shortcut that opens in Chrome instead.
 
 ::::: details Installing the plain address as an app on Android anyway (Chrome)

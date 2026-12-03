@@ -2,7 +2,7 @@
 
 Starglance has two parts: the **agent** (the app on your gaming PC) and the **hub** (your org's own server). No analytics, no ads, no tracking, and the project's authors receive nothing from your agent or your org's hub. The one service the project runs is optional: a **name service** that gives your PC a secure address on your home network when you pair a phone or tablet (below).
 
-The full policy, with every file and setting, is [PRIVACY.md](https://github.com/bradqui/starglance/blob/main/PRIVACY.md). In short:
+The full policy, with every file and setting, is [PRIVACY.md](https://github.com/bradqui/starglance/blob/main/PRIVACY.md); how each link is protected is on [Security](/security). In short:
 
 ## On your PC
 
@@ -41,4 +41,4 @@ If you never join a fleet and never pair a device, the agent only asks GitHub fo
 - Stop sharing something: switch it off under **Settings → Agent → What you share**.
 - Leave a fleet: **Leave**, or `starglance unlink`.
 - Switch the game's telemetry off: **Settings → Agent**, or `starglance off`.
-- Remove Starglance: switch off *Start with Windows*, then delete `starglance.exe` and `%LOCALAPPDATA%\Starglance`. It installs nothing else.
+- Remove Starglance: **Uninstall** it under Windows' **Settings → Apps** (it removes the app, its Start menu entry, *Start with Windows* and its `starglance:` links), then delete `%LOCALAPPDATA%\Starglance`, which keeps your settings and fleet links. Leave your fleets first to unlink the PC.

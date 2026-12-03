@@ -58,7 +58,7 @@ The app's window is Microsoft Edge WebView2, part of Windows: like Edge, it may 
 - To stop sharing something, switch it off in Agent settings.
 - To stop sending to a fleet for a while, switch it off in Agent settings. To leave it, use **Leave** (or `starglance unlink --hub <fleet>`): its hub forgets this PC and the key is deleted from Credential Manager.
 - To switch the game's telemetry off, use Agent settings or `starglance off`.
-- To remove the agent, switch off *Start with Windows* if you switched it on, then delete `starglance.exe` and the folder `%LOCALAPPDATA%\Starglance`. It doesn't install anything else.
+- To remove the agent, leave your fleets first (so their hubs forget this PC), then **Uninstall** it under Windows' **Settings → Apps** (or run `starglance.exe uninstall`): that removes the app, its Start menu entry, its installed-apps entry, *Start with Windows* and the `starglance:` links. Then delete the folder `%LOCALAPPDATA%\Starglance`, which Uninstall keeps. A copy run with `--no-install`, or before 1.2.4, isn't installed: delete `starglance.exe` and that folder.
 
 ## The hub (your org's server)
 

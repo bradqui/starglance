@@ -28,7 +28,7 @@ As of Star Citizen LIVE, November 2026:
 ## Other things to know
 
 - **Don't fly by it.** It's a second screen, not a replacement for the game's own HUD, and it can lag or be wrong.
-- **Not endorsed by CIG.** It only uses what the game offers on your PC: no game memory, no Easy Anti-Cheat, nothing sent to the game. CIG hasn't approved it, though, so using it is your call. The software comes as is, without warranty (MIT license).
+- **Not endorsed by CIG.** It only uses what the game offers on your PC: no game memory, no Easy Anti-Cheat, and nothing sent to the game but the keys you bound, when you use [Actions](/guide/actions). CIG hasn't approved it, though, so using it is your call. The software comes as is, without warranty (MIT license).
 - **In a fleet, whoever runs your org's hub sees everything you share** ([Privacy](/privacy)). Everyone else sees only what you share, while you're online.
 
 Seen it get something wrong? [Report it](/guide/problem-reports): a report with the minutes around it is the fastest way to get it fixed. What the game sends, field by field, is in [FIELDS.md](https://github.com/bradqui/starglance/blob/main/docs/FIELDS.md).

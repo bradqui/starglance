@@ -41,9 +41,9 @@ features:
     linkText: Customizing
   - icon: 🔒
     title: Only what the game offers
-    details: Reads the game's local telemetry stream and its Game.log. No game memory, nothing near Easy Anti-Cheat, nothing sent to the game. You choose what your fleet sees.
-    link: /privacy
-    linkText: Privacy
+    details: Reads the game's local telemetry stream and its Game.log. No game memory, nothing near Easy Anti-Cheat. The only thing it sends the game is a key you bound, when you use an Actions button. You choose what your fleet sees.
+    link: /security
+    linkText: Security
   - icon: 🖥️
     title: Your org runs its own hub
     details: One Docker container behind https, about ten minutes to set up. Invites, admin tools, the fleet page and an API for bots. No central service.

@@ -64,12 +64,15 @@ export default defineConfig({
         items: [
           { text: "Setting up a hub", link: "/hub/running" },
           { text: "Admin", link: "/hub/admin" },
+          { text: "Your own name service", link: "/hub/name-service" },
+          { text: "Self-hosting", link: "/hub/self-hosting" },
         ],
       },
       {
         text: "About",
         items: [
           { text: "Know before you use it", link: "/know-before" },
+          { text: "Security", link: "/security" },
           { text: "Privacy", link: "/privacy" },
           { text: "FAQ and troubleshooting", link: "/faq" },
         ],
