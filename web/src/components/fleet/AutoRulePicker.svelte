@@ -20,39 +20,35 @@
 </script>
 
 <span class="rule">
-  <select bind:value={kind} aria-label={label} {disabled}>
+  <select class="set-select" bind:value={kind} aria-label={label} {disabled}>
     <option value="">Ticked by hand</option>
     {#each AUTO_KINDS as a (a.kind)}<option value={a.kind}>Ticks itself: {a.label.toLowerCase()}</option>{/each}
   </select>
-  {#if asks === "percent"}<input class="num" type="number" min="1" max="100" bind:value placeholder="90" aria-label="Fuel, percent" {disabled} />%{/if}
-  {#if asks === "count"}<input class="num" type="number" min="1" max="999" bind:value placeholder="2" aria-label="How many kills" {disabled} />{/if}
-  {#if asks === "text"}<input type="text" maxlength="60" bind:value placeholder="Its name has… (optional)" aria-label="The contract's name has" {disabled} />{/if}
+  {#if asks === "percent"}<input class="set-input num" type="number" min="1" max="100" bind:value placeholder="90" aria-label="Fuel, percent" {disabled} />%{/if}
+  {#if asks === "count"}<input class="set-input num" type="number" min="1" max="999" bind:value placeholder="2" aria-label="How many kills" {disabled} />{/if}
+  {#if asks === "text"}<input class="set-input" type="text" maxlength="60" bind:value placeholder="Its name has… (optional)" aria-label="The contract's name has" {disabled} />{/if}
 </span>
 
 <style>
+  /* The settings kit's controls (settings.css). */
   .rule {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
     min-width: 0;
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     color: var(--text-3);
   }
-  select,
-  input {
+  .set-select {
+    flex: 0 1 auto;
     min-width: 0;
-    padding: 2px 6px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm);
-    background: var(--bg-2);
-    color: var(--text);
-    font: inherit;
-    font-size: 0.75rem;
   }
   input[type="text"] {
-    flex: 1;
+    flex: 1 1 160px;
   }
   .num {
-    width: 4.5em;
+    width: 6em;
+    flex: none;
   }
 </style>
