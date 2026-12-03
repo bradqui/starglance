@@ -41,7 +41,7 @@ To fix it, let `home.starglance.net` (and the names under it) point at your netw
 - **OPNsense** (Unbound): **Services → Unbound DNS → Advanced → Private Domains**, add `home.starglance.net`.
 - **OpenWrt**: **Network → DHCP and DNS → Filter → Domain whitelist**, add `home.starglance.net`.
 - **FRITZ!Box**: **Home Network → Network → Network Settings → DNS Rebind Protection**, add `home.starglance.net` to the host name exceptions.
-- **DNS filters** (adam:ONE and the like): add `home.starglance.net` to the filter's allowlist or rebind exceptions.
+- **DNS filters**: add `home.starglance.net` to the filter's allowlist or rebind exceptions (adam:ONE: [DNS rebinding prevention](https://support.adamnet.works/t/dns-rebinding-attack-prevention-on-adam-one/580)).
 
 To check, run `nslookup <your PC's name>` (the name **Secure connection** shows) on the PC: it should answer with the PC's own address. Then pair a device again (**Pair a device**): Starglance checks again and the QR code opens the secure address.
 
