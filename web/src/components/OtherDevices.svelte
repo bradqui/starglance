@@ -45,11 +45,14 @@
 
   let {
     lan,
+    fleets = false,
     busy,
     act,
     refresh,
   }: {
     lan: Lan;
+    /** Connected to a fleet: you can use Actions from its page too (spec decision 64). */
+    fleets?: boolean;
     busy: string | null;
     act: (what: string, path: string, body: unknown) => Promise<void>;
     refresh: () => Promise<void>;
@@ -164,6 +167,16 @@
     {/snippet}
   </Toggle>
 
+  {#if fleets || lan.devices.some((d) => d.actions)}
+    <Toggle
+      label="Pause Actions from other devices"
+      hint="Phones, tablets and your fleets' pages keep watching, but can't use Actions until you switch this off. Also in the tray."
+      checked={!!lan.paused}
+      disabled={busy === "pause"}
+      onchange={(paused) => act("pause", "lan/pause", { paused })}
+    />
+  {/if}
+
   {#if lan.running}
     <Row label="On the device, open">
       {#snippet hint()}
@@ -195,16 +208,6 @@
       <Row label="Pair a device" hint="A code and a QR code to scan on the device. Pair each one once.">
         <button class="set-btn primary" disabled={busy === "code"} onclick={() => act("code", "lan/code", {})}>Pair</button>
       </Row>
-    {/if}
-
-    {#if lan.devices.some((d) => d.actions)}
-      <Toggle
-        label="Pause Actions from other devices"
-        hint="They keep watching, but can't use Actions until you switch this off. Also in the tray."
-        checked={!!lan.paused}
-        disabled={busy === "pause"}
-        onchange={(paused) => act("pause", "lan/pause", { paused })}
-      />
     {/if}
 
     {#each lan.devices as d (d.id)}

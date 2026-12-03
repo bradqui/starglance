@@ -8,8 +8,16 @@
     snap,
     popout = false,
     replay = false,
+    back = "Cockpit",
     onBack,
-  }: { snap: Snapshot | null; popout?: boolean; replay?: boolean; onBack: () => void } = $props();
+  }: {
+    snap: Snapshot | null;
+    popout?: boolean;
+    replay?: boolean;
+    /** Where the back button goes (the cockpit, or a ship on the fleet page). */
+    back?: string;
+    onBack: () => void;
+  } = $props();
 
   let w = $state(typeof window === "undefined" ? 1000 : innerWidth);
   // The app's pop-out never takes the keyboard (so the game keeps it): no editing there.
@@ -21,7 +29,7 @@
 <main class="page" class:popout class:replay>
   {#if !popout}
     <header>
-      <button type="button" class="back" onclick={onBack}>◀ Cockpit</button>
+      <button type="button" class="back" onclick={onBack}>◀ {back}</button>
       <h1 class="label">Actions</h1>
     </header>
   {/if}

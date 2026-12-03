@@ -655,6 +655,9 @@ class LanView:
         save_settings(self.settings)
         if paused:
             self._release(None)
+            actions = self._actions_or_none()
+            if actions is not None:
+                actions.release_source("hub:")  # fleet pages too (spec decision 64)
         self.announce(f"Other devices: Actions {'paused' if paused else 'carry on'}.")
         await self._close()
 
