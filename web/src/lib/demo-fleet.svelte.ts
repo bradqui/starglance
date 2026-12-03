@@ -57,6 +57,8 @@ export class DemoFleet {
   roster = $state.raw<Record<string, MemberSummary>>({});
   wings = $state.raw<Wing[]>([]);
   ops = $state.raw<Op[]>([]);
+  /** Ships you crew (spec decision 65): none in the demo. */
+  crew = $state.raw<{ member: string; name: string; role: string }[]>([]);
   ranks = $state.raw<Rank[]>([]);
   events = $state.raw<FleetEvent[]>([]);
   focus = $state<string | null>(null);

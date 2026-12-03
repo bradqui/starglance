@@ -19,6 +19,7 @@
   import Overview from "./Overview.svelte";
   import { fetchHangar, type Hangar } from "../../lib/fleetyards";
   import { commandOps, crewOf, liveOpOf, myOp, undecided } from "../../lib/command";
+  import { ROLE_NAMES, type CrewRole } from "../../lib/actions/crew";
   import { api } from "../../lib/api";
   import CommandView from "./CommandView.svelte";
   import HangarView from "./HangarView.svelte";
@@ -348,6 +349,7 @@
             {now}
             {myShard}
             isMe={member.id === me.id}
+            crewRole={fleet.crew.find((c) => c.member === member.id)?.role ?? null}
             onClose={() => open(null)}
             nameOf={(id) => fleet.roster[id]?.name}
             inLiveOp={showOps && myOp(fleet.ops, member.id, now)?.state === "live"}
@@ -356,6 +358,14 @@
         {:else}
           <!-- One row of the page area: the prompt (if any) and the tabs. -->
           <div class="tabsrow">
+          {#if fleet.crew.length}
+            <div class="deciding crewing">
+              {#each fleet.crew as c (c.member)}
+                <span>You're crew on {c.name}'s ship ({ROLE_NAMES[c.role as CrewRole] ?? c.role}).</span>
+                <button onclick={() => open(c.member)}>Open</button>
+              {/each}
+            </div>
+          {/if}
           {#if deciding.length}
             <div class="deciding" role="alert">
               <span>{deciding.length === 2 ? "Two" : deciding.length} of your ops are live. Which are you on?</span>

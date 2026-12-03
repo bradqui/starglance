@@ -518,6 +518,32 @@ async def send_actions(hub_url: str, token: str, info: dict) -> bool:
     return status == 200
 
 
+async def send_crew(hub_url: str, token: str, grants: list[dict]) -> bool:
+    """Tell the hub who may use Actions on this PC's ship now (spec decision 65), so their
+    pages can show it. The PC still checks every action itself."""
+    async with hub_session(
+        timeout=aiohttp.ClientTimeout(total=15), headers={"Authorization": f"Bearer {token}"}
+    ) as http:
+        status, _ = await _post(http, f"{hub_url}/api/agent/crew", {"grants": grants})
+    return status == 200
+
+
+async def crew_candidates(hub_url: str, token: str) -> list[dict]:
+    """The fleet's members, for the Crew dialog: who's online, and who's aboard your ship."""
+    async with (
+        hub_session(
+            timeout=aiohttp.ClientTimeout(total=15), headers={"Authorization": f"Bearer {token}"}
+        ) as http,
+        http.get(f"{hub_url}/api/agent/crew/candidates") as resp,
+    ):
+        if resp.status == 404:
+            raise LinkError("Your fleet's hub can't do crew yet: ask its admin to update it.")
+        if resp.status != 200:
+            raise LinkError(f"The hub refused ({resp.status}).")
+        data = await resp.json(content_type=None)
+        return data.get("members", []) if isinstance(data, dict) else []
+
+
 async def fleetyards(hub_url: str, token: str) -> dict:
     """The fleet's ships from FleetYards, as the hub has them (spec decision 38)."""
     async with (

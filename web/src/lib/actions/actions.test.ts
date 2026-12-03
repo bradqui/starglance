@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { roleDeck } from "./crew";
 import { readyDeck } from "./defaults";
 import { contextsOf, defaultTreatment, iconFor, opposite, search, shortName, suggestedKind, type CatalogAction } from "./info";
 import { fits, freeSpot, parseDeck, type DeckPage } from "./model";
@@ -163,5 +164,22 @@ describe("a button's state from the telemetry", () => {
     expect(stateOf("v_power_toggle_thrusters", snap({ power: { engines: false } }))?.on).toBe(false);
     expect(stateOf("v_weapon_gimbals_state_toggle", snap({}, { weapons: { gimbals_locked: true } }))?.on).toBe(true);
     expect(stateOf("v_master_mode_cycle", snap({ master_mode: "NAV" }))).toMatchObject({ on: false, off: "NAV" });
+  });
+});
+
+
+describe("crew role pages (spec decision 65)", () => {
+  const act = (name: string, category = "Vehicles - Power") =>
+    ({ name, label: name, description: "", category, keys: "", source: "default", pressable: true, why: null, shared: false, states: null, mode: "press", maps: [] }) as never;
+
+  it("lays out the role's pages from only what was granted, then the rest", () => {
+    const granted = [act("v_power_toggle"), act("v_shield_raise_level_forward"), act("v_cooler_throttle_up"), act("v_some_other", "Vehicles - Other")];
+    const deck = roleDeck("engineer", granted);
+    const names = deck.pages.map((p) => p.name);
+    expect(names[0]).toBe("Power");
+    expect(names).toContain("Shields");
+    const all = deck.pages.flatMap((p) => p.items.map((i) => i.action));
+    expect(new Set(all)).toEqual(new Set(["v_power_toggle", "v_shield_raise_level_forward", "v_cooler_throttle_up", "v_some_other"]));
+    expect(all).not.toContain("v_toggle_landing_system"); // not granted: not shown
   });
 });

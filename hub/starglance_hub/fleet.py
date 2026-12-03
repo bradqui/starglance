@@ -129,6 +129,9 @@ class MemberLive:
         """The agent whose game is running (it sends snapshots): where Actions go."""
         self.actions_info: dict[int, dict] = {}
         """Each agent's Actions catalog and pages (POST /api/agent/actions), in memory."""
+        self.crew: dict[int, dict[str, dict]] = {}
+        """Each agent's crew grants (spec decision 65): member id -> {name, role, actions}.
+        What the PC told the hub, for pages; the PC checks every action itself."""
 
     @property
     def connected(self) -> bool:
@@ -476,6 +479,9 @@ class Fleet:
             del m.sockets[agent_id]
             m.acts.discard(agent_id)
             m.actions_info.pop(agent_id, None)
+            gone = m.crew.pop(agent_id, None)
+            if gone:
+                self.push_crew(set(gone))
             if m.playing == agent_id:
                 m.playing = None
         if not m.connected:
@@ -539,6 +545,27 @@ class Fleet:
 
     def ranks_message(self) -> dict:
         return {"type": "ranks", "ranks": self.ranks}
+
+    def crew_ships(self, member_id: str) -> list[dict]:
+        """The ships this member has Actions on (spec decision 65), for their pages."""
+        out = []
+        for pilot in self.members.values():
+            for agent_id, crew in pilot.crew.items():
+                grant = crew.get(member_id)
+                if grant and agent_id in pilot.sockets:
+                    out.append(
+                        {
+                            "member": pilot.info["id"],
+                            "name": pilot.info["name"],
+                            "role": grant["role"],
+                        }
+                    )
+        return out
+
+    def push_crew(self, member_ids: set[str]) -> None:
+        for viewer in self.viewers:
+            if viewer.member_id in member_ids:
+                viewer.push({"type": "crew", "ships": self.crew_ships(viewer.member_id)})
 
     def acting_agent(self, m: MemberLive) -> int | None:
         """The PC to send this member's Actions to: the one playing, or the only one that

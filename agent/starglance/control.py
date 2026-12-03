@@ -103,6 +103,11 @@ class AgentControl:
         """Updating the app in place (selfupdate.Updater)."""
         self.reports = None
         """Problem reports: the recent buffer, marks, the hotkey (report.Reports)."""
+        from .crew import Crew
+
+        self.crew = Crew(on_change=self._crew_changed)
+        """Fleet members with Actions on this ship (spec decision 65): in memory only."""
+        pipeline.subscribe(self._crew_events)
         server.control = self
         server.fleet_open = self.login_link
         server.fleet_view = self.fleet_view
@@ -155,6 +160,7 @@ class AgentControl:
             on_status=status,
             on_action=self.hub_action,
             actions_info=self.actions_info,
+            crew_info=lambda hub=fleet.hub_url: self.crew.listed(hub),
         )
         uplink.status["org"] = fleet.org
         uplink.start()
@@ -206,17 +212,94 @@ class AgentControl:
         source = f"hub:{hub_url}:{member}"
         if actions is None or not name or uplink is None:
             return Result("unsupported", name).as_dict()
-        if not member or member != uplink.member_id:
+        own = bool(member) and member == uplink.member_id
+        grant = None if own else self.crew.may(hub_url, member, name)
+        if not own and grant is None and phase != "up":
             return actions.refuse("not_granted", name, phase, source).as_dict()
         if self.actions_paused() and phase != "up":
             return actions.refuse("paused", name, phase, source).as_dict()
         result = await actions.press(name, phase, source)
         if result.status == "sent" and phase != "up":
+            from .crew import ROLE_NAMES
+
             org = uplink.status.get("org") or "your fleet"
-            self.pipeline._notify(
-                "device_action", {"device": f"You, on {org}'s page", "action": name}
+            who = (
+                f"You, on {org}'s page"
+                if own
+                else f"{grant.name} ({ROLE_NAMES.get(grant.role, 'crew')})"  # type: ignore[union-attr]
             )
+            self.pipeline._notify("device_action", {"device": who, "action": name})
         return result.as_dict()
+
+    # -- crew: other members with Actions on your ship (spec decision 65)
+
+    def _crew_changed(self, hub: str) -> None:
+        self.pipeline._notify("crew", self.crew_state())
+        uplink = self._uplink(hub)
+        if uplink is not None and hasattr(uplink, "crew_changed"):
+            uplink.crew_changed()
+        actions = self._actions()
+        if actions is not None:  # anyone who lost their grant lets go of what they held
+            held = {m for m in self.crew.grants.get(hub, {})}
+            for key in list(getattr(actions, "_held", {})):
+                source = key[0]
+                prefix = f"hub:{hub}:"
+                if source.startswith(prefix):
+                    who = source[len(prefix) :]
+                    if who not in held and who != getattr(uplink, "member_id", None):
+                        actions.release_source(source)
+
+    def _crew_events(self, kind: str, payload: object) -> None:
+        if kind != "event":
+            return
+        what = getattr(payload, "kind", None)
+        if what == "game_exit" and self.crew.revoke_everywhere():
+            self.announce("Crew: the game closed, so every crew grant ended.")
+        elif what == "seat_leave" and self.crew.any():
+            names = sorted({g.name for crew in self.crew.grants.values() for g in crew.values()})
+            self.pipeline._notify("crew_notice", {"names": names})
+
+    def crew_state(self) -> dict:
+        return {
+            "fleets": [
+                {
+                    "hub": hub,
+                    "org": u.status.get("org"),
+                    "connected": u.status.get("state") == "connected",
+                    "grants": self.crew.listed(hub),
+                }
+                for hub, u in self.uplinks.items()
+            ]
+        }
+
+    async def crew_candidates(self, hub_url: str) -> dict:
+        uplink = self._uplink(hub_url)
+        if uplink is None:
+            raise LinkError("Not sending to that fleet.")
+        members = await uplink.crew_candidates()
+        return {"members": [m for m in members if m.get("id") != uplink.member_id]}
+
+    async def crew_grant(
+        self, hub_url: str, member: str, name: str, role: str, actions: list | None
+    ) -> dict:
+        uplink = self._uplink(hub_url)
+        if uplink is None:
+            raise LinkError("Not sending to that fleet.")
+        if member == uplink.member_id:
+            raise ValueError("That's you: your own Actions are always yours.")
+        info = await self.actions_info()
+        catalog = (info or {}).get("catalog", {}).get("actions", [])
+        if not catalog:
+            raise ValueError("Can't read the game's key bindings yet.")
+        self.crew.grant(uplink.hub_url, member, name, role, catalog, actions)
+        return self.crew_state()
+
+    def crew_revoke(self, hub_url: str | None, member: str | None) -> dict:
+        if hub_url is None:
+            self.crew.revoke_everywhere()
+        else:
+            self.crew.revoke(hub_url.rstrip("/"), member)
+        return self.crew_state()
 
     # -- the fleet views (localserver /api/fleet/open and /ws/fleet)
 

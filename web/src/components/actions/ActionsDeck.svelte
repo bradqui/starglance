@@ -101,6 +101,17 @@
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2.5h4.5V7 M13.5 2.5 7.5 8.5 M11.5 9.5v4h-9v-9h4" /></svg>
         </button>
       {/if}
+      {#if !view.remote && !store.readonly}
+        <button
+          type="button"
+          class="tool"
+          title="Crew: let fleet members use Actions on your ship"
+          aria-label="Crew"
+          onclick={() => dispatchEvent(new CustomEvent("sg:crew"))}
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 7.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm-4.5 6c0-2.2 2-3.8 4.5-3.8s4.5 1.6 4.5 3.8 M11 7a2 2 0 1 0 0-4 M12 9.8c1.6.4 2.8 1.7 2.8 3.4" /></svg>
+        </button>
+      {/if}
       {#if editable && !view.remote && !store.readonly}
         <button type="button" class="tool" title="Edit pages" aria-label="Edit pages" onclick={() => (editing = true)}>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 2.5l3 3-8 8h-3v-3z M9 4l3 3" /></svg>
