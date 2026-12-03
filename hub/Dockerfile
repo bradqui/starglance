@@ -22,7 +22,7 @@ WORKDIR /app
 # Dependencies pinned by uv.lock (the same versions the tests ran with), with their hashes.
 COPY pyproject.toml uv.lock ./
 RUN pip install --no-cache-dir uv==0.9.25 \
-    && uv export --frozen --no-dev --no-emit-project -o /tmp/requirements.txt \
+    && uv export --frozen --no-dev --extra names --no-emit-project -o /tmp/requirements.txt \
     && pip install --no-cache-dir --require-hashes -r /tmp/requirements.txt \
     && pip uninstall -y uv && rm /tmp/requirements.txt
 

@@ -178,6 +178,7 @@ class LocalServer:
                 web.post("/api/agent/lan", self._agent_lan),
                 web.post("/api/agent/lan/code", self._agent_lan_code),
                 web.post("/api/agent/lan/forget", self._agent_lan_forget),
+                web.post("/api/agent/lan/names", self._agent_lan_names),
                 web.post("/api/agent/update", self._agent_update),
                 web.post("/api/agent/update/auto", self._agent_update_auto),
                 web.post("/api/agent/update/check", self._agent_update_check),
@@ -398,6 +399,11 @@ class LocalServer:
     async def _agent_lan_code(self, request: web.Request) -> web.Response:
         return await self._agent_call(
             request, lambda b: self.control.lan_code(bool(b.get("cancel")))
+        )
+
+    async def _agent_lan_names(self, request: web.Request) -> web.Response:
+        return await self._agent_call(
+            request, lambda b: self.control.lan_names(str(b.get("names", "")))
         )
 
     async def _agent_lan_forget(self, request: web.Request) -> web.Response:

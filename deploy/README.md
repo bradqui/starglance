@@ -110,6 +110,55 @@ docker compose exec -u hub hub python -c "import sqlite3; s=sqlite3.connect('/da
 docker compose cp hub:/data/backup.sqlite3 ./hub-backup.sqlite3
 ```
 
+## Optional: the name service
+
+*Show on other devices* can serve HTTPS on players' home networks, with nothing for them to set up (spec decision 62). For that, each PC gets a name of its own, `<pc id>.<zone>`, pointing at its home-network address, and a real certificate for it. The PC makes its own key, and the name service gets the certificate from a CA. The project runs one; this is how to run your own. You need:
+
+- **A zone you can delegate** (`home.example.net`) to a DNS server that takes signed dynamic updates (RFC 2136 with TSIG): BIND, Knot, PowerDNS. Use a domain of its own if you can, not the one your hub is on, so a page served by a player's PC can never set cookies for your hub.
+- **An ACME CA that allows certificates on behalf of others, in quantity.** By default the service tries **Google Trust Services** first: about 100 new certificates an hour per Google Cloud project, against Let's Encrypt's 50 a week for a whole domain. If Google fails, it tries **Let's Encrypt**.
+
+**The zone (BIND).** Make a key with `tsig-keygen -a hmac-sha256 starglance-names > /etc/bind/starglance-names.key` (readable by `bind` only). Then add the zone to `named.conf.local`, and delegate it from its parent with an NS record:
+
+```
+include "/etc/bind/starglance-names.key";
+zone "home.example.net" {
+    type master;
+    file "/var/lib/bind/home.example.net.zone";   # SOA + NS only; BIND keeps the rest
+    update-policy { grant starglance-names zonesub A TXT; };
+    allow-transfer { none; };
+};
+```
+
+**Google's account binding.** Do this once, when you're ready, since the key expires after 7 days if unused. In a Google Cloud project (Cloud Shell will do), run `gcloud services enable publicca.googleapis.com`, then `gcloud publicca external-account-keys create`. Its `keyId` and `b64MacKey` go in `NAMES_GOOGLE_EAB_KID` and `NAMES_GOOGLE_EAB_HMAC`. After the first certificate the account is registered, and the two can be removed.
+
+**Run it** from the hub image, as a second container. It listens on port 8200, behind your https proxy like the hub:
+
+```yaml
+  names:
+    image: ghcr.io/bradqui/starglance-hub:latest
+    command: ["python", "-m", "starglance_hub.names"]
+    restart: unless-stopped
+    environment:
+      NAMES_ZONE: home.example.net
+      NAMES_DNS_SERVER: 172.17.0.1          # where the zone's DNS server takes updates
+      NAMES_TSIG_KEY_FILE: /run/secrets/names.key
+      NAMES_BIND: 0.0.0.0
+      NAMES_DATA_DIR: /data
+      NAMES_GOOGLE_EAB_KID: ...
+      NAMES_GOOGLE_EAB_HMAC: ...
+      # NAMES_CAS: google,letsencrypt       # the order to try; also google-staging,
+      #                                     # letsencrypt-staging, or a directory URL
+      # NAMES_EMAIL: you@example.org        # for the CAs' notices
+      # NAMES_CLIENT_IP: forwarded          # as HUB_CLIENT_IP
+    volumes:
+      - names-data:/data
+      - /etc/bind/starglance-names.key:/run/secrets/names.key:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8200/health', timeout=4)"]
+```
+
+**What it keeps:** each PC's random id, a hash of its secret, its home-network address (which is in the public DNS anyway), its current certificate and when it was last seen. A PC that never gets a certificate is forgotten after 7 days; one not heard from in 180 days is forgotten along with its name. The address a request comes from is used only to rate-limit new PCs (`NAMES_REGISTER_PER_HOUR`, default 10 per address), and isn't stored.
+
 ## Troubleshooting
 
 **`sqlite3.OperationalError: unable to open database file`, restarting over and over.** The hub runs as its own user (uid 10001), which couldn't write to `/data`. That happens with a host folder mounted there (`./data:/data`, owned by root) or a volume an older setup made as root. Since 0.5.0 the image hands `/data` to that user on start; update with `docker compose pull && docker compose up -d`. On an older image, or if `/data` is mounted read-only: `sudo chown -R 10001:10001 <your data folder>`.

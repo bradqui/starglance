@@ -7,6 +7,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "aiohttp>=3.10",
+    "cryptography>=44",
     "grpcio>=1.66",
     "grpcio-reflection>=1.66",
     "keyring>=25; sys_platform == 'win32'",
@@ -35,6 +36,11 @@ app = [
     "pillow>=10.4 ; sys_platform == 'win32'",
     "pystray>=0.19 ; sys_platform == 'win32'",
     "pywebview>=5.3 ; sys_platform == 'win32'",
+]
+# The name service (python -m starglance_hub.names, spec decision 62): in the hub image.
+names = [
+    "acme>=5.9",
+    "dnspython>=2.9",
 ]
 
 [build-system]
