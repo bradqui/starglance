@@ -98,6 +98,10 @@ label.set-row {
   gap: 8px;
   min-width: 0;
 }
+/* (nothing there now, like an error that isn't: no gap for it) */
+.set-more:empty {
+  display: none;
+}
 
 /* On and off */
 .set-switch {

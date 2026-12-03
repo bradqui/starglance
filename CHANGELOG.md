@@ -24,6 +24,7 @@ Each release's notes on GitHub, and its announcement, come from its section here
 
 ### Hub
 
+- **Wings and the admin screens look like the new settings pages**: each member, rank, invite, report and key on a row of its own, choices as switches and buttons instead of tiny checkboxes, and **New members start at** one clear choice under Ranks. A problem shows where it happened, beside the row or button it's about, instead of at the top, and Save for ranks and settings stays at the bottom.
 - **Planning an op is calmer.** The planner is laid out like the new settings pages: the op, command, who sees it and notes as rows, then a card per team with its slots and objectives, and Save and Post always at the bottom. Anything missing is marked right under it (and the planner scrolls to it), and closing it with changes asks first instead of losing them.
 - **Signing up for an op, signing in and joining look like the new settings pages**, with any problem shown right where it is: under the code you typed, beside the sign-up you sent, or on the live op you asked to join, instead of at the bottom of the page.
 - Fixed: planning an op with a slot for **a kind of ship** (combat, a size, cargo) always failed with "Say what kind of ship", however it was filled in: the page didn't send the kind to the hub.

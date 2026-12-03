@@ -128,11 +128,11 @@
   }
   /* the buttons in the dialogs' rows: a bigger touch area on phones, as .tap does */
   @media (pointer: coarse) {
-    .body :global(:is(.btn, .set-btn)),
+    .body :global(.set-btn),
     .foot :global(.set-btn) {
       position: relative;
     }
-    .body :global(:is(.btn, .set-btn))::after,
+    .body :global(.set-btn)::after,
     .foot :global(.set-btn)::after {
       content: "";
       position: absolute;
@@ -143,19 +143,8 @@
     overflow-y: auto;
     padding: 12px 16px 16px;
   }
-  /* Shared bits for the dialogs' content (settings built from components/settings/ have
-     their own: settings.css) */
-  .body :global(section:where(:not(.set-group)) + section:where(:not(.set-group))) {
-    margin-top: 16px;
-  }
-  .body :global(h3:where(:not(.set-title))) {
-    margin: 0 0 6px;
-    font-size: 0.66rem;
-    font-weight: 800;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--text-3);
-  }
+  /* Shared bits for the dialogs' content, which is built from the settings kit
+     (components/settings/, settings.css) */
   .body :global(p:where(:not(.set-note, .set-alert))) {
     color: var(--text-2);
     font-size: 0.85rem;
@@ -170,81 +159,7 @@
     border-radius: var(--radius-sm);
     overflow-wrap: anywhere;
   }
-  .body :global(.btn) {
-    border: 1px solid var(--line-2);
-    background: var(--bg-2);
-    border-radius: var(--radius-sm);
-    padding: 4px 10px;
-    font-size: 0.8rem;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-  @media (hover: hover) {
-    .body :global(.btn:hover) {
-      border-color: var(--accent);
-    }
-  }
-  .body :global(.btn.primary) {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--bg);
-    font-weight: 800;
-  }
-  .body :global(.btn:disabled) {
-    opacity: 0.4;
-    cursor: default;
-    border-color: var(--line-2);
-  }
-  @media (hover: hover) {
-    .body :global(.btn.danger:hover) {
-      border-color: var(--bad);
-      color: var(--bad);
-    }
-  }
-  .body :global(input[type="text"]:where(:not(.set-input))),
-  .body :global(input[type="password"]:where(:not(.set-input))),
-  .body :global(select:where(:not(.set-select))) {
-    padding: 5px 8px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm);
-    background: var(--bg-2);
-    color: var(--text);
-    font: inherit;
-    font-size: 0.85rem;
-    min-width: 0;
-  }
-  .body :global(.row) {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-    flex-wrap: wrap;
-  }
-  .body :global(.list) {
-    display: grid;
-    gap: 3px;
-  }
-  .body :global(.item) {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    padding: 6px 9px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background: var(--bg-2);
-    font-size: 0.85rem;
-  }
-  .body :global(.item .grow) {
-    flex: 1;
-    min-width: 0;
-  }
-  .body :global(.item small) {
-    color: var(--text-3);
-    font-size: 0.76rem;
-  }
-  .body :global(.error) {
-    color: var(--bad);
-    font-size: 0.82rem;
-  }
+  /* A key or link shown once, to copy */
   .body :global(.secret) {
     display: flex;
     gap: 6px;
