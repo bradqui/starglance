@@ -255,6 +255,16 @@ WS_EX_NOACTIVATE = 0x08000000
 GWL_EXSTYLE = -20
 
 
+def _user32():
+    """user32 of our own: the argument types we set stay ours. ``ctypes.windll.user32`` is
+    shared with pywebview, and typing its SetWindowPos as ints broke pywebview's window
+    move (it passes None for the size), so the top bar stopped dragging the window after
+    the first resize from an edge."""
+    import ctypes
+
+    return ctypes.WinDLL("user32", use_last_error=True)
+
+
 def no_activate(window) -> bool:
     """Make a window one that clicking never brings to the front (WS_EX_NOACTIVATE): the
     game keeps the keyboard, so a key sent for an Actions button reaches it. True when set.
@@ -266,7 +276,7 @@ def no_activate(window) -> bool:
         import ctypes
 
         hwnd = int(window.native.Handle.ToInt64())
-        user32 = ctypes.windll.user32
+        user32 = _user32()
         get = user32.GetWindowLongPtrW
         put = user32.SetWindowLongPtrW
         get.restype = put.restype = ctypes.c_ssize_t
@@ -577,7 +587,7 @@ class App:
         import time
         from ctypes import wintypes
 
-        user32 = ctypes.windll.user32
+        user32 = _user32()
         ints = [ctypes.c_int] * 4
         user32.SetWindowPos.argtypes = (wintypes.HWND, wintypes.HWND, *ints, wintypes.UINT)
         user32.GetWindowRect.argtypes = (wintypes.HWND, ctypes.POINTER(wintypes.RECT))

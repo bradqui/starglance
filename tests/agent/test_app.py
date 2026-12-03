@@ -293,3 +293,22 @@ def test_a_link_start_takes_nothing_else(monkeypatch):
     monkeypatch.setattr(app.sys, "argv", ["starglance.exe", "app", "--open-link", link])
     app.run_app(args)
     assert started, "a plain link start goes ahead"
+
+
+@pytest.mark.skipif(app.sys.platform != "win32", reason="Windows' user32")
+def test_resizing_leaves_pywebviews_user32_alone():
+    """Typing SetWindowPos for the edge resize must not type pywebview's: its window move
+    passes None for the size, and a shared typing made every top-bar drag fail."""
+    import ctypes
+
+    shared = ctypes.windll.user32.SetWindowPos
+    before = shared.argtypes
+    ours = app._user32()
+    ours.SetWindowPos.argtypes = (
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        *[ctypes.c_int] * 4,
+        ctypes.c_uint,
+    )
+    assert ctypes.windll.user32.SetWindowPos.argtypes == before
+    assert ours.SetWindowPos is not shared

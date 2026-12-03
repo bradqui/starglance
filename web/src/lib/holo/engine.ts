@@ -57,6 +57,10 @@ export interface HoloOptions {
   /** Only when the generic ship stands in for a real model the person asked for (FleetYards
    * has none, or it didn't load); "" otherwise: which model it is goes without saying. */
   onNote?: (note: string) => void;
+  /** FleetYards' model or nothing: never the generic ship (the fleet page's cards). */
+  realOnly?: boolean;
+  /** Whether a ship is on show, each time that's settled. */
+  onShown?: (shown: boolean) => void;
 }
 
 // ---------------------------------------------------------------- loading files
@@ -670,6 +674,12 @@ export class HoloView {
     }
     const token = ++this.token;
     const say = (n: string) => this.opts.onNote?.(n);
+    const none = () => {
+      if (token !== this.token) return;
+      this.empty();
+      this.opts.onShown?.(false);
+    };
+    if (this.opts.realOnly && ship.source !== "fleetyards") return none();
     try {
       let got: { root: Root; fitFrom: Root | null } | null = null;
       const slug = ship.source === "fleetyards" ? await slugFor(ship.cls) : null;
@@ -679,6 +689,7 @@ export class HoloView {
         if (!got) return;
         say("");
       } else {
+        if (this.opts.realOnly) return none();
         got = { root: this.holo(genericShip(), "hull"), fitFrom: null };
         say(ship.source === "fleetyards" ? "FleetYards has no model of this ship" : "");
       }
@@ -687,6 +698,7 @@ export class HoloView {
       this.roots[want] = this.place(got.root, this.fit);
     } catch {
       if (token !== this.token) return;
+      if (this.opts.realOnly) return none();
       // FleetYards unreachable, or without this ship's files: the generic ship, same effect.
       this.roots = {};
       const g = this.holo(genericShip(), "hull");
@@ -698,6 +710,18 @@ export class HoloView {
     this.swapTo(this.roots[want]!);
     this.buildBase();
     this.applyDamage();
+    this.opts.onShown?.(true);
+  }
+
+  /** Nothing on show: the ship fades out. */
+  private empty() {
+    this.loaded();
+    this.roots = {};
+    this.fit = null;
+    if (!this.active) return;
+    this.fade = [{ obj: this.active, from: 1, to: 0, remove: true }];
+    this.fadeT = 0;
+    this.active = null;
   }
 
   private swapTo(root: Root) {

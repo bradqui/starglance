@@ -4,6 +4,9 @@ import { classKey, gunKey, indexOf, sizeOf } from "./models";
 describe("finding FleetYards' models", () => {
   it("matches a ship by its class name, case aside", () => {
     expect(classKey("ORIG_m80")).toBe("orig_m80");
+    // A ship's id (the fleet page's cards and Wingmates) is its class and its instance.
+    expect(classKey("ORIG_m80_944712252115")).toBe("orig_m80");
+    expect(classKey("ANVL_Hornet_F7C_Mk2")).toBe("anvl_hornet_f7c_mk2");
     const idx = indexOf([
       { slug: "drak-cutlass-black", scIdentifier: "DRAK_Cutlass_Black" },
       { slug: "orig-m80", scIdentifier: "orig_m80" },

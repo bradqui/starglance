@@ -1,6 +1,6 @@
 <script lang="ts">
   import ShipHolo from "../ShipHolo.svelte";
-  import { canDraw, modelsChoice } from "../../lib/holo/support.svelte";
+  import { canDraw, modelsAllowed, modelsChoice } from "../../lib/holo/support.svelte";
   import { ago, altitude, heading, LIGHT_NAMES, placeText, ROLE_NAMES, speedIn, temp } from "../../lib/format";
   import type { Prefs } from "../../lib/prefs.svelte";
   import { provideDesign, type DesignId } from "../../lib/designs";
@@ -55,8 +55,15 @@
   }
 
   const s = $derived(m.ship);
-  const v = $derived(m.vitals);
   const playing = $derived(m.presence === "live" || m.presence === "stale");
+  // Their ship from FleetYards when this browser said yes to real models, in a row of its
+  // own; never the generic ship, and the row closes when FleetYards has no model of it.
+  const holo = $derived(playing && !!s && modelsChoice(prefs) === "real" && modelsAllowed.fleetyards && canDraw());
+  let holoShown = $state(false);
+  $effect(() => {
+    if (!holo) holoShown = false;
+  });
+  const v = $derived(m.vitals);
   const spd = $derived(speedIn(s?.speed, prefs.speedUnit));
   const alt = $derived(altitude(s?.alt));
   const route = $derived(m.location?.route ?? null);
@@ -129,11 +136,13 @@
       {#if mode}<span class="mode {mode.cls}">{mode.text}</span>{/if}
     </span>
   </header>
-  {#if playing && s && modelsChoice(prefs) !== "outline" && canDraw()}
-    <span class="card-holo" aria-hidden="true"><ShipHolo mini cls={s.id} name={s.model} {prefs} landed={s.landed === true} /></span>
-  {/if}
   <p class="where">{where}</p>
   {#if playing && place}<p class="place">{place}</p>{/if}
+  {#if holo && s}
+    <span class="card-holo" class:on={holoShown} aria-hidden="true"
+      ><ShipHolo mini realOnly zoom={1.7} cls={s.id} name={s.model} {prefs} landed={s.landed === true} onShown={(v) => (holoShown = v)} /></span
+    >
+  {/if}
 
   {#if playing && s}
     {#if route && route.state !== "arrived"}
@@ -217,20 +226,16 @@
 </button>
 
 <style>
-  /* Their ship as a faint hologram behind the card's numbers (decision 53). */
+  /* Their ship as a hologram in a row of its own (decision 53), open once it's on show. */
   .card-holo {
-    position: absolute;
-    right: 4px;
-    top: 30px;
-    width: 42%;
-    height: 82px;
-    opacity: 0.7;
+    display: block;
+    height: 0;
+    margin: -3px 0;
     pointer-events: none;
-    z-index: 0;
+    overflow: hidden;
   }
-  .card > :not(.card-holo) {
-    position: relative;
-    z-index: 1;
+  .card-holo.on {
+    height: 88px;
   }
   .card {
     position: relative;

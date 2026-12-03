@@ -9,6 +9,12 @@ Each release's notes on GitHub, and its announcement, come from its section here
 ### App
 
 - **Actions: buttons that press game actions.** Landing gear, power, engines, doors, lights, push to talk, decoys, shield faces and more, on pages you arrange yourself like a Stream Deck. Starglance presses the key you've bound to each action in the game, so it works with today's game and your own bindings, with nothing to set up. Open them from the **Actions** rail and dock them to any edge of the dashboard (a few columns of buttons at the side, or a strip of rows along the top or bottom), add them as a panel in Grid, show them on the whole screen, or pop them out into a small window that stays on top of the game. Four ready-made pages to start from (General, Flight, Ship combat, On foot); change them, make your own, or bring the ready-made ones back. Buttons show what's on where the game says (power lit, gear down), and each is a button, a toggle switch, a rocker or a guarded switch, drawn in your design's style and lit in your theme's color (or your ship maker's). Buttons that would be costly to hit by mistake ask for a hold: power and engines fill from the bottom while you hold them, and eject and respawn sit under a clear cover you tap to lift, then hold to press. Keys only ever go to Star Citizen while it's the window in front, and Starglance never presses self-destruct, never fires and never steers. See the guide's *Actions* page.
+- **Activity's history is always there.** On a smaller screen the list of what happened could shrink to nothing under the latest event. Now the newest few always show, and **History** opens everything Activity has, with the time of each and the filters.
+- **Drag the window by its top bar again.** With Windows' title bar hidden, the top bar stopped moving the window after you'd resized it from an edge; it works again.
+- **Fleet cards show the real ship.** With real ship models on, a member's card now shows their ship's real model, in a row of its own instead of behind the gauges, and no ship at all if FleetYards has no model of it (cards no longer show the generic ship). Wingmates finds the real models too.
+- **Adding an objective during an op** has an **Add** button now, not only Enter.
+- Weapons no longer says the game doesn't report ammo or firing.
+- In the Holo design, dialogs on the fleet page are no longer see-through.
 
 ## 1.2.4 (2026-12-02)
 
