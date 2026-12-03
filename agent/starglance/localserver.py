@@ -68,9 +68,11 @@ def _dump(model: Snapshot | Event) -> str:
 
 
 class _Client:
-    def __init__(self, ws: web.WebSocketResponse, *, remote: bool = False) -> None:
+    def __init__(self, ws: web.WebSocketResponse, *, remote: bool = False, deck: bool = False):
         self.ws = ws
         self.remote = remote
+        self.deck = deck
+        """A device with Actions on (spec decision 63): it gets the PC's pages of buttons."""
         self.snapshot: str | None = None
         self.messages: deque[str] = deque(maxlen=CLIENT_EVENT_QUEUE)
         self.wake = asyncio.Event()
@@ -100,9 +102,13 @@ class _Client:
                 payload = Reports.for_device(payload)  # type: ignore[arg-type]
             self.messages.append(json.dumps({"type": "reports", **payload}))  # type: ignore[dict-item]
         elif kind == "actions_deck":
-            if self.remote:  # Actions are this PC's only (spec §7)
+            if self.remote and not self.deck:  # a device without Actions (spec §7)
                 return
             self.messages.append(json.dumps({"type": "actions_deck", "deck": payload}))
+        elif kind == "device_action":
+            if self.remote:  # the PC's own notice of an action a device used
+                return
+            self.messages.append(json.dumps({"type": "device_action", **payload}))  # type: ignore[dict-item]
         self.wake.set()
 
     async def pump(self) -> None:
@@ -178,6 +184,8 @@ class LocalServer:
                 web.post("/api/agent/lan", self._agent_lan),
                 web.post("/api/agent/lan/code", self._agent_lan_code),
                 web.post("/api/agent/lan/forget", self._agent_lan_forget),
+                web.post("/api/agent/lan/device", self._agent_lan_device),
+                web.post("/api/agent/lan/pause", self._agent_lan_pause),
                 web.post("/api/agent/lan/names", self._agent_lan_names),
                 web.post("/api/agent/update", self._agent_update),
                 web.post("/api/agent/update/auto", self._agent_update_auto),
@@ -406,6 +414,19 @@ class LocalServer:
             request, lambda b: self.control.lan_names(str(b.get("names", "")))
         )
 
+    async def _agent_lan_device(self, request: web.Request) -> web.Response:
+        return await self._agent_call(
+            request,
+            lambda b: self.control.lan_device(
+                str(b.get("id", "")), b.get("actions"), b.get("guarded")
+            ),
+        )
+
+    async def _agent_lan_pause(self, request: web.Request) -> web.Response:
+        return await self._agent_call(
+            request, lambda b: self.control.lan_pause(bool(b.get("paused")))
+        )
+
     async def _agent_lan_forget(self, request: web.Request) -> web.Response:
         return await self._agent_call(
             request, lambda b: self.control.lan_forget(str(b["id"]) if b.get("id") else None)
@@ -566,22 +587,31 @@ class LocalServer:
         return await self.stream(request)
 
     async def stream(
-        self, request: web.Request, *, remote: bool = False, track=None
+        self,
+        request: web.Request,
+        *,
+        remote: bool = False,
+        track=None,
+        hello: dict | None = None,
+        deck: bool = False,
     ) -> web.WebSocketResponse:
-        """The live feed. ``remote``: another device (lanview), which may only watch: the
-        page hides the controls and anything it sends is ignored. ``track(ws)`` is told
-        about the socket and returns a callback for when it ends."""
+        """The live feed. ``remote``: another device (lanview): the page hides the PC's own
+        controls, and anything it sends is ignored. ``track(ws)`` is told about the socket
+        and returns a callback for when it ends. ``hello``: more for the first message
+        (what the device may do); ``deck``: send it the pages of Actions too."""
         ws = web.WebSocketResponse(heartbeat=20)
         await ws.prepare(request)
         done = track(ws) if track else None
         try:
-            return await self._stream(ws, remote=remote)
+            return await self._stream(ws, remote=remote, hello=hello, deck=deck)
         finally:
             if done:
                 done()
 
-    async def _stream(self, ws: web.WebSocketResponse, *, remote: bool) -> web.WebSocketResponse:
-        c = _Client(ws, remote=remote)
+    async def _stream(
+        self, ws: web.WebSocketResponse, *, remote: bool, hello: dict | None, deck: bool
+    ) -> web.WebSocketResponse:
+        c = _Client(ws, remote=remote, deck=deck)
         await ws.send_str(
             json.dumps(
                 {
@@ -590,6 +620,7 @@ class LocalServer:
                     "agent_version": __version__,
                     "replay": self.playhead is not None,
                     "remote": remote,
+                    **(hello or {}),
                 }
             )
         )

@@ -1,4 +1,5 @@
-"""Show on other devices: the cockpit view on your home network, view only (opt-in).
+"""Show on other devices: the cockpit view on your home network (opt-in), and Actions from
+your own devices over HTTPS (spec decision 63).
 
 Off by default (Settings -> Agent -> Other devices). When on, a second server listens on
 your network (``http://<this PC>:8741``) beside the local one, which stays on 127.0.0.1.
@@ -7,7 +8,13 @@ settings, no telemetry switch, no fleet sign-in links, no replay controls. Anyth
 device sends is ignored except which fleet member it has open, as on the PC itself, and
 one action: Mark this moment (``POST /api/mark``), which only tells this PC to keep the
 minutes around now for a problem report. The report itself is made and sent on the PC.
-Nothing reaches the game from here.
+
+Actions (spec decision 63): a device paired over the secure address (HTTPS) may use
+Actions once they're switched on for it on the PC (off for every device until then), and
+guarded actions (what can't be undone) need a second switch. Each request needs HTTPS,
+the device's cookie and the page's own Origin; the agent's own rules (actions.py) apply as
+for the cockpit, with a rate limit per device. Pause stops every device's Actions at once.
+Devices paired over plain HTTP watch only.
 
 Pairing: a device that isn't paired gets a page asking for a code. The PC shows one
 (Pair a device): 6 digits, for 5 minutes and 5 tries. The device then keeps a random key
@@ -96,6 +103,12 @@ class Device:
     key_hash: str
     paired: int
     seen: int
+    secure: bool = False
+    """Paired over the secure address (HTTPS): only these may use Actions."""
+    actions: bool = False
+    """Actions switched on for this device on the PC (spec decision 63)."""
+    guarded: bool = False
+    """Guarded actions too (eject, emergency exit...): a second switch."""
 
 
 DEVICE = web.RequestKey("device", Device)
@@ -110,6 +123,13 @@ class LanSettings:
     """Secure names: "starglance" (the project's name service), "off", or a service's
     address (your own, spec decision 62)."""
     devices: list[Device] = field(default_factory=list)
+    paused: bool = False
+    """Actions from every device paused (Settings, the tray)."""
+
+
+def _device(data: dict) -> Device:
+    known = Device.__dataclass_fields__
+    return Device(**{k: v for k, v in data.items() if k in known})
 
 
 def load_settings() -> LanSettings:
@@ -120,7 +140,8 @@ def load_settings() -> LanSettings:
             port=int(data.get("port", LAN_PORT)),
             https_port=int(data.get("https_port", HTTPS_PORT)),
             names=str(data.get("names", "starglance")),
-            devices=[Device(**d) for d in data.get("devices", [])],
+            devices=[_device(d) for d in data.get("devices", [])],
+            paused=bool(data.get("paused", False)),
         )
     except (OSError, ValueError, TypeError):
         return LanSettings()
@@ -208,6 +229,9 @@ class LanView:
                 web.get("/api/mode", self._mode),
                 web.get("/api/state", local.api_state),
                 web.post("/api/mark", self._mark),
+                web.get("/api/actions", self._actions_catalog),
+                web.get("/api/actions/deck", self._actions_deck),
+                web.post("/api/actions/press", self._actions_use),
                 web.route("*", "/api/{tail:.*}", self._not_here),
                 web.get("/{tail:.*}", local.static),
             ]
@@ -305,6 +329,7 @@ class LanView:
             key_hash=_hash(key),
             paired=now,
             seen=now,
+            secure=request.secure,
         )
         self.settings.devices.append(device)
         save_settings(self.settings)
@@ -359,7 +384,81 @@ class LanView:
         return track
 
     async def _ws(self, request: web.Request) -> web.WebSocketResponse:
-        return await self.local.stream(request, remote=True, track=self._track(request[DEVICE]))
+        device = request[DEVICE]
+        can = self._can_act(device, request) is None
+        return await self.local.stream(
+            request,
+            remote=True,
+            track=self._track(device),
+            hello={
+                "actions": can,
+                "guarded": can and device.guarded,
+                "paused": self.settings.paused,
+            },
+            deck=can,
+        )
+
+    # -- Actions from this device (spec decision 63)
+
+    def _can_act(self, device: Device, request: web.Request) -> str | None:
+        """Why this device can't use Actions over this connection, or None if it can."""
+        if not (device.secure and request.secure):
+            return "not_secure"
+        if not device.actions:
+            return "device_off"
+        return None
+
+    def _actions_or_none(self):
+        return getattr(self.local, "actions", None)
+
+    async def _actions_catalog(self, request: web.Request) -> web.Response:
+        if self._can_act(request[DEVICE], request) is not None:
+            return web.json_response({"error": "Actions are off for this device."}, status=403)
+        return await self.local._actions(request)
+
+    async def _actions_deck(self, request: web.Request) -> web.Response:
+        if self._can_act(request[DEVICE], request) is not None:
+            return web.json_response({"error": "Actions are off for this device."}, status=403)
+        return await self.local._actions_deck(request)
+
+    async def _actions_use(self, request: web.Request) -> web.Response:
+        """One action from this device, after its own checks and then the agent's."""
+        from .actions import Result, guarded
+
+        if request.headers.get("Origin") != f"{request.scheme}://{request.host}":
+            return web.json_response({"error": "Cross-origin access refused."}, status=403)
+        device = request[DEVICE]
+        source = f"device:{device.id}"
+        actions = self._actions_or_none()
+        try:
+            body = await request.json()
+        except ValueError:
+            body = None
+        name = body.get("action") if isinstance(body, dict) else None
+        name = name[:128] if isinstance(name, str) else None
+        phase = body.get("phase", "tap") if isinstance(body, dict) else "tap"
+        why = self._can_act(device, request)
+        if why is not None:  # this device can't use Actions at all: before anything else
+            if actions is not None and name is not None:
+                actions.refuse(why, name, str(phase)[:8], source)
+            return web.json_response(Result(why, name or "").as_dict(), status=403)
+        if name is None or phase not in ("tap", "down", "up"):
+            return web.json_response({"ok": False, "status": "bad_request"}, status=400)
+        if actions is None:
+            return web.json_response({"ok": False, "status": "unsupported"}, status=503)
+        if self.settings.paused and phase != "up":
+            why = "paused"
+        if why is None and phase != "up" and guarded(name) and not device.guarded:
+            why = "guarded"
+        if why is not None:
+            return web.json_response(actions.refuse(why, name, phase, source).as_dict())
+        result = await actions.press(name, phase, source)
+        if result.status == "sent" and phase != "up":
+            self.local.pipeline._notify(
+                "device_action",
+                {"device": device.name, "action": name},
+            )
+        return web.json_response(result.as_dict())
 
     async def _fleet_ws(self, request: web.Request) -> web.WebSocketResponse:
         return await self.local.fleet_stream(request, track=self._track(request[DEVICE]))
@@ -400,6 +499,7 @@ class LanView:
 
     async def stop(self) -> None:
         self.code = None
+        self._release(None)
         for task in (self._upkeep, self._secure_task):
             if task is not None:
                 task.cancel()
@@ -512,7 +612,51 @@ class LanView:
         keep = [d for d in self.settings.devices if device_id and d.id != device_id]
         self.settings.devices = keep
         save_settings(self.settings)
+        self._release(device_id)
         await self._close(device_id)
+
+    def _release(self, device_id: str | None) -> None:
+        actions = self._actions_or_none()
+        if actions is not None:
+            actions.release_source(f"device:{device_id}" if device_id else "device:")
+
+    async def set_device(
+        self, device_id: str, *, actions: bool | None = None, guarded: bool | None = None
+    ) -> None:
+        """Switch a device's Actions (and guarded actions) on or off. Its connection is cut,
+        so its page reconnects with what it may do now."""
+        d = next((d for d in self.settings.devices if d.id == device_id), None)
+        if d is None:
+            raise ValueError("No such device.")
+        if (actions or guarded) and not d.secure:
+            raise ValueError(
+                "This device was paired over plain HTTP: it can only watch. Pair it again "
+                "from the QR code (the secure address) to use Actions."
+            )
+        if actions is not None:
+            d.actions = actions
+            if not actions:
+                d.guarded = False
+        if guarded is not None:
+            d.guarded = guarded and d.actions
+        save_settings(self.settings)
+        if not d.actions:
+            self._release(d.id)
+        self.announce(
+            f"Other devices: Actions {'on' if d.actions else 'off'} for {d.name}"
+            + (" (guarded too)" if d.guarded else "")
+            + "."
+        )
+        await self._close(d.id)
+
+    async def set_paused(self, paused: bool) -> None:
+        """Pause (or carry on with) Actions from every device; pausing lets go of their keys."""
+        self.settings.paused = paused
+        save_settings(self.settings)
+        if paused:
+            self._release(None)
+        self.announce(f"Other devices: Actions {'paused' if paused else 'carry on'}.")
+        await self._close()
 
     def state(self) -> dict:
         code = self._waiting()
@@ -522,6 +666,7 @@ class LanView:
             "enabled": self.settings.enabled,
             "running": self.running,
             "error": self.error,
+            "paused": self.settings.paused,
             "port": port,
             "addresses": [f"http://{ip}:{port}" for ip in ips]
             + [f"http://{socket.gethostname()}:{port}"],
@@ -543,6 +688,9 @@ class LanView:
                     "paired": d.paired,
                     "seen": d.seen,
                     "online": d.id in self._sockets,
+                    "secure": d.secure,
+                    "actions": d.actions,
+                    "guarded": d.guarded,
                 }
                 for d in sorted(self.settings.devices, key=lambda d: -d.seen)
             ],
@@ -584,7 +732,8 @@ button {{ padding: 10px; font: 700 1rem system-ui, sans-serif; color: var(--bg);
   maxlength="7" placeholder="000000" value="{code}" aria-label="Pairing code" required autofocus>
 <button type="submit">Pair</button>
 </form>
-<p>View only: nothing on this device can change the PC's settings or the game.</p>
+<p>Nothing on this device can change the PC's settings. It can use Actions in the game only
+if you switch them on for it on the PC.</p>
 </main></body></html>
 """
 

@@ -260,7 +260,7 @@ def test_a_paired_device_can_mark_a_moment_and_nothing_more():
             for path in (
                 "/api/agent/report/mark",
                 "/api/agent/report/preview",
-                "/api/actions/press",  # no game actions from the network (spec §7)
+                "/api/actions/press",  # plain HTTP: watch only (spec decision 63)
             ):
                 async with device.post(f"{url}{path}", json={}, headers={"Origin": url}) as r:
                     out.setdefault("blocked", []).append(r.status)
@@ -278,7 +278,7 @@ def test_a_paired_device_can_mark_a_moment_and_nothing_more():
     assert status == 200 and set(body) == {"id", "t"}
     [mark] = out["after"]["marks"]
     assert mark["source"] == "device" and out["after"]["remote"] is True
-    assert out["blocked"] == [404, 404, 404]
+    assert out["blocked"] == [404, 404, 403]
 
 
 def test_the_home_screen_files_need_no_pairing(tmp_path):

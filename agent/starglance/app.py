@@ -643,6 +643,25 @@ class App:
 
         chime()
 
+    def _lan(self):
+        return getattr(getattr(self.server, "control", None), "lan", None)
+
+    def devices_act(self) -> bool:
+        """Show on other devices is on and some device may use Actions (the tray item)."""
+        lan = self._lan()
+        return bool(lan and lan.settings.enabled and any(d.actions for d in lan.settings.devices))
+
+    def devices_paused(self) -> bool:
+        lan = self._lan()
+        return bool(lan and lan.settings.paused)
+
+    def pause_devices(self) -> None:
+        """Tray: pause Actions from other devices (or carry on), spec decision 63."""
+        lan, loop = self._lan(), self.loop
+        if lan is None or loop is None or loop.is_closed():
+            return
+        asyncio.run_coroutine_threadsafe(lan.set_paused(not lan.settings.paused), loop)
+
     def set_on_top(self, on: bool) -> None:
         self.prefs["on_top"] = on
         save_prefs(self.prefs)
@@ -721,6 +740,12 @@ class App:
                 pystray.Menu.SEPARATOR,
                 item("Mark this moment", self.mark),
                 item("Report a problem...", lambda: self.show("", report)),
+                item(
+                    "Pause Actions from other devices",
+                    lambda: self.pause_devices(),
+                    checked=lambda _i: self.devices_paused(),
+                    visible=lambda _i: self.devices_act(),
+                ),
                 pystray.Menu.SEPARATOR,
                 item(
                     "Always on top",

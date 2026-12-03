@@ -20,7 +20,7 @@ Star Citizen 5.0 is expected to add an action API of its own. When a game versio
 - **Its own window**: the window button in the drawer's corner opens your Actions in a small window that stays on top of the game. In the app, clicking that window never takes the keyboard from the game, so the key reaches it.
 - **The whole screen**: the corners button in the drawer (or the panel) shows your Actions on their own, as big as they'll go: handy on a second screen. **◀ Cockpit** goes back.
 
-Actions are pressed from this PC only. *Show on other devices* shows your dashboard, not your buttons.
+On a phone or tablet at home, [Show on other devices](/guide/other-devices#actions-on-a-phone-or-tablet) can show your buttons too, once you switch Actions on for that device.
 
 ## The ready-made pages
 

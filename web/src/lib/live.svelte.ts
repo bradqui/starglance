@@ -35,6 +35,8 @@ export class LiveConnection {
   reports = $state.raw<ReportsStatus | null>(null);
   /** A "Link this PC" link from a hub's page, for the person to confirm (this PC only). */
   offer = $state.raw<LinkOffer | null>(null);
+  /** The latest action a paired device used (the PC's own notice, spec decision 63). */
+  deviceAction = $state.raw<{ device: string; action: string; at: number } | null>(null);
 
   replay = $state(false);
   replayIndex = $state.raw<ReplayIndex | null>(null);
@@ -110,6 +112,10 @@ export class LiveConnection {
         this.agentVersion = (msg.agent_version as string) ?? null;
         this.replay = msg.replay === true;
         view.remote = msg.remote === true;
+        view.actions = msg.actions === true;
+        view.guarded = msg.guarded === true;
+        view.paused = msg.paused === true;
+        if (view.actions) void actionsStore.load();
         break;
       case "state":
         this.agent = msg as unknown as AgentState;
@@ -151,6 +157,9 @@ export class LiveConnection {
         break;
       case "actions_deck":
         actionsStore.fromAgent(msg.deck);
+        break;
+      case "device_action":
+        this.deviceAction = { device: String(msg.device), action: String(msg.action), at: Date.now() };
         break;
       case "replay_index":
         this.replayIndex = msg as unknown as ReplayIndex;

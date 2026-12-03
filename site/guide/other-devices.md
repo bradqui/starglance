@@ -20,7 +20,7 @@ http://127.0.0.1:8740/?compact=1
 
 ## A tablet or another PC at home
 
-Starglance can show the cockpit view, and your fleet, to devices on your home network. It's **view only**: those devices can't change settings or reach the game. The one thing they can do is **mark a moment** for a [problem report](/guide/problem-reports), with the flag in the top bar; you finish the report on the PC.
+Starglance can show the cockpit view, and your fleet, to devices on your home network. They can't change the PC's settings. They can **mark a moment** for a [problem report](/guide/problem-reports), with the flag in the top bar (you finish the report on the PC), and, once you switch them on for a device, use your [Actions](#actions-on-a-phone-or-tablet).
 
 1. **Settings → Agent → Other devices**: switch on **Show on other devices**.
 2. Choose **Pair a device**.
@@ -67,6 +67,20 @@ Windows asks once whether Starglance may use your network: allow it on **private
 - It's off until you switch it on, and only paired devices get in.
 - You can remove a paired device at any time in the same place.
 - With a secure address it's HTTPS. Without one it's plain HTTP, so use it on your home network, not on public Wi-Fi.
+
+### Actions on a phone or tablet
+
+A device paired over the secure address can use your [Actions](/guide/actions): the same pages of buttons as the PC, pressed into the game on the PC.
+
+1. Pair the device from the QR code, so it uses the HTTPS address.
+2. Under **Settings → Agent → Other devices**, switch on **Actions** for that device. Every device starts with them off.
+3. **Guarded actions** (eject, emergency exit, respawn, door locks: what can't be undone) have a second switch of their own.
+
+The buttons work as they do on the PC: Star Citizen must be the window in front on the PC, the device uses your pages (edit them on the PC), and nothing on the never list (self-destruct, guns, steering) can be used from anywhere. When a device uses an action, the PC shows which one for a few seconds.
+
+**Pause Actions from other devices**, under Other devices and in the tray menu, stops every device at once; they keep watching. Switching a device's Actions off, or removing it, cuts it off straight away.
+
+A device paired over plain `http://` can only watch. Pair it again from the QR code to use Actions.
 
 ## Your phone, anywhere
 

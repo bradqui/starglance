@@ -2,6 +2,7 @@
   import { onMount, type Snippet } from "svelte";
   import type { DeckItem } from "../../lib/actions/model";
   import { actionsStore as store } from "../../lib/actions/store.svelte";
+  import { view } from "../../lib/remote.svelte";
   import type { Snapshot } from "../../lib/types";
   import ActionItem from "./ActionItem.svelte";
   import ActionsEditor from "./ActionsEditor.svelte";
@@ -100,7 +101,7 @@
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2.5h4.5V7 M13.5 2.5 7.5 8.5 M11.5 9.5v4h-9v-9h4" /></svg>
         </button>
       {/if}
-      {#if editable}
+      {#if editable && !view.remote}
         <button type="button" class="tool" title="Edit pages" aria-label="Edit pages" onclick={() => (editing = true)}>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 2.5l3 3-8 8h-3v-3z M9 4l3 3" /></svg>
         </button>
@@ -109,6 +110,9 @@
     </div>
   </nav>
 
+  {#if view.remote && view.paused}
+    <p class="note">Actions are paused on the PC.</p>
+  {/if}
   {#if store.error && !store.catalog}
     <p class="note">{store.error}</p>
   {:else if page && flow && flowed}
