@@ -10,7 +10,7 @@
   import { applyTheme, forcedTheme, resolveLook } from "./lib/themes";
   import { Trends } from "./lib/trends.svelte";
   import Backdrop from "./components/Backdrop.svelte";
-  import Customize from "./components/Customize.svelte";
+  import Customize, { settingsTab as settingsTabOf, type SettingsTab } from "./components/Customize.svelte";
   import Dashboard from "./components/Dashboard.svelte";
   import FocusStrip from "./components/FocusStrip.svelte";
   import { COMBAT_HOLD_MS, inCombat, phaseOf, SPOTLIGHT } from "./lib/phase";
@@ -97,16 +97,15 @@
   let customizing = $state(new URLSearchParams(location.search).has("customize"));
   // Which settings tab opens: "Join a fleet" buttons (Wingmates, the fleet view) ask for
   // the Agent tab with a "ft:settings" event.
-  let settingsTab = $state<"dashboard" | "agent">(
-    new URLSearchParams(location.search).get("customize") === "agent" ? "agent" : "dashboard",
-  );
-  function openSettings(tab: "dashboard" | "agent") {
+  // (?customize=layout opens on that tab.)
+  let settingsTab = $state<SettingsTab>(settingsTabOf(new URLSearchParams(location.search).get("customize")));
+  function openSettings(tab: SettingsTab) {
     if (fleetOpen) showFleet(false);
-    settingsTab = view.remote || demo ? "dashboard" : tab; // Agent settings: on the PC only
+    settingsTab = tab === "agent" && (view.remote || demo) ? "look" : tab; // Agent settings: on the PC only
     customizing = true;
   }
   onMount(() => {
-    const onAsk = (e: Event) => openSettings((e as CustomEvent).detail === "agent" ? "agent" : "dashboard");
+    const onAsk = (e: Event) => openSettings(settingsTabOf((e as CustomEvent).detail));
     addEventListener("ft:settings", onAsk);
     return () => removeEventListener("ft:settings", onAsk);
   });
@@ -244,7 +243,7 @@
     updater={live.updater}
     reports={live.reports}
     onToggleCompact={toggleCompact}
-    onCustomize={() => (customizing ? (customizing = false) : openSettings("dashboard"))}
+    onCustomize={() => (customizing ? (customizing = false) : openSettings("look"))}
     onFleet={() => showFleet(true)}
   />
 

@@ -3,6 +3,8 @@
   import { api } from "../../lib/api";
   import { ago } from "../../lib/format";
   import type { Account } from "../../lib/types";
+  import Group from "../settings/Group.svelte";
+  import Row from "../settings/Row.svelte";
   import Dialog from "./Dialog.svelte";
 
   let {
@@ -148,150 +150,168 @@
 </script>
 
 <Dialog title="Your account" {inline} {onClose}>
-  {#if error}<p class="error">{error}</p>{/if}
+  <div class="set-page">
+    {#if error}<p class="set-alert" role="alert">{error}</p>{/if}
 
-  <section>
-    <h3>Display name</h3>
-    <form class="row" onsubmit={(e) => (e.preventDefault(), rename())}>
-      <input type="text" bind:value={name} maxlength="32" required />
-      <button class="btn" type="submit">{saved ? "Saved" : "Save"}</button>
-    </form>
-  </section>
-  {#if fleetyards}
-    <section>
-      <h3>FleetYards</h3>
-      <p>Your username on FleetYards, so the fleet's ships there show as yours. Leave it empty if it's the same as your name here.</p>
-      <form class="row" onsubmit={(e) => (e.preventDefault(), saveFleetYards())}>
-        <input type="text" bind:value={fyName} maxlength="64" placeholder="Your FleetYards username" />
-        <button class="btn" type="submit">{fySaved ? "Saved" : "Save"}</button>
-      </form>
-    </section>
-  {/if}
-
-  <section>
-    <h3>Your PCs</h3>
-    <p>These send your telemetry to the fleet. To add one, open <a href="/setup">{hub}/setup</a> on it and follow the steps.</p>
-    {#if pcs === null}
-      <p>Loading…</p>
-    {:else if pcs.length === 0}
-      <p>No PCs linked yet.</p>
-    {:else}
-      <div class="list">
-        {#each pcs as pc (pc.id)}
-          <div class="item">
-            <span class="dot" style:color={pc.connected ? "var(--good)" : "var(--text-3)"}></span>
-            <span class="grow"
-              ><b>{pc.machine}</b>
-              <small
-                >{pc.connected ? "Connected now" : pc.last_seen ? `Last seen ${ago(pc.last_seen, now)}` : "Never connected"}</small
-              ></span
-            >
-            <button class="btn danger" onclick={() => unlink(pc)}>Unlink</button>
-          </div>
-        {/each}
-      </div>
-    {/if}
-  </section>
-
-  <section>
-    <h3>Signed-in devices</h3>
-    <p>Browsers signed in to the fleet page. Lost a phone? Sign it out here.</p>
-    {#if devices === null}
-      <p>Loading…</p>
-    {:else}
-      <div class="list">
-        {#each devices as d (d.id)}
-          <div class="item">
-            <span class="dot" style:color={d.current ? "var(--good)" : "var(--text-3)"}></span>
-            <span class="grow"
-              ><b>{d.label ?? "A browser"}{#if d.current}<em class="here">this device</em>{/if}</b>
-              <small
-                >{d.how ? `${HOW[d.how] ?? d.how} · ` : ""}{d.current
-                  ? "active now"
-                  : `last active ${ago(d.last_seen ?? d.created_at, now)}`}</small
-              ></span
-            >
-            <button class="btn danger" onclick={() => signOutDevice(d)}>Sign out</button>
-          </div>
-        {/each}
-      </div>
-      {#if devices.length > 1}
-        <button class="btn" onclick={signOutOthers}>Sign out all other devices</button>
+    <Group title="You">
+      <Row label="Display name" hint="How the fleet sees you.">
+        <form class="set-inline" onsubmit={(e) => (e.preventDefault(), rename())}>
+          <input class="set-input field" type="text" bind:value={name} maxlength="32" required aria-label="Display name" />
+          <button class="set-btn" type="submit">{saved ? "Saved" : "Save"}</button>
+        </form>
+      </Row>
+      {#if fleetyards}
+        <Row label="FleetYards username" hint="So the fleet's ships there show as yours. Empty if it's your name here.">
+          <form class="set-inline" onsubmit={(e) => (e.preventDefault(), saveFleetYards())}>
+            <input
+              class="set-input field"
+              type="text"
+              bind:value={fyName}
+              maxlength="64"
+              placeholder="Your FleetYards username"
+              aria-label="FleetYards username"
+            />
+            <button class="set-btn" type="submit">{fySaved ? "Saved" : "Save"}</button>
+          </form>
+        </Row>
       {/if}
-    {/if}
-  </section>
+    </Group>
 
-  {#if sent?.length}
-    <section>
-      <h3>Problem reports you sent</h3>
-      <p>The admins can read these. They're deleted after 30 days, or now if you'd rather.</p>
-      <div class="list">
-        {#each sent as r (r.id)}
-          <div class="item">
-            <span class="grow"
-              ><b>{r.what.split("\n")[0] || "Problem report"}</b>
-              <small>{ago(r.created_at, now)}{r.status === "forwarded" ? " · sent on to the project" : ""}</small></span
-            >
-            <button class="btn danger" onclick={() => deleteReport(r)}>Delete</button>
-          </div>
-        {/each}
-      </div>
-    </section>
-  {/if}
-
-  <section>
-    <h3>Sign in on another device</h3>
-    {#if deviceCode && left > 0}
-      <p>On your phone or other PC, open <code>{hub}</code>, choose “I have a code” and enter:</p>
-      <div class="secret">
-        <code class="big">{deviceCode.code}</code>
-        <small>{Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</small>
-      </div>
-    {:else}
-      <p>Get a short code to type on the other device. It works once, for 10 minutes.</p>
-      <button class="btn" onclick={addDevice}>Show a code</button>
-    {/if}
-  </section>
-
-  {#if discord}
-    <section>
-      <h3>Discord</h3>
-      {#if me.discord}
-        <p>Connected: you can sign in with Discord.</p>
-        <button class="btn" onclick={disconnectDiscord}>Disconnect Discord</button>
+    <Group title="Your PCs">
+      {#snippet note()}
+        These send your telemetry to the fleet. To add one, open <a href="/setup">{hub}/setup</a> on it and follow the steps.
+      {/snippet}
+      {#if pcs === null}
+        <Row label="Loading…" />
       {:else}
-        <p>Connect Discord to sign in with it on any device.</p>
-        <a class="btn" href="/auth/discord?mode=connect&next=/">Connect Discord</a>
+        {#each pcs as pc (pc.id)}
+          <Row label={pc.machine}>
+            {#snippet hint()}
+              <span class="seen"
+                ><span class="set-dot" class:ok={pc.connected}></span>{pc.connected
+                  ? "Connected now"
+                  : pc.last_seen
+                    ? `Last seen ${ago(pc.last_seen, now)}`
+                    : "Never connected"}</span
+              >
+            {/snippet}
+            <button class="set-btn danger" onclick={() => unlink(pc)}>Unlink</button>
+          </Row>
+        {:else}
+          <Row label="No PCs linked yet" />
+        {/each}
       {/if}
-    </section>
-  {/if}
+    </Group>
 
-  <section>
-    <h3>Leave</h3>
-    <p>Deleting your account unlinks your PCs and removes your history from the fleet.</p>
-    <button class="btn danger" onclick={deleteAccount}>Delete my account</button>
-  </section>
+    <Group title="Signed-in devices" note="Browsers signed in to the fleet page. Lost a phone? Sign it out here.">
+      {#if devices === null}
+        <Row label="Loading…" />
+      {:else}
+        {#each devices as d (d.id)}
+          <Row label={d.label ?? "A browser"}>
+            {#snippet hint()}
+              <span class="seen"
+                ><span class="set-dot" class:ok={d.current}></span>{#if d.current}<b class="here">This device</b> ·
+                {/if}{d.how ? `${HOW[d.how] ?? d.how} · ` : ""}{d.current
+                  ? "active now"
+                  : `last active ${ago(d.last_seen ?? d.created_at, now)}`}</span
+              >
+            {/snippet}
+            <button class="set-btn danger" onclick={() => signOutDevice(d)}>Sign out</button>
+          </Row>
+        {/each}
+        {#if devices.length > 1}
+          <Row label="Every other device" hint="Only this one stays signed in.">
+            <button class="set-btn" onclick={signOutOthers}>Sign out all</button>
+          </Row>
+        {/if}
+      {/if}
+    </Group>
+
+    {#if sent?.length}
+      <Group title="Problem reports you sent" note="The admins can read these. They're deleted after 30 days, or now if you'd rather.">
+        {#each sent as r (r.id)}
+          <Row
+            label={r.what.split("\n")[0] || "Problem report"}
+            hint="{ago(r.created_at, now)}{r.status === 'forwarded' ? ' · sent on to the project' : ''}"
+          >
+            <button class="set-btn danger" onclick={() => deleteReport(r)}>Delete</button>
+          </Row>
+        {/each}
+      </Group>
+    {/if}
+
+    <Group title="Sign in on another device">
+      {#if deviceCode && left > 0}
+        <Row label="Your code" stack>
+          {#snippet hint()}
+            On your phone or other PC, open <b>{hub}</b>, choose “I have a code” and enter it.
+          {/snippet}
+          {#snippet more()}
+            <div class="code">
+              <b class="display">{deviceCode?.code}</b>
+              <small>{Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")} left</small>
+            </div>
+          {/snippet}
+        </Row>
+      {:else}
+        <Row label="A one-time code" hint="To type on the other device. It works once, for 10 minutes.">
+          <button class="set-btn" onclick={addDevice}>Show a code</button>
+        </Row>
+      {/if}
+    </Group>
+
+    {#if discord}
+      <Group title="Discord">
+        {#if me.discord}
+          <Row label="Connected" hint="You can sign in with Discord on any device.">
+            <button class="set-btn" onclick={disconnectDiscord}>Disconnect</button>
+          </Row>
+        {:else}
+          <Row label="Not connected" hint="Connect Discord to sign in with it on any device.">
+            <a class="set-btn" href="/auth/discord?mode=connect&next=/">Connect Discord</a>
+          </Row>
+        {/if}
+      </Group>
+    {/if}
+
+    <Group title="Leave">
+      <Row label="Delete my account" hint="Unlinks your PCs and removes your history from the fleet. This can't be undone.">
+        <button class="set-btn danger" onclick={deleteAccount}>Delete</button>
+      </Row>
+    </Group>
+  </div>
 </Dialog>
 
 <style>
-  .big {
-    font-size: 1.6rem !important;
-    font-weight: 800;
-    letter-spacing: 0.18em;
-    color: var(--accent) !important;
+  .field {
+    width: 200px;
   }
-  a.btn {
-    color: inherit;
-    text-decoration: none;
-    display: inline-block;
+  .seen {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
   }
   .here {
-    margin-left: 6px;
-    font-style: normal;
-    font-size: 0.7rem;
-    font-weight: 700;
-    letter-spacing: var(--label-spacing);
-    text-transform: var(--label-case);
     color: var(--good);
+  }
+  .code {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+  .code b {
+    font-size: 1.6rem;
+    letter-spacing: 0.18em;
+    color: var(--accent);
+  }
+  .code small {
+    color: var(--text-3);
+    font-size: 0.78rem;
+  }
+  @media (max-width: 560px) {
+    .field {
+      width: 140px;
+    }
   }
 </style>

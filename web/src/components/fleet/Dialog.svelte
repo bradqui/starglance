@@ -112,11 +112,12 @@
     overflow-y: auto;
     padding: 12px 16px 16px;
   }
-  /* Shared bits for the dialogs' content */
-  .body :global(section + section) {
+  /* Shared bits for the dialogs' content (settings built from components/settings/ have
+     their own: settings.css) */
+  .body :global(section:where(:not(.set-group)) + section:where(:not(.set-group))) {
     margin-top: 16px;
   }
-  .body :global(h3) {
+  .body :global(h3:where(:not(.set-title))) {
     margin: 0 0 6px;
     font-size: 0.66rem;
     font-weight: 800;
@@ -124,7 +125,7 @@
     text-transform: uppercase;
     color: var(--text-3);
   }
-  .body :global(p) {
+  .body :global(p:where(:not(.set-note, .set-alert))) {
     color: var(--text-2);
     font-size: 0.85rem;
     margin: 0 0 8px;

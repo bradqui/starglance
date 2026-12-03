@@ -451,8 +451,9 @@
   .new {
     justify-self: start;
   }
-  .apart-h {
-    margin-top: 12px;
+  /* (doubled: wins over the dialog's own margin for headings) */
+  .apart-h.apart-h {
+    margin-top: 14px;
   }
   .hubnote {
     margin-top: 10px;
