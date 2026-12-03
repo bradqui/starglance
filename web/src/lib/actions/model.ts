@@ -46,11 +46,11 @@ export interface ActionDeck {
   pages: DeckPage[];
 }
 
-export const KINDS: { kind: ItemKind; name: string; blurb: string; w: number; h: number }[] = [
-  { kind: "button", name: "Button", blurb: "Presses one action", w: 1, h: 1 },
-  { kind: "toggle", name: "Toggle switch", blurb: "On and off, with its state", w: 2, h: 1 },
-  { kind: "rocker", name: "Rocker", blurb: "Two actions: up and down", w: 1, h: 2 },
-  { kind: "guarded", name: "Guarded switch", blurb: "Tap to lift the cover, hold to press", w: 1, h: 1 },
+export const KINDS: { kind: ItemKind; name: string; short: string; blurb: string; w: number; h: number }[] = [
+  { kind: "button", name: "Button", short: "Button", blurb: "One action", w: 1, h: 1 },
+  { kind: "toggle", name: "Toggle switch", short: "Toggle", blurb: "On and off, with its state", w: 2, h: 1 },
+  { kind: "rocker", name: "Rocker", short: "Rocker", blurb: "Two actions: up and down", w: 1, h: 2 },
+  { kind: "guarded", name: "Guarded switch", short: "Guarded", blurb: "Lift the cover, then hold", w: 1, h: 1 },
 ];
 
 export const TREATMENTS: { id: Treatment; name: string; blurb: string }[] = [

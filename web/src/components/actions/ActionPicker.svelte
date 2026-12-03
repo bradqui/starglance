@@ -37,7 +37,7 @@
     if (a.pressable) return a.keys ?? "";
     if (a.why === "stick") return "Only on a stick";
     if (a.why === "mouse") return "Only on the mouse";
-    if (a.why === "unpressable") return `Can't press ${a.keys}`;
+    if (a.why === "unpressable") return `Can't send ${a.keys}`;
     return "No key bound";
   }
   function keydown(e: KeyboardEvent) {
@@ -67,10 +67,10 @@
   </div>
   {#if report}
     <p class="report">
-      <label class="only"><input type="checkbox" bind:checked={onlyPressable} /> Only ones I can press</label>
+      <label class="only"><input class="set-switch" type="checkbox" role="switch" bind:checked={onlyPressable} /> Only ones I can use</label>
       <span>
-        {report.pressable} of {report.total} can be pressed with your key bindings{#if report.stick} · {report.stick} only on a stick{/if}{#if report.mouse} · {report.mouse} only on the mouse{/if}.
-        Bind a keyboard key in the game's Controls options to press the rest.
+        {report.pressable} of {report.total} can be used with your key bindings{#if report.stick} · {report.stick} only on a stick{/if}{#if report.mouse} · {report.mouse} only on the mouse{/if}.
+        Bind a keyboard key in the game's Controls options to use the rest.
       </span>
     </p>
   {/if}
@@ -160,7 +160,7 @@
   }
   .only {
     display: inline-flex;
-    gap: 6px;
+    gap: 8px;
     align-items: center;
     color: var(--text-2);
   }
