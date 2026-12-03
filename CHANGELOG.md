@@ -4,6 +4,16 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
+## Unreleased
+
+### Fixes
+
+- **Crew Actions work in the app's Fleet view.** Opening a pilot's Actions as crew from the app's Fleet view said the PC wasn't connected; they go through your fleet's hub now, as they do on the fleet page.
+- **Your own Actions come back after looking at someone else's ship.** In the app's Fleet view, and on a phone or tablet, switching to another member and back to yourself left your Actions saying "Only on the PC itself". On a phone or tablet, another pilot's Actions as crew are on your fleet's page, and the phone now says so.
+- **The fleet view fits a phone.** A member opened on a narrow screen could fill only part of the width, depending on whether the roster was folded; it fills the screen now. The top bar and a member's header no longer push the page sideways either: long names shorten, and the counts give way first.
+- **The window moves again.** Without the title bar, the top bar could stop dragging the window once it filled up with chips; anywhere on the bar that isn't a button or a field drags it now.
+- **The Actions editor fits the window.** Opened from the docked Actions in Center stage, the editor could spill outside the app with no way to close it; it now covers the whole window in every layout.
+
 ## 1.3.0 (2026-12-03)
 
 Actions arrive: Stream Deck-style buttons for the game, on your PC, your phone or tablet, your fleet's page, and for your crew. Phones and tablets at home get a secure HTTPS address, and every settings screen has a calmer new look.

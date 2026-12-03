@@ -383,6 +383,29 @@ class AgentControl:
             raise LinkError("Not sending to that fleet.")
         return await uplink.op({k: body[k] for k in keep if k in body})
 
+    async def fleet_actions(self, hub_url: str | None, member: str) -> dict:
+        """A ship's Actions as this PC's member sees them on that fleet's page (yours, or a
+        crew grant on someone else's), for the app's Fleet view (spec decision 66)."""
+        from .fleetlink import member_actions
+
+        uplink = self._uplink(hub_url)
+        if uplink is None:
+            raise LinkError("Not sending to that fleet.")
+        if not member:
+            raise ValueError("Whose ship?")
+        return await member_actions(uplink.hub_url, uplink.token, member)
+
+    async def fleet_action(self, hub_url: str | None, member: str, action: str, phase: str) -> dict:
+        """Use an action on a ship through that fleet's hub, as this PC's member."""
+        from .fleetlink import member_action
+
+        uplink = self._uplink(hub_url)
+        if uplink is None:
+            raise LinkError("Not sending to that fleet.")
+        if not member or not action or phase not in ("tap", "down", "up"):
+            raise ValueError("member, action and phase (tap, down or up)")
+        return await member_action(uplink.hub_url, uplink.token, member, action[:128], phase)
+
     async def fleetyards(self, hub_url: str | None) -> dict:
         """That fleet's ships from FleetYards, through its hub (off: ``{"on": False}``)."""
         uplink = self._uplink(hub_url)

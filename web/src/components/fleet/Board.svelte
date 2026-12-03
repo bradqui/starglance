@@ -33,6 +33,7 @@
     source,
     store: givenStore,
     embedded = false,
+    localHub = null,
     defaultView = "overview",
     onBack,
     onHub,
@@ -52,6 +53,8 @@
     store?: PrefsStore;
     /** Inside another page: fills its box, themes only itself, leaves the address alone. */
     embedded?: boolean;
+    /** Inside the cockpit (embedded): which of this PC's fleets, for Actions (decision 66). */
+    localHub?: string | null;
     /** What the main area shows with nobody open, until the viewer picks. */
     defaultView?: "overview" | "cards";
     /** In the cockpit page: back to your own dashboard; open the hub's page. */
@@ -350,6 +353,7 @@
             {myShard}
             isMe={member.id === me.id}
             crewRole={fleet.crew.find((c) => c.member === member.id)?.role ?? null}
+            local={embedded ? { hub: localHub } : null}
             onClose={() => open(null)}
             nameOf={(id) => fleet.roster[id]?.name}
             inLiveOp={showOps && myOp(fleet.ops, member.id, now)?.state === "live"}
@@ -684,7 +688,9 @@
     .embedded main {
       min-height: 100%;
     }
-    .body,
+    /* Both states, so this outranks the roster column above (.body:not(.folded)): else a
+       member opened with the roster unfolded got only the roster's 270px. */
+    .body:not(.folded),
     .body.folded {
       grid-template-columns: minmax(0, 1fr);
     }

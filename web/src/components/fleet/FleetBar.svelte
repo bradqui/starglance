@@ -152,7 +152,7 @@
     </span>
     <div class="me">
       <button class="toggle tap" onclick={() => (menu = !menu)} aria-expanded={menu}>
-        {#if webUrl(me.avatar)}<img src={webUrl(me.avatar)} alt="" />{/if}{me.name}
+        {#if webUrl(me.avatar)}<img src={webUrl(me.avatar)} alt="" />{/if}<span class="nm">{me.name}</span>
       </button>
       {#if menu}
         <div class="menu" role="menu">
@@ -239,7 +239,15 @@
     align-items: center;
     gap: 9px;
     font-weight: 700;
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  /* A long org name shrinks (ellipsis) before anything pushes the page wider. */
+  .brand > .display {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .counts {
     display: flex;
@@ -418,6 +426,35 @@
     .conn {
       display: none;
     }
+  }
+  /* A phone: only the org, the tip and you; your name shrinks too. */
+  @container page (max-width: 520px) {
+    .top {
+      gap: 8px;
+      padding: 5px 8px;
+    }
+    .counts {
+      display: none;
+    }
+    .right {
+      flex: 0 1 auto;
+      min-width: 0;
+      gap: 6px;
+    }
+    .me {
+      min-width: 0;
+    }
+    .toggle {
+      max-width: 34vw;
+    }
+    .toggle .nm {
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+  }
+  @container page (max-width: 760px) {
     .alarms .who b {
       margin: 0;
     }

@@ -38,6 +38,21 @@ class AppWindow {
 
   constructor() {
     if (typeof window === "undefined") return;
+    // Dragging the frameless window: pywebview drags from anywhere in a drag region (the top
+    // bars). Something you click there (a button, a link, a field, a tab, a pop-up) mustn't move the
+    // window instead: stop its press before pywebview's listener on the body sees it.
+    window.addEventListener(
+      "mousedown",
+      (e) => {
+        const t = e.target as Element | null;
+        if (
+          t?.closest?.(".pywebview-drag-region") &&
+          t.closest('button, a, input, select, textarea, label, summary, [role="button"], [role="tab"], [role="menuitem"], [contenteditable], [role="dialog"], [role="menu"], [role="listbox"]')
+        )
+          e.stopPropagation();
+      },
+      true,
+    );
     const init = () => {
       void this.refresh();
       // Maximized by a double click, Win+Up or snapping: keep up (the resize edges hide).

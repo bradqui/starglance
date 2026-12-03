@@ -90,3 +90,61 @@ def test_the_pc_decides(tmp_path, monkeypatch):
     assert stub.used == [(LANDING, "tap", "hub:https://fleet.example.org:m_rook")]
     assert "hub:" in stub.released
     assert ("device_action", {"device": "You, on Example Wing's page", "action": LANDING}) in seen
+
+
+def test_the_apps_fleet_view_reaches_a_ship_through_its_hub(tmp_path, monkeypatch):
+    """Decision 66: the app's Fleet view asks its own agent, which asks the hub with the
+    PC's key, as that PC's member; the hub's own checks (yours, or a crew grant) apply."""
+    monkeypatch.setenv("STARGLANCE_HOME", str(tmp_path / "agent"))
+
+    async def main():
+        async with running_hub(tmp_path / "hub") as (hub, _srv), browser() as viewer:
+            url = hub.cfg.hub_url
+            await sign_in(viewer, hub, "Rook")
+            token = await link_with_command(hub, viewer)
+            asked = []
+
+            async def on_action(hub_url, msg):
+                asked.append((msg["action"], msg["member"]))
+                return {"ok": True, "status": "sent", "action": msg["action"], "message": ""}
+
+            async def info():
+                return {
+                    "catalog": {"channel": "LIVE", "actions": [{"name": LANDING}]},
+                    "deck": None,
+                }
+
+            uplink = Uplink(
+                Pipeline(), url, token, {"status"}, on_action=on_action, actions_info=info
+            )
+            uplink.start()
+            try:
+                me = (await (await viewer.get(f"{url}/api/me")).json())["id"]
+                pipeline = Pipeline()
+                server = LocalServer(pipeline, port=0, web_dir=Path("does-not-exist"))
+                control = AgentControl(
+                    pipeline, server, install=None, uplink_wanted=False, announce=str
+                )
+                control.uplinks[url] = SimpleNamespace(
+                    hub_url=url, token=token, member_id=me, status={}
+                )
+                for _ in range(100):
+                    got = await control.fleet_actions(url, me)
+                    if got.get("online"):
+                        break
+                    await asyncio.sleep(0.05)
+                used = await control.fleet_action(url, me, LANDING, "tap")
+                # Without a grant, someone else's ship: the hub says no.
+                other = None
+                try:
+                    await control.fleet_actions(url, "m_nobody")
+                except Exception as exc:  # LinkError from the hub's 403
+                    other = str(exc)
+                return got, used, asked, other, me
+            finally:
+                await uplink.stop()
+
+    got, used, asked, other, me = asyncio.run(main())
+    assert got["online"] and got["catalog"]["actions"] == [{"name": LANDING}]
+    assert used["status"] == "sent" and asked == [(LANDING, me)]
+    assert other and "don't have Actions" in other

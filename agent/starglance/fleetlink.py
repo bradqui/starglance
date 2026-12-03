@@ -37,7 +37,7 @@ import webbrowser
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 
 import aiohttp
 from starglance_shared import SHARE_CATEGORIES
@@ -493,6 +493,40 @@ async def op_action(hub_url: str, token: str, body: dict) -> dict:
     if status != 200:
         raise LinkError(answer.get("error") or f"The hub refused ({status}).")
     return answer
+
+
+async def member_actions(hub_url: str, token: str, member: str) -> dict:
+    """A ship's Actions for this PC's member, from the hub: theirs, or a crew grant on
+    someone else's (spec decisions 64 to 66). For the app's Fleet view."""
+    async with (
+        hub_session(
+            timeout=aiohttp.ClientTimeout(total=15), headers={"Authorization": f"Bearer {token}"}
+        ) as http,
+        http.get(f"{hub_url}/api/agent/members/{quote(member, safe='')}/actions") as resp,
+    ):
+        data = await resp.json(content_type=None) if resp.status != 404 else {}
+        if resp.status == 404 and "error" not in data:
+            raise LinkError("Your fleet's hub can't do this yet: ask its admin to update it.")
+        if resp.status != 200:
+            raise LinkError(data.get("error") or f"The hub refused ({resp.status}).")
+        return data
+
+
+async def member_action(hub_url: str, token: str, member: str, action: str, phase: str) -> dict:
+    """Use an action on a ship, as this PC's member, through the hub (decision 66)."""
+    async with hub_session(
+        timeout=aiohttp.ClientTimeout(total=20), headers={"Authorization": f"Bearer {token}"}
+    ) as http:
+        status, answer = await _post(
+            http,
+            f"{hub_url}/api/agent/members/{quote(member, safe='')}/action",
+            {"action": action, "phase": phase},
+        )
+    if status == 404 and "error" not in answer and "status" not in answer:
+        raise LinkError("Your fleet's hub can't do this yet: ask its admin to update it.")
+    if "status" in answer:  # how it went, refused or not: the page shows it on the button
+        return answer
+    raise LinkError(answer.get("error") or f"The hub refused ({status}).")
 
 
 async def send_ships(hub_url: str, token: str, channel: str | None, names: list[str]) -> bool:

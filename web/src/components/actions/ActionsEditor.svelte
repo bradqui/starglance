@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
+  import { portal } from "../../lib/portal";
   import { ICONS, defaultTreatment, iconFor, opposite, shortName, suggestedKind } from "../../lib/actions/info";
   import {
     KINDS,
@@ -245,6 +246,8 @@
 
 <svelte:window onkeydown={keydown} />
 
+<!-- Out of the drawer or panel it opens from, so it covers the window (lib/portal.ts). -->
+<div use:portal>
 <div class="editor" role="dialog" aria-modal="true" aria-label="Edit Actions">
   <header class="topbar">
     <h2 class="title">Edit Actions</h2>
@@ -490,6 +493,7 @@
     onClose={() => (picking = null)}
   />
 {/if}
+</div>
 
 <style>
   /* Built from the settings parts (settings.css): the page tabs, the Add list and the
