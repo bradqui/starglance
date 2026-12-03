@@ -12,29 +12,28 @@
 </script>
 
 <Card title={mode.org} subtitle="Starglance" host={mode.host}>
-  <h1>{first ? `Welcome aboard, ${me.name}` : "Set up Starglance on this PC"}</h1>
-  <p>
-    {linked
-      ? "All set. Start Star Citizen and you'll show up in the fleet."
-      : first
-      ? "You're in the fleet. Set up Starglance on the PC you play on, and the fleet sees your ship, crew and status live, and you see theirs."
-      : "Link the PC you play on, and it sends to the fleet whenever Starglance is running."}
-  </p>
-  <section>
-    <SetupPC {mode} onLinked={() => (linked = true)} />
-  </section>
-  <section class="end">
+  <div class="intro">
+    <h1>{first ? `Welcome aboard, ${me.name}` : "Set up Starglance on this PC"}</h1>
+    <p>
+      {linked
+        ? "All set. Start Star Citizen and you'll show up in the fleet."
+        : first
+        ? "You're in the fleet. Set up Starglance on the PC you play on, and the fleet sees your ship, crew and status live, and you see theirs."
+        : "Link the PC you play on, and it sends to the fleet whenever Starglance is running."}
+    </p>
+  </div>
+  <SetupPC {mode} onLinked={() => (linked = true)} />
+  <div class="actions end">
     {#if linked}
-      <button class="btn primary" onclick={onDone}>Go to the fleet</button>
+      <button class="set-btn primary" onclick={onDone}>Go to the fleet</button>
     {:else}
       <button class="skip" onclick={onDone}>{first ? "Skip for now: just watch the fleet" : "Back to the fleet"}</button>
     {/if}
-  </section>
+  </div>
 </Card>
 
 <style>
   .end {
-    display: flex;
     justify-content: flex-end;
   }
   .skip {

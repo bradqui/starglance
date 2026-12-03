@@ -36,6 +36,8 @@
   let opened = $state<number | null>(null);
   let team = $state<Record<number, string>>({});
   let error = $state("");
+  /** The op the last thing tried was on, so its card says what went wrong. */
+  let failed = $state<number | null>(null);
   let busy = $state(false);
 
   /** The live op you're on (in it, and not away from it). */
@@ -43,6 +45,7 @@
 
   async function call(action: string, op: Op, extra: Record<string, unknown> = {}) {
     error = "";
+    failed = op.id;
     busy = true;
     try {
       if (act) await act({ action, op: op.id, ...extra });
@@ -114,7 +117,7 @@
           {#if sum.needs.length}<small class="needs">Needs {sum.needs.join(", ")}</small>{/if}
           <span class="grow"></span>
           {#if inIt && !away}<span class="you">You're on it</span>{/if}
-          <button class="btn" onclick={() => onOpen(op.id)}>Open</button>
+          <button class="set-btn" onclick={() => onOpen(op.id)}>Open</button>
         </div>
         {#if full}
           <div class="teams">
@@ -130,30 +133,30 @@
           </div>
           <div class="acts">
             {#if away}
-              <button class="btn primary" disabled={busy} onclick={() => switchTo(op)}>Switch to this one</button>
+              <button class="set-btn primary" disabled={busy} onclick={() => switchTo(op)}>Switch to this one</button>
             {:else if inIt}
               <!-- nothing to do here: open it -->
             {:else if inv}
               <span>You're invited{inv.wing ? ` to ${op.wings.find((w) => w.id === inv.wing)?.name ?? "a team"}` : ""}.</span>
-              <button class="btn primary" disabled={busy} onclick={() => join(op)}>Join</button>
-              <button class="btn" disabled={busy} onclick={() => call("decline", op)}>Not now</button>
+              <button class="set-btn primary" disabled={busy} onclick={() => join(op)}>Join</button>
+              <button class="set-btn" disabled={busy} onclick={() => call("decline", op)}>Not now</button>
             {:else if asked}
               <span>You asked to join.</span>
-              <button class="btn" disabled={busy} onclick={() => call("cancel_ask", op)}>Cancel</button>
+              <button class="set-btn" disabled={busy} onclick={() => call("cancel_ask", op)}>Cancel</button>
             {:else}
-              <select bind:value={team[op.id]} aria-label="Which team">
+              <select class="set-select" bind:value={team[op.id]} aria-label="Which team">
                 <option value="">Any team</option>
                 {#each op.wings as w (w.id)}<option value={String(w.id)}>{w.name}</option>{/each}
               </select>
-              <button class="btn primary" disabled={busy} onclick={() => call("ask", op, { wing: team[op.id] ? Number(team[op.id]) : null })}
+              <button class="set-btn primary" disabled={busy} onclick={() => call("ask", op, { wing: team[op.id] ? Number(team[op.id]) : null })}
                 >Ask to join</button
               >
             {/if}
           </div>
         {/if}
+        {#if error && failed === op.id}<p class="set-alert" role="alert">{error}</p>{/if}
       </div>
     {/each}
-    {#if error}<p class="error">{error}</p>{/if}
   </section>
 {/if}
 
@@ -236,33 +239,5 @@
   .acts span {
     font-size: 0.82rem;
     color: var(--text-2);
-  }
-  .btn {
-    border: 1px solid var(--line-2);
-    background: var(--bg-2);
-    border-radius: var(--radius-sm);
-    padding: 3px 10px;
-    font-size: 0.78rem;
-    cursor: pointer;
-  }
-  .btn.primary {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--bg);
-    font-weight: 800;
-  }
-  select {
-    padding: 2px 6px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm);
-    background: var(--bg-2);
-    color: var(--text);
-    font: inherit;
-    font-size: 0.8rem;
-  }
-  .error {
-    color: var(--bad);
-    font-size: 0.82rem;
-    margin: 0;
   }
 </style>
