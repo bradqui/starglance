@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { api } from "../../lib/api";
-  import { autoRule, fromLocalInput, gameShips, knownShips, LENGTHS, lengthText, OP_KINDS, REGIONS, toLocalInput } from "../../lib/ops";
+  import { autoRule, fromLocalInput, gameShips, knownShips, LENGTHS, lengthText, OP_KINDS, REGIONS, slotForHub, toLocalInput } from "../../lib/ops";
   import { WING_COLOURS, type Account, type MemberSummary, type Op, type OpKind, type ShipKind, type Wing, type WingColour } from "../../lib/types";
   import { catalogValues, fits, kindSpec, matchModel, ownersOf, parseKind, type Hangar } from "../../lib/fleetyards";
   import AutoRulePicker from "./AutoRulePicker.svelte";
@@ -275,12 +275,7 @@
         lead: w.lead || null,
         held_until: w.standing !== null && held ? fromLocalInput(held) : null,
       })),
-      slots: form.slots.map((s) => ({
-        ...s,
-        parent: s.ship_kind === "crew" ? s.parent || null : null,
-        ship: s.ship_kind === "model" ? s.ship : null,
-        count: Number(s.count),
-      })),
+      slots: form.slots.map(slotForHub),
       objectives: form.objectives
         .filter((o) => o.text.trim())
         .map(({ auto, value, ...o }) => ({ ...o, auto: autoRule(auto, value) })),

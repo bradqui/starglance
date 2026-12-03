@@ -197,3 +197,16 @@ export function autoText(rule: AutoRule | null | undefined): string | null {
   const v = rule.value;
   return `${k.label}${k.value === "percent" ? ` ${v}%` : k.value === "count" ? ` ${v}` : k.value === "text" && v ? ` (${v})` : ""}`;
 }
+
+/** A slot as the hub takes it (spec decision 36): a crew slot names its ship's slot, and a
+ * slot for a named model or a kind of ship sends what it asks for ("combat/medium/"). */
+export function slotForHub<T extends { ship_kind: string; parent?: string | null; ship?: string | null; count: number | string }>(
+  s: T,
+): T & { parent: string | null; ship: string | null; count: number } {
+  return {
+    ...s,
+    parent: s.ship_kind === "crew" ? s.parent || null : null,
+    ship: s.ship_kind === "model" || s.ship_kind === "kind" ? (s.ship ?? null) : null,
+    count: Number(s.count),
+  };
+}

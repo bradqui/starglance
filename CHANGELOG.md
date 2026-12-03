@@ -22,6 +22,7 @@ Each release's notes on GitHub, and its announcement, come from its section here
 
 ### Hub
 
+- Fixed: planning an op with a slot for **a kind of ship** (combat, a size, cargo) always failed with "Say what kind of ship", however it was filled in: the page didn't send the kind to the hub.
 - **The hub image can run a name service** (optional, for people who host hubs). It gives each player's PC a name and a real certificate for its home network, so *Show on other devices* can serve HTTPS with nothing for players to set up. How to run your own: the *Optional: the name service* section of deploy/README.md.
 
 ## 1.2.4 (2026-12-02)
