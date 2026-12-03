@@ -65,6 +65,7 @@ def test_settings_from_the_environment(tmp_path):
             "NAMES_TSIG_KEY_FILE": str(key_file),
             "NAMES_GOOGLE_EAB_KID": "kid",
             "NAMES_GOOGLE_EAB_HMAC": "hmac",
+            "NAMES_EMAIL": "names@example.org",
         }
     )
     assert c.zone == ZONE and c.dns_server == "172.19.0.1" and c.dns_port == 53
@@ -73,6 +74,16 @@ def test_settings_from_the_environment(tmp_path):
     assert c.cas[1].eab_kid is None
     with pytest.raises(ConfigError):
         names_config.load({"NAMES_ZONE": ZONE})
+    base = {
+        "NAMES_ZONE": ZONE,
+        "NAMES_DNS_SERVER": "x",
+        "NAMES_TSIG_NAME": "k",
+        "NAMES_TSIG_SECRET": SECRET,
+    }
+    # Google won't take an account without a contact; Let's Encrypt will.
+    with pytest.raises(ConfigError, match="NAMES_EMAIL"):
+        names_config.load(base)
+    assert names_config.load({**base, "NAMES_CAS": "letsencrypt"}).email is None
     with pytest.raises(ConfigError):
         names_config.load(
             {

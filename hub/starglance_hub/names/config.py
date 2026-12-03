@@ -121,13 +121,16 @@ def load(env: dict[str, str] | None = None) -> Config:
         )
     if not cas:
         raise ConfigError("NAMES_CAS names no CA.")
+    email = get("NAMES_EMAIL")
+    if not email and any(ca.name.startswith("google") for ca in cas):
+        raise ConfigError("Set NAMES_EMAIL: Google Trust Services wants a contact address.")
     return Config(
         zone=zone,
         dns_server=host or server,
         dns_port=int(port or 53),
         tsig=tsig,
         cas=cas,
-        email=get("NAMES_EMAIL"),
+        email=email,
         data_dir=Path(get("NAMES_DATA_DIR") or "data"),
         bind=get("NAMES_BIND") or "127.0.0.1",
         port=int(get("NAMES_PORT") or 8200),
