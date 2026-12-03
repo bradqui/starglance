@@ -29,7 +29,23 @@ Starglance can show the cockpit view, and your fleet, to devices on your home ne
 **A secure address.** The first time you pair a device, Starglance gets your PC a name of its own on your home network, like `https://k3x9q2m7a1bc.home.starglance.net:8742`, with a real certificate, from the project's name service. The QR code then opens that HTTPS address: it installs as an app on Android, keeps the screen awake, and nobody on your network can read or change what it shows. It takes a few seconds; until then, and if it doesn't work, devices pair over plain `http://` as before. **Secure connection** under Other devices shows how it went, and can point at your own name service or switch it off (what it sends: [Privacy](/privacy)). Devices paired before keep their plain address until you pair them again.
 
 ::: details "Your router won't look up this PC's name"
-Some routers refuse names that point at addresses on your own network (DNS rebinding protection). Then Starglance uses the plain address. To fix it, add `home.starglance.net` to the exceptions of the router's DNS rebinding protection (routers that have it usually have an exception list in their DNS or network settings), or turn on private DNS on the phone (Android: **Private DNS** in the network settings).
+Some routers and DNS filters refuse names that point at addresses on your own network (DNS rebinding protection): they drop the answer, or swap in their own address. Starglance notices, says so under **Secure connection**, and devices pair over the plain address.
+
+To fix it, let `home.starglance.net` (and the names under it) point at your network. Where that is depends on what answers DNS for your network; if there are two (a filter in front of the router's own resolver), both need it:
+
+- **pfSense** (DNS Resolver): **Services → DNS Resolver → Custom options**, add
+  ```
+  server:
+  private-domain: "home.starglance.net"
+  ```
+- **OPNsense** (Unbound): **Services → Unbound DNS → Advanced → Private Domains**, add `home.starglance.net`.
+- **OpenWrt**: **Network → DHCP and DNS → Filter → Domain whitelist**, add `home.starglance.net`.
+- **FRITZ!Box**: **Home Network → Network → Network Settings → DNS Rebind Protection**, add `home.starglance.net` to the host name exceptions.
+- **DNS filters** (adam:ONE and the like): add `home.starglance.net` to the filter's allowlist or rebind exceptions.
+
+To check, run `nslookup <your PC's name>` (the name **Secure connection** shows) on the PC: it should answer with the PC's own address. Then pair a device again (**Pair a device**): Starglance checks again and the QR code opens the secure address.
+
+Or, without touching the router, turn on private DNS on the phone (Android: **Private DNS** in the network settings), unless your network blocks it.
 :::
 
 The page can go on the tablet's Home Screen too (**Share → Add to Home Screen** on iPad), to open full screen. On Android, Chrome installs it as an app from the secure address; from a plain `http://` address, **Add to Home screen** makes a shortcut that opens in Chrome instead.
