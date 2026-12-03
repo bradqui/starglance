@@ -255,6 +255,10 @@ label.set-row {
 .set-inline > .set-input {
   flex: 1;
 }
+/* Under a stack row's label, it takes the row's width. */
+.set-row.stack > .set-control > .set-inline {
+  flex: 1;
+}
 
 .set-switch:focus-visible,
 .set-seg button:focus-visible,

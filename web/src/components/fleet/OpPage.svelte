@@ -21,6 +21,9 @@
   } from "../../lib/ops";
   import { fits, matchModel, myShips, type FyModel, type Hangar } from "../../lib/fleetyards";
   import type { Account, MemberSummary, Op, OpAnswer, Wing } from "../../lib/types";
+  import Group from "../settings/Group.svelte";
+  import Row from "../settings/Row.svelte";
+  import Seg from "../settings/Seg.svelte";
   import OpReportView from "./OpReport.svelte";
   import WingTag from "./WingTag.svelte";
 
@@ -81,9 +84,13 @@
   let ship = $state(untrack(() => mine?.ship ?? ""));
   let note = $state(untrack(() => mine?.note ?? ""));
   let error = $state("");
+  /** Where the last thing tried was: signing up, or running the op (its buttons, moving
+   * people), so the problem shows beside it. */
+  let errorAt = $state<"signup" | "op">("op");
   let busy = $state(false);
-  async function run(fn: () => Promise<unknown>) {
+  async function run(fn: () => Promise<unknown>, at: "signup" | "op" = "op") {
     error = "";
+    errorAt = at;
     busy = true;
     try {
       await fn();
@@ -104,9 +111,9 @@
       return signupAct
         ? signupAct({ action: "signup", op: op.id, ...body })
         : api("PUT", `/api/ops/${op.id}/signup`, body);
-    });
+    }, "signup");
   const withdraw = () =>
-    run(() => (signupAct ? signupAct({ action: "withdraw", op: op.id }) : api("DELETE", `/api/ops/${op.id}/signup`)));
+    run(() => (signupAct ? signupAct({ action: "withdraw", op: op.id }) : api("DELETE", `/api/ops/${op.id}/signup`)), "signup");
   const act = (action: string, ask?: string) => {
     if (ask && !confirm(ask)) return;
     return run(() => api("POST", `/api/ops/${op.id}/${action}`));
@@ -142,6 +149,7 @@
     return null;
   }
   const fyName = (m: FyModel) => (m.maker ? `${m.maker} ${m.name}` : m.name);
+  const ANSWERS = (["going", "maybe", "cant"] as const).map((id) => ({ id, label: ANSWER_NAMES[id] }));
   const loose = $derived(op.signups.filter((s) => s.slot === null && s.answer !== "cant"));
   const cant = $derived(op.signups.filter((s) => s.answer === "cant"));
   const waiting = $derived(op.signups.filter((s) => s.waitlist));
@@ -171,16 +179,17 @@
     {#if op.notes}<p class="notes">{op.notes}</p>{/if}
     {#if runs || plans}
       <div class="controls">
-        {#if op.state === "draft" && plans}<button class="btn primary" disabled={busy} onclick={() => act("post")}>Post it</button>{/if}
-        {#if op.state === "posted" && runs}<button class="btn primary" disabled={busy} onclick={() => act("start")}>Start the op</button>{/if}
-        {#if open && runs}<button class="btn" disabled={busy} onclick={() => act("end", `End ${op.title} now?`)}>End</button>{/if}
-        {#if runs && op.state !== "ended" && op.state !== "cancelled"}<button class="btn" onclick={onEdit}>Change</button>{/if}
-        {#if canTake}<button class="btn" disabled={busy} onclick={takeCommand}>Take command</button>{/if}
-        {#if open && plans && runs}<button class="btn" disabled={busy} onclick={() => act("cancel", `Cancel ${op.title}? Everyone sees it's off.`)}>Cancel op</button>{/if}
-        {#if plans && runs}<button class="btn danger" disabled={busy} onclick={remove}>Delete</button>{/if}
+        {#if op.state === "draft" && plans}<button class="set-btn primary" disabled={busy} onclick={() => act("post")}>Post it</button>{/if}
+        {#if op.state === "posted" && runs}<button class="set-btn primary" disabled={busy} onclick={() => act("start")}>Start the op</button>{/if}
+        {#if open && runs}<button class="set-btn" disabled={busy} onclick={() => act("end", `End ${op.title} now?`)}>End</button>{/if}
+        {#if runs && op.state !== "ended" && op.state !== "cancelled"}<button class="set-btn" onclick={onEdit}>Change</button>{/if}
+        {#if canTake}<button class="set-btn" disabled={busy} onclick={takeCommand}>Take command</button>{/if}
+        {#if open && plans && runs}<button class="set-btn" disabled={busy} onclick={() => act("cancel", `Cancel ${op.title}? Everyone sees it's off.`)}>Cancel op</button>{/if}
+        {#if plans && runs}<button class="set-btn danger" disabled={busy} onclick={remove}>Delete</button>{/if}
       </div>
       {#if plans && !runs}<p class="muted">It's live: the commander and the deputy run it. Take command to change it.</p>{/if}
     {/if}
+    {#if error && errorAt === "op"}<p class="set-alert op-error" role="alert">{error}</p>{/if}
 
     <table>
       <thead><tr><th>Slot</th><th>Ship</th><th>Who</th></tr></thead>
@@ -244,75 +253,98 @@
   </section>
 
   <aside class="signup panel-frame">
-    {#if open}
-      <h3>{mine ? "Your sign-up" : "Sign up"}</h3>
-      {#if invite}
-        <p class="invite">
-          {nameOf(invite.by) ?? "Someone"} brought {wingName(inviteTeam?.standing)}: you're invited{inviteTeam && inviteTeam.name !== wingName(inviteTeam.standing)
-            ? ` to ${inviteTeam.name}`
-            : ""}.
-        </p>
-      {/if}
-      <p class="pickhint">
-        {#if answer === "cant"}You're telling them you can't make it.{:else if chosen}Slot: <b>{chosen.role}</b> ({shipText(chosen, op)}){:else if op.slots.length}{reserve ? "Pick a slot on the left, or come as reserve." : "Pick a slot on the left."}{:else}Say whether you're coming.{/if}
-        {#if chosen && answer !== "cant" && reserve}<button class="link" onclick={() => (slot = null)}>reserve instead</button>{/if}
-      </p>
-      {#if answer !== "cant" && mineOnFy.length}
-        <div class="field">
-          <span>Your ships (FleetYards)</span>
-          <div class="mine">
-            {#each mineOnFy as m (m.slug)}
-              {@const ok = fitsSlot(m)}
-              <button class:on={ship === fyName(m)} class:no={ok === false} onclick={() => (ship = fyName(m))}
-                >{m.name}{#if ok}<small> ✓</small>{/if}</button
-              >
-            {/each}
+    <div class="set-page">
+      {#if open}
+        <Group title={mine ? "Your sign-up" : "Sign up"}>
+          {#if invite}
+            <Row
+              label={inviteTeam && inviteTeam.name !== wingName(inviteTeam.standing) ? `You're invited to ${inviteTeam.name}` : "You're invited"}
+              hint="{nameOf(invite.by) ?? 'Someone'} brought {wingName(inviteTeam?.standing)}."
+            />
+          {/if}
+          <Row label="Coming?" stack>
+            <Seg label="Coming?" fill bind:value={answer} options={ANSWERS} />
+            {#snippet more()}
+              {#if others.length && answer !== "cant"}
+                <p class="set-alert warn">You're also down for {others.map((o) => o.title).join(", ")} at the same time.</p>
+              {/if}
+            {/snippet}
+          </Row>
+          {#if answer !== "cant" && op.slots.length}
+            <Row
+              label="Slot"
+              hint={chosen
+                ? `${chosen.role} (${shipText(chosen, op)})`
+                : reserve
+                  ? "Choose one in the list, or come as reserve."
+                  : "Choose one in the list."}
+            >
+              {#if chosen && reserve}<button class="set-btn" onclick={() => (slot = null)}>Reserve instead</button>{/if}
+            </Row>
+          {/if}
+          {#if answer !== "cant"}
+            <Row label="Ship" hint="The ship you'll bring: search the list, or type one." stack>
+              <input
+                class="set-input"
+                type="text"
+                list="op-ships-{op.id}"
+                bind:value={ship}
+                placeholder="Search ships"
+                maxlength="60"
+                aria-label="The ship you'll bring"
+              />
+              <datalist id="op-ships-{op.id}">{#each ships as s (s)}<option value={s}></option>{/each}</datalist>
+              {#snippet more()}
+                {#if mineOnFy.length}
+                  <select
+                    class="set-select"
+                    value={mineOnFy.some((m) => fyName(m) === ship) ? ship : ""}
+                    onchange={(e) => e.currentTarget.value && (ship = e.currentTarget.value)}
+                    aria-label="Your ships on FleetYards"
+                  >
+                    <option value="">Or one of your ships on FleetYards…</option>
+                    {#each mineOnFy as m (m.slug)}
+                      {@const ok = fitsSlot(m)}
+                      <option value={fyName(m)}>{m.name}{ok ? " ✓ fits the slot" : ok === false ? " (doesn't fit)" : ""}</option>
+                    {/each}
+                  </select>
+                {/if}
+              {/snippet}
+            </Row>
+          {/if}
+          <Row label="Note" hint="Optional." stack>
+            <input class="set-input" type="text" bind:value={note} maxlength="200" placeholder="Might be 10 minutes late" aria-label="Note" />
+          </Row>
+        </Group>
+        <div class="set-group">
+          <div class="acts">
+            <button class="set-btn primary" disabled={busy} onclick={signUp}>{mine ? "Update" : "Sign up"}</button>
+            {#if mine}<button class="set-btn" disabled={busy} onclick={withdraw}>Withdraw</button>{/if}
           </div>
+          {#if error && errorAt === "signup"}<p class="set-alert" role="alert">{error}</p>{/if}
+          {#if mine?.waitlist}
+            {@const team = teamOf(mine.slot)}
+            {@const held = team ? heldUntil(team, now) : null}
+            <p class="set-alert warn">
+              {held
+                ? `${team!.name} is for ${wingName(team!.standing)} until ${opTime(held)}: you're on the waitlist, and move up then if there's room.`
+                : "That slot is full: you're on its waitlist, and move up when a place opens."}
+            </p>
+          {/if}
         </div>
+      {:else}
+        <section class="set-group">
+          <h3 class="set-title">Sign up</h3>
+          <p class="set-note">
+            {op.state === "draft"
+              ? "A draft: the fleet sees it once it's posted."
+              : op.state === "cancelled"
+                ? "This op was cancelled."
+                : "This op is over."}
+          </p>
+        </section>
       {/if}
-      {#if answer !== "cant"}
-        <label class="field"
-          ><span>The ship you'll bring</span>
-          <input type="text" list="op-ships-{op.id}" bind:value={ship} placeholder="Search ships, or type one" maxlength="60" />
-        </label>
-        <datalist id="op-ships-{op.id}">{#each ships as s (s)}<option value={s}></option>{/each}</datalist>
-      {/if}
-      <div class="answers" role="radiogroup" aria-label="Coming?">
-        {#each ["going", "maybe", "cant"] as a (a)}
-          <button role="radio" aria-checked={answer === a} class:on={answer === a} onclick={() => (answer = a as OpAnswer)}
-            >{ANSWER_NAMES[a as OpAnswer]}</button
-          >
-        {/each}
-      </div>
-      <label class="field"
-        ><span>Note (optional)</span><input type="text" bind:value={note} maxlength="200" placeholder="Might be 10 minutes late" /></label
-      >
-      {#if others.length && answer !== "cant"}
-        <p class="warn">You're also down for {others.map((o) => o.title).join(", ")} at the same time.</p>
-      {/if}
-      <div class="row">
-        <button class="btn primary" disabled={busy} onclick={signUp}>{mine ? "Update" : "Sign up"}</button>
-        {#if mine}<button class="btn" disabled={busy} onclick={withdraw}>Withdraw</button>{/if}
-      </div>
-      {#if mine?.waitlist}
-        {@const team = teamOf(mine.slot)}
-        {@const held = team ? heldUntil(team, now) : null}
-        <p class="warn">
-          {held
-            ? `${team!.name} is for ${wingName(team!.standing)} until ${opTime(held)}: you're on the waitlist, and move up then if there's room.`
-            : "That slot is full: you're on its waitlist, and move up when a place opens."}
-        </p>
-      {/if}
-    {:else}
-      <p class="muted">
-        {op.state === "draft"
-          ? "A draft: the fleet sees it once it's posted."
-          : op.state === "cancelled"
-            ? "This op was cancelled."
-            : "This op is over."}
-      </p>
-    {/if}
-    {#if error}<p class="error">{error}</p>{/if}
+    </div>
   </aside>
 </div>
 </div>
@@ -487,121 +519,17 @@
     color: var(--text-2);
     font-size: 0.82rem;
   }
-  .signup h3 {
-    margin: 0 0 6px;
-    font-size: 0.66rem;
-    font-weight: 800;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--text-3);
-  }
-  .pickhint {
-    font-size: 0.85rem;
-    color: var(--text-2);
-    margin: 0 0 8px;
-  }
-  .field {
-    display: grid;
-    gap: 3px;
-    margin-bottom: 8px;
-    font-size: 0.78rem;
-    color: var(--text-3);
-  }
-  .field input {
-    padding: 6px 8px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm);
-    background: var(--bg-2);
-    color: var(--text);
-    font: inherit;
-    font-size: 0.88rem;
-  }
-  .mine {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-  .mine button {
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-chip);
-    background: var(--bg-2);
-    color: var(--text);
-    padding: 2px 8px;
-    font-size: 0.8rem;
-    cursor: pointer;
-  }
-  .mine button small {
-    color: var(--good);
-  }
-  .mine button.no {
-    color: var(--text-3);
-  }
-  .mine button.on {
-    border-color: var(--accent);
-  }
-  .answers {
-    display: flex;
-    margin-bottom: 8px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm);
-    overflow: hidden;
-  }
-  .answers button {
-    flex: 1;
-    border: 0;
-    background: var(--bg-2);
-    color: var(--text-2);
-    padding: 6px 0;
-    font-weight: 700;
-    font-size: 0.78rem;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    cursor: pointer;
-  }
-  .answers button + button {
-    border-left: 1px solid var(--line-2);
-  }
-  .answers button.on {
-    background: var(--accent);
-    color: var(--bg);
-  }
-  .row {
-    display: flex;
-    gap: 6px;
-  }
-  .btn {
-    border: 1px solid var(--line-2);
-    background: var(--bg-2);
-    border-radius: var(--radius-sm);
-    padding: 4px 10px;
-    font-size: 0.8rem;
-    cursor: pointer;
-  }
-  .btn.primary {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--bg);
-    font-weight: 800;
-  }
-  .btn.danger {
+  .controls .set-btn.danger {
     margin-left: auto;
   }
-  @media (hover: hover) {
-    .btn.danger:hover {
-      border-color: var(--bad);
-      color: var(--bad);
-    }
+  .op-error {
+    margin-bottom: 8px;
   }
-  .link {
-    border: 0;
-    background: none;
-    padding: 0;
-    margin-left: 6px;
-    color: var(--accent);
-    font: inherit;
-    font-size: 0.8rem;
-    cursor: pointer;
-    text-decoration: underline;
+  /* Sign up and Withdraw, under the sign-up's rows */
+  .acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
   }
   .objlist {
     margin: 0;
@@ -616,25 +544,8 @@
     text-decoration: line-through;
     color: var(--text-3);
   }
-  .invite {
-    margin: 0 0 8px;
-    padding: 6px 8px;
-    border: 1px solid var(--accent);
-    border-radius: var(--radius-sm);
-    color: var(--text);
-    font-size: 0.85rem;
-  }
   small.held {
     color: var(--warn);
-  }
-  .warn {
-    color: var(--warn);
-    font-size: 0.8rem;
-    margin: 6px 0 0;
-  }
-  .error {
-    color: var(--bad);
-    font-size: 0.82rem;
   }
   .muted {
     color: var(--text-3);
