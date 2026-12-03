@@ -11,7 +11,9 @@ const MAX_PAGES = 5;
 
 /** The game's class name as FleetYards' `scIdentifier`: lower case ("ORIG_m80" → "orig_m80"). */
 export function classKey(cls: string | null | undefined): string {
-  return (cls ?? "").trim().toLowerCase();
+  // A ship's id ("ORIG_m80_944712252115", the fleet page's and Wingmates') is its class and
+  // its instance: the class is what FleetYards knows.
+  return (cls ?? "").trim().replace(/_\d{6,}$/, "").toLowerCase();
 }
 
 /** A gun from the telemetry ("ESPR_BallisticCannon_S4_944712252201") as the end of

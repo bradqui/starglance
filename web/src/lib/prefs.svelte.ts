@@ -9,6 +9,12 @@ import { DEFAULT_THEME, THEME_BY_ID, type Scheme } from "./themes";
 
 export type ShipModels = "ask" | "real" | "generic" | "outline";
 
+export type ActionsDock = "right" | "left" | "top" | "bottom";
+export const ACTIONS_DOCKS: ActionsDock[] = ["right", "left", "top", "bottom"];
+export type ActionsAlign = "start" | "center" | "end";
+const span = (v: unknown, lo: number, hi: number, d: number) =>
+  typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi ? v : d;
+
 export interface Prefs {
   /** Dark or light. */
   scheme: Scheme;
@@ -25,6 +31,16 @@ export interface Prefs {
   autoHide: boolean;
   /** The fleet page's roster beside the page (false: folded to a narrow rail). */
   rosterOpen: boolean;
+  /** The cockpit's Actions drawer beside the dashboard (false: folded to a narrow rail). */
+  actionsOpen: boolean;
+  /** Which edge of the dashboard the Actions drawer docks to. */
+  actionsDock: ActionsDock;
+  /** How many columns of buttons it is, docked left or right (2 to 4). */
+  actionsCols: number;
+  /** How many rows of buttons it is, docked top or bottom (1 to 3). */
+  actionsRows: number;
+  /** Where buttons that don't fill the dock sit along it: its start (left or top), middle or end. */
+  actionsAlign: ActionsAlign;
   /** Which warning lights go in your top bar and the fleet header (lib/alerts.ts). */
   alerts: Alerts;
   /** Which ships destroyed show in Activity (lib/format destroyedShown). */
@@ -59,6 +75,11 @@ export function defaultPrefs(): Prefs {
     speedUnit: "ms",
     autoHide: true,
     rosterOpen: true,
+    actionsOpen: false,
+    actionsDock: "right",
+    actionsCols: 3,
+    actionsRows: 2,
+    actionsAlign: "start",
     alerts: defaultAlerts(),
     destroyed: "fleet",
     awake: false,
@@ -100,6 +121,11 @@ export function parsePrefs(saved: unknown): Prefs {
     speedUnit: raw.speedUnit === "kmh" ? "kmh" : "ms",
     autoHide: typeof raw.autoHide === "boolean" ? raw.autoHide : d.autoHide,
     rosterOpen: typeof raw.rosterOpen === "boolean" ? raw.rosterOpen : d.rosterOpen,
+    actionsOpen: raw.actionsOpen === true,
+    actionsDock: ACTIONS_DOCKS.includes(raw.actionsDock) ? raw.actionsDock : d.actionsDock,
+    actionsCols: span(raw.actionsCols, 2, 4, d.actionsCols),
+    actionsRows: span(raw.actionsRows, 1, 3, d.actionsRows),
+    actionsAlign: ["start", "center", "end"].includes(raw.actionsAlign) ? raw.actionsAlign : d.actionsAlign,
     alerts: loadAlerts(raw.alerts, raw.caution),
     destroyed: ["none", "fleet", "players", "all"].includes(raw.destroyed) ? raw.destroyed : d.destroyed,
     awake: raw.awake === true,

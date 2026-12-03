@@ -62,6 +62,8 @@
     border: 1px solid var(--line-2);
     border-radius: var(--radius);
     background: var(--panel-2);
+    /* Holo's panels are see-through; a pop-up over the dashboard can't be. */
+    --holo-fill: var(--bg);
   }
   .dialog.wide {
     width: min(860px, calc(calc(100vw / var(--z, 1)) - 32px));

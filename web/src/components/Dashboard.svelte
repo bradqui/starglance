@@ -23,6 +23,7 @@
   import WarningsPanel from "./panels/WarningsPanel.svelte";
   import WeaponsPanel from "./panels/WeaponsPanel.svelte";
   import WingmatesPanel from "./panels/WingmatesPanel.svelte";
+  import ActionsPanel from "./panels/ActionsPanel.svelte";
 
   let {
     ctx,
@@ -96,6 +97,7 @@
     mission: MissionPanel,
     events: EventsPanel,
     wingmates: WingmatesPanel,
+    actions: ActionsPanel,
   };
 
   // The same array until the set of panels really changes. A new one every frame (ctx.ship

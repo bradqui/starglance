@@ -103,6 +103,10 @@ class Pipeline:
         if self.recorder is not None:
             self.recorder.record(rec, t)
 
+    def record(self, rec: dict) -> None:
+        """Note something the agent did (an action pressed) in the recent buffer."""
+        self._record(rec)
+
     def _emit(self, event: Event) -> None:
         self.recent.append(event)
         self._record({"event": json.loads(event.model_dump_json(by_alias=True))}, event.t)

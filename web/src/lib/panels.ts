@@ -15,6 +15,7 @@ export const PANEL_IDS = [
   "mission",
   "events",
   "wingmates",
+  "actions",
 ] as const;
 export type PanelId = (typeof PANEL_IDS)[number];
 
@@ -66,6 +67,12 @@ export const PANELS: Record<PanelId, PanelInfo> = {
     blurb: "Your fleet: ship, mode, speed, altitude (when linked)",
     ship: false,
     height: 1,
+  },
+  actions: {
+    title: "Actions",
+    blurb: "Your buttons for game actions: gear, power, talk (on this PC)",
+    ship: false,
+    height: 1.2,
   },
 };
 

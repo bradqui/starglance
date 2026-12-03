@@ -66,7 +66,6 @@
       {/each}
     </div>
   {/if}
-  <p class="note">The game doesn't report ammo or firing.</p>
 {/if}
 
 <style>
@@ -156,14 +155,11 @@
     gap: 6px 14px;
     margin-top: 8px;
   }
-  /* A short panel: closer rows, and no footnote. */
+  /* A short panel: closer rows. */
   @container panel (max-height: 200px) {
     .guns,
     .cms {
       margin-top: 6px;
-    }
-    .note {
-      display: none;
     }
     .guns {
       gap: 1px;
@@ -178,11 +174,6 @@
     .top .chip {
       padding-block: 1px;
     }
-  }
-  .note {
-    margin: 6px 0 0;
-    font-size: 0.64rem;
-    color: var(--text-3);
   }
   .muted {
     color: var(--text-3);

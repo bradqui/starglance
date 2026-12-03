@@ -207,6 +207,13 @@
 
   let error = $state("");
   let busy = $state(false);
+  /** A team's new objective, from its field (Enter or Add). */
+  async function addObjective(wingId: number) {
+    const text = adding[wingId]?.trim();
+    if (!text || busy) return;
+    await call("objective", { wing: wingId, text });
+    if (!error) adding[wingId] = "";
+  }
   async function call(action: string, extra: Record<string, unknown> = {}, ask?: string) {
     if (ask && !confirm(ask)) return;
     const id = op.id;
@@ -420,15 +427,12 @@
                     <input
                       type="text"
                       maxlength="80"
-                      placeholder="+ Objective"
-                      aria-label="Add an objective to {w.name}"
+                      placeholder="New objective"
+                      aria-label="A new objective for {w.name}"
                       bind:value={adding[w.id]}
-                      onkeydown={async (e) => {
-                        if (e.key !== "Enter" || !adding[w.id]?.trim()) return;
-                        await call("objective", { wing: w.id, text: adding[w.id].trim() });
-                        if (!error) adding[w.id] = "";
-                      }}
+                      onkeydown={(e) => e.key === "Enter" && void addObjective(w.id)}
                     />
+                    <button class="btn" disabled={busy || !adding[w.id]?.trim()} onclick={() => void addObjective(w.id)}>Add</button>
                   </li>
                 {/if}
               </ol>
@@ -760,8 +764,15 @@
   .objs .onote {
     width: 9em;
   }
+  .objs li.add {
+    align-items: center;
+  }
   .objs li.add input {
     flex: 1;
+  }
+  .objs li.add .btn {
+    padding: 1px 8px;
+    font-size: 0.74rem;
   }
   .wing.over {
     outline: 2px dashed var(--accent);

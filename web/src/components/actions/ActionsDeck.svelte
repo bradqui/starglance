@@ -1,0 +1,275 @@
+<script lang="ts">
+  import { onMount, type Snippet } from "svelte";
+  import type { DeckItem } from "../../lib/actions/model";
+  import { actionsStore as store } from "../../lib/actions/store.svelte";
+  import type { Snapshot } from "../../lib/types";
+  import ActionItem from "./ActionItem.svelte";
+  import ActionsEditor from "./ActionsEditor.svelte";
+
+  // Your pages of Actions: tabs, and the page's buttons on a grid that fits the box it's
+  // given (a panel, the drawer, the pop-out window, a phone). The pencil opens the editor.
+  // Docked along an edge, the page flows instead: its buttons, in reading order and at
+  // their own size, wrap into a set number of columns (left or right) or rows (top or
+  // bottom), each button a set size (--act-cell), scrolling if they don't all fit.
+  let {
+    snap,
+    fill = true,
+    tabs = "top",
+    where = "panel",
+    editable = true,
+    onPopout = null,
+    onWhole = null,
+    flow = null,
+    extra,
+  }: {
+    snap: Snapshot | null;
+    /** Fill the box (a set height); otherwise the grid takes its natural size. */
+    fill?: boolean;
+    /** Page tabs above the buttons, or below (in thumb reach on a phone). */
+    tabs?: "top" | "bottom";
+    /** Which surface this is: each remembers its own page. */
+    where?: string;
+    /** Offer the editor (not in the app's pop-out, which can't be typed into). */
+    editable?: boolean;
+    onPopout?: (() => void) | null;
+    /** Offer Actions as a whole screen. */
+    onWhole?: (() => void) | null;
+    /** Flow into this many columns (cols) or rows (rows), rather than the page's own grid. */
+    flow?: { axis: "cols" | "rows"; n: number; align?: "start" | "center" | "end" } | null;
+    /** More tools at the end of the row (the drawer's dock and fold). */
+    extra?: Snippet;
+  } = $props();
+
+  const KEY = $derived(`ft.actions.page.${where}`);
+  let pageId = $state<string | null>(null);
+  onMount(() => {
+    try {
+      pageId = localStorage.getItem(KEY);
+    } catch {
+      /* no storage: the first page */
+    }
+    if (!store.catalog && !store.loading) void store.load();
+  });
+  const page = $derived(store.deck.pages.find((p) => p.id === pageId) ?? store.deck.pages[0] ?? null);
+  function pick(id: string) {
+    pageId = id;
+    try {
+      localStorage.setItem(KEY, id);
+    } catch {
+      /* fine */
+    }
+  }
+  let editing = $state(false);
+
+  // Flowing: in reading order, each button no bigger than the dock across. Rows as many
+  // as the page has (or more) go column by column, which keeps the page as it is.
+  const flowed = $derived.by(() => {
+    if (!flow || !page) return null;
+    const { axis, n } = flow;
+    const byColumn = axis === "rows" && n >= page.rows;
+    const items = [...page.items].sort((a, b) => (byColumn ? a.x - b.x || a.y - b.y : a.y - b.y || a.x - b.x));
+    return items.map((item: DeckItem) => ({
+      item,
+      span: axis === "cols" ? { w: Math.min(item.w, n), h: item.h } : { w: item.w, h: Math.min(item.h, n) },
+    }));
+  });
+</script>
+
+<div class="deck" class:fill class:bottom={tabs === "bottom"}>
+  <nav class="tabs" aria-label="Pages">
+    <div class="tab-list" role="tablist">
+      {#each store.deck.pages as p (p.id)}
+        <button
+          type="button"
+          role="tab"
+          class="tab chip"
+          class:on={p.id === page?.id}
+          aria-selected={p.id === page?.id}
+          onclick={() => pick(p.id)}>{p.name}</button
+        >
+      {/each}
+    </div>
+    <div class="tools">
+      {#if onWhole}
+        <button type="button" class="tool" title="Whole screen" aria-label="Show Actions on the whole screen" onclick={onWhole}>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6V2.5H6 M10 2.5h3.5V6 M13.5 10v3.5H10 M6 13.5H2.5V10" /></svg>
+        </button>
+      {/if}
+      {#if onPopout}
+        <button type="button" class="tool" title="Open in its own window" aria-label="Open in its own window" onclick={onPopout}>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2.5h4.5V7 M13.5 2.5 7.5 8.5 M11.5 9.5v4h-9v-9h4" /></svg>
+        </button>
+      {/if}
+      {#if editable}
+        <button type="button" class="tool" title="Edit pages" aria-label="Edit pages" onclick={() => (editing = true)}>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 2.5l3 3-8 8h-3v-3z M9 4l3 3" /></svg>
+        </button>
+      {/if}
+      {@render extra?.()}
+    </div>
+  </nav>
+
+  {#if store.error && !store.catalog}
+    <p class="note">{store.error}</p>
+  {:else if page && flow && flowed}
+    <div class="stage flow {flow.axis} align-{flow.align ?? 'start'}">
+      <div class="canvas flow {flow.axis}" style:--n={flow.n}>
+        {#each flowed as f (f.item.id)}
+          <ActionItem item={f.item} span={f.span} {snap} />
+        {/each}
+      </div>
+    </div>
+  {:else if page}
+    <div class="stage">
+      <div class="canvas" style:--cols={page.cols} style:--rows={page.rows}>
+        {#each page.items as item (item.id)}
+          <ActionItem {item} {snap} />
+        {/each}
+      </div>
+    </div>
+  {:else}
+    <p class="note">No pages. Use the pencil to make one.</p>
+  {/if}
+</div>
+
+{#if editing}
+  <ActionsEditor {snap} startPage={page?.id ?? null} onClose={(id) => ((editing = false), id && pick(id))} />
+{/if}
+
+<style>
+  .deck {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+    min-width: 0;
+  }
+  .deck.fill {
+    height: 100%;
+  }
+  .deck.bottom {
+    flex-direction: column-reverse;
+  }
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    min-width: 0;
+  }
+  .tab-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+  .tab {
+    flex: 0 0 auto;
+    cursor: pointer;
+  }
+  .tools {
+    position: relative;
+    display: flex;
+    gap: 2px;
+  }
+  .tool {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-chip, 4px);
+    background: none;
+    color: var(--text-3);
+    cursor: pointer;
+  }
+  .tool:hover {
+    color: var(--text);
+    border-color: var(--line-2);
+  }
+  .tool svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .stage {
+    min-height: 0;
+    min-width: 0;
+  }
+  .fill .stage {
+    flex: 1;
+    container-type: size;
+    display: grid;
+    place-items: start center;
+  }
+  .canvas {
+    display: grid;
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+    gap: clamp(4px, 1.2cqmin, 8px);
+    aspect-ratio: var(--cols) / var(--rows);
+    width: min(100%, calc(var(--cols) * 96px));
+  }
+  .fill .canvas {
+    width: min(100cqw, calc(100cqh * var(--cols) / var(--rows)), calc(var(--cols) * 150px));
+  }
+  /* Docked: a set number of columns (or rows) of buttons a set size, scrolling past the end. */
+  .stage.flow {
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+  .stage.flow.rows {
+    padding-bottom: 2px;
+  }
+  /* Buttons that don't fill the dock sit at its start, middle or end (safe: never pushed
+     out of reach past the start when they overflow). */
+  .stage.flow {
+    display: grid;
+    align-items: start;
+    justify-items: start;
+  }
+  .stage.flow.cols {
+    justify-content: center;
+  }
+  .stage.flow.cols.align-center {
+    align-content: safe center;
+  }
+  .stage.flow.cols.align-end {
+    align-content: safe end;
+  }
+  .stage.flow.rows.align-center {
+    justify-content: safe center;
+  }
+  .stage.flow.rows.align-end {
+    justify-content: safe end;
+  }
+  .canvas.flow,
+  .fill .canvas.flow {
+    width: auto;
+    aspect-ratio: auto;
+    gap: var(--act-gap, 6px);
+  }
+  .canvas.flow.cols {
+    grid-template-columns: repeat(var(--n), var(--act-cell, 88px));
+    grid-template-rows: none;
+    grid-auto-rows: var(--act-cell, 88px);
+    grid-auto-flow: row dense;
+  }
+  .canvas.flow.rows {
+    grid-template-rows: repeat(var(--n), var(--act-cell, 80px));
+    grid-template-columns: none;
+    grid-auto-columns: var(--act-cell, 80px);
+    grid-auto-flow: column dense;
+  }
+  .note {
+    margin: 0;
+    color: var(--text-3);
+    font-size: 0.85rem;
+  }
+</style>

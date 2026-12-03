@@ -6,8 +6,8 @@
   import type { Prefs } from "../lib/prefs.svelte";
 
   // A ship as a hologram (spec decision 53): the real model from FleetYards when the person
-  // said yes (asked once, here, on the big view), else our generic ship; tinted by the
-  // design it sits in. three.js loads with the first one.
+  // said yes (asked once, here, on the big view), else our generic ship (or nothing, with
+  // realOnly); tinted by the design it sits in. three.js loads with the first one.
   let {
     cls,
     name = "",
@@ -22,6 +22,9 @@
     view = "orbit",
     labels = null,
     onNote = () => {},
+    realOnly = false,
+    onShown = () => {},
+    zoom = 1,
   }: {
     cls: string | null | undefined;
     name?: string;
@@ -38,6 +41,12 @@
     view?: "orbit" | "top";
     labels?: Partial<Record<Face, HTMLElement>> | null;
     onNote?: (note: string) => void;
+    /** FleetYards' model or nothing, never the generic ship (the fleet page's cards). */
+    realOnly?: boolean;
+    /** Whether a ship is on show. */
+    onShown?: (shown: boolean) => void;
+    /** Closer in (a wide, short row). */
+    zoom?: number;
   } = $props();
 
   const design = useDesign();
@@ -83,7 +92,7 @@
     import("../lib/holo/engine")
       .then(({ HoloView }) => {
         if (gone) return;
-        holo = new HoloView(host, { style: STYLE[d], colors: colors(), mini, view, onNote: (n) => onNote(n) });
+        holo = new HoloView(host, { style: STYLE[d], colors: colors(), mini, view, zoom, realOnly, onNote: (n) => onNote(n), onShown: (v) => onShown(v) });
         restyle();
         // A new theme or scheme on whatever this sits in: new tints.
         const themed = host.closest<HTMLElement>("[data-design]") ?? document.documentElement;

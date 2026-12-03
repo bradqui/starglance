@@ -78,7 +78,7 @@ It has two views:
 
 ### Objectives
 
-Each team has its own numbered list of what it has to get done. Planners write them into the plan; during the op, the commander, the deputy or the team's lead adds more (**+ Objective** under the team, type and press Enter).
+Each team has its own numbered list of what it has to get done. Planners write them into the plan; during the op, the commander, the deputy or the team's lead adds more (type it under the team and press **Add** or Enter).
 
 While the op is live, forming or running, the team's people tick one off when it's done, and can add a short note ("96 SCU aboard"). The commander, the deputy and the team's lead can tick any of the team's. The top of the tab shows how many are done across every team, each tick goes in the op's activity, and Discord bots hear it. Ticking works in Starglance too.
 
