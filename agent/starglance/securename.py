@@ -177,6 +177,17 @@ def cert_valid_until(pem: bytes) -> int | None:
     return int(cert.not_valid_after_utc.timestamp())
 
 
+def _python_ssl_context() -> type[ssl.SSLContext]:
+    """Python's own SSLContext. On Windows the agent checks servers' certificates with
+    truststore, which puts its own class in ssl.SSLContext; that one is for clients only,
+    and a server made with it closes every connection after the handshake."""
+    try:
+        from truststore import _api
+    except ImportError:
+        return ssl.SSLContext
+    return getattr(_api, "_original_SSLContext", ssl.SSLContext)
+
+
 def server_context() -> ssl.SSLContext | None:
     """An HTTPS server context with this PC's certificate, if it has a current one."""
     try:
@@ -186,8 +197,9 @@ def server_context() -> ssl.SSLContext | None:
     until = cert_valid_until(cert)
     if until is None or until <= time.time() or not key_file().exists():
         return None
-    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    # TLS 1.2 at least: Python's default for servers. (Its settings can't be changed while
+    # truststore stands in: they look the class up by name, and find truststore's.)
+    ctx = _python_ssl_context()(ssl.PROTOCOL_TLS_SERVER)
     try:
         ctx.load_cert_chain(cert_file(), key_file())
     except (OSError, ssl.SSLError) as exc:

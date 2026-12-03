@@ -239,3 +239,28 @@ def test_no_name_service_no_https(tmp_path):
 
     ok, status, error, url = asyncio.run(_world(tmp_path, work))
     assert ok is False and status == "error" and "Can't reach" in error and url is None
+
+
+def test_https_with_windows_certificate_checks_on(tmp_path):
+    """On Windows the agent checks servers' certificates with truststore, which swaps in
+    its own (client-only) ssl.SSLContext: the HTTPS server must still use Python's own, or
+    it closes every connection after the handshake."""
+    truststore = pytest.importorskip("truststore")
+
+    async def work(server, agent, lan, service, zone, ca, names_url):
+        phone_ctx = ssl.create_default_context(cadata=ca.pem)  # the test's CA, made first
+        truststore.inject_into_ssl()
+        try:
+            await lan.set_enabled(True)
+            lan.new_code()
+            url = await _ready(lan)
+            connector = aiohttp.TCPConnector(ssl=phone_ctx, resolver=Here())
+            async with (
+                aiohttp.ClientSession(connector=connector) as phone,
+                phone.get(f"{url}/pair") as r,
+            ):
+                return r.status
+        finally:
+            truststore.extract_from_ssl()
+
+    assert asyncio.run(_world(tmp_path, work)) == 200
