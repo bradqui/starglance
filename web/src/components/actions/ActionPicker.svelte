@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { CONTEXTS, ICONS, iconFor, search, shortName, type CatalogAction, type Context } from "../../lib/actions/info";
   import { actionsStore as store } from "../../lib/actions/store.svelte";
+  import Toggle from "../settings/Toggle.svelte";
 
   // Pick the action a button sends: search in plain words ("gear", "flares", "talk"), filter
   // by where you'd use it, see each one's key from your bindings, or why it can't be pressed.
@@ -66,13 +67,15 @@
     {/each}
   </div>
   {#if report}
-    <p class="report">
-      <label class="only"><input class="set-switch" type="checkbox" role="switch" bind:checked={onlyPressable} /> Only ones I can use</label>
-      <span>
-        {report.pressable} of {report.total} can be used with your key bindings{#if report.stick} · {report.stick} only on a stick{/if}{#if report.mouse} · {report.mouse} only on the mouse{/if}.
-        Bind a keyboard key in the game's Controls options to use the rest.
-      </span>
-    </p>
+    {@const r = report}
+    <div class="set-card">
+      <Toggle label="Only ones I can use" bind:checked={onlyPressable}>
+        {#snippet hint()}
+          {r.pressable} of {r.total} can be used with your key bindings{#if r.stick}{` · ${r.stick} only on a stick`}{/if}{#if r.mouse}{` · ${r.mouse} only on the mouse`}{/if}.
+          Bind a keyboard key in the game's Controls options to use the rest.
+        {/snippet}
+      </Toggle>
+    </div>
   {/if}
   <ul class="list">
     {#each shown as a (a.name)}
@@ -150,19 +153,6 @@
   }
   .filters .chip {
     cursor: pointer;
-  }
-  .report {
-    margin: 0;
-    display: grid;
-    gap: 4px;
-    font-size: 0.74rem;
-    color: var(--text-3);
-  }
-  .only {
-    display: inline-flex;
-    gap: 8px;
-    align-items: center;
-    color: var(--text-2);
   }
   .list {
     list-style: none;
