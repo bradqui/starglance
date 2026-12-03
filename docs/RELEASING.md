@@ -66,6 +66,8 @@ The demo screenshots and clips are made fresh on every deploy, so they always ma
 
 When a feature changes, change its page in `site/` in the same pull request.
 
+`site/package.json` overrides Vite to 6.4 or later: VitePress 1.6 asks for Vite 5, whose last release has known security holes in its dev server, and it builds and serves fine on Vite 6. Drop the override when VitePress 2 is released and you move to it.
+
 One-time setup (done): **Settings → Pages → Source: GitHub Actions**.
 
 ## Building the exe yourself
