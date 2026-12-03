@@ -2,8 +2,12 @@
   // "Link this PC" from a hub's page: the browser handed the app a starglance:// link, the
   // agent asked the hub whose it is, and here the person says yes or no. Nothing is linked
   // before Join. Any website can open such a link, so the hub's address is shown plainly.
+  // Built from the settings kit (settings.css, docs/THEMES.md).
   import { fly } from "svelte/transition";
   import type { LinkOffer } from "../lib/types";
+  import Group from "./settings/Group.svelte";
+  import Row from "./settings/Row.svelte";
+  import Toggle from "./settings/Toggle.svelte";
 
   let { offer }: { offer: LinkOffer } = $props();
 
@@ -19,6 +23,15 @@
       return offer.hub ?? "";
     }
   });
+  const title = $derived(
+    offer.state === "checking"
+      ? "Checking the link…"
+      : offer.state === "error"
+        ? "Can't use this link"
+        : offer.state === "done"
+          ? `You're in ${offer.org ?? "the fleet"}`
+          : `Join ${offer.org ?? "this fleet"}?`,
+  );
 
   async function answer(accept: boolean) {
     busy = true;
@@ -49,58 +62,78 @@
 </script>
 
 <div class="scrim" role="presentation" onclick={close}></div>
-<div class="dialog" role="dialog" aria-modal="true" aria-label="Join a fleet" transition:fly={{ y: 12, duration: 180 }}>
-  {#if offer.state === "checking"}
-    <h2>Checking the link…</h2>
-    <p class="hint">Asking {host || "the hub"} whose link this is.</p>
-  {:else if offer.state === "error"}
-    <h2>Can't use this link</h2>
-    <p class="error" role="alert">{offer.error}</p>
-    <div class="actions"><button class="btn" onclick={close}>Close</button></div>
-  {:else if offer.state === "done"}
-    <h2>You're in {offer.org ?? "the fleet"}</h2>
-    <p>This PC now sends to the fleet as <b>{offer.member}</b>.</p>
-    {#if switched}
-      <p>The game's telemetry is switched on for {offer.telemetry?.channel}. <b>Restart Star Citizen</b> if it's running: it reads the setting when it starts.</p>
-    {:else if offer.telemetry}
-      <p>The game's telemetry is still off: switch it on under Settings → Agent.</p>
+<div class="dialog panel-frame" role="dialog" aria-modal="true" aria-label="Join a fleet" transition:fly={{ y: 12, duration: 180 }}>
+  <header><h2>{title}</h2></header>
+
+  <div class="body set-page">
+    {#if offer.state === "checking"}
+      <p class="set-note">Asking {host || "the hub"} whose link this is.</p>
+    {:else if offer.state === "error"}
+      <p class="set-alert" role="alert">{offer.error}</p>
+    {:else if offer.state === "done"}
+      <Group>
+        <Row label="You" hint="Who this PC sends to the fleet as."><span class="val">{offer.member}</span></Row>
+      </Group>
+      {#if switched}
+        <p class="set-alert warn">
+          The game's telemetry is switched on for {offer.telemetry?.channel}. <b>Restart Star Citizen</b> if it's running: it reads the
+          setting when it starts.
+        </p>
+      {:else if offer.telemetry}
+        <p class="set-alert warn">The game's telemetry is still off: switch it on under Settings → Agent.</p>
+      {/if}
+    {:else}
+      <Group>
+        <Row label="Fleet"><span class="val">{offer.org ?? "—"}</span></Row>
+        <Row label="Address" hint="The hub this PC would send to."><span class="val host">{host}</span></Row>
+        <Row label="You" hint="Who this PC sends to the fleet as."><span class="val">{offer.member}</span></Row>
+        <Row label="This PC"><span class="val">{offer.machine}</span></Row>
+      </Group>
+      {#if offer.already && offer.already_as && offer.already_as !== offer.member}
+        <p class="set-alert warn">This PC is already in this fleet as <b>{offer.already_as}</b>. Joining moves it to <b>{offer.member}</b>.</p>
+      {:else if offer.already}
+        <p class="set-alert warn">This PC is already in this fleet: joining again gives it a new key.</p>
+      {/if}
+      {#if offer.telemetry}
+        <Group>
+          <Toggle
+            label="Switch on the game's telemetry"
+            hint="For {offer.telemetry.channel}. Starglance needs it to read the game. It changes one line in the game's user.cfg; switching it off puts it back."
+            bind:checked={telemetry}
+            disabled={offer.state === "joining"}
+          />
+        </Group>
+      {/if}
+      <p class="set-note">
+        Whoever runs this hub sees what you share. Everything is shared at first; choose what under <b>Settings → Agent</b>. Didn't click
+        <b>Link this PC</b> on a page you trust? Cancel.
+      </p>
     {/if}
-    <div class="actions">
-      <button class="btn primary" onclick={close}>Done</button>
-      <button class="btn" onclick={fleetSettings}>What I share…</button>
-    </div>
-  {:else}
-    <h2>Join {offer.org ?? "this fleet"}?</h2>
-    <p>
-      This PC (<b>{offer.machine}</b>) will send your telemetry to the fleet at <b class="host">{host}</b>, as
-      <b>{offer.member}</b>.
-    </p>
-    {#if offer.already && offer.already_as && offer.already_as !== offer.member}
-      <p class="hint">This PC is already in this fleet as <b>{offer.already_as}</b>. Joining moves it to <b>{offer.member}</b>.</p>
-    {:else if offer.already}
-      <p class="hint">This PC is already in this fleet: joining again gives it a new key.</p>
-    {/if}
-    {#if offer.telemetry}
-      <label class="check">
-        <input type="checkbox" bind:checked={telemetry} />
-        <span>Switch on the game's telemetry ({offer.telemetry.channel}) <small>Starglance needs it to read the game. It changes one line in the game's user.cfg; Switch off puts it back.</small></span>
-      </label>
-    {/if}
-    <p class="hint">
-      Whoever runs this hub sees what you share. Everything is shared at first; choose what under Settings → Agent. Didn't
-      click Link this PC on a page you trust? Cancel.
-    </p>
-    {#if error}<p class="error" role="alert">{error}</p>{/if}
-    <div class="actions">
-      <button class="btn primary" disabled={busy || offer.state === "joining"} onclick={() => answer(true)}
-        >{offer.state === "joining" ? "Joining…" : "Join"}</button
-      >
-      <button class="btn" disabled={offer.state === "joining"} onclick={close}>Cancel</button>
-    </div>
+  </div>
+
+  {#if offer.state !== "checking"}
+    <footer class="foot">
+      {#if offer.state === "error"}
+        <span class="grow"></span>
+        <button class="set-btn" onclick={close}>Close</button>
+      {:else if offer.state === "done"}
+        <span class="grow"></span>
+        <button class="set-btn" onclick={fleetSettings}>What I share…</button>
+        <button class="set-btn primary" onclick={close}>Done</button>
+      {:else}
+        {#if error}<p class="set-alert foot-error" role="alert">{error}</p>{/if}
+        <span class="grow"></span>
+        <button class="set-btn" disabled={offer.state === "joining"} onclick={close}>Cancel</button>
+        <button class="set-btn primary" disabled={busy || offer.state === "joining"} onclick={() => answer(true)}
+          >{offer.state === "joining" ? "Joining…" : "Join"}</button
+        >
+      {/if}
+    </footer>
   {/if}
 </div>
 
 <style>
+  /* Above the settings drawer: an offer can arrive while that's open. */
   .scrim {
     position: fixed;
     inset: 0;
@@ -115,80 +148,52 @@
     transform: translate(-50%, -50%);
     width: min(460px, calc(calc(100vw / var(--z, 1)) - 24px));
     max-height: calc(calc(100vh / var(--z, 1)) - 24px);
-    overflow-y: auto;
     box-sizing: border-box;
-    padding: 14px 16px 16px;
     display: grid;
-    gap: 10px;
-    background: var(--bg);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    background: var(--panel-2);
     border: 1px solid var(--line-2);
     border-radius: var(--radius);
-    box-shadow: 0 20px 60px #000a;
+    /* Holo's panels are see-through; a pop-up over the dashboard can't be. */
+    --holo-fill: var(--bg);
+  }
+  header {
+    padding: 12px 16px 8px;
+    border-bottom: 1px solid var(--line);
   }
   h2 {
     margin: 0;
-    font-size: 1.15rem;
+    font-size: 1.05rem;
   }
-  p {
-    margin: 0;
-    font-size: 0.88rem;
-    color: var(--text-2);
+  .body {
+    overflow-y: auto;
+    padding: 14px 16px 16px;
+    gap: 14px;
+  }
+  .val {
+    max-width: 24ch;
+    font-size: 0.86rem;
+    font-weight: 600;
+    text-align: right;
+    color: var(--text);
+    overflow-wrap: anywhere;
   }
   .host {
-    overflow-wrap: anywhere;
-    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.82rem;
   }
-  .hint {
-    color: var(--text-3);
-    font-size: 0.8rem;
-  }
-  .check {
+  .foot {
     display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: 8px;
-    align-items: start;
-    padding: 8px 10px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm);
-    background: var(--bg-2);
-    font-size: 0.88rem;
-    cursor: pointer;
+    padding: 10px 16px;
+    border-top: 1px solid var(--line);
   }
-  .check input {
-    margin-top: 3px;
+  .grow {
+    flex: 1;
   }
-  .check small {
-    display: block;
-    color: var(--text-3);
-    font-size: 0.78rem;
-  }
-  .actions {
-    display: flex;
-    gap: 6px;
-  }
-  .btn {
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm);
-    padding: 6px 14px;
-    background: var(--bg-2);
-    color: var(--text);
-    font: inherit;
-    font-size: 0.85rem;
-    cursor: pointer;
-  }
-  .btn:disabled {
-    opacity: 0.6;
-    cursor: default;
-  }
-  .btn.primary {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--bg);
-    font-weight: 700;
-  }
-  .error {
-    padding: 8px 10px;
-    border: 1px solid var(--bad);
-    border-radius: var(--radius-sm);
-    color: var(--bad);
+  .foot-error {
+    flex: 1 1 100%;
   }
 </style>

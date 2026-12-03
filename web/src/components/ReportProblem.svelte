@@ -2,13 +2,17 @@
   // Report a problem (docs/REPORTS.md): pick the moment (a mark, an event, or now), say
   // what happened, read the report as it will be sent, save it to Downloads and open a
   // pre-filled GitHub issue to drop it into. The agent builds and cleans it; nothing is
-  // uploaded by Starglance.
+  // uploaded by Starglance. Built from the settings kit (settings.css, docs/THEMES.md).
   import { onMount } from "svelte";
-  import { fly } from "svelte/transition";
   import { clock, eventText, eventTone } from "../lib/format";
   import { openExternal, reportCall } from "../lib/reports";
   import type { ReportsStatus } from "../lib/types";
   import EventIcon from "./EventIcon.svelte";
+  import Dialog from "./fleet/Dialog.svelte";
+  import Group from "./settings/Group.svelte";
+  import Row from "./settings/Row.svelte";
+  import Seg from "./settings/Seg.svelte";
+  import Toggle from "./settings/Toggle.svelte";
 
   let { reports = null, onClose }: { reports?: ReportsStatus | null; onClose: () => void } = $props();
 
@@ -43,6 +47,8 @@
 
   let tl = $state<Timeline | null>(null);
   let error = $state("");
+  /** Which action the error is about, so it shows beside that action. */
+  let failed = $state("");
   let busy = $state<string | null>(null);
   let pick = $state<Pick | null>(null);
   let before = $state(3);
@@ -71,6 +77,7 @@
       }
     } catch (e) {
       error = (e as Error).message;
+      failed = "load";
     }
   }
   onMount(load);
@@ -82,10 +89,12 @@
       await fn();
     } catch (e) {
       error = (e as Error).message;
+      failed = what_;
     } finally {
       busy = null;
     }
   }
+  const errorFor = (k: string) => (error && failed === k ? error : "");
 
   const windowText = $derived(
     pick ? `${clock(pick.t - before * 60_000)} to ${clock(pick.t + after * 60_000)}` : "",
@@ -132,7 +141,7 @@
     });
   }
   function forget(id: string) {
-    void run(`forget-${id}`, async () => {
+    void run("forget", async () => {
       await reportCall("forget", { id });
       if (pick?.kind === "mark" && pick.id === id) pick = null;
       await load();
@@ -148,240 +157,247 @@
     if (preview) void reportCall("discard").catch(() => {}); // a saved copy is in Downloads
     onClose();
   }
-  function onKey(e: KeyboardEvent) {
-    if (e.key === "Escape") close();
-  }
   const n = (count: number, what: string) => `${count} ${what}${count === 1 ? "" : "s"}`;
   const kb = (n: number) => (n < 1024 ? `${n} B` : `${Math.round(n / 1024)} KB`);
   const isPick = (p: Pick | null, kind: string, t: number) => p?.kind === kind && p.t === t;
+  const minutes = (list: number[]) => list.map((m) => ({ id: m, label: `${m} min` }));
+  const ready = $derived(!!tl?.available && !!tl.keep);
+  const fleetLabel = $derived(tl?.fleets.find((f) => f.hub === hub)?.label ?? "your fleet");
 </script>
 
-<svelte:window onkeydown={onKey} />
+{#snippet foot()}
+  {#if preview}
+    <button class="set-btn" onclick={back}>Back</button>
+    <span class="grow"></span>
+    {#if sentTo.length || saved}<button class="set-btn primary" onclick={close}>Done</button>{/if}
+  {:else}
+    {#if errorFor("preview")}<p class="set-alert foot-error" role="alert">{errorFor("preview")}</p>{/if}
+    <span class="set-hint grow">Nothing leaves this PC: you'll see everything in it before it's saved.</span>
+    <button class="set-btn primary" type="submit" form="report-form" disabled={!pick || !what.trim() || busy === "preview"}
+      >{busy === "preview" ? "Making it…" : "Preview the report"}</button
+    >
+  {/if}
+{/snippet}
 
-<div class="scrim" role="presentation" onclick={close}></div>
-<div class="dialog" role="dialog" aria-modal="true" aria-label="Report a problem" transition:fly={{ y: 12, duration: 180 }}>
-  <header>
-    <div>
-      <h2>Report a problem</h2>
-      <p>One file for your fleet's admins or a GitHub issue. Nothing goes anywhere until you send it.</p>
-    </div>
-    <button class="btn" onclick={close}>Close</button>
-  </header>
+<Dialog title="Report a problem" wide onClose={close} footer={ready ? foot : undefined}>
+  <div class="report set-page">
+    <p class="set-note">One file for your fleet's admins or a GitHub issue. Nothing goes anywhere until you send it.</p>
 
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+    {#if errorFor("load")}<p class="set-alert" role="alert">{errorFor("load")}</p>{/if}
 
-  {#if !tl}
-    <p class="hint">Loading…</p>
-  {:else if !tl.available}
-    <p class="hint">Reports are made from live play, not a replay.</p>
-  {:else if !tl.keep}
-    <p class="hint">
-      Keeping the last {tl.keep_minutes} minutes is off, so there's nothing to report from. Switch it on, then report the next time
-      something goes wrong.
-    </p>
-    <button class="btn primary" disabled={busy === "keep"} onclick={keepOn}>Keep the last {tl.keep_minutes} minutes</button>
-  {:else if preview}
-    <section class="preview">
-      <p class="hint">
-        <b>{preview.name}</b> · {kb(preview.size)} · {n(preview.counts.frames, "telemetry frame")}, {n(preview.counts.events, "event")},
-        {n(preview.counts.gamelog_lines, "Game.log line")}{preview.counts.players_renamed
-          ? `, ${preview.counts.players_renamed} other player${preview.counts.players_renamed > 1 ? "s" : ""} renamed`
-          : ""}.
-      </p>
-      <div class="tabs" role="tablist">
-        {#each Object.keys(preview.texts) as name (name)}
-          <button role="tab" class:on={shown === name} aria-selected={shown === name} onclick={() => (shown = name)}
-            >{name}<small>{kb(preview.files.find((f) => f.name === name)?.size ?? 0)}</small></button
-          >
-        {/each}
-      </div>
-      <pre>{preview.texts[shown] || "(empty)"}</pre>
-      <p class="hint">
-        Also: <code>capture.jsonl.gz</code> (the telemetry, aUEC removed){#if preview.files.some((f) => f.name === "telemetry.protoset")},
-          <code>telemetry.protoset</code> (the game's message definitions){/if}.
-      </p>
-      <p class="warn">
-        Your handle, other players' names, account and session IDs, addresses and fleet names are replaced; your ship, location, server
-        and what happened stay. Read it through: a name in a line Starglance doesn't know can slip past.
-      </p>
+    {#if !tl}
+      {#if !errorFor("load")}<p class="set-note">Loading…</p>{/if}
+    {:else if !tl.available}
+      <p class="set-note">Reports are made from live play, not a replay.</p>
+    {:else if !tl.keep}
+      <Group>
+        <Toggle
+          label="Keep the last {tl.keep_minutes} minutes"
+          hint="It's off, so there's nothing to report from. Switch it on, then report the next time something goes wrong."
+          checked={tl.keep}
+          disabled={busy === "keep"}
+          onchange={(on) => on && keepOn()}
+        />
+      </Group>
+      {#if errorFor("keep")}<p class="set-alert" role="alert">{errorFor("keep")}</p>{/if}
+    {:else if preview}
+      <Group title="What's in it" bare>
+        {#snippet note()}
+          <b>{preview!.name}</b> · {kb(preview!.size)} · {n(preview!.counts.frames, "telemetry frame")}, {n(preview!.counts.events, "event")},
+          {n(preview!.counts.gamelog_lines, "Game.log line")}{preview!.counts.players_renamed
+            ? `, ${preview!.counts.players_renamed} other player${preview!.counts.players_renamed > 1 ? "s" : ""} renamed`
+            : ""}.
+        {/snippet}
+        <div class="set-card viewer">
+          <div class="set-tabs" role="tablist" aria-label="Files in the report">
+            {#each Object.keys(preview.texts) as name (name)}
+              <button role="tab" class:on={shown === name} aria-selected={shown === name} onclick={() => (shown = name)}
+                >{name} <small>{kb(preview.files.find((f) => f.name === name)?.size ?? 0)}</small></button
+              >
+            {/each}
+          </div>
+          <pre>{preview.texts[shown] || "(empty)"}</pre>
+        </div>
+        <p class="set-note">
+          Also: <code>capture.jsonl.gz</code> (the telemetry, aUEC removed){#if preview.files.some((f) => f.name === "telemetry.protoset")},
+            <code>telemetry.protoset</code> (the game's message definitions){/if}.
+        </p>
+        <p class="set-alert warn">
+          Your handle, other players' names, account and session IDs, addresses and fleet names are replaced; your ship, location, server
+          and what happened stay. Read it through: a name in a line Starglance doesn't know can slip past.
+        </p>
+      </Group>
 
       {#if tl.fleets.length}
-        {@const label = tl.fleets.find((f) => f.hub === hub)?.label ?? "your fleet"}
-        <div class="way">
-          <h3>Send to your fleet's admins</h3>
-          <p class="hint">
-            Only {label}'s admins see it, and all of it, including what you don't share with that fleet (where you were, combat). Its hub
-            keeps it for 30 days; you can delete it under Your account on the fleet page.
-          </p>
-          <div class="row">
-            {#if tl.fleets.length > 1}
-              <select bind:value={hub} aria-label="Fleet">
+        <Group
+          title="Send to your fleet's admins"
+          note="Only {fleetLabel}'s admins see it, and all of it, including what you don't share with that fleet (where you were, combat). Its hub keeps it for 30 days; you can delete it under Your account on the fleet page."
+        >
+          {#if tl.fleets.length > 1}
+            <Row label="Fleet">
+              <select class="set-select" bind:value={hub} aria-label="Fleet">
                 {#each tl.fleets as f (f.hub)}<option value={f.hub}>{f.label}</option>{/each}
               </select>
-            {/if}
-            <button class="btn primary" disabled={busy === "send" || sentTo.includes(hub)} onclick={send}
-              >{sentTo.includes(hub) ? `Sent to ${label}'s admins` : busy === "send" ? "Sending…" : `Send to ${label}'s admins`}</button
+            </Row>
+          {/if}
+          <Row
+            label="Send to {fleetLabel}'s admins"
+            hint={sentTo.includes(hub)
+              ? "Its admins find it under Admin → Reports on the fleet page."
+              : "Through the hub this PC already sends to. No account needed."}
+          >
+            <button class="set-btn primary" disabled={busy === "send" || sentTo.includes(hub)} onclick={send}
+              >{sentTo.includes(hub) ? "Sent" : busy === "send" ? "Sending…" : "Send"}</button
             >
-          </div>
-        </div>
+            {#snippet more()}{#if errorFor("send")}<p class="set-alert" role="alert">{errorFor("send")}</p>{/if}{/snippet}
+          </Row>
+        </Group>
       {/if}
 
-      <div class="way">
-        <h3>{tl.fleets.length ? "Or a GitHub issue" : "A GitHub issue"}</h3>
-        <p class="hint">Public: anyone can read the issue and download the file. Needs a free GitHub account.</p>
+      <Group
+        title={tl.fleets.length ? "Or a GitHub issue" : "A GitHub issue"}
+        note="Public: anyone can read the issue and download the file. Needs a free GitHub account."
+      >
         {#if saved}
-          <p class="hint">
-            Saved to <code>{saved.path}</code> (Explorer shows it). Open the issue (it's filled in), drag the file into
-            <b>Log or recording</b>, and submit.
-          </p>
-          <button class="btn" onclick={() => openExternal(saved!.issue_url)}>Open a GitHub issue</button>
+          <Row label="Saved to Downloads">
+            {#snippet hint()}
+              <code>{saved!.path}</code> (Explorer shows it). Open the issue (it's filled in), drag the file into <b>Log or recording</b>,
+              and submit.
+            {/snippet}
+            <button class="set-btn" onclick={() => openExternal(saved!.issue_url)}>Open a GitHub issue</button>
+          </Row>
         {:else}
-          <button class="btn" class:primary={!tl.fleets.length} disabled={busy === "save"} onclick={save}
-            >{busy === "save" ? "Saving…" : "Save for a GitHub issue"}</button
-          >
+          <Row label="Save for a GitHub issue" hint="Saves the file to your Downloads folder.">
+            <button class="set-btn" class:primary={!tl.fleets.length} disabled={busy === "save"} onclick={save}
+              >{busy === "save" ? "Saving…" : "Save"}</button
+            >
+            {#snippet more()}{#if errorFor("save")}<p class="set-alert" role="alert">{errorFor("save")}</p>{/if}{/snippet}
+          </Row>
         {/if}
-      </div>
-
-      <div class="row">
-        <button class="btn" onclick={back}>Back</button>
-        {#if sentTo.length || saved}<button class="btn" onclick={close}>Done</button>{/if}
-      </div>
-    </section>
-  {:else}
-    <form class="grid" onsubmit={makePreview}>
-      <section class="when">
-        <h3>1 · When</h3>
-        <ul class="pick">
-          {#each marks as m (m.id)}
-            <li class:on={isPick(pick, "mark", m.t)}>
-              <button type="button" onclick={() => (pick = { kind: "mark", id: m.id, t: m.t })}>
-                <span class="icon"><EventIcon kind="mark" size={12} /></span>
-                <span class="text">Marked{m.source === "hotkey" ? " (hotkey)" : m.source === "device" ? " (other device)" : ""}</span>
-                <time class="num">{clock(m.t)}</time>
-              </button>
-              <button type="button" class="x" title="Forget this mark" aria-label="Forget this mark" disabled={busy === `forget-${m.id}`} onclick={() => forget(m.id)}>×</button>
-            </li>
-          {/each}
-          <li class:on={pick?.kind === "now"}>
-            <button type="button" onclick={() => (pick = { kind: "now", t: Date.now() })}>
-              <span class="icon"><EventIcon kind="dot" size={12} /></span>
-              <span class="text">Just now</span>
-            </button>
-          </li>
-        </ul>
-        <p class="hint">Or the thing that went wrong, from the last {tl.keep_minutes} minutes:</p>
-        <ul class="pick events">
-          {#each tl.events as e (`${e.t}-${e.kind}-${JSON.stringify(e.data)}`)}
-            <li class="{eventTone(e.kind, e.data)}" class:on={pick?.kind === "event" && pick.t === e.t && pick.item.kind === e.kind}>
-              <button type="button" onclick={() => (pick = { kind: "event", t: e.t, item: e })}>
-                <span class="icon"><EventIcon kind={e.kind} size={12} /></span>
-                <span class="text">{eventText(e.kind, e.data)}</span>
-                <time class="num">{clock(e.t)}</time>
+      </Group>
+    {:else}
+      <form id="report-form" class="set-page" onsubmit={makePreview}>
+        <Group title="When" note="A moment you marked, or just now." bare>
+          <ul class="set-card pick">
+            {#each marks as m (m.id)}
+              <li class:on={isPick(pick, "mark", m.t)}>
+                <button type="button" aria-pressed={isPick(pick, "mark", m.t)} onclick={() => (pick = { kind: "mark", id: m.id, t: m.t })}>
+                  <span class="icon"><EventIcon kind="mark" size={13} /></span>
+                  <span class="text">Marked{m.source === "hotkey" ? " (hotkey)" : m.source === "device" ? " (other device)" : ""}</span>
+                  <time class="num">{clock(m.t)}</time>
+                </button>
+                <button
+                  type="button"
+                  class="x"
+                  title="Forget this mark"
+                  aria-label="Forget this mark"
+                  disabled={busy === "forget"}
+                  onclick={() => forget(m.id)}>×</button
+                >
+              </li>
+            {/each}
+            <li class:on={pick?.kind === "now"}>
+              <button type="button" aria-pressed={pick?.kind === "now"} onclick={() => (pick = { kind: "now", t: Date.now() })}>
+                <span class="icon"><EventIcon kind="dot" size={13} /></span>
+                <span class="text">Just now</span>
               </button>
             </li>
-          {:else}
-            <li class="none">Nothing recorded yet. It starts when the game sends telemetry.</li>
-          {/each}
-        </ul>
-      </section>
+          </ul>
+          {#if errorFor("forget")}<p class="set-alert" role="alert">{errorFor("forget")}</p>{/if}
+        </Group>
 
-      <section class="what">
-        <h3>2 · How much</h3>
-        <div class="row">
-          <label
-            >Before <select bind:value={before}>{#each tl.before as n (n)}<option value={n}>{n} min</option>{/each}</select></label
-          >
-          <label>After <select bind:value={after}>{#each tl.after as n (n)}<option value={n}>{n} min</option>{/each}</select></label>
-        </div>
-        {#if windowText}<p class="hint">{windowText}</p>{/if}
+        <Group title="Or what went wrong" note="From the last {tl.keep_minutes} minutes." bare>
+          <ul class="set-card pick events">
+            {#each tl.events as e (`${e.t}-${e.kind}-${JSON.stringify(e.data)}`)}
+              {@const on = pick?.kind === "event" && pick.t === e.t && pick.item.kind === e.kind}
+              <li class={eventTone(e.kind, e.data)} class:on>
+                <button type="button" aria-pressed={on} onclick={() => (pick = { kind: "event", t: e.t, item: e })}>
+                  <span class="icon"><EventIcon kind={e.kind} size={13} /></span>
+                  <span class="text">{eventText(e.kind, e.data)}</span>
+                  <time class="num">{clock(e.t)}</time>
+                </button>
+              </li>
+            {:else}
+              <li class="none">Nothing recorded yet. It starts when the game sends telemetry.</li>
+            {/each}
+          </ul>
+        </Group>
 
-        <h3>3 · What happened</h3>
-        <textarea bind:value={what} rows="3" required maxlength="4000" placeholder="What you saw. E.g. it said I left quantum twice during one jump."
-        ></textarea>
-        <textarea bind:value={expected} rows="2" maxlength="4000" placeholder="What you expected (optional)"></textarea>
-        <label class="field"
-          >Where <select bind:value={part}>{#each tl.parts as p (p)}<option value={p}>{p}</option>{/each}</select></label
-        >
-        <button class="btn primary" type="submit" disabled={!pick || !what.trim() || busy === "preview"}
-          >{busy === "preview" ? "Making it…" : "Preview the report"}</button
-        >
-        <p class="hint">Nothing leaves this PC: you'll see everything in it before it's saved.</p>
-      </section>
-    </form>
-  {/if}
-</div>
+        <Group title="How much" note={windowText ? `From ${windowText}.` : undefined}>
+          <Row label="Before" hint="Minutes before that moment.">
+            <Seg label="Minutes before" options={minutes(tl.before)} bind:value={before} />
+          </Row>
+          <Row label="After" hint="Minutes after it.">
+            <Seg label="Minutes after" options={minutes(tl.after)} bind:value={after} />
+          </Row>
+        </Group>
+
+        <Group title="What happened">
+          <Row label="What you saw" stack>
+            <textarea
+              class="set-input"
+              bind:value={what}
+              rows="3"
+              required
+              maxlength="4000"
+              aria-label="What you saw"
+              placeholder="E.g. it said I left quantum twice during one jump."
+            ></textarea>
+          </Row>
+          <Row label="What you expected" hint="Optional." stack>
+            <textarea class="set-input" bind:value={expected} rows="2" maxlength="4000" aria-label="What you expected"></textarea>
+          </Row>
+          <Row label="Where" hint="Which part of Starglance." stack>
+            <select class="set-select" bind:value={part} aria-label="Where">
+              {#each tl.parts as p (p)}<option value={p}>{p}</option>{/each}
+            </select>
+          </Row>
+        </Group>
+      </form>
+    {/if}
+  </div>
+</Dialog>
 
 <style>
-  .scrim {
-    position: fixed;
-    inset: 0;
-    z-index: 40;
-    background: var(--scrim);
+  /* The settings kit (settings.css, docs/THEMES.md): one column of groups. */
+  .report {
+    max-width: 720px;
+    margin: 0 auto;
   }
-  .dialog {
-    position: fixed;
-    z-index: 41;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
-    width: min(860px, calc(calc(100vw / var(--z, 1)) - 24px));
-    max-height: calc(calc(100vh / var(--z, 1)) - 24px);
-    overflow-y: auto;
-    box-sizing: border-box;
-    padding: 14px 16px 16px;
-    display: grid;
-    gap: 12px;
-    align-content: start;
-    background: var(--bg);
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius);
-    box-shadow: 0 20px 60px #000a;
+  textarea.set-input {
+    resize: vertical;
+    font-family: inherit;
   }
-  header {
-    display: flex;
-    justify-content: space-between;
-    align-items: start;
-    gap: 12px;
+  .report :global(.set-control > .set-select) {
+    width: 100%;
   }
-  h2 {
-    margin: 0;
-    font-size: 1.15rem;
-  }
-  header p,
-  .hint {
-    margin: 0;
-    color: var(--text-3);
-    font-size: 0.8rem;
-  }
-  h3 {
-    margin: 4px 0 0;
-    font-size: 0.7rem;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--text-3);
-  }
-  .grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 16px;
-  }
-  @container page (max-width: 680px) {
-    .grid {
+  /* On a phone the minutes go under their label, as a wide control does. */
+  @media (max-width: 560px) {
+    .report :global(.set-row:has(> .set-control > .set-seg)) {
       grid-template-columns: minmax(0, 1fr);
     }
+    .report :global(.set-row:has(> .set-control > .set-seg) > .set-control) {
+      justify-content: flex-start;
+    }
   }
-  section {
-    display: grid;
-    gap: 8px;
-    align-content: start;
-    min-width: 0;
+  .grow {
+    flex: 1;
   }
+  .foot-error {
+    flex: 1 1 100%;
+  }
+  code {
+    font-family: var(--mono);
+    font-size: 0.85em;
+    overflow-wrap: anywhere;
+  }
+
+  /* Choosing the moment: rows of the card, the chosen one lit. */
   .pick {
     list-style: none;
     margin: 0;
     padding: 0;
-    display: grid;
-    gap: 2px;
+    overflow: hidden;
   }
   .pick.events {
     max-height: 300px;
@@ -391,10 +407,7 @@
   .pick li {
     display: flex;
     align-items: center;
-    border: 1px solid transparent;
-    border-left: 2px solid var(--line-2);
-    border-radius: var(--radius-sm);
-    background: var(--bg-2);
+    min-width: 0;
     --c: var(--text-3);
   }
   .pick li.bad {
@@ -407,23 +420,30 @@
     --c: var(--good);
   }
   .pick li.on {
-    border-color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 14%, var(--bg-2));
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    box-shadow: inset 2px 0 0 var(--accent);
   }
   .pick li > button:first-child {
     flex: 1;
     min-width: 0;
     display: flex;
     align-items: center;
-    gap: 7px;
-    padding: 3px 7px;
+    gap: 9px;
+    padding: 8px 12px;
     background: none;
     border: 0;
     color: var(--text);
     font: inherit;
-    font-size: 0.8rem;
+    font-size: 0.84rem;
     text-align: left;
     cursor: pointer;
+  }
+  .pick li.on > button:first-child {
+    font-weight: 600;
+  }
+  .pick button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
   }
   .pick .icon {
     color: var(--c);
@@ -438,139 +458,60 @@
   }
   .pick time {
     color: var(--text-3);
-    font-size: 0.72rem;
+    font-size: 0.74rem;
   }
   .pick .x {
+    align-self: stretch;
     border: 0;
+    border-left: 1px solid var(--line);
     background: none;
     color: var(--text-3);
     cursor: pointer;
-    padding: 0 8px;
+    padding: 0 12px;
+    font: inherit;
     font-size: 1rem;
   }
+  @media (hover: hover) {
+    .pick li > button:first-child:hover {
+      background: color-mix(in srgb, var(--text) 4%, transparent);
+    }
+    .pick .x:not(:disabled):hover {
+      color: var(--bad);
+    }
+  }
   .pick li.none {
-    padding: 6px 8px;
+    padding: 10px 12px;
     color: var(--text-3);
     font-size: 0.8rem;
   }
-  .row {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    flex-wrap: wrap;
+
+  /* The report's files, as they'll be sent */
+  .viewer {
+    overflow: hidden;
   }
-  label {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 0.8rem;
-    color: var(--text-2);
+  .viewer .set-tabs {
+    padding: 0 4px;
   }
-  .field {
-    display: grid;
-    gap: 4px;
+  .viewer .set-tabs button {
+    flex: 0 1 auto;
+    padding-inline: 10px;
+    text-transform: none;
   }
-  select,
-  textarea {
-    box-sizing: border-box;
-    padding: 5px 8px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm);
-    background: var(--bg-2);
-    color: var(--text);
-    font: inherit;
-    font-size: 0.85rem;
-  }
-  textarea {
-    width: 100%;
-    resize: vertical;
-  }
-  .btn {
-    justify-self: start;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm);
-    padding: 6px 12px;
-    background: var(--bg-2);
-    color: var(--text);
-    font: inherit;
-    font-size: 0.85rem;
-    cursor: pointer;
-  }
-  .btn:disabled {
-    opacity: 0.6;
-    cursor: default;
-  }
-  .btn.primary {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--bg);
-    font-weight: 700;
-  }
-  .tabs {
-    display: flex;
-    gap: 3px;
-    flex-wrap: wrap;
-  }
-  .tabs button {
-    display: inline-flex;
-    gap: 6px;
-    align-items: baseline;
-    padding: 3px 8px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm);
-    background: var(--bg-2);
-    color: var(--text-2);
-    font: inherit;
-    font-size: 0.78rem;
-    cursor: pointer;
-  }
-  .tabs button.on {
-    color: var(--text);
-    border-color: var(--accent);
-  }
-  .tabs small {
+  .viewer .set-tabs small {
+    margin-left: 4px;
+    font-weight: 400;
     color: var(--text-3);
-    font-size: 0.68rem;
   }
-  pre {
+  .viewer > pre {
     margin: 0;
-    max-height: 240px;
+    max-height: 260px;
     overflow: auto;
-    padding: 8px 10px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+    border-top: 0;
     background: var(--bg-2);
     font-family: var(--mono);
     font-size: 0.72rem;
     line-height: 1.45;
     white-space: pre;
-  }
-  code {
-    font-family: var(--mono);
-    font-size: 0.85em;
-    overflow-wrap: anywhere;
-  }
-  .warn {
-    margin: 0;
-    padding: 7px 10px;
-    border: 1px solid color-mix(in srgb, var(--warn) 60%, transparent);
-    border-radius: var(--radius-sm);
-    color: var(--text-2);
-    font-size: 0.8rem;
-  }
-  .error {
-    margin: 0;
-    padding: 8px 10px;
-    border: 1px solid var(--bad);
-    border-radius: var(--radius-sm);
-    color: var(--bad);
-    font-size: 0.85rem;
-  }
-  .way {
-    display: grid;
-    gap: 6px;
-    padding: 8px 10px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
   }
 </style>
