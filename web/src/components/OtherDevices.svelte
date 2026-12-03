@@ -6,7 +6,19 @@
     port: number;
     addresses: string[];
     code: { code: string; expires_in: number; tries: number } | null;
-    devices: { id: string; name: string; paired: number; seen: number; online: boolean }[];
+    devices: {
+      id: string;
+      name: string;
+      paired: number;
+      seen: number;
+      online: boolean;
+      /** Paired over the secure address: only these can use Actions (spec decision 63). */
+      secure?: boolean;
+      actions?: boolean;
+      guarded?: boolean;
+    }[];
+    /** Actions from every device paused (here, or the tray). */
+    paused?: boolean;
     /** Secure names: HTTPS on your network (spec decision 62). */
     secure?: {
       names: string;
@@ -20,10 +32,11 @@
 </script>
 
 <script lang="ts">
-  // Show on other devices (Settings → Agent): the agent's view-only server on your home
-  // network. Switch it on, pair a tablet or phone with a code (or its QR), see and remove
-  // paired devices. Pairing finishes on the device, so this checks back while a code shows.
-  // With a secure name (spec decision 62) the QR opens the HTTPS address instead.
+  // Show on other devices (Settings → Agent): the agent's server on your home network.
+  // Switch it on, pair a tablet or phone with a code (or its QR), see and remove paired
+  // devices. Pairing finishes on the device, so this checks back while a code shows. With a
+  // secure name (spec decision 62) the QR opens the HTTPS address instead, and a device
+  // paired there can use Actions once you switch them on for it (decision 63).
   import qrcode from "qrcode-generator";
 
 
@@ -138,8 +151,8 @@
         />
         <span
           ><b>Show on other devices</b><small
-            >A tablet or phone on your home network can watch this cockpit view and the fleet. View only: nothing there can
-            change settings or reach the game.</small
+            >A tablet or phone on your home network can watch this cockpit view and the fleet, and use Actions if you
+            switch them on for it below. Nothing there can change this PC's settings.</small
           ></span
         >
       </label>
@@ -175,6 +188,21 @@
     {/if}
 
     {#if lan.devices.length}
+      {#if lan.devices.some((d) => d.actions)}
+        <label class="toggle pause">
+          <input
+            type="checkbox"
+            checked={!!lan.paused}
+            disabled={busy === "pause"}
+            onchange={(e) => act("pause", "lan/pause", { paused: e.currentTarget.checked })}
+          />
+          <span
+            ><b>Pause Actions from other devices</b><small
+              >Every device can still watch; none can use Actions until you switch this off. Also in the tray.</small
+            ></span
+          >
+        </label>
+      {/if}
       <ul class="devices">
         {#each lan.devices as d (d.id)}
           <li>
@@ -183,6 +211,32 @@
               ><b>{d.name}</b><small>{d.online ? "Watching now" : `Last seen ${ago(d.seen)}`} · paired {ago(d.paired)}</small></span
             >
             <button class="btn danger" disabled={busy === `forget-${d.id}`} onclick={() => forget(d.id, d.name)}>Remove</button>
+            <div class="acts">
+              {#if d.secure}
+                <label class="toggle">
+                  <input
+                    type="checkbox"
+                    checked={!!d.actions}
+                    disabled={busy === `dev-${d.id}`}
+                    onchange={(e) => act(`dev-${d.id}`, "lan/device", { id: d.id, actions: e.currentTarget.checked })}
+                  />
+                  <span><b>Actions</b><small>Use your pages of buttons in the game from this device.</small></span>
+                </label>
+                {#if d.actions}
+                  <label class="toggle">
+                    <input
+                      type="checkbox"
+                      checked={!!d.guarded}
+                      disabled={busy === `dev-${d.id}`}
+                      onchange={(e) => act(`dev-${d.id}`, "lan/device", { id: d.id, guarded: e.currentTarget.checked })}
+                    />
+                    <span><b>Guarded actions</b><small>Eject, emergency exit, respawn, door locks: what can't be undone.</small></span>
+                  </label>
+                {/if}
+              {:else}
+                <small class="watch">Watch only: paired over plain HTTP. Pair it again from the QR code to use Actions.</small>
+              {/if}
+            </div>
           </li>
         {/each}
       </ul>
@@ -305,8 +359,16 @@
   .devices li {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: 10px;
+    gap: 6px 10px;
     align-items: center;
+  }
+  .acts {
+    grid-column: 2 / -1;
+    display: grid;
+    gap: 6px;
+  }
+  .watch {
+    color: var(--text-3);
   }
   .dot {
     width: 8px;

@@ -371,6 +371,22 @@ class AgentControl:
         await self._lan().set_names(names)
         return self.state()
 
+    async def lan_device(self, device_id: str, actions: object, guarded: object) -> dict:
+        """A device's Actions and guarded actions on or off (spec decision 63)."""
+        try:
+            await self._lan().set_device(
+                device_id,
+                actions=None if actions is None else bool(actions),
+                guarded=None if guarded is None else bool(guarded),
+            )
+        except ValueError as exc:
+            raise LinkError(str(exc)) from None
+        return self.state()
+
+    async def lan_pause(self, paused: bool) -> dict:
+        await self._lan().set_paused(paused)
+        return self.state()
+
     async def lan_forget(self, device_id: str | None) -> dict:
         await self._lan().forget(device_id)
         return self.state()

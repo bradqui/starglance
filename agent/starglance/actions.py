@@ -15,7 +15,9 @@ A press is a ``tap`` (timed by the action's activation mode), or ``down`` then `
 button held under a finger (push to talk). A held key is let go after ``MAX_HOLD_S`` if no
 ``up`` comes, and when the agent stops.
 
-Only the 127.0.0.1 cockpit reaches this (spec §7); `Show on other devices` stays view only.
+Actions come from the 127.0.0.1 cockpit, and from devices paired over HTTPS with Actions
+switched on for them (``lanview.py``, spec decision 63), which checks first (the device's
+switches, guarded actions, Pause). Each source has its own rate limit and held keys.
 """
 
 from __future__ import annotations
@@ -57,6 +59,16 @@ NEVER = re.compile(
 """Never pressed, whatever the bindings: what CIG's own action list leaves out ("Apps can
 never fire weapons"), and flying or walking from a button (spec decision 60)."""
 
+GUARDED = re.compile(
+    r"^(v_eject|v_emergency_exit|respawn|force_respawn|incapacitatedrespawn"
+    r"|downedrevivalrequest|v_jettison_volatile_cargo)$"
+    r"|doorlock|portlock|lock_all|unlock_all",
+    re.I,
+)
+"""Guarded actions: what can't be undone (the page's guarded switches, ``GUARD`` in
+``web/src/lib/actions/info.ts``) and door locks. A device needs its own switch for these
+(spec decision 63)."""
+
 HIDDEN_MAPS = {
     "debug",
     "flycam",
@@ -91,8 +103,16 @@ MESSAGES = {
         "the same way."
     ),
     "unsupported": "Pressing keys only works on Windows.",
+    "paused": "Actions from other devices are paused on the PC.",
+    "device_off": "Actions are off for this device. Switch them on on the PC.",
+    "guarded": "Guarded actions are off for this device. Switch them on on the PC.",
+    "not_secure": "Use the secure address: pair this device again from the QR code.",
     "not_held": "",
 }
+
+
+def guarded(name: str) -> bool:
+    return bool(GUARDED.search(name))
 
 
 def allowed(name: str) -> bool:
@@ -305,8 +325,22 @@ class Actions:
             log.info("Actions: let go of %s after %.0f s with no release", name, MAX_HOLD_S)
             await self.press(name, "up", source)
 
+    def refuse(self, status: str, name: str, phase: str, source: str) -> Result:
+        """An action a device's checks turned down (its switches, Pause): noted like the
+        rest, so a problem report shows it."""
+        result = Result(status, name)
+        self._note(result, phase, source)
+        return result
+
+    def release_source(self, prefix: str) -> None:
+        """Let go of every key held by sources starting with ``prefix`` (a device removed
+        or switched off, or every device when paused)."""
+        for key in [k for k in self._held if k[0].startswith(prefix)]:
+            codes, _t = self._held.pop(key)
+            self._locked(self.sender.up, codes)
+
     def release_all(self) -> None:
-        """Let go of every held key (the agent stopping, or remote presses paused)."""
+        """Let go of every held key (the agent stopping)."""
         for (_source, _name), (codes, _t) in list(self._held.items()):
             self._locked(self.sender.up, codes)
         self._held.clear()

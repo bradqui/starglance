@@ -3,12 +3,15 @@
   import { view } from "../../lib/remote.svelte";
   import ActionsDeck from "../actions/ActionsDeck.svelte";
 
-  // Actions as a dashboard panel (spec decision 60). Pressing is this PC's only (spec §7).
+  // Actions as a dashboard panel (spec decision 60): on the PC, and on a device the PC
+  // lets use them (decision 63).
   let { ctx }: { ctx: PanelCtx } = $props();
 </script>
 
-{#if view.remote || ctx.who}
-  <p class="note">Actions are pressed from the cockpit on the PC.</p>
+{#if ctx.who}
+  <p class="note">Actions are for your own ship.</p>
+{:else if view.remote && !view.actions}
+  <p class="note">Actions are off for this device. Switch them on on the PC: Settings → Agent → Other devices.</p>
 {:else}
   <div class="wrap" class:fill={!!ctx.fill}>
     <ActionsDeck snap={ctx.snap} fill={!!ctx.fill} where="panel" onWhole={() => (location.hash = "#actions")} />

@@ -264,3 +264,136 @@ def test_https_with_windows_certificate_checks_on(tmp_path):
             truststore.extract_from_ssl()
 
     assert asyncio.run(_world(tmp_path, work)) == 200
+
+
+# ------------------------------------------------------------------ Actions from devices
+
+
+class StubActions:
+    """The agent's Actions as far as lanview needs: what was used, refused and let go."""
+
+    def __init__(self):
+        self.used, self.refused, self.released = [], [], []
+
+    async def press(self, name, phase="tap", source="app"):
+        from starglance.actions import Result
+
+        self.used.append((name, phase, source))
+        return Result("sent", name)
+
+    def refuse(self, status, name, phase, source):
+        from starglance.actions import Result
+
+        self.refused.append((status, name, source))
+        return Result(status, name)
+
+    def release_source(self, prefix):
+        self.released.append(prefix)
+
+    def catalog(self):
+        return {"channel": "LIVE", "actions": [], "report": None}
+
+
+def test_actions_from_a_device_paired_over_https(tmp_path):
+    async def work(server, agent, lan, service, zone, ca, names_url):
+        stub = server.actions = StubActions()
+        seen = []
+        server.pipeline._notify = lambda kind, payload: seen.append((kind, payload))
+        out = {}
+        async with aiohttp.ClientSession() as local:
+            await _settings(local, server, "lan", {"on": True})
+            code = (await _settings(local, server, "lan/code", {}))["code"]["code"]
+            url = await _ready(lan)
+            async with _phone(ca) as phone:
+                async with phone.post(f"{url}/pair", data={"code": code}, allow_redirects=False):
+                    pass
+                device = lan.settings.devices[0]
+                origin = {"Origin": url}
+
+                async def use(action, headers=origin):
+                    async with phone.post(
+                        f"{url}/api/actions/press", json={"action": action}, headers=headers
+                    ) as r:
+                        data = await r.json()
+                        return r.status, data.get("status", data.get("error"))
+
+                async def hello():
+                    async with phone.ws_connect(f"{url}/ws") as ws:
+                        return await ws.receive_json()
+
+                # Paired over HTTPS, but Actions are off until switched on on the PC.
+                out["secure"] = device.secure
+                out["off"] = await use("v_toggle_landing_system")
+                out["catalog_off"] = (await phone.get(f"{url}/api/actions")).status
+                out["hello_off"] = (await hello()).get("actions")
+                state = await _settings(
+                    local, server, "lan/device", {"id": device.id, "actions": True}
+                )
+                out["listed"] = state["devices"][0]
+                out["hello_on"] = await hello()
+                out["catalog_on"] = (await phone.get(f"{url}/api/actions")).status
+                out["gear"] = await use("v_toggle_landing_system")
+                out["no_origin"] = await use("v_toggle_landing_system", headers={})
+                # Guarded actions need their own switch.
+                out["eject_off"] = await use("v_eject")
+                await _settings(local, server, "lan/device", {"id": device.id, "guarded": True})
+                out["eject_on"] = await use("v_eject")
+                # Pause stops every device at once and lets go of their keys.
+                await _settings(local, server, "lan/pause", {"paused": True})
+                out["paused"] = await use("v_toggle_landing_system")
+                out["hello_paused"] = (await hello()).get("paused")
+                await _settings(local, server, "lan/pause", {"paused": False})
+                # Switching Actions off cuts it off again.
+                await _settings(local, server, "lan/device", {"id": device.id, "actions": False})
+                out["off_again"] = await use("v_toggle_landing_system")
+        return out, stub, seen, device
+
+    out, stub, seen, device = asyncio.run(_world(tmp_path, work))
+    assert out["secure"] is True
+    assert out["off"] == (403, "device_off") and out["catalog_off"] == 403
+    assert out["hello_off"] is False
+    assert out["listed"]["actions"] is True and out["listed"]["secure"] is True
+    assert out["hello_on"]["actions"] is True and out["hello_on"]["guarded"] is False
+    assert out["catalog_on"] == 200
+    assert out["gear"] == (200, "sent") and out["no_origin"][0] == 403
+    assert out["eject_off"] == (200, "guarded") and out["eject_on"] == (200, "sent")
+    assert out["paused"] == (200, "paused") and out["hello_paused"] is True
+    assert out["off_again"] == (403, "device_off")
+    source = f"device:{device.id}"
+    assert stub.used == [("v_toggle_landing_system", "tap", source), ("v_eject", "tap", source)]
+    assert [r[0] for r in stub.refused] == ["device_off", "guarded", "paused", "device_off"]
+    assert "device:" in stub.released and source in stub.released
+    # The PC's cockpit hears of each action a device used.
+    assert ("device_action", {"device": device.name, "action": "v_eject"}) in seen
+
+
+def test_a_device_paired_over_plain_http_only_watches(tmp_path):
+    async def work(server, agent, lan, service, zone, ca, names_url):
+        stub = server.actions = StubActions()
+        lan.settings.names = "off"
+        lan._make_secure()
+        async with aiohttp.ClientSession() as local:
+            await _settings(local, server, "lan", {"on": True})
+            code = (await _settings(local, server, "lan/code", {}))["code"]["code"]
+            plain = f"http://127.0.0.1:{lan.port}"
+            async with aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar(unsafe=True)) as tab:
+                async with tab.post(f"{plain}/pair", data={"code": code}, allow_redirects=False):
+                    pass
+                device = lan.settings.devices[0]
+                page = f"http://127.0.0.1:{server.port}"
+                refused = await local.post(
+                    f"{page}/api/agent/lan/device",
+                    json={"id": device.id, "actions": True},
+                    headers={"Origin": page},
+                )
+                async with tab.post(
+                    f"{plain}/api/actions/press",
+                    json={"action": "v_toggle_landing_system"},
+                    headers={"Origin": plain},
+                ) as r:
+                    used = (r.status, (await r.json())["status"])
+                return device.secure, refused.status, (await refused.json())["error"], used, stub
+
+    secure, refused, error, used, stub = asyncio.run(_world(tmp_path, work))
+    assert secure is False and refused == 400 and "plain HTTP" in error
+    assert used == (403, "not_secure") and stub.used == []

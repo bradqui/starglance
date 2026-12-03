@@ -17,6 +17,7 @@
   import { autoDeck, DeckHold, isDeck, isLayout, type Deck } from "./lib/layouts";
   import { myOp } from "./lib/command";
   import LinkOffer from "./components/LinkOffer.svelte";
+  import DeviceActionNotice from "./components/actions/DeviceActionNotice.svelte";
   import LocalFleet from "./components/LocalFleet.svelte";
   import ReplayBar from "./components/ReplayBar.svelte";
   import ReportProblem from "./components/ReportProblem.svelte";
@@ -57,7 +58,8 @@
   // Pressing is this PC's only (spec §7): not on Show on other devices, not in the demo.
   let actionsPage = $state(location.hash === "#actions");
   const popout = new URLSearchParams(location.search).has("popout");
-  const canAct = $derived(!view.remote && !demo);
+  // Actions: on the PC, and on a device the PC lets use them (spec decision 63).
+  const canAct = $derived((!view.remote || view.actions) && !demo);
   function leaveActions() {
     if (history.length > 1 && !popout) history.back();
     else {
@@ -311,6 +313,10 @@
 
 {#if live.offer && !view.remote && !demo}
   <LinkOffer offer={live.offer} />
+{/if}
+
+{#if !view.remote && !demo}
+  <DeviceActionNotice latest={live.deviceAction} />
 {/if}
 
 {#if reporting}

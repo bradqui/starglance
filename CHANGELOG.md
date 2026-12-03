@@ -16,6 +16,7 @@ Each release's notes on GitHub, and its announcement, come from its section here
 - Weapons no longer says the game doesn't report ammo or firing.
 - In the Holo design, dialogs on the fleet page are no longer see-through.
 - **A secure address for Show on other devices.** The first time you pair a phone or tablet, Starglance gets your PC a name of its own on your home network, with a real certificate, so the device opens an HTTPS page: it installs as an app on Android and can keep the screen awake, and nobody else on your network can read or change it. Nothing to set up; if your router blocks such names, devices pair over plain HTTP as before. **Settings → Agent → Other devices → Secure connection** shows how it went, and can use your own name service or switch it off. What it sends is in the privacy policy.
+- **Actions on your phone or tablet.** A phone or tablet paired over the secure address can use your Actions too: switch them on for it under **Settings → Agent → Other devices**, with a second switch for guarded actions like eject. Every device starts with them off, the PC shows which action a device just used, and **Pause Actions from other devices** (there and in the tray) stops them all at once. Devices paired over plain HTTP keep watching only; pair them again from the QR code to use Actions.
 
 ### Hub
 
