@@ -24,11 +24,17 @@ Starglance can show the cockpit view, and your fleet, to devices on your home ne
 
 1. **Settings → Agent → Other devices**: switch on **Show on other devices**.
 2. Choose **Pair a device**.
-3. On the tablet, open the address shown (like `http://192.168.1.20:8741`) and type the code, or scan the QR code.
+3. On the tablet, scan the QR code, or open the address shown and type the code.
 
-The page can go on the tablet's Home Screen too (**Share → Add to Home Screen** on iPad), to open full screen. On Android, **Add to Home screen** in Chrome's menu makes a shortcut that opens in Chrome rather than full screen: Android only installs pages served over https, and this one is plain `http://` on your home network. Your hub's fleet page is https, so it installs as an app on Android too.
+**A secure address.** The first time you pair a device, Starglance gets your PC a name of its own on your home network, like `https://k3x9q2m7a1bc.home.starglance.net:8742`, with a real certificate, from the project's name service. The QR code then opens that HTTPS address: it installs as an app on Android, keeps the screen awake, and nobody on your network can read or change what it shows. It takes a few seconds; until then, and if it doesn't work, devices pair over plain `http://` as before. **Secure connection** under Other devices shows how it went, and can point at your own name service or switch it off (what it sends: [Privacy](/privacy)). Devices paired before keep their plain address until you pair them again.
 
-::::: details Installing it as an app on Android anyway (Chrome)
+::: details "Your router won't look up this PC's name"
+Some routers refuse names that point at addresses on your own network (DNS rebinding protection). Then Starglance uses the plain address. To fix it, add `home.starglance.net` to the exceptions of the router's DNS rebinding protection (routers that have it usually have an exception list in their DNS or network settings), or turn on private DNS on the phone (Android: **Private DNS** in the network settings).
+:::
+
+The page can go on the tablet's Home Screen too (**Share → Add to Home Screen** on iPad), to open full screen. On Android, Chrome installs it as an app from the secure address; from a plain `http://` address, **Add to Home screen** makes a shortcut that opens in Chrome instead.
+
+::::: details Installing the plain address as an app on Android anyway (Chrome)
 Chrome on Android has a setting that treats one plain `http://` address as if it were secure, which lets it install the page:
 
 1. In Chrome, open `chrome://flags/#unsafely-treat-insecure-origin-as-secure` (**Insecure origins treated as secure**).
@@ -44,12 +50,12 @@ Windows asks once whether Starglance may use your network: allow it on **private
 
 - It's off until you switch it on, and only paired devices get in.
 - You can remove a paired device at any time in the same place.
-- It's plain HTTP, so use it on your home network, not on public Wi-Fi.
+- With a secure address it's HTTPS. Without one it's plain HTTP, so use it on your home network, not on public Wi-Fi.
 
 ## Your phone, anywhere
 
 For a phone, use your fleet's hub instead: it's https and works from anywhere. On the hub's fleet page, open **Your account → Sign in on another device**. It shows a short code; on the phone, open the hub's address, choose **I have a code** and type it. The code works once, for 10 minutes. See [The fleet page](/fleet/fleet-page#on-a-phone).
 
 ::: tip Keep the screen awake
-**Settings → Dashboard → Keep the screen awake** stops a phone or tablet beside the game from going to sleep while the page is open. It needs an https page (your hub's) and, on iPhone and iPad, iOS 18.4 or later with the page added to the Home Screen.
+**Settings → Dashboard → Keep the screen awake** stops a phone or tablet beside the game from going to sleep while the page is open. It needs an https page (the secure address, or your hub's) and, on iPhone and iPad, iOS 18.4 or later with the page added to the Home Screen.
 :::

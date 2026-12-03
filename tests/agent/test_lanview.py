@@ -26,6 +26,8 @@ async def _agent(work, web_dir: Path = Path("does-not-exist")):
     control = AgentControl(pipeline, server, install=None, uplink_wanted=False, announce=str)
     lan = control.lan = LanView(server, announce=str)
     lan.settings.port = 0
+    lan.settings.names = "off"  # secure names: tests/agent/test_securename.py
+    lan._make_secure()
     try:
         return await work(server, lan)
     finally:

@@ -1,6 +1,6 @@
 # Privacy
 
-Starglance has two parts: the **agent** (the app on your gaming PC) and the **hub** (your org's own server). Nobody else is involved: no central service, no analytics, no ads, no tracking. The project's authors receive nothing from your agent or your org's hub.
+Starglance has two parts: the **agent** (the app on your gaming PC) and the **hub** (your org's own server). No analytics, no ads, no tracking, and the project's authors receive nothing from your agent or your org's hub. The one service the project runs is optional: a **name service** that gives your PC a secure address on your home network when you pair a phone or tablet (below).
 
 The full policy, with every file and setting, is [PRIVACY.md](https://github.com/bradqui/starglance/blob/main/PRIVACY.md). In short:
 
@@ -18,12 +18,13 @@ It never reads game memory, never touches Easy Anti-Cheat, and never sends anyth
 **It sends**:
 
 - your cockpit view, to this PC only (and, if you switch on *Show on other devices*, to devices you pair on your home network);
+- once you pair a device with *Show on other devices*, to the project's name service: a random name for your PC, its address on your home network (like `192.168.1.20`) and a certificate request whose key stays on your PC, so devices get an HTTPS page. Switch it off under **Settings → Agent → Other devices → Secure connection**, and it forgets your PC;
 - to the hubs of the fleets you join, and nowhere else: your display name and PC's name when you join, then only what you choose to share with each fleet;
 - a question to GitHub every few hours: which version is the latest (nothing about you; you can switch it off);
 - update downloads from GitHub, when you update;
 - a problem report, only when you click Send, to the fleet you pick.
 
-If you never join a fleet, the agent sends nothing anywhere.
+If you never join a fleet and never pair a device, the agent only asks GitHub for the latest version.
 
 **Ship models**, only if you say yes: the page (not the agent) loads each ship's 3D model from FleetYards, a community site. It asks only for the model; FleetYards sees your IP address, as for any web request. Until you say yes the page draws a generic ship and contacts no one. Change it under **Settings → Display → Ship models**.
 

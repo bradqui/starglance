@@ -17,13 +17,18 @@ was last seen, and can remove it (which also cuts it off at once).
 The address must be an IP address or this PC's name, so a website can't reach this server
 through DNS rebinding; a browser's Origin must be the address itself.
 
-It's plain HTTP: anyone who can watch your network's traffic could see the telemetry, or
-copy a device's key and watch too. View only, so that's the most they get. Windows asks
-the first time whether Starglance may accept connections; allow it on private networks.
+Plain HTTP on port 8741: anyone who can watch your network's traffic could see the
+telemetry, or copy a device's key and watch too. View only, so that's the most they get.
+With a **secure name** (securename.py, spec decision 62; on by default, Settings can
+switch it off or name your own service), the same server also answers HTTPS on port 8742
+at ``https://<pc id>.home.starglance.net:8742`` with a real certificate, and new pairings
+go there. Windows asks the first time whether Starglance may accept connections; allow it
+on private networks.
 """
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import hashlib
 import hmac
@@ -42,6 +47,7 @@ from aiohttp import web
 from starglance_shared import device_label
 
 from . import __version__, paths
+from .securename import CHECK_EVERY_S, DEFAULT_SERVICE, SecureName, server_context
 
 if TYPE_CHECKING:
     from .localserver import LocalServer
@@ -49,6 +55,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 LAN_PORT = 8741
+HTTPS_PORT = 8742
 CODE_TTL_S = 300
 CODE_TRIES = 5
 MAX_DEVICES = 20
@@ -98,6 +105,10 @@ DEVICE = web.RequestKey("device", Device)
 class LanSettings:
     enabled: bool = False
     port: int = LAN_PORT
+    https_port: int = HTTPS_PORT
+    names: str = "starglance"
+    """Secure names: "starglance" (the project's name service), "off", or a service's
+    address (your own, spec decision 62)."""
     devices: list[Device] = field(default_factory=list)
 
 
@@ -107,6 +118,8 @@ def load_settings() -> LanSettings:
         return LanSettings(
             enabled=bool(data.get("enabled", False)),
             port=int(data.get("port", LAN_PORT)),
+            https_port=int(data.get("https_port", HTTPS_PORT)),
+            names=str(data.get("names", "starglance")),
             devices=[Device(**d) for d in data.get("devices", [])],
         )
     except (OSError, ValueError, TypeError):
@@ -133,8 +146,9 @@ def lan_addresses() -> list[str]:
     return keep
 
 
-def host_ok(host: str) -> bool:
-    """An IP address, or this PC's name (alone or with a home network's suffix)."""
+def host_ok(host: str, secure_name: str | None = None) -> bool:
+    """An IP address, this PC's name (alone or with a home network's suffix), or its
+    secure name."""
     if host.startswith("["):
         name = host[1:].split("]", 1)[0]
     else:
@@ -143,6 +157,8 @@ def host_ok(host: str) -> bool:
         ipaddress.ip_address(name)
         return True
     name = name.lower().rstrip(".")
+    if secure_name and name == secure_name.lower():
+        return True
     pc = socket.gethostname().lower()
     first, _, rest = name.partition(".")
     return bool(pc) and first == pc and (not rest or rest in _LAN_SUFFIXES)
@@ -170,6 +186,16 @@ class LanView:
         self.port: int | None = None
         """The port while running."""
         self._runner: web.AppRunner | None = None
+        self.https_port: int | None = None
+        """The HTTPS port while it serves (a secure name with a certificate)."""
+        self._https: web.TCPSite | None = None
+        self._ssl = None
+        self.secure: SecureName | None = None
+        self.resolves: bool | None = None
+        """Whether this PC's secure name resolves here (a router may block such names)."""
+        self._secure_task: asyncio.Task | None = None
+        self._upkeep: asyncio.Task | None = None
+        self._make_secure()
         self._sockets: dict[str, set[web.WebSocketResponse]] = {}
         self._saved = 0
         self.app = web.Application(middlewares=[self._guard])
@@ -201,10 +227,10 @@ class LanView:
 
     @web.middleware
     async def _guard(self, request: web.Request, handler):
-        if not host_ok(request.host or ""):
+        if not host_ok(request.host or "", self.secure.name if self.secure else None):
             return web.Response(status=403, text="Use this PC's address (its IP or name).")
         origin = request.headers.get("Origin")
-        if origin is not None and origin != f"http://{request.host}":
+        if origin is not None and origin != f"{request.scheme}://{request.host}":
             return web.Response(status=403, text="Cross-origin access refused.")
         if request.path == "/pair":
             return await handler(request)
@@ -236,6 +262,7 @@ class LanView:
 
     def new_code(self) -> None:
         self.code = _Code(f"{secrets.randbelow(10**6):06d}", time.monotonic() + CODE_TTL_S)
+        self.refresh_secure()  # the first pairing is when a PC gets its secure name
 
     def cancel_code(self) -> None:
         self.code = None
@@ -288,6 +315,7 @@ class LanView:
             f"{device.id}.{key}",
             max_age=COOKIE_MAX_AGE,
             httponly=True,
+            secure=request.secure,
             samesite="Strict",
             path="/",
         )
@@ -301,7 +329,7 @@ class LanView:
     async def _mark(self, request: web.Request) -> web.Response:
         """Mark this moment for a problem report: the one thing a device may do. A page on
         this server must say so (Origin), so another site can't post it."""
-        if request.headers.get("Origin") != f"http://{request.host}":
+        if request.headers.get("Origin") != f"{request.scheme}://{request.host}":
             return web.json_response({"error": "Cross-origin access refused."}, status=403)
         reports = getattr(self.local.control, "reports", None)
         if reports is None:
@@ -365,15 +393,110 @@ class LanView:
         self.port = runner.addresses[0][1]
         urls = ", ".join(f"http://{ip}:{self.port}" for ip in lan_addresses()[:1])
         self.announce(f"Other devices: view only at {urls or f'port {self.port}'}")
+        await self._serve_https()
+        self._upkeep = asyncio.ensure_future(self._keep_secure())
+        if self.secure is not None and self.secure.state.id:
+            self.refresh_secure()  # the address may have changed while it was off
 
     async def stop(self) -> None:
         self.code = None
+        for task in (self._upkeep, self._secure_task):
+            if task is not None:
+                task.cancel()
+        self._upkeep = self._secure_task = None
         await self._close()
         if self._runner is not None:
             runner, self._runner = self._runner, None
             await runner.cleanup()
             self.port = None
+            self._https = None
+            self.https_port = None
         save_settings(self.settings)
+
+    # -- the secure name (HTTPS, spec decision 62)
+
+    def _make_secure(self) -> None:
+        names = self.settings.names.strip()
+        if names in ("", "off"):
+            self.secure = None
+            return
+        service = DEFAULT_SERVICE if names == "starglance" else names
+        self.secure = SecureName(
+            service,
+            address=lambda: next(iter(lan_addresses()), None),
+            on_certificate=lambda: asyncio.ensure_future(self._serve_https()),
+            announce=self.announce,
+        )
+
+    async def _serve_https(self) -> None:
+        """Serve HTTPS beside plain HTTP once there's a certificate (or use the new one)."""
+        if self._runner is None or self.secure is None:
+            return
+        ctx = server_context()
+        if ctx is None:
+            return
+        if self._https is not None:
+            assert self._ssl is not None
+            from .securename import cert_file, key_file
+
+            self._ssl.load_cert_chain(cert_file(), key_file())  # new connections get it
+            return
+        site = web.TCPSite(self._runner, "0.0.0.0", self.settings.https_port, ssl_context=ctx)
+        try:
+            await site.start()
+        except OSError as exc:
+            log.warning("Other devices: HTTPS port %s: %s", self.settings.https_port, exc)
+            self.error = f"Port {self.settings.https_port} (HTTPS) is in use or blocked."
+            return
+        self._https, self._ssl = site, ctx
+        self.https_port = site._server.sockets[0].getsockname()[1]  # type: ignore[union-attr]
+        self.announce(f"Other devices: HTTPS at {self.secure_url()}")
+        self.resolves = await self.secure.resolves_here()
+
+    def secure_url(self) -> str | None:
+        if self.secure is None or not self.secure.ready or self._https is None:
+            return None
+        return f"https://{self.secure.name}:{self.https_port}"
+
+    def refresh_secure(self) -> None:
+        """Get (or bring up to date) this PC's secure name, in the background."""
+        if self.secure is None or not self.running:
+            return
+        if self._secure_task is not None and not self._secure_task.done():
+            return
+
+        async def go() -> None:
+            assert self.secure is not None
+            if await self.secure.ensure():
+                await self._serve_https()
+                self.resolves = await self.secure.resolves_here()
+
+        self._secure_task = asyncio.ensure_future(go())
+
+    async def _keep_secure(self) -> None:
+        """Every few hours: the address still right, the certificate renewed when due."""
+        while True:
+            await asyncio.sleep(CHECK_EVERY_S)
+            if self.secure is not None and self.secure.state.id:
+                self.refresh_secure()
+
+    async def set_names(self, names: str) -> None:
+        """Secure names: "starglance", "off", or your own service's https address."""
+        names = names.strip()
+        if names not in ("starglance", "off") and not names.startswith("https://"):
+            raise ValueError("A name service's address starts with https://")
+        if names == self.settings.names:
+            return
+        if self.secure is not None:
+            await self.secure.forget()
+        if self._https is not None:
+            await self._https.stop()
+            self._https = self._ssl = None
+            self.https_port = None
+        self.settings.names = names
+        save_settings(self.settings)
+        self._make_secure()
+        self.resolves = None
 
     async def set_enabled(self, on: bool) -> None:
         self.settings.enabled = on
@@ -405,6 +528,14 @@ class LanView:
             "code": {"code": code.code, "expires_in": code.left(), "tries": code.tries}
             if code
             else None,
+            "secure": {
+                "names": self.settings.names,
+                "status": self.secure.status if self.secure else "off",
+                "error": self.secure.error if self.secure else None,
+                "name": self.secure.name if self.secure else None,
+                "url": self.secure_url(),
+                "resolves": self.resolves,
+            },
             "devices": [
                 {
                     "id": d.id,

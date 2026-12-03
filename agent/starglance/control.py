@@ -366,6 +366,11 @@ class AgentControl:
             lan.new_code()
         return self.state()
 
+    async def lan_names(self, names: str) -> dict:
+        """Secure names (HTTPS on your network): "starglance", "off" or your own service."""
+        await self._lan().set_names(names)
+        return self.state()
+
     async def lan_forget(self, device_id: str | None) -> dict:
         await self._lan().forget(device_id)
         return self.state()
