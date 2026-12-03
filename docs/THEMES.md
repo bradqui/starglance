@@ -57,6 +57,17 @@ Typefaces are bundled (Fontsource packages, latin subset only) and loaded per th
 
 Rules for new or changed UI: no literal colours (use tokens, or `color-mix()` of tokens; a colour only a design needs becomes a design token), corners from the three radius tokens, small labels with the `.label` class, ship names and big numbers with `.display`. Check a new panel in all five designs, dark and light (`?design=`, `?scheme=`).
 
+## Settings, forms and dialogs: the settings kit
+
+Every interface where people fill in, choose, configure, confirm or manage something (settings, dialogs, forms, editors, pickers, planners, admin screens, sign-in and join pages) is built from **one set of parts**, so they all read the same way: [web/src/settings.css](../web/src/settings.css) (the `.set-*` classes) and [web/src/components/settings/](../web/src/components/settings/) (`Group`, `Row`, `Toggle`, `Seg`). The dashboard's panels and instruments are not: they're drawn per design (above).
+
+- **A page is groups; a group is a title, maybe one line about it (its `note`), and a card of rows.** A row is a label with a short hint under it on the left and its control on the right; a wide control (a field, a list, many choices) goes under them with `stack`. `more` holds what belongs under a row (a list, a status, a sub-card of a device's own switches).
+- **Controls:** on/off is a switch (`Toggle`, never a bare checkbox); one of a few is `Seg` (`fill` to take the row's width), not a row of chips; many choices or a long list is a `set-select`; text is `set-input`; buttons are `set-btn` (`primary` for the one main action, `danger` for what removes or can't be undone, asking in place before it's done). Tabs along the top are `set-tabs`.
+- **Words:** a label says what it is in a few words, sentence case; the hint says what it does or what's chosen, one short line. Explain only the option picked, not every option at once. Say "Actions" (use an action), never "press".
+- **Errors and warnings sit beside what they're about** (`set-alert` under that row or group), never as one message at the bottom of a long form, and say what to change.
+- **Calm and roomy:** one column for settings; a second column only for a separate thing (a list of items beside the item being edited). No dense grids of tiny labelled fields.
+- Tokens only, like everything else, so every design and theme draws them. Check a new or changed interface in all five designs, dark and light, and at phone width.
+
 ## What each theme is based on
 
 The lore gives little visual detail, so most of each palette is design interpretation. Where we have real evidence it wins:
