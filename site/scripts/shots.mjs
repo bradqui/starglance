@@ -532,7 +532,7 @@ async function appShots(browser) {
     await sleep(2000);
     await shot(ap, "app/hub-admin-members");
     for (const [tab, name] of [["Ranks", "app/hub-admin-ranks"], ["Invites", "app/hub-admin-invites"], ["Reports", "app/hub-admin-reports"]]) {
-      await ap.getByRole("button", { name: new RegExp(`^${tab}`) }).first().click();
+      await ap.getByRole("tab", { name: new RegExp(`^${tab}`) }).first().click();
       await sleep(1200);
       if (tab === "Reports") {
         await ap.getByRole("button", { name: /^View/ }).first().click();
@@ -630,7 +630,7 @@ async function appShots(browser) {
     await shot(gp, "app/hub-join");
 
     // Joined: the setup steps, then Link this PC and the app's dialog (cancelled after).
-    await gp.getByPlaceholder(/Your name in the fleet/).fill("Nova");
+    await gp.getByLabel(/Your name in the fleet/).fill("Nova");
     await gp.getByRole("button", { name: "Join" }).click();
     await gp.waitForURL(`${hubUrl}/`);
     await sleep(1500);
