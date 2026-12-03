@@ -1182,6 +1182,16 @@ def test_objectives_that_tick_themselves(tmp_path):
             hub.ops.tick(now=started + 10_000)
             assert "Two kills" in done()
 
+            # Added while live, with a rule (the Command view's picker): the game ticks it too.
+            cargo = next(w["id"] for w in op["wings"] if w["name"] == "Cargo")
+            added = {"wing": cargo, "text": "Fuel full", "auto": {"kind": "fuel", "value": 95}}
+            st, o = await call(rook, hub, "POST", f"{base}/objectives", added)
+            assert st == 200
+            full = next(x for x in o["objectives"] if x["text"] == "Fuel full")
+            assert full["auto"] == {"kind": "fuel", "value": 95} and not full["done_at"]
+            hub.ops.tick(now=started + 12_000)
+            assert "Fuel full" in done()
+
             # Unticked by hand: the rule is off, so it stays unticked.
             fuel = next(o for o in hub.db.op(op["id"])["objectives"] if o["text"] == "Fuel up")
             _, o = await call(vale, hub, "PUT", f"{base}/objectives/{fuel['id']}", {"done": False})
