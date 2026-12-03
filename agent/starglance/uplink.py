@@ -89,6 +89,7 @@ class Uplink:
         on_status: Callable[[dict], None] | None = None,
         on_action: Callable[[str, dict], Awaitable[dict]] | None = None,
         actions_info: Callable[[], Awaitable[dict | None]] | None = None,
+        crew_info: Callable[[], list[dict]] | None = None,
     ) -> None:
         self.pipeline = pipeline
         self.ships_sent = False
@@ -105,6 +106,9 @@ class Uplink:
         """This PC's Actions catalog and pages, for the hub (None: none to give)."""
         self.actions_dirty = True
         """The hub should get the Actions catalog and pages (again)."""
+        self.crew_info = crew_info
+        """Who has Actions on this ship (spec decision 65), for the hub."""
+        self.crew_dirty = True
         self.status: dict = {"state": "connecting", "hub": self.hub_url, "member": None}
         self.member_id: str | None = None
         """This PC's member on that hub (from the welcome): who "you" are there."""
@@ -153,6 +157,26 @@ class Uplink:
         except Exception as exc:  # the hub is busy or down: the next change tries again
             log.debug("Actions to %s: %s", self.hub_url, exc)
             self.actions_dirty = True
+
+    async def _send_crew(self) -> None:
+        from .fleetlink import send_crew
+
+        if self.crew_info is None:
+            return
+        try:
+            await send_crew(self.hub_url, self.token, self.crew_info())
+        except Exception as exc:  # the hub is busy or down: the next change tries again
+            log.debug("Crew to %s: %s", self.hub_url, exc)
+            self.crew_dirty = True
+
+    def crew_changed(self) -> None:
+        self.crew_dirty = True
+        self._wake.set()
+
+    async def crew_candidates(self) -> list[dict]:
+        from .fleetlink import crew_candidates
+
+        return await crew_candidates(self.hub_url, self.token)
 
     async def _send_ships(self, names) -> None:
         from .fleetlink import send_ships
@@ -284,6 +308,7 @@ class Uplink:
                         member = (data.get("member") or {}).get("name")
                         self.member_id = (data.get("member") or {}).get("id")
                         self.actions_dirty = True
+                        self.crew_dirty = True
                         self._set_status(
                             state="connected",
                             member=member,
@@ -307,6 +332,7 @@ class Uplink:
         receiver = asyncio.create_task(receive())
         ships: asyncio.Task | None = None
         sending_actions: asyncio.Task | None = None
+        sending_crew: asyncio.Task | None = None
         last_full = last_sent = last_state = 0.0
         was_in_game = False
         try:
@@ -330,6 +356,14 @@ class Uplink:
                 ):
                     self.actions_dirty = False
                     sending_actions = asyncio.create_task(self._send_actions())
+                if (
+                    self.crew_dirty
+                    and self.crew_info is not None
+                    and self.status.get("state") == "connected"
+                    and (sending_crew is None or sending_crew.done())
+                ):
+                    self.crew_dirty = False
+                    sending_crew = asyncio.create_task(self._send_crew())
                 while self._events:
                     event = self._events[0]
                     await ws.send_str(event.model_dump_json(by_alias=True))

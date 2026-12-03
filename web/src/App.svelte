@@ -18,6 +18,8 @@
   import { myOp } from "./lib/command";
   import LinkOffer from "./components/LinkOffer.svelte";
   import DeviceActionNotice from "./components/actions/DeviceActionNotice.svelte";
+  import CrewDialog from "./components/actions/CrewDialog.svelte";
+  import CrewNotice from "./components/actions/CrewNotice.svelte";
   import LocalFleet from "./components/LocalFleet.svelte";
   import ReplayBar from "./components/ReplayBar.svelte";
   import ReportProblem from "./components/ReportProblem.svelte";
@@ -60,6 +62,13 @@
   const popout = new URLSearchParams(location.search).has("popout");
   // Actions: on the PC, and on a device the PC lets use them (spec decision 63).
   const canAct = $derived((!view.remote || view.actions) && !demo);
+  // Crew (spec decision 65): the dialog opens from the Actions tools on this PC.
+  let crewOpen = $state(false);
+  $effect(() => {
+    const open = () => (crewOpen = !view.remote && !demo);
+    addEventListener("sg:crew", open);
+    return () => removeEventListener("sg:crew", open);
+  });
   function leaveActions() {
     if (history.length > 1 && !popout) history.back();
     else {
@@ -316,6 +325,10 @@
 
 {#if !view.remote && !demo}
   <DeviceActionNotice latest={live.deviceAction} />
+  <CrewNotice notice={live.crewNotice} />
+  {#if crewOpen}
+    <CrewDialog live={live.crew} onClose={() => (crewOpen = false)} />
+  {/if}
 {/if}
 
 {#if reporting}

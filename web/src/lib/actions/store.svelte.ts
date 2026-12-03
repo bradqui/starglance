@@ -3,6 +3,7 @@
 // cockpit, and devices at home: spec decisions 60, 63), or through your fleet's hub for
 // your own ship on its page (decision 64), where the pages can't be edited.
 
+import { roleDeck, type CrewRole } from "./crew";
 import { readyDeck } from "./defaults";
 import type { Catalog, CatalogAction } from "./info";
 import { parseDeck, type ActionDeck } from "./model";
@@ -28,6 +29,8 @@ export class ActionsStore {
   loading = $state(false);
   error = $state<string | null>(null);
   source = $state.raw<ActionsSource>({ kind: "agent" });
+  /** On someone else's ship: the role you were granted (spec decision 65), else null. */
+  role = $state<CrewRole | null>(null);
   /** The pages can't be changed here (the hub: edit them on the PC). */
   readonly = $derived(this.source.kind === "hub");
   #byName = new Map<string, CatalogAction>();
@@ -46,6 +49,7 @@ export class ActionsStore {
     const s = this.source;
     if (s.kind === "hub" && s.member === member) return;
     this.source = { kind: "hub", member };
+    this.role = null;
     this.catalog = null;
     this.#byName = new Map();
     this.deck = readyDeck();
@@ -59,6 +63,7 @@ export class ActionsStore {
       online?: boolean;
       catalog?: Catalog | null;
       deck?: unknown;
+      role?: CrewRole | null;
       error?: string;
     };
     if (!r.ok) {
@@ -66,12 +71,17 @@ export class ActionsStore {
       return;
     }
     if (!body.online || !body.catalog) {
-      this.error = "Your PC isn't connected, or Star Citizen isn't running.";
+      this.error = "That PC isn't connected to the hub, or Star Citizen isn't running there.";
       return;
     }
     this.#byName = new Map(body.catalog.actions.map((a) => [a.name, a]));
     this.catalog = body.catalog;
-    this.fromAgent(body.deck ?? null);
+    this.role = body.role ?? null;
+    if (this.role) {
+      // Crew: pages for their role, from just what they were granted.
+      this.deck = roleDeck(this.role, body.catalog.actions);
+      this.custom = false;
+    } else this.fromAgent(body.deck ?? null);
     this.error = null;
   }
 

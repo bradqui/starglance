@@ -105,6 +105,10 @@ class _Client:
             if self.remote and not self.deck:  # a device without Actions (spec §7)
                 return
             self.messages.append(json.dumps({"type": "actions_deck", "deck": payload}))
+        elif kind in ("crew", "crew_notice"):
+            if self.remote:  # crew is decided on this PC (spec decision 65)
+                return
+            self.messages.append(json.dumps({"type": kind, **payload}))  # type: ignore[dict-item]
         elif kind == "device_action":
             if self.remote:  # the PC's own notice of an action a device used
                 return
@@ -185,6 +189,10 @@ class LocalServer:
                 web.post("/api/agent/lan/code", self._agent_lan_code),
                 web.post("/api/agent/lan/forget", self._agent_lan_forget),
                 web.post("/api/agent/lan/device", self._agent_lan_device),
+                web.get("/api/crew", self._crew),
+                web.get("/api/crew/candidates", self._crew_candidates),
+                web.post("/api/crew/grant", self._crew_grant),
+                web.post("/api/crew/revoke", self._crew_revoke),
                 web.post("/api/agent/lan/pause", self._agent_lan_pause),
                 web.post("/api/agent/lan/names", self._agent_lan_names),
                 web.post("/api/agent/update", self._agent_update),
@@ -412,6 +420,36 @@ class LocalServer:
     async def _agent_lan_names(self, request: web.Request) -> web.Response:
         return await self._agent_call(
             request, lambda b: self.control.lan_names(str(b.get("names", "")))
+        )
+
+    # -- crew (spec decision 65): this PC only
+
+    async def _crew(self, request: web.Request) -> web.Response:
+        return await self._agent_call(request, lambda _b: self.control.crew_state())
+
+    async def _crew_candidates(self, request: web.Request) -> web.Response:
+        hub = request.query.get("hub", "")
+        return await self._agent_call(request, lambda _b: self.control.crew_candidates(hub))
+
+    async def _crew_grant(self, request: web.Request) -> web.Response:
+        return await self._agent_call(
+            request,
+            lambda b: self.control.crew_grant(
+                str(b.get("hub", "")),
+                str(b.get("member", "")),
+                str(b.get("name", "")),
+                str(b.get("role", "")),
+                b.get("actions") if isinstance(b.get("actions"), list) else None,
+            ),
+        )
+
+    async def _crew_revoke(self, request: web.Request) -> web.Response:
+        return await self._agent_call(
+            request,
+            lambda b: self.control.crew_revoke(
+                str(b["hub"]) if b.get("hub") else None,
+                str(b["member"]) if b.get("member") else None,
+            ),
         )
 
     async def _agent_lan_device(self, request: web.Request) -> web.Response:

@@ -60,7 +60,19 @@ Click a name to open their dashboard: the same panels as your own cockpit view, 
 
 ![A member's dashboard](/shots/fleet-member.jpg)
 
-**Your own ship's Actions.** On your own dashboard, while you're in the game, **Actions** opens your pages of [Actions](/guide/actions) and uses them on your PC through the hub: handy from a phone away from home. They're the pages you made on the PC (edit them there). Your PC checks it's really you, and **Pause Actions from other devices** on the PC (Settings or the tray) stops them. Nobody else can use Actions on your ship.
+**Your own ship's Actions.** On your own dashboard, while you're in the game, **Actions** opens your pages of [Actions](/guide/actions) and uses them on your PC through the hub: handy from a phone away from home. They're the pages you made on the PC (edit them there). Your PC checks it's really you, and **Pause Actions from other devices** on the PC (Settings or the tray) stops them. Nobody else can use Actions on your ship unless you make them crew.
+
+**Crew.** In the cockpit, the **Crew** button in your Actions (the people icon) lists your fleet, with whoever is aboard your ship first. Give each player a role:
+
+| Role | What they can use |
+|---|---|
+| **Co-pilot** | Flight systems: landing gear, master mode, quantum drive, docking, lights, doors, scanning, decoys |
+| **Engineer** | Power, shields and coolers |
+| **Captain** | Every ship system |
+
+They see **You're crew on Rook's ship** on their fleet page, and **Actions · Engineer** (say) on your ship, with pages laid out for the role and your ship's state on the buttons. They don't need to be in the game: someone watching your stream can run your shields. Their Actions are keys on *your* PC, so they act as if you pressed them, from your seat. That's why crew never get anything personal (eject, exit seat, respawn, push to talk, your view) or guarded. The cockpit shows who used what.
+
+Grants last until you set a player back to **Off**, use **Revoke all** (in the Crew window or the tray), or close the game. If you leave your seat, a notice asks whether to revoke them; keeping them is fine for a quick getaway.
 
 ## Fleet alarms
 

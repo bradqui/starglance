@@ -15,6 +15,7 @@
   import { COMBAT_HOLD_MS, inCombat, phaseOf } from "../../lib/phase";
   import { actionsStore } from "../../lib/actions/store.svelte";
   import ActionsPage from "../actions/ActionsPage.svelte";
+  import { ROLE_NAMES as CREW_ROLES, type CrewRole } from "../../lib/actions/crew";
 
   let {
     member,
@@ -25,6 +26,7 @@
     now,
     myShard,
     isMe,
+    crewRole = null,
     onClose,
     nameOf = () => undefined,
     inLiveOp = false,
@@ -37,6 +39,8 @@
     now: number;
     myShard: string | null;
     isMe: boolean;
+    /** You're crew on this ship: the role its pilot granted you (spec decision 65). */
+    crewRole?: string | null;
     onClose: () => void;
     /** A member's display name by id (whose ship they're aboard). */
     nameOf?: (id: string) => string | undefined;
@@ -81,11 +85,15 @@
     placeText(loc, { locomotion: snap?.status?.locomotion, landed: ship?.landed, quantum: ship?.flight.quantum }),
   );
   const same = $derived(!isMe && !!myShard && loc?.shard === myShard);
-  // Your own ship's Actions, through the hub to your PC that's playing (spec decision 64).
+  // Your own ship's Actions, through the hub to your PC that's playing (spec decision 64),
+  // or, as crew, what its pilot granted you (decision 65).
   let actionsOpen = $state(false);
-  const canAct = $derived(isMe && member.presence === "live");
+  const canAct = $derived((isMe || !!crewRole) && member.presence === "live");
   $effect(() => {
-    if (isMe) actionsStore.useHub(member.id);
+    if (isMe || crewRole) {
+      actionsStore.useHub(member.id);
+      void actionsStore.load();
+    }
   });
   $effect(() => {
     if (!canAct) actionsOpen = false;
@@ -116,8 +124,12 @@
     </div>
     {#if loc}<LocationChips {loc} {place} sameServer={same} />{/if}
     {#if canAct}
-      <button class="acts tap" onclick={() => (actionsOpen = true)} title="Use Actions on your ship">
-        Actions
+      <button
+        class="acts tap"
+        onclick={() => (actionsOpen = true)}
+        title={isMe ? "Use Actions on your ship" : `Use the Actions ${member.name} granted you`}
+      >
+        {isMe ? "Actions" : `Actions · ${CREW_ROLES[crewRole as CrewRole] ?? "Crew"}`}
       </button>
     {/if}
     {#if mode}

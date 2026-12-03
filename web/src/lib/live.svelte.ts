@@ -15,6 +15,18 @@ import type {
 const MAX_EVENTS = 60;
 
 /** WebSocket to the agent's /ws, reconnecting with backoff. Reactive via Svelte runes. */
+/** Crew grants on this ship, per fleet (spec decision 65). */
+export interface CrewGrant {
+  member: string;
+  name: string;
+  role: "copilot" | "engineer" | "captain" | "custom";
+  actions: string[];
+  since: number;
+}
+export interface CrewState {
+  fleets: { hub: string; org: string | null; connected: boolean; grants: CrewGrant[] }[];
+}
+
 export class LiveConnection {
   socket = $state<"connecting" | "open" | "closed">("connecting");
   agent = $state<AgentState | null>(null);
@@ -37,6 +49,10 @@ export class LiveConnection {
   offer = $state.raw<LinkOffer | null>(null);
   /** The latest action a paired device used (the PC's own notice, spec decision 63). */
   deviceAction = $state.raw<{ device: string; action: string; at: number } | null>(null);
+  /** Crew on this ship, per fleet (spec decision 65); null until the agent says. */
+  crew = $state.raw<CrewState | null>(null);
+  /** You left your seat while crew still have Actions: offer to revoke them. */
+  crewNotice = $state.raw<{ names: string[]; at: number } | null>(null);
 
   replay = $state(false);
   replayIndex = $state.raw<ReplayIndex | null>(null);
@@ -157,6 +173,12 @@ export class LiveConnection {
         break;
       case "actions_deck":
         actionsStore.fromAgent(msg.deck);
+        break;
+      case "crew":
+        this.crew = msg as unknown as CrewState;
+        break;
+      case "crew_notice":
+        this.crewNotice = { names: (msg.names as string[]) ?? [], at: Date.now() };
         break;
       case "device_action":
         this.deviceAction = { device: String(msg.device), action: String(msg.action), at: Date.now() };

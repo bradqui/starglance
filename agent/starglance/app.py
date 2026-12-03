@@ -662,6 +662,16 @@ class App:
             return
         asyncio.run_coroutine_threadsafe(lan.set_paused(not lan.settings.paused), loop)
 
+    def _crew(self):
+        return getattr(getattr(self.server, "control", None), "crew", None)
+
+    def revoke_crew(self) -> None:
+        """Tray: every crew grant ends at once (spec decision 65)."""
+        control, loop = getattr(self.server, "control", None), self.loop
+        if control is None or loop is None or loop.is_closed():
+            return
+        loop.call_soon_threadsafe(control.crew_revoke, None, None)
+
     def set_on_top(self, on: bool) -> None:
         self.prefs["on_top"] = on
         save_prefs(self.prefs)
@@ -745,6 +755,11 @@ class App:
                     lambda: self.pause_devices(),
                     checked=lambda _i: self.devices_paused(),
                     visible=lambda _i: self.devices_act(),
+                ),
+                item(
+                    "Revoke all crew Actions",
+                    lambda: self.revoke_crew(),
+                    visible=lambda _i: bool((crew := self._crew()) and crew.any()),
                 ),
                 pystray.Menu.SEPARATOR,
                 item(
