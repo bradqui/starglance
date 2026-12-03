@@ -180,6 +180,15 @@ export const AUTO_KINDS: { kind: AutoRule["kind"]; label: string; value?: "perce
   { kind: "kills", label: "Kills reach", value: "count" },
 ];
 
+/** The rule a picker's choice and value make, as the hub takes it (null: ticked by hand). */
+export function autoRule(kind: string, value: string | number | null | undefined): AutoRule | null {
+  const k = AUTO_KINDS.find((x) => x.kind === kind);
+  if (!k) return null;
+  if (k.value === "text") return { kind: k.kind, value: String(value ?? "").trim() || null };
+  if (k.value) return { kind: k.kind, value: Number(value) || (k.value === "percent" ? 50 : 1) };
+  return { kind: k.kind };
+}
+
 /** "ticks itself: everyone's fuel at least 90%". */
 export function autoText(rule: AutoRule | null | undefined): string | null {
   if (!rule) return null;
