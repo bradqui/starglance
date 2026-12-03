@@ -300,7 +300,7 @@ A missing or wrong setting stops it at once with a line saying which. Without ho
 | Setting | Default | What it is |
 |---|---|---|
 | `NAMES_ZONE` | (required) | The zone PCs get names in (`home.example.net`) |
-| `NAMES_DNS_SERVER` | (required) | The DNS server that takes the updates: an **IP address** (not a host name), with `:port` if not 53. Updates go over TCP |
+| `NAMES_DNS_SERVER` | (required) | The DNS server that takes the updates: an IP address or a host name the container can look up, with `:port` if not 53. Updates go over TCP |
 | `NAMES_TSIG_KEY_FILE` | | A BIND key file, as `tsig-keygen` writes it. Or instead: |
 | `NAMES_TSIG_NAME`, `NAMES_TSIG_SECRET` | | The key's name and secret (base64) |
 | `NAMES_TSIG_ALGORITHM` | `hmac-sha256` | With `NAMES_TSIG_NAME` (a key file names its own) |

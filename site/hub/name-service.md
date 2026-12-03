@@ -210,7 +210,7 @@ Leave out `network_mode: host`, and add `NAMES_BIND=0.0.0.0` to `names.env` and 
 | Setting | Default | What it is |
 |---|---|---|
 | `NAMES_ZONE` | (required) | The zone PCs get names in, like `home.example.net` |
-| `NAMES_DNS_SERVER` | (required) | The DNS server that takes the updates: an IP address, with `:port` if it isn't 53. Updates go over TCP |
+| `NAMES_DNS_SERVER` | (required) | The DNS server that takes the updates: an IP address or a host name the container can look up, with `:port` if it isn't 53. Updates go over TCP |
 | `NAMES_TSIG_KEY_FILE` | | The key file `tsig-keygen` wrote. Or, instead: |
 | `NAMES_TSIG_NAME`, `NAMES_TSIG_SECRET` | | The key's name and secret (base64) |
 | `NAMES_TSIG_ALGORITHM` | `hmac-sha256` | With `NAMES_TSIG_NAME` (a key file names its own) |
@@ -296,7 +296,7 @@ Members choose your service in Starglance: **Settings → Agent → Other device
 `docker compose logs names` says what went wrong with each request.
 
 - **"Name service: Set …" and it stops.** A required setting is missing: the line says which. `Set NAMES_EMAIL` means Google is in `NAMES_CAS` without a contact address.
-- **"The DNS server didn't take the update".** The container can't reach the DNS server: check `NAMES_DNS_SERVER` (an IP address), that BIND listens there, and that TCP port 53 is open from the container.
+- **"The DNS server didn't take the update".** The container can't reach the DNS server: check `NAMES_DNS_SERVER`, that BIND listens there, and that TCP port 53 is open from the container.
 - **"The DNS server refused the update".** The key or the policy: the key's name and secret must match BIND's, and the zone's `update-policy` must grant it `zonesub A TXT`. Try step 3 with the same key.
 - **"google couldn't issue" … "needs an external account binding".** Google's account key isn't set, or was used already by an account that's since been lost: make a new one (step 4).
 - **Certificates fail their DNS check.** The zone isn't reachable from the internet: run the `dig` checks in step 2 from outside your server. The usual cause is the name server's A record being proxied (Cloudflare's orange cloud), or port 53 closed.

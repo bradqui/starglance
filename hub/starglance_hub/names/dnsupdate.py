@@ -7,7 +7,9 @@ DNS server's update policy should allow exactly that (BIND: ``grant <key> zonesu
 
 from __future__ import annotations
 
+import ipaddress
 import logging
+import socket
 from typing import Protocol
 
 import dns.exception
@@ -60,10 +62,27 @@ class DnsZone:
             self.zone, keyring=self.keyring, keyname=self.keyname, keyalgorithm=self.algorithm
         )
 
+    def _address(self) -> str:
+        """NAMES_DNS_SERVER as an IP address: a host name is looked up each time (a
+        container's DNS may move), since the DNS library takes addresses only."""
+        try:
+            ipaddress.ip_address(self.server)
+            return self.server
+        except ValueError:
+            pass
+        last: Exception | None = None
+        for family in (socket.AF_INET, socket.AF_UNSPEC):  # IPv4 first, as DNS servers mostly are
+            try:
+                found = socket.getaddrinfo(self.server, self.port, family, socket.SOCK_STREAM)
+                return str(found[0][4][0])
+            except (OSError, IndexError) as exc:
+                last = exc
+        raise DnsError(f"Can't find the DNS server {self.server}: {last}")
+
     def send(self, msg: dns.update.UpdateMessage) -> None:
         try:
-            answer = dns.query.tcp(msg, self.server, port=self.port, timeout=TIMEOUT_S)
-        except (OSError, EOFError, dns.exception.DNSException) as exc:
+            answer = dns.query.tcp(msg, self._address(), port=self.port, timeout=TIMEOUT_S)
+        except (OSError, EOFError, ValueError, dns.exception.DNSException) as exc:
             raise DnsError(f"The DNS server didn't take the update: {exc}") from exc
         if answer.rcode() != dns.rcode.NOERROR:
             why = dns.rcode.to_text(answer.rcode())

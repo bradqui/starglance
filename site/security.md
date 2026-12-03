@@ -39,7 +39,7 @@ It also reads, read-only, the game's own files for place names and your key bind
 - **Guarded actions** (eject, emergency exit, respawn, jettisoning cargo, door locks: what can't be undone) sit behind a cover on the page, and a phone or tablet needs a second switch for them.
 - **Every action is noted**, sent or not, in the last 30 minutes kept for [problem reports](/guide/problem-reports), with where it came from.
 
-Who can use Actions: the cockpit page on this PC; a phone or tablet you've paired over the secure address and switched Actions on for ([below](#actions-from-a-phone-or-tablet)); and you, signed in on your fleet's page ([below](#actions-from-your-fleet-s-page)). Bots and other members can't. **Pause Actions from other devices** (Settings → Agent → Other devices, or the tray menu) stops all of them but the cockpit on the PC.
+Who can use Actions: the cockpit page on this PC; a phone or tablet you've paired over the secure address and switched Actions on for ([below](#actions-from-a-phone-or-tablet)); you, signed in on your fleet's page ([below](#actions-from-your-fleet-s-page)); and fleet members you've made [crew](#crew), for ship systems only. Bots never can. **Pause Actions from other devices** (Settings → Agent → Other devices, or the tray menu) stops all of them but the cockpit on the PC.
 
 **What it doesn't protect against:** Actions use Windows' normal keyboard input, the same way Stream Deck profiles and voice tools do. Anyone who can use your PC can use them too, like the keyboard itself.
 
@@ -106,9 +106,17 @@ The name service gives each PC its secure name and certificate. The project runs
 
 ### Actions from your fleet's page
 
-Signed in on your fleet's page as yourself, you can use Actions on your own PC while it's connected. The hub passes the request down your PC's own connection, and **your PC decides**: it only accepts actions for its own member, checks Pause, and then applies every rule above. Other members and bots can't (the hub refuses them, and so would your PC). Your Actions pages and key bindings go to the hub so the page can show your buttons; it keeps them in memory while your PC is connected and shows them to nobody else.
+Signed in on your fleet's page as yourself, you can use Actions on your own PC while it's connected. The hub passes the request down your PC's own connection, and **your PC decides**: it only accepts actions for its own member, checks Pause, and then applies every rule above. Other members can't unless you make them crew (below), and bots never can: the hub refuses them, and so would your PC. Your Actions pages and key bindings go to the hub so the page can show your buttons; it keeps them in memory while your PC is connected and shows them to nobody else.
 
-**What it doesn't protect against:** whoever runs your org's hub can see everything you share with that fleet: choose what to share with that in mind. For Actions, your PC trusts the hub's word that the request comes from you, so someone who gets into your hub account, or controls the hub's server, could use Actions on your PC (within the rules above) while it's connected. **Pause Actions from other devices** stops it, and **Signed-in devices** on the hub's page lets you sign out any browser.
+### Crew
+
+From the pilot seat you can give fleet members a role on your ship (Co-pilot, Engineer, Captain), so they can use those Actions from their fleet page. [How](/fleet/fleet-page#anyone-s-dashboard).
+
+- **Your PC keeps the grants and checks every action.** The hub only learns who has which role so their page can show the buttons; it can't grant anyone anything, and an action without a grant is refused on your PC.
+- **Ship systems only.** Crew actions are keys on your PC, acting as if you pressed them from your seat, so a role never includes anything personal (eject, exit seat, respawn, push to talk, your view) or guarded.
+- **Nobody by default, and not for long.** Grants are kept in memory only and end when you take them back, use **Revoke all** (the Crew window or the tray), or close the game. Leaving your seat asks whether to revoke them. The cockpit shows who used what.
+
+**What it doesn't protect against:** whoever runs your org's hub can see everything you share with that fleet: choose what to share with that in mind. For Actions, your PC trusts the hub's word that the request comes from you, so someone who gets into your hub account, or controls the hub's server, could use Actions on your PC (within the rules above), or act as one of your crew, while it's connected. **Pause Actions from other devices** stops it, and **Signed-in devices** on the hub's page lets you sign out any browser.
 
 ## Browsers and the hub
 

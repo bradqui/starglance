@@ -6,8 +6,9 @@ Useful to include: what's affected (agent, hub or page), the version, and how to
 
 What's in scope:
 
-- **The agent:** its local page must only answer this PC (the opt-in *Show on other devices* server answers paired devices only, and only with the view: no settings, no sign-in links, nothing that reaches the game), it must never send to anything but the game and the hub you linked (updates only download an official release from this project's GitHub, and are checked before they're installed), and it must never make a path from the network into the game.
-- **The hub:** sign-in, sessions, invites, linked PCs' keys, the API keys and the members' data it holds.
+- **The agent:** its local page must only answer this PC. The opt-in *Show on other devices* server answers paired devices only: the view, Mark this moment, and Actions only from devices paired over HTTPS that you've switched Actions on for (no settings, no sign-in links). It must never send to anything but the game, the hubs you linked, the name service while Secure connection is on, and this project's GitHub for updates (only official releases, checked before they're installed). Actions must reach the game only by the rules in [the security page](https://bradqui.github.io/starglance/security): from this PC, your own paired devices, you on your fleet's page, or fleet members you made crew, for ship systems only, and never anything on the never list.
+- **The hub:** sign-in, sessions, invites, linked PCs' keys, the API keys and the members' data it holds, and passing Actions only from a PC's own member or its granted crew.
+- **The name service** (`hub/starglance_hub/names/`): names, certificates and the DNS updates it makes.
 - **Release builds:** an exe that wasn't built from this repository, or a signing problem. See [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md).
 
 Only the latest release is supported. Hubs and agents should be updated together.

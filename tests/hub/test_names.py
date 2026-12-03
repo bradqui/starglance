@@ -178,6 +178,20 @@ def test_a_wrong_key_is_turned_away(tmp_path):
         server.close()
 
 
+def test_the_dns_server_can_be_a_host_name(tmp_path):
+    server = FakeDns()
+    try:
+        c = cfg(tmp_path)
+        c.dns_server, c.dns_port = "localhost", server.port
+        DnsZone(c).set_address(f"abc.{ZONE}", "192.168.1.5")
+        assert len(server.updates) == 1
+        c.dns_server = "no-such-host.invalid"
+        with pytest.raises(DnsError, match="Can't find the DNS server"):
+            DnsZone(c).set_address(f"abc.{ZONE}", "192.168.1.5")
+    finally:
+        server.close()
+
+
 # ------------------------------------------------------------------ the API
 
 
