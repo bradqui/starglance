@@ -507,6 +507,17 @@ async def send_ships(hub_url: str, token: str, channel: str | None, names: list[
     return status == 200
 
 
+async def send_actions(hub_url: str, token: str, info: dict) -> bool:
+    """Give the hub this PC's Actions: the catalog (names, labels, keys) and your pages, so
+    your fleet's page can show your buttons (spec decision 64). False if the hub didn't
+    take them (an older hub has no such route)."""
+    async with hub_session(
+        timeout=aiohttp.ClientTimeout(total=30), headers={"Authorization": f"Bearer {token}"}
+    ) as http:
+        status, _ = await _post(http, f"{hub_url}/api/agent/actions", info)
+    return status == 200
+
+
 async def fleetyards(hub_url: str, token: str) -> dict:
     """The fleet's ships from FleetYards, as the hub has them (spec decision 38)."""
     async with (

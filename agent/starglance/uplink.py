@@ -22,7 +22,7 @@ import json
 import logging
 import time
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 
 import aiohttp
 from starglance_shared import (
@@ -87,6 +87,8 @@ class Uplink:
         channel: str | None = None,
         rate_hz: float = RATE_HZ,
         on_status: Callable[[dict], None] | None = None,
+        on_action: Callable[[str, dict], Awaitable[dict]] | None = None,
+        actions_info: Callable[[], Awaitable[dict | None]] | None = None,
     ) -> None:
         self.pipeline = pipeline
         self.ships_sent = False
@@ -97,7 +99,15 @@ class Uplink:
         self.channel = channel
         self.interval = 1.0 / rate_hz
         self.on_status = on_status
+        self.on_action = on_action
+        """Actions the hub sends (spec decision 64): (hub url, message) -> result."""
+        self.actions_info = actions_info
+        """This PC's Actions catalog and pages, for the hub (None: none to give)."""
+        self.actions_dirty = True
+        """The hub should get the Actions catalog and pages (again)."""
         self.status: dict = {"state": "connecting", "hub": self.hub_url, "member": None}
+        self.member_id: str | None = None
+        """This PC's member on that hub (from the welcome): who "you" are there."""
         self._events: deque[Event] = deque(maxlen=EVENT_BUFFER)
         self._wake = asyncio.Event()
         self._task: asyncio.Task | None = None
@@ -130,6 +140,19 @@ class Uplink:
         from .fleetlink import op_action
 
         return await op_action(self.hub_url, self.token, body)
+
+    async def _send_actions(self) -> None:
+        from .fleetlink import send_actions
+
+        if self.actions_info is None:
+            return
+        try:
+            info = await self.actions_info()
+            if info is not None and await send_actions(self.hub_url, self.token, info):
+                log.info("Sent this PC's Actions to %s", self.hub_url)
+        except Exception as exc:  # the hub is busy or down: the next change tries again
+            log.debug("Actions to %s: %s", self.hub_url, exc)
+            self.actions_dirty = True
 
     async def _send_ships(self, names) -> None:
         from .fleetlink import send_ships
@@ -181,6 +204,9 @@ class Uplink:
             self._wake.set()
         elif kind == "state":
             self._wake.set()  # e.g. the game closed: say so now, not at the next tick
+        elif kind == "actions_deck":
+            self.actions_dirty = True  # your pages changed: the hub's copy too
+            self._wake.set()
 
     # -- connection loop
 
@@ -222,11 +248,29 @@ class Uplink:
 
     async def _session(self, ws: aiohttp.ClientWebSocketResponse) -> bool:
         """One connection. Returns True when the hub told us to stop for good."""
-        hello = Hello(agent_version=__version__, channel=self.channel, share=sorted(self.share))
+        hello = Hello(
+            agent_version=__version__,
+            channel=self.channel,
+            share=sorted(self.share),
+            actions=self.on_action is not None,
+        )
         await ws.send_str(hello.model_dump_json())
         base: dict | None = None  # the hub's copy of our snapshot, as last sent
         resync = asyncio.Event()
         stop_for_good = False
+        working: set[asyncio.Task] = set()
+
+        async def act(data: dict) -> None:
+            """One action from the hub: this PC decides, and says how it went."""
+            assert self.on_action is not None
+            try:
+                result = await self.on_action(self.hub_url, data)
+            except Exception:
+                log.exception("Actions from %s", self.hub_url)
+                result = {"ok": False, "status": "error", "action": "", "message": ""}
+            with contextlib.suppress(ConnectionResetError, aiohttp.ClientError):
+                reply = {"type": "action_result", "id": data.get("id"), "result": result}
+                await ws.send_str(json.dumps(reply))
 
         async def receive() -> None:
             nonlocal stop_for_good
@@ -238,6 +282,8 @@ class Uplink:
                     kind = data.get("type")
                     if kind == "welcome":
                         member = (data.get("member") or {}).get("name")
+                        self.member_id = (data.get("member") or {}).get("id")
+                        self.actions_dirty = True
                         self._set_status(
                             state="connected",
                             member=member,
@@ -248,6 +294,10 @@ class Uplink:
                         )
                     elif kind == "resync":
                         resync.set()
+                    elif kind == "action" and self.on_action is not None:
+                        task = asyncio.create_task(act(data))
+                        working.add(task)
+                        task.add_done_callback(working.discard)
                     elif kind == "error":
                         log.warning("Hub: %s", data.get("message"))
                         if data.get("code") in ("revoked", "version"):
@@ -256,6 +306,7 @@ class Uplink:
 
         receiver = asyncio.create_task(receive())
         ships: asyncio.Task | None = None
+        sending_actions: asyncio.Task | None = None
         last_full = last_sent = last_state = 0.0
         was_in_game = False
         try:
@@ -271,6 +322,14 @@ class Uplink:
                     names = getattr(self.pipeline, "names", None)
                     if names is not None:
                         ships = asyncio.create_task(self._send_ships(names))
+                if (
+                    self.actions_dirty
+                    and self.actions_info is not None
+                    and self.status.get("state") == "connected"
+                    and (sending_actions is None or sending_actions.done())
+                ):
+                    self.actions_dirty = False
+                    sending_actions = asyncio.create_task(self._send_actions())
                 while self._events:
                     event = self._events[0]
                     await ws.send_str(event.model_dump_json(by_alias=True))
@@ -314,6 +373,8 @@ class Uplink:
             log.info("Hub connection dropped: %s", exc)
         finally:
             receiver.cancel()
+            for task in list(working):
+                task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await receiver
         if not stop_for_good:

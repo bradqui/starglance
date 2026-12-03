@@ -417,6 +417,9 @@ class Hello(_Model):
     channel: str | None = None
     game_build: str | None = None
     share: list[str] = Field(default_factory=lambda: list(SHARE_CATEGORIES))
+    actions: bool = False
+    """This agent takes Actions from the hub (spec decision 64): the hub may send it
+    ``action`` messages, which it answers with ``action_result``."""
 
 
 class Delta(_Model):

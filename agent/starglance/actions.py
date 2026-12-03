@@ -107,6 +107,8 @@ MESSAGES = {
     "device_off": "Actions are off for this device. Switch them on on the PC.",
     "guarded": "Guarded actions are off for this device. Switch them on on the PC.",
     "not_secure": "Use the secure address: pair this device again from the QR code.",
+    "not_granted": "You don't have Actions on this ship.",
+    "offline": "That PC isn't connected to the hub.",
     "not_held": "",
 }
 

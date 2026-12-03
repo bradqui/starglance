@@ -13,13 +13,13 @@ The full policy, with every file and setting, is [PRIVACY.md](https://github.com
 - the game's `user.cfg`, only when you switch telemetry on or off (it backs it up and restores it exactly);
 - the game's own place names, from its `Data.p4k`, once per game version, so places show as "Lorville" rather than an internal id.
 
-It never reads game memory, never touches Easy Anti-Cheat, and never sends anything to the game.
+It never reads game memory and never touches Easy Anti-Cheat. The only thing it sends the game is the key for an Actions button you use (from the cockpit, a phone or tablet you've allowed, or your fleet's page signed in as you), and only while Star Citizen is the window in front.
 
 **It sends**:
 
 - your cockpit view, to this PC only (and, if you switch on *Show on other devices*, to devices you pair on your home network);
 - once you pair a device with *Show on other devices*, to the project's name service: a random name for your PC, its address on your home network (like `192.168.1.20`) and a certificate request whose key stays on your PC, so devices get an HTTPS page. Switch it off under **Settings → Agent → Other devices → Secure connection**, and it forgets your PC;
-- to the hubs of the fleets you join, and nowhere else: your display name and PC's name when you join, then only what you choose to share with each fleet;
+- to the hubs of the fleets you join, and nowhere else: your display name and PC's name when you join, then only what you choose to share with each fleet, plus your Actions pages and key bindings so your fleet's page can show your buttons to you (kept in memory while you're connected, shown to nobody else);
 - a question to GitHub every few hours: which version is the latest (nothing about you; you can switch it off);
 - update downloads from GitHub, when you update;
 - a problem report, only when you click Send, to the fleet you pick.

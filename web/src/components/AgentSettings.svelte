@@ -302,7 +302,13 @@
   </Group>
 
   {#if info.lan}
-    <OtherDevices lan={info.lan} {busy} {act} refresh={() => call("settings")} />
+    <OtherDevices
+      lan={info.lan}
+      fleets={Object.values(uplinks).some((u) => u.state === "connected")}
+      {busy}
+      {act}
+      refresh={() => call("settings")}
+    />
   {/if}
 
   {@const u = updater ?? info.updates}

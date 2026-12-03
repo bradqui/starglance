@@ -60,6 +60,8 @@ Click a name to open their dashboard: the same panels as your own cockpit view, 
 
 ![A member's dashboard](/shots/fleet-member.jpg)
 
+**Your own ship's Actions.** On your own dashboard, while you're in the game, **Actions** opens your pages of [Actions](/guide/actions) and uses them on your PC through the hub: handy from a phone away from home. They're the pages you made on the PC (edit them there). Your PC checks it's really you, and **Pause Actions from other devices** on the PC (Settings or the tray) stops them. Nobody else can use Actions on your ship.
+
 ## Fleet alarms
 
 The top bar shows anyone's master warning, or a bad injury, as it happens. Click it to go straight to their screen. Which lights count is up to you: **Settings → Alerts**.

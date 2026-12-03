@@ -98,6 +98,8 @@ PICKUP_IDLE_MS = 2 * 3600 * 1000
 """A pick-up wing closes after everyone in it has been offline this long (decision 33)."""
 INVITE_DAYS = {1, 7, 30}
 INVITE_USES = {1, 5, 25}
+ACTION_RATE = 10
+"""Actions a member may send through the hub, a second (the PC has its own limit too)."""
 
 
 class RateLimit:
@@ -213,6 +215,8 @@ class Hub:
         self.cfg = cfg
         self.db = db or Database(cfg.db_path)
         self.fleet = Fleet(cfg, self.db)
+        self._action_limits: dict[str, RateLimit] = {}
+        """Actions through the hub, per member (spec decision 64)."""
         self.fleetyards = FleetYards(self.db, cfg.fleetyards_api, on_change=lambda: None)
         self.ops = Ops(
             self.db,
@@ -383,10 +387,13 @@ class Hub:
                 web.post("/api/agent/op", self.agent_op),
                 web.post("/api/agent/ships", self.agent_ships),
                 web.get("/api/agent/fleetyards", self.agent_fleetyards),
+                web.post("/api/agent/actions", self.agent_actions),
                 # the signed-in member
                 web.get("/api/link/{code}", self.link_info),
                 web.post("/api/link/{code}/confirm", self.link_confirm),
                 web.get("/api/me", self.me),
+                web.get("/api/members/{id}/actions", self.member_actions),
+                web.post("/api/members/{id}/action", self.member_action),
                 web.patch("/api/me", self.me_update),
                 web.delete("/api/me", self.me_delete),
                 web.post("/api/me/device-code", self.device_code),
@@ -1524,6 +1531,84 @@ class Hub:
         )
         return web.json_response({"ok": True, "count": len(listed)})
 
+    # -- Actions from the fleet page (decision 64)
+
+    async def agent_actions(self, request: web.Request) -> web.Response:
+        """An agent hands over its Actions catalog and pages, so its member's own page can
+        show their buttons. Kept in memory while that PC is connected."""
+        agent, member = self._agent_member(request)
+        body = await _body(request)
+        catalog, deck = body.get("catalog"), body.get("deck")
+        actions = catalog.get("actions") if isinstance(catalog, dict) else None
+        if not isinstance(actions, list) or len(actions) > 5000:
+            raise _json_error(400, "catalog is {actions: [...]}")
+        if deck is not None and not isinstance(deck, dict):
+            raise _json_error(400, "deck is an object or null")
+        m = self.fleet.live(member)
+        if agent.id not in m.sockets:
+            raise _json_error(409, "this PC isn't connected")
+        m.actions_info[agent.id] = {"catalog": catalog, "deck": deck}
+        return web.json_response({"ok": True})
+
+    def _actions_target(self, me: Member, member_id: str):
+        """The member whose ship it is and the PC to send to, if ``me`` may use Actions
+        there: on your own ship, always (crew grants come later)."""
+        if member_id != me.id:
+            raise _json_error(403, "You don't have Actions on this ship.")
+        m = self.fleet.members.get(member_id)
+        agent_id = self.fleet.acting_agent(m) if m else None
+        return m, agent_id
+
+    async def member_actions(self, request: web.Request) -> web.Response:
+        """Your buttons on your own ship: the catalog and pages from your PC that's playing."""
+        me = await self._member(request)
+        m, agent_id = self._actions_target(me, request.match_info["id"])
+        info = m.actions_info.get(agent_id) if m and agent_id is not None else None
+        if info is None:
+            return web.json_response({"online": False, "catalog": None, "deck": None})
+        return web.json_response({"online": True, **info})
+
+    async def member_action(self, request: web.Request) -> web.Response:
+        """Use one action on a ship: the hub passes it to that PC, which decides by its own
+        rules and grants, and says how it went."""
+        me = await self._member(request)
+        if not me.active:
+            raise _json_error(403, "membership suspended")
+        body = await _body(request)
+        action, phase = body.get("action"), body.get("phase", "tap")
+        if not isinstance(action, str) or not action or phase not in ("tap", "down", "up"):
+            raise _json_error(400, "action is a name; phase is tap, down or up")
+        m, agent_id = self._actions_target(me, request.match_info["id"])
+        if m is None or agent_id is None:
+            return web.json_response(
+                {
+                    "ok": False,
+                    "status": "offline",
+                    "action": action,
+                    "message": "That PC isn't connected to the hub, or its game isn't running.",
+                },
+                status=409,
+            )
+        limit = self._action_limits.setdefault(me.id, RateLimit(ACTION_RATE, ACTION_RATE))
+        if not limit.take():
+            return web.json_response(
+                {
+                    "ok": False,
+                    "status": "too_fast",
+                    "action": action,
+                    "message": "Too fast: at most 10 a second.",
+                },
+                status=429,
+            )
+        result = await self.fleet.send_action(
+            m,
+            agent_id,
+            {"member": me.id, "name": me.name, "action": action[:128], "phase": phase},
+        )
+        if result.get("status") == "timeout":
+            result["message"] = "Your PC didn't answer. Is Starglance up to date there?"
+        return web.json_response(result)
+
     # -- FleetYards (decision 38)
 
     def _fleetyards_status(self) -> dict:
@@ -1989,7 +2074,7 @@ class Hub:
                 if not limit.take():
                     continue  # over the rate: drop (the next delta catches up)
                 try:
-                    reply = self.fleet.agent_message(live, json.loads(msg.data))
+                    reply = self.fleet.agent_message(live, json.loads(msg.data), agent.id)
                 except (ProtocolError, ValueError) as exc:
                     fatal = isinstance(exc, ProtocolError) and exc.fatal
                     bad += 1

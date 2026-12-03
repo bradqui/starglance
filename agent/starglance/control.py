@@ -153,6 +153,8 @@ class AgentControl:
             fleet.shared,
             channel=self.install.channel if self.install else None,
             on_status=status,
+            on_action=self.hub_action,
+            actions_info=self.actions_info,
         )
         uplink.status["org"] = fleet.org
         uplink.start()
@@ -171,6 +173,50 @@ class AgentControl:
         for hub in list(self.uplinks):
             uplink = self.uplinks.pop(hub)
             await uplink.stop()
+
+    # -- Actions from your fleet's page (spec decision 64)
+
+    def _actions(self):
+        return getattr(self.server, "actions", None)
+
+    def actions_paused(self) -> bool:
+        """Pause Actions from other devices: phones and tablets, and fleet pages."""
+        return bool(self.lan is not None and self.lan.settings.paused)
+
+    async def actions_info(self) -> dict | None:
+        """This PC's Actions catalog and pages, for its hubs: your buttons on the fleet page."""
+        from .actions import load_deck
+
+        actions = self._actions()
+        if actions is None:
+            return None
+        catalog = await asyncio.to_thread(actions.catalog)
+        return {"catalog": catalog, "deck": load_deck()}
+
+    async def hub_action(self, hub_url: str, msg: dict) -> dict:
+        """An action a hub sends: from you, signed in on that fleet's page (crew grants come
+        later). This PC decides, by its own rules (actions.py), as for the cockpit."""
+        from .actions import Result
+
+        actions = self._actions()
+        name = str(msg.get("action") or "")[:128]
+        phase = msg.get("phase") if msg.get("phase") in ("tap", "down", "up") else "tap"
+        member = str(msg.get("member") or "")
+        uplink = self._uplink(hub_url)
+        source = f"hub:{hub_url}:{member}"
+        if actions is None or not name or uplink is None:
+            return Result("unsupported", name).as_dict()
+        if not member or member != uplink.member_id:
+            return actions.refuse("not_granted", name, phase, source).as_dict()
+        if self.actions_paused() and phase != "up":
+            return actions.refuse("paused", name, phase, source).as_dict()
+        result = await actions.press(name, phase, source)
+        if result.status == "sent" and phase != "up":
+            org = uplink.status.get("org") or "your fleet"
+            self.pipeline._notify(
+                "device_action", {"device": f"You, on {org}'s page", "action": name}
+            )
+        return result.as_dict()
 
     # -- the fleet views (localserver /api/fleet/open and /ws/fleet)
 

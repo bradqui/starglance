@@ -13,6 +13,8 @@
   import { canFill, pageSize } from "../../lib/fill.svelte";
   import { autoDeck, DeckHold, isLayout, type Deck, type LayoutMode } from "../../lib/layouts";
   import { COMBAT_HOLD_MS, inCombat, phaseOf } from "../../lib/phase";
+  import { actionsStore } from "../../lib/actions/store.svelte";
+  import ActionsPage from "../actions/ActionsPage.svelte";
 
   let {
     member,
@@ -79,6 +81,16 @@
     placeText(loc, { locomotion: snap?.status?.locomotion, landed: ship?.landed, quantum: ship?.flight.quantum }),
   );
   const same = $derived(!isMe && !!myShard && loc?.shard === myShard);
+  // Your own ship's Actions, through the hub to your PC that's playing (spec decision 64).
+  let actionsOpen = $state(false);
+  const canAct = $derived(isMe && member.presence === "live");
+  $effect(() => {
+    if (isMe) actionsStore.useHub(member.id);
+  });
+  $effect(() => {
+    if (!canAct) actionsOpen = false;
+  });
+
   const where = $derived.by(() => {
     if (member.presence === "offline") return member.last_seen ? `Offline · seen ${ago(member.last_seen, now)}` : "Offline";
     if (member.presence === "stale") return "Connection lost";
@@ -103,6 +115,11 @@
       <small class="p-{member.presence}">{where}</small>
     </div>
     {#if loc}<LocationChips {loc} {place} sameServer={same} />{/if}
+    {#if canAct}
+      <button class="acts tap" onclick={() => (actionsOpen = true)} title="Use Actions on your ship">
+        Actions
+      </button>
+    {/if}
     {#if mode}
       <span class="mode {mode.toLowerCase()}" title={mode === "QT" && loc?.route?.destination ? `Quantum to ${loc.route.destination}` : undefined}
         >{mode}{#if mode === "QT" && loc?.route?.destination}<small>{loc.route.destination}</small>{/if}</span
@@ -136,7 +153,35 @@
   {/if}
 </div>
 
+{#if actionsOpen}
+  <div class="actions-sheet">
+    <ActionsPage {snap} back={member.name} onBack={() => (actionsOpen = false)} />
+  </div>
+{/if}
+
 <style>
+  .acts {
+    margin-left: auto;
+    flex: none;
+    padding: 4px 12px;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--accent) 14%, var(--panel));
+    color: var(--text);
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .acts + .mode {
+    margin-left: 0;
+  }
+  .actions-sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    background: var(--bg);
+  }
   .member {
     background: var(--bg);
     color: var(--text);

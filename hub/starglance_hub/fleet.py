@@ -20,6 +20,7 @@ import asyncio
 import contextlib
 import json
 import logging
+import secrets
 from collections import deque
 from collections.abc import Callable
 from typing import Any
@@ -52,6 +53,8 @@ log = logging.getLogger(__name__)
 TICK_S = 0.1
 ROSTER_EVERY = 1  # ticks: 100 ms, as fast as agents send (Cards and Wingmates show speeds)
 RECENT_EVENTS = 200
+ACTION_TIMEOUT_S = 5.0
+"""How long the hub waits for a PC to say how an action went (spec decision 64)."""
 VIEWER_QUEUE = 200
 
 SHARE_KEYS = {
@@ -93,6 +96,16 @@ def too_old(agent_version: str) -> None:
         )
 
 
+def _clean_result(result: dict) -> dict:
+    """An agent's answer to an action, as passed on to the page: known keys, short strings."""
+    return {
+        "ok": result.get("ok") is True,
+        "status": str(result.get("status") or "")[:32],
+        "action": str(result.get("action") or "")[:128],
+        "message": str(result.get("message") or "")[:200],
+    }
+
+
 class MemberLive:
     def __init__(self, member: Member) -> None:
         self.info = member.public()
@@ -110,6 +123,12 @@ class MemberLive:
         """Connected agents by agent id (a member may run more than one PC)."""
         self.wing: int | None = None
         """The wing they fly with (``Database.flying_wings``)."""
+        self.acts: set[int] = set()
+        """Agents that take Actions from the hub (their hello said so, spec decision 64)."""
+        self.playing: int | None = None
+        """The agent whose game is running (it sends snapshots): where Actions go."""
+        self.actions_info: dict[int, dict] = {}
+        """Each agent's Actions catalog and pages (POST /api/agent/actions), in memory."""
 
     @property
     def connected(self) -> bool:
@@ -406,6 +425,9 @@ class Fleet:
         self.cfg = cfg
         self.db = db
         self.members: dict[str, MemberLive] = {}
+        self.pending: dict[str, tuple[int, asyncio.Future]] = {}
+        self.action_timeout = ACTION_TIMEOUT_S
+        """Actions sent to agents, waiting for their answer (spec decision 64)."""
         self.viewers: set[Viewer] = set()
         self.taps: set[Callable[[dict], None]] = set()
         """Internal listeners (the cog's event socket): every fleet event."""
@@ -452,6 +474,10 @@ class Fleet:
     def agent_disconnected(self, m: MemberLive, agent_id: int, ws: web.WebSocketResponse) -> None:
         if m.sockets.get(agent_id) is ws:
             del m.sockets[agent_id]
+            m.acts.discard(agent_id)
+            m.actions_info.pop(agent_id, None)
+            if m.playing == agent_id:
+                m.playing = None
         if not m.connected:
             m.in_game = False
         self.refresh_roster()
@@ -514,7 +540,31 @@ class Fleet:
     def ranks_message(self) -> dict:
         return {"type": "ranks", "ranks": self.ranks}
 
-    def agent_message(self, m: MemberLive, data: Any) -> dict | None:
+    def acting_agent(self, m: MemberLive) -> int | None:
+        """The PC to send this member's Actions to: the one playing, or the only one that
+        takes them (spec decision 64)."""
+        if m.playing is not None and m.playing in m.acts and m.playing in m.sockets:
+            return m.playing
+        live = [a for a in m.acts if a in m.sockets]
+        return live[0] if len(live) == 1 else None
+
+    async def send_action(self, m: MemberLive, agent_id: int, message: dict) -> dict:
+        """Send an action to one of this member's PCs and wait for its answer."""
+        ws = m.sockets.get(agent_id)
+        if ws is None or ws.closed:
+            return {"ok": False, "status": "offline", "action": message.get("action", "")}
+        rid = secrets.token_hex(8)
+        fut: asyncio.Future = asyncio.get_running_loop().create_future()
+        self.pending[rid] = (agent_id, fut)
+        try:
+            await ws.send_json({**message, "type": "action", "id": rid})
+            return await asyncio.wait_for(fut, self.action_timeout)
+        except (TimeoutError, ConnectionResetError):
+            return {"ok": False, "status": "timeout", "action": message.get("action", "")}
+        finally:
+            self.pending.pop(rid, None)
+
+    def agent_message(self, m: MemberLive, data: Any, agent_id: int | None = None) -> dict | None:
         """Apply one message from an agent. Returns a reply to send back, if any."""
         if not isinstance(data, dict):
             raise ProtocolError("not a JSON object")
@@ -533,7 +583,20 @@ class Fleet:
                 too_old(hello.agent_version)
                 m.share = {c for c in hello.share if c in SHARE_CATEGORIES}
                 m.agent_version, m.channel = hello.agent_version[:32], (hello.channel or None)
+                if agent_id is not None:
+                    if hello.actions:
+                        m.acts.add(agent_id)
+                    else:
+                        m.acts.discard(agent_id)
                 return None
+            if kind == "action_result":
+                held = self.pending.get(str(data.get("id")))
+                result = data.get("result")
+                if held and held[0] == agent_id and isinstance(result, dict) and not held[1].done():
+                    held[1].set_result(_clean_result(result))
+                return None
+            if kind in ("snapshot", "delta") and agent_id is not None:
+                m.playing = agent_id
             if kind == "snapshot":
                 snap = Snapshot.model_validate(data)
                 self._set_snapshot(m, snap.model_dump(mode="json", by_alias=True))
@@ -559,6 +622,8 @@ class Fleet:
                     self.add_event(m.info["id"], event)
                 return None
             if kind == "heartbeat":
+                if data.get("in_game") is False and m.playing == agent_id:
+                    m.playing = None
                 if data.get("in_game") is False and m.in_game:
                     m.in_game = False
                     m.snapshot = None
