@@ -17,6 +17,8 @@ import dns.rcode
 import dns.tsig
 import dns.tsigkeyring
 import pytest
+from acme import errors as acme_errors
+from acme import messages as acme_messages
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
@@ -65,6 +67,7 @@ def test_settings_from_the_environment(tmp_path):
             "NAMES_TSIG_KEY_FILE": str(key_file),
             "NAMES_GOOGLE_EAB_KID": "kid",
             "NAMES_GOOGLE_EAB_HMAC": "hmac",
+            "NAMES_EMAIL": "names@example.org",
         }
     )
     assert c.zone == ZONE and c.dns_server == "172.19.0.1" and c.dns_port == 53
@@ -73,6 +76,16 @@ def test_settings_from_the_environment(tmp_path):
     assert c.cas[1].eab_kid is None
     with pytest.raises(ConfigError):
         names_config.load({"NAMES_ZONE": ZONE})
+    base = {
+        "NAMES_ZONE": ZONE,
+        "NAMES_DNS_SERVER": "x",
+        "NAMES_TSIG_NAME": "k",
+        "NAMES_TSIG_SECRET": SECRET,
+    }
+    # Google won't take an account without a contact; Let's Encrypt will.
+    with pytest.raises(ConfigError, match="NAMES_EMAIL"):
+        names_config.load(base)
+    assert names_config.load({**base, "NAMES_CAS": "letsencrypt"}).email is None
     with pytest.raises(ConfigError):
         names_config.load(
             {
@@ -477,3 +490,69 @@ def test_the_next_ca_takes_over(tmp_path):
     issuer._issue = lambda a, c: (_ for _ in ()).throw(IssueError("down"))  # type: ignore[method-assign]
     with pytest.raises(IssueError, match="first: down; second: down"):
         issuer.issue(b"csr")
+
+
+class FakeAcme:
+    """The CA's side of registering: which keys have accounts, and what was asked."""
+
+    def __init__(self, existing: bool = False, eab: bool = True):
+        self.existing, self.eab, self.asked = existing, eab, []
+
+    def external_account_required(self):
+        return self.eab
+
+    def new_account(self, reg):
+        self.asked.append(reg)
+        if reg.only_return_existing:
+            if self.existing:
+                raise acme_errors.ConflictError("https://ca.example/acct/old")
+            raise acme_messages.Error(typ="urn:ietf:params:acme:error:accountDoesNotExist")
+        assert self.eab is False or reg.external_account_binding
+        return acme_messages.RegistrationResource(uri="https://ca.example/acct/new")
+
+
+def test_the_acme_account_is_kept_and_found_again(tmp_path):
+    c = cfg(tmp_path)
+    ca = CA("google", "https://ca.example/d", eab_kid="kid", eab_hmac="aG1hYy1rZXk")
+    issuer = AcmeIssuer(c, FakeZone())
+    account = issuer.accounts[0]
+    account.ca, account.email = ca, "names@example.org"
+    key = account._key()
+    directory = acme_messages.Directory({"newAccount": "https://ca.example/new-account"})
+
+    # A new key registers with the account binding; only the account's URL is saved
+    # (a registration made with a binding doesn't serialize: the bug this guards).
+    fake = FakeAcme()
+    uri = account.register(fake, key, directory, known_key=False)
+    assert uri == "https://ca.example/acct/new" and len(fake.asked) == 1
+    account.save_uri(uri)
+    assert account.saved_uri() == uri
+
+    # A key the CA already knows (registered, but the URL was lost): found without
+    # registering again, so the one-time binding isn't needed.
+    account._account_file().unlink()
+    fake = FakeAcme(existing=True)
+    assert account.register(fake, key, directory, known_key=True) == "https://ca.example/acct/old"
+    assert [r.only_return_existing for r in fake.asked] == [True]
+    # A known key the CA doesn't know: asks, then registers.
+    fake = FakeAcme(existing=False)
+    assert account.register(fake, key, directory, known_key=True) == "https://ca.example/acct/new"
+    assert len(fake.asked) == 2
+
+    # Files from before kept the whole registration: the URL is read from them too.
+    account._account_file().write_text('{"body": {"status": "valid"}, "uri": "https://x/1"}')
+    assert account.saved_uri() == "https://x/1"
+
+
+def test_an_unexpected_failure_at_one_ca_moves_on(tmp_path):
+    c = cfg(tmp_path)
+    c.cas = [CA("first", "https://one.example/d"), CA("second", "https://two.example/d")]
+    issuer = AcmeIssuer(c, FakeZone())
+
+    def fake(account, csr):
+        if account.ca.name == "first":
+            raise TypeError("not JSON serializable")
+        return Issued("pem", account.ca.name, 1)
+
+    issuer._issue = fake  # type: ignore[method-assign]
+    assert issuer.issue(b"csr").ca == "second"

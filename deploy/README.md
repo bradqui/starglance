@@ -146,9 +146,9 @@ zone "home.example.net" {
       NAMES_DATA_DIR: /data
       NAMES_GOOGLE_EAB_KID: ...
       NAMES_GOOGLE_EAB_HMAC: ...
+      NAMES_EMAIL: you@example.org          # for the CAs' notices (Google requires one)
       # NAMES_CAS: google,letsencrypt       # the order to try; also google-staging,
       #                                     # letsencrypt-staging, or a directory URL
-      # NAMES_EMAIL: you@example.org        # for the CAs' notices
       # NAMES_CLIENT_IP: forwarded          # as HUB_CLIENT_IP
     volumes:
       - names-data:/data
