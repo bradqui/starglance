@@ -20,6 +20,9 @@
   import type { Snapshot } from "../../lib/types";
   import ActionItem from "./ActionItem.svelte";
   import ActionPicker from "./ActionPicker.svelte";
+  import Group from "../settings/Group.svelte";
+  import Row from "../settings/Row.svelte";
+  import Seg from "../settings/Seg.svelte";
 
   // Editing your pages of Actions, full window: button types on the left to drag onto the
   // page, the page in the middle (drag to move, the corner to resize), the selected
@@ -232,77 +235,51 @@
   }
   const selInfo = $derived(store.action(selected?.action));
   const selInfo2 = $derived(store.action(selected?.action2));
+  /** What the chosen press does (or the suggested one). */
+  const pressHint = $derived.by(() => {
+    if (!selected) return "";
+    const id = selected.treatment ?? defaultTreatment(selected.action, selInfo?.mode);
+    return TREATMENTS.find((t) => t.id === id)?.blurb ?? "";
+  });
 </script>
 
 <svelte:window onkeydown={keydown} />
 
 <div class="editor" role="dialog" aria-modal="true" aria-label="Edit Actions">
   <header class="topbar">
-    <h2 class="label">Edit Actions</h2>
-    <div class="pages" role="tablist">
-      {#each store.deck.pages as p (p.id)}
-        <button type="button" role="tab" class="chip" class:on={p.id === page?.id} aria-selected={p.id === page?.id} onclick={() => ((pageId = p.id), (selectedId = null))}>{p.name}</button>
-      {/each}
-      <button type="button" class="chip add" onclick={addPage}>+ Page</button>
-    </div>
-    <button type="button" class="done" onclick={close}>Done</button>
+    <h2 class="title">Edit Actions</h2>
+    <button type="button" class="set-btn primary" onclick={close}>Done</button>
   </header>
-
-  {#if page}
-    <div class="pagebar">
-      <label class="name">
-        <span class="label">Page</span>
-        <input value={page.name} maxlength="40" oninput={(e) => ((page.name = e.currentTarget.value || "Page"), changed())} />
-      </label>
-      <span class="stepper" aria-label="Columns">
-        <span class="label">Columns</span>
-        <button type="button" onclick={() => resizePage(-1, 0)} aria-label="Fewer columns">−</button>
-        <b>{page.cols}</b>
-        <button type="button" onclick={() => resizePage(1, 0)} aria-label="More columns">+</button>
-      </span>
-      <span class="stepper" aria-label="Rows">
-        <span class="label">Rows</span>
-        <button type="button" onclick={() => resizePage(0, -1)} aria-label="Fewer rows">−</button>
-        <b>{page.rows}</b>
-        <button type="button" onclick={() => resizePage(0, 1)} aria-label="More rows">+</button>
-      </span>
-      <span class="stepper">
-        <button type="button" onclick={() => movePage(-1)} aria-label="Move page left">◀</button>
-        <button type="button" onclick={() => movePage(1)} aria-label="Move page right">▶</button>
-      </span>
-      <span class="grow"></span>
-      {#if asking === "delete-page"}
-        <span class="ask">Delete “{page.name}”? <button type="button" class="danger" onclick={deletePage}>Delete</button> <button type="button" onclick={() => (asking = null)}>Keep</button></span>
-      {:else if asking === "restore"}
-        <span class="ask">Replace all your pages with the ready-made ones? <button type="button" class="danger" onclick={restore}>Restore</button> <button type="button" onclick={() => (asking = null)}>Cancel</button></span>
-      {:else}
-        <button type="button" onclick={() => (asking = "delete-page")}>Delete page</button>
-        {#if store.custom}<button type="button" onclick={() => (asking = "restore")}>Restore ready-made pages</button>{/if}
-      {/if}
+  <div class="tabs">
+    <div class="set-tabs pages" role="tablist" aria-label="Pages">
+      {#each store.deck.pages as p (p.id)}
+        <button type="button" role="tab" class:on={p.id === page?.id} aria-selected={p.id === page?.id} onclick={() => ((pageId = p.id), (selectedId = null))}>{p.name}</button>
+      {/each}
     </div>
-  {/if}
+    <button type="button" class="set-btn" onclick={addPage}>+ Page</button>
+  </div>
 
   <div class="body">
-    <aside class="palette">
-      <h3 class="label">Add</h3>
-      {#each KINDS as k (k.kind)}
-        <button
-          type="button"
-          class="kind"
-          draggable="true"
-          ondragstart={(e) => {
-            dragKind = k.kind;
-            e.dataTransfer?.setData("text/plain", k.kind);
-          }}
-          ondragend={() => ((dragKind = null), (over = null))}
-          onclick={() => add(k.kind)}
-          title="Drag onto the page, or click to add"
-        >
-          <span class="kind-pic kind-{k.kind}" aria-hidden="true"></span>
-          <span><b>{k.name}</b><small>{k.blurb}</small></span>
-        </button>
-      {/each}
-      <p class="hint">Drag a button onto the page, or click it to add one. Drag buttons to move them and their corner to resize.</p>
+    <aside class="palette set-page">
+      <Group title="Add" note="Drag one onto the page, or click it. Drag buttons to move them, and their corner to resize.">
+        {#each KINDS as k (k.kind)}
+          <button
+            type="button"
+            class="set-row kind"
+            draggable="true"
+            ondragstart={(e) => {
+              dragKind = k.kind;
+              e.dataTransfer?.setData("text/plain", k.kind);
+            }}
+            ondragend={() => ((dragKind = null), (over = null))}
+            onclick={() => add(k.kind)}
+            title="Drag onto the page, or click to add"
+          >
+            <span class="kind-pic kind-{k.kind}" aria-hidden="true"></span>
+            <span class="set-text"><span class="set-label">{k.name}</span><span class="set-hint">{k.blurb}</span></span>
+          </button>
+        {/each}
+      </Group>
     </aside>
 
     <section class="work">
@@ -377,84 +354,129 @@
       {/if}
     </section>
 
-    <aside class="inspector">
+    <aside class="inspector set-page">
       {#if selected}
-        <h3 class="label">Button</h3>
-        <div class="field">
-          <span class="label">{selected.kind === "rocker" ? "Up" : "Action"}</span>
-          <button type="button" class="action" onclick={() => (picking = "action")}>
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d={ICONS[iconFor(selected.action)]} /></svg>
-            <span>
-              <b>{selected.action ? shortName(selected.action, selInfo?.label) : "Pick an action"}</b>
-              {#if selInfo}<small>{selInfo.label} · {selInfo.pressable ? selInfo.keys : "not bound to a key"}</small>{/if}
-            </span>
-            <em>Change</em>
-          </button>
-        </div>
-        {#if selected.kind === "rocker"}
-          <div class="field">
-            <span class="label">Down</span>
-            <button type="button" class="action" onclick={() => (picking = "action2")}>
-              <svg viewBox="0 0 16 16" aria-hidden="true"><path d={ICONS[iconFor(selected.action2 ?? null)]} /></svg>
-              <span>
-                <b>{selected.action2 ? shortName(selected.action2, selInfo2?.label) : "Pick an action"}</b>
-                {#if selInfo2}<small>{selInfo2.label} · {selInfo2.pressable ? selInfo2.keys : "not bound to a key"}</small>{/if}
+        <Group title="Button" note="Click an empty spot on the page for the page's own settings.">
+          <Row label={selected.kind === "rocker" ? "Up" : "Action"} stack>
+            <button type="button" class="action" onclick={() => (picking = "action")}>
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d={ICONS[iconFor(selected.action)]} /></svg>
+              <span class="set-text">
+                <span class="set-label">{selected.action ? shortName(selected.action, selInfo?.label) : "Pick an action"}</span>
+                {#if selInfo}<span class="set-hint">{selInfo.label} · {selInfo.pressable ? selInfo.keys : "not bound to a key"}</span>{/if}
               </span>
-              <em>Change</em>
+              <span class="set-btn">Change</span>
             </button>
-          </div>
-        {/if}
-        <div class="field">
-          <span class="label">Type</span>
-          <div class="seg">
-            {#each KINDS as k (k.kind)}
-              <button type="button" class:on={selected.kind === k.kind} onclick={() => setKind(k.kind)}>{k.name}</button>
-            {/each}
-          </div>
-          {#if selected.kind === "toggle" && selected.action && !hasState(selected.action)}
-            <small class="hint">The game doesn't say whether this is on, so the switch shows no side.</small>
+          </Row>
+          {#if selected.kind === "rocker"}
+            <Row label="Down" stack>
+              <button type="button" class="action" onclick={() => (picking = "action2")}>
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d={ICONS[iconFor(selected.action2 ?? null)]} /></svg>
+                <span class="set-text">
+                  <span class="set-label">{selected.action2 ? shortName(selected.action2, selInfo2?.label) : "Pick an action"}</span>
+                  {#if selInfo2}<span class="set-hint">{selInfo2.label} · {selInfo2.pressable ? selInfo2.keys : "not bound to a key"}</span>{/if}
+                </span>
+                <span class="set-btn">Change</span>
+              </button>
+            </Row>
           {/if}
-        </div>
-        {#if selected.kind !== "guarded"}
-          <div class="field">
-            <span class="label">Press</span>
-            <select value={selected.treatment ?? ""} onchange={(e) => setTreatment(e.currentTarget.value as Treatment | "")}>
-              <option value="">Suggested ({TREATMENTS.find((t) => t.id === defaultTreatment(selected.action, selInfo?.mode))?.name})</option>
-              {#each TREATMENTS as t (t.id)}
-                <option value={t.id}>{t.name}: {t.blurb}</option>
-              {/each}
-            </select>
-          </div>
-        {:else}
-          <div class="field">
-            <span class="label">Press</span>
-            <small class="hint">Tap to lift the cover, then hold to press. A quick tap covers it again; it covers itself after 6 s.</small>
-          </div>
-        {/if}
-        <label class="field">
-          <span class="label">Label</span>
-          <input value={selected.label ?? ""} placeholder={shortName(selected.action, selInfo?.label)} maxlength="40" oninput={(e) => setLabel(e.currentTarget.value)} />
-        </label>
-        <div class="field">
-          <span class="label">Size</span>
-          <span class="sizes">
+          <Row
+            label="Type"
+            hint={selected.kind === "toggle" && selected.action && !hasState(selected.action)
+              ? "The game doesn't say whether this is on, so the switch shows no side."
+              : KINDS.find((k) => k.kind === selected.kind)?.blurb}
+            stack
+          >
+            <Seg
+              label="Type"
+              fill
+              value={selected.kind}
+              options={KINDS.map((k) => ({ id: k.kind, label: k.short, title: k.name }))}
+              onchange={(kind) => setKind(kind)}
+            />
+          </Row>
+          {#if selected.kind !== "guarded"}
+            <Row label="Behavior" hint={pressHint} stack>
+              <select class="set-select" value={selected.treatment ?? ""} onchange={(e) => setTreatment(e.currentTarget.value as Treatment | "")}>
+                <option value="">Suggested: {TREATMENTS.find((t) => t.id === defaultTreatment(selected.action, selInfo?.mode))?.name}</option>
+                {#each TREATMENTS as t (t.id)}
+                  <option value={t.id}>{t.name}</option>
+                {/each}
+              </select>
+            </Row>
+          {:else}
+            <Row label="Behavior" hint="Tap to lift the cover, then hold to use it. A quick tap covers it again; it covers itself after 6 s." />
+          {/if}
+          <Row label="Label" hint="Empty: the action's own short name." stack>
+            <input class="set-input" value={selected.label ?? ""} placeholder={shortName(selected.action, selInfo?.label)} maxlength="40" oninput={(e) => setLabel(e.currentTarget.value)} />
+          </Row>
+          <Row label="Width" hint="Grid cells across.">
             <span class="stepper">
-              <button type="button" onclick={() => sizeBy(-1, 0)} aria-label="Narrower">−</button>
+              <button type="button" class="set-btn" onclick={() => sizeBy(-1, 0)} aria-label="Narrower">−</button>
               <b>{selected.w}</b>
-              <button type="button" onclick={() => sizeBy(1, 0)} aria-label="Wider">+</button>
-              <span class="label">wide</span>
+              <button type="button" class="set-btn" onclick={() => sizeBy(1, 0)} aria-label="Wider">+</button>
             </span>
+          </Row>
+          <Row label="Height" hint="Grid cells down.">
             <span class="stepper">
-              <button type="button" onclick={() => sizeBy(0, -1)} aria-label="Shorter">−</button>
+              <button type="button" class="set-btn" onclick={() => sizeBy(0, -1)} aria-label="Shorter">−</button>
               <b>{selected.h}</b>
-              <button type="button" onclick={() => sizeBy(0, 1)} aria-label="Taller">+</button>
-              <span class="label">tall</span>
+              <button type="button" class="set-btn" onclick={() => sizeBy(0, 1)} aria-label="Taller">+</button>
             </span>
-          </span>
-        </div>
-        <button type="button" class="danger remove" onclick={remove}>Remove button</button>
+          </Row>
+          <Row label="Remove button" hint="Takes it off this page.">
+            <button type="button" class="set-btn danger" onclick={remove}>Remove</button>
+          </Row>
+        </Group>
+      {:else if page}
+        <Group title="Page" note="Select a button to change it. Double-click one to change its action.">
+          <Row label="Name" stack>
+            <input class="set-input" value={page.name} maxlength="40" oninput={(e) => ((page.name = e.currentTarget.value || "Page"), changed())} />
+          </Row>
+          <Row label="Columns">
+            <span class="stepper">
+              <button type="button" class="set-btn" onclick={() => resizePage(-1, 0)} aria-label="Fewer columns">−</button>
+              <b>{page.cols}</b>
+              <button type="button" class="set-btn" onclick={() => resizePage(1, 0)} aria-label="More columns">+</button>
+            </span>
+          </Row>
+          <Row label="Rows">
+            <span class="stepper">
+              <button type="button" class="set-btn" onclick={() => resizePage(0, -1)} aria-label="Fewer rows">−</button>
+              <b>{page.rows}</b>
+              <button type="button" class="set-btn" onclick={() => resizePage(0, 1)} aria-label="More rows">+</button>
+            </span>
+          </Row>
+          <Row label="Order" hint="Where its tab sits.">
+            <button type="button" class="set-btn" onclick={() => movePage(-1)} aria-label="Move page left">Move left</button>
+            <button type="button" class="set-btn" onclick={() => movePage(1)} aria-label="Move page right">Move right</button>
+          </Row>
+          {#if asking === "delete-page"}
+            <Row label="Delete “{page.name}”?" hint="Its buttons go with it.">
+              <button type="button" class="set-btn danger" onclick={deletePage}>Delete</button>
+              <button type="button" class="set-btn" onclick={() => (asking = null)}>Keep</button>
+            </Row>
+          {:else}
+            <Row label="Delete page" hint="Its buttons go with it.">
+              <button type="button" class="set-btn danger" onclick={() => (asking = "delete-page")}>Delete</button>
+            </Row>
+          {/if}
+        </Group>
+        {#if store.custom}
+          <Group>
+            {#if asking === "restore"}
+              <Row label="Replace all your pages?" hint="With the four ready-made ones. Yours are forgotten.">
+                <button type="button" class="set-btn danger" onclick={restore}>Restore</button>
+                <button type="button" class="set-btn" onclick={() => (asking = null)}>Cancel</button>
+              </Row>
+            {:else}
+              <Row label="Ready-made pages" hint="Start again from General, Flight, Ship combat and On foot.">
+                <button type="button" class="set-btn" onclick={() => (asking = "restore")}>Restore</button>
+              </Row>
+            {/if}
+          </Group>
+        {/if}
       {:else}
-        <p class="hint">Select a button to change what it does, how it looks and how a press feels. Double-click one to change its action.</p>
+        <p class="set-note">No pages. Add one with + Page.</p>
       {/if}
     </aside>
   </div>
@@ -470,6 +492,8 @@
 {/if}
 
 <style>
+  /* Built from the settings parts (settings.css): the page tabs, the Add list and the
+     inspector's cards read like every other settings page. */
   .editor {
     position: fixed;
     inset: 0;
@@ -484,171 +508,100 @@
   header {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 12px;
-    padding: 8px 12px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--panel);
   }
-  h2,
-  h3 {
+  .title {
     margin: 0;
-  }
-  .pages {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    flex: 1;
-  }
-  .pages .chip {
-    cursor: pointer;
-  }
-  .add {
-    border-style: dashed;
-  }
-  button {
-    font: inherit;
-    cursor: pointer;
-  }
-  .done,
-  .pagebar > button,
-  .ask button,
-  .remove {
-    padding: 5px 12px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm, 6px);
-    background: var(--panel-2);
-    color: var(--text);
-    font-size: 0.8rem;
-  }
-  .done {
-    background: var(--accent);
-    color: var(--bg);
-    border-color: var(--accent);
+    font-size: 1.05rem;
     font-weight: 700;
   }
-  .danger {
-    color: var(--bad) !important;
-    border-color: color-mix(in srgb, var(--bad) 55%, var(--line-2)) !important;
-  }
-  .pagebar {
+  .tabs {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 14px;
-    padding: 0 4px;
+    align-items: end;
+    gap: 10px;
+    min-width: 0;
   }
-  .name {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-  }
-  input,
-  select {
-    font: inherit;
-    font-size: 0.85rem;
-    color: var(--text);
-    background: var(--bg-2);
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm, 6px);
-    padding: 5px 8px;
-  }
-  .stepper {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
-  }
-  .stepper button {
-    width: 26px;
-    height: 26px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-chip, 4px);
-    background: var(--panel-2);
-    color: var(--text);
-  }
-  .stepper b {
-    font-family: var(--mono);
-    min-width: 2ch;
-    text-align: center;
-  }
-  .grow {
+  .pages {
     flex: 1;
+    min-width: 0;
   }
-  .ask {
-    font-size: 0.82rem;
-    color: var(--text-2);
+  .pages button {
+    flex: 0 0 auto;
+    padding-inline: 12px;
   }
   .body {
     display: grid;
-    grid-template-columns: 210px minmax(0, 1fr) 280px;
+    grid-template-columns: 230px minmax(0, 1fr) 300px;
     gap: 12px;
     min-height: 0;
   }
   .palette,
   .inspector {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 12px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--panel);
+    min-height: 0;
     overflow: auto;
   }
   .kind {
-    display: grid;
+    width: 100%;
     grid-template-columns: 40px minmax(0, 1fr);
-    align-items: center;
-    gap: 10px;
-    padding: 8px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm, 6px);
-    background: var(--panel-2);
-    color: var(--text);
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
     text-align: left;
     cursor: grab;
   }
-  .kind b {
-    display: block;
-    font-size: 0.85rem;
+  .kind + .kind {
+    border-top: 1px solid var(--line);
   }
-  .kind small {
-    color: var(--text-3);
-    font-size: 0.72rem;
+  .inspector .set-select {
+    width: 100%;
   }
-  .kind-pic {
-    width: 40px;
-    height: 30px;
-    border: 1px solid var(--line-2);
-    border-radius: 5px;
-    background: var(--bg-2);
-    position: relative;
+  .kind:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
   }
-  .kind-toggle::after {
-    content: "";
-    position: absolute;
-    left: 10px;
-    right: 10px;
-    top: 11px;
-    height: 8px;
-    border-radius: 9px;
-    background: linear-gradient(90deg, var(--line-2) 50%, var(--accent) 50%);
+  @media (hover: hover) {
+    .kind:hover {
+      background: color-mix(in srgb, var(--accent) 8%, transparent);
+    }
   }
-  .kind-rocker {
-    width: 22px;
-    height: 34px;
-    justify-self: center;
-    background: linear-gradient(var(--bg-2) 48%, var(--line-2) 48% 52%, var(--bg-2) 52%);
+  .action {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
   }
-  .kind-guarded {
-    background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--bad) 55%, var(--panel)) 0 5px, var(--panel) 5px 10px);
+  .action svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
-  .hint {
-    margin: 0;
-    font-size: 0.78rem;
-    color: var(--text-3);
-    line-height: 1.4;
+  .stepper {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .stepper .set-btn {
+    width: 28px;
+    padding: 4px 0;
+  }
+  .stepper b {
+    min-width: 2ch;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
   }
   .work {
     min-height: 0;
@@ -715,86 +668,41 @@
     z-index: 4;
     opacity: 0;
   }
-  .slot:hover .corner,
   .slot:has(:global(.selected)) .corner {
     opacity: 1;
   }
-  .field {
-    display: grid;
-    gap: 6px;
-  }
-  .action {
-    display: grid;
-    grid-template-columns: 20px minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 8px;
-    padding: 8px;
+  .kind-pic {
+    width: 40px;
+    height: 30px;
     border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm, 6px);
+    border-radius: 5px;
     background: var(--bg-2);
-    color: var(--text);
-    text-align: left;
+    position: relative;
   }
-  .action svg {
-    width: 18px;
-    height: 18px;
-    fill: none;
-    stroke: var(--accent);
-    stroke-width: 1.4;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+  .kind-toggle::after {
+    content: "";
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    top: 11px;
+    height: 8px;
+    border-radius: 9px;
+    background: linear-gradient(90deg, var(--line-2) 50%, var(--accent) 50%);
   }
-  .action b {
-    display: block;
-    font-size: 0.86rem;
+  .kind-rocker {
+    width: 22px;
+    height: 34px;
+    justify-self: center;
+    background: linear-gradient(var(--bg-2) 48%, var(--line-2) 48% 52%, var(--bg-2) 52%);
   }
-  .action small {
-    color: var(--text-3);
-    font-size: 0.7rem;
-  }
-  .action em {
-    font-style: normal;
-    color: var(--accent);
-    font-size: 0.76rem;
-  }
-  .seg {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-  .seg button {
-    padding: 4px 8px;
-    font-size: 0.76rem;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-chip, 4px);
-    background: var(--panel-2);
-    color: var(--text-2);
-  }
-  .seg button.on {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--bg);
-  }
-  .remove {
-    margin-top: auto;
-  }
-  .sizes {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 16px;
+  .kind-guarded {
+    background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--bad) 55%, var(--panel)) 0 5px, var(--panel) 5px 10px);
   }
   @media (max-width: 900px) {
     .body {
       grid-template-columns: minmax(0, 1fr);
       grid-template-rows: auto minmax(260px, 1fr) auto;
       overflow: auto;
-    }
-    .palette {
-      flex-direction: row;
-      flex-wrap: wrap;
-    }
-    .palette .hint {
-      flex-basis: 100%;
     }
   }
 </style>
