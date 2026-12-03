@@ -23,6 +23,7 @@ Each release's notes on GitHub, and its announcement, come from its section here
 
 ### Hub
 
+- **Wings and the admin screens look like the new settings pages**: each member, rank, invite, report and key on a row of its own, choices as switches and buttons instead of tiny checkboxes, and **New members start at** one clear choice under Ranks. A problem shows where it happened, beside the row or button it's about, instead of at the top, and Save for ranks and settings stays at the bottom.
 - **Planning an op is calmer.** The planner is laid out like the new settings pages: the op, command, who sees it and notes as rows, then a card per team with its slots and objectives, and Save and Post always at the bottom. Anything missing is marked right under it (and the planner scrolls to it), and closing it with changes asks first instead of losing them.
 - Fixed: planning an op with a slot for **a kind of ship** (combat, a size, cargo) always failed with "Say what kind of ship", however it was filled in: the page didn't send the kind to the hub.
 - **The hub image can run a name service** (optional, for people who host hubs). It gives each player's PC a name and a real certificate for its home network, so *Show on other devices* can serve HTTPS with nothing for players to set up. How to run your own: the *Optional: the name service* section of deploy/README.md.

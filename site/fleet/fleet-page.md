@@ -22,7 +22,7 @@ Each row says where someone is ("Pilot · Lorville") and has the things that mat
 
 ## Wings
 
-A wing is a squadron inside your fleet, with its own tag and colour: **BLK Blackjack**, **MED Medevac**. The fleet page puts your wing first: it leads the roster, its alarms come first in the top bar, and everyone else's tag shows by their name. **Cards** can show just one wing.
+A wing is a squadron inside your fleet, with its own tag and color: **BLK Blackjack**, **MED Medevac**. The fleet page puts your wing first: it leads the roster, its alarms come first in the top bar, and everyone else's tag shows by their name. **Cards** can show just one wing.
 
 **Your name → Wings** lists every wing with its lead, members and voice channel:
 
@@ -30,7 +30,7 @@ A wing is a squadron inside your fleet, with its own tag and colour: **BLK Black
 - In more than one wing? **Fly with this wing** picks the one you show under.
 - A wing's lead changes its details, adds people and lets in those who ask. Admins, and officers if the admins allow it, start and close standing wings.
 
-**Pick-up wings** are for one night: a few people who decide to fly together. **Start a pick-up wing** under **Pick-up · tonight**, give it a name, a tag and a colour, and you lead it; anyone in the fleet can **Join** without asking, and while you're in one you fly with it. It closes when everyone leaves, or after 2 hours with everyone offline. Your admins choose who can start them (everyone, unless they've changed it).
+**Pick-up wings** are for one night: a few people who decide to fly together. **Start a pick-up wing** under **Pick-up · tonight**, give it a name, a tag and a color, and you lead it; anyone in the fleet can **Join** without asking, and while you're in one you fly with it. It closes when everyone leaves, or after 2 hours with everyone offline. Your admins choose who can start them (everyone, unless they've changed it).
 
 ![Wings: a standing wing with someone asking to join, and a pick-up wing for tonight](/shots/app/hub-wings.jpg)
 

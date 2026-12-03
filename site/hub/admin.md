@@ -12,7 +12,7 @@ Officers help run the fleet without managing it: they never touch members, invit
 
 ## Ranks
 
-Your org's own ranks: Admiral, Captain, Lieutenant, or whatever yours are. List them highest first, each with a name, a 2 to 4 letter short form (shown by people's names) and the level it gives: member, officer or admin. **Start from a sample** if you'd like something to edit. Tick **Start** on one and new members begin at it.
+Your org's own ranks: Admiral, Captain, Lieutenant, or whatever yours are. List them highest first, each with a name, a 2 to 4 letter short form (shown by people's names) and the level it gives: member, officer or admin. **Start from a sample** if you'd like something to edit, and move ranks up and down with the arrows. Under **New members**, choose the rank they start at (or none). Changes to the ladder are saved together, with **Save ranks** at the bottom.
 
 Once you have ranks, the Members tab gets a rank for each person. Choosing their rank sets their level, so promoting someone is one choice; change a rank's level and everyone holding it changes with it. Pick a level directly and they lose the rank. Removing a rank leaves its people their level. The hub won't let a change leave the fleet without an admin.
 
@@ -22,7 +22,7 @@ Ranks show beside names on the roster, the cards and an op's Readiness view, and
 
 ## Invites
 
-Pick how many people can use an invite and how long it lasts, and whether it makes them a member, an officer or an admin. **Create** gives you a link to send. Revoke any invite that's still open.
+Pick how many people can use an invite and how long it lasts, whether it makes them a member, an officer or an admin, and a note to tell your links apart. **Create** gives you a link to send; it's only shown then. Revoke any invite that's still open.
 
 ![Admin → Invites](/shots/app/hub-admin-invites.jpg)
 
@@ -45,15 +45,15 @@ The hub never sends anything to GitHub by itself: an issue is only opened when y
 
 ## Wings
 
-Wings are your org's squadrons: **your name → Wings** on the fleet page. Admins, and officers if you let them, start one with a name, a 2 to 4 letter tag, a colour, a line about it, a link to its Discord voice channel, and a lead. The lead runs it from there: changing its details, adding people and letting in those who ask to join. Members can be in several wings and pick which one they fly with. **Pick-up wings** are for one night: anyone can join, and they close when everyone leaves or has been offline 2 hours; you choose who can start them under **Settings**. See [The fleet page](/fleet/fleet-page#wings).
+Wings are your org's squadrons: **your name → Wings** on the fleet page. Admins, and officers if you let them, start one with a name, a 2 to 4 letter tag, a color, a line about it, a link to its Discord voice channel, and a lead. The lead runs it from there: changing its details, adding people and letting in those who ask to join. Members can be in several wings and pick which one they fly with. **Pick-up wings** are for one night: anyone can join, and they close when everyone leaves or has been offline 2 hours; you choose who can start them under **Settings**. See [The fleet page](/fleet/fleet-page#wings).
 
 ## Integrations
 
-API keys for a Discord bot, a stream overlay or a script: read the roster and anyone's live state, follow every event as it happens (warnings, kills, contracts, quantum jumps), and hand out invites. Enough to build a `!fleet` command, readiness checks and alerts. The key is shown once; delete it to cut it off. See the [API reference](https://github.com/bradqui/starglance/blob/main/docs/HUB_API.md).
+API keys for a Discord bot, a stream overlay or a script: read the roster and anyone's live state, follow every event as it happens (warnings, kills, contracts, quantum jumps), and hand out invites. Enough to build a `!fleet` command, readiness checks and alerts. Name the key and switch on what it may do (**Read the fleet**, **Create invites**). The key is shown once; delete it to cut it off. See the [API reference](https://github.com/bradqui/starglance/blob/main/docs/HUB_API.md).
 
 ## Settings
 
-The org's name, what officers can do, who can start pick-up wings (everyone, officers and admins, or admins only), [FleetYards](/fleet/ops#fleetyards) (your fleet's name there, to show who owns what and plan ops by kind of ship), **Ship models** (members' ships as holograms of the real models on the fleet page, which each visitor's browser loads from FleetYards after they say yes; off shows a generic ship to everyone), Discord options, and the org's data.
+The org's name, what officers can do, who can start pick-up wings (everyone, officers and admins, or admins only), [FleetYards](/fleet/ops#fleetyards) (your fleet's name there, to show who owns what and plan ops by kind of ship), **Ship models** (members' ships as holograms of the real models on the fleet page, which each visitor's browser loads from FleetYards after they say yes; off shows a generic ship to everyone), Discord options, and the org's data. Changes are saved together with **Save** at the bottom, which says when you have changes to save.
 
 ![Admin → Settings: what officers can do, and pick-up wings](/shots/app/hub-admin-settings.jpg)
 
