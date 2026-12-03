@@ -10,6 +10,7 @@ certbot's ``acme`` library is synchronous: the service calls this from a thread.
 from __future__ import annotations
 
 import datetime as dt
+import json
 import logging
 import threading
 from dataclasses import dataclass
@@ -81,38 +82,71 @@ class _Account:
             path.chmod(0o600)
         return jose.JWKRSA(key=key)
 
+    def _account_file(self) -> Path:
+        return self.folder / f"{self.ca.name}-account.json"
+
+    def saved_uri(self) -> str | None:
+        """The account's URL at the CA, once registered. (Files from before this kept the
+        whole registration; its "uri" is all that's needed.)"""
+        try:
+            uri = json.loads(self._account_file().read_text(encoding="utf-8")).get("uri")
+        except (OSError, ValueError, AttributeError):
+            return None
+        return uri if isinstance(uri, str) and uri else None
+
+    def save_uri(self, uri: str) -> None:
+        # Only the URL: a registration made with an account binding doesn't serialize.
+        self.folder.mkdir(parents=True, exist_ok=True)
+        self._account_file().write_text(json.dumps({"uri": uri}), encoding="utf-8")
+
     def client(self) -> tuple[client.ClientV2, jose.JWKRSA]:
+        known_key = (self.folder / f"{self.ca.name}-account-key.pem").exists()
         key = self._key()
         if self._client is not None:
             return self._client, key
         net = client.ClientNetwork(key, user_agent=USER_AGENT)
         directory = client.ClientV2.get_directory(self.ca.directory, net)
         acme = client.ClientV2(directory, net=net)
-        regr_path = self.folder / f"{self.ca.name}-account.json"
-        if regr_path.exists():
-            net.account = messages.RegistrationResource.json_loads(regr_path.read_text())
-        else:
-            eab = None
-            if acme.external_account_required() or self.ca.eab_kid:
-                if not (self.ca.eab_kid and self.ca.eab_hmac):
-                    raise IssueError(
-                        f"{self.ca.name} needs an external account binding: set its EAB kid "
-                        "and HMAC key (deploy/README.md, Name service)."
-                    )
-                eab = messages.ExternalAccountBinding.from_data(
-                    account_public_key=key.public_key(),
-                    kid=self.ca.eab_kid,
-                    hmac_key=self.ca.eab_hmac,
-                    directory=directory,
-                )
-            reg = messages.NewRegistration.from_data(
-                email=self.email, terms_of_service_agreed=True, external_account_binding=eab
-            )
-            regr = acme.new_account(reg)
-            regr_path.write_text(regr.json_dumps())
+        uri = self.saved_uri()
+        if uri is None:
+            uri = self.register(acme, key, directory, known_key=known_key)
+            self.save_uri(uri)
             log.info("Registered an ACME account with %s", self.ca.name)
+        net.account = messages.RegistrationResource(uri=uri, body=messages.Registration())
         self._client = acme
         return acme, key
+
+    def register(self, acme, key: jose.JWKRSA, directory, *, known_key: bool) -> str:
+        """The account's URL: this key's existing account, or a new one."""
+        if known_key:
+            # The key may have an account already (registered, then not saved): ask for it
+            # without registering, which would need a new account binding.
+            try:
+                acme.new_account(messages.NewRegistration.from_data(only_return_existing=True))
+            except errors.ConflictError as exc:
+                return exc.location
+            except messages.Error:
+                pass  # no account for this key yet
+        eab = None
+        if acme.external_account_required() or self.ca.eab_kid:
+            if not (self.ca.eab_kid and self.ca.eab_hmac):
+                raise IssueError(
+                    f"{self.ca.name} needs an external account binding: set its EAB kid "
+                    "and HMAC key (deploy/README.md, Name service)."
+                )
+            eab = messages.ExternalAccountBinding.from_data(
+                account_public_key=key.public_key(),
+                kid=self.ca.eab_kid,
+                hmac_key=self.ca.eab_hmac,
+                directory=directory,
+            )
+        reg = messages.NewRegistration.from_data(
+            email=self.email, terms_of_service_agreed=True, external_account_binding=eab
+        )
+        try:
+            return acme.new_account(reg).uri
+        except errors.ConflictError as exc:
+            return exc.location
 
 
 class AcmeIssuer:
@@ -127,9 +161,12 @@ class AcmeIssuer:
             try:
                 with account.lock:
                     return self._issue(account, csr_pem)
-            except (errors.Error, messages.Error, IssueError, OSError) as exc:
-                log.warning("Names: %s couldn't issue: %s", account.ca.name, exc)
-                problems.append(f"{account.ca.name}: {exc}")
+            except Exception as exc:  # any failure at one CA: try the next
+                if isinstance(exc, (errors.Error, messages.Error, IssueError, OSError)):
+                    log.warning("Names: %s couldn't issue: %r", account.ca.name, exc)
+                else:
+                    log.exception("Names: %s couldn't issue", account.ca.name)
+                problems.append(f"{account.ca.name}: {str(exc) or type(exc).__name__}")
                 account._client = None  # start afresh next time (nonces, a new directory)
         raise IssueError("; ".join(problems) or "No CA is set up.")
 
