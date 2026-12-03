@@ -13,7 +13,8 @@ While the game sends telemetry, the agent keeps the last **30 minutes** on disk,
   - `{"t", "log"}`: each Game.log line the agent recognised;
   - `{"t", "event"}`: each event the agent derived;
   - `{"t", "state"}`: connected, streaming, lost, and why;
-  - `{"t", "mark"}`: a marked moment.
+  - `{"t", "mark"}`: a marked moment;
+  - `{"t", "action"}`: an Actions button pressed (`name`, `phase`, `source`, `status`, `keys`; spec decision 60), sent or not.
 - compressed as it arrives (about 20 µs a frame, 0.04% of a core) and flushed every few seconds, so a crash loses seconds, not the file;
 - about 1–2.5 MB for 30 minutes of play; nothing is written while the game isn't streaming;
 - anything older than 30 minutes (clock time, not play time) is deleted, unless a mark keeps it.

@@ -42,6 +42,7 @@ export default defineConfig({
         items: [
           { text: "Getting started", link: "/guide/getting-started" },
           { text: "The cockpit view", link: "/guide/cockpit" },
+          { text: "Actions", link: "/guide/actions" },
           { text: "Customizing", link: "/guide/customize" },
           { text: "Tablets, phones and VR", link: "/guide/other-devices" },
           { text: "Replaying recordings", link: "/guide/replay" },

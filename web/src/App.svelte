@@ -22,6 +22,8 @@
   import ReportProblem from "./components/ReportProblem.svelte";
   import ResizeEdges from "./components/ResizeEdges.svelte";
   import TopBar from "./components/TopBar.svelte";
+  import ActionsDrawer from "./components/actions/ActionsDrawer.svelte";
+  import ActionsPage from "./components/actions/ActionsPage.svelte";
   import { canFill } from "./lib/fill.svelte";
   import { usePageZoom } from "./lib/pagezoom.svelte";
   import { keepAwake } from "./lib/wakelock.svelte";
@@ -37,7 +39,10 @@
   onMount(() => {
     const stop = live.start();
     const timer = setInterval(() => (now = Date.now()), 1000);
-    const onHash = () => (fleetOpen = location.hash === "#fleet");
+    const onHash = () => {
+      fleetOpen = location.hash === "#fleet";
+      actionsPage = location.hash === "#actions";
+    };
     addEventListener("hashchange", onHash);
     return () => {
       stop();
@@ -48,6 +53,18 @@
 
   // The fleet, in this page (#fleet): the agent relays the hub's fleet stream.
   let fleetOpen = $state(location.hash === "#fleet");
+  // Actions on their own (#actions): a whole screen, or the pop-out window (?popout).
+  // Pressing is this PC's only (spec §7): not on Show on other devices, not in the demo.
+  let actionsPage = $state(location.hash === "#actions");
+  const popout = new URLSearchParams(location.search).has("popout");
+  const canAct = $derived(!view.remote && !demo);
+  function leaveActions() {
+    if (history.length > 1 && !popout) history.back();
+    else {
+      history.replaceState(null, "", location.pathname);
+      actionsPage = false;
+    }
+  }
   let pushed = false; // we added the #fleet entry, so Back returns to the cockpit
   function showFleet(on: boolean) {
     if (on === fleetOpen) return;
@@ -198,6 +215,8 @@
   const strip = $derived(!!phase && (prefs.focus === "strip" || prefs.focus === "both"));
   const ship = $derived(snap?.ship ?? null);
   const waiting = $derived(live.socket !== "open" || !live.agent?.streaming || !snap);
+  // The Actions drawer beside the dashboard: this PC, the full view (Compact has the panel).
+  const drawer = $derived(canAct && !compact);
   const ctx = $derived<PanelCtx | null>(
     snap ? { snap, ship, events: live.events, trends, prefs, compact, now, wing } : null,
   );
@@ -206,7 +225,9 @@
 <ResizeEdges />
 {#if design === "holo" && prefs.effects}<Backdrop />{/if}
 
-{#if fleetOpen}
+{#if actionsPage && canAct}
+  <ActionsPage snap={live.snapshot} {popout} replay={live.replay && !popout} onBack={leaveActions} />
+{:else if fleetOpen}
   <LocalFleet {store} onBack={() => showFleet(false)} />
 {:else}
 <main class:compact class:replay={live.replay} class:fit={!compact && canFill() && !waiting && !!ctx}>
@@ -246,17 +267,38 @@
     </section>
   {:else}
     {#if strip && phase && !customizing}<FocusStrip {ctx} {phase} />{/if}
-    <Dashboard
-      {ctx}
-      layout={compact ? prefs.compact : prefs.full}
-      mode={layoutMode}
-      {deck}
-      {deckPin}
-      onPin={(d) => (prefs.deckPin = d)}
-      editing={customizing}
-      {spotlight}
-      fillScreen={canFill()}
-    />
+    <div class="dash-row dock-{prefs.actionsDock}" class:with-actions={drawer} class:open={drawer && prefs.actionsOpen}>
+      <Dashboard
+        {ctx}
+        layout={compact ? prefs.compact : prefs.full}
+        mode={layoutMode}
+        {deck}
+        {deckPin}
+        onPin={(d) => (prefs.deckPin = d)}
+        editing={customizing}
+        {spotlight}
+        fillScreen={canFill()}
+      />
+      {#if drawer}
+        <ActionsDrawer
+          snap={snap}
+          open={prefs.actionsOpen}
+          fill={canFill()}
+          dock={prefs.actionsDock}
+          cols={prefs.actionsCols}
+          rows={prefs.actionsRows}
+          align={prefs.actionsAlign}
+          onToggle={() => (prefs.actionsOpen = !prefs.actionsOpen)}
+          onDock={(to) => {
+            if (to.dock) prefs.actionsDock = to.dock;
+            if (to.cols) prefs.actionsCols = to.cols;
+            if (to.rows) prefs.actionsRows = to.rows;
+            if (to.align) prefs.actionsAlign = to.align;
+          }}
+          onWhole={() => (location.hash = "#actions")}
+        />
+      {/if}
+    </div>
   {/if}
 
 </main>
@@ -297,6 +339,31 @@
   }
   main.fit:not(:has(:global(.focus-strip))) {
     grid-template-rows: auto minmax(0, 1fr);
+  }
+  /* The dashboard and, docked to one of its edges, the Actions drawer (folded to a rail, or
+     open: as wide or tall as its columns or rows of buttons). */
+  .dash-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: var(--gap);
+    min-height: 0;
+  }
+  .dash-row.with-actions.dock-right {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .dash-row.with-actions.dock-left {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .dash-row.with-actions.dock-top {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .dash-row.with-actions.dock-bottom {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .dash-row.with-actions.dock-left > :global(:last-child),
+  .dash-row.with-actions.dock-top > :global(:last-child) {
+    order: -1;
   }
   main.compact {
     max-width: 540px;

@@ -99,6 +99,10 @@ class _Client:
             if self.remote:  # another device: only the marks (reports are made on this PC)
                 payload = Reports.for_device(payload)  # type: ignore[arg-type]
             self.messages.append(json.dumps({"type": "reports", **payload}))  # type: ignore[dict-item]
+        elif kind == "actions_deck":
+            if self.remote:  # Actions are this PC's only (spec §7)
+                return
+            self.messages.append(json.dumps({"type": "actions_deck", "deck": payload}))
         self.wake.set()
 
     async def pump(self) -> None:
@@ -190,6 +194,10 @@ class LocalServer:
                 web.post("/api/app/show", self._app_show),
                 web.post("/api/app/link", self._app_link),
                 web.post("/api/agent/offer", self._agent_offer),
+                web.get("/api/actions", self._actions),
+                web.post("/api/actions/press", self._actions_press),
+                web.get("/api/actions/deck", self._actions_deck),
+                web.post("/api/actions/deck", self._actions_deck_save),
                 web.get("/{tail:.*}", self.static),
             ]
         )
@@ -208,6 +216,8 @@ class LocalServer:
         """The Windows app: () -> bring its window forward (starting it again does this)."""
         self.control = None
         """The running agent's settings (control.AgentControl); None in tests."""
+        self.actions = None
+        """Pressing game actions (actions.Actions); this server only, never lanview."""
         self._tasks: set[asyncio.Future] = set()
         """Background work started by a request (checking a link with its hub)."""
         self.uplinks: dict[str, dict] = {}
@@ -481,6 +491,43 @@ class LocalServer:
                 int(b.get("id") or 0), bool(b.get("accept")), bool(b.get("telemetry"))
             ),
         )
+
+    async def _actions(self, _request: web.Request) -> web.Response:
+        if self.actions is None:
+            return web.json_response({"channel": None, "actions": [], "report": None})
+        # The first time reads the game's archive (a few seconds): off the loop.
+        return web.json_response(await asyncio.to_thread(self.actions.catalog))
+
+    async def _actions_press(self, request: web.Request) -> web.Response:
+        if self.actions is None:
+            return web.json_response({"ok": False, "status": "unsupported"}, status=503)
+        try:
+            body = await request.json()
+        except ValueError:
+            body = None
+        if not isinstance(body, dict) or not isinstance(body.get("action"), str):
+            return web.json_response({"ok": False, "status": "bad_request"}, status=400)
+        phase = body.get("phase", "tap")
+        if phase not in ("tap", "down", "up"):
+            return web.json_response({"ok": False, "status": "bad_request"}, status=400)
+        result = await self.actions.press(body["action"][:128], phase, "app")
+        return web.json_response(result.as_dict())
+
+    async def _actions_deck(self, _request: web.Request) -> web.Response:
+        from .actions import load_deck
+
+        return web.json_response({"deck": load_deck()})
+
+    async def _actions_deck_save(self, request: web.Request) -> web.Response:
+        from .actions import DeckError, save_deck
+
+        try:
+            body = await request.json()
+            deck = save_deck(body.get("deck") if isinstance(body, dict) else None)
+        except (ValueError, DeckError) as exc:
+            return web.json_response({"error": str(exc)}, status=400)
+        self.pipeline._notify("actions_deck", deck)
+        return web.json_response({"deck": deck})
 
     async def _api_mode(self, _request: web.Request) -> web.Response:
         return web.json_response({"mode": "local", "agent_version": __version__})

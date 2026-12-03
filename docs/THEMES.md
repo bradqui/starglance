@@ -34,6 +34,7 @@ Themes live in [web/src/lib/themes.ts](../web/src/lib/themes.ts): the house them
 | `--bg --bg-2 --panel --panel-2 --line --line-2` | surfaces and lines |
 | `--text --text-2 --text-3` | text, strongest to faintest |
 | `--accent --accent-2` | the brand colour and a second one for details (never status) |
+| `--on-accent` | text on a lit accent fill (dark on a pale accent, white on a deep one; worked out from the accent) |
 | `--good --warn --bad --nav` | status colours and NAV/quantum. They keep their meaning in every theme; where a brand's accent sits near one, the status shifts hue (Drake: caution goes orange) |
 | `--font --font-display --mono` | body, display (ship names, big numbers, titles: the `.display` class) and numbers |
 | `--display-weight --display-style --display-spacing` | how the display face is set |

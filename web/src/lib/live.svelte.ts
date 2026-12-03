@@ -1,3 +1,4 @@
+import { actionsStore } from "./actions/store.svelte";
 import { checkPaired, view } from "./remote.svelte";
 import type {
   AgentState,
@@ -147,6 +148,9 @@ export class LiveConnection {
         break;
       case "offer":
         this.offer = (msg.offer as LinkOffer | null) ?? null;
+        break;
+      case "actions_deck":
+        actionsStore.fromAgent(msg.deck);
         break;
       case "replay_index":
         this.replayIndex = msg as unknown as ReplayIndex;

@@ -251,6 +251,35 @@ def register_links() -> bool:
 # ---------------------------------------------------------------- the app
 
 
+WS_EX_NOACTIVATE = 0x08000000
+GWL_EXSTYLE = -20
+
+
+def no_activate(window) -> bool:
+    """Make a window one that clicking never brings to the front (WS_EX_NOACTIVATE): the
+    game keeps the keyboard, so a key sent for an Actions button reaches it. True when set.
+    The page in it can't be typed into, so it has no text boxes (pages are edited in the
+    main window)."""
+    if sys.platform != "win32":
+        return False
+    try:
+        import ctypes
+
+        hwnd = int(window.native.Handle.ToInt64())
+        user32 = ctypes.windll.user32
+        get = user32.GetWindowLongPtrW
+        put = user32.SetWindowLongPtrW
+        get.restype = put.restype = ctypes.c_ssize_t
+        get.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        put.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_ssize_t]
+        put(hwnd, GWL_EXSTYLE, get(hwnd, GWL_EXSTYLE) | WS_EX_NOACTIVATE)
+        log.info("Actions window: won't take the keyboard")
+        return True
+    except Exception:  # noqa: BLE001 (another pywebview backend)
+        log.warning("Actions window: can't stop it taking the keyboard", exc_info=True)
+        return False
+
+
 class Api:
     """What the page may ask of the app (window.pywebview.api): its window, and links."""
 
@@ -263,6 +292,14 @@ class Api:
             webbrowser.open(url)
             return True
         return False
+
+    def open_actions(self) -> bool:
+        """Actions in their own window, on top of the game (spec decision 60)."""
+        a = self._app
+        if a is None or a.webview is None:
+            return False
+        a.open_actions()
+        return True
 
     def open_settings(self, url: str, title: str = "") -> bool:
         """Fleet settings (spec decision 35): the hub's settings page in a window of its own,
@@ -337,6 +374,8 @@ class App:
         self.window = None
         self.settings = None
         """The Fleet settings window, while it's open (one at a time)."""
+        self.actions_window = None
+        """The Actions pop-out, while it's open (spec decision 60)."""
         self.maximized = False
         self.icon = None
         self.quitting = False
@@ -433,6 +472,50 @@ class App:
     def _settings_closed(self, window) -> None:
         if self.settings is window:
             self.settings = None
+
+    def open_actions(self) -> None:
+        """Actions in a small window of their own (spec decision 60): on top of the game,
+        and never taking its keyboard, so clicking a button leaves Star Citizen in front and
+        the key the agent sends reaches it. Opening it again brings it back."""
+        w = self.actions_window
+        if w is not None:
+            try:
+                w.show()
+                w.restore()
+                return
+            except Exception:  # noqa: BLE001 (closed under us)
+                self.actions_window = None
+        p = self.prefs.get("actions_window") or {}
+        w = self.webview.create_window(
+            f"Actions · {APP_NAME}",
+            self.url("?popout=app#actions"),
+            width=int(p.get("width", 460)),
+            height=int(p.get("height", 520)),
+            x=p.get("x"),
+            y=p.get("y"),
+            min_size=(240, 200),
+            on_top=True,
+            background_color=BG,
+        )
+        w.events.shown += lambda: no_activate(w)
+        w.events.closing += lambda: self._remember_actions(w)
+        w.events.closed += lambda: self._actions_closed(w)
+        self.actions_window = w
+
+    def _remember_actions(self, window) -> None:
+        with contextlib.suppress(Exception):
+            if window.width > 120 and window.height > 100:
+                self.prefs["actions_window"] = {
+                    "x": window.x,
+                    "y": window.y,
+                    "width": window.width,
+                    "height": window.height,
+                }
+                save_prefs(self.prefs)
+
+    def _actions_closed(self, window) -> None:
+        if self.actions_window is window:
+            self.actions_window = None
 
     def show(self, hash_: str | None = None, script: str | None = None) -> None:
         if self.window is None:

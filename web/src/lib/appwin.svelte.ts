@@ -22,6 +22,8 @@ interface AppApi {
   open_external(url: string): Promise<boolean>;
   /** Fleet settings: the hub's settings page in its own window (spec decision 35). */
   open_settings(url: string, title: string): Promise<boolean>;
+  /** Actions in a small window of their own, on top of the game (spec decision 60). */
+  open_actions(): Promise<boolean>;
 }
 
 declare global {
@@ -81,3 +83,11 @@ class AppWindow {
 }
 
 export const appWindow = new AppWindow();
+
+/** Actions in their own window: the app's (on top, never taking the game's keyboard), or a
+ * browser popup when the page isn't in the app. */
+export async function popOutActions(): Promise<void> {
+  const api = window.pywebview?.api;
+  if (api?.open_actions && (await api.open_actions())) return;
+  window.open(`${location.origin}/?popout#actions`, "starglance-actions", "popup,width=520,height=560");
+}

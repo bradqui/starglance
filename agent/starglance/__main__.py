@@ -185,6 +185,13 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
     pruning = loop.create_task(prune_recent())
     auto_updates = asyncio.get_running_loop().create_task(updater.auto_loop())
     update_checks = asyncio.get_running_loop().create_task(updater.check_loop())
+    from .actions import Actions
+
+    found = control.install or _find(args)  # a replay still lists your real bindings
+    actions = server.actions = Actions(
+        install_dir=found.path if found else None,
+        record=pipeline.record,
+    )
     lan = control.lan = LanView(server, announce=say)
     if lan.settings.enabled:
         await lan.start()
@@ -200,6 +207,7 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
     try:
         await (stop or asyncio.Event()).wait()
     finally:
+        actions.release_all()
         reader.stop()
         if tail is not None:
             tail.stop()

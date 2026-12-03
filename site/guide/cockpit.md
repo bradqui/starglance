@@ -43,6 +43,7 @@ Every panel can be shown, hidden, resized and moved ([Customizing](/guide/custom
 | **Contract** | Your current contracts with every objective (a hauling contract can have several), ticked off as they're done, and this session's rewards. |
 | **Activity** | What just happened (seats, takeoff and landing, NAV and SCM, quantum jumps, warnings, kills, contracts, zones), with this session's counts, your aUEC balance and filters. When the Contract panel is off, your current contract is pinned at the top. |
 | **Wingmates** | Your fleet next to your own dashboard: everyone's ship, mode, speed and altitude ([The fleet page](/fleet/fleet-page#wingmates)). |
+| **Actions** | Your buttons for game actions (gear, power, push to talk…), pressed through your own key bindings ([Actions](/guide/actions)). Also in the drawer on the dashboard's right edge, in all layouts. |
 
 On foot, the view is about you: vitals, environment, contract, activity.
 

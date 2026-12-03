@@ -4,6 +4,12 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
+## Unreleased
+
+### App
+
+- **Actions: buttons that press game actions.** Landing gear, power, engines, doors, lights, push to talk, decoys, shield faces and more, on pages you arrange yourself like a Stream Deck. Starglance presses the key you've bound to each action in the game, so it works with today's game and your own bindings, with nothing to set up. Open them from the **Actions** rail and dock them to any edge of the dashboard (a few columns of buttons at the side, or a strip of rows along the top or bottom), add them as a panel in Grid, show them on the whole screen, or pop them out into a small window that stays on top of the game. Four ready-made pages to start from (General, Flight, Ship combat, On foot); change them, make your own, or bring the ready-made ones back. Buttons show what's on where the game says (power lit, gear down), and each is a button, a toggle switch, a rocker or a guarded switch, drawn in your design's style and lit in your theme's color (or your ship maker's). Buttons that would be costly to hit by mistake ask for a hold: power and engines fill from the bottom while you hold them, and eject and respawn sit under a clear cover you tap to lift, then hold to press. Keys only ever go to Star Citizen while it's the window in front, and Starglance never presses self-destruct, never fires and never steers. See the guide's *Actions* page.
+
 ## 1.2.4 (2026-12-02)
 
 ### App
