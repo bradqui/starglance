@@ -105,9 +105,12 @@ jobs:
           python-version: "3.12"
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - name: Tests
+        # With the name service's packages (the hub image's `names` extra), as CI's tests
+        # run: its tests and the agent's secure-name tests use it. The exe is built from
+        # `--extra app` below, so none of it goes into the exe.
         run: |
-          uv sync --python 3.12 --locked
-          uv run --locked pytest -q
+          uv sync --python 3.12 --locked --extra names
+          uv run --locked --extra names pytest -q
       - name: Web UI
         working-directory: web
         # Not `npm ci`, as in tests.yml: a lockfile made on one platform lacks the other
