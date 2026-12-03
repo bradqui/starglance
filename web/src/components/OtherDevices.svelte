@@ -38,6 +38,9 @@
   // secure name (spec decision 62) the QR opens the HTTPS address instead, and a device
   // paired there can use Actions once you switch them on for it (decision 63).
   import qrcode from "qrcode-generator";
+  import Group from "./settings/Group.svelte";
+  import Row from "./settings/Row.svelte";
+  import Toggle from "./settings/Toggle.svelte";
 
 
   let {
@@ -138,201 +141,147 @@
   };
 </script>
 
-<section>
-  <h3>Other devices</h3>
-  <ul class="list">
-    <li>
-      <label class="toggle">
-        <input
-          type="checkbox"
-          checked={lan.enabled}
-          disabled={busy === "lan"}
-          onchange={(e) => act("lan", "lan", { on: e.currentTarget.checked })}
-        />
-        <span
-          ><b>Show on other devices</b><small
-            >A tablet or phone on your home network can watch this cockpit view and the fleet, and use Actions if you
-            switch them on for it below. Nothing there can change this PC's settings.</small
-          ></span
-        >
-      </label>
-    </li>
-  </ul>
-
-  {#if lan.error}<p class="error" role="alert">{lan.error}</p>{/if}
+<Group title="Other devices">
+  {#snippet note()}
+    {#if lan.running}
+      Windows may ask whether Starglance can use your network: allow it on private networks.
+      {#if secureUrl}New devices pair over HTTPS; ones paired before use plain HTTP until you pair them again.{:else}It's plain
+        HTTP, so use it at home, not on public Wi-Fi.{/if}
+    {:else}
+      A tablet or phone on your home network can watch this cockpit view and the fleet, and use Actions if you switch
+      them on for it.
+    {/if}
+  {/snippet}
+  <Toggle
+    label="Show on other devices"
+    hint="Nothing there can change this PC's settings. Actions only for devices you switch them on for."
+    checked={lan.enabled}
+    disabled={busy === "lan"}
+    onchange={(on) => act("lan", "lan", { on })}
+  >
+    {#snippet more()}
+      {#if lan.error}<p class="set-alert" role="alert">{lan.error}</p>{/if}
+    {/snippet}
+  </Toggle>
 
   {#if lan.running}
-    <p class="addr">
-      On the device, open <b>{main}</b>
-      {#if others.length}<small>or {others.join(" · ")}</small>{/if}
-    </p>
+    <Row label="On the device, open">
+      {#snippet hint()}
+        <b class="addr">{main}</b>{#if others.length}<span class="others">or {others.join(" · ")}</span>{/if}
+      {/snippet}
+    </Row>
 
     {#if lan.code}
-      <div class="pair">
-        {#if qr}
-          <svg class="qr" viewBox="-2 -2 {qr.n + 4} {qr.n + 4}" shape-rendering="crispEdges" role="img" aria-label="QR code for pairing">
-            <rect x="-2" y="-2" width={qr.n + 4} height={qr.n + 4} />
-            <path d={qr.d} />
-          </svg>
-        {/if}
-        <div class="codebox">
-          {#if secureUrl}<span class="lock">HTTPS</span>{/if}
-          <span class="label">Pairing code</span>
-          <b class="display code">{lan.code.code.slice(0, 3)} {lan.code.code.slice(3)}</b>
-          <small>Scan it, or enter the code on the device. {clock} left.</small>
-          <button class="btn" onclick={() => act("code", "lan/code", { cancel: true })}>Cancel</button>
-        </div>
-      </div>
-    {:else}
-      <button class="btn primary" disabled={busy === "code"} onclick={() => act("code", "lan/code", {})}>Pair a device</button>
-    {/if}
-
-    {#if lan.devices.length}
-      {#if lan.devices.some((d) => d.actions)}
-        <label class="toggle pause">
-          <input
-            type="checkbox"
-            checked={!!lan.paused}
-            disabled={busy === "pause"}
-            onchange={(e) => act("pause", "lan/pause", { paused: e.currentTarget.checked })}
-          />
-          <span
-            ><b>Pause Actions from other devices</b><small
-              >Every device can still watch; none can use Actions until you switch this off. Also in the tray.</small
-            ></span
-          >
-        </label>
-      {/if}
-      <ul class="devices">
-        {#each lan.devices as d (d.id)}
-          <li>
-            <span class="dot" class:ok={d.online}></span>
-            <span class="who"
-              ><b>{d.name}</b><small>{d.online ? "Watching now" : `Last seen ${ago(d.seen)}`} · paired {ago(d.paired)}</small></span
-            >
-            <button class="btn danger" disabled={busy === `forget-${d.id}`} onclick={() => forget(d.id, d.name)}>Remove</button>
-            <div class="acts">
-              {#if d.secure}
-                <label class="toggle">
-                  <input
-                    type="checkbox"
-                    checked={!!d.actions}
-                    disabled={busy === `dev-${d.id}`}
-                    onchange={(e) => act(`dev-${d.id}`, "lan/device", { id: d.id, actions: e.currentTarget.checked })}
-                  />
-                  <span><b>Actions</b><small>Use your pages of buttons in the game from this device.</small></span>
-                </label>
-                {#if d.actions}
-                  <label class="toggle">
-                    <input
-                      type="checkbox"
-                      checked={!!d.guarded}
-                      disabled={busy === `dev-${d.id}`}
-                      onchange={(e) => act(`dev-${d.id}`, "lan/device", { id: d.id, guarded: e.currentTarget.checked })}
-                    />
-                    <span><b>Guarded actions</b><small>Eject, emergency exit, respawn, door locks: what can't be undone.</small></span>
-                  </label>
-                {/if}
-              {:else}
-                <small class="watch">Watch only: paired over plain HTTP. Pair it again from the QR code to use Actions.</small>
-              {/if}
+      <Row label="Pair a device" stack>
+        {#snippet more()}
+          <div class="pair">
+            {#if qr}
+              <svg class="qr" viewBox="-2 -2 {qr.n + 4} {qr.n + 4}" shape-rendering="crispEdges" role="img" aria-label="QR code for pairing">
+                <rect x="-2" y="-2" width={qr.n + 4} height={qr.n + 4} />
+                <path d={qr.d} />
+              </svg>
+            {/if}
+            <div class="codebox">
+              {#if secureUrl}<span class="lock">HTTPS</span>{/if}
+              <span class="label">Pairing code</span>
+              <b class="display code">{lan.code?.code.slice(0, 3)} {lan.code?.code.slice(3)}</b>
+              <small>Scan it, or enter the code on the device. {clock} left.</small>
+              <button class="set-btn" onclick={() => act("code", "lan/code", { cancel: true })}>Cancel</button>
             </div>
-          </li>
-        {/each}
-      </ul>
-      {#if lan.devices.length > 1}
-        <button class="btn danger" disabled={busy === "forget-all"} onclick={() => forget(null, "")}>Remove all</button>
-      {/if}
+          </div>
+        {/snippet}
+      </Row>
+    {:else}
+      <Row label="Pair a device" hint="A code and a QR code to scan on the device. Pair each one once.">
+        <button class="set-btn primary" disabled={busy === "code"} onclick={() => act("code", "lan/code", {})}>Pair</button>
+      </Row>
     {/if}
 
-    <div class="secure">
-      <label>
-        <span><b>Secure connection</b><small>{secureText}</small></span>
-        <select value={namesChoice} disabled={busy === "names"} onchange={(e) => setNames(e.currentTarget)}>
-          <option value="starglance">Starglance name service</option>
-          <option value="custom">My own name service…</option>
-          <option value="off">Off</option>
-        </select>
-      </label>
-    </div>
+    {#if lan.devices.some((d) => d.actions)}
+      <Toggle
+        label="Pause Actions from other devices"
+        hint="They keep watching, but can't use Actions until you switch this off. Also in the tray."
+        checked={!!lan.paused}
+        disabled={busy === "pause"}
+        onchange={(paused) => act("pause", "lan/pause", { paused })}
+      />
+    {/if}
 
-    <p class="hint">
-      Windows may ask whether Starglance can use your network: allow it on private networks.
-      {#if secureUrl}New devices pair over HTTPS; ones paired before use plain HTTP until you pair them again.{:else}It's
-        plain HTTP, so use it at home, not on public Wi-Fi.{/if}
-    </p>
+    {#each lan.devices as d (d.id)}
+      <Row label={d.name}>
+        {#snippet hint()}
+          <span class="seen"
+            ><span class="set-dot" class:ok={d.online}></span>{d.online ? "Watching now" : `Last seen ${ago(d.seen)}`} · paired {ago(
+              d.paired,
+            )}</span
+          >
+        {/snippet}
+        <button class="set-btn danger" disabled={busy === `forget-${d.id}`} onclick={() => forget(d.id, d.name)}>Remove</button>
+        {#snippet more()}
+          <div class="set-card sub">
+            {#if d.secure}
+              <Toggle
+                label="Actions"
+                hint="Use your pages of buttons in the game from this device."
+                checked={!!d.actions}
+                disabled={busy === `dev-${d.id}`}
+                onchange={(actions) => act(`dev-${d.id}`, "lan/device", { id: d.id, actions })}
+              />
+              {#if d.actions}
+                <Toggle
+                  label="Guarded actions"
+                  hint="Eject, emergency exit, respawn, door locks: what can't be undone."
+                  checked={!!d.guarded}
+                  disabled={busy === `dev-${d.id}`}
+                  onchange={(guarded) => act(`dev-${d.id}`, "lan/device", { id: d.id, guarded })}
+                />
+              {/if}
+            {:else}
+              <Row label="Watch only" hint="Paired over plain HTTP. Pair it again from the QR code to use Actions." off />
+            {/if}
+          </div>
+        {/snippet}
+      </Row>
+    {/each}
+    {#if lan.devices.length > 1}
+      <Row label="Every paired device" hint="They stop showing this PC at once.">
+        <button class="set-btn danger" disabled={busy === "forget-all"} onclick={() => forget(null, "")}>Remove all</button>
+      </Row>
+    {/if}
+
+    <Row label="Secure connection" hint={secureText}>
+      <select
+        class="set-select"
+        aria-label="Secure connection"
+        value={namesChoice}
+        disabled={busy === "names"}
+        onchange={(e) => setNames(e.currentTarget)}
+      >
+        <option value="starglance">Starglance name service</option>
+        <option value="custom">My own name service…</option>
+        <option value="off">Off</option>
+      </select>
+    </Row>
   {/if}
-</section>
+</Group>
 
 <style>
-  section {
-    display: grid;
-    gap: 8px;
-  }
-  h3 {
-    margin: 0 0 2px;
-    font-size: 0.72rem;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--text-3);
-  }
-  .hint {
-    margin: 0;
-    color: var(--text-3);
-    font-size: 0.8rem;
-  }
-  .error {
-    margin: 0;
-    padding: 8px 10px;
-    border: 1px solid var(--bad);
-    border-radius: var(--radius-sm);
-    color: var(--bad);
-    font-size: 0.85rem;
-  }
-  ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    gap: 6px;
-  }
-  .toggle {
-    display: flex;
-    gap: 10px;
-    align-items: start;
-    cursor: pointer;
-  }
-  .toggle input {
-    margin-top: 3px;
-    accent-color: var(--accent);
-  }
-  .toggle span,
-  .who,
   .addr {
-    display: grid;
-  }
-  small {
-    color: var(--text-3);
-    font-size: 0.75rem;
-    overflow-wrap: anywhere;
-  }
-  .addr {
-    margin: 0;
-    font-size: 0.85rem;
-    overflow-wrap: anywhere;
-  }
-  .addr b {
     color: var(--accent);
     user-select: all;
+  }
+  .others {
+    display: block;
+  }
+  .seen {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
   }
   .pair {
     display: flex;
     gap: 14px;
     align-items: center;
-    padding: 10px 12px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm);
-    background: var(--panel);
   }
   .qr {
     width: 132px;
@@ -351,53 +300,14 @@
     gap: 4px;
     justify-items: start;
   }
+  .codebox small {
+    color: var(--text-3);
+    font-size: 0.75rem;
+  }
   .code {
     font-size: 1.9rem;
     letter-spacing: 0.12em;
     font-variant-numeric: tabular-nums;
-  }
-  .devices li {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: 6px 10px;
-    align-items: center;
-  }
-  .acts {
-    grid-column: 2 / -1;
-    display: grid;
-    gap: 6px;
-  }
-  .watch {
-    color: var(--text-3);
-  }
-  .dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--text-3);
-  }
-  .dot.ok {
-    background: var(--good);
-  }
-  .secure label {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .secure label > span {
-    display: grid;
-  }
-  .secure select {
-    flex: none;
-    max-width: 50%;
-    background: var(--bg-2);
-    color: var(--text);
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm);
-    padding: 4px 6px;
-    font: inherit;
-    font-size: 0.85rem;
   }
   .lock {
     font-size: 0.7rem;
@@ -407,28 +317,11 @@
     border-radius: var(--radius-chip);
     padding: 0 6px;
   }
-  .btn {
-    justify-self: start;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm);
-    padding: 6px 12px;
+  .set-select {
+    max-width: 170px;
+  }
+  /* A device's own switches, under its row. */
+  .sub {
     background: var(--bg-2);
-    color: var(--text);
-    font: inherit;
-    font-size: 0.85rem;
-    cursor: pointer;
-  }
-  .btn:disabled {
-    opacity: 0.6;
-    cursor: default;
-  }
-  .btn.primary {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--bg);
-    font-weight: 700;
-  }
-  .btn.danger {
-    color: var(--bad);
   }
 </style>

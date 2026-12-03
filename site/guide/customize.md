@@ -1,10 +1,10 @@
 # Customizing
 
-Open **Settings** with the sliders button at the top right. The **Dashboard** tab is about how things look; it's saved in this browser or window, so a tablet can look different from your PC. The **Agent** tab is about the app itself ([Getting started](/guide/getting-started#_3-switch-on-the-game-s-telemetry), [Joining a fleet](/fleet/joining)).
+Open **Settings** with the sliders button at the top right. Its tabs, **Look**, **Layout**, **Display** and **Alerts**, are about the dashboard; they're saved in this browser or window, so a tablet can look different from your PC. The **Agent** tab is about the app itself ([Getting started](/guide/getting-started#_3-switch-on-the-game-s-telemetry), [Joining a fleet](/fleet/joining)).
 
 <Demo at="cruise" query="customize">Try it in the live demo</Demo>
 
-![Settings, Dashboard tab, over the cockpit view](/shots/cockpit-customize.jpg)
+![Settings, Look tab, over the cockpit view](/shots/cockpit-customize.jpg)
 
 ## Designs and themes
 
@@ -52,7 +52,7 @@ Compact (VR overlay and VR minimal) always uses its own Grid.
 
 ## Following the flight
 
-**Settings → Flight phases → Follow the flight** lets the dashboard follow what you're doing (takeoff and landing, cruise, quantum, combat, on foot). Panels never move, so your eyes always know where things are; only the emphasis changes.
+**Settings → Layout → Follow the flight** lets the dashboard follow what you're doing (takeoff and landing, cruise, quantum, combat, on foot). Panels never move, so your eyes always know where things are; only the emphasis changes.
 
 - **Spotlight** lights the panels that matter now and dims the rest: in combat, Ship, Weapons and Power; when landing, Flight, Ship and Fuel.
 - **Focus strip** adds one slim band at the top with that phase's numbers: height above ground, climb rate and gear when landing; shields, warnings, guns and decoys in combat.
@@ -71,19 +71,19 @@ The Focus strip takes about 45 px; everything else fits a 1080p screen as it is.
 
 ## Activity
 
-**Ships destroyed** chooses which ship losses the Activity panel and the fleet show:
+**Settings → Display → Ships destroyed** chooses which ship losses the Activity panel and the fleet show:
 
 - **Fleet**: ships fleet members destroy, and members' own ships lost.
 - **Players**: also ships destroyed near a member where a player shot or lost one.
 - **All**: every one the game logs nearby, NPCs too.
 
-Nearby ones show small and grey.
+Nearby ones show small and gray.
 
-## Header alerts
+## Alerts
 
-Which warning lights make the top bar flash *Warning* or *Caution*, for you and, on the fleet page, for the fleet. Turn off any you'd rather not be told about.
+**Settings → Alerts**: which warning lights make the top bar flash *Warning* or *Caution*, for you and, on the fleet page, for the fleet. Turn off any you'd rather not be told about.
 
-**Reset everything** at the bottom puts every dashboard setting back to how it started.
+**Reset everything**, at the bottom of **Display**, puts every dashboard setting back to how it started.
 
 ## Links that set the look
 
@@ -96,4 +96,4 @@ Handy for a shortcut or an overlay app:
 | `?layout=deck` | that layout, without saving it (`center`, `grid`, `deck`); `&deck=combat` holds the deck on one |
 | `?design=holo` | that design, without saving it (`precision`, `holo`, `glass`, `instrument`, `bold`) |
 | `?scheme=light` | light or dark, without saving it |
-| `?customize` | opens Settings |
+| `?customize` | opens Settings; `?customize=layout` opens it on that tab (`look`, `layout`, `display`, `alerts`, `agent`) |

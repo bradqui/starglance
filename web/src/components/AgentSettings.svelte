@@ -7,6 +7,9 @@
   import { openReport, reportCall } from "../lib/reports";
   import type { ReportsStatus, UpdaterStatus, UplinkStatus } from "../lib/types";
   import OtherDevices, { type Lan } from "./OtherDevices.svelte";
+  import Group from "./settings/Group.svelte";
+  import Row from "./settings/Row.svelte";
+  import Toggle from "./settings/Toggle.svelte";
 
   let {
     uplinks = {},
@@ -167,131 +170,136 @@
   const offCount = (f: Fleet) => f.share.filter((s) => !s.on).length;
 </script>
 
-{#if error}<p class="error" role="alert">{error}</p>{/if}
+<div class="set-page">
+{#if error}<p class="set-alert" role="alert">{error}</p>{/if}
 
 {#if !info}
-  <p class="hint">Loading…</p>
+  <p class="set-note">Loading…</p>
 {:else}
-  <section>
-    <h3>{info.fleets.length > 1 ? "Fleets" : "Fleet"}</h3>
+  <section class="set-group">
+    <h3 class="set-title">{info.fleets.length > 1 ? "Fleets" : "Fleet"}</h3>
     {#if info.fleets.length > 1}
-      <p class="hint">Each org's hub sees only what you share with it. Switch a fleet off to stop sending to it without leaving.</p>
+      <p class="set-note">Each org's hub sees only what you share with it. Switch a fleet off to stop sending to it without leaving.</p>
     {/if}
     {#each info.fleets as f (f.hub)}
       {@const st = live(f)}
-      <div class="fleet" class:off={!f.enabled}>
-        <div class="head">
-          <span class="dot" class:ok={st.ok}></span>
-          <div class="who">
-            <b>{f.label}</b>
-            <small>as {f.member ?? "you"} · {f.hub}</small>
-            <small class="live" class:ok={st.ok}>{st.text}</small>
-          </div>
-          <label class="switch" title={f.enabled ? "Sending to this fleet" : "Paused"}>
-            <input
-              type="checkbox"
-              checked={f.enabled}
-              disabled={busy === `fleet-${f.hub}`}
-              onchange={(e) => enable(f, e.currentTarget.checked)}
-            />
-            <span>{f.enabled ? "On" : "Off"}</span>
-          </label>
-        </div>
-        <div class="actions">
-          <button class="btn" onclick={() => (open = open === f.hub ? null : f.hub)} aria-expanded={open === f.hub}>
-            What you share{offCount(f) ? ` (${offCount(f)} off)` : ""}
+      <div class="set-card" class:paused={!f.enabled}>
+        <Toggle label={f.label} checked={f.enabled} disabled={busy === `fleet-${f.hub}`} onchange={(on) => enable(f, on)}>
+          {#snippet hint()}
+            <span class="status" class:ok={st.ok}><span class="set-dot" class:ok={st.ok} class:warn={!st.ok}></span>{st.text}</span>
+            <span>as {f.member ?? "you"} · {f.hub}</span>
+          {/snippet}
+        </Toggle>
+        <Row
+          label="What you share"
+          hint={offCount(f) ? `${offCount(f)} switched off for this hub` : "Everything: switch any of it off for this hub"}
+        >
+          <button class="set-btn" onclick={() => (open = open === f.hub ? null : f.hub)} aria-expanded={open === f.hub}>
+            {open === f.hub ? "Done" : "Change"}
           </button>
-          <button class="btn danger" disabled={busy === `leave-${f.hub}`} onclick={() => leave(f)}
-            >{busy === `leave-${f.hub}` ? "Leaving…" : "Leave"}</button
-          >
-        </div>
-        {#if open === f.hub}
-          <p class="hint">With {f.label}. Anything off never leaves this PC for this hub.</p>
-          <ul class="share">
-            {#each f.share as s (s.id)}
-              <li>
-                <label class="toggle">
-                  <input
-                    type="checkbox"
+          {#snippet more()}
+            {#if open === f.hub}
+              <div class="set-card inner">
+                {#each f.share as s (s.id)}
+                  <Toggle
+                    label={s.label}
+                    hint={s.help}
                     checked={s.on}
                     disabled={busy === `share-${f.hub}-${s.id}`}
-                    onchange={(e) => share(f, s, e.currentTarget.checked)}
+                    onchange={(on) => share(f, s, on)}
                   />
-                  <span><b>{s.label}</b><small>{s.help}</small></span>
-                </label>
-              </li>
-            {/each}
-          </ul>
-        {/if}
+                {/each}
+              </div>
+              <p class="set-note">Anything off never leaves this PC for {f.label}.</p>
+            {/if}
+          {/snippet}
+        </Row>
+        <Row label="Leave {f.label}" hint="This PC stops sending to it, and its hub forgets this PC.">
+          <button class="set-btn danger" disabled={busy === `leave-${f.hub}`} onclick={() => leave(f)}
+            >{busy === `leave-${f.hub}` ? "Leaving…" : "Leave"}</button
+          >
+        </Row>
       </div>
     {/each}
 
     {#if !info.fleets.length || adding}
-      <div class="howto">
-        <b>Join {info.fleets.length ? "another org's" : "your org's"} fleet from its page</b>
-        <ol>
-          <li>Open the link your org gave you (an invite, or the hub's address) in your browser.</li>
-          <li>Sign in, then click <b>Link this PC</b>.</li>
-          <li>Starglance asks you here to confirm. That's all.</li>
-        </ol>
+      <div class="set-card">
+        <Row label="Join {info.fleets.length ? "another org's" : "your org's"} fleet from its page" stack>
+          {#snippet more()}
+            <ol class="steps">
+              <li>Open the link your org gave you (an invite, or the hub's address) in your browser.</li>
+              <li>Sign in, then click <b>Link this PC</b>.</li>
+              <li>Starglance asks you here to confirm. That's all.</li>
+            </ol>
+            {#if manual}
+              <form onsubmit={joinFleet}>
+                <label class="set-field"
+                  >The hub's address, or an invite link
+                  <input
+                    class="set-input"
+                    type="text"
+                    inputmode="url"
+                    autocomplete="off"
+                    spellcheck="false"
+                    placeholder="fleet.example.org"
+                    bind:value={target}
+                    required
+                  /></label
+                >
+                {#if isInvite}
+                  <label class="set-field"
+                    >Your name in this fleet
+                    <input class="set-input" type="text" bind:value={name} maxlength="32" placeholder="Your in-game handle" required /></label
+                  >
+                {/if}
+                <div class="buttons">
+                  <button class="set-btn primary" type="submit" disabled={busy === "join" || !target.trim()}>
+                    {busy === "join" ? (info?.joining ? "Confirm in your browser…" : "Joining…") : isInvite ? "Join the fleet" : "Link this PC"}
+                  </button>
+                  {#if info?.fleets.length}<button class="set-btn" type="button" onclick={() => (adding = false)}>Cancel</button>{/if}
+                </div>
+                {#if !isInvite}<p class="set-note">The hub's page opens in your browser to confirm it's you.</p>{/if}
+              </form>
+            {:else}
+              <div class="buttons">
+                <button class="set-btn" type="button" aria-expanded={manual} onclick={() => (manual = true)}>Enter the hub's address</button>
+                {#if info?.fleets.length}<button class="set-btn" type="button" onclick={() => (adding = false)}>Cancel</button>{/if}
+              </div>
+            {/if}
+          {/snippet}
+        </Row>
       </div>
-      <button class="more" type="button" aria-expanded={manual} onclick={() => (manual = !manual)}
-        >{manual ? "▾" : "▸"} Or enter the hub's address here</button
-      >
-      {#if manual}
-      <form onsubmit={joinFleet}>
-        <input
-          type="text"
-          inputmode="url"
-          autocomplete="off"
-          spellcheck="false"
-          placeholder="fleet.example.org"
-          aria-label="The hub's address, or an invite link"
-          bind:value={target}
-          required
-        />
-        {#if isInvite}
-          <label class="field"
-            ><span>Your name in this fleet</span>
-            <input type="text" bind:value={name} maxlength="32" placeholder="Your in-game handle" required /></label
-          >
-        {/if}
-        <div class="actions">
-          <button class="btn primary" type="submit" disabled={busy === "join" || !target.trim()}>
-            {busy === "join" ? (info.joining ? "Confirm in your browser…" : "Joining…") : isInvite ? "Join the fleet" : "Link this PC"}
-          </button>
-          {#if info.fleets.length}<button class="btn" type="button" onclick={() => (adding = false)}>Cancel</button>{/if}
-        </div>
-        {#if !isInvite}<p class="hint">The hub's page opens in your browser to confirm it's you.</p>{/if}
-      </form>
-      {:else if info.fleets.length}
-        <button class="btn" type="button" onclick={() => (adding = false)}>Cancel</button>
-      {/if}
     {:else}
-      <button class="btn" onclick={() => (adding = true)}>Join another fleet</button>
+      <div class="set-card">
+        <Row label="Another org's fleet" hint="Play with more than one org? Each hub gets only what you share with it.">
+          <button class="set-btn" onclick={() => (adding = true)}>Join</button>
+        </Row>
+      </div>
     {/if}
   </section>
 
-  <section>
-    <h3>Game telemetry</h3>
-    {#if !info.installs.length}
-      <p class="hint">No Star Citizen install found.</p>
+  <Group
+    title="Game telemetry"
+    note={info.installs.length
+      ? "The game's own setting (in its user.cfg) that lets Starglance read it. Switching it off puts the file back as it was."
+      : undefined}
+  >
+    {#each info.installs as i (i.path)}
+      <Toggle
+        label={i.current ? `${i.channel} · this one` : i.channel}
+        hint={i.path}
+        checked={i.telemetry}
+        disabled={busy === `tel-${i.channel}`}
+        onchange={(on) => telemetry(i, on)}
+      >
+        {#snippet more()}
+          {#if restartFor === i.channel && i.telemetry}<p class="set-alert warn">{info?.restart_note}</p>{/if}
+        {/snippet}
+      </Toggle>
     {:else}
-      <p class="hint">The game's own setting (in its user.cfg) that lets the agent read it. Switching it off puts the file back as it was.</p>
-      <ul class="installs">
-        {#each info.installs as i (i.path)}
-          <li>
-            <span class="ch"><b>{i.channel}</b>{#if i.current}<em>this one</em>{/if}<small>{i.path}</small></span>
-            <span class="tel" class:on={i.telemetry}>{i.telemetry ? "On" : "Off"}</span>
-            <button class="btn" disabled={busy === `tel-${i.channel}`} onclick={() => telemetry(i, !i.telemetry)}>
-              {i.telemetry ? "Switch off" : "Switch on"}
-            </button>
-          </li>
-          {#if restartFor === i.channel && i.telemetry}<li class="note">{info.restart_note}</li>{/if}
-        {/each}
-      </ul>
-    {/if}
-  </section>
+      <Row label="No Star Citizen install found" />
+    {/each}
+  </Group>
 
   {#if info.lan}
     <OtherDevices lan={info.lan} {busy} {act} refresh={() => call("settings")} />
@@ -300,396 +308,172 @@
   {@const u = updater ?? info.updates}
   {#if u}
     {@const working = ["downloading", "checking", "installing"].includes(u.state)}
-    <section>
-      <h3>Updates</h3>
-      <p class="hint">
-        Starglance {u.current}.
-        {#if u.available}<b class="new">{u.available} is out.</b>
-        {:else if u.check || info.fleets.length}Up to date.
-        {:else}With the regular check off and no fleet, nothing tells it about new versions: use Check now, or the
-          <a href={u.releases} target="_blank" rel="noopener noreferrer">releases page</a>.{/if}
-      </p>
-      <div class="checknow">
-        <button
-          class="btn"
-          disabled={u.checking || busy === "checknow" || working}
-          onclick={() => act("checknow", "update/check-now", {})}>{u.checking ? "Checking…" : "Check now"}</button
-        >
-        <small class:error={!!u.check_error}
-          >{u.check_error ?? (u.checked ? `Checked at ${checkedAt(u.checked)}` : "")}</small
-        >
-      </div>
-      {#if u.available && u.can}
-        <button class="btn primary" disabled={working || busy === "update"} onclick={() => act("update", "update", {})}>
-          {u.state === "downloading"
-            ? `Downloading… ${Math.round((u.progress ?? 0) * 100)}%`
-            : u.state === "checking"
-              ? "Checking the download…"
-              : u.state === "installing"
-                ? "Restarting…"
-                : `Update to ${u.available}`}
-        </button>
-      {:else if u.available}
-        <a class="btn" href={u.releases} target="_blank" rel="noopener noreferrer">Download {u.available}</a>
-      {/if}
-      {#if u.state === "error" && u.error}
-        <p class="error" role="alert">
-          {u.error} <a href={u.releases} target="_blank" rel="noopener noreferrer">Releases page</a>
-        </p>
-      {/if}
-      <ul class="share">
-        <li>
-          <label class="toggle">
-            <input type="checkbox" checked={u.check !== false} disabled={busy === "check"} onchange={(e) => act("check", "update/check", { on: e.currentTarget.checked })} />
-            <span
-              ><b>Check for new versions</b><small
-                >Asks this project's GitHub page which release is the latest, when Starglance starts and every few hours. Nothing about
-                you or your game goes with it.</small
-              ></span
-            >
-          </label>
-        </li>
-        {#if u.can}
-          <li>
-            <label class="toggle">
-              <input type="checkbox" checked={u.auto} disabled={busy === "auto"} onchange={(e) => act("auto", "update/auto", { on: e.currentTarget.checked })} />
-              <span
-                ><b>Update automatically</b><small
-                  >When a new version is out and Star Citizen isn't running. Starglance restarts by itself, back where it was (open or in
-                  the tray).</small
-                ></span
-              >
-            </label>
-          </li>
+    <Group
+      title="Updates"
+      note="GitHub or your fleet's hub says when there's a new version. Starglance downloads it from the project's GitHub releases only, and checks it before replacing itself. Your settings stay."
+    >
+      <Row label="Starglance {u.current}">
+        {#snippet hint()}
+          {#if u.available}<b class="new">{u.available} is out.</b>
+          {:else if u.check_error}<span class="warn">{u.check_error}</span>
+          {:else if u.check || info?.fleets.length}Up to date{u.checked ? ` · checked at ${checkedAt(u.checked)}` : ""}.
+          {:else}With the regular check off and no fleet, nothing tells it about new versions: use Check now, or the
+            <a href={u.releases} target="_blank" rel="noopener noreferrer">releases page</a>.{/if}
+        {/snippet}
+        {#if u.available && u.can}
+          <button class="set-btn primary" disabled={working || busy === "update"} onclick={() => act("update", "update", {})}>
+            {u.state === "downloading"
+              ? `Downloading… ${Math.round((u.progress ?? 0) * 100)}%`
+              : u.state === "checking"
+                ? "Checking the download…"
+                : u.state === "installing"
+                  ? "Restarting…"
+                  : `Update to ${u.available}`}
+          </button>
+        {:else if u.available}
+          <a class="set-btn" href={u.releases} target="_blank" rel="noopener noreferrer">Download {u.available}</a>
+        {:else}
+          <button
+            class="set-btn"
+            disabled={u.checking || busy === "checknow" || working}
+            onclick={() => act("checknow", "update/check-now", {})}>{u.checking ? "Checking…" : "Check now"}</button
+          >
         {/if}
-      </ul>
-      <p class="hint">
-        GitHub or your fleet's hub says when there's a new version; Starglance then downloads it from the project's GitHub releases
-        only, and checks it before replacing itself. Your settings stay.
-      </p>
-    </section>
+        {#snippet more()}
+          {#if u.state === "error" && u.error}
+            <p class="set-alert" role="alert">
+              {u.error} <a href={u.releases} target="_blank" rel="noopener noreferrer">Releases page</a>
+            </p>
+          {/if}
+        {/snippet}
+      </Row>
+      <Toggle
+        label="Check for new versions"
+        hint="Asks this project's GitHub page which release is the latest, when Starglance starts and every few hours. Nothing about you or your game goes with it."
+        checked={u.check !== false}
+        disabled={busy === "check"}
+        onchange={(on) => act("check", "update/check", { on })}
+      />
+      {#if u.can}
+        <Toggle
+          label="Update automatically"
+          hint="When a new version is out and Star Citizen isn't running. Starglance restarts by itself, back where it was (open or in the tray)."
+          checked={u.auto}
+          disabled={busy === "auto"}
+          onchange={(on) => act("auto", "update/auto", { on })}
+        />
+      {/if}
+    </Group>
   {/if}
 
   {#if info.reports?.available}
     {@const r = info.reports}
-    <section>
-      <h3>Problem reports</h3>
-      <p class="hint">
-        Something shown wrong, or missing? <b>Report a problem</b> makes one file from the minutes around it, to attach to a GitHub issue.
-        Mark the moment with the flag in the top bar (or the hotkey) and report it later.
-      </p>
-      <button class="btn" disabled={!r.keep} onclick={openReport}>Report a problem…</button>
-      <ul class="share">
-        <li>
-          <label class="toggle">
-            <input type="checkbox" checked={r.keep} disabled={busy === "keep"} onchange={(e) => reportSet("keep", "keep", { on: e.currentTarget.checked })} />
-            <span
-              ><b>Keep the last {r.keep_minutes} minutes</b><small
-                >What the game sent and what Starglance made of it, on this PC only (1–2.5 MB). Marked moments are kept for a day.
-                Switching it off deletes it all.</small
-              ></span
-            >
-          </label>
-        </li>
-      </ul>
-      <label class="field"
-        ><span>Hotkey to mark a moment from inside the game</span>
+    <Group title="Problem reports">
+      {#snippet note()}
+        Something shown wrong, or missing? <b>Report a problem</b> makes one file from the minutes around it, to attach to a GitHub
+        issue. Mark the moment with the flag in the top bar (or the hotkey) and report it later.
+      {/snippet}
+      <Row label="Report a problem" hint={r.keep ? "From the last few minutes, or a moment you marked." : "Switch on keeping the last minutes first."}>
+        <button class="set-btn" disabled={!r.keep} onclick={openReport}>Report…</button>
+      </Row>
+      <Toggle
+        label="Keep the last {r.keep_minutes} minutes"
+        hint="What the game sent and what Starglance made of it, on this PC only (1–2.5 MB). Marked moments are kept for a day. Switching it off deletes it all."
+        checked={r.keep}
+        disabled={busy === "keep"}
+        onchange={(on) => reportSet("keep", "keep", { on })}
+      />
+      <Row
+        label="Hotkey to mark a moment"
+        hint={r.hotkey_on ? "Works over the game; a short sound says it marked. The key does nothing else while it's on." : "From inside the game, without leaving it."}
+        off={!r.keep}
+      >
         <select
+          class="set-select"
+          aria-label="Hotkey to mark a moment"
           value={r.hotkey ?? ""}
           disabled={busy === "hotkey" || !r.keep}
           onchange={(e) => reportSet("hotkey", "hotkey", { key: e.currentTarget.value || null })}
         >
           <option value="">Off</option>
           {#each r.hotkeys as h (h.id)}<option value={h.id}>{h.label}</option>{/each}
-        </select></label
-      >
-      {#if r.hotkey_error}
-        <p class="error" role="alert">{r.hotkey_error}</p>
-      {:else if r.hotkey_on}
-        <p class="hint">Works over the game; a short sound says it marked. The key does nothing else while it's on.</p>
-      {/if}
-    </section>
+        </select>
+        {#snippet more()}
+          {#if r.hotkey_error}<p class="set-alert" role="alert">{r.hotkey_error}</p>{/if}
+        {/snippet}
+      </Row>
+    </Group>
   {/if}
 
   {#if appWindow.inApp && appWindow.state}
     {@const w = appWindow.state}
-    <section>
-      <h3>Window</h3>
-      <ul class="share">
-        <li>
-          <label class="toggle">
-            <input type="checkbox" checked={w.frameless} onchange={(e) => appWindow.setFrameless(e.currentTarget.checked)} />
-            <span><b>Hide the title bar</b><small>Drag the window by its top bar; its buttons move there too</small></span>
-          </label>
-        </li>
-        <li>
-          <label class="toggle">
-            <input type="checkbox" checked={w.on_top} onchange={(e) => appWindow.setOnTop(e.currentTarget.checked)} />
-            <span><b>Always on top</b><small>Over the game, for a second screen or a VR overlay app</small></span>
-          </label>
-        </li>
-        <li>
-          <label class="toggle">
-            <input
-              type="checkbox"
-              checked={!!w.autostart}
-              disabled={w.autostart === null}
-              onchange={(e) => appWindow.setAutostart(e.currentTarget.checked)}
-            />
-            <span
-              ><b>Start with Windows</b><small
-                >{w.autostart === null ? "Only in the installed starglance.exe" : "In the tray when you sign in, ready before the game"}</small
-              ></span
-            >
-          </label>
-        </li>
-      </ul>
-    </section>
+    <Group title="Window">
+      <Toggle
+        label="Hide the title bar"
+        hint="Drag the window by its top bar; its buttons move there too."
+        checked={w.frameless}
+        onchange={(on) => appWindow.setFrameless(on)}
+      />
+      <Toggle
+        label="Always on top"
+        hint="Over the game, for a second screen or a VR overlay app."
+        checked={w.on_top}
+        onchange={(on) => appWindow.setOnTop(on)}
+      />
+      <Toggle
+        label="Start with Windows"
+        hint={w.autostart === null ? "Only in the installed starglance.exe." : "In the tray when you sign in, ready before the game."}
+        checked={!!w.autostart}
+        disabled={w.autostart === null}
+        onchange={(on) => appWindow.setAutostart(on)}
+      />
+    </Group>
   {/if}
 
-  <p class="hint">Agent {info.agent_version} · settings saved on this PC, for every window.</p>
+  <p class="set-note">Agent {info.agent_version} · settings saved on this PC, for every window.</p>
 {/if}
+</div>
 
 <style>
-  section {
-    display: grid;
-    gap: 8px;
+  .paused > :global(:not(:first-child)) {
+    opacity: 0.6;
   }
-  h3 {
-    margin: 0 0 2px;
-    font-size: 0.72rem;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--text-3);
-  }
-  .howto {
-    padding: 8px 10px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm);
-    background: var(--bg-2);
-    font-size: 0.85rem;
-  }
-  .howto ol {
-    margin: 4px 0 0;
-    padding-left: 18px;
-    color: var(--text-2);
-  }
-  .more {
-    justify-self: start;
-    border: 0;
-    background: none;
-    padding: 2px 0;
-    color: var(--text-2);
-    font: inherit;
-    font-size: 0.82rem;
-    cursor: pointer;
-  }
-  .more:hover {
-    color: var(--accent);
-  }
-  .hint {
-    margin: 0;
-    color: var(--text-3);
-    font-size: 0.8rem;
-  }
-  .error {
-    margin: 0;
-    padding: 8px 10px;
-    border: 1px solid var(--bad);
-    border-radius: var(--radius-sm);
-    color: var(--bad);
-    font-size: 0.85rem;
-  }
-  .fleet {
-    display: grid;
-    gap: 8px;
-    padding: 10px 12px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm);
-    background: var(--panel);
-  }
-  .fleet.off {
-    opacity: 0.75;
-  }
-  .fleet .head {
-    display: flex;
-    gap: 10px;
-    align-items: start;
-  }
-  .fleet .who {
-    display: grid;
-    gap: 2px;
-    min-width: 0;
-    flex: 1;
-  }
-  .actions {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-  }
-  .switch {
-    display: flex;
+  .status {
+    display: inline-flex;
     align-items: center;
-    gap: 5px;
-    font-size: 0.75rem;
-    font-weight: 700;
-    color: var(--text-3);
-    cursor: pointer;
+    gap: 6px;
+    color: var(--warn);
   }
-  .switch input {
-    accent-color: var(--accent);
-  }
-  .fleet small {
-    color: var(--text-3);
-    font-size: 0.75rem;
-    overflow-wrap: anywhere;
-  }
-  .fleet small.live.ok {
+  .status.ok {
     color: var(--good);
   }
-  .dot {
-    width: 8px;
-    height: 8px;
-    margin-top: 6px;
-    border-radius: 50%;
-    background: var(--warn);
-    flex: none;
+  .status + span {
+    display: block;
   }
-  .dot.ok {
-    background: var(--good);
+  .inner {
+    background: var(--bg-2);
+  }
+  .steps {
+    margin: 0;
+    padding-left: 20px;
+    display: grid;
+    gap: 3px;
+    font-size: 0.8rem;
+    color: var(--text-2);
   }
   form {
     display: grid;
     gap: 8px;
   }
-  select {
-    justify-self: start;
-    padding: 5px 8px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm);
-    background: var(--bg-2);
-    color: var(--text);
-    font: inherit;
-    font-size: 0.85rem;
-  }
-  input[inputmode="url"],
-  input[type="text"] {
-    width: 100%;
-    box-sizing: border-box;
-    padding: 7px 9px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm);
-    background: var(--bg-2);
-    color: var(--text);
-    font: inherit;
-  }
-  .field {
-    display: grid;
-    gap: 4px;
-    font-size: 0.78rem;
-    color: var(--text-3);
-  }
-  .checknow {
+  .buttons {
     display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 8px;
-  }
-  .checknow small {
-    color: var(--text-3);
-  }
-  .checknow small.error {
-    color: var(--warn);
-  }
-  .btn {
-    justify-self: start;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm);
-    padding: 6px 12px;
-    background: var(--bg-2);
-    color: var(--text);
-    font: inherit;
-    font-size: 0.85rem;
-    cursor: pointer;
-  }
-  .btn:disabled {
-    opacity: 0.6;
-    cursor: default;
-  }
-  .btn.primary {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--bg);
-    font-weight: 700;
-  }
-  .btn.danger {
-    color: var(--bad);
-  }
-  ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
+    flex-wrap: wrap;
     gap: 6px;
-  }
-  .toggle {
-    display: flex;
-    gap: 10px;
-    align-items: start;
-    cursor: pointer;
-  }
-  .toggle input {
-    margin-top: 3px;
-    accent-color: var(--accent);
-  }
-  .toggle span {
-    display: grid;
-  }
-  .toggle small {
-    color: var(--text-3);
-    font-size: 0.75rem;
-  }
-  .installs li {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    gap: 10px;
-    align-items: center;
-  }
-  .ch {
-    display: grid;
-    min-width: 0;
-  }
-  .ch em {
-    font-style: normal;
-    font-size: 0.7rem;
-    color: var(--accent);
-  }
-  .ch small {
-    color: var(--text-3);
-    font-size: 0.72rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .tel {
-    font-size: 0.72rem;
-    font-weight: 800;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--text-3);
-  }
-  .tel.on {
-    color: var(--good);
   }
   .new {
     color: var(--accent);
   }
-  a.btn {
-    text-decoration: none;
-  }
-  .note {
-    display: block !important;
-    font-size: 0.78rem;
+  .warn {
     color: var(--warn);
   }
 </style>

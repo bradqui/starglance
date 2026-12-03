@@ -121,6 +121,7 @@ async function demoShots(browser) {
   await ready(page);
   await shot(page, "cockpit-customize");
   // Grid, with its Combat preset (Center stage is the default).
+  await page.locator("aside.drawer").getByRole("tab", { name: "Layout" }).click();
   await page.locator("aside.drawer").getByRole("radio", { name: /^Grid/ }).click();
   await page.locator("aside.drawer").getByRole("button", { name: /^Combat/ }).first().click();
   await page.locator("aside.drawer button.done").click();

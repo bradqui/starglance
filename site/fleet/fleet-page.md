@@ -62,13 +62,13 @@ Click a name to open their dashboard: the same panels as your own cockpit view, 
 
 ## Fleet alarms
 
-The top bar shows anyone's master warning, or a bad injury, as it happens. Click it to go straight to their screen. Which lights count is up to you: **Settings → Header alerts**.
+The top bar shows anyone's master warning, or a bad injury, as it happens. Click it to go straight to their screen. Which lights count is up to you: **Settings → Alerts**.
 
 On a big screen (1440p, 4K) the page grows to fill it, everything in proportion, the same as the cockpit view; on a phone the roster is the page and a member opens full screen. **Settings → Display → Size** picks a fixed size instead.
 
 ## Wingmates
 
-The **Wingmates** panel puts the fleet in your own cockpit view: everyone's ship, mode, speed and altitude next to your own numbers, your wing first. It's in the Pilot and Combat layouts, or add it in **Settings → Panels**.
+The **Wingmates** panel puts the fleet in your own cockpit view: everyone's ship, mode, speed and altitude next to your own numbers, your wing first. It's in the Pilot and Combat layouts, or add it in Grid's panels (**Settings → Layout**).
 
 ## On a phone
 

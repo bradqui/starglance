@@ -3,6 +3,9 @@
   // header, as warnings (major) and as cautions (minor). Saved in this browser.
   import { defaultAlerts, LIGHTS, type AlertPick, type Alerts } from "../lib/alerts";
   import { LIGHT_NAMES } from "../lib/format";
+  import Group from "./settings/Group.svelte";
+  import Row from "./settings/Row.svelte";
+  import Toggle from "./settings/Toggle.svelte";
 
   let {
     alerts,
@@ -46,93 +49,81 @@
   }
 </script>
 
-<section>
-  <h3>Header alerts</h3>
-  <p class="hint">
-    Which warning lights {self ? "show in your top bar and the fleet header" : "show in the fleet header"}. A warning is a light
-    at major (red), a caution at minor (amber). In the fleet header a light shows once it's been on for a second. Cards and
-    dashboards always show every light.
-  </p>
-  <table>
-    <thead>
-      <tr>
-        <th></th>
-        {#if self}<th colspan="2" class="grp">Your top bar</th>{/if}
-        <th colspan="2" class="grp">Fleet header</th>
-      </tr>
-      <tr>
-        <th></th>
-        {#each cols as c, i (i)}
-          <th>
-            <button
-              class="col {c.level}"
-              onclick={() => toggleColumn(c)}
-              title={`${c.level === "warning" ? "Warnings" : "Cautions"}: all on or all off`}>{c.label}</button
-            >
-          </th>
-        {/each}
-      </tr>
-    </thead>
-    <tbody>
-      {#each LIGHTS as light (light)}
+<Group title="Header alerts">
+  {#snippet note()}
+    Which warning lights {self ? "show in your top bar and the fleet header" : "show in the fleet header"}: a <b>warning</b> is a
+    light at major (red), a <b>caution</b> at minor (amber). In the fleet header a light shows once it's been on for a second.
+    Cards and dashboards always show every light.
+  {/snippet}
+  <div class="grid">
+    <table>
+      <thead>
         <tr>
-          <th scope="row">{LIGHT_NAMES[light] ?? light}</th>
+          <th></th>
+          {#if self}<th colspan="2" class="grp">Your top bar</th>{/if}
+          <th colspan="2" class="grp">Fleet header</th>
+        </tr>
+        <tr>
+          <th></th>
           {#each cols as c, i (i)}
-            {#if light === "hit" && c.level === "caution"}
-              <td class="na" title="Getting hit is always a warning">–</td>
-            {:else}
-            <td>
-              <input
-                type="checkbox"
-                class={c.level}
-                checked={c.pick[c.level].includes(light)}
-                onchange={(e) => set(c.pick, c.level, light, e.currentTarget.checked)}
-                aria-label={`${LIGHT_NAMES[light] ?? light}: ${c.level} in ${c.pick === alerts.self ? "your top bar" : "the fleet header"}`}
-              />
-            </td>
-            {/if}
+            <th>
+              <button
+                class="col {c.level}"
+                onclick={() => toggleColumn(c)}
+                title={`${c.level === "warning" ? "Warnings" : "Cautions"}: all on or all off`}>{c.label}</button
+              >
+            </th>
           {/each}
         </tr>
-      {/each}
-      <tr>
-        <th scope="row">Badly hurt</th>
-        {#if self}<td colspan="2" class="na">–</td>{/if}
-        <td>
-          <input type="checkbox" class="warning" bind:checked={alerts.fleet.hurt} aria-label="Badly hurt: warning in the fleet header" />
-        </td>
-        <td class="na">–</td>
-      </tr>
-    </tbody>
-  </table>
-  <label class="toggle">
-    <input type="checkbox" bind:checked={alerts.fleet.me} />
-    <span><b>You in the fleet header too</b><small>Your own lights, as the fleet sees them</small></span>
-  </label>
-  <div class="presets">
-    <button onclick={() => preset("default")} title="Your own: everything. The fleet: getting hit and radar, as warnings."
+      </thead>
+      <tbody>
+        {#each LIGHTS as light (light)}
+          <tr>
+            <th scope="row">{LIGHT_NAMES[light] ?? light}</th>
+            {#each cols as c, i (i)}
+              {#if light === "hit" && c.level === "caution"}
+                <td class="na" title="Getting hit is always a warning">–</td>
+              {:else}
+                <td>
+                  <input
+                    type="checkbox"
+                    class={c.level}
+                    checked={c.pick[c.level].includes(light)}
+                    onchange={(e) => set(c.pick, c.level, light, e.currentTarget.checked)}
+                    aria-label={`${LIGHT_NAMES[light] ?? light}: ${c.level} in ${c.pick === alerts.self ? "your top bar" : "the fleet header"}`}
+                  />
+                </td>
+              {/if}
+            {/each}
+          </tr>
+        {/each}
+        <tr>
+          <th scope="row">Badly hurt</th>
+          {#if self}<td colspan="2" class="na">–</td>{/if}
+          <td>
+            <input type="checkbox" class="warning" bind:checked={alerts.fleet.hurt} aria-label="Badly hurt: warning in the fleet header" />
+          </td>
+          <td class="na">–</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</Group>
+
+<Group>
+  <Toggle label="You in the fleet header too" hint="Your own lights, as the fleet sees them." bind:checked={alerts.fleet.me} />
+  <Row label="Start from">
+    <button class="set-btn" onclick={() => preset("default")} title="Your own: everything. The fleet: getting hit and radar, as warnings."
       >Defaults</button
     >
-    <button onclick={() => preset("all")}>Everything</button>
-    <button onclick={() => preset("none")}>Nothing</button>
-  </div>
-</section>
+    <button class="set-btn" onclick={() => preset("all")}>All</button>
+    <button class="set-btn" onclick={() => preset("none")}>None</button>
+  </Row>
+</Group>
 
 <style>
-  section {
-    display: grid;
-    gap: 8px;
-  }
-  h3 {
-    margin: 0;
-    font-size: 0.72rem;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--text-3);
-  }
-  .hint {
-    margin: 0;
-    color: var(--text-3);
-    font-size: 0.78rem;
+  .grid {
+    padding: 6px 8px 8px;
   }
   table {
     border-collapse: collapse;
@@ -141,7 +132,7 @@
   }
   th,
   td {
-    padding: 2px 4px;
+    padding: 3px 4px;
     text-align: center;
   }
   tbody th {
@@ -153,18 +144,20 @@
     background: color-mix(in srgb, var(--text) 4%, transparent);
   }
   .grp {
-    font-size: 0.68rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    padding-bottom: 4px;
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: var(--label-spacing);
+    text-transform: var(--label-case);
     color: var(--text-3);
-    border-bottom: 1px solid var(--line-2);
+    border-bottom: 1px solid var(--line);
   }
   .col {
     border: 0;
     background: none;
-    padding: 1px 2px;
+    padding: 2px 2px 4px;
     font: inherit;
-    font-size: 0.7rem;
+    font-size: 0.68rem;
     font-weight: 800;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -184,36 +177,5 @@
   }
   .na {
     color: var(--text-3);
-  }
-  .toggle {
-    display: flex;
-    gap: 10px;
-    align-items: start;
-    cursor: pointer;
-  }
-  .toggle input {
-    margin-top: 3px;
-    accent-color: var(--accent);
-  }
-  .toggle span {
-    display: grid;
-  }
-  .toggle small {
-    color: var(--text-3);
-    font-size: 0.75rem;
-  }
-  .presets {
-    display: flex;
-    gap: 6px;
-  }
-  .presets button {
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm);
-    padding: 4px 10px;
-    background: var(--bg-2);
-    color: var(--text-2);
-    font: inherit;
-    font-size: 0.78rem;
-    cursor: pointer;
   }
 </style>
