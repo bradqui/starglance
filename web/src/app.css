@@ -319,3 +319,8 @@ html.phone {
     min-width: 44px;
   }
 }
+
+/* What doesn't fit, by importance (lib/priority.ts, spec decision 72): left out. */
+.p-off {
+  display: none !important;
+}

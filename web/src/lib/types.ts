@@ -414,7 +414,15 @@ export interface MemberSummary extends Me {
     landed: boolean | null;
     gear: Deployment | null;
     hull: number | null;
-    shields: { powered: boolean | null; level: number | null };
+    shields: { powered: boolean | null; level: number | null; faces?: (number | null)[] | null };
+    /** Which systems are on (hub 1.4+, for the large cards: spec decision 70). */
+    power?: Record<string, boolean> | null;
+    /** Guns ready of all (hub 1.4+; weapons shared). */
+    guns?: { ready: number; total: number } | null;
+    /** Countermeasures left, by type: decoy, noise (hub 1.4+; weapons shared). */
+    countermeasures?: Record<string, number> | null;
+    /** Quantum fuel, 0-1 (hub 1.4+). */
+    qt_fuel?: number | null;
     quantum: boolean | null;
     speed: number | null;
     /** m; null in space. */

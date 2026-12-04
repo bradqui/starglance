@@ -557,6 +557,7 @@
               wings={fleet.wings}
               {myWing}
               ranks={fleet.ranks}
+              events={fleet.events}
             />
           {:else}
             <Overview

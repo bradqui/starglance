@@ -220,6 +220,13 @@ def _r(value: Any, digits: int = 0, *, step: float | None = None) -> float | int
     return round(value, digits) if digits else round(value)
 
 
+def _faces(faces: list | None) -> list[float | None] | None:
+    """Shield faces to the nearest 5 %: enough for a card, quiet for the fan-out."""
+    if not faces:
+        return None
+    return [None if f is None else round(float(f) * 20) / 20 for f in faces]
+
+
 def summarize(m: MemberLive, now: int, cfg: Config) -> dict:
     """What the roster shows for one member: small, and only what changes slowly."""
     s = m.snapshot or {}
@@ -264,7 +271,12 @@ def summarize(m: MemberLive, now: int, cfg: Config) -> dict:
             "shields": {
                 "powered": (ship.get("shields") or {}).get("powered"),
                 "level": (ship.get("shields") or {}).get("level"),
+                # Each face, for the fleet page's large cards (spec decision 70); rounded,
+                # so a viewer hears of a change of a few percent, not every frame.
+                "faces": _faces((ship.get("shields") or {}).get("faces")),
             },
+            # Which ship systems are on (system -> bool), for the large cards.
+            "power": dict(ship.get("power") or {}) or None,
             "quantum": flight.get("quantum"),
             "speed": _r(speed),
             # For flying together: where everyone is heading and how high. alt is None
@@ -275,6 +287,7 @@ def summarize(m: MemberLive, now: int, cfg: Config) -> dict:
             "heading": _r(flight.get("heading")),
             "g": _r(flight.get("g"), 1),
             "h2_fuel": _r(flight.get("h2_fuel"), 2),
+            "qt_fuel": _r(flight.get("qt_fuel"), 2),
             "alarm": level,
             "lights": lit,
             # What the whole fleet should hear about (the header): getting hit, a radar
@@ -286,6 +299,19 @@ def summarize(m: MemberLive, now: int, cfg: Config) -> dict:
             # fleet_lights stay for pages from agents before 0.5.
             "alerts": alerts,
         }
+    # Guns ready of all, and countermeasures left (the weapons category), for the fleet
+    # page's bigger cards (spec decision 72).
+    weapons = s.get("weapons") or {}
+    if out["ship"] is not None:
+        guns = weapons.get("guns")
+        out["ship"]["guns"] = (
+            {"ready": sum(1 for g in guns if g.get("ready")), "total": len(guns)} if guns else None
+        )
+        cms: dict[str, int] = {}
+        for c in weapons.get("countermeasures") or []:
+            kind = c.get("type") or "unknown"
+            cms[kind] = cms.get(kind, 0) + int(c.get("count") or 0)
+        out["ship"]["countermeasures"] = cms or None
     loc = s.get("location")
     if loc:
         route = loc.get("route")

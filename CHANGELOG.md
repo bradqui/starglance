@@ -11,6 +11,11 @@ Each release's notes on GitHub, and its announcement, come from its section here
 - **A layout made for phones.** On a phone, the cockpit and your fleet's page have a bar of sections along the bottom (down the side with the phone turned): Ship, Actions, Fleet, Ops and More in the cockpit; Roster, Overview, Ops, Hangar and More on the fleet page. Ops and the Hangar can now be reached from a phone, the page never scrolls sideways, dialogs fill the screen, buttons are big enough for a thumb, small text is bigger, and settings put a field under its label instead of squeezing it. Tablets keep the layouts you know.
 - **Actions fill a phone held upright**, four buttons across, with the page tabs in reach of your thumb.
 
+### Fleet cards
+
+- **Cards show more when there's room.** The cards share the screen, so with a few players online each is big, and a card shows as much as fits, most important first: flight numbers, warnings, the route, shields, hull and guns, who's aboard, the contract, the ship, countermeasures, systems, and their recent activity. A big fleet keeps small cards and scrolls.
+- **Pin and Focus.** Pin up to six players to keep them first; **Focus** shows only them, with more room each.
+
 ### Docks
 
 - **The roster and the docked Actions fold the same way.** Each has a **Hide** button at the end of its title bar, and folded it becomes a bar down its edge with its name on it: click anywhere on the bar to open it. The folded roster shows how many are online and a dot if someone has a warning; the folded Actions show a dot while crew have a grant.

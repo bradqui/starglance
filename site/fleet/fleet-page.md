@@ -48,7 +48,9 @@ While an op is live, the top bar also counts **On ops**: how many online are on 
 
 ## Cards
 
-Everyone's numbers side by side, for flying together: speed on a small arc, altitude, climb rate, heading and G, with fuel and health as rings, and the quantum destination in a ship; health, oxygen, food and water as rings, and injuries, on foot. Drag a card to reorder; **Hide offline** keeps it tidy, and the wing menu shows one wing's cards.
+Everyone's numbers side by side, for flying together. The cards share the screen, so with a few players online each card is big, and a card shows as much as its space allows, the most important first: speed, altitude, climb rate, heading and G with fuel and health in a ship (health, oxygen, food and water on foot), then warnings, where they're going, shields, hull and guns, who's aboard, their contract, the ship itself, countermeasures and quantum fuel, which systems are on, and their recent activity filling what's left. A big fleet keeps cards a set size and scrolls.
+
+**Pin** a card (the pin in its corner) to keep that player first, up to six; **Focus** then shows only the pinned players, each with more room. Drag a card to reorder; **Hide offline** keeps it tidy, and the wing menu shows one wing's cards. For everything about one player, open their dashboard.
 
 After a quantum jump, a card shows where it ended, dimmed: **Arrived Bounty Beacon · 6m ago**. That's where they arrived, not necessarily where they are now: the game logs arriving, but not leaving. It goes away when they plot a new route, change server or die, or after 20 minutes.
 
