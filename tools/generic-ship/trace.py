@@ -61,10 +61,24 @@ simple = rdp(pts[: half + 1], 1.6)[:-1] + rdp(pts[half:] + [pts[0]], 1.6)[:-1]
 frame = [(round(x / w * 100, 2), round(y / h * 100, 2)) for x, y in simple]
 d = "M" + " L".join(f"{x} {y}" for x, y in frame) + " Z"
 
-lines = Image.open(base / "top-lines.png").convert("L").filter(ImageFilter.MaxFilter(3)).resize((512, 512), Image.LANCZOS)
+lines = (
+    Image.open(base / "top-lines.png")
+    .convert("L")
+    .filter(ImageFilter.MaxFilter(3))
+    .resize((512, 512), Image.LANCZOS)
+)
 lines.save(base / "generic-ship-lines.webp", "WEBP", quality=80, method=6)
 
 marks = json.loads((base / "top.json").read_text())
 out = {"outline": d, "points": len(frame), **marks}
 (base / "generic2d.json").write_text(json.dumps(out))
-print(len(contour), "contour points ->", len(frame), "| path", len(d), "chars | lines webp", (base / "generic-ship-lines.webp").stat().st_size, "bytes")
+print(
+    len(contour),
+    "contour points ->",
+    len(frame),
+    "| path",
+    len(d),
+    "chars | lines webp",
+    (base / "generic-ship-lines.webp").stat().st_size,
+    "bytes",
+)
