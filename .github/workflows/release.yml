@@ -338,27 +338,24 @@ jobs:
             --repo "${{ github.repository }}" --title "${{ needs.version.outputs.tag }}" \
             --notes-file notes.md --verify-tag
       - name: Announce on Discord
-        if: ${{ !inputs.dry_run }}
         continue-on-error: true # the release is out either way
         env:
           WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
         run: |
+          version="${{ needs.version.outputs.version }}"
+          url="https://github.com/${{ github.repository }}/releases/tag/${{ needs.version.outputs.tag }}"
+          # The header image (from the tag, so it's always there), then the changelog section,
+          # cut after whole lines if it's too long for Discord, then "More in the release
+          # notes" and the download line, which always end the post.
+          image="https://raw.githubusercontent.com/${{ github.repository }}/${{ needs.version.outputs.tag }}/brand/discord/release-header-1200x400.png"
+          python3 .github/scripts/discord_announce.py "$version" "$url" whatsnew.md "$image" > discord.json
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            echo "Dry run: not announced. The post would be:"
+            jq -r '.embeds[0].image.url, "", (.embeds[-1] | .title, "", .description)' discord.json
+            exit 0
+          fi
           if [ -z "$WEBHOOK" ]; then
             echo "No DISCORD_RELEASE_WEBHOOK secret: not announced."
             exit 0
           fi
-          version="${{ needs.version.outputs.version }}"
-          url="https://github.com/${{ github.repository }}/releases/tag/${{ needs.version.outputs.tag }}"
-          # Discord embeds don't show ### headings: make them bold lines.
-          sed -E 's/^#{2,4} (.*)/**\1**/' whatsnew.md > discord.md
-          printf '\n[Download and notes](%s) · or use **Update** in the app.\n' "$url" >> discord.md
-          jq -n --arg title "Starglance $version is out" --arg url "$url" --rawfile text discord.md '{
-            username: "Starglance",
-            embeds: [{
-              title: $title,
-              url: $url,
-              color: 4641791,
-              description: (if ($text | length) > 4000 then $text[0:3990] + "…" else $text end)
-            }]
-          }' > discord.json
           curl -fsS -H "Content-Type: application/json" --data @discord.json "$WEBHOOK"

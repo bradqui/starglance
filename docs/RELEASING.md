@@ -46,7 +46,7 @@ To try a change to `release.yml` or to how the exe is built before it ships, run
 
 ### Announcing releases on Discord
 
-Each release can post its changelog to a Discord channel through a webhook. In the channel's settings: **Integrations → Webhooks → New Webhook**, name it Starglance, **Copy Webhook URL**. Then in this repository: **Settings → Secrets and variables → Actions → New repository secret**, named `DISCORD_RELEASE_WEBHOOK`, with the URL as its value. Without the secret, releases just aren't announced; a failed post doesn't fail the release. Treat the URL like a password: anyone with it can post in that channel.
+Each release can post its changelog to a Discord channel through a webhook: the release header (`brand/discord/release-header-1200x400.png`, linked from the tag), then the version's changelog section with a link to the release. A section too long for Discord is cut after the last whole line that fits and ends with "More in the release notes"; a dry run prints the post instead (`.github/scripts/discord_announce.py`). In the channel's settings: **Integrations → Webhooks → New Webhook**, name it Starglance, give it `brand/discord/release-bot-avatar-512.png` as its picture, **Copy Webhook URL**. Then in this repository: **Settings → Secrets and variables → Actions → New repository secret**, named `DISCORD_RELEASE_WEBHOOK`, with the URL as its value. Without the secret, releases just aren't announced; a failed post doesn't fail the release. Treat the URL like a password: anyone with it can post in that channel.
 
 The first time the hub image is pushed, make the package public on GitHub so servers can pull it without signing in: **Packages → starglance-hub → Package settings → Change visibility → Public**.
 
