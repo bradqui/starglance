@@ -310,7 +310,7 @@ class Actions:
                     MAX_HOLD_S, lambda: asyncio.ensure_future(self._expire(name, source))
                 )
         else:
-            taps, hold = keys_mod.plan(bd.mode)
+            taps, hold = keys_mod.plan(bd.mode, name)
             ok = await asyncio.to_thread(self._locked, self.sender.tap, codes, taps, hold)
         return Result("sent" if ok else "blocked", name, bd.keys)
 

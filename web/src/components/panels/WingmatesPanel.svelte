@@ -89,7 +89,7 @@
         <button onclick={openFleet} title="Open the fleet" class:holo={showHolo}>
           {#if showHolo}
             <span class="mini" aria-hidden="true">
-              {#if m.ship}<ShipHolo mini cls={m.ship.id} name={m.ship.model} prefs={ctx.prefs} landed={m.ship.landed === true} />{/if}
+              {#if m.ship}<ShipHolo mini cls={m.ship.id} name={m.ship.model} prefs={ctx.prefs} landed={m.ship.landed === true} gear={m.ship.gear} />{/if}
             </span>
           {/if}
           <span class="who">

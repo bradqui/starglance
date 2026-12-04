@@ -140,7 +140,7 @@
   {#if playing && place}<p class="place">{place}</p>{/if}
   {#if holo && s}
     <span class="card-holo" class:on={holoShown} aria-hidden="true"
-      ><ShipHolo mini realOnly zoom={1.7} cls={s.id} name={s.model} {prefs} landed={s.landed === true} onShown={(v) => (holoShown = v)} /></span
+      ><ShipHolo mini realOnly zoom={1.7} cls={s.id} name={s.model} {prefs} landed={s.landed === true} gear={s.gear} onShown={(v) => (holoShown = v)} /></span
     >
   {/if}
 

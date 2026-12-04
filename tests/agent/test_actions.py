@@ -275,6 +275,13 @@ def test_timing_follows_the_activation_mode():
     assert keys.plan(long) == (1, keys.MAX_HOLD_MS)
 
 
+def test_exit_seat_is_held_long_enough_for_the_game():
+    # Its mode is the throttle's (on press, on hold): the game times the hold itself.
+    own = bindings.Mode(on_press=True, on_hold=True)
+    assert keys.plan(own, "pl_exit") == (1, keys.GAME_HOLDS["pl_exit"])
+    assert keys.plan(own, "v_power_throttle_up") == (1, keys.TAP_MS), "only those listed"
+
+
 # ---------------------------------------------------------------- the agent's rules
 
 
