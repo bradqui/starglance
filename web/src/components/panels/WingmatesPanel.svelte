@@ -10,7 +10,7 @@
   import { footLine } from "../fleet/roster";
   import WingTag from "../fleet/WingTag.svelte";
   import { fleetPick } from "../../lib/fleetpick.svelte";
-  import { view } from "../../lib/remote.svelte";
+  import { asPC } from "../../lib/remote.svelte";
 
   let { ctx }: { ctx: PanelCtx } = $props();
 
@@ -60,7 +60,7 @@
 
 {#if !wing || wing.unlinked}
   <p class="muted">
-    {#if view.remote}
+    {#if !asPC()}
       Not in a fleet yet. Join one on the PC: Settings → Agent.
     {:else}
       Not in a fleet yet. <button class="join" onclick={joinFleet}>Join a fleet</button> with the invite link from your org's admin.

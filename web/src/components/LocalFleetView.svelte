@@ -6,7 +6,7 @@
   import { FleetConnection } from "../lib/fleet.svelte";
   import { fleetPick } from "../lib/fleetpick.svelte";
   import { openOnHub, openSettings } from "../lib/hub";
-  import { view } from "../lib/remote.svelte";
+  import { asPC, view } from "../lib/remote.svelte";
   import type { PrefsStore } from "../lib/prefs.svelte";
   import type { Account, HubMode } from "../lib/types";
   import Board from "./fleet/Board.svelte";
@@ -32,8 +32,8 @@
   const me = $derived<Account | null>(
     fleet.me ? { ...fleet.me, role: fleet.me.role ?? "member", active: true, discord: false, created_at: 0 } : null,
   );
-  // Your own wings, through this PC's key (spec decision 34): join, leave, fly with. Not on
-  // other devices: Show on other devices is view only.
+  // Your own wings, through this PC's key (spec decision 34): join, leave, fly with. On
+  // other devices only with Full control (spec decision 68).
   function wingAction(action: "join" | "leave" | "fly", wing: number): Promise<unknown> {
     return api("POST", `/api/fleet/wing${hub ? `?hub=${encodeURIComponent(hub)}` : ""}`, { action, wing });
   }
@@ -66,11 +66,11 @@
       defaultView="cards"
       {onBack}
       {section}
-      onHub={view.remote ? undefined : () => openOnHub(hub)}
-      wingAction={view.remote ? undefined : wingAction}
-      opAction={view.remote ? undefined : opAction}
-      hangarUrl={view.remote ? "" : `/api/fleetyards${hub ? `?hub=${encodeURIComponent(hub)}` : ""}`}
-      onSettings={view.remote ? undefined : (section) => openSettings(hub, section, `${fleet.org ?? "Fleet"} settings`)}
+      onHub={asPC() ? () => openOnHub(hub) : undefined}
+      wingAction={asPC() ? wingAction : undefined}
+      opAction={asPC() ? opAction : undefined}
+      hangarUrl={`/api/fleetyards${hub ? `?hub=${encodeURIComponent(hub)}` : ""}`}
+      onSettings={!asPC() ? undefined : (section) => openSettings(hub, section, `${fleet.org ?? "Fleet"} settings`)}
       fleets={fleetPick.choices}
       fleetHub={hub}
       onPickFleet={(h) => fleetPick.pick(h)}
@@ -81,10 +81,10 @@
       {#if fleet.unlinked}
         <h1>Not in a fleet yet</h1>
         <p>
-          Open the link your org gave you in your browser{view.remote ? " on the PC" : ""}, sign in, and click
+          Open the link your org gave you in your browser{asPC() ? "" : " on the PC"}, sign in, and click
           <b>Link this PC</b>.
         </p>
-        {#if !view.remote}<button class="join" onclick={() => dispatchEvent(new CustomEvent("ft:settings", { detail: "agent" }))}
+        {#if asPC()}<button class="join" onclick={() => dispatchEvent(new CustomEvent("ft:settings", { detail: "agent" }))}
           >More ways to join</button
         >{/if}
       {:else if fleet.problem}

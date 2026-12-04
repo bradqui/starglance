@@ -186,7 +186,8 @@ class AgentControl:
         return getattr(self.server, "actions", None)
 
     def actions_paused(self) -> bool:
-        """Pause Actions from other devices: phones and tablets, and fleet pages."""
+        """Pause other devices: Actions and changes from phones and tablets, and Actions
+        from fleet pages."""
         return bool(self.lan is not None and self.lan.settings.paused)
 
     async def actions_info(self) -> dict | None:
@@ -523,13 +524,17 @@ class AgentControl:
         await self._lan().set_names(names)
         return self.state()
 
-    async def lan_device(self, device_id: str, actions: object, guarded: object) -> dict:
-        """A device's Actions and guarded actions on or off (spec decision 63)."""
+    async def lan_device(
+        self, device_id: str, actions: object, guarded: object, full: object = None
+    ) -> dict:
+        """A device's Actions and guarded actions (spec decision 63), or Full control
+        (decision 68), on or off."""
         try:
             await self._lan().set_device(
                 device_id,
                 actions=None if actions is None else bool(actions),
                 guarded=None if guarded is None else bool(guarded),
+                full=None if full is None else bool(full),
             )
         except ValueError as exc:
             raise LinkError(str(exc)) from None

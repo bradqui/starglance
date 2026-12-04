@@ -2,7 +2,7 @@
   import { onMount, type Snippet } from "svelte";
   import type { DeckItem } from "../../lib/actions/model";
   import { actionsStore as store } from "../../lib/actions/store.svelte";
-  import { view } from "../../lib/remote.svelte";
+  import { asPC, view } from "../../lib/remote.svelte";
   import type { Snapshot } from "../../lib/types";
   import ActionItem from "./ActionItem.svelte";
   import ActionsEditor from "./ActionsEditor.svelte";
@@ -74,8 +74,8 @@
   }
   let editing = $state(false);
   // The tools: Edit and Crew by name, the rest in More (spec decision 69).
-  const canEdit = $derived(editable && !view.remote && !store.readonly);
-  const canCrew = $derived(!view.remote && !store.readonly);
+  const canEdit = $derived(editable && asPC() && !store.readonly);
+  const canCrew = $derived(asPC() && !store.readonly);
   const hasMore = $derived(!!onWhole || !!onPopout || !!more || (canEdit && store.custom));
   let moreOpen = $state(false);
   let confirmRestore = $state(false);

@@ -4,7 +4,7 @@
   // moment and reporting a problem, the connection, and the tip link.
   import { fleetPick } from "../lib/fleetpick.svelte";
   import { markNow, openReport } from "../lib/reports";
-  import { view } from "../lib/remote.svelte";
+  import { asPC, view } from "../lib/remote.svelte";
   import { TIP_URL } from "../lib/tip";
   import type { AgentState, ReportsStatus } from "../lib/types";
   import Group from "./settings/Group.svelte";
@@ -34,7 +34,7 @@
   const canMark = $derived(!!reports?.available && reports.keep && !replay);
   const marked = $derived(reports?.marks.length ?? 0);
   // A device marks; the report itself is made on the PC (docs/REPORTS.md).
-  const canReport = $derived(!view.remote && !demo);
+  const canReport = $derived(asPC() && !demo);
   let markNote = $state("");
   async function mark() {
     markNote = "";
@@ -58,7 +58,7 @@
 
 <main class="more">
   <Group>
-    <Row label="Settings" hint="Look, layout, display and alerts{view.remote || demo ? '' : ', and the agent'}">
+    <Row label="Settings" hint="Look, layout, display and alerts{!asPC() || demo ? '' : ', and the agent'}">
       <button type="button" class="set-btn" onclick={onSettings}>Open</button>
     </Row>
     {#if inFleet}

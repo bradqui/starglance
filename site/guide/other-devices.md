@@ -20,7 +20,7 @@ http://127.0.0.1:8740/?compact=1
 
 ## A tablet or another PC at home
 
-Starglance can show the cockpit view, and your fleet, to devices on your home network. They can't change the PC's settings. They can **mark a moment** for a [problem report](/guide/problem-reports), with the flag in the top bar, or under **More** on a phone (you finish the report on the PC), and, once you switch them on for a device, use your [Actions](#actions-on-a-phone-or-tablet).
+Starglance can show the cockpit view, and your fleet, to devices on your home network. They can't change the PC's settings unless you give one [Full control](#full-control). They can **mark a moment** for a [problem report](/guide/problem-reports), with the flag in the top bar, or under **More** on a phone (you finish the report on the PC), and, once you switch them on for a device, use your [Actions](#actions-on-a-phone-or-tablet).
 
 1. **Settings → Agent → Other devices**: switch on **Show on other devices**.
 2. Choose **Pair a device**.
@@ -88,9 +88,15 @@ A device paired over the secure address can use your [Actions](/guide/actions): 
 
 The buttons work as they do on the PC: Star Citizen must be the window in front on the PC, the device uses your pages (edit them on the PC), and nothing on the never list (self-destruct, guns, steering) can be used from anywhere. When a device uses an action, the PC shows which one for a few seconds.
 
-**Pause Actions from other devices**, under Other devices and in the tray menu, stops every device at once; they keep watching. Switching a device's Actions off, or removing it, cuts it off straight away.
+**Pause other devices**, under Other devices and in the tray menu, stops every device at once; they keep watching. Switching a device's Actions off, or removing it, cuts it off straight away.
 
 A device paired over plain `http://` can only watch. Pair it again from the QR code to use Actions.
+
+### Full control
+
+Switch on **Full control** for a device (under **Other devices**, beside its Actions) and it can do what the PC's own page does: join, leave and switch your fleets, choose what you share, the game's telemetry switch, wings and op sign-ups, give crew Actions and use Actions as crew, Fleet settings, problem reports, update checks and your pages of Actions. It still can't change **Other devices** (so it can't give itself or another device more), install an update, or change the app's window.
+
+The PC shows a notice for each change a device makes ("Kitchen tablet changed what you share"), and **Pause other devices** stops them all. Only for a device paired over the secure address, and only one that's yours: anyone holding it unlocked can do what you can at the PC.
 
 ## Your phone, anywhere
 

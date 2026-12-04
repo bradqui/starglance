@@ -367,6 +367,88 @@ def test_actions_from_a_device_paired_over_https(tmp_path):
     assert ("device_action", {"device": device.name, "action": "v_eject"}) in seen
 
 
+def test_full_control_from_a_device_paired_over_https(tmp_path):
+    """Spec decision 68: a device with Full control acts as the PC, through the PC's own
+    routes, with its checks; Other devices, updates and the window stay the PC's."""
+
+    async def work(server, agent, lan, service, zone, ca, names_url):
+        server.actions = StubActions()
+        seen = []
+        server.pipeline._notify = lambda kind, payload: seen.append((kind, payload))
+        out = {}
+        async with aiohttp.ClientSession() as local:
+            await _settings(local, server, "lan", {"on": True})
+            code = (await _settings(local, server, "lan/code", {}))["code"]["code"]
+            url = await _ready(lan)
+            async with _phone(ca) as phone:
+                async with phone.post(f"{url}/pair", data={"code": code}, allow_redirects=False):
+                    pass
+                device = lan.settings.devices[0]
+                origin = {"Origin": url}
+
+                async def call(method, path, body=None, headers=origin):
+                    async with phone.request(
+                        method, f"{url}{path}", json=body or {}, headers=headers
+                    ) as r:
+                        return r.status, await r.json()
+
+                async def hello():
+                    async with phone.ws_connect(f"{url}/ws") as ws:
+                        return await ws.receive_json()
+
+                # Off until switched on on the PC.
+                out["hello_off"] = (await hello()).get("full")
+                out["settings_off"] = await call("GET", "/api/agent/settings")
+                out["deck_off"] = await call("POST", "/api/actions/deck", {"deck": None})
+                on = {"id": device.id, "full": True}
+                state = await _settings(local, server, "lan/device", on)
+                out["listed"] = state["devices"][0]
+                out["hello_on"] = (await hello()).get("full")
+                # The PC's settings, without Other devices.
+                out["settings_on"] = await call("GET", "/api/agent/settings")
+                # A change: done, and the PC hears of it.
+                out["deck_on"] = await call("POST", "/api/actions/deck", {"deck": None})
+                out["no_origin"] = await call(
+                    "POST", "/api/actions/deck", {"deck": None}, headers={}
+                )
+                # Never from a device, whatever its switches.
+                out["never"] = [
+                    (await call("POST", path, {"id": device.id, "full": True}))[0]
+                    for path in (
+                        "/api/agent/lan/device",
+                        "/api/agent/lan/pause",
+                        "/api/agent/lan/forget",
+                        "/api/agent/update",
+                        "/api/agent/update/auto",
+                        "/api/app/show",
+                    )
+                ]
+                # Pause stops its changes (reads still work).
+                await _settings(local, server, "lan/pause", {"paused": True})
+                out["paused"] = await call("POST", "/api/actions/deck", {"deck": None})
+                out["paused_read"] = (await call("GET", "/api/agent/settings"))[0]
+                await _settings(local, server, "lan/pause", {"paused": False})
+                # Switching it off cuts it off again.
+                await _settings(local, server, "lan/device", {"id": device.id, "full": False})
+                out["off_again"] = (await call("POST", "/api/actions/deck", {"deck": None}))[0]
+        return out, seen, device
+
+    out, seen, device = asyncio.run(_world(tmp_path, work))
+    assert out["hello_off"] is False
+    status, refused = out["settings_off"]
+    assert status == 403 and "Full control is off" in refused["error"]
+    assert out["deck_off"][0] == 403
+    assert out["listed"]["full"] is True and out["hello_on"] is True
+    status, settings = out["settings_on"]
+    assert status == 200 and settings["lan"] is None and settings["device"] is True
+    assert out["deck_on"][0] == 200 and out["no_origin"][0] == 403
+    assert out["never"] == [404] * 6, out["never"]
+    assert out["paused"][0] == 403 and out["paused_read"] == 200
+    assert out["off_again"] == 403
+    changed = {"device": device.name, "text": "changed your pages of Actions"}
+    assert ("device_action", changed) in seen
+
+
 def test_a_device_paired_over_plain_http_only_watches(tmp_path):
     async def work(server, agent, lan, service, zone, ca, names_url):
         stub = server.actions = StubActions()

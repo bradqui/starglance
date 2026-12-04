@@ -59,7 +59,7 @@ Starglance serves the cockpit page at `http://127.0.0.1:8740`, and only there: i
 
 - **Pairing:** the PC shows a 6-digit code (and a QR code with it) that lasts 5 minutes and allows 5 tries; then it's gone and you make a new one. A paired device gets a random key in a cookie that pages can't read (HttpOnly) and that other sites can't use (SameSite=Strict). The PC keeps only a hash of the key, at most 20 devices, and you can remove any of them, which cuts it off at once.
 - **Only your PC's address.** A request must name the PC's IP address, its name on your network or its secure name, and a browser page must come from that same address, so websites can't reach it through DNS rebinding.
-- **Watching, not settings.** Devices get the view, the fleet and the cockpit's buttons for Actions (if you allow them), and can **mark a moment** for a problem report. Everything else (settings, the game's telemetry switch, fleet links, problem reports) is only on the PC.
+- **Watching, unless you allow more.** Devices get the view, the fleet and the Hangar, and can **mark a moment** for a problem report. Actions and **Full control** are separate switches for each device, off until you switch them on, and only for a device paired over the secure address ([below](#full-control)).
 
 ### The secure address
 
@@ -74,13 +74,24 @@ The first time you pair a device, Starglance gets your PC a name of its own, lik
 - Only a device **paired over the secure address**, and only after you switch **Actions** on for it on the PC. Every device starts with them off.
 - **Guarded actions** need a second switch for that device.
 - Every request must come over HTTPS, with that device's cookie and the page's own Origin. Then the PC applies the same rules as for the cockpit ([Actions](#actions-keys-to-the-game)), with a limit of 10 a second for each device.
-- The PC shows each action a device uses. **Pause Actions from other devices** stops every device at once and lets go of any key one is holding. Switching a device's Actions off, or removing it, cuts its connection.
+- The PC shows each action a device uses. **Pause other devices** stops every device at once and lets go of any key one is holding. Switching a device's Actions off, or removing it, cuts its connection.
+
+### Full control
+
+A device with **Full control** can act as your PC: your fleets and what you share with them, the game's telemetry switch, wings and op sign-ups, crew and Actions as crew, Fleet settings (the device is handed the hub's one-time sign-in link), problem reports, update checks and your pages of Actions.
+
+- Only a device **paired over the secure address**, and only after you switch **Full control** on for it on the PC. Every device starts with it off.
+- Every request must come over HTTPS, with that device's cookie, the page's own Origin and the switch, at most 30 every 10 seconds.
+- **Never from a device**, whatever its switches: the list of devices itself (pairing, switches, removing, Pause), installing an update, and the app's window. So a device can't give itself or another device more.
+- The PC shows a notice for every change a device makes, naming the device, and notes it for problem reports. **Pause other devices** stops every change from devices; switching Full control off, or removing the device, cuts it off at once.
+
+**What it trusts:** the device. Anyone holding it unlocked can do what you can at the PC, except manage devices. Switch it on only for a phone or tablet that's yours and locks.
 
 ### Without the secure address
 
 If the secure name can't be set up (you switched **Secure connection** off, the name service can't be reached, or your router refuses the name), devices pair over plain `http://` on port 8741.
 
-**What it doesn't protect against:** plain HTTP is unencrypted. Someone who can watch your network's traffic could see what a device shows, or copy its key and watch too. That's all they'd get: devices paired over plain HTTP can only watch, and can't use Actions even if they copy a key. Use it at home, not on public Wi-Fi. And on any address, someone holding your unlocked, paired phone sees what it sees, and uses what Actions you've allowed it; remove the device on the PC if you lose it.
+**What it doesn't protect against:** plain HTTP is unencrypted. Someone who can watch your network's traffic could see what a device shows, or copy its key and watch too. That's all they'd get: devices paired over plain HTTP can only watch, and can't use Actions even if they copy a key. Use it at home, not on public Wi-Fi. And on any address, someone holding your unlocked, paired phone sees what it sees, and uses what you've allowed it (Actions, or Full control); remove the device on the PC if you lose it.
 
 ## The name service
 

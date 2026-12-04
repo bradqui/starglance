@@ -104,7 +104,9 @@ def test_pair_watch_and_remove():
                 "devices"
             ][0]["online"]
 
-            # Nothing that changes anything is here.
+            # Nothing that changes anything for a device paired over plain HTTP: the PC's
+            # own routes refuse it (Full control needs HTTPS, spec decision 68), and the
+            # PC-only ones aren't here at all.
             for method, path in [
                 ("POST", "/api/agent/share"),
                 ("POST", "/api/agent/telemetry"),
@@ -157,7 +159,8 @@ def test_pair_watch_and_remove():
     assert out["state"] == 200
     assert out["hello"]["type"] == "hello" and out["hello"]["remote"] is True
     assert out["online"] is True
-    assert all(s in (404, 405) for s in out["blocked"]), out["blocked"]
+    # share, telemetry, settings, open, wing, op: Full control's (refused); lan, app: absent
+    assert out["blocked"] == [403, 403, 404, 403, 403, 403, 403, 404], out["blocked"]
     assert out["after_forget"] == []
     assert out["ws_closed"] in (aiohttp.WSMsgType.CLOSE, aiohttp.WSMsgType.CLOSED)
     assert out["state_after"] == 401
@@ -278,7 +281,7 @@ def test_a_paired_device_can_mark_a_moment_and_nothing_more():
     assert status == 200 and set(body) == {"id", "t"}
     [mark] = out["after"]["marks"]
     assert mark["source"] == "device" and out["after"]["remote"] is True
-    assert out["blocked"] == [404, 404, 403]
+    assert out["blocked"] == [403, 403, 403], "Full control and Actions need HTTPS"
 
 
 def test_the_home_screen_files_need_no_pairing(tmp_path):

@@ -68,11 +68,22 @@ def _dump(model: Snapshot | Event) -> str:
 
 
 class _Client:
-    def __init__(self, ws: web.WebSocketResponse, *, remote: bool = False, deck: bool = False):
+    def __init__(
+        self,
+        ws: web.WebSocketResponse,
+        *,
+        remote: bool = False,
+        deck: bool = False,
+        full: bool = False,
+    ):
         self.ws = ws
         self.remote = remote
         self.deck = deck
         """A device with Actions on (spec decision 63): it gets the PC's pages of buttons."""
+        self.full = full
+        """A device with Full control (spec decision 68): it acts as the PC, so it gets what
+        the PC's own page does (crew, problem reports, link offers), but never the notices
+        of what devices did."""
         self.snapshot: str | None = None
         self.messages: deque[str] = deque(maxlen=CLIENT_EVENT_QUEUE)
         self.wake = asyncio.Event()
@@ -94,19 +105,19 @@ class _Client:
         elif kind == "updater":
             self.messages.append(json.dumps({"type": "updater", **payload}))  # type: ignore[dict-item]
         elif kind == "offer":
-            if self.remote:  # linking this PC is decided on this PC
+            if self.remote and not self.full:  # linking this PC is decided on this PC
                 return
             self.messages.append(json.dumps({"type": "offer", **payload}))  # type: ignore[dict-item]
         elif kind == "reports":
-            if self.remote:  # another device: only the marks (reports are made on this PC)
+            if self.remote and not self.full:  # a device: only the marks (reports: the PC)
                 payload = Reports.for_device(payload)  # type: ignore[arg-type]
             self.messages.append(json.dumps({"type": "reports", **payload}))  # type: ignore[dict-item]
         elif kind == "actions_deck":
-            if self.remote and not self.deck:  # a device without Actions (spec §7)
+            if self.remote and not (self.deck or self.full):  # a device without Actions
                 return
             self.messages.append(json.dumps({"type": "actions_deck", "deck": payload}))
         elif kind in ("crew", "crew_notice"):
-            if self.remote:  # crew is decided on this PC (spec decision 65)
+            if self.remote and not self.full:  # crew is decided on this PC (decision 65)
                 return
             self.messages.append(json.dumps({"type": kind, **payload}))  # type: ignore[dict-item]
         elif kind == "device_action":
@@ -473,7 +484,7 @@ class LocalServer:
         return await self._agent_call(
             request,
             lambda b: self.control.lan_device(
-                str(b.get("id", "")), b.get("actions"), b.get("guarded")
+                str(b.get("id", "")), b.get("actions"), b.get("guarded"), b.get("full")
             ),
         )
 
@@ -649,24 +660,32 @@ class LocalServer:
         track=None,
         hello: dict | None = None,
         deck: bool = False,
+        full: bool = False,
     ) -> web.WebSocketResponse:
         """The live feed. ``remote``: another device (lanview): the page hides the PC's own
         controls, and anything it sends is ignored. ``track(ws)`` is told about the socket
         and returns a callback for when it ends. ``hello``: more for the first message
-        (what the device may do); ``deck``: send it the pages of Actions too."""
+        (what the device may do); ``deck``: send it the pages of Actions too; ``full``: a device
+        with Full control (spec decision 68), sent what the PC's own page gets."""
         ws = web.WebSocketResponse(heartbeat=20)
         await ws.prepare(request)
         done = track(ws) if track else None
         try:
-            return await self._stream(ws, remote=remote, hello=hello, deck=deck)
+            return await self._stream(ws, remote=remote, hello=hello, deck=deck, full=full)
         finally:
             if done:
                 done()
 
     async def _stream(
-        self, ws: web.WebSocketResponse, *, remote: bool, hello: dict | None, deck: bool
+        self,
+        ws: web.WebSocketResponse,
+        *,
+        remote: bool,
+        hello: dict | None,
+        deck: bool,
+        full: bool = False,
     ) -> web.WebSocketResponse:
-        c = _Client(ws, remote=remote, deck=deck)
+        c = _Client(ws, remote=remote, deck=deck, full=full)
         await ws.send_str(
             json.dumps(
                 {
@@ -689,11 +708,13 @@ class LocalServer:
         if updater is not None:
             await ws.send_str(json.dumps({"type": "updater", **updater.status()}))
         offer = getattr(self.control, "_offer", None)
-        if offer is not None and not remote:
+        if offer is not None and (full or not remote):
             await ws.send_str(json.dumps({"type": "offer", "offer": offer}))
         reports = getattr(self.control, "reports", None)
         if reports is not None:
-            status = Reports.for_device(reports.status()) if remote else reports.status()
+            status = reports.status()
+            if remote and not full:
+                status = Reports.for_device(status)
             await ws.send_str(json.dumps({"type": "reports", **status}))
         await ws.send_str(
             json.dumps(

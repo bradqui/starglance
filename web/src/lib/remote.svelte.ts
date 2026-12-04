@@ -8,8 +8,17 @@ export const view = $state({
   remote: !["127.0.0.1", "localhost", "[::1]"].includes(location.hostname),
   actions: false,
   guarded: false,
+  /** Full control (spec decision 68): this device may act as the PC. */
+  full: false,
   paused: false,
 });
+
+/** This page may do what the PC's own page does: it's the PC, or a device with Full
+ * control (spec decision 68). Other devices, installing updates and the app's window stay
+ * the PC's alone whatever this says. */
+export function asPC(): boolean {
+  return !view.remote || view.full;
+}
 
 /** A device the PC removed: its key no longer works, so back to the pairing page. */
 export async function checkPaired(): Promise<void> {

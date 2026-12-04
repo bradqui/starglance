@@ -62,7 +62,7 @@ Click a name to open their dashboard: the same panels as your own cockpit view, 
 
 ![A member's dashboard](/shots/fleet-member.jpg)
 
-**Your own ship's Actions.** On your own dashboard, while you're in the game, **Actions** opens your pages of [Actions](/guide/actions) and uses them on your PC through the hub: handy from a phone away from home. They're the pages you made on the PC (edit them there). Your PC checks it's really you, and **Pause Actions from other devices** on the PC (Settings or the tray) stops them. Nobody else can use Actions on your ship unless you make them crew.
+**Your own ship's Actions.** On your own dashboard, while you're in the game, **Actions** opens your pages of [Actions](/guide/actions) and uses them on your PC through the hub: handy from a phone away from home. They're the pages you made on the PC (edit them there). Your PC checks it's really you, and **Pause other devices** on the PC (Settings or the tray) stops them. Nobody else can use Actions on your ship unless you make them crew.
 
 **Crew.** In the cockpit, the **Crew** button in your Actions (the people icon) lists your fleet, with whoever is aboard your ship first. Give each player a role:
 
