@@ -193,7 +193,7 @@ def test_multiline_notifications_are_joined():
 
 def test_names():
     assert destination_name("OOC_Stanton_1b_Aberdeen") == "Aberdeen"
-    assert destination_name("ObjectContainer_Lorville_City") == "Lorville City"
+    assert destination_name("ObjectContainer_Lorville_City") == "Lorville"
     assert destination_name("MISSION_QT_Bounty_Beacon_927914670160") == "Bounty Beacon"
     assert ship_name("ANVL_Hurricane_PU_AI_CRIM") == ("Hurricane", "hostile")
     assert ship_name("ORIG_300i_PU_AI_CIV") == ("300i", "civilian")
@@ -427,6 +427,54 @@ def test_route_states():
     assert ev.kind == "quantum_arrived" and ev.data["destination"] == "Aberdeen"
     assert r.route(6000, False).state == "arrived"
     assert r.route(5000 + ARRIVED_SHOWN_MS + 1, False) is None
+
+
+GUID = "{00000000-0000-4000-8000-000000000001}"
+
+
+@pytest.mark.parametrize(
+    ("raw", "plain", "named"),
+    [
+        # A surface cluster: no name in the game's text, never its file name or GUID.
+        (f"hurdyn_cluster_003_sand_red_{GUID}.socpak", "Hurston Dynamics cluster 3", None),
+        (f"arccorp_cluster_002_dust_{GUID}.socpak", "ArcCorp cluster 2", None),
+        ("Orison_LOC", "Orison", None),
+        ("NewBabbage_LOC", "New Babbage", None),
+        ("Area18_City_objectContainer", "Area18", None),
+        ("levski_all-001", "Levski", None),
+        ("LOC_RR_S1_L1", "HUR-L1", "HUR-L1 Testing Station"),
+        ("rs_ext_pyro2_l4", "PYR2 L4", None),
+        ("LOC_rs_ext_stan-pyro_jp1", "Stanton - Pyro Jump Point", "Stanton-Pyro Test Point"),
+        ("glaciemring_TransitPoint_Charlie", "Transit Point Glaciem Charlie", None),
+        ("MISSION_QT_Distress_Beacon_SupportAttackedShip_864974727856", "Distress Beacon", None),
+        ("NavPoint_Dynamic_201449646599", "Nav point", None),
+        ("ObjectContainer_RestStop", "Rest Stop", None),
+        # Internal ids with nothing to go on: a plain word, not half-words.
+        ("racing_static_st3_xgrclubtrack", "Point of interest", None),
+        ("social_001_keeger_segment_rckcrk_095", "Point of interest", None),
+    ],
+)
+def test_quantum_destinations_read_as_places(raw, plain, named):
+    """A user saw "hurdyn cluster 003 sand red {GUID}.socpak" in the QT chip."""
+    from starglance.places import Names
+
+    names = Names(
+        {"rr_hur_l1": "HUR-L1 Testing Station", "stanton_jumppoint_pyro": "Stanton-Pyro Test Point"}
+    )
+    assert destination_name(raw) == plain
+    assert destination_name(raw, names) == (named or plain)
+    shown = destination_name(raw)
+    assert "{" not in shown and ".socpak" not in shown and "_" not in shown
+
+
+def test_the_route_is_named_with_the_games_names():
+    from starglance.places import Names
+
+    s = LogState()
+    s.names = Names({"rr_hur_l1": "HUR-L1 Testing Station"})
+    [ev] = feed(s, SELECTED.replace("OOC_Stanton_1b_Aberdeen", "LOC_RR_S1_L1"), t=1000)
+    assert ev.data["destination"] == "HUR-L1 Testing Station"
+    assert s.location(1100, False).route.destination == "HUR-L1 Testing Station"
 
 
 def test_last_arrived_is_remembered_for_a_while():
