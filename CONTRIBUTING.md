@@ -27,7 +27,7 @@ cd web && npm install && npm run check && npm run build
 - Two rules that aren't negotiable:
   - **Nothing from the network reaches the game.** The agent's servers listen on 127.0.0.1, except the opt-in, view-only *Show on other devices*.
   - **What a player switches off never leaves their PC.**
-- Don't copy code from projects without a license (for example `TheBanjolorian/7hills-link`). Implement from documented behaviour instead.
+- Don't copy code or design from projects without a license or with all rights reserved (for example `TheBanjolorian/7hills-link` and `citizenspooner/SpoonerSystems-Beta`). Implement from documented behavior instead.
 
 Work on a branch and open a pull request against `main`; nothing is pushed to `main` directly, and a pull request merges once its checks pass. CI runs the tests on Windows and Ubuntu, type-checks and builds the page, and builds and starts the hub image.
 
