@@ -324,3 +324,52 @@ html.phone {
 .p-off {
   display: none !important;
 }
+
+/* The top bars' buttons (TopBar, FleetBar): one height and look with the Tip link and the
+   Cockpit | Fleet switch. `.hd-icon` is a square one with an icon. */
+.hd-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: none;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-chip);
+  background: var(--bg-2);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+.hd-btn.hd-icon {
+  width: 30px;
+  padding: 0;
+}
+.hd-btn svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.hd-btn[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 22%, var(--bg-2));
+  color: var(--text);
+}
+@media (hover: hover) {
+  .hd-btn:not(:disabled):hover {
+    color: var(--text);
+    border-color: var(--accent);
+  }
+}
+.hd-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

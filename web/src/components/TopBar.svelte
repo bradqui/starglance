@@ -8,6 +8,8 @@
   import TipLink from "./TipLink.svelte";
   import WindowButtons from "./WindowButtons.svelte";
   import LocationChips from "./LocationChips.svelte";
+  import Conn from "./header/Conn.svelte";
+  import ViewSwitch from "./header/ViewSwitch.svelte";
   import type { AgentState, ReportsStatus, Snapshot, UpdaterStatus, UplinkStatus } from "../lib/types";
 
   let {
@@ -48,15 +50,12 @@
     onCustomize: () => void;
   } = $props();
 
-  const live = $derived(socket === "open" && agent?.streaming);
-  const statusText = $derived(
-    socket !== "open"
-      ? "Agent offline"
-      : agent?.streaming
-        ? replay
-          ? "Replay"
-          : "Live"
-        : (agent?.message ?? "Connecting"),
+  // The connection, in a word (its details in the title).
+  const connState = $derived(
+    socket !== "open" ? "off" : agent?.streaming ? (replay ? "replay" : "live") : "waiting",
+  );
+  const connLabel = $derived(
+    { off: "Offline", replay: "Replay", live: "Live", waiting: agent ? "Waiting" : "Connecting" }[connState],
   );
   const ship = $derived(snapshot?.ship ?? null);
   const status = $derived(snapshot?.status ?? null);
@@ -65,8 +64,10 @@
     placeText(loc, { locomotion: status?.locomotion, landed: ship?.landed, quantum: ship?.flight.quantum }),
   );
 
-  // The Fleet chip: every fleet this PC sends to. Its colour is the worst of them.
+  // Cockpit | Fleet, once this PC is in a fleet (a phone has its sections instead). The
+  // dot is every fleet this PC sends to: the worst of them.
   const links = $derived(uplinks.filter((u) => u.state !== "unlinked"));
+  const switcher = $derived(links.length > 0 && !phone);
   const fleetState = $derived(
     links.some((u) => u.state === "rejected")
       ? "rejected"
@@ -83,7 +84,13 @@
       })
       .join("\n") + "\nClick to see the fleet.",
   );
-  const update = $derived(links.find((u) => u.update)?.update ?? null);
+  // A newer release, whoever said so: the agent's own check of GitHub (start, then every 6 h;
+  // a solo player's only source) or a fleet's hub (which the updater hears too).
+  const update = $derived(
+    updater?.available
+      ? { version: updater.available, url: updater.releases }
+      : (links.find((u) => u.update)?.update ?? null),
+  );
   // The packaged app updates itself in one click; from source, the releases page.
   const updating = $derived(updater && ["downloading", "checking", "installing"].includes(updater.state));
   const updateLabel = $derived.by(() => {
@@ -142,12 +149,30 @@
 <header class="top topbar pywebview-drag-region {alarm ? `alarm-${alarm.level}` : ''}" class:compact class:phone>
   <div class="brand pywebview-drag-region">
     <Logo />
-    {#if !compact && !phone}<span>Starglance</span>{/if}
+    {#if !switcher && !compact && !phone}<span>Starglance</span>{/if}
   </div>
 
+  {#if switcher}
+    <ViewSwitch
+      view="cockpit"
+      icons={compact}
+      onFleet={() => (onFleet ? onFleet() : openOnHub())}
+      fleet={fleetState}
+      {fleetTitle}
+    />
+  {/if}
+
+  <!-- Who you are: the ship (its mode in a chip of its own width), maker and seat. -->
   <div class="who">
     {#if ship}
       <span class="ship display">{ship.model}</span>
+      {#if ship.flight.quantum}
+        <span class="mode qt" title={loc?.route?.destination ? `Quantum to ${loc.route.destination}` : "Quantum travel"}>QT</span>
+      {:else if ship.master_mode}
+        <span class="mode {ship.master_mode.toLowerCase()}">{ship.master_mode}</span>
+      {:else if ship.powered === false}
+        <span class="mode off" title="Powered down">Off</span>
+      {/if}
       {#if !compact && !phone && ship.manufacturer}<span class="maker">{ship.manufacturer}</span>{/if}
       {#if status?.role}<span class="seat">{ROLE[status.role] ?? status.role}</span>{/if}
     {:else if status?.locomotion === "seated"}
@@ -159,71 +184,62 @@
     {/if}
   </div>
 
-  {#if loc}
-    <LocationChips {loc} {place} />
-  {/if}
-
-  {#if alarm}
-    <div class="alarm {alarm.level}" role="alert">
-      <span class="tag">{alarm.level === "warning" ? "Warning" : "Caution"}</span>
-      <span class="what">{alarm.text}</span>
-    </div>
-  {/if}
-
-  <div class="right">
-    {#if ship?.flight.quantum}
-      <span class="mode qt" title={snapshot?.location?.route?.destination ? `Quantum to ${snapshot.location.route.destination}` : "Quantum travel"}>QT</span>
-    {:else if ship?.master_mode}
-      <span class="mode {ship.master_mode.toLowerCase()}">{ship.master_mode}</span>
-    {:else if ship && ship.powered === false}
-      <span class="mode off">Powered down</span>
+  <!-- Where you are, against the right; a master warning or caution takes its place while
+       it's on. One slot, so nothing else in the bar moves when either changes. -->
+  <div class="mid" class:alarmed={!!alarm}>
+    {#if loc}<LocationChips {loc} {place} />{/if}
+    {#if alarm}
+      <div class="alarm {alarm.level}" role="alert">
+        <span class="tag">{alarm.level === "warning" ? "Warning" : "Caution"}</span>
+        <span class="what">{alarm.text}</span>
+      </div>
     {/if}
-    {#if links.length}
-      <button class="fleet {fleetState}" onclick={() => (onFleet ? onFleet() : openOnHub())} title={fleetTitle}
-        ><span class="dot"></span>{links.length > 1 ? `Fleets ×${links.length}` : "Fleet"}</button
+  </div>
+
+  <!-- The same order in both views: notices and this view's own buttons, then Tip, the
+       connection and settings, which never move. -->
+  <div class="right">
+    {#if update && view.remote}
+      <!-- Another device: updating is the PC's business. -->
+    {:else if update && updater?.can}
+      <button
+        class="hd-btn note"
+        class:busy={updating}
+        disabled={!!updating}
+        onclick={updateNow}
+        title={updater.state === "error"
+          ? `${updater.error ?? "The update failed."} Click to try again.`
+          : `Starglance ${updater.available ?? update.version} is out. Click to update: it downloads the official release, checks it, and restarts in a few seconds. Your settings stay.`}
+        >{updateLabel}</button
       >
-      {#if update && view.remote}
-        <!-- Another device: updating is the PC's business. -->
-      {:else if update && updater?.can}
-        <button
-          class="fleet update"
-          class:busy={updating}
-          disabled={!!updating}
-          onclick={updateNow}
-          title={updater.state === "error"
-            ? `${updater.error ?? "The update failed."} Click to try again.`
-            : `Starglance ${updater.available ?? update.version} is out. Click to update: it downloads the official release, checks it, and restarts in a few seconds. Your settings stay.`}
-          >{updateLabel}</button
-        >
-      {:else if update}
-        <a
-          class="fleet update"
-          href={update.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          title="Agent {update.version} is out. Download it from the project's releases page."
-          >Update {update.version}</a
-        >
-      {/if}
+    {:else if update}
+      <a
+        class="hd-btn note"
+        href={update.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        title="Agent {update.version} is out. Download it from the project's releases page."
+        >Update {update.version}</a
+      >
     {/if}
     {#if canMark}
       {#if marked && !asPC()}
         <span
-          class="fleet marked"
+          class="hd-btn marked"
           class:fresh
           title="Moments marked for a problem report, kept on the PC for a day. Report one on the PC: click this there, or Report a problem in the tray menu."
           >⚑ {marked} marked</span
         >
       {:else if marked}
         <button
-          class="fleet marked"
+          class="hd-btn marked"
           class:fresh
           onclick={openReport}
           title="Moments marked for a problem report, kept for a day. Click to report one.">⚑ {marked} marked</button
         >
       {/if}
       <button
-        class="toggle icon"
+        class="hd-btn hd-icon"
         onclick={mark}
         title={markError ||
           `Mark this moment for a problem report${reports?.hotkey_on && reports.hotkey ? ` (or ${reports.hotkeys.find((h) => h.id === reports?.hotkey)?.label ?? reports.hotkey} in game)` : ""}`}
@@ -232,18 +248,17 @@
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 14.5V2 M3.5 2.5h9l-2 3 2 3h-9" /></svg>
       </button>
     {/if}
+    <button
+      class="hd-btn compact-toggle"
+      aria-pressed={compact}
+      onclick={onToggleCompact}
+      title={compact ? "Back to the full view" : "Compact view for VR overlays"}>Compact</button
+    >
     <TipLink />
-    <span class="conn" class:live title={agent?.message ?? ""}>
-      <span class="dot"></span>{statusText}
-    </span>
-    <button class="toggle compact-toggle" onclick={onToggleCompact} title="Compact view for VR overlays">
-      {compact ? "Full" : "Compact"}
-    </button>
-    <button class="toggle icon" onclick={onCustomize} title="Customize the layout" aria-label="Customize">
+    <Conn state={connState} label={connLabel} title={agent?.message ?? ""} />
+    <button class="hd-btn hd-icon" onclick={onCustomize} title="Settings: look, layout, alerts and the agent" aria-label="Settings">
       <svg viewBox="0 0 16 16" aria-hidden="true"
-        ><path
-          d="M2 4h7M13 4h1M2 12h1M7 12h7M11 2.5v3M5 10.5v3M2 8h3M9 8h5M7 6.5v3"
-        /></svg
+        ><path d="M2 4h7M13 4h1M2 12h1M7 12h7M11 2.5v3M5 10.5v3M2 8h3M9 8h5M7 6.5v3" /></svg
       >
     </button>
     <WindowButtons />
@@ -251,11 +266,14 @@
 </header>
 
 <style>
+  /* The top bar (both views share its shape: FleetBar.svelte): logo, Cockpit | Fleet, who,
+     a middle slot that takes what comes and goes, then the controls on the right. */
   .top {
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 5px 12px;
+    min-height: 44px;
+    padding: 5px 10px 5px 12px;
     border: var(--border-w) solid var(--line);
     border-radius: var(--radius);
     background: color-mix(in srgb, var(--panel) 85%, transparent);
@@ -266,7 +284,6 @@
     min-width: 0;
   }
   .compact.top {
-    padding: 8px 12px;
     gap: 10px;
     top: calc(6px + var(--safe-top));
   }
@@ -280,10 +297,10 @@
   }
   .who {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     gap: 10px;
     min-width: 0;
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     overflow: hidden;
     white-space: nowrap;
   }
@@ -318,18 +335,21 @@
   .muted {
     color: var(--text-2);
   }
-  .right {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex: none;
-  }
+  /* The flight mode: one width whatever it says, so the maker and seat never shift. */
   .mode {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: 3.6rem;
+    height: 22px;
+    padding: 0 6px;
     font-family: var(--mono);
     font-weight: 800;
     letter-spacing: 0.12em;
-    font-size: 0.85rem;
-    padding: 5px 11px;
+    font-size: 0.74rem;
+    text-transform: uppercase;
     border-radius: var(--radius-chip);
     border: 1px solid currentColor;
   }
@@ -341,146 +361,65 @@
     color: var(--nav);
     background: color-mix(in srgb, var(--nav) 10%, transparent);
   }
+  .mode.qt {
+    color: var(--nav);
+    background: color-mix(in srgb, var(--nav) 16%, transparent);
+    animation: pulse 1.2s ease-in-out infinite;
+  }
   .mode.off {
     color: var(--text-3);
-    font-family: var(--font);
-    letter-spacing: 0.04em;
   }
-  .conn {
-    display: inline-flex;
+  /* The middle: the location against the right, the alarm in the same place. */
+  .mid {
+    flex: 1 1 0;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-items: center;
-    gap: 7px;
-    font-size: 0.85rem;
-    color: var(--text-3);
-    max-width: 260px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
-  .fleet {
-    background: none;
-    cursor: pointer;
-    display: inline-flex;
+  .mid > :global(*) {
+    grid-area: 1 / 1;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .mid > :global(.where) {
+    justify-self: end;
+  }
+  .mid.alarmed > :global(.where) {
+    visibility: hidden;
+  }
+  .right {
+    display: flex;
     align-items: center;
-    gap: 6px;
-    font-size: 0.68rem;
-    font-weight: 800;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    padding: 2px 7px;
-    border: 1px solid currentColor;
-    border-radius: var(--radius-sm);
-    color: var(--text-3);
+    gap: 8px;
+    flex: none;
   }
-  .fleet.connected {
-    color: var(--good);
-  }
-  .fleet.offline,
-  .fleet.connecting {
-    color: var(--warn);
-  }
-  .fleet.rejected {
-    color: var(--bad);
-  }
-  .fleet.update {
+  .note {
+    min-width: 9.2em; /* "Updating 100%" fits: the label changing moves nothing */
     color: var(--accent);
-    text-decoration: none;
+    border-color: color-mix(in srgb, var(--accent) 60%, transparent);
   }
-  .fleet.marked {
-    color: var(--warn);
-  }
-  .fleet.marked.fresh {
-    animation: pulse 0.8s ease-in-out 3;
-    background: color-mix(in srgb, var(--warn) 18%, transparent);
-  }
-  .fleet.update.busy {
+  .note.busy {
     cursor: progress;
     opacity: 0.85;
   }
-  .conn .dot {
+  .marked {
     color: var(--warn);
+    border-color: color-mix(in srgb, var(--warn) 60%, transparent);
+    cursor: default;
   }
-  .conn.live {
-    color: var(--good);
-  }
-  .conn.live .dot {
-    color: var(--good);
-    box-shadow: 0 0 10px var(--good);
-    animation: pulse 1.6s ease-in-out infinite;
-  }
-  .toggle {
-    border: 1px solid var(--line-2);
-    background: var(--bg-2);
-    border-radius: var(--radius-sm);
-    padding: 5px 10px;
-    font-size: 0.8rem;
-    color: var(--text-2);
+  button.marked {
     cursor: pointer;
   }
-  .toggle.icon {
-    display: grid;
-    place-items: center;
-    padding: 4px 7px;
+  .marked.fresh {
+    animation: pulse 0.8s ease-in-out 3;
+    background: color-mix(in srgb, var(--warn) 18%, transparent);
   }
-  .toggle.icon svg {
-    width: 16px;
-    height: 16px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.6;
-    stroke-linecap: round;
-  }
-  @media (hover: hover) {
-    .toggle:hover {
-      color: var(--text);
-      border-color: var(--accent);
-    }
-  }
-  .toggle:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-  @container page (max-width: 640px) {
-    .top {
-      padding: 10px 12px;
-      gap: 10px;
-    }
-    .brand span,
-    .maker {
-      display: none;
-    }
-    .conn {
-      max-width: 90px;
-    }
-    .top:not(.compact) .compact-toggle {
-      display: none;
-    }
-  }
-  /* Narrower windows drop things in order (the ship's name stays): the maker, then the
-     location chips, then (on a phone) the seat. */
-  @container page (max-width: 960px) {
-    .maker {
-      display: none;
-    }
-  }
-  @container page (max-width: 760px) {
-    .top > :global(.where) {
-      display: none;
-    }
-  }
-  @container page (max-width: 480px) {
-    .seat {
-      display: none;
-    }
-  }
-  /* Short of room, the location chips give way first, then the alarm's text, and the
-     ship's name last (inside .who the maker goes before the seat). */
   .alarm {
     display: flex;
     align-items: center;
     gap: 8px;
-    min-width: 0;
-    flex: 0 4 auto;
+    justify-self: start;
     overflow: hidden;
     font-size: 0.82rem;
     font-weight: 650;
@@ -492,7 +431,7 @@
     font-weight: 800;
     letter-spacing: 0.16em;
     text-transform: uppercase;
-    padding: 2px 7px;
+    padding: 3px 7px;
     border-radius: var(--radius-sm);
   }
   .what {
@@ -530,18 +469,63 @@
       background: color-mix(in srgb, var(--bad) 22%, var(--panel));
     }
   }
-  .mode.qt {
-    color: var(--nav);
-    background: color-mix(in srgb, var(--nav) 16%, transparent);
-    animation: pulse 1.2s ease-in-out infinite;
+  /* Narrower windows drop things in order (the ship's name stays): the maker, the Tip's
+     word, the location chips, then (on a phone) the seat. */
+  @container page (max-width: 960px) {
+    .maker {
+      display: none;
+    }
+  }
+  @container page (max-width: 760px) {
+    .mid.mid > :global(.where) {
+      display: none;
+    }
   }
   @container page (max-width: 640px) {
+    .top {
+      gap: 10px;
+    }
+    .brand span {
+      display: none;
+    }
+    .top:not(.compact) .compact-toggle {
+      display: none;
+    }
     .what {
       display: none;
     }
-    .alarm {
-      min-width: min-content; /* just the tag now: keep it whole */
+  }
+  @container page (max-width: 480px) {
+    .seat {
+      display: none;
     }
+  }
+  /* Compact (a narrow column for VR overlays): the controls shrink to icons, and where you
+     are, or the alarm in its place, gets a line of its own. */
+  .compact.top {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .compact .right {
+    margin-left: auto;
+  }
+  .compact .right > :global(.tip span) {
+    display: none;
+  }
+  .compact .right > :global(.conn) {
+    width: auto;
+    font-size: 0;
+    gap: 0;
+  }
+  .compact .mid {
+    order: 5;
+    flex: 1 0 100%;
+  }
+  .compact .mid > :global(.where) {
+    justify-self: start;
+  }
+  .compact .mid:empty {
+    display: none;
   }
   /* The phone layout: one line (logo, ship, mode, live), the location under it, scrolling
      sideways if it must, and a warning on a line of its own. The rest is in More. */
@@ -551,25 +535,33 @@
     padding: 6px 10px;
     top: calc(4px + var(--safe-top));
   }
-  .phone .right > :global(:not(.mode, .conn)) {
+  .phone .right {
+    margin-left: auto;
+  }
+  .phone .right > :global(:not(.conn)) {
     display: none;
   }
-  .phone .conn {
+  .phone .right > :global(.conn) {
+    width: auto;
     font-size: 0;
     gap: 0;
   }
-  .phone.top > :global(.where) {
+  .phone .mid {
     display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
     order: 5;
     flex: 1 0 100%;
-    min-width: 0;
+  }
+  .phone .mid.mid > :global(.where) {
+    display: flex;
+    visibility: visible;
     overflow-x: auto;
     scrollbar-width: none;
   }
-  .phone .alarm.alarm {
-    order: 6;
-    flex: 1 0 100%;
-    min-width: 0;
+  .phone .what {
+    display: inline;
   }
   /* The title bar's job when it's hidden: drag by the bar or the logo, not their text. */
   .brand > :global(*) {

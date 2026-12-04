@@ -56,6 +56,6 @@ Each fleet has a switch: off pauses sending to it without leaving. **Leave** (or
 
 ## Your account
 
-**Your account** on the hub's fleet page (your name, top right) has your display name, your linked PCs, the browsers signed in as you, the problem reports you sent, and **Delete my account**, which unlinks your PCs and removes your history from the fleet.
+**Your account** on the hub's fleet page (your name, top right; the sliders beside it are the page's theme, layout and alerts) has your display name, your linked PCs, the browsers signed in as you, the problem reports you sent, and **Delete my account**, which unlinks your PCs and removes your history from the fleet.
 
 ![Your account](/shots/app/hub-account.jpg)

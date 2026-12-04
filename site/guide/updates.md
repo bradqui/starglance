@@ -4,7 +4,7 @@
 
 When a new version is out, an **Update** button appears in the top bar. Click it: Starglance downloads the new version from this project's GitHub releases, checks it, and restarts in a few seconds, with your settings as they were.
 
-- Starglance asks GitHub which version is the latest when it starts and every few hours. Your fleet's hub also says when you're behind.
+- Starglance asks GitHub which version is the latest when it starts and every 6 hours, so the button appears whether or not you're in a fleet. Your fleet's hub also says when you're behind.
 - Heard about a release before Starglance has? **Settings → Agent → Updates → Check now**.
 - **Update automatically** does it by itself, while the game isn't running.
 - Switched off **Check for new versions**? Then only your fleet's hub tells it, or the [releases page](https://github.com/bradqui/starglance/releases).
