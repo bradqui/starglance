@@ -1,6 +1,6 @@
 # The fleet page
 
-The fleet page shows everyone in your fleet, live. It's on your hub's address in any browser or phone, and inside Starglance: **Fleet** in the top bar opens it in the same window.
+The fleet page shows everyone in your fleet, live. It's on your hub's address in any browser or phone, and inside Starglance: **Cockpit | Fleet**, next to the logo in the top bar, switches between your cockpit and the fleet in the same window.
 
 <Demo page="fleet">Open the fleet page, playing recorded flights</Demo>
 
@@ -96,7 +96,7 @@ On a phone the page has a bar of sections along the bottom (down the left edge w
 
 ## Inside Starglance
 
-**Fleet** in the cockpit view's top bar shows the fleet in the same window, through your PC's link: no separate sign-in.
+**Fleet** (in **Cockpit | Fleet**, next to the logo) shows the fleet in the same window, through your PC's link: no separate sign-in. **Cockpit**, in the same place, or Esc, goes back.
 
 **Your name → Wings** there joins and leaves wings and picks which one you fly with, without leaving the app. (Asking to join a standing wing still waits for its lead.)
 

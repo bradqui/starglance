@@ -25,6 +25,13 @@ Each release's notes on GitHub, and its announcement, come from its section here
 
 - **The generic ship is a real starfighter now.** When you've said no to FleetYards' models, or FleetYards has no model of a ship, the hologram shows the SF-1 White Ghost (by ARTEL_3D_STUDIO, CC BY 4.0) instead of our old jet-like shape, with its landing gear down when yours is. The Ship panel's drawing (Outline) is that ship seen from above, with its engines, gear and red and green navigation lights in their places.
 
+### The top bar
+
+- **Cockpit | Fleet, in the same place.** Once you're in a fleet, a switch next to the logo takes you between your cockpit and the fleet, and it's in the same spot, looking the same, on both. It replaces the small *Fleet* chip on the right of the cockpit and *Cockpit* on the left of the fleet.
+- **Nothing jumps around.** Your flight mode sits by your ship's name, always the same width; a warning takes the place of where you are while it's on, instead of pushing it aside; *Live*, *Replay* and *Connecting* take the same room. Tip, Live and the Settings sliders are in the same places in both views, and every button in the bar is the same height and shape.
+- **Settings on the fleet view** are the same sliders button as the cockpit's (was *Theme and layout* in your name's menu).
+- **Compact keeps your ship in sight**: the switch and buttons shrink to icons, and where you are (or the warning) gets a line of its own.
+
 ### Docks
 
 - **The roster and the docked Actions fold the same way.** Each has a **Hide** button at the end of its title bar, and folded it becomes a bar down its edge with its name on it: click anywhere on the bar to open it. The folded roster shows how many are online and a dot if someone has a warning; the folded Actions show a dot while crew have a grant.

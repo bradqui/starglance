@@ -501,7 +501,7 @@ async function appShots(browser) {
     await shot(page, "app/cockpit-fleet-view");
 
     // Your own wings, from the app: the Wings dialog (join, leave, fly with).
-    await page.locator("header .me .toggle").click();
+    await page.locator("header .me .hd-btn").click();
     await page.getByRole("menuitem", { name: "Wings" }).click();
     await sleep(1200);
     await shot(page, "app/cockpit-wings");

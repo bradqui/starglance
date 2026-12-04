@@ -616,7 +616,8 @@
   main {
     max-width: 2200px;
     margin: 0 auto;
-    padding: 8px clamp(8px, calc(1vw / var(--z, 1)), 14px);
+    /* The cockpit's (App.svelte): the two top bars line up, so Cockpit | Fleet stays put. */
+    padding: 8px clamp(8px, calc(1.2vw / var(--z, 1)), 16px);
     height: calc(100dvh / var(--z, 1) - var(--safe-top) - var(--safe-bottom));
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
