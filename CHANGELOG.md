@@ -30,6 +30,7 @@ Each release's notes on GitHub, and its announcement, come from its section here
 - **Cockpit | Fleet, in the same place.** Once you're in a fleet, a switch next to the logo takes you between your cockpit and the fleet, and it's in the same spot, looking the same, on both. It replaces the small *Fleet* chip on the right of the cockpit and *Cockpit* on the left of the fleet.
 - **Nothing jumps around.** Your flight mode sits by your ship's name, always the same width; a warning takes the place of where you are while it's on, instead of pushing it aside; *Live*, *Replay* and *Connecting* take the same room. Tip, Live and the Settings sliders are in the same places in both views, and every button in the bar is the same height and shape.
 - **Settings on the fleet view** are the same sliders button as the cockpit's (was *Theme and layout* in your name's menu).
+- **Update shows without a fleet.** The **Update** button now appears when Starglance's own check finds a new release (at start, then every 6 hours), not only when a fleet's hub says so, and it keeps its width as it counts up.
 - **Compact keeps your ship in sight**: the switch and buttons shrink to icons, and where you are (or the warning) gets a line of its own.
 
 ### Docks

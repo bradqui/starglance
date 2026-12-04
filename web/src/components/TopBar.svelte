@@ -84,7 +84,13 @@
       })
       .join("\n") + "\nClick to see the fleet.",
   );
-  const update = $derived(links.find((u) => u.update)?.update ?? null);
+  // A newer release, whoever said so: the agent's own check of GitHub (start, then every 6 h;
+  // a solo player's only source) or a fleet's hub (which the updater hears too).
+  const update = $derived(
+    updater?.available
+      ? { version: updater.available, url: updater.releases }
+      : (links.find((u) => u.update)?.update ?? null),
+  );
   // The packaged app updates itself in one click; from source, the releases page.
   const updating = $derived(updater && ["downloading", "checking", "installing"].includes(updater.state));
   const updateLabel = $derived.by(() => {
@@ -389,6 +395,7 @@
     flex: none;
   }
   .note {
+    min-width: 9.2em; /* "Updating 100%" fits: the label changing moves nothing */
     color: var(--accent);
     border-color: color-mix(in srgb, var(--accent) 60%, transparent);
   }
