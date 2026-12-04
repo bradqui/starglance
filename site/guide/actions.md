@@ -15,10 +15,10 @@ Star Citizen 5.0 is expected to add an action API of its own. When a game versio
 
 ## Where they are
 
-- **The drawer**, docked to an edge of the dashboard: the **Actions** rail opens it; the arrow folds it away. Quick to pull out while flying. The dock button in its corner picks the edge (left, right, top or bottom) and how big it is: two to four columns of buttons on the left or right, one to three rows along the top or bottom. Docked, a page's buttons keep their order and size but wrap to fit; if they don't all fit, the drawer scrolls. If they don't fill the dock, you can line them up at either end or in the middle (left, center or right along the top or bottom; top, middle or bottom at the side), wherever they're easiest to reach.
+- **The drawer**, docked to an edge of the dashboard: folded, it's a bar along that edge marked **Actions**; click anywhere on the bar to open it, and **Hide** at the end of its title bar folds it away. Quick to pull out while flying. Its title bar has **Edit** (your pages), **Crew** (with how many have a grant) and **⋯ More**, which picks the edge (left, right, top or bottom) and how big it is: two to four columns of buttons on the left or right, one to three rows along the top or bottom. Docked, a page's buttons keep their order and size but wrap to fit; if they don't all fit, the drawer scrolls. If they don't fill the dock, you can line them up at either end or in the middle (left, center or right along the top or bottom; top, middle or bottom at the side), wherever they're easiest to reach.
 - **A panel** in the Grid layout: add **Actions** under *Settings → Layout*.
-- **Its own window**: the window button in the drawer's corner opens your Actions in a small window that stays on top of the game. In the app, clicking that window never takes the keyboard from the game, so the key reaches it.
-- **The whole screen**: the corners button in the drawer (or the panel) shows your Actions on their own, as big as they'll go: handy on a second screen. **◀ Cockpit** goes back.
+- **Its own window**: **⋯ More → Open in its own window** opens your Actions in a small window that stays on top of the game. In the app, clicking that window never takes the keyboard from the game, so the key reaches it.
+- **The whole screen**: **⋯ More → Whole screen** (in the drawer or the panel) shows your Actions on their own, as big as they'll go: handy on a second screen. **◀ Cockpit** goes back.
 
 On a phone or tablet at home, [Show on other devices](/guide/other-devices#actions-on-a-phone-or-tablet) can show your buttons too, once you switch Actions on for that device. Away from home, your fleet's page has them, and you can let fleet members help as [crew](/fleet/fleet-page#anyone-s-dashboard).
 
@@ -66,7 +66,7 @@ A **toggle switch** shows its two sides (*Off*/*On*, *Up*/*Down*) either side of
 
 ## Editing your pages
 
-The pencil opens the editor:
+**Edit** opens the editor (**⋯ More → Back to the ready-made pages** starts again from the four ready-made pages):
 
 - **Add**: drag a button type onto the page, or click it. A *Button* presses one action; a *Toggle switch* shows on and off with a label either side; a *Rocker* has two halves (up and down, like Weapons + and −); a *Guarded switch* has a cover to tap open, then a hold to press.
 - **Pick its action**: search in your own words (*gear*, *flares*, *talk*, *quantum*), filter by where you'd use it (flying, combat, on foot…), and see each action's key from your bindings, or why it can't be pressed. The list says how many of the game's actions your bindings let Starglance press.

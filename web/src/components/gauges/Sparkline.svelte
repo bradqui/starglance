@@ -153,8 +153,11 @@
   }
   .head {
     display: flex;
+    flex-wrap: wrap; /* short of room, the reading goes under its label */
     justify-content: space-between;
     align-items: baseline;
+    column-gap: 6px;
+    min-width: 0;
   }
   .now {
     font-weight: 700;

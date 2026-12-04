@@ -138,8 +138,8 @@
     <div class="ask" role="group" aria-label="Real ship models">
       <span>Show real ship models? They load from FleetYards, a community site.</span>
       <span class="btns">
-        <button type="button" class="yes" onclick={() => (prefs.shipModels = "real")}>Show them</button>
-        <button type="button" onclick={() => (prefs.shipModels = "generic")}>Not now</button>
+        <button type="button" class="yes tap" onclick={() => (prefs.shipModels = "real")}>Show them</button>
+        <button type="button" class="tap" onclick={() => (prefs.shipModels = "generic")}>Not now</button>
       </span>
     </div>
   {/if}

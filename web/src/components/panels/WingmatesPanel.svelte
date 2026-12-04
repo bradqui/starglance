@@ -10,7 +10,7 @@
   import { footLine } from "../fleet/roster";
   import WingTag from "../fleet/WingTag.svelte";
   import { fleetPick } from "../../lib/fleetpick.svelte";
-  import { view } from "../../lib/remote.svelte";
+  import { asPC } from "../../lib/remote.svelte";
 
   let { ctx }: { ctx: PanelCtx } = $props();
 
@@ -60,7 +60,7 @@
 
 {#if !wing || wing.unlinked}
   <p class="muted">
-    {#if view.remote}
+    {#if !asPC()}
       Not in a fleet yet. Join one on the PC: Settings → Agent.
     {:else}
       Not in a fleet yet. <button class="join" onclick={joinFleet}>Join a fleet</button> with the invite link from your org's admin.
@@ -93,7 +93,7 @@
             </span>
           {/if}
           <span class="who">
-            <b class:same={!!myShard && m.location?.shard === myShard} class:stale={m.presence === "stale"}
+            <b class:same={!!myShard && m.location?.shard === myShard} class:stale={m.presence === "stale"} title={m.name}
               >{#if w}<WingTag wing={w} />{" "}{/if}{m.name}</b
             >
             <small>{what(m)}</small>
@@ -177,8 +177,16 @@
     display: grid;
     min-width: 0;
   }
+  /* Up to two lines, long words broken, then "…": never over the mode chip beside it. */
   .who b {
     font-size: 0.86rem;
+    line-height: 1.2;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
   }
   .who b.same::after {
     content: "";
@@ -245,9 +253,19 @@
     background: var(--bad);
   }
   /* Columns this panel can't fit: the numbers go first. */
+  /* A narrow panel (a phone): a smaller hologram, more room for the name. */
+  @container panel (max-width: 440px) {
+    button.holo {
+      grid-template-columns: 40px minmax(0, 1fr) auto 4em 4em auto;
+      gap: 6px;
+    }
+  }
   @container panel (max-width: 300px) {
     button {
       grid-template-columns: minmax(0, 1fr) auto auto;
+    }
+    button.holo {
+      grid-template-columns: 40px minmax(0, 1fr) auto auto;
     }
     .v {
       display: none;

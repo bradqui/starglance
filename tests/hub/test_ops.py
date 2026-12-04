@@ -1200,7 +1200,7 @@ def test_objectives_that_tick_themselves(tmp_path):
             hub.ops.tick(now=started + 20_000)
             assert "Fuel up" not in done()
 
-            # Ticked by hand and unticked again (decision 72): the rule stays, and the game
+            # Ticked by hand and unticked again (decision 74): the rule stays, and the game
             # still ticks it on what it says (the cargo contract done above).
             added = {"wing": cargo, "text": "Haul", "auto": {"kind": "contract", "value": "cargo"}}
             _, o = await call(rook, hub, "POST", f"{base}/objectives", added)

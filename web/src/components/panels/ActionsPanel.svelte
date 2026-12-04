@@ -11,7 +11,7 @@
 
 {#if ctx.who}
   <p class="note">Actions are for your own ship.</p>
-{:else if view.remote && !view.actions && !actionsStore.readonly}
+{:else if view.remote && !view.actions && !view.full && !actionsStore.readonly}
   <p class="note">Actions are off for this device. Switch them on on the PC: Settings → Agent → Other devices.</p>
 {:else}
   <div class="wrap" class:fill={!!ctx.fill}>

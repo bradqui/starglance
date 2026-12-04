@@ -177,4 +177,19 @@
       display: none;
     }
   }
+  /* Touch screens: the filter chips get a finger-sized touch area (as .tap does). */
+  @media (pointer: coarse) {
+    .filters button {
+      position: relative;
+    }
+    .filters button::after {
+      content: "";
+      position: absolute;
+      inset: -6px 0;
+    }
+  }
+  :global(html.phone) .filters button {
+    min-width: 44px;
+    justify-content: center;
+  }
 </style>

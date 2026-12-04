@@ -48,7 +48,7 @@ export class LiveConnection {
   /** A "Link this PC" link from a hub's page, for the person to confirm (this PC only). */
   offer = $state.raw<LinkOffer | null>(null);
   /** The latest action a paired device used (the PC's own notice, spec decision 63). */
-  deviceAction = $state.raw<{ device: string; action: string; at: number } | null>(null);
+  deviceAction = $state.raw<{ device: string; action?: string; text?: string; at: number } | null>(null);
   /** Crew on this ship, per fleet (spec decision 65); null until the agent says. */
   crew = $state.raw<CrewState | null>(null);
   /** You left your seat while crew still have Actions: offer to revoke them. */
@@ -130,6 +130,7 @@ export class LiveConnection {
         view.remote = msg.remote === true;
         view.actions = msg.actions === true;
         view.guarded = msg.guarded === true;
+        view.full = msg.full === true;
         view.paused = msg.paused === true;
         if (view.actions) void actionsStore.load();
         break;
@@ -181,7 +182,12 @@ export class LiveConnection {
         this.crewNotice = { names: (msg.names as string[]) ?? [], at: Date.now() };
         break;
       case "device_action":
-        this.deviceAction = { device: String(msg.device), action: String(msg.action), at: Date.now() };
+        this.deviceAction = {
+          device: String(msg.device),
+          action: typeof msg.action === "string" ? msg.action : undefined,
+          text: typeof msg.text === "string" ? msg.text : undefined,
+          at: Date.now(),
+        };
         break;
       case "replay_index":
         this.replayIndex = msg as unknown as ReplayIndex;

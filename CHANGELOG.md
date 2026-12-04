@@ -6,12 +6,38 @@ Each release's notes on GitHub, and its announcement, come from its section here
 
 ## Unreleased
 
+### Phones
+
+- **A layout made for phones.** On a phone, the cockpit and your fleet's page have a bar of sections along the bottom (down the side with the phone turned): Ship, Actions, Fleet, Ops and More in the cockpit; Roster, Overview, Ops, Hangar and More on the fleet page. Ops and the Hangar can now be reached from a phone, the page never scrolls sideways, dialogs fill the screen, buttons are big enough for a thumb, small text is bigger, and settings put a field under its label instead of squeezing it. Tablets keep the layouts you know.
+- **Actions fill a phone held upright**, four buttons across, with the page tabs in reach of your thumb.
+
+### Phones and tablets at home
+
+- **Full control for a device you trust.** Under **Settings → Agent → Other devices**, a phone or tablet paired over the secure address can be given **Full control**: it can then do what the PC's own page does, from joining and switching fleets and choosing what you share to op sign-ups, wings, crew, problem reports and editing your Actions. It can't change the list of devices, install updates or touch the window, and the PC shows a notice for every change it makes. Off for every device until you switch it on.
+- **The Hangar on every paired device**, and **Pause other devices** (was *Pause Actions from other devices*) now stops changes from devices as well as their Actions.
+
+### Fleet cards
+
+- **Cards show more when there's room.** The cards share the screen, so with a few players online each is big, and a card shows as much as fits, most important first: flight numbers, warnings, the route, shields, hull and guns, who's aboard, the contract, the ship, countermeasures, systems, and their recent activity. A big fleet keeps small cards and scrolls.
+- **Pin and Focus.** Pin up to six players to keep them first; **Focus** shows only them, with more room each.
+
+### A better generic ship
+
+- **The generic ship is a real starfighter now.** When you've said no to FleetYards' models, or FleetYards has no model of a ship, the hologram shows the SF-1 White Ghost (by ARTEL_3D_STUDIO, CC BY 4.0) instead of our old jet-like shape, with its landing gear down when yours is. The Ship panel's drawing (Outline) is that ship seen from above, with its engines, gear and red and green navigation lights in their places.
+
+### Docks
+
+- **The roster and the docked Actions fold the same way.** Each has a **Hide** button at the end of its title bar, and folded it becomes a bar down its edge with its name on it: click anywhere on the bar to open it. The folded roster shows how many are online and a dot if someone has a warning; the folded Actions show a dot while crew have a grant.
+- **Actions' tools say what they do.** **Edit** and **Crew** (with how many have a grant) have names; Whole screen, Open in its own window, where to dock and how big, and going back to the ready-made pages are under **⋯ More**.
+
 ### Fixes
 
 - **Crew Actions work in the app's Fleet view.** Opening a pilot's Actions as crew from the app's Fleet view said the PC wasn't connected; they go through your fleet's hub now, as they do on the fleet page.
 - **Your own Actions come back after looking at someone else's ship.** In the app's Fleet view, and on a phone or tablet, switching to another member and back to yourself left your Actions saying "Only on the PC itself". On a phone or tablet, another pilot's Actions as crew are on your fleet's page, and the phone now says so.
 - **The fleet view fits a phone.** A member opened on a narrow screen could fill only part of the width, depending on whether the roster was folded; it fills the screen now. The top bar and a member's header no longer push the page sideways either: long names shorten, and the counts give way first.
 - **The window moves again.** Without the title bar, the top bar could stop dragging the window once it filled up with chips; anywhere on the bar that isn't a button or a field drags it now.
+- **Long names in Wingmates no longer cover the flight mode.** A name too long for its space takes two lines, then shortens with "…"; hover it for the whole name.
+- **The fleet page's roster fits a tablet.** On a narrower screen its rows and grouping buttons could spill past its edge; the grouping buttons now take two lines instead.
 - **The Actions editor fits the window.** Opened from the docked Actions in Center stage, the editor could spill outside the app with no way to close it; it now covers the whole window in every layout.
 - **Exit seat works from Actions.** The game only lets you out once the key has been held a moment, and Actions tapped it too briefly; it's held for a second now.
 - **Objectives that tick themselves keep their rule when you untick your own tick.** Ticking one by hand and unticking it again switched its rule off, so the game never ticked it afterwards. Now only unticking a tick the game made switches the rule off.

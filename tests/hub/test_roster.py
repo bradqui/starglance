@@ -170,3 +170,40 @@ def test_last_arrived_reaches_the_roster():
     assert row["location"]["last_arrived"] == {"destination": "Bounty Beacon", "since": 900}
     m.snapshot = {"location": {"jurisdiction": "UEE"}}
     assert summarize(m, 1000, Config())["location"]["last_arrived"] is None
+
+
+def test_cards_get_shield_faces_power_guns_and_countermeasures():
+    """Spec decision 72: the fleet page's bigger cards show shields by face, which systems
+    are on, guns ready and countermeasures; the faces are rounded so the fan-out stays
+    quiet."""
+    from starglance_hub.config import Config
+    from starglance_hub.db import Member
+    from starglance_hub.fleet import MemberLive, summarize
+
+    m = MemberLive(Member("m1", "Ace", None, "member", 1, 0))
+    m.sockets[1] = object()
+    m.in_game, m.last_seen = True, 1000
+    m.snapshot = {
+        "ship": {
+            "id": "s1",
+            "model": "M80",
+            "shields": {"powered": True, "faces": [1.0, 0.83, None]},
+            "power": {"engines": True, "weapons": False},
+        },
+        "weapons": {
+            "guns": [
+                {"name": "a", "powered": True, "ready": True},
+                {"name": "b", "powered": True, "ready": False},
+            ],
+            "countermeasures": [{"type": "decoy", "count": 40}, {"type": "decoy", "count": 8}],
+        },
+    }
+    ship = summarize(m, 1000, Config())["ship"]
+    assert ship["shields"]["faces"] == [1.0, 0.85, None]
+    assert ship["power"] == {"engines": True, "weapons": False}
+    assert ship["guns"] == {"ready": 1, "total": 2}
+    assert ship["countermeasures"] == {"decoy": 48}
+    m.snapshot = {"ship": {"id": "s1", "model": "M80"}}
+    ship = summarize(m, 1000, Config())["ship"]
+    assert ship["shields"]["faces"] is None and ship["power"] is None and ship["guns"] is None
+    assert ship["countermeasures"] is None and ship["qt_fuel"] is None

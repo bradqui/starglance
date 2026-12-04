@@ -83,8 +83,12 @@
       label: "Real",
       hint: "A hologram of each ship's real model, loaded by this browser from FleetYards (fleetyards.net), a community site. It's sent only the model's address.",
     },
-    { id: "generic", label: "Generic", hint: "A hologram of our own ship, the same for every model." },
-    { id: "outline", label: "Outline", hint: "The drawn outline: lightest, for older PCs." },
+    {
+      id: "generic",
+      label: "Generic",
+      hint: "A hologram of one ship for every model: the SF-1 White Ghost by ARTEL_3D_STUDIO (CC BY 4.0).",
+    },
+    { id: "outline", label: "Outline", hint: "The White Ghost drawn from above: lightest, for older PCs." },
   ];
   const DESTROYED: { id: Destroyed; label: string; hint: string }[] = [
     { id: "none", label: "None", hint: "Activity doesn't list ships destroyed." },
@@ -135,7 +139,7 @@
           {tab === "agent" ? "This PC's agent · saved by the agent" : `${compact ? "Compact" : "Full"} view · saved in this browser`}
         </p>
       </div>
-      <button class="done" onclick={onClose}>Done</button>
+      <button class="done tap" onclick={onClose}>Done</button>
     </header>
     <div class="set-tabs" role="tablist" aria-label="Settings">
       {#each TABS as [id, label] (id)}
@@ -364,6 +368,12 @@
     backdrop-filter: blur(14px);
     border-left: 1px solid var(--line-2);
     box-shadow: -20px 0 60px #0009;
+  }
+  /* The phone layout (spec decision 67): the whole screen. */
+  :global(html.phone) .drawer {
+    width: 100%;
+    border-left: 0;
+    padding-bottom: var(--safe-bottom);
   }
   /* The title and the tabs stay put while the settings scroll under them. */
   .top {

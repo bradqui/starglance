@@ -18,7 +18,7 @@ On the left, everyone, grouped your way:
 - **Status**: in a ship, on foot, not in game, offline.
 - **A–Z**.
 
-Each row says where someone is ("Pilot · Lorville") and has the things that matter at a glance: on your server, in an armistice zone, a warning, NAV/SCM/QT, fuel and health bars. Click anyone to open their dashboard. The handle on the roster's edge folds it to a narrow rail for more room; click the rail to open it again.
+Each row says where someone is ("Pilot · Lorville") and has the things that matter at a glance: on your server, in an armistice zone, a warning, NAV/SCM/QT, fuel and health bars. Click anyone to open their dashboard. **Hide**, at the end of the roster's title, folds it to a bar down the left edge for more room (the bar shows how many are online, and a red dot if someone has a warning); click anywhere on the bar to open it again.
 
 ## Wings
 
@@ -48,7 +48,9 @@ While an op is live, the top bar also counts **On ops**: how many online are on 
 
 ## Cards
 
-Everyone's numbers side by side, for flying together: speed on a small arc, altitude, climb rate, heading and G, with fuel and health as rings, and the quantum destination in a ship; health, oxygen, food and water as rings, and injuries, on foot. Drag a card to reorder; **Hide offline** keeps it tidy, and the wing menu shows one wing's cards.
+Everyone's numbers side by side, for flying together. The cards share the screen, so with a few players online each card is big, and a card shows as much as its space allows, the most important first: speed, altitude, climb rate, heading and G with fuel and health in a ship (health, oxygen, food and water on foot), then warnings, where they're going, shields, hull and guns, who's aboard, their contract, the ship itself, countermeasures and quantum fuel, which systems are on, and their recent activity filling what's left. A big fleet keeps cards a set size and scrolls.
+
+**Pin** a card (the pin in its corner) to keep that player first, up to six; **Focus** then shows only the pinned players, each with more room. Drag a card to reorder; **Hide offline** keeps it tidy, and the wing menu shows one wing's cards. For everything about one player, open their dashboard.
 
 After a quantum jump, a card shows where it ended, dimmed: **Arrived Bounty Beacon · 6m ago**. That's where they arrived, not necessarily where they are now: the game logs arriving, but not leaving. It goes away when they plot a new route, change server or die, or after 20 minutes.
 
@@ -60,7 +62,7 @@ Click a name to open their dashboard: the same panels as your own cockpit view, 
 
 ![A member's dashboard](/shots/fleet-member.jpg)
 
-**Your own ship's Actions.** On your own dashboard, while you're in the game, **Actions** opens your pages of [Actions](/guide/actions) and uses them on your PC through the hub: handy from a phone away from home. They're the pages you made on the PC (edit them there). Your PC checks it's really you, and **Pause Actions from other devices** on the PC (Settings or the tray) stops them. Nobody else can use Actions on your ship unless you make them crew.
+**Your own ship's Actions.** On your own dashboard, while you're in the game, **Actions** opens your pages of [Actions](/guide/actions) and uses them on your PC through the hub: handy from a phone away from home. They're the pages you made on the PC (edit them there). Your PC checks it's really you, and **Pause other devices** on the PC (Settings or the tray) stops them. Nobody else can use Actions on your ship unless you make them crew.
 
 **Crew.** In the cockpit, the **Crew** button in your Actions (the people icon) lists your fleet, with whoever is aboard your ship first. Give each player a role:
 
@@ -86,7 +88,7 @@ The **Wingmates** panel puts the fleet in your own cockpit view: everyone's ship
 
 ## On a phone
 
-The roster is the page; tap someone to open them full screen. Sign your phone in from **Your account → Sign in on another device** ([Joining a fleet](/fleet/joining#another-pc-or-your-phone)).
+On a phone the page has a bar of sections along the bottom (down the left edge with the phone on its side): **Roster**, **Overview**, **Ops**, **Hangar** (when your fleet has it on) and **More** (Cards, wings, your theme, your account, sign out). Tap someone in the roster to open them full screen; **Ops** shows your op, with **All ops** beside it. Dialogs fill the screen. Sign your phone in from **Your account → Sign in on another device** ([Joining a fleet](/fleet/joining#another-pc-or-your-phone)).
 
 <img src="/shots/fleet-phone.jpg" alt="The fleet page on a phone" style="max-width: 320px">
 

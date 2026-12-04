@@ -94,8 +94,9 @@
   // or, as crew, what its pilot granted you (decision 65).
   let actionsOpen = $state(false);
   // On a paired phone or tablet (Show on other devices): your own Actions if the PC lets
-  // this device use them; crew Actions only from the fleet page.
-  const onDevice = $derived(!!local && view.remote);
+  // this device use them; crew Actions only with Full control (spec decision 68), else
+  // from the fleet page.
+  const onDevice = $derived(!!local && view.remote && !view.full);
   const canAct = $derived(
     member.presence === "live" && (isMe ? !onDevice || view.actions : !!crewRole && !onDevice),
   );

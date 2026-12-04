@@ -139,6 +139,71 @@ const OCCLUDE = new THREE.MeshBasicMaterial({ colorWrite: false });
 
 // ---------------------------------------------------------------- the generic ship
 
+// The generic ship (spec decision 73): "SF-1 WHITE GHOST – Futuristic Starfighter" by
+// ARTEL_3D_STUDIO (sketchfab.com/artel_3D), CC BY 4.0, its shape only (no paint), fewer
+// triangles, compressed; landing gear ours (landingGear). Credit: generic-ship.CREDITS.md.
+// Nose towards -Z, like FleetYards' models. The ship we drew ourselves (legacyShip) stands
+// in only if the file can't be loaded.
+const GENERIC_URL = new URL("./generic-ship.glb", import.meta.url).href;
+
+async function genericShip(landed: boolean): Promise<{ root: THREE.Object3D; fitFrom: THREE.Object3D | null }> {
+  try {
+    const ship = await getGlb(GENERIC_URL);
+    if (!landed) return { root: ship, fitFrom: null };
+    // Fitted to the ship without its gear, so lowering the gear doesn't resize it.
+    const plain = await getGlb(GENERIC_URL);
+    ship.add(landingGear(ship));
+    return { root: ship, fitFrom: plain };
+  } catch {
+    return { root: legacyShip(), fitFrom: null };
+  }
+}
+
+/** Landing gear for the generic ship: a nose leg and two main legs, each a strut with a
+ * piston, a brace, a footpad and the two bay doors hanging open, reaching from the hull's
+ * underside (found by looking up from below) down to a common ground. */
+function landingGear(ship: THREE.Object3D): THREE.Group {
+  ship.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(ship);
+  const size = box.getSize(new THREE.Vector3());
+  const L = size.z;
+  const ground = box.min.y - size.y * 0.45;
+  const ray = new THREE.Raycaster();
+  const under = (x: number, z: number) => {
+    ray.set(new THREE.Vector3(x, box.min.y - 1, z), new THREE.Vector3(0, 1, 0));
+    const hit = ray.intersectObject(ship, true)[0];
+    return hit ? hit.point.y : box.min.y + size.y * 0.25;
+  };
+  const g = new THREE.Group();
+  const up = new THREE.Vector3(0, 1, 0);
+  const rod = (a: THREE.Vector3, b: THREE.Vector3, r: number) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, a.distanceTo(b), 10));
+    m.position.copy(a).add(b).multiplyScalar(0.5);
+    m.quaternion.setFromUnitVectors(up, b.clone().sub(a).normalize());
+    g.add(m);
+  };
+  const leg = (x: number, z: number, main: boolean) => {
+    const top = under(x, z) + L * 0.004;
+    const len = top - ground;
+    const r = L * (main ? 0.0085 : 0.0065);
+    rod(new THREE.Vector3(x, top, z), new THREE.Vector3(x, ground + len * 0.4, z), r);
+    rod(new THREE.Vector3(x, ground + len * 0.45, z), new THREE.Vector3(x, ground + L * 0.008, z), r * 1.6);
+    rod(new THREE.Vector3(x, top - len * 0.05, z + L * (main ? 0.05 : 0.04)), new THREE.Vector3(x, ground + len * 0.5, z), r * 0.7);
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(L * (main ? 0.03 : 0.022), L * (main ? 0.034 : 0.026), L * 0.009, 20));
+    pad.position.set(x, ground + L * 0.0045, z);
+    g.add(pad);
+    for (const s of [-1, 1]) {
+      const door = new THREE.Mesh(new THREE.BoxGeometry(L * 0.003, len * 0.5, L * (main ? 0.06 : 0.045)));
+      door.position.set(x + s * L * (main ? 0.03 : 0.024), top - len * 0.25, z);
+      door.rotation.z = s * 0.12;
+      g.add(door);
+    }
+  };
+  leg(0, box.min.z + L * 0.24, false);
+  for (const s of [-1, 1]) leg(s * size.x * 0.2, box.min.z + L * 0.66, true);
+  return g;
+}
+
 type Section = { z: number; w: number; h: number; x?: number; y?: number; p?: number };
 
 /** A smooth hull lofted from superellipse sections along Z (nose towards -Z, metres). */
@@ -193,7 +258,7 @@ function blade(rows: number[][], flip: boolean): THREE.BufferGeometry {
   return g;
 }
 
-function genericShip(): THREE.Group {
+function legacyShip(): THREE.Group {
   const g = new THREE.Group();
   const add = (geo: THREE.BufferGeometry, x = 0, y = 0, z = 0) => {
     const m = new THREE.Mesh(geo);
@@ -690,7 +755,9 @@ export class HoloView {
         say("");
       } else {
         if (this.opts.realOnly) return none();
-        got = { root: this.holo(genericShip(), "hull"), fitFrom: null };
+        const gen = await genericShip(!!ship.landed);
+        if (token !== this.token) return;
+        got = { root: this.holo(gen.root, "hull"), fitFrom: gen.fitFrom };
         say(ship.source === "fleetyards" ? "FleetYards has no model of this ship" : "");
       }
       if (token !== this.token) return;
@@ -701,8 +768,10 @@ export class HoloView {
       if (this.opts.realOnly) return none();
       // FleetYards unreachable, or without this ship's files: the generic ship, same effect.
       this.roots = {};
-      const g = this.holo(genericShip(), "hull");
-      this.fit = this.fitOf(g);
+      const gen = await genericShip(!!ship.landed);
+      if (token !== this.token) return;
+      const g = this.holo(gen.root, "hull");
+      this.fit = this.fitOf(gen.fitFrom ?? g);
       this.roots[want] = this.place(g, this.fit);
       say(ship.source === "fleetyards" ? "Couldn't load the model from FleetYards" : "");
     }

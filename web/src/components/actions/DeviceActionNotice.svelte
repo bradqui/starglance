@@ -2,17 +2,23 @@
   import { shortName } from "../../lib/actions/info";
   import { actionsStore } from "../../lib/actions/store.svelte";
 
-  // On the PC: which device just used which action (spec decision 63), for a few seconds,
-  // so an action you didn't take never goes unnoticed. Never takes the pointer.
-  let { latest }: { latest: { device: string; action: string; at: number } | null } = $props();
+  // On the PC: which device just used which action (spec decision 63), or changed what
+  // (Full control, decision 68), for a few seconds, so nothing you didn't do goes unnoticed.
+  // Never takes the pointer.
+  let {
+    latest,
+  }: { latest: { device: string; action?: string; text?: string; at: number } | null } = $props();
 
   const SHOW_MS = 4000;
-  let shown = $state<{ device: string; label: string } | null>(null);
+  let shown = $state<{ device: string; label: string; did: string } | null>(null);
 
   $effect(() => {
     if (!latest) return;
-    const a = actionsStore.action(latest.action);
-    shown = { device: latest.device, label: shortName(latest.action, a?.label, 40) };
+    if (latest.text) shown = { device: latest.device, did: latest.text, label: "" };
+    else {
+      const a = actionsStore.action(latest.action);
+      shown = { device: latest.device, did: "used", label: shortName(latest.action ?? "", a?.label, 40) };
+    }
     const t = setTimeout(() => (shown = null), SHOW_MS);
     return () => clearTimeout(t);
   });
@@ -21,7 +27,7 @@
 {#if shown}
   <div class="notice chip" role="status" aria-live="polite">
     <span class="dot"></span>
-    <span><b>{shown.device}</b> used <b>{shown.label}</b></span>
+    <span><b>{shown.device}</b> {shown.did}{#if shown.label} <b>{shown.label}</b>{/if}</span>
   </div>
 {/if}
 

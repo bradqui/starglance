@@ -1,12 +1,20 @@
 <script lang="ts">
+  import { untrack } from "svelte";
+  import { phone } from "../../lib/phone.svelte";
   import type { Prefs } from "../../lib/prefs.svelte";
-  import type { MemberSummary, Rank, Wing } from "../../lib/types";
+  import { ROLE_NAMES } from "../../lib/format";
+  import type { FleetEvent, MemberSummary, Rank, Wing } from "../../lib/types";
   import MemberCard from "./MemberCard.svelte";
 
   // Everyone's basic numbers side by side, each in the same place every time you look:
   // A to Z, or your own order (drag a card to move it). Nobody moves when someone boards a
   // ship or logs off: offline people keep their place, dimmed (unless "Hide offline").
   // Saved in this browser, per fleet (orderKey).
+  //
+  // The cards fill the room (spec decision 70): the biggest of three sizes at which every
+  // card still fits the screen, so three or four players get large cards and a big fleet
+  // today's. Pinned players (up to six) come first and always large; Focus shows only
+  // them, tiled to fill the screen. On a phone, one column, and pins only sort.
   let {
     rows,
     meId,
@@ -18,6 +26,7 @@
     wings = [],
     myWing = null,
     ranks = [],
+    events = [],
   }: {
     rows: MemberSummary[];
     meId: string;
@@ -31,7 +40,30 @@
     wings?: Wing[];
     myWing?: number | null;
     ranks?: Rank[];
+    /** The fleet's recent events: each card lists its player's (as many as fit). */
+    events?: FleetEvent[];
   } = $props();
+  // Each member's events, newest first.
+  const eventsBy = $derived.by(() => {
+    const by = new Map<string, FleetEvent[]>();
+    for (const e of events) {
+      const list = by.get(e.member);
+      if (list) list.push(e);
+      else by.set(e.member, [e]);
+    }
+    for (const list of by.values()) list.sort((a, b) => b.t - a.t);
+    return by;
+  });
+  // Who else is aboard each ship (same ship id): a card's crew line.
+  const aboardBy = $derived.by(() => {
+    const by = new Map<string, MemberSummary[]>();
+    for (const r of rows) if (r.ship && r.presence !== "offline") by.set(r.ship.id, [...(by.get(r.ship.id) ?? []), r]);
+    return by;
+  });
+  function crewOf(m: MemberSummary): string[] {
+    if (!m.ship) return [];
+    return (aboardBy.get(m.ship.id) ?? []).filter((r) => r.id !== m.id).map((r) => (r.role ? `${r.name} (${ROLE_NAMES[r.role]})` : r.name));
+  }
 
   const storeKey = $derived(`ft.cards.order.${orderKey}`);
   function load(key: string): string | null {
@@ -88,6 +120,94 @@
   const names = $derived(new Map(rows.map((r) => [r.id, r.name])));
   const nameOf = (id: string) => names.get(id);
 
+  // -- pins and Focus (this browser's, per fleet)
+
+  const MAX_PINS = 6;
+  const pinKey = $derived(`ft.cards.pins.${orderKey}`);
+  let pins = $state<string[]>([]);
+  $effect(() => {
+    try {
+      const ids = JSON.parse(load(pinKey) ?? "[]");
+      pins = Array.isArray(ids) ? ids.filter((x) => typeof x === "string").slice(0, MAX_PINS) : [];
+    } catch {
+      pins = [];
+    }
+  });
+  function togglePin(id: string) {
+    pins = pins.includes(id) ? pins.filter((p) => p !== id) : pins.length < MAX_PINS ? [...pins, id] : pins;
+    store(pinKey, pins.length ? JSON.stringify(pins) : null);
+  }
+  let focus = $state(load("ft.cards.focus") === "1");
+  $effect(() => store("ft.cards.focus", focus ? "1" : null));
+  // Pinned players who are here (and in the wing shown); in the order you pinned them.
+  const pinned = $derived(pins.map((id) => shown.find((m) => m.id === id)).filter((m): m is MemberSummary => !!m));
+  const focusing = $derived(focus && !phone.on && pinned.length > 0);
+  // Pinned players first, in the order you pinned them; in Focus, only them.
+  const listed = $derived(focusing ? pinned : [...pinned, ...shown.filter((m) => !pins.includes(m.id))]);
+
+  // -- sizing: the cards share the screen, each as big as it can be (spec decision 72)
+
+  const GAP = 8;
+  /** The smallest card worth filling the screen with; past that the cards keep this
+   * height and the page scrolls (a big fleet). */
+  const MIN_W = 250;
+  const MIN_H = 210;
+  const FLOW_H = 236;
+  let cardsEl: HTMLElement | undefined = $state();
+  let room = $state({ w: 1000, h: 800 });
+  function scroller(el: HTMLElement): HTMLElement | null {
+    // (Not the page itself: body hides sideways overflow, which makes it "auto" too.)
+    for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+      const o = getComputedStyle(p).overflowY;
+      if (o === "auto" || o === "scroll") return p;
+    }
+    return null;
+  }
+  function measure() {
+    const el = cardsEl;
+    if (!el) return;
+    const sc = scroller(el);
+    // The page scrolls (a phone): the screen, less the sections' bar.
+    const nav = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--phone-nav-h")) || 0;
+    const bottom = sc ? sc.getBoundingClientRect().bottom : innerHeight - nav;
+    const top = el.getBoundingClientRect().top;
+    const w = el.clientWidth;
+    const h = Math.max(MIN_H, Math.round(bottom - top - 6));
+    // Only a real change (scrolling, or the cards themselves changing, mustn't).
+    if (Math.abs(w - room.w) > 1 || Math.abs(h - room.h) > 1) room = { w, h };
+  }
+  $effect(() => {
+    if (!cardsEl) return;
+    // (measure reads room to compare: untracked, or setting it would run this again)
+    untrack(measure);
+    const ro = new ResizeObserver(() => measure());
+    ro.observe(cardsEl);
+    const sc = scroller(cardsEl);
+    if (sc) ro.observe(sc);
+    addEventListener("resize", measure);
+    return () => {
+      ro.disconnect();
+      removeEventListener("resize", measure);
+    };
+  });
+  /** Columns and card height that make the cards as big as they can be with every one on
+   * the screen (as near square as fits), or null: they don't fit, so they flow. */
+  function arrange(n: number, w: number, h: number): { cols: number; h: number } | null {
+    let best: { cols: number; h: number; score: number } | null = null;
+    const most = phone.on ? 1 : n;
+    for (let c = 1; c <= Math.max(1, most); c++) {
+      const cw = (w - (c - 1) * GAP) / c;
+      if (cw < MIN_W && c > 1) break;
+      const rows = Math.ceil(n / c);
+      const ch = (h - (rows - 1) * GAP) / rows;
+      if (ch < MIN_H) continue;
+      const score = Math.min(cw, ch * 1.25);
+      if (!best || score > best.score) best = { cols: c, h: Math.floor(ch), score };
+    }
+    return best;
+  }
+  const grid = $derived(listed.length ? arrange(listed.length, room.w, room.h) : null);
+
   // -- arranging: drag a card onto another's place
 
   let dragging = $state<string | null>(null);
@@ -131,32 +251,69 @@
     </select>
   {/if}
   <label class="hide"><input type="checkbox" bind:checked={hideOffline} /> Hide offline</label>
-</div>
-<div class="cards" role="list">
-  {#each shown as m (m.id)}
-    <div
-      class="slot"
-      class:offline={m.presence === "offline"}
-      class:dragging={dragging === m.id}
-      role="listitem"
-      draggable="true"
-      ondragstart={(e) => dragStart(e, m.id)}
-      ondragover={(e) => dragOver(e, m.id)}
-      ondrop={(e) => e.preventDefault()}
-      ondragend={dragEnd}
+  {#if !phone.on}
+    <button
+      class="focus tap"
+      class:on={focusing}
+      aria-pressed={focusing}
+      disabled={!pinned.length}
+      onclick={() => (focus = !focus)}
+      title={pinned.length ? "Only the pinned players: bigger cards, with more on them" : "Pin up to six players (the pin on a card) to focus on them"}
+      ><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 2.5h4.5v4.5H2.5z M9 2.5h4.5v4.5H9z M2.5 9h4.5v4.5H2.5z M9 9h4.5v4.5H9z" /></svg
+      >Focus{#if pinned.length}<b class="num">{pinned.length}</b>{/if}</button
     >
-      <MemberCard
-        {m}
-        {prefs}
-        {now}
-        isMe={m.id === meId}
-        same={!!myShard && m.location?.shard === myShard && m.id !== meId}
-        {onOpen}
-        {nameOf}
-        wing={m.wing != null ? wingById.get(m.wing) : undefined}
-        rank={m.rank != null ? ranks.find((r) => r.id === m.rank) : undefined}
-      />
-    </div>
+  {/if}
+</div>
+
+{#snippet card(m: MemberSummary)}
+  <div
+    class="slot"
+    class:offline={m.presence === "offline"}
+    class:dragging={dragging === m.id}
+    role="listitem"
+    draggable="true"
+    ondragstart={(e) => dragStart(e, m.id)}
+    ondragover={(e) => dragOver(e, m.id)}
+    ondrop={(e) => e.preventDefault()}
+    ondragend={dragEnd}
+  >
+    <MemberCard
+      {m}
+      {prefs}
+      {now}
+      isMe={m.id === meId}
+      same={!!myShard && m.location?.shard === myShard && m.id !== meId}
+      {onOpen}
+      {nameOf}
+      wing={m.wing != null ? wingById.get(m.wing) : undefined}
+      rank={m.rank != null ? ranks.find((r) => r.id === m.rank) : undefined}
+      pinnable
+      events={eventsBy.get(m.id) ?? []}
+      crew={crewOf(m)}
+    />
+    <button
+      class="pin tap"
+      class:on={pins.includes(m.id)}
+      aria-pressed={pins.includes(m.id)}
+      disabled={!pins.includes(m.id) && pins.length >= MAX_PINS}
+      onclick={() => togglePin(m.id)}
+      title={pins.includes(m.id) ? `Unpin ${m.name}` : pins.length >= MAX_PINS ? "Six are pinned: unpin one first" : `Pin ${m.name}: first, and in Focus`}
+      aria-label={pins.includes(m.id) ? `Unpin ${m.name}` : `Pin ${m.name}`}
+      ><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2 14 6.5l-2 .5-2.5 2.5.5 3-1.5 1.5-2.6-2.6L3 14.5l-.5-.5 3-2.9L2.9 8.5 4.4 7l3 .5L10 5z" /></svg></button
+    >
+  </div>
+{/snippet}
+
+<div
+  class="cards"
+  class:filled={!!grid}
+  role="list"
+  style:--cols={grid?.cols ?? null}
+  style:--card-h="{grid?.h ?? FLOW_H}px"
+  bind:this={cardsEl}
+>
+  {#each listed as m (m.id)}
+    {@render card(m)}
   {:else}
     <p class="empty">
       {rows.length ? (filtering ? "Nobody from that wing here." : "Nobody's online right now.") : "Nobody in this fleet yet."}
@@ -170,12 +327,17 @@
     display: grid;
     align-content: start;
   }
+  /* Every card the same height (--card-h): the screen shared out when they fit (.filled:
+     --cols columns), else a set height and the page scrolls. */
   .cards {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+    grid-auto-rows: var(--card-h);
     gap: var(--gap);
-    align-items: stretch;
-    align-content: start; /* a single row stays card-sized, not the whole height */
+    align-content: start;
+  }
+  .cards.filled {
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
   }
   .empty {
     color: var(--text-3);
@@ -187,6 +349,11 @@
     gap: 10px;
     margin: -4px 0 8px;
     flex-wrap: wrap;
+  }
+  /* Phones: dragging is a mouse thing; the wing and Hide offline share a line. */
+  :global(html.phone) .tools > .label,
+  :global(html.phone) .tools > .hint {
+    display: none;
   }
   .tools .hint {
     color: var(--text-3);
@@ -228,12 +395,90 @@
     accent-color: var(--accent);
   }
   .slot {
+    position: relative;
     display: grid;
     min-width: 0;
+    min-height: 0;
     cursor: grab;
   }
+  /* The pin, in each card's corner: keeps that player large and first, and in Focus. */
+  .pin {
+    position: absolute;
+    right: 7px;
+    top: 8px;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-chip);
+    background: var(--bg-2);
+    color: var(--text-3);
+    cursor: pointer;
+    opacity: 0.55;
+  }
+  .slot:hover .pin,
+  .pin:focus-visible,
+  .pin.on {
+    opacity: 1;
+  }
+  @media (hover: hover) {
+    .pin:hover:not(:disabled) {
+      color: var(--text);
+      border-color: var(--accent);
+    }
+  }
+  .pin.on {
+    color: var(--bg);
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .pin:disabled {
+    cursor: default;
+    opacity: 0.25;
+  }
+  .pin svg,
+  .focus svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+    stroke-linejoin: round;
+  }
+  .pin.on svg {
+    fill: currentColor;
+  }
+  .focus {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid var(--line-2);
+    background: var(--bg-2);
+    color: var(--text-2);
+    border-radius: var(--radius-chip);
+    padding: 2px 10px;
+    font: inherit;
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .focus.on {
+    color: var(--bg);
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .focus:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  :global(html.phone) .pin {
+    width: 36px;
+    height: 36px;
+    opacity: 1;
+  }
   .slot.offline {
-    align-self: start; /* a short card: its place, not a whole row's height */
     opacity: 0.6;
   }
   .slot.dragging {

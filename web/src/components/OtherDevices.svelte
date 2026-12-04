@@ -16,8 +16,10 @@
       secure?: boolean;
       actions?: boolean;
       guarded?: boolean;
+      /** Full control: acts as this PC (spec decision 68). */
+      full?: boolean;
     }[];
-    /** Actions from every device paused (here, or the tray). */
+    /** Every device paused: no Actions, no changes (here, or the tray). */
     paused?: boolean;
     /** Secure names: HTTPS on your network (spec decision 62). */
     secure?: {
@@ -157,7 +159,7 @@
   {/snippet}
   <Toggle
     label="Show on other devices"
-    hint="Nothing there can change this PC's settings. Actions only for devices you switch them on for."
+    hint="Paired devices watch. Actions and Full control only for devices you switch them on for."
     checked={lan.enabled}
     disabled={busy === "lan"}
     onchange={(on) => act("lan", "lan", { on })}
@@ -167,10 +169,10 @@
     {/snippet}
   </Toggle>
 
-  {#if fleets || lan.devices.some((d) => d.actions)}
+  {#if fleets || lan.devices.some((d) => d.actions || d.full)}
     <Toggle
-      label="Pause Actions from other devices"
-      hint="Phones, tablets and your fleets' pages keep watching, but can't use Actions until you switch this off. Also in the tray."
+      label="Pause other devices"
+      hint="Phones, tablets and your fleets' pages keep watching, but can't use Actions or change anything until you switch this off. Also in the tray."
       checked={!!lan.paused}
       disabled={busy === "pause"}
       onchange={(paused) => act("pause", "lan/pause", { paused })}
@@ -239,8 +241,17 @@
                   onchange={(guarded) => act(`dev-${d.id}`, "lan/device", { id: d.id, guarded })}
                 />
               {/if}
+              <Toggle
+                label="Full control"
+                hint={d.full
+                  ? "Acts as this PC: your fleets and what you share, the telemetry switch, wings and ops, crew, problem reports. Never this list of devices, installing updates or the window. You'll see a notice for each change it makes."
+                  : "Let this device act as this PC: your fleets, sharing, wings and ops, crew, problem reports. Anyone holding it unlocked could do the same."}
+                checked={!!d.full}
+                disabled={busy === `dev-${d.id}`}
+                onchange={(full) => act(`dev-${d.id}`, "lan/device", { id: d.id, full })}
+              />
             {:else}
-              <Row label="Watch only" hint="Paired over plain HTTP. Pair it again from the QR code to use Actions." off />
+              <Row label="Watch only" hint="Paired over plain HTTP. Pair it again from the QR code to use Actions or Full control." off />
             {/if}
           </div>
         {/snippet}

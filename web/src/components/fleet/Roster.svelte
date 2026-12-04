@@ -4,6 +4,7 @@
   import RankChip from "./RankChip.svelte";
   import { footLine, groupRoster, type GroupBy } from "./roster";
   import WingTag from "./WingTag.svelte";
+  import DockHide from "../DockHide.svelte";
 
   let {
     rows,
@@ -16,6 +17,7 @@
     ops = [],
     me = null,
     onOpen,
+    onHide,
   }: {
     rows: MemberSummary[];
     focus: string | null;
@@ -30,6 +32,8 @@
     ops?: Op[];
     me?: string | null;
     onOpen: (id: string) => void;
+    /** Fold the roster to a bar (the fleet page's dock, spec decision 69). */
+    onHide?: () => void;
   } = $props();
   const anyLive = $derived(ops.some((o) => o.state === "live"));
 
@@ -111,7 +115,10 @@
 
 <div class="roster panel-frame">
   <div class="head">
-    <span class="label panel-title">Roster</span>
+    <div class="titlebar">
+      <span class="label panel-title">Roster</span>
+      {#if onHide}<DockHide edge="left" what="the roster" {onHide} />{/if}
+    </div>
     <div class="seg" role="radiogroup" aria-label="Group by">
       {#each choices as [id, text] (id)}
         <button class="tap" role="radio" aria-checked={by === id} class:on={by === id} onclick={() => pick(id)}>{text}</button>
@@ -183,6 +190,8 @@
 <style>
   .roster {
     display: grid;
+    /* Never wider than its slot: content that doesn't fit wraps or shortens. */
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     height: 100%;
     min-height: 0;
@@ -199,8 +208,19 @@
     padding: 7px 8px 7px 10px;
     border-bottom: 1px solid var(--line);
   }
+  /* The title, and at its end the dock's Hide: a row of its own, the grouping under it. */
+  .titlebar {
+    flex: 1 1 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 0;
+    container: dockbar / inline-size;
+  }
   .seg {
     display: flex;
+    flex-wrap: wrap; /* a narrow roster (a tablet): the buttons take two lines */
     max-width: 100%;
     border: 1px solid var(--line-2);
     border-radius: var(--radius-sm);
@@ -457,5 +477,12 @@
   code {
     font-family: var(--mono);
     font-size: 0.85em;
+  }
+  /* The phone layout (spec decision 67): rows and sort buttons a finger's size. */
+  :global(html.phone) .row {
+    min-height: 44px;
+  }
+  :global(html.phone) .seg button {
+    min-width: 44px;
   }
 </style>

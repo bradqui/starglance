@@ -4,7 +4,7 @@
   import { FleetConnection } from "./lib/fleet.svelte";
   import { fleetPick } from "./lib/fleetpick.svelte";
   import { LiveConnection } from "./lib/live.svelte";
-  import { view } from "./lib/remote.svelte";
+  import { asPC, view } from "./lib/remote.svelte";
   import { PrefsStore } from "./lib/prefs.svelte";
   import { provideDesign } from "./lib/designs";
   import { applyTheme, forcedTheme, resolveLook } from "./lib/themes";
@@ -27,9 +27,12 @@
   import TopBar from "./components/TopBar.svelte";
   import ActionsDrawer from "./components/actions/ActionsDrawer.svelte";
   import ActionsPage from "./components/actions/ActionsPage.svelte";
+  import CockpitMore from "./components/CockpitMore.svelte";
+  import PhoneNav, { ICONS, type PhoneSection } from "./components/PhoneNav.svelte";
   import { canFill } from "./lib/fill.svelte";
   import { usePageZoom } from "./lib/pagezoom.svelte";
   import { keepAwake } from "./lib/wakelock.svelte";
+  import { phone } from "./lib/phone.svelte";
 
   // The demo page (GitHub Pages) passes a recording player instead of the agent's socket,
   // and demo: no agent, so no Agent settings or problem reports, but the replay bar.
@@ -42,10 +45,7 @@
   onMount(() => {
     const stop = live.start();
     const timer = setInterval(() => (now = Date.now()), 1000);
-    const onHash = () => {
-      fleetOpen = location.hash === "#fleet";
-      actionsPage = location.hash === "#actions";
-    };
+    const onHash = () => (hash = location.hash);
     addEventListener("hashchange", onHash);
     return () => {
       stop();
@@ -54,18 +54,39 @@
     };
   });
 
-  // The fleet, in this page (#fleet): the agent relays the hub's fleet stream.
-  let fleetOpen = $state(location.hash === "#fleet");
-  // Actions on their own (#actions): a whole screen, or the pop-out window (?popout).
-  // Pressing is this PC's only (spec §7): not on Show on other devices, not in the demo.
-  let actionsPage = $state(location.hash === "#actions");
+  // Where the page is: the address's #part (#fleet, #actions; on a phone also #ops,
+  // #hangar and #more).
+  let hash = $state(location.hash);
   const popout = new URLSearchParams(location.search).has("popout");
+  // The phone layout (spec decision 67): sections in a bar along the bottom, each a whole
+  // screen: Ship, Actions, Fleet and Ops (in a fleet), More. Not the pop-out window.
+  const phoneOn = $derived(phone.on && !popout);
+  const inFleet = $derived(Object.keys(live.uplinks).length > 0);
+  type Section = "ship" | "actions" | "fleet" | "ops" | "hangar" | "more";
+  const section = $derived.by<Section>(() => {
+    const h = hash.slice(1);
+    if (h === "actions" || h === "fleet" || h === "more") return h;
+    if ((h === "ops" || h === "hangar") && inFleet) return h;
+    return "ship";
+  });
+  function goSection(id: string) {
+    const url = id === "ship" ? location.pathname + location.search : `#${id}`;
+    history.replaceState(null, "", url);
+    hash = location.hash;
+    customizing = false;
+    scrollTo(0, 0);
+  }
+  // The fleet, in this page (#fleet): the agent relays the hub's fleet stream.
+  const fleetOpen = $derived(hash === "#fleet" || (phoneOn && (section === "ops" || section === "hangar")));
+  // Actions on their own (#actions): a whole screen, or the pop-out window (?popout).
+  // On the PC, and on a device the PC lets use them (spec decision 63).
+  const actionsPage = $derived(hash === "#actions");
   // Actions: on the PC, and on a device the PC lets use them (spec decision 63).
-  const canAct = $derived((!view.remote || view.actions) && !demo);
+  const canAct = $derived((!view.remote || view.actions || view.full) && !demo);
   // Crew (spec decision 65): the dialog opens from the Actions tools on this PC.
   let crewOpen = $state(false);
   $effect(() => {
-    const open = () => (crewOpen = !view.remote && !demo);
+    const open = () => (crewOpen = asPC() && !demo);
     addEventListener("sg:crew", open);
     return () => removeEventListener("sg:crew", open);
   });
@@ -73,7 +94,7 @@
     if (history.length > 1 && !popout) history.back();
     else {
       history.replaceState(null, "", location.pathname);
-      actionsPage = false;
+      hash = location.hash;
     }
   }
   let pushed = false; // we added the #fleet entry, so Back returns to the cockpit
@@ -87,7 +108,7 @@
       history.back();
     } else {
       history.replaceState(null, "", location.pathname + location.search);
-      fleetOpen = false;
+      hash = location.hash;
     }
   }
 
@@ -103,14 +124,16 @@
     }
   }
   let compact = $state(initialCompact());
+  // Compact is for a small window beside the game; a phone has its own layout.
+  const compactNow = $derived(compact && !phoneOn);
   let customizing = $state(new URLSearchParams(location.search).has("customize"));
   // Which settings tab opens: "Join a fleet" buttons (Wingmates, the fleet view) ask for
   // the Agent tab with a "ft:settings" event.
   // (?customize=layout opens on that tab.)
   let settingsTab = $state<SettingsTab>(settingsTabOf(new URLSearchParams(location.search).get("customize")));
   function openSettings(tab: SettingsTab) {
-    if (fleetOpen) showFleet(false);
-    settingsTab = tab === "agent" && (view.remote || demo) ? "look" : tab; // Agent settings: on the PC only
+    if (fleetOpen && !phoneOn) showFleet(false);
+    settingsTab = tab === "agent" && (!asPC() || demo) ? "look" : tab; // Agent settings: the PC (or Full control)
     customizing = true;
   }
   onMount(() => {
@@ -122,8 +145,8 @@
   let reporting = $state(false);
   onMount(() => {
     const onReport = () => {
-      if (view.remote || demo) return;
-      if (fleetOpen) showFleet(false);
+      if (!asPC() || demo) return;
+      if (fleetOpen && !phoneOn) showFleet(false);
       customizing = false;
       reporting = true;
     };
@@ -172,7 +195,7 @@
 
   // The page's size (Settings -> Display -> Size): Auto zooms big screens to fill them like
   // 1080p does. The whole page zooms (Settings, the replay bar, the fleet view too).
-  usePageZoom(() => ({ scale: prefs.scale, compact: compact && !fleetOpen }));
+  usePageZoom(() => ({ scale: prefs.scale, compact: compactNow && !fleetOpen }));
 
   // Wingmates: the fleet, relayed by the agent, only while that panel is on screen.
   // `?layout=deck&deck=combat` in the address: preview a layout (and a deck) without saving.
@@ -181,11 +204,13 @@
   const forcedDeck = isDeck(q.get("deck")) ? (q.get("deck") as Deck) : null;
   const layoutMode = $derived(forcedLayout ?? prefs.layout);
   // (The fixed layouts always have room for it, and the Context deck needs the ops.)
-  const fixedLayout = $derived(!compact && layoutMode !== "grid");
+  // A phone shows the panels in one column, in Grid's order (spec decision 67).
+  const shownMode = $derived(phoneOn ? "grid" : layoutMode);
+  const fixedLayout = $derived(!compactNow && shownMode !== "grid");
   const wingShown = $derived(
     !fleetOpen &&
       Object.keys(live.uplinks).length > 0 &&
-      (fixedLayout || (compact ? prefs.compact : prefs.full).some((s) => s.id === "wingmates" && !s.hidden)),
+      (fixedLayout || (compactNow ? prefs.compact : prefs.full).some((s) => s.id === "wingmates" && !s.hidden)),
   );
   let wing = $state<FleetConnection | null>(null);
   $effect(() => {
@@ -226,26 +251,56 @@
   const ship = $derived(snap?.ship ?? null);
   const waiting = $derived(live.socket !== "open" || !live.agent?.streaming || !snap);
   // The Actions drawer beside the dashboard: this PC, the full view (Compact has the panel).
-  const drawer = $derived(canAct && !compact);
+  // (A phone has its Actions section instead.)
+  const drawer = $derived(canAct && !compactNow && !phoneOn);
+  // Fleet members with a crew grant on this ship (spec decision 65), on the drawer's Crew.
+  const crewCount = $derived((live.crew?.fleets ?? []).reduce((n, f) => n + f.grants.length, 0));
+  const sections = $derived<PhoneSection[]>([
+    { id: "ship", label: "Ship", icon: ICONS.ship },
+    ...(canAct ? [{ id: "actions", label: "Actions", icon: ICONS.actions }] : []),
+    ...(inFleet
+      ? [
+          { id: "fleet", label: "Fleet", icon: ICONS.fleet },
+          { id: "ops", label: "Ops", icon: ICONS.ops },
+        ]
+      : []),
+    { id: "more", label: "More", icon: ICONS.more },
+  ]);
   const ctx = $derived<PanelCtx | null>(
-    snap ? { snap, ship, events: live.events, trends, prefs, compact, now, wing } : null,
+    snap ? { snap, ship, events: live.events, trends, prefs, compact: compactNow, now, wing } : null,
   );
 </script>
 
 <ResizeEdges />
 {#if design === "holo" && prefs.effects}<Backdrop />{/if}
 
-{#if actionsPage && canAct}
+{#if phoneOn && section === "more"}
+  <CockpitMore
+    agent={live.agent}
+    socket={live.socket}
+    reports={live.reports}
+    replay={live.replay}
+    {demo}
+    {inFleet}
+    onSettings={() => openSettings("look")}
+    onHangar={() => goSection("hangar")}
+  />
+{:else if actionsPage && canAct}
   <ActionsPage snap={live.snapshot} {popout} replay={live.replay && !popout} onBack={leaveActions} />
 {:else if fleetOpen}
-  <LocalFleet {store} onBack={() => showFleet(false)} />
+  <LocalFleet
+    {store}
+    onBack={phoneOn ? undefined : () => showFleet(false)}
+    section={phoneOn ? (section === "ops" ? "ops" : section === "hangar" ? "hangar" : "roster") : undefined}
+  />
 {:else}
-<main class:compact class:replay={live.replay} class:fit={!compact && canFill() && !waiting && !!ctx}>
+<main class:compact={compactNow} class:phone={phoneOn} class:replay={live.replay} class:fit={!compactNow && !phoneOn && canFill() && !waiting && !!ctx}>
   <TopBar
     socket={live.socket}
     agent={live.agent}
     snapshot={snap}
-    {compact}
+    compact={compactNow}
+    phone={phoneOn}
     replay={live.replay}
     alerts={prefs.alerts.self}
     uplinks={Object.values(live.uplinks)}
@@ -280,14 +335,14 @@
     <div class="dash-row dock-{prefs.actionsDock}" class:with-actions={drawer} class:open={drawer && prefs.actionsOpen}>
       <Dashboard
         {ctx}
-        layout={compact ? prefs.compact : prefs.full}
-        mode={layoutMode}
+        layout={compactNow ? prefs.compact : prefs.full}
+        mode={shownMode}
         {deck}
         {deckPin}
         onPin={(d) => (prefs.deckPin = d)}
         editing={customizing}
         {spotlight}
-        fillScreen={canFill()}
+        fillScreen={canFill() && !phoneOn}
       />
       {#if drawer}
         <ActionsDrawer
@@ -306,6 +361,7 @@
             if (to.align) prefs.actionsAlign = to.align;
           }}
           onWhole={() => (location.hash = "#actions")}
+          crew={crewCount}
         />
       {/if}
     </div>
@@ -315,16 +371,20 @@
 
 {/if}
 
+{#if phoneOn}
+  <PhoneNav {sections} active={section === "hangar" ? "more" : section} onPick={goSection} />
+{/if}
+
 {#if live.replay && !fleetOpen && (demo || !view.remote)}
   <ReplayBar {live} />
 {/if}
 
-{#if live.offer && !view.remote && !demo}
+{#if live.offer && asPC() && !demo}
   <LinkOffer offer={live.offer} />
 {/if}
 
-{#if !view.remote && !demo}
-  <DeviceActionNotice latest={live.deviceAction} />
+{#if asPC() && !demo}
+  {#if !view.remote}<DeviceActionNotice latest={live.deviceAction} />{/if}
   <CrewNotice notice={live.crewNotice} />
   {#if crewOpen}
     <CrewDialog live={live.crew} onClose={() => (crewOpen = false)} />
@@ -335,8 +395,8 @@
   <ReportProblem reports={live.reports} onClose={() => (reporting = false)} />
 {/if}
 
-{#if customizing && !fleetOpen}
-  <Customize {store} {compact} agent={!view.remote && !demo} uplinks={live.uplinks} updater={live.updater} tab={settingsTab} onClose={() => (customizing = false)} />
+{#if customizing && (!fleetOpen || phoneOn)}
+  <Customize {store} compact={compactNow} agent={asPC() && !demo} uplinks={live.uplinks} updater={live.updater} tab={settingsTab} onClose={() => (customizing = false)} />
 {/if}
 
 <style>

@@ -16,6 +16,16 @@ the device's cookie and the page's own Origin; the agent's own rules (actions.py
 for the cockpit, with a rate limit per device. Pause stops every device's Actions at once.
 Devices paired over plain HTTP watch only.
 
+Full control (spec decision 68): a device paired over the secure address may act as this
+PC once its **Full control** switch is on (off for every device until then): the cockpit's
+own routes reach it here (``FULL_ROUTES``: fleets and what you share, the game's telemetry
+switch, wings, op sign-ups, crew, Actions as crew, Fleet settings' sign-in links, problem
+reports, update checks, editing the pages of Actions). Each needs HTTPS, the device's
+cookie, the page's own Origin and the switch, with a rate limit per device; each change
+lights the cockpit's notice naming the device and is noted in the recent buffer. Never from
+a device, whatever its switches: Other devices itself (pairing, switches, Pause), installing
+an update, and the app's window. Pause stops Actions and every change from devices.
+
 Pairing: a device that isn't paired gets a page asking for a code. The PC shows one
 (Pair a device): 6 digits, for 5 minutes and 5 tries. The device then keeps a random key
 in a cookie; this PC keeps only its hash, with a rough name ("Safari on iPad") and when it
@@ -83,6 +93,44 @@ PUBLIC_FILES = frozenset(
 )
 _LAN_SUFFIXES = {"local", "lan", "home", "home.arpa", "localdomain"}
 
+FULL_ROUTES: list[tuple[str, str, str, str | None]] = [
+    # (method, path, the LocalServer handler, what the PC's notice says it did; None: reads)
+    ("GET", "/api/agent/settings", "_agent_settings", None),
+    ("POST", "/api/agent/share", "_agent_share", "changed what you share"),
+    ("POST", "/api/agent/join", "_agent_join", "joined or linked a fleet"),
+    ("POST", "/api/agent/leave", "_agent_leave", "left a fleet"),
+    ("POST", "/api/agent/fleet", "_agent_fleet", "switched a fleet on or off"),
+    ("POST", "/api/agent/telemetry", "_agent_telemetry", "switched the game's telemetry"),
+    ("POST", "/api/agent/offer", "_agent_offer", "answered a request to link this PC"),
+    ("POST", "/api/fleet/open", "_fleet_open", "opened your fleet's page"),
+    ("POST", "/api/fleet/wing", "_fleet_wing", "changed your wing"),
+    ("POST", "/api/fleet/op", "_fleet_op", "changed your op sign-up"),
+    ("GET", "/api/fleet/actions", "_fleet_actions", None),
+    ("POST", "/api/fleet/action", "_fleet_action", "used an action on a crewmate's ship"),
+    ("GET", "/api/crew", "_crew", None),
+    ("GET", "/api/crew/candidates", "_crew_candidates", None),
+    ("POST", "/api/crew/grant", "_crew_grant", "gave someone crew Actions"),
+    ("POST", "/api/crew/revoke", "_crew_revoke", "took crew Actions away"),
+    ("POST", "/api/agent/update/check", "_agent_update_check", "changed the update check"),
+    ("POST", "/api/agent/update/check-now", "_agent_update_check_now", None),
+    ("POST", "/api/agent/report/keep", "_report_keep", "changed problem-report settings"),
+    ("POST", "/api/agent/report/hotkey", "_report_hotkey", "changed the mark key"),
+    ("POST", "/api/agent/report/mark", "_report_mark", None),
+    ("POST", "/api/agent/report/forget", "_report_forget", "forgot marked moments"),
+    ("POST", "/api/agent/report/timeline", "_report_timeline", None),
+    ("POST", "/api/agent/report/preview", "_report_preview", None),
+    ("POST", "/api/agent/report/save", "_report_save", "saved a problem report"),
+    ("POST", "/api/agent/report/send", "_report_send", "sent a problem report"),
+    ("POST", "/api/agent/report/discard", "_report_discard", None),
+    ("POST", "/api/actions/deck", "_actions_deck_save", "changed your pages of Actions"),
+]
+"""What a device with Full control may use (spec decision 68). Not here, ever: Other
+devices (/api/agent/lan*), installing updates (/api/agent/update, update/auto), the app's
+window (/api/app/*)."""
+FULL_RATE = 30
+"""Requests a device with Full control may make in FULL_WINDOW_S seconds."""
+FULL_WINDOW_S = 10.0
+
 
 def settings_file() -> Path:
     return paths.data_dir() / "other-devices.json"
@@ -109,6 +157,8 @@ class Device:
     """Actions switched on for this device on the PC (spec decision 63)."""
     guarded: bool = False
     """Guarded actions too (eject, emergency exit...): a second switch."""
+    full: bool = False
+    """Full control: may act as this PC (spec decision 68)."""
 
 
 DEVICE = web.RequestKey("device", Device)
@@ -124,7 +174,7 @@ class LanSettings:
     address (your own, spec decision 62)."""
     devices: list[Device] = field(default_factory=list)
     paused: bool = False
-    """Actions from every device paused (Settings, the tray)."""
+    """Every device paused: no Actions, no changes (Settings, the tray)."""
 
 
 def _device(data: dict) -> Device:
@@ -218,6 +268,7 @@ class LanView:
         self._upkeep: asyncio.Task | None = None
         self._make_secure()
         self._sockets: dict[str, set[web.WebSocketResponse]] = {}
+        self._calls: dict[str, list[float]] = {}
         self._saved = 0
         self.app = web.Application(middlewares=[self._guard])
         self.app.add_routes(
@@ -232,6 +283,14 @@ class LanView:
                 web.get("/api/actions", self._actions_catalog),
                 web.get("/api/actions/deck", self._actions_deck),
                 web.post("/api/actions/press", self._actions_use),
+                # Seeing is free: the fleet's ships (the Hangar) and ship names.
+                web.get("/api/fleetyards", local._fleetyards),
+                web.get("/api/ships", local._ships),
+                # Full control (spec decision 68): the cockpit's own routes, guarded.
+                *[
+                    web.route(method, path, self._full(getattr(local, handler), what))
+                    for method, path, handler, what in FULL_ROUTES
+                ],
                 web.route("*", "/api/{tail:.*}", self._not_here),
                 web.get("/{tail:.*}", local.static),
             ]
@@ -386,6 +445,7 @@ class LanView:
     async def _ws(self, request: web.Request) -> web.WebSocketResponse:
         device = request[DEVICE]
         can = self._can_act(device, request) is None
+        full = self._can_control(device, request) is None
         return await self.local.stream(
             request,
             remote=True,
@@ -393,9 +453,11 @@ class LanView:
             hello={
                 "actions": can,
                 "guarded": can and device.guarded,
+                "full": full,
                 "paused": self.settings.paused,
             },
             deck=can,
+            full=full,
         )
 
     # -- Actions from this device (spec decision 63)
@@ -407,6 +469,68 @@ class LanView:
         if not device.actions:
             return "device_off"
         return None
+
+    # -- Full control (spec decision 68)
+
+    def _can_control(self, device: Device, request: web.Request) -> str | None:
+        """Why this device can't act as the PC over this connection, or None if it can."""
+        if not (device.secure and request.secure):
+            return "Use the secure address: pair this device again from the QR code."
+        if not device.full:
+            return "Full control is off for this device. Switch it on on the PC."
+        return None
+
+    def _full(self, handler, what: str | None):
+        async def guarded(request: web.Request) -> web.StreamResponse:
+            device = request[DEVICE]
+            why = self._can_control(device, request)
+            if why is not None:
+                return web.json_response({"error": why}, status=403)
+            writes = request.method not in ("GET", "HEAD")
+            if writes and request.headers.get("Origin") != f"{request.scheme}://{request.host}":
+                return web.json_response({"error": "Cross-origin access refused."}, status=403)
+            if writes and self.settings.paused:
+                paused = {"error": "Other devices are paused on the PC."}
+                return web.json_response(paused, status=403)
+            if not self._rate_ok(device.id):
+                return web.json_response({"error": "Too many requests: slow down."}, status=429)
+            resp = await handler(request)
+            if request.path == "/api/agent/settings" and isinstance(resp, web.Response):
+                resp = self._without_lan(resp)
+            if what and resp.status < 400:
+                self._changed(device, what, request.path)
+            return resp
+
+        return guarded
+
+    def _rate_ok(self, device_id: str) -> bool:
+        now = time.monotonic()
+        recent = [t for t in self._calls.get(device_id, []) if now - t < FULL_WINDOW_S]
+        if len(recent) >= FULL_RATE:
+            self._calls[device_id] = recent
+            return False
+        recent.append(now)
+        self._calls[device_id] = recent
+        return True
+
+    @staticmethod
+    def _without_lan(resp: web.Response) -> web.Response:
+        """The agent's settings without Other devices: managing them is the PC's alone."""
+        try:
+            data = json.loads(resp.body or b"{}")  # type: ignore[arg-type]
+        except (TypeError, ValueError):
+            return resp
+        if isinstance(data, dict):
+            data["lan"] = None
+            data["device"] = True
+        return web.json_response(data, status=resp.status)
+
+    def _changed(self, device: Device, what: str, path: str) -> None:
+        """The PC's notice, and a line in the recent buffer, for a change a device made."""
+        log.info("Other devices: %s %s (%s)", device.name, what, path)
+        self.local.pipeline._notify("device_action", {"device": device.name, "text": what})
+        with contextlib.suppress(Exception):
+            self.local.pipeline.record({"device": {"name": device.name, "did": what, "path": path}})
 
     def _actions_or_none(self):
         return getattr(self.local, "actions", None)
@@ -621,18 +745,25 @@ class LanView:
             actions.release_source(f"device:{device_id}" if device_id else "device:")
 
     async def set_device(
-        self, device_id: str, *, actions: bool | None = None, guarded: bool | None = None
+        self,
+        device_id: str,
+        *,
+        actions: bool | None = None,
+        guarded: bool | None = None,
+        full: bool | None = None,
     ) -> None:
-        """Switch a device's Actions (and guarded actions) on or off. Its connection is cut,
-        so its page reconnects with what it may do now."""
+        """Switch a device's Actions (and guarded actions), or Full control, on or off. Its
+        connection is cut, so its page reconnects with what it may do now."""
         d = next((d for d in self.settings.devices if d.id == device_id), None)
         if d is None:
             raise ValueError("No such device.")
-        if (actions or guarded) and not d.secure:
+        if (actions or guarded or full) and not d.secure:
             raise ValueError(
                 "This device was paired over plain HTTP: it can only watch. Pair it again "
-                "from the QR code (the secure address) to use Actions."
+                "from the QR code (the secure address) to use Actions or Full control."
             )
+        if full is not None:
+            d.full = full
         if actions is not None:
             d.actions = actions
             if not actions:
@@ -645,6 +776,7 @@ class LanView:
         self.announce(
             f"Other devices: Actions {'on' if d.actions else 'off'} for {d.name}"
             + (" (guarded too)" if d.guarded else "")
+            + (", Full control on" if d.full else "")
             + "."
         )
         await self._close(d.id)
@@ -658,7 +790,7 @@ class LanView:
             actions = self._actions_or_none()
             if actions is not None:
                 actions.release_source("hub:")  # fleet pages too (spec decision 64)
-        self.announce(f"Other devices: Actions {'paused' if paused else 'carry on'}.")
+        self.announce(f"Other devices: {'paused' if paused else 'carry on'}.")
         await self._close()
 
     def state(self) -> dict:
@@ -694,6 +826,7 @@ class LanView:
                     "secure": d.secure,
                     "actions": d.actions,
                     "guarded": d.guarded,
+                    "full": d.full,
                 }
                 for d in sorted(self.settings.devices, key=lambda d: -d.seen)
             ],
