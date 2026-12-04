@@ -1,8 +1,9 @@
 <script lang="ts">
   // The phone layout's More section in the cockpit (spec decision 67): what the desktop's top
   // bar holds that isn't a section of its own. Settings, the Hangar, which fleet, marking a
-  // moment and reporting a problem, the connection, and the tip link.
+  // moment and reporting a problem, the connection, help on Discord and the tip link.
   import { fleetPick } from "../lib/fleetpick.svelte";
+  import { DISCORD_URL } from "../lib/help";
   import { markNow, openReport } from "../lib/reports";
   import { asPC, view } from "../lib/remote.svelte";
   import { TIP_URL } from "../lib/tip";
@@ -100,6 +101,9 @@
   <Group>
     <Row label={view.remote ? "The PC" : "The agent"} hint={status}>
       <span class="conn" class:live={socket === "open" && agent?.streaming}><span class="dot"></span></span>
+    </Row>
+    <Row label="Get help" hint="Ask on the Starglance Discord">
+      <a class="set-btn" href={DISCORD_URL} target="_blank" rel="noopener noreferrer">Discord</a>
     </Row>
     <Row label="Support Starglance" hint="A tip on Ko-fi keeps it going">
       <a class="set-btn" href={TIP_URL} target="_blank" rel="noopener noreferrer">Tip</a>

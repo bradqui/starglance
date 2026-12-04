@@ -5,6 +5,7 @@
   // watches the account's PCs to say when it worked.
   import { onDestroy } from "svelte";
   import { api } from "../../lib/api";
+  import { DISCORD_URL } from "../../lib/help";
   import type { HubMode } from "../../lib/types";
   import Group from "../settings/Group.svelte";
   import Row from "../settings/Row.svelte";
@@ -123,3 +124,8 @@
     </Row>
   {/if}
 </Group>
+{#if phase !== "linked"}
+  <p class="set-note">
+    Stuck? Ask on the <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer">Starglance Discord</a>.
+  </p>
+{/if}

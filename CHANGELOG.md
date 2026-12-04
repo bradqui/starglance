@@ -4,6 +4,12 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
+## Unreleased
+
+### App and hub
+
+- **Help on Discord.** Starglance has a Discord now, for questions, problems and ideas: other players, org admins and the developers are there. Find it under **Settings → Agent → Help**, in **Get help on Discord** in the tray menu, beside the GitHub issue when you report a problem, in **More** on a phone, and on the fleet page's sign-in and setup pages and Fleet settings. Or join at [discord.gg/FYBs8hhnZG](https://discord.gg/FYBs8hhnZG).
+
 ## 1.4.0 (2026-12-04)
 
 Phones get a layout of their own, a phone or tablet you trust can do nearly everything the PC can, and fleet cards show much more of each player. One top bar for the cockpit and the fleet, and a real starfighter for the generic ship.

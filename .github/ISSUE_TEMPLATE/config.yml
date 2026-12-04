@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+  - name: Ask on the Starglance Discord
+    url: https://discord.gg/FYBs8hhnZG
+    about: Questions, setup help and ideas. Other players and the developers are there.
   - name: Report a security problem privately
     url: https://github.com/bradqui/starglance/security/advisories/new
     about: Please don't open a public issue for security problems.

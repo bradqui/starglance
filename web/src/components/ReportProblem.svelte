@@ -5,6 +5,7 @@
   // uploaded by Starglance. Built from the settings kit (settings.css, docs/THEMES.md).
   import { onMount } from "svelte";
   import { clock, eventText, eventTone } from "../lib/format";
+  import { DISCORD_URL } from "../lib/help";
   import { openExternal, reportCall } from "../lib/reports";
   import type { ReportsStatus } from "../lib/types";
   import EventIcon from "./EventIcon.svelte";
@@ -274,6 +275,12 @@
             {#snippet more()}{#if errorFor("save")}<p class="set-alert" role="alert">{errorFor("save")}</p>{/if}{/snippet}
           </Row>
         {/if}
+      </Group>
+
+      <Group title="Or ask on Discord">
+        <Row label="The Starglance Discord" hint="Other players and the developers can help, and you can share the saved file there.">
+          <a class="set-btn" href={DISCORD_URL} target="_blank" rel="noopener noreferrer">Discord</a>
+        </Row>
       </Group>
     {:else}
       <form id="report-form" class="set-page" onsubmit={makePreview}>

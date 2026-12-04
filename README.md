@@ -2,7 +2,7 @@
 
 **Your Star Citizen ship and crew, at a glance.**
 
-**[📖 Docs and guide](https://www.starglance.app/)** · **[▶ Live demo: cockpit view](https://www.starglance.app/demo/cockpit.html)** · **[▶ Live demo: fleet page](https://www.starglance.app/demo/)** · **[⬇ Download](https://github.com/bradqui/starglance/releases/latest)**
+**[📖 Docs and guide](https://www.starglance.app/)** · **[▶ Live demo: cockpit view](https://www.starglance.app/demo/cockpit.html)** · **[▶ Live demo: fleet page](https://www.starglance.app/demo/)** · **[⬇ Download](https://github.com/bradqui/starglance/releases/latest)** · **[💬 Discord](https://discord.gg/FYBs8hhnZG)**
 
 Starglance reads the game's own telemetry on your PC and turns it into a cockpit dashboard for a second monitor, a tablet or a VR overlay: flight, ship, warnings, fuel, weapons, vitals, location, contracts. On its own, that's all it does: nothing leaves your PC.
 
@@ -14,13 +14,17 @@ Play with others? Join your org's fleet and everyone sees everyone at a glance: 
 
 **Status:** the agent and the hub work and are tested against real recorded sessions; early days, expect changes. Read [Know before you use it](#know-before-you-use-it) for what the game does and doesn't send. Windows agent only (that's where the game runs).
 
+## Help and community
+
+Questions, problems or ideas? Join the **[Starglance Discord](https://discord.gg/FYBs8hhnZG)**: other players, org admins and the developers are there, and it's the quickest way to get help. Bugs can also go in [GitHub issues](https://github.com/bradqui/starglance/issues).
+
 ## How it fits together
 
 - **Agent** (Windows, each player): reads the game's local telemetry gRPC stream and a few lines of `Game.log` (location, contracts, kills, quantum routes), turns them into a compact status, shows the cockpit view on `127.0.0.1` (and, if you switch it on, to devices you pair on your home network), and sends what the player shares to their org's hub.
 - **Hub** (one Docker container per org): accounts and invites, the fleet page, and an API for bots and scripts. Each org runs its own; see [deploy/README.md](deploy/README.md).
 - **Web**: one page, two homes. The agent serves the cockpit view, which also shows the fleet: the agent signs in to the hub with the PC's link and relays it. The hub serves the fleet page to browsers and phones.
 
-Discord is optional: members join with invite links; a hub can also offer "Sign in with Discord", let holders of the org's Discord role join just by signing in, and keep members in step with that role. Bots talk to the hub through its [integration API](docs/HUB_API.md).
+Your org's Discord is optional: members join with invite links; a hub can also offer "Sign in with Discord", let holders of the org's Discord role join just by signing in, and keep members in step with that role. Bots talk to the hub through its [integration API](docs/HUB_API.md).
 
 ## For players
 
@@ -114,7 +118,7 @@ Starglance is a fan-made tool built on data the game doesn't promise to keep. We
 - **Not endorsed by CIG.** It only uses what the game offers on your PC: no game memory, no Easy Anti-Cheat, and nothing sent to the game but the keys you bound, when you use Actions. CIG hasn't approved it, though, so using it is your call. The software comes as is, without warranty (MIT license).
 - **In a fleet, whoever runs your org's hub sees everything you share** ([PRIVACY.md](PRIVACY.md)). Everyone else sees only what you share, when you're online.
 
-**Something looks wrong?** Starglance keeps the last 30 minutes of what the game sent, on your PC only, so you can report it afterwards. Flag the moment with the flag button in the top bar (or a hotkey from inside the game: **Settings → Agent → Problem reports**), then click **⚑ marked** in the top bar, or **Report a problem** in that section or the tray menu. Pick the moment, say what happened, and read the report (names, IDs and addresses are taken out). Then **Send to your fleet's admins**, through the hub you already use, or **Save for a GitHub issue**: the file goes to Downloads and **Open a GitHub issue** opens the form filled in, ready for it (issues are public, and need a free GitHub account). Admins find reports under **Admin → Reports** on the hub's page, and can forward one to GitHub the same way. The details of what the game sends, and what we've seen it do, are in [docs/FIELDS.md](docs/FIELDS.md).
+**Something looks wrong?** Starglance keeps the last 30 minutes of what the game sent, on your PC only, so you can report it afterwards. Flag the moment with the flag button in the top bar (or a hotkey from inside the game: **Settings → Agent → Problem reports**), then click **⚑ marked** in the top bar, or **Report a problem** in that section or the tray menu. Pick the moment, say what happened, and read the report (names, IDs and addresses are taken out). Then **Send to your fleet's admins**, through the hub you already use, or **Save for a GitHub issue**: the file goes to Downloads and **Open a GitHub issue** opens the form filled in, ready for it (issues are public, and need a free GitHub account). Admins find reports under **Admin → Reports** on the hub's page, and can forward one to GitHub the same way. Not sure it's a bug? Ask on the [Starglance Discord](https://discord.gg/FYBs8hhnZG) first. The details of what the game sends, and what we've seen it do, are in [docs/FIELDS.md](docs/FIELDS.md).
 
 ## Development
 

@@ -51,6 +51,8 @@ Next:
 - [Customizing](/guide/customize): layouts, panels and themes.
 - [Joining a fleet](/fleet/joining): if your org runs a hub.
 
+Stuck along the way? Ask on the [Starglance Discord](https://discord.gg/FYBs8hhnZG).
+
 ::: tip Starting with Windows
 **Settings → Agent → Window → Start with Windows** (or the tray menu) starts Starglance in the tray when you sign in, so it's ready before the game is.
 :::

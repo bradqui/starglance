@@ -13,6 +13,7 @@
   import Group from "./settings/Group.svelte";
   import Row from "./settings/Row.svelte";
   import Toggle from "./settings/Toggle.svelte";
+  import { DISCORD_URL } from "../lib/help";
 
   let {
     uplinks = {},
@@ -441,6 +442,12 @@
       />
     </Group>
   {/if}
+
+  <Group title="Help">
+    <Row label="Ask on the Starglance Discord" hint="Questions, problems and ideas: other players and the developers are there.">
+      <a class="set-btn" href={DISCORD_URL} target="_blank" rel="noopener noreferrer">Discord</a>
+    </Row>
+  </Group>
 
   <p class="set-note">Agent {info.agent_version} · settings saved on this PC, for every window.</p>
 {/if}
