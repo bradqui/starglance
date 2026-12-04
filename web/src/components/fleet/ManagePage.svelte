@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { FleetConnection } from "../../lib/fleet.svelte";
+  import { fetchHangar, type Hangar } from "../../lib/fleetyards";
   import { PrefsStore } from "../../lib/prefs.svelte";
   import { applyTheme, DEFAULT_THEME, forcedTheme, THEME_BY_ID } from "../../lib/themes";
   import type { Account, HubMode } from "../../lib/types";
@@ -45,6 +46,10 @@
     fleet.roster[me.id]?.wing ?? fleet.wings.find((w) => w.members.some((m) => m.id === me.id))?.id ?? null,
   );
 
+  // FleetYards' data (decision 38), as on the fleet page: the ops planner's kinds of ship,
+  // who owns a fitting ship, and which of your ships fit a slot.
+  let hangar = $state<Hangar>({ on: false });
+
   // Plain: the house theme, in your dark or light choice.
   const store = new PrefsStore();
   $effect(() => {
@@ -59,6 +64,7 @@
   });
   onMount(() => {
     const stop = fleet.start();
+    void fetchHangar("/api/fleetyards").then((h) => (hangar = h));
     const onHash = () => (place = fromHash());
     addEventListener("hashchange", onHash);
     const timer = setInterval(() => (now = Date.now()), 30_000);
@@ -109,6 +115,7 @@
             {me}
             officerCan={mode.officer_can ?? []}
             {now}
+            {hangar}
             openId={wingId}
             onOpenOp={(id) => {
               place = { section: "ops", detail: id === null ? "" : String(id) };
