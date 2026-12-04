@@ -12,14 +12,13 @@ The cockpit view is your own dashboard. It shows what the game sends about your 
 
 From left to right:
 
-- **Your ship** and its maker, and your **seat** (Pilot, Co-pilot, Turret…). On foot it says *On foot* or *EVA*, and which ship you're aboard if you're in someone's.
+- **Cockpit | Fleet**, once you're in a fleet: switches between this view and the fleet view, in the same place on both ([The fleet page](/fleet/fleet-page)). The dot by *Fleet* is your link to the fleet: green when connected, amber while connecting, red if the hub refused it.
+- **Your ship**, its **mode** (**NAV**, **SCM**, **QT** in quantum travel, **OFF** powered down), its maker and your **seat** (Pilot, Co-pilot, Turret…). On foot it says *On foot* or *EVA*, and which ship you're aboard if you're in someone's.
 - **Where you are**: the place in words ("Landed at Lorville", "Flying at Daymar", "On Daymar", "At Everus Harbor"), then armistice zone, jurisdiction, monitored space and the server you're on. Places come from the game's log and its own names, so they follow patches; between places (in space, or mid-jump) there's no place to show.
-- **The master warning**, when any warning light is on: *Warning* for the red ones, *Caution* for the amber ones, with their names. It lives in the top bar so nothing else on screen moves when it fires.
-- **The mode**: **NAV**, **SCM**, **QT** while in quantum travel, or *Powered down*.
-- **Fleet**, when you're in a fleet: opens the fleet view in this window ([The fleet page](/fleet/fleet-page)).
-- **Update**, when a new version is out ([Updating](/guide/updates)).
+- **The master warning**, when any warning light is on: *Warning* for the red ones, *Caution* for the amber ones, with their names. It takes the place of where you are while it's on, so nothing else in the bar moves when it fires.
+- **Update**, when a new version is out ([Updating](/guide/updates)), and **⚑ marked** once you've marked a moment.
 - **The flag**: marks this moment for a [problem report](/guide/problem-reports).
-- **Live** (or **Replay** in a recording), **Compact** for the narrow layout, and the **sliders** button for Settings.
+- **Compact** for the narrow layout, **Tip**, **Live** (or **Replay** in a recording), and the **sliders** button for Settings. Tip, Live and the sliders are in the same places on the fleet view's top bar.
 
 ![A warning in the top bar](/shots/header-warning.jpg)
 
