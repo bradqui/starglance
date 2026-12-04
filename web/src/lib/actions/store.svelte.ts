@@ -17,8 +17,12 @@ export interface PressResult {
 
 const SAVE_DELAY_MS = 400;
 
-/** Where Actions go: this PC's agent, or the hub, for one member's ship. */
-export type ActionsSource = { kind: "agent" } | { kind: "hub"; member: string };
+/** Where Actions go: this PC's agent; the hub, for one member's ship (the fleet page); or
+ * this PC's agent passing them to its fleet's hub (the app's Fleet view, spec decision 66). */
+export type ActionsSource =
+  | { kind: "agent" }
+  | { kind: "hub"; member: string }
+  | { kind: "relay"; member: string; hub: string | null };
 
 export class ActionsStore {
   catalog = $state.raw<Catalog | null>(null);
@@ -32,7 +36,7 @@ export class ActionsStore {
   /** On someone else's ship: the role you were granted (spec decision 65), else null. */
   role = $state<CrewRole | null>(null);
   /** The pages can't be changed here (the hub: edit them on the PC). */
-  readonly = $derived(this.source.kind === "hub");
+  readonly = $derived(this.source.kind !== "agent");
   #byName = new Map<string, CatalogAction>();
   #saving: ReturnType<typeof setTimeout> | null = null;
   #lastSaved = "";
@@ -48,7 +52,26 @@ export class ActionsStore {
   useHub(member: string): void {
     const s = this.source;
     if (s.kind === "hub" && s.member === member) return;
-    this.source = { kind: "hub", member };
+    this.#switch({ kind: "hub", member });
+  }
+
+  /** Use Actions on this member's ship through this PC's agent and its fleet's hub. */
+  useRelay(member: string, hub: string | null): void {
+    const s = this.source;
+    if (s.kind === "relay" && s.member === member && s.hub === hub) return;
+    this.#switch({ kind: "relay", member, hub });
+  }
+
+  /** Back to this PC's own Actions (leaving someone's ship, or the fleet page's view of
+   * yours): the store is shared, so the cockpit's buttons must not stay pointed elsewhere. */
+  useAgent(reload = true): void {
+    if (this.source.kind === "agent") return;
+    this.#switch({ kind: "agent" });
+    if (reload) void this.load(); // the cockpit's drawer is already showing: refill it
+  }
+
+  #switch(source: ActionsSource): void {
+    this.source = source;
     this.role = null;
     this.catalog = null;
     this.#byName = new Map();
@@ -57,8 +80,19 @@ export class ActionsStore {
     this.error = null;
   }
 
-  async #loadHub(member: string): Promise<void> {
-    const r = await fetch(`/api/members/${encodeURIComponent(member)}/actions`, { cache: "no-store" });
+  async #loadHub(s: Extract<ActionsSource, { kind: "hub" | "relay" }>): Promise<void> {
+    const m = encodeURIComponent(s.member);
+    const url =
+      s.kind === "hub"
+        ? `/api/members/${m}/actions`
+        : `/api/fleet/actions?member=${m}${s.hub ? `&hub=${encodeURIComponent(s.hub)}` : ""}`;
+    const r = await fetch(url, { cache: "no-store" });
+    const json = (r.headers.get("Content-Type") ?? "").includes("json");
+    if (!json) {
+      // Not an answer about Actions at all (a page, an older agent or hub).
+      this.error = "Actions aren't available here.";
+      return;
+    }
     const body = (await r.json().catch(() => ({}))) as {
       online?: boolean;
       catalog?: Catalog | null;
@@ -89,9 +123,9 @@ export class ActionsStore {
     if (this.loading) return;
     this.loading = true;
     const s = this.source;
-    if (s.kind === "hub") {
+    if (s.kind !== "agent") {
       try {
-        await this.#loadHub(s.member);
+        await this.#loadHub(s);
       } catch {
         this.error = "Can't reach the hub.";
       } finally {
@@ -117,7 +151,7 @@ export class ActionsStore {
 
   /** The catalog again (the picker opens: you may have rebound something in the game). */
   async refreshCatalog(): Promise<void> {
-    if (this.source.kind === "hub") return;
+    if (this.source.kind !== "agent") return;
     try {
       const cat = (await (await fetch("/api/actions")).json()) as Catalog;
       this.#byName = new Map(cat.actions.map((a) => [a.name, a]));
@@ -178,12 +212,18 @@ export class ActionsStore {
 
   async press(action: string, phase: "tap" | "down" | "up" = "tap"): Promise<PressResult> {
     const s = this.source;
-    const url = s.kind === "hub" ? `/api/members/${encodeURIComponent(s.member)}/action` : "/api/actions/press";
+    const url =
+      s.kind === "hub"
+        ? `/api/members/${encodeURIComponent(s.member)}/action`
+        : s.kind === "relay"
+          ? `/api/fleet/action${s.hub ? `?hub=${encodeURIComponent(s.hub)}` : ""}`
+          : "/api/actions/press";
+    const body0 = s.kind === "relay" ? { member: s.member, action, phase } : { action, phase };
     try {
       const r = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, phase }),
+        body: JSON.stringify(body0),
       });
       const body = (await r.json().catch(() => ({}))) as Partial<PressResult> & { error?: string };
       if (typeof body.status === "string") return body as PressResult;

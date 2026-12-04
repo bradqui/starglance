@@ -4,6 +4,7 @@
   import type { Face, GunState, HoloColors, HoloStyle, HoloView } from "../lib/holo/engine";
   import { modelsAllowed, modelsChoice } from "../lib/holo/support.svelte";
   import type { Prefs } from "../lib/prefs.svelte";
+  import type { Deployment } from "../lib/types";
 
   // A ship as a hologram (spec decision 53): the real model from FleetYards when the person
   // said yes (asked once, here, on the big view), else our generic ship (or nothing, with
@@ -15,6 +16,7 @@
     mini = false,
     weapons = false,
     landed = false,
+    gear = null,
     fitted = null,
     hit = null,
     shields = null,
@@ -34,6 +36,8 @@
     mini?: boolean;
     weapons?: boolean;
     landed?: boolean;
+    /** The landing gear: down (or going down) shows the landing pose in flight too. */
+    gear?: Deployment | null;
     fitted?: { cls: string; state: GunState }[] | null;
     hit?: string | null;
     shields?: Partial<Record<Face, number>> | null;
@@ -107,11 +111,14 @@
     };
   });
 
+  // The landing pose (gear down, VTOL engines): on the ground, or the gear down in flight.
+  const pose = $derived(landed || gear === "deployed" || gear === "deploying");
+
   // Show the ship again only when something about it changed (not every snapshot).
   let lastKey = "";
   $effect(() => {
     if (!holo) return;
-    const ship = { source: real ? ("fleetyards" as const) : ("generic" as const), cls, name, landed, weapons, fitted, hit, shields, shieldsOff };
+    const ship = { source: real ? ("fleetyards" as const) : ("generic" as const), cls, name, landed: pose, weapons, fitted, hit, shields, shieldsOff };
     const key = JSON.stringify(ship);
     if (key === lastKey) return;
     lastKey = key;

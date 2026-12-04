@@ -389,6 +389,8 @@ class Hub:
                 web.get("/api/agent/fleetyards", self.agent_fleetyards),
                 web.post("/api/agent/actions", self.agent_actions),
                 web.post("/api/agent/crew", self.agent_crew),
+                web.get("/api/agent/members/{id}/actions", self.agent_member_actions),
+                web.post("/api/agent/members/{id}/action", self.agent_member_action),
                 web.get("/api/agent/crew/candidates", self.agent_crew_candidates),
                 # the signed-in member
                 web.get("/api/link/{code}", self.link_info),
@@ -1631,8 +1633,15 @@ class Hub:
 
     async def member_actions(self, request: web.Request) -> web.Response:
         """Your buttons on your own ship: the catalog and pages from your PC that's playing."""
-        me = await self._member(request)
-        m, agent_id, grant = self._actions_target(me, request.match_info["id"])
+        return self._member_actions(await self._member(request), request.match_info["id"])
+
+    async def agent_member_actions(self, request: web.Request) -> web.Response:
+        """The same, asked by a PC for its own member (the app's Fleet view: decision 66)."""
+        _, me = self._agent_member(request)
+        return self._member_actions(me, request.match_info["id"])
+
+    def _member_actions(self, me: Member, member_id: str) -> web.Response:
+        m, agent_id, grant = self._actions_target(me, member_id)
         info = m.actions_info.get(agent_id) if m and agent_id is not None else None
         if info is None:
             return web.json_response({"online": False, "catalog": None, "deck": None})
@@ -1651,13 +1660,20 @@ class Hub:
         """Use one action on a ship: the hub passes it to that PC, which decides by its own
         rules and grants, and says how it went."""
         me = await self._member(request)
+        return await self._member_action(me, request.match_info["id"], await _body(request))
+
+    async def agent_member_action(self, request: web.Request) -> web.Response:
+        """The same, sent by a PC for its own member (the app's Fleet view: decision 66)."""
+        _, me = self._agent_member(request)
+        return await self._member_action(me, request.match_info["id"], await _body(request))
+
+    async def _member_action(self, me: Member, member_id: str, body: dict) -> web.Response:
         if not me.active:
             raise _json_error(403, "membership suspended")
-        body = await _body(request)
         action, phase = body.get("action"), body.get("phase", "tap")
         if not isinstance(action, str) or not action or phase not in ("tap", "down", "up"):
             raise _json_error(400, "action is a name; phase is tap, down or up")
-        m, agent_id, _grant = self._actions_target(me, request.match_info["id"])
+        m, agent_id, _grant = self._actions_target(me, member_id)
         if m is None or agent_id is None:
             return web.json_response(
                 {

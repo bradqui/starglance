@@ -855,8 +855,10 @@ class App:
     def _run_window(self, webview) -> int:
         self.webview = webview
         webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
-        # Frameless: drag by the top bar itself, not by the buttons and chips on it.
-        webview.settings["DRAG_REGION_DIRECT_TARGET_ONLY"] = True
+        # Frameless: drag by the top bar, chips and labels included. The page keeps its
+        # buttons, links and fields from starting a drag (appwin.svelte.ts): with only the
+        # bar itself, a bar full of chips left nothing to grab.
+        webview.settings["DRAG_REGION_DIRECT_TARGET_ONLY"] = False
         self.window = self._create_window(hidden=bool(getattr(self.args, "hidden", False)))
         self.icon = self._tray()
         self.icon.run_detached()

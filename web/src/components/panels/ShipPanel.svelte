@@ -74,6 +74,7 @@
       prefs={ctx.prefs}
       weapons
       landed={ship.landed === true}
+      gear={ship.gear}
       {fitted}
       hit={LIT.has(ship.lights.hit ?? "off") ? "all" : null}
       shields={faceLevels}

@@ -59,6 +59,7 @@
       source={fleet}
       {store}
       embedded
+      localHub={hub}
       defaultView="cards"
       {onBack}
       onHub={view.remote ? undefined : () => openOnHub(hub)}

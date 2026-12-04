@@ -15,6 +15,7 @@
   import { COMBAT_HOLD_MS, inCombat, phaseOf } from "../../lib/phase";
   import { actionsStore } from "../../lib/actions/store.svelte";
   import ActionsPage from "../actions/ActionsPage.svelte";
+  import { view } from "../../lib/remote.svelte";
   import { ROLE_NAMES as CREW_ROLES, type CrewRole } from "../../lib/actions/crew";
 
   let {
@@ -27,6 +28,7 @@
     myShard,
     isMe,
     crewRole = null,
+    local = null,
     onClose,
     nameOf = () => undefined,
     inLiveOp = false,
@@ -41,6 +43,9 @@
     isMe: boolean;
     /** You're crew on this ship: the role its pilot granted you (spec decision 65). */
     crewRole?: string | null;
+    /** In the app or on a paired device (the board inside the cockpit), with that fleet's
+     * hub: Actions go through this PC, not straight to the hub (spec decision 66). */
+    local?: { hub: string | null } | null;
     onClose: () => void;
     /** A member's display name by id (whose ship they're aboard). */
     nameOf?: (id: string) => string | undefined;
@@ -88,12 +93,20 @@
   // Your own ship's Actions, through the hub to your PC that's playing (spec decision 64),
   // or, as crew, what its pilot granted you (decision 65).
   let actionsOpen = $state(false);
-  const canAct = $derived((isMe || !!crewRole) && member.presence === "live");
+  // On a paired phone or tablet (Show on other devices): your own Actions if the PC lets
+  // this device use them; crew Actions only from the fleet page.
+  const onDevice = $derived(!!local && view.remote);
+  const canAct = $derived(
+    member.presence === "live" && (isMe ? !onDevice || view.actions : !!crewRole && !onDevice),
+  );
   $effect(() => {
-    if (isMe || crewRole) {
-      actionsStore.useHub(member.id);
-      void actionsStore.load();
-    }
+    if (!canAct) return;
+    if (!local) actionsStore.useHub(member.id); // the fleet page: through the hub
+    else if (isMe) actionsStore.useAgent(); // the app: your own ship is this PC
+    else actionsStore.useRelay(member.id, local.hub); // the app: a crew ship, via the hub
+    void actionsStore.load();
+    // Leaving: the store is shared, so the cockpit's own buttons get their PC back.
+    return () => actionsStore.useAgent(!!local);
   });
   $effect(() => {
     if (!canAct) actionsOpen = false;
@@ -131,6 +144,9 @@
       >
         {isMe ? "Actions" : `Actions · ${CREW_ROLES[crewRole as CrewRole] ?? "Crew"}`}
       </button>
+    {/if}
+    {#if crewRole && onDevice && member.presence === "live"}
+      <small class="crewhint">Crew Actions: open your fleet's page</small>
     {/if}
     {#if mode}
       <span class="mode {mode.toLowerCase()}" title={mode === "QT" && loc?.route?.destination ? `Quantum to ${loc.route.destination}` : undefined}
@@ -185,6 +201,11 @@
     font-weight: 700;
     cursor: pointer;
   }
+  .crewhint {
+    margin-left: auto;
+    color: var(--text-3);
+    font-size: 0.76rem;
+  }
   .acts + .mode {
     margin-left: 0;
   }
@@ -212,8 +233,9 @@
   }
   header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    gap: 6px 10px;
     padding: 6px 10px;
     border: 1px solid var(--line);
     border-radius: var(--radius);
@@ -263,12 +285,14 @@
   .who {
     display: grid;
     min-width: 0;
-    flex: 0 1 auto;
+    flex: 1 1 120px;
     line-height: 1.2;
   }
   .who b {
     font-size: 1.05rem;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .who em {
     font-style: normal;

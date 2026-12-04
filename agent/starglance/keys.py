@@ -6,7 +6,8 @@ come up last. Only into ``StarCitizen.exe``, and only while it is the window in 
 (``game_in_front``): the caller checks first, so a press never types into anything else.
 
 How long a key is held comes from the action's activation mode (bindings.Mode): a delayed
-press must be held past its threshold, a double tap is pressed twice, everything else is a
+press must be held past its threshold, a double tap is pressed twice, an action the game
+times itself while the key is held (``GAME_HOLDS``) is held that long, everything else is a
 short tap.
 """
 
@@ -95,6 +96,12 @@ THRESHOLD_MARGIN_MS = 120
 MAX_HOLD_MS = 2000
 TAP_GAP_MS = 60
 
+GAME_HOLDS: dict[str, int] = {"pl_exit": 1000}
+"""Actions that only happen once the key has been held a while, timed by the game itself,
+not by the bindings: their activation mode is the same as the throttle's (fires on press
+and while held), so nothing in the profile says how long. Exit seat ignores a 60 ms tap.
+Held longer than the game needs does nothing more."""
+
 
 def parse(keys: str | None) -> list[int] | None:
     """``"lalt+f5"`` → scan codes, modifiers first. None if any key is one we can't press."""
@@ -107,12 +114,12 @@ def parse(keys: str | None) -> list[int] | None:
     return [SCAN[p] for p in parts]
 
 
-def plan(mode: Mode) -> tuple[int, int]:
-    """(taps, hold in ms) for one press of an action in this mode."""
+def plan(mode: Mode, name: str | None = None) -> tuple[int, int]:
+    """(taps, hold in ms) for one press of the action ``name`` in this mode."""
     taps = 2 if mode.multi_tap >= 2 else 1
-    hold = TAP_MS
+    hold = GAME_HOLDS.get(name or "", TAP_MS)
     if mode.press_threshold > 0:
-        hold = int(mode.press_threshold * 1000) + THRESHOLD_MARGIN_MS
+        hold = max(hold, int(mode.press_threshold * 1000) + THRESHOLD_MARGIN_MS)
     return taps, min(hold, MAX_HOLD_MS)
 
 
