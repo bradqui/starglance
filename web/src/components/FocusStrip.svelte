@@ -64,7 +64,7 @@
   });
 </script>
 
-<section class="strip" aria-label="Focus: {PHASE_NAMES[phase]}">
+<section class="strip focus-strip" aria-label="Focus: {PHASE_NAMES[phase]}">
   <span class="phase">{PHASE_NAMES[phase]}</span>
   <div class="items">
     {#each items as [label, value, tone] (label)}

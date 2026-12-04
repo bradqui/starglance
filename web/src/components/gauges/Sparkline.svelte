@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useDesign } from "../../lib/designs";
   import { WINDOW_S, type Sample } from "../../lib/trends.svelte";
 
   // One series over the trend window, with a hover crosshair and readout.
@@ -89,6 +90,15 @@
     hover = best;
   }
 
+  // The design: Instrument draws on a gridded screen, Holo marks every third reading.
+  const design = useDesign();
+  const d = $derived(design());
+  const points = $derived(
+    d !== "holo"
+      ? []
+      : inView.flatMap((s, i) => (i % 3 === 0 && values[i] != null ? [[x(s.t), y(values[i] as number)]] : [])),
+  );
+
   const hv = $derived(hover != null && hover < inView.length ? values[hover] : null);
   const hx = $derived(hover != null && hover < inView.length ? x(inView[hover].t) : 0);
 </script>
@@ -107,12 +117,19 @@
     role="img"
     aria-label="{label} over the last {WINDOW_S / 60} minutes"
   >
-    <svg {width} {height} aria-hidden="true">
+    <svg {width} {height} aria-hidden="true" class={d}>
+      {#if d === "instrument"}
+        {#each Array.from({ length: Math.ceil(width / 30) + 1 }, (_, i) => i * 30) as gx (gx)}
+          <line class="screen" x1={gx} x2={gx} y1="0" y2={height} />
+        {/each}
+        {#each [0.25, 0.5, 0.75] as gy (gy)}<line class="screen" x1="0" x2={width} y1={height * gy} y2={height * gy} />{/each}
+      {/if}
       <line class="grid" x1="0" x2={width} y1={PAD_T} y2={PAD_T} />
       <line class="grid" x1="0" x2={width} y1={(height + PAD_T) / 2} y2={(height + PAD_T) / 2} />
       <line class="base" x1="0" x2={width} y1={height - 0.5} y2={height - 0.5} />
       <path class="area" d={paths.area} />
       <path class="line" d={paths.line} />
+      {#each points as [px, py], i (i)}<rect class="pt" x={px - 1} y={py - 1} width="2" height="2" />{/each}
       {#if hover != null && hv != null}
         <line class="cross" x1={hx} x2={hx} y1="0" y2={height} />
         <circle class="dot" cx={hx} cy={y(hv)} r="4" />
@@ -136,8 +153,11 @@
   }
   .head {
     display: flex;
+    flex-wrap: wrap; /* short of room, the reading goes under its label */
     justify-content: space-between;
     align-items: baseline;
+    column-gap: 6px;
+    min-width: 0;
   }
   .now {
     font-weight: 700;
@@ -181,6 +201,38 @@
   }
   .cross {
     stroke: var(--text-3);
+  }
+  /* The designs. */
+  .glass .area {
+    fill: color-mix(in srgb, var(--accent) 24%, transparent);
+  }
+  .bold .area {
+    fill: color-mix(in srgb, var(--accent) 32%, transparent);
+  }
+  .bold .line {
+    stroke-width: 3.25;
+    filter: none;
+  }
+  .holo .area,
+  .instrument .area {
+    display: none;
+  }
+  .pt {
+    fill: var(--accent);
+  }
+  .instrument {
+    background: var(--face);
+  }
+  .screen {
+    stroke: var(--face-off);
+  }
+  .instrument .line {
+    stroke: var(--face-ink);
+    stroke-width: 1.6;
+    filter: none;
+  }
+  :global(html:not(.fx)) .line {
+    filter: none;
   }
   .dot {
     fill: var(--accent);

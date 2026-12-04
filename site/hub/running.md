@@ -1,10 +1,10 @@
 # Setting up a hub
 
-The hub is one Docker container: the fleet page, sign-in, and the place your members' agents send their telemetry. Each org runs its own; there's no central service.
+The hub is one Docker container: the fleet page, sign-in, and the place your members' agents send their telemetry. Each org runs its own; there's no central service. (Everything else Starglance can use, and how to run or switch off each: [Self-hosting](/hub/self-hosting).)
 
 You need:
 
-- a server with Docker (a small VPS is plenty);
+- a server with Docker (a small VPS is plenty), with ports 80 and 443 open;
 - a domain name pointing at it;
 - a reverse proxy that does https (Caddy, nginx, Apache, or Cloudflare in front).
 
@@ -71,9 +71,9 @@ ProxyPassReverse /  http://127.0.0.1:8100/
 
 :::
 
-Caddy gets its certificate by itself. Redirect plain http to https.
+Caddy gets its certificate by itself. Redirect plain http to https: Starglance only links to an https hub (plain http only for one on the same PC or home network), and sign-in cookies are marked Secure once `HUB_URL` starts with `https://`.
 
-**Cloudflare's proxy** (orange cloud) works: set SSL/TLS to **Full (strict)**, keep WebSockets on, and turn **Bot Fight Mode off** (it blocks agents). Get the certificate first with the record DNS-only (grey) if your server issues its own.
+**Cloudflare's proxy** (orange cloud) works: set SSL/TLS to **Full (strict)**, keep WebSockets on, and turn **Bot Fight Mode off** (it blocks agents). Get the certificate first with the record DNS-only (gray) if your server issues its own. If only Cloudflare can reach your server (a firewall allowing just [Cloudflare's addresses](https://www.cloudflare.com/ips/), or Authenticated Origin Pulls), set `HUB_CLIENT_IP=cloudflare` so the sign-in limits see each visitor; otherwise leave it.
 
 ## 3. Bring your org in
 
@@ -90,10 +90,12 @@ The ones in `.env` you'll most likely touch:
 | `HUB_EVENT_RETENTION_DAYS` | How long fleet events are kept (30 days by default) |
 | `HUB_REPORT_RETENTION_DAYS` | How long problem reports are kept (30 days by default) |
 | `DISCORD_*` | Optional defaults for Discord sign-in; easier to set up on the page ([Admin](/hub/admin#discord)) |
-| `HUB_VERSION` | Stay on one version, e.g. `0.7.0` |
+| `HUB_CLIENT_IP` | How the hub tells visitors apart for its sign-in limits: `forwarded` (default: the address your proxy adds), `cloudflare` (only if nothing but Cloudflare can reach your server), or `peer` (no proxy in front) |
+| `HUB_VERSION` | Stay on one version, e.g. `1.2.4` |
 | `HUB_HOST_NAME`, `HUB_HOST_URL` | Only if you run this hub for another org: "Hosted by" on the page, and their admins can ask you to close it ([Admin](/hub/admin#hosted-orgs)) |
+| `HUB_LOG_LEVEL` | `INFO` by default; `DEBUG` for more |
 
-The comments in `.env.example` explain each one.
+The comments in `.env.example` explain each one. The image sets the rest (`HUB_BIND`, `HUB_DATA_DIR`); the port is published on `127.0.0.1` only, so nothing reaches the hub except through your proxy.
 
 ## Updating
 
@@ -114,9 +116,24 @@ docker compose exec -u hub hub python -c "import sqlite3; s=sqlite3.connect('/da
 docker compose cp hub:/data/backup.sqlite3 ./hub-backup.sqlite3
 ```
 
+Keep a backup made this way private: besides the hashes, it has the org's Discord client secret and members' Discord tokens, which **Download everything** leaves out.
+
+To restore one (or a **Download everything** file's `hub.sqlite3`), stop the hub, put it in place, and start it again:
+
+```bash
+docker compose stop hub
+docker compose run --rm -v "$PWD:/restore" --entrypoint sh hub -c \
+  'cp /restore/hub-backup.sqlite3 /data/hub.sqlite3 && rm -f /data/hub.sqlite3-wal /data/hub.sqlite3-shm'
+docker compose start hub
+```
+
 ::: warning You can see what members share
-Whoever runs the hub can see everything members share with the fleet. Run it for people who trust you, and tell them who has access.
+Whoever runs the hub can see everything members share with the fleet. Run it for people who trust you, and tell them who has access. How the hub and the links to it are protected: [Security](/security#your-pc-and-your-fleet-s-hub).
 :::
+
+## Optional: a name service
+
+Phones and tablets get an HTTPS page from a player's PC through a name service. Starglance uses the project's unless a player switches it off; to run your own for your org, see [Running your own name service](/hub/name-service).
 
 ## Troubleshooting
 

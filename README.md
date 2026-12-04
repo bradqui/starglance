@@ -8,13 +8,15 @@ Starglance reads the game's own telemetry on your PC and turns it into a cockpit
 
 Play with others? Join your org's fleet and everyone sees everyone at a glance: who's flying what (and who's aboard whose ship), in which mode, where, with which warnings, and anyone's full dashboard a click away. The fleet view is in your cockpit page, and on your org's own hub (a small self-hosted server) for phones and other screens.
 
-> **Not affiliated with Cloud Imperium Games.** Star Citizen is a trademark of Cloud Imperium Rights LLC. This project only reads what the game itself offers for this purpose: its local telemetry stream (switched on in `user.cfg`) and its `Game.log` text file. It doesn't touch game memory or Easy Anti-Cheat, never sends anything to the game, and has no world coordinates.
+<img src="site/public/made-by-the-community.png" alt="Made by the Community" width="110" align="right">
+
+> **This is an unofficial Star Citizen fan site, not affiliated with the Cloud Imperium group of companies. All content on this site not authored by its host or users are property of their respective owners.** Star Citizen is a trademark of Cloud Imperium Rights LLC. This project only reads what the game itself offers for this purpose: its local telemetry stream (switched on in `user.cfg`) and its `Game.log` text file. It doesn't touch game memory or Easy Anti-Cheat, sends the game nothing but the keys you bound yourself when you use its Actions buttons, and has no world coordinates.
 
 **Status:** the agent and the hub work and are tested against real recorded sessions; early days, expect changes. Read [Know before you use it](#know-before-you-use-it) for what the game does and doesn't send. Windows agent only (that's where the game runs).
 
 ## How it fits together
 
-- **Agent** (Windows, each player): reads the game's local telemetry gRPC stream and a few lines of `Game.log` (location, contracts, kills, quantum routes), turns them into a compact status, shows the cockpit view on `127.0.0.1` (and, if you switch it on, view only to devices you pair on your home network), and sends what the player shares to their org's hub.
+- **Agent** (Windows, each player): reads the game's local telemetry gRPC stream and a few lines of `Game.log` (location, contracts, kills, quantum routes), turns them into a compact status, shows the cockpit view on `127.0.0.1` (and, if you switch it on, to devices you pair on your home network), and sends what the player shares to their org's hub.
 - **Hub** (one Docker container per org): accounts and invites, the fleet page, and an API for bots and scripts. Each org runs its own; see [deploy/README.md](deploy/README.md).
 - **Web**: one page, two homes. The agent serves the cockpit view, which also shows the fleet: the agent signs in to the hub with the PC's link and relays it. The hub serves the fleet page to browsers and phones.
 
@@ -24,7 +26,7 @@ Discord is optional: members join with invite links; a hub can also offer "Sign 
 
 **Your org gave you a link?** Open it in your browser and sign in (an invite, or your org's hub with Discord). The page takes you through the rest: download Starglance, open it, then **Link this PC** hands the link to Starglance, which asks you to confirm and can switch on the game's telemetry in the same click. Nothing to copy or paste.
 
-Otherwise, download **starglance.exe** from the [latest release](https://github.com/bradqui/starglance/releases/latest) and double-click it. It isn't code-signed, so Windows may warn the first time: choose **More info → Run anyway** (to check the file first, see [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md)). Starglance opens in its own window, with an icon in the system tray: closing the window keeps it running there (right-click the icon for Fleet, Settings, *Always on top*, *Hide the title bar*, *Start with Windows*, or Quit). Starting it again just brings the window back. With the title bar hidden, drag the window by its top bar; minimize, maximize and close move there. The same view is at `http://127.0.0.1:8740` for a browser, a second screen or a VR overlay.
+Otherwise, download **starglance.exe** from the [latest release](https://github.com/bradqui/starglance/releases/latest) and double-click it. It's code-signed (1.2.4 and later), but Windows SmartScreen may still warn the first time you run a new release: choose **More info → Run anyway** (to check the file first, see [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md)). The first time, it installs itself for your Windows user (`%LOCALAPPDATA%\Programs\Starglance`, a Start menu entry, and Uninstall under Settings → Apps) and offers to delete the download; `--no-install` runs it where it is. Starglance opens in its own window, with an icon in the system tray: closing the window keeps it running there (right-click the icon for Fleet, Settings, *Always on top*, *Hide the title bar*, *Start with Windows*, or Quit). Starting it again just brings the window back. With the title bar hidden, drag the window by its top bar; minimize, maximize and close move there. The same view is at `http://127.0.0.1:8740` for a browser, a second screen or a VR overlay.
 
 **Updating:** when a new version is out, an **Update** button appears in the top bar (Starglance asks this project's GitHub page when it starts and every few hours, and your fleet's hub says so too). Heard about a release before Starglance has? **Settings → Agent → Updates → Check now**. Click it: Starglance downloads the new version from this project's releases, checks it, and restarts in a few seconds, with your settings as they were. **Settings → Agent → Updates → Update automatically** does it by itself while the game isn't running. Switched off **Check for new versions**? Then only your fleet's hub tells it, or the [releases page](https://github.com/bradqui/starglance/releases).
 
@@ -34,7 +36,7 @@ Then open **Settings → Agent** (the sliders button, top right):
 2. **Fleet**: join from your org's page, as above (**Link this PC**). The **Or enter the hub's address here** box takes the hub's address or an invite link instead. Play with more than one org? **Join another fleet** the same way: Starglance sends to each, and the Fleet view and Wingmates panel have a picker.
 3. **What you share**, per fleet: everything is on by default; switch off anything you'd rather keep to yourself, for that org. A fleet's switch pauses sending to it without leaving.
 
-**On a tablet or another PC at home:** in **Settings → Agent → Other devices**, switch on *Show on other devices* and choose **Pair a device**. On the device, open the address shown (like `http://192.168.1.20:8741`) and type the code, or scan the QR code. The device then shows the cockpit view and the fleet, view only: it can't change settings or reach the game. The one thing it can do is **mark a moment** for a problem report (the flag in its top bar); you make the report on the PC. It's off until you switch it on, only paired devices get in, and you can remove one at any time. Windows asks once whether Starglance may use your network: allow it on private networks. It's plain HTTP, so use it on your home network, not on public Wi-Fi.
+**On a tablet or another PC at home:** in **Settings → Agent → Other devices**, switch on *Show on other devices* and choose **Pair a device**. On the device, scan the QR code, or open the address shown and type the code. The device then shows the cockpit view and the fleet; it can't change settings. It can **mark a moment** for a problem report (the flag in its top bar; you make the report on the PC), and use your Actions once you switch them on for it. It's off until you switch it on, only paired devices get in, and you can remove one at any time. Windows asks once whether Starglance may use your network: allow it on private networks. The first time you pair a device, Starglance gets your PC a secure (HTTPS) address from the project's name service, which you can switch off or replace with your own ([Tablets, phones and VR](https://www.starglance.app/guide/other-devices)). Without it, devices use plain HTTP and can only watch: use it on your home network, not on public Wi-Fi.
 
 Everything there is also on the command line, from a terminal (`starglance.exe --help`, or `uv run python -m starglance` from the source):
 
@@ -48,17 +50,29 @@ starglance run --open         # cockpit view, and sends to the fleet
 
 **Fleet** in the cockpit view's top bar shows the whole fleet in the same page, and the **Wingmates** panel (Pilot and Combat layouts, or add it in Customize) keeps everyone's ship, mode, speed and altitude next to your own dashboard. **Open on the hub** in the fleet view, or `starglance open`, opens the hub's fleet page in your browser, signed in.
 
-**What you share** is up to you (Settings → Agent, or `starglance share --off vitals uec`). Anything switched off never leaves your PC. Whoever runs your org's hub can see what you share. The agent talks to the game on your PC and to your org's hub, nothing else: see [PRIVACY.md](PRIVACY.md). `unlink` stops sending; **Your account** on the hub's fleet page can unlink PCs or delete your account and history.
+**What you share** is up to you (Settings → Agent, or `starglance share --off vitals uec`). Anything switched off never leaves your PC. Whoever runs your org's hub can see what you share. The agent talks to the game on your PC and to your org's hub; besides those, only GitHub (to check for updates) and, once you pair a phone or tablet, the optional name service, each with an off switch: see [PRIVACY.md](PRIVACY.md). `unlink` stops sending; **Your account** on the hub's fleet page can unlink PCs or delete your account and history.
 
 **On your phone** (or any other device): on the hub's fleet page, open **Your account → Sign in on another device**. It shows a short code; on the phone, open the hub's address, choose "I have a code" and type it. The code works once, for 10 minutes. **Signed-in devices** on the same page lists every browser signed in as you; sign out a lost phone there, or all of them but the one you're on. If the hub offers Discord, "Sign in with Discord" works on any device too. To keep a phone or tablet's screen on beside the game, tick **Keep the screen awake** in the page's settings (on iPhone and iPad, iOS 18.4 or later when it's on the Home Screen).
 
 To undo the game setting: Settings → Agent → Switch off, or `starglance off`. It restores `user.cfg` exactly.
 
-**Code signing:** release builds of `starglance.exe` aren't code-signed. Each one is built by this repository's release workflow on GitHub, which records a build attestation for it: `gh attestation verify starglance.exe --repo bradqui/starglance` shows the tag and commit it was built from. If your antivirus flags it, that's a false positive common with PyInstaller programs; [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md) says how to check the file and report it.
+**Code signing:** release builds of `starglance.exe` are code-signed from 1.2.4 on, the exe and every program file inside it. Each one is built by this repository's release workflow on GitHub, which also records a build attestation for it: `gh attestation verify starglance.exe --repo bradqui/starglance` shows the tag and commit it was built from. If your antivirus flags it, that's a false positive common with PyInstaller programs; [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md) says how to check the file and report it.
 
 ## For org admins
 
-Run a hub: [deploy/README.md](deploy/README.md). Docker (a released image, `ghcr.io/bradqui/starglance-hub`), a domain, a reverse proxy with https, about ten minutes. The first start logs a one-time link that makes you admin; then create invite links for your members on the fleet page.
+Run a hub: [deploy/README.md](deploy/README.md). Docker (a released image, `ghcr.io/bradqui/starglance-hub`), a domain, a reverse proxy with https, about ten minutes. The first start logs a one-time link that makes you admin; then create invite links for your members on the fleet page. Optional: your own [name service](deploy/README.md#optional-the-name-service) for your members' phones and tablets, in place of the project's.
+
+## Security
+
+Every link between the parts is protected; the [Security page](https://www.starglance.app/security) goes through each, and says what it doesn't protect against.
+
+- **The game:** read on your PC only (the telemetry stream on `127.0.0.1`, Game.log read-only); no game memory, nothing near Easy Anti-Cheat. Actions send your own key bindings only to Star Citizen while it's the window in front, from a fixed catalog that never fires, steers or self-destructs.
+- **Your cockpit page** answers this PC only. **Phones and tablets** at home get in only after pairing with a code, over HTTPS with a real certificate (your PC's key never leaves it), and use Actions only if you switch them on for that device.
+- **Your fleet's hub:** your PC only connects out, over HTTPS, with a key of its own that the hub keeps only as a hash, and what you switch off never leaves your PC. Whoever runs the hub sees what you share.
+- **Releases** are code-signed (the exe and every program file inside it) and built by this repository's workflow, with a build attestation. The app updates only from this project's GitHub releases, and checks the checksum and the signer first.
+- **Open source and self-hostable:** the project receives nothing from your agent or your org's hub, except what its optional name service needs for your PC's secure address. Run your own hub, and your own name service if you like: [deploy/README.md](deploy/README.md).
+
+Please report security problems privately: [SECURITY.md](SECURITY.md).
 
 ## The cockpit view
 
@@ -97,7 +111,7 @@ Starglance is a fan-made tool built on data the game doesn't promise to keep. We
 
 **Other things to know:**
 - **Don't fly by it.** It's a second screen, not a replacement for the game's own HUD, and it can lag or be wrong.
-- **Not endorsed by CIG.** It only uses what the game offers on your PC: no game memory, no Easy Anti-Cheat, nothing sent to the game. CIG hasn't approved it, though, so using it is your call. The software comes as is, without warranty (MIT license).
+- **Not endorsed by CIG.** It only uses what the game offers on your PC: no game memory, no Easy Anti-Cheat, and nothing sent to the game but the keys you bound, when you use Actions. CIG hasn't approved it, though, so using it is your call. The software comes as is, without warranty (MIT license).
 - **In a fleet, whoever runs your org's hub sees everything you share** ([PRIVACY.md](PRIVACY.md)). Everyone else sees only what you share, when you're online.
 
 **Something looks wrong?** Starglance keeps the last 30 minutes of what the game sent, on your PC only, so you can report it afterwards. Flag the moment with the flag button in the top bar (or a hotkey from inside the game: **Settings → Agent → Problem reports**), then click **⚑ marked** in the top bar, or **Report a problem** in that section or the tray menu. Pick the moment, say what happened, and read the report (names, IDs and addresses are taken out). Then **Send to your fleet's admins**, through the hub you already use, or **Save for a GitHub issue**: the file goes to Downloads and **Open a GitHub issue** opens the form filled in, ready for it (issues are public, and need a free GitHub account). Admins find reports under **Admin → Reports** on the hub's page, and can forward one to GitHub the same way. The details of what the game sends, and what we've seen it do, are in [docs/FIELDS.md](docs/FIELDS.md).
@@ -152,4 +166,4 @@ docs/      field reference, hub API, themes, design spec
 
 ## License
 
-The code and docs are MIT, see [LICENSE](LICENSE). The Starglance logo isn't: see [brand/LICENSE](brand/LICENSE) for what you may do with it. The logo files and the Discord art are in [brand/](brand/).
+The code and docs are MIT, see [LICENSE](LICENSE). The Starglance logo isn't: see [brand/LICENSE](brand/LICENSE) for what you may do with it. The logo files and the Discord art are in [brand/](brand/). The generic ship is adapted from "SF-1 WHITE GHOST – Futuristic Starfighter" by [ARTEL_3D_STUDIO](https://sketchfab.com/artel_3D), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): see [its credit](web/src/lib/holo/generic-ship.CREDITS.md).

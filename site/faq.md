@@ -20,7 +20,7 @@ Quantum travel is worked out, not sent by the game, so it can be wrong. Please [
 
 ## Windows says it "protected your PC"
 
-Starglance isn't code-signed. Choose **More info → Run anyway**. To check the file first, see [Checking a download](/guide/updates#checking-a-download).
+That's SmartScreen, which warns about any program that few people have run yet, signed or not (Starglance is code-signed from 1.2.4). Choose **More info → Run anyway**. To check the file first, see [Checking a download](/guide/updates#checking-a-download).
 
 ## My antivirus flagged it
 
@@ -28,7 +28,7 @@ A false positive, common with Python programs packaged with PyInstaller. Check t
 
 ## Is it allowed? Can I get banned?
 
-Starglance only uses what the game offers on your own PC: the telemetry stream the game provides once you switch it on, and its log file. It doesn't read game memory, doesn't touch Easy Anti-Cheat and never sends anything to the game. CIG hasn't endorsed it, though, so using it is your call.
+Starglance only uses what the game offers on your own PC: the telemetry stream the game provides once you switch it on, and its log file. It doesn't read game memory and doesn't touch Easy Anti-Cheat. The only thing it ever sends the game is a key you bound yourself, when you use an [Actions](/guide/actions) button, and only while Star Citizen is the window in front ([Security](/security)). CIG hasn't endorsed it, though, so using it is your call.
 
 ## Does it slow the game down?
 

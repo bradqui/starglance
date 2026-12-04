@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      - run: uv sync --python 3.12
+      - run: uv sync --python 3.12 --extra names
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest -q
@@ -51,6 +51,7 @@ jobs:
       # (Vite's native bundler bindings), which `npm ci` treats as out of sync.
       - run: npm install --no-audit --no-fund
       - run: npm run check
+      - run: npm test
       - run: npm run build
 
   # The hub's image (deploy/docker-compose.yml builds the same thing on the server).
@@ -78,3 +79,7 @@ jobs:
           docker exec hub2 grep '^Uid:' /proc/1/status | tee /dev/stderr | grep -qw 10001
           sudo test -f "$RUNNER_TEMP/hubdata/hub.sqlite3"
           stat -c '%u' "$RUNNER_TEMP/hubdata/hub.sqlite3" | grep -qx 10001
+      - name: The name service starts from the same image (and says what it's missing)
+        run: |
+          docker run --rm starglance-hub:ci python -c "import starglance_hub.names.service"
+          { docker run --rm starglance-hub:ci python -m starglance_hub.names || true; } 2>&1             | tee /dev/stderr | grep -q 'Set NAMES_ZONE'

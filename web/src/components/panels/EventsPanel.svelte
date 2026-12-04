@@ -1,6 +1,6 @@
 <script lang="ts">
   import { currentObjective, objectiveCount } from "../../lib/missions";
-  import { showing } from "../../lib/panels";
+  import { onScreen } from "../../lib/context";
   import { fly } from "svelte/transition";
   import type { PanelCtx } from "../../lib/context";
   import {
@@ -14,13 +14,19 @@
     since,
     type EventCategory,
   } from "../../lib/format";
+  import ActivityHistory from "../ActivityHistory.svelte";
   import EventIcon from "../EventIcon.svelte";
 
   // The Activity panel: session counts, the latest thing that happened, and a
-  // filterable timeline coloured by category.
+  // filterable timeline colored by category. History opens all of it in a pop-up.
   let { ctx }: { ctx: PanelCtx } = $props();
 
   let filter = $state<EventCategory | "all">("all");
+  let history = $state(false);
+  // A small set box, one column: the latest event goes into the list and the filters into
+  // History, so the list always has room for the newest few.
+  let w = $state(0);
+  let h = $state(0);
   // On the fleet page, "You" means the member being shown.
   const label = (id: EventCategory) =>
     id === "you" && ctx.who ? ctx.who : (CATEGORIES.find((c) => c.id === id)?.label ?? id);
@@ -28,9 +34,19 @@
   const events = $derived(
     ctx.events.filter((e) => e.kind !== "game_start" && destroyedShown(e.kind, e.data, ctx.prefs.destroyed)),
   );
+  // The Contract panel isn't on screen: show an active (or just-ended) contract here.
+  const pinned = $derived(
+    !onScreen(ctx, "mission") ? (ctx.snap.missions?.[0] ?? null) : null,
+  );
   const latest = $derived(events[0] ?? null);
+  // Side by side when wide, or when a set box is short and wide enough (Center stage's
+  // bottom row); short, the filters wait in History; short and one column, the latest
+  // event joins the list too.
+  const cols = $derived(w >= 760 || (ctx.fill && w >= 480 && h < 240));
+  const tight = $derived(ctx.fill && w > 0 && h < (cols ? 170 : pinned ? 330 : 280));
+  const merged = $derived(tight && !cols);
   const shown = $derived(
-    (filter === "all" ? events.slice(1) : events.filter((e) => eventCategory(e.kind) === filter)).slice(0, 30),
+    (filter === "all" ? events.slice(merged ? 0 : 1) : events.filter((e) => eventCategory(e.kind) === filter)).slice(0, 30),
   );
   const counts = $derived.by(() => {
     const c: Record<string, number> = {};
@@ -66,15 +82,14 @@
       : [],
   );
 
-  // The Contract panel isn't on screen: show an active (or just-ended) contract here.
-  const pinned = $derived(
-    !showing(ctx.prefs, ctx.compact, "mission") ? (ctx.snap.missions?.[0] ?? null) : null,
-  );
+  // Short and one column: History is a tile beside the counts.
+  const histInStats = $derived(merged && stats.length > 0);
+
   const pinnedObjective = $derived(pinned ? currentObjective(pinned) : null);
   const pinnedCount = $derived(pinned ? objectiveCount(pinned) : null);
 </script>
 
-<div class="activity">
+<div class="activity" class:fill={ctx.fill} class:tight class:cols bind:clientWidth={w} bind:clientHeight={h}>
   <div class="left">
   {#if pinned}
     <div class="pinned {pinned.state}" title={pinned.title ?? "Contract"}>
@@ -99,10 +114,16 @@
           >
         </div>
       {/each}
+      {#if histInStats}
+        <button class="stat hist-tile" onclick={() => (history = true)} title="Everything that happened, newest first" aria-haspopup="dialog">
+          <span class="n num display">{events.length}</span>
+          <span class="label">History</span>
+        </button>
+      {/if}
     </div>
   {/if}
 
-  {#if latest}
+  {#if latest && !merged}
     {#key latest}
       <div class="latest {eventTone(latest.kind, latest.data)}" in:fly={{ y: -10, duration: 280 }}>
         <span class="big-icon"><EventIcon kind={latest.kind} size={20} /></span>
@@ -118,11 +139,15 @@
   </div>
   {#if latest}
   <div class="right">
+    {#if !histInStats || filter !== "all"}
     <div class="filters" role="tablist" aria-label="Filter activity">
+      {#if !tight}
       <button class:on={filter === "all"} onclick={() => (filter = "all")} role="tab" aria-selected={filter === "all"}>
         All
       </button>
+      {/if}
       {#each CATEGORIES as c (c.id)}
+        {#if !tight || filter === c.id}
         <button
           class="f-{c.id}"
           class:on={filter === c.id}
@@ -133,8 +158,15 @@
         >
           {label(c.id)}{#if counts[c.id]}<b class="num">{counts[c.id]}</b>{/if}
         </button>
+        {/if}
       {/each}
+      {#if !histInStats}
+        <button class="hist" onclick={() => (history = true)} title="Everything that happened, newest first" aria-haspopup="dialog">
+          History<b class="num">{events.length}</b>
+        </button>
+      {/if}
     </div>
+    {/if}
 
     <ol>
       {#each shown as e (`${e.t}-${e.kind}-${JSON.stringify(e.data)}`)}
@@ -158,6 +190,9 @@
     </p>
   {/if}
 </div>
+{#if history}
+  <ActivityHistory {events} now={ctx.now} {label} bind:filter onClose={() => (history = false)} />
+{/if}
 
 <style>
   .activity {
@@ -310,6 +345,33 @@
     border-color: var(--accent);
     background: color-mix(in srgb, var(--accent) 18%, var(--bg-2));
   }
+  .filters .hist {
+    margin-left: auto;
+    color: var(--text-2);
+  }
+  .tight .filters {
+    flex-wrap: nowrap;
+  }
+  .hist-tile {
+    font: inherit;
+    color: var(--text-2);
+    cursor: pointer;
+  }
+  .hist-tile:hover,
+  .hist-tile:focus-visible {
+    border-color: var(--accent);
+    color: var(--text);
+    outline: none;
+  }
+  /* One column and short: the contract on one line. */
+  .tight:not(.cols) .pinned {
+    grid-template-areas: "badge title more";
+    margin-bottom: 0;
+  }
+  .tight:not(.cols) .pobj,
+  .tight:not(.cols) .pcount {
+    display: none;
+  }
   .filters button:disabled {
     opacity: 0.4;
     cursor: default;
@@ -450,14 +512,52 @@
     min-width: 0;
   }
   /* Wide: the contract, counts and latest event on the left; filters and the list right. */
-  @container panel (min-width: 760px) {
-    .activity:has(.right) {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-      align-items: start;
-      column-gap: 14px;
+  .activity.cols:has(.right) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    align-items: start;
+    column-gap: 14px;
+  }
+  .activity.cols .right ol {
+    max-height: 132px;
+  }
+  /* A set box (the layouts that fill the screen): the list takes the height that's left
+     and shows the newest that fit, fading out at the bottom; it never scrolls. */
+  .activity.fill {
+    flex: 1 1 0;
+    min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .activity.fill .right {
+    min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr);
+    align-content: stretch;
+  }
+  .activity.fill ol,
+  .activity.fill .right ol {
+    max-height: none;
+    min-height: 0;
+    overflow: hidden;
+    align-content: start;
+    -webkit-mask: linear-gradient(to bottom, #000 calc(100% - 12px), transparent);
+    mask: linear-gradient(to bottom, #000 calc(100% - 12px), transparent);
+  }
+  .activity.fill.cols:has(.right) {
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+  /* Touch screens: the filter chips get a finger-sized touch area (as .tap does). */
+  @media (pointer: coarse) {
+    .filters button {
+      position: relative;
     }
-    .right ol {
-      max-height: 132px;
+    .filters button::after {
+      content: "";
+      position: absolute;
+      inset: -6px 0;
     }
+  }
+  :global(html.phone) .filters button {
+    min-width: 44px;
+    justify-content: center;
   }
 </style>

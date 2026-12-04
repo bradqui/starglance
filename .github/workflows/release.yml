@@ -2,14 +2,16 @@ name: Release
 
 # Push a tag v<version> (the version in pyproject.toml, starglance and starglance_hub) to release:
 #   - starglance.exe, built on GitHub's Windows runners from this commit, with a build
-#     attestation (gh attestation verify) that says so; unsigned, unless SignPath is set
-#     up (docs/CODE_SIGNING.md)
+#     attestation (gh attestation verify) that says so; code-signed, with every program
+#     file inside it, once Azure Artifact Signing is set up (docs/CODE_SIGNING.md, and
+#     docs/RELEASING.md "Code signing"); unsigned until then
 #   - the hub image, ghcr.io/<owner>/starglance-hub:<version> and :latest
 #   - a GitHub release with the exe and its SHA-256, its notes from the version's section of
 #     CHANGELOG.md (required)
 #   - that section posted to Discord, if the DISCORD_RELEASE_WEBHOOK secret is set
-# Run it by hand with dry_run to try a change to this workflow: everything is built, nothing
-# is signed, attested, pushed or published.
+# Run it by hand with dry_run to try a change to this workflow or to the build: the branch
+# it's run from is built (the tag only names the release it stands in for), and nothing is
+# signed, attested, pushed or published.
 #
 # Locks on the path from a tag to every player's PC: the tag must be on main; actions are
 # pinned by commit; installs follow the lockfiles; a release that already exists is never
@@ -76,37 +78,97 @@ jobs:
   agent:
     needs: version
     runs-on: windows-latest
-    timeout-minutes: 90 # includes waiting for the signing approval
+    timeout-minutes: 90 # includes waiting for a signing approval
+    # Signing happens in the "release" environment: Azure trusts this repository's runs in
+    # that environment and nothing else, and the environment can ask for an approval first.
+    # No environment for a dry run, or before signing is set up.
+    environment: ${{ (vars.ARTIFACT_SIGNING_ACCOUNT != '' && !inputs.dry_run) && 'release' || '' }}
     permissions:
       contents: read
-      id-token: write # the attestation's signing certificate (Sigstore)
+      id-token: write # the attestation's signing certificate (Sigstore), and signing in to Azure
       attestations: write
       artifact-metadata: write
+    env:
+      # python.org's Python, from the runner (setup-python), never one uv downloads: its
+      # program files are signed by the Python Software Foundation and Microsoft, and some
+      # downloaded builds carry runtime DLLs with a cut-off signature, which can't be signed.
+      UV_PYTHON_DOWNLOADS: never
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.version.outputs.tag }}
+          ref: ${{ inputs.dry_run && github.sha || needs.version.outputs.tag }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       - name: Tests
+        # With the name service's packages (the hub image's `names` extra), as CI's tests
+        # run: its tests and the agent's secure-name tests use it. The exe is built from
+        # `--extra app` below, so none of it goes into the exe.
         run: |
-          uv sync --python 3.12 --locked
-          uv run --locked pytest -q
+          uv sync --python 3.12 --locked --extra names
+          uv run --locked --extra names pytest -q
       - name: Web UI
         working-directory: web
+        # Not `npm ci`, as in tests.yml: a lockfile made on one platform lacks the other
+        # platforms' optional packages (Vite's bundler bindings), and `npm ci` calls that out
+        # of sync. 1.2.0's first run failed on it.
         run: |
-          npm ci --no-audit --no-fund
+          npm install --no-audit --no-fund
           npm run build
+      # Code signing (docs/CODE_SIGNING.md; packaging/presign.py says why it's done this
+      # way). Smart App Control checks every program file the app loads, and the exe unpacks
+      # its own at each start, so each is signed before it's packed, then the exe itself:
+      #   1. copy the program files that have no signature yet to build/presign
+      #   2. sign them            (skipped in a dry run and before signing is set up)
+      #   3. build the exe from those copies
+      #   4. sign the exe         (skipped likewise)
+      #   5. unpack the exe and check every program file in it
+      - name: Program files to sign
+        env:
+          STARGLANCE_STAGE: build/presign
+        run: uv run --locked --extra app --group build pyinstaller packaging/starglance.spec --noconfirm
+      # Azure Artifact Signing, signed in to with this run's own identity (OIDC): there's no
+      # stored secret. Runs once the repo has the ARTIFACT_SIGNING_* and AZURE_* variables.
+      - id: azure
+        if: vars.ARTIFACT_SIGNING_ACCOUNT != '' && !inputs.dry_run
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          allow-no-subscriptions: true # it may sign with one certificate profile, nothing else
+      - id: sign-files
+        if: steps.azure.outcome == 'success'
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          endpoint: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\build\presign
+          files-folder-recurse: true
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          cache-dependencies: false # a release never runs tools out of a cache
+          exclude-environment-credential: true # only the sign-in above
       - name: starglance.exe
+        env:
+          STARGLANCE_SIGNED: build/presign
         run: uv run --locked --extra app --group build pyinstaller packaging/starglance.spec --noconfirm
       - name: It starts
         shell: bash
         run: |
           ./dist/starglance.exe --help
           ver=$(powershell -NoProfile -Command "(Get-Item dist/starglance.exe).VersionInfo.ProductVersion")
-          [ "$(echo $ver | tr -d '\r')" = "${{ needs.version.outputs.version }}" ]
+          want="${{ needs.version.outputs.version }}"
+          # A dry run builds its own branch, whose version may be the next one already.
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            want=$(grep -m1 '__version__ = ' agent/starglance/__init__.py | cut -d'"' -f2)
+          fi
+          [ "$(echo $ver | tr -d '\r')" = "$want" ]
 
       - id: upload-unsigned
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -115,10 +177,25 @@ jobs:
           path: dist/starglance.exe
           if-no-files-found: error
 
-      # SignPath (docs/CODE_SIGNING.md): runs once the repo has the SIGNPATH_* variables
-      # and secret. Each release waits for a maintainer to approve it on SignPath.
       - id: sign
-        if: vars.SIGNPATH_ORGANIZATION_ID != '' && !inputs.dry_run
+        if: steps.sign-files.outcome == 'success'
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          endpoint: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
+          files: ${{ github.workspace }}\dist\starglance.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          cache-dependencies: false
+          exclude-environment-credential: true
+
+      # SignPath instead (docs/RELEASING.md): only if its variables are set and Azure's
+      # aren't. It signs the exe alone, not the program files inside it. Each release waits
+      # for a maintainer to approve it on SignPath.
+      - id: signpath
+        if: vars.SIGNPATH_ORGANIZATION_ID != '' && vars.ARTIFACT_SIGNING_ACCOUNT == '' && !inputs.dry_run
         uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
@@ -130,12 +207,17 @@ jobs:
           wait-for-completion: true
           wait-for-completion-timeout-in-seconds: 3600
           output-artifact-directory: signed
-      - name: Use the signed exe
-        if: steps.sign.outcome == 'success'
+      - name: Use the exe SignPath signed
+        if: steps.signpath.outcome == 'success'
         shell: bash
         run: |
           cp signed/starglance.exe dist/starglance.exe
           powershell -NoProfile -Command "\$s = Get-AuthenticodeSignature dist/starglance.exe; \$s | Format-List; if (\$s.Status -ne 'Valid') { exit 1 }"
+
+      # The release fails here if the exe, or any program file it unpacks, lacks a valid,
+      # timestamped signature. Unsigned builds only list what they hold.
+      - name: Every program file is signed
+        run: uv run --locked --extra app --group build python packaging/presign.py check dist/starglance.exe ${{ steps.sign.outcome != 'success' && '--report' || '' }}
 
       - name: Checksum
         shell: bash
@@ -155,7 +237,7 @@ jobs:
             dist/SHA256SUMS.txt
           if-no-files-found: error
     outputs:
-      signed: ${{ steps.sign.outcome == 'success' }}
+      signed: ${{ steps.sign.outcome == 'success' && 'azure' || steps.signpath.outcome == 'success' && 'signpath' || '' }}
 
   hub-image:
     needs: version
@@ -168,7 +250,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.version.outputs.tag }}
+          ref: ${{ inputs.dry_run && github.sha || needs.version.outputs.tag }}
       - id: name
         run: echo "image=ghcr.io/$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')/starglance-hub" >> "$GITHUB_OUTPUT"
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -225,9 +307,11 @@ jobs:
             echo
             echo "## Agent (Windows)"
             echo
-            echo "Download **starglance.exe** below and double-click it: Starglance opens in its own window, with an icon in the system tray (closing the window keeps it running there; Quit is in the tray icon's menu). **Settings → Agent** (the sliders button, top right) switches the game's telemetry on, joins a fleet with your invite link, and chooses what you share."
+            echo "Download **starglance.exe** below and double-click it. The first time, it installs itself for your Windows user, with no setup wizard and no admin rights: it copies itself to your Programs folder, adds itself to the Start menu and to Windows' installed apps (Settings → Apps, where Uninstall is), and offers to delete the download. Then Starglance opens in its own window, with an icon in the system tray (closing the window keeps it running there; Quit is in the tray icon's menu). **Settings → Agent** (the sliders button, top right) switches the game's telemetry on, joins a fleet with your invite link, and chooses what you share."
             echo
-            if [ "${{ needs.agent.outputs.signed }}" = "true" ]; then
+            if [ "${{ needs.agent.outputs.signed }}" = "azure" ]; then
+              echo "Code-signed, and so is every program file inside it, so Windows 11's Smart App Control lets it run. Windows SmartScreen may still warn the first time you run a new release, until enough people have: choose *More info → Run anyway*. (Updates installed from inside Starglance don't show it.)"
+            elif [ "${{ needs.agent.outputs.signed }}" = "signpath" ]; then
               echo "Signed: free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)."
             else
               echo "Not code-signed, so Windows SmartScreen may warn the first time you run it: choose *More info → Run anyway*. (Updates installed from inside Starglance don't show it.)"
@@ -254,27 +338,30 @@ jobs:
             --repo "${{ github.repository }}" --title "${{ needs.version.outputs.tag }}" \
             --notes-file notes.md --verify-tag
       - name: Announce on Discord
-        if: ${{ !inputs.dry_run }}
         continue-on-error: true # the release is out either way
         env:
           WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
         run: |
+          version="${{ needs.version.outputs.version }}"
+          url="https://github.com/${{ github.repository }}/releases/tag/${{ needs.version.outputs.tag }}"
+          # One card: the changelog section, cut after whole lines if it's too long for
+          # Discord, then "More in the release notes" and the download line, which always end
+          # it, then the release image, attached from the tag's files (older tags have none).
+          image=brand/discord/release-header-1200x400.png
+          files=()
+          if [ -f "$image" ]; then
+            files=(-F "files[0]=@$image")
+            python3 .github/scripts/discord_announce.py "$version" "$url" whatsnew.md "$(basename "$image")" > discord.json
+          else
+            python3 .github/scripts/discord_announce.py "$version" "$url" whatsnew.md > discord.json
+          fi
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            echo "Dry run: not announced. The post would be:"
+            jq -r '.embeds[0] | .title, "", .description, "", (.image.url // "(no image)")' discord.json
+            exit 0
+          fi
           if [ -z "$WEBHOOK" ]; then
             echo "No DISCORD_RELEASE_WEBHOOK secret: not announced."
             exit 0
           fi
-          version="${{ needs.version.outputs.version }}"
-          url="https://github.com/${{ github.repository }}/releases/tag/${{ needs.version.outputs.tag }}"
-          # Discord embeds don't show ### headings: make them bold lines.
-          sed -E 's/^#{2,4} (.*)/**\1**/' whatsnew.md > discord.md
-          printf '\n[Download and notes](%s) · or use **Update** in the app.\n' "$url" >> discord.md
-          jq -n --arg title "Starglance $version is out" --arg url "$url" --rawfile text discord.md '{
-            username: "Starglance",
-            embeds: [{
-              title: $title,
-              url: $url,
-              color: 4641791,
-              description: (if ($text | length) > 4000 then $text[0:3990] + "…" else $text end)
-            }]
-          }' > discord.json
-          curl -fsS -H "Content-Type: application/json" --data @discord.json "$WEBHOOK"
+          curl -fsS -o /dev/null -F "payload_json=<discord.json" "${files[@]}" "$WEBHOOK"

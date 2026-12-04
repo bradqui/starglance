@@ -4,6 +4,8 @@
   import { api } from "../../lib/api";
   import { appWindow } from "../../lib/appwin.svelte";
   import { WING_COLOURS, type Account, type MemberSummary, type Wing, type WingColour } from "../../lib/types";
+  import Group from "../settings/Group.svelte";
+  import Row from "../settings/Row.svelte";
   import Dialog from "./Dialog.svelte";
   import WingTag from "./WingTag.svelte";
 
@@ -72,15 +74,18 @@
   const byId = $derived(new Map(rows.map((r) => [r.id, r])));
   const nameOf = (id: string | null) => (id ? (byId.get(id)?.name ?? wings.flatMap((w) => w.members).find((m) => m.id === id)?.name) : null);
 
-  let error = $state("");
+  /** Where it went wrong, shown there: the wing's own buttons ("wing"), the form ("form"),
+   * the asks to join ("asked"), or its members ("members"). */
+  type Where = "wing" | "form" | "asked" | "members";
+  let errors = $state<Partial<Record<Where, string>>>({});
   let busy = $state(false);
-  async function run(fn: () => Promise<unknown>) {
-    error = "";
+  async function run(where: Where, fn: () => Promise<unknown>) {
+    errors = {};
     busy = true;
     try {
       await fn();
     } catch (e) {
-      error = (e as Error).message;
+      errors[where] = (e as Error).message;
     } finally {
       busy = false;
     }
@@ -109,7 +114,7 @@
     selected; // a different wing: start from what it has
     untrack(() => {
       editing = false;
-      error = "";
+      errors = {};
       form = wing
         ? {
             name: wing.name,
@@ -128,7 +133,7 @@
       selected === "pickup"
         ? { kind: "pickup", name: form.name, tag: form.tag, colour: form.colour, description: form.description, voice: form.voice }
         : { ...form, kind: "standing", lead: form.lead || null };
-    await run(async () => {
+    await run("form", async () => {
       const made = await api<Wing>("POST", "/api/wings", body);
       selected = made.id;
     });
@@ -143,15 +148,16 @@
     };
     // Managers pick any lead; a pick-up wing's lead can hand it to someone in it.
     if (canStart || (w.kind === "pickup" && w.lead === me.id)) body.lead = form.lead || null;
-    await run(async () => {
+    await run("form", async () => {
       await api("PATCH", `/api/wings/${w.id}`, body);
       editing = false;
     });
   }
   async function close(w: Wing) {
     if (!confirm(`Close ${w.name}? Its members stay in the fleet; the wing is gone.`)) return;
+    const where = editing ? "form" : "wing";
     editing = false;
-    await run(async () => {
+    await run(where, async () => {
       await api("DELETE", `/api/wings/${w.id}`);
       selected = wings.find((x) => x.id !== w.id)?.id ?? null;
     });
@@ -163,10 +169,10 @@
     wing ? rows.filter((r) => !inWing(wing, r.id)).sort((a, b) => a.name.localeCompare(b.name)) : [],
   );
   // Yourself, from the cockpit page: through the PC (act); everything else on the hub's page.
-  const put = (w: Wing, id: string) =>
-    run(() => (act && id === me.id ? act("join", w.id) : api("PUT", `/api/wings/${w.id}/members/${id}`)));
-  const drop = (w: Wing, id: string) =>
-    run(() => (act && id === me.id ? act("leave", w.id) : api("DELETE", `/api/wings/${w.id}/members/${id}`)));
+  const put = (w: Wing, id: string, where: Where = "members") =>
+    run(where, () => (act && id === me.id ? act("join", w.id) : api("PUT", `/api/wings/${w.id}/members/${id}`)));
+  const drop = (w: Wing, id: string, where: Where = "members") =>
+    run(where, () => (act && id === me.id ? act("leave", w.id) : api("DELETE", `/api/wings/${w.id}/members/${id}`)));
   async function add(w: Wing) {
     if (!adding) return;
     await put(w, adding);
@@ -177,7 +183,7 @@
       // The lead passes to whoever joined next; the last one out closes it.
       if (w.members.length === 1 && !confirm(`You're the last in ${w.name}: leaving closes it.`)) return;
     } else if (w.lead === me.id && !confirm(`You lead ${w.name}. Leave it without a lead?`)) return;
-    await drop(w, me.id);
+    await drop(w, me.id, "wing");
   }
   // In the Windows app, links open in your browser (where Discord is), not in the app.
   function voice(e: MouseEvent, url: string) {
@@ -186,8 +192,9 @@
     e.preventDefault();
     void app(url);
   }
-  const flyWith = (w: Wing) => run(() => (act ? act("fly", w.id) : api("PUT", "/api/me/wing", { wing: w.id })));
+  const flyWith = (w: Wing) => run("wing", () => (act ? act("fly", w.id) : api("PUT", "/api/me/wing", { wing: w.id })));
 
+  const online = (id: string) => ["in game", "agent on"].includes(presence(id));
   function presence(id: string): string {
     const r = byId.get(id);
     if (!r) return "no PC linked";
@@ -198,27 +205,27 @@
 <Dialog title="Wings" wide {inline} {onClose}>
   <div class="wings">
     <nav aria-label="Wings">
-      <h3>Standing</h3>
-      <div class="list">
+      <h3 class="set-title">Standing</h3>
+      <div class="picks">
         {#each standing as w (w.id)}
           {@render pick(w)}
         {:else}
-          <p>None yet.{canStart ? "" : " Admins start them."}</p>
+          <p class="empty">None yet.{canStart ? "" : " Admins start them."}</p>
         {/each}
       </div>
       {#if canStart}
-        <button class="btn new" class:on={selected === "new"} onclick={() => (selected = "new")}>+ New standing wing</button>
+        <button class="set-btn new" class:on={selected === "new"} onclick={() => (selected = "new")}>+ New standing wing</button>
       {/if}
-      <h3 class="apart-h">Pick-up · tonight</h3>
-      <div class="list">
+      <h3 class="set-title apart-h">Pick-up · tonight</h3>
+      <div class="picks">
         {#each pickups as w (w.id)}
           {@render pick(w)}
         {:else}
-          <p>None right now.</p>
+          <p class="empty">None right now.</p>
         {/each}
       </div>
       {#if canStartPickup && !leadsPickup}
-        <button class="btn new" class:on={selected === "pickup"} onclick={() => (selected = "pickup")}>+ Start a pick-up wing</button>
+        <button class="set-btn new" class:on={selected === "pickup"} onclick={() => (selected = "pickup")}>+ Start a pick-up wing</button>
       {/if}
       {#if selfOnly && onHub}
         <p class="hubnote">
@@ -228,130 +235,156 @@
       {/if}
     </nav>
 
-    <div class="detail">
+    <div class="detail set-page">
       {#if selected === "pickup"}
-        <section>
-          <h3>Start a pick-up wing</h3>
-          <p>
-            For tonight: you lead it and anyone in the fleet can join. It closes when everyone leaves, or after 2 hours with
-            everyone offline.
-          </p>
+        <Group
+          title="Start a pick-up wing"
+          note="For tonight: you lead it and anyone in the fleet can join. It closes when everyone leaves, or after 2 hours with everyone offline."
+        >
           {@render fields(null)}
-          <div class="row actions">
-            <button class="btn primary" disabled={busy || !form.name.trim() || !form.tag.trim()} onclick={create}>Start and join</button>
-          </div>
-        </section>
+        </Group>
+        {@render alert("form")}
+        <div class="actions">
+          <button class="set-btn primary" disabled={busy || !form.name.trim() || !form.tag.trim()} onclick={create}>Start and join</button>
+        </div>
       {:else if selected === "new"}
-        <section>
-          <h3>New standing wing</h3>
-          <p>A squadron that stays: its members fly together and see each other first on the fleet page.</p>
+        <Group title="New standing wing" note="A squadron that stays: its members fly together and see each other first on the fleet page.">
           {@render fields(rows)}
-          <div class="row actions">
-            <button class="btn primary" disabled={busy || !form.name.trim() || !form.tag.trim()} onclick={create}>Start the wing</button>
-          </div>
-        </section>
+        </Group>
+        {@render alert("form")}
+        <div class="actions">
+          <button class="set-btn primary" disabled={busy || !form.name.trim() || !form.tag.trim()} onclick={create}>Start the wing</button>
+        </div>
       {:else if wing}
-        <section>
+        <div class="head">
           <div class="title">
             <WingTag {wing} title={false} />
             <b class="display">{wing.name}</b>
-            <small
-              >{wing.kind === "pickup" ? "pick-up · tonight" : "standing"} · lead {nameOf(wing.lead) ?? "none"}{wing.ops_30d
-                ? ` · ${wing.ops_30d} op${wing.ops_30d === 1 ? "" : "s"} in 30 days`
-                : ""}</small
-            >
           </div>
+          <span class="meta"
+            >{wing.kind === "pickup" ? "Pick-up · tonight" : "Standing"} · lead {nameOf(wing.lead) ?? "none"}{wing.ops_30d
+              ? ` · ${wing.ops_30d} op${wing.ops_30d === 1 ? "" : "s"} in 30 days`
+              : ""}</span
+          >
           {#if wing.description}<p class="desc">{wing.description}</p>{/if}
-          <div class="row">
-            {#if webUrl(wing.voice)}
-              <a class="btn" href={webUrl(wing.voice)} target="_blank" rel="noopener noreferrer" onclick={(e) => voice(e, webUrl(wing!.voice)!)}
-                >Voice channel</a
-              >
-            {/if}
-            {#if inWing(wing)}
+        </div>
+
+        <Group>
+          {#if inWing(wing)}
+            <Row
+              label="You're in this wing"
+              hint={mineCount > 1
+                ? wing.id === myWing
+                  ? "You fly with it: the fleet page shows you in it."
+                  : "You're in more than one: choose which you fly with."
+                : undefined}
+            >
               {#if mineCount > 1 && wing.id !== myWing}
-                <button class="btn primary" disabled={busy} onclick={() => flyWith(wing!)}>Fly with this wing</button>
-              {:else if mineCount > 1}
-                <span class="ok">You fly with this wing</span>
+                <button class="set-btn primary" disabled={busy} onclick={() => flyWith(wing!)}>Fly with this wing</button>
               {/if}
-              <button class="btn" disabled={busy} onclick={() => leave(wing!)}>Leave</button>
-            {:else if asked(wing)}
-              <span class="ok">You asked to join</span>
-              <button class="btn" disabled={busy} onclick={() => drop(wing!, me.id)}>Take it back</button>
-            {:else if managesMembers(wing) || wing.kind === "pickup"}
-              <button class="btn primary" disabled={busy} onclick={() => put(wing!, me.id)}>Join</button>
-            {:else}
-              <button class="btn primary" disabled={busy} onclick={() => put(wing!, me.id)}>Ask to join</button>
-            {/if}
-            {#if canEdit(wing) && !editing}
-              <button class="btn" onclick={() => (editing = true)}>Change</button>
-            {:else if canClose(wing) && !editing}
-              <button class="btn danger" disabled={busy} onclick={() => close(wing!)}>Close</button>
-            {/if}
-          </div>
-        </section>
+              <button class="set-btn" disabled={busy} onclick={() => leave(wing!)}>Leave</button>
+              {#snippet more()}{@render alert("wing")}{/snippet}
+            </Row>
+          {:else if asked(wing)}
+            <Row label="You asked to join" hint="Its lead lets you in.">
+              <button class="set-btn" disabled={busy} onclick={() => drop(wing!, me.id, "wing")}>Take it back</button>
+              {#snippet more()}{@render alert("wing")}{/snippet}
+            </Row>
+          {:else if managesMembers(wing) || wing.kind === "pickup"}
+            <Row label="Not in this wing" hint={wing.kind === "pickup" ? "Anyone in the fleet can join." : "You can join straight away."}>
+              <button class="set-btn primary" disabled={busy} onclick={() => put(wing!, me.id, "wing")}>Join</button>
+              {#snippet more()}{@render alert("wing")}{/snippet}
+            </Row>
+          {:else}
+            <Row label="Not in this wing" hint="Its lead lets you in.">
+              <button class="set-btn primary" disabled={busy} onclick={() => put(wing!, me.id, "wing")}>Ask to join</button>
+              {#snippet more()}{@render alert("wing")}{/snippet}
+            </Row>
+          {/if}
+          {#if webUrl(wing.voice)}
+            <Row label="Voice channel">
+              <a
+                class="set-btn"
+                href={webUrl(wing.voice)}
+                target="_blank"
+                rel="noopener noreferrer"
+                onclick={(e) => voice(e, webUrl(wing!.voice)!)}>Open</a
+              >
+            </Row>
+          {/if}
+          {#if canEdit(wing) && !editing}
+            <Row label="Change the wing" hint="Its name, tag, color, about, voice channel and lead.">
+              <button class="set-btn" onclick={() => (editing = true)}>Change</button>
+            </Row>
+          {:else if canClose(wing) && !editing}
+            <Row label="Close the wing" hint="Its members stay in the fleet.">
+              <button class="set-btn danger" disabled={busy} onclick={() => close(wing!)}>Close</button>
+            </Row>
+          {/if}
+        </Group>
 
         {#if editing}
-          <section>
-            <h3>Change {wing.name}</h3>
+          <Group title="Change {wing.name}">
             {@render fields(canStart ? rows : wing.kind === "pickup" && wing.lead === me.id ? wing.members : null)}
-            <div class="row actions">
-              <button class="btn primary" disabled={busy} onclick={() => save(wing!)}>Save</button>
-              <button class="btn" onclick={() => (editing = false)}>Cancel</button>
-              {#if canClose(wing)}<button class="btn danger apart" disabled={busy} onclick={() => close(wing!)}>Close the wing</button>{/if}
-            </div>
-          </section>
+          </Group>
+          {@render alert("form")}
+          <div class="actions">
+            <button class="set-btn primary" disabled={busy} onclick={() => save(wing!)}>Save</button>
+            <button class="set-btn" onclick={() => (editing = false)}>Cancel</button>
+            {#if canClose(wing)}<button class="set-btn danger apart" disabled={busy} onclick={() => close(wing!)}>Close the wing</button>{/if}
+          </div>
         {/if}
 
         {#if managesMembers(wing) && wing.asked.length}
-          <section>
-            <h3>Asked to join</h3>
-            <div class="list">
-              {#each wing.asked as m (m.id)}
-                <div class="item">
-                  <span class="grow"><b>{m.name}</b> <small>· {presence(m.id)}</small></span>
-                  <button class="btn primary" disabled={busy} onclick={() => put(wing!, m.id)}>Let in</button>
-                  <button class="btn" disabled={busy} onclick={() => drop(wing!, m.id)}>Decline</button>
-                </div>
-              {/each}
-            </div>
-          </section>
+          <Group title="Asked to join">
+            {#each wing.asked as m (m.id)}
+              <Row label={m.name}>
+                {#snippet hint()}{@render seen(m.id)}{/snippet}
+                <button class="set-btn primary" disabled={busy} onclick={() => put(wing!, m.id, "asked")}>Let in</button>
+                <button class="set-btn" disabled={busy} onclick={() => drop(wing!, m.id, "asked")}>Decline</button>
+              </Row>
+            {/each}
+            {#if errors.asked}<div class="set-row stack">{@render alert("asked")}</div>{/if}
+          </Group>
         {/if}
 
-        <section>
-          <h3>Members · {wing.members.length}</h3>
-          <div class="list">
-            {#each wing.members as m (m.id)}
-              <div class="item" class:off={presence(m.id) !== "in game" && presence(m.id) !== "agent on"}>
-                <span class="grow"
-                  ><b>{m.name}</b>{#if m.id === wing.lead}<span class="lead">LEAD</span>{/if}
-                  <small>· {presence(m.id)}</small></span
-                >
-                {#if managesMembers(wing) && m.id !== me.id}
-                  <button class="btn danger" disabled={busy} onclick={() => drop(wing!, m.id)}>Remove</button>
-                {/if}
-              </div>
-            {:else}
-              <p>Nobody yet.</p>
-            {/each}
-          </div>
+        <Group title="Members · {wing.members.length}">
+          {#each wing.members as m (m.id)}
+            <Row label={m.name}>
+              {#snippet hint()}{#if m.id === wing?.lead}<b class="lead">Lead</b>{" · "}{/if}{@render seen(m.id)}{/snippet}
+              {#if managesMembers(wing) && m.id !== me.id}
+                <button class="set-btn danger" disabled={busy} onclick={() => drop(wing!, m.id)}>Remove</button>
+              {/if}
+            </Row>
+          {:else}
+            <Row label="Nobody yet" />
+          {/each}
           {#if managesMembers(wing) && addable.length}
-            <div class="row add">
-              <select bind:value={adding} aria-label="Who to add">
-                <option value="">Add someone…</option>
+            <Row label="Add someone">
+              <select class="set-select" bind:value={adding} aria-label="Who to add">
+                <option value="">Choose…</option>
                 {#each addable as r (r.id)}<option value={r.id}>{r.name}</option>{/each}
               </select>
-              <button class="btn" disabled={busy || !adding} onclick={() => add(wing!)}>Add</button>
-            </div>
+              <button class="set-btn" disabled={busy || !adding} onclick={() => add(wing!)}>Add</button>
+            </Row>
           {/if}
-        </section>
+          {#if errors.members}<div class="set-row stack">{@render alert("members")}</div>{/if}
+        </Group>
       {:else}
-        <p>{wings.length ? "Pick a wing." : canStart ? "No wings yet: start the first." : "No wings yet. Admins start them."}</p>
+        <p class="empty">{wings.length ? "Pick a wing." : canStart ? "No wings yet: start the first." : "No wings yet. Admins start them."}</p>
       {/if}
-      {#if error}<p class="error">{error}</p>{/if}
     </div>
   </div>
 </Dialog>
+
+<!-- What went wrong there, beside it. -->
+{#snippet alert(where: Where)}
+  {#if errors[where]}<p class="set-alert" role="alert">{errors[where]}</p>{/if}
+{/snippet}
+
+{#snippet seen(id: string)}
+  <span class="seen"><span class="set-dot" class:ok={online(id)}></span>{presence(id)}</span>
+{/snippet}
 
 {#snippet pick(w: Wing)}
   <button class="pick" class:on={selected === w.id} onclick={() => (selected = w.id)}>
@@ -363,22 +396,24 @@
   </button>
 {/snippet}
 
-<!-- leadFrom: who can be picked as lead; null: no lead field -->
+<!-- The wing's own settings, as rows. leadFrom: who can be picked as lead; null: no lead row. -->
 {#snippet fields(leadFrom: { id: string; name: string }[] | null)}
-  <div class="fields">
-    <span>Name</span>
-    <input type="text" bind:value={form.name} maxlength="32" placeholder="Blackjack" />
-    <span>Tag</span>
+  <Row label="Name">
+    <input class="set-input field" type="text" bind:value={form.name} maxlength="32" placeholder="Blackjack" aria-label="Name" />
+  </Row>
+  <Row label="Tag" hint="2 to 4 letters or digits.">
+    {#if form.tag}<WingTag wing={{ tag: form.tag, colour: form.colour, name: form.name }} />{/if}
     <input
       type="text"
-      class="tag"
+      class="set-input tag"
       value={form.tag}
       oninput={(e) => (form.tag = e.currentTarget.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4))}
       placeholder="BLK"
       aria-label="Tag, 2 to 4 letters or digits"
     />
-    <span>Colour</span>
-    <div class="colours" role="radiogroup" aria-label="Colour">
+  </Row>
+  <Row label="Color">
+    <div class="colours" role="radiogroup" aria-label="Color">
       {#each WING_COLOURS as c (c)}
         <button
           class="swatch"
@@ -387,36 +422,45 @@
           role="radio"
           aria-checked={form.colour === c}
           aria-label={c}
+          title={c[0].toUpperCase() + c.slice(1)}
           onclick={() => (form.colour = c)}
         ></button>
       {/each}
-      {#if form.tag}<WingTag wing={{ tag: form.tag, colour: form.colour, name: form.name }} />{/if}
     </div>
-    <span>About</span>
-    <input type="text" bind:value={form.description} maxlength="200" placeholder="Light fighters. Escort for cargo nights." />
-    <span>Voice</span>
-    <input type="text" bind:value={form.voice} placeholder="https://discord.com/channels/…" aria-label="Voice channel link" />
-    {#if leadFrom}
-      <span>Lead</span>
-      <select bind:value={form.lead}>
+  </Row>
+  <Row label="About" hint="A line about the wing, under its name." stack>
+    <input class="set-input" type="text" bind:value={form.description} maxlength="200" placeholder="Light fighters. Escort for cargo nights." aria-label="About" />
+  </Row>
+  <Row label="Voice channel" hint="A link to its channel: a button opens it." stack>
+    <input class="set-input" type="text" bind:value={form.voice} placeholder="https://discord.com/channels/…" aria-label="Voice channel link" />
+  </Row>
+  {#if leadFrom}
+    <Row label="Lead">
+      <select class="set-select" bind:value={form.lead} aria-label="Lead">
         {#if leadFrom === rows}<option value="">Nobody</option>{/if}
         {#each [...leadFrom].sort((a, b) => a.name.localeCompare(b.name)) as r (r.id)}<option value={r.id}>{r.name}</option>{/each}
       </select>
-    {/if}
-  </div>
+    </Row>
+  {/if}
 {/snippet}
 
 <style>
+  /* The settings kit (settings.css, docs/THEMES.md): the list of wings beside the one
+     you're looking at, which is groups of rows. */
   .wings {
     display: grid;
     grid-template-columns: 230px minmax(0, 1fr);
-    gap: 16px;
+    gap: 20px;
     min-height: 360px;
   }
   nav {
     display: grid;
     align-content: start;
     gap: 8px;
+  }
+  .picks {
+    display: grid;
+    gap: 4px;
   }
   .pick {
     display: flex;
@@ -426,7 +470,9 @@
     padding: 7px 9px;
     border: 1px solid var(--line);
     border-radius: var(--radius-sm);
-    background: var(--bg-2);
+    background: var(--panel);
+    color: var(--text);
+    font: inherit;
     font-size: 0.86rem;
     text-align: left;
     cursor: pointer;
@@ -438,10 +484,19 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  @media (hover: hover) {
+    .pick:hover {
+      border-color: var(--line-2);
+    }
+  }
   .pick.on,
   .new.on {
     border-color: var(--accent);
     background: color-mix(in srgb, var(--accent) 9%, var(--bg-2));
+  }
+  .pick:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
   }
   .pick .n {
     font-family: var(--mono);
@@ -450,11 +505,18 @@
   }
   .new {
     justify-self: start;
+    border-style: dashed;
+    color: var(--text-2);
   }
   .apart-h {
-    margin-top: 12px;
+    margin-top: 10px;
   }
-  .hubnote {
+  .empty.empty {
+    margin: 0 2px;
+    font-size: 0.8rem;
+    color: var(--text-3);
+  }
+  .hubnote.hubnote {
     margin-top: 10px;
     font-size: 0.78rem;
   }
@@ -467,71 +529,58 @@
     cursor: pointer;
     text-decoration: underline;
   }
-  .you,
-  .ok {
+  .you {
     color: var(--accent);
     font-size: 0.76rem;
   }
   .count {
     padding: 0 5px;
-    border-radius: 8px;
+    border-radius: var(--radius-chip);
     background: var(--accent);
     color: var(--bg);
     font-size: 0.68rem;
     font-weight: 800;
   }
+  .head {
+    display: grid;
+    gap: 4px;
+  }
   .title {
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-bottom: 4px;
   }
   .title b {
     font-size: 1.15rem;
   }
-  .title small {
+  .meta {
     color: var(--text-3);
     font-size: 0.78rem;
   }
-  .desc {
-    margin-bottom: 8px;
+  .desc.desc {
+    margin: 2px 0 0;
   }
-  a.btn {
-    color: inherit;
-    text-decoration: none;
+  .seen {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
   }
   .lead {
-    margin-left: 6px;
-    padding: 0 3px;
-    border: 1px solid var(--accent);
-    border-radius: var(--radius-chip);
     color: var(--accent);
-    font-size: 0.58rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    vertical-align: 1px;
-  }
-  .item.off b {
-    color: var(--text-3);
-  }
-  .add {
-    margin-top: 6px;
   }
   .actions {
-    margin-top: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: -8px;
   }
   .apart {
     margin-left: auto;
   }
-  .fields {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    gap: 6px 10px;
-    align-items: center;
-    font-size: 0.82rem;
-    color: var(--text-2);
+  .field {
+    width: 220px;
   }
-  .fields .tag {
+  .tag {
     width: 7ch;
     font-family: var(--mono);
     text-transform: uppercase;
@@ -554,9 +603,18 @@
     border-color: var(--text);
     box-shadow: 0 0 0 2px var(--bg);
   }
+  .swatch:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
   @container page (max-width: 760px) {
     .wings {
       grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (max-width: 560px) {
+    .field {
+      width: 150px;
     }
   }
 </style>

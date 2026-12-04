@@ -1,22 +1,46 @@
 import { defaultAlerts, loadAlerts, type Alerts } from "./alerts";
 import type { Destroyed } from "./format";
 import type { Focus } from "./phase";
+import { DEFAULT_LAYOUT, isDeck, isLayout, type Deck, type LayoutMode } from "./layouts";
 import { COMPACT_PRESETS, PRESETS, repairLayout, upgradeLayout, type Layout } from "./panels";
 import { readScale, type Scale } from "./scale";
+import { DEFAULT_DESIGN, isDesign, type DesignId } from "./designs";
 import { DEFAULT_THEME, THEME_BY_ID, type Scheme } from "./themes";
 
+export type ShipModels = "ask" | "real" | "generic" | "outline";
+
+export type ActionsDock = "right" | "left" | "top" | "bottom";
+export const ACTIONS_DOCKS: ActionsDock[] = ["right", "left", "top", "bottom"];
+export type ActionsAlign = "start" | "center" | "end";
+const span = (v: unknown, lo: number, hi: number, d: number) =>
+  typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi ? v : d;
+
 export interface Prefs {
-  /** Dark or light; the manufacturer theme supplies everything else. */
+  /** Dark or light. */
   scheme: Scheme;
-  /** Manufacturer theme when you're not in a vehicle (or when matching is off). */
+  /** Your theme: when you're not in a ship, or always with Follow the ship off. */
   theme: string;
-  /** Switch to the manufacturer of the vehicle you're in. */
+  /** Your design (designs.ts), likewise. */
+  design: DesignId;
+  /** Follow the ship: wear the theme and design of the maker of the ship you're in. */
   matchShip: boolean;
   /** Scanlines, glow and sweep animations. */
   effects: boolean;
   speedUnit: "ms" | "kmh";
   /** Hide ship panels when you're not in a ship. */
   autoHide: boolean;
+  /** The fleet page's roster beside the page (false: folded to a narrow rail). */
+  rosterOpen: boolean;
+  /** The cockpit's Actions drawer beside the dashboard (false: folded to a narrow rail). */
+  actionsOpen: boolean;
+  /** Which edge of the dashboard the Actions drawer docks to. */
+  actionsDock: ActionsDock;
+  /** How many columns of buttons it is, docked left or right (2 to 4). */
+  actionsCols: number;
+  /** How many rows of buttons it is, docked top or bottom (1 to 3). */
+  actionsRows: number;
+  /** Where buttons that don't fill the dock sit along it: its start (left or top), middle or end. */
+  actionsAlign: ActionsAlign;
   /** Which warning lights go in your top bar and the fleet header (lib/alerts.ts). */
   alerts: Alerts;
   /** Which ships destroyed show in Activity (lib/format destroyedShown). */
@@ -27,6 +51,14 @@ export interface Prefs {
   focus: Focus;
   /** The page's size: Auto fits big screens (lib/scale), or a fixed zoom. */
   scale: Scale;
+  /** The full view's layout: Center stage, Grid (`full`) or Context deck (lib/layouts). */
+  layout: LayoutMode;
+  /** The Context deck held on one deck, or null: it switches by itself. */
+  deckPin: Deck | null;
+  /** Ship holograms (decision 53): ask first; real models from FleetYards; our generic
+   * ship; or the drawn outline. */
+  shipModels: ShipModels;
+  /** Grid's arrangement. */
   full: Layout;
   compact: Layout;
 }
@@ -37,43 +69,74 @@ export function defaultPrefs(): Prefs {
   return {
     scheme: "dark",
     theme: DEFAULT_THEME,
+    design: DEFAULT_DESIGN,
     matchShip: true,
     effects: true,
     speedUnit: "ms",
     autoHide: true,
+    rosterOpen: true,
+    actionsOpen: false,
+    actionsDock: "right",
+    actionsCols: 3,
+    actionsRows: 2,
+    actionsAlign: "start",
     alerts: defaultAlerts(),
     destroyed: "fleet",
     awake: false,
     focus: "off",
     scale: "auto",
+    layout: DEFAULT_LAYOUT,
+    deckPin: null,
+    shipModels: "ask",
     full: structuredClone(PRESETS[0].layout),
     compact: structuredClone(COMPACT_PRESETS[0].layout),
   };
 }
 
 function load(): Prefs {
-  const d = defaultPrefs();
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? "null");
-    if (!raw || typeof raw !== "object") return d;
-    return {
-      scheme: raw.scheme === "light" ? "light" : "dark",
-      theme: typeof raw.theme === "string" && raw.theme in THEME_BY_ID ? raw.theme : d.theme,
-      matchShip: typeof raw.matchShip === "boolean" ? raw.matchShip : d.matchShip,
-      effects: typeof raw.effects === "boolean" ? raw.effects : d.effects,
-      speedUnit: raw.speedUnit === "kmh" ? "kmh" : "ms",
-      autoHide: typeof raw.autoHide === "boolean" ? raw.autoHide : d.autoHide,
-      alerts: loadAlerts(raw.alerts, raw.caution),
-      destroyed: ["none", "fleet", "players", "all"].includes(raw.destroyed) ? raw.destroyed : d.destroyed,
-      awake: raw.awake === true,
-      focus: ["spot", "strip", "both"].includes(raw.focus) ? raw.focus : "off",
-      scale: readScale(raw.scale),
-      full: upgradeLayout(repairLayout(raw.full, d.full)),
-      compact: upgradeLayout(repairLayout(raw.compact, d.compact)),
-    };
+    return parsePrefs(JSON.parse(localStorage.getItem(KEY) ?? "null"));
   } catch {
-    return d;
+    return defaultPrefs();
   }
+}
+
+/** Saved preferences, checked field by field (anything unknown takes its default). */
+export function parsePrefs(saved: unknown): Prefs {
+  const d = defaultPrefs();
+  if (!saved || typeof saved !== "object") return d;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const raw = saved as any; // JSON from storage: every field is checked below
+  return {
+    scheme: raw.scheme === "light" ? "light" : "dark",
+    // Saved before designs existed, Deep Space was simply the default: those move to
+    // Starlight once. A chosen maker theme stays.
+    theme:
+      typeof raw.theme === "string" && raw.theme in THEME_BY_ID && !(raw.theme === "SG" && !("design" in raw))
+        ? raw.theme
+        : d.theme,
+    design: isDesign(raw.design) ? raw.design : d.design,
+    matchShip: typeof raw.matchShip === "boolean" ? raw.matchShip : d.matchShip,
+    effects: typeof raw.effects === "boolean" ? raw.effects : d.effects,
+    speedUnit: raw.speedUnit === "kmh" ? "kmh" : "ms",
+    autoHide: typeof raw.autoHide === "boolean" ? raw.autoHide : d.autoHide,
+    rosterOpen: typeof raw.rosterOpen === "boolean" ? raw.rosterOpen : d.rosterOpen,
+    actionsOpen: raw.actionsOpen === true,
+    actionsDock: ACTIONS_DOCKS.includes(raw.actionsDock) ? raw.actionsDock : d.actionsDock,
+    actionsCols: span(raw.actionsCols, 2, 4, d.actionsCols),
+    actionsRows: span(raw.actionsRows, 1, 3, d.actionsRows),
+    actionsAlign: ["start", "center", "end"].includes(raw.actionsAlign) ? raw.actionsAlign : d.actionsAlign,
+    alerts: loadAlerts(raw.alerts, raw.caution),
+    destroyed: ["none", "fleet", "players", "all"].includes(raw.destroyed) ? raw.destroyed : d.destroyed,
+    awake: raw.awake === true,
+    focus: ["spot", "strip", "both"].includes(raw.focus) ? raw.focus : "off",
+    scale: readScale(raw.scale),
+    layout: isLayout(raw.layout) ? raw.layout : d.layout,
+    deckPin: isDeck(raw.deckPin) ? raw.deckPin : null,
+    shipModels: ["real", "generic", "outline"].includes(raw.shipModels) ? raw.shipModels : "ask",
+    full: upgradeLayout(repairLayout(raw.full, d.full)),
+    compact: upgradeLayout(repairLayout(raw.compact, d.compact)),
+  };
 }
 
 /** Display preferences, saved in this browser. */

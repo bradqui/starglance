@@ -1,3 +1,4 @@
+import { actionsStore } from "./actions/store.svelte";
 import { checkPaired, view } from "./remote.svelte";
 import type {
   AgentState,
@@ -14,6 +15,18 @@ import type {
 const MAX_EVENTS = 60;
 
 /** WebSocket to the agent's /ws, reconnecting with backoff. Reactive via Svelte runes. */
+/** Crew grants on this ship, per fleet (spec decision 65). */
+export interface CrewGrant {
+  member: string;
+  name: string;
+  role: "copilot" | "engineer" | "captain" | "custom";
+  actions: string[];
+  since: number;
+}
+export interface CrewState {
+  fleets: { hub: string; org: string | null; connected: boolean; grants: CrewGrant[] }[];
+}
+
 export class LiveConnection {
   socket = $state<"connecting" | "open" | "closed">("connecting");
   agent = $state<AgentState | null>(null);
@@ -34,6 +47,12 @@ export class LiveConnection {
   reports = $state.raw<ReportsStatus | null>(null);
   /** A "Link this PC" link from a hub's page, for the person to confirm (this PC only). */
   offer = $state.raw<LinkOffer | null>(null);
+  /** The latest action a paired device used (the PC's own notice, spec decision 63). */
+  deviceAction = $state.raw<{ device: string; action?: string; text?: string; at: number } | null>(null);
+  /** Crew on this ship, per fleet (spec decision 65); null until the agent says. */
+  crew = $state.raw<CrewState | null>(null);
+  /** You left your seat while crew still have Actions: offer to revoke them. */
+  crewNotice = $state.raw<{ names: string[]; at: number } | null>(null);
 
   replay = $state(false);
   replayIndex = $state.raw<ReplayIndex | null>(null);
@@ -109,6 +128,11 @@ export class LiveConnection {
         this.agentVersion = (msg.agent_version as string) ?? null;
         this.replay = msg.replay === true;
         view.remote = msg.remote === true;
+        view.actions = msg.actions === true;
+        view.guarded = msg.guarded === true;
+        view.full = msg.full === true;
+        view.paused = msg.paused === true;
+        if (view.actions) void actionsStore.load();
         break;
       case "state":
         this.agent = msg as unknown as AgentState;
@@ -147,6 +171,23 @@ export class LiveConnection {
         break;
       case "offer":
         this.offer = (msg.offer as LinkOffer | null) ?? null;
+        break;
+      case "actions_deck":
+        actionsStore.fromAgent(msg.deck);
+        break;
+      case "crew":
+        this.crew = msg as unknown as CrewState;
+        break;
+      case "crew_notice":
+        this.crewNotice = { names: (msg.names as string[]) ?? [], at: Date.now() };
+        break;
+      case "device_action":
+        this.deviceAction = {
+          device: String(msg.device),
+          action: typeof msg.action === "string" ? msg.action : undefined,
+          text: typeof msg.text === "string" ? msg.text : undefined,
+          at: Date.now(),
+        };
         break;
       case "replay_index":
         this.replayIndex = msg as unknown as ReplayIndex;

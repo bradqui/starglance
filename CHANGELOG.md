@@ -6,6 +6,140 @@ Each release's notes on GitHub, and its announcement, come from its section here
 
 ## Unreleased
 
+### Phones
+
+- **A layout made for phones.** On a phone, the cockpit and your fleet's page have a bar of sections along the bottom (down the side with the phone turned): Ship, Actions, Fleet, Ops and More in the cockpit; Roster, Overview, Ops, Hangar and More on the fleet page. Ops and the Hangar can now be reached from a phone, the page never scrolls sideways, dialogs fill the screen, buttons are big enough for a thumb, small text is bigger, and settings put a field under its label instead of squeezing it. Tablets keep the layouts you know.
+- **Actions fill a phone held upright**, four buttons across, with the page tabs in reach of your thumb.
+
+### Phones and tablets at home
+
+- **Full control for a device you trust.** Under **Settings → Agent → Other devices**, a phone or tablet paired over the secure address can be given **Full control**: it can then do what the PC's own page does, from joining and switching fleets and choosing what you share to op sign-ups, wings, crew, problem reports and editing your Actions. It can't change the list of devices, install updates or touch the window, and the PC shows a notice for every change it makes. Off for every device until you switch it on.
+- **The Hangar on every paired device**, and **Pause other devices** (was *Pause Actions from other devices*) now stops changes from devices as well as their Actions.
+
+### Fleet cards
+
+- **Cards show more when there's room.** The cards share the screen, so with a few players online each is big, and a card shows as much as fits, most important first: flight numbers, warnings, the route, shields, hull and guns, who's aboard, the contract, the ship, countermeasures, systems, and their recent activity. A big fleet keeps small cards and scrolls.
+- **Pin and Focus.** Pin up to six players to keep them first; **Focus** shows only them, with more room each.
+
+### A better generic ship
+
+- **The generic ship is a real starfighter now.** When you've said no to FleetYards' models, or FleetYards has no model of a ship, the hologram shows the SF-1 White Ghost (by ARTEL_3D_STUDIO, CC BY 4.0) instead of our old jet-like shape, with its landing gear down when yours is. The Ship panel's drawing (Outline) is that ship seen from above, with its engines, gear and red and green navigation lights in their places.
+
+### The top bar
+
+- **Cockpit | Fleet, in the same place.** Once you're in a fleet, a switch next to the logo takes you between your cockpit and the fleet, and it's in the same spot, looking the same, on both. It replaces the small *Fleet* chip on the right of the cockpit and *Cockpit* on the left of the fleet.
+- **Nothing jumps around.** Your flight mode sits by your ship's name, always the same width; a warning takes the place of where you are while it's on, instead of pushing it aside; *Live*, *Replay* and *Connecting* take the same room. Tip, Live and the Settings sliders are in the same places in both views, and every button in the bar is the same height and shape.
+- **Settings on the fleet view** are the same sliders button as the cockpit's (was *Theme and layout* in your name's menu).
+- **Update shows without a fleet.** The **Update** button now appears when Starglance's own check finds a new release (at start, then every 6 hours), not only when a fleet's hub says so, and it keeps its width as it counts up.
+- **Compact keeps your ship in sight**: the switch and buttons shrink to icons, and where you are (or the warning) gets a line of its own.
+
+### Docks
+
+- **The roster and the docked Actions fold the same way.** Each has a **Hide** button at the end of its title bar, and folded it becomes a bar down its edge with its name on it: click anywhere on the bar to open it. The folded roster shows how many are online and a dot if someone has a warning; the folded Actions show a dot while crew have a grant.
+- **Actions' tools say what they do.** **Edit** and **Crew** (with how many have a grant) have names; Whole screen, Open in its own window, where to dock and how big, and going back to the ready-made pages are under **⋯ More**.
+
+### Fixes
+
+- **Crew Actions work in the app's Fleet view.** Opening a pilot's Actions as crew from the app's Fleet view said the PC wasn't connected; they go through your fleet's hub now, as they do on the fleet page.
+- **Your own Actions come back after looking at someone else's ship.** In the app's Fleet view, and on a phone or tablet, switching to another member and back to yourself left your Actions saying "Only on the PC itself". On a phone or tablet, another pilot's Actions as crew are on your fleet's page, and the phone now says so.
+- **The fleet view fits a phone.** A member opened on a narrow screen could fill only part of the width, depending on whether the roster was folded; it fills the screen now. The top bar and a member's header no longer push the page sideways either: long names shorten, and the counts give way first.
+- **The window moves again.** Without the title bar, the top bar could stop dragging the window once it filled up with chips; anywhere on the bar that isn't a button or a field drags it now.
+- **Long names in Wingmates no longer cover the flight mode.** A name too long for its space takes two lines, then shortens with "…"; hover it for the whole name.
+- **The fleet page's roster fits a tablet.** On a narrower screen its rows and grouping buttons could spill past its edge; the grouping buttons now take two lines instead.
+- **The Actions editor fits the window.** Opened from the docked Actions in Center stage, the editor could spill outside the app with no way to close it; it now covers the whole window in every layout.
+- **Exit seat works from Actions.** The game only lets you out once the key has been held a moment, and Actions tapped it too briefly; it's held for a second now.
+- **Objectives that tick themselves keep their rule when you untick your own tick.** Ticking one by hand and unticking it again switched its rule off, so the game never ticked it afterwards. Now only unticking a tick the game made switches the rule off.
+- **Plan an op with a kind of ship from the app.** Planning from the app (or the hub's Fleet settings) left out FleetYards, so a slot couldn't ask for a kind of ship, and nothing showed who owns one or which of your ships fit. It works there as it does on the fleet page now.
+- **Ship holograms put their gear down in flight.** The real ship model showed its landing gear only once the ship was on the ground; it shows it as soon as you lower the gear.
+
+## 1.3.0 (2026-12-03)
+
+Actions arrive: Stream Deck-style buttons for the game, on your PC, your phone or tablet, your fleet's page, and for your crew. Phones and tablets at home get a secure HTTPS address, and every settings screen has a calmer new look.
+
+### App
+
+- **Actions: buttons for game actions.** Landing gear, power, engines, doors, lights, push to talk, decoys, shield faces and more, on pages you arrange yourself like a Stream Deck. Starglance sends the key you've bound to each action in the game, so it works with today's game and your own bindings, with nothing to set up. Open them from the **Actions** rail and dock them to any edge of the dashboard (a few columns of buttons at the side, or a strip of rows along the top or bottom), add them as a panel in Grid, show them on the whole screen, or pop them out into a small window that stays on top of the game. Four ready-made pages to start from (General, Flight, Ship combat, On foot); change them, make your own, or bring the ready-made ones back. Buttons show what's on where the game says (power lit, gear down), and each is a button, a toggle switch, a rocker or a guarded switch, drawn in your design's style and lit in your theme's color (or your ship maker's). Buttons that would be costly to hit by mistake ask for a hold: power and engines fill from the bottom while you hold them, and eject and respawn sit under a clear cover you tap to lift, then hold to use. Keys only ever go to Star Citizen while it's the window in front, and Starglance never uses self-destruct, never fires and never steers. See the guide's *Actions* page.
+- **Actions on your phone or tablet.** A phone or tablet paired over the secure address can use your Actions too: switch them on for it under **Settings → Agent → Other devices**, with a second switch for guarded actions like eject. Every device starts with them off, the PC shows which action a device just used, and **Pause Actions from other devices** (there and in the tray) stops them all at once. Devices paired over plain HTTP keep watching only; pair them again from the QR code to use Actions.
+- **Actions from your fleet's page.** Signed in on your fleet's page, your own dashboard has an **Actions** button while you're in the game: your pages of buttons, used on your PC through the hub, from anywhere. Only you can use them on your ship, and **Pause Actions from other devices** stops them too.
+- **Crew.** From the pilot seat, the **Crew** button in your Actions lets fleet members help: give each a role (Co-pilot, Engineer or Captain) and they can use those ship systems on your ship from their fleet page, even without being in the game. Players aboard your ship come first. Crew never get anything personal like eject or exit seat. Grants end when you revoke them or close the game, and leaving your seat asks whether to keep them.
+- **A secure address for Show on other devices.** The first time you pair a phone or tablet, Starglance gets your PC a name of its own on your home network, with a real certificate, so the device opens an HTTPS page: it installs as an app on Android and can keep the screen awake, and nobody else on your network can read or change it. Nothing to set up; if your router blocks such names, devices pair over plain HTTP as before. **Settings → Agent → Other devices → Secure connection** shows how it went, and can use your own name service or switch it off. What it sends is in the privacy policy.
+- **Settings are easier to read and to find your way around.** The settings drawer has tabs now (Look, Layout, Display, Alerts and Agent) instead of one long scroll, and every setting sits on its own row in a card, its name and a short line about it on the left and its switch or choice on the right. On/off settings are switches. A choice explains only the option you've picked, not all of them at once. Fleet settings on the hub (your account, admin settings) look the same, and Admin → Settings tells you when you have changes to save.
+- **Report a problem and joining a fleet look like the new settings pages.** One column of cards: when, how much and what happened, then what's in the report and where it goes, with any problem shown next to the button it's about. Joining a fleet from **Link this PC** shows the fleet, its address, your name and this PC as rows, with a switch for the game's telemetry.
+- **Adding an objective during an op** has an **Add** button now, not only Enter, and the objective can tick itself (everyone in a ship, fuel at a level, a contract done, kills and the rest), as in the planner. Before, one added during the op could only be ticked by hand.
+- **Activity's history is always there.** On a smaller screen the list of what happened could shrink to nothing under the latest event. Now the newest few always show, and **History** opens everything Activity has, with the time of each and the filters.
+- **Fleet cards show the real ship.** With real ship models on, a member's card now shows their ship's real model, in a row of its own instead of behind the gauges, and no ship at all if FleetYards has no model of it (cards no longer show the generic ship). Wingmates finds the real models too.
+- **Drag the window by its top bar again.** With Windows' title bar hidden, the top bar stopped moving the window after you'd resized it from an edge; it works again.
+- Weapons no longer says the game doesn't report ammo or firing.
+- In the Holo design, dialogs on the fleet page are no longer see-through.
+
+### Hub
+
+- **Update your hub with this release** for Actions from the fleet page and crew: the hub passes them to members' PCs, which check each one themselves. Older agents keep working; they just don't offer Actions there.
+- **Planning an op is calmer.** The planner is laid out like the new settings pages: the op, command, who sees it and notes as rows, then a card per team with its slots and objectives, and Save and Post always at the bottom. Anything missing is marked right under it (and the planner scrolls to it), and closing it with changes asks first instead of losing them.
+- Fixed: planning an op with a slot for **a kind of ship** (combat, a size, cargo) always failed with "Say what kind of ship", however it was filled in: the page didn't send the kind to the hub.
+- **Signing up for an op, signing in and joining look like the new settings pages**, with any problem shown right where it is: under the code you typed, beside the sign-up you sent, or on the live op you asked to join, instead of at the bottom of the page.
+- **Wings and the admin screens look like the new settings pages**: each member, rank, invite, report and key on a row of its own, choices as switches and buttons instead of tiny checkboxes, and **New members start at** one clear choice under Ranks. A problem shows where it happened, beside the row or button it's about, instead of at the top, and Save for ranks and settings stays at the bottom.
+- **The hub image can run a name service** (optional, for people who host hubs). It gives each player's PC a name and a real certificate for its home network, so *Show on other devices* can serve HTTPS with nothing for players to set up. How to run your own: *Your own name service* in the docs.
+- **New in the docs:** a **Security** page that goes through every link between the parts (the game, your PC, phones at home, the name service, your hub, downloads) and what protects each, and a **Self-hosting** guide for running a hub and a name service of your own.
+
+## 1.2.4 (2026-12-02)
+
+### App
+
+- **Starglance is code-signed.** From this version, `starglance.exe` and every program file inside it carry a signature, which is what Windows 11's Smart App Control asks for before it lets a program run, so it should no longer block Starglance or its updates on PCs that have it on. Updating to it works as usual. Windows SmartScreen may still warn the first time you run a newly downloaded release, until enough people have run it: choose *More info → Run anyway*. How it's signed and how to check a download: [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md).
+- **Starglance installs itself.** The first time you open the download, it copies itself to your Windows user's Programs folder, adds itself to the Start menu and to Windows' installed apps, and offers to delete the copy you downloaded. No more running from Downloads; updates happen in the installed copy. Uninstall it under Settings → Apps (your settings and fleet links are kept). If you already use Starglance, this happens by itself the next time it starts after updating.
+- **A better fit in a mid-size window.** In a window around 1280 by 800, Center stage's side columns now keep enough width that Power and Vitals show at full size instead of shrunken, and the fuel tanks lie on their side as long gauges instead of shrinking to small beads.
+- **Weapons lists every gun again.** Each gun has its own row with its state, even two of the same gun (one can be off while the other is ready). The ring of dots is gone, and decoys and noise are now bars like Hull's, drawn in your design's style.
+- **A clearer Ship panel.** Power, Engines, Flying and Gear are now one row of lamps under the warning lights, so nothing covers the hologram. They all work the same way: lit when that thing is on (gear lights up when it's down, like a cockpit's), dark when it's off, amber while the gear moves. The caption saying which model it is ("Generic ship", "FleetYards model") is gone; it still says when a real model couldn't be shown.
+- **Softer Instrument gauges.** The gaps between the lit segments of tanks, bars and rings are thinner and no longer black.
+- **If Windows blocks an update, you keep the version you had.** With Windows 11's Smart App Control on, Windows can refuse to start a new version of Starglance (releases before this one weren't code-signed). Starglance now puts your current version back and the top bar's **Update failed** says why, instead of leaving the blocked one to start next time. If an earlier version left you unable to start Starglance after a failed update, see the docs site's *Updating* page (rename `starglance.old.exe` back to `starglance.exe`).
+- Updating no longer fails with "The download's signature is broken" when Starglance had been started from a PowerShell 7 window.
+
+## 1.2.3 (2026-12-01)
+
+### App and hub
+
+- **Your fleet's dashboards in your layout.** Opening someone on the fleet page (in the app or on the hub) now shows their dashboard in the layout you picked, Center stage by default, filling the space beside the roster like your own. On the Context deck it switches with what *they're* doing.
+- **Fold the roster.** A handle on the roster's edge folds it to a narrow rail for more room; click the rail to bring it back.
+- On the hub, Settings now has the Layout choice too.
+
+## 1.2.2 (2026-12-01)
+
+### App
+
+- **The dashboard fits your window, whatever its size.** In every layout (Grid too) the panels fill the window and nothing scrolls: no more scrollbars in Power, Fuel or Activity on a smaller screen. Lists show the newest that fit, the fuel tanks and dials use the height there is, and a panel short of room draws its contents a little smaller. Only on a phone do the panels stack and the page scroll.
+- The replay bar (on the live demo and when replaying a recording) no longer covers the bottom row.
+- In the Instrument design, power systems that are on light up in their line's colour, as in the other designs.
+- The logo keeps its own cyan and amber in every theme (under Starlight it had turned gold).
+- The top bar's red or amber alarm border shows in every design again, not only Precision.
+
+### Hub
+
+- The fleet page is drawn in your design throughout: the roster, overview, ops and dialogs now have Holo's brackets, Glass's frosting, Instrument's plates or Bold's blocks, like the dashboard.
+- Joining, signing in, linking a PC and the first steps are in the new Starlight look instead of the old blue.
+
+## 1.2.1 (2026-12-01)
+
+### App
+
+- **Ship holograms.** Your ship turns in the Ship panel as a hologram of its real model, with its shields around it and its fitted guns on the hull, lit when they're ready; on the ground it shows the landing pose. Your wingmates' ships show small on the Wingmates panel and the fleet page's cards. The models stream from FleetYards, a community site, only once you say yes (the Ship panel asks); until then, a generic ship of our own. Change it under Settings → Display → Ship models.
+- **Three layouts** under Settings → Layout. **Center stage**, the new default, puts big flight instruments in the middle and your ship's systems either side, and fills the screen. **Grid** is the layout you know, arranged your way; if you'd arranged your own, it's still there when you pick Grid. **Context deck** keeps Flight and Ship on top and switches the panels below by itself: Combat when you're hit, Ops when you're on a live op, On foot, or Flight (click one to pin it).
+
+### Hub
+
+- Admins can switch ship models off for the fleet page (Admin → Settings → Ship models): everyone then sees a generic ship.
+
+## 1.2.0 (2026-12-01)
+
+### Designs
+
+- **Five designs for the dashboard**, each in dark and light: **Precision** (crisp and clean, the closest to before), **Holo** (a projected display with glowing segmented dials and a faint tunnel behind it), **Glass** (frosted panels and dials under glass), **Instrument** (a real cockpit panel with fighter-style needles and backlit warning lights) and **Bold** (big numbers and solid colour). Pick one under Settings → Look.
+- **Follow the ship** (was Match the ship) now brings each maker's own design as well as its colours: Drake flies in Instrument, Origin in Glass, Esperia in Holo, Mirai in Bold. When you're not in a ship, your own design and theme apply.
+- **Starlight**, a new Starglance theme (warm midnight with amber), is the new default. If you were on Deep Space, you'll find yourself on Starlight once; Deep Space is still there under Settings → Look.
+- Consolidated Outland's theme is amber now, and Esperia's a reddish orange after its own screens.
+- On the fleet page, with Follow the ship on, each member's card and dashboard are drawn in their ship maker's design.
+- The speed, climb and G dials are redrawn in every design. HUD effects are now **Effects** under Settings → Display: the glows, Holo's backdrop and Glass's blur (switch them off on an older PC or in a VR overlay).
+
 ### Hub
 
 - **Tidier ops.** Requests to join are seen only by those who answer them; asking again doesn't ping the commander again; after **Not now**, the same op can't invite you again for an hour; an op started without a commander makes whoever started it the commander; objectives stay as they were once an op is over. Changes of command are announced to Discord bots.
@@ -19,6 +153,7 @@ Each release's notes on GitHub, and its announcement, come from its section here
 
 ### App
 
+- Settings now end with Cloud Imperium's **Made by the Community** badge and its fan-site notice: Starglance is an unofficial fan project. The fleet page's settings show it too.
 - Joining a fleet by a plain `http://` address works only for a hub on your own PC or network; anywhere else needs `https://`.
 - Problem reports also hide your Windows user name, IPv6 addresses and your hub's name.
 - Fleet pages only show web links and pictures from your hub when they're secure (https).

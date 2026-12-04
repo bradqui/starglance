@@ -35,15 +35,15 @@ features:
     link: /fleet/fleet-page
     linkText: The fleet page
   - icon: 🎨
-    title: Seventeen ship-maker themes
-    details: Drake, Anvil, Origin, Aegis and thirteen more, dark or light. It can switch to the maker of whatever you board.
+    title: Five designs, nineteen themes
+    details: Precision, Holo, Glass, Instrument or Bold, in our own themes or seventeen ship makers', dark or light. It can follow the maker of whatever you board.
     link: /guide/customize
     linkText: Customizing
   - icon: 🔒
     title: Only what the game offers
-    details: Reads the game's local telemetry stream and its Game.log. No game memory, nothing near Easy Anti-Cheat, nothing sent to the game. You choose what your fleet sees.
-    link: /privacy
-    linkText: Privacy
+    details: Reads the game's local telemetry stream and its Game.log. No game memory, nothing near Easy Anti-Cheat. The only thing it sends the game is a key you bound, when you use an Actions button. You choose what your fleet sees.
+    link: /security
+    linkText: Security
   - icon: 🖥️
     title: Your org runs its own hub
     details: One Docker container behind https, about ten minutes to set up. Invites, admin tools, the fleet page and an API for bots. No central service.
@@ -62,11 +62,11 @@ features:
 
 <div class="shots">
   <figure><img src="/shots/fleet-cards.jpg" alt="The fleet page: everyone's ship, speed, altitude and fuel on cards, with the roster grouped by ship"><figcaption>The fleet page: everyone at a glance.</figcaption></figure>
-  <figure><img src="/shots/theme-drake.jpg" alt="The cockpit view in the Drake theme, with hazard stripes"><figcaption>One of seventeen themes: Drake.</figcaption></figure>
+  <figure><img src="/shots/theme-drake.jpg" alt="The cockpit view in the Drake theme, with hazard stripes"><figcaption>Drake's theme, in its Instrument design.</figcaption></figure>
 </div>
 
 Both views run live in your browser, on telemetry recorded in game: [the cockpit view](https://www.starglance.app/demo/cockpit.html) and [the fleet page](https://www.starglance.app/demo/).
 
 ::: warning A fan-made tool
-Starglance isn't affiliated with or endorsed by Cloud Imperium Games. The game's telemetry is an undocumented feature that any patch can change. Read [Know before you use it](/know-before).
+Starglance isn't affiliated with or endorsed by Cloud Imperium Games: it's made by the community, for the community. The game's telemetry is an undocumented feature that any patch can change. Read [Know before you use it](/know-before).
 :::

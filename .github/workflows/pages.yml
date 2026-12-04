@@ -2,13 +2,16 @@ name: Docs site
 
 # The docs and live demos on GitHub Pages (https://www.starglance.app/), from
 # site/ (VitePress) and the demo pages in web/ (docs/RELEASING.md, "Docs site"). On a pull
-# request it's built to check it still works; on main it's published. The demo screenshots
+# request or a push to main it's built to check it still works; it's published with each
+# release (a v* tag), so the guide never describes what players can't download yet, or by
+# hand (Run workflow, from main or a tag). The demo screenshots
 # and clips are taken fresh each time from the demos; the app ones are committed
 # (site/public/shots/app/, from npm run shots -- app on a PC).
 
 on:
   push:
     branches: [main]
+    tags: ["v*"] # paths don't apply to tags: every release publishes
     paths: [site/**, web/**, tools/demo_*.py, fixtures/**, agent/**, shared/**, hub/**, .github/workflows/pages.yml]
   pull_request:
     paths: [site/**, web/**, tools/demo_*.py, fixtures/**, .github/workflows/pages.yml]
@@ -41,6 +44,9 @@ jobs:
       - name: Demos
         working-directory: site
         run: npm run demo
+      - name: Phones (spec decision 67)
+        working-directory: site
+        run: npm run phone
       - name: Screenshots and clips
         working-directory: site
         run: npm run shots -- demo clips
@@ -52,7 +58,7 @@ jobs:
           path: site/.vitepress/dist
 
   deploy:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10

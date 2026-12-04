@@ -98,6 +98,8 @@ PICKUP_IDLE_MS = 2 * 3600 * 1000
 """A pick-up wing closes after everyone in it has been offline this long (decision 33)."""
 INVITE_DAYS = {1, 7, 30}
 INVITE_USES = {1, 5, 25}
+ACTION_RATE = 10
+"""Actions a member may send through the hub, a second (the PC has its own limit too)."""
 
 
 class RateLimit:
@@ -213,6 +215,8 @@ class Hub:
         self.cfg = cfg
         self.db = db or Database(cfg.db_path)
         self.fleet = Fleet(cfg, self.db)
+        self._action_limits: dict[str, RateLimit] = {}
+        """Actions through the hub, per member (spec decision 64)."""
         self.fleetyards = FleetYards(self.db, cfg.fleetyards_api, on_change=lambda: None)
         self.ops = Ops(
             self.db,
@@ -383,10 +387,17 @@ class Hub:
                 web.post("/api/agent/op", self.agent_op),
                 web.post("/api/agent/ships", self.agent_ships),
                 web.get("/api/agent/fleetyards", self.agent_fleetyards),
+                web.post("/api/agent/actions", self.agent_actions),
+                web.post("/api/agent/crew", self.agent_crew),
+                web.get("/api/agent/members/{id}/actions", self.agent_member_actions),
+                web.post("/api/agent/members/{id}/action", self.agent_member_action),
+                web.get("/api/agent/crew/candidates", self.agent_crew_candidates),
                 # the signed-in member
                 web.get("/api/link/{code}", self.link_info),
                 web.post("/api/link/{code}/confirm", self.link_confirm),
                 web.get("/api/me", self.me),
+                web.get("/api/members/{id}/actions", self.member_actions),
+                web.post("/api/members/{id}/action", self.member_action),
                 web.patch("/api/me", self.me_update),
                 web.delete("/api/me", self.me_delete),
                 web.post("/api/me/device-code", self.device_code),
@@ -520,6 +531,11 @@ class Hub:
             chosen = list(OFFICER_CAN_DEFAULT)
         return [k for k in OFFICER_CAN if k in chosen]
 
+    def ship_models(self) -> bool:
+        """Whether the fleet page may offer ship models from FleetYards (on unless an admin
+        switched them off, spec decision 53)."""
+        return self.db.setting("ship_models_off") != "1"
+
     def pickup_starters(self) -> str:
         """Who may start a pick-up wing: admins, officers (and admins) or members (anyone)."""
         value = self.db.setting("pickup_starters")
@@ -593,6 +609,9 @@ class Hub:
                 "pickup_starters": self.pickup_starters(),
                 # FleetYards' data is on (the Hangar tab, kinds of ship in ops).
                 "fleetyards": bool(self.fleetyards.fleet()),
+                # Ship holograms from FleetYards on this page (spec decision 53): each
+                # visitor's browser loads them, and only if they say yes to it.
+                "ship_models": self.ship_models(),
                 # Holders of the Discord member role join by signing in: no invite needed.
                 "discord_join": self.auth.discord is not None and self.auth.discord_autojoin(),
                 "download_url": AGENT_DOWNLOAD_URL,
@@ -1516,6 +1535,175 @@ class Hub:
         )
         return web.json_response({"ok": True, "count": len(listed)})
 
+    # -- Actions from the fleet page (decision 64)
+
+    async def agent_actions(self, request: web.Request) -> web.Response:
+        """An agent hands over its Actions catalog and pages, so its member's own page can
+        show their buttons. Kept in memory while that PC is connected."""
+        agent, member = self._agent_member(request)
+        body = await _body(request)
+        catalog, deck = body.get("catalog"), body.get("deck")
+        actions = catalog.get("actions") if isinstance(catalog, dict) else None
+        if not isinstance(actions, list) or len(actions) > 5000:
+            raise _json_error(400, "catalog is {actions: [...]}")
+        if deck is not None and not isinstance(deck, dict):
+            raise _json_error(400, "deck is an object or null")
+        m = self.fleet.live(member)
+        if agent.id not in m.sockets:
+            raise _json_error(409, "this PC isn't connected")
+        m.actions_info[agent.id] = {"catalog": catalog, "deck": deck}
+        return web.json_response({"ok": True})
+
+    def _actions_target(self, me: Member, member_id: str):
+        """The member whose ship it is, the PC to send to, and the grant, if ``me`` may use
+        Actions there: on your own ship always (decision 64); on someone else's with the
+        grant their PC told the hub about (decision 65), which the PC checks again."""
+        m = self.fleet.members.get(member_id)
+        agent_id = self.fleet.acting_agent(m) if m else None
+        if member_id == me.id:
+            return m, agent_id, None
+        crew = m.crew.get(agent_id, {}) if m is not None and agent_id is not None else {}
+        grant = crew.get(me.id)
+        if grant is None:
+            raise _json_error(403, "You don't have Actions on this ship.")
+        return m, agent_id, grant
+
+    async def agent_crew(self, request: web.Request) -> web.Response:
+        """An agent says who may use Actions on its ship now (decision 65)."""
+        agent, member = self._agent_member(request)
+        body = await _body(request)
+        grants = body.get("grants")
+        if not isinstance(grants, list) or len(grants) > 12:
+            raise _json_error(400, "grants is a list (at most 12)")
+        crew: dict[str, dict] = {}
+        for g in grants:
+            ok = (
+                isinstance(g, dict)
+                and isinstance(g.get("member"), str)
+                and g.get("role") in ("copilot", "engineer", "captain", "custom")
+                and isinstance(g.get("actions"), list)
+                and len(g["actions"]) <= 500
+                and all(isinstance(a, str) and len(a) <= 128 for a in g["actions"])
+            )
+            if not ok:
+                raise _json_error(400, "each grant is {member, name, role, actions}")
+            crew[g["member"]] = {
+                "name": str(g.get("name") or "")[:80],
+                "role": g["role"],
+                "actions": list(g["actions"]),
+            }
+        m = self.fleet.live(member)
+        if agent.id not in m.sockets:
+            raise _json_error(409, "this PC isn't connected")
+        before = set(m.crew.get(agent.id, {}))
+        m.crew[agent.id] = crew
+        self.fleet.push_crew(before | set(crew))
+        return web.json_response({"ok": True})
+
+    async def agent_crew_candidates(self, request: web.Request) -> web.Response:
+        """The fleet's members for the Crew dialog: who's online, and who's aboard your
+        ship (its comms channel names you, or they're seated in the same ship)."""
+        _, member = self._agent_member(request)
+        roster = self.fleet.roster
+        mine = (roster.get(member.id) or {}).get("ship") or {}
+        out = []
+        for other in self.db.members():  # anyone in the fleet, PC or not (crew from the page)
+            mid = other.id
+            if mid == member.id or not other.active:
+                continue
+            row = roster.get(mid) or {}
+            aboard = (row.get("location") or {}).get("aboard") or {}
+            ship = row.get("ship") or {}
+            on_mine = aboard.get("owner_id") == member.id or (
+                bool(mine.get("id")) and ship.get("id") == mine.get("id")
+            )
+            out.append(
+                {
+                    "id": mid,
+                    "name": other.name,
+                    "presence": row.get("presence") or "offline",
+                    "aboard": on_mine,
+                    "seat": row.get("role") if on_mine else None,
+                }
+            )
+        out.sort(
+            key=lambda r: (not r["aboard"], r["presence"] != "live", str(r["name"]).casefold())
+        )
+        return web.json_response({"members": out})
+
+    async def member_actions(self, request: web.Request) -> web.Response:
+        """Your buttons on your own ship: the catalog and pages from your PC that's playing."""
+        return self._member_actions(await self._member(request), request.match_info["id"])
+
+    async def agent_member_actions(self, request: web.Request) -> web.Response:
+        """The same, asked by a PC for its own member (the app's Fleet view: decision 66)."""
+        _, me = self._agent_member(request)
+        return self._member_actions(me, request.match_info["id"])
+
+    def _member_actions(self, me: Member, member_id: str) -> web.Response:
+        m, agent_id, grant = self._actions_target(me, member_id)
+        info = m.actions_info.get(agent_id) if m and agent_id is not None else None
+        if info is None:
+            return web.json_response({"online": False, "catalog": None, "deck": None})
+        if grant is None:
+            return web.json_response({"online": True, "role": None, **info})
+        # Crew: only what they were granted, and the PC's own pages stay its own.
+        allowed = set(grant["actions"])
+        catalog = dict(info["catalog"])
+        catalog["actions"] = [a for a in catalog.get("actions", []) if a.get("name") in allowed]
+        catalog["report"] = None
+        return web.json_response(
+            {"online": True, "role": grant["role"], "catalog": catalog, "deck": None}
+        )
+
+    async def member_action(self, request: web.Request) -> web.Response:
+        """Use one action on a ship: the hub passes it to that PC, which decides by its own
+        rules and grants, and says how it went."""
+        me = await self._member(request)
+        return await self._member_action(me, request.match_info["id"], await _body(request))
+
+    async def agent_member_action(self, request: web.Request) -> web.Response:
+        """The same, sent by a PC for its own member (the app's Fleet view: decision 66)."""
+        _, me = self._agent_member(request)
+        return await self._member_action(me, request.match_info["id"], await _body(request))
+
+    async def _member_action(self, me: Member, member_id: str, body: dict) -> web.Response:
+        if not me.active:
+            raise _json_error(403, "membership suspended")
+        action, phase = body.get("action"), body.get("phase", "tap")
+        if not isinstance(action, str) or not action or phase not in ("tap", "down", "up"):
+            raise _json_error(400, "action is a name; phase is tap, down or up")
+        m, agent_id, _grant = self._actions_target(me, member_id)
+        if m is None or agent_id is None:
+            return web.json_response(
+                {
+                    "ok": False,
+                    "status": "offline",
+                    "action": action,
+                    "message": "That PC isn't connected to the hub, or its game isn't running.",
+                },
+                status=409,
+            )
+        limit = self._action_limits.setdefault(me.id, RateLimit(ACTION_RATE, ACTION_RATE))
+        if not limit.take():
+            return web.json_response(
+                {
+                    "ok": False,
+                    "status": "too_fast",
+                    "action": action,
+                    "message": "Too fast: at most 10 a second.",
+                },
+                status=429,
+            )
+        result = await self.fleet.send_action(
+            m,
+            agent_id,
+            {"member": me.id, "name": me.name, "action": action[:128], "phase": phase},
+        )
+        if result.get("status") == "timeout":
+            result["message"] = "Your PC didn't answer. Is Starglance up to date there?"
+        return web.json_response(result)
+
     # -- FleetYards (decision 38)
 
     def _fleetyards_status(self) -> dict:
@@ -1699,6 +1887,7 @@ class Hub:
                 "officer_can": self.officer_can(),
                 "officer_options": OFFICER_CAN,
                 "pickup_starters": self.pickup_starters(),
+                "ship_models": self.ship_models(),
                 "fleetyards": self._fleetyards_status(),
                 "host": self.cfg.host,
                 "close_request": self._close_request(),
@@ -1720,6 +1909,10 @@ class Hub:
             self.db.set_setting("officer_can", json.dumps([k for k in OFFICER_CAN if k in chosen]))
         if "fleetyards_fleet" in body:
             await self._set_fleetyards(admin, str(body["fleetyards_fleet"] or "").strip().lower())
+        if "ship_models" in body:
+            if not isinstance(body["ship_models"], bool):
+                raise _json_error(400, "ship_models is true or false")
+            self.db.set_setting("ship_models_off", None if body["ship_models"] else "1")
         if "pickup_starters" in body:
             if body["pickup_starters"] not in PICKUP_STARTERS:
                 raise _json_error(400, f"pickup_starters is one of {', '.join(PICKUP_STARTERS)}")
@@ -1976,7 +2169,7 @@ class Hub:
                 if not limit.take():
                     continue  # over the rate: drop (the next delta catches up)
                 try:
-                    reply = self.fleet.agent_message(live, json.loads(msg.data))
+                    reply = self.fleet.agent_message(live, json.loads(msg.data), agent.id)
                 except (ProtocolError, ValueError) as exc:
                     fatal = isinstance(exc, ProtocolError) and exc.fatal
                     bad += 1
@@ -2032,6 +2225,7 @@ class Hub:
         await ws.send_json(fleet.wings_message())
         await ws.send_json(self._ops_message(member))
         await ws.send_json({"type": "history", "events": list(fleet.recent)})
+        await ws.send_json({"type": "crew", "ships": fleet.crew_ships(member.id)})
         fleet.add_viewer(viewer)
         pump = asyncio.create_task(fleet.pump(viewer))
         try:

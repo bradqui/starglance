@@ -31,28 +31,28 @@ Agents learn of the release from GitHub's "latest release" (they check at start 
    - checks the tag is a release tag (`v1.2.3`) on `main`, matches the versions, and isn't released already (a tag that is gets nothing pushed or published again);
    - runs the tests;
    - builds the web UI and `starglance.exe`;
-   - signs the exe (only if SignPath is set up, below; releases are unsigned for now);
+   - signs the program files inside the exe and the exe itself, and checks every one ([code signing](#code-signing), since 1.2.4; a copy of this repository without the signing variables builds the same exe unsigned);
    - records a build attestation for the exe (`actions/attest`), so anyone can check where it came from;
    - pushes the hub image;
    - publishes the GitHub release with the exe and `SHA256SUMS.txt`, its notes starting with the changelog section;
    - posts that section to Discord, if set up (below).
 
    Keep those two names: the app's **Update** button downloads exactly `starglance.exe` and `SHA256SUMS.txt` from the `v<version>` release, and checks one against the other.
-4. **If signing is set up**, SignPath emails you a signing request for approval. The workflow waits up to an hour, then the release appears with the signed exe.
+4. **If signing is set up** and the `release` environment has a required reviewer, the run waits at the `agent` job: open it under **Actions** and choose **Review deployments → Approve**. (With SignPath instead, SignPath emails you a signing request, and the workflow waits up to an hour for it.)
 
 To publish a tag again, for example after setting up signing, use **Actions → Release → Run workflow** with the tag. Delete the old GitHub release first.
 
-To try a change to `release.yml` before it ships, run it from your branch with **dry run** ticked and an existing tag, or `gh workflow run release.yml --ref <branch> -f tag=v<version> -f dry_run=true`. It builds and tests the exe and the hub image and passes them between the jobs, but signs, pushes and publishes nothing.
+To try a change to `release.yml` or to how the exe is built before it ships, run it from your branch with **dry run** ticked and an existing tag, or `gh workflow run release.yml --ref <branch> -f tag=v<version> -f dry_run=true`. It builds and tests the exe and the hub image from that branch (the tag only names the release it stands in for) and passes them between the jobs, but signs, pushes and publishes nothing. It still goes through the signing steps on unsigned files (which need signing, building the exe from the copies, listing what's inside), so only the signing itself is first tried by a real release.
 
 ### Announcing releases on Discord
 
-Each release can post its changelog to a Discord channel through a webhook. In the channel's settings: **Integrations → Webhooks → New Webhook**, name it Starglance, **Copy Webhook URL**. Then in this repository: **Settings → Secrets and variables → Actions → New repository secret**, named `DISCORD_RELEASE_WEBHOOK`, with the URL as its value. Without the secret, releases just aren't announced; a failed post doesn't fail the release. Treat the URL like a password: anyone with it can post in that channel.
+Each release can post its changelog to a Discord channel through a webhook: one card with the version's changelog section, a link to the release, and the release image at the bottom (`brand/discord/release-header-1200x400.png`, attached from the tag's files). A section too long for Discord is cut after the last whole line that fits and ends with "More in the release notes"; a dry run prints the post instead (`.github/scripts/discord_announce.py`). In the channel's settings: **Integrations → Webhooks → New Webhook**, name it Starglance, give it `brand/discord/release-bot-avatar-512.png` as its picture, **Copy Webhook URL**. Then in this repository: **Settings → Secrets and variables → Actions → New repository secret**, named `DISCORD_RELEASE_WEBHOOK`, with the URL as its value. Without the secret, releases just aren't announced; a failed post doesn't fail the release. Treat the URL like a password: anyone with it can post in that channel.
 
 The first time the hub image is pushed, make the package public on GitHub so servers can pull it without signing in: **Packages → starglance-hub → Package settings → Change visibility → Public**.
 
 ## Docs site
 
-The docs and the live demos are published on GitHub Pages, at https://www.starglance.app/, by the [Docs site workflow](../.github/workflows/pages.yml) whenever `main` changes (it also builds, without publishing, on pull requests that touch them). The guide is Markdown in `site/` ([VitePress](https://vitepress.dev)); the demos are `web/demo/` (the real cockpit view and fleet page on the bundled recordings).
+The docs and the live demos are published on GitHub Pages, at https://www.starglance.app/, by the [Docs site workflow](../.github/workflows/pages.yml) with each release: pushing a `v<version>` tag publishes them from that tag, so the guide never describes what players can't download yet. It also builds, without publishing, on pull requests that touch them and on every push to `main`. To publish between releases (a fix to the guide), run the workflow by hand (Actions → Docs site → Run workflow) from `main`. The `github-pages` environment allows deploys from `main` and `v*` tags. The guide is Markdown in `site/` ([VitePress](https://vitepress.dev)); the demos are `web/demo/` (the real cockpit view and fleet page on the bundled recordings).
 
 ```
 cd site && npm install
@@ -65,6 +65,8 @@ npm run dev                  # the site with live reload on http://localhost:517
 The demo screenshots and clips are made fresh on every deploy, so they always match the release. The screens the demos can't show (Agent settings, problem reports, the hub's admin) come from a real agent and test hub: `npm run shots -- app` runs both in a temporary folder, with a made-up handle and PC name, and writes `site/public/shots/app/`, which is committed. Run it after changing those screens, and look at every picture before committing it.
 
 When a feature changes, change its page in `site/` in the same pull request.
+
+`site/package.json` overrides Vite to 6.4 or later: VitePress 1.6 asks for Vite 5, whose last release has known security holes in its dev server, and it builds and serves fine on Vite 6. Drop the override when VitePress 2 is released and you move to it.
 
 One-time setup (done): **Settings → Pages → Source: GitHub Actions**.
 
@@ -80,15 +82,60 @@ After a release, check it end to end: download `starglance.exe` and `SHA256SUMS.
 
 ## Code signing
 
-Releases are unsigned for now; [CODE_SIGNING.md](CODE_SIGNING.md) says so publicly and explains how to verify a download instead. The options, for when signing is worth it:
+Releases are signed from 1.2.4 on; [CODE_SIGNING.md](CODE_SIGNING.md) says publicly what's signed, by whom and how to check a download. Keep it true, along with the README and the docs site's *Getting started*, *Updating* and FAQ pages, which say the same.
 
-- **SignPath Foundation** (below): free, with its certificate, for open-source projects that already have a public following (stars, forks, contributors, articles or discussions elsewhere). Apply again once Starglance has that.
-- **Azure Artifact Signing**: $9.99 a month (Basic). Individuals must be in the US or Canada and pass an ID check; the certificate shows the publisher's legal name, city, state and country. Microsoft has a GitHub Action for it.
+The choice (spec decision 59) is **Azure Artifact Signing**, Basic: $9.99 a month for 5,000 signatures. Individuals must be in the US or Canada and pass an ID check; the certificate shows the publisher's legal name, city, state and country. The others looked at:
+
+- **SignPath Foundation** ([below](#signpath)): free, with its certificate, for open-source projects that already have a public following (stars, forks, contributors, articles or discussions elsewhere). It turned Starglance down for now; apply again once it has that.
 - **Certum Open Source Code Signing**: about €69 a year, for individuals, "Open Source Developer, *your name*". The key is in Certum's SimplySign cloud, which wants a one-time code per session, so it's awkward to run unattended in Actions.
 
-Pick one and keep it: once a release is signed, the app's updater only installs updates signed by the same publisher, so moving to another certificate later would stop automatic updates for everyone on the signed version.
+### How a release is signed
+
+Windows 11's Smart App Control checks every program file a process loads, and `starglance.exe` unpacks about a hundred of them (`.dll`, `.pyd`) into a temporary folder at each start. A signature on the exe alone would leave those unsigned, so each is signed before it's packed (PyInstaller packs them byte for byte, so the signature comes out with them). The `agent` job of the Release workflow, with [`packaging/presign.py`](../packaging/presign.py):
+
+1. runs the PyInstaller spec with `STARGLANCE_STAGE=build/presign`: it builds nothing, and copies there every program file the exe would hold that has no valid signature yet (Microsoft's and Python's own have);
+2. signs in to Azure (`azure/login`, OpenID Connect) and signs everything in that folder (`azure/artifact-signing-action`), timestamped;
+3. builds the exe with `STARGLANCE_SIGNED=build/presign`, which packs those copies in place of the originals;
+4. signs the exe;
+5. runs `presign.py check`: it unpacks the exe as it unpacks itself and fails the release unless the exe and every program file inside has a valid, timestamped signature. Its output lists who signed how many.
+
+Steps 2 and 4 run only with the repository variables below set and never in a dry run; without them the release is built the same way from unsigned copies, and step 5 only reports. A release uses about 25 to 55 signatures, depending on how many files their makers signed.
+
+The job installs python.org's Python (`actions/setup-python`) and stops uv downloading its own (`UV_PYTHON_DOWNLOADS=never`): python.org's program files are signed by their makers, while the builds uv downloads are unsigned, and some carry Microsoft runtime DLLs (`VCRUNTIME140.dll`) whose signature was cut off, which Windows then refuses to sign again.
+
+### Setting up Azure Artifact Signing
+
+Once, by the person whose name goes on the certificate. Microsoft's own walk-through is its [quickstart](https://learn.microsoft.com/azure/artifact-signing/quickstart).
+
+1. **An Azure subscription that's paid for** (pay-as-you-go; free, trial and sponsored subscriptions are refused). Its billing account must be of type *Individual*, with your legal name and address as on your government ID: the identity check reads them from there. A budget alert a little above the monthly price is worth setting.
+2. **Register the service** on the subscription: **Subscriptions →** yours **→ Resource providers →** `Microsoft.CodeSigning` **→ Register**.
+3. **Create an Artifact Signing account** (search the portal for *Artifact Signing Accounts*): any resource group and name, pricing tier **Basic**, a region near you. Note the account's name and the region's endpoint, for example `https://eus.codesigning.azure.net` for East US (the quickstart lists them). Billing starts now, for whole months.
+4. **Let yourself verify an identity**: on the account, **Access control (IAM) → Add role assignment → Artifact Signing Identity Verifier**, assigned to your own user.
+5. **Verify your identity**: on the account, **Identity validations**, switch the list from *Organization* to **Individual**, **New identity → Public**. It checks a government photo ID through Microsoft Authenticator. Wait for the validation to show as completed (minutes to days).
+6. **Create a certificate profile**: on the account, **Certificate profiles → Create → Public Trust**, with the identity you verified. Leave *Include street address* and *Include postal code* unticked. Note its name.
+7. **Let the Release workflow sign in, with no secret**: **Microsoft Entra ID → App registrations → New registration** (any name, such as `starglance-release`). Note its *Application (client) ID* and *Directory (tenant) ID*. Then, on the registration, **Certificates & secrets → Federated credentials → Add credential**, scenario **GitHub Actions deploying Azure resources**: organization `bradqui`, repository `starglance`, entity type **Environment**, environment `release`. That trusts only this repository's runs in that environment, whichever tag they build.
+8. **Let it sign, and nothing else**: on the certificate profile, **Access control (IAM) → Add role assignment → Artifact Signing Certificate Profile Signer**, assigned to that app registration (search for it by name: the list shows only users at first).
+9. **On GitHub**, in this repository's settings:
+   - **Environments → New environment** `release`. Under *Deployment branches and tags* choose *Selected branches and tags* and add the tag `v*` and the branch `main` (for running the workflow again by hand). Add yourself as a **required reviewer** if every signing should wait for your click.
+   - **Secrets and variables → Actions → Variables**, as *repository* variables (none of them is a secret):
+     - `AZURE_CLIENT_ID` and `AZURE_TENANT_ID`: the two ids from step 7;
+     - `ARTIFACT_SIGNING_ENDPOINT`: the endpoint from step 3;
+     - `ARTIFACT_SIGNING_ACCOUNT`: the account's name;
+     - `ARTIFACT_SIGNING_PROFILE`: the certificate profile's name.
+
+   The signing steps run once `ARTIFACT_SIGNING_ACCOUNT` is set.
+10. **Release**, then check the result: `Get-AuthenticodeSignature starglance.exe` says `Valid` with your name, and on a PC with Smart App Control on, a fresh download runs and the previous version updates to it. Windows' *CodeIntegrity → Operational* event log names any file it blocked (event 3077).
+
+### Keeping signing working
+
+- **Keep the subscription paid**, between releases too: signing stops when it lapses. Releases already out stay valid either way (their signatures are timestamped, and deleting the account or profile revokes nothing).
+- **The identity check expires.** Microsoft sends reminders from 60 days before; renew it, or certificates stop being issued.
+- **The publisher has to stay the same.** A signed copy only installs updates whose certificate names the same publisher as its own: the name (CN), organisation (O) and country (C). The city and state aren't compared (`selfupdate.publisher`): the issuer fills them in from an address in its own spelling, and they'd change with a move. If the name or country must change (a legal name, another certificate service): first ship a release, still signed as before, that names the new subject in `selfupdate.ALSO_TRUSTED`; give it time to reach everyone; then sign as the new publisher. Copies that never ran the release in between have to be downloaded again by hand.
+- If signing ever has to stop, the last signed release should be one whose updater accepts unsigned updates again, or signed copies stay on it for good.
 
 ### SignPath
+
+Not in use: kept in case Starglance moves to it (see *The publisher has to stay the same* first). Its step in the workflow runs only if its variables are set and Azure's aren't, and it signs the exe alone, so for Smart App Control it would first need to sign the program files in `build/presign` as well.
 
 SignPath Foundation signs open-source projects for free, using its own certificate. Its rules ask for a public code signing policy page: rewrite [CODE_SIGNING.md](CODE_SIGNING.md) to say which certificate signs releases, with its credit line ("Free code signing provided by SignPath.io, certificate by SignPath Foundation") at the top, roles for approvers, and SignPath's contact for reports.
 

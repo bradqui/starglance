@@ -37,7 +37,7 @@ import webbrowser
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 
 import aiohttp
 from starglance_shared import SHARE_CATEGORIES
@@ -495,6 +495,40 @@ async def op_action(hub_url: str, token: str, body: dict) -> dict:
     return answer
 
 
+async def member_actions(hub_url: str, token: str, member: str) -> dict:
+    """A ship's Actions for this PC's member, from the hub: theirs, or a crew grant on
+    someone else's (spec decisions 64 to 66). For the app's Fleet view."""
+    async with (
+        hub_session(
+            timeout=aiohttp.ClientTimeout(total=15), headers={"Authorization": f"Bearer {token}"}
+        ) as http,
+        http.get(f"{hub_url}/api/agent/members/{quote(member, safe='')}/actions") as resp,
+    ):
+        data = await resp.json(content_type=None) if resp.status != 404 else {}
+        if resp.status == 404 and "error" not in data:
+            raise LinkError("Your fleet's hub can't do this yet: ask its admin to update it.")
+        if resp.status != 200:
+            raise LinkError(data.get("error") or f"The hub refused ({resp.status}).")
+        return data
+
+
+async def member_action(hub_url: str, token: str, member: str, action: str, phase: str) -> dict:
+    """Use an action on a ship, as this PC's member, through the hub (decision 66)."""
+    async with hub_session(
+        timeout=aiohttp.ClientTimeout(total=20), headers={"Authorization": f"Bearer {token}"}
+    ) as http:
+        status, answer = await _post(
+            http,
+            f"{hub_url}/api/agent/members/{quote(member, safe='')}/action",
+            {"action": action, "phase": phase},
+        )
+    if status == 404 and "error" not in answer and "status" not in answer:
+        raise LinkError("Your fleet's hub can't do this yet: ask its admin to update it.")
+    if "status" in answer:  # how it went, refused or not: the page shows it on the button
+        return answer
+    raise LinkError(answer.get("error") or f"The hub refused ({status}).")
+
+
 async def send_ships(hub_url: str, token: str, channel: str | None, names: list[str]) -> bool:
     """Give the hub the game's ship names (spec decision 37). False if it didn't take them
     (an older hub has no such route)."""
@@ -505,6 +539,43 @@ async def send_ships(hub_url: str, token: str, channel: str | None, names: list[
             http, f"{hub_url}/api/agent/ships", {"channel": channel, "names": names}
         )
     return status == 200
+
+
+async def send_actions(hub_url: str, token: str, info: dict) -> bool:
+    """Give the hub this PC's Actions: the catalog (names, labels, keys) and your pages, so
+    your fleet's page can show your buttons (spec decision 64). False if the hub didn't
+    take them (an older hub has no such route)."""
+    async with hub_session(
+        timeout=aiohttp.ClientTimeout(total=30), headers={"Authorization": f"Bearer {token}"}
+    ) as http:
+        status, _ = await _post(http, f"{hub_url}/api/agent/actions", info)
+    return status == 200
+
+
+async def send_crew(hub_url: str, token: str, grants: list[dict]) -> bool:
+    """Tell the hub who may use Actions on this PC's ship now (spec decision 65), so their
+    pages can show it. The PC still checks every action itself."""
+    async with hub_session(
+        timeout=aiohttp.ClientTimeout(total=15), headers={"Authorization": f"Bearer {token}"}
+    ) as http:
+        status, _ = await _post(http, f"{hub_url}/api/agent/crew", {"grants": grants})
+    return status == 200
+
+
+async def crew_candidates(hub_url: str, token: str) -> list[dict]:
+    """The fleet's members, for the Crew dialog: who's online, and who's aboard your ship."""
+    async with (
+        hub_session(
+            timeout=aiohttp.ClientTimeout(total=15), headers={"Authorization": f"Bearer {token}"}
+        ) as http,
+        http.get(f"{hub_url}/api/agent/crew/candidates") as resp,
+    ):
+        if resp.status == 404:
+            raise LinkError("Your fleet's hub can't do crew yet: ask its admin to update it.")
+        if resp.status != 200:
+            raise LinkError(f"The hub refused ({resp.status}).")
+        data = await resp.json(content_type=None)
+        return data.get("members", []) if isinstance(data, dict) else []
 
 
 async def fleetyards(hub_url: str, token: str) -> dict:

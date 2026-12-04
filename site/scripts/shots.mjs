@@ -120,6 +120,9 @@ async function demoShots(browser) {
   await page.goto(cockpit("at=600&pause&customize"));
   await ready(page);
   await shot(page, "cockpit-customize");
+  // Grid, with its Combat preset (Center stage is the default).
+  await page.locator("aside.drawer").getByRole("tab", { name: "Layout" }).click();
+  await page.locator("aside.drawer").getByRole("radio", { name: /^Grid/ }).click();
   await page.locator("aside.drawer").getByRole("button", { name: /^Combat/ }).first().click();
   await page.locator("aside.drawer button.done").click();
   // Play into the fight so Flight's history under the gauges has something in it.
@@ -127,6 +130,11 @@ async function demoShots(browser) {
   await ready(page);
   await sleep(12_000);
   await shot(page, "cockpit-combat");
+  // The Context deck in the fight: it switches to Combat by itself.
+  await page.goto(cockpit("at=588&layout=deck"));
+  await ready(page);
+  await sleep(12_000);
+  await shot(page, "cockpit-deck");
   await page.goto(replay("at=600&pause"));
   await ready(page);
   await page.getByRole("button", { name: /Events/ }).first().click();
@@ -134,8 +142,12 @@ async function demoShots(browser) {
   await shot(page, "replay-events");
   await ctx.close();
 
-  // Themes, light, compact: a fresh context each (preferences live in localStorage).
+  // Designs, themes, light, compact: a fresh context each (preferences live in localStorage).
   for (const [name, q] of [
+    ["design-holo", "theme=SL&design=holo"],
+    ["design-glass", "theme=SL&design=glass"],
+    ["design-instrument", "theme=SL&design=instrument"],
+    ["design-bold", "theme=SL&design=bold"],
     ["theme-drake", "theme=DRAK"],
     ["theme-anvil", "theme=ANVL"],
     ["theme-aegis", "theme=AEGS"],
@@ -212,10 +224,14 @@ async function clips(browser) {
     await ready(page);
     await shot(page, "clip-themes");
     const drawer = page.locator("aside.drawer");
-    await drawer.getByText("Match the ship I'm in").click(); // or the ship's maker wins
-    for (const t of ["Drake", "Anvil", "Aegis", "MISC", "Origin"]) {
+    await drawer.getByText("Follow the ship").click(); // or the ship's maker wins
+    for (const d of ["Holo", "Glass", "Instrument", "Bold", "Precision"]) {
+      await drawer.getByRole("radio", { name: d, exact: true }).click();
+      await sleep(1400);
+    }
+    for (const t of ["Drake", "Anvil", "Origin"]) {
       await drawer.getByRole("radio", { name: new RegExp(t, "i") }).first().click();
-      await sleep(1600);
+      await sleep(1400);
     }
   });
   await clip(browser, "clip-fleet", size, async (page) => {
@@ -485,7 +501,7 @@ async function appShots(browser) {
     await shot(page, "app/cockpit-fleet-view");
 
     // Your own wings, from the app: the Wings dialog (join, leave, fly with).
-    await page.locator("header .me .toggle").click();
+    await page.locator("header .me .hd-btn").click();
     await page.getByRole("menuitem", { name: "Wings" }).click();
     await sleep(1200);
     await shot(page, "app/cockpit-wings");
@@ -516,7 +532,7 @@ async function appShots(browser) {
     await sleep(2000);
     await shot(ap, "app/hub-admin-members");
     for (const [tab, name] of [["Ranks", "app/hub-admin-ranks"], ["Invites", "app/hub-admin-invites"], ["Reports", "app/hub-admin-reports"]]) {
-      await ap.getByRole("button", { name: new RegExp(`^${tab}`) }).first().click();
+      await ap.getByRole("tab", { name: new RegExp(`^${tab}`) }).first().click();
       await sleep(1200);
       if (tab === "Reports") {
         await ap.getByRole("button", { name: /^View/ }).first().click();
@@ -614,7 +630,7 @@ async function appShots(browser) {
     await shot(gp, "app/hub-join");
 
     // Joined: the setup steps, then Link this PC and the app's dialog (cancelled after).
-    await gp.getByPlaceholder(/Your name in the fleet/).fill("Nova");
+    await gp.getByLabel(/Your name in the fleet/).fill("Nova");
     await gp.getByRole("button", { name: "Join" }).click();
     await gp.waitForURL(`${hubUrl}/`);
     await sleep(1500);
@@ -632,8 +648,11 @@ async function appShots(browser) {
     const fresh = await agent.newPage();
     await fresh.goto(freshUrl);
     await sleep(1500);
-    await fresh.request.post(`${freshUrl}/api/app/link`, { data: { url: pcLink } });
-    await sleep(2500);
+    // As the app hands it over (it sends its run's secret; here, the page's own origin).
+    await fresh.request.post(`${freshUrl}/api/app/link`, { data: { url: pcLink }, headers: { Origin: freshUrl } });
+    // The agent checks the link with the hub first: wait for its question, not a set time.
+    await fresh.getByRole("button", { name: "Cancel" }).waitFor({ timeout: 20_000 });
+    await sleep(600);
     await shot(fresh, "app/link-this-pc");
     await fresh.getByRole("button", { name: "Cancel" }).click();
   } finally {

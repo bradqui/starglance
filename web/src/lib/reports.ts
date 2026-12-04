@@ -17,7 +17,7 @@ export async function reportCall<T = Record<string, unknown>>(path: string, body
 
 /** Mark this moment (the top bar's flag). */
 export async function markNow(): Promise<unknown> {
-  if (!view.remote) return reportCall("mark");
+  if (!view.remote || view.full) return reportCall("mark");
   const r = await fetch("/api/mark", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.error ?? `The PC said ${r.status}.`);

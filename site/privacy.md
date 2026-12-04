@@ -1,8 +1,8 @@
 # Privacy
 
-Starglance has two parts: the **agent** (the app on your gaming PC) and the **hub** (your org's own server). Nobody else is involved: no central service, no analytics, no ads, no tracking. The project's authors receive nothing from your agent or your org's hub.
+Starglance has two parts: the **agent** (the app on your gaming PC) and the **hub** (your org's own server). No analytics, no ads, no tracking, and the project's authors receive nothing from your agent or your org's hub. The one service the project runs is optional: a **name service** that gives your PC a secure address on your home network when you pair a phone or tablet (below).
 
-The full policy, with every file and setting, is [PRIVACY.md](https://github.com/bradqui/starglance/blob/main/PRIVACY.md). In short:
+The full policy, with every file and setting, is [PRIVACY.md](https://github.com/bradqui/starglance/blob/main/PRIVACY.md); how each link is protected is on [Security](/security). In short:
 
 ## On your PC
 
@@ -13,17 +13,20 @@ The full policy, with every file and setting, is [PRIVACY.md](https://github.com
 - the game's `user.cfg`, only when you switch telemetry on or off (it backs it up and restores it exactly);
 - the game's own place names, from its `Data.p4k`, once per game version, so places show as "Lorville" rather than an internal id.
 
-It never reads game memory, never touches Easy Anti-Cheat, and never sends anything to the game.
+It never reads game memory and never touches Easy Anti-Cheat. The only thing it sends the game is the key for an Actions button you use (from the cockpit, a phone or tablet you've allowed, or your fleet's page signed in as you), and only while Star Citizen is the window in front.
 
 **It sends**:
 
 - your cockpit view, to this PC only (and, if you switch on *Show on other devices*, to devices you pair on your home network);
-- to the hubs of the fleets you join, and nowhere else: your display name and PC's name when you join, then only what you choose to share with each fleet;
+- once you pair a device with *Show on other devices*, to the project's name service: a random name for your PC, its address on your home network (like `192.168.1.20`) and a certificate request whose key stays on your PC, so devices get an HTTPS page. Switch it off under **Settings → Agent → Other devices → Secure connection**, and it forgets your PC;
+- to the hubs of the fleets you join, and nowhere else: your display name and PC's name when you join, then only what you choose to share with each fleet, plus your Actions pages and key bindings so your fleet's page can show your buttons to you (kept in memory while you're connected, shown to nobody else);
 - a question to GitHub every few hours: which version is the latest (nothing about you; you can switch it off);
 - update downloads from GitHub, when you update;
 - a problem report, only when you click Send, to the fleet you pick.
 
-If you never join a fleet, the agent sends nothing anywhere.
+If you never join a fleet and never pair a device, the agent only asks GitHub for the latest version.
+
+**Ship models**, only if you say yes: the page (not the agent) loads each ship's 3D model from FleetYards, a community site. It asks only for the model; FleetYards sees your IP address, as for any web request. Until you say yes the page draws a generic ship and contacts no one. Change it under **Settings → Display → Ship models**.
 
 **It keeps**, in `%LOCALAPPDATA%\Starglance`: its settings, your dashboard layout, the last 30 minutes of game data for problem reports (aUEC removed; switch it off any time), and the key that links your PC to a hub (in Windows Credential Manager).
 
@@ -38,4 +41,4 @@ If you never join a fleet, the agent sends nothing anywhere.
 - Stop sharing something: switch it off under **Settings → Agent → What you share**.
 - Leave a fleet: **Leave**, or `starglance unlink`.
 - Switch the game's telemetry off: **Settings → Agent**, or `starglance off`.
-- Remove Starglance: switch off *Start with Windows*, then delete `starglance.exe` and `%LOCALAPPDATA%\Starglance`. It installs nothing else.
+- Remove Starglance: **Uninstall** it under Windows' **Settings → Apps** (it removes the app, its Start menu entry, *Start with Windows* and its `starglance:` links), then delete `%LOCALAPPDATA%\Starglance`, which keeps your settings and fleet links. Leave your fleets first to unlink the PC.

@@ -46,7 +46,7 @@
   );
 </script>
 
-<div class="tanks">
+<div class="tanks" class:fill={ctx.fill}>
   <Tank label="Hydrogen" value={f.h2_fuel} note={ctx.ship.power.engines === false ? "Engines off" : "No data"} />
   <Tank label="Quantum" value={f.qt_fuel} note="Not sent" />
   <Tank label="Boost" value={f.boost_reserve} tone="accent" active={f.boost_engaged === true} note="No data" />
@@ -66,6 +66,101 @@
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 6px;
+  }
+  /* A set box (the layouts that fill the screen): the tanks take the height there is. */
+  .tanks.fill {
+    flex: 1 1 0;
+    grid-template-rows: minmax(min-content, 1fr);
+  }
+  .tanks.fill :global(.tank) {
+    height: 100%;
+    grid-template-rows: minmax(40px, 1fr) auto auto;
+  }
+  .tanks.fill :global(.tank .glass) {
+    height: 100%;
+    max-height: 180px;
+    align-self: end;
+  }
+  .tanks.fill :global(.tank .label) {
+    min-height: min-content;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* A short box (Center stage on a mid-size window): standing up, the tanks would shrink
+     to beads, so they lie on their side, one row each: name, tank, reading. */
+  @container panel (max-height: 140px) {
+    .tanks.fill {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: repeat(3, minmax(0, 1fr));
+      gap: 4px;
+    }
+    .tanks.fill :global(.tank) {
+      --tank-dir: to right;
+      grid-template-columns: 5.6em minmax(0, 1fr) 4.4em;
+      grid-template-rows: minmax(0, 1fr);
+      grid-template-areas: "label glass v";
+      align-items: center;
+      column-gap: 10px;
+      height: auto;
+      min-height: 0;
+    }
+    .tanks.fill :global(.tank .glass) {
+      grid-area: glass;
+      width: 100%;
+      height: min(100%, var(--tank-w, 28px), 22px);
+      min-height: 8px;
+      max-height: none;
+      align-self: center;
+    }
+    .tanks.fill :global(.tank .fill) {
+      inset: 0 auto 0 0;
+      width: calc(var(--lvl) * 100%);
+      height: auto;
+    }
+    .tanks.fill :global(.tank .fill::after) {
+      inset: 0 0 0 auto;
+      width: 2px;
+      height: auto;
+    }
+    .tanks.fill :global(.tank .mark) {
+      bottom: 0;
+      left: calc(var(--m) * 100%);
+      width: 1px;
+      height: 6px;
+    }
+    .tanks.fill :global(.tank .label) {
+      grid-area: label;
+      justify-self: start;
+      text-align: left;
+      min-height: 0;
+    }
+    .tanks.fill :global(.tank .v) {
+      grid-area: v;
+      justify-self: end;
+      text-align: right;
+      white-space: nowrap;
+      font-size: 0.88rem;
+      line-height: 1.15;
+    }
+    .tanks.fill :global(.tank.muted .v) {
+      font-size: 0.7rem;
+    }
+    .range {
+      margin-top: 3px;
+      font-size: 0.7rem;
+      line-height: 1.2;
+    }
+  }
+  /* Very short (Center stage on a 768 px laptop screen): the rows close up. */
+  @container panel (max-height: 90px) {
+    .tanks.fill {
+      gap: 1px;
+    }
+    .range {
+      margin-top: 1px;
+    }
   }
   .range {
     margin: 6px 0 0;

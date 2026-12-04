@@ -9,7 +9,16 @@
     tone = "auto",
     empty = "No data",
     detail = "",
-  }: { label: string; value: number | null; tone?: Tone; empty?: string; detail?: string } = $props();
+    text = "",
+  }: {
+    label: string;
+    value: number | null;
+    tone?: Tone;
+    empty?: string;
+    detail?: string;
+    /** Shown instead of the percentage (a count, say). */
+    text?: string;
+  } = $props();
 
   const resolved = $derived.by(() => {
     if (tone !== "auto") return tone;
@@ -24,7 +33,7 @@
 <div class="bar" class:unknown={value == null}>
   <div class="head">
     <span class="label">{label}</span>
-    <span class="val num">{value == null ? empty : pct(value)}{#if detail}<small>{detail}</small>{/if}</span>
+    <span class="val num">{value == null ? empty : text || pct(value)}{#if detail}<small>{detail}</small>{/if}</span>
   </div>
   <div class="track {resolved}">
     <div class="fill" style:width="{width}%"></div>

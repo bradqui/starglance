@@ -94,7 +94,11 @@ const ART = {
   "discord/rules-header-1200x400.png": () => art(1200, 400, 34, { px: 0.85, py: 2.3, pr: 1.7, k: 1.4 },
     `<div style="position:absolute;inset:0 60px;display:flex;align-items:center;gap:40px">${emblem(210)}
      <div><div class="ey" style="font-size:22px">STARGLANCE</div><div class="wm" style="font-size:96px;margin-top:14px">RULES</div><div class="tg" style="font-size:22px;margin-top:16px">Read these before you post.</div></div></div>`),
-  "site/link-preview-1200x630.png": () => art(1200, 630, 12, { px: 0.9, py: 2.05, pr: 1.25, k: 1.6 },
+  // At the bottom of each release's post in #releases (release.yml attaches it).
+  "discord/release-header-1200x400.png": () => art(1200, 400, 35, { px: 0.92, py: 2.5, pr: 1.8, k: 1.4 },
+    `<div style="position:absolute;inset:0 60px;display:flex;align-items:center;gap:40px">${emblem(210)}
+     <div><div class="ey" style="font-size:22px">STARGLANCE</div><div class="wm" style="font-size:86px;margin-top:14px;white-space:nowrap">NEW RELEASE</div><div class="tg" style="font-size:22px;margin-top:16px">What's new, and how to update.</div></div></div>`),
+  "site/link-preview-1200x630.png":() => art(1200, 630, 12, { px: 0.9, py: 2.05, pr: 1.25, k: 1.6 },
     `<div style="position:absolute;left:90px;right:80px;top:0;bottom:40px;display:flex;align-items:center;gap:44px">${emblem(240)}
      <div><div class="wm" style="font-size:80px">STARGLANCE</div><div class="tg" style="font-size:30px;margin-top:18px">Your ship and crew, at a glance</div>
      <div class="tg" style="font-size:20px;margin-top:22px;color:#8fa0b2">Cockpit dashboard and live fleet page for Star Citizen. Free and open source.</div></div></div>`),

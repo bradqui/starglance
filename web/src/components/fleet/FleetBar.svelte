@@ -6,6 +6,9 @@
   import type { Account, MemberSummary, Wing } from "../../lib/types";
   import TipLink from "../TipLink.svelte";
   import WindowButtons from "../WindowButtons.svelte";
+  import Conn from "../header/Conn.svelte";
+  import ViewSwitch from "../header/ViewSwitch.svelte";
+  import { phone } from "../../lib/phone.svelte";
   import WingTag from "./WingTag.svelte";
 
   let {
@@ -101,63 +104,62 @@
   const worst = $derived(alarms.some((a) => a.level === "bad") ? "bad" : alarms.length ? "warn" : null);
 
   let menu = $state(false);
+  // Cockpit | Fleet: in the cockpit page (a phone has its sections instead).
+  const switcher = $derived(!!onBack && !phone.on);
 </script>
 
 <header class="top topbar pywebview-drag-region {worst ? `alarm-${worst}` : ''}">
-  {#if onBack}
-    <button class="back tap" onclick={onBack} title="Back to your cockpit view">
-      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg>Cockpit
-    </button>
-  {/if}
   <div class="brand pywebview-drag-region">
     <Logo />
-    {#if fleets.length > 1 && onPickFleet}
-      <select
-        class="display orgpick"
-        value={fleetHub}
-        onchange={(e) => onPickFleet?.(e.currentTarget.value)}
-        aria-label="Which fleet"
-        title="Your fleets"
-      >
-        {#each fleets as f (f.hub)}<option value={f.hub}>{f.label}</option>{/each}
-      </select>
-    {:else}
-      <span class="display">{org}</span>
+    {#if !switcher}{@render orgName()}{/if}
+  </div>
+
+  {#if switcher}
+    <ViewSwitch
+      view="fleet"
+      onCockpit={onBack}
+      fleet={socket === "open" ? "connected" : "connecting"}
+      fleetTitle="Your fleet"
+    />
+  {/if}
+
+  <!-- Which fleet, and how many are about: where the cockpit has your ship. -->
+  <div class="who">
+    {#if switcher}{@render orgName()}{/if}
+    <div class="counts" aria-label="Fleet status">
+      <span class="kv"><b>Online</b><span class="num">{online.length}<small>/{rows.length}</small></span></span>
+      <span class="kv"><b>In game</b><span class="num">{inGame.length}</span></span>
+      <span class="kv"><b>In ships</b><span class="num">{inShips.length}</span></span>
+      {#if onOps != null}<span class="kv onops"><b>On ops</b><span class="num">{onOps}</span></span>{/if}
+    </div>
+  </div>
+
+  <!-- Anyone's master warning: a slot of its own, so it moves nothing else. -->
+  <div class="mid">
+    {#if alarms.length}
+      <div class="alarms" role="alert">
+        <span class="tag {worst}">{worst === "bad" ? "Warning" : "Caution"}</span>
+        {#each alarms.slice(0, 4) as a (a.id)}
+          <button class="who-alarm {a.level}" onclick={() => onOpen(a.id)} title="Open {a.name}">
+            {#if a.wing}<WingTag wing={a.wing} />{/if}<b>{a.name}</b>{a.text}
+          </button>
+        {/each}
+        {#if alarms.length > 4}<span class="more">+{alarms.length - 4}</span>{/if}
+      </div>
     {/if}
   </div>
 
-  <div class="counts" aria-label="Fleet status">
-    <span class="kv"><b>Online</b><span class="num">{online.length}<small>/{rows.length}</small></span></span>
-    <span class="kv"><b>In game</b><span class="num">{inGame.length}</span></span>
-    <span class="kv"><b>In ships</b><span class="num">{inShips.length}</span></span>
-    {#if onOps != null}<span class="kv onops"><b>On ops</b><span class="num">{onOps}</span></span>{/if}
-  </div>
-
-  {#if alarms.length}
-    <div class="alarms" role="alert">
-      <span class="tag {worst}">{worst === "bad" ? "Warning" : "Caution"}</span>
-      {#each alarms.slice(0, 4) as a (a.id)}
-        <button class="who {a.level}" onclick={() => onOpen(a.id)} title="Open {a.name}">
-          {#if a.wing}<WingTag wing={a.wing} />{/if}<b>{a.name}</b>{a.text}
-        </button>
-      {/each}
-      {#if alarms.length > 4}<span class="more">+{alarms.length - 4}</span>{/if}
-    </div>
-  {/if}
-
+  <!-- The same order as the cockpit's: this view's own button, then Tip, the connection
+       and settings. -->
   <div class="right">
-    <TipLink />
-    <span class="conn" class:live={socket === "open"} title={socket === "open" ? "Connected to the hub" : "Reconnecting"}>
-      <span class="dot"></span>{socket === "open" ? "Live" : "Reconnecting"}
-    </span>
     <div class="me">
-      <button class="toggle tap" onclick={() => (menu = !menu)} aria-expanded={menu}>
-        {#if webUrl(me.avatar)}<img src={webUrl(me.avatar)} alt="" />{/if}{me.name}
+      <button class="hd-btn tap" onclick={() => (menu = !menu)} aria-expanded={menu} aria-haspopup="menu" title="Your account">
+        {#if webUrl(me.avatar)}<img src={webUrl(me.avatar)} alt="" />{/if}<span class="nm">{me.name}</span>
+        <svg class="caret" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5" /></svg>
       </button>
       {#if menu}
         <div class="menu" role="menu">
           {#if !demo}<button role="menuitem" onclick={() => ((menu = false), onAccount())}>Your account</button>{/if}
-          <button role="menuitem" onclick={() => ((menu = false), onCustomize())}>Theme and layout</button>
           {#if onHub}
             <button role="menuitem" onclick={() => ((menu = false), onHub())}>Open on the hub</button>
           {/if}
@@ -177,26 +179,58 @@
         </div>
       {/if}
     </div>
+    <TipLink />
+    <Conn
+      state={socket === "open" ? "live" : "waiting"}
+      label={socket === "open" ? "Live" : "Connecting"}
+      title={socket === "open" ? "Connected to the hub" : "Reconnecting"}
+    />
+    <button class="hd-btn hd-icon settings" onclick={onCustomize} title="Settings: theme, layout and alerts" aria-label="Settings">
+      <svg viewBox="0 0 16 16" aria-hidden="true"
+        ><path d="M2 4h7M13 4h1M2 12h1M7 12h7M11 2.5v3M5 10.5v3M2 8h3M9 8h5M7 6.5v3" /></svg
+      >
+    </button>
     <WindowButtons />
   </div>
 </header>
 
+{#snippet orgName()}
+  {#if fleets.length > 1 && onPickFleet}
+    <select
+      class="display orgpick"
+      value={fleetHub}
+      onchange={(e) => onPickFleet?.(e.currentTarget.value)}
+      aria-label="Which fleet"
+      title="Your fleets"
+    >
+      {#each fleets as f (f.hub)}<option value={f.hub}>{f.label}</option>{/each}
+    </select>
+  {:else}
+    <span class="display org">{org}</span>
+  {/if}
+{/snippet}
+
 <style>
+  /* The top bar, the cockpit's shape (TopBar.svelte): logo, Cockpit | Fleet, the fleet and
+     its counts, a middle slot for alarms, then the controls on the right. */
   .top {
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 5px 12px;
-    border: 1px solid var(--line);
+    min-height: 44px;
+    padding: 5px 10px 5px 12px;
+    border: var(--border-w) solid var(--line);
     border-radius: var(--radius);
     background: color-mix(in srgb, var(--panel) 85%, transparent);
     min-width: 0;
-    min-height: 40px;
   }
   .top.alarm-warn {
+    --frame-edge: var(--warn);
     border-color: var(--warn);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 40%, transparent);
   }
   .top.alarm-bad {
+    --frame-edge: var(--bad);
     border-color: var(--bad);
     animation: alarm 1s steps(1) infinite;
   }
@@ -205,39 +239,29 @@
       background: color-mix(in srgb, var(--bad) 18%, var(--panel));
     }
   }
-  .back {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    flex: none;
-    border: 1px solid var(--line-2);
-    background: var(--bg-2);
-    color: var(--text-2);
-    border-radius: var(--radius-chip);
-    padding: 3px 10px 3px 6px;
-    font-size: 0.78rem;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  @media (hover: hover) {
-    .back:hover {
-      color: var(--text);
-      border-color: var(--accent);
-    }
-  }
-  .back svg {
-    width: 13px;
-    height: 13px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-  }
   .brand {
     display: flex;
     align-items: center;
     gap: 9px;
     font-weight: 700;
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .who {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  /* A long org name shrinks (ellipsis) before anything pushes the page wider. */
+  .org {
+    font-size: 1.05rem;
+    font-weight: 700;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .counts {
     display: flex;
@@ -249,7 +273,7 @@
     align-items: center;
     height: 22px;
     border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-chip);
     overflow: hidden;
   }
   .kv > b,
@@ -278,57 +302,64 @@
     font-size: 0.7rem;
     margin-left: 1px;
   }
+  .mid {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+  }
   .alarms {
     display: flex;
     align-items: center;
     gap: 6px;
     min-width: 0;
     overflow: hidden;
-    flex: 1;
   }
   .tag {
     flex: none;
     font-family: var(--mono);
-    font-size: 0.68rem;
+    font-size: 0.7rem;
     font-weight: 800;
     letter-spacing: 0.16em;
     text-transform: uppercase;
-    padding: 2px 7px;
+    padding: 3px 7px;
     border-radius: var(--radius-sm);
   }
   .tag.bad {
     background: var(--bad);
-    color: #fff;
+    color: var(--on-bad);
     animation: flash 0.8s steps(1) infinite;
   }
   .tag.warn {
     background: var(--warn);
     color: var(--bg);
   }
-  .who {
+  .who-alarm {
+    height: 24px;
     border: 1px solid currentColor;
     background: none;
-    border-radius: var(--radius-sm);
-    padding: 2px 7px;
-    font-size: 0.74rem;
+    border-radius: var(--radius-chip);
+    padding: 0 8px;
+    font: inherit;
+    font-size: 0.76rem;
     cursor: pointer;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     min-width: 0;
   }
-  .who b {
+  .who-alarm b {
     margin-right: 6px;
   }
-  .who :global(.wtag) {
+  .who-alarm :global(.wtag) {
     margin-right: 5px;
     vertical-align: 1px;
   }
-  .who.bad {
+  .who-alarm.bad {
     color: color-mix(in srgb, var(--bad) 35%, var(--text));
     border-color: var(--bad);
   }
-  .who.warn {
+  .who-alarm.warn {
     color: var(--warn);
   }
   .more {
@@ -336,51 +367,37 @@
     font-size: 0.75rem;
   }
   .right {
-    margin-left: auto;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     flex: none;
-  }
-  .conn {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    font-size: 0.85rem;
-    color: var(--warn);
-  }
-  .conn.live {
-    color: var(--good);
-  }
-  .conn.live .dot {
-    box-shadow: 0 0 10px var(--good);
-    animation: pulse 1.6s ease-in-out infinite;
   }
   .me {
     position: relative;
+    min-width: 0;
   }
-  .toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    border: 1px solid var(--line-2);
-    background: var(--bg-2);
-    border-radius: var(--radius-sm);
-    padding: 3px 9px;
-    font-size: 0.8rem;
-    color: var(--text-2);
-    cursor: pointer;
+  .me .hd-btn {
+    gap: 6px;
+    padding: 0 6px 0 8px;
+    color: var(--text);
   }
-  .toggle img {
+  .me img {
     width: 18px;
     height: 18px;
+    margin-left: -4px;
     border-radius: var(--radius-sm);
   }
-  @media (hover: hover) {
-    .toggle:hover {
-      color: var(--text);
-      border-color: var(--accent);
-    }
+  .nm {
+    min-width: 0;
+    max-width: 16ch;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .caret {
+    width: 12px !important;
+    height: 12px !important;
+    color: var(--text-3);
   }
   .menu {
     position: absolute;
@@ -388,17 +405,20 @@
     top: calc(100% + 4px);
     z-index: 20;
     display: grid;
-    min-width: 140px;
+    min-width: 160px;
     border: 1px solid var(--line-2);
     background: var(--panel-2);
     border-radius: var(--radius-sm);
+    box-shadow: 0 10px 24px rgb(0 0 0 / 0.3);
   }
   .menu button {
     border: 0;
     background: none;
     text-align: left;
     padding: 7px 12px;
+    font: inherit;
     font-size: 0.82rem;
+    color: var(--text);
     cursor: pointer;
   }
   @media (pointer: coarse) {
@@ -413,24 +433,71 @@
   }
   @container page (max-width: 760px) {
     .counts .kv:nth-child(n + 2),
-    .conn {
+    .right > :global(.conn) {
       display: none;
     }
-    .alarms .who b {
+    .alarms .who-alarm b {
       margin: 0;
+    }
+  }
+  /* A phone: only the org, the tip and you; your name shrinks too. */
+  @container page (max-width: 520px) {
+    .top {
+      gap: 8px;
+      padding: 5px 8px;
+    }
+    .counts {
+      display: none;
+    }
+    .right {
+      flex: 0 1 auto;
+      min-width: 0;
+      gap: 6px;
+    }
+    .me .hd-btn {
+      max-width: 34vw;
     }
   }
   .brand > :global(:not(select)) {
     pointer-events: none;
   }
   .orgpick {
+    height: 26px;
+    min-width: 0;
+    max-width: 22ch;
     border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-chip);
     background: var(--bg-2);
     color: var(--text);
     font: inherit;
     font-weight: 700;
-    padding: 2px 6px;
+    padding: 0 6px;
     cursor: pointer;
+  }
+  /* The phone layout (spec decision 67): warnings on a line of their own, each a finger's
+     size to tap; Theme and layout is under More. */
+  :global(html.phone) .top {
+    flex-wrap: wrap;
+  }
+  :global(html.phone) .right {
+    margin-left: auto;
+  }
+  :global(html.phone) .settings {
+    display: none;
+  }
+  :global(html.phone) .mid {
+    order: 5;
+    flex: 1 0 100%;
+  }
+  :global(html.phone) .mid:empty {
+    display: none;
+  }
+  :global(html.phone) .alarms {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  :global(html.phone) .who-alarm {
+    flex: none;
+    min-height: 44px;
   }
 </style>

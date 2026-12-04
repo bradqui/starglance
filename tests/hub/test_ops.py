@@ -1182,6 +1182,16 @@ def test_objectives_that_tick_themselves(tmp_path):
             hub.ops.tick(now=started + 10_000)
             assert "Two kills" in done()
 
+            # Added while live, with a rule (the Command view's picker): the game ticks it too.
+            cargo = next(w["id"] for w in op["wings"] if w["name"] == "Cargo")
+            added = {"wing": cargo, "text": "Fuel full", "auto": {"kind": "fuel", "value": 95}}
+            st, o = await call(rook, hub, "POST", f"{base}/objectives", added)
+            assert st == 200
+            full = next(x for x in o["objectives"] if x["text"] == "Fuel full")
+            assert full["auto"] == {"kind": "fuel", "value": 95} and not full["done_at"]
+            hub.ops.tick(now=started + 12_000)
+            assert "Fuel full" in done()
+
             # Unticked by hand: the rule is off, so it stays unticked.
             fuel = next(o for o in hub.db.op(op["id"])["objectives"] if o["text"] == "Fuel up")
             _, o = await call(vale, hub, "PUT", f"{base}/objectives/{fuel['id']}", {"done": False})
@@ -1189,6 +1199,19 @@ def test_objectives_that_tick_themselves(tmp_path):
             assert fuel["auto"] is None and fuel["done_at"] is None
             hub.ops.tick(now=started + 20_000)
             assert "Fuel up" not in done()
+
+            # Ticked by hand and unticked again (decision 75): the rule stays, and the game
+            # still ticks it on what it says (the cargo contract done above).
+            added = {"wing": cargo, "text": "Haul", "auto": {"kind": "contract", "value": "cargo"}}
+            _, o = await call(rook, hub, "POST", f"{base}/objectives", added)
+            haul = next(x for x in o["objectives"] if x["text"] == "Haul")
+            await call(vale, hub, "PUT", f"{base}/objectives/{haul['id']}", {"done": True})
+            _, o = await call(vale, hub, "PUT", f"{base}/objectives/{haul['id']}", {"done": False})
+            haul = next(x for x in o["objectives"] if x["id"] == haul["id"])
+            assert haul["auto"] == {"kind": "contract", "value": "cargo"} and not haul["done_at"]
+            hub.ops.tick(now=started + 22_000)
+            haul = next(x for x in hub.db.op(op["id"])["objectives"] if x["id"] == haul["id"])
+            assert haul["done_at"] and haul["done_by"] is None, "ticked by the game"
 
             # The report says which the game ticked.
             _, o = await call(rook, hub, "POST", f"{base}/end")

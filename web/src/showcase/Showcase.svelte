@@ -4,7 +4,8 @@
   import { DemoFleet, type DemoData } from "../lib/demo-fleet.svelte";
   import { usePageZoom } from "../lib/pagezoom.svelte";
   import { PrefsStore } from "../lib/prefs.svelte";
-  import { applyTheme, palette, THEME_BY_ID, THEMES } from "../lib/themes";
+  import { DESIGNS } from "../lib/designs";
+  import { applyTheme, forcedTheme, palette, THEME_BY_ID, THEMES } from "../lib/themes";
   import type { Account, HubMode } from "../lib/types";
   // The write-up around a live demo: the real fleet page, on recorded telemetry
   // (demo-fleet.json beside the page: tools/demo_fleet.py).
@@ -12,7 +13,8 @@
   let fleet = $state.raw<DemoFleet | null>(null);
   let loadError = $state("");
   const store = new PrefsStore();
-  store.value.theme = "SG";
+  store.value.theme = "SL";
+  store.value.design = "precision";
   store.value.scheme = "dark";
   store.value.matchShip = true;
   const prefs = $derived(store.value);
@@ -30,6 +32,12 @@
       : null,
   );
 
+  // The page around the demo wears the house look, Starlight in Precision, as the hub's
+  // own pages do, in the scheme picked below.
+  $effect(() => {
+    applyTheme(document.documentElement, THEME_BY_ID.SL, forcedTheme().scheme ?? prefs.scheme, "precision");
+  });
+
   onMount(async () => {
     try {
       const r = await fetch("./demo-fleet.json");
@@ -38,10 +46,6 @@
     } catch {
       loadError = "The demo data didn't load. Reload the page to try again.";
     }
-    // The page around the demo wears the RSI theme's tokens, without its details.
-    const root = document.documentElement;
-    applyTheme(root, THEME_BY_ID.RSI, "dark");
-    delete root.dataset.deco;
     // #ace, #rook...: open that pilot (a link straight to someone)
     const named = pilots.find((p) => `#${p.who.toLowerCase()}` === location.hash.toLowerCase());
     if (named) setTimeout(() => openPilot(named.id), 50);
@@ -87,8 +91,8 @@
         <h2 class="display">Try it</h2>
         <p>
           This is the real fleet page, running on telemetry recorded in game and played on a loop. The cards show
-          everyone's numbers at a glance; click anyone to open their live dashboard. Pick a theme below: with <b>Match the ship</b> on, each pilot shows up in
-          the theme of the ship they're flying.
+          everyone's numbers at a glance; click anyone to open their live dashboard. Pick a design and a theme below: with
+          <b>Follow the ship</b> on, each pilot shows up in the theme and design of the ship they're flying.
         </p>
       </div>
       <div class="switcher" aria-label="Theme">
@@ -102,7 +106,20 @@
               >Light</button
             >
           </div>
-          <label class="check"><input type="checkbox" bind:checked={prefs.matchShip} /> Match the ship each pilot is in</label>
+          <label class="check"><input type="checkbox" bind:checked={prefs.matchShip} /> Follow the ship each pilot is in</label>
+        </div>
+        <span class="lbl">Your design</span>
+        <div class="brands designs" role="radiogroup" aria-label="Your design">
+          {#each DESIGNS as d (d.id)}
+            <button
+              class="brand"
+              class:on={prefs.design === d.id}
+              role="radio"
+              aria-checked={prefs.design === d.id}
+              onclick={() => (prefs.design = d.id)}
+              title={d.blurb}>{d.name}</button
+            >
+          {/each}
         </div>
         <span class="lbl">Your theme</span>
         <div class="brands" role="radiogroup" aria-label="Your theme">
@@ -282,7 +299,7 @@
 
   <footer>
     <p>
-      Not affiliated with Cloud Imperium Games. Star Citizen is a trademark of Cloud Imperium Rights LLC. Source:
+      This is an unofficial Star Citizen fan site, not affiliated with the Cloud Imperium group of companies. All content on this site not authored by its host or users are property of their respective owners. Star Citizen is a trademark of Cloud Imperium Rights LLC. Source:
       <a href="https://github.com/bradqui/starglance" target="_blank" rel="noopener">github.com/bradqui/starglance</a>
     </p>
   </footer>

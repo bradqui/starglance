@@ -1,10 +1,13 @@
 <script lang="ts">
+  import { FILL_MIN_W, pageSize } from "../lib/fill.svelte";
   import { zoomOf } from "../lib/scale";
   import type { Component } from "svelte";
   import { cubicOut } from "svelte/easing";
   import type { PanelCtx } from "../lib/context";
   import { eventPanel, eventTone } from "../lib/format";
-  import { PANELS, type Layout, type PanelId, type Span } from "../lib/panels";
+  import { arrange, type Deck, type LayoutMode } from "../lib/layouts";
+  import { gridRows, PANELS, type Layout, type PanelId, type Span } from "../lib/panels";
+  import DeckRail from "./DeckRail.svelte";
   import PanelFrame from "./PanelFrame.svelte";
   import EnvironmentPanel from "./panels/EnvironmentPanel.svelte";
   import EventsPanel from "./panels/EventsPanel.svelte";
@@ -20,19 +23,63 @@
   import WarningsPanel from "./panels/WarningsPanel.svelte";
   import WeaponsPanel from "./panels/WeaponsPanel.svelte";
   import WingmatesPanel from "./panels/WingmatesPanel.svelte";
+  import ActionsPanel from "./panels/ActionsPanel.svelte";
 
   let {
     ctx,
     layout,
+    mode = "grid",
+    deck = "flight",
+    deckPin = null,
+    onPin = () => {},
     editing = false,
     spotlight = null,
+    fillScreen = false,
   }: {
     ctx: PanelCtx;
+    /** Grid's arrangement. */
     layout: Layout;
+    /** Center stage and the Context deck are fixed arrangements (lib/layouts). */
+    mode?: LayoutMode;
+    /** The Context deck: the deck showing, the pinned one, and pinning. */
+    deck?: Deck;
+    deckPin?: Deck | null;
+    onPin?: (d: Deck | null) => void;
     editing?: boolean;
     /** Spotlight: the panels that matter in this flight phase (the rest dim). */
     spotlight?: PanelId[] | null;
+    /** Fill the height the page gives it, every panel in a set box (the cockpit, when the
+     * page is big enough: lib/fill). Otherwise panels take their natural heights. */
+    fillScreen?: boolean;
   } = $props();
+
+  // A fixed layout: the panels with something to show, arranged; a missing one's space
+  // goes to its neighbour. Same object until what's arranged really changes.
+  const fixed = $derived(mode !== "grid" && !ctx.compact);
+  const aboard = $derived(!!ctx.ship || !ctx.prefs.autoHide);
+  const hasWing = $derived(!!ctx.wing);
+  let lastKey = "";
+  let lastArr: ReturnType<typeof arrange> | null = null;
+  const arrangement = $derived.by(() => {
+    if (!fixed) return null;
+    const key = `${mode}|${aboard}|${deck}|${hasWing}`;
+    if (key === lastKey && lastArr) return lastArr;
+    lastKey = key;
+    lastArr = arrange(mode as "center" | "deck", {
+      aboard,
+      deck,
+      has: (id) => (id === "wingmates" ? hasWing : PANELS[id].ship ? aboard : true),
+    });
+    return lastArr;
+  });
+  const shownSet = $derived(arrangement ? new Set(arrangement.panels) : undefined);
+  // Every layout but Compact fills the screen: each panel gets a set box (lib/fit). A page
+  // too small for that stacks the panels instead: one column, or two on a wide, short one.
+  const filling = $derived(fillScreen && !ctx.compact);
+  const stackCols = $derived(pageSize().w > FILL_MIN_W ? 2 : 1);
+  const pctx = $derived(
+    arrangement ? { ...ctx, shown: shownSet, fill: filling } : filling ? { ...ctx, fill: true } : ctx,
+  );
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const COMPONENTS: Record<PanelId, Component<{ ctx: any }>> = {
@@ -50,6 +97,7 @@
     mission: MissionPanel,
     events: EventsPanel,
     wingmates: WingmatesPanel,
+    actions: ActionsPanel,
   };
 
   // The same array until the set of panels really changes. A new one every frame (ctx.ship
@@ -91,6 +139,13 @@
     close();
     return out;
   });
+
+  // Grid fills the screen too: its rows as laid out, each the height its tallest panel likes.
+  const rowsTemplate = $derived(
+    gridRows(visible.map((s) => ({ id: s.id, span: fill.get(s.id) ?? s.span })))
+      .map((r) => `minmax(0, ${r.height}fr)`)
+      .join(" "),
+  );
 
   /** Slide panels to their new places; no scaling (it stretches the text mid-move). */
   function slide(node: Element, { from, to }: { from: DOMRect; to: DOMRect }) {
@@ -155,7 +210,48 @@
   }
 </script>
 
-<div class="dash dash-grid" class:editing class:compact={ctx.compact}>
+{#if arrangement}
+  <div
+    class="dash dash-grid fixed {mode}"
+    class:aboard
+    class:stacked={!filling}
+    class:two={stackCols === 2}
+    style:grid-template-areas={filling ? arrangement.areas.map((a) => `"${a}"`).join(" ") : null}
+    style:grid-template-rows={filling ? arrangement.rows : null}
+  >
+    {#if arrangement.rail}
+      <div class="cell" style:grid-area={filling ? "rail" : null}><DeckRail {deck} pinned={deckPin} {onPin} /></div>
+    {/if}
+    {#each arrangement.panels as id (id)}
+      {@const info = PANELS[id]}
+      {@const Panel = COMPONENTS[id]}
+      <div class="cell" style:grid-area={filling ? id : null}>
+        <PanelFrame
+          title={info.title}
+          span={12}
+          editing={false}
+          fit={filling}
+          lit={!editing && !!spotlight && spotlight.includes(id)}
+          dim={!editing && !!spotlight && !spotlight.includes(id)}
+          pulse={pulses[id] ?? null}
+        >
+          {#if info.ship && !ctx.ship}
+            <p class="standby">Standby · not in a ship</p>
+          {:else}
+            <Panel ctx={pctx} />
+          {/if}
+        </PanelFrame>
+      </div>
+    {/each}
+  </div>
+{:else}
+<div
+  class="dash dash-grid"
+  class:editing
+  class:compact={ctx.compact}
+  class:filling
+  style:grid-template-rows={filling ? rowsTemplate : null}
+>
   {#each visible as slot (slot.id)}
     {@const info = PANELS[slot.id]}
     {@const Panel = COMPONENTS[slot.id]}
@@ -177,6 +273,7 @@
         title={info.title}
         span={slot.span}
         {editing}
+        fit={filling}
         bare={slot.id === "heading"}
         lit={!editing && !!spotlight && spotlight.includes(slot.id)}
         dim={!editing && !!spotlight && !spotlight.includes(slot.id)}
@@ -188,12 +285,13 @@
         {#if info.ship && !ctx.ship}
           <p class="standby">Standby · not in a ship</p>
         {:else}
-          <Panel {ctx} />
+          <Panel ctx={pctx} />
         {/if}
       </PanelFrame>
     </div>
   {/each}
 </div>
+{/if}
 
 <style>
   .dash {
@@ -236,8 +334,39 @@
   .s11 {
     grid-column: span 11;
   }
-  /* Narrower screens: small panels grow so nothing gets cramped. */
-  @container dash (max-width: 1100px) {
+  /* Center stage, the Context deck and Grid fill the screen: the dashboard takes the
+     height App gives it, and each panel's box is set, so panels lay out inside it and
+     never scroll (PanelFrame's fit). */
+  .fixed:not(.stacked),
+  .filling {
+    height: 100%;
+    min-height: 0;
+  }
+  /* Center stage in a ship on a mid-size window: the side columns keep about 350 px, so
+     Power's pills and Vitals' rings stay full size, taken from Flight, whose dial is bound
+     by the height there anyway. On a big screen they're the usual quarter. */
+  .fixed.center.aboard:not(.stacked) {
+    --side: calc((clamp(25%, 350px, 30%) - 2 * var(--gap)) / 3);
+    grid-template-columns: repeat(3, var(--side)) repeat(6, minmax(0, 1fr)) repeat(3, var(--side));
+  }
+  .fixed:not(.stacked) > .cell,
+  .filling > .cell {
+    min-height: 0;
+    overflow: hidden;
+  }
+  .fixed:not(.stacked) > .cell > :global(.panel-frame),
+  .filling > .cell > :global(.panel-frame) {
+    min-height: 0;
+  }
+  /* Too small to fill (a phone, a small tablet; lib/fill): the panels stack and the page
+     scrolls, the one place it does. */
+  .fixed.stacked > .cell {
+    grid-column: 1 / -1;
+  }
+  .fixed.stacked.two > .cell {
+    grid-column: span 6;
+  }
+  @container page (max-width: 900px) {
     .dash:not(.compact) > .s3,
     .dash:not(.compact) > .s4,
     .dash:not(.compact) > .s5,
@@ -251,7 +380,7 @@
       grid-column: span 12;
     }
   }
-  @container dash (max-width: 640px) {
+  @container page (max-width: 640px) {
     .dash:not(.compact) > .cell {
       grid-column: span 12;
     }

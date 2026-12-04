@@ -1,6 +1,6 @@
 <script lang="ts">
-  // The Starglance wings, in the theme's colours: wings and diamond in the accent, the star
-  // in the second accent. The same drawing as site/public/logo.svg.
+  // The Starglance wings in the logo's own colours, whatever the theme (brand/: cyan wings
+  // and diamond, amber star; darker on a light page). The same drawing as site/public/logo.svg.
 </script>
 
 <svg class="logo" viewBox="1 13 62 38" aria-hidden="true">
@@ -26,15 +26,15 @@
     aspect-ratio: 62 / 38;
   }
   .w {
-    fill: var(--accent);
+    fill: var(--brand-wing);
   }
   .d {
-    fill: color-mix(in srgb, var(--accent) 14%, transparent);
-    stroke: var(--accent);
+    fill: color-mix(in srgb, var(--brand-wing) 14%, transparent);
+    stroke: var(--brand-wing);
     stroke-width: 3;
     stroke-linejoin: round;
   }
   .s {
-    fill: var(--accent-2);
+    fill: var(--brand-star);
   }
 </style>

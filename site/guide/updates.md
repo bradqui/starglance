@@ -4,7 +4,7 @@
 
 When a new version is out, an **Update** button appears in the top bar. Click it: Starglance downloads the new version from this project's GitHub releases, checks it, and restarts in a few seconds, with your settings as they were.
 
-- Starglance asks GitHub which version is the latest when it starts and every few hours. Your fleet's hub also says when you're behind.
+- Starglance asks GitHub which version is the latest when it starts and every 6 hours, so the button appears whether or not you're in a fleet. Your fleet's hub also says when you're behind.
 - Heard about a release before Starglance has? **Settings → Agent → Updates → Check now**.
 - **Update automatically** does it by itself, while the game isn't running.
 - Switched off **Check for new versions**? Then only your fleet's hub tells it, or the [releases page](https://github.com/bradqui/starglance/releases).
@@ -13,7 +13,13 @@ An update only ever comes from this project's GitHub releases, at a fixed addres
 
 ## Checking a download
 
-Releases aren't code-signed. Instead, every `starglance.exe` comes with a **build attestation**: a record, signed by GitHub, that this exact file was built by the project's release workflow from that release's source. Anyone can check it.
+From 1.2.4, releases are code-signed: the exe and every program file inside it. In PowerShell, `Status` should say `Valid`:
+
+```
+Get-AuthenticodeSignature starglance.exe | Format-List Status, SignerCertificate
+```
+
+Every `starglance.exe` also comes with a **build attestation**: a record, signed by GitHub, that this exact file was built by the project's release workflow from that release's source. Anyone can check it.
 
 With the [GitHub CLI](https://cli.github.com):
 
@@ -28,6 +34,14 @@ Without the CLI, compare the file's SHA-256 with the release's `SHA256SUMS.txt`.
 ```
 Get-FileHash starglance.exe
 ```
+
+## If Smart App Control blocks it
+
+Windows 11's **Smart App Control** (Windows Security → App & browser control) only lets a program run if Microsoft already recognises it or it's code-signed. Starglance is signed from 1.2.4, so it should run. Earlier versions weren't, and a brand-new release could be blocked: "Smart App Control blocked an app that may be unsafe". If it blocks 1.2.4 or later, please [open an issue](https://github.com/bradqui/starglance/issues): it shouldn't.
+
+- **When Starglance updates itself**, it puts your current version back if Windows won't start the new one, and the top bar says **Update failed** (hover it, or see **Settings → Agent → Updates**, for why). You keep running the version you had. Versions before 1.2.4 didn't put it back: if Starglance won't start after a failed update, open the folder it's in, delete `starglance.exe` and rename `starglance.old.exe` to `starglance.exe`.
+- **To update anyway**, you can switch Smart App Control off in Windows Security, run the new version, and switch it back on. Current Windows 11 lets you turn it back on; older builds needed Windows reset to do that, so check before you switch it off, and decide for yourself: it's a security feature.
+- Updating from a version before 1.2.4 to a signed one works like any update: it's the new version Windows checks, not the one you have.
 
 ## If your antivirus flags it
 

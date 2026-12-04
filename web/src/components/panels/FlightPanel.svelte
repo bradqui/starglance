@@ -2,11 +2,10 @@
   import type { ShipCtx } from "../../lib/context";
   import { niceMax, num, pct, speedIn } from "../../lib/format";
   import AltTape from "../gauges/AltTape.svelte";
-  import ArcGauge from "../gauges/ArcGauge.svelte";
+  import Dial from "../gauges/Dial.svelte";
   import HeadingTape from "../gauges/HeadingTape.svelte";
-  import MiniArc from "../gauges/MiniArc.svelte";
   import Sparkline from "../gauges/Sparkline.svelte";
-  import { showing } from "../../lib/panels";
+  import { onScreen } from "../../lib/context";
   import { speed as fmtSpeed } from "../../lib/format";
 
   let { ctx }: { ctx: ShipCtx } = $props();
@@ -23,17 +22,31 @@
 
   // The compass and the history live here when their own panels aren't on screen (the
   // built-in layouts since 0.10): the compass along the top, each history under its gauge.
-  const compass = $derived(!showing(ctx.prefs, ctx.compact, "heading"));
+  const compass = $derived(!onScreen(ctx, "heading"));
   // Not in Compact: a narrow VR column has no room for three strips (add Trends there).
-  const history = $derived(!ctx.compact && !showing(ctx.prefs, ctx.compact, "trends"));
+  const history = $derived(!ctx.compact && !onScreen(ctx, "trends"));
   const fmtAlt = (v: number) => (Math.abs(v) >= 10_000 ? `${(v / 1000).toFixed(1)}k` : Math.round(v).toLocaleString());
 
   // Vertical speed as a bar either side of zero, on a log-ish scale (±500 m/s at the ends).
   const vsiFrac = $derived(
     f.vsi == null ? 0 : Math.sign(f.vsi) * Math.min(1, Math.log10(1 + Math.abs(f.vsi)) / Math.log10(501)),
   );
-  const gScale = $derived(niceMax(Math.max(f.g_max ?? 0, f.g ?? 0, 6), 6));
+  // G: 0 to 12 (red from 9), in fours of a wider round scale if someone pulls more.
+  const gScale = $derived(Math.max(12, Math.ceil(Math.max(f.g_max ?? 0, f.g ?? 0) / 12) * 12));
   const gTone = $derived(f.g == null ? "" : f.g > 9 ? "bad" : f.g > 5 ? "warn" : "");
+  // Labelled steps on the speed scale: as many (3 to 6) as give round numbers.
+  const steps = $derived.by(() => {
+    for (const n of [4, 3, 5, 6]) {
+      const s = scale / n;
+      const m = s / 10 ** Math.floor(Math.log10(s));
+      if ([1, 2, 2.5, 5].some((x) => Math.abs(m - x) < 1e-9)) return n;
+    }
+    return 4;
+  });
+  const tone = $derived(quantum ? "nav" : f.boost_engaged ? "warn" : mode === "NAV" ? "nav" : "accent");
+  const climb = $derived(
+    f.vsi == null || quantum ? "" : Math.abs(f.vsi) < 0.5 ? "Level" : f.vsi > 0 ? "Climbing" : "Descending",
+  );
 
   // Quantum route from Game.log, if the agent has one.
   const route = $derived(ctx.snap.location?.route ?? null);
@@ -55,41 +68,55 @@
     />
   </div>
 {/if}
-<div class="flight" class:quantum class:history>
+<div class="flight" class:quantum class:history class:fill={ctx.fill}>
   <div class="dial">
-    <ArcGauge
+    <Dial
+      label="Speed"
       value={quantum ? scale : f.speed == null ? null : f.speed * factor}
       max={scale}
+      labels={steps}
       display={quantum ? "QT" : sp.value}
       unit={quantum ? "JUMP" : sp.unit.toUpperCase()}
-      caption={quantum ? "QUANTUM" : (mode ?? (ctx.ship.powered === false ? "OFF" : ""))}
-      tone={quantum ? "nav" : f.boost_engaged ? "warn" : mode === "NAV" ? "nav" : "accent"}
+      mode={quantum ? "QUANTUM" : (mode ?? (ctx.ship.powered === false ? "OFF" : ""))}
+      color="var(--{tone})"
       peak={quantum || !ctx.trends.peakSpeed ? null : ctx.trends.peakSpeed * factor}
-      inner={f.boost_reserve}
-      innerLabel={f.boost_reserve == null ? "" : `BOOST ${pct(f.boost_reserve)}`}
-      tickFormat={(v) => (v >= 1000 ? `${+(v / 1000).toFixed(1)}k` : String(Math.round(v)))}
+      boost={f.boost_reserve}
+      format={(v) => (v >= 1000 ? `${+(v / 1000).toFixed(1)}k` : String(Math.round(v)))}
     />
   </div>
   <div class="tape"><AltTape alt={f.alt} agl={f.radar_alt} /></div>
-  <div class="vsi"><MiniArc
-    label="Vert speed"
-    display={quantum ? "—" : num(f.vsi, 0)}
-    unit="m/s"
-    centred
-    large
-    frac={quantum ? null : vsiFrac}
-    tone={vsiFrac < 0 ? "warn" : "good"}
-  /></div>
-  <div class="g"><MiniArc
-    label="G-force"
-    display={num(f.g, 1)}
-    unit="g"
-    large
-    frac={f.g == null ? null : f.g / gScale}
-    peak={f.g_max ? f.g_max / gScale : null}
-    danger={9 / gScale}
-    tone={gTone === "bad" ? "bad" : gTone === "warn" ? "warn" : "accent"}
-  /></div>
+  <div class="vsi gcell">
+    <span class="label">Vert speed</span>
+    <Dial
+      label="Vertical speed"
+      value={quantum ? null : vsiFrac}
+      min={-1}
+      max={1}
+      zero={0}
+      labels={2}
+      format={(v) => (v === 0 ? "0" : v > 0 ? "500" : "−500")}
+      display={quantum ? "—" : num(f.vsi, 0)}
+      unit="m/s"
+      sub={climb}
+      color={f.vsi != null && f.vsi < -20 ? "var(--warn)" : "var(--data)"}
+    />
+  </div>
+  <div class="g gcell">
+    <span class="label">G-force</span>
+    <Dial
+      label="G-force"
+      value={f.g ?? null}
+      max={gScale}
+      labels={4}
+      format={(v) => String(Math.round(v))}
+      display={num(f.g, 1)}
+      unit="g"
+      sub={f.g_max ? `Peak ${num(f.g_max, 1)}` : ""}
+      peak={f.g_max || null}
+      alarm={9}
+      color={gTone === "bad" ? "var(--bad)" : gTone === "warn" ? "var(--warn)" : "var(--good)"}
+    />
+  </div>
   {#if history}
     <div class="trs">
     <div class="tr sp">
@@ -184,6 +211,23 @@
     grid-area: g;
     min-width: 0;
   }
+  /* Climb and G: a label over a dial that fills the cell, square. */
+  .gcell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-height: 0;
+  }
+  .gcell > .label {
+    align-self: flex-start;
+  }
+  .gcell > :global(svg) {
+    width: 100%;
+    max-width: 180px;
+    height: auto;
+    aspect-ratio: 1;
+  }
   .tr {
     min-width: 0;
     overflow: hidden;
@@ -221,6 +265,72 @@
     }
     .dial {
       max-width: 200px;
+    }
+  }
+  /* A fixed layout (Center stage, Context deck): the panel's box is set, and the dials
+     grow to fill it. Wide (the deck's top row): one row of instruments, their history under
+     them. Taller (Center stage): the tape and a big speed dial, climb and G stacked beside. */
+  .flight.fill {
+    flex: 1;
+    min-height: 0;
+    grid-template-columns: minmax(0, 1.3fr) 66px minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(112px, 1fr) auto auto;
+  }
+  /* A short box: the dials keep the room, the history goes (Trends shows it). */
+  @container panel (max-height: 300px) {
+    .flight.fill .tr {
+      display: none;
+    }
+  }
+  .fill .dial {
+    max-width: none;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+  }
+  .fill .tape {
+    min-height: 0;
+  }
+  .fill .gcell > :global(svg) {
+    flex: 1;
+    min-height: 0;
+    max-width: none;
+    width: 100%;
+    aspect-ratio: auto;
+  }
+  /* A narrow box that's wider than tall (Grid's half row beside the fleet roster): one
+     row of instruments, as on a wide one, so each keeps the height there is. */
+  @container panel (max-width: 560px) {
+    .flight.fill,
+    .flight.fill.history {
+      grid-template-columns: minmax(0, 1.3fr) 48px minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-areas:
+        "dial tape vsi g"
+        "trs trs trs trs"
+        "chips chips chips chips";
+      grid-template-rows: minmax(100px, 1fr) auto auto;
+      column-gap: 8px;
+    }
+  }
+  @container panel (max-aspect-ratio: 3 / 2) {
+    .flight.fill,
+    .flight.fill.history {
+      grid-template-columns: 66px minmax(0, 1.7fr) minmax(0, 1fr);
+      grid-template-rows: minmax(84px, 1fr) minmax(84px, 1fr) auto auto;
+      grid-template-areas:
+        "tape dial vsi"
+        "tape dial g"
+        "trs trs trs"
+        "chips chips chips";
+    }
+    .flight.fill .trs {
+      grid-area: trs;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .flight.fill .trs .tr {
+      grid-area: auto;
     }
   }
   /* Wide: no box of its own; each history sits under its gauge in the panel's grid. */

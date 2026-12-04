@@ -11,13 +11,13 @@ Your org gives you a link: an **invite** from an admin (like `https://fleet.exam
    - **Download** it ([Getting started](/guide/getting-started) has the details, including the Windows warning the first time);
    - **Open it**;
    - **Link this PC**. Your browser asks to open Starglance: allow it.
-3. Starglance asks you to confirm: the fleet's name, its address and your name. Tick **Switch on the game's telemetry** if it's off, and choose **Join**. Restart the game if it's running.
+3. Starglance asks you to confirm: the fleet's name, its address and your name. If the game's telemetry is off, leave **Switch on the game's telemetry** on, and choose **Join**. Restart the game if it's running.
 
 That's it: the page shows your PC as linked, and Starglance sends to the fleet whenever it's running. **Skip for now** on that page lets you just watch the fleet from the browser, and you can set up a PC later at the hub's `/setup` page (or **Your account → Your PCs**).
 
 <img src="/shots/app/hub-welcome.jpg" alt="After joining: download Starglance, open it, Link this PC" style="max-width: 480px">
 
-<img src="/shots/app/link-this-pc.jpg" alt="Starglance asks before joining: the fleet, its address, your name, and a box to switch on the game's telemetry">
+<img src="/shots/app/link-this-pc.jpg" alt="Starglance asks before joining: the fleet, its address, your name, and a switch for the game's telemetry">
 
 **Nothing happened when you clicked Link this PC?** Make sure Starglance is open, then click **Try again**. Your browser may also have blocked the prompt. Or skip the button: in Starglance, **Settings → Agent → Fleet → Or enter the hub's address here**, type the hub's address and confirm on the page that opens. That box takes an invite link too, and so does the command line: `starglance link <invite link>`.
 
@@ -56,6 +56,6 @@ Each fleet has a switch: off pauses sending to it without leaving. **Leave** (or
 
 ## Your account
 
-**Your account** on the hub's fleet page (your name, top right) has your display name, your linked PCs, the browsers signed in as you, the problem reports you sent, and **Delete my account**, which unlinks your PCs and removes your history from the fleet.
+**Your account** on the hub's fleet page (your name, top right; the sliders beside it are the page's theme, layout and alerts) has your display name, your linked PCs, the browsers signed in as you, the problem reports you sent, and **Delete my account**, which unlinks your PCs and removes your history from the fleet.
 
 ![Your account](/shots/app/hub-account.jpg)

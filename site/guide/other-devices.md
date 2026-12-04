@@ -20,15 +20,43 @@ http://127.0.0.1:8740/?compact=1
 
 ## A tablet or another PC at home
 
-Starglance can show the cockpit view, and your fleet, to devices on your home network. It's **view only**: those devices can't change settings or reach the game. The one thing they can do is **mark a moment** for a [problem report](/guide/problem-reports), with the flag in the top bar; you finish the report on the PC.
+Starglance can show the cockpit view, and your fleet, to devices on your home network. They can't change the PC's settings unless you give one [Full control](#full-control). They can **mark a moment** for a [problem report](/guide/problem-reports), with the flag in the top bar, or under **More** on a phone (you finish the report on the PC), and, once you switch them on for a device, use your [Actions](#actions-on-a-phone-or-tablet).
 
 1. **Settings → Agent → Other devices**: switch on **Show on other devices**.
 2. Choose **Pair a device**.
-3. On the tablet, open the address shown (like `http://192.168.1.20:8741`) and type the code, or scan the QR code.
+3. On the tablet, scan the QR code, or open the address shown and type the code.
 
-The page can go on the tablet's Home Screen too (**Share → Add to Home Screen** on iPad), to open full screen. On Android, **Add to Home screen** in Chrome's menu makes a shortcut that opens in Chrome rather than full screen: Android only installs pages served over https, and this one is plain `http://` on your home network. Your hub's fleet page is https, so it installs as an app on Android too.
+**A secure address.** The first time you pair a device, Starglance gets your PC a name of its own on your home network, like `https://k3x9q2m7a1bc.home.starglance.net:8742`, with a real certificate, from the project's name service. The QR code then opens that HTTPS address: it installs as an app on Android, keeps the screen awake, and nobody on your network can read or change what it shows. It takes a few seconds; until then, and if it doesn't work, devices pair over plain `http://` as before. **Secure connection** under Other devices shows how it went, and can point at your own name service or switch it off (what it sends: [Privacy](/privacy)). Devices paired before keep their plain address until you pair them again.
 
-::::: details Installing it as an app on Android anyway (Chrome)
+::: details "Your router won't look up this PC's name"
+Some routers and DNS filters refuse names that point at addresses on your own network (DNS rebinding protection): they drop the answer, or swap in their own address. Starglance notices, says so under **Secure connection**, and devices pair over the plain address.
+
+To fix it, let `home.starglance.net` (and the names under it) point at your network. Where that is depends on what answers DNS for your network; if there are two (a filter in front of the router's own resolver), both need it:
+
+- **pfSense** (DNS Resolver): **Services → DNS Resolver → Custom options**, add
+  ```
+  server:
+  private-domain: "home.starglance.net"
+  ```
+- **OPNsense** (Unbound): **Services → Unbound DNS → Advanced → Private Domains**, add `home.starglance.net`.
+- **OpenWrt**: **Network → DHCP and DNS → Filter → Domain whitelist**, add `home.starglance.net`.
+- **FRITZ!Box**: **Home Network → Network → Network Settings → DNS Rebind Protection**, add `home.starglance.net` to the host name exceptions.
+- **DNS filters**: add `home.starglance.net` to the filter's allowlist or rebind exceptions (adam:ONE: [DNS rebinding prevention](https://support.adamnet.works/t/dns-rebinding-attack-prevention-on-adam-one/580)).
+
+To check, run `nslookup <your PC's name>` (the name **Secure connection** shows) on the PC: it should answer with the PC's own address. Then pair a device again (**Pair a device**): Starglance checks again and the QR code opens the secure address.
+
+Or, without touching the router, turn on private DNS on the phone (Android: **Private DNS** in the network settings), unless your network blocks it.
+:::
+
+::: details Using your org's own name service
+If your org runs its own name service, set **Secure connection** to **My own name service…** and type the address they give you (it starts with `https://`). Starglance asks the service it used before to forget your PC, deletes the old name, key and certificate, and gets a new name from your org's the next time you pair a device. Devices paired over the old secure address pair again. If your router needs an exception (above), use your org's zone in place of `home.starglance.net`.
+
+Setting **Secure connection** to **Off** works the same way, without a new name: devices then pair over plain `http://` and can only watch. Running a name service: [Running your own name service](/hub/name-service). How it's secured: [Security](/security#phones-and-tablets-at-home).
+:::
+
+The page can go on the tablet's Home Screen too (**Share → Add to Home Screen** on iPad), to open full screen. On Android, Chrome installs it as an app from the secure address; from a plain `http://` address, **Add to Home screen** makes a shortcut that opens in Chrome instead.
+
+::::: details Installing the plain address as an app on Android anyway (Chrome)
 Chrome on Android has a setting that treats one plain `http://` address as if it were secure, which lets it install the page:
 
 1. In Chrome, open `chrome://flags/#unsafely-treat-insecure-origin-as-secure` (**Insecure origins treated as secure**).
@@ -44,12 +72,36 @@ Windows asks once whether Starglance may use your network: allow it on **private
 
 - It's off until you switch it on, and only paired devices get in.
 - You can remove a paired device at any time in the same place.
-- It's plain HTTP, so use it on your home network, not on public Wi-Fi.
+- With a secure address it's HTTPS. Without one it's plain HTTP, so use it on your home network, not on public Wi-Fi.
+
+### On a phone
+
+On a phone the cockpit has a bar of sections along the bottom, or down the left edge with the phone on its side: **Ship** (your panels, one under another), **Actions** (your buttons, filling the screen), **Fleet** and **Ops** (when you're in a fleet) and **More** (settings, the Hangar, marking a moment). Dialogs and the Actions editor fill the screen. A tablet gets the same layouts as the PC.
+
+### Actions on a phone or tablet
+
+A device paired over the secure address can use your [Actions](/guide/actions): the same pages of buttons as the PC, pressed into the game on the PC.
+
+1. Pair the device from the QR code, so it uses the HTTPS address.
+2. Under **Settings → Agent → Other devices**, switch on **Actions** for that device. Every device starts with them off.
+3. **Guarded actions** (eject, emergency exit, respawn, door locks: what can't be undone) have a second switch of their own.
+
+The buttons work as they do on the PC: Star Citizen must be the window in front on the PC, the device uses your pages (edit them on the PC), and nothing on the never list (self-destruct, guns, steering) can be used from anywhere. When a device uses an action, the PC shows which one for a few seconds.
+
+**Pause other devices**, under Other devices and in the tray menu, stops every device at once; they keep watching. Switching a device's Actions off, or removing it, cuts it off straight away.
+
+A device paired over plain `http://` can only watch. Pair it again from the QR code to use Actions.
+
+### Full control
+
+Switch on **Full control** for a device (under **Other devices**, beside its Actions) and it can do what the PC's own page does: join, leave and switch your fleets, choose what you share, the game's telemetry switch, wings and op sign-ups, give crew Actions and use Actions as crew, Fleet settings, problem reports, update checks and your pages of Actions. It still can't change **Other devices** (so it can't give itself or another device more), install an update, or change the app's window.
+
+The PC shows a notice for each change a device makes ("Kitchen tablet changed what you share"), and **Pause other devices** stops them all. Only for a device paired over the secure address, and only one that's yours: anyone holding it unlocked can do what you can at the PC.
 
 ## Your phone, anywhere
 
 For a phone, use your fleet's hub instead: it's https and works from anywhere. On the hub's fleet page, open **Your account → Sign in on another device**. It shows a short code; on the phone, open the hub's address, choose **I have a code** and type it. The code works once, for 10 minutes. See [The fleet page](/fleet/fleet-page#on-a-phone).
 
 ::: tip Keep the screen awake
-**Settings → Dashboard → Keep the screen awake** stops a phone or tablet beside the game from going to sleep while the page is open. It needs an https page (your hub's) and, on iPhone and iPad, iOS 18.4 or later with the page added to the Home Screen.
+**Settings → Dashboard → Keep the screen awake** stops a phone or tablet beside the game from going to sleep while the page is open. It needs an https page (the secure address, or your hub's) and, on iPhone and iPad, iOS 18.4 or later with the page added to the Home Screen.
 :::

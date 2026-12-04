@@ -4,22 +4,35 @@
   import { FleetConnection } from "./lib/fleet.svelte";
   import { fleetPick } from "./lib/fleetpick.svelte";
   import { LiveConnection } from "./lib/live.svelte";
-  import { view } from "./lib/remote.svelte";
+  import { asPC, view } from "./lib/remote.svelte";
   import { PrefsStore } from "./lib/prefs.svelte";
-  import { applyTheme, DEFAULT_THEME, forcedTheme, THEME_BY_ID, themeForShip } from "./lib/themes";
+  import { provideDesign } from "./lib/designs";
+  import { applyTheme, forcedTheme, resolveLook } from "./lib/themes";
   import { Trends } from "./lib/trends.svelte";
-  import Customize from "./components/Customize.svelte";
+  import Backdrop from "./components/Backdrop.svelte";
+  import Customize, { settingsTab as settingsTabOf, type SettingsTab } from "./components/Customize.svelte";
   import Dashboard from "./components/Dashboard.svelte";
   import FocusStrip from "./components/FocusStrip.svelte";
   import { COMBAT_HOLD_MS, inCombat, phaseOf, SPOTLIGHT } from "./lib/phase";
+  import { autoDeck, DeckHold, isDeck, isLayout, type Deck } from "./lib/layouts";
+  import { myOp } from "./lib/command";
   import LinkOffer from "./components/LinkOffer.svelte";
+  import DeviceActionNotice from "./components/actions/DeviceActionNotice.svelte";
+  import CrewDialog from "./components/actions/CrewDialog.svelte";
+  import CrewNotice from "./components/actions/CrewNotice.svelte";
   import LocalFleet from "./components/LocalFleet.svelte";
   import ReplayBar from "./components/ReplayBar.svelte";
   import ReportProblem from "./components/ReportProblem.svelte";
   import ResizeEdges from "./components/ResizeEdges.svelte";
   import TopBar from "./components/TopBar.svelte";
+  import ActionsDrawer from "./components/actions/ActionsDrawer.svelte";
+  import ActionsPage from "./components/actions/ActionsPage.svelte";
+  import CockpitMore from "./components/CockpitMore.svelte";
+  import PhoneNav, { ICONS, type PhoneSection } from "./components/PhoneNav.svelte";
+  import { canFill } from "./lib/fill.svelte";
   import { usePageZoom } from "./lib/pagezoom.svelte";
   import { keepAwake } from "./lib/wakelock.svelte";
+  import { phone } from "./lib/phone.svelte";
 
   // The demo page (GitHub Pages) passes a recording player instead of the agent's socket,
   // and demo: no agent, so no Agent settings or problem reports, but the replay bar.
@@ -32,7 +45,7 @@
   onMount(() => {
     const stop = live.start();
     const timer = setInterval(() => (now = Date.now()), 1000);
-    const onHash = () => (fleetOpen = location.hash === "#fleet");
+    const onHash = () => (hash = location.hash);
     addEventListener("hashchange", onHash);
     return () => {
       stop();
@@ -41,8 +54,49 @@
     };
   });
 
+  // Where the page is: the address's #part (#fleet, #actions; on a phone also #ops,
+  // #hangar and #more).
+  let hash = $state(location.hash);
+  const popout = new URLSearchParams(location.search).has("popout");
+  // The phone layout (spec decision 67): sections in a bar along the bottom, each a whole
+  // screen: Ship, Actions, Fleet and Ops (in a fleet), More. Not the pop-out window.
+  const phoneOn = $derived(phone.on && !popout);
+  const inFleet = $derived(Object.keys(live.uplinks).length > 0);
+  type Section = "ship" | "actions" | "fleet" | "ops" | "hangar" | "more";
+  const section = $derived.by<Section>(() => {
+    const h = hash.slice(1);
+    if (h === "actions" || h === "fleet" || h === "more") return h;
+    if ((h === "ops" || h === "hangar") && inFleet) return h;
+    return "ship";
+  });
+  function goSection(id: string) {
+    const url = id === "ship" ? location.pathname + location.search : `#${id}`;
+    history.replaceState(null, "", url);
+    hash = location.hash;
+    customizing = false;
+    scrollTo(0, 0);
+  }
   // The fleet, in this page (#fleet): the agent relays the hub's fleet stream.
-  let fleetOpen = $state(location.hash === "#fleet");
+  const fleetOpen = $derived(hash === "#fleet" || (phoneOn && (section === "ops" || section === "hangar")));
+  // Actions on their own (#actions): a whole screen, or the pop-out window (?popout).
+  // On the PC, and on a device the PC lets use them (spec decision 63).
+  const actionsPage = $derived(hash === "#actions");
+  // Actions: on the PC, and on a device the PC lets use them (spec decision 63).
+  const canAct = $derived((!view.remote || view.actions || view.full) && !demo);
+  // Crew (spec decision 65): the dialog opens from the Actions tools on this PC.
+  let crewOpen = $state(false);
+  $effect(() => {
+    const open = () => (crewOpen = asPC() && !demo);
+    addEventListener("sg:crew", open);
+    return () => removeEventListener("sg:crew", open);
+  });
+  function leaveActions() {
+    if (history.length > 1 && !popout) history.back();
+    else {
+      history.replaceState(null, "", location.pathname);
+      hash = location.hash;
+    }
+  }
   let pushed = false; // we added the #fleet entry, so Back returns to the cockpit
   function showFleet(on: boolean) {
     if (on === fleetOpen) return;
@@ -54,7 +108,7 @@
       history.back();
     } else {
       history.replaceState(null, "", location.pathname + location.search);
-      fleetOpen = false;
+      hash = location.hash;
     }
   }
 
@@ -70,19 +124,20 @@
     }
   }
   let compact = $state(initialCompact());
+  // Compact is for a small window beside the game; a phone has its own layout.
+  const compactNow = $derived(compact && !phoneOn);
   let customizing = $state(new URLSearchParams(location.search).has("customize"));
   // Which settings tab opens: "Join a fleet" buttons (Wingmates, the fleet view) ask for
   // the Agent tab with a "ft:settings" event.
-  let settingsTab = $state<"dashboard" | "agent">(
-    new URLSearchParams(location.search).get("customize") === "agent" ? "agent" : "dashboard",
-  );
-  function openSettings(tab: "dashboard" | "agent") {
-    if (fleetOpen) showFleet(false);
-    settingsTab = view.remote || demo ? "dashboard" : tab; // Agent settings: on the PC only
+  // (?customize=layout opens on that tab.)
+  let settingsTab = $state<SettingsTab>(settingsTabOf(new URLSearchParams(location.search).get("customize")));
+  function openSettings(tab: SettingsTab) {
+    if (fleetOpen && !phoneOn) showFleet(false);
+    settingsTab = tab === "agent" && (!asPC() || demo) ? "look" : tab; // Agent settings: the PC (or Full control)
     customizing = true;
   }
   onMount(() => {
-    const onAsk = (e: Event) => openSettings((e as CustomEvent).detail === "agent" ? "agent" : "dashboard");
+    const onAsk = (e: Event) => openSettings(settingsTabOf((e as CustomEvent).detail));
     addEventListener("ft:settings", onAsk);
     return () => removeEventListener("ft:settings", onAsk);
   });
@@ -90,8 +145,8 @@
   let reporting = $state(false);
   onMount(() => {
     const onReport = () => {
-      if (view.remote || demo) return;
-      if (fleetOpen) showFleet(false);
+      if (!asPC() || demo) return;
+      if (fleetOpen && !phoneOn) showFleet(false);
       customizing = false;
       reporting = true;
     };
@@ -126,29 +181,36 @@
     store.save();
   });
   $effect(() => keepAwake(store.value.awake));
-  // The theme: the maker of the ship you're in (when matching is on), else your default.
+  // The theme and design: following the ship, its maker's; otherwise yours.
   const forced = forcedTheme();
-  const theme = $derived(
-    forced.theme ??
-      (prefs.matchShip ? themeForShip(live.snapshot?.ship?.class) : null) ??
-      THEME_BY_ID[prefs.theme] ??
-      THEME_BY_ID[DEFAULT_THEME],
-  );
+  const look = $derived(resolveLook(prefs, live.snapshot?.ship?.class));
+  const theme = $derived(forced.theme ?? look.theme);
+  const design = $derived(forced.design ?? look.design);
+  provideDesign(() => design);
   $effect(() => {
     const root = document.documentElement;
-    applyTheme(root, theme, forced.scheme ?? prefs.scheme);
+    applyTheme(root, theme, forced.scheme ?? prefs.scheme, design);
     root.classList.toggle("fx", prefs.effects);
   });
 
-  // The page's size (Settings -> Look -> Size): Auto zooms big screens to fill them like
+  // The page's size (Settings -> Display -> Size): Auto zooms big screens to fill them like
   // 1080p does. The whole page zooms (Settings, the replay bar, the fleet view too).
-  usePageZoom(() => ({ scale: prefs.scale, compact: compact && !fleetOpen }));
+  usePageZoom(() => ({ scale: prefs.scale, compact: compactNow && !fleetOpen }));
 
   // Wingmates: the fleet, relayed by the agent, only while that panel is on screen.
+  // `?layout=deck&deck=combat` in the address: preview a layout (and a deck) without saving.
+  const q = new URLSearchParams(location.search);
+  const forcedLayout = isLayout(q.get("layout")) ? (q.get("layout") as typeof prefs.layout) : null;
+  const forcedDeck = isDeck(q.get("deck")) ? (q.get("deck") as Deck) : null;
+  const layoutMode = $derived(forcedLayout ?? prefs.layout);
+  // (The fixed layouts always have room for it, and the Context deck needs the ops.)
+  // A phone shows the panels in one column, in Grid's order (spec decision 67).
+  const shownMode = $derived(phoneOn ? "grid" : layoutMode);
+  const fixedLayout = $derived(!compactNow && shownMode !== "grid");
   const wingShown = $derived(
     !fleetOpen &&
       Object.keys(live.uplinks).length > 0 &&
-      (compact ? prefs.compact : prefs.full).some((s) => s.id === "wingmates" && !s.hidden),
+      (fixedLayout || (compactNow ? prefs.compact : prefs.full).some((s) => s.id === "wingmates" && !s.hidden)),
   );
   let wing = $state<FleetConnection | null>(null);
   $effect(() => {
@@ -171,36 +233,81 @@
   $effect(() => {
     if (snap && inCombat(snap)) combatUntil = Date.now() + COMBAT_HOLD_MS;
   });
-  const phase = $derived(prefs.focus === "off" ? null : phaseOf(snap, combatUntil, now));
+  const phaseNow = $derived(phaseOf(snap, combatUntil, now));
+  const phase = $derived(prefs.focus === "off" ? null : phaseNow);
+  // The Context deck: what you're doing picks it (held still for 5 s, combat at once),
+  // unless you've pinned one.
+  const inLiveOp = $derived.by(() => {
+    const me = wing?.me?.id;
+    return !!me && myOp(wing?.ops ?? [], me, now)?.state === "live";
+  });
+  const hold = new DeckHold();
+  const deckPin = $derived(forcedDeck ?? prefs.deckPin);
+  const deck = $derived<Deck>(deckPin ?? hold.next(autoDeck(phaseNow, inLiveOp), now));
   const spotlight = $derived(
     phase && (prefs.focus === "spot" || prefs.focus === "both") ? SPOTLIGHT[phase] : null,
   );
   const strip = $derived(!!phase && (prefs.focus === "strip" || prefs.focus === "both"));
   const ship = $derived(snap?.ship ?? null);
   const waiting = $derived(live.socket !== "open" || !live.agent?.streaming || !snap);
+  // The Actions drawer beside the dashboard: this PC, the full view (Compact has the panel).
+  // (A phone has its Actions section instead.)
+  const drawer = $derived(canAct && !compactNow && !phoneOn);
+  // Fleet members with a crew grant on this ship (spec decision 65), on the drawer's Crew.
+  const crewCount = $derived((live.crew?.fleets ?? []).reduce((n, f) => n + f.grants.length, 0));
+  const sections = $derived<PhoneSection[]>([
+    { id: "ship", label: "Ship", icon: ICONS.ship },
+    ...(canAct ? [{ id: "actions", label: "Actions", icon: ICONS.actions }] : []),
+    ...(inFleet
+      ? [
+          { id: "fleet", label: "Fleet", icon: ICONS.fleet },
+          { id: "ops", label: "Ops", icon: ICONS.ops },
+        ]
+      : []),
+    { id: "more", label: "More", icon: ICONS.more },
+  ]);
   const ctx = $derived<PanelCtx | null>(
-    snap ? { snap, ship, events: live.events, trends, prefs, compact, now, wing } : null,
+    snap ? { snap, ship, events: live.events, trends, prefs, compact: compactNow, now, wing } : null,
   );
 </script>
 
 <ResizeEdges />
+{#if design === "holo" && prefs.effects}<Backdrop />{/if}
 
-{#if fleetOpen}
-  <LocalFleet {store} onBack={() => showFleet(false)} />
+{#if phoneOn && section === "more"}
+  <CockpitMore
+    agent={live.agent}
+    socket={live.socket}
+    reports={live.reports}
+    replay={live.replay}
+    {demo}
+    {inFleet}
+    onSettings={() => openSettings("look")}
+    onHangar={() => goSection("hangar")}
+  />
+{:else if actionsPage && canAct}
+  <ActionsPage snap={live.snapshot} {popout} replay={live.replay && !popout} onBack={leaveActions} />
+{:else if fleetOpen}
+  <LocalFleet
+    {store}
+    onBack={phoneOn ? undefined : () => showFleet(false)}
+    section={phoneOn ? (section === "ops" ? "ops" : section === "hangar" ? "hangar" : "roster") : undefined}
+  />
 {:else}
-<main class:compact class:replay={live.replay}>
+<main class:compact={compactNow} class:phone={phoneOn} class:replay={live.replay} class:fit={!compactNow && !phoneOn && canFill() && !waiting && !!ctx}>
   <TopBar
     socket={live.socket}
     agent={live.agent}
     snapshot={snap}
-    {compact}
+    compact={compactNow}
+    phone={phoneOn}
     replay={live.replay}
     alerts={prefs.alerts.self}
     uplinks={Object.values(live.uplinks)}
     updater={live.updater}
     reports={live.reports}
     onToggleCompact={toggleCompact}
-    onCustomize={() => (customizing ? (customizing = false) : openSettings("dashboard"))}
+    onCustomize={() => (customizing ? (customizing = false) : openSettings("look"))}
     onFleet={() => showFleet(true)}
   />
 
@@ -225,27 +332,71 @@
     </section>
   {:else}
     {#if strip && phase && !customizing}<FocusStrip {ctx} {phase} />{/if}
-    <Dashboard {ctx} layout={compact ? prefs.compact : prefs.full} editing={customizing} {spotlight} />
+    <div class="dash-row dock-{prefs.actionsDock}" class:with-actions={drawer} class:open={drawer && prefs.actionsOpen}>
+      <Dashboard
+        {ctx}
+        layout={compactNow ? prefs.compact : prefs.full}
+        mode={shownMode}
+        {deck}
+        {deckPin}
+        onPin={(d) => (prefs.deckPin = d)}
+        editing={customizing}
+        {spotlight}
+        fillScreen={canFill() && !phoneOn}
+      />
+      {#if drawer}
+        <ActionsDrawer
+          snap={snap}
+          open={prefs.actionsOpen}
+          fill={canFill()}
+          dock={prefs.actionsDock}
+          cols={prefs.actionsCols}
+          rows={prefs.actionsRows}
+          align={prefs.actionsAlign}
+          onToggle={() => (prefs.actionsOpen = !prefs.actionsOpen)}
+          onDock={(to) => {
+            if (to.dock) prefs.actionsDock = to.dock;
+            if (to.cols) prefs.actionsCols = to.cols;
+            if (to.rows) prefs.actionsRows = to.rows;
+            if (to.align) prefs.actionsAlign = to.align;
+          }}
+          onWhole={() => (location.hash = "#actions")}
+          crew={crewCount}
+        />
+      {/if}
+    </div>
   {/if}
 
 </main>
 
 {/if}
 
+{#if phoneOn}
+  <PhoneNav {sections} active={section === "hangar" ? "more" : section} onPick={goSection} />
+{/if}
+
 {#if live.replay && !fleetOpen && (demo || !view.remote)}
   <ReplayBar {live} />
 {/if}
 
-{#if live.offer && !view.remote && !demo}
+{#if live.offer && asPC() && !demo}
   <LinkOffer offer={live.offer} />
+{/if}
+
+{#if asPC() && !demo}
+  {#if !view.remote}<DeviceActionNotice latest={live.deviceAction} />{/if}
+  <CrewNotice notice={live.crewNotice} />
+  {#if crewOpen}
+    <CrewDialog live={live.crew} onClose={() => (crewOpen = false)} />
+  {/if}
 {/if}
 
 {#if reporting}
   <ReportProblem reports={live.reports} onClose={() => (reporting = false)} />
 {/if}
 
-{#if customizing && !fleetOpen}
-  <Customize {store} {compact} agent={!view.remote && !demo} uplinks={live.uplinks} updater={live.updater} tab={settingsTab} onClose={() => (customizing = false)} />
+{#if customizing && (!fleetOpen || phoneOn)}
+  <Customize {store} compact={compactNow} agent={asPC() && !demo} uplinks={live.uplinks} updater={live.updater} tab={settingsTab} onClose={() => (customizing = false)} />
 {/if}
 
 <style>
@@ -257,13 +408,49 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--gap);
   }
+  /* The dashboard fills the screen: it takes what the top bar (and the Focus strip) leave.
+     Not in Compact, or when the page is too small for it (lib/fill). */
+  main.fit {
+    height: calc(100dvh / var(--z, 1) - var(--safe-top) - var(--safe-bottom));
+    grid-template-rows: auto auto minmax(0, 1fr);
+    align-content: stretch;
+  }
+  main.fit:not(:has(:global(.focus-strip))) {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  /* The dashboard and, docked to one of its edges, the Actions drawer (folded to a rail, or
+     open: as wide or tall as its columns or rows of buttons). */
+  .dash-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: var(--gap);
+    min-height: 0;
+  }
+  .dash-row.with-actions.dock-right {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .dash-row.with-actions.dock-left {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .dash-row.with-actions.dock-top {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .dash-row.with-actions.dock-bottom {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .dash-row.with-actions.dock-left > :global(:last-child),
+  .dash-row.with-actions.dock-top > :global(:last-child) {
+    order: -1;
+  }
   main.compact {
     max-width: 540px;
     padding: 6px 10px 12px;
     gap: 10px;
   }
+  /* Room for the replay bar (it says how tall it is). */
   main.replay {
-    padding-bottom: 96px;
+    padding-bottom: calc(var(--dock, 108px) + 18px);
   }
   .waiting {
     display: grid;

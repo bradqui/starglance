@@ -1,0 +1,185 @@
+import { describe, expect, it } from "vitest";
+import { roleDeck } from "./crew";
+import { readyDeck } from "./defaults";
+import { contextsOf, defaultTreatment, iconFor, opposite, search, shortName, suggestedKind, type CatalogAction } from "./info";
+import { fits, freeSpot, parseDeck, type DeckPage } from "./model";
+import { hasState, stateOf } from "./state";
+import type { Snapshot } from "../types";
+
+const page = (items: DeckPage["items"] = []): DeckPage => ({ id: "p", name: "P", cols: 4, rows: 2, items });
+const at = (x: number, y: number, w = 1, h = 1) => ({ x, y, w, h });
+
+describe("the grid", () => {
+  it("an item fits inside the page and over no other", () => {
+    const p = page([{ id: "a", kind: "button", ...at(0, 0, 2, 1), action: null }]);
+    expect(fits(p, at(2, 0))).toBe(true);
+    expect(fits(p, at(1, 0))).toBe(false);
+    expect(fits(p, at(1, 0), "a")).toBe(true); // moving itself
+    expect(fits(p, at(3, 0, 2, 1))).toBe(false); // off the edge
+    expect(fits(p, at(0, 1, 4, 1))).toBe(true);
+    expect(fits(p, at(0, 2))).toBe(false);
+  });
+  it("finds the first free spot in reading order", () => {
+    const p = page([{ id: "a", kind: "button", ...at(0, 0, 3, 1), action: null }]);
+    expect(freeSpot(p, 1, 1)).toEqual({ x: 3, y: 0 });
+    expect(freeSpot(p, 2, 1)).toEqual({ x: 0, y: 1 });
+    expect(freeSpot(p, 4, 2)).toBeNull();
+  });
+});
+
+describe("pages as the agent keeps them", () => {
+  it("keeps what's good and drops what isn't", () => {
+    const d = parseDeck({
+      pages: [
+        {
+          id: "x",
+          name: "Mine",
+          cols: 3,
+          rows: 2,
+          items: [
+            { id: "a", kind: "toggle", x: 0, y: 0, w: 2, h: 1, action: "v_lights", treatment: "arm" },
+            { id: "b", kind: "button", x: 1, y: 0, w: 1, h: 1, action: "v_overlaps" },
+            { id: "c", kind: "laser", x: 2, y: 1, w: 1, h: 1, action: "v_lights", treatment: "macro" },
+            "junk",
+          ],
+        },
+        null,
+      ],
+    });
+    expect(d?.pages).toHaveLength(1);
+    const [a, c] = d!.pages[0].items;
+    expect(d!.pages[0].items).toHaveLength(2);
+    expect(a).toMatchObject({ kind: "toggle", treatment: "arm" });
+    expect(c.kind).toBe("button");
+    expect(c.treatment).toBeUndefined();
+    expect(parseDeck({ pages: "no" })).toBeNull();
+    expect(parseDeck(null)).toBeNull();
+  });
+  it("puts what used to ask for a second tap behind a cover", () => {
+    const d = parseDeck({
+      pages: [
+        {
+          id: "x",
+          name: "Old",
+          cols: 2,
+          rows: 1,
+          items: [
+            { id: "e", kind: "button", x: 0, y: 0, w: 1, h: 1, action: "v_eject", treatment: "confirm" },
+            { id: "g", kind: "guarded", x: 1, y: 0, w: 1, h: 1, action: "respawn", treatment: "tap" },
+          ],
+        },
+      ],
+    });
+    const [e, g] = d!.pages[0].items;
+    expect(e).toMatchObject({ kind: "guarded", action: "v_eject" });
+    expect(e.treatment).toBeUndefined();
+    expect(g.treatment).toBeUndefined();
+  });
+});
+
+describe("the ready-made pages", () => {
+  it("General, Flight, Ship combat and On foot, every button in place", () => {
+    const d = readyDeck();
+    expect(d.pages.map((p) => p.name)).toEqual(["General", "Flight", "Ship combat", "On foot"]);
+    for (const p of d.pages) {
+      for (const item of p.items) expect(fits(p, item, item.id), `${p.name}: ${item.action}`).toBe(true);
+      expect(new Set(p.items.map((i) => i.id)).size).toBe(p.items.length);
+      expect(parseDeck({ pages: [p] })!.pages[0].items).toHaveLength(p.items.length);
+    }
+  });
+  it("never self-destruct, never firing", () => {
+    const names = readyDeck().pages.flatMap((p) => p.items.flatMap((i) => [i.action, i.action2]));
+    expect(names.some((n) => n && /self_destruct|attack|fire_guns|launch_missile/.test(n))).toBe(false);
+  });
+});
+
+describe("what the page knows about actions", () => {
+  const a = (name: string, label: string, maps: string[], pressable = true): CatalogAction => ({
+    name,
+    label,
+    description: "",
+    category: "",
+    keys: pressable ? "x" : null,
+    source: "default",
+    pressable,
+    why: pressable ? null : "none",
+    shared: false,
+    states: [],
+    mode: "press",
+    maps,
+  });
+  const all = [
+    a("v_toggle_landing_system", "Landing System (Toggle)", ["spaceship_movement"]),
+    a("v_weapon_countermeasure_decoy_launch", "Decoy - Launch Burst (tap)", ["spaceship_defensive"]),
+    a("v_weapon_countermeasure_decoy_burst_increase", "Decoy - Increase Burst Size (tap)", ["spaceship_defensive"]),
+    a("foip_pushtotalk", "VOIP Push To Talk", ["player_input_optical_tracking"]),
+    a("toggle_flashlight", "Flashlight (Toggle)", ["player"], false),
+  ];
+  it("searches in your words", () => {
+    expect(search(all, "gear")[0].name).toBe("v_toggle_landing_system");
+    expect(search(all, "flares")[0].name).toBe("v_weapon_countermeasure_decoy_launch");
+    expect(search(all, "talk")[0].name).toBe("foip_pushtotalk");
+    expect(search(all, "nothing like this")).toEqual([]);
+    expect(search(all, "", "foot").map((x) => x.name)).toEqual(["toggle_flashlight"]);
+  });
+  it("sorts actions by where you'd use them", () => {
+    expect([...contextsOf(all[1])]).toEqual(["combat"]);
+    expect([...contextsOf(all[3])]).toEqual(["comms"]);
+  });
+  it("short names and icons", () => {
+    expect(shortName("v_toggle_landing_system")).toBe("Gear");
+    expect(shortName("v_something_new", "Thing Doer (Toggle)")).toBe("Thing Doer");
+    expect(iconFor("v_toggle_landing_system")).toBe("gear");
+    expect(iconFor("v_mystery")).toBe("dot");
+  });
+  it("how a press feels by default", () => {
+    expect(defaultTreatment("v_eject")).toBe("arm");
+    expect(suggestedKind("v_eject", false)).toBe("guarded");
+    expect(defaultTreatment("v_power_toggle")).toBe("arm");
+    expect(defaultTreatment("foip_pushtotalk", "hold")).toBe("hold");
+    expect(defaultTreatment("v_engineering_assignment_weapons_increase")).toBe("repeat");
+    expect(defaultTreatment("v_lights")).toBe("tap");
+  });
+  it("a rocker's other half", () => {
+    expect(opposite("v_engineering_assignment_weapons_increase")).toBe("v_engineering_assignment_weapons_decrease");
+    expect(opposite("v_lights_on")).toBe("v_lights_off");
+    expect(opposite("v_lights")).toBeNull();
+  });
+});
+
+describe("a button's state from the telemetry", () => {
+  const snap = (ship: object, extra: object = {}) => ({ ship, ...extra }) as unknown as Snapshot;
+  it("gear: down is on, and it shows moving", () => {
+    expect(stateOf("v_toggle_landing_system", snap({ gear: "deployed" }))).toMatchObject({ on: true, off: "Up", onLabel: "Down" });
+    expect(stateOf("v_toggle_landing_system", snap({ gear: "retracting" }))).toMatchObject({ on: false, moving: true });
+  });
+  it("unknown stays unknown", () => {
+    expect(stateOf("v_power_toggle", snap({ powered: null }))?.on).toBeNull();
+    expect(stateOf("v_power_toggle", null)?.on).toBeNull();
+    expect(stateOf("v_lights", snap({}))).toBeNull();
+    expect(hasState("v_lights")).toBe(false);
+  });
+  it("power, engines, gimbals, master mode", () => {
+    expect(stateOf("v_power_toggle", snap({ powered: true }))?.on).toBe(true);
+    expect(stateOf("v_power_toggle_thrusters", snap({ power: { engines: false } }))?.on).toBe(false);
+    expect(stateOf("v_weapon_gimbals_state_toggle", snap({}, { weapons: { gimbals_locked: true } }))?.on).toBe(true);
+    expect(stateOf("v_master_mode_cycle", snap({ master_mode: "NAV" }))).toMatchObject({ on: false, off: "NAV" });
+  });
+});
+
+
+describe("crew role pages (spec decision 65)", () => {
+  const act = (name: string, category = "Vehicles - Power") =>
+    ({ name, label: name, description: "", category, keys: "", source: "default", pressable: true, why: null, shared: false, states: null, mode: "press", maps: [] }) as never;
+
+  it("lays out the role's pages from only what was granted, then the rest", () => {
+    const granted = [act("v_power_toggle"), act("v_shield_raise_level_forward"), act("v_cooler_throttle_up"), act("v_some_other", "Vehicles - Other")];
+    const deck = roleDeck("engineer", granted);
+    const names = deck.pages.map((p) => p.name);
+    expect(names[0]).toBe("Power");
+    expect(names).toContain("Shields");
+    const all = deck.pages.flatMap((p) => p.items.map((i) => i.action));
+    expect(new Set(all)).toEqual(new Set(["v_power_toggle", "v_shield_raise_level_forward", "v_cooler_throttle_up", "v_some_other"]));
+    expect(all).not.toContain("v_toggle_landing_system"); // not granted: not shown
+  });
+});

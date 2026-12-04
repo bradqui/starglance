@@ -4,7 +4,7 @@
   import type { Snippet } from "svelte";
   import type { HubHost } from "../../lib/types";
 
-  // A centred card for the pages before the fleet (sign in, join, link).
+  // A centered card for the pages before the fleet (sign in, join, link).
   let {
     title,
     subtitle,
@@ -14,13 +14,13 @@
 </script>
 
 <main>
-  <section class="card">
+  <section class="card panel-frame">
     <div class="brand">
       <Logo />
       <span class="display">{title}</span>
       {#if subtitle}<small>{subtitle}</small>{/if}
     </div>
-    {@render children()}
+    <div class="body">{@render children()}</div>
   </section>
   {#if host}
     <p class="host">
@@ -70,37 +70,27 @@
     letter-spacing: 0.08em;
     text-transform: uppercase;
   }
+  /* The pages are built from the settings kit (settings.css: groups of rows, set-input,
+     set-btn, set-alert); the card only lays them out, under the heading and a line about it. */
+  .body {
+    display: grid;
+    gap: 18px;
+    margin-top: 16px;
+    min-width: 0;
+  }
+  .card :global(.intro) {
+    display: grid;
+    gap: 6px;
+  }
   .card :global(h1) {
     font-size: 1.2rem;
-    margin: 16px 0 4px;
+    margin: 0;
     font-weight: 650;
   }
-  .card :global(section) {
-    margin-top: 14px;
-  }
-  .card :global(h3) {
-    margin: 0 0 4px;
-    font-size: 0.64rem;
-    font-weight: 800;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--text-3);
-  }
-  .card :global(p) {
+  .card :global(p:where(:not(.set-note, .set-alert))) {
     color: var(--text-2);
     font-size: 0.86rem;
-    margin: 0 0 8px;
-  }
-  .card :global(.warn) {
-    color: var(--warn);
-    border: 1px solid var(--warn);
-    border-radius: var(--radius-sm);
-    padding: 6px 9px;
-    margin-top: 12px;
-  }
-  .card :global(.error) {
-    color: var(--bad);
-    margin-top: 10px;
+    margin: 0;
   }
   .card :global(code) {
     font-family: var(--mono);
@@ -111,52 +101,24 @@
     border-radius: var(--radius-sm);
     overflow-wrap: anywhere;
   }
-  .card :global(.row) {
+  /* The page's own buttons, under its groups */
+  .card :global(.actions) {
     display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: 6px;
-  }
-  .card :global(input:not([type="hidden"])) {
-    flex: 1;
-    min-width: 0;
-    padding: 7px 9px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm);
-    background: var(--bg-2);
-    color: var(--text);
-    font: inherit;
-    font-size: 0.88rem;
-  }
-  .card :global(.btn) {
-    border: 1px solid var(--line-2);
-    background: var(--bg-2);
-    border-radius: var(--radius-sm);
-    padding: 0 14px;
-    cursor: pointer;
-    font-size: 0.85rem;
-    min-height: 34px;
-  }
-  @media (hover: hover) {
-    .card :global(.btn:hover) {
-      border-color: var(--accent);
-    }
-  }
-  .card :global(.btn.primary) {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--bg);
-    font-weight: 800;
   }
   .card :global(.discord) {
     display: block;
     text-align: center;
     padding: 9px;
     border-radius: var(--radius-sm);
-    background: #5865f2;
-    color: #fff;
+    background: var(--discord);
+    color: var(--on-discord);
     font-weight: 700;
     text-decoration: none;
   }
-  .card :global(a) {
+  .card :global(a:not(.set-btn, .discord)) {
     color: var(--accent);
   }
 </style>

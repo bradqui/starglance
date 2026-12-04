@@ -11,11 +11,15 @@ Updating to it:
    GitHub release. The address is fixed here, built from the version number: never one a
    hub names, so a hub can't hand out software. It's only ever a newer official release;
 2. checks the checksum, and, when this exe is signed, that the new one is signed by the
-   same publisher (Windows' Authenticode check). A broken signature is always refused;
+   same publisher (Windows' Authenticode check; ``check_signature``). A broken signature
+   is always refused;
 3. renames the running exe to ``<name>.old.exe`` (Windows allows renaming a running exe),
    puts the new one in its place under the same name, starts it and quits. The new one
    waits for the old to let go of the port, then deletes the old file. Start with Windows
-   points at the same path, so it carries on.
+   points at the same path, so it carries on. If Windows won't start the new one (Smart
+   App Control blocks programs it doesn't recognise unless they're code-signed, which
+   releases are from 1.2.4 on: docs/CODE_SIGNING.md), the old one goes back
+   in its place and keeps running, and the error says why.
 
 Only in the packaged app (``starglance.exe``); from source, Update opens the releases page.
 Automatic updates are off unless switched on, and then only happen while the game isn't
@@ -150,7 +154,7 @@ def authenticode(path: Path) -> tuple[str, str | None]:
     try:
         out = subprocess.run(
             [winenv.system_tool("powershell"), "-NoProfile", "-NonInteractive", "-Command", script],
-            env={**os.environ, "SG_FILE": str(path)},
+            env=winenv.tool_env(SG_FILE=str(path)),
             capture_output=True,
             text=True,
             timeout=60,
@@ -162,18 +166,59 @@ def authenticode(path: Path) -> tuple[str, str | None]:
     return status.strip() or "Unknown", subject.strip() or None
 
 
-def check_signature(new: Path, current: Path, *, verdict=authenticode) -> None:
-    """A signed app only accepts an update signed by the same publisher; before signing,
-    an unsigned one. A signature that's there but broken is always refused."""
+ALSO_TRUSTED: frozenset[str] = frozenset()
+"""Publishers a signed copy accepts updates from besides its own, each a certificate's
+subject as Windows gives it. Empty: it's how the publisher could ever change (another name,
+another certificate service): a release signed by the old publisher names the new one here,
+and the releases after it are signed by the new one (docs/RELEASING.md)."""
+
+
+def publisher(subject: str | None) -> tuple[str, ...] | None:
+    """Who a certificate names, from its subject ("CN=..., O=..., L=..., S=..., C=..."): the
+    name, the organisation and the country. Not the city or state, which the issuer fills in
+    from an address (one certificate says ``S=or`` for Oregon) and may spell differently, or
+    change with a move, the next time the identity is checked: that mustn't cut every
+    installed copy off from updates. A subject with no name in it is kept whole."""
+    if not subject:
+        return None
+    parts: dict[str, str] = {}
+    field, quoted = "", False
+    for ch in subject + ",":
+        if ch == '"':
+            quoted = not quoted
+            continue
+        if ch == "," and not quoted:
+            key, eq, value = field.partition("=")
+            if eq:
+                parts.setdefault(key.strip().upper(), value.strip())
+            field = ""
+            continue
+        field += ch
+    if not parts.get("CN"):
+        return (subject,)
+    return (parts["CN"], parts.get("O", ""), parts.get("C", ""))
+
+
+def check_signature(
+    new: Path, current: Path, *, verdict=authenticode, also: frozenset[str] = ALSO_TRUSTED
+) -> bool:
+    """A signed app only accepts an update signed by the same publisher (or one it was built
+    to trust as well); an unsigned one accepts either, so the first signed release reaches
+    everyone as a normal update. A signature that's there but broken is always refused.
+    Publishers are compared by who their certificate names (``publisher``), never by its
+    thumbprint: the certificates are reissued every few days. Returns whether the update is
+    signed."""
     mine, my_signer = verdict(current)
     theirs, their_signer = verdict(new)
     if mine == "Valid":
-        if theirs != "Valid" or their_signer != my_signer:
+        trusted = {publisher(my_signer), *(publisher(s) for s in also)} - {None}
+        if theirs != "Valid" or publisher(their_signer) not in trusted:
             raise UpdateError(
                 f"The download isn't signed by Starglance's publisher ({theirs}): not installed."
             )
     elif theirs not in ("Valid", "NotSigned"):
         raise UpdateError(f"The download's signature is broken ({theirs}): not installed.")
+    return theirs == "Valid"
 
 
 def old_path(exe: Path) -> Path:
@@ -192,6 +237,51 @@ def install(new: Path, exe: Path) -> Path:
         os.replace(old, exe)  # put it back
         raise
     return old
+
+
+def restore(exe: Path) -> None:
+    """Undo ``install``: the previous exe back under its own name, over the new one (which
+    never ran). Renaming the running exe back is allowed, as renaming it away was."""
+    os.replace(old_path(exe), exe)
+
+
+# Windows' answers when a policy, not a fault, stops a program starting: Smart App Control
+# and App Control for Business (code integrity), Software Restriction Policies, AppLocker.
+_BLOCKED = {4551, 4556, 1260, 225}
+
+
+def smart_app_control() -> str | None:
+    """Smart App Control's state: "on", "evaluation" or "off" (None: not Windows, or no
+    such setting)."""
+    if sys.platform != "win32":
+        return None
+    try:
+        import winreg
+
+        with winreg.OpenKey(
+            winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\CI\Policy"
+        ) as key:
+            value, _ = winreg.QueryValueEx(key, "VerifiedAndReputablePolicyState")
+    except OSError:
+        return None
+    return {0: "off", 1: "on", 2: "evaluation"}.get(value)
+
+
+def blocked_message(exc: OSError, version: str, sac: str | None, *, signed: bool = False) -> str:
+    """Why the new version didn't start, in words a player can act on."""
+    if getattr(exc, "winerror", None) in _BLOCKED or sac == "on":
+        why = (
+            "Smart App Control or another security policy on this PC, even though the "
+            "download is code-signed"
+            if signed
+            else "Smart App Control blocks programs it doesn't recognise yet, and this "
+            "download isn't code-signed"
+        )
+        return (
+            f"Windows blocked {version} from starting ({why}). "
+            f"You're still on {__version__}; nothing was changed."
+        )
+    return f"Windows wouldn't start {version} ({exc}). You're still on {__version__}."
 
 
 def remove_old(exe: Path, *, tries: int = 30, wait_s: float = 2.0) -> bool:
@@ -381,7 +471,7 @@ class Updater:
             self._set("downloading", progress=0.0)
             await self._download(version, new)
             self._set("checking")
-            await asyncio.to_thread(check_signature, new, self.exe, verdict=self.verdict)
+            signed = await asyncio.to_thread(check_signature, new, self.exe, verdict=self.verdict)
             self._set("installing")
             try:
                 install(new, self.exe)
@@ -391,11 +481,19 @@ class Updater:
                     "Starglance write there. Move it to a folder of your own (Documents, say) "
                     "and update again, or download it from the releases page."
                 ) from exc
-            self.tried = version
+            self.tried = version  # tried once: automatic updates don't try it again
             _save(installed=version)
             self.announce(f"Updated to {version}: restarting.")
             if self.relaunch is not None:
-                self.relaunch()
+                try:
+                    self.relaunch()
+                except OSError as exc:
+                    # Starting it failed: this copy is still running from <name>.old.exe.
+                    # Put it back, or the next start (Start with Windows) would be the one
+                    # Windows refuses.
+                    restore(self.exe)
+                    sac = await asyncio.to_thread(smart_app_control)
+                    raise UpdateError(blocked_message(exc, version, sac, signed=signed)) from exc
         except (TimeoutError, UpdateError, aiohttp.ClientError, OSError) as exc:
             with contextlib.suppress(OSError):
                 new.unlink()

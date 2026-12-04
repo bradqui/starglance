@@ -7,10 +7,14 @@
     "build": "vitepress build",
     "preview": "vitepress preview",
     "demo": "node scripts/demo.mjs",
-    "shots": "node scripts/shots.mjs"
+    "shots": "node scripts/shots.mjs",
+    "phone": "node scripts/phone.mjs"
   },
   "devDependencies": {
     "playwright": "1.65.1",
     "vitepress": "^1.6.4"
+  },
+  "overrides": {
+    "vite": "^6.4.6"
   }
 }

@@ -1,0 +1,138 @@
+// The dashboard's layouts (spec decision 52): Center stage (the default: Flight large in the
+// middle, the ship's systems either side, the deck underneath), Grid (the panels you arrange
+// yourself, lib/panels.ts) and Context deck (Flight and Ship on top, and below them a deck
+// that switches by itself between Flight, Combat, On foot and Ops, with a pin).
+//
+// Center stage and the deck are fixed arrangements that fill the screen: grid-template-areas
+// on a 12-column grid. A panel that has nothing to show (Wingmates with no fleet, ship panels
+// on foot) hands its space to its neighbour in the row.
+
+import type { PanelId } from "./panels";
+import type { Phase } from "./phase";
+
+export type LayoutMode = "center" | "grid" | "deck";
+export const LAYOUT_MODES: { id: LayoutMode; name: string; blurb: string }[] = [
+  { id: "center", name: "Center stage", blurb: "Flight large in the middle" },
+  { id: "grid", name: "Grid", blurb: "Arrange your own panels" },
+  { id: "deck", name: "Context deck", blurb: "Changes with what you're doing" },
+];
+export const DEFAULT_LAYOUT: LayoutMode = "center";
+
+export type Deck = "flight" | "combat" | "foot" | "ops";
+export const DECKS: { id: Deck; name: string; blurb: string }[] = [
+  { id: "flight", name: "Flight", blurb: "Fuel, power, activity" },
+  { id: "combat", name: "Combat", blurb: "Guns, contract, activity" },
+  { id: "foot", name: "On foot", blurb: "Vitals, contract, wing" },
+  { id: "ops", name: "Ops", blurb: "Contract, wing, activity" },
+];
+
+export function isLayout(v: unknown): v is LayoutMode {
+  return v === "center" || v === "grid" || v === "deck";
+}
+export function isDeck(v: unknown): v is Deck {
+  return v === "flight" || v === "combat" || v === "foot" || v === "ops";
+}
+
+/** One fixed arrangement: grid areas, row sizes and the panels in it. "rail" is the deck's
+ * switcher, not a panel. */
+export interface Arrangement {
+  areas: string[];
+  rows: string;
+  panels: PanelId[];
+  rail: boolean;
+}
+
+const row = (...cells: [string, number][]) => cells.flatMap(([id, n]) => Array<string>(n).fill(id)).join(" ");
+
+/** The templates, before anything is taken out. */
+function template(mode: Exclude<LayoutMode, "grid">, aboard: boolean, deck: Deck): { areas: string[]; rows: string } {
+  if (mode === "center") {
+    if (!aboard)
+      return {
+        areas: [row(["vitals", 4], ["mission", 4], ["environment", 4]), row(["events", 8], ["wingmates", 4])],
+        rows: "minmax(0, 1fr) minmax(0, 1.25fr)",
+      };
+    return {
+      areas: [
+        row(["status", 3], ["flight", 6], ["weapons", 3]),
+        row(["status", 3], ["flight", 6], ["fuel", 3]),
+        row(["power", 3], ["flight", 6], ["vitals", 3]),
+        row(["events", 6], ["mission", 3], ["wingmates", 3]),
+      ],
+      // The deck underneath keeps enough for a few lines on a short screen.
+      rows: "minmax(0, 1.2fr) minmax(0, 0.85fr) minmax(0, 1fr) minmax(min(124px, 22%), 0.7fr)",
+    };
+  }
+  // The deck: a fixed top row, then the rail and the deck's panels.
+  const top = aboard ? row(["flight", 8], ["status", 4]) : row(["vitals", 6], ["environment", 6]);
+  const below: Record<Deck, [string, number][]> = {
+    flight: [["fuel", 3], ["power", 3], ["events", 4]],
+    combat: [["weapons", 3], ["mission", 3], ["events", 4]],
+    foot: [["mission", 3], ["wingmates", 3], ["events", 4]],
+    ops: [["mission", 4], ["wingmates", 3], ["events", 3]],
+  };
+  return {
+    areas: [top, row(["rail", 2], ...below[deck])],
+    rows: aboard ? "minmax(0, 1.35fr) minmax(0, 1fr)" : "minmax(0, 1fr) minmax(0, 1fr)",
+  };
+}
+
+/** A fixed arrangement for what's on screen now. `aboard`: the ship's panels are showing
+ * (in a ship, or on foot with Hide ship panels off); `has(id)`: that panel has something
+ * to show. A missing panel's cells go to its left neighbour in the row (its right one at
+ * the start of a row). */
+export function arrange(
+  mode: Exclude<LayoutMode, "grid">,
+  opts: { aboard: boolean; deck: Deck; has: (id: PanelId) => boolean },
+): Arrangement {
+  const t = template(mode, opts.aboard, opts.deck);
+  const areas = t.areas.map((line) => {
+    const cells = line.split(" ");
+    for (let i = 0; i < cells.length; i++) {
+      const id = cells[i];
+      if (id === "rail" || opts.has(id as PanelId)) continue;
+      // The nearest kept neighbour: left first, then right.
+      let j = i - 1;
+      while (j >= 0 && cells[j] === id) j--;
+      let k = i + 1;
+      while (k < cells.length && cells[k] === id) k++;
+      const left = j >= 0 && cells[j] !== id ? cells[j] : null;
+      const right = k < cells.length ? cells[k] : null;
+      const to = left && left !== "rail" ? left : (right ?? left);
+      if (to) for (let m = 0; m < cells.length; m++) if (cells[m] === id) cells[m] = to;
+    }
+    return cells.join(" ");
+  });
+  const panels = [...new Set(areas.flatMap((l) => l.split(" ")))].filter((id) => id !== "rail") as PanelId[];
+  return { areas, rows: t.rows, panels, rail: areas.some((l) => l.includes("rail")) };
+}
+
+// -- the deck switching by itself
+
+/** The deck for what you're doing: combat first, then a live op you're on, then on foot,
+ * else flight. */
+export function autoDeck(phase: Phase | null, inLiveOp: boolean): Deck {
+  if (phase === "combat") return "combat";
+  if (inLiveOp) return "ops";
+  if (phase === "foot") return "foot";
+  return "flight";
+}
+
+/** Holds the deck still: it changes at most every 5 s (combat comes in at once), so a
+ * phase that flickers doesn't make it jump. */
+export class DeckHold {
+  current: Deck;
+  since: number;
+  constructor(start: Deck = "flight", now = 0) {
+    this.current = start;
+    this.since = now;
+  }
+  next(want: Deck, now: number): Deck {
+    if (want !== this.current && (want === "combat" || now - this.since >= DECK_HOLD_MS)) {
+      this.current = want;
+      this.since = now;
+    }
+    return this.current;
+  }
+}
+export const DECK_HOLD_MS = 5000;

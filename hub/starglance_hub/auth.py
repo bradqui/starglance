@@ -377,13 +377,14 @@ def valid_next(value: str) -> str:
 
 
 def page(status: int, title: str, text: str) -> web.Response:
-    """A plain message page (sign-in errors). Titles and texts are ours, never user input."""
+    """A plain message page (sign-in errors), in Starlight's colours (web/src/lib/themes.ts).
+    Titles and texts are ours, never user input."""
     html = f"""<!doctype html><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title} · Starglance</title>
-<style>body{{font:15px system-ui,sans-serif;background:#0a0f16;color:#dbe6f2;display:grid;
+<style>body{{font:15px system-ui,sans-serif;background:#0b0b10;color:#f1eee7;display:grid;
 place-items:center;min-height:90vh;margin:0}}main{{max-width:40ch;padding:24px;
-border:1px solid #23303f;border-radius:6px;background:#101823}}h1{{font-size:1.2rem;margin:0 0 8px}}
-a{{color:#46d3ff}}</style>
+border:1px solid #2a2a37;border-radius:10px;background:#16161f}}
+h1{{font-size:1.2rem;margin:0 0 8px}}a{{color:#f0b45c}}</style>
 <main><h1>{title}</h1><p>{text}</p><p><a href="/">Back to the fleet</a></p></main>"""
     return web.Response(status=status, text=html, content_type="text/html")

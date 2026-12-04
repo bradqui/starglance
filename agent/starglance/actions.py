@@ -1,0 +1,425 @@
+"""Actions: pressing game actions for the player, by keypress (spec decision 60).
+
+The cockpit page asks for an action by the game's name (``v_toggle_landing_system``),
+never for a key. The agent looks the key up in the player's own bindings (bindings.py)
+and sends it (keys.py), after its own rules:
+
+- only actions in the catalog: the game's labeled actions, minus the never list
+  (self-destruct, firing guns or missiles, steering, aiming and walking);
+- only into Star Citizen, only while it's the window in front, using that install's
+  bindings (LIVE, PTU...);
+- one press, one action; at most ``MAX_PER_SECOND`` presses a second from each source;
+- every press, sent or not, goes into the recent buffer for problem reports.
+
+A press is a ``tap`` (timed by the action's activation mode), or ``down`` then ``up`` for a
+button held under a finger (push to talk). A held key is let go after ``MAX_HOLD_S`` if no
+``up`` comes, and when the agent stops.
+
+Actions come from the 127.0.0.1 cockpit, and from devices paired over HTTPS with Actions
+switched on for them (``lanview.py``, spec decision 63), which checks first (the device's
+switches, guarded actions, Pause). Each source has its own rate limit and held keys.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import re
+import threading
+import time
+from collections import deque
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+from . import bindings as bindings_mod
+from . import keys as keys_mod
+from . import paths
+
+log = logging.getLogger(__name__)
+
+MAX_PER_SECOND = 10
+MAX_HOLD_S = 30.0
+
+NEVER_NAMES = {"v_self_destruct"}
+NEVER = re.compile(
+    r"""
+      ^(v_)?attack | _attack            # firing guns, on foot and in a seat
+    | preset_fire | _fire$ | ^fire | toggle_fire_ | laser_fire
+    | launch_missile | missile_launch
+    | melee | throw | grenade
+    | (^|_)(yaw|pitch|roll|strafe|move|movex|movey|lean|sprint|crouch|prone)(_|$)
+    | ^move(left|right|forward|back|up|down) | ^(gp_)?jump    # walking (not the jump drive)
+    | (^|_)(boost|brake|afterburner|space_brake)(_|$)
+    | _mouse | _abs$ | _analog | _axis$
+    """,
+    re.X | re.I,
+)
+"""Never pressed, whatever the bindings: what CIG's own action list leaves out ("Apps can
+never fire weapons"), and flying or walking from a button (spec decision 60)."""
+
+GUARDED = re.compile(
+    r"^(v_eject|v_emergency_exit|respawn|force_respawn|incapacitatedrespawn"
+    r"|downedrevivalrequest|v_jettison_volatile_cargo)$"
+    r"|doorlock|portlock|lock_all|unlock_all",
+    re.I,
+)
+"""Guarded actions: what can't be undone (the page's guarded switches, ``GUARD`` in
+``web/src/lib/actions/info.ts``) and door locks. A device needs its own switch for these
+(spec decision 63)."""
+
+HIDDEN_MAPS = {
+    "debug",
+    "flycam",
+    "spectator",
+    "view_director_mode",
+    "server_renderer",
+    "character_customizer",
+    "hacking",
+    "RemoteRigidEntityController",
+    "IFCS_controls",
+    "ui_textfield",
+    "mapui",
+    "stopwatch",
+    "turret_movement",
+}
+"""Action maps that aren't about playing (cameras, debugging, the character editor) or are
+only aiming."""
+
+MESSAGES = {
+    "sent": "",
+    "not_allowed": "Starglance never presses that.",
+    "unknown": "Not an action in this game version.",
+    "not_in_front": "Star Citizen isn't the window in front.",
+    "no_bindings": "Can't read the game's key bindings.",
+    "no_key": "No key bound. Bind one in the game's Controls options.",
+    "stick": "Bound only on a stick or gamepad. Add a keyboard key in the game too.",
+    "mouse": "Bound to a mouse button. Add a keyboard key in the game.",
+    "unpressable": "Starglance can't press that key ({keys}).",
+    "too_fast": "Too fast: at most 10 presses a second.",
+    "blocked": (
+        "Windows blocked the key. If Star Citizen runs as administrator, run Starglance "
+        "the same way."
+    ),
+    "unsupported": "Pressing keys only works on Windows.",
+    "paused": "Actions from other devices are paused on the PC.",
+    "device_off": "Actions are off for this device. Switch them on on the PC.",
+    "guarded": "Guarded actions are off for this device. Switch them on on the PC.",
+    "not_secure": "Use the secure address: pair this device again from the QR code.",
+    "not_granted": "You don't have Actions on this ship.",
+    "offline": "That PC isn't connected to the hub.",
+    "not_held": "",
+}
+
+
+def guarded(name: str) -> bool:
+    return bool(GUARDED.search(name))
+
+
+def allowed(name: str) -> bool:
+    return name not in NEVER_NAMES and not NEVER.search(name)
+
+
+def listed(action: bindings_mod.Action) -> bool:
+    """In the catalog: a labeled action, in a map about playing, not on the never list."""
+    return (
+        bool(action.label)
+        and any(m not in HIDDEN_MAPS for m in action.maps)
+        and allowed(action.name)
+    )
+
+
+@dataclass
+class Result:
+    status: str
+    action: str
+    keys: str | None = None
+
+    @property
+    def ok(self) -> bool:
+        return self.status in ("sent", "not_held")
+
+    def as_dict(self) -> dict:
+        return {
+            "ok": self.ok,
+            "status": self.status,
+            "action": self.action,
+            "message": MESSAGES.get(self.status, "").format(keys=self.keys or ""),
+        }
+
+
+class Actions:
+    def __init__(
+        self,
+        *,
+        install_dir: Path | None = None,
+        record: Callable[[dict], None] | None = None,
+        sender: keys_mod.Sender | None = None,
+        in_front: Callable[[], Path | None] = keys_mod.game_in_front,
+        load: Callable[[Path], bindings_mod.Bindings | None] = bindings_mod.load,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self.install_dir = install_dir
+        """The agent's install, for the catalog until a game has been in front."""
+        self.last_dir: Path | None = None
+        """The install last seen in front (LIVE, PTU...): the catalog keeps to it, so it
+        doesn't change as you switch between the game and the cockpit."""
+        self.record = record
+        self.sender = sender or keys_mod.Sender()
+        self.in_front = in_front
+        self._load = load
+        self.clock = clock
+        self._bindings: dict[Path, bindings_mod.Bindings | None] = {}
+        self._recent: dict[str, deque[float]] = {}
+        self._held: dict[tuple[str, str], tuple[list[int], float]] = {}
+        self._lock = threading.Lock()
+        """One press at a time: keys from two presses never interleave."""
+
+    # -- bindings
+
+    def bindings(self, game_dir: Path | None) -> bindings_mod.Bindings | None:
+        if game_dir is None:
+            return None
+        key = game_dir.resolve() if game_dir.exists() else game_dir
+        if key not in self._bindings:
+            self._bindings[key] = self._load(game_dir)
+        b = self._bindings[key]
+        if b is not None:
+            b.refresh()
+        return b
+
+    def _front(self) -> Path | None:
+        d = self.in_front()
+        if d is not None:
+            self.last_dir = d
+        return d
+
+    # -- the catalog
+
+    def catalog(self, game_dir: Path | None = None) -> dict:
+        """Every action a button can press, with its key and whether it can be pressed,
+        and the counts for the bindings report."""
+        game_dir = game_dir or self._front() or self.last_dir or self.install_dir
+        b = self.bindings(game_dir)
+        if b is None:
+            return {"channel": game_dir.name if game_dir else None, "actions": [], "report": None}
+        shared = {name for names in b.shared().values() for name in names}
+        out = []
+        counts = {"pressable": 0, "stick": 0, "mouse": 0, "none": 0, "shared": 0}
+        for action in b.actions.values():
+            if not listed(action):
+                continue
+            bd = b.binding(action.name)
+            assert bd is not None
+            pressable = bd.why is None and keys_mod.parse(bd.keys) is not None
+            if pressable:
+                counts["pressable"] += 1
+            elif bd.why in ("stick", "mouse"):
+                counts[bd.why] += 1
+            else:
+                counts["none"] += 1
+            if action.name in shared and pressable:
+                counts["shared"] += 1
+            out.append(
+                {
+                    "name": action.name,
+                    "label": action.label,
+                    "description": action.description,
+                    "category": action.category,
+                    "keys": bd.keys,
+                    "source": bd.source,
+                    "pressable": pressable,
+                    "why": None if pressable else (bd.why or "unpressable"),
+                    "shared": action.name in shared,
+                    "states": action.states,
+                    "mode": bd.mode.name,
+                    "maps": action.maps,
+                }
+            )
+        out.sort(key=lambda a: (a["category"].casefold(), a["label"].casefold()))
+        return {
+            "channel": game_dir.name if game_dir else None,
+            "actions": out,
+            "report": {"total": len(out), **counts},
+        }
+
+    # -- pressing
+
+    def _too_fast(self, source: str) -> bool:
+        now = self.clock()
+        q = self._recent.setdefault(source, deque())
+        while q and now - q[0] >= 1.0:
+            q.popleft()
+        if len(q) >= MAX_PER_SECOND:
+            return True
+        q.append(now)
+        return False
+
+    def _check(
+        self, name: str
+    ) -> tuple[Result | None, list[int] | None, bindings_mod.Binding | None]:
+        if not allowed(name):
+            return Result("not_allowed", name), None, None
+        if not self.sender.supported:
+            return Result("unsupported", name), None, None
+        game_dir = self._front()
+        if game_dir is None:
+            return Result("not_in_front", name), None, None
+        b = self.bindings(game_dir)
+        if b is None:
+            return Result("no_bindings", name), None, None
+        action = b.actions.get(name)
+        if action is None or not listed(action):
+            return Result("unknown", name), None, None
+        bd = b.binding(name)
+        assert bd is not None
+        if bd.why == "stick":
+            return Result("stick", name), None, bd
+        if bd.why == "mouse":
+            return Result("mouse", name, bd.keys), None, bd
+        if bd.keys is None:
+            return Result("no_key", name), None, bd
+        codes = keys_mod.parse(bd.keys)
+        if codes is None:
+            return Result("unpressable", name, bd.keys), None, bd
+        return None, codes, bd
+
+    async def press(self, name: str, phase: str = "tap", source: str = "app") -> Result:
+        """Press ``name``: ``tap``, or ``down`` / ``up`` for a held button."""
+        if phase == "up":
+            result = await self._release(name, source)
+        else:
+            result = await self._press(name, phase, source)
+        self._note(result, phase, source)
+        return result
+
+    async def _press(self, name: str, phase: str, source: str) -> Result:
+        result, codes, bd = self._check(name)
+        if result is not None:
+            return result
+        assert codes is not None and bd is not None
+        if self._too_fast(source):
+            return Result("too_fast", name, bd.keys)
+        if phase == "down":
+            await self._release(name, source)  # a second down replaces the first
+            ok = await asyncio.to_thread(self._locked, self.sender.down, codes)
+            if ok:
+                self._held[(source, name)] = (codes, self.clock())
+                asyncio.get_running_loop().call_later(
+                    MAX_HOLD_S, lambda: asyncio.ensure_future(self._expire(name, source))
+                )
+        else:
+            taps, hold = keys_mod.plan(bd.mode, name)
+            ok = await asyncio.to_thread(self._locked, self.sender.tap, codes, taps, hold)
+        return Result("sent" if ok else "blocked", name, bd.keys)
+
+    async def _release(self, name: str, source: str) -> Result:
+        held = self._held.pop((source, name), None)
+        if held is None:
+            return Result("not_held", name)
+        ok = await asyncio.to_thread(self._locked, self.sender.up, held[0])
+        return Result("sent" if ok else "blocked", name)
+
+    async def _expire(self, name: str, source: str) -> None:
+        held = self._held.get((source, name))
+        if held is not None and self.clock() - held[1] >= MAX_HOLD_S - 0.5:
+            log.info("Actions: let go of %s after %.0f s with no release", name, MAX_HOLD_S)
+            await self.press(name, "up", source)
+
+    def refuse(self, status: str, name: str, phase: str, source: str) -> Result:
+        """An action a device's checks turned down (its switches, Pause): noted like the
+        rest, so a problem report shows it."""
+        result = Result(status, name)
+        self._note(result, phase, source)
+        return result
+
+    def release_source(self, prefix: str) -> None:
+        """Let go of every key held by sources starting with ``prefix`` (a device removed
+        or switched off, or every device when paused)."""
+        for key in [k for k in self._held if k[0].startswith(prefix)]:
+            codes, _t = self._held.pop(key)
+            self._locked(self.sender.up, codes)
+
+    def release_all(self) -> None:
+        """Let go of every held key (the agent stopping)."""
+        for (_source, _name), (codes, _t) in list(self._held.items()):
+            self._locked(self.sender.up, codes)
+        self._held.clear()
+
+    def _locked(self, fn, *args):
+        with self._lock:
+            return fn(*args)
+
+    def _note(self, result: Result, phase: str, source: str) -> None:
+        if result.status == "not_held":
+            return
+        log.info("Actions: %s %s from %s: %s", phase, result.action, source, result.status)
+        if self.record is not None:
+            try:
+                self.record(
+                    {
+                        "action": {
+                            "name": result.action,
+                            "phase": phase,
+                            "source": source,
+                            "status": result.status,
+                            "keys": result.keys,
+                        }
+                    }
+                )
+            except Exception:
+                log.exception("Actions: can't note the press")
+
+
+# ---------------------------------------------------------------- your pages of buttons
+
+MAX_DECK_BYTES = 256_000
+MAX_PAGES = 40
+MAX_ITEMS = 300
+
+
+class DeckError(ValueError):
+    pass
+
+
+def deck_file() -> Path:
+    return paths.data_dir() / "actions.json"
+
+
+def load_deck() -> dict | None:
+    """Your pages of buttons, as the cockpit page last saved them; None until you change
+    the ready-made ones (the page has those). Kept on this PC, so every window showing the
+    cockpit has the same pages."""
+    try:
+        data = json.loads(deck_file().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def save_deck(deck: object) -> dict | None:
+    """Keep ``deck`` (None: back to the ready-made pages). The page owns its shape; this
+    only keeps it sane in size. Pressing checks every action again, whatever a deck says."""
+    f = deck_file()
+    if deck is None:
+        f.unlink(missing_ok=True)
+        return None
+    if not isinstance(deck, dict) or not isinstance(deck.get("pages"), list):
+        raise DeckError("A deck is an object with a list of pages.")
+    pages = deck["pages"]
+    if len(pages) > MAX_PAGES:
+        raise DeckError(f"At most {MAX_PAGES} pages.")
+    for page in pages:
+        if not isinstance(page, dict) or not isinstance(page.get("items", []), list):
+            raise DeckError("A page is an object with a list of items.")
+        if len(page.get("items", [])) > MAX_ITEMS:
+            raise DeckError(f"At most {MAX_ITEMS} buttons on a page.")
+    text = json.dumps(deck, separators=(",", ":"))
+    if len(text) > MAX_DECK_BYTES:
+        raise DeckError("Too big.")
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    tmp.replace(f)
+    return deck

@@ -1,8 +1,33 @@
 <script lang="ts">
   import type { ShipCtx } from "../../lib/context";
+  import type { Face, GunState } from "../../lib/holo/engine";
+  import { canDraw, modelsAllowed, modelsChoice } from "../../lib/holo/support.svelte";
   import Bar from "../Bar.svelte";
+  import ShipChips from "../ShipChips.svelte";
+  import ShipHolo from "../ShipHolo.svelte";
+  import { ENGINES, GEAR, LIGHTS, LINES, OUTLINE } from "../../lib/holo/generic2d";
 
-  let { ctx }: { ctx: ShipCtx } = $props();
+  // chips: false when the Ship panel shows power, engines and gear with the lights below.
+  let { ctx, chips = true }: { ctx: ShipCtx; chips?: boolean } = $props();
+
+  // The hologram (decision 53), unless the person chose the drawn outline or this browser
+  // can't draw it.
+  const holo = $derived(modelsChoice(ctx.prefs) !== "outline" && canDraw());
+  let view = $state<"orbit" | "top">("orbit");
+  let note = $state("");
+  const LIT = new Set(["minor", "minor_flashing", "major", "major_flashing"]);
+  // The guns fitted (the telemetry's class names find FleetYards' models of them).
+  const fitted = $derived(
+    (ctx.snap.weapons?.guns ?? []).map((g) => ({
+      cls: g.name,
+      state: (!g.powered ? "off" : g.ready ? "ready" : "notready") as GunState,
+    })),
+  );
+  const faceNames: Face[] = ["front", "right", "rear", "left"];
+  const faceLevels = $derived<Partial<Record<Face, number>> | null>(
+    ctx.ship.shields.faces?.length === 4 ? Object.fromEntries(faceNames.map((f, i) => [f, ctx.ship.shields.faces![i]])) : null,
+  );
+  const labelEls = $state<Partial<Record<Face, HTMLElement>>>({});
 
   const ship = $derived(ctx.ship);
   const shields = $derived(ship.shields);
@@ -19,6 +44,9 @@
   const boost = $derived(ship.flight.boost_engaged === true);
   const gearDown = $derived(ship.gear === "deployed" || ship.gear === "deploying");
   const gearMoving = $derived(ship.gear === "deploying" || ship.gear === "retracting");
+  // The 2D ship's size in the diagram (its frame is 100 square), and its panel-line mask.
+  const SHIP_SCALE = 0.84;
+  const maskId = `ship-lines-${Math.random().toString(36).slice(2, 8)}`;
 
   // The shield ring: four faces (front, right, back, left) around an arrow for your ship,
   // nose up. The game only says whether shields are powered, so the four light together;
@@ -42,6 +70,43 @@
   );
 </script>
 
+{#if holo}
+  <div class="stage">
+    <ShipHolo
+      cls={ship.class}
+      name={ship.model}
+      prefs={ctx.prefs}
+      weapons
+      landed={ship.landed === true}
+      gear={ship.gear}
+      {fitted}
+      hit={LIT.has(ship.lights.hit ?? "off") ? "all" : null}
+      shields={faceLevels}
+      shieldsOff={ship.shields.powered !== true}
+      {view}
+      labels={faceLevels ? labelEls : null}
+      onNote={(n) => (note = n)}
+    />
+    <div class="corner hull-box">
+      <Bar label="Hull" value={ship.hull} empty="No data from game" />
+      <span class="label shield-note">Shields · {shields.level != null ? `${Math.round(shields.level * 100)}%` : shieldsNote}</span>
+    </div>
+    <div class="corner chips-box">
+      <div class="seg" role="group" aria-label="Ship view">
+        <button type="button" class="tap" class:on={view === "orbit"} aria-pressed={view === "orbit"} onclick={() => (view = "orbit")}>3D</button>
+        <button type="button" class="tap" class:on={view === "top"} aria-pressed={view === "top"} onclick={() => (view = "top")}>Top</button>
+      </div>
+      {#if chips}<ShipChips {ship} show={["power", "engines", "gear"]} column />{/if}
+    </div>
+    {#if faceLevels}
+      {#each faceNames as f (f)}
+        {@const v = faceLevels[f] ?? 0}
+        <span class="face-label" class:low={v < 0.5} bind:this={labelEls[f]}><b class="num display">{Math.round(v * 100)}</b><small class="label">{f}</small></span>
+      {/each}
+    {/if}
+    {#if note && !(modelsChoice(ctx.prefs) === "ask" && modelsAllowed.fleetyards)}<span class="note label">{note}</span>{/if}
+  </div>
+{:else}
 <div class="shipview">
   <svg class="diagram" viewBox="0 0 160 164" role="img" aria-label="Ship diagram: hull {ship.hull ?? 'unknown'}, shields {shieldState}">
     <defs>
@@ -56,18 +121,29 @@
       <path class="face {f.tone}" d={faceArc(i, faces.length)} style:opacity={f.level == null ? null : 0.35 + f.level * 0.65} />
     {/each}
 
-    {#if engines}
-      <circle class="engine" class:boost cx="80" cy="108" r={boost ? 8 : 5} fill="url(#eng)" />
-    {/if}
-    <g class="hull {hullTone}">
-      <path d="M80 46 L104 112 L80 98 L56 112 Z" />
-      {#if gearDown}
-        <g class="gear" class:moving={gearMoving}>
-          <circle cx="80" cy="66" r="2.4" />
-          <circle cx="70" cy="98" r="2.4" />
-          <circle cx="90" cy="98" r="2.4" />
-        </g>
+    <!-- The generic ship from above (lib/holo/generic2d.ts, traced from the hologram's
+         model): its outline, its panel lines, its engines, gear and navigation lights. -->
+    <g transform="translate({80 - 50 * SHIP_SCALE} {82 - 50 * SHIP_SCALE}) scale({SHIP_SCALE})">
+      <mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+        <image href={LINES} width="100" height="100" />
+      </mask>
+      {#if engines}
+        {#each ENGINES as [ex, ey], i (i)}
+          <circle class="engine" class:boost cx={ex} cy={ey + 4} r={boost ? 10 : 6.5} fill="url(#eng)" />
+        {/each}
       {/if}
+      <g class="hull {hullTone}">
+        <path d={OUTLINE} />
+        <rect class="lines" width="100" height="100" mask="url(#{maskId})" />
+        {#if gearDown}
+          <g class="gear" class:moving={gearMoving}>
+            {#each GEAR as [gx, gy], i (i)}<circle cx={gx} cy={gy} r="2.8" />{/each}
+          </g>
+        {/if}
+      </g>
+      <circle class="nav port" cx={LIGHTS.port[0] - 1} cy={LIGHTS.port[1]} r="1.6" />
+      <circle class="nav starboard" cx={LIGHTS.starboard[0] + 1} cy={LIGHTS.starboard[1]} r="1.6" />
+      <circle class="nav tail" cx={LIGHTS.tail[0]} cy={LIGHTS.tail[1] + 1} r="1.3" />
     </g>
   </svg>
 
@@ -79,19 +155,94 @@
       empty={shieldsNote}
       tone={shields.level == null ? (shields.powered ? "accent" : "muted") : "auto"}
     />
-    <div class="chips">
-      <span class="chip" class:on={ship.powered} class:off={ship.powered !== true}>
-        <span class="dot"></span>{ship.powered ? "Powered" : ship.powered === false ? "Powered down" : "Power ?"}
-      </span>
-      <span class="chip" class:on={engines}>Engines {engines ? "on" : "off"}</span>
-      {#if ship.gear}
-        <span class="chip" class:warn={gearMoving} class:pulse={gearMoving}>Gear {ship.gear}</span>
-      {/if}
-    </div>
+    <ShipChips {ship} show={["power", "engines", "gear"]} />
   </div>
 </div>
+{/if}
 
 <style>
+  /* The hologram fills the panel; hull and status sit in its corners. */
+  .stage {
+    position: relative;
+    height: 100%;
+    min-height: 190px;
+  }
+  .corner {
+    position: absolute;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .hull-box {
+    left: 0;
+    width: min(42%, 170px);
+  }
+  .hull-box :global(.bar) {
+    pointer-events: none;
+  }
+  .chips-box {
+    right: 0;
+    align-items: flex-end;
+  }
+  .chips-box :global(.chip) {
+    pointer-events: none;
+  }
+  .seg {
+    display: inline-flex;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-chip);
+    overflow: hidden;
+  }
+  .seg button {
+    border: 0;
+    background: none;
+    padding: 2px 9px;
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--text-3);
+    cursor: pointer;
+  }
+  .seg button.on {
+    background: var(--accent);
+    color: var(--bg);
+  }
+  .face-label {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    pointer-events: none;
+    visibility: hidden;
+  }
+  .face-label b {
+    font-size: 0.95rem;
+    line-height: 1;
+    text-shadow: 0 0 6px var(--bg);
+  }
+  .face-label small {
+    font-size: 0.52rem;
+  }
+  .face-label.low b {
+    color: var(--warn);
+  }
+  .note {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    z-index: 2;
+    font-size: 0.56rem;
+    pointer-events: none;
+  }
+  .shield-note {
+    font-size: 0.56rem;
+  }
   .shipview {
     display: grid;
     grid-template-columns: minmax(100px, 0.8fr) minmax(0, 1.2fr);
@@ -117,11 +268,6 @@
     display: grid;
     gap: 9px;
     min-width: 0;
-  }
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
   }
 
   .face {
@@ -175,6 +321,33 @@
     stroke: var(--bad);
     animation: pulse 1s ease-in-out infinite;
   }
+  /* The panel lines take the hull's colour, faintly. */
+  .hull .lines {
+    fill: currentColor;
+    opacity: 0.55;
+  }
+  .hull.unknown {
+    color: var(--accent);
+  }
+  .hull.good {
+    color: var(--good);
+  }
+  .hull.warn {
+    color: var(--warn);
+  }
+  .hull.bad {
+    color: var(--bad);
+  }
+  /* Navigation lights: red to port, green to starboard, white at the tail (which way it faces). */
+  .nav.port {
+    fill: var(--bad);
+  }
+  .nav.starboard {
+    fill: var(--good);
+  }
+  .nav.tail {
+    fill: var(--text);
+  }
   .gear circle {
     fill: var(--text-2);
   }
@@ -195,5 +368,13 @@
   }
   .pulse {
     animation: pulse 0.9s ease-in-out infinite;
+  }
+  /* The phone layout (spec decision 67): 3D and Top a finger wide. */
+  :global(html.phone) .seg {
+    overflow: visible;
+  }
+  :global(html.phone) .seg button {
+    min-width: 44px;
+    --tap: 13px;
   }
 </style>

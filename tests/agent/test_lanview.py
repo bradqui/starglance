@@ -26,6 +26,8 @@ async def _agent(work, web_dir: Path = Path("does-not-exist")):
     control = AgentControl(pipeline, server, install=None, uplink_wanted=False, announce=str)
     lan = control.lan = LanView(server, announce=str)
     lan.settings.port = 0
+    lan.settings.names = "off"  # secure names: tests/agent/test_securename.py
+    lan._make_secure()
     try:
         return await work(server, lan)
     finally:
@@ -102,7 +104,9 @@ def test_pair_watch_and_remove():
                 "devices"
             ][0]["online"]
 
-            # Nothing that changes anything is here.
+            # Nothing that changes anything for a device paired over plain HTTP: the PC's
+            # own routes refuse it (Full control needs HTTPS, spec decision 68), and the
+            # PC-only ones aren't here at all.
             for method, path in [
                 ("POST", "/api/agent/share"),
                 ("POST", "/api/agent/telemetry"),
@@ -155,7 +159,8 @@ def test_pair_watch_and_remove():
     assert out["state"] == 200
     assert out["hello"]["type"] == "hello" and out["hello"]["remote"] is True
     assert out["online"] is True
-    assert all(s in (404, 405) for s in out["blocked"]), out["blocked"]
+    # share, telemetry, settings, open, wing, op: Full control's (refused); lan, app: absent
+    assert out["blocked"] == [403, 403, 404, 403, 403, 403, 403, 404], out["blocked"]
     assert out["after_forget"] == []
     assert out["ws_closed"] in (aiohttp.WSMsgType.CLOSE, aiohttp.WSMsgType.CLOSED)
     assert out["state_after"] == 401
@@ -255,7 +260,11 @@ def test_a_paired_device_can_mark_a_moment_and_nothing_more():
             async with device.post(f"{url}/api/mark", json={}, headers={"Origin": url}) as r:
                 out["marked"] = (r.status, await r.json())
             out["after"] = await reports_msg()
-            for path in ("/api/agent/report/mark", "/api/agent/report/preview"):
+            for path in (
+                "/api/agent/report/mark",
+                "/api/agent/report/preview",
+                "/api/actions/press",  # plain HTTP: watch only (spec decision 63)
+            ):
                 async with device.post(f"{url}{path}", json={}, headers={"Origin": url}) as r:
                     out.setdefault("blocked", []).append(r.status)
         finally:
@@ -272,7 +281,7 @@ def test_a_paired_device_can_mark_a_moment_and_nothing_more():
     assert status == 200 and set(body) == {"id", "t"}
     [mark] = out["after"]["marks"]
     assert mark["source"] == "device" and out["after"]["remote"] is True
-    assert out["blocked"] == [404, 404]
+    assert out["blocked"] == [403, 403, 403], "Full control and Actions need HTTPS"
 
 
 def test_the_home_screen_files_need_no_pairing(tmp_path):

@@ -1,0 +1,29 @@
+"""The Starglance name service (spec decision 62): HTTPS on the home network, no setup.
+
+A player's PC gets a name of its own, ``<pc id>.<zone>`` (``<zone>`` such as
+``home.example.net``), which points at the PC's address on its home network, and a real
+certificate for that name. *Show on other devices* then serves HTTPS, so a phone on the
+same network gets the secure page (and everything a browser only offers there) with
+nothing to install.
+
+What it does, for each PC:
+
+- **registers** it: a random id (the name's first label) and a secret that proves it later;
+- keeps its **address** record: the agent sends its home-network address (private ranges
+  only, so a name can never point at a public site), and the service writes it into the
+  zone;
+- gets its **certificate**: the PC makes its own key and sends a certificate request for
+  its name; the service answers the CA's DNS check (an ACME DNS-01 challenge) in the zone
+  and hands back the certificate. The key never leaves the PC, and the PC never talks to
+  the CA;
+- says when to **renew**: from the CA's renewal information (ARI), checked daily, so a
+  certificate the CA will revoke is replaced in time.
+
+The zone itself is served by an ordinary DNS server that accepts signed dynamic updates
+(RFC 2136 with TSIG), such as BIND: this service only sends it updates. The CAs are tried
+in order (Google Trust Services, then Let's Encrypt, by default).
+
+Optional and off unless configured: it ships in the hub image so anyone can run their
+own, and the agent can be pointed at it or switched off. Run it with
+``python -m starglance_hub.names`` (deploy/README.md, "Name service").
+"""

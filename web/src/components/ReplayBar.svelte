@@ -23,6 +23,14 @@
   let listOpen = $state(false);
   let track = $state<HTMLElement>(null!);
 
+  // The dashboard keeps clear of the bar: it says how tall it is (--dock on the page).
+  let barHeight = $state(0);
+  $effect(() => {
+    const root = document.documentElement.style;
+    if (barHeight) root.setProperty("--dock", `${barHeight}px`);
+    return () => root.removeProperty("--dock");
+  });
+
   onMount(() => {
     let raf = 0;
     const tick = () => {
@@ -142,7 +150,7 @@
 <svelte:window onkeydown={onKey} />
 
 {#if index && status}
-  <div class="replay" role="region" aria-label="Replay controls">
+  <div class="replay" role="region" aria-label="Replay controls" bind:offsetHeight={barHeight}>
     <div class="controls">
       <span class="badge">Replay</span>
       <button class="btn" onclick={prevEvent} title="Previous event (←)" aria-label="Previous event">

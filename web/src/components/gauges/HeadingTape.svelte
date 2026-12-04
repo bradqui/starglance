@@ -34,7 +34,7 @@
   const label = (deg: number) => CARDINAL[deg] ?? String(deg).padStart(3, "0");
 </script>
 
-<div class="tape" class:none={h == null} class:compact>
+<div class="tape heading-tape" class:none={h == null} class:compact>
   {#if h == null}
     <span class="nodata" title="The game only reports heading near a planet">{note}</span>
   {:else}

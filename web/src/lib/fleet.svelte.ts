@@ -29,6 +29,8 @@ export class FleetConnection {
   wings = $state.raw<Wing[]>([]);
   /** The ops you may see (hub 0.12+). */
   ops = $state.raw<Op[]>([]);
+  /** Ships you have Actions on as crew (spec decision 65): whose, and as what. */
+  crew = $state.raw<{ member: string; name: string; role: string }[]>([]);
   /** The org's ranks, highest first (hub 1.0+). */
   ranks = $state.raw<Rank[]>([]);
   events = $state.raw<FleetEvent[]>([]);
@@ -156,6 +158,9 @@ export class FleetConnection {
         break;
       case "ranks":
         this.ranks = msg.ranks as Rank[];
+        break;
+      case "crew":
+        this.crew = Array.isArray(msg.ships) ? (msg.ships as { member: string; name: string; role: string }[]) : [];
         break;
       case "history":
         this.events = (msg.events as FleetEvent[]).slice(-MAX_EVENTS);

@@ -103,6 +103,11 @@ class AgentControl:
         """Updating the app in place (selfupdate.Updater)."""
         self.reports = None
         """Problem reports: the recent buffer, marks, the hotkey (report.Reports)."""
+        from .crew import Crew
+
+        self.crew = Crew(on_change=self._crew_changed)
+        """Fleet members with Actions on this ship (spec decision 65): in memory only."""
+        pipeline.subscribe(self._crew_events)
         server.control = self
         server.fleet_open = self.login_link
         server.fleet_view = self.fleet_view
@@ -153,6 +158,9 @@ class AgentControl:
             fleet.shared,
             channel=self.install.channel if self.install else None,
             on_status=status,
+            on_action=self.hub_action,
+            actions_info=self.actions_info,
+            crew_info=lambda hub=fleet.hub_url: self.crew.listed(hub),
         )
         uplink.status["org"] = fleet.org
         uplink.start()
@@ -171,6 +179,128 @@ class AgentControl:
         for hub in list(self.uplinks):
             uplink = self.uplinks.pop(hub)
             await uplink.stop()
+
+    # -- Actions from your fleet's page (spec decision 64)
+
+    def _actions(self):
+        return getattr(self.server, "actions", None)
+
+    def actions_paused(self) -> bool:
+        """Pause other devices: Actions and changes from phones and tablets, and Actions
+        from fleet pages."""
+        return bool(self.lan is not None and self.lan.settings.paused)
+
+    async def actions_info(self) -> dict | None:
+        """This PC's Actions catalog and pages, for its hubs: your buttons on the fleet page."""
+        from .actions import load_deck
+
+        actions = self._actions()
+        if actions is None:
+            return None
+        catalog = await asyncio.to_thread(actions.catalog)
+        return {"catalog": catalog, "deck": load_deck()}
+
+    async def hub_action(self, hub_url: str, msg: dict) -> dict:
+        """An action a hub sends: from you, signed in on that fleet's page (crew grants come
+        later). This PC decides, by its own rules (actions.py), as for the cockpit."""
+        from .actions import Result
+
+        actions = self._actions()
+        name = str(msg.get("action") or "")[:128]
+        phase = msg.get("phase") if msg.get("phase") in ("tap", "down", "up") else "tap"
+        member = str(msg.get("member") or "")
+        uplink = self._uplink(hub_url)
+        source = f"hub:{hub_url}:{member}"
+        if actions is None or not name or uplink is None:
+            return Result("unsupported", name).as_dict()
+        own = bool(member) and member == uplink.member_id
+        grant = None if own else self.crew.may(hub_url, member, name)
+        if not own and grant is None and phase != "up":
+            return actions.refuse("not_granted", name, phase, source).as_dict()
+        if self.actions_paused() and phase != "up":
+            return actions.refuse("paused", name, phase, source).as_dict()
+        result = await actions.press(name, phase, source)
+        if result.status == "sent" and phase != "up":
+            from .crew import ROLE_NAMES
+
+            org = uplink.status.get("org") or "your fleet"
+            who = (
+                f"You, on {org}'s page"
+                if own
+                else f"{grant.name} ({ROLE_NAMES.get(grant.role, 'crew')})"  # type: ignore[union-attr]
+            )
+            self.pipeline._notify("device_action", {"device": who, "action": name})
+        return result.as_dict()
+
+    # -- crew: other members with Actions on your ship (spec decision 65)
+
+    def _crew_changed(self, hub: str) -> None:
+        self.pipeline._notify("crew", self.crew_state())
+        uplink = self._uplink(hub)
+        if uplink is not None and hasattr(uplink, "crew_changed"):
+            uplink.crew_changed()
+        actions = self._actions()
+        if actions is not None:  # anyone who lost their grant lets go of what they held
+            held = {m for m in self.crew.grants.get(hub, {})}
+            for key in list(getattr(actions, "_held", {})):
+                source = key[0]
+                prefix = f"hub:{hub}:"
+                if source.startswith(prefix):
+                    who = source[len(prefix) :]
+                    if who not in held and who != getattr(uplink, "member_id", None):
+                        actions.release_source(source)
+
+    def _crew_events(self, kind: str, payload: object) -> None:
+        if kind != "event":
+            return
+        what = getattr(payload, "kind", None)
+        if what == "game_exit" and self.crew.revoke_everywhere():
+            self.announce("Crew: the game closed, so every crew grant ended.")
+        elif what == "seat_leave" and self.crew.any():
+            names = sorted({g.name for crew in self.crew.grants.values() for g in crew.values()})
+            self.pipeline._notify("crew_notice", {"names": names})
+
+    def crew_state(self) -> dict:
+        return {
+            "fleets": [
+                {
+                    "hub": hub,
+                    "org": u.status.get("org"),
+                    "connected": u.status.get("state") == "connected",
+                    "grants": self.crew.listed(hub),
+                }
+                for hub, u in self.uplinks.items()
+            ]
+        }
+
+    async def crew_candidates(self, hub_url: str) -> dict:
+        uplink = self._uplink(hub_url)
+        if uplink is None:
+            raise LinkError("Not sending to that fleet.")
+        members = await uplink.crew_candidates()
+        return {"members": [m for m in members if m.get("id") != uplink.member_id]}
+
+    async def crew_grant(
+        self, hub_url: str, member: str, name: str, role: str, actions: list | None
+    ) -> dict:
+        uplink = self._uplink(hub_url)
+        if uplink is None:
+            raise LinkError("Not sending to that fleet.")
+        if member == uplink.member_id:
+            raise ValueError("That's you: your own Actions are always yours.")
+        info = await self.actions_info()
+        catalog = (info or {}).get("catalog", {}).get("actions", [])
+        if not catalog:
+            raise ValueError("Can't read the game's key bindings yet.")
+        self.crew.grant(uplink.hub_url, member, name, role, catalog, actions)
+        return self.crew_state()
+
+    def crew_revoke(self, hub_url: str | None, member: str | None) -> dict:
+        if hub_url is None:
+            self.crew.revoke_everywhere()
+        else:
+            self.crew.revoke(hub_url.rstrip("/"), member)
+        return self.crew_state()
 
     # -- the fleet views (localserver /api/fleet/open and /ws/fleet)
 
@@ -253,6 +383,29 @@ class AgentControl:
         if uplink is None:
             raise LinkError("Not sending to that fleet.")
         return await uplink.op({k: body[k] for k in keep if k in body})
+
+    async def fleet_actions(self, hub_url: str | None, member: str) -> dict:
+        """A ship's Actions as this PC's member sees them on that fleet's page (yours, or a
+        crew grant on someone else's), for the app's Fleet view (spec decision 66)."""
+        from .fleetlink import member_actions
+
+        uplink = self._uplink(hub_url)
+        if uplink is None:
+            raise LinkError("Not sending to that fleet.")
+        if not member:
+            raise ValueError("Whose ship?")
+        return await member_actions(uplink.hub_url, uplink.token, member)
+
+    async def fleet_action(self, hub_url: str | None, member: str, action: str, phase: str) -> dict:
+        """Use an action on a ship through that fleet's hub, as this PC's member."""
+        from .fleetlink import member_action
+
+        uplink = self._uplink(hub_url)
+        if uplink is None:
+            raise LinkError("Not sending to that fleet.")
+        if not member or not action or phase not in ("tap", "down", "up"):
+            raise ValueError("member, action and phase (tap, down or up)")
+        return await member_action(uplink.hub_url, uplink.token, member, action[:128], phase)
 
     async def fleetyards(self, hub_url: str | None) -> dict:
         """That fleet's ships from FleetYards, through its hub (off: ``{"on": False}``)."""
@@ -364,6 +517,31 @@ class AgentControl:
             raise LinkError("Switch on Show on other devices first.")
         else:
             lan.new_code()
+        return self.state()
+
+    async def lan_names(self, names: str) -> dict:
+        """Secure names (HTTPS on your network): "starglance", "off" or your own service."""
+        await self._lan().set_names(names)
+        return self.state()
+
+    async def lan_device(
+        self, device_id: str, actions: object, guarded: object, full: object = None
+    ) -> dict:
+        """A device's Actions and guarded actions (spec decision 63), or Full control
+        (decision 68), on or off."""
+        try:
+            await self._lan().set_device(
+                device_id,
+                actions=None if actions is None else bool(actions),
+                guarded=None if guarded is None else bool(guarded),
+                full=None if full is None else bool(full),
+            )
+        except ValueError as exc:
+            raise LinkError(str(exc)) from None
+        return self.state()
+
+    async def lan_pause(self, paused: bool) -> dict:
+        await self._lan().set_paused(paused)
         return self.state()
 
     async def lan_forget(self, device_id: str | None) -> dict:

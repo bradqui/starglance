@@ -1,18 +1,16 @@
-// Manufacturer themes: colours, typefaces, corners, labels and the small details that make
-// each ship maker recognisable. The player picks dark or light; everything else comes from
-// the manufacturer. Design notes and sources: docs/THEMES.md.
+// Themes: colours, typefaces, corners, labels and the small details that make each ship
+// maker recognisable, plus our own two (Starlight, Deep Space). A theme is drawn in a
+// design (designs.ts): each maker has its own, and Follow the ship wears it. The player
+// picks dark or light. Design notes and sources: docs/THEMES.md.
 //
 // A theme is applied as CSS custom properties on an element (the page, or one member's
 // panel on the fleet page), so every component reads it through var(--...). Status
 // colours keep their meaning everywhere; where a brand's accent sits near one of them,
 // that status shifts hue instead of the brand.
 
-export type Scheme = "dark" | "light";
+import { DEFAULT_DESIGN, DESIGN_BY_ID, designTokens, isDesign, loadDesignFonts, type DesignId } from "./designs";
 
-/** Instrument styles: standard arcs; thin glass (Origin); an analog needle with a hazard
- * band (Drake); lit segments (Aegis); corner brackets and a chevron pointer (Anvil). */
-export type GaugeStyle = "standard" | "glass" | "analog" | "segmented" | "angular";
-export const GAUGE_STYLES: GaugeStyle[] = ["standard", "glass", "analog", "segmented", "angular"];
+export type Scheme = "dark" | "light";
 
 export interface Palette {
   bg: string;
@@ -35,6 +33,11 @@ export interface Palette {
   /** Hazard and safety stripes. */
   stripe?: string;
   stripe2?: string;
+  /** Healthy readings (shields, oxygen, hydrogen): the accent, unless the accent is warm
+   * enough to read as a warning. */
+  data?: string;
+  /** Boost and its reserve. */
+  boost?: string;
 }
 
 export interface Theme {
@@ -57,10 +60,12 @@ export interface Theme {
   /** Chips and badges: may be a pill (999px). */
   radiusChip: string;
   border: string;
-  /** Space-separated details: see the [data-deco] rules in app.css. */
+  /** Space-separated details: see the maker details ([data-deco]) at the end of designs.css. */
   deco: string;
-  /** How the theme draws its instruments (the speed dial and the small gauges). */
-  gauge?: GaugeStyle;
+  /** The maker's own design (Follow the ship wears it). */
+  design: DesignId;
+  /** Our own themes: they take the design's typefaces and corners. */
+  house?: boolean;
   /** The scheme the brand looks most at home in (both are always available). */
   home?: Scheme;
   dark: Palette;
@@ -74,6 +79,12 @@ const STATUS: Record<Scheme, Required<Pick<Palette, "good" | "warn" | "bad" | "n
 
 /** Wing colours: the same in every theme, so a wing looks like itself wherever it's
  * shown; chips are filled with --bg text, so light schemes get deeper ones. */
+/** The logo's own colours (brand/): cyan wings, amber star, whatever the theme. */
+const BRAND: Record<Scheme, { wing: string; star: string }> = {
+  dark: { wing: "#5fd4e8", star: "#f0b45c" },
+  light: { wing: "#0b7f97", star: "#a8661a" },
+};
+
 const WING: Record<Scheme, Record<string, string>> = {
   dark: {
     cyan: "#46d3ff",
@@ -99,12 +110,34 @@ const all = (...loads: Promise<unknown>[]) => Promise.all(loads);
 
 export const THEMES: Theme[] = [
   {
-    // Starglance's own look, not a ship maker's: the default, and what you wear on foot
-    // when your theme follows the ship you're in.
+    // Starglance's own looks, not a ship maker's. Starlight is the default; the house
+    // themes take the design's typefaces and corners.
+    id: "SL",
+    name: "Starglance Starlight",
+    short: "Starlight",
+    tagline: "Our own: warm midnight, amber leads, ice cyan",
+    house: true,
+    design: "precision",
+    fonts: { display: "Chakra Petch", body: "IBM Plex Sans", mono: "IBM Plex Mono" },
+    load: () => Promise.resolve(),
+    displayWeight: 600,
+    displaySpacing: "0.03em",
+    labelCase: "uppercase",
+    labelSpacing: "0.16em",
+    radius: "10px",
+    radiusChip: "5px",
+    border: "1px",
+    deco: "",
+    dark: { bg: "#0b0b10", bg2: "#101017", panel: "#16161f", panel2: "#1c1c27", line: "#2a2a37", line2: "#3b3b4b", text: "#f1eee7", text2: "#aaa7b4", text3: "#6f6c7c", accent: "#f0b45c", accent2: "#5fd4e8", data: "#5fd4e8", boost: "#f0b45c", warn: "#ff8a3d" },
+    light: { bg: "#f4f1ea", bg2: "#ebe6dc", panel: "#fbf9f4", panel2: "#ffffff", line: "#ddd6c8", line2: "#c4baa8", text: "#16141a", text2: "#4a4652", text3: "#7a7582", accent: "#a8620f", accent2: "#0b7f97", data: "#0b7f97", boost: "#a8620f", warn: "#b4441a" },
+  },
+  {
     id: "SG",
     name: "Starglance Deep Space",
-    short: "Starglance",
+    short: "Deep Space",
     tagline: "Our own: ink blue, ice cyan, amber",
+    house: true,
+    design: "precision",
     fonts: { display: "Chakra Petch", body: "IBM Plex Sans", mono: "IBM Plex Mono" },
     load: () =>
       all(
@@ -148,10 +181,10 @@ export const THEMES: Theme[] = [
     radius: "0px",
     radiusChip: "0px",
     border: "1px",
-    deco: "brackets notch",
-    gauge: "segmented",
-    dark: { bg: "#0a0c0f", bg2: "#101318", panel: "#14181e", panel2: "#191e25", line: "#262d36", line2: "#39434f", text: "#e8ecf0", text2: "#a5aeb9", text3: "#6c7682", accent: "#dfe6ee", accent2: "#c8393f" },
-    light: { bg: "#dfe3e8", bg2: "#e9ecf0", panel: "#f4f6f8", panel2: "#ffffff", line: "#c7ced6", line2: "#a9b3be", text: "#0f1318", text2: "#3c4652", text3: "#66717d", accent: "#1b2430", accent2: "#b3262c" },
+    deco: "mark",
+    design: "precision",
+    dark: { bg: "#0a0c0f", bg2: "#101318", panel: "#14181e", panel2: "#191e25", line: "#262d36", line2: "#39434f", text: "#e8ecf0", text2: "#a5aeb9", text3: "#6c7682", accent: "#dfe6ee", accent2: "#c8393f", boost: "#f0b45c" },
+    light: { bg: "#dfe3e8", bg2: "#e9ecf0", panel: "#f4f6f8", panel2: "#ffffff", line: "#c7ced6", line2: "#a9b3be", text: "#0f1318", text2: "#3c4652", text3: "#66717d", accent: "#1b2430", accent2: "#b3262c", boost: "#a8661a" },
   },
   {
     id: "ANVL",
@@ -175,9 +208,9 @@ export const THEMES: Theme[] = [
     radiusChip: "999px",
     border: "1px",
     deco: "circle",
-    gauge: "angular",
-    dark: { bg: "#0d0f0b", bg2: "#13160f", panel: "#181c14", panel2: "#1e2319", line: "#2c3324", line2: "#3e4733", text: "#e9ecdf", text2: "#aeb59c", text3: "#767d66", accent: "#cdd65f", accent2: "#8f9a5a" },
-    light: { bg: "#e6e7dc", bg2: "#eeefe6", panel: "#f6f6ef", panel2: "#fffff8", line: "#cfd1bf", line2: "#b0b39b", text: "#191c12", text2: "#474d39", text3: "#6d7360", accent: "#5f6b1c", accent2: "#7d8754" },
+    design: "precision",
+    dark: { bg: "#0d0f0b", bg2: "#13160f", panel: "#181c14", panel2: "#1e2319", line: "#2c3324", line2: "#3e4733", text: "#e9ecdf", text2: "#aeb59c", text3: "#767d66", accent: "#cdd65f", accent2: "#8f9a5a", boost: "#f0b45c" },
+    light: { bg: "#e6e7dc", bg2: "#eeefe6", panel: "#f6f6ef", panel2: "#fffff8", line: "#cfd1bf", line2: "#b0b39b", text: "#191c12", text2: "#474d39", text3: "#6d7360", accent: "#5f6b1c", accent2: "#7d8754", boost: "#a8661a" },
   },
   {
     id: "ORIG",
@@ -200,11 +233,11 @@ export const THEMES: Theme[] = [
     radius: "14px",
     radiusChip: "8px",
     border: "1px",
-    deco: "airy",
-    gauge: "glass",
+    deco: "luxe",
+    design: "glass",
     home: "light",
-    dark: { bg: "#0f1012", bg2: "#141518", panel: "#191a1d", panel2: "#1f2024", line: "#2b2c31", line2: "#3a3c42", text: "#f1efea", text2: "#b3afa6", text3: "#7b7870", accent: "#d8c29a", accent2: "#a7a9ad", good: "#63d6a5", warn: "#f0b860", bad: "#ff6b72" },
-    light: { bg: "#f3f1ec", bg2: "#ebe8e1", panel: "#fbfaf7", panel2: "#ffffff", line: "#e2ded5", line2: "#cfc9bd", text: "#16171a", text2: "#4d4b46", text3: "#85817a", accent: "#8a6a35", accent2: "#6f7277", good: "#1f8f60", warn: "#a76a10", bad: "#c73a44" },
+    dark: { bg: "#0f1012", bg2: "#141518", panel: "#191a1d", panel2: "#1f2024", line: "#2b2c31", line2: "#3a3c42", text: "#f1efea", text2: "#b3afa6", text3: "#7b7870", accent: "#d8c29a", accent2: "#a7a9ad", good: "#63d6a5", warn: "#f0b860", bad: "#ff6b72", data: "#a7c8d8" },
+    light: { bg: "#f3f1ec", bg2: "#ebe8e1", panel: "#fbfaf7", panel2: "#ffffff", line: "#e2ded5", line2: "#cfc9bd", text: "#16171a", text2: "#4d4b46", text3: "#85817a", accent: "#8a6a35", accent2: "#6f7277", good: "#1f8f60", warn: "#a76a10", bad: "#c73a44", data: "#3b6f86" },
   },
   {
     id: "RSI",
@@ -228,8 +261,9 @@ export const THEMES: Theme[] = [
     radiusChip: "3px",
     border: "1px",
     deco: "rule",
-    dark: { bg: "#070b10", bg2: "#0b1118", panel: "#0f1720", panel2: "#131d28", line: "#1e2b38", line2: "#2a3a4b", text: "#e6eef6", text2: "#9fb0c2", text3: "#66798d", accent: "#46d3ff", accent2: "#a78bfa" },
-    light: { bg: "#e7edf3", bg2: "#dfe7ef", panel: "#f6f9fc", panel2: "#ffffff", line: "#cad6e2", line2: "#aebfd0", text: "#0b1520", text2: "#3b4f63", text3: "#687b8f", accent: "#0a78b8", accent2: "#6b4fd1" },
+    design: "precision",
+    dark: { bg: "#070b10", bg2: "#0b1118", panel: "#0f1720", panel2: "#131d28", line: "#1e2b38", line2: "#2a3a4b", text: "#e6eef6", text2: "#9fb0c2", text3: "#66798d", accent: "#46d3ff", accent2: "#a78bfa", boost: "#f0b45c" },
+    light: { bg: "#e7edf3", bg2: "#dfe7ef", panel: "#f6f9fc", panel2: "#ffffff", line: "#cad6e2", line2: "#aebfd0", text: "#0b1520", text2: "#3b4f63", text3: "#687b8f", accent: "#0a78b8", accent2: "#6b4fd1", boost: "#a8661a" },
   },
   {
     id: "CRUS",
@@ -252,11 +286,11 @@ export const THEMES: Theme[] = [
     radius: "10px",
     radiusChip: "6px",
     border: "1px",
-    deco: "airy",
-    gauge: "glass",
+    deco: "calm",
+    design: "glass",
     home: "light",
-    dark: { bg: "#081226", bg2: "#0c1830", panel: "#10203d", panel2: "#142749", line: "#213761", line2: "#2e4a7c", text: "#eef3ff", text2: "#a9bbdc", text3: "#7083a8", accent: "#7fb2ff", accent2: "#ffd9a8", good: "#4fe0a6", warn: "#ffbe45", bad: "#ff5c6c" },
-    light: { bg: "#eef3fb", bg2: "#e3ebf7", panel: "#ffffff", panel2: "#ffffff", line: "#d7e1f0", line2: "#b9c8e0", text: "#0c1a33", text2: "#3d5175", text3: "#6d7f9e", accent: "#2356d8", accent2: "#c4762a" },
+    dark: { bg: "#081226", bg2: "#0c1830", panel: "#10203d", panel2: "#142749", line: "#213761", line2: "#2e4a7c", text: "#eef3ff", text2: "#a9bbdc", text3: "#7083a8", accent: "#7fb2ff", accent2: "#ffd9a8", good: "#4fe0a6", warn: "#ffbe45", bad: "#ff5c6c", boost: "#ffd9a8" },
+    light: { bg: "#eef3fb", bg2: "#e3ebf7", panel: "#ffffff", panel2: "#ffffff", line: "#d7e1f0", line2: "#b9c8e0", text: "#0c1a33", text2: "#3d5175", text3: "#6d7f9e", accent: "#2356d8", accent2: "#c4762a", boost: "#c4762a" },
   },
   {
     id: "DRAK",
@@ -280,9 +314,9 @@ export const THEMES: Theme[] = [
     radiusChip: "0px",
     border: "2px",
     deco: "hazard",
-    gauge: "analog",
-    dark: { bg: "#0b0b0a", bg2: "#121210", panel: "#171714", panel2: "#1d1d19", line: "#2e2d27", line2: "#45433a", text: "#ecebe4", text2: "#b0ad9f", text3: "#77756a", accent: "#f2c230", accent2: "#2a2a24", warn: "#ff8a3d", stripe: "#f2c230", stripe2: "#141412" },
-    light: { bg: "#e7e4d8", bg2: "#dedacb", panel: "#f2efe4", panel2: "#faf8f0", line: "#cfcab8", line2: "#aea893", text: "#1a1915", text2: "#4a4740", text3: "#75716a", accent: "#8a6a00", accent2: "#1a1915", warn: "#b25a12", stripe: "#e3b21b", stripe2: "#1a1915" },
+    design: "instrument",
+    dark: { bg: "#0b0b0a", bg2: "#121210", panel: "#171714", panel2: "#1d1d19", line: "#2e2d27", line2: "#45433a", text: "#ecebe4", text2: "#b0ad9f", text3: "#77756a", accent: "#f2c230", accent2: "#2a2a24", warn: "#ff8a3d", stripe: "#f2c230", stripe2: "#141412", data: "#3ddc97" },
+    light: { bg: "#e7e4d8", bg2: "#dedacb", panel: "#f2efe4", panel2: "#faf8f0", line: "#cfcab8", line2: "#aea893", text: "#1a1915", text2: "#4a4740", text3: "#75716a", accent: "#8a6a00", accent2: "#1a1915", warn: "#b25a12", stripe: "#e3b21b", stripe2: "#1a1915", data: "#13925c" },
   },
   {
     id: "MISC",
@@ -304,15 +338,16 @@ export const THEMES: Theme[] = [
     radius: "3px",
     radiusChip: "2px",
     border: "1px",
-    deco: "tab",
-    dark: { bg: "#0c100e", bg2: "#111613", panel: "#151b18", panel2: "#1a211d", line: "#26302b", line2: "#36443d", text: "#e8eee9", text2: "#a6b5ac", text3: "#6e7d74", accent: "#5cc08a", accent2: "#e8dcc0", good: "#3fd3e8" },
-    light: { bg: "#eceae3", bg2: "#e3e0d6", panel: "#f7f6f1", panel2: "#fffefa", line: "#d6d2c6", line2: "#b8b3a4", text: "#141a16", text2: "#435048", text3: "#6f7a72", accent: "#23794d", accent2: "#8a7a55", good: "#0b7f93" },
+    deco: "ruled",
+    design: "precision",
+    dark: { bg: "#0c100e", bg2: "#111613", panel: "#151b18", panel2: "#1a211d", line: "#26302b", line2: "#36443d", text: "#e8eee9", text2: "#a6b5ac", text3: "#6e7d74", accent: "#5cc08a", accent2: "#e8dcc0", good: "#3fd3e8", data: "#3fd3e8", boost: "#e8dcc0" },
+    light: { bg: "#eceae3", bg2: "#e3e0d6", panel: "#f7f6f1", panel2: "#fffefa", line: "#d6d2c6", line2: "#b8b3a4", text: "#141a16", text2: "#435048", text3: "#6f7a72", accent: "#23794d", accent2: "#8a7a55", good: "#0b7f93", data: "#0b7f93", boost: "#8a7a55" },
   },
   {
     id: "CNOU",
     name: "Consolidated Outland",
     short: "C.O.",
-    tagline: "Startup lime, unconventional",
+    tagline: "Startup amber, unconventional",
     fonts: { display: "Sora", body: "Sora", mono: "Space Mono" },
     load: () =>
       all(
@@ -330,9 +365,9 @@ export const THEMES: Theme[] = [
     radiusChip: "999px",
     border: "1px",
     deco: "pill",
-    gauge: "analog",
-    dark: { bg: "#0c0d14", bg2: "#12131d", panel: "#171926", panel2: "#1d2030", line: "#2a2d42", line2: "#3b3f5a", text: "#f2f3fa", text2: "#b0b3cc", text3: "#757995", accent: "#c6f432", accent2: "#ff6fb5", good: "#2dd4bf" },
-    light: { bg: "#f4f5f8", bg2: "#eceef4", panel: "#ffffff", panel2: "#ffffff", line: "#dfe1ea", line2: "#c5c8d6", text: "#111324", text2: "#474b66", text3: "#7a7e98", accent: "#4d7a00", accent2: "#c2185b", good: "#0f8f80" },
+    design: "holo",
+    dark: { bg: "#0c0d14", bg2: "#12131d", panel: "#171926", panel2: "#1d2030", line: "#2a2d42", line2: "#3b3f5a", text: "#f2f3fa", text2: "#b0b3cc", text3: "#757995", accent: "#ffb340", accent2: "#ff6fb5", good: "#2dd4bf", warn: "#ff7a45", data: "#2dd4bf", boost: "#ff6fb5" },
+    light: { bg: "#f4f5f8", bg2: "#eceef4", panel: "#ffffff", panel2: "#ffffff", line: "#dfe1ea", line2: "#c5c8d6", text: "#111324", text2: "#474b66", text3: "#7a7e98", accent: "#a35f00", accent2: "#c2185b", good: "#0f8f80", warn: "#b4441a", data: "#0f8f80", boost: "#c2185b" },
   },
   {
     id: "ARGO",
@@ -354,10 +389,10 @@ export const THEMES: Theme[] = [
     radius: "0px",
     radiusChip: "0px",
     border: "1px",
-    deco: "bars",
-    gauge: "analog",
-    dark: { bg: "#0a0a0a", bg2: "#111111", panel: "#161616", panel2: "#1c1c1c", line: "#2c2c2c", line2: "#444444", text: "#f0ece6", text2: "#b5ada3", text3: "#7a736b", accent: "#ff7a1a", accent2: "#3a3a3a", warn: "#ffd23f", bad: "#ff4b4b" },
-    light: { bg: "#e3e1de", bg2: "#d6d3cf", panel: "#f3f1ee", panel2: "#fbfaf8", line: "#cdc9c3", line2: "#a8a39c", text: "#141210", text2: "#4a4540", text3: "#77716a", accent: "#c4510a", accent2: "#8c8780", warn: "#9a7400" },
+    deco: "band",
+    design: "instrument",
+    dark: { bg: "#0a0a0a", bg2: "#111111", panel: "#161616", panel2: "#1c1c1c", line: "#2c2c2c", line2: "#444444", text: "#f0ece6", text2: "#b5ada3", text3: "#7a736b", accent: "#ff7a1a", accent2: "#3a3a3a", warn: "#ffd23f", bad: "#ff4b4b", data: "#3ddc97" },
+    light: { bg: "#e3e1de", bg2: "#d6d3cf", panel: "#f3f1ee", panel2: "#fbfaf8", line: "#cdc9c3", line2: "#a8a39c", text: "#141210", text2: "#4a4540", text3: "#77716a", accent: "#c4510a", accent2: "#8c8780", warn: "#9a7400", data: "#13925c" },
   },
   {
     id: "MRAI",
@@ -384,9 +419,9 @@ export const THEMES: Theme[] = [
     radiusChip: "2px",
     border: "1px",
     deco: "speed",
-    gauge: "glass",
-    dark: { bg: "#08070d", bg2: "#0e0c16", panel: "#13101d", panel2: "#181424", line: "#2a2338", line2: "#3d3352", text: "#f4f0ff", text2: "#b9b0d1", text3: "#7c7393", accent: "#ff3d9a", accent2: "#2de2ff", bad: "#ff4a3d" },
-    light: { bg: "#f3f1f8", bg2: "#e9e6f2", panel: "#ffffff", panel2: "#ffffff", line: "#e0dbec", line2: "#c6bfd8", text: "#140f22", text2: "#4b4363", text3: "#7d7595", accent: "#d4136f", accent2: "#0091a8", bad: "#c4301f" },
+    design: "bold",
+    dark: { bg: "#08070d", bg2: "#0e0c16", panel: "#13101d", panel2: "#181424", line: "#2a2338", line2: "#3d3352", text: "#f4f0ff", text2: "#b9b0d1", text3: "#7c7393", accent: "#ff3d9a", accent2: "#2de2ff", bad: "#ff4a3d", data: "#2de2ff" },
+    light: { bg: "#f3f1f8", bg2: "#e9e6f2", panel: "#ffffff", panel2: "#ffffff", line: "#e0dbec", line2: "#c6bfd8", text: "#140f22", text2: "#4b4363", text3: "#7d7595", accent: "#d4136f", accent2: "#0091a8", bad: "#c4301f", data: "#0091a8" },
   },
   {
     id: "KRIG",
@@ -409,17 +444,17 @@ export const THEMES: Theme[] = [
     radius: "8px",
     radiusChip: "999px",
     border: "1px",
-    deco: "hairline",
-    gauge: "angular",
+    deco: "wide hairline",
+    design: "glass",
     home: "light",
-    dark: { bg: "#101215", bg2: "#15181c", panel: "#1a1d22", panel2: "#20242a", line: "#2e333a", line2: "#434a53", text: "#f0f2f5", text2: "#b4bac2", text3: "#7a818b", accent: "#7ddc8c", accent2: "#d13b3b", good: "#3fd3e8" },
-    light: { bg: "#e9ebee", bg2: "#dfe2e6", panel: "#f8f9fa", panel2: "#ffffff", line: "#d5d9de", line2: "#b6bcc4", text: "#15191e", text2: "#474e57", text3: "#737a84", accent: "#1d7f45", accent2: "#b52a2a", good: "#0b7f93" },
+    dark: { bg: "#101215", bg2: "#15181c", panel: "#1a1d22", panel2: "#20242a", line: "#2e333a", line2: "#434a53", text: "#f0f2f5", text2: "#b4bac2", text3: "#7a818b", accent: "#7ddc8c", accent2: "#d13b3b", good: "#3fd3e8", data: "#3fd3e8", boost: "#f0b45c" },
+    light: { bg: "#e9ebee", bg2: "#dfe2e6", panel: "#f8f9fa", panel2: "#ffffff", line: "#d5d9de", line2: "#b6bcc4", text: "#15191e", text2: "#474e57", text3: "#737a84", accent: "#1d7f45", accent2: "#b52a2a", good: "#0b7f93", data: "#0b7f93", boost: "#a8661a" },
   },
   {
     id: "ESPR",
     name: "Esperia",
     short: "Esperia",
-    tagline: "Alien replicas, museum-true",
+    tagline: "Alien replicas, a reddish-orange HUD",
     fonts: { display: "Cinzel", body: "Jura", mono: "Jura" },
     load: () =>
       all(
@@ -436,9 +471,9 @@ export const THEMES: Theme[] = [
     radiusChip: "8px 1px",
     border: "1px",
     deco: "glyph",
-    gauge: "angular",
-    dark: { bg: "#0f0a0c", bg2: "#150e11", panel: "#1a1216", panel2: "#21171c", line: "#33242b", line2: "#4a343e", text: "#f2ebe4", text2: "#c0b0a6", text3: "#85766e", accent: "#e8d6b0", accent2: "#9a7bd8", good: "#5ad6a0", warn: "#f0b050", bad: "#ff5a64" },
-    light: { bg: "#efe9e1", bg2: "#e6ded4", panel: "#f8f4ee", panel2: "#fffcf7", line: "#ddd3c7", line2: "#c1b3a4", text: "#1d1418", text2: "#52434a", text3: "#85767c", accent: "#7a5a24", accent2: "#6a4bb0" },
+    design: "holo",
+    dark: { bg: "#0d0807", bg2: "#130b09", panel: "#19100d", panel2: "#201410", line: "#3a2119", line2: "#563226", text: "#f6ece6", text2: "#c9b1a5", text3: "#8a7064", accent: "#ff5f2e", accent2: "#ffb07a", good: "#3ddc97", warn: "#ffd23f", bad: "#ff3b50", data: "#5fd4e8", boost: "#ffb07a" },
+    light: { bg: "#f6eeea", bg2: "#efe3dd", panel: "#fcf7f4", panel2: "#ffffff", line: "#e6d2c8", line2: "#cfb3a5", text: "#1e1210", text2: "#5a3f36", text3: "#8a6f64", accent: "#c2410c", accent2: "#b4632e", good: "#13925c", warn: "#8a6400", bad: "#c81e33", data: "#0a7aa3", boost: "#b4632e" },
   },
   {
     id: "AOPOA",
@@ -463,7 +498,7 @@ export const THEMES: Theme[] = [
     radiusChip: "10px",
     border: "1px",
     deco: "hex glow",
-    gauge: "glass",
+    design: "holo",
     dark: { bg: "#070d12", bg2: "#0b141b", panel: "#0f1a23", panel2: "#13212c", line: "#1d3140", line2: "#2a4557", text: "#eaf6f7", text2: "#a5c4c9", text3: "#6b8a90", accent: "#5fe3c0", accent2: "#b39dff", good: "#a6e36a", warn: "#ffc061", bad: "#ff5c7a", nav: "#b39dff" },
     light: { bg: "#eef5f5", bg2: "#e3eeef", panel: "#fbfefe", panel2: "#ffffff", line: "#d3e3e5", line2: "#b3cbcf", text: "#0b1a1f", text2: "#3b5961", text3: "#6b878d", accent: "#0f7d67", accent2: "#6a4fcf", good: "#4d7c0f", nav: "#6a4fcf" },
   },
@@ -489,10 +524,10 @@ export const THEMES: Theme[] = [
     radius: "10px 0",
     radiusChip: "4px 0",
     border: "1px",
-    deco: "facet glow",
-    gauge: "glass",
-    dark: { bg: "#060b12", bg2: "#0a121c", panel: "#0d1724", panel2: "#111d2d", line: "#1c2c40", line2: "#2a3f58", text: "#eef0ff", text2: "#aab4d6", text3: "#6d789c", accent: "#b77cff", accent2: "#5fd0d8", good: "#4fd49a", bad: "#ff5c7a", nav: "#5fd0d8" },
-    light: { bg: "#eeeef7", bg2: "#e4e4f1", panel: "#fafaff", panel2: "#ffffff", line: "#dadaea", line2: "#bcbcd6", text: "#121226", text2: "#46466a", text3: "#76769a", accent: "#6b36c9", accent2: "#147f8a", nav: "#147f8a" },
+    deco: "diamond glow",
+    design: "holo",
+    dark: { bg: "#060b12", bg2: "#0a121c", panel: "#0d1724", panel2: "#111d2d", line: "#1c2c40", line2: "#2a3f58", text: "#eef0ff", text2: "#aab4d6", text3: "#6d789c", accent: "#b77cff", accent2: "#5fd0d8", good: "#4fd49a", bad: "#ff5c7a", nav: "#5fd0d8", boost: "#f0b45c" },
+    light: { bg: "#eeeef7", bg2: "#e4e4f1", panel: "#fafaff", panel2: "#ffffff", line: "#dadaea", line2: "#bcbcd6", text: "#121226", text2: "#46466a", text3: "#76769a", accent: "#6b36c9", accent2: "#147f8a", nav: "#147f8a", boost: "#a8661a" },
   },
   {
     id: "BANU",
@@ -515,9 +550,9 @@ export const THEMES: Theme[] = [
     radiusChip: "4px",
     border: "1px",
     deco: "stitch",
-    gauge: "analog",
-    dark: { bg: "#120d0a", bg2: "#18110d", panel: "#1e1611", panel2: "#251b15", line: "#3a2b20", line2: "#54402f", text: "#f3e9dd", text2: "#c6b29c", text3: "#8a7663", accent: "#d6a85a", accent2: "#b0475a", good: "#6fd49a", warn: "#ff8a3d", bad: "#ff4f5f" },
-    light: { bg: "#f0e7db", bg2: "#e7dccd", panel: "#f9f3ea", panel2: "#fffaf2", line: "#dccdb9", line2: "#c0aa8e", text: "#1f150e", text2: "#574533", text3: "#87745f", accent: "#8a5f1c", accent2: "#8e2c3a", warn: "#b25a12" },
+    design: "holo",
+    dark: { bg: "#120d0a", bg2: "#18110d", panel: "#1e1611", panel2: "#251b15", line: "#3a2b20", line2: "#54402f", text: "#f3e9dd", text2: "#c6b29c", text3: "#8a7663", accent: "#d6a85a", accent2: "#b0475a", good: "#6fd49a", warn: "#ff8a3d", bad: "#ff4f5f", data: "#6fd49a" },
+    light: { bg: "#f0e7db", bg2: "#e7dccd", panel: "#f9f3ea", panel2: "#fffaf2", line: "#dccdb9", line2: "#c0aa8e", text: "#1f150e", text2: "#574533", text3: "#87745f", accent: "#8a5f1c", accent2: "#8e2c3a", warn: "#b25a12", data: "#1f8f60" },
   },
   {
     id: "GRIN",
@@ -541,10 +576,10 @@ export const THEMES: Theme[] = [
     radiusChip: "4px",
     border: "1px",
     deco: "stripe",
-    gauge: "analog",
+    design: "instrument",
     home: "light",
-    dark: { bg: "#111214", bg2: "#17181b", panel: "#1c1e21", panel2: "#222428", line: "#2f3237", line2: "#44484f", text: "#eef0f2", text2: "#b2b6bd", text3: "#787d85", accent: "#ffcf33", accent2: "#5b6470", warn: "#ff8a3d", stripe: "#ffcf33" },
-    light: { bg: "#e4e6e8", bg2: "#d9dcdf", panel: "#f5f6f7", panel2: "#ffffff", line: "#cdd1d5", line2: "#a9afb6", text: "#121417", text2: "#42474e", text3: "#6f757d", accent: "#9a7300", accent2: "#2f3640", warn: "#b25a12", stripe: "#ffcf33" },
+    dark: { bg: "#111214", bg2: "#17181b", panel: "#1c1e21", panel2: "#222428", line: "#2f3237", line2: "#44484f", text: "#eef0f2", text2: "#b2b6bd", text3: "#787d85", accent: "#ffcf33", accent2: "#5b6470", warn: "#ff8a3d", stripe: "#ffcf33", data: "#3ddc97" },
+    light: { bg: "#e4e6e8", bg2: "#d9dcdf", panel: "#f5f6f7", panel2: "#ffffff", line: "#cdd1d5", line2: "#a9afb6", text: "#121417", text2: "#42474e", text3: "#6f757d", accent: "#9a7300", accent2: "#2f3640", warn: "#b25a12", stripe: "#ffcf33", data: "#13925c" },
   },
   {
     id: "TMBL",
@@ -568,14 +603,14 @@ export const THEMES: Theme[] = [
     radiusChip: "2px",
     border: "1px",
     deco: "rivets",
-    gauge: "segmented",
-    dark: { bg: "#0d0e0a", bg2: "#13140f", panel: "#181a13", panel2: "#1e2018", line: "#2d3024", line2: "#424634", text: "#ecebdf", text2: "#b6b39c", text3: "#7c7a67", accent: "#d6b77e", accent2: "#7c8a4a" },
-    light: { bg: "#e7e2d3", bg2: "#ddd7c5", panel: "#f3efe3", panel2: "#faf7ee", line: "#d1cab5", line2: "#b2a98f", text: "#1a1a12", text2: "#4c4a3a", text3: "#78755f", accent: "#7a5c22", accent2: "#556032" },
+    design: "instrument",
+    dark: { bg: "#0d0e0a", bg2: "#13140f", panel: "#181a13", panel2: "#1e2018", line: "#2d3024", line2: "#424634", text: "#ecebdf", text2: "#b6b39c", text3: "#7c7a67", accent: "#d6b77e", accent2: "#7c8a4a", data: "#3ddc97" },
+    light: { bg: "#e7e2d3", bg2: "#ddd7c5", panel: "#f3efe3", panel2: "#faf7ee", line: "#d1cab5", line2: "#b2a98f", text: "#1a1a12", text2: "#4c4a3a", text3: "#78755f", accent: "#7a5c22", accent2: "#556032", data: "#13925c" },
   },
 ];
 
 export const THEME_BY_ID: Record<string, Theme> = Object.fromEntries(THEMES.map((t) => [t.id, t]));
-export const DEFAULT_THEME = "SG";
+export const DEFAULT_THEME = "SL";
 
 /** Class-name prefixes that aren't a theme id of their own. */
 const ALIASES: Record<string, string> = { VNCL: "ESPR", XIAN: "AOPOA", XNAA: "AOPOA" };
@@ -587,18 +622,41 @@ export function themeForShip(cls: string | null | undefined): Theme | null {
   return THEME_BY_ID[ALIASES[prefix] ?? prefix] ?? null;
 }
 
+const BOOST: Record<Scheme, string> = { dark: "#f0b45c", light: "#a8661a" };
+
 export function palette(theme: Theme, scheme: Scheme): Required<Palette> & { shadow: string } {
   const p = { ...STATUS[scheme], ...theme[scheme] };
-  return { ...p, stripe: p.stripe ?? p.accent, stripe2: p.stripe2 ?? p.bg };
+  return {
+    ...p,
+    stripe: p.stripe ?? p.accent,
+    stripe2: p.stripe2 ?? p.bg,
+    data: p.data ?? p.accent,
+    boost: p.boost ?? BOOST[scheme],
+  };
 }
 
-/** `?theme=DRAK&scheme=light` in the address: preview a theme without saving it. */
-export function forcedTheme(): { theme: Theme | null; scheme: Scheme | null } {
+/** What a page or a card wears: following the ship, the maker's theme and design when
+ * there's a maker; otherwise your own theme and design. */
+export function resolveLook(
+  prefs: { matchShip: boolean; theme: string; design: DesignId },
+  shipClass: string | null | undefined,
+): { theme: Theme; design: DesignId } {
+  const maker = prefs.matchShip ? themeForShip(shipClass) : null;
+  if (maker) return { theme: maker, design: maker.design };
+  return { theme: THEME_BY_ID[prefs.theme] ?? THEME_BY_ID[DEFAULT_THEME], design: prefs.design };
+}
+
+/** `?theme=DRAK&design=holo&scheme=light` in the address: preview without saving. A theme
+ * alone brings its own design (a maker's preset; Precision for ours). */
+export function forcedTheme(): { theme: Theme | null; design: DesignId | null; scheme: Scheme | null } {
   const q = new URLSearchParams(location.search);
   const id = (q.get("theme") ?? "").toUpperCase();
+  const design = (q.get("design") ?? "").toLowerCase();
   const scheme = q.get("scheme");
+  const theme = THEME_BY_ID[id] ?? null;
   return {
-    theme: THEME_BY_ID[id] ?? null,
+    theme,
+    design: isDesign(design) ? design : theme ? theme.design : null,
     scheme: scheme === "light" || scheme === "dark" ? scheme : null,
   };
 }
@@ -614,9 +672,29 @@ export function loadFonts(theme: Theme): void {
 
 const mix = (color: string, pct: number) => `color-mix(in srgb, ${color} ${pct}%, transparent)`;
 
-/** Set a theme's tokens on an element: the page (<html>) or one part of it. */
-export function applyTheme(el: HTMLElement, theme: Theme, scheme: Scheme): void {
-  loadFonts(theme);
+/** Ink for text on a lit accent (an Actions button's screen, a lamp): dark on a pale
+ * accent such as Aegis's white, white on a deep one. */
+export function inkOn(hex: string): string {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return "#ffffff";
+  const lin = [0, 2, 4].map((i) => {
+    const v = parseInt(m[1].slice(i, i + 2), 16) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2] > 0.36 ? "#111114" : "#ffffff";
+}
+
+/** Set a theme's tokens, drawn in a design, on an element: the page (<html>) or one part of
+ * it (a member's card). */
+export function applyTheme(el: HTMLElement, theme: Theme, scheme: Scheme, designId: DesignId = DEFAULT_DESIGN): void {
+  const design = DESIGN_BY_ID[designId] ?? DESIGN_BY_ID[DEFAULT_DESIGN];
+  // Our own themes are set in the design's typefaces and corners; a maker keeps its own.
+  const fonts = theme.house ? design.fonts : theme.fonts;
+  if (theme.house) loadDesignFonts(design.id);
+  else loadFonts(theme);
+  const asymmetric = /\s/.test(theme.radius.trim());
+  const radius = theme.house ? design.radius : design.id === "holo" && !asymmetric ? "2px" : theme.radius;
+  const radiusChip = theme.house ? design.radiusChip : design.id === "holo" ? "0px" : theme.radiusChip;
   const p = palette(theme, scheme);
   const stack = (f: string, rest: string) => `"${f}", ${rest}`;
   const ui = 'system-ui, -apple-system, "Segoe UI", sans-serif';
@@ -633,6 +711,7 @@ export function applyTheme(el: HTMLElement, theme: Theme, scheme: Scheme): void 
     "--accent": p.accent,
     "--accent-2": p.accent2,
     "--accent-dim": mix(p.accent, 20),
+    "--on-accent": inkOn(p.accent),
     "--good": p.good,
     "--good-dim": mix(p.good, 15),
     "--warn": p.warn,
@@ -643,42 +722,35 @@ export function applyTheme(el: HTMLElement, theme: Theme, scheme: Scheme): void 
     "--scm": p.accent,
     "--stripe": p.stripe,
     "--stripe-2": p.stripe2,
+    "--data": p.data,
+    "--boost": p.boost,
     "--shadow": p.shadow,
     ...Object.fromEntries(Object.entries(WING[scheme]).map(([k, v]) => [`--wing-${k}`, v])),
-    "--font": stack(theme.fonts.body, ui),
-    "--font-display": stack(theme.fonts.display, stack(theme.fonts.body, ui)),
-    "--mono": stack(theme.fonts.mono, "ui-monospace, Consolas, monospace"),
-    "--display-weight": String(theme.displayWeight),
+    "--brand-wing": BRAND[scheme].wing,
+    "--brand-star": BRAND[scheme].star,
+    "--font": stack(fonts.body, ui),
+    "--font-display": stack(fonts.display, stack(fonts.body, ui)),
+    "--mono": stack(fonts.mono, "ui-monospace, Consolas, monospace"),
+    "--display-weight": String(theme.house ? design.displayWeight : theme.displayWeight),
     "--display-style": theme.displayStyle ?? "normal",
-    "--display-spacing": theme.displaySpacing,
+    "--display-spacing": theme.house ? design.displaySpacing : theme.displaySpacing,
     "--label-case": theme.labelCase,
     "--label-spacing": theme.labelSpacing,
     "--label-style": theme.labelStyle ?? "normal",
-    "--radius": theme.radius,
-    "--radius-chip": theme.radiusChip,
+    "--radius": radius,
+    "--radius-chip": radiusChip,
     // Tiles (warning lights, readouts) take the chip corner, but never a pill: a round
     // tile can't hold its label.
-    "--radius-sm": theme.radiusChip === "999px" ? "10px" : theme.radiusChip,
+    "--radius-sm": radiusChip === "999px" ? "10px" : radiusChip,
     "--border-w": theme.border,
-    // Instrument style: each style's layer is shown, the others not (gauges read these).
-    ...Object.fromEntries(
-      GAUGE_STYLES.map((g) => [`--gs-${g}`, (theme.gauge ?? "standard") === g ? "inline" : "none"]),
-    ),
-    // The analog dial's hub sits where the number does: the readout moves below it.
-    "--gs-num-dy": theme.gauge === "analog" ? "30px" : "0px",
-    "--gs-num-scale": theme.gauge === "analog" ? "0.62" : "1",
-    "--gs-cap-dy": theme.gauge === "analog" ? "4px" : "0px",
-    // The small gauges follow the same style: line weight, ends, segments.
-    "--gs-mini-w": theme.gauge === "glass" ? "3.5" : theme.gauge === "segmented" ? "7" : "6",
-    "--gs-mini-cap": theme.gauge === "angular" || theme.gauge === "segmented" ? "butt" : "round",
-    "--gs-mini-dash": theme.gauge === "segmented" ? "5 2" : "none",
+    ...designTokens(design.id, scheme),
   };
   for (const [k, v] of Object.entries(vars)) el.style.setProperty(k, v);
   el.style.colorScheme = scheme;
   el.dataset.theme = theme.id;
   el.dataset.scheme = scheme;
   el.dataset.deco = theme.deco;
-  el.dataset.gauge = theme.gauge ?? "standard";
+  el.dataset.design = design.id;
   if (el === document.documentElement) syncChrome(p.bg, scheme);
 }
 

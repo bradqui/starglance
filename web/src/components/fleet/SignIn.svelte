@@ -1,6 +1,8 @@
 <script lang="ts">
   import { api } from "../../lib/api";
   import type { HubMode } from "../../lib/types";
+  import Group from "../settings/Group.svelte";
+  import Row from "../settings/Row.svelte";
   import Card from "./Card.svelte";
 
   let { mode }: { mode: HubMode } = $props();
@@ -31,64 +33,67 @@
 
 <Card title={mode.org} subtitle="Starglance" host={mode.host}>
   {#if mode.setup}
-    <p class="warn">
+    <p class="set-alert warn">
       This hub has no admin yet. Its setup link is in the hub's log (for Docker: <code>docker compose logs hub</code>).
     </p>
   {/if}
 
-  {#if mode.discord_join}
-    <h1>Join {mode.org}</h1>
-    <p>In the {mode.org} Discord? Sign in with Discord to join the fleet (or to sign back in). Next, this page helps you set up Starglance on your PC.</p>
-  {:else}
-    <h1>Sign in to see the fleet</h1>
-  {/if}
+  <div class="intro">
+    {#if mode.discord_join}
+      <h1>Join {mode.org}</h1>
+      <p>In the {mode.org} Discord? Sign in with Discord to join the fleet (or to sign back in). Next, this page helps you set up Starglance on your PC.</p>
+    {:else}
+      <h1>Sign in to see the fleet</h1>
+    {/if}
+  </div>
 
   {#if mode.discord}
-    <section>
-      <a class="discord" href="/auth/discord?next={encodeURIComponent(next)}">Sign in with Discord</a>
-    </section>
+    <a class="discord" href="/auth/discord?next={encodeURIComponent(next)}">Sign in with Discord</a>
   {/if}
 
-  <section>
-    <h3>I have an invite</h3>
-    <form class="row" onsubmit={useInvite}>
-      <input bind:value={invite} placeholder="Paste the invite link" required />
-      <button class="btn">Open</button>
-    </form>
-    {#if !mode.discord_join}<p class="small">New here? Ask your org's admins for an invite link.</p>{/if}
-  </section>
+  <Group title="I have an invite">
+    <Row label="Invite link" hint={mode.discord_join ? undefined : "New here? Ask your org's admins for one."} stack>
+      <form class="set-inline" onsubmit={useInvite}>
+        <input class="set-input" bind:value={invite} placeholder="Paste the invite link" required aria-label="Invite link" />
+        <button class="set-btn">Open</button>
+      </form>
+    </Row>
+  </Group>
 
-  <section>
-    <h3>I have a code</h3>
-    <p>From <b>Your account → Sign in on another device</b>, on a device that's signed in.</p>
-    <form class="row" onsubmit={useCode}>
-      <input bind:value={code} placeholder="ABCD-1234" maxlength="10" autocomplete="one-time-code" required />
-      <button class="btn">Sign in</button>
-    </form>
-  </section>
+  <Group title="I have a code">
+    <Row label="Your code" stack>
+      {#snippet hint()}From <b>Your account → Sign in on another device</b>, on a device that's signed in.{/snippet}
+      <form class="set-inline" onsubmit={useCode}>
+        <input
+          class="set-input"
+          bind:value={code}
+          placeholder="ABCD-1234"
+          maxlength="10"
+          autocomplete="one-time-code"
+          required
+          aria-label="Your code"
+        />
+        <button class="set-btn">Sign in</button>
+      </form>
+      {#snippet more()}{#if error}<p class="set-alert" role="alert">{error}</p>{/if}{/snippet}
+    </Row>
+  </Group>
 
-  <section>
-    <h3>From your gaming PC</h3>
-    <p>Already linked? In Starglance, open <b>Fleet</b>, then <b>Open on the hub</b> in your name's menu.</p>
-  </section>
+  <Group title="From your gaming PC">
+    <Row label="Already linked?">
+      {#snippet hint()}In Starglance, open <b>Fleet</b>, then <b>Open on the hub</b> in your name's menu.{/snippet}
+    </Row>
+  </Group>
 
   {#if mode.dev_login}
-    <section>
-      <h3>Test sign-in (local hub only)</h3>
-      <form class="row" method="get" action="/auth/dev">
-        <input type="hidden" name="next" value={next} />
-        <input name="name" placeholder="Any name" bind:value={devName} required maxlength="32" />
-        <button class="btn" type="submit">Sign in</button>
-      </form>
-    </section>
+    <Group title="Test sign-in (local hub only)">
+      <Row label="Name" hint="Any name: this hub lets anyone in, for testing." stack>
+        <form class="set-inline" method="get" action="/auth/dev">
+          <input type="hidden" name="next" value={next} />
+          <input class="set-input" name="name" placeholder="Any name" bind:value={devName} required maxlength="32" aria-label="Name" />
+          <button class="set-btn" type="submit">Sign in</button>
+        </form>
+      </Row>
+    </Group>
   {/if}
-
-  {#if error}<p class="error">{error}</p>{/if}
 </Card>
-
-<style>
-  .small {
-    margin-top: 6px;
-    font-size: 0.78rem;
-  }
-</style>

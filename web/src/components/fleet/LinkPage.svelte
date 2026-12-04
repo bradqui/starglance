@@ -1,6 +1,8 @@
 <script lang="ts">
   import { api } from "../../lib/api";
   import type { HubMode, Me } from "../../lib/types";
+  import Group from "../settings/Group.svelte";
+  import Row from "../settings/Row.svelte";
   import Card from "./Card.svelte";
 
   // /link: the browser half of `starglance link <hub>` (another PC). You type the code your
@@ -48,29 +50,49 @@
 <Card title={mode.org} subtitle="Link a PC" host={mode.host}>
   {#if phase === "error"}
     <h1>Can't link</h1>
-    <p class="error">{error}</p>
-    <p><a href="/">Go to the fleet</a></p>
+    <p class="set-alert" role="alert">{error}</p>
+    <div class="actions"><a class="set-btn" href="/">Go to the fleet</a></div>
   {:else if phase === "done"}
-    <h1>Linked</h1>
-    <p><b>{info?.machine}</b> now sends your telemetry to the fleet. The agent picks it up in a few seconds; you can close this tab.</p>
-    <p><a href="/">Go to the fleet</a></p>
+    <div class="intro">
+      <h1>Linked</h1>
+      <p><b>{info?.machine}</b> now sends your telemetry to the fleet. The agent picks it up in a few seconds; you can close this tab.</p>
+    </div>
+    <div class="actions"><a class="set-btn primary" href="/">Go to the fleet</a></div>
   {:else if phase === "ready" && info}
-    <h1>Link <b>{info.machine}</b> to {me.name}?</h1>
-    <p>Asked {ago(info.started_at)} by a PC named <b>{info.machine}</b>.</p>
-    <p>Only link a PC you're sitting at: a linked PC sends data as you, and can open the fleet page as you.</p>
-    <div class="row">
-      <button class="btn primary" onclick={confirm}>Link this PC</button>
-      <a class="btn" href="/">Cancel</a>
+    <div class="intro">
+      <h1>Link <b>{info.machine}</b> to {me.name}?</h1>
+    </div>
+    <Group>
+      <Row label={info.machine} hint={info.started_at ? `The PC that asked, ${ago(info.started_at)}.` : "The PC that asked."} />
+    </Group>
+    <p class="set-alert warn">Only link a PC you're sitting at: a linked PC sends data as you, and can open the fleet page as you.</p>
+    <div class="actions">
+      <button class="set-btn primary" onclick={confirm}>Link this PC</button>
+      <a class="set-btn" href="/">Cancel</a>
     </div>
   {:else}
-    <h1>Link a PC</h1>
-    <p>Type the code Starglance shows on the PC you're linking (it ran <code>starglance link</code>).</p>
-    <form onsubmit={check}>
-      <input class="code" bind:value={typed} placeholder="ABCD-1234" maxlength="10" autocomplete="off" required aria-label="The code your PC shows" />
-      {#if error}<p class="error">{error}</p>{/if}
-      <div class="row">
-        <button class="btn primary" disabled={busy || !typed.trim()}>Next</button>
-        <a class="btn" href="/">Cancel</a>
+    <div class="intro">
+      <h1>Link a PC</h1>
+      <p>Type the code Starglance shows on the PC you're linking (it ran <code>starglance link</code>).</p>
+    </div>
+    <form class="set-page" onsubmit={check}>
+      <Group>
+        <Row label="The code your PC shows" stack>
+          <input
+            class="set-input code"
+            bind:value={typed}
+            placeholder="ABCD-1234"
+            maxlength="10"
+            autocomplete="off"
+            required
+            aria-label="The code your PC shows"
+          />
+          {#snippet more()}{#if error}<p class="set-alert" role="alert">{error}</p>{/if}{/snippet}
+        </Row>
+      </Group>
+      <div class="actions">
+        <button class="set-btn primary" disabled={busy || !typed.trim()}>Next</button>
+        <a class="set-btn" href="/">Cancel</a>
       </div>
     </form>
   {/if}
@@ -78,7 +100,6 @@
 
 <style>
   .code {
-    width: 100%;
     color: var(--accent);
     font-family: var(--mono);
     font-size: 2rem;
@@ -86,16 +107,5 @@
     letter-spacing: 0.18em;
     text-align: center;
     padding: 10px;
-    margin: 4px 0 10px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm);
-    background: var(--bg-2);
-    color: var(--accent);
-  }
-  a.btn {
-    display: inline-grid;
-    place-items: center;
-    text-decoration: none;
-    color: var(--text-2);
   }
 </style>

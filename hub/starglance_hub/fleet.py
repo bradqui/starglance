@@ -20,6 +20,7 @@ import asyncio
 import contextlib
 import json
 import logging
+import secrets
 from collections import deque
 from collections.abc import Callable
 from typing import Any
@@ -52,6 +53,8 @@ log = logging.getLogger(__name__)
 TICK_S = 0.1
 ROSTER_EVERY = 1  # ticks: 100 ms, as fast as agents send (Cards and Wingmates show speeds)
 RECENT_EVENTS = 200
+ACTION_TIMEOUT_S = 5.0
+"""How long the hub waits for a PC to say how an action went (spec decision 64)."""
 VIEWER_QUEUE = 200
 
 SHARE_KEYS = {
@@ -93,6 +96,16 @@ def too_old(agent_version: str) -> None:
         )
 
 
+def _clean_result(result: dict) -> dict:
+    """An agent's answer to an action, as passed on to the page: known keys, short strings."""
+    return {
+        "ok": result.get("ok") is True,
+        "status": str(result.get("status") or "")[:32],
+        "action": str(result.get("action") or "")[:128],
+        "message": str(result.get("message") or "")[:200],
+    }
+
+
 class MemberLive:
     def __init__(self, member: Member) -> None:
         self.info = member.public()
@@ -110,6 +123,15 @@ class MemberLive:
         """Connected agents by agent id (a member may run more than one PC)."""
         self.wing: int | None = None
         """The wing they fly with (``Database.flying_wings``)."""
+        self.acts: set[int] = set()
+        """Agents that take Actions from the hub (their hello said so, spec decision 64)."""
+        self.playing: int | None = None
+        """The agent whose game is running (it sends snapshots): where Actions go."""
+        self.actions_info: dict[int, dict] = {}
+        """Each agent's Actions catalog and pages (POST /api/agent/actions), in memory."""
+        self.crew: dict[int, dict[str, dict]] = {}
+        """Each agent's crew grants (spec decision 65): member id -> {name, role, actions}.
+        What the PC told the hub, for pages; the PC checks every action itself."""
 
     @property
     def connected(self) -> bool:
@@ -198,6 +220,13 @@ def _r(value: Any, digits: int = 0, *, step: float | None = None) -> float | int
     return round(value, digits) if digits else round(value)
 
 
+def _faces(faces: list | None) -> list[float | None] | None:
+    """Shield faces to the nearest 5 %: enough for a card, quiet for the fan-out."""
+    if not faces:
+        return None
+    return [None if f is None else round(float(f) * 20) / 20 for f in faces]
+
+
 def summarize(m: MemberLive, now: int, cfg: Config) -> dict:
     """What the roster shows for one member: small, and only what changes slowly."""
     s = m.snapshot or {}
@@ -242,7 +271,12 @@ def summarize(m: MemberLive, now: int, cfg: Config) -> dict:
             "shields": {
                 "powered": (ship.get("shields") or {}).get("powered"),
                 "level": (ship.get("shields") or {}).get("level"),
+                # Each face, for the fleet page's large cards (spec decision 70); rounded,
+                # so a viewer hears of a change of a few percent, not every frame.
+                "faces": _faces((ship.get("shields") or {}).get("faces")),
             },
+            # Which ship systems are on (system -> bool), for the large cards.
+            "power": dict(ship.get("power") or {}) or None,
             "quantum": flight.get("quantum"),
             "speed": _r(speed),
             # For flying together: where everyone is heading and how high. alt is None
@@ -253,6 +287,7 @@ def summarize(m: MemberLive, now: int, cfg: Config) -> dict:
             "heading": _r(flight.get("heading")),
             "g": _r(flight.get("g"), 1),
             "h2_fuel": _r(flight.get("h2_fuel"), 2),
+            "qt_fuel": _r(flight.get("qt_fuel"), 2),
             "alarm": level,
             "lights": lit,
             # What the whole fleet should hear about (the header): getting hit, a radar
@@ -264,6 +299,19 @@ def summarize(m: MemberLive, now: int, cfg: Config) -> dict:
             # fleet_lights stay for pages from agents before 0.5.
             "alerts": alerts,
         }
+    # Guns ready of all, and countermeasures left (the weapons category), for the fleet
+    # page's bigger cards (spec decision 72).
+    weapons = s.get("weapons") or {}
+    if out["ship"] is not None:
+        guns = weapons.get("guns")
+        out["ship"]["guns"] = (
+            {"ready": sum(1 for g in guns if g.get("ready")), "total": len(guns)} if guns else None
+        )
+        cms: dict[str, int] = {}
+        for c in weapons.get("countermeasures") or []:
+            kind = c.get("type") or "unknown"
+            cms[kind] = cms.get(kind, 0) + int(c.get("count") or 0)
+        out["ship"]["countermeasures"] = cms or None
     loc = s.get("location")
     if loc:
         route = loc.get("route")
@@ -406,6 +454,9 @@ class Fleet:
         self.cfg = cfg
         self.db = db
         self.members: dict[str, MemberLive] = {}
+        self.pending: dict[str, tuple[int, asyncio.Future]] = {}
+        self.action_timeout = ACTION_TIMEOUT_S
+        """Actions sent to agents, waiting for their answer (spec decision 64)."""
         self.viewers: set[Viewer] = set()
         self.taps: set[Callable[[dict], None]] = set()
         """Internal listeners (the cog's event socket): every fleet event."""
@@ -452,6 +503,13 @@ class Fleet:
     def agent_disconnected(self, m: MemberLive, agent_id: int, ws: web.WebSocketResponse) -> None:
         if m.sockets.get(agent_id) is ws:
             del m.sockets[agent_id]
+            m.acts.discard(agent_id)
+            m.actions_info.pop(agent_id, None)
+            gone = m.crew.pop(agent_id, None)
+            if gone:
+                self.push_crew(set(gone))
+            if m.playing == agent_id:
+                m.playing = None
         if not m.connected:
             m.in_game = False
         self.refresh_roster()
@@ -514,7 +572,52 @@ class Fleet:
     def ranks_message(self) -> dict:
         return {"type": "ranks", "ranks": self.ranks}
 
-    def agent_message(self, m: MemberLive, data: Any) -> dict | None:
+    def crew_ships(self, member_id: str) -> list[dict]:
+        """The ships this member has Actions on (spec decision 65), for their pages."""
+        out = []
+        for pilot in self.members.values():
+            for agent_id, crew in pilot.crew.items():
+                grant = crew.get(member_id)
+                if grant and agent_id in pilot.sockets:
+                    out.append(
+                        {
+                            "member": pilot.info["id"],
+                            "name": pilot.info["name"],
+                            "role": grant["role"],
+                        }
+                    )
+        return out
+
+    def push_crew(self, member_ids: set[str]) -> None:
+        for viewer in self.viewers:
+            if viewer.member_id in member_ids:
+                viewer.push({"type": "crew", "ships": self.crew_ships(viewer.member_id)})
+
+    def acting_agent(self, m: MemberLive) -> int | None:
+        """The PC to send this member's Actions to: the one playing, or the only one that
+        takes them (spec decision 64)."""
+        if m.playing is not None and m.playing in m.acts and m.playing in m.sockets:
+            return m.playing
+        live = [a for a in m.acts if a in m.sockets]
+        return live[0] if len(live) == 1 else None
+
+    async def send_action(self, m: MemberLive, agent_id: int, message: dict) -> dict:
+        """Send an action to one of this member's PCs and wait for its answer."""
+        ws = m.sockets.get(agent_id)
+        if ws is None or ws.closed:
+            return {"ok": False, "status": "offline", "action": message.get("action", "")}
+        rid = secrets.token_hex(8)
+        fut: asyncio.Future = asyncio.get_running_loop().create_future()
+        self.pending[rid] = (agent_id, fut)
+        try:
+            await ws.send_json({**message, "type": "action", "id": rid})
+            return await asyncio.wait_for(fut, self.action_timeout)
+        except (TimeoutError, ConnectionResetError):
+            return {"ok": False, "status": "timeout", "action": message.get("action", "")}
+        finally:
+            self.pending.pop(rid, None)
+
+    def agent_message(self, m: MemberLive, data: Any, agent_id: int | None = None) -> dict | None:
         """Apply one message from an agent. Returns a reply to send back, if any."""
         if not isinstance(data, dict):
             raise ProtocolError("not a JSON object")
@@ -533,7 +636,20 @@ class Fleet:
                 too_old(hello.agent_version)
                 m.share = {c for c in hello.share if c in SHARE_CATEGORIES}
                 m.agent_version, m.channel = hello.agent_version[:32], (hello.channel or None)
+                if agent_id is not None:
+                    if hello.actions:
+                        m.acts.add(agent_id)
+                    else:
+                        m.acts.discard(agent_id)
                 return None
+            if kind == "action_result":
+                held = self.pending.get(str(data.get("id")))
+                result = data.get("result")
+                if held and held[0] == agent_id and isinstance(result, dict) and not held[1].done():
+                    held[1].set_result(_clean_result(result))
+                return None
+            if kind in ("snapshot", "delta") and agent_id is not None:
+                m.playing = agent_id
             if kind == "snapshot":
                 snap = Snapshot.model_validate(data)
                 self._set_snapshot(m, snap.model_dump(mode="json", by_alias=True))
@@ -559,6 +675,8 @@ class Fleet:
                     self.add_event(m.info["id"], event)
                 return None
             if kind == "heartbeat":
+                if data.get("in_game") is False and m.playing == agent_id:
+                    m.playing = None
                 if data.get("in_game") is False and m.in_game:
                     m.in_game = False
                     m.snapshot = None

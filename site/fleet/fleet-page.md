@@ -1,6 +1,6 @@
 # The fleet page
 
-The fleet page shows everyone in your fleet, live. It's on your hub's address in any browser or phone, and inside Starglance: **Fleet** in the top bar opens it in the same window.
+The fleet page shows everyone in your fleet, live. It's on your hub's address in any browser or phone, and inside Starglance: **Cockpit | Fleet**, next to the logo in the top bar, switches between your cockpit and the fleet in the same window.
 
 <Demo page="fleet">Open the fleet page, playing recorded flights</Demo>
 
@@ -18,11 +18,11 @@ On the left, everyone, grouped your way:
 - **Status**: in a ship, on foot, not in game, offline.
 - **A–Z**.
 
-Each row says where someone is ("Pilot · Lorville") and has the things that matter at a glance: on your server, in an armistice zone, a warning, NAV/SCM/QT, fuel and health bars. Click anyone to open their dashboard.
+Each row says where someone is ("Pilot · Lorville") and has the things that matter at a glance: on your server, in an armistice zone, a warning, NAV/SCM/QT, fuel and health bars. Click anyone to open their dashboard. **Hide**, at the end of the roster's title, folds it to a bar down the left edge for more room (the bar shows how many are online, and a red dot if someone has a warning); click anywhere on the bar to open it again.
 
 ## Wings
 
-A wing is a squadron inside your fleet, with its own tag and colour: **BLK Blackjack**, **MED Medevac**. The fleet page puts your wing first: it leads the roster, its alarms come first in the top bar, and everyone else's tag shows by their name. **Cards** can show just one wing.
+A wing is a squadron inside your fleet, with its own tag and color: **BLK Blackjack**, **MED Medevac**. The fleet page puts your wing first: it leads the roster, its alarms come first in the top bar, and everyone else's tag shows by their name. **Cards** can show just one wing.
 
 **Your name → Wings** lists every wing with its lead, members and voice channel:
 
@@ -30,7 +30,7 @@ A wing is a squadron inside your fleet, with its own tag and colour: **BLK Black
 - In more than one wing? **Fly with this wing** picks the one you show under.
 - A wing's lead changes its details, adds people and lets in those who ask. Admins, and officers if the admins allow it, start and close standing wings.
 
-**Pick-up wings** are for one night: a few people who decide to fly together. **Start a pick-up wing** under **Pick-up · tonight**, give it a name, a tag and a colour, and you lead it; anyone in the fleet can **Join** without asking, and while you're in one you fly with it. It closes when everyone leaves, or after 2 hours with everyone offline. Your admins choose who can start them (everyone, unless they've changed it).
+**Pick-up wings** are for one night: a few people who decide to fly together. **Start a pick-up wing** under **Pick-up · tonight**, give it a name, a tag and a color, and you lead it; anyone in the fleet can **Join** without asking, and while you're in one you fly with it. It closes when everyone leaves, or after 2 hours with everyone offline. Your admins choose who can start them (everyone, unless they've changed it).
 
 ![Wings: a standing wing with someone asking to join, and a pick-up wing for tonight](/shots/app/hub-wings.jpg)
 
@@ -48,7 +48,9 @@ While an op is live, the top bar also counts **On ops**: how many online are on 
 
 ## Cards
 
-Everyone's numbers side by side, for flying together: speed on a small arc, altitude, climb rate, heading and G, with fuel and health as rings, and the quantum destination in a ship; health, oxygen, food and water as rings, and injuries, on foot. Drag a card to reorder; **Hide offline** keeps it tidy, and the wing menu shows one wing's cards.
+Everyone's numbers side by side, for flying together. The cards share the screen, so with a few players online each card is big, and a card shows as much as its space allows, the most important first: speed, altitude, climb rate, heading and G with fuel and health in a ship (health, oxygen, food and water on foot), then warnings, where they're going, shields, hull and guns, who's aboard, their contract, the ship itself, countermeasures and quantum fuel, which systems are on, and their recent activity filling what's left. A big fleet keeps cards a set size and scrolls.
+
+**Pin** a card (the pin in its corner) to keep that player first, up to six; **Focus** then shows only the pinned players, each with more room. Drag a card to reorder; **Hide offline** keeps it tidy, and the wing menu shows one wing's cards. For everything about one player, open their dashboard.
 
 After a quantum jump, a card shows where it ended, dimmed: **Arrived Bounty Beacon · 6m ago**. That's where they arrived, not necessarily where they are now: the game logs arriving, but not leaving. It goes away when they plot a new route, change server or die, or after 20 minutes.
 
@@ -56,23 +58,37 @@ After a quantum jump, a card shows where it ended, dimmed: **Arrived Bounty Beac
 
 ## Anyone's dashboard
 
-Click a name to open their dashboard: the same panels as your own cockpit view, in the theme of the ship they're flying if they have **Match the ship** on.
+Click a name to open their dashboard: the same panels as your own cockpit view, in your layout (Center stage, Grid or Context deck, under **Settings → Layout**; the deck follows what *they're* doing), filling the space beside the roster, and in the theme and design of the ship they're flying if you have **Follow the ship** on.
 
 ![A member's dashboard](/shots/fleet-member.jpg)
 
+**Your own ship's Actions.** On your own dashboard, while you're in the game, **Actions** opens your pages of [Actions](/guide/actions) and uses them on your PC through the hub: handy from a phone away from home. They're the pages you made on the PC (edit them there). Your PC checks it's really you, and **Pause other devices** on the PC (Settings or the tray) stops them. Nobody else can use Actions on your ship unless you make them crew.
+
+**Crew.** In the cockpit, the **Crew** button in your Actions (the people icon) lists your fleet, with whoever is aboard your ship first. Give each player a role:
+
+| Role | What they can use |
+|---|---|
+| **Co-pilot** | Flight systems: landing gear, master mode, quantum drive, docking, lights, doors, scanning, decoys |
+| **Engineer** | Power, shields and coolers |
+| **Captain** | Every ship system |
+
+They see **You're crew on Rook's ship** on their fleet page, and **Actions · Engineer** (say) on your ship, with pages laid out for the role and your ship's state on the buttons. They don't need to be in the game: someone watching your stream can run your shields. Their Actions are keys on *your* PC, so they act as if you pressed them, from your seat. That's why crew never get anything personal (eject, exit seat, respawn, push to talk, your view) or guarded. The cockpit shows who used what.
+
+Grants last until you set a player back to **Off**, use **Revoke all** (in the Crew window or the tray), or close the game. If you leave your seat, a notice asks whether to revoke them; keeping them is fine for a quick getaway.
+
 ## Fleet alarms
 
-The top bar shows anyone's master warning, or a bad injury, as it happens. Click it to go straight to their screen. Which lights count is up to you: **Settings → Header alerts**.
+The top bar shows anyone's master warning, or a bad injury, as it happens. Click it to go straight to their screen. Which lights count is up to you: **Settings → Alerts**.
 
-On a big screen (1440p, 4K) the page grows to fill it, everything in proportion, the same as the cockpit view; on a phone the roster is the page and a member opens full screen. **Settings → Look → Size** picks a fixed size instead.
+On a big screen (1440p, 4K) the page grows to fill it, everything in proportion, the same as the cockpit view; on a phone the roster is the page and a member opens full screen. **Settings → Display → Size** picks a fixed size instead.
 
 ## Wingmates
 
-The **Wingmates** panel puts the fleet in your own cockpit view: everyone's ship, mode, speed and altitude next to your own numbers, your wing first. It's in the Pilot and Combat layouts, or add it in **Settings → Panels**.
+The **Wingmates** panel puts the fleet in your own cockpit view: everyone's ship, mode, speed and altitude next to your own numbers, your wing first. It's in the Pilot and Combat layouts, or add it in Grid's panels (**Settings → Layout**).
 
 ## On a phone
 
-The roster is the page; tap someone to open them full screen. Sign your phone in from **Your account → Sign in on another device** ([Joining a fleet](/fleet/joining#another-pc-or-your-phone)).
+On a phone the page has a bar of sections along the bottom (down the left edge with the phone on its side): **Roster**, **Overview**, **Ops**, **Hangar** (when your fleet has it on) and **More** (Cards, wings, your theme, your account, sign out). Tap someone in the roster to open them full screen; **Ops** shows your op, with **All ops** beside it. Dialogs fill the screen. Sign your phone in from **Your account → Sign in on another device** ([Joining a fleet](/fleet/joining#another-pc-or-your-phone)).
 
 <img src="/shots/fleet-phone.jpg" alt="The fleet page on a phone" style="max-width: 320px">
 
@@ -80,7 +96,7 @@ The roster is the page; tap someone to open them full screen. Sign your phone in
 
 ## Inside Starglance
 
-**Fleet** in the cockpit view's top bar shows the fleet in the same window, through your PC's link: no separate sign-in.
+**Fleet** (in **Cockpit | Fleet**, next to the logo) shows the fleet in the same window, through your PC's link: no separate sign-in. **Cockpit**, in the same place, or Esc, goes back.
 
 **Your name → Wings** there joins and leaves wings and picks which one you fly with, without leaving the app. (Asking to join a standing wing still waits for its lead.)
 

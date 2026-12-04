@@ -3,8 +3,9 @@
   import { checksFor, inOp, isReady, needsYou, onOp, opShard, opSoon, type Check, type Checks, type Fix } from "../../lib/command";
   import { eventText, since, LIGHT_NAMES } from "../../lib/format";
   import type { Hangar } from "../../lib/fleetyards";
-  import { autoText, commandsOp, heldUntil, myInvite, opTime, opWhen, plansOps, shipText, slotPeople } from "../../lib/ops";
+  import { autoRule, autoText, commandsOp, heldUntil, myInvite, opTime, opWhen, plansOps, shipText, slotPeople } from "../../lib/ops";
   import type { Account, FleetEvent, MemberSummary, Op, Rank, Wing } from "../../lib/types";
+  import AutoRulePicker from "./AutoRulePicker.svelte";
   import OpReportView from "./OpReport.svelte";
   import RankChip from "./RankChip.svelte";
   import WingTag from "./WingTag.svelte";
@@ -62,6 +63,8 @@
   const objDone = $derived(objectives.filter((o) => o.done_at).length);
   const objectivesOf = (wingId: number) => objectives.filter((o) => o.wing === wingId);
   let adding = $state<Record<number, string>>({});
+  /** The new objective's rule, per team: ticked by hand unless one's chosen (decision 49). */
+  let addingRule = $state<Record<number, { kind: string; value: string | number }>>({});
   let notes = $state<Record<number, string>>({});
 
   const people = $derived(inOp(op));
@@ -207,6 +210,17 @@
 
   let error = $state("");
   let busy = $state(false);
+  /** A team's new objective, from its field (Enter or Add). */
+  async function addObjective(wingId: number) {
+    const text = adding[wingId]?.trim();
+    if (!text || busy) return;
+    const rule = addingRule[wingId];
+    await call("objective", { wing: wingId, text, auto: rule ? autoRule(rule.kind, rule.value) : null });
+    if (!error) {
+      adding[wingId] = "";
+      addingRule[wingId] = { kind: "", value: "" };
+    }
+  }
   async function call(action: string, extra: Record<string, unknown> = {}, ask?: string) {
     if (ask && !confirm(ask)) return;
     const id = op.id;
@@ -420,15 +434,22 @@
                     <input
                       type="text"
                       maxlength="80"
-                      placeholder="+ Objective"
-                      aria-label="Add an objective to {w.name}"
+                      placeholder="New objective"
+                      aria-label="A new objective for {w.name}"
                       bind:value={adding[w.id]}
-                      onkeydown={async (e) => {
-                        if (e.key !== "Enter" || !adding[w.id]?.trim()) return;
-                        await call("objective", { wing: w.id, text: adding[w.id].trim() });
-                        if (!error) adding[w.id] = "";
-                      }}
+                      onkeydown={(e) => e.key === "Enter" && void addObjective(w.id)}
                     />
+                    <button class="btn" disabled={busy || !adding[w.id]?.trim()} onclick={() => void addObjective(w.id)}>Add</button>
+                    {#if adding[w.id]?.trim()}
+                      <span class="arule"
+                        ><AutoRulePicker
+                          bind:kind={() => addingRule[w.id]?.kind ?? "", (kind) => (addingRule[w.id] = { value: addingRule[w.id]?.value ?? "", kind })}
+                          bind:value={() => addingRule[w.id]?.value ?? "", (value) => (addingRule[w.id] = { kind: addingRule[w.id]?.kind ?? "", value })}
+                          label="The new objective ticks itself when"
+                          disabled={busy}
+                        /></span
+                      >
+                    {/if}
                   </li>
                 {/if}
               </ol>
@@ -479,8 +500,8 @@
       </div>
       <div class="side">
       {#if needs.length || requests.length}
-        <aside class="needs" aria-label="Needs you">
-          <span class="label">Needs you <b>{needs.length + requests.length}</b></span>
+        <aside class="needs panel-frame" aria-label="Needs you">
+          <span class="label panel-title">Needs you <b>{needs.length + requests.length}</b></span>
           <ul>
             {#each requests as r (r.member)}
               <li class="ask">
@@ -501,8 +522,8 @@
         </aside>
       {/if}
       {#if outside.length}
-        <aside class="outside" aria-label="Online, not on the op">
-          <span class="label">Online, not on the op</span>
+        <aside class="outside panel-frame" aria-label="Online, not on the op">
+          <span class="label panel-title">Online, not on the op</span>
           <ul>
             {#each outside as r (r.id)}
               <li>
@@ -517,8 +538,8 @@
           </ul>
         </aside>
       {/if}
-      <aside class="activity">
-        <span class="label">The op's activity</span>
+      <aside class="activity panel-frame">
+        <span class="label panel-title">The op's activity</span>
         <ol>
           {#each activity as a, i (i)}
             <li><b>{a.who}</b> <span>{a.text}</span> <time>{since(a.t, now)}</time></li>
@@ -760,8 +781,21 @@
   .objs .onote {
     width: 9em;
   }
+  .objs li.add {
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .objs li.add .arule {
+    flex-basis: 100%;
+    display: grid;
+    min-width: 0;
+  }
   .objs li.add input {
     flex: 1;
+  }
+  .objs li.add .btn {
+    padding: 1px 8px;
+    font-size: 0.74rem;
   }
   .wing.over {
     outline: 2px dashed var(--accent);
@@ -798,6 +832,7 @@
     align-content: start;
   }
   .needs {
+    --frame-edge: var(--warn);
     padding: 8px 12px;
     border: 1px solid var(--warn);
     border-radius: var(--radius);
@@ -906,7 +941,7 @@
   .alarms .tag {
     padding: 1px 6px;
     background: var(--bad);
-    color: #fff;
+    color: var(--on-bad);
     border-radius: var(--radius-chip);
     font-size: 0.7rem;
     font-weight: 800;

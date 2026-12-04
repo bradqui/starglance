@@ -180,6 +180,15 @@ export const AUTO_KINDS: { kind: AutoRule["kind"]; label: string; value?: "perce
   { kind: "kills", label: "Kills reach", value: "count" },
 ];
 
+/** The rule a picker's choice and value make, as the hub takes it (null: ticked by hand). */
+export function autoRule(kind: string, value: string | number | null | undefined): AutoRule | null {
+  const k = AUTO_KINDS.find((x) => x.kind === kind);
+  if (!k) return null;
+  if (k.value === "text") return { kind: k.kind, value: String(value ?? "").trim() || null };
+  if (k.value) return { kind: k.kind, value: Number(value) || (k.value === "percent" ? 50 : 1) };
+  return { kind: k.kind };
+}
+
 /** "ticks itself: everyone's fuel at least 90%". */
 export function autoText(rule: AutoRule | null | undefined): string | null {
   if (!rule) return null;
@@ -187,4 +196,43 @@ export function autoText(rule: AutoRule | null | undefined): string | null {
   if (!k) return null;
   const v = rule.value;
   return `${k.label}${k.value === "percent" ? ` ${v}%` : k.value === "count" ? ` ${v}` : k.value === "text" && v ? ` (${v})` : ""}`;
+}
+
+/** A slot as the hub takes it (spec decision 36): a crew slot names its ship's slot, and a
+ * slot for a named model or a kind of ship sends what it asks for ("combat/medium/"). */
+export function slotForHub<T extends { ship_kind: string; parent?: string | null; ship?: string | null; count: number | string }>(
+  s: T,
+): T & { parent: string | null; ship: string | null; count: number } {
+  return {
+    ...s,
+    parent: s.ship_kind === "crew" ? s.parent || null : null,
+    ship: s.ship_kind === "model" || s.ship_kind === "kind" ? (s.ship ?? null) : null,
+    count: Number(s.count),
+  };
+}
+
+/** What's missing from an op plan before it goes to the hub, keyed by where to say so:
+ * "title", "starts", "team:<key>", "slot:<key>". The hub checks the same and more. */
+export function planProblems(form: {
+  title: string;
+  starts: string;
+  wings: { key: string; name: string; tag: string }[];
+  slots: { key: string; role: string; ship_kind: string; ship: string; count: number | string }[];
+}): Map<string, string> {
+  const out = new Map<string, string>();
+  if (!form.title.trim()) out.set("title", "Give the op a title.");
+  if (fromLocalInput(form.starts) === null) out.set("starts", "Pick when it starts.");
+  for (const w of form.wings) {
+    if (!w.name.trim()) out.set(`team:${w.key}`, "Give the team a name.");
+    else if (!/^[A-Z0-9]{2,4}$/.test(w.tag)) out.set(`team:${w.key}`, "Give the team a tag of 2 to 4 letters or digits.");
+  }
+  for (const s of form.slots) {
+    const count = Number(s.count);
+    if (!s.role.trim()) out.set(`slot:${s.key}`, "Give the slot a role, like Pilot.");
+    else if (s.ship_kind === "model" && !s.ship.trim()) out.set(`slot:${s.key}`, "Name the ship, or choose Any ship.");
+    else if (s.ship_kind === "kind" && (!s.ship || s.ship === "//"))
+      out.set(`slot:${s.key}`, "Pick a type, a size or the cargo it needs.");
+    else if (!Number.isInteger(count) || count < 1 || count > 20) out.set(`slot:${s.key}`, "A slot is for 1 to 20 people.");
+  }
+  return out;
 }

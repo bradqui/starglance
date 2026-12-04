@@ -50,20 +50,88 @@ def test_signature_rules(tmp_path):
         return lambda p: mine if p == cur else theirs
 
     pub = ("Valid", "CN=Starglance")
-    # Before signing: an unsigned update is fine, a signed one too; a broken one never.
-    check_signature(new, cur, verdict=verdicts(("NotSigned", None), ("NotSigned", None)))
-    check_signature(new, cur, verdict=verdicts(("NotSigned", None), pub))
+    # Before signing: an unsigned update is fine, a signed one too (the first signed release
+    # is a normal update); a broken one never. It says whether the update is signed.
+    assert not check_signature(new, cur, verdict=verdicts(("NotSigned", None), ("NotSigned", None)))
+    assert check_signature(new, cur, verdict=verdicts(("NotSigned", None), pub))
     with pytest.raises(UpdateError):
         check_signature(new, cur, verdict=verdicts(("NotSigned", None), ("HashMismatch", None)))
     # Signed: only the same publisher.
-    check_signature(new, cur, verdict=verdicts(pub, pub))
+    assert check_signature(new, cur, verdict=verdicts(pub, pub))
     for other in [
         ("NotSigned", None),
         ("Valid", "CN=Someone Else"),
+        ("Valid", None),
         ("HashMismatch", "CN=Starglance"),
     ]:
         with pytest.raises(UpdateError):
             check_signature(new, cur, verdict=verdicts(pub, other))
+    # Nobody else is trusted unless a release was built to (how a publisher could change).
+    assert not selfupdate.ALSO_TRUSTED
+    renamed = ("Valid", "CN=Starglance Two")
+    assert check_signature(new, cur, verdict=verdicts(pub, renamed), also=frozenset({renamed[1]}))
+    with pytest.raises(UpdateError):
+        check_signature(
+            new,
+            cur,
+            verdict=verdicts(pub, ("HashMismatch", renamed[1])),
+            also=frozenset({renamed[1]}),
+        )
+
+
+def test_the_publisher_is_the_name_not_the_address(tmp_path):
+    """The city and state on a certificate come from an address, as the issuer spells it:
+    a different spelling or a move mustn't stop updates. The name and country must match."""
+    cur, new = tmp_path / "cur.exe", tmp_path / "new.exe"
+
+    def verdicts(mine, theirs):
+        return lambda p: ("Valid", mine) if p == cur else ("Valid", theirs)
+
+    mine = "CN=Test Pilot, O=Test Pilot, L=Springfield, S=or, C=US"
+    for same in [
+        "CN=Test Pilot, O=Test Pilot, L=Springfield, S=Oregon, C=US",
+        "CN=Test Pilot, O=Test Pilot, L=Shelbyville, S=OR, C=US",
+        "C=US, S=or, L=Springfield, O=Test Pilot, CN=Test Pilot",
+    ]:
+        assert check_signature(new, cur, verdict=verdicts(mine, same))
+    for other in [
+        "CN=Someone Else, O=Test Pilot, L=Springfield, S=or, C=US",
+        "CN=Test Pilot, O=Another Org, L=Springfield, S=or, C=US",
+        "CN=Test Pilot, O=Test Pilot, L=Springfield, S=or, C=CA",
+        "CN=Test Pilot",
+        "O=Test Pilot, C=US",
+    ]:
+        with pytest.raises(UpdateError):
+            check_signature(new, cur, verdict=verdicts(mine, other))
+    # Commas inside a quoted value don't split it.
+    assert selfupdate.publisher('CN="Pilot, Test", O="Pilots, Inc.", S=or, C=US') == (
+        "Pilot, Test",
+        "Pilots, Inc.",
+        "US",
+    )
+    assert selfupdate.publisher(None) is None
+
+
+def test_blocked_message_says_whether_the_download_was_signed():
+    err = OSError("blocked")
+    err.winerror = 4551
+    unsigned = selfupdate.blocked_message(err, NEW, "on")
+    signed = selfupdate.blocked_message(err, NEW, "on", signed=True)
+    assert "isn't code-signed" in unsigned and "Smart App Control" in unsigned
+    assert "is code-signed" in signed and "Smart App Control" in signed
+    for message in (unsigned, signed):
+        assert NEW in message and __version__ in message
+
+
+def test_windows_powershell_gets_its_own_modules(monkeypatch):
+    """Started from PowerShell 7, the app inherits its module folders, and Windows
+    PowerShell then can't read a signature: the tools' environment leaves them out."""
+    from starglance import winenv
+
+    monkeypatch.setenv("PSModulePath", r"C:\Program Files\PowerShell\7\Modules")
+    env = winenv.tool_env(SG_FILE="x.exe")
+    assert env["SG_FILE"] == "x.exe" and "PATH" in {k.upper() for k in env}
+    assert not [k for k in env if k.upper() == "PSMODULEPATH"]
 
 
 def test_swap_keeps_the_name(tmp_path):
@@ -160,6 +228,39 @@ def test_update_from_the_hubs_word(tmp_path, monkeypatch):
     assert relaunched == [True]
     states = [s["state"] for s in seen]
     assert "downloading" in states and "checking" in states and "installing" in states
+
+
+def test_a_blocked_new_version_puts_the_old_one_back(tmp_path, monkeypatch):
+    """Smart App Control refuses to start the new exe: the old one goes back under the
+    app's own name (Start with Windows starts that), and the error says why."""
+
+    async def main():
+        runner, url = await _release(b"the new version" * 1000)
+        monkeypatch.setattr(selfupdate, "DOWNLOAD", url)
+        monkeypatch.setattr(selfupdate, "smart_app_control", lambda: "on")
+        u, exe = _updater(tmp_path, Pipeline(), [])
+
+        def blocked():
+            err = OSError("An Application Control policy has blocked this file")
+            err.winerror = 4551
+            raise err
+
+        u.relaunch = blocked
+        u.available = NEW
+        try:
+            u.start()
+            await u._task
+            return u, exe
+        finally:
+            await runner.cleanup()
+
+    u, exe = asyncio.run(main())
+    assert u.state == "error"
+    assert "Smart App Control" in u.error and __version__ in u.error
+    assert exe.read_bytes() == b"the old version"
+    assert not old_path(exe).exists()
+    assert not exe.with_name("starglance.new.exe").exists()
+    assert u.tried == NEW, "automatic updates don't try it again by themselves"
 
 
 def test_a_bad_download_is_not_installed(tmp_path, monkeypatch):

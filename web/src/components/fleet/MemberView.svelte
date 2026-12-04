@@ -8,7 +8,15 @@
   import Dashboard from "../Dashboard.svelte";
   import LocationChips from "../LocationChips.svelte";
   import { footLine } from "./roster";
-  import { applyTheme, DEFAULT_THEME, THEME_BY_ID, themeForShip } from "../../lib/themes";
+  import { provideDesign } from "../../lib/designs";
+  import { applyTheme, forcedTheme, resolveLook } from "../../lib/themes";
+  import { canFill, pageSize } from "../../lib/fill.svelte";
+  import { autoDeck, DeckHold, isLayout, type Deck, type LayoutMode } from "../../lib/layouts";
+  import { COMBAT_HOLD_MS, inCombat, phaseOf } from "../../lib/phase";
+  import { actionsStore } from "../../lib/actions/store.svelte";
+  import ActionsPage from "../actions/ActionsPage.svelte";
+  import { view } from "../../lib/remote.svelte";
+  import { ROLE_NAMES as CREW_ROLES, type CrewRole } from "../../lib/actions/crew";
 
   let {
     member,
@@ -19,8 +27,11 @@
     now,
     myShard,
     isMe,
+    crewRole = null,
+    local = null,
     onClose,
     nameOf = () => undefined,
+    inLiveOp = false,
   }: {
     member: MemberSummary;
     snap: Snapshot | null;
@@ -30,19 +41,46 @@
     now: number;
     myShard: string | null;
     isMe: boolean;
+    /** You're crew on this ship: the role its pilot granted you (spec decision 65). */
+    crewRole?: string | null;
+    /** In the app or on a paired device (the board inside the cockpit), with that fleet's
+     * hub: Actions go through this PC, not straight to the hub (spec decision 66). */
+    local?: { hub: string | null } | null;
     onClose: () => void;
     /** A member's display name by id (whose ship they're aboard). */
     nameOf?: (id: string) => string | undefined;
+    /** They're on a live op (the Context deck shows Ops). */
+    inLiveOp?: boolean;
   } = $props();
 
-  const ship = $derived(snap?.ship ?? null);
-  // Their panel wears their ship's maker (when you match ships), else your default theme.
-  let el: HTMLDivElement;
-  const paneTheme = $derived(
-    (prefs.matchShip ? themeForShip(ship?.class) : null) ?? THEME_BY_ID[prefs.theme] ?? THEME_BY_ID[DEFAULT_THEME],
-  );
+  // Their dashboard in your layout (Center stage, Grid or the Context deck), filling the
+  // space beside the roster as your own does (decision 56). The deck follows what they're
+  // doing; a deck you pin here holds only while you look.
+  let combatUntil = $state(0);
   $effect(() => {
-    if (el) applyTheme(el, paneTheme, prefs.scheme);
+    if (snap && inCombat(snap)) combatUntil = Date.now() + COMBAT_HOLD_MS;
+  });
+  const hold = new DeckHold();
+  let pin = $state<Deck | null>(null);
+  // `?layout=deck` in the address previews a layout, as in the cockpit.
+  const previewLayout = new URLSearchParams(location.search).get("layout");
+  const layoutMode = $derived<LayoutMode>(isLayout(previewLayout) ? previewLayout : prefs.layout);
+  const deck = $derived<Deck>(pin ?? hold.next(autoDeck(phaseOf(snap, combatUntil, now), inLiveOp), now));
+  // The roster takes 320 px: below this the page is a phone's, and the member stacks.
+  const filling = $derived(canFill() && pageSize().w > 1100);
+
+  const ship = $derived(snap?.ship ?? null);
+  // Their panel wears their ship's maker and its design (Follow the ship), else yours.
+  let el: HTMLDivElement;
+  // A preview in the address (?theme=, ?design=, ?scheme=) shows here too.
+  const forced = forcedTheme();
+  const pane = $derived.by(() => {
+    const own = resolveLook(prefs, ship?.class);
+    return { theme: forced.theme ?? own.theme, design: forced.design ?? own.design };
+  });
+  provideDesign(() => pane.design);
+  $effect(() => {
+    if (el) applyTheme(el, pane.theme, forced.scheme ?? prefs.scheme, pane.design);
   });
   const ctx = $derived<PanelCtx | null>(
     snap ? { snap, ship, events, trends, prefs, compact: false, now, who: isMe ? undefined : member.name } : null,
@@ -52,6 +90,29 @@
     placeText(loc, { locomotion: snap?.status?.locomotion, landed: ship?.landed, quantum: ship?.flight.quantum }),
   );
   const same = $derived(!isMe && !!myShard && loc?.shard === myShard);
+  // Your own ship's Actions, through the hub to your PC that's playing (spec decision 64),
+  // or, as crew, what its pilot granted you (decision 65).
+  let actionsOpen = $state(false);
+  // On a paired phone or tablet (Show on other devices): your own Actions if the PC lets
+  // this device use them; crew Actions only with Full control (spec decision 68), else
+  // from the fleet page.
+  const onDevice = $derived(!!local && view.remote && !view.full);
+  const canAct = $derived(
+    member.presence === "live" && (isMe ? !onDevice || view.actions : !!crewRole && !onDevice),
+  );
+  $effect(() => {
+    if (!canAct) return;
+    if (!local) actionsStore.useHub(member.id); // the fleet page: through the hub
+    else if (isMe) actionsStore.useAgent(); // the app: your own ship is this PC
+    else actionsStore.useRelay(member.id, local.hub); // the app: a crew ship, via the hub
+    void actionsStore.load();
+    // Leaving: the store is shared, so the cockpit's own buttons get their PC back.
+    return () => actionsStore.useAgent(!!local);
+  });
+  $effect(() => {
+    if (!canAct) actionsOpen = false;
+  });
+
   const where = $derived.by(() => {
     if (member.presence === "offline") return member.last_seen ? `Offline · seen ${ago(member.last_seen, now)}` : "Offline";
     if (member.presence === "stale") return "Connection lost";
@@ -64,7 +125,7 @@
   );
 </script>
 
-<div class="member" bind:this={el}>
+<div class="member" class:fill={filling && !!ctx} bind:this={el}>
   <header>
     <button class="back tap" onclick={onClose} title="Back to the fleet (Esc)">
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg>
@@ -76,6 +137,18 @@
       <small class="p-{member.presence}">{where}</small>
     </div>
     {#if loc}<LocationChips {loc} {place} sameServer={same} />{/if}
+    {#if canAct}
+      <button
+        class="acts tap"
+        onclick={() => (actionsOpen = true)}
+        title={isMe ? "Use Actions on your ship" : `Use the Actions ${member.name} granted you`}
+      >
+        {isMe ? "Actions" : `Actions · ${CREW_ROLES[crewRole as CrewRole] ?? "Crew"}`}
+      </button>
+    {/if}
+    {#if crewRole && onDevice && member.presence === "live"}
+      <small class="crewhint">Crew Actions: open your fleet's page</small>
+    {/if}
     {#if mode}
       <span class="mode {mode.toLowerCase()}" title={mode === "QT" && loc?.route?.destination ? `Quantum to ${loc.route.destination}` : undefined}
         >{mode}{#if mode === "QT" && loc?.route?.destination}<small>{loc.route.destination}</small>{/if}</span
@@ -84,9 +157,17 @@
   </header>
 
   {#if ctx}
-    <Dashboard {ctx} layout={prefs.full} />
+    <Dashboard
+      {ctx}
+      layout={prefs.full}
+      mode={layoutMode}
+      {deck}
+      deckPin={pin}
+      onPin={(d) => (pin = d)}
+      fillScreen={filling}
+    />
   {:else}
-    <section class="none">
+    <section class="none panel-frame">
       <h2>{member.presence === "offline" ? "Offline" : member.presence === "idle" ? "Not in game" : "Waiting for telemetry"}</h2>
       <p>
         {#if member.presence === "offline"}
@@ -101,7 +182,40 @@
   {/if}
 </div>
 
+{#if actionsOpen}
+  <div class="actions-sheet">
+    <ActionsPage {snap} back={member.name} onBack={() => (actionsOpen = false)} />
+  </div>
+{/if}
+
 <style>
+  .acts {
+    margin-left: auto;
+    flex: none;
+    padding: 4px 12px;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--accent) 14%, var(--panel));
+    color: var(--text);
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .crewhint {
+    margin-left: auto;
+    color: var(--text-3);
+    font-size: 0.76rem;
+  }
+  .acts + .mode {
+    margin-left: 0;
+  }
+  .actions-sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    background: var(--bg);
+  }
   .member {
     background: var(--bg);
     color: var(--text);
@@ -113,10 +227,16 @@
     align-content: start;
     min-width: 0;
   }
+  .member.fill {
+    height: 100%;
+    grid-template-rows: auto minmax(0, 1fr);
+    align-content: stretch;
+  }
   header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    gap: 6px 10px;
     padding: 6px 10px;
     border: 1px solid var(--line);
     border-radius: var(--radius);
@@ -166,12 +286,14 @@
   .who {
     display: grid;
     min-width: 0;
-    flex: 0 1 auto;
+    flex: 1 1 120px;
     line-height: 1.2;
   }
   .who b {
     font-size: 1.05rem;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .who em {
     font-style: normal;

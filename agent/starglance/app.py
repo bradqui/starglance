@@ -251,6 +251,45 @@ def register_links() -> bool:
 # ---------------------------------------------------------------- the app
 
 
+WS_EX_NOACTIVATE = 0x08000000
+GWL_EXSTYLE = -20
+
+
+def _user32():
+    """user32 of our own: the argument types we set stay ours. ``ctypes.windll.user32`` is
+    shared with pywebview, and typing its SetWindowPos as ints broke pywebview's window
+    move (it passes None for the size), so the top bar stopped dragging the window after
+    the first resize from an edge."""
+    import ctypes
+
+    return ctypes.WinDLL("user32", use_last_error=True)
+
+
+def no_activate(window) -> bool:
+    """Make a window one that clicking never brings to the front (WS_EX_NOACTIVATE): the
+    game keeps the keyboard, so a key sent for an Actions button reaches it. True when set.
+    The page in it can't be typed into, so it has no text boxes (pages are edited in the
+    main window)."""
+    if sys.platform != "win32":
+        return False
+    try:
+        import ctypes
+
+        hwnd = int(window.native.Handle.ToInt64())
+        user32 = _user32()
+        get = user32.GetWindowLongPtrW
+        put = user32.SetWindowLongPtrW
+        get.restype = put.restype = ctypes.c_ssize_t
+        get.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        put.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_ssize_t]
+        put(hwnd, GWL_EXSTYLE, get(hwnd, GWL_EXSTYLE) | WS_EX_NOACTIVATE)
+        log.info("Actions window: won't take the keyboard")
+        return True
+    except Exception:  # noqa: BLE001 (another pywebview backend)
+        log.warning("Actions window: can't stop it taking the keyboard", exc_info=True)
+        return False
+
+
 class Api:
     """What the page may ask of the app (window.pywebview.api): its window, and links."""
 
@@ -263,6 +302,14 @@ class Api:
             webbrowser.open(url)
             return True
         return False
+
+    def open_actions(self) -> bool:
+        """Actions in their own window, on top of the game (spec decision 60)."""
+        a = self._app
+        if a is None or a.webview is None:
+            return False
+        a.open_actions()
+        return True
 
     def open_settings(self, url: str, title: str = "") -> bool:
         """Fleet settings (spec decision 35): the hub's settings page in a window of its own,
@@ -337,6 +384,8 @@ class App:
         self.window = None
         self.settings = None
         """The Fleet settings window, while it's open (one at a time)."""
+        self.actions_window = None
+        """The Actions pop-out, while it's open (spec decision 60)."""
         self.maximized = False
         self.icon = None
         self.quitting = False
@@ -434,6 +483,50 @@ class App:
         if self.settings is window:
             self.settings = None
 
+    def open_actions(self) -> None:
+        """Actions in a small window of their own (spec decision 60): on top of the game,
+        and never taking its keyboard, so clicking a button leaves Star Citizen in front and
+        the key the agent sends reaches it. Opening it again brings it back."""
+        w = self.actions_window
+        if w is not None:
+            try:
+                w.show()
+                w.restore()
+                return
+            except Exception:  # noqa: BLE001 (closed under us)
+                self.actions_window = None
+        p = self.prefs.get("actions_window") or {}
+        w = self.webview.create_window(
+            f"Actions · {APP_NAME}",
+            self.url("?popout=app#actions"),
+            width=int(p.get("width", 460)),
+            height=int(p.get("height", 520)),
+            x=p.get("x"),
+            y=p.get("y"),
+            min_size=(240, 200),
+            on_top=True,
+            background_color=BG,
+        )
+        w.events.shown += lambda: no_activate(w)
+        w.events.closing += lambda: self._remember_actions(w)
+        w.events.closed += lambda: self._actions_closed(w)
+        self.actions_window = w
+
+    def _remember_actions(self, window) -> None:
+        with contextlib.suppress(Exception):
+            if window.width > 120 and window.height > 100:
+                self.prefs["actions_window"] = {
+                    "x": window.x,
+                    "y": window.y,
+                    "width": window.width,
+                    "height": window.height,
+                }
+                save_prefs(self.prefs)
+
+    def _actions_closed(self, window) -> None:
+        if self.actions_window is window:
+            self.actions_window = None
+
     def show(self, hash_: str | None = None, script: str | None = None) -> None:
         if self.window is None:
             webbrowser.open(self.url(hash_ or ""))
@@ -494,7 +587,7 @@ class App:
         import time
         from ctypes import wintypes
 
-        user32 = ctypes.windll.user32
+        user32 = _user32()
         ints = [ctypes.c_int] * 4
         user32.SetWindowPos.argtypes = (wintypes.HWND, wintypes.HWND, *ints, wintypes.UINT)
         user32.GetWindowRect.argtypes = (wintypes.HWND, ctypes.POINTER(wintypes.RECT))
@@ -549,6 +642,35 @@ class App:
         from .hotkey import chime
 
         chime()
+
+    def _lan(self):
+        return getattr(getattr(self.server, "control", None), "lan", None)
+
+    def devices_act(self) -> bool:
+        """Show on other devices is on and some device may use Actions (the tray item)."""
+        lan = self._lan()
+        return bool(lan and lan.settings.enabled and any(d.actions for d in lan.settings.devices))
+
+    def devices_paused(self) -> bool:
+        lan = self._lan()
+        return bool(lan and lan.settings.paused)
+
+    def pause_devices(self) -> None:
+        """Tray: pause Actions from other devices (or carry on), spec decision 63."""
+        lan, loop = self._lan(), self.loop
+        if lan is None or loop is None or loop.is_closed():
+            return
+        asyncio.run_coroutine_threadsafe(lan.set_paused(not lan.settings.paused), loop)
+
+    def _crew(self):
+        return getattr(getattr(self.server, "control", None), "crew", None)
+
+    def revoke_crew(self) -> None:
+        """Tray: every crew grant ends at once (spec decision 65)."""
+        control, loop = getattr(self.server, "control", None), self.loop
+        if control is None or loop is None or loop.is_closed():
+            return
+        loop.call_soon_threadsafe(control.crew_revoke, None, None)
 
     def set_on_top(self, on: bool) -> None:
         self.prefs["on_top"] = on
@@ -628,6 +750,17 @@ class App:
                 pystray.Menu.SEPARATOR,
                 item("Mark this moment", self.mark),
                 item("Report a problem...", lambda: self.show("", report)),
+                item(
+                    "Pause other devices",
+                    lambda: self.pause_devices(),
+                    checked=lambda _i: self.devices_paused(),
+                    visible=lambda _i: self.devices_act(),
+                ),
+                item(
+                    "Revoke all crew Actions",
+                    lambda: self.revoke_crew(),
+                    visible=lambda _i: bool((crew := self._crew()) and crew.any()),
+                ),
                 pystray.Menu.SEPARATOR,
                 item(
                     "Always on top",
@@ -657,9 +790,33 @@ class App:
 
     # -- run
 
+    def _installed(self) -> None:
+        """Running from the install folder (install.py): keep its Windows entries, and
+        offer to delete the copy it was installed from."""
+        from . import install
+
+        target = install.installed_exe()
+        exe = Path(sys.executable)
+        if (
+            not getattr(sys, "frozen", False)
+            or target is None
+            or not install.same_path(exe, target)
+        ):
+            return
+        threading.Thread(target=install.register, args=(exe,), name="register", daemon=True).start()
+        original = getattr(self.args, "installed_from", None)
+        if original:
+            threading.Thread(
+                target=install.offer_cleanup,
+                args=(Path(original), exe),
+                name="cleanup",
+                daemon=True,
+            ).start()
+
     def run(self) -> int:
         _refresh_autostart()
         register_links()
+        self._installed()
         self.agent_thread = threading.Thread(target=self._agent, name="agent", daemon=True)
         self.agent_thread.start()
         self.ready.wait(60)
@@ -698,8 +855,10 @@ class App:
     def _run_window(self, webview) -> int:
         self.webview = webview
         webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
-        # Frameless: drag by the top bar itself, not by the buttons and chips on it.
-        webview.settings["DRAG_REGION_DIRECT_TARGET_ONLY"] = True
+        # Frameless: drag by the top bar, chips and labels included. The page keeps its
+        # buttons, links and fields from starting a drag (appwin.svelte.ts): with only the
+        # bar itself, a bar full of chips left nothing to grab.
+        webview.settings["DRAG_REGION_DIRECT_TARGET_ONLY"] = False
         self.window = self._create_window(hidden=bool(getattr(self.args, "hidden", False)))
         self.icon = self._tray()
         self.icon.run_detached()
@@ -780,5 +939,10 @@ def run_app(args) -> None:
         _after_update(args.ui_port)
     if already_running(args.ui_port, getattr(args, "open_link", None)):
         log.info("Already running: showed its window")
+        return
+    from .install import maybe_install
+
+    if maybe_install(args):
+        log.info("Started the installed copy; quitting this one")
         return
     sys.exit(App(args).run())

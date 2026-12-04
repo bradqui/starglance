@@ -42,6 +42,7 @@ export default defineConfig({
         items: [
           { text: "Getting started", link: "/guide/getting-started" },
           { text: "The cockpit view", link: "/guide/cockpit" },
+          { text: "Actions", link: "/guide/actions" },
           { text: "Customizing", link: "/guide/customize" },
           { text: "Tablets, phones and VR", link: "/guide/other-devices" },
           { text: "Replaying recordings", link: "/guide/replay" },
@@ -63,12 +64,15 @@ export default defineConfig({
         items: [
           { text: "Setting up a hub", link: "/hub/running" },
           { text: "Admin", link: "/hub/admin" },
+          { text: "Your own name service", link: "/hub/name-service" },
+          { text: "Self-hosting", link: "/hub/self-hosting" },
         ],
       },
       {
         text: "About",
         items: [
           { text: "Know before you use it", link: "/know-before" },
+          { text: "Security", link: "/security" },
           { text: "Privacy", link: "/privacy" },
           { text: "FAQ and troubleshooting", link: "/faq" },
         ],
@@ -79,7 +83,8 @@ export default defineConfig({
     editLink: { pattern: `${repo}/edit/main/site/:path`, text: "Suggest a change to this page" },
     footer: {
       message:
-        "Not affiliated with Cloud Imperium Games. Star Citizen is a trademark of Cloud Imperium Rights LLC. MIT licensed.",
+        '<img class="community-badge" src="/made-by-the-community.png" alt="Made by the Community" width="72" height="72"><br>' +
+        "This is an unofficial Star Citizen fan site, not affiliated with the Cloud Imperium group of companies. All content on this site not authored by its host or users are property of their respective owners. Star Citizen is a trademark of Cloud Imperium Rights LLC. Starglance is MIT licensed.",
     },
     outline: { level: [2, 3] },
   },

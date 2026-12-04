@@ -68,9 +68,22 @@ def _dump(model: Snapshot | Event) -> str:
 
 
 class _Client:
-    def __init__(self, ws: web.WebSocketResponse, *, remote: bool = False) -> None:
+    def __init__(
+        self,
+        ws: web.WebSocketResponse,
+        *,
+        remote: bool = False,
+        deck: bool = False,
+        full: bool = False,
+    ):
         self.ws = ws
         self.remote = remote
+        self.deck = deck
+        """A device with Actions on (spec decision 63): it gets the PC's pages of buttons."""
+        self.full = full
+        """A device with Full control (spec decision 68): it acts as the PC, so it gets what
+        the PC's own page does (crew, problem reports, link offers), but never the notices
+        of what devices did."""
         self.snapshot: str | None = None
         self.messages: deque[str] = deque(maxlen=CLIENT_EVENT_QUEUE)
         self.wake = asyncio.Event()
@@ -92,13 +105,25 @@ class _Client:
         elif kind == "updater":
             self.messages.append(json.dumps({"type": "updater", **payload}))  # type: ignore[dict-item]
         elif kind == "offer":
-            if self.remote:  # linking this PC is decided on this PC
+            if self.remote and not self.full:  # linking this PC is decided on this PC
                 return
             self.messages.append(json.dumps({"type": "offer", **payload}))  # type: ignore[dict-item]
         elif kind == "reports":
-            if self.remote:  # another device: only the marks (reports are made on this PC)
+            if self.remote and not self.full:  # a device: only the marks (reports: the PC)
                 payload = Reports.for_device(payload)  # type: ignore[arg-type]
             self.messages.append(json.dumps({"type": "reports", **payload}))  # type: ignore[dict-item]
+        elif kind == "actions_deck":
+            if self.remote and not (self.deck or self.full):  # a device without Actions
+                return
+            self.messages.append(json.dumps({"type": "actions_deck", "deck": payload}))
+        elif kind in ("crew", "crew_notice"):
+            if self.remote and not self.full:  # crew is decided on this PC (decision 65)
+                return
+            self.messages.append(json.dumps({"type": kind, **payload}))  # type: ignore[dict-item]
+        elif kind == "device_action":
+            if self.remote:  # the PC's own notice of an action a device used
+                return
+            self.messages.append(json.dumps({"type": "device_action", **payload}))  # type: ignore[dict-item]
         self.wake.set()
 
     async def pump(self) -> None:
@@ -174,6 +199,15 @@ class LocalServer:
                 web.post("/api/agent/lan", self._agent_lan),
                 web.post("/api/agent/lan/code", self._agent_lan_code),
                 web.post("/api/agent/lan/forget", self._agent_lan_forget),
+                web.post("/api/agent/lan/device", self._agent_lan_device),
+                web.get("/api/fleet/actions", self._fleet_actions),
+                web.post("/api/fleet/action", self._fleet_action),
+                web.get("/api/crew", self._crew),
+                web.get("/api/crew/candidates", self._crew_candidates),
+                web.post("/api/crew/grant", self._crew_grant),
+                web.post("/api/crew/revoke", self._crew_revoke),
+                web.post("/api/agent/lan/pause", self._agent_lan_pause),
+                web.post("/api/agent/lan/names", self._agent_lan_names),
                 web.post("/api/agent/update", self._agent_update),
                 web.post("/api/agent/update/auto", self._agent_update_auto),
                 web.post("/api/agent/update/check", self._agent_update_check),
@@ -190,6 +224,10 @@ class LocalServer:
                 web.post("/api/app/show", self._app_show),
                 web.post("/api/app/link", self._app_link),
                 web.post("/api/agent/offer", self._agent_offer),
+                web.get("/api/actions", self._actions),
+                web.post("/api/actions/press", self._actions_press),
+                web.get("/api/actions/deck", self._actions_deck),
+                web.post("/api/actions/deck", self._actions_deck_save),
                 web.get("/{tail:.*}", self.static),
             ]
         )
@@ -208,6 +246,8 @@ class LocalServer:
         """The Windows app: () -> bring its window forward (starting it again does this)."""
         self.control = None
         """The running agent's settings (control.AgentControl); None in tests."""
+        self.actions = None
+        """Pressing game actions (actions.Actions); this server only, never lanview."""
         self._tasks: set[asyncio.Future] = set()
         """Background work started by a request (checking a link with its hub)."""
         self.uplinks: dict[str, dict] = {}
@@ -390,6 +430,69 @@ class LocalServer:
             request, lambda b: self.control.lan_code(bool(b.get("cancel")))
         )
 
+    async def _agent_lan_names(self, request: web.Request) -> web.Response:
+        return await self._agent_call(
+            request, lambda b: self.control.lan_names(str(b.get("names", "")))
+        )
+
+    # -- Actions on a ship through the fleet's hub (spec decision 66): this PC only
+
+    async def _fleet_actions(self, request: web.Request) -> web.Response:
+        hub, member = request.query.get("hub") or None, request.query.get("member", "")
+        return await self._agent_call(request, lambda _b: self.control.fleet_actions(hub, member))
+
+    async def _fleet_action(self, request: web.Request) -> web.Response:
+        hub = request.query.get("hub") or None
+        return await self._agent_call(
+            request,
+            lambda b: self.control.fleet_action(
+                hub, str(b.get("member", "")), str(b.get("action", "")), str(b.get("phase", "tap"))
+            ),
+        )
+
+    # -- crew (spec decision 65): this PC only
+
+    async def _crew(self, request: web.Request) -> web.Response:
+        return await self._agent_call(request, lambda _b: self.control.crew_state())
+
+    async def _crew_candidates(self, request: web.Request) -> web.Response:
+        hub = request.query.get("hub", "")
+        return await self._agent_call(request, lambda _b: self.control.crew_candidates(hub))
+
+    async def _crew_grant(self, request: web.Request) -> web.Response:
+        return await self._agent_call(
+            request,
+            lambda b: self.control.crew_grant(
+                str(b.get("hub", "")),
+                str(b.get("member", "")),
+                str(b.get("name", "")),
+                str(b.get("role", "")),
+                b.get("actions") if isinstance(b.get("actions"), list) else None,
+            ),
+        )
+
+    async def _crew_revoke(self, request: web.Request) -> web.Response:
+        return await self._agent_call(
+            request,
+            lambda b: self.control.crew_revoke(
+                str(b["hub"]) if b.get("hub") else None,
+                str(b["member"]) if b.get("member") else None,
+            ),
+        )
+
+    async def _agent_lan_device(self, request: web.Request) -> web.Response:
+        return await self._agent_call(
+            request,
+            lambda b: self.control.lan_device(
+                str(b.get("id", "")), b.get("actions"), b.get("guarded"), b.get("full")
+            ),
+        )
+
+    async def _agent_lan_pause(self, request: web.Request) -> web.Response:
+        return await self._agent_call(
+            request, lambda b: self.control.lan_pause(bool(b.get("paused")))
+        )
+
     async def _agent_lan_forget(self, request: web.Request) -> web.Response:
         return await self._agent_call(
             request, lambda b: self.control.lan_forget(str(b["id"]) if b.get("id") else None)
@@ -482,6 +585,43 @@ class LocalServer:
             ),
         )
 
+    async def _actions(self, _request: web.Request) -> web.Response:
+        if self.actions is None:
+            return web.json_response({"channel": None, "actions": [], "report": None})
+        # The first time reads the game's archive (a few seconds): off the loop.
+        return web.json_response(await asyncio.to_thread(self.actions.catalog))
+
+    async def _actions_press(self, request: web.Request) -> web.Response:
+        if self.actions is None:
+            return web.json_response({"ok": False, "status": "unsupported"}, status=503)
+        try:
+            body = await request.json()
+        except ValueError:
+            body = None
+        if not isinstance(body, dict) or not isinstance(body.get("action"), str):
+            return web.json_response({"ok": False, "status": "bad_request"}, status=400)
+        phase = body.get("phase", "tap")
+        if phase not in ("tap", "down", "up"):
+            return web.json_response({"ok": False, "status": "bad_request"}, status=400)
+        result = await self.actions.press(body["action"][:128], phase, "app")
+        return web.json_response(result.as_dict())
+
+    async def _actions_deck(self, _request: web.Request) -> web.Response:
+        from .actions import load_deck
+
+        return web.json_response({"deck": load_deck()})
+
+    async def _actions_deck_save(self, request: web.Request) -> web.Response:
+        from .actions import DeckError, save_deck
+
+        try:
+            body = await request.json()
+            deck = save_deck(body.get("deck") if isinstance(body, dict) else None)
+        except (ValueError, DeckError) as exc:
+            return web.json_response({"error": str(exc)}, status=400)
+        self.pipeline._notify("actions_deck", deck)
+        return web.json_response({"deck": deck})
+
     async def _api_mode(self, _request: web.Request) -> web.Response:
         return web.json_response({"mode": "local", "agent_version": __version__})
 
@@ -513,22 +653,39 @@ class LocalServer:
         return await self.stream(request)
 
     async def stream(
-        self, request: web.Request, *, remote: bool = False, track=None
+        self,
+        request: web.Request,
+        *,
+        remote: bool = False,
+        track=None,
+        hello: dict | None = None,
+        deck: bool = False,
+        full: bool = False,
     ) -> web.WebSocketResponse:
-        """The live feed. ``remote``: another device (lanview), which may only watch: the
-        page hides the controls and anything it sends is ignored. ``track(ws)`` is told
-        about the socket and returns a callback for when it ends."""
+        """The live feed. ``remote``: another device (lanview): the page hides the PC's own
+        controls, and anything it sends is ignored. ``track(ws)`` is told about the socket
+        and returns a callback for when it ends. ``hello``: more for the first message
+        (what the device may do); ``deck``: send it the pages of Actions too; ``full``: a device
+        with Full control (spec decision 68), sent what the PC's own page gets."""
         ws = web.WebSocketResponse(heartbeat=20)
         await ws.prepare(request)
         done = track(ws) if track else None
         try:
-            return await self._stream(ws, remote=remote)
+            return await self._stream(ws, remote=remote, hello=hello, deck=deck, full=full)
         finally:
             if done:
                 done()
 
-    async def _stream(self, ws: web.WebSocketResponse, *, remote: bool) -> web.WebSocketResponse:
-        c = _Client(ws, remote=remote)
+    async def _stream(
+        self,
+        ws: web.WebSocketResponse,
+        *,
+        remote: bool,
+        hello: dict | None,
+        deck: bool,
+        full: bool = False,
+    ) -> web.WebSocketResponse:
+        c = _Client(ws, remote=remote, deck=deck, full=full)
         await ws.send_str(
             json.dumps(
                 {
@@ -537,6 +694,7 @@ class LocalServer:
                     "agent_version": __version__,
                     "replay": self.playhead is not None,
                     "remote": remote,
+                    **(hello or {}),
                 }
             )
         )
@@ -550,11 +708,13 @@ class LocalServer:
         if updater is not None:
             await ws.send_str(json.dumps({"type": "updater", **updater.status()}))
         offer = getattr(self.control, "_offer", None)
-        if offer is not None and not remote:
+        if offer is not None and (full or not remote):
             await ws.send_str(json.dumps({"type": "offer", "offer": offer}))
         reports = getattr(self.control, "reports", None)
         if reports is not None:
-            status = Reports.for_device(reports.status()) if remote else reports.status()
+            status = reports.status()
+            if remote and not full:
+                status = Reports.for_device(status)
             await ws.send_str(json.dumps({"type": "reports", **status}))
         await ws.send_str(
             json.dumps(

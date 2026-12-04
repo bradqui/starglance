@@ -1,8 +1,19 @@
+<script lang="ts" module>
+  /** The drawer's tabs. "dashboard" (from before the tabs) opens Look. */
+  export type SettingsTab = "look" | "layout" | "display" | "alerts" | "agent";
+  export function settingsTab(v: string | null | undefined): SettingsTab {
+    return v === "layout" || v === "display" || v === "alerts" || v === "agent" ? v : "look";
+  }
+</script>
+
 <script lang="ts">
   import { fly } from "svelte/transition";
   import { COMPACT_PRESETS, PANELS, PRESETS, SPANS, type Layout, type Span } from "../lib/panels";
   import type { PrefsStore } from "../lib/prefs.svelte";
+  import { DESIGNS } from "../lib/designs";
+  import { LAYOUT_MODES } from "../lib/layouts";
   import { palette, THEMES } from "../lib/themes";
+  import DesignPreview from "./DesignPreview.svelte";
   import type { Destroyed } from "../lib/format";
   import type { Focus } from "../lib/phase";
   import type { UpdaterStatus, UplinkStatus } from "../lib/types";
@@ -11,6 +22,10 @@
   import { awake, wakeSupport } from "../lib/wakelock.svelte";
   import AgentSettings from "./AgentSettings.svelte";
   import HeaderAlerts from "./HeaderAlerts.svelte";
+  import Group from "./settings/Group.svelte";
+  import Row from "./settings/Row.svelte";
+  import Seg from "./settings/Seg.svelte";
+  import Toggle from "./settings/Toggle.svelte";
 
   let {
     store,
@@ -19,8 +34,9 @@
     agent = false,
     uplinks = {},
     updater = null,
-    tab: startTab = "dashboard",
+    tab: startTab = "look",
     selfAlerts = true,
+    layouts = true,
   }: {
     store: PrefsStore;
     compact: boolean;
@@ -29,32 +45,65 @@
     agent?: boolean;
     uplinks?: Record<string, UplinkStatus>;
     updater?: UpdaterStatus | null;
-    tab?: "dashboard" | "agent";
+    tab?: SettingsTab | "dashboard";
     /** Header alerts: your top bar's columns too (the cockpit view, not the hub's page). */
     selfAlerts?: boolean;
+    /** The layout choice (the cockpit view; the fleet page's member panes are always Grid). */
+    layouts?: boolean;
   } = $props();
   const zoom = $derived(pageZoom.value);
-  let tab = $state<"dashboard" | "agent">("dashboard");
+  let tab = $state<SettingsTab>("look");
   $effect.pre(() => {
-    tab = agent ? startTab : "dashboard";
+    const t = settingsTab(startTab);
+    tab = t === "agent" && !agent ? "look" : t;
   });
+  const TABS = $derived<[SettingsTab, string][]>([
+    ["look", "Look"],
+    ["layout", "Layout"],
+    ["display", "Display"],
+    ["alerts", "Alerts"],
+    ...(agent ? ([["agent", "Agent"]] as [SettingsTab, string][]) : []),
+  ]);
 
   const prefs = $derived(store.value);
   const wake = wakeSupport();
-  const FOCUS: { id: Focus; label: string }[] = [
-    { id: "off", label: "Off" },
-    { id: "spot", label: "Spotlight" },
-    { id: "strip", label: "Focus strip" },
-    { id: "both", label: "Both" },
+  const FOCUS: { id: Focus; label: string; hint: string }[] = [
+    { id: "off", label: "Off", hint: "Panels stay as they are, whatever you're doing." },
+    {
+      id: "spot",
+      label: "Spotlight",
+      hint: "Lights the panels that matter in what you're doing (takeoff and landing, cruise, quantum, combat, on foot) and dims the rest.",
+    },
+    { id: "strip", label: "Focus strip", hint: "Adds a band at the top with the numbers for what you're doing." },
+    { id: "both", label: "Both", hint: "Lights the panels that matter, and adds the band of numbers at the top." },
   ];
-  const DESTROYED: { id: Destroyed; label: string }[] = [
-    { id: "none", label: "None" },
-    { id: "fleet", label: "Fleet" },
-    { id: "players", label: "Players" },
-    { id: "all", label: "All" },
+  const SHIP_MODELS: { id: "real" | "generic" | "outline"; label: string; hint: string }[] = [
+    {
+      id: "real",
+      label: "Real",
+      hint: "A hologram of each ship's real model, loaded by this browser from FleetYards (fleetyards.net), a community site. It's sent only the model's address.",
+    },
+    {
+      id: "generic",
+      label: "Generic",
+      hint: "A hologram of one ship for every model: the SF-1 White Ghost by ARTEL_3D_STUDIO (CC BY 4.0).",
+    },
+    { id: "outline", label: "Outline", hint: "The White Ghost drawn from above: lightest, for older PCs." },
   ];
+  const DESTROYED: { id: Destroyed; label: string; hint: string }[] = [
+    { id: "none", label: "None", hint: "Activity doesn't list ships destroyed." },
+    { id: "fleet", label: "Fleet", hint: "Ships fleet members destroy, and members' own ships lost." },
+    { id: "players", label: "Players", hint: "Also ships destroyed near a member where a player shot or lost one. Nearby ones show small and gray." },
+    { id: "all", label: "All", hint: "Every ship the game logs destroyed nearby, NPCs too. Nearby ones show small and gray." },
+  ];
+  const SIZES = $derived([
+    { id: "auto" as const, label: "Auto" },
+    ...SCALES.map((z) => ({ id: z, label: String(Math.round(z * 100)) })),
+  ]);
+  const shipModel = $derived(prefs.shipModels === "ask" ? "generic" : prefs.shipModels);
   const layout = $derived<Layout>(compact ? prefs.compact : prefs.full);
   const presets = $derived(compact ? COMPACT_PRESETS : PRESETS);
+  const gridEditing = $derived(!layouts || compact || prefs.layout === "grid");
 
   function applyPreset(l: Layout) {
     if (compact) prefs.compact = structuredClone(l);
@@ -68,218 +117,242 @@
   function onKey(e: KeyboardEvent) {
     if (e.key === "Escape") onClose();
   }
+  const wakeHint = $derived(
+    wake === "insecure"
+      ? "Needs the hub's https page; not available over your home network."
+      : wake === "unsupported"
+        ? "This browser can't (on iPhone and iPad: iOS 18.4 or later)."
+        : awake.status === "refused"
+          ? "The browser said no for now (low power mode?). Tap the page to try again."
+          : "For a phone or tablet beside the game, while this page is open.",
+  );
 </script>
 
 <svelte:window onkeydown={onKey} />
 
 <aside class="drawer" transition:fly={{ x: 420, duration: 220 }} aria-label="Settings">
-  <header>
-    <div>
-      <h2>{agent ? "Settings" : "Customize"}</h2>
-      <p>
-        {tab === "agent" ? "This PC's agent · saved by the agent" : `${compact ? "Compact" : "Full"} view · saved in this browser`}
-      </p>
-    </div>
-    <button class="done" onclick={onClose}>Done</button>
-  </header>
-
-  {#if agent}
-    <div class="tabs" role="tablist">
-      <button role="tab" aria-selected={tab === "dashboard"} class:on={tab === "dashboard"} onclick={() => (tab = "dashboard")}
-        >Dashboard</button
-      >
-      <button role="tab" aria-selected={tab === "agent"} class:on={tab === "agent"} onclick={() => (tab = "agent")}>Agent</button>
-    </div>
-  {/if}
-
-  {#if tab === "agent"}
-    <AgentSettings {uplinks} {updater} />
-  {:else}
-
-  <section>
-    <h3>Theme</h3>
-    <div class="units">
-      <span class="label">Scheme</span>
-      <div class="seg">
-        <button class:on={prefs.scheme === "dark"} onclick={() => (prefs.scheme = "dark")} aria-pressed={prefs.scheme === "dark"}
-          >Dark</button
-        >
-        <button class:on={prefs.scheme === "light"} onclick={() => (prefs.scheme = "light")} aria-pressed={prefs.scheme === "light"}
-          >Light</button
-        >
+  <div class="top">
+    <header>
+      <div>
+        <h2>Settings</h2>
+        <p>
+          {tab === "agent" ? "This PC's agent · saved by the agent" : `${compact ? "Compact" : "Full"} view · saved in this browser`}
+        </p>
       </div>
-    </div>
-    <label class="toggle">
-      <input type="checkbox" bind:checked={prefs.matchShip} />
-      <span><b>Match the ship I'm in</b><small>Take on the maker of whatever you board; back to your default when you get out</small></span>
-    </label>
-    <span class="label">{prefs.matchShip ? "On foot, use" : "Theme"}</span>
-    <div class="themes" role="radiogroup" aria-label="Default theme">
-      {#each THEMES as t (t.id)}
-        {@const p = palette(t, prefs.scheme)}
-        <button
-          class="theme"
-          class:on={prefs.theme === t.id}
-          onclick={() => (prefs.theme = t.id)}
-          role="radio"
-          aria-checked={prefs.theme === t.id}
-          title={t.name}
-        >
-          <span class="sw" style:background="linear-gradient(135deg, {p.panel} 0 50%, {p.accent} 50%)"></span>
-          <b>{t.short}</b>
-          <small>{t.tagline}</small>
-        </button>
+      <button class="done tap" onclick={onClose}>Done</button>
+    </header>
+    <div class="set-tabs" role="tablist" aria-label="Settings">
+      {#each TABS as [id, label] (id)}
+        <button role="tab" aria-selected={tab === id} class:on={tab === id} onclick={() => (tab = id)}>{label}</button>
       {/each}
     </div>
-  </section>
+  </div>
 
-  <section>
-    <h3>Layouts</h3>
-    <div class="presets">
-      {#each presets as p (p.id)}
-        <button class="preset" onclick={() => applyPreset(p.layout)}>
-          <b>{p.title}</b><span>{p.blurb}</span>
-        </button>
-      {/each}
-    </div>
-  </section>
+  <div class="set-page body">
+    {#if tab === "agent"}
+      <AgentSettings {uplinks} {updater} />
+    {:else if tab === "look"}
+      <Group>
+        <Toggle
+          label="Follow the ship"
+          hint="In a ship, its maker's own theme and design. Yours, below, the rest of the time."
+          bind:checked={prefs.matchShip}
+        />
+      </Group>
 
-  <section>
-    <h3>Panels</h3>
-    <p class="hint">Drag panels on the page, or use the arrows here. Sizes shrink on narrow screens.</p>
-    <ul class="panels">
-      {#each layout as slot, i (slot.id)}
-        <li class:hidden={slot.hidden}>
-          <label class="vis">
-            <input
-              type="checkbox"
-              checked={!slot.hidden}
-              onchange={(e) => (slot.hidden = !e.currentTarget.checked)}
-            />
-            <span>
-              <b>{PANELS[slot.id].title}</b>
-              <small>{PANELS[slot.id].blurb}</small>
-            </span>
-          </label>
-          <div class="row">
-            <div class="seg" role="group" aria-label="Width of {PANELS[slot.id].title}">
-              {#each SPANS as s (s.span)}
-                <button
-                  class:on={slot.span === s.span}
-                  disabled={slot.hidden}
-                  onclick={() => (slot.span = s.span as Span)}
-                  aria-pressed={slot.span === s.span}>{s.label}</button
-                >
-              {/each}
-            </div>
-            <button class="arrow" onclick={() => move(i, -1)} disabled={i === 0} aria-label="Move up">↑</button>
-            <button class="arrow" onclick={() => move(i, 1)} disabled={i === layout.length - 1} aria-label="Move down"
-              >↓</button
+      <Group title="Design" note={prefs.matchShip ? "Yours when you're not in a ship." : undefined} bare>
+        <div class="designs" role="radiogroup" aria-label="Design">
+          {#each DESIGNS as d (d.id)}
+            <button
+              class="design"
+              class:on={prefs.design === d.id}
+              onclick={() => (prefs.design = d.id)}
+              role="radio"
+              aria-checked={prefs.design === d.id}
+              title={d.blurb}
             >
+              <span class="pv" aria-hidden="true"><DesignPreview design={d.id} /></span>
+              <b>{d.name}</b>
+            </button>
+          {/each}
+        </div>
+      </Group>
+
+      <Group title="Theme" bare>
+        <div class="themes" role="radiogroup" aria-label="Theme">
+          {#each THEMES as t (t.id)}
+            {@const p = palette(t, prefs.scheme)}
+            <button
+              class="theme"
+              class:on={prefs.theme === t.id}
+              onclick={() => (prefs.theme = t.id)}
+              role="radio"
+              aria-checked={prefs.theme === t.id}
+              title={t.name}
+            >
+              <span class="sw" style:background="linear-gradient(135deg, {p.panel} 0 50%, {p.accent} 50%)"></span>
+              <b>{t.short}</b>
+              <small>{t.tagline}</small>
+            </button>
+          {/each}
+        </div>
+      </Group>
+
+      <Group>
+        <Row label="Scheme">
+          <Seg
+            label="Scheme"
+            options={[
+              { id: "dark", label: "Dark" },
+              { id: "light", label: "Light" },
+            ]}
+            bind:value={prefs.scheme}
+          />
+        </Row>
+      </Group>
+    {:else if tab === "layout"}
+      {#if layouts && !compact}
+        {@const mode = LAYOUT_MODES.find((m) => m.id === prefs.layout)}
+        <Group title="Layout" bare>
+          <div class="modes" role="radiogroup" aria-label="Layout">
+            {#each LAYOUT_MODES as m (m.id)}
+              <button
+                class="preset mode"
+                class:on={prefs.layout === m.id}
+                role="radio"
+                aria-checked={prefs.layout === m.id}
+                onclick={() => (prefs.layout = m.id)}
+              >
+                <span class="mini {m.id}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+                <b>{m.name}</b>
+              </button>
+            {/each}
           </div>
-        </li>
-      {/each}
-    </ul>
-  </section>
-
-  <section>
-    <h3>Flight phases</h3>
-    <div class="units">
-      <span class="label">Follow the flight</span>
-      <div class="seg" role="group" aria-label="Follow the flight">
-        {#each FOCUS as f (f.id)}
-          <button class:on={prefs.focus === f.id} onclick={() => (prefs.focus = f.id)} aria-pressed={prefs.focus === f.id}
-            >{f.label}</button
-          >
-        {/each}
-      </div>
-    </div>
-    <p class="hint">
-      Panels never move. <b>Spotlight</b> lights the panels that matter in what you're doing (takeoff and landing,
-      cruise, quantum, combat, on foot) and dims the rest. <b>Focus strip</b> adds one band at the top with that
-      phase's numbers.
-    </p>
-  </section>
-  <section>
-    <h3>Look</h3>
-    <label class="toggle">
-      <input type="checkbox" bind:checked={prefs.effects} />
-      <span><b>HUD effects</b><small>Glow, scanlines and animations</small></span>
-    </label>
-    <label class="toggle">
-      <input type="checkbox" bind:checked={prefs.autoHide} />
-      <span><b>Hide ship panels on foot</b><small>Otherwise they wait on standby</small></span>
-    </label>
-    <label class="toggle">
-      <input type="checkbox" bind:checked={prefs.awake} disabled={wake !== "ok" && !prefs.awake} />
-      <span
-        ><b>Keep the screen awake</b><small
-          >{wake === "insecure"
-            ? "Needs the hub's https page; not available over your home network"
-            : wake === "unsupported"
-              ? "This browser can't (on iPhone and iPad: iOS 18.4 or later)"
-              : awake.status === "refused"
-                ? "The browser said no for now (low power mode?); tap the page to retry"
-                : "For a phone or tablet beside the game, while this page is open"}</small
-        ></span
-      >
-    </label>
-    <div class="units">
-      <span class="label">Speed in</span>
-      <div class="seg">
-        <button class:on={prefs.speedUnit === "ms"} onclick={() => (prefs.speedUnit = "ms")}>m/s</button>
-        <button class:on={prefs.speedUnit === "kmh"} onclick={() => (prefs.speedUnit = "kmh")}>km/h</button>
-      </div>
-    </div>
-    <div class="units">
-      <span class="label">Size</span>
-      <div class="seg" role="group" aria-label="Size">
-        <button class:on={prefs.scale === "auto"} onclick={() => (prefs.scale = "auto")} aria-pressed={prefs.scale === "auto"}
-          >Auto</button
-        >
-        {#each SCALES as z (z)}
-          <button class:on={prefs.scale === z} onclick={() => (prefs.scale = z)} aria-pressed={prefs.scale === z}
-            >{Math.round(z * 100)}</button
-          >
-        {/each}
-      </div>
-    </div>
-    <p class="hint">
-      {#if prefs.scale === "auto"}
-        <b>Auto</b> fits the dashboard to big screens (1440p, 4K), everything in proportion{zoom !== 1
-          ? `: ${Math.round(zoom * 100)}% here`
-          : ""}. Or pick a size, in percent.
-      {:else}
-        Everything at {Math.round(prefs.scale * 100)}%. <b>Auto</b> fits it to the screen.
+          <p class="set-note after">
+            {#if prefs.layout === "center"}
+              <b>{mode?.name}</b>: {mode?.blurb}. It fills the screen; panels with nothing to show (ship panels on foot, Wingmates
+              without a fleet) make room for the others.
+            {:else if prefs.layout === "deck"}
+              <b>{mode?.name}</b>: the deck under Flight and Ship switches by itself: Combat when you're hit or under fire, Ops
+              on a live op, On foot, otherwise Flight. Click a deck on its rail to pin it; click again to let it switch.
+            {:else}
+              <b>{mode?.name}</b>: {mode?.blurb}. Start from a preset, then show, size and order the panels below, or drag them
+              on the page.
+            {/if}
+          </p>
+        </Group>
       {/if}
+
+      {#if gridEditing}
+        <Group title={layouts && !compact ? "Grid presets" : "Layouts"} bare>
+          <div class="presets">
+            {#each presets as p (p.id)}
+              <button class="preset" onclick={() => applyPreset(p.layout)}>
+                <b>{p.title}</b><span>{p.blurb}</span>
+              </button>
+            {/each}
+          </div>
+        </Group>
+
+        <Group title="Panels" note="Drag panels on the page, or use the arrows here. Sizes shrink on narrow screens.">
+          {#each layout as slot, i (slot.id)}
+            <!-- A shown panel's width and place, under its switch; a hidden one is one line. -->
+            {#snippet size()}
+              <div class="size">
+                <Seg
+                  label="Width of {PANELS[slot.id].title}"
+                  options={SPANS.map((s) => ({ id: s.span as Span, label: s.label }))}
+                  value={slot.span}
+                  onchange={(v) => (slot.span = v)}
+                />
+                <button class="set-btn arrow" onclick={() => move(i, -1)} disabled={i === 0} aria-label="Move {PANELS[slot.id].title} up"
+                  >↑</button
+                >
+                <button
+                  class="set-btn arrow"
+                  onclick={() => move(i, 1)}
+                  disabled={i === layout.length - 1}
+                  aria-label="Move {PANELS[slot.id].title} down">↓</button
+                >
+              </div>
+            {/snippet}
+            <Toggle
+              label={PANELS[slot.id].title}
+              hint={PANELS[slot.id].blurb}
+              checked={!slot.hidden}
+              onchange={(on) => (slot.hidden = !on)}
+              more={slot.hidden ? undefined : size}
+            />
+          {/each}
+        </Group>
+      {/if}
+
+      <Group title="Flight phases">
+        <Row label="Follow the flight" hint={FOCUS.find((f) => f.id === prefs.focus)?.hint} stack>
+          <Seg label="Follow the flight" options={FOCUS} bind:value={prefs.focus} fill />
+        </Row>
+      </Group>
+    {:else if tab === "display"}
+      <Group title="Screen">
+        <Row
+          label="Size"
+          hint={prefs.scale === "auto"
+            ? `Fits the dashboard to big screens (1440p, 4K), everything in proportion${zoom !== 1 ? `: ${Math.round(zoom * 100)}% here` : ""}. Or pick a size, in percent.`
+            : `Everything at ${Math.round(prefs.scale * 100)}%. Auto fits it to the screen.`}
+          stack
+        >
+          <Seg label="Size" options={SIZES} bind:value={prefs.scale} fill />
+        </Row>
+        <Toggle label="Effects" hint="Glows, Holo's backdrop and Glass's blur. Off for older PCs and VR overlays." bind:checked={prefs.effects} />
+        <Toggle
+          label="Keep the screen awake"
+          hint={wakeHint}
+          bind:checked={prefs.awake}
+          disabled={wake !== "ok" && !prefs.awake}
+        />
+        <Row label="Speed in">
+          <Seg
+            label="Speed in"
+            options={[
+              { id: "ms", label: "m/s" },
+              { id: "kmh", label: "km/h" },
+            ]}
+            bind:value={prefs.speedUnit}
+          />
+        </Row>
+      </Group>
+
+      <Group title="Ships">
+        <Row label="Ship models" hint={SHIP_MODELS.find((o) => o.id === shipModel)?.hint} stack>
+          <Seg label="Ship models" options={SHIP_MODELS} value={shipModel} onchange={(v) => (prefs.shipModels = v)} fill />
+        </Row>
+        <Toggle label="Hide ship panels on foot" hint="Otherwise they wait on standby." bind:checked={prefs.autoHide} />
+      </Group>
+
+      <Group title="Activity">
+        <Row label="Ships destroyed" hint={DESTROYED.find((n) => n.id === prefs.destroyed)?.hint} stack>
+          <Seg label="Ships destroyed" options={DESTROYED} bind:value={prefs.destroyed} fill />
+        </Row>
+      </Group>
+
+      <Group>
+        <Row label="Reset everything" hint="Look, layout, display and alerts, back to how they started, in this browser.">
+          <button class="set-btn danger" onclick={() => store.reset()}>Reset</button>
+        </Row>
+      </Group>
+    {:else if tab === "alerts"}
+      <HeaderAlerts alerts={prefs.alerts} self={selfAlerts} />
+    {/if}
+
+    <p class="fan">
+      <img src="/made-by-the-community.png" alt="Made by the Community" width="48" height="48" />
+      <span
+        >This is an unofficial Star Citizen fan site, not affiliated with the Cloud Imperium group of companies. All content on this
+        site not authored by its host or users are property of their respective owners. Star Citizen is a trademark of Cloud
+        Imperium Rights LLC.</span
+      >
     </p>
-  </section>
-
-  <section>
-    <h3>Activity</h3>
-    <div class="units">
-      <span class="label">Ships destroyed</span>
-      <div class="seg" role="group" aria-label="Ships destroyed">
-        {#each DESTROYED as n (n.id)}
-          <button class:on={prefs.destroyed === n.id} onclick={() => (prefs.destroyed = n.id)} aria-pressed={prefs.destroyed === n.id}
-            >{n.label}</button
-          >
-        {/each}
-      </div>
-    </div>
-    <p class="hint">
-      <b>Fleet</b>: ships fleet members destroy, and members' own ships lost. <b>Players</b> adds ships destroyed near a
-      member where a player shot or lost one; <b>All</b> every one the game logs nearby, NPCs too. Nearby ones show small and
-      grey.
-    </p>
-  </section>
-
-  <HeaderAlerts alerts={prefs.alerts} self={selfAlerts} />
-
-  <footer>
-    <button class="reset" onclick={() => store.reset()}>Reset everything</button>
-  </footer>
-  {/if}
+  </div>
 </aside>
 
 <style>
@@ -295,10 +368,25 @@
     backdrop-filter: blur(14px);
     border-left: 1px solid var(--line-2);
     box-shadow: -20px 0 60px #0009;
-    padding: calc(18px + var(--safe-top)) calc(18px + var(--safe-right)) calc(28px + var(--safe-bottom)) 18px;
+  }
+  /* The phone layout (spec decision 67): the whole screen. */
+  :global(html.phone) .drawer {
+    width: 100%;
+    border-left: 0;
+    padding-bottom: var(--safe-bottom);
+  }
+  /* The title and the tabs stay put while the settings scroll under them. */
+  .top {
+    position: sticky;
+    top: 0;
+    z-index: 1;
     display: grid;
-    gap: 22px;
-    align-content: start;
+    gap: 12px;
+    padding: calc(16px + var(--safe-top)) calc(18px + var(--safe-right)) 0 18px;
+    background: color-mix(in srgb, var(--bg) 97%, transparent);
+  }
+  .body {
+    padding: 18px calc(18px + var(--safe-right)) calc(28px + var(--safe-bottom)) 18px;
   }
   header {
     display: flex;
@@ -310,177 +398,63 @@
     margin: 0;
     font-size: 1.25rem;
   }
-  header p,
-  .hint {
+  header p {
     margin: 2px 0 0;
     color: var(--text-3);
-    font-size: 0.8rem;
-  }
-  h3 {
-    margin: 0 0 10px;
-    font-size: 0.72rem;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--text-3);
-  }
-  .hint {
-    margin: -4px 0 10px;
+    font-size: 0.78rem;
   }
   button {
     cursor: pointer;
   }
-  button:focus-visible,
-  input:focus-visible {
+  button:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
-  .tabs {
-    display: flex;
-    gap: 2px;
-    margin-top: -8px;
-  }
-  .tabs button {
-    flex: 1;
-    border: 1px solid var(--line-2);
-    background: var(--bg-2);
-    color: var(--text-3);
-    padding: 6px;
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-  .tabs button:first-child {
-    border-radius: var(--radius-sm) 0 0 var(--radius-sm);
-  }
-  .tabs button:last-child {
-    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-  }
-  .tabs button.on {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--bg);
-  }
   .done {
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     padding: 7px 16px;
+    font: inherit;
     font-weight: 700;
     background: var(--accent);
     color: var(--bg);
   }
-  .presets {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
+  .set-note.after {
+    margin-top: 4px;
   }
-  .preset {
+
+  /* Pickers: designs, themes, layouts and presets, each with a picture or a swatch */
+  .designs {
     display: grid;
-    gap: 2px;
-    text-align: left;
-    padding: 10px 12px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .design {
+    display: grid;
+    justify-items: center;
+    gap: 3px;
+    padding: 6px 2px 5px;
+    border: 1px solid var(--line-2);
     border-radius: var(--radius-sm);
-    border: 1px solid var(--line-2);
-    background: var(--panel);
-  }
-  @media (hover: hover) {
-    .preset:hover {
-      border-color: var(--accent);
-    }
-  }
-  .preset span {
-    font-size: 0.75rem;
-    color: var(--text-3);
-  }
-  .panels {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-    display: grid;
-    gap: 6px;
-  }
-  .panels li {
-    display: grid;
-    gap: 8px;
-    padding: 10px 12px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--line);
-    background: var(--panel);
-  }
-  .panels li.hidden {
-    opacity: 0.55;
-  }
-  .vis,
-  .toggle {
-    display: flex;
-    gap: 10px;
-    align-items: start;
-    cursor: pointer;
-  }
-  .vis span,
-  .toggle span {
-    display: grid;
-  }
-  small {
-    color: var(--text-3);
-    font-size: 0.74rem;
-  }
-  input[type="checkbox"] {
-    accent-color: var(--accent);
-    width: 16px;
-    height: 16px;
-    margin-top: 2px;
-  }
-  .row {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-  }
-  .seg {
-    display: inline-flex;
-    border: 1px solid var(--line-2);
-    border-radius: 8px;
-    overflow: hidden;
-  }
-  .seg button {
-    border: 0;
     background: var(--bg-2);
-    padding: 4px 10px;
-    font-size: 0.8rem;
-    color: var(--text-2);
-    border-right: 1px solid var(--line);
+    min-width: 0;
   }
-  .seg button:last-child {
-    border-right: 0;
+  .design b {
+    font-size: 0.68rem;
   }
-  .seg button.on {
-    background: color-mix(in srgb, var(--accent) 22%, var(--bg-2));
-    color: var(--text);
+  .design .pv {
+    width: 44px;
+    height: 44px;
+    pointer-events: none;
   }
-  .seg button:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-  .arrow {
-    border: 1px solid var(--line-2);
-    background: var(--bg-2);
-    border-radius: 7px;
-    width: 28px;
-    height: 27px;
-    color: var(--text-2);
-  }
-  .arrow:first-of-type {
-    margin-left: auto;
-  }
-  .arrow:disabled {
-    opacity: 0.35;
-    cursor: default;
+  .design.on {
+    border-color: var(--accent);
+    background: var(--accent-dim);
   }
   .themes {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 4px;
-    margin: 6px 0 4px;
   }
   .theme {
     display: grid;
@@ -492,10 +466,11 @@
     border: 1px solid var(--line-2);
     border-radius: var(--radius-sm);
     background: var(--bg-2);
-    cursor: pointer;
   }
   @media (hover: hover) {
-    .theme:hover {
+    .theme:hover,
+    .design:hover,
+    .preset:hover {
       border-color: var(--text-3);
     }
   }
@@ -520,19 +495,128 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .toggle {
-    margin-bottom: 12px;
+  .presets {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
   }
-  .units {
+  .preset {
+    display: grid;
+    align-content: start;
+    gap: 2px;
+    text-align: left;
+    padding: 9px 11px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--line-2);
+    background: var(--panel);
+    color: var(--text);
+    font: inherit;
+  }
+  .preset b {
+    font-size: 0.84rem;
+  }
+  .preset span {
+    font-size: 0.74rem;
+    color: var(--text-3);
+  }
+  .modes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .mode {
+    gap: 6px;
+  }
+  .mode.on {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+  }
+  /* A sketch of each layout: five blocks. */
+  .mini {
+    display: grid;
+    gap: 2px;
+    height: 34px;
+  }
+  .mini i {
+    background: var(--line-2);
+    border-radius: 1px;
+  }
+  .mini.center {
+    grid-template-columns: 1fr 2fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    grid-template-areas: "a b c" "d b e";
+  }
+  .mini.grid {
+    grid-template-columns: 2fr 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    grid-template-areas: "a a b" "c d e";
+  }
+  .mini.deck {
+    grid-template-columns: 0.6fr 1fr 1fr 1fr;
+    grid-template-rows: 1.3fr 1fr;
+    grid-template-areas: "a a a b" "c d e e";
+  }
+  .mini i:nth-child(1) {
+    grid-area: a;
+  }
+  .mini i:nth-child(2) {
+    grid-area: b;
+    background: var(--accent);
+    opacity: 0.6;
+  }
+  .mini i:nth-child(3) {
+    grid-area: c;
+  }
+  .mini i:nth-child(4) {
+    grid-area: d;
+  }
+  .mini i:nth-child(5) {
+    grid-area: e;
+  }
+  .mini.deck i:nth-child(3) {
+    background: var(--accent);
+    opacity: 0.6;
+  }
+  .mini.deck i:nth-child(2),
+  .mini.grid i:nth-child(2) {
+    background: var(--line-2);
+    opacity: 1;
+  }
+  .mini.grid i:nth-child(1),
+  .mini.deck i:nth-child(1) {
+    background: var(--accent);
+    opacity: 0.6;
+  }
+
+  /* A panel's width and place, under its switch */
+  .size {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .arrow {
+    width: 28px;
+    padding: 3px 0;
+  }
+  .arrow:first-of-type {
+    margin-left: auto;
+  }
+
+  /* Cloud Imperium asks fan projects to say they're unofficial (their Fankit FAQ). */
+  .fan {
     display: flex;
     align-items: center;
     gap: 12px;
+    margin: 8px 0 0;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    font-size: 0.66rem;
+    line-height: 1.45;
+    color: var(--text-3);
   }
-  .reset {
-    border: 1px solid color-mix(in srgb, var(--bad) 45%, transparent);
-    color: var(--bad);
-    background: transparent;
-    border-radius: 8px;
-    padding: 7px 14px;
+  .fan img {
+    flex: none;
+    width: 48px;
+    height: 48px;
   }
 </style>
