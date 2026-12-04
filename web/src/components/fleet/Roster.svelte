@@ -190,6 +190,8 @@
 <style>
   .roster {
     display: grid;
+    /* Never wider than its slot: content that doesn't fit wraps or shortens. */
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     height: 100%;
     min-height: 0;
@@ -218,6 +220,7 @@
   }
   .seg {
     display: flex;
+    flex-wrap: wrap; /* a narrow roster (a tablet): the buttons take two lines */
     max-width: 100%;
     border: 1px solid var(--line-2);
     border-radius: var(--radius-sm);
