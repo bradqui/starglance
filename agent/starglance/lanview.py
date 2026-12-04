@@ -495,7 +495,9 @@ class LanView:
             if not self._rate_ok(device.id):
                 return web.json_response({"error": "Too many requests: slow down."}, status=429)
             resp = await handler(request)
-            if request.path == "/api/agent/settings" and isinstance(resp, web.Response):
+            if isinstance(resp, web.Response) and resp.content_type == "application/json":
+                # Every answer, not just the settings: most of the agent's routes answer
+                # with its whole state, Other devices (and the pairing code) included.
                 resp = self._without_lan(resp)
             if what and resp.status < 400:
                 self._changed(device, what, request.path)
@@ -515,14 +517,16 @@ class LanView:
 
     @staticmethod
     def _without_lan(resp: web.Response) -> web.Response:
-        """The agent's settings without Other devices: managing them is the PC's alone."""
+        """The agent's state without Other devices: managing them, and the pairing code, are
+        the PC's alone. Any other answer goes as it is."""
         try:
             data = json.loads(resp.body or b"{}")  # type: ignore[arg-type]
         except (TypeError, ValueError):
             return resp
-        if isinstance(data, dict):
-            data["lan"] = None
-            data["device"] = True
+        if not (isinstance(data, dict) and "lan" in data):
+            return resp
+        data["lan"] = None
+        data["device"] = True
         return web.json_response(data, status=resp.status)
 
     def _changed(self, device: Device, what: str, path: str) -> None:
