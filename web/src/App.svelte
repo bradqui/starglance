@@ -253,6 +253,8 @@
   // The Actions drawer beside the dashboard: this PC, the full view (Compact has the panel).
   // (A phone has its Actions section instead.)
   const drawer = $derived(canAct && !compactNow && !phoneOn);
+  // Fleet members with a crew grant on this ship (spec decision 65), on the drawer's Crew.
+  const crewCount = $derived((live.crew?.fleets ?? []).reduce((n, f) => n + f.grants.length, 0));
   const sections = $derived<PhoneSection[]>([
     { id: "ship", label: "Ship", icon: ICONS.ship },
     ...(canAct ? [{ id: "actions", label: "Actions", icon: ICONS.actions }] : []),
@@ -359,6 +361,7 @@
             if (to.align) prefs.actionsAlign = to.align;
           }}
           onWhole={() => (location.hash = "#actions")}
+          crew={crewCount}
         />
       {/if}
     </div>
