@@ -29,6 +29,8 @@
   import { phone } from "../../lib/phone.svelte";
   import { TIP_URL } from "../../lib/tip";
   import PhoneNav, { ICONS, type PhoneSection } from "../PhoneNav.svelte";
+  import DockRail from "../DockRail.svelte";
+  import { chosen } from "../../lib/alerts";
   import Group from "../settings/Group.svelte";
   import Row from "../settings/Row.svelte";
 
@@ -316,6 +318,14 @@
     dialog = "wings";
   }
   const myShard = $derived(fleet.roster[me.id]?.location?.shard ?? null);
+  // The folded roster's dot: someone online has a warning (the lights this browser chose).
+  const rosterWarn = $derived(
+    rows.some((m) => {
+      if (m.presence === "offline" || !m.ship) return false;
+      const lit = m.ship.alerts ?? Object.fromEntries((m.ship.fleet_lights ?? []).map((l) => [l, "major" as const]));
+      return chosen(lit, prefs.alerts.fleet).warning.length > 0;
+    }),
+  );
   const member = $derived(fleet.focus ? (fleet.roster[fleet.focus] ?? null) : null);
   // Depends on the events and who's open, not on their roster row (that changes constantly).
   const memberEvents = $derived(fleet.focus ? fleet.eventsOf(fleet.focus) : []);
@@ -358,11 +368,13 @@
     <div class="body" class:folded={!prefs.rosterOpen}>
       <aside>
         {#if !prefs.rosterOpen}
-          <button class="rail tap" onclick={() => (prefs.rosterOpen = true)} title="Show the roster" aria-label="Show the roster">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" /></svg>
-            <span class="label">Roster</span>
-            <b class="num">{rows.filter((r) => r.presence !== "offline").length}</b>
-          </button>
+          <!-- Folded (spec decision 69): a bar down the edge, the whole of it opening the roster. -->
+          <div class="rail">
+            <DockRail edge="left" name="Roster" what="the roster" onOpen={() => (prefs.rosterOpen = true)}>
+              {#if rosterWarn}<i class="warn-dot" title="Someone has a warning"></i>{/if}
+              <b class="num online" title="Online">{rows.filter((r) => r.presence !== "offline").length}</b>
+            </DockRail>
+          </div>
         {/if}
         <div class="roster-slot">
         <Roster
@@ -376,13 +388,9 @@
           ops={showOps ? fleet.ops : []}
           me={me.id}
           onOpen={toggle}
+          onHide={phone.on ? undefined : () => (prefs.rosterOpen = false)}
         />
         </div>
-        {#if prefs.rosterOpen}
-          <button class="fold tap" onclick={() => (prefs.rosterOpen = false)} title="Hide the roster" aria-label="Hide the roster">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg>
-          </button>
-        {/if}
       </aside>
       <section class="main">
         {#if member}
@@ -626,76 +634,27 @@
     position: relative;
     min-height: 0;
   }
-  /* A handle on the roster's edge, in the gap beside it: fold it to a rail. */
-  .fold {
-    position: absolute;
-    z-index: 2;
-    top: 50%;
-    right: calc(var(--gap) / -2 - 8px);
-    transform: translateY(-50%);
-    display: grid;
-    place-items: center;
-    width: 16px;
-    height: 44px;
-    padding: 0;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm);
-    background: var(--panel-2);
-    color: var(--text-3);
-    cursor: pointer;
-    opacity: 0.7;
-  }
-  .fold svg,
-  .rail svg {
-    width: 12px;
-    height: 12px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-  }
-  @media (hover: hover) {
-    .fold:hover {
-      opacity: 1;
-      color: var(--text);
-      border-color: var(--accent);
-    }
-  }
   .roster-slot {
     height: 100%;
   }
   /* The roster folded to a rail (its button, or the rail to open it again). */
   .body.folded {
-    grid-template-columns: 36px minmax(0, 1fr);
+    grid-template-columns: 32px minmax(0, 1fr);
   }
   .folded .roster-slot {
     display: none;
   }
   .rail {
     height: 100%;
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-    padding: 10px 0;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: linear-gradient(180deg, var(--panel-2), var(--panel));
-    color: var(--text-3);
-    cursor: pointer;
   }
-  .rail .label {
-    writing-mode: vertical-rl;
+  .warn-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--bad);
   }
-  .rail b {
+  .online {
     color: var(--good);
-    font-size: 0.8rem;
-  }
-  @media (hover: hover) {
-    .rail:hover {
-      color: var(--text);
-      border-color: var(--accent);
-    }
   }
   .main {
     min-height: 0;
@@ -794,8 +753,7 @@
   main.phone .body.body {
     grid-template-columns: minmax(0, 1fr);
   }
-  main.phone .rail.rail,
-  main.phone .fold.fold {
+  main.phone .rail.rail {
     display: none;
   }
   main.phone .folded .roster-slot.roster-slot {
@@ -852,8 +810,7 @@
     .folded .roster-slot {
       display: block;
     }
-    .rail,
-    .fold {
+    .rail {
       display: none;
     }
     main.detail aside,

@@ -18,7 +18,7 @@ On the left, everyone, grouped your way:
 - **Status**: in a ship, on foot, not in game, offline.
 - **A–Z**.
 
-Each row says where someone is ("Pilot · Lorville") and has the things that matter at a glance: on your server, in an armistice zone, a warning, NAV/SCM/QT, fuel and health bars. Click anyone to open their dashboard. The handle on the roster's edge folds it to a narrow rail for more room; click the rail to open it again.
+Each row says where someone is ("Pilot · Lorville") and has the things that matter at a glance: on your server, in an armistice zone, a warning, NAV/SCM/QT, fuel and health bars. Click anyone to open their dashboard. **Hide**, at the end of the roster's title, folds it to a bar down the left edge for more room (the bar shows how many are online, and a red dot if someone has a warning); click anywhere on the bar to open it again.
 
 ## Wings
 
