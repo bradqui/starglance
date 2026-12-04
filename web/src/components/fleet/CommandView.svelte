@@ -31,6 +31,7 @@
     now,
     hangar = { on: false },
     act,
+    viewOnly = false,
     ranks = [],
     onOpenMember,
   }: {
@@ -49,6 +50,8 @@
     now: number;
     hangar?: Hangar;
     act?: (body: Record<string, unknown>) => Promise<unknown>;
+    /** A paired device without Full control (spec decisions 21, 68): the op, no controls. */
+    viewOnly?: boolean;
     ranks?: Rank[];
     onOpenMember: (id: string) => void;
   } = $props();
@@ -70,17 +73,18 @@
   const people = $derived(inOp(op));
   const ids = $derived(people.map((s) => s.member));
   const shard = $derived(opShard(op, roster, ids));
-  const commands = $derived(commandsOp(op, me));
-  const plans = $derived(plansOps(me, officerCan) && !act);
+  const commands = $derived(!viewOnly && commandsOp(op, me));
+  const plans = $derived(!viewOnly && plansOps(me, officerCan) && !act);
   const runs = $derived(commands || (plans && op.state !== "live"));
   const canTake = $derived(plans && !commands && (op.state === "posted" || op.state === "live"));
   const leads = $derived(new Set(op.wings.filter((w) => w.lead).map((w) => w.lead as string)));
-  const callsReady = $derived(runs || leads.has(me.id));
-  const canMove = (wingId: number) => runs || op.wings.some((w) => w.id === wingId && w.lead === me.id);
+  const callsReady = $derived(runs || (!viewOnly && leads.has(me.id)));
+  const canMove = (wingId: number) => runs || (!viewOnly && op.wings.some((w) => w.id === wingId && w.lead === me.id));
   /** Adds and changes a team's objectives: those who run the op, and the team's lead. */
   const leadsTeam = (wingId: number) => canMove(wingId);
   /** Ticks them: those, and the team's people, while the op is live. */
   const ticks = (wingId: number) =>
+    !viewOnly &&
     op.state === "live" &&
     (leadsTeam(wingId) ||
       op.signups.some((s) => s.member === me.id && s.answer !== "cant" && !s.waitlist && op.slots.find((x) => x.id === s.slot)?.wing === wingId));
@@ -99,7 +103,7 @@
 
   // Needs you (decision 46): the commander and deputy see the whole op's, with fixes; a
   // team's lead sees their own team's.
-  const myTeams = $derived(new Set(op.wings.filter((w) => w.lead === me.id).map((w) => w.id)));
+  const myTeams = $derived(new Set(viewOnly ? [] : op.wings.filter((w) => w.lead === me.id).map((w) => w.id)));
   const needs = $derived.by(() => {
     if (!soon || (!runs && !myTeams.size)) return [];
     const all = needsYou(op, roster, shard, hangar, (id) => checks.get(id));
@@ -150,8 +154,8 @@
           .slice(0, 12)
       : [],
   );
-  const myInv = $derived(open ? myInvite(op, me.id) : undefined);
-  const away = $derived((op.away ?? []).includes(me.id));
+  const myInv = $derived(open && !viewOnly ? myInvite(op, me.id) : undefined);
+  const away = $derived(!viewOnly && (op.away ?? []).includes(me.id));
   const onOther = $derived(others.find((o) => o.state === "live" && onOp(o, me.id) && !(o.away ?? []).includes(me.id)));
   const teamName = (id: number | null) => (id === null ? null : (op.wings.find((w) => w.id === id)?.name ?? null));
   function join() {
@@ -326,9 +330,9 @@
           onclick={() => (tab = "readiness")}>Readiness</button
         >
       </div>
-      {#if onOpenOp}<button class="btn" onclick={() => onOpenOp(op.id)}>Details{mine ? "" : " and sign-up"}</button>{/if}
+      {#if onOpenOp}<button class="btn" onclick={() => onOpenOp(op.id)}>Details{mine || viewOnly ? "" : " and sign-up"}</button>{/if}
       <span class="grow"></span>
-      {#if mine && op.ready_check_at}
+      {#if mine && op.ready_check_at && !viewOnly}
         {#if isReady(op, mine)}
           <button class="btn on" disabled={busy} onclick={() => call("ready", { ready: false })}>You're ready ✓</button>
         {:else}

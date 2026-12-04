@@ -10,7 +10,8 @@
 
   // The Ops tab (spec decision 36): what's coming up, an op's page with signing up, and (for
   // those who plan ops) the planner. In the cockpit page, signing up goes through this PC
-  // (signupAct) and planning opens Fleet settings (planElsewhere).
+  // (signupAct) and planning opens Fleet settings (planElsewhere); on a paired device without
+  // Full control (viewOnly) it only shows them.
   let {
     ops,
     wings,
@@ -21,6 +22,7 @@
     openId = null,
     onOpenOp,
     signupAct,
+    viewOnly = false,
     planElsewhere,
     startPlanning = false,
     hangar = { on: false },
@@ -37,6 +39,8 @@
     onOpenOp: (id: number | null) => void;
     /** The cockpit page: sign up / withdraw through this PC's key. */
     signupAct?: (body: Record<string, unknown>) => Promise<unknown>;
+    /** A paired device without Full control (spec decisions 21, 68): ops to see, nothing to change. */
+    viewOnly?: boolean;
     /** The cockpit page: planning opens Fleet settings ("new" or an op's id). */
     planElsewhere?: (what: number | "new") => void;
     /** Fleet settings opened on "plan an op": the planner shows at once. */
@@ -48,7 +52,9 @@
   } = $props();
   const liveOps = $derived(ops.filter((o) => o.state === "live"));
 
-  const canPlan = $derived(plansOps(me, officerCan));
+  const canPlan = $derived(!viewOnly && plansOps(me, officerCan));
+  // The hub's page asks the hub itself for older ops; the cockpit has the recent ones.
+  const onHub = $derived(!signupAct && !viewOnly);
   // Older ops with reports (kept until deleted), past what the live list carries: the hub's
   // page asks for them; the app shows the recent ones.
   let older = $state<Op[]>([]);
@@ -65,7 +71,7 @@
   const open = $derived(openId != null ? all.find((o) => o.id === openId) : undefined);
   // A link to an old op (#op=<id>) that the live list doesn't carry: fetch the past ones.
   onMount(() => {
-    if (openId != null && !ops.some((o) => o.id === openId) && !signupAct) void loadOlder();
+    if (openId != null && !ops.some((o) => o.id === openId) && onHub) void loadOlder();
   });
   let planning = $state<Op | "new" | null>(null);
   $effect(() => {
@@ -97,13 +103,14 @@
     {officerCan}
     {now}
     {signupAct}
+    {viewOnly}
     {hangar}
     onBack={() => onOpenOp(null)}
     onEdit={() => plan(open)}
   />
 {:else}
   <div class="ops">
-    <LiveNow ops={liveOps} {rows} {me} {now} {hangar} act={signupAct} onOpen={(id) => (onOpenLive ? onOpenLive(id) : onOpenOp(id))} />
+    <LiveNow ops={liveOps} {rows} {me} {now} {hangar} act={signupAct} {viewOnly} onOpen={(id) => (onOpenLive ? onOpenLive(id) : onOpenOp(id))} />
     <div class="head">
       <span class="label">Upcoming ops</span>
       {#if canPlan}<button class="plan" onclick={() => plan("new")}>+ Plan an op</button>{/if}
@@ -121,7 +128,7 @@
       <span class="label sub">Past ops</span>
       {#each groups.past as op (op.id)}{@render card(op)}{/each}
     {/if}
-    {#if !signupAct && !olderDone}
+    {#if onHub && !olderDone}
       <button class="older" onclick={loadOlder}>Older ops and their reports</button>
     {/if}
   </div>

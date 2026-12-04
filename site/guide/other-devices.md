@@ -20,7 +20,7 @@ http://127.0.0.1:8740/?compact=1
 
 ## A tablet or another PC at home
 
-Starglance can show the cockpit view, and your fleet, to devices on your home network. They can't change the PC's settings unless you give one [Full control](#full-control). They can **mark a moment** for a [problem report](/guide/problem-reports), with the flag in the top bar, or under **More** on a phone (you finish the report on the PC), and, once you switch them on for a device, use your [Actions](#actions-on-a-phone-or-tablet).
+Starglance can show the cockpit view, and your fleet, to devices on your home network. They see your fleet and its ops, but can't sign up for an op or change the PC's settings unless you give one [Full control](#full-control). They can **mark a moment** for a [problem report](/guide/problem-reports), with the flag in the top bar, or under **More** on a phone (you finish the report on the PC), and, once you switch them on for a device, use your [Actions](#actions-on-a-phone-or-tablet).
 
 1. **Settings → Agent → Other devices**: switch on **Show on other devices**.
 2. Choose **Pair a device**.

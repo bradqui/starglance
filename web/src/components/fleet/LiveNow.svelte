@@ -18,6 +18,7 @@
     now,
     hangar = { on: false },
     act,
+    viewOnly = false,
     onOpen,
   }: {
     /** The live ops. */
@@ -27,6 +28,8 @@
     now: number;
     hangar?: Hangar;
     act?: (body: Record<string, unknown>) => Promise<unknown>;
+    /** A paired device without Full control (spec decisions 21, 68): no joining or asking. */
+    viewOnly?: boolean;
     /** Show it in the op's tab. */
     onOpen: (id: number) => void;
   } = $props();
@@ -131,7 +134,7 @@
             {/each}
             <small class="muted">{sum.people} on it</small>
           </div>
-          <div class="acts">
+          {#if !viewOnly}<div class="acts">
             {#if away}
               <button class="set-btn primary" disabled={busy} onclick={() => switchTo(op)}>Switch to this one</button>
             {:else if inIt}
@@ -152,7 +155,7 @@
                 >Ask to join</button
               >
             {/if}
-          </div>
+          </div>{/if}
         {/if}
         {#if error && failed === op.id}<p class="set-alert" role="alert">{error}</p>{/if}
       </div>

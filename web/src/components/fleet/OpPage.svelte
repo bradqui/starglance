@@ -38,6 +38,7 @@
     officerCan = [],
     now,
     signupAct,
+    viewOnly = false,
     hangar = { on: false },
     onBack,
     onEdit,
@@ -50,16 +51,22 @@
     officerCan?: string[];
     now: number;
     signupAct?: (body: Record<string, unknown>) => Promise<unknown>;
+    /** A paired device without Full control (spec decisions 21, 68): the op, no sign-up or controls. */
+    viewOnly?: boolean;
     hangar?: Hangar;
     onBack: () => void;
     onEdit: () => void;
   } = $props();
 
-  const plans = $derived(plansOps(me, officerCan) && !signupAct);
-  const runs = $derived(runsOp(op, me, officerCan) && !signupAct);
+  // Planning and running ops happen on the hub's page; the cockpit signs up through the PC.
+  const onHub = $derived(!signupAct && !viewOnly);
+  const plans = $derived(plansOps(me, officerCan) && onHub);
+  const runs = $derived(runsOp(op, me, officerCan) && onHub);
   // Planners take command of an op at any time; once it's live, that's how they act on it.
   const canTake = $derived(plans && !commandsOp(op, me) && (op.state === "posted" || op.state === "live"));
   const open = $derived(op.state === "posted" || op.state === "live");
+  /** Signing up from here: open, and not a view-only device. */
+  const canSign = $derived(open && !viewOnly);
   const mine = $derived(mySignup(op, me.id));
   const names = $derived(new Map(rows.map((r) => [r.id, r.name])));
   const nameOf = (id: string | null) =>
@@ -69,7 +76,7 @@
   const ships = $derived(knownShips(rows, ops, game));
   const others = $derived(clashes(op, ops, me.id));
   const leads = $derived(new Set(op.wings.filter((w) => w.lead === me.id).map((w) => w.id)));
-  const canMove = (wingId: number) => open && (runs || (!signupAct && leads.has(wingId)));
+  const canMove = (wingId: number) => open && (runs || (onHub && leads.has(wingId)));
   const audience = $derived(
     op.audience.length
       ? `${op.audience.map((id) => wings.find((w) => w.id === id)?.name ?? "a wing").join(", ")}${
@@ -101,7 +108,7 @@
     }
   }
   function pick(id: number) {
-    if (!open) return;
+    if (!canSign) return;
     slot = id;
     if (answer === "cant") answer = "going";
   }
@@ -158,7 +165,7 @@
 <!-- One root: the board's page area sizes its first view row by content. -->
 <div class="oppage">
 {#if op.report}
-  <OpReportView {op} report={op.report} canDelete={plansOps(me, officerCan) && !signupAct} />
+  <OpReportView {op} report={op.report} canDelete={plansOps(me, officerCan) && onHub} />
 {/if}
 <div class="op">
   <section class="plan panel-frame">
@@ -214,7 +221,7 @@
           {/if}
           {#each op.slots.filter((s) => s.wing === w.id) as s (s.id)}
             {@const people = slotPeople(op, s)}
-            <tr class="slot" class:picked={slot === s.id && open} class:pickable={open} onclick={() => pick(s.id)}>
+            <tr class="slot" class:picked={slot === s.id && canSign} class:pickable={canSign} onclick={() => pick(s.id)}>
               <td class:crew={s.parent !== null}>{s.parent !== null ? "↳ " : ""}{s.role}{s.count > 1 ? ` ×${s.count}` : ""}</td>
               <td class="ship">{shipText(s, op)}</td>
               <td class="who">
@@ -254,7 +261,16 @@
 
   <aside class="signup panel-frame">
     <div class="set-page">
-      {#if open}
+      {#if open && viewOnly}
+        <section class="set-group">
+          <h3 class="set-title">{mine ? "Your sign-up" : "Sign up"}</h3>
+          <p class="set-note">
+            {mine
+              ? `${mine.waitlist ? "Waitlist" : ANSWER_NAMES[mine.answer]}${teamOf(mine.slot) ? `, ${teamOf(mine.slot)!.name}` : ""}${mine.ship ? ` · ${mine.ship}` : ""}. `
+              : ""}This device only shows the op: sign up on the PC, or from a device with Full control.
+          </p>
+        </section>
+      {:else if open}
         <Group title={mine ? "Your sign-up" : "Sign up"}>
           {#if invite}
             <Row
