@@ -1200,6 +1200,19 @@ def test_objectives_that_tick_themselves(tmp_path):
             hub.ops.tick(now=started + 20_000)
             assert "Fuel up" not in done()
 
+            # Ticked by hand and unticked again (decision 75): the rule stays, and the game
+            # still ticks it on what it says (the cargo contract done above).
+            added = {"wing": cargo, "text": "Haul", "auto": {"kind": "contract", "value": "cargo"}}
+            _, o = await call(rook, hub, "POST", f"{base}/objectives", added)
+            haul = next(x for x in o["objectives"] if x["text"] == "Haul")
+            await call(vale, hub, "PUT", f"{base}/objectives/{haul['id']}", {"done": True})
+            _, o = await call(vale, hub, "PUT", f"{base}/objectives/{haul['id']}", {"done": False})
+            haul = next(x for x in o["objectives"] if x["id"] == haul["id"])
+            assert haul["auto"] == {"kind": "contract", "value": "cargo"} and not haul["done_at"]
+            hub.ops.tick(now=started + 22_000)
+            haul = next(x for x in hub.db.op(op["id"])["objectives"] if x["id"] == haul["id"])
+            assert haul["done_at"] and haul["done_by"] is None, "ticked by the game"
+
             # The report says which the game ticked.
             _, o = await call(rook, hub, "POST", f"{base}/end")
             texts = [t["text"] for t in o["report"]["timeline"] if t["kind"] == "objective"]
