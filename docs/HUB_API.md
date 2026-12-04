@@ -60,14 +60,19 @@ Everyone with a linked PC, as the fleet page's roster shows them, the fleet's wi
         "landed": false,
         "gear": "retracted",
         "hull": null,               // 0-1; the game doesn't send it yet
-        "shields": {"powered": true, "level": null},
+        "shields": {"powered": true, "level": null,
+                    "faces": [1.0, 0.85, 1.0, 1.0]},   // each face 0-1, to 5 %; null if not sent
+        "power": {"engines": true, "shields": true, "weapons": false},  // systems on; null if not sent
+        "guns": {"ready": 4, "total": 4},  // null without guns (or weapons not shared)
+        "countermeasures": {"decoy": 48, "noise": 5},  // left, by type; null if none sent
+        "qt_fuel": 0.8,             // 0-1, quantum fuel
         "speed": 212,               // m/s, rounded (frozen during quantum: use "quantum")
         "alt": 4812,                // m; null in space
         "agl": 85,                  // m over the ground, near a surface; else null
         "vsi": 18,                  // vertical speed, m/s
         "heading": 274,             // degrees; null away from planets
         "g": 2.4,
-        "h2_fuel": 0.91,            // 0-1
+        "h2_fuel": 0.91,            // 0-1, hydrogen
         "alarm": "major",           // major | minor | null: the worst warning light
         "lights": ["hit"],          // which lights: pwr wpn thr shld cool qdrv radr prox hit misl
         "fleet_alarm": "major",     // major | null: what the fleet should hear (getting hit, a
