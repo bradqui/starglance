@@ -120,6 +120,16 @@
     border-radius: var(--radius);
     box-shadow: 0 20px 60px var(--scrim);
   }
+  /* The phone layout (spec decision 67): the whole screen. */
+  :global(html.phone) .picker {
+    inset: 0;
+    transform: none;
+    width: auto;
+    height: auto;
+    border: 0;
+    border-radius: 0;
+    padding: calc(12px + var(--safe-top)) calc(12px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(12px + var(--safe-left));
+  }
   header {
     display: flex;
     align-items: center;

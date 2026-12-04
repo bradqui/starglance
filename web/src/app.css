@@ -93,6 +93,23 @@ html.fx {
      zoomed (Settings -> Look -> Size) the page is narrower than the screen. */
   container: page / inline-size;
 }
+/* The phone layout (spec decision 67, lib/phone.svelte.ts): room for the sections' bar
+   (PhoneNav) along the bottom, or down the left edge with the phone on its side. */
+html.phone {
+  --phone-nav-h: 0px;
+  --phone-nav-w: 0px;
+}
+html.phone:has(.phone-nav) {
+  --phone-nav-h: 62px;
+}
+html.phone.sideways:has(.phone-nav) {
+  --phone-nav-h: 0px;
+  --phone-nav-w: 80px;
+}
+html.phone #app {
+  padding-bottom: calc(var(--safe-bottom) + var(--phone-nav-h));
+  padding-left: calc(var(--safe-left) + var(--phone-nav-w));
+}
 
 * {
   box-sizing: border-box;
@@ -286,4 +303,19 @@ html .display.display {
 button {
   font: inherit;
   color: inherit;
+}
+
+/* The phone layout (spec decision 67): the page's sizes are in rem, the smallest 0.62rem;
+   on a phone a rem is a little bigger, so nothing reads under 11px. The settings kit's
+   buttons, choices and tabs are a finger's size (44px). */
+html.phone {
+  font-size: 17.75px;
+}
+@media (pointer: coarse) {
+  html.phone :is(.set-btn, .set-seg > button, .set-tabs > button) {
+    min-height: 44px;
+  }
+  html.phone .set-btn {
+    min-width: 44px;
+  }
 }

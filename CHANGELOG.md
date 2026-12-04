@@ -6,12 +6,19 @@ Each release's notes on GitHub, and its announcement, come from its section here
 
 ## Unreleased
 
+### Phones
+
+- **A layout made for phones.** On a phone, the cockpit and your fleet's page have a bar of sections along the bottom (down the side with the phone turned): Ship, Actions, Fleet, Ops and More in the cockpit; Roster, Overview, Ops, Hangar and More on the fleet page. Ops and the Hangar can now be reached from a phone, the page never scrolls sideways, dialogs fill the screen, buttons are big enough for a thumb, small text is bigger, and settings put a field under its label instead of squeezing it. Tablets keep the layouts you know.
+- **Actions fill a phone held upright**, four buttons across, with the page tabs in reach of your thumb.
+
 ### Fixes
 
 - **Crew Actions work in the app's Fleet view.** Opening a pilot's Actions as crew from the app's Fleet view said the PC wasn't connected; they go through your fleet's hub now, as they do on the fleet page.
 - **Your own Actions come back after looking at someone else's ship.** In the app's Fleet view, and on a phone or tablet, switching to another member and back to yourself left your Actions saying "Only on the PC itself". On a phone or tablet, another pilot's Actions as crew are on your fleet's page, and the phone now says so.
 - **The fleet view fits a phone.** A member opened on a narrow screen could fill only part of the width, depending on whether the roster was folded; it fills the screen now. The top bar and a member's header no longer push the page sideways either: long names shorten, and the counts give way first.
 - **The window moves again.** Without the title bar, the top bar could stop dragging the window once it filled up with chips; anywhere on the bar that isn't a button or a field drags it now.
+- **Long names in Wingmates no longer cover the flight mode.** A name too long for its space takes two lines, then shortens with "…"; hover it for the whole name.
+- **The fleet page's roster fits a tablet.** On a narrower screen its rows and grouping buttons could spill past its edge; the grouping buttons now take two lines instead.
 - **The Actions editor fits the window.** Opened from the docked Actions in Center stage, the editor could spill outside the app with no way to close it; it now covers the whole window in every layout.
 - **Exit seat works from Actions.** The game only lets you out once the key has been held a moment, and Actions tapped it too briefly; it's held for a second now.
 - **Ship holograms put their gear down in flight.** The real ship model showed its landing gear only once the ship was on the ground; it shows it as soon as you lower the gear.

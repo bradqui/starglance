@@ -78,6 +78,17 @@
     /* Holo's panels are see-through; a pop-up over the dashboard can't be. */
     --holo-fill: var(--bg);
   }
+  /* The phone layout (spec decision 67): a sheet covering the screen, its buttons at the
+     bottom above the home indicator. */
+  :global(html.phone) .dialog:not(.inline) {
+    inset: 0;
+    transform: none;
+    width: auto;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  }
   .dialog.footed {
     grid-template-rows: auto minmax(0, 1fr) auto;
   }

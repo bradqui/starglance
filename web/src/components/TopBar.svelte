@@ -15,6 +15,7 @@
     agent,
     snapshot,
     compact,
+    phone = false,
     replay = false,
     alerts = defaultAlerts().self,
     uplinks = [],
@@ -28,6 +29,9 @@
     agent: AgentState | null;
     snapshot: Snapshot | null;
     compact: boolean;
+    /** The phone layout (spec decision 67): the ship, its mode, live and any warning; the
+     * rest is in the More section. */
+    phone?: boolean;
     replay?: boolean;
     /** Which lights the master warning/caution shows (Customize → Header alerts). */
     alerts?: AlertPick;
@@ -135,16 +139,16 @@
   });
 </script>
 
-<header class="top topbar pywebview-drag-region {alarm ? `alarm-${alarm.level}` : ''}" class:compact>
+<header class="top topbar pywebview-drag-region {alarm ? `alarm-${alarm.level}` : ''}" class:compact class:phone>
   <div class="brand pywebview-drag-region">
     <Logo />
-    {#if !compact}<span>Starglance</span>{/if}
+    {#if !compact && !phone}<span>Starglance</span>{/if}
   </div>
 
   <div class="who">
     {#if ship}
       <span class="ship display">{ship.model}</span>
-      {#if !compact && ship.manufacturer}<span class="maker">{ship.manufacturer}</span>{/if}
+      {#if !compact && !phone && ship.manufacturer}<span class="maker">{ship.manufacturer}</span>{/if}
       {#if status?.role}<span class="seat">{ROLE[status.role] ?? status.role}</span>{/if}
     {:else if status?.locomotion === "seated"}
       <span class="ship">Boarding…</span>
@@ -538,6 +542,34 @@
     .alarm {
       min-width: min-content; /* just the tag now: keep it whole */
     }
+  }
+  /* The phone layout: one line (logo, ship, mode, live), the location under it, scrolling
+     sideways if it must, and a warning on a line of its own. The rest is in More. */
+  .phone.top {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    padding: 6px 10px;
+    top: calc(4px + var(--safe-top));
+  }
+  .phone .right > :global(:not(.mode, .conn)) {
+    display: none;
+  }
+  .phone .conn {
+    font-size: 0;
+    gap: 0;
+  }
+  .phone.top > :global(.where) {
+    display: flex;
+    order: 5;
+    flex: 1 0 100%;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .phone .alarm.alarm {
+    order: 6;
+    flex: 1 0 100%;
+    min-width: 0;
   }
   /* The title bar's job when it's hidden: drag by the bar or the logo, not their text. */
   .brand > :global(*) {

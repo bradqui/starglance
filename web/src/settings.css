@@ -339,3 +339,32 @@ label.set-row {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
+
+/* ---------------------------------------------------------------- phones (spec decision 67) */
+
+/* A row whose control is wide (a text field, a list, a choice of more than three) puts its
+   label above the control, at the row's full width. */
+html.phone .set-row:not(.stack):has(> .set-control :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea, .set-seg:has(> :nth-child(4)))) {
+  grid-template-columns: minmax(0, 1fr);
+}
+html.phone .set-row:has(> .set-control :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea)) > .set-control {
+  justify-content: stretch;
+}
+html.phone .set-row > .set-control > :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea) {
+  flex: 1 1 100%;
+  width: 100%;
+}
+html.phone .set-row:has(> .set-control > .set-seg:nth-child(1):has(> :nth-child(4))) > .set-control {
+  justify-content: flex-start;
+}
+/* Tabs that don't fit scroll sideways, each whole, with a fade where more are cut off. */
+html.phone .set-tabs {
+  mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+}
+html.phone .set-tabs button {
+  flex: 0 0 auto;
+  padding-inline: 10px;
+}
+html.phone .set-tabs button:last-child {
+  margin-right: 24px;
+}
