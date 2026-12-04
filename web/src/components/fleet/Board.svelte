@@ -28,6 +28,7 @@
   import WingsDialog from "./WingsDialog.svelte";
   import { phone } from "../../lib/phone.svelte";
   import { TIP_URL } from "../../lib/tip";
+  import { DISCORD_URL } from "../../lib/help";
   import PhoneNav, { ICONS, type PhoneSection } from "../PhoneNav.svelte";
   import DockRail from "../DockRail.svelte";
   import { chosen } from "../../lib/alerts";
@@ -447,6 +448,9 @@
                   <button type="button" class="set-btn" onclick={() => (dialog = "admin")}>Open</button>
                 </Row>
               {/if}
+              <Row label="Get help" hint="Ask on the Starglance Discord">
+                <a class="set-btn" href={DISCORD_URL} target="_blank" rel="noopener noreferrer">Discord</a>
+              </Row>
               <Row label="Support Starglance" hint="A tip on Ko-fi keeps it going">
                 <a class="set-btn" href={TIP_URL} target="_blank" rel="noopener noreferrer">Tip</a>
               </Row>

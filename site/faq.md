@@ -44,4 +44,4 @@ Sign it in again with a code: **Your account → Sign in on another device** on 
 
 ## Something else
 
-Search the [issues](https://github.com/bradqui/starglance/issues), or open one. For a problem with what's on screen, a [problem report](/guide/problem-reports) helps the most.
+Ask on the [Starglance Discord](https://discord.gg/FYBs8hhnZG): other players and the developers are there, and it's the quickest way to get help. You can also search the [issues](https://github.com/bradqui/starglance/issues), or open one. For a problem with what's on screen, a [problem report](/guide/problem-reports) helps the most, wherever you ask.

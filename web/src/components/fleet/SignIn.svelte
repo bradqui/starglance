@@ -1,5 +1,6 @@
 <script lang="ts">
   import { api } from "../../lib/api";
+  import { DISCORD_URL } from "../../lib/help";
   import type { HubMode } from "../../lib/types";
   import Group from "../settings/Group.svelte";
   import Row from "../settings/Row.svelte";
@@ -96,4 +97,10 @@
       </Row>
     </Group>
   {/if}
+
+  <p class="set-note">
+    Stuck? Your org's admins can help, or ask on the <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer"
+      >Starglance Discord</a
+    >.
+  </p>
 </Card>

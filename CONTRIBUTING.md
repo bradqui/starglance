@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping. Bug reports, recordings of what the game sends, fixes and ideas are all welcome.
+Thanks for helping. Bug reports, recordings of what the game sends, fixes and ideas are all welcome. Questions, or not sure where to start? Ask on the [Starglance Discord](https://discord.gg/FYBs8hhnZG).
 
 ## Reporting a problem
 

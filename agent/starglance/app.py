@@ -31,7 +31,7 @@ import webbrowser
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-from . import __version__, paths
+from . import DISCORD_URL, __version__, paths
 
 log = logging.getLogger(__name__)
 
@@ -783,6 +783,7 @@ class App:
                 pystray.Menu.SEPARATOR,
                 item("Open in browser", lambda: webbrowser.open(self.url())),
                 item("Logs folder", lambda: _open_folder(paths.logs_dir())),
+                item("Get help on Discord", lambda: webbrowser.open(DISCORD_URL)),
                 pystray.Menu.SEPARATOR,
                 item("Quit Starglance", self.quit),
             ),

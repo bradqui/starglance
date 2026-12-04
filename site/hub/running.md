@@ -143,4 +143,4 @@ Phones and tablets get an HTTPS page from a player's PC through a name service. 
 
 **Agents can't connect through Cloudflare.** Turn Bot Fight Mode off, and check that WebSockets are on.
 
-More: the full guide in [deploy/README.md](https://github.com/bradqui/starglance/blob/main/deploy/README.md).
+More: the full guide in [deploy/README.md](https://github.com/bradqui/starglance/blob/main/deploy/README.md). Still stuck? Ask on the [Starglance Discord](https://discord.gg/FYBs8hhnZG): other admins and the developers are there.

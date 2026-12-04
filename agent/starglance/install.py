@@ -32,7 +32,7 @@ from pathlib import Path
 
 from starglance_shared import version_tuple
 
-from . import __version__, winenv
+from . import DISCORD_URL, __version__, winenv
 
 log = logging.getLogger(__name__)
 
@@ -243,6 +243,7 @@ def register(exe: Path) -> None:
         ("InstallLocation", winreg.REG_SZ, str(exe.parent)),
         ("UninstallString", winreg.REG_SZ, f'"{exe}" uninstall'),
         ("URLInfoAbout", winreg.REG_SZ, PROJECT_URL),
+        ("HelpLink", winreg.REG_SZ, DISCORD_URL),
         ("NoModify", winreg.REG_DWORD, 1),
         ("NoRepair", winreg.REG_DWORD, 1),
         ("EstimatedSize", winreg.REG_DWORD, size_kb),

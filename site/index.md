@@ -22,6 +22,9 @@ hero:
     - theme: alt
       text: Download
       link: https://github.com/bradqui/starglance/releases/latest
+    - theme: alt
+      text: Join the Discord
+      link: https://discord.gg/FYBs8hhnZG
 
 features:
   - icon: 🛩️
@@ -66,6 +69,10 @@ features:
 </div>
 
 Both views run live in your browser, on telemetry recorded in game: [the cockpit view](https://www.starglance.app/demo/cockpit.html) and [the fleet page](https://www.starglance.app/demo/).
+
+## Help and community
+
+Questions, problems or ideas? Ask on the [Starglance Discord](https://discord.gg/FYBs8hhnZG): other players and the developers are there.
 
 ::: warning A fan-made tool
 Starglance isn't affiliated with or endorsed by Cloud Imperium Games: it's made by the community, for the community. The game's telemetry is an undocumented feature that any patch can change. Read [Know before you use it](/know-before).

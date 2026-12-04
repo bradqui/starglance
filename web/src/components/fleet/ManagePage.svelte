@@ -7,6 +7,7 @@
   import type { Account, HubMode } from "../../lib/types";
   import Logo from "../Logo.svelte";
   import TipLink from "../TipLink.svelte";
+  import { DISCORD_URL } from "../../lib/help";
   import AccountDialog from "./AccountDialog.svelte";
   import AdminDialog from "./AdminDialog.svelte";
   import OpsView from "./OpsView.svelte";
@@ -104,6 +105,7 @@
           >{label}</button
         >
       {/each}
+      <a class="help" href={DISCORD_URL} target="_blank" rel="noopener noreferrer">Help on Discord</a>
     </nav>
     <main>
       {#if place.section === "ops"}
@@ -213,8 +215,17 @@
     background: color-mix(in srgb, var(--accent) 9%, transparent);
     font-weight: 700;
   }
+  .help {
+    margin-top: 14px;
+    padding: 8px 12px;
+    border-top: 1px solid var(--line);
+    color: var(--text-3);
+    font-size: 0.82rem;
+    text-decoration: none;
+  }
   @media (hover: hover) {
-    nav button:hover {
+    nav button:hover,
+    .help:hover {
       color: var(--text);
     }
   }
@@ -235,6 +246,10 @@
     }
     nav button.on {
       border-bottom-color: var(--accent);
+    }
+    /* No room in the row of tabs: the fleet page's More has it on a phone. */
+    .help {
+      display: none;
     }
   }
 </style>
