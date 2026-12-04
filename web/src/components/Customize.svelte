@@ -83,8 +83,12 @@
       label: "Real",
       hint: "A hologram of each ship's real model, loaded by this browser from FleetYards (fleetyards.net), a community site. It's sent only the model's address.",
     },
-    { id: "generic", label: "Generic", hint: "A hologram of our own ship, the same for every model." },
-    { id: "outline", label: "Outline", hint: "The drawn outline: lightest, for older PCs." },
+    {
+      id: "generic",
+      label: "Generic",
+      hint: "A hologram of one ship for every model: the SF-1 White Ghost by ARTEL_3D_STUDIO (CC BY 4.0).",
+    },
+    { id: "outline", label: "Outline", hint: "The White Ghost drawn from above: lightest, for older PCs." },
   ];
   const DESTROYED: { id: Destroyed; label: string; hint: string }[] = [
     { id: "none", label: "None", hint: "Activity doesn't list ships destroyed." },

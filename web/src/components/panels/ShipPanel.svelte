@@ -5,6 +5,7 @@
   import Bar from "../Bar.svelte";
   import ShipChips from "../ShipChips.svelte";
   import ShipHolo from "../ShipHolo.svelte";
+  import { ENGINES, GEAR, LIGHTS, LINES, OUTLINE } from "../../lib/holo/generic2d";
 
   // chips: false when the Ship panel shows power, engines and gear with the lights below.
   let { ctx, chips = true }: { ctx: ShipCtx; chips?: boolean } = $props();
@@ -43,6 +44,9 @@
   const boost = $derived(ship.flight.boost_engaged === true);
   const gearDown = $derived(ship.gear === "deployed" || ship.gear === "deploying");
   const gearMoving = $derived(ship.gear === "deploying" || ship.gear === "retracting");
+  // The 2D ship's size in the diagram (its frame is 100 square), and its panel-line mask.
+  const SHIP_SCALE = 0.84;
+  const maskId = `ship-lines-${Math.random().toString(36).slice(2, 8)}`;
 
   // The shield ring: four faces (front, right, back, left) around an arrow for your ship,
   // nose up. The game only says whether shields are powered, so the four light together;
@@ -117,18 +121,29 @@
       <path class="face {f.tone}" d={faceArc(i, faces.length)} style:opacity={f.level == null ? null : 0.35 + f.level * 0.65} />
     {/each}
 
-    {#if engines}
-      <circle class="engine" class:boost cx="80" cy="108" r={boost ? 8 : 5} fill="url(#eng)" />
-    {/if}
-    <g class="hull {hullTone}">
-      <path d="M80 46 L104 112 L80 98 L56 112 Z" />
-      {#if gearDown}
-        <g class="gear" class:moving={gearMoving}>
-          <circle cx="80" cy="66" r="2.4" />
-          <circle cx="70" cy="98" r="2.4" />
-          <circle cx="90" cy="98" r="2.4" />
-        </g>
+    <!-- The generic ship from above (lib/holo/generic2d.ts, traced from the hologram's
+         model): its outline, its panel lines, its engines, gear and navigation lights. -->
+    <g transform="translate({80 - 50 * SHIP_SCALE} {82 - 50 * SHIP_SCALE}) scale({SHIP_SCALE})">
+      <mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+        <image href={LINES} width="100" height="100" />
+      </mask>
+      {#if engines}
+        {#each ENGINES as [ex, ey], i (i)}
+          <circle class="engine" class:boost cx={ex} cy={ey + 4} r={boost ? 10 : 6.5} fill="url(#eng)" />
+        {/each}
       {/if}
+      <g class="hull {hullTone}">
+        <path d={OUTLINE} />
+        <rect class="lines" width="100" height="100" mask="url(#{maskId})" />
+        {#if gearDown}
+          <g class="gear" class:moving={gearMoving}>
+            {#each GEAR as [gx, gy], i (i)}<circle cx={gx} cy={gy} r="2.8" />{/each}
+          </g>
+        {/if}
+      </g>
+      <circle class="nav port" cx={LIGHTS.port[0] - 1} cy={LIGHTS.port[1]} r="1.6" />
+      <circle class="nav starboard" cx={LIGHTS.starboard[0] + 1} cy={LIGHTS.starboard[1]} r="1.6" />
+      <circle class="nav tail" cx={LIGHTS.tail[0]} cy={LIGHTS.tail[1] + 1} r="1.3" />
     </g>
   </svg>
 
@@ -305,6 +320,33 @@
     fill: color-mix(in srgb, var(--bad) 28%, var(--panel));
     stroke: var(--bad);
     animation: pulse 1s ease-in-out infinite;
+  }
+  /* The panel lines take the hull's colour, faintly. */
+  .hull .lines {
+    fill: currentColor;
+    opacity: 0.55;
+  }
+  .hull.unknown {
+    color: var(--accent);
+  }
+  .hull.good {
+    color: var(--good);
+  }
+  .hull.warn {
+    color: var(--warn);
+  }
+  .hull.bad {
+    color: var(--bad);
+  }
+  /* Navigation lights: red to port, green to starboard, white at the tail (which way it faces). */
+  .nav.port {
+    fill: var(--bad);
+  }
+  .nav.starboard {
+    fill: var(--good);
+  }
+  .nav.tail {
+    fill: var(--text);
   }
   .gear circle {
     fill: var(--text-2);

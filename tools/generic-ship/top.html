@@ -1,0 +1,66 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head><body style="margin:0;background:#000">
+<script type="module">
+// The generic ship from straight above, for the 2D drawing: its silhouette, its panel
+// lines (edges seen from above), and where its engines and gear are, in the same frame.
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
+const S = 1024;
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+r.setSize(S, S);
+document.body.appendChild(r.domElement);
+const loader = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath("https://www.gstatic.com/draco/versioned/decoders/1.5.6/"));
+loader.load("gs.glb", (g) => {
+  const ship = g.scene;
+  ship.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(ship);
+  const size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  const half = Math.max(size.x, size.z) / 2 * 1.02;
+  const cam = new THREE.OrthographicCamera(-half, half, half, -half, 0.001, 100);
+  cam.up.set(0, 0, -1);
+  cam.position.set(c.x, box.max.y + 5, c.z);
+  cam.lookAt(c.x, 0, c.z);
+  const meshes = [];
+  ship.traverse((o) => o.isMesh && meshes.push(o));
+  const scene = new THREE.Scene();
+  scene.add(ship);
+  // 1. Silhouette: white on black.
+  for (const m of meshes) m.material = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+  r.setClearColor(0x000000, 1);
+  r.render(scene, cam);
+  const silhouette = r.domElement.toDataURL("image/png");
+  // 2. Panel lines seen from above: edges, hidden ones occluded by the hull.
+  for (const m of meshes) {
+    m.material = new THREE.MeshBasicMaterial({ color: 0x000000, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+    m.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 28), new THREE.LineBasicMaterial({ color: 0xffffff })));
+  }
+  r.render(scene, cam);
+  const lines = r.domElement.toDataURL("image/png");
+  // 3. Landmarks, as fractions of the frame (0..1, x right, y down = towards the tail).
+  const L = size.z;
+  const pts = [];
+  const v = new THREE.Vector3();
+  for (const m of meshes) {
+    const p = m.geometry.attributes.position;
+    for (let i = 0; i < p.count; i += 3) pts.push(v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).clone());
+  }
+  const rear = pts.filter((p) => p.z > box.max.z - size.z * 0.04);
+  const engine = (s) => {
+    const ps = rear.filter((p) => Math.sign(p.x) === s && Math.abs(p.x) > size.x * 0.04);
+    return ps.reduce((a, p) => a.add(p), new THREE.Vector3()).multiplyScalar(1 / Math.max(1, ps.length));
+  };
+  const frac = (x, z) => [(x - (c.x - half)) / (2 * half), (z - (c.z - half)) / (2 * half)];
+  const left = pts.reduce((a, b) => (b.x < a.x ? b : a)), right = pts.reduce((a, b) => (b.x > a.x ? b : a));
+  window.result = {
+    silhouette, lines,
+    engines: [engine(-1), engine(1)].map((e) => frac(e.x, e.z)),
+    gear: [[0, box.min.z + L * 0.24], [-size.x * 0.2, box.min.z + L * 0.66], [size.x * 0.2, box.min.z + L * 0.66]].map(([x, z]) => frac(x, z)),
+    lights: { port: frac(left.x, left.z), starboard: frac(right.x, right.z), tail: frac(0, box.max.z) },
+    aspect: size.x / size.z,
+  };
+  document.title = "done";
+}, undefined, (e) => (document.title = "error " + e));
+</script></body></html>

@@ -21,6 +21,10 @@ Each release's notes on GitHub, and its announcement, come from its section here
 - **Cards show more when there's room.** The cards share the screen, so with a few players online each is big, and a card shows as much as fits, most important first: flight numbers, warnings, the route, shields, hull and guns, who's aboard, the contract, the ship, countermeasures, systems, and their recent activity. A big fleet keeps small cards and scrolls.
 - **Pin and Focus.** Pin up to six players to keep them first; **Focus** shows only them, with more room each.
 
+### A better generic ship
+
+- **The generic ship is a real starfighter now.** When you've said no to FleetYards' models, or FleetYards has no model of a ship, the hologram shows the SF-1 White Ghost (by ARTEL_3D_STUDIO, CC BY 4.0) instead of our old jet-like shape, with its landing gear down when yours is. The Ship panel's drawing (Outline) is that ship seen from above, with its engines, gear and red and green navigation lights in their places.
+
 ### Docks
 
 - **The roster and the docked Actions fold the same way.** Each has a **Hide** button at the end of its title bar, and folded it becomes a bar down its edge with its name on it: click anywhere on the bar to open it. The folded roster shows how many are online and a dot if someone has a warning; the folded Actions show a dot while crew have a grant.
