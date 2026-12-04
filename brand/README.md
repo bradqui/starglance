@@ -28,7 +28,7 @@ Headings and the wordmark use Chakra Petch; text uses IBM Plex Sans. Both are fr
 | `discord/emoji/*.png` (128 × 128) | Server Settings → Emoji; the file name is the emoji name: `:starglance:` `:o7:` `:qt:` `:landed:` `:gforce:` `:stale:` `:fleet:` |
 | `discord/welcome-header-1200x400.png` | posted at the top of #welcome |
 | `discord/rules-header-1200x400.png` | posted at the top of #rules |
-| `discord/release-header-1200x400.png` | above each release's post in #releases (the release workflow links it from the tag) |
+| `discord/release-header-1200x400.png` | at the bottom of each release's post in #releases (the release workflow attaches it) |
 
 ### Discord: needs boosts
 

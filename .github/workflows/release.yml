@@ -344,18 +344,24 @@ jobs:
         run: |
           version="${{ needs.version.outputs.version }}"
           url="https://github.com/${{ github.repository }}/releases/tag/${{ needs.version.outputs.tag }}"
-          # The header image (from the tag, so it's always there), then the changelog section,
-          # cut after whole lines if it's too long for Discord, then "More in the release
-          # notes" and the download line, which always end the post.
-          image="https://raw.githubusercontent.com/${{ github.repository }}/${{ needs.version.outputs.tag }}/brand/discord/release-header-1200x400.png"
-          python3 .github/scripts/discord_announce.py "$version" "$url" whatsnew.md "$image" > discord.json
+          # One card: the changelog section, cut after whole lines if it's too long for
+          # Discord, then "More in the release notes" and the download line, which always end
+          # it, then the release image, attached from the tag's files (older tags have none).
+          image=brand/discord/release-header-1200x400.png
+          files=()
+          if [ -f "$image" ]; then
+            files=(-F "files[0]=@$image")
+            python3 .github/scripts/discord_announce.py "$version" "$url" whatsnew.md "$(basename "$image")" > discord.json
+          else
+            python3 .github/scripts/discord_announce.py "$version" "$url" whatsnew.md > discord.json
+          fi
           if [ "${{ inputs.dry_run }}" = "true" ]; then
             echo "Dry run: not announced. The post would be:"
-            jq -r '.embeds[0].image.url, "", (.embeds[-1] | .title, "", .description)' discord.json
+            jq -r '.embeds[0] | .title, "", .description, "", (.image.url // "(no image)")' discord.json
             exit 0
           fi
           if [ -z "$WEBHOOK" ]; then
             echo "No DISCORD_RELEASE_WEBHOOK secret: not announced."
             exit 0
           fi
-          curl -fsS -H "Content-Type: application/json" --data @discord.json "$WEBHOOK"
+          curl -fsS -o /dev/null -F "payload_json=<discord.json" "${files[@]}" "$WEBHOOK"

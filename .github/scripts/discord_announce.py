@@ -1,8 +1,9 @@
-"""Build the Discord post for a release: the header image, then that version's changelog.
+"""Build the Discord post for a release: one card with that version's changelog.
 
-    python3 .github/scripts/discord_announce.py <version> <release url> whatsnew.md [image url]
+    python3 .github/scripts/discord_announce.py <version> <release url> whatsnew.md [image.png]
 
-Discord shows an embed's image under its text, so the header is an embed of its own, first.
+The release image goes with the post as an attachment (the caller uploads the file as
+files[0]) and the card shows it as its own image, which Discord draws at the card's bottom.
 Discord embeds don't show ### headings, so they become bold lines. A description holds at
 most 4096 characters: a longer section is cut after the last whole line that fits, before
 "More in the release notes", and the download line always ends the post.
@@ -50,14 +51,18 @@ def fit(text: str, url: str, limit: int = LIMIT) -> str:
 
 
 def payload(version: str, url: str, markdown: str, image: str | None = None) -> dict:
-    text = {
+    """The webhook's payload_json; `image` is the attached image's file name."""
+    card: dict = {
         "title": f"Starglance {version} is out",
         "url": url,
         "color": COLOR,
         "description": fit(body(markdown), url),
     }
-    header = [{"color": COLOR, "image": {"url": image}}] if image else []
-    return {"username": "Starglance", "embeds": [*header, text]}
+    post: dict = {"username": "Starglance", "embeds": [card]}
+    if image:
+        card["image"] = {"url": f"attachment://{image}"}
+        post["attachments"] = [{"id": 0, "filename": image}]
+    return post
 
 
 if __name__ == "__main__":

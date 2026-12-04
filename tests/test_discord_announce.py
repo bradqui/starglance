@@ -73,12 +73,16 @@ def test_one_very_long_first_line_is_cut_at_a_word():
     assert text.endswith(TAIL)
 
 
-def test_the_header_image_comes_first():
-    image = "https://example.org/release-header.png"
-    embeds = announce.payload("9.9.9", URL, section(3), image)["embeds"]
-    assert embeds[0] == {"color": announce.COLOR, "image": {"url": image}}
-    assert embeds[1]["title"] == "Starglance 9.9.9 is out"
-    assert len(announce.payload("9.9.9", URL, section(3))["embeds"]) == 1  # no image, no header
+def test_the_image_is_attached_and_shown_in_the_card():
+    post = announce.payload("9.9.9", URL, section(3), "release-header.png")
+    assert post["attachments"] == [{"id": 0, "filename": "release-header.png"}]
+    assert len(post["embeds"]) == 1
+    card = post["embeds"][0]
+    assert card["title"] == "Starglance 9.9.9 is out"
+    assert card["color"] == announce.COLOR
+    assert card["image"] == {"url": "attachment://release-header.png"}
+    plain = announce.payload("9.9.9", URL, section(3))  # no image: nothing attached
+    assert "attachments" not in plain and "image" not in plain["embeds"][0]
 
 
 def test_the_header_image_is_in_the_repo():
