@@ -4,7 +4,13 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
-## Unreleased
+## 1.4.0 (2026-12-04)
+
+Phones get a layout of their own, a phone or tablet you trust can do nearly everything the PC can, and fleet cards show much more of each player. One top bar for the cockpit and the fleet, and a real starfighter for the generic ship.
+
+### Your hub
+
+- **Update your hub with this release.** The fleet page's phone layout, fuller cards and new top bar come with the hub, and so do the ops fixes below; crew Actions from the app's Fleet view go through it too. Agents from 1.3.0 keep working with it, and this release's agent works with an older hub, just without those.
 
 ### Phones
 
@@ -50,6 +56,7 @@ Each release's notes on GitHub, and its announcement, come from its section here
 - **Exit seat works from Actions.** The game only lets you out once the key has been held a moment, and Actions tapped it too briefly; it's held for a second now.
 - **Objectives that tick themselves keep their rule when you untick your own tick.** Ticking one by hand and unticking it again switched its rule off, so the game never ticked it afterwards. Now only unticking a tick the game made switches the rule off.
 - **Plan an op with a kind of ship from the app.** Planning from the app (or the hub's Fleet settings) left out FleetYards, so a slot couldn't ask for a kind of ship, and nothing showed who owns one or which of your ships fit. It works there as it does on the fleet page now.
+- **Quantum destinations read as places.** Some showed the game's internal file name, like "hurdyn cluster 003 sand red {15005FA9-…}.socpak". They now read "Hurston Dynamics cluster 3", "HUR-L1 Green Glade Station", "Orison", "Stanton-Pyro Jump Point" and so on, named from the game's own text where it has a name; anything with no readable name says "Point of interest".
 - **Ship holograms put their gear down in flight.** The real ship model showed its landing gear only once the ship was on the ground; it shows it as soon as you lower the gear.
 
 ## 1.3.0 (2026-12-03)

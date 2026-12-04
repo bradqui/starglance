@@ -273,16 +273,92 @@ _PREFIXES = ("OOC_", "ObjectContainer_", "MISSION_QT_", "Mission_QT_")
 _BODY_CODE = re.compile(r"^[A-Za-z]+_\d+[a-z]?_")  # Stanton_1b_ (system + planet code)
 
 
-def destination_name(raw: str) -> str:
-    """OOC_Stanton_1b_Aberdeen -> Aberdeen; MISSION_QT_Bounty_Beacon_9279... -> Bounty Beacon."""
-    name = re.sub(r"_\d{6,}$", "", raw)
+_CITIES = {
+    "lorville": ("stanton1_lorville", "Lorville"),
+    "orison": ("stanton2_orison", "Orison"),
+    "area18": ("stanton3_area18", "Area18"),
+    "newbabbage": ("stanton4_newbabbage", "New Babbage"),
+    "levski": ("delamar_levski", "Levski"),
+}
+_CITY = re.compile(
+    r"^(?:ObjectContainer_|LOC_)?(Lorville|Orison|Area18|NewBabbage|Levski)(?:_|-|$)", re.I
+)
+_SYSTEMS = {"stan": "stanton"}
+_JUMP = re.compile(r"^(?:LOC_)?rs_ext_([a-z]+)-([a-z]+)_jp\d*$", re.I)
+_REST_STOP = re.compile(r"^(?:LOC_)?RR_S(\d)_L(\d)$", re.I)
+_LAGRANGE = re.compile(r"^(?:LOC_)?rs_ext_([a-z]+)(\d+)_l(\d)$", re.I)
+_TRANSIT = re.compile(r"^([a-z]+)ring_TransitPoint_([A-Za-z]+)$", re.I)
+_CLUSTER = re.compile(r"^([a-z]+)_cluster_(\d+)(?:_|$)", re.I)
+_MAKERS = {
+    "hurdyn": "Hurston Dynamics",
+    "arccorp": "ArcCorp",
+    "shubin": "Shubin Interstellar",
+    "rayari": "Rayari",
+    "microtech": "microTech",
+    "crusader": "Crusader Industries",
+}
+"""Who a surface cluster is filed under (``hurdyn_cluster_003_sand_red_{GUID}.socpak``):
+the game's text has no name for these, so the company and the number say which."""
+_PLAIN = {"navpoint_dynamic": "Nav point", "partymembermarker": "Party member"}
+_GUID = re.compile(r"_?\{[0-9A-Fa-f-]{8,}\}")
+_READS = re.compile(r"\d{1,3}|[A-Za-z']*[AEIOUYaeiouy][A-Za-z']*|[A-Z]")
+"""A word a person would read: a short number, a word with a vowel or a single capital (the
+C of Region C, kept only when the rest reads too)."""
+
+
+def destination_name(raw: str, names: Names | None = None) -> str:
+    """A quantum destination's id, as a person would say it.
+
+    ``OOC_Stanton_1b_Aberdeen`` -> Aberdeen, ``MISSION_QT_Bounty_Beacon_9279...`` -> Bounty
+    Beacon, ``Orison_LOC`` -> Orison, ``LOC_RR_S1_L1`` -> HUR-L1 Green Glade Station (with the
+    game's names) or HUR-L1, ``hurdyn_cluster_003_sand_red_{GUID}.socpak`` -> Hurston
+    Dynamics cluster 3. ``names``: the game's own (places.py), exact keys only; without
+    them, the shapes alone. Never a file name, a GUID or an entity number."""
+    s = raw.rsplit("/", 1)[-1]
+    s = re.sub(r"\.[A-Za-z]+$", "", s)  # .socpak
+    s = _GUID.sub("", s)
+    s = re.sub(r"_\d{6,}$", "", s)  # an entity's number
+    known = names.names if names is not None else {}
+
+    if m := _CITY.match(s):
+        key, plain = _CITIES[m.group(1).lower()]
+        return known.get(key) or plain
+    if m := _JUMP.match(s):
+        a, b = (_SYSTEMS.get(x.lower(), x.lower()) for x in m.groups())
+        return known.get(f"{a}_jumppoint_{b}") or f"{a.title()} - {b.title()} Jump Point"
+    if m := _REST_STOP.match(s):
+        planet = int(m.group(1))
+        if 1 <= planet <= 4:
+            code = ("HUR", "CRU", "ARC", "MIC")[planet - 1]
+            return known.get(f"rr_{code.lower()}_l{m.group(2)}") or f"{code}-L{m.group(2)}"
+    if m := _LAGRANGE.match(s):
+        system, n, point = m.group(1).lower(), m.group(2), m.group(3)
+        return known.get(f"{system}{n}_l{point}") or f"{system[:3].upper()}{n} L{point}"
+    if m := _TRANSIT.match(s):
+        ring, letter = m.group(1).title(), m.group(2).title()
+        return f"Transit Point {ring} {letter}"
+    if m := _CLUSTER.match(s):
+        maker = m.group(1).lower()
+        return f"{_MAKERS.get(maker, maker.title())} cluster {int(m.group(2))}"
+    if hit := known.get(s.lower()):
+        return hit
+    if plain := _PLAIN.get(s.lower()):
+        return plain
+
+    name = s
     for prefix in _PREFIXES:
         if name.startswith(prefix):
             name = name[len(prefix) :]
             break
     name = _BODY_CODE.sub("", name)
-    name = name.replace("_", " ").strip()
-    return name or raw
+    words = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name.replace("_", " ")).split()
+    if "Beacon" in words:  # Distress Beacon SupportAttackedShip -> Distress Beacon
+        words = words[: words.index("Beacon") + 1]
+    words = [w for w in words if w.lower() not in ("objectcontainer", "loc")]
+    if not words or not all(_READS.fullmatch(w) for w in words):
+        return "Point of interest"  # an internal id (st3, rckcrk, 2base): no guessing
+    name = " ".join(words)
+    return name[:1].upper() + name[1:]
 
 
 _AI = re.compile(r"_(?:PU_)?AI_(CRIM|CIV|SEC|UEE|LAW|PIR|NT|[A-Z]+)(?:_.*)?$")
@@ -477,6 +553,9 @@ class LogState:
                     self.last_arrived = LastArrived(destination=self.route.destination, since=t)
             elif k == "route":
                 self.last_arrived = None  # off somewhere else
+                if self.names is not None and d.get("id"):
+                    named = destination_name(d["id"], self.names)
+                    ev = replace(ev, data={**d, "destination": named})
             return self.route.on_log(ev, t)
         if k == "handle":
             self.handle = d["handle"]

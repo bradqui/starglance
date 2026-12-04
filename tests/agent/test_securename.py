@@ -4,6 +4,7 @@ fake DNS zone and a throwaway CA, then HTTPS on Show on other devices."""
 from __future__ import annotations
 
 import asyncio
+import json
 import socket
 import ssl
 from pathlib import Path
@@ -367,6 +368,19 @@ def test_actions_from_a_device_paired_over_https(tmp_path):
     assert ("device_action", {"device": device.name, "action": "v_eject"}) in seen
 
 
+class StubUpdater:
+    """The app's updater as far as the agent's settings need: checking does nothing."""
+
+    def status(self):
+        return {"available": None, "check": True}
+
+    async def check_now(self):
+        return self.status()
+
+    def set_check(self, on):
+        pass
+
+
 def test_full_control_from_a_device_paired_over_https(tmp_path):
     """Spec decision 68: a device with Full control acts as the PC, through the PC's own
     routes, with its checks; Other devices, updates and the window stay the PC's."""
@@ -406,6 +420,16 @@ def test_full_control_from_a_device_paired_over_https(tmp_path):
                 out["hello_on"] = (await hello()).get("full")
                 # The PC's settings, without Other devices.
                 out["settings_on"] = await call("GET", "/api/agent/settings")
+                # Nor in any other answer carrying the agent's state, while the PC shows a
+                # pairing code (the security review before 1.4.0).
+                server.control.updater = StubUpdater()
+                showing = await _settings(local, server, "lan/code", {})
+                out["showing"] = showing["code"]["code"]
+                out["state_answers"] = [
+                    await call("POST", path, {"on": True})
+                    for path in ("/api/agent/update/check-now", "/api/agent/update/check")
+                ]
+                await _settings(local, server, "lan/code", {"cancel": True})
                 # A change: done, and the PC hears of it.
                 out["deck_on"] = await call("POST", "/api/actions/deck", {"deck": None})
                 out["no_origin"] = await call(
@@ -441,6 +465,9 @@ def test_full_control_from_a_device_paired_over_https(tmp_path):
     assert out["listed"]["full"] is True and out["hello_on"] is True
     status, settings = out["settings_on"]
     assert status == 200 and settings["lan"] is None and settings["device"] is True
+    for status, answer in out["state_answers"]:
+        assert status == 200 and answer["lan"] is None and answer["device"] is True, answer
+        assert out["showing"] not in json.dumps(answer)
     assert out["deck_on"][0] == 200 and out["no_origin"][0] == 403
     assert out["never"] == [404] * 6, out["never"]
     assert out["paused"][0] == 403 and out["paused_read"] == 200
