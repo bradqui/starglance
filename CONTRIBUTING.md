@@ -25,7 +25,7 @@ cd web && npm install && npm run check && npm run build
 - New recordings must be scrubbed of aUEC and player names before they're committed (`tests/test_fixtures.py` checks). Test names are made up (Rook, Ace, Kestrel...).
 - Keep the repo generic: nothing about a particular org, server or person.
 - Two rules that aren't negotiable:
-  - **Nothing from the network reaches the game.** The agent's servers listen on 127.0.0.1, except the opt-in, view-only *Show on other devices*.
+  - **Only Actions reach the game, and only on the player's say-so.** The agent's servers listen on 127.0.0.1. The one exception, the opt-in *Show on other devices*, is view only for every device until the player switches more on for it on the PC (Actions, guarded actions, Full control), and only over its secure HTTPS address. Actions also come from the player's own fleet page and from crew the pilot has given a role, and the PC checks every one. Keys go only to Star Citizen while it's the window in front, and never self-destruct, fire, steer, aim or walk. Nothing reaches the game from a bot. Widening any of this needs a new decision in [docs/SPEC.md](docs/SPEC.md).
   - **What a player switches off never leaves their PC.**
 - Don't copy code or design from projects without a license or with all rights reserved (for example `TheBanjolorian/7hills-link` and `citizenspooner/SpoonerSystems-Beta`). Implement from documented behavior instead.
 
