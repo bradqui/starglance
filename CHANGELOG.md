@@ -14,6 +14,7 @@ Each release's notes on GitHub, and its announcement, come from its section here
 - **The window moves again.** Without the title bar, the top bar could stop dragging the window once it filled up with chips; anywhere on the bar that isn't a button or a field drags it now.
 - **The Actions editor fits the window.** Opened from the docked Actions in Center stage, the editor could spill outside the app with no way to close it; it now covers the whole window in every layout.
 - **Exit seat works from Actions.** The game only lets you out once the key has been held a moment, and Actions tapped it too briefly; it's held for a second now.
+- **Objectives that tick themselves keep their rule when you untick your own tick.** Ticking one by hand and unticking it again switched its rule off, so the game never ticked it afterwards. Now only unticking a tick the game made switches the rule off.
 - **Ship holograms put their gear down in flight.** The real ship model showed its landing gear only once the ship was on the ground; it shows it as soon as you lower the gear.
 
 ## 1.3.0 (2026-12-03)

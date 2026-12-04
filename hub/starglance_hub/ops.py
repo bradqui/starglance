@@ -476,8 +476,9 @@ class Ops:
                 done_by=(obj["done_by"] if was else member.id) if done else None,
                 note=note,
             )
-            if was and not done and obj["auto"]:
-                # Unticked by hand: the game got it wrong, so it doesn't tick it again.
+            if was and not done and obj["auto"] and obj["done_by"] is None:
+                # The game's tick undone by hand: it got it wrong, so it doesn't tick it
+                # again. Undoing someone's own tick keeps the rule (decision 72).
                 self.db.set_objective(objective_id, auto=None)
             if done and not was:
                 team = next(w for w in op["wings"] if w["id"] == obj["wing"])

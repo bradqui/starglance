@@ -92,7 +92,7 @@ The after-action report counts them ("4/5 objectives") and puts each on its time
 - someone on the team completes a contract (whose name has the words you give, if you give any);
 - the team's kills since the op started reach a number.
 
-The hub checks every minute while the op is live (forming or running), and the tick says "by the game". If it got one wrong, untick it: it won't tick itself again. Anyone who doesn't share that information, or has no PC linked, keeps it from ticking. "Arrive at a place" and "quantum to a place" will come once the game reports where you are directly; today Starglance pieces that together, which isn't sure enough to tick an objective.
+The hub checks every minute while the op is live (forming or running), and the tick says "by the game". If it got one wrong, untick it: it won't tick itself again. Unticking one you ticked by hand leaves its rule on, so the game can still tick it. Anyone who doesn't share that information, or has no PC linked, keeps it from ticking. "Arrive at a place" and "quantum to a place" will come once the game reports where you are directly; today Starglance pieces that together, which isn't sure enough to tick an objective.
 
 ### Needs you
 
