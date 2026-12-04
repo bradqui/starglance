@@ -37,6 +37,11 @@ updates:
       interval: weekly
     # Node's odd-numbered majors never get long-term support: move the hub (and the
     # workflows' node-version) to the next even one by hand when it becomes LTS.
+    # The hub runs the same Python as the agent and CI (3.12, pyproject.toml): move all of
+    # them to a new one together, by hand, once its wheels are out (3.15 had none for
+    # zstandard, and the image has no compiler). Patch and digest updates still come.
     ignore:
       - dependency-name: node
         update-types: ["version-update:semver-major"]
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
