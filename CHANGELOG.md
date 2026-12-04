@@ -4,7 +4,13 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
-## Unreleased
+## 1.4.0 (2026-12-04)
+
+Phones get a layout of their own, a phone or tablet you trust can do nearly everything the PC can, and fleet cards show much more of each player. One top bar for the cockpit and the fleet, and a real starfighter for the generic ship.
+
+### Your hub
+
+- **Update your hub with this release.** The fleet page's phone layout, fuller cards and new top bar come with the hub, and so do the ops fixes below; crew Actions from the app's Fleet view go through it too. Agents from 1.3.0 keep working with it, and this release's agent works with an older hub, just without those.
 
 ### Phones
 
