@@ -472,4 +472,19 @@
     padding: 2px 6px;
     cursor: pointer;
   }
+  /* The phone layout (spec decision 67): warnings on a line of their own, each a finger's
+     size to tap. */
+  :global(html.phone) .top {
+    flex-wrap: wrap;
+  }
+  :global(html.phone) .alarms {
+    order: 5;
+    flex: 1 0 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  :global(html.phone) .who {
+    flex: none;
+    min-height: 44px;
+  }
 </style>

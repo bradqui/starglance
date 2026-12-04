@@ -36,7 +36,7 @@
     /** Offer Actions as a whole screen. */
     onWhole?: (() => void) | null;
     /** Flow into this many columns (cols) or rows (rows), rather than the page's own grid. */
-    flow?: { axis: "cols" | "rows"; n: number; align?: "start" | "center" | "end" } | null;
+    flow?: { axis: "cols" | "rows"; n: number; align?: "start" | "center" | "end"; stretch?: boolean } | null;
     /** More tools at the end of the row (the drawer's dock and fold). */
     extra?: Snippet;
   } = $props();
@@ -128,7 +128,7 @@
     <p class="note">{store.error}</p>
   {:else if page && flow && flowed}
     <div class="stage flow {flow.axis} align-{flow.align ?? 'start'}">
-      <div class="canvas flow {flow.axis}" style:--n={flow.n}>
+      <div class="canvas flow {flow.axis}" class:stretch={flow.stretch} style:--n={flow.n}>
         {#each flowed as f (f.item.id)}
           <ActionItem item={f.item} span={f.span} {snap} />
         {/each}
@@ -179,6 +179,13 @@
     gap: 4px;
     flex: 1 1 140px;
     min-width: 0;
+  }
+  /* Phones: one row of page tabs, scrolling sideways (a fade says there are more). */
+  :global(html.phone) .tab-list {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
   }
   .tab {
     flex: 0 0 auto;
@@ -275,6 +282,10 @@
     grid-template-rows: none;
     grid-auto-rows: var(--act-cell, 88px);
     grid-auto-flow: row dense;
+  }
+  /* A phone held upright (ActionsPage): the columns share the screen's width. */
+  .fill .canvas.flow.cols.stretch {
+    --act-cell: calc((100cqw - (var(--n) - 1) * var(--act-gap, 6px)) / var(--n));
   }
   .canvas.flow.rows {
     grid-template-rows: repeat(var(--n), var(--act-cell, 80px));

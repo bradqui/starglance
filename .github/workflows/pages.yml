@@ -44,6 +44,9 @@ jobs:
       - name: Demos
         working-directory: site
         run: npm run demo
+      - name: Phones (spec decision 67)
+        working-directory: site
+        run: npm run phone
       - name: Screenshots and clips
         working-directory: site
         run: npm run shots -- demo clips

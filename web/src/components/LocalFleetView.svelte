@@ -15,9 +15,12 @@
     store,
     onBack,
     hub = null,
+    section,
   }: {
     store: PrefsStore;
-    onBack: () => void;
+    onBack?: () => void;
+    /** The phone layout's section (spec decision 67): the roster, Ops or the Hangar. */
+    section?: "roster" | "ops" | "hangar";
     /** Which of this PC's fleets (its hub); LocalFleet remakes this view to switch. */
     hub?: string | null;
   } = $props();
@@ -62,6 +65,7 @@
       localHub={hub}
       defaultView="cards"
       {onBack}
+      {section}
       onHub={view.remote ? undefined : () => openOnHub(hub)}
       wingAction={view.remote ? undefined : wingAction}
       opAction={view.remote ? undefined : opAction}

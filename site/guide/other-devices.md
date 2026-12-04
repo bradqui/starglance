@@ -20,7 +20,7 @@ http://127.0.0.1:8740/?compact=1
 
 ## A tablet or another PC at home
 
-Starglance can show the cockpit view, and your fleet, to devices on your home network. They can't change the PC's settings. They can **mark a moment** for a [problem report](/guide/problem-reports), with the flag in the top bar (you finish the report on the PC), and, once you switch them on for a device, use your [Actions](#actions-on-a-phone-or-tablet).
+Starglance can show the cockpit view, and your fleet, to devices on your home network. They can't change the PC's settings. They can **mark a moment** for a [problem report](/guide/problem-reports), with the flag in the top bar, or under **More** on a phone (you finish the report on the PC), and, once you switch them on for a device, use your [Actions](#actions-on-a-phone-or-tablet).
 
 1. **Settings → Agent → Other devices**: switch on **Show on other devices**.
 2. Choose **Pair a device**.
@@ -73,6 +73,10 @@ Windows asks once whether Starglance may use your network: allow it on **private
 - It's off until you switch it on, and only paired devices get in.
 - You can remove a paired device at any time in the same place.
 - With a secure address it's HTTPS. Without one it's plain HTTP, so use it on your home network, not on public Wi-Fi.
+
+### On a phone
+
+On a phone the cockpit has a bar of sections along the bottom, or down the left edge with the phone on its side: **Ship** (your panels, one under another), **Actions** (your buttons, filling the screen), **Fleet** and **Ops** (when you're in a fleet) and **More** (settings, the Hangar, marking a moment). Dialogs and the Actions editor fill the screen. A tablet gets the same layouts as the PC.
 
 ### Actions on a phone or tablet
 

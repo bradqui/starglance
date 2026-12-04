@@ -5,9 +5,13 @@
   import type { PrefsStore } from "../lib/prefs.svelte";
   import LocalFleetView from "./LocalFleetView.svelte";
 
-  let { store, onBack }: { store: PrefsStore; onBack: () => void } = $props();
+  let {
+    store,
+    onBack,
+    section,
+  }: { store: PrefsStore; onBack?: () => void; section?: "roster" | "ops" | "hangar" } = $props();
 </script>
 
 {#key fleetPick.hub}
-  <LocalFleetView {store} {onBack} hub={fleetPick.hub} />
+  <LocalFleetView {store} {onBack} {section} hub={fleetPick.hub} />
 {/key}

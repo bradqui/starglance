@@ -193,6 +193,18 @@
     overflow: auto;
     background: color-mix(in srgb, var(--bg) 70%, transparent);
   }
+  /* The phone layout (spec decision 67): the whole screen. */
+  :global(html.phone) .sheet {
+    padding: 0;
+    place-items: stretch;
+  }
+  :global(html.phone) .box {
+    width: 100%;
+    min-height: 100%;
+    border: 0;
+    border-radius: 0;
+    padding: calc(14px + var(--safe-top)) calc(14px + var(--safe-right)) calc(14px + var(--safe-bottom)) calc(14px + var(--safe-left));
+  }
   .box {
     width: min(560px, 100%);
     padding: 16px;

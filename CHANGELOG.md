@@ -6,6 +6,11 @@ Each release's notes on GitHub, and its announcement, come from its section here
 
 ## Unreleased
 
+### Phones
+
+- **A layout made for phones.** On a phone, the cockpit and your fleet's page have a bar of sections along the bottom (down the side with the phone turned): Ship, Actions, Fleet, Ops and More in the cockpit; Roster, Overview, Ops, Hangar and More on the fleet page. Ops and the Hangar can now be reached from a phone, the page never scrolls sideways, dialogs fill the screen, buttons are big enough for a thumb, small text is bigger, and settings put a field under its label instead of squeezing it. Tablets keep the layouts you know.
+- **Actions fill a phone held upright**, four buttons across, with the page tabs in reach of your thumb.
+
 ### Fixes
 
 - **Crew Actions work in the app's Fleet view.** Opening a pilot's Actions as crew from the app's Fleet view said the PC wasn't connected; they go through your fleet's hub now, as they do on the fleet page.

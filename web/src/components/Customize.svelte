@@ -135,7 +135,7 @@
           {tab === "agent" ? "This PC's agent · saved by the agent" : `${compact ? "Compact" : "Full"} view · saved in this browser`}
         </p>
       </div>
-      <button class="done" onclick={onClose}>Done</button>
+      <button class="done tap" onclick={onClose}>Done</button>
     </header>
     <div class="set-tabs" role="tablist" aria-label="Settings">
       {#each TABS as [id, label] (id)}
@@ -364,6 +364,12 @@
     backdrop-filter: blur(14px);
     border-left: 1px solid var(--line-2);
     box-shadow: -20px 0 60px #0009;
+  }
+  /* The phone layout (spec decision 67): the whole screen. */
+  :global(html.phone) .drawer {
+    width: 100%;
+    border-left: 0;
+    padding-bottom: var(--safe-bottom);
   }
   /* The title and the tabs stay put while the settings scroll under them. */
   .top {

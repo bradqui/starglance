@@ -264,7 +264,7 @@
 
   <div class="body">
     <aside class="palette set-page">
-      <Group title="Add" note="Drag one onto the page, or click it. Drag buttons to move them, and their corner to resize.">
+      <Group title="Add" note="Select one to add it, or drag it onto the page. Drag buttons to move them, and their corner to resize.">
         {#each KINDS as k (k.kind)}
           <button
             type="button"
@@ -359,7 +359,7 @@
 
     <aside class="inspector set-page">
       {#if selected}
-        <Group title="Button" note="Click an empty spot on the page for the page's own settings.">
+        <Group title="Button" note="Select an empty spot on the page for the page's own settings.">
           <Row label={selected.kind === "rocker" ? "Up" : "Action"} stack>
             <button type="button" class="action" onclick={() => (picking = "action")}>
               <svg viewBox="0 0 16 16" aria-hidden="true"><path d={ICONS[iconFor(selected.action)]} /></svg>
@@ -431,7 +431,7 @@
           </Row>
         </Group>
       {:else if page}
-        <Group title="Page" note="Select a button to change it. Double-click one to change its action.">
+        <Group title="Page" note="Select a button to change it or its action.">
           <Row label="Name" stack>
             <input class="set-input" value={page.name} maxlength="40" oninput={(e) => ((page.name = e.currentTarget.value || "Page"), changed())} />
           </Row>
@@ -708,5 +708,29 @@
       grid-template-rows: auto minmax(260px, 1fr) auto;
       overflow: auto;
     }
+  }
+  /* The phone layout (spec decision 67): the page first, what you selected under it, then
+     the buttons to add; the page tabs in one row, scrolling sideways. */
+  :global(html.phone) .editor {
+    padding: calc(10px + var(--safe-top)) calc(10px + var(--safe-right)) var(--safe-bottom) calc(10px + var(--safe-left));
+  }
+  :global(html.phone) .body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-auto-rows: auto;
+    overflow: auto;
+  }
+  :global(html.phone) .work {
+    order: -2;
+    min-height: 300px;
+  }
+  :global(html.phone) .inspector {
+    order: -1;
+  }
+  :global(html.phone) .pages {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
   }
 </style>

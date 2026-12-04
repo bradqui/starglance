@@ -26,6 +26,11 @@
   import OpsView from "./OpsView.svelte";
   import Roster from "./Roster.svelte";
   import WingsDialog from "./WingsDialog.svelte";
+  import { phone } from "../../lib/phone.svelte";
+  import { TIP_URL } from "../../lib/tip";
+  import PhoneNav, { ICONS, type PhoneSection } from "../PhoneNav.svelte";
+  import Group from "../settings/Group.svelte";
+  import Row from "../settings/Row.svelte";
 
   let {
     mode,
@@ -44,6 +49,7 @@
     onSettings,
     opAction,
     hangarUrl,
+    section,
   }: {
     mode: HubMode;
     me: Account;
@@ -72,6 +78,8 @@
     opAction?: (body: Record<string, unknown>) => Promise<unknown>;
     /** Where FleetYards' data comes from: the hub's /api/fleetyards, or the agent's relay. */
     hangarUrl?: string;
+    /** In the cockpit's phone layout: which of its sections this is (spec decision 67). */
+    section?: "roster" | "ops" | "hangar";
   } = $props();
 
   // Overview (totals, ships, activity) or Cards (everyone's numbers), remembered per browser.
@@ -130,6 +138,14 @@
   const opAtStart = untrack(() => embedded) ? null : opFromHash();
   let opOpen = $state<number | null>(opAtStart);
   if (opAtStart !== null) view = "ops";
+
+  // The phone layout (spec decision 67): one section at a time. The hub's page has its own
+  // bar (Roster, Overview, Ops, Hangar, More); in the cockpit, its bar picks (`section`).
+  // A member opens over the roster; Ops shows your op, with All ops beside it.
+  type PhoneSec = "roster" | "overview" | "ops" | "hangar" | "cards" | "more";
+  let hubSection = $state<PhoneSec>(opAtStart !== null ? "ops" : "roster");
+  const phoneSec = $derived<PhoneSec>(embedded ? (section ?? "roster") : hubSection);
+  let opsPick = $state<"op" | "all">(opAtStart !== null ? "all" : "op");
   function openOp(id: number | null) {
     opOpen = id;
     if (!embedded) {
@@ -240,6 +256,34 @@
   const tabOp = $derived(
     watching.find((o) => o.id === pickedOp) ?? yourOp ?? watching[0],
   );
+  // What the main area shows: the tab picked, or on a phone the section.
+  const shownView = $derived.by<View>(() => {
+    if (!phone.on || phoneSec === "roster" || phoneSec === "more") return view;
+    if (phoneSec === "ops") return opsPick === "op" && tabOp ? "command" : "ops";
+    return phoneSec;
+  });
+  function pickSection(id: string) {
+    hubSection = id as PhoneSec;
+    if (fleet.focus) open(null);
+    if (id === "hangar") loadHangar();
+    scrollTo(0, 0);
+  }
+  // The cockpit's bar changed section: whoever was open closes.
+  $effect(() => {
+    if (!section) return;
+    const s = section;
+    untrack(() => {
+      if (fleet.focus) fleet.open(null);
+      if (s === "hangar") loadHangar();
+    });
+  });
+  const phoneSections = $derived<PhoneSection[]>([
+    { id: "roster", label: "Roster", icon: ICONS.roster },
+    { id: "overview", label: "Overview", icon: ICONS.overview },
+    ...(showOps ? [{ id: "ops", label: "Ops", icon: ICONS.ops, dot: liveOps ? ("good" as const) : null }] : []),
+    ...(hangar.on ? [{ id: "hangar", label: "Hangar", icon: ICONS.hangar }] : []),
+    { id: "more", label: "More", icon: ICONS.more },
+  ]);
   const tabOthers = $derived(
     [...watching, ...(yourOp ? [yourOp] : [])].filter((o, i, all) => o.id !== tabOp?.id && all.findIndex((x) => x.id === o.id) === i),
   );
@@ -286,7 +330,7 @@
 
 {#if !embedded && pageDesign === "holo" && prefs.effects}<Backdrop />{/if}
 <div class="board" class:embedded bind:this={root}>
-  <main class:detail={!!member}>
+  <main class:detail={!!member} class:phone={phone.on} class="sec-{phoneSec}">
     <FleetBar
       alerts={prefs.alerts.fleet}
       only={alarmOnly}
@@ -359,6 +403,48 @@
             inLiveOp={showOps && myOp(fleet.ops, member.id, now)?.state === "live"}
           />
           {/key}
+        {:else if phone.on && phoneSec === "more"}
+          <!-- The phone layout's More (spec decision 67): Cards and what the account menu holds. -->
+          <div class="phone-more">
+            <Group>
+              <Row label="Cards" hint="Everyone's numbers, card by card">
+                <button type="button" class="set-btn" onclick={() => ((hubSection = "cards"), scrollTo(0, 0))}>Open</button>
+              </Row>
+              {#if wingsDialog}
+                <Row label="Wings" hint="Who flies with whom">
+                  <button type="button" class="set-btn" onclick={() => openWings()}>Open</button>
+                </Row>
+              {/if}
+              <Row label="Theme and layout" hint="How this page looks on this phone">
+                <button type="button" class="set-btn" onclick={() => (customizing = true)}>Open</button>
+              </Row>
+            </Group>
+            <Group>
+              {#if !demo}
+                <Row label="Your account" hint={me.name}>
+                  <button type="button" class="set-btn" onclick={() => (dialog = "account")}>Open</button>
+                </Row>
+              {/if}
+              {#if onSettings}
+                <Row label="Fleet settings">
+                  <button type="button" class="set-btn" onclick={() => onSettings("account")}>Open</button>
+                </Row>
+              {/if}
+              {#if me.role === "admin" && !demo && !onSettings}
+                <Row label="Admin" hint="Members, invites, ranks and reports">
+                  <button type="button" class="set-btn" onclick={() => (dialog = "admin")}>Open</button>
+                </Row>
+              {/if}
+              <Row label="Support Starglance" hint="A tip on Ko-fi keeps it going">
+                <a class="set-btn" href={TIP_URL} target="_blank" rel="noopener noreferrer">Tip</a>
+              </Row>
+              {#if !demo}
+                <Row label="Sign out">
+                  <button type="button" class="set-btn" onclick={signOut}>Sign out</button>
+                </Row>
+              {/if}
+            </Group>
+          </div>
         {:else}
           <!-- One row of the page area: the prompt (if any) and the tabs. -->
           <div class="tabsrow">
@@ -376,6 +462,16 @@
               {#each deciding as o (o.id)}<button onclick={() => beOn(o.id)}>{o.title}</button>{/each}
             </div>
           {/if}
+          {#if phone.on}
+            {#if phoneSec === "ops" && tabOp}
+              <div class="views" role="tablist" aria-label="Ops">
+                <button class="tap optab" role="tab" aria-selected={shownView === "command"} class:on={shownView === "command"} onclick={() => (opsPick = "op")}
+                  ><span class="optitle">{tabOp.title}</span>{#if tabOp.state === "live"}<span class="live-dot" title="Live"></span>{/if}</button
+                >
+                <button class="tap" role="tab" aria-selected={shownView === "ops"} class:on={shownView === "ops"} onclick={() => (opsPick = "all")}>All ops</button>
+              </div>
+            {/if}
+          {:else}
           <div class="views" role="tablist" aria-label="Fleet view">
             <button class="tap" role="tab" aria-selected={view === "overview"} class:on={view === "overview"} onclick={() => setView("overview")}
               >Overview</button
@@ -405,13 +501,14 @@
               >
             {/if}
           </div>
+          {/if}
           </div>
-          {#if view === "command" && tabOp}
+          {#if shownView === "command" && tabOp}
             <CommandView
               op={tabOp}
               others={tabOthers}
               onPick={(id) => (pickedOp = id === yourOp?.id ? null : id)}
-              onOpenOp={(id) => (setView("ops"), openOp(id))}
+              onOpenOp={(id) => (setView("ops"), (opsPick = "all"), openOp(id))}
               wings={fleet.wings}
               roster={fleet.roster}
               events={fleet.events}
@@ -423,9 +520,9 @@
               ranks={fleet.ranks}
               onOpenMember={open}
             />
-          {:else if view === "hangar" && hangar.on}
+          {:else if shownView === "hangar" && hangar.on}
             <HangarView {hangar} {rows} {now} />
-          {:else if view === "ops" && showOps}
+          {:else if shownView === "ops" && showOps}
             <OpsView
               ops={fleet.ops}
               wings={fleet.wings}
@@ -438,9 +535,9 @@
               {hangar}
               signupAct={manageWings ? undefined : opAction}
               planElsewhere={onSettings ? (what) => onSettings(what === "new" ? "ops/new" : `ops/${what}`) : undefined}
-              onOpenLive={(id) => ((pickedOp = id), setView("command"))}
+              onOpenLive={(id) => ((pickedOp = id), (opsPick = "op"), setView("command"))}
             />
-          {:else if view === "cards"}
+          {:else if shownView === "cards"}
             <Cards
               {rows}
               meId={me.id}
@@ -470,6 +567,10 @@
       </section>
     </div>
   </main>
+
+  {#if phone.on && !embedded}
+    <PhoneNav sections={phoneSections} active={phoneSec === "cards" ? "more" : phoneSec} onPick={pickSection} />
+  {/if}
 
   {#if customizing}
     <Customize {store} compact={false} selfAlerts={embedded} onClose={() => (customizing = false)} />
@@ -679,6 +780,59 @@
       grid-template-columns: 270px minmax(0, 1fr);
     }
   }
+  /* The phone layout (spec decision 67): one section at a time, the page scrolling. The
+     roster is its own section, a member opens over it full screen. The doubled classes
+     outrank the narrow-page rules below, which can apply at the same time. */
+  main.phone {
+    height: auto;
+    min-height: calc(100dvh / var(--z, 1) - var(--safe-top) - var(--safe-bottom) - var(--phone-nav-h, 0px));
+    padding: 6px 8px 10px;
+  }
+  .embedded main.phone {
+    min-height: 100%;
+  }
+  main.phone .body.body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  main.phone .rail.rail,
+  main.phone .fold.fold {
+    display: none;
+  }
+  main.phone .folded .roster-slot.roster-slot {
+    display: block;
+  }
+  main.phone.phone aside {
+    height: auto;
+  }
+  main.phone.phone:not(.sec-roster) aside,
+  main.phone.phone.detail aside,
+  main.phone.phone.sec-roster:not(.detail) .main {
+    display: none;
+  }
+  main.phone.phone:not(.sec-roster):not(.detail) .main {
+    display: grid;
+  }
+  main.phone .main {
+    overflow: visible;
+  }
+  /* What More holds: the tip link, and on the hub's page the account menu. The counts are
+     the Overview's. */
+  .board:not(.embedded) main.phone :global(.topbar .me),
+  main.phone :global(.topbar .tip),
+  main.phone :global(.topbar .counts) {
+    display: none;
+  }
+  .phone-more {
+    display: grid;
+    gap: 14px;
+    max-width: 640px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  a.set-btn {
+    text-decoration: none;
+  }
+
   /* Phones: the roster is the page; a member opens full screen. */
   @container page (max-width: 760px) {
     main {

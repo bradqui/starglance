@@ -458,4 +458,11 @@
     font-family: var(--mono);
     font-size: 0.85em;
   }
+  /* The phone layout (spec decision 67): rows and sort buttons a finger's size. */
+  :global(html.phone) .row {
+    min-height: 44px;
+  }
+  :global(html.phone) .seg button {
+    min-width: 44px;
+  }
 </style>

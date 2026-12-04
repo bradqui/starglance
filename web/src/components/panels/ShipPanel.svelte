@@ -89,8 +89,8 @@
     </div>
     <div class="corner chips-box">
       <div class="seg" role="group" aria-label="Ship view">
-        <button type="button" class:on={view === "orbit"} aria-pressed={view === "orbit"} onclick={() => (view = "orbit")}>3D</button>
-        <button type="button" class:on={view === "top"} aria-pressed={view === "top"} onclick={() => (view = "top")}>Top</button>
+        <button type="button" class="tap" class:on={view === "orbit"} aria-pressed={view === "orbit"} onclick={() => (view = "orbit")}>3D</button>
+        <button type="button" class="tap" class:on={view === "top"} aria-pressed={view === "top"} onclick={() => (view = "top")}>Top</button>
       </div>
       {#if chips}<ShipChips {ship} show={["power", "engines", "gear"]} column />{/if}
     </div>
@@ -326,5 +326,13 @@
   }
   .pulse {
     animation: pulse 0.9s ease-in-out infinite;
+  }
+  /* The phone layout (spec decision 67): 3D and Top a finger wide. */
+  :global(html.phone) .seg {
+    overflow: visible;
+  }
+  :global(html.phone) .seg button {
+    min-width: 44px;
+    --tap: 13px;
   }
 </style>
