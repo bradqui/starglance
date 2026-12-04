@@ -49,6 +49,7 @@ Each release's notes on GitHub, and its announcement, come from its section here
 - **The Actions editor fits the window.** Opened from the docked Actions in Center stage, the editor could spill outside the app with no way to close it; it now covers the whole window in every layout.
 - **Exit seat works from Actions.** The game only lets you out once the key has been held a moment, and Actions tapped it too briefly; it's held for a second now.
 - **Objectives that tick themselves keep their rule when you untick your own tick.** Ticking one by hand and unticking it again switched its rule off, so the game never ticked it afterwards. Now only unticking a tick the game made switches the rule off.
+- **Plan an op with a kind of ship from the app.** Planning from the app (or the hub's Fleet settings) left out FleetYards, so a slot couldn't ask for a kind of ship, and nothing showed who owns one or which of your ships fit. It works there as it does on the fleet page now.
 - **Ship holograms put their gear down in flight.** The real ship model showed its landing gear only once the ship was on the ground; it shows it as soon as you lower the gear.
 
 ## 1.3.0 (2026-12-03)
