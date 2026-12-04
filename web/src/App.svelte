@@ -4,7 +4,7 @@
   import { FleetConnection } from "./lib/fleet.svelte";
   import { fleetPick } from "./lib/fleetpick.svelte";
   import { LiveConnection } from "./lib/live.svelte";
-  import { view } from "./lib/remote.svelte";
+  import { asPC, view } from "./lib/remote.svelte";
   import { PrefsStore } from "./lib/prefs.svelte";
   import { provideDesign } from "./lib/designs";
   import { applyTheme, forcedTheme, resolveLook } from "./lib/themes";
@@ -82,11 +82,11 @@
   // On the PC, and on a device the PC lets use them (spec decision 63).
   const actionsPage = $derived(hash === "#actions");
   // Actions: on the PC, and on a device the PC lets use them (spec decision 63).
-  const canAct = $derived((!view.remote || view.actions) && !demo);
+  const canAct = $derived((!view.remote || view.actions || view.full) && !demo);
   // Crew (spec decision 65): the dialog opens from the Actions tools on this PC.
   let crewOpen = $state(false);
   $effect(() => {
-    const open = () => (crewOpen = !view.remote && !demo);
+    const open = () => (crewOpen = asPC() && !demo);
     addEventListener("sg:crew", open);
     return () => removeEventListener("sg:crew", open);
   });
@@ -133,7 +133,7 @@
   let settingsTab = $state<SettingsTab>(settingsTabOf(new URLSearchParams(location.search).get("customize")));
   function openSettings(tab: SettingsTab) {
     if (fleetOpen && !phoneOn) showFleet(false);
-    settingsTab = tab === "agent" && (view.remote || demo) ? "look" : tab; // Agent settings: on the PC only
+    settingsTab = tab === "agent" && (!asPC() || demo) ? "look" : tab; // Agent settings: the PC (or Full control)
     customizing = true;
   }
   onMount(() => {
@@ -145,7 +145,7 @@
   let reporting = $state(false);
   onMount(() => {
     const onReport = () => {
-      if (view.remote || demo) return;
+      if (!asPC() || demo) return;
       if (fleetOpen && !phoneOn) showFleet(false);
       customizing = false;
       reporting = true;
@@ -379,12 +379,12 @@
   <ReplayBar {live} />
 {/if}
 
-{#if live.offer && !view.remote && !demo}
+{#if live.offer && asPC() && !demo}
   <LinkOffer offer={live.offer} />
 {/if}
 
-{#if !view.remote && !demo}
-  <DeviceActionNotice latest={live.deviceAction} />
+{#if asPC() && !demo}
+  {#if !view.remote}<DeviceActionNotice latest={live.deviceAction} />{/if}
   <CrewNotice notice={live.crewNotice} />
   {#if crewOpen}
     <CrewDialog live={live.crew} onClose={() => (crewOpen = false)} />
@@ -396,7 +396,7 @@
 {/if}
 
 {#if customizing && (!fleetOpen || phoneOn)}
-  <Customize {store} compact={compactNow} agent={!view.remote && !demo} uplinks={live.uplinks} updater={live.updater} tab={settingsTab} onClose={() => (customizing = false)} />
+  <Customize {store} compact={compactNow} agent={asPC() && !demo} uplinks={live.uplinks} updater={live.updater} tab={settingsTab} onClose={() => (customizing = false)} />
 {/if}
 
 <style>

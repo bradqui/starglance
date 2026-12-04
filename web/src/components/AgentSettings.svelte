@@ -1,10 +1,13 @@
 <script lang="ts">
   // The agent's own settings, for this PC: the fleets it sends to (one per org's hub, as
   // many as you play with), what it shares with each, and the game's telemetry switch.
-  // Saved by the agent (not this browser), applied at once.
+  // Saved by the agent (not this browser), applied at once. A device with Full control
+  // (spec decision 68) gets this too, without Other devices (the agent leaves them out),
+  // installing updates or the window.
   import { onMount } from "svelte";
   import { appWindow } from "../lib/appwin.svelte";
   import { openReport, reportCall } from "../lib/reports";
+  import { view } from "../lib/remote.svelte";
   import type { ReportsStatus, UpdaterStatus, UplinkStatus } from "../lib/types";
   import OtherDevices, { type Lan } from "./OtherDevices.svelte";
   import Group from "./settings/Group.svelte";
@@ -326,7 +329,10 @@
           {:else}With the regular check off and no fleet, nothing tells it about new versions: use Check now, or the
             <a href={u.releases} target="_blank" rel="noopener noreferrer">releases page</a>.{/if}
         {/snippet}
-        {#if u.available && u.can}
+        {#if u.available && view.remote}
+          <!-- A device with Full control: updating is the PC's alone (spec decision 68). -->
+          <span class="set-hint">Update on the PC</span>
+        {:else if u.available && u.can}
           <button class="set-btn primary" disabled={working || busy === "update"} onclick={() => act("update", "update", {})}>
             {u.state === "downloading"
               ? `Downloading… ${Math.round((u.progress ?? 0) * 100)}%`
@@ -360,7 +366,7 @@
         disabled={busy === "check"}
         onchange={(on) => act("check", "update/check", { on })}
       />
-      {#if u.can}
+      {#if u.can && !view.remote}
         <Toggle
           label="Update automatically"
           hint="When a new version is out and Star Citizen isn't running. Starglance restarts by itself, back where it was (open or in the tray)."

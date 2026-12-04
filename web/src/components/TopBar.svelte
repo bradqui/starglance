@@ -4,7 +4,7 @@
   import { LIGHT_NAMES, placeText, ROLE_NAMES as ROLE } from "../lib/format";
   import { openOnHub } from "../lib/hub";
   import { markNow, openReport } from "../lib/reports";
-  import { view } from "../lib/remote.svelte";
+  import { asPC, view } from "../lib/remote.svelte";
   import TipLink from "./TipLink.svelte";
   import WindowButtons from "./WindowButtons.svelte";
   import LocationChips from "./LocationChips.svelte";
@@ -207,7 +207,7 @@
       {/if}
     {/if}
     {#if canMark}
-      {#if marked && view.remote}
+      {#if marked && !asPC()}
         <span
           class="fleet marked"
           class:fresh

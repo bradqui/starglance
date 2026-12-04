@@ -11,6 +11,11 @@ Each release's notes on GitHub, and its announcement, come from its section here
 - **A layout made for phones.** On a phone, the cockpit and your fleet's page have a bar of sections along the bottom (down the side with the phone turned): Ship, Actions, Fleet, Ops and More in the cockpit; Roster, Overview, Ops, Hangar and More on the fleet page. Ops and the Hangar can now be reached from a phone, the page never scrolls sideways, dialogs fill the screen, buttons are big enough for a thumb, small text is bigger, and settings put a field under its label instead of squeezing it. Tablets keep the layouts you know.
 - **Actions fill a phone held upright**, four buttons across, with the page tabs in reach of your thumb.
 
+### Phones and tablets at home
+
+- **Full control for a device you trust.** Under **Settings → Agent → Other devices**, a phone or tablet paired over the secure address can be given **Full control**: it can then do what the PC's own page does, from joining and switching fleets and choosing what you share to op sign-ups, wings, crew, problem reports and editing your Actions. It can't change the list of devices, install updates or touch the window, and the PC shows a notice for every change it makes. Off for every device until you switch it on.
+- **The Hangar on every paired device**, and **Pause other devices** (was *Pause Actions from other devices*) now stops changes from devices as well as their Actions.
+
 ### Fleet cards
 
 - **Cards show more when there's room.** The cards share the screen, so with a few players online each is big, and a card shows as much as fits, most important first: flight numbers, warnings, the route, shields, hull and guns, who's aboard, the contract, the ship, countermeasures, systems, and their recent activity. A big fleet keeps small cards and scrolls.

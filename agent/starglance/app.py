@@ -751,7 +751,7 @@ class App:
                 item("Mark this moment", self.mark),
                 item("Report a problem...", lambda: self.show("", report)),
                 item(
-                    "Pause Actions from other devices",
+                    "Pause other devices",
                     lambda: self.pause_devices(),
                     checked=lambda _i: self.devices_paused(),
                     visible=lambda _i: self.devices_act(),
