@@ -63,6 +63,7 @@
       {store}
       embedded
       localHub={hub}
+      viewOnly={!asPC()}
       defaultView="cards"
       {onBack}
       {section}

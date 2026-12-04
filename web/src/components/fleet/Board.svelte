@@ -42,6 +42,7 @@
     store: givenStore,
     embedded = false,
     localHub = null,
+    viewOnly = false,
     defaultView = "overview",
     onBack,
     onHub,
@@ -64,6 +65,8 @@
     embedded?: boolean;
     /** Inside the cockpit (embedded): which of this PC's fleets, for Actions (decision 66). */
     localHub?: string | null;
+    /** The cockpit on a paired device without Full control (decisions 21, 68): see, don't change. */
+    viewOnly?: boolean;
     /** What the main area shows with nobody open, until the viewer picks. */
     defaultView?: "overview" | "cards";
     /** In the cockpit page: back to your own dashboard; open the hub's page. */
@@ -240,8 +243,9 @@
   const myWing = $derived(
     fleet.roster[me.id]?.wing ?? fleet.wings.find((w) => w.members.some((m) => m.id === me.id))?.id ?? null,
   );
-  // Ops: on the hub's page and in the cockpit, not the showcase (no hub behind it).
-  const showOps = !demo || !!untrack(() => onHub);
+  // Ops: on the hub's page and in the cockpit, on the PC (it has onHub) or a paired device
+  // (onHub only with Full control, so viewOnly says so), not the showcase (no hub behind it).
+  const showOps = !demo || !!untrack(() => onHub) || untrack(() => viewOnly);
   // FleetYards' data (decision 38), when the hub has it on: asked once, and on the tab.
   const fyUrl = untrack(() => hangarUrl) ?? (demo ? null : "/api/fleetyards");
   let hangar = $state<Hangar>({ on: false });
@@ -291,7 +295,7 @@
     [...watching, ...(yourOp ? [yourOp] : [])].filter((o, i, all) => o.id !== tabOp?.id && all.findIndex((x) => x.id === o.id) === i),
   );
   // Two of your ops live and you haven't said which you're on (decision 47): ask.
-  const deciding = $derived(showOps ? undecided(fleet.ops, me.id) : []);
+  const deciding = $derived(showOps && !viewOnly ? undecided(fleet.ops, me.id) : []);
   async function beOn(id: number) {
     try {
       if (opAction && !manageWings) await opAction({ action: "on", op: id });
@@ -529,6 +533,7 @@
               {now}
               {hangar}
               act={manageWings ? undefined : opAction}
+              {viewOnly}
               ranks={fleet.ranks}
               onOpenMember={open}
             />
@@ -546,6 +551,7 @@
               onOpenOp={openOp}
               {hangar}
               signupAct={manageWings ? undefined : opAction}
+              {viewOnly}
               planElsewhere={onSettings ? (what) => onSettings(what === "new" ? "ops/new" : `ops/${what}`) : undefined}
               onOpenLive={(id) => ((pickedOp = id), (opsPick = "op"), setView("command"))}
             />

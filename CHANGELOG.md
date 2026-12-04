@@ -10,6 +10,10 @@ Each release's notes on GitHub, and its announcement, come from its section here
 
 - **Help on Discord.** Starglance has a Discord now, for questions, problems and ideas: other players, org admins and the developers are there. Find it under **Settings → Agent → Help**, in **Get help on Discord** in the tray menu, beside the GitHub issue when you report a problem, in **More** on a phone, and on the fleet page's sign-in and setup pages and Fleet settings. Or join at [discord.gg/FYBs8hhnZG](https://discord.gg/FYBs8hhnZG).
 
+### Fixes
+
+- **Ops on your other devices again.** A phone or tablet paired with *Show on other devices* lost Ops in 1.4.0 unless it had Full control: the Ops tab was gone from the Fleet view, and on a phone the Ops section showed the Overview. Every paired device shows Ops again, with upcoming and past ops, each op's page and the live op's tab. Signing up and running an op still need the PC, or a device with Full control.
+
 ## 1.4.0 (2026-12-04)
 
 Phones get a layout of their own, a phone or tablet you trust can do nearly everything the PC can, and fleet cards show much more of each player. One top bar for the cockpit and the fleet, and a real starfighter for the generic ship.
