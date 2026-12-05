@@ -1,10 +1,11 @@
 // Where ship holograms come from (spec decision 53): FleetYards' public API, read by the page
 // that shows them (the agent never contacts FleetYards). Nothing is stored or re-hosted: the
-// browser keeps the files in its own cache, and we keep only the index from class names to
-// FleetYards' model names, for a week, in this browser.
+// browser keeps the files in its own cache, and we keep only the index from class names (and
+// model names, for a ship known only by name) to FleetYards' model names, for a week, in this
+// browser.
 
 export const FY = "https://api.fleetyards.net/v1";
-const INDEX_KEY = "sg.fy.models.v1";
+const INDEX_KEY = "sg.fy.models.v2";
 const INDEX_DAYS = 7;
 const PER_PAGE = 240;
 const MAX_PAGES = 5;
@@ -45,7 +46,7 @@ export function getJSON<T = unknown>(url: string): Promise<T> {
   return p as Promise<T>;
 }
 
-type ModelItem = { slug?: string; scIdentifier?: string | null };
+type ModelItem = { slug?: string; scIdentifier?: string | null; name?: string | null };
 type Page = { items?: ModelItem[]; meta?: { pagination?: { totalPages?: number } } } | ModelItem[];
 
 /** class name → FleetYards slug, from a list of models. */
@@ -58,12 +59,60 @@ export function indexOf(items: ModelItem[]): Record<string, string> {
   return out;
 }
 
-let index: Promise<Record<string, string>> | null = null;
+const ROMAN: Record<string, string> = { i: "1", ii: "2", iii: "3", iv: "4", v: "5", vi: "6" };
 
-function readCached(): Record<string, string> | null {
+/** A ship name's words, matched the way the hub matches them (fleet._words): lower case,
+ * hyphens apart, "Mk II" as "mk2", so "Anvil F7A Hornet Mk II" holds "F7A Hornet Mk II". */
+export function nameWords(name: string | null | undefined): string[] {
+  const out: string[] = [];
+  for (const w of (name ?? "").toLowerCase().replace(/-/g, " ").split(/\s+/).filter(Boolean)) {
+    const last = out.length - 1;
+    if (out[last] === "mk" && (w in ROMAN || /^\d+$/.test(w))) out[last] = "mk" + (ROMAN[w] ?? w);
+    else out.push(w);
+  }
+  return out;
+}
+
+/** [a model name's words, its slug], from a list of models. */
+export function namesOf(items: ModelItem[]): [string, string][] {
+  const out: [string, string][] = [];
+  for (const m of items) {
+    const words = nameWords(m.name);
+    if (words.length && m.slug) out.push([words.join(" "), m.slug]);
+  }
+  return out;
+}
+
+/** The model a ship known only by name is (a ship channel's "RSI Constellation Taurus",
+ * aboard someone's ship): the one whose whole name is in it, the most specific when several
+ * are ("Constellation Taurus" over "Constellation"). */
+export function matchName(name: string | null | undefined, names: [string, string][]): string | null {
+  const have = new Set(nameWords(name));
+  let best: string | null = null;
+  let most = 0;
+  for (const [words, slug] of names) {
+    const ws = words.split(" ");
+    if (ws.length > most && ws.every((w) => have.has(w))) {
+      best = slug;
+      most = ws.length;
+    }
+  }
+  return best;
+}
+
+/** By class name, and the names for a ship known only by name. */
+export interface ModelIndex {
+  cls: Record<string, string>;
+  names: [string, string][];
+}
+
+let index: Promise<ModelIndex> | null = null;
+
+function readCached(): ModelIndex | null {
   try {
     const raw = JSON.parse(localStorage.getItem(INDEX_KEY) ?? "null");
-    if (raw && typeof raw.at === "number" && Date.now() - raw.at < INDEX_DAYS * 86_400_000 && raw.index) return raw.index;
+    const fresh = raw && typeof raw.at === "number" && Date.now() - raw.at < INDEX_DAYS * 86_400_000;
+    if (fresh && raw.index?.cls && Array.isArray(raw.index.names)) return raw.index;
   } catch {
     /* storage unavailable or junk: fetch it */
   }
@@ -71,7 +120,7 @@ function readCached(): Record<string, string> | null {
 }
 
 /** The index, from this browser's copy (a week) or FleetYards (a few requests). */
-export function modelIndex(): Promise<Record<string, string>> {
+export function modelIndex(): Promise<ModelIndex> {
   if (!index) {
     index = (async () => {
       const cached = readCached();
@@ -84,7 +133,7 @@ export function modelIndex(): Promise<Record<string, string>> {
         const pages = Array.isArray(data) ? 1 : (data.meta?.pagination?.totalPages ?? 1);
         if (page >= pages || !list.length) break;
       }
-      const built = indexOf(items);
+      const built: ModelIndex = { cls: indexOf(items), names: namesOf(items) };
       try {
         localStorage.setItem(INDEX_KEY, JSON.stringify({ at: Date.now(), index: built }));
       } catch {
@@ -97,11 +146,13 @@ export function modelIndex(): Promise<Record<string, string>> {
   return index;
 }
 
-/** FleetYards' model name for a ship's class, if it has one. */
-export async function slugFor(cls: string | null | undefined): Promise<string | null> {
+/** FleetYards' model name for a ship: by its class, else by its name (a ship someone is
+ * aboard is known only by name; and FleetYards hasn't every class). */
+export async function slugFor(cls: string | null | undefined, name?: string | null): Promise<string | null> {
   const k = classKey(cls);
-  if (!k) return null;
-  return (await modelIndex())[k] ?? null;
+  if (!k && !name) return null;
+  const idx = await modelIndex();
+  return (k ? idx.cls[k] : null) ?? matchName(name, idx.names);
 }
 
 let guns: Promise<{ slug?: string }[]> | null = null;

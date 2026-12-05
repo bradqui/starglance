@@ -207,3 +207,35 @@ def test_cards_get_shield_faces_power_guns_and_countermeasures():
     ship = summarize(m, 1000, Config())["ship"]
     assert ship["shields"]["faces"] is None and ship["power"] is None and ship["guns"] is None
     assert ship["countermeasures"] is None and ship["qt_fuel"] is None
+
+
+def test_cards_get_outside_conditions_and_injuries_by_part():
+    """Spec decision 76: the on-foot cards show the air, temperature and radiation outside
+    the suit, and each injury by body part, worst first."""
+    from starglance_hub.config import Config
+    from starglance_hub.db import Member
+    from starglance_hub.fleet import MemberLive, summarize
+
+    m = MemberLive(Member("m1", "Ace", None, "member", 1, 0))
+    m.sockets[1] = object()
+    m.in_game, m.last_seen = True, 1000
+    m.snapshot = {
+        "vitals": {
+            "health": 0.4,
+            "environment": {"temperature": -41.6, "breathable": False, "radiation": 0.1234},
+            "injuries": [
+                {"part": "Left arm", "severity": "minor", "tier": 3},
+                {"part": "Torso", "severity": "severe", "tier": 1},
+            ],
+        }
+    }
+    vit = summarize(m, 1000, Config())["vitals"]
+    assert vit["environment"] == {"temperature": -42, "breathable": False, "radiation": 0.12}
+    assert vit["injured"] == [
+        {"part": "Torso", "severity": "severe"},
+        {"part": "Left arm", "severity": "minor"},
+    ]
+    assert vit["injury"] == "severe" and vit["injuries"] == 2
+    m.snapshot = {"vitals": {"health": 1.0}}
+    vit = summarize(m, 1000, Config())["vitals"]
+    assert vit["environment"] is None and vit["injured"] == []

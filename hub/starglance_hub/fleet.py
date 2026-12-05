@@ -354,8 +354,10 @@ def summarize(m: MemberLive, now: int, cfg: Config) -> dict:
         )
     vit = s.get("vitals")
     if vit:
-        severities = [i.get("severity", "") for i in vit.get("injuries") or []]
+        hurt = [i for i in vit.get("injuries") or [] if isinstance(i, dict)]
+        severities = [i.get("severity", "") for i in hurt]
         worst = max(severities, key=lambda x: SEVERITY.get(x, 0)) if severities else None
+        env = vit.get("environment") or {}
         out["vitals"] = {
             "health": _r(vit.get("health"), 2),
             "oxygen": _r(vit.get("oxygen"), 2),
@@ -365,6 +367,22 @@ def summarize(m: MemberLive, now: int, cfg: Config) -> dict:
             "heart_rate": _r(vit.get("heart_rate")),
             "injury": worst,
             "injuries": len(severities),
+            # Each injury by body part, worst first, for the on-foot cards (spec decision 76).
+            "injured": [
+                {"part": i.get("part"), "severity": i.get("severity")}
+                for i in sorted(hurt, key=lambda i: -SEVERITY.get(i.get("severity", ""), 0))
+            ],
+            # Outside the suit, as in the cockpit's Environment panel: whole degrees and two
+            # decimals of radiation, so viewers hear of real changes only.
+            "environment": (
+                {
+                    "temperature": _r(env.get("temperature")),
+                    "breathable": env.get("breathable"),
+                    "radiation": _r(env.get("radiation"), 2),
+                }
+                if env
+                else None
+            ),
         }
     missions = s.get("missions") or []
     active = next((x for x in missions if x.get("state") == "active"), None)

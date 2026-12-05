@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classKey, gunKey, indexOf, sizeOf } from "./models";
+import { classKey, gunKey, indexOf, matchName, nameWords, namesOf, sizeOf } from "./models";
 
 describe("finding FleetYards' models", () => {
   it("matches a ship by its class name, case aside", () => {
@@ -14,6 +14,25 @@ describe("finding FleetYards' models", () => {
       { slug: "dupe", scIdentifier: "orig_m80" },
     ]);
     expect(idx).toEqual({ drak_cutlass_black: "drak-cutlass-black", orig_m80: "orig-m80" });
+  });
+
+  it("matches a ship known only by name, the most specific model first", () => {
+    // A ship someone is aboard is known by its comms channel's name, maker first.
+    expect(nameWords("Anvil F7A Hornet Mk II")).toEqual(["anvil", "f7a", "hornet", "mk2"]);
+    expect(nameWords("Hornet F7A Mk2")).toEqual(["hornet", "f7a", "mk2"]);
+    const names = namesOf([
+      { slug: "constellation-andromeda", name: "Constellation Andromeda" },
+      { slug: "constellation-taurus", name: "Constellation Taurus" },
+      { slug: "f7a-hornet-mk-ii", name: "F7A Hornet Mk II" },
+      { slug: "f7c-hornet-mk-ii", name: "F7C Hornet Mk II" },
+      { slug: "cutlass-black", name: "Cutlass Black" },
+      { slug: "no-name", name: null },
+    ]);
+    expect(matchName("RSI Constellation Taurus", names)).toBe("constellation-taurus");
+    expect(matchName("Anvil F7A Hornet Mk II", names)).toBe("f7a-hornet-mk-ii");
+    expect(matchName("Drake Cutlass Black", names)).toBe("cutlass-black");
+    expect(matchName("Drake Cutlass Red", names)).toBeNull();
+    expect(matchName(null, names)).toBeNull();
   });
 
   it("finds a fitted gun from the telemetry's name", () => {

@@ -460,6 +460,10 @@ export interface MemberSummary extends Me {
     heart_rate: number | null;
     injury: string | null;
     injuries: number;
+    /** Each injury by body part, worst first (hub 1.5+; spec decision 76). */
+    injured?: { part: string | null; severity: string | null }[];
+    /** Outside the suit (hub 1.5+): °C, breathable air, radiation. */
+    environment?: { temperature: number | null; breathable: boolean | null; radiation: number | null } | null;
   } | null;
   mission: { title: string | null; objective: string | null; objectives_done: number; objectives: number } | null;
   session: Session | null;

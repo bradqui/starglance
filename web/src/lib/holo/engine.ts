@@ -747,7 +747,7 @@ export class HoloView {
     if (this.opts.realOnly && ship.source !== "fleetyards") return none();
     try {
       let got: { root: Root; fitFrom: Root | null } | null = null;
-      const slug = ship.source === "fleetyards" ? await slugFor(ship.cls) : null;
+      const slug = ship.source === "fleetyards" ? await slugFor(ship.cls, ship.name) : null;
       if (token !== this.token) return;
       if (slug) {
         got = await this.fromFleetYards(ship, slug, !!ship.landed, token);
