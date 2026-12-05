@@ -4,7 +4,13 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
-## Unreleased
+## 1.4.1 (2026-12-04)
+
+Fleet cards lead with small versions of the cockpit's gauges, Starglance has a Discord for help, and paired phones and tablets get Ops back.
+
+### Your hub
+
+- **Update your hub with this release** for the new fleet cards' outside air and injuries by body part. An older hub still shows the new cards, without those two.
 
 ### App and hub
 
