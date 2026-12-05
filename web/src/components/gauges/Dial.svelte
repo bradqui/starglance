@@ -23,6 +23,7 @@
     boost = null,
     color = "var(--accent)",
     label,
+    compact = false,
   }: {
     value: number | null;
     min?: number;
@@ -48,6 +49,9 @@
     /** The value's colour, a CSS colour (a token). */
     color?: string;
     label: string;
+    /** Drawn small (the fleet page's cards): the words under the number grow to stay
+     * readable at 100 px. Pair it with `format={() => ""}` to leave out the scale. */
+    compact?: boolean;
   } = $props();
 
   const design = useDesign();
@@ -170,7 +174,7 @@
   const boostPct = $derived(boost == null ? "" : `${Math.round(Math.max(0, Math.min(1, boost)) * 100)}%`);
 </script>
 
-<svg viewBox="0 0 240 240" class="dial" role="img" aria-label="{label} {display} {unit}">
+<svg viewBox="0 0 240 240" class="dial" class:compact role="img" aria-label="{label} {display} {unit}">
   {#if d === "glass"}
     <defs>
       <linearGradient id="{uid}bz" x1="0" y1="0" x2="0" y2="1">
@@ -489,5 +493,24 @@
   }
   :global(html:not(.fx)) .dup {
     display: none;
+  }
+  /* Small (the fleet page's cards): the words under the number, readable at 100 px. */
+  .dial.compact .unit {
+    font-size: 21px;
+    letter-spacing: 2px;
+  }
+  .dial.compact .unit.inst {
+    font-size: 18px;
+  }
+  /* Glass sets its number low, close to the unit under it. */
+  .dial.compact .unit.glass {
+    font-size: 16px;
+  }
+  .dial.compact .mode {
+    font-size: 26px;
+    letter-spacing: 2px;
+  }
+  .dial.compact .sub {
+    font-size: 21px;
   }
 </style>

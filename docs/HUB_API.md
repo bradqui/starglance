@@ -100,7 +100,9 @@ Everyone with a linked PC, as the fleet page's roster shows them, the fleet's wi
       },
       "vitals": {"health": 1.0, "oxygen": 1.0, "hunger": 0.64, "thirst": 0.81,   // 0-1
                  "body_temp": 36.6, "heart_rate": 84,
-                 "injury": null, "injuries": 0},   // injury: the worst of minor | moderate | severe
+                 "injury": "minor", "injuries": 1,   // injury: the worst of minor | moderate | severe
+                 "injured": [{"part": "Left arm", "severity": "minor"}],   // each injury, worst first (hub 1.5+)
+                 "environment": {"temperature": 21, "breathable": true, "radiation": 0.0}},   // outside the suit, °C (hub 1.5+)
       "mission": {"title": "Combat Gauntlet - Scenario #1", "objective": "Defeat Hostile Ships"},
       "session": {"kills": 3, "ships_lost": 0, "deaths": 0, "incaps": 0, "contracts": 1,
                   "failed": 0, "earned": 0, "quantum_trips": 2, "system_jumps": 0}

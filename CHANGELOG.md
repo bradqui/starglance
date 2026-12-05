@@ -9,6 +9,7 @@ Each release's notes on GitHub, and its announcement, come from its section here
 ### App and hub
 
 - **Help on Discord.** Starglance has a Discord now, for questions, problems and ideas: other players, org admins and the developers are there. Find it under **Settings → Agent → Help**, in **Get help on Discord** in the tray menu, beside the GitHub issue when you report a problem, in **More** on a phone, and on the fleet page's sign-in and setup pages and Fleet settings. Or join at [discord.gg/FYBs8hhnZG](https://discord.gg/FYBs8hhnZG).
+- **Fleet cards put the numbers first.** Each card now leads with small versions of the cockpit's own gauges, drawn in the player's design: in a ship, the speed dial beside altitude, climb rate, heading and G, then fuel, shields and hull; with room to spare, the climb and G dials too. On foot, health is the dial (oxygen on an EVA), with a heart monitor beating at their real heart rate, body temperature, the air outside (temperature, breathable or not, radiation) and each injury by body part. The ship's hologram moves to the top corner of a big card and is always the real model, theirs or the one they're aboard; without one, that corner shows their session: kills, deaths, contracts and aUEC earned. **Update the hub** for the air outside and injuries by body part.
 
 ### Fixes
 

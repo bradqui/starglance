@@ -48,7 +48,13 @@ While an op is live, the top bar also counts **On ops**: how many online are on 
 
 ## Cards
 
-Everyone's numbers side by side, for flying together. The cards share the screen, so with a few players online each card is big, and a card shows as much as its space allows, the most important first: speed, altitude, climb rate, heading and G with fuel and health in a ship (health, oxygen, food and water on foot), then warnings, where they're going, shields, hull and guns, who's aboard, their contract, the ship itself, countermeasures and quantum fuel, which systems are on, and their recent activity filling what's left. A big fleet keeps cards a set size and scrolls.
+Everyone's numbers side by side, for flying together, on small versions of the cockpit's own gauges, drawn in each player's design. The cards share the screen, so with a few players online each card is big, and a card shows as much as its space allows, the most important first. A big fleet keeps cards a set size and scrolls.
+
+- **In a ship:** the speed dial, its arc in the mode's color, beside altitude, climb rate, heading and G; then fuel, shields, hull and quantum fuel (those the game sends), warnings, where they're going, guns and countermeasures, who's aboard, their contract, shields by face and which systems are on. A big card adds the climb and G dials.
+- **On foot:** health as the dial (oxygen on an EVA), a heart monitor beating at their real heart rate, body temperature and their worst injury; then where they are, the air outside (temperature, breathable or not, radiation), oxygen, food and water, and each injury by body part.
+- **The corner of a big card** shows their ship's real model from FleetYards, or the ship they're aboard (found by its name when its owner isn't in your fleet). Without a real model (you haven't said yes to them, or FleetYards has none), it shows this session instead: kills, deaths, contracts and aUEC earned (earned only for players who share it).
+
+Their recent activity fills what's left.
 
 **Pin** a card (the pin in its corner) to keep that player first, up to six; **Focus** then shows only the pinned players, each with more room. Drag a card to reorder; **Hide offline** keeps it tidy, and the wing menu shows one wing's cards. For everything about one player, open their dashboard.
 

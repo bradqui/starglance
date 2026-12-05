@@ -1,22 +1,37 @@
 <script lang="ts">
   import ShipHolo from "../ShipHolo.svelte";
   import { canDraw, modelsAllowed, modelsChoice } from "../../lib/holo/support.svelte";
-  import { ago, altitude, eventText, eventTone, heading, LIGHT_NAMES, placeText, ROLE_NAMES, speedIn, temp } from "../../lib/format";
+  import {
+    ago,
+    altitude,
+    eventText,
+    eventTone,
+    heading,
+    LIGHT_NAMES,
+    niceMax,
+    placeName,
+    ROLE_NAMES,
+    speedIn,
+  } from "../../lib/format";
   import type { Prefs } from "../../lib/prefs.svelte";
   import { provideDesign, type DesignId } from "../../lib/designs";
   import { applyTheme, forcedTheme, resolveLook, type Scheme, type Theme } from "../../lib/themes";
   import type { FleetEvent, MemberSummary, Rank, Wing } from "../../lib/types";
   import EventIcon from "../EventIcon.svelte";
+  import Dial from "../gauges/Dial.svelte";
+  import HeartTrace from "../gauges/HeartTrace.svelte";
   import Ring from "../gauges/Ring.svelte";
   import { byPriority } from "../../lib/priority";
-  import { footLine } from "./roster";
+  import { aboardText, footLine } from "./roster";
   import RankChip from "./RankChip.svelte";
   import WingTag from "./WingTag.svelte";
 
-  // One player at a glance: flight numbers in a ship, body numbers on foot. With
-  // "match the ship" on, the card wears its ship's theme. It fills the box Cards gives it,
-  // and shows what fits by importance (spec decision 72): who and where, speed and height,
-  // warnings, the route, shields, hull and guns, the contract, the ship, then the details.
+  // One player at a glance (spec decisions 72 and 76): the cockpit's own instruments, small,
+  // first; then what runs out; then where, the contract and the rest, by rank. In a ship, the
+  // speed dial beside four readouts (large: the climb and G dials too); on foot, health (or
+  // oxygen on an EVA), the heart and body beside it. A large card keeps its top right corner
+  // for the ship's real hologram (theirs, or the one they're aboard), never the generic one;
+  // without one, this session's tally. With "match the ship" on, it wears its ship's look.
   let {
     m,
     prefs,
@@ -68,66 +83,75 @@
   }
 
   const s = $derived(m.ship);
+  const v = $derived(m.vitals);
   const playing = $derived(m.presence === "live" || m.presence === "stale");
-  // Their ship from FleetYards when this browser said yes to real models, in a row of its
-  // own; never the generic ship, and the row closes when FleetYards has no model of it.
-  // The card's size (Cards gives it its box): big enough, and it's worth a generic ship
-  // when FleetYards' model isn't wanted, and bigger numbers.
+
+  // The card's size (Cards gives it its box): how big the instruments are, and whether the
+  // top keeps a corner.
   let cw = $state(0);
   let ch = $state(0);
-  const cardHolo = $derived(cw >= 320 && ch >= 360);
-  const big = $derived(cw >= 360 && ch >= 420);
-  // A card with room for it always has one (the generic ship when FleetYards' isn't wanted
-  // or known): it takes the card's spare height.
-  const holo = $derived(
-    playing && !!s && canDraw() && (cardHolo || (modelsChoice(prefs) === "real" && modelsAllowed.fleetyards)),
-  );
-  let holoShown = $state(false);
-  $effect(() => {
-    if (!holo) holoShown = false;
-  });
-  const v = $derived(m.vitals);
-  const spd = $derived(speedIn(s?.speed, prefs.speedUnit));
-  const alt = $derived(altitude(s?.alt));
-  const route = $derived(m.location?.route ?? null);
-  const lastArrived = $derived(m.location?.last_arrived ?? null);
-  const place = $derived(
-    placeText(m.location, { locomotion: m.locomotion, landed: s?.landed, quantum: s?.quantum }),
-  );
-  const mode = $derived.by(() => {
-    if (!s) return null;
-    if (s.quantum) return { text: "QT", cls: "qt" };
-    if (s.powered === false) return { text: "OFF", cls: "off" };
-    return s.master_mode ? { text: s.master_mode, cls: s.master_mode.toLowerCase() } : null;
-  });
+  const wide = $derived(cw >= 440 && ch >= 380);
+  const lg = $derived(cw >= 440 && ch >= 500);
+  const dialPx = $derived(lg ? 172 : cw >= 380 && ch >= 300 ? 116 : 96);
+
   const where = $derived.by(() => {
     if (m.presence === "offline") return m.last_seen ? `Offline · ${ago(m.last_seen, now)}` : "Offline";
     if (m.presence === "idle") return "Agent on · not in game";
     if (m.presence === "stale") return "Connection lost";
-    if (s) return `${s.model}${m.role ? ` · ${ROLE_NAMES[m.role]}` : ""}`;
     return footLine(m, nameOf);
   });
+
+  // ---- in a ship ----
+  const quantum = $derived(s?.quantum === true);
+  const kmh = $derived(prefs.speedUnit === "kmh");
+  const spd = $derived(speedIn(s?.speed, prefs.speedUnit));
+  // A card has no peak speed: SCM's and NAV's usual tops, more if they're past them.
+  const speedMax = $derived(
+    niceMax(Math.max(s?.master_mode === "NAV" ? 1500 : 400, (s?.speed ?? 0) * 1.04) * (kmh ? 3.6 : 1), kmh ? 400 : 100),
+  );
+  const speedTone = $derived(quantum || s?.master_mode === "NAV" ? "nav" : "accent");
+  const modeWord = $derived(quantum ? "QUANTUM" : (s?.master_mode ?? (s?.powered === false ? "OFF" : "")));
+  const alt = $derived(altitude(s?.alt));
+  // Vertical speed on the cockpit's log-ish scale (±500 m/s at the ends).
+  const vsiFrac = $derived(
+    s?.vsi == null ? 0 : Math.sign(s.vsi) * Math.min(1, Math.log10(1 + Math.abs(s.vsi)) / Math.log10(501)),
+  );
+  const gScale = $derived(Math.max(12, Math.ceil((s?.g ?? 0) / 12) * 12));
+  const gTone = $derived(s?.g == null ? "good" : s.g > 9 ? "bad" : s.g > 5 ? "warn" : "good");
+  const signed = (n: number | null | undefined) => (n == null ? "—" : `${n > 0 ? "+" : ""}${n}`);
+  const route = $derived(m.location?.route ?? null);
+  const lastArrived = $derived(m.location?.last_arrived ?? null);
   const ROUTE_STATE: Record<string, string> = {
     plotted: "Route set",
     en_route: "En route",
     arrived: "Arrived",
     blocked: "Obstructed",
   };
-  const bars = $derived(
-    v
-      ? [
-          { label: "Health", value: v.health, low: 0.5 },
-          { label: "Oxygen", value: v.oxygen, low: 0.3 },
-          { label: "Food", value: v.hunger, low: 0.25 },
-          { label: "Water", value: v.thirst, low: 0.25 },
-        ]
-      : [],
-  );
-  const pct = (v: number | null | undefined) => (v == null ? "—" : `${Math.round(v * 100)}%`);
-  // Shields: the faces' average, else the level the game sends; else only up or down.
+  const mode = $derived.by(() => {
+    if (!s) return null;
+    if (s.quantum) return { text: "QT", cls: "qt" };
+    if (s.powered === false) return { text: "OFF", cls: "off" };
+    return s.master_mode ? { text: s.master_mode, cls: s.master_mode.toLowerCase() } : null;
+  });
+  // Shields: the faces' average, else the level the game sends.
   const shieldFaces = $derived((s?.shields.faces ?? []).filter((f): f is number => f != null));
   const shieldLevel = $derived(
     shieldFaces.length ? shieldFaces.reduce((a, b) => a + b, 0) / shieldFaces.length : (s?.shields.level ?? null),
+  );
+  // What runs out, those the game sends (today's live game sends no hull or shields).
+  const meters = $derived(
+    s
+      ? (
+          [
+            ["Fuel", s.h2_fuel, true],
+            ["Shields", shieldLevel, false],
+            ["Hull", s.hull, false],
+            ["Quantum", s.qt_fuel, true],
+          ] as [string, number | null | undefined, boolean][]
+        )
+          .filter(([, x]) => x != null)
+          .slice(0, wide ? 4 : 3)
+      : [],
   );
   const FACE_NAMES = ["Front", "Right", "Back", "Left"];
   const POWER: [string, string][] = [
@@ -140,29 +164,131 @@
     ["gravity_generators", "Gravity"],
   ];
   const systems = $derived(s?.power ? POWER.filter(([k]) => s.power![k] !== undefined) : []);
-  const mission = $derived(m.mission);
-  const session = $derived(m.session);
-  const tone = (v: number | null) => (v == null ? "" : v < 0.25 ? "bad" : v < 0.5 ? "warn" : "good");
-  const signed = (n: number | null | undefined) => (n == null ? "—" : `${n > 0 ? "+" : ""}${n}`);
 
-  // Speed as a small arc: up to 1,300 m/s (NAV top speeds), the number inside.
-  const SPEED_MAX = 1300;
-  function speedArc(frac: number): string {
-    const A = 120;
-    const a1 = -A + Math.max(0, Math.min(1, frac)) * 2 * A;
-    if (a1 <= -A + 0.5) return "";
-    const p = (a: number) => {
-      const r = (a * Math.PI) / 180;
-      return `${(32 + 26 * Math.sin(r)).toFixed(1)} ${(32 - 26 * Math.cos(r)).toFixed(1)}`;
-    };
-    return `M${p(-A)} A26 26 0 ${a1 + A > 180 ? 1 : 0} 1 ${p(a1)}`;
+  // ---- on foot ----
+  const eva = $derived(m.locomotion === "eva");
+  // The gauge that matters most takes the speed dial's place: oxygen on an EVA, else health.
+  const hero = $derived(eva ? { label: "Oxygen", value: v?.oxygen ?? null } : { label: "Health", value: v?.health ?? null });
+  const rest = $derived(
+    v
+      ? ([
+          eva ? ["Health", v.health] : ["Oxygen", v.oxygen],
+          ["Food", v.hunger],
+          ["Water", v.thirst],
+        ] as [string, number | null][])
+      : [],
+  );
+  const aboard = $derived(m.location?.aboard ?? null);
+  const loco = $derived.by(() => {
+    if (s) return null;
+    if (eva) return { text: "EVA", cls: "eva" };
+    if (aboard) return { text: "ABOARD", cls: "aboard" };
+    if (m.locomotion === "seated") return { text: "SEATED", cls: "foot" };
+    return { text: "ON FOOT", cls: "foot" };
+  });
+  const place = $derived.by(() => {
+    const loc = m.location;
+    const region = (...xs: (string | null | undefined)[]) => xs.filter(Boolean).join(" · ");
+    if (aboard)
+      return { lbl: "Aboard", big: aboardText(m, nameOf) ?? aboard.ship, reg: region(loc?.landing ?? loc?.body, loc?.system), known: true };
+    const name = placeName(loc);
+    const lbl = eva ? "EVA near" : m.locomotion === "seated" ? "Seated at" : "On foot at";
+    if (loc?.landing) return { lbl, big: loc.landing, reg: region(loc.body, loc.system), known: true };
+    if (name) return { lbl, big: name, reg: region(loc?.system), known: true };
+    // No place from Game.log yet (the chip already says on foot or seated): said quietly.
+    return { lbl: "", big: loc?.system ? `Somewhere in ${loc.system}` : "Place not known yet", reg: "", known: false };
+  });
+  const env = $derived(v?.environment ?? null);
+  const SEV: Record<string, number> = { minor: 1, moderate: 2, severe: 3 };
+  const sevTone = (x: string | null | undefined) => ((SEV[x ?? ""] ?? 0) >= 3 ? "bad" : "warn");
+  // Each injury by body part (hub 1.5+); an older hub sends only the worst and how many.
+  const injured = $derived(
+    v?.injured ?? (v?.injury ? [{ part: v.injuries > 1 ? `${v.injuries} injuries, worst` : "Injury", severity: v.injury }] : []),
+  );
+  const bodyTone = $derived(v?.body_temp == null ? "" : v.body_temp < 35.5 ? "cold" : v.body_temp > 37.5 ? "warn" : "");
+  const tempAt = (t: number) => Math.max(0, Math.min(100, ((t - 33) / 8) * 100));
+
+  // ---- the corner, and this session ----
+  const session = $derived(m.session);
+  const earnedShared = $derived(m.shares?.includes("uec") ?? false);
+  const tally = $derived(
+    session
+      ? [
+          ["Kills", String(session.kills)],
+          ["Deaths", String(session.deaths)],
+          ["Contracts", String(session.contracts)],
+          ["Earned", earnedShared ? compactUec(session.earned) : "—"],
+        ]
+      : null,
+  );
+  function compactUec(n: number): string {
+    return n >= 1_000_000 ? `${+(n / 1_000_000).toFixed(1)}M` : n >= 10_000 ? `${Math.round(n / 1000)}k` : n.toLocaleString();
   }
+  // The real hologram (FleetYards'), only when this browser said yes to real models: their
+  // ship, else the ship they're aboard (by its id when its owner is flying it, else by name).
+  const holoShip = $derived.by(() => {
+    if (!playing || !canDraw() || modelsChoice(prefs) !== "real" || !modelsAllowed.fleetyards) return null;
+    if (s) return { cls: s.id, name: s.model, landed: s.landed === true, gear: s.gear };
+    if (aboard) return { cls: aboard.ship_id, name: aboard.ship, landed: false, gear: null };
+    return null;
+  });
+  let holoShown = $state(false);
+  $effect(() => {
+    if (!holoShip || !wide) holoShown = false;
+  });
+  const corner = $derived(wide && playing && (!!holoShip || !!tally));
+  // This session goes in the body when the corner holds the ship, or there's no corner.
+  const sessionInBody = $derived(!!session && !(corner && !holoShown && tally));
+  const pct = (x: number | null | undefined) => (x == null ? "—" : `${Math.round(x * 100)}%`);
+  const tone = (x: number | null | undefined) => (x == null ? "" : x < 0.25 ? "bad" : x < 0.5 ? "warn" : "good");
 </script>
+
+{#snippet meterRow(items: [string, number | null | undefined, boolean][])}
+  <div class="meters" style:--n={items.length}>
+    {#each items as [label, x, data] (label)}
+      <div class="meter {data ? 'data' : tone(x)}">
+        <span class="label">{label}</span>
+        <b class="num">{pct(x)}</b>
+        <i style:--v={x ?? 0}></i>
+      </div>
+    {/each}
+  </div>
+{/snippet}
+
+{#snippet cornerBox()}
+  <div class="cornerbox" class:shown={holoShown}>
+    {#if holoShip}
+      {#key `${holoShip.cls}|${holoShip.name}`}
+        <span class="holo" aria-hidden="true"
+          ><ShipHolo
+            mini
+            realOnly
+            zoom={1.1}
+            cls={holoShip.cls}
+            name={holoShip.name}
+            {prefs}
+            landed={holoShip.landed}
+            gear={holoShip.gear}
+            onShown={(x) => (holoShown = x)}
+          /></span
+        >
+      {/key}
+    {/if}
+    {#if !holoShown && tally}
+      <div class="tally" aria-label="This session">
+        {#each tally as [label, value] (label)}
+          <div><span class="label">{label}</span><b class="num display">{value}</b></div>
+        {/each}
+      </div>
+    {/if}
+  </div>
+{/snippet}
 
 <button
   class="card panel-frame {m.presence}"
   class:quiet={!playing}
-  class:big
+  class:lg
+  class:wide
   class:pinnable
   use:themed={{ theme: look.theme, design: look.design, scheme: forced.scheme ?? prefs.scheme }}
   onclick={() => onOpen(m.id)}
@@ -179,193 +305,313 @@
     <span class="tags">
       {#if s?.alarm}
         <span class="alarm {s.alarm}" title={s.lights.map((l) => LIGHT_NAMES[l] ?? l).join(", ")}>!</span>
+      {:else if !s && playing && hero.value != null && hero.value < 0.5}
+        <span class="alarm {hero.value < 0.25 ? 'major' : 'minor'}" title="{hero.label} {pct(hero.value)}">!</span>
       {/if}
-      {#if mode}<span class="mode {mode.cls}">{mode.text}</span>{/if}
+      {#if mode}<span class="mode {mode.cls}">{mode.text}</span>{:else if playing && loco}<span class="mode {loco.cls}">{loco.text}</span>{/if}
     </span>
   </header>
 
   <!-- Everything else by rank (data-p, 1 first): what fits shows, the rest waits for room
-       (spec decision 72). -->
+       (spec decisions 72 and 76). -->
   <div class="body" use:byPriority>
-    <p class="where" data-p="1">{where}</p>
-    {#if playing && place}<p class="place" data-p="3">{place}</p>{/if}
-
-    {#if playing && s}
-      <div class="flight" data-p="1">
-        <div class="speed" class:qt={s.quantum} role="img" aria-label={s.quantum ? "Quantum jump" : `Speed ${spd.value} ${spd.unit}`}>
-          <svg viewBox="0 0 64 56" aria-hidden="true">
-            <path d={speedArc(1)} class="strack" />
-            {#if s.quantum}<path d={speedArc(1)} class="sval" />{:else if s.speed}<path d={speedArc(s.speed / SPEED_MAX)} class="sval" />{/if}
-          </svg>
-          {#if s.quantum}
-            <!-- the game freezes the instruments mid-jump: the speed it shows means nothing -->
-            <b class="display">QT</b>
-            <small>jumping</small>
-          {:else}
-            <b class="display num">{spd.value}</b>
-            <small>{spd.unit}</small>
+    {#if !playing}
+      <p class="line" data-p="1">{where}</p>
+    {:else if s}
+      <div class="top" class:corner={corner} data-p="1">
+        <div class="who">
+          <p class="line">
+            <span>{s.model}{m.role ? ` · ${ROLE_NAMES[m.role]}` : ""}</span>{#if !quantum && placeName(m.location)}<span
+                class="at"
+              >
+                · <b>{placeName(m.location)}</b></span
+              >{/if}
+          </p>
+          {#if corner}
+            {@render routeLine()}
+            {@render flagRow()}
           {/if}
         </div>
-        <dl>
-          <dt>Alt</dt>
-          <dd class="num">{alt.value}<small>{alt.unit}</small></dd>
-          <dt>V/S</dt>
-          <dd class="num">{signed(s.vsi)}<small>m/s</small></dd>
-          <dt>Hdg</dt>
-          <dd class="num">{s.heading == null ? "—" : `${heading(s.heading)}°`}</dd>
-          <dt>G</dt>
-          <dd class="num">{s.g == null ? "—" : s.g.toFixed(1)}</dd>
-        </dl>
-        <div class="rings">
-          <Ring value={s.h2_fuel} label="Fuel" size={40} />
-          <Ring value={v?.health ?? null} label="Health" size={40} />
-        </div>
+        {#if corner}{@render cornerBox()}{/if}
       </div>
-      {#if s.shields.powered === false || v?.injury || s.lights.length}
-        <div class="flags" data-p="2">
-          {#if s.shields.powered === false}<span class="flag bad">Shields down</span>{/if}
-          {#if v?.injury}<span class="flag {v.injury === 'severe' ? 'bad' : 'warn'}">{v.injury} injury</span>{/if}
-          {#each s.lights as l (l)}<span class="flag {s.alarm === 'major' ? 'bad' : 'warn'}">{LIGHT_NAMES[l] ?? l}</span>{/each}
+      <div class="inst" data-p="1">
+        <div class="dial" style:width="{dialPx}px" style:height="{dialPx}px">
+          <Dial
+            compact={!lg}
+            label="Speed"
+            value={quantum ? speedMax : s.speed == null ? null : s.speed * (kmh ? 3.6 : 1)}
+            max={speedMax}
+            labels={4}
+            format={lg ? (x) => (x >= 1000 ? `${+(x / 1000).toFixed(1)}k` : String(Math.round(x))) : () => ""}
+            display={quantum ? "QT" : spd.value}
+            unit={quantum ? "JUMP" : spd.unit.toUpperCase()}
+            mode={modeWord}
+            color="var(--{speedTone})"
+          />
         </div>
-      {/if}
-      {#if route && route.state !== "arrived"}
-        <p class="route" class:qt={s.quantum} data-p="3">
-          <span>{s.quantum ? "Quantum to" : (ROUTE_STATE[route.state] ?? "Route")}</span>
-          <b>{route.destination ?? "?"}</b>
-        </p>
-      {:else if lastArrived}
-        <p class="route last" data-p="6" title="Where their last quantum jump ended. They may have moved on since.">
-          <span>Arrived</span>
-          <b>{lastArrived.destination}</b>
-          <small>{ago(lastArrived.since, now)}</small>
-        </p>
-      {/if}
-      {#if shieldLevel != null || s.hull != null || s.guns}
-        <div class="state" data-p="4">
-          {#if shieldLevel != null}
-            <div class="meter {tone(shieldLevel)}">
-              <span class="label">Shields</span>
-              <i style:--v={shieldLevel}></i>
-              <b class="num">{pct(shieldLevel)}</b>
+        {#if lg}
+          <div class="side">
+            <div class="pair">
+              <div class="mini">
+                <Dial
+                  compact
+                  label="Vertical speed"
+                  value={quantum ? null : vsiFrac}
+                  min={-1}
+                  max={1}
+                  zero={0}
+                  labels={2}
+                  format={() => ""}
+                  display={quantum ? "—" : signed(s.vsi)}
+                  unit="M/S"
+                  color={s.vsi != null && s.vsi < -20 ? "var(--warn)" : "var(--data)"}
+                />
+                <span class="label">Vert speed</span>
+              </div>
+              <div class="mini">
+                <Dial
+                  compact
+                  label="G-force"
+                  value={s.g ?? null}
+                  max={gScale}
+                  labels={4}
+                  format={() => ""}
+                  display={s.g == null ? "—" : s.g.toFixed(1)}
+                  unit="G"
+                  alarm={9}
+                  color="var(--{gTone})"
+                />
+                <span class="label">G-force</span>
+              </div>
             </div>
-          {/if}
-          {#if s.hull != null}
-            <div class="meter {tone(s.hull)}">
-              <span class="label">Hull</span>
-              <i style:--v={s.hull}></i>
-              <b class="num">{pct(s.hull)}</b>
+            <div class="tiles">
+              <div class="tile"><span class="label">Alt</span><b class="num">{alt.value}<small>{alt.unit}</small></b></div>
+              <div class="tile"><span class="label">Hdg</span><b class="num">{s.heading == null ? "—" : `${heading(s.heading)}°`}</b></div>
             </div>
-          {/if}
-          {#if s.guns}
-            <div class="kv"><span class="label">Guns</span><b class="num">{s.guns.ready}/{s.guns.total}</b><small>ready</small></div>
-          {/if}
-        </div>
+          </div>
+        {:else}
+          <div class="tiles">
+            <div class="tile"><span class="label">Alt</span><b class="num">{alt.value}<small>{alt.unit}</small></b></div>
+            <div class="tile"><span class="label">V/S</span><b class="num">{signed(s.vsi)}<small>m/s</small></b></div>
+            <div class="tile"><span class="label">Hdg</span><b class="num">{s.heading == null ? "—" : `${heading(s.heading)}°`}</b></div>
+            <div class="tile"><span class="label">G</span><b class="num">{s.g == null ? "—" : s.g.toFixed(1)}</b></div>
+          </div>
+        {/if}
+      </div>
+      {#if meters.length}<div data-p="2">{@render meterRow(meters)}</div>{/if}
+      {#if !corner}
+        <div data-p="2">{@render flagRow()}</div>
+        <div data-p="3">{@render routeLine()}</div>
+      {/if}
+      {#if s.guns || s.countermeasures}
+        <p class="kv" data-p="4">
+          {#if s.guns}<span><span class="label">Guns</span><b class="num">{s.guns.ready}/{s.guns.total}</b></span>{/if}
+          {#if s.countermeasures?.decoy != null}<span><span class="label">Decoys</span><b class="num">{s.countermeasures.decoy}</b></span>{/if}
+          {#if s.countermeasures?.noise != null}<span><span class="label">Noise</span><b class="num">{s.countermeasures.noise}</b></span>{/if}
+        </p>
       {/if}
       {#if crew.length}
         <p class="crew" data-p="4"><span class="label">Aboard</span> {crew.join(", ")}</p>
       {/if}
-    {:else if playing && v}
-      <div class="body-rings" data-p="2">
-        {#each bars as b (b.label)}
-          <Ring value={b.value} label={b.label} size={big ? 60 : 44} />
-        {/each}
-      </div>
-      {#if v.injury}
-        <div class="flags" data-p="2">
-          <span class="flag {v.injury === 'severe' ? 'bad' : 'warn'}"
-            >{v.injuries > 1 ? `${v.injuries} injuries, worst ${v.injury}` : `${v.injury} injury`}</span
-          >
-        </div>
-      {/if}
-      <p class="vit" data-p="3">
-        <span><span class="label">Body</span> <b class="num">{temp(v.body_temp)}</b></span>
-        <span><span class="label">Heart</span> <b class="num">{v.heart_rate ?? "—"}</b><small>bpm</small></span>
-      </p>
-    {/if}
-
-    {#if playing && mission?.title}
-      <div class="contract" data-p="4">
-        <span class="label">Contract{#if mission.objectives > 1}<span class="num"> · {mission.objectives_done}/{mission.objectives}</span>{/if}</span>
-        <b>{mission.title}</b>
-      </div>
-      {#if mission.objective}<p class="objective" data-p="6">{mission.objective}</p>{/if}
-    {/if}
-
-    {#if holo && s}
-      <span class="card-holo" class:on={holoShown} aria-hidden="true" data-p="5"
-        >{#key cardHolo}<ShipHolo mini realOnly={!cardHolo} zoom={1.15} cls={s.id} name={s.model} {prefs} landed={s.landed === true} gear={s.gear} onShown={(v) => (holoShown = v)} />{/key}</span
-      >
-    {/if}
-
-    {#if playing && s}
-      {#if s.agl != null && s.agl < 5000}
-        <p class="agl" data-p="7"><span class="label">Above ground</span> <b class="num">{Math.round(s.agl).toLocaleString()} m</b></p>
-      {/if}
-      {#if s.qt_fuel != null || s.countermeasures}
-        <div class="state" data-p="7">
-          {#if s.qt_fuel != null}<div class="kv"><span class="label">Quantum fuel</span><b class="num">{pct(s.qt_fuel)}</b></div>{/if}
-          {#if s.countermeasures?.decoy != null}<div class="kv"><span class="label">Decoys</span><b class="num">{s.countermeasures.decoy}</b></div>{/if}
-          {#if s.countermeasures?.noise != null}<div class="kv"><span class="label">Noise</span><b class="num">{s.countermeasures.noise}</b></div>{/if}
-        </div>
-      {/if}
+      {@render contractBox("5")}
       {#if shieldFaces.length === 4}
-        <div class="faces" data-p="7" aria-label="Shields by face">
+        <div class="faces" data-p="6" aria-label="Shields by face">
           {#each s.shields.faces ?? [] as f, i (i)}
             <span class="face {tone(f)}"><span class="label">{FACE_NAMES[i]}</span><i style:--v={f ?? 0}></i></span>
           {/each}
         </div>
       {/if}
       {#if systems.length}
-        <div class="systems" data-p="8" aria-label="Systems">
+        <div class="systems" data-p="7" aria-label="Systems">
           {#each systems as [k, name] (k)}<span class="sys" class:on={s.power?.[k]}>{name}</span>{/each}
         </div>
       {/if}
-    {/if}
-
-    {#if playing && session && (session.kills || session.contracts || session.quantum_trips)}
-      <p class="session" data-p="9">
-        <span><span class="label">Kills</span> <b class="num">{session.kills}</b></span>
-        <span><span class="label">Contracts</span> <b class="num">{session.contracts}</b></span>
-        <span><span class="label">Jumps</span> <b class="num">{session.quantum_trips}</b></span>
-      </p>
-    {/if}
-
-    {#if playing && events.length}
-      <!-- What they've been doing: fills what's left, newest first, as many as fit. -->
-      <ol class="activity" data-p="5">
-        {#each events.slice(0, 30) as e (`${e.t}-${e.kind}`)}
-          <li class={eventTone(e.kind, e.data)}>
-            <EventIcon kind={e.kind} size={12} />
-            <span>{eventText(e.kind, e.data)}</span>
-            <time class="num">{ago(e.t, now)}</time>
-          </li>
-        {/each}
-      </ol>
-    {/if}
-
-    {#if playing && m.location}
-      <footer data-p="6">
-        {#if m.location.armistice}<span class="zone good">Armistice</span>{/if}
-        {#if m.location.restricted}<span class="zone bad">Restricted</span>{/if}
-        {#if m.location.jurisdiction}<span class="jur">{m.location.jurisdiction}</span>{/if}
-        {#if same}<span class="zone srv" title="On your server">Your server</span>{/if}
-      </footer>
+      {#if s.agl != null && s.agl < 5000}
+        <p class="kv" data-p="7"><span><span class="label">Above ground</span><b class="num">{Math.round(s.agl).toLocaleString()} m</b></span></p>
+      {/if}
+      {@render sessionRow("8")}
+      {@render activity("8")}
+      {@render zones("9")}
+    {:else}
+      <!-- On foot (or seated somewhere that isn't a ship). -->
+      <div class="top" class:corner={corner} data-p="1">
+        <div class="who">
+          {#if place.lbl}<span class="label">{place.lbl}</span>{/if}
+          <b class="place display" class:unknown={!place.known}>{place.big}</b>
+          {#if place.reg}<span class="reg">{place.reg}</span>{/if}
+          {#if corner}{@render zoneChips()}{/if}
+        </div>
+        {#if corner}{@render cornerBox()}{/if}
+      </div>
+      {#if v}
+        <div class="inst" data-p="1">
+          <div class="dial" style:width="{dialPx}px" style:height="{dialPx}px">
+            <Dial
+              compact={!lg}
+              label={hero.label}
+              value={hero.value}
+              max={1}
+              labels={4}
+              format={lg ? (x) => String(Math.round(x * 100)) : () => ""}
+              display={pct(hero.value)}
+              unit={hero.label.toUpperCase()}
+              sub={lg && injured.length ? (injured[0].severity ?? "").toUpperCase() : ""}
+              color="var(--{tone(hero.value) || 'text-3'})"
+            />
+          </div>
+          <div class="tiles">
+            <div class="tile heart">
+              <span class="label">Heart</span>
+              <b class="num">{v.heart_rate ?? "—"}<small>bpm</small></b>
+              <span class="trace"><HeartTrace bpm={v.heart_rate} /></span>
+            </div>
+            {#if lg}
+              <div class="tile wide thermo {bodyTone}">
+                <span class="label">Body{bodyTone === "cold" ? " · cold" : bodyTone === "warn" ? " · fever" : ""}</span>
+                <b class="num">{v.body_temp == null ? "—" : `${v.body_temp.toFixed(1)}°C`}</b>
+                {#if v.body_temp != null}
+                  <span class="scale"
+                    ><span class="ok" style:left="{tempAt(36.1)}%" style:right="{100 - tempAt(37.5)}%"></span><span
+                      class="mk"
+                      style:left="{tempAt(v.body_temp)}%"
+                    ></span></span
+                  >
+                {/if}
+              </div>
+            {:else}
+              <div class="tile {bodyTone}">
+                <span class="label">Body</span>
+                <b class="num">{v.body_temp == null ? "—" : v.body_temp.toFixed(1)}<small>°C</small></b>
+              </div>
+              {#if eva}
+                <!-- Oxygen has the dial on an EVA: health takes this box. -->
+                <div class="tile">
+                  <span class="label">Health</span>
+                  <b class="num {tone(v.health)}">{pct(v.health)}</b>
+                </div>
+              {:else}
+                <div class="tile">
+                  <span class="label">Injury</span>
+                  <b class="num {injured.length ? sevTone(injured[0].severity) : 'good'}"
+                    >{injured.length ? (injured[0].severity ?? "?") : "None"}{#if injured.length > 1}<small>×{injured.length}</small>{/if}</b
+                  >
+                </div>
+              {/if}
+            {/if}
+          </div>
+        </div>
+        {#if env && (env.temperature != null || env.breathable != null || env.radiation != null)}
+          <!-- Outside: before food and water on an EVA, after them elsewhere. -->
+          <div class="env" data-p={eva ? "2" : "3"} aria-label="Outside">
+            <span class="label">Outside</span>
+            {#if env.temperature != null}<b class="num">{env.temperature}°C</b>{/if}
+            {#if env.breathable != null}<span class="air" class:bad={!env.breathable}>{env.breathable ? "Breathable" : "Not breathable"}</span>{/if}
+            {#if env.radiation != null}<span class="rad" class:warn={env.radiation > 0}
+                ><span class="label">Rad</span> <b class="num">{env.radiation.toFixed(2)}</b></span
+              >{/if}
+          </div>
+        {/if}
+        {#if lg}
+          <div class="rings" data-p="2">
+            {#each rest as [label, x] (label)}<Ring value={x} {label} size={66} />{/each}
+          </div>
+        {:else}
+          <div data-p="2">{@render meterRow(rest.map(([l, x]) => [l, x, l === "Oxygen"]))}</div>
+        {/if}
+        {#if injured.length && (lg || injured.length > 1)}
+          <ul class="hurt" data-p="3" aria-label="Injuries">
+            {#each injured as i, n (n)}<li class={sevTone(i.severity)}><b>{i.part ?? "Injury"}</b> {i.severity}</li>{/each}
+          </ul>
+        {/if}
+      {/if}
+      {@render contractBox("4")}
+      {@render sessionRow("6")}
+      {@render activity("7")}
+      {#if !corner}{@render zones("7")}{/if}
     {/if}
   </div>
 </button>
 
+{#snippet routeLine()}
+  {#if route && route.state !== "arrived"}
+    <p class="route" class:qt={quantum}>
+      <span>{quantum ? "Quantum to" : (ROUTE_STATE[route.state] ?? "Route")}</span>
+      <b>{route.destination ?? "?"}</b>
+    </p>
+  {:else if lastArrived}
+    <p class="route last" title="Where their last quantum jump ended. They may have moved on since.">
+      <span>Arrived</span>
+      <b>{lastArrived.destination}</b>
+      <small>{ago(lastArrived.since, now)}</small>
+    </p>
+  {/if}
+{/snippet}
+
+{#snippet flagRow()}
+  {#if s && (s.shields.powered === false || v?.injury || s.lights.length)}
+    <div class="flags">
+      {#if s.shields.powered === false}<span class="flag bad">Shields down</span>{/if}
+      {#if v?.injury}<span class="flag {v.injury === 'severe' ? 'bad' : 'warn'}">{v.injury} injury</span>{/if}
+      {#each s.lights as l (l)}<span class="flag {s.alarm === 'major' ? 'bad' : 'warn'}">{LIGHT_NAMES[l] ?? l}</span>{/each}
+    </div>
+  {/if}
+{/snippet}
+
+{#snippet contractBox(p: string)}
+  {#if m.mission?.title}
+    <div class="contract" data-p={p}>
+      <span class="label"
+        >Contract{#if m.mission.objectives > 1}<span class="num"> · {m.mission.objectives_done}/{m.mission.objectives}</span>{/if}</span
+      >
+      <b>{m.mission.title}</b>
+      {#if m.mission.objective}<small>{m.mission.objective}</small>{/if}
+    </div>
+  {/if}
+{/snippet}
+
+{#snippet sessionRow(p: string)}
+  {#if sessionInBody && session && (session.kills || session.deaths || session.contracts || session.quantum_trips)}
+    <p class="kv" data-p={p}>
+      <span><span class="label">Kills</span><b class="num">{session.kills}</b></span>
+      <span><span class="label">Deaths</span><b class="num">{session.deaths}</b></span>
+      <span><span class="label">Contracts</span><b class="num">{session.contracts}</b></span>
+      <span><span class="label">Jumps</span><b class="num">{session.quantum_trips}</b></span>
+    </p>
+  {/if}
+{/snippet}
+
+{#snippet activity(p: string)}
+  {#if events.length}
+    <!-- What they've been doing: fills what's left, newest first, as many as fit. -->
+    <ol class="activity" data-p={p}>
+      {#each events.slice(0, 30) as e (`${e.t}-${e.kind}`)}
+        <li class={eventTone(e.kind, e.data)}>
+          <EventIcon kind={e.kind} size={12} />
+          <span>{eventText(e.kind, e.data)}</span>
+          <time class="num">{ago(e.t, now)}</time>
+        </li>
+      {/each}
+    </ol>
+  {/if}
+{/snippet}
+
+{#snippet zoneChips()}
+  {#if m.location}
+    <span class="zones">
+      {#if m.location.armistice}<span class="zone good">Armistice</span>{/if}
+      {#if m.location.restricted}<span class="zone bad">Restricted</span>{/if}
+      {#if m.location.comms === false}<span class="zone warn">Comms down</span>{/if}
+      {#if m.location.jurisdiction}<span class="jur">{m.location.jurisdiction}</span>{/if}
+      {#if same}<span class="zone srv" title="On your server">Your server</span>{/if}
+    </span>
+  {/if}
+{/snippet}
+
+{#snippet zones(p: string)}
+  {#if m.location}<footer data-p={p}>{@render zoneChips()}</footer>{/if}
+{/snippet}
+
 <style>
-  /* Their ship as a hologram in a row of its own (decision 53), open once it's on show. */
-  .card-holo {
-    display: block;
-    height: 0;
-    margin: -3px 0;
-    pointer-events: none;
-    overflow: hidden;
-  }
-  .card-holo.on {
-    height: 88px;
-  }
   /* The card fills the box Cards gives it; the body shows what fits, by rank. */
   .card.card {
     display: flex;
@@ -373,202 +619,8 @@
     height: 100%;
     overflow: hidden;
   }
-  .body {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .body > * {
-    flex: none;
-    margin: 0;
-  }
-  /* The ship takes the spare height (up to a point); the rest sits under it. */
-  .body > .card-holo.on {
-    flex: 1 0 88px;
-    height: auto;
-    max-height: 300px;
-  }
-  /* Room to spare: bigger numbers and rings. */
-  .big .speed {
-    zoom: 1.2;
-  }
-  .big .vit b,
-  .big .kv b,
-  .big .meter b {
-    font-size: 1rem;
-  }
-  /* The pin's corner (Cards): top right, beside the mode. */
-  .card.pinnable header {
-    padding-right: 30px;
-  }
-  /* Their recent events: the room that's left, newest first, the oldest cut off. */
-  .body > .activity {
-    flex: 1 1 58px;
-    min-height: 58px;
-    overflow: hidden;
-    list-style: none;
-    padding: 6px 0 0;
-    border-top: 1px solid var(--line);
-    /* Whole lines only: a line that doesn't fit wraps to a second column, out of sight. */
-    display: flex;
-    flex-flow: column wrap;
-    align-content: flex-start;
-    gap: 3px 100%;
-  }
-  .activity li {
-    width: 100%;
-    display: grid;
-    grid-template-columns: 14px minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 6px;
-    font-size: 0.76rem;
-    color: var(--text-2);
-  }
-  .activity li span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .activity li.warn :global(svg) {
-    color: var(--warn);
-  }
-  .activity li.bad :global(svg) {
-    color: var(--bad);
-  }
-  .activity li.good :global(svg) {
-    color: var(--good);
-  }
-  .activity time {
-    color: var(--text-3);
-    font-size: 0.7rem;
-  }
-  .crew {
-    font-size: 0.8rem;
-    color: var(--text-2);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .objective {
-    color: var(--text-2);
-    font-size: 0.78rem;
-    line-height: 1.35;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
-  }
-  .state {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-    gap: 6px 12px;
-  }
-  .meter {
-    display: grid;
-    grid-template-columns: auto minmax(30px, 1fr) auto;
-    align-items: center;
-    gap: 6px;
-  }
-  .meter i,
-  .face i {
-    display: block;
-    height: 5px;
-    border-radius: 3px;
-    background: linear-gradient(90deg, var(--good) calc(var(--v) * 100%), var(--line) 0);
-  }
-  .meter.warn i,
-  .face.warn i {
-    background: linear-gradient(90deg, var(--warn) calc(var(--v) * 100%), var(--line) 0);
-  }
-  .meter.bad i,
-  .face.bad i {
-    background: linear-gradient(90deg, var(--bad) calc(var(--v) * 100%), var(--line) 0);
-  }
-  .meter b,
-  .kv b {
-    font-size: 0.86rem;
-  }
-  .kv {
-    display: flex;
-    align-items: baseline;
-    gap: 6px;
-  }
-  .kv small {
-    color: var(--text-3);
-    font-size: 0.72rem;
-  }
-  .faces {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
-  }
-  .face {
-    display: grid;
-    gap: 3px;
-  }
-  .systems {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-  .sys {
-    font-size: 0.7rem;
-    font-weight: 600;
-    padding: 1px 7px;
-    border-radius: var(--radius-chip);
-    border: 1px dashed var(--line-2);
-    color: var(--text-3);
-  }
-  .sys.on {
-    border-style: solid;
-    border-color: color-mix(in srgb, var(--good) 55%, var(--line-2));
-    color: var(--text);
-  }
-  .contract {
-    display: grid;
-    gap: 1px;
-    padding: 6px 8px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background: color-mix(in srgb, var(--bg-2) 60%, transparent);
-    min-width: 0;
-  }
-  .contract b {
-    font-size: 0.86rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .contract small {
-    color: var(--text-2);
-    font-size: 0.76rem;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
-  }
-  .session {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 14px;
-    margin: 0;
-  }
-  .session b {
-    font-size: 0.9rem;
-  }
-  /* Large: bigger numbers. */
-  .big .name {
-    font-size: 1.2rem;
-  }
   .card {
     position: relative;
-    display: grid;
-    align-content: start;
     gap: 6px;
     width: 100%;
     min-width: 0;
@@ -581,7 +633,6 @@
     border-radius: var(--radius);
     padding: 10px 12px 11px;
     cursor: pointer;
-    position: relative;
   }
   @media (hover: hover) {
     .card:hover {
@@ -595,6 +646,27 @@
   .card.quiet {
     opacity: 0.72;
   }
+  .body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .body > * {
+    flex: none;
+    margin: 0;
+  }
+  .lg .body {
+    gap: 10px;
+  }
+  /* The pin's corner (Cards): top right, beside the mode. */
+  .card.pinnable header {
+    padding-right: 30px;
+  }
+
+  /* ---- the header ---- */
   header {
     display: flex;
     align-items: center;
@@ -624,10 +696,13 @@
     border: 1px solid var(--text-3);
   }
   .name {
-    font-size: 1.05rem;
+    font-size: 1.08rem;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .lg .name {
+    font-size: 1.35rem;
   }
   em {
     font-style: normal;
@@ -675,6 +750,15 @@
   .mode.off {
     color: var(--text-3);
   }
+  .mode.foot {
+    color: var(--good);
+  }
+  .mode.eva {
+    color: var(--warn);
+  }
+  .mode.aboard {
+    color: var(--data);
+  }
   .alarm {
     padding: 0;
   }
@@ -689,23 +773,336 @@
     border-color: var(--bad);
     animation: flash 0.8s steps(1) infinite;
   }
-  .where {
-    margin: -3px 0 0;
+
+  /* ---- the top: who and where, and in a large card the corner ---- */
+  .top.corner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 168px;
+    gap: 12px;
+    align-items: start;
+  }
+  .who {
+    display: grid;
+    gap: 5px;
+    min-width: 0;
+    align-content: start;
+  }
+  .line {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--text-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .line b {
+    color: var(--text);
+    font-weight: 600;
+  }
+  .place {
+    font-size: 1rem;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.15;
+  }
+  /* A large card: a long place ("Kestrel's RSI Constellation Taurus") takes two lines. */
+  .wide .place {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+  .lg .place {
+    font-size: 1.45rem;
+  }
+  .place.unknown,
+  .lg .place.unknown {
+    font-size: 0.9rem;
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: 0;
+    color: var(--text-3);
+  }
+  .reg {
     font-size: 0.78rem;
     color: var(--text-2);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .place {
-    margin: -6px 0 0;
-    font-size: 0.78rem;
-    font-weight: 600;
-    color: var(--text);
+  /* A small card: the place and its region on one line. */
+  .card:not(.wide) .who:has(.place) {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .card:not(.wide) .who:has(.place) > .label {
+    display: none;
+  }
+  .card:not(.wide) .place {
+    flex: none;
+    max-width: 62%;
+  }
+  .cornerbox {
+    position: relative;
+    height: 104px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--bg-2) 70%, transparent);
+    overflow: hidden;
+  }
+  .holo {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  /* Out of sight until the model is on show: no loading bar over the tally, and nothing
+     when FleetYards has no model of it. */
+  .cornerbox:not(.shown) .holo {
+    opacity: 0;
+  }
+  .tally {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .tally div {
+    display: grid;
+    align-content: center;
+    gap: 3px;
+    padding: 0 10px;
+    border-right: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+  .tally div:nth-child(2n) {
+    border-right: 0;
+  }
+  .tally div:nth-child(n + 3) {
+    border-bottom: 0;
+  }
+  .tally b {
+    font-size: 1.05rem;
+    line-height: 1;
+  }
+
+  /* ---- instruments ---- */
+  .inst {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+  }
+  .dial {
+    flex: none;
+  }
+  .side {
+    display: grid;
+    gap: 10px;
+  }
+  .pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .mini {
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+  }
+  .mini :global(.dial) {
+    width: 100%;
+    max-width: 112px;
+    aspect-ratio: 1;
+    height: auto;
+  }
+  .tiles {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 8px;
+    align-content: center;
+  }
+  .tile {
+    display: grid;
+    gap: 3px;
+    padding: 5px 8px 6px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--bg-2) 70%, transparent);
+    min-width: 0;
+  }
+  .tile b {
+    font-size: 1.12rem;
+    line-height: 1;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    text-transform: capitalize;
   }
+  .lg .tile b {
+    font-size: 1.35rem;
+  }
+  .tile small,
+  .kv small {
+    font-size: 0.6em;
+    color: var(--text-3);
+    margin-left: 2px;
+    text-transform: none;
+  }
+  .tile.heart,
+  .tile.wide {
+    grid-column: 1 / -1;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 10px;
+    align-items: center;
+  }
+  .tile.heart .label {
+    grid-column: 1;
+  }
+  .tile.heart b {
+    grid-column: 1;
+  }
+  .tile.heart .trace {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    height: 26px;
+    min-width: 0;
+  }
+  .lg .tile.heart .trace {
+    height: 44px;
+  }
+  .tile.cold b {
+    color: var(--data);
+  }
+  .tile.warn b {
+    color: var(--warn);
+  }
+  b.good {
+    color: var(--good);
+  }
+  b.warn {
+    color: var(--warn);
+  }
+  b.bad {
+    color: var(--bad);
+  }
+  .thermo .scale {
+    grid-column: 1 / -1;
+    position: relative;
+    height: 7px;
+    margin: 3px 0 2px;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--data), var(--line) 30%, var(--line) 70%, var(--warn));
+  }
+  .thermo .ok {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--good) 45%, transparent);
+  }
+  .thermo .mk {
+    position: absolute;
+    top: -4px;
+    width: 3px;
+    height: 15px;
+    margin-left: -1.5px;
+    border-radius: 2px;
+    background: var(--text);
+    box-shadow: 0 0 0 2px var(--panel);
+  }
+
+  /* ---- what runs out ---- */
+  .meters {
+    display: grid;
+    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+    gap: 10px;
+  }
+  .meter {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px;
+    align-items: baseline;
+  }
+  .meter b {
+    font-size: 0.86rem;
+  }
+  .meter i,
+  .face i {
+    grid-column: 1 / -1;
+    display: block;
+    height: 5px;
+    border-radius: 3px;
+    background: linear-gradient(90deg, var(--good) calc(var(--v) * 100%), var(--line) 0);
+  }
+  .meter.data i {
+    background: linear-gradient(90deg, var(--data) calc(var(--v) * 100%), var(--line) 0);
+  }
+  .meter.warn i,
+  .face.warn i {
+    background: linear-gradient(90deg, var(--warn) calc(var(--v) * 100%), var(--line) 0);
+  }
+  .meter.bad i,
+  .face.bad i {
+    background: linear-gradient(90deg, var(--bad) calc(var(--v) * 100%), var(--line) 0);
+  }
+  .rings {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    justify-items: center;
+  }
+  .env {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 12px;
+    font-size: 0.8rem;
+    color: var(--text-2);
+  }
+  .env b {
+    color: var(--text);
+    font-size: 0.95rem;
+  }
+  .air {
+    color: var(--good);
+    font-weight: 600;
+  }
+  .air.bad {
+    color: var(--bad);
+  }
+  .rad.warn b {
+    color: var(--warn);
+  }
+  .hurt {
+    list-style: none;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    font-size: 0.74rem;
+  }
+  .hurt li {
+    padding: 2px 7px;
+    border: 1px solid currentColor;
+    border-radius: var(--radius-chip);
+    text-transform: lowercase;
+  }
+  .hurt li b {
+    text-transform: none;
+    font-weight: 700;
+  }
+  .hurt li.warn {
+    color: var(--warn);
+  }
+  .hurt li.bad {
+    color: var(--bad);
+  }
+
+  /* ---- the rest ---- */
   .route {
     margin: 0;
     display: flex;
@@ -716,6 +1113,7 @@
     border-left: 2px solid var(--nav);
     background: color-mix(in srgb, var(--nav) 8%, transparent);
     border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    min-width: 0;
   }
   .route span {
     color: var(--text-3);
@@ -741,119 +1139,9 @@
     font-size: 0.7rem;
     white-space: nowrap;
   }
-  .flight {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: 10px;
-    align-items: center;
-  }
-  .speed {
-    position: relative;
-    width: 72px;
-    height: 62px;
-    display: grid;
-    justify-items: center;
-    align-content: center;
-    padding-top: 8px;
-  }
-  .speed svg {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-  }
-  .strack,
-  .sval {
-    fill: none;
-    stroke-width: 5;
-    stroke-linecap: round;
-  }
-  .strack {
-    stroke: var(--line);
-  }
-  .sval {
-    stroke: var(--accent);
-  }
-  .speed.qt .sval {
-    stroke: var(--nav);
-  }
-  .speed b {
-    position: relative;
-    font-size: 1.3rem;
-    line-height: 1;
-  }
-  .speed.qt b {
-    color: var(--nav);
-  }
-  .speed small {
-    position: relative;
-    font-family: var(--mono);
-    font-size: 0.6rem;
-    color: var(--text-3);
-    letter-spacing: 0.1em;
-  }
-  .rings {
-    display: flex;
-    gap: 6px;
-  }
-  .rings :global(.label) {
-    font-size: 0.56rem;
-  }
-  dl {
-    margin: 0;
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr);
-    gap: 3px 8px;
-    align-items: baseline;
-  }
-  dt {
-    font-size: 0.6rem;
-    font-weight: 700;
-    letter-spacing: var(--label-spacing);
-    text-transform: var(--label-case);
-    color: var(--text-3);
-  }
-  dd {
-    margin: 0;
-    font-family: var(--mono);
-    font-size: 0.86rem;
-    white-space: nowrap;
-  }
-  dd small,
-  .vit small {
-    font-size: 0.65em;
-    color: var(--text-3);
-    margin-left: 2px;
-  }
-  .agl {
-    margin: 0;
-    font-size: 0.78rem;
-    display: flex;
-    gap: 6px;
-    align-items: baseline;
-  }
-  .agl b {
-    font-family: var(--mono);
-  }
-  .body-rings {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 6px;
-  }
-  .body-rings :global(.label) {
-    font-size: 0.56rem;
-  }
-  .vit {
-    margin: 0;
-    display: flex;
-    gap: 14px;
-    font-size: 0.82rem;
-  }
-  .vit b {
-    font-family: var(--mono);
-  }
   .flags,
-  footer {
+  footer,
+  .zones {
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
@@ -873,7 +1161,8 @@
   .zone.bad {
     color: var(--bad);
   }
-  .flag.warn {
+  .flag.warn,
+  .zone.warn {
     color: var(--warn);
   }
   .zone.good {
@@ -886,5 +1175,121 @@
   .jur {
     font-size: 0.72rem;
     color: var(--text-2);
+  }
+  .kv {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 14px;
+  }
+  .kv > span {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .kv b {
+    font-size: 0.92rem;
+  }
+  .crew {
+    font-size: 0.8rem;
+    color: var(--text-2);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .contract {
+    display: grid;
+    gap: 2px;
+    padding: 6px 9px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--bg-2) 60%, transparent);
+    min-width: 0;
+  }
+  .contract b {
+    font-size: 0.86rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .contract small {
+    color: var(--text-2);
+    font-size: 0.76rem;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+  }
+  .faces {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+  .face {
+    display: grid;
+    gap: 3px;
+  }
+  .systems {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .sys {
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 1px 7px;
+    border-radius: var(--radius-chip);
+    border: 1px dashed var(--line-2);
+    color: var(--text-3);
+  }
+  .sys.on {
+    border-style: solid;
+    border-color: color-mix(in srgb, var(--good) 55%, var(--line-2));
+    color: var(--text);
+  }
+  /* Their recent events: the room that's left, newest first, the oldest cut off. */
+  .body > .activity {
+    flex: 1 1 58px;
+    min-height: 58px;
+    overflow: hidden;
+    list-style: none;
+    padding: 6px 0 0;
+    border-top: 1px solid var(--line);
+    /* Whole lines only: a line that doesn't fit wraps to a second column, out of sight. */
+    display: flex;
+    flex-flow: column wrap;
+    align-content: flex-start;
+    gap: 3px 100%;
+  }
+  .activity li {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 14px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.76rem;
+    color: var(--text-2);
+  }
+  .activity li span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .activity li.warn :global(svg) {
+    color: var(--warn);
+  }
+  .activity li.bad :global(svg) {
+    color: var(--bad);
+  }
+  .activity li.good :global(svg) {
+    color: var(--good);
+  }
+  .activity time {
+    color: var(--text-3);
+    font-size: 0.7rem;
+  }
+  footer {
+    margin-top: auto;
   }
 </style>
