@@ -173,17 +173,18 @@ export function lean(input: LeanIn): LeanOut {
   return { position: s.position, normal: s.normal, index: s.index, edges, triangles: s.index.length / 3 };
 }
 
-/** What a view can show of a model file: its triangle budget. A ship in the Ship panel is
- * some 400 pixels across, a small view 150, and a gun a few pixels. Set by eye, on the
- * heaviest and the smoothest ships at twice the size (a tablet's sharpness): at half these
- * a smooth hull (the M80) gains stray outline lines and round engines (the Ironclad's) go
- * square. */
-export const BUDGET = { ship: 150_000, small: 60_000, part: 5_000 } as const;
+/** What a view can show of a model file: its triangle budget. A ship is some 400 pixels
+ * across in the Ship panel and 150 on a card; a gun is a few pixels. One budget for a ship
+ * wherever it's drawn: a smaller one for cards (60,000) was tried, and every FleetYards
+ * model checked against its full self from eight sides: at 60,000 a few large ships lost
+ * whole panels (the Galaxy, the RAFT, the Kraken, the Hull E), at this one none does, and a
+ * card's ship costs the graphics card next to nothing either way (decision 78). */
+export const BUDGET = { ship: 150_000, part: 5_000 } as const;
 
-/** How far thinning may move a surface for a budget, as a share of the model's size: about
- * a pixel in the view the budget is for. */
+/** How far thinning may move a surface for a budget, as a share of the model's size: under
+ * a pixel in the Ship panel for a ship, more of a gun's own size for a gun. */
 export function driftFor(budget: number): number {
-  return budget > BUDGET.small ? 0.0025 : 0.006;
+  return budget >= BUDGET.ship ? 0.0025 : 0.006;
 }
 
 /** The share of a file's triangles to keep for a budget (1: all of them). A file a little

@@ -979,8 +979,8 @@ export class HoloView {
       if (done) this.progress(`Preparing ${name}`);
       else this.progress(`Loading ${name}`, got, total);
     };
-    // What this view can show: a ship some 400 pixels across, or a small one.
-    const budget = this.opts.mini ? BUDGET.small : BUDGET.ship;
+    // One model of a ship for every view of it, small ones too (lean.ts says why).
+    const budget = BUDGET.ship;
     const get = (url: string) => bag.lease.take(glb(url, budget, mine));
     this.progress(`Loading ${name}`); // (another view may already be fetching it)
     if (landed) {

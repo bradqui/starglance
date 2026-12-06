@@ -103,8 +103,8 @@ describe("making geometry ready to draw", () => {
     expect(detailFor(50_000, BUDGET.ship)).toBe(1); // the generic ship: as it is
     expect(detailFor(170_000, BUDGET.ship)).toBe(1); // a little over: not worth it
     expect(detailFor(3_000_000, BUDGET.ship)).toBeCloseTo(0.05);
-    expect(detailFor(463_000, BUDGET.small)).toBeCloseTo(0.13, 2);
-    // A big view shows a smaller slip.
-    expect(driftFor(BUDGET.ship)).toBeLessThan(driftFor(BUDGET.small));
+    expect(detailFor(33_000, BUDGET.part)).toBeCloseTo(0.15, 2);
+    // A ship may slip less of its size than a gun of its own.
+    expect(driftFor(BUDGET.ship)).toBeLessThan(driftFor(BUDGET.part));
   });
 });
