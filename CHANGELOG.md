@@ -10,9 +10,13 @@ Each release's notes on GitHub, and its announcement, come from its section here
 
 - **Update your hub with this release.** The fleet page comes with the hub, so the fixes below reach it when the hub is updated.
 
+### App and hub
+
+- **Ship holograms are much lighter on your PC and its graphics card.** A real ship's model has from a few hundred thousand to three million triangles, far more than a view a few hundred pixels wide can show. Each model is now trimmed to what its view can show: the look is the same, and a ship takes a fraction of the memory and of the drawing, most of all a large one such as a Perseus or an Ironclad. A ship is also made ready in the background, so the page no longer pauses the first time one appears. The Ship panel's ship is drawn 30 times a second instead of 60 (every frame while you drag it), and the ring under it in 5 pieces instead of 81.
+
 ### Fixes
 
-- **No more long freezes when you switch views.** With real ship models on, opening the Fleet view, going back to Cards, closing a player's view or returning to the cockpit could freeze the page for several seconds, every time. Each ship's model is now made ready once and shared by every card and panel that shows it, so a switch takes a fraction of a second. The first time a ship appears it still takes a moment to prepare.
+- **No more long freezes when you switch views.** With real ship models on, opening the Fleet view, going back to Cards, closing a player's view or returning to the cockpit could freeze the page for several seconds, every time. Each ship's model is now made ready once and shared by every card and panel that shows it, so a switch takes a fraction of a second.
 - **The page no longer grows until it goes blank.** Over a long session the app's window, a browser tab or a tablet's page kept taking more memory, fastest with a player's view open (with the generic ship too), until it slowed down, went white and reloaded. A view now gives back everything it used when it closes, the ring under a ship is drawn once and no longer rebuilt ten times a second, and models nobody is showing are let go when the page holds a lot.
 - **The loading bar shows only when a ship is really loading.** It used to come up with *Finding*, *Loading* and *Mounting weapons* every time a view opened, even for a ship already loaded. Now it appears only when loading takes more than a moment, says *Preparing* once the download is done, and counts weapons without "0.0 of 0.0 MB".
 - **A gun changing state no longer reloads the ship.** In the Ship panel, a gun powering down or coming ready just changes colour on the hologram.
