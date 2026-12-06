@@ -23,8 +23,11 @@
       return;
     }
     const last = samples[samples.length - 1];
-    if (last && h2 > last[1] + 0.002) samples = []; // refuelled
-    if (!last || t - last[0] >= 1000) samples.push([t, h2]);
+    // Refuelled: start again from this reading (always kept: with nothing kept, the lines
+    // below had no first sample to read, and the panel's updates stopped with an error).
+    const refuelled = !!last && h2 > last[1] + 0.002;
+    if (refuelled) samples = [];
+    if (!last || refuelled || t - last[0] >= 1000) samples.push([t, h2]);
     while (samples.length > 2 && t - samples[0][0] > WINDOW_MS) samples.shift();
     const first = samples[0];
     const span = (t - first[0]) / 1000;

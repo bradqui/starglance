@@ -21,6 +21,7 @@ Each release's notes on GitHub, and its announcement, come from its section here
 - **The loading bar shows only when a ship is really loading.** It used to come up with *Finding*, *Loading* and *Mounting weapons* every time a view opened, even for a ship already loaded. Now it appears only when loading takes more than a moment, says *Preparing* once the download is done, and counts weapons without "0.0 of 0.0 MB".
 - **A gun changing state no longer reloads the ship.** In the Ship panel, a gun powering down or coming ready just changes colour on the hologram.
 - **Your own view on the fleet page stopped asking the hub for your Actions over and over.** With your own member open while playing, the page asked dozens of times a second and stayed busy for as long as it was open.
+- **The Fuel panel no longer stops after refuelling.** If the hydrogen level jumped up within a second of the last reading, the range estimate hit an error and the panel could stop updating.
 - **The app uses less of the PC at some landing areas**, where finding the place's name was repeated for every update from the game.
 
 ## 1.4.1 (2026-12-04)

@@ -161,8 +161,11 @@ export function lean(input: LeanIn): LeanOut {
 }
 
 /** What a view can show of a model file: its triangle budget. A ship in the Ship panel is
- * some 400 pixels across, a small view 150, and a gun a few pixels. */
-export const BUDGET = { ship: 120_000, small: 30_000, part: 5_000 } as const;
+ * some 400 pixels across, a small view 150, and a gun a few pixels. Set by eye, on the
+ * heaviest and the smoothest ships at twice the size (a tablet's sharpness): at half these
+ * a smooth hull (the M80) gains stray outline lines and round engines (the Ironclad's) go
+ * square. */
+export const BUDGET = { ship: 150_000, small: 60_000, part: 5_000 } as const;
 
 /** The share of a file's triangles to keep for a budget (1: all of them). A file a little
  * over its budget is left alone. */

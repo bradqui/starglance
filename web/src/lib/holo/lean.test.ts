@@ -89,8 +89,8 @@ describe("making geometry ready to draw", () => {
 
   it("works out the share to keep from a view's budget", () => {
     expect(detailFor(50_000, BUDGET.ship)).toBe(1); // the generic ship: as it is
-    expect(detailFor(130_000, BUDGET.ship)).toBe(1); // a little over: not worth it
-    expect(detailFor(3_000_000, BUDGET.ship)).toBeCloseTo(0.04);
-    expect(detailFor(463_000, BUDGET.small)).toBeCloseTo(0.065, 2);
+    expect(detailFor(170_000, BUDGET.ship)).toBe(1); // a little over: not worth it
+    expect(detailFor(3_000_000, BUDGET.ship)).toBeCloseTo(0.05);
+    expect(detailFor(463_000, BUDGET.small)).toBeCloseTo(0.13, 2);
   });
 });
