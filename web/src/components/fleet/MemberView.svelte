@@ -13,6 +13,7 @@
   import { canFill, pageSize } from "../../lib/fill.svelte";
   import { autoDeck, DeckHold, isLayout, type Deck, type LayoutMode } from "../../lib/layouts";
   import { COMBAT_HOLD_MS, inCombat, phaseOf } from "../../lib/phase";
+  import { untrack } from "svelte";
   import { actionsStore } from "../../lib/actions/store.svelte";
   import ActionsPage from "../actions/ActionsPage.svelte";
   import { view } from "../../lib/remote.svelte";
@@ -74,8 +75,11 @@
   let el: HTMLDivElement;
   // A preview in the address (?theme=, ?design=, ?scheme=) shows here too.
   const forced = forcedTheme();
+  // By the ship's class, not the snapshot: the look changes when the ship does, not ten
+  // times a second.
+  const shipClass = $derived(ship?.class);
   const pane = $derived.by(() => {
-    const own = resolveLook(prefs, ship?.class);
+    const own = resolveLook(prefs, shipClass);
     return { theme: forced.theme ?? own.theme, design: forced.design ?? own.design };
   });
   provideDesign(() => pane.design);
@@ -100,14 +104,24 @@
   const canAct = $derived(
     member.presence === "live" && (isMe ? !onDevice || view.actions : !!crewRole && !onDevice),
   );
+  // Whose Actions, by who is open and how we reach them: nothing else. The store reads and
+  // writes its own state as it switches, which mustn't count as a reason to switch again
+  // (it did: this ran, and asked the hub, for as long as your own member was open).
+  const memberId = $derived(member.id);
+  const viaHub = $derived(local ? local.hub : undefined);
   $effect(() => {
     if (!canAct) return;
-    if (!local) actionsStore.useHub(member.id); // the fleet page: through the hub
-    else if (isMe) actionsStore.useAgent(); // the app: your own ship is this PC
-    else actionsStore.useRelay(member.id, local.hub); // the app: a crew ship, via the hub
-    void actionsStore.load();
+    const id = memberId;
+    const me = isMe;
+    const hub = viaHub;
+    untrack(() => {
+      if (hub === undefined) actionsStore.useHub(id); // the fleet page: through the hub
+      else if (me) actionsStore.useAgent(); // the app: your own ship is this PC
+      else actionsStore.useRelay(id, hub); // the app: a crew ship, via the hub
+      void actionsStore.load();
+    });
     // Leaving: the store is shared, so the cockpit's own buttons get their PC back.
-    return () => actionsStore.useAgent(!!local);
+    return () => untrack(() => actionsStore.useAgent(hub !== undefined));
   });
   $effect(() => {
     if (!canAct) actionsOpen = false;

@@ -5,10 +5,15 @@
 // Browsers give a page only about 16 WebGL contexts, and the fleet page can show dozens of
 // cards, so every view draws through one shared renderer and copies its frame into its own
 // 2D canvas. Small views draw at a quarter of the rate; views off screen don't draw.
+//
+// A model is prepared once per page (parsed, its outlines worked out) and every view that
+// shows it draws the same geometry with materials of its own. A view gives back what it held
+// when it lets a ship go, and models nobody shows are freed once the page holds too much.
 
 import * as THREE from "three";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { Keep, type Kept } from "./cache";
 import { FY, getJSON, gunHolo, sizeOf, slugFor } from "./models";
 
 export type HoloStyle = "holo" | "glass" | "screen" | "flat";
@@ -66,51 +71,151 @@ export interface HoloOptions {
 // ---------------------------------------------------------------- loading files
 
 const WEAPON_TYPES = ["WeaponGun", "Turret", "MissileLauncher", "Missile", "TractorBeam", "WeaponMining", "UtilityTurret"];
-let loader: GLTFLoader | null = null;
-const getLoader = () =>
-  (loader ??= new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath(`${import.meta.env.BASE_URL}draco/`)));
-const glbs = new Map<string, Promise<THREE.Object3D>>();
-
-/** A model file: downloaded with progress (the file host sends its size), parsed once per
- * page, a copy each time. */
-function getGlb(url: string, onProgress?: (got: number, total: number) => void): Promise<THREE.Object3D> {
-  let p = glbs.get(url);
-  if (!p) {
-    p = (async () => {
-      const r = await fetch(url, { credentials: "omit", referrerPolicy: "no-referrer" });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const total = Number(r.headers.get("content-length")) || 0;
-      let buf: ArrayBuffer;
-      if (r.body?.getReader) {
-        const reader = r.body.getReader();
-        const parts: Uint8Array[] = [];
-        let got = 0;
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          parts.push(value);
-          got += value.length;
-          onProgress?.(got, total);
-        }
-        const all = new Uint8Array(got);
-        let o = 0;
-        for (const part of parts) {
-          all.set(part, o);
-          o += part.length;
-        }
-        buf = all.buffer;
-      } else {
-        buf = await r.arrayBuffer();
-        onProgress?.(buf.byteLength, buf.byteLength);
-      }
-      const g = await new Promise<{ scene: THREE.Object3D }>((res, rej) => getLoader().parse(buf, "", res, rej));
-      return g.scene;
-    })();
-    p.catch(() => glbs.delete(url));
-    glbs.set(url, p);
+// The decoder works in threads of its own, which keep what they grew to (some 150 MB after
+// one small ship): once nothing has been loading for a while they're closed, and the next
+// ship starts new ones (the decoder itself comes from the browser's cache).
+let loader: { gltf: GLTFLoader; draco: DRACOLoader } | null = null;
+let parsing = 0;
+let closing = 0;
+const DECODER_IDLE_MS = 10_000;
+function parseGlb(buf: ArrayBuffer): Promise<THREE.Object3D> {
+  if (!loader) {
+    const draco = new DRACOLoader().setDecoderPath(`${import.meta.env.BASE_URL}draco/`);
+    loader = { gltf: new GLTFLoader().setDRACOLoader(draco), draco };
   }
-  return p.then((s) => s.clone(true));
+  const { gltf } = loader;
+  clearTimeout(closing);
+  parsing++;
+  return new Promise<{ scene: THREE.Object3D }>((res, rej) => gltf.parse(buf, "", res, rej))
+    .then((g) => g.scene)
+    .finally(() => {
+      if (--parsing) return;
+      closing = window.setTimeout(() => {
+        loader?.draco.dispose();
+        loader = null;
+      }, DECODER_IDLE_MS);
+    });
 }
+// Models kept in all, on show or not, before the ones nobody shows are freed: leaving Fleet
+// for the cockpit and coming back shouldn't prepare every ship again, but a tablet has
+// little to spare.
+const coarse = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+const models = new Keep<THREE.Object3D>((coarse ? 128 : 384) * 1048576, (scene, m) =>
+  scene.traverse((o) => {
+    const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
+    if (!g || g.userData.owner !== m.key) return;
+    (g.userData.edges as THREE.BufferGeometry | undefined)?.dispose();
+    g.dispose();
+  }),
+);
+type Model = Kept<THREE.Object3D>;
+const UNUSED = new THREE.MeshBasicMaterial();
+const pause = () => new Promise<void>((r) => setTimeout(r));
+
+function geoBytes(g: THREE.BufferGeometry): number {
+  let n = g.index?.array.byteLength ?? 0;
+  for (const a of Object.values(g.attributes)) n += (a as THREE.BufferAttribute).array?.byteLength ?? 0;
+  return n;
+}
+
+/** The outline of a mesh's geometry, worked out once and kept with it. */
+function edgesOf(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  return (g.userData.edges ??= new THREE.EdgesGeometry(g, 38)) as THREE.BufferGeometry;
+}
+
+/** Make a model ready to draw: normals and outlines, once. This is the slow part (about a
+ * second for a small ship's 460,000 triangles), so the page gets a turn between meshes. The
+ * model's own materials and textures aren't used: let them go. */
+async function prepare(m: Model, scene: THREE.Object3D): Promise<void> {
+  const meshes: THREE.Mesh[] = [];
+  scene.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
+  });
+  let since = performance.now();
+  for (const me of meshes) {
+    for (const mat of [me.material].flat()) {
+      if (mat === UNUSED) continue;
+      for (const v of Object.values(mat)) {
+        const tex = v as THREE.Texture | null;
+        if (!tex?.isTexture) continue;
+        (tex.source?.data as ImageBitmap | null)?.close?.();
+        tex.dispose();
+      }
+      mat.dispose();
+    }
+    me.material = UNUSED;
+    const g = me.geometry;
+    if (g.userData.owner) continue; // another model's (the generic ship, under its landing gear)
+    g.userData.owner = m.key;
+    if (!g.attributes.normal) g.computeVertexNormals();
+    m.bytes += geoBytes(g) + geoBytes(edgesOf(g));
+    if (performance.now() - since > 8) {
+      await pause();
+      since = performance.now();
+    }
+  }
+}
+
+/** A model, made ready once and kept (cache.ts). */
+const model = (key: string, make: () => Promise<THREE.Object3D>, pinned = false): Model =>
+  models.get(
+    key,
+    async (m) => {
+      const scene = await make();
+      await prepare(m, scene);
+      return scene;
+    },
+    pinned,
+  );
+
+/** What one ship on show holds of the models: taken as it loads, given back together. Each
+ * take is a copy to draw: its own objects, the model's geometry. */
+class Lease {
+  private hold = models.hold();
+  async take(m: Model): Promise<THREE.Object3D> {
+    return (await this.hold.take(m)).clone(true);
+  }
+  release() {
+    this.hold.release();
+  }
+}
+
+/** How much of a file is here; `done` when it all is (what's left is our own work). */
+type Progress = (got: number, total: number, done?: boolean) => void;
+
+/** A model file: downloaded with progress (the file host sends its size) and parsed. */
+async function fetchGlb(url: string, onProgress?: Progress): Promise<THREE.Object3D> {
+  const r = await fetch(url, { credentials: "omit", referrerPolicy: "no-referrer" });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const total = Number(r.headers.get("content-length")) || 0;
+  let buf: ArrayBuffer;
+  if (r.body?.getReader) {
+    const reader = r.body.getReader();
+    const parts: Uint8Array[] = [];
+    let got = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value);
+      got += value.length;
+      onProgress?.(got, total);
+    }
+    const all = new Uint8Array(got);
+    let o = 0;
+    for (const part of parts) {
+      all.set(part, o);
+      o += part.length;
+    }
+    buf = all.buffer;
+  } else {
+    buf = await r.arrayBuffer();
+  }
+  onProgress?.(buf.byteLength, total, true);
+  return parseGlb(buf);
+}
+
+/** A model file from FleetYards. Only the first view to ask for it hears the download. */
+const glb = (url: string, onProgress?: Progress) => model(url, () => fetchGlb(url, onProgress));
 
 // ---------------------------------------------------------------- the hologram material
 
@@ -143,20 +248,31 @@ const OCCLUDE = new THREE.MeshBasicMaterial({ colorWrite: false });
 // ARTEL_3D_STUDIO (sketchfab.com/artel_3D), CC BY 4.0, its shape only (no paint), fewer
 // triangles, compressed; landing gear ours (landingGear). Credit: generic-ship.CREDITS.md.
 // Nose towards -Z, like FleetYards' models. The ship we drew ourselves (legacyShip) stands
-// in only if the file can't be loaded.
+// in only if the file can't be loaded. Kept for as long as the page is open.
 const GENERIC_URL = new URL("./generic-ship.glb", import.meta.url).href;
 
-async function genericShip(landed: boolean): Promise<{ root: THREE.Object3D; fitFrom: THREE.Object3D | null }> {
-  try {
-    const ship = await getGlb(GENERIC_URL);
-    if (!landed) return { root: ship, fitFrom: null };
-    // Fitted to the ship without its gear, so lowering the gear doesn't resize it.
-    const plain = await getGlb(GENERIC_URL);
-    ship.add(landingGear(ship));
-    return { root: ship, fitFrom: plain };
-  } catch {
-    return { root: legacyShip(), fitFrom: null };
-  }
+const generic = () =>
+  model(
+    "generic",
+    () => fetchGlb(GENERIC_URL).catch(() => legacyShip()),
+    true,
+  );
+// With its gear down: the same geometry, and legs of its own.
+const genericLanded = () =>
+  model(
+    "generic|landed",
+    async () => {
+      const ship = (await generic().ready).clone(true);
+      ship.add(landingGear(ship));
+      return ship;
+    },
+    true,
+  );
+
+async function genericShip(landed: boolean, lease: Lease): Promise<{ root: THREE.Object3D; fitFrom: THREE.Object3D | null }> {
+  if (!landed) return { root: await lease.take(generic()), fitFrom: null };
+  // Fitted to the ship without its gear, so lowering the gear doesn't resize it.
+  return { root: await lease.take(genericLanded()), fitFrom: await lease.take(generic()) };
 }
 
 /** Landing gear for the generic ship: a nose leg and two main legs, each a strut with a
@@ -374,8 +490,30 @@ const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(pre
 
 type Root = THREE.Object3D;
 type Fit = { k: number; c: THREE.Vector3; half: THREE.Vector3; floor: number };
-type ShaderMat = THREE.ShaderMaterial & { userData: { role: string } };
-type LineMat = THREE.LineBasicMaterial & { userData: { role: string; edge: boolean } };
+/** `gun`: which of the fitted guns this draws (its state sets the colour). */
+type ShaderMat = THREE.ShaderMaterial & { userData: { role: string; gun?: number } };
+type LineMat = THREE.LineBasicMaterial & { userData: { role: string; edge: boolean; gun?: number } };
+/** What one loaded ship owns in a view: its hold on the models and its materials. */
+type Bag = { lease: Lease; mats: (ShaderMat | LineMat)[] };
+type Arc = { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; v: number };
+type Ring = { ring: THREE.MeshBasicMaterial; tick: THREE.MeshBasicMaterial; track: THREE.MeshBasicMaterial; arcs: Record<Face, Arc> };
+
+// The shield ring's fixed parts, one geometry for every view.
+const RING_R = 1.2;
+const ARC_SPAN = (76 * Math.PI) / 180;
+let ringGeos: { ring: THREE.BufferGeometry; tick: THREE.BufferGeometry; tickLong: THREE.BufferGeometry; track: Record<Face, THREE.BufferGeometry> } | null = null;
+const ringGeo = () =>
+  (ringGeos ??= {
+    ring: new THREE.RingGeometry(RING_R - 0.1, RING_R - 0.075, 128),
+    tick: new THREE.PlaneGeometry(0.01, 0.03),
+    tickLong: new THREE.PlaneGeometry(0.01, 0.07),
+    track: Object.fromEntries(
+      (Object.entries(FACES) as [Face, number][]).map(([k, c]) => [
+        k,
+        new THREE.RingGeometry(RING_R, RING_R + 0.09, 48, 1, (c * Math.PI) / 180 - ARC_SPAN / 2, ARC_SPAN),
+      ]),
+    ) as unknown as Record<Face, THREE.BufferGeometry>,
+  });
 
 export class HoloView {
   private host: HTMLElement;
@@ -407,6 +545,8 @@ export class HoloView {
   private fadeT = 0;
   private mats = new Set<ShaderMat | LineMat>();
   private lowShield: THREE.MeshBasicMaterial[] = [];
+  private ring: Ring | null = null;
+  private loadTimer = 0;
   private fit: Fit | null = null;
   private labels: Partial<Record<Face, HTMLElement>> | null = null;
   private v3 = new THREE.Vector3();
@@ -473,7 +613,7 @@ export class HoloView {
 
   // -- materials
 
-  private mat(role: string): ShaderMat {
+  private mat(role: string, bag: Bag): ShaderMat {
     const s = STYLES[this.style];
     const m = new THREE.ShaderMaterial({
       uniforms: {
@@ -499,9 +639,10 @@ export class HoloView {
     }) as ShaderMat;
     m.userData.role = role;
     this.mats.add(m);
+    bag.mats.push(m);
     return m;
   }
-  private edge(role: string): LineMat {
+  private edge(role: string, bag: Bag): LineMat {
     const e = new THREE.LineBasicMaterial({
       color: this.colors[role as keyof HoloColors] ?? this.colors.hull,
       transparent: true,
@@ -512,18 +653,36 @@ export class HoloView {
     e.userData.role = role;
     e.userData.edge = true;
     this.mats.add(e);
+    bag.mats.push(e);
     return e;
+  }
+  private tint(m: ShaderMat | LineMat) {
+    const c = this.colors[m.userData.role as keyof HoloColors] ?? this.colors.hull;
+    if ((m as ShaderMat).uniforms) (m as ShaderMat).uniforms.uCol.value.set(c);
+    else (m as LineMat).color.set(c);
+  }
+  /** A ship's materials and its hold on the models, given back. */
+  private discard(bag: Bag | undefined) {
+    if (!bag) return;
+    bag.lease.release();
+    for (const m of bag.mats) {
+      m.dispose();
+      this.mats.delete(m);
+    }
+    bag.mats = [];
   }
   /** A model as a hologram: depth first (only the nearest surface glows), then the glow
    * and the edges. Guns are drawn over the hull: some stow inside it (the M80's nose
-   * cannons) until weapons are out, and their state must show. */
-  private holo(obj: Root, role: string): Root {
+   * cannons) until weapons are out, and their state must show. The geometry and its outline
+   * are the model's, shared with every other view; only the materials are this view's. */
+  private holo(obj: Root, role: string, bag: Bag, gun?: number): Root {
     const meshes: THREE.Mesh[] = [];
     obj.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
     });
-    const m = this.mat(role);
-    const e = this.edge(role);
+    const m = this.mat(role, bag);
+    const e = this.edge(role, bag);
+    if (gun !== undefined) m.userData.gun = e.userData.gun = gun;
     const over = role === "weapon" || role === "warn" || role === "off";
     if (over) {
       m.depthTest = false;
@@ -538,7 +697,7 @@ export class HoloView {
       }
       me.material = m;
       me.renderOrder = over ? 3 : 1;
-      const l = new THREE.LineSegments(new THREE.EdgesGeometry(me.geometry, 38), e);
+      const l = new THREE.LineSegments(edgesOf(me.geometry), e);
       l.renderOrder = over ? 4 : 2;
       me.add(l);
     }
@@ -547,44 +706,61 @@ export class HoloView {
 
   // -- the shield ring
 
-  private buildBase() {
-    this.base.clear();
-    this.lowShield = [];
+  /** Built once; after that only what changed: where the floor is, the tints, and each arc
+   * (its length is its strength; low ones pulse in the warning colour). */
+  private updateBase() {
     if (this.opts.mini) return;
-    const R = 1.2;
-    const y = this.fit ? this.fit.floor : -0.4;
-    const basic = (col: string, op: number) =>
-      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-    const flat = (geo: THREE.BufferGeometry, m: THREE.MeshBasicMaterial) => {
-      const me = new THREE.Mesh(geo, m);
-      me.rotation.x = -Math.PI / 2;
-      me.position.y = y;
-      this.base.add(me);
-      return me;
-    };
-    flat(new THREE.RingGeometry(R - 0.1, R - 0.075, 128), basic(this.colors.ring, 0.35));
-    for (let i = 0; i < 72; i++) {
-      const a = (i / 72) * Math.PI * 2;
-      const t = flat(new THREE.PlaneGeometry(0.01, i % 6 ? 0.03 : 0.07), basic(this.colors.ring, 0.4));
-      t.position.x = Math.cos(a) * (R - 0.16);
-      t.position.z = -Math.sin(a) * (R - 0.16);
-      t.rotation.z = a - Math.PI / 2;
+    const R = RING_R;
+    if (!this.ring) {
+      const geo = ringGeo();
+      const basic = (op: number) =>
+        new THREE.MeshBasicMaterial({ transparent: true, opacity: op, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+      const flat = (g: THREE.BufferGeometry, m: THREE.MeshBasicMaterial) => {
+        const me = new THREE.Mesh(g, m);
+        me.rotation.x = -Math.PI / 2;
+        this.base.add(me);
+        return me;
+      };
+      const ring = basic(0.35);
+      const tick = basic(0.4);
+      const track = basic(0.06);
+      flat(geo.ring, ring);
+      for (let i = 0; i < 72; i++) {
+        const a = (i / 72) * Math.PI * 2;
+        const t = flat(i % 6 ? geo.tick : geo.tickLong, tick);
+        t.position.x = Math.cos(a) * (R - 0.16);
+        t.position.z = -Math.sin(a) * (R - 0.16);
+        t.rotation.z = a - Math.PI / 2;
+      }
+      const arcs = {} as Record<Face, Arc>;
+      for (const k of Object.keys(FACES) as Face[]) {
+        flat(geo.track[k], track);
+        const mat = basic(0.85);
+        arcs[k] = { mesh: flat(new THREE.BufferGeometry(), mat), mat, v: -1 };
+      }
+      this.ring = { ring, tick, track, arcs };
     }
-    // An arc's length is its strength; low ones pulse in the warning colour.
+    this.base.position.y = this.fit ? this.fit.floor : -0.4;
+    this.ring.ring.color.set(this.colors.ring);
+    this.ring.tick.color.set(this.colors.ring);
+    this.ring.track.color.set(this.colors.ring);
     const sh = this.ship?.shields ?? null;
     const off = !!this.ship?.shieldsOff;
+    this.lowShield = [];
     for (const [k, c] of Object.entries(FACES) as [Face, number][]) {
-      const span = (76 * Math.PI) / 180;
-      const v = Math.max(0, Math.min(1, sh?.[k] ?? 1));
-      const len = span * v;
-      const ctr = (c * Math.PI) / 180;
-      flat(new THREE.RingGeometry(R, R + 0.09, 48, 1, ctr - span / 2, span), basic(this.colors.ring, 0.06));
+      // To half a percent: less than a pixel of arc.
+      const v = Math.round(Math.max(0, Math.min(1, sh?.[k] ?? 1)) * 200) / 200;
+      const arc = this.ring.arcs[k];
+      if (arc.v !== v) {
+        const len = ARC_SPAN * v;
+        arc.mesh.geometry.dispose();
+        arc.mesh.geometry = new THREE.RingGeometry(R, R + 0.09, 48, 1, (c * Math.PI) / 180 - len / 2, Math.max(0.001, len));
+        arc.v = v;
+      }
       const low = !!sh && v < 0.5;
-      const arc = flat(
-        new THREE.RingGeometry(R, R + 0.09, 48, 1, ctr - len / 2, Math.max(0.001, len)),
-        basic(low ? this.colors.warn : this.colors.data, off ? 0.18 : 0.85),
-      );
-      if (low && !off) this.lowShield.push(arc.material as THREE.MeshBasicMaterial);
+      arc.mat.color.set(low ? this.colors.warn : this.colors.data);
+      arc.mat.opacity = off ? 0.18 : 0.85;
+      if (low && !off) this.lowShield.push(arc.mat);
     }
   }
 
@@ -597,8 +773,9 @@ export class HoloView {
     const k = 1.75 / Math.max(size.x, size.y, size.z, 1e-6);
     return { k, c, half: size.clone().multiplyScalar(k / 2), floor: (box.min.y - c.y) * k - 0.06 };
   }
-  private place(obj: Root, fit: Fit): Root {
+  private place(obj: Root, fit: Fit, bag: Bag): Root {
     const holder = new THREE.Group();
+    holder.userData.bag = bag;
     holder.add(obj);
     obj.position.set(-fit.c.x, -fit.c.y, -fit.c.z);
     holder.scale.setScalar(fit.k);
@@ -619,34 +796,49 @@ export class HoloView {
 
   // -- loading
 
-  private progress(label: string, got: number, total: number) {
-    this.loadEl.hidden = false;
+  /** Where a load has got to. The bar comes up only for a load that takes a moment: a ship
+   * the page already holds is on show before anyone could read it. `unit` "" for a count. */
+  private progress(label: string, got = 0, total = 0, unit: "MB" | "" = "MB") {
+    if (this.loadEl.hidden && !this.loadTimer)
+      this.loadTimer = window.setTimeout(() => {
+        this.loadTimer = 0;
+        this.loadEl.hidden = false;
+      }, 250);
     const mb = (n: number) => (n / 1048576).toFixed(1);
     if (total) {
       this.barEl.classList.remove("busy");
       this.barI.style.width = `${Math.min(100, (got / total) * 100).toFixed(1)}%`;
-      this.loadTxt.textContent = this.opts.mini ? "" : `${label} · ${mb(got)} of ${mb(total)} MB`;
+      this.loadTxt.textContent = this.opts.mini ? "" : unit ? `${label} · ${mb(got)} of ${mb(total)} MB` : label;
     } else {
       this.barEl.classList.add("busy");
       this.loadTxt.textContent = this.opts.mini ? "" : label;
     }
   }
   private loaded() {
+    clearTimeout(this.loadTimer);
+    this.loadTimer = 0;
     this.loadEl.hidden = true;
     this.barI.style.width = "0";
   }
 
-  private async fromFleetYards(ship: HoloShip, slug: string, landed: boolean, token: number): Promise<{ root: Root; fitFrom: Root | null } | null> {
+  private async fromFleetYards(ship: HoloShip, slug: string, landed: boolean, token: number, bag: Bag): Promise<{ root: Root; fitFrom: Root | null } | null> {
     const name = ship.name || slug;
-    this.progress(`Finding ${name}`, 0, 0);
+    this.progress(`Finding ${name}`);
     const model = await getJSON<{ media?: Record<string, { url?: string } | undefined> }>(`${FY}/models/${slug}/`);
     if (token !== this.token) return null;
     const media = model.media ?? {};
-    const mine = (got: number, total: number) => token === this.token && this.progress(`Loading ${name}`, got, total);
+    // Downloading, then our own work on it (the bar says which).
+    const mine: Progress = (got, total, done) => {
+      if (token !== this.token) return;
+      if (done) this.progress(`Preparing ${name}`);
+      else this.progress(`Loading ${name}`, got, total);
+    };
+    const get = (url: string) => bag.lease.take(glb(url, mine));
+    this.progress(`Loading ${name}`); // (another view may already be fetching it)
     if (landed) {
       const url = (media.landedHoloLite ?? media.landedHolo)?.url;
       if (!url) throw new Error("no landed model");
-      return { root: this.holo(await getGlb(url, mine), "hull"), fitFrom: null };
+      return { root: this.holo(await get(url), "hull", bag), fitFrom: null };
     }
     type Port = {
       name: string;
@@ -663,17 +855,17 @@ export class HoloView {
     const lp = ship.weapons ? await getJSON<Loadout>(`${FY}/models/${slug}/loadout-preview`).catch(() => null) : null;
     if (token !== this.token) return null;
     if (lp?.holoHull?.url) {
-      const hull = await getGlb(lp.holoHull.url, mine);
+      const hull = await get(lp.holoHull.url);
       if (token !== this.token) return null;
       const root = new THREE.Group();
-      root.add(this.holo(hull, "hull"));
+      root.add(this.holo(hull, "hull", bag));
       // The ports: position and rotation in the model's frame (metres), nested ones relative
       // to their parent. The guns are the ones fitted (from the telemetry), placed on mounts
       // of their size, since the telemetry doesn't say which mount.
       const items = new Map((lp.items ?? []).map((i) => [i.scKey, i.holoUrl]));
       const nodes = new Map<string, THREE.Object3D>();
       const fitted = ship.fitted ? ship.fitted.map((f) => ({ ...f, used: false })) : null;
-      const mounts: { node: THREE.Object3D; url: Promise<string | null | undefined> | string | undefined; role: string }[] = [];
+      const mounts: { node: THREE.Object3D; url: Promise<string | null | undefined> | string | undefined; role: string; gun?: number }[] = [];
       for (const p of lp.ports ?? []) {
         const n = new THREE.Object3D();
         n.position.fromArray(p.position ?? [0, 0, 0]);
@@ -686,16 +878,18 @@ export class HoloView {
         const gunSlot = !missile && types.includes("WeaponGun") && !/^mount_/.test(p.defaultItem);
         let url: Promise<string | null> | string | undefined = items.get(p.defaultItem);
         let state: GunState = "ready";
+        let gun: number | undefined;
         if (gunSlot && fitted) {
           const size = sizeOf(p.defaultItem);
           const k = fitted.findIndex((f) => !f.used && (sizeOf(f.cls) === size || !size));
           if (k < 0) continue; // a mount with no gun on it stays empty
           fitted[k].used = true;
+          gun = k;
           state = fitted[k].state;
           url = gunHolo(fitted[k].cls);
         }
         if (!url) continue;
-        mounts.push({ node: n, url, role: missile ? "missile" : state === "notready" ? "warn" : state === "off" ? "off" : "weapon" });
+        mounts.push({ node: n, url, gun, role: missile ? "missile" : state === "notready" ? "warn" : state === "off" ? "off" : "weapon" });
       }
       let n = 0;
       await Promise.all(
@@ -703,38 +897,38 @@ export class HoloView {
           try {
             const u = await mt.url;
             if (!u) throw new Error("no model");
-            const part = await getGlb(u);
+            const part = await bag.lease.take(glb(u));
             if (token !== this.token) return;
-            mt.node.add(this.holo(part, mt.role));
+            mt.node.add(this.holo(part, mt.role, bag, mt.gun));
           } catch {
             /* a part we can't find just isn't drawn */
           }
-          if (token === this.token) this.progress(`Mounting weapons ${++n} of ${mounts.length}`, n, mounts.length);
+          if (token === this.token) this.progress(`Mounting weapons ${++n} of ${mounts.length}`, n, mounts.length, "");
         }),
       );
       return { root, fitFrom: hull };
     }
     const url = (media.holoLite ?? media.holo)?.url;
     if (!url) throw new Error("no model");
-    return { root: this.holo(await getGlb(url, mine), "hull"), fitFrom: null };
+    return { root: this.holo(await get(url), "hull", bag), fitFrom: null };
   }
 
   /** Show a ship (or the same one in a new state: landed, its guns, a hit, its shields). */
   async show(ship: HoloShip): Promise<void> {
-    const key = `${ship.source}|${ship.cls}|${!!ship.weapons}|${JSON.stringify(ship.fitted ?? null)}`;
+    // Which guns, not their state: a gun that powers down only changes colour.
+    const key = `${ship.source}|${ship.cls}|${!!ship.weapons}|${JSON.stringify(ship.fitted ? ship.fitted.map((f) => f.cls) : null)}`;
     const prevKey = this.key;
     this.ship = ship;
     this.key = key;
     const want = ship.landed ? "landed" : "flight";
     if (prevKey === key && this.roots[want]) {
-      // Same model: only the pose, the shields or the hit changed.
+      // Same model: only the pose, the guns' state, the shields or the hit changed.
       this.swapTo(this.roots[want]!);
-      this.buildBase();
-      this.applyDamage();
+      this.settle();
       return;
     }
     if (prevKey !== key) {
-      this.roots = {};
+      this.dropRoots();
       this.fit = null;
     }
     const token = ++this.token;
@@ -745,52 +939,86 @@ export class HoloView {
       this.opts.onShown?.(false);
     };
     if (this.opts.realOnly && ship.source !== "fleetyards") return none();
+    let bag: Bag = { lease: new Lease(), mats: [] };
+    let kept = false;
     try {
-      let got: { root: Root; fitFrom: Root | null } | null = null;
-      const slug = ship.source === "fleetyards" ? await slugFor(ship.cls, ship.name) : null;
-      if (token !== this.token) return;
-      if (slug) {
-        got = await this.fromFleetYards(ship, slug, !!ship.landed, token);
-        if (!got) return;
-        say("");
-      } else {
-        if (this.opts.realOnly) return none();
-        const gen = await genericShip(!!ship.landed);
+      try {
+        let got: { root: Root; fitFrom: Root | null } | null = null;
+        const slug = ship.source === "fleetyards" ? await slugFor(ship.cls, ship.name) : null;
         if (token !== this.token) return;
-        got = { root: this.holo(gen.root, "hull"), fitFrom: gen.fitFrom };
-        say(ship.source === "fleetyards" ? "FleetYards has no model of this ship" : "");
+        if (slug) {
+          got = await this.fromFleetYards(ship, slug, !!ship.landed, token, bag);
+          if (!got) return;
+          say("");
+        } else {
+          if (this.opts.realOnly) return none();
+          const gen = await genericShip(!!ship.landed, bag.lease);
+          if (token !== this.token) return;
+          got = { root: this.holo(gen.root, "hull", bag), fitFrom: gen.fitFrom };
+          say(ship.source === "fleetyards" ? "FleetYards has no model of this ship" : "");
+        }
+        if (token !== this.token) return;
+        if (!this.fit || !ship.landed) this.fit = this.fitOf(got.fitFrom ?? got.root);
+        this.roots[want] = this.place(got.root, this.fit, bag);
+        kept = true;
+      } catch {
+        if (token !== this.token) return;
+        if (this.opts.realOnly) return none();
+        // FleetYards unreachable, or without this ship's files: the generic ship, same effect.
+        this.dropRoots();
+        this.discard(bag);
+        bag = { lease: new Lease(), mats: [] };
+        const gen = await genericShip(!!ship.landed, bag.lease);
+        if (token !== this.token) return;
+        const g = this.holo(gen.root, "hull", bag);
+        this.fit = this.fitOf(gen.fitFrom ?? g);
+        this.roots[want] = this.place(g, this.fit, bag);
+        kept = true;
+        say(ship.source === "fleetyards" ? "Couldn't load the model from FleetYards" : "");
       }
-      if (token !== this.token) return;
-      if (!this.fit || !ship.landed) this.fit = this.fitOf(got.fitFrom ?? got.root);
-      this.roots[want] = this.place(got.root, this.fit);
-    } catch {
-      if (token !== this.token) return;
-      if (this.opts.realOnly) return none();
-      // FleetYards unreachable, or without this ship's files: the generic ship, same effect.
-      this.roots = {};
-      const gen = await genericShip(!!ship.landed);
-      if (token !== this.token) return;
-      const g = this.holo(gen.root, "hull");
-      this.fit = this.fitOf(gen.fitFrom ?? g);
-      this.roots[want] = this.place(g, this.fit);
-      say(ship.source === "fleetyards" ? "Couldn't load the model from FleetYards" : "");
+    } finally {
+      // A load that was overtaken or failed gives back what it took.
+      if (!kept) this.discard(bag);
     }
     this.loaded();
     this.swapTo(this.roots[want]!);
-    this.buildBase();
-    this.applyDamage();
+    this.settle();
     this.opts.onShown?.(true);
+  }
+
+  /** The ship on show in its present state: shields, guns, the hit. */
+  private settle() {
+    this.updateBase();
+    this.applyGuns();
+    this.applyDamage();
   }
 
   /** Nothing on show: the ship fades out. */
   private empty() {
     this.loaded();
-    this.roots = {};
+    this.dropRoots();
     this.fit = null;
     if (!this.active) return;
-    this.fade = [{ obj: this.active, from: 1, to: 0, remove: true }];
-    this.fadeT = 0;
+    this.fadeTo([{ obj: this.active, from: 1, to: 0, remove: true }]);
     this.active = null;
+  }
+
+  /** The ships kept for this model aren't wanted any more. One still on show is let go when
+   * it has faded out (unshow). */
+  private dropRoots() {
+    for (const r of Object.values(this.roots)) if (r && r.parent !== this.world) this.discard(r.userData.bag as Bag);
+    this.roots = {};
+  }
+  /** Off the stage; and let go, unless it's kept for a change of pose. */
+  private unshow(obj: Root) {
+    this.world.remove(obj);
+    if (!Object.values(this.roots).includes(obj)) this.discard(obj.userData.bag as Bag);
+  }
+  private fadeTo(next: { obj: Root; from: number; to: number; remove?: boolean }[]) {
+    // A fade cut short mustn't leave what was going behind.
+    for (const f of this.fade) if (f.remove && !next.some((n) => n.obj === f.obj && !n.remove)) this.unshow(f.obj);
+    this.fade = next;
+    this.fadeT = 0;
   }
 
   private swapTo(root: Root) {
@@ -798,9 +1026,9 @@ export class HoloView {
     const old = this.active;
     this.active = root;
     this.world.add(root);
-    this.fade = [{ obj: root, from: 0, to: 1 }];
-    if (old) this.fade.push({ obj: old, from: 1, to: 0, remove: true });
-    this.fadeT = 0;
+    const next: { obj: Root; from: number; to: number; remove?: boolean }[] = [{ obj: root, from: 0, to: 1 }];
+    if (old) next.push({ obj: old, from: 1, to: 0, remove: true });
+    this.fadeTo(next);
   }
   private setAlpha(obj: Root, a: number) {
     obj.traverse((o) => {
@@ -819,27 +1047,36 @@ export class HoloView {
         if (d) u.uDmg.value.copy(d.at);
       }
   }
+  /** Each fitted gun in its state's colour: ready, not ready, off. */
+  private applyGuns() {
+    const fitted = this.ship?.fitted;
+    for (const m of this.mats) {
+      const k = m.userData.gun;
+      if (k === undefined) continue;
+      const state = fitted?.[k]?.state ?? "ready";
+      m.userData.role = state === "notready" ? "warn" : state === "off" ? "off" : "weapon";
+      this.tint(m);
+    }
+  }
 
-  /** The design changed: new tints and a new effect. */
+  /** The design changed: new tints and a new effect. Nothing is rebuilt. */
   setStyle(style: HoloStyle, colors: Partial<HoloColors>) {
     this.style = style;
     Object.assign(this.colors, colors);
     const s = STYLES[style];
     for (const m of this.mats) {
-      const c = this.colors[m.userData.role as keyof HoloColors] ?? this.colors.hull;
+      this.tint(m);
       if ((m as ShaderMat).uniforms) {
         const u = (m as ShaderMat).uniforms;
-        u.uCol.value.set(c);
         u.uHit.value.set(this.colors.hit);
         u.uFres.value = s.fres;
         u.uBase.value = s.base;
         u.uScan.value = s.scan;
       } else {
-        (m as LineMat).color.set(c);
         (m as LineMat).opacity = s.edge;
       }
     }
-    if (this.fit) this.buildBase();
+    if (this.ring) this.updateBase();
   }
 
   setView(v: "orbit" | "top") {
@@ -890,7 +1127,7 @@ export class HoloView {
       this.fadeT = Math.min(1, this.fadeT + dt / 0.45);
       for (const f of this.fade) this.setAlpha(f.obj, f.from + (f.to - f.from) * this.fadeT);
       if (this.fadeT >= 1) {
-        for (const f of this.fade) if (f.remove) this.world.remove(f.obj);
+        for (const f of this.fade) if (f.remove) this.unshow(f.obj);
         this.fade = [];
       }
     }
@@ -951,16 +1188,31 @@ export class HoloView {
     }
   }
 
+  /** The view is going: everything it made is freed, and its models given back. */
   dispose() {
     views.delete(this);
     this.token++;
+    clearTimeout(this.loadTimer);
     this.ro?.disconnect();
     this.io?.disconnect();
-    this.scene.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (m.isMesh && m.material !== OCCLUDE) (m.material as THREE.Material).dispose?.();
-    });
+    for (const r of new Set([...Object.values(this.roots), ...this.world.children])) this.discard(r?.userData.bag as Bag | undefined);
+    this.roots = {};
+    this.world.clear();
+    this.active = null;
+    this.fade = [];
     this.mats.clear();
+    if (this.ring) {
+      for (const m of [this.ring.ring, this.ring.tick, this.ring.track]) m.dispose();
+      for (const arc of Object.values(this.ring.arcs)) {
+        arc.mat.dispose();
+        arc.mesh.geometry.dispose();
+      }
+      this.ring = null;
+    }
+    this.base.clear();
+    this.lowShield = [];
+    // A canvas keeps its pixels until it's collected, and Safari counts them against the page.
+    this.canvas.width = this.canvas.height = 0;
     this.host.innerHTML = "";
   }
 }

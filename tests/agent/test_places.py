@@ -56,6 +56,18 @@ def test_names_from_game_ids():
     assert n.body("AsteroidClusterBase_Pyro_Dungeon_001") is None
 
 
+def test_a_place_is_searched_for_once(monkeypatch):
+    # The pipeline asks every frame; an id that isn't a name's own key searches every name.
+    n = Names(parse_ini(INI))
+    searches = []
+    find = n._find
+    monkeypatch.setattr(n, "_find", lambda raw: searches.append(raw) or find(raw))
+    for _ in range(3):
+        assert n.place("Stanton1_HurdynMining_HDMSPinewood") == "HDMS-Pinewood"
+        assert n.place("Stanton2b_ASD_Delve_Facility_005") is None, "no name is an answer too"
+    assert searches == ["Stanton1_HurdynMining_HDMSPinewood", "Stanton2b_ASD_Delve_Facility_005"]
+
+
 def _p4k(path, files):
     """A small archive shaped like Data.p4k: ZIP64 records, zstd entries (method 100),
     and an extra field of the game's own that Python's zipfile rejects."""

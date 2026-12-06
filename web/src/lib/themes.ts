@@ -684,10 +684,18 @@ export function inkOn(hex: string): string {
   return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2] > 0.36 ? "#111114" : "#ffffff";
 }
 
+const applied = new WeakMap<HTMLElement, string>();
+
 /** Set a theme's tokens, drawn in a design, on an element: the page (<html>) or one part of
- * it (a member's card). */
+ * it (a member's card). Asking for the look an element already wears does nothing: setting
+ * some eighty properties again restyles everything inside it, and whatever watches its
+ * attributes (a hologram's tints) would take it for a change. */
 export function applyTheme(el: HTMLElement, theme: Theme, scheme: Scheme, designId: DesignId = DEFAULT_DESIGN): void {
   const design = DESIGN_BY_ID[designId] ?? DESIGN_BY_ID[DEFAULT_DESIGN];
+  const look = `${theme.id}|${scheme}|${design.id}`;
+  const d = el.dataset;
+  if (applied.get(el) === look && d.theme === theme.id && d.scheme === scheme && d.design === design.id) return;
+  applied.set(el, look);
   // Our own themes are set in the design's typefaces and corners; a maker keeps its own.
   const fonts = theme.house ? design.fonts : theme.fonts;
   if (theme.house) loadDesignFonts(design.id);

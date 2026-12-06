@@ -175,6 +175,7 @@ class Names:
     def __init__(self, names: dict[str, str]) -> None:
         self.names = names
         self._words = {k: set(_words(v)) for k, v in names.items()}
+        self._places: dict[str, str | None] = {}
 
     def body(self, raw: str) -> str | None:
         """The planet, moon or system an id is at (``Stanton2b_...`` → Daymar)."""
@@ -182,6 +183,18 @@ class Names:
         return self.names.get(key) if key else None
 
     def place(self, raw: str) -> str | None:
+        """The name of the place an id is. Asked for every frame while you're there, and an
+        id that isn't a name's own key means searching every name, so each answer is kept
+        (the game has a few thousand ids; the names don't change while we run)."""
+        try:
+            return self._places[raw]
+        except KeyError:
+            if len(self._places) >= 4096:
+                self._places.clear()
+            name = self._places[raw] = self._find(raw)
+            return name
+
+    def _find(self, raw: str) -> str | None:
         parts = raw.split("_")
         for n in range(len(parts), 1, -1):
             hit = self.names.get("_".join(parts[:n]).lower())

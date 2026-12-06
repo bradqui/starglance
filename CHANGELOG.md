@@ -4,6 +4,21 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
+## Unreleased
+
+### Your hub
+
+- **Update your hub with this release.** The fleet page comes with the hub, so the fixes below reach it when the hub is updated.
+
+### Fixes
+
+- **No more long freezes when you switch views.** With real ship models on, opening the Fleet view, going back to Cards, closing a player's view or returning to the cockpit could freeze the page for several seconds, every time. Each ship's model is now made ready once and shared by every card and panel that shows it, so a switch takes a fraction of a second. The first time a ship appears it still takes a moment to prepare.
+- **The page no longer grows until it goes blank.** Over a long session the app's window, a browser tab or a tablet's page kept taking more memory, fastest with a player's view open (with the generic ship too), until it slowed down, went white and reloaded. A view now gives back everything it used when it closes, the ring under a ship is drawn once and no longer rebuilt ten times a second, and models nobody is showing are let go when the page holds a lot.
+- **The loading bar shows only when a ship is really loading.** It used to come up with *Finding*, *Loading* and *Mounting weapons* every time a view opened, even for a ship already loaded. Now it appears only when loading takes more than a moment, says *Preparing* once the download is done, and counts weapons without "0.0 of 0.0 MB".
+- **A gun changing state no longer reloads the ship.** In the Ship panel, a gun powering down or coming ready just changes colour on the hologram.
+- **Your own view on the fleet page stopped asking the hub for your Actions over and over.** With your own member open while playing, the page asked dozens of times a second and stayed busy for as long as it was open.
+- **The app uses less of the PC at some landing areas**, where finding the place's name was repeated for every update from the game.
+
 ## 1.4.1 (2026-12-04)
 
 Fleet cards lead with small versions of the cockpit's gauges, Starglance has a Discord for help, and paired phones and tablets get Ops back.
