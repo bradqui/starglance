@@ -19,6 +19,9 @@ export interface LeanIn {
   index: Uint32Array | Uint16Array | null;
   /** The share of its triangles to keep: 1 keeps the geometry as it is. */
   detail: number;
+  /** How far thinning may move the surface, in the geometry's own units (none: `LOOSE` of
+   * its size). */
+  drift?: number;
 }
 export interface LeanOut {
   position: Float32Array;
@@ -85,23 +88,33 @@ function share(p: Float32Array, nm: Float32Array): { position: Float32Array; nor
   return { position: new Float32Array(pos), normal: new Float32Array(nor), index };
 }
 
-/** A geometry's triangles thinned to a share of them. The files' corners aren't shared
- * between triangles (each has its own normal), so corners at one place are welded first.
- * The careful simplifier keeps the shape but won't thin some models (two skins on one
- * surface: the Perseus stops at 70%); the rest of the way goes to the rough one, which
- * merges whatever is close, steered to the nearest it gets to the target. */
-function thin(position: Float32Array, index: Uint32Array | Uint16Array | null, detail: number): { position: Float32Array; index: Uint32Array } {
+/** How far thinning may move a surface when nobody says: a share of the geometry's size. */
+export const LOOSE = 0.01;
+/** And the most, whatever is said: a small part of a big ship keeps its shape. */
+const LOOSEST = 0.1;
+
+/** A geometry's triangles thinned to a share of them, its surface moved no further than
+ * `drift`. The files' corners aren't shared between triangles (each has its own normal),
+ * so corners at one place are welded first. The careful simplifier keeps the shape; it is
+ * let join what the files leave apart (borders, and edges three faces share), or it stops
+ * at half of a hull like the C2's. Where it still can't reach the target within the limit
+ * (two skins on one surface, thousands of loose pieces) the rough one, which merges
+ * whatever is close, goes the rest of the way, within the same limit. So a model may come
+ * out over its target: without the limit the C2's hull lost its back. */
+function thin(position: Float32Array, index: Uint32Array | Uint16Array | null, detail: number, drift?: number): { position: Float32Array; index: Uint32Array } {
   const corners = position.length / 3;
   const same = MeshoptSimplifier.generatePositionRemap(position, 3) as Uint32Array;
   const n = index ? index.length : corners;
   const idx = new Uint32Array(n);
   for (let i = 0; i < n; i++) idx[i] = same[index ? index[i] : i];
   const target = Math.min(n, Math.max(36, Math.floor((n / 3) * detail) * 3));
-  let [out] = MeshoptSimplifier.simplify(idx, position, 3, target, 1, []) as [Uint32Array, number];
+  const size = MeshoptSimplifier.getScale(position, 3) as number;
+  const limit = drift && size > 0 ? Math.min(LOOSEST, drift / size) : LOOSE;
+  let [out] = MeshoptSimplifier.simplify(idx, position, 3, target, limit, ["Permissive"]) as [Uint32Array, number];
   if (out.length > target * 1.25) {
     const careful = out;
     let lo = 0;
-    let hi = 0.2;
+    let hi = limit;
     for (let k = 0; k < 12; k++) {
       const mid = (lo + hi) / 2;
       const [o] = MeshoptSimplifier.simplifySloppy(careful, position, 3, null, 0, mid) as [Uint32Array, number];
@@ -143,7 +156,7 @@ export function lean(input: LeanIn): LeanOut {
     g.dispose();
     return { position: input.position, normal, index: input.index, edges, triangles };
   }
-  const t = thin(input.position, input.index, detail);
+  const t = thin(input.position, input.index, detail, input.drift);
   const thinned = new BufferGeometry();
   thinned.setAttribute("position", new BufferAttribute(t.position, 3));
   thinned.setIndex(new BufferAttribute(t.index, 1));
@@ -166,6 +179,12 @@ export function lean(input: LeanIn): LeanOut {
  * a smooth hull (the M80) gains stray outline lines and round engines (the Ironclad's) go
  * square. */
 export const BUDGET = { ship: 150_000, small: 60_000, part: 5_000 } as const;
+
+/** How far thinning may move a surface for a budget, as a share of the model's size: about
+ * a pixel in the view the budget is for. */
+export function driftFor(budget: number): number {
+  return budget > BUDGET.small ? 0.0025 : 0.006;
+}
 
 /** The share of a file's triangles to keep for a budget (1: all of them). A file a little
  * over its budget is left alone. */

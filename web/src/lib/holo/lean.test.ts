@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BufferGeometry, SphereGeometry, TorusKnotGeometry } from "three";
-import { BUDGET, detailFor, KEEP_UNDER, lean, leanReady, type LeanIn } from "./lean";
+import { BUDGET, detailFor, driftFor, KEEP_UNDER, lean, leanReady, type LeanIn } from "./lean";
 
 /** A geometry the way FleetYards' files hold one: no corner shared between triangles. */
 function unshared(g: BufferGeometry): LeanIn & { triangles: number } {
@@ -56,11 +56,12 @@ describe("making geometry ready to draw", () => {
       expect(Math.max(...out.index!)).toBeLessThan(out.position.length / 3);
       expect(unit(out.normal)).toBe(true);
       expect(size(out.position)).toBeCloseTo(size(src.position), 1); // as big as it was
-      expect(out.edges.length).toBeGreaterThan(0);
+      // A smooth shape has no outline until it's thinned to facets.
+      if (detail <= 0.1) expect(out.edges.length).toBeGreaterThan(0);
     }
   });
 
-  it("thins a model the careful simplifier can't (two skins on one surface)", async () => {
+  it("thins a model with two skins on one surface", async () => {
     await leanReady();
     const one = unshared(new TorusKnotGeometry(1, 0.3, 300, 24)); // 14,400 triangles
     const both = new Float32Array(one.position.length * 2);
@@ -74,9 +75,20 @@ describe("making geometry ready to draw", () => {
     }
     const out = lean({ position: both, normal: null, index: null, detail: 0.1 });
     const all = both.length / 9;
-    expect(out.triangles).toBeLessThan(all * 0.3); // far below where the careful one stops
+    expect(out.triangles).toBeLessThan(all * 0.3);
     expect(out.triangles).toBeGreaterThan(all * 0.04); // and not to nothing
     expect(size(out.position)).toBeCloseTo(size(one.position), 1);
+  });
+
+  it("stops short of its target sooner than move a surface past its limit", async () => {
+    await leanReady();
+    const src = unshared(new SphereGeometry(1, 128, 64)); // 16,128 triangles
+    const want = src.triangles * 0.01;
+    const loose = lean({ ...src, position: new Float32Array(src.position), detail: 0.01, drift: 0.2 });
+    const tight = lean({ ...src, position: new Float32Array(src.position), detail: 0.01, drift: 0.001 });
+    expect(loose.triangles).toBeLessThan(want * 1.25);
+    expect(tight.triangles).toBeGreaterThan(want * 4); // a ball of 160 triangles is off by more than that
+    expect(tight.triangles).toBeLessThan(src.triangles); // and still thinned
   });
 
   it("leaves small parts alone", async () => {
@@ -92,5 +104,7 @@ describe("making geometry ready to draw", () => {
     expect(detailFor(170_000, BUDGET.ship)).toBe(1); // a little over: not worth it
     expect(detailFor(3_000_000, BUDGET.ship)).toBeCloseTo(0.05);
     expect(detailFor(463_000, BUDGET.small)).toBeCloseTo(0.13, 2);
+    // A big view shows a smaller slip.
+    expect(driftFor(BUDGET.ship)).toBeLessThan(driftFor(BUDGET.small));
   });
 });

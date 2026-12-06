@@ -16,7 +16,7 @@ import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Keep, type Kept } from "./cache";
-import { BUDGET, detailFor, lean, leanReady, type LeanIn, type LeanOut } from "./lean";
+import { BUDGET, detailFor, driftFor, lean, leanReady, type LeanIn, type LeanOut } from "./lean";
 import type { LeanAnswer } from "./lean.worker";
 import { FY, getJSON, gunHolo, sizeOf, slugFor } from "./models";
 
@@ -239,6 +239,21 @@ async function prepare(m: Model, scene: THREE.Object3D, budget: number): Promise
   let total = 0;
   for (const g of own) total += tris(g);
   const detail = budget ? detailFor(total, budget) : 1;
+  // How far thinning may move a surface: a share of the whole model's size, in each
+  // geometry's own units (a part may be drawn larger or smaller than it is kept).
+  const drift = new Map<THREE.BufferGeometry, number>();
+  if (detail < 1) {
+    scene.updateMatrixWorld(true);
+    const size = new THREE.Box3().setFromObject(scene).getSize(new THREE.Vector3());
+    const across = Math.max(size.x, size.y, size.z);
+    const scale = new THREE.Vector3();
+    for (const me of meshes) {
+      if (drift.has(me.geometry)) continue;
+      me.getWorldScale(scale);
+      const by = Math.max(Math.abs(scale.x), Math.abs(scale.y), Math.abs(scale.z));
+      if (across > 0 && by > 0) drift.set(me.geometry, (driftFor(budget) * across) / by);
+    }
+  }
   const made = new Map<THREE.BufferGeometry, THREE.BufferGeometry>();
   await Promise.all(
     [...own].map(async (g) => {
@@ -248,6 +263,7 @@ async function prepare(m: Model, scene: THREE.Object3D, budget: number): Promise
         normal: g.attributes.normal ? plain(g.attributes.normal) : null,
         index: !idx ? null : idx instanceof Uint32Array || idx instanceof Uint16Array ? idx.slice() : new Uint32Array(idx),
         detail,
+        drift: drift.get(g),
       });
       const ready = new THREE.BufferGeometry();
       ready.setAttribute("position", new THREE.BufferAttribute(out.position, 3));
