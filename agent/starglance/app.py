@@ -348,6 +348,7 @@ class Api:
         """The page's close button: to the tray, like the title bar's."""
         if self._app and self._app.window:
             self._app._remember()
+            page_seen(self._app.window, False)
             self._app.window.hide()
             self._app.hidden = True
 
@@ -447,10 +448,15 @@ class App:
         window.events.closing += lambda: self._on_closing(window)
         size = (int(p.get("width", 1280)), int(p.get("height", 800)))
         window.events.shown += lambda: self._measure_frame(window, size)
-        window.events.loaded += lambda: log.info("Window loaded %s", self.url())
+        window.events.loaded += lambda: self._loaded(window)
         window.events.maximized += lambda: self._set_maximized(True)
         window.events.restored += lambda: self._set_maximized(False)
         return window
+
+    def _loaded(self, window) -> None:
+        log.info("Window loaded %s", self.url())
+        if self.hidden and window is self.window:
+            page_seen(window, False)  # started in the tray: loaded where nobody can see it
 
     def _set_maximized(self, on: bool) -> None:
         self.maximized = on
@@ -535,6 +541,7 @@ class App:
             self.window.evaluate_js(f"location.hash = {json.dumps(hash_)}")
         if script:
             self.window.evaluate_js(script)
+        page_seen(self.window, True)
         self.window.show()
         self.window.restore()
         self.hidden = False
@@ -561,6 +568,7 @@ class App:
         if self.quitting or window is not self.window:
             return True  # quitting, or an old window being replaced
         self._remember()
+        page_seen(window, False)
         window.hide()  # to the tray: the agent keeps running
         self.hidden = True
         return False
@@ -874,6 +882,26 @@ class App:
         )
         self.quit()  # the last window is gone: stop the agent and the tray
         return 0
+
+
+def page_seen(window, on: bool) -> None:
+    """Tell the page in a window whether anybody can see it (spec decision 82). A window
+    hidden to the tray keeps its page drawing as if it were on screen: the browser inside
+    goes by its own control's visibility, which hiding the window around it doesn't change
+    (minimizing does). So a closed window went on drawing ship views and needles 60 times a
+    second, beside the game, for nobody. With the control hidden the page stops drawing and
+    knows it is unseen (``document.hidden``; the page's connections go quiet: seen.ts).
+
+    Reaches into pywebview's WebView2 window; anywhere that isn't there (another platform,
+    another pywebview), nothing changes and the page carries on as before."""
+    try:
+        form = window.native
+        control = form.browser.webview
+        import System  # pythonnet: comes with pywebview on Windows
+
+        form.Invoke(System.Action(lambda: setattr(control, "Visible", on)))
+    except Exception as e:  # noqa: BLE001 (best effort: the window itself still hides and shows)
+        log.debug("Couldn't tell the page it is %s: %r", "seen" if on else "unseen", e)
 
 
 def _open_folder(path: Path) -> None:

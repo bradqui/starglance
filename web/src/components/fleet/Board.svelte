@@ -416,6 +416,10 @@
             inLiveOp={showOps && myOp(fleet.ops, member.id, now)?.state === "live"}
           />
           {/key}
+        {:else if phone.on && phoneSec === "roster"}
+          <!-- A phone's Roster is the list alone: this area isn't shown there (the rule
+               below), so the view it would hold isn't built and kept up to date, ten times
+               a second, for nobody (spec decision 82). -->
         {:else if phone.on && phoneSec === "more"}
           <!-- The phone layout's More (spec decision 67): Cards and what the account menu holds. -->
           <div class="phone-more">

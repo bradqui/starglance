@@ -2,6 +2,7 @@ import { flushSync } from "svelte";
 import { actionsStore } from "./actions/store.svelte";
 import { onNextBeat } from "./beat";
 import { checkPaired, view } from "./remote.svelte";
+import { whileSeen } from "./seen";
 import type {
   AgentState,
   LinkOffer,
@@ -66,6 +67,9 @@ export class LiveConnection {
   #retry = 500;
   #timer: ReturnType<typeof setTimeout> | null = null;
   #stopped = false;
+  /** Nobody can see the page (seen.ts): ship readings aren't taken in. */
+  #away = false;
+  #unwatch: (() => void) | null = null;
   readonly url: string;
 
   constructor(url = LiveConnection.defaultUrl()) {
@@ -80,13 +84,38 @@ export class LiveConnection {
   start(): () => void {
     this.#stopped = false;
     this.#connect();
+    this.#unwatch ??= whileSeen(
+      () => (this.#away = true),
+      () => {
+        this.#away = false;
+        this.#resync();
+      },
+    );
     return () => this.stop();
   }
 
   stop(): void {
     this.#stopped = true;
     if (this.#timer) clearTimeout(this.#timer);
+    this.#unwatch?.();
+    this.#unwatch = null;
+    this.#away = false;
     this.#ws?.close();
+  }
+
+  /** Seen again: everything afresh from the agent (the reading now, the trends' history
+   * for the time away), on a new connection that takes the old one's place without the
+   * page saying it lost the agent. */
+  #resync(): void {
+    if (this.#stopped) return;
+    const old = this.#ws;
+    if (old) {
+      old.onclose = null;
+      old.onmessage = null;
+      old.close();
+    }
+    if (this.#timer) clearTimeout(this.#timer);
+    this.#connect(true);
   }
 
   /** Replay controls. Ignored by the agent unless it is replaying. */
@@ -105,8 +134,8 @@ export class LiveConnection {
     return Math.min(pos, this.replayIndex?.duration ?? pos);
   }
 
-  #connect(): void {
-    this.socket = "connecting";
+  #connect(quiet = false): void {
+    if (!(quiet && this.socket === "open")) this.socket = "connecting";
     const ws = new WebSocket(this.url);
     this.#ws = ws;
     ws.onopen = () => {
@@ -117,6 +146,10 @@ export class LiveConnection {
     // way through before the next, as when each had a turn of its own: what follows a reset
     // (the history, the first reading) must find the page already cleared.
     ws.onmessage = (msg) => {
+      // Nobody can see the page: the ship's readings (ten or twenty a second, each one the
+      // whole dashboard worked out again) aren't taken in, nor even read. Everything else
+      // is: it is rare, and some of it is said only once (a link to confirm, a notice).
+      if (this.#away && typeof msg.data === "string" && msg.data.startsWith('{"type":"snapshot"')) return;
       const m = JSON.parse(msg.data);
       onNextBeat(() => {
         this.#handle(m);

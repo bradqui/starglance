@@ -8,7 +8,8 @@
     "preview": "vitepress preview",
     "demo": "node scripts/demo.mjs",
     "shots": "node scripts/shots.mjs",
-    "phone": "node scripts/phone.mjs"
+    "phone": "node scripts/phone.mjs",
+    "screens": "node scripts/screens.mjs"
   },
   "devDependencies": {
     "playwright": "1.65.1",
