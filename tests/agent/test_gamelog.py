@@ -253,6 +253,30 @@ def test_contracts_objectives_rewards():
     assert s.session.contracts == 1 and s.session.earned == 500
     assert s.mission_list(1000)[0].state == "complete"
     assert s.mission_list(1000 + 200_000) == [], "finished contracts clear after a while"
+    assert events[0].data == {"title": "Combat Gauntlet - Scenario #1", "shared": False}
+    assert [(c.title, c.shared) for c in s.session.done] == [
+        ("Combat Gauntlet - Scenario #1", False)
+    ]
+
+
+def test_a_shared_contract_says_so_when_done():
+    s = LogState()
+    feed(s, note("Contract Shared: Defend Operative: "))
+    [done] = feed(s, note("Contract Complete: Defend Operative: "))
+    assert done.data == {"title": "Defend Operative", "shared": True}
+    assert s.session.contracts == 1
+    assert [(c.title, c.shared) for c in s.session.done] == [("Defend Operative", True)]
+
+
+def test_completed_contracts_go_only_with_missions():
+    from starglance_shared import DoneContract, Session, Snapshot, apply_sharing
+
+    snap = Snapshot(
+        t=1, session=Session(contracts=1, earned=9, done=[DoneContract(title="Defend Operative")])
+    )
+    assert apply_sharing(snap, {"combat", "mission", "uec"}).session.done
+    off = apply_sharing(snap, {"combat", "uec"}).session
+    assert off.contracts == 1 and off.done == [] and off.earned == 9
 
 
 def told(text: str, n: int, mission: str, objective: str = "") -> tuple[str, str]:

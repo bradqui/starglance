@@ -12,7 +12,8 @@
     auec,
   } from "../../lib/format";
   import { liveOpOf } from "../../lib/command";
-  import type { FleetEvent, MemberSummary, Op, Wing } from "../../lib/types";
+  import { fleetContracts } from "../../lib/contracts";
+  import type { FleetEvent, MemberSummary, Op, Session, Wing } from "../../lib/types";
   import EventIcon from "../EventIcon.svelte";
   import { crews, online, wingOrder } from "./roster";
   import WingTag from "./WingTag.svelte";
@@ -64,16 +65,18 @@
   );
   const totals = $derived.by(() => {
     const t = { kills: 0, contracts: 0, quantum: 0, earned: 0, lost: 0, downed: 0 };
+    const sessions: Session[] = [];
     for (const m of rows) {
       const s = m.session;
       if (!s || m.presence === "offline") continue;
+      sessions.push(s);
       t.kills += s.kills;
-      t.contracts += s.contracts;
       t.quantum += s.quantum_trips;
       t.earned += s.earned;
       t.lost += s.ships_lost;
       t.downed += s.incaps + s.deaths;
     }
+    t.contracts = fleetContracts(sessions); // a shared contract once (decision 83)
     return t;
   });
   const tiles = $derived([
