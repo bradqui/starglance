@@ -96,6 +96,17 @@ quantum directly (5.0), mark those "direct" and they're offered."""
 AUTO_OFFERED = frozenset(k for k, v in AUTO.items() if v != "inferred")
 
 
+def kill_text(who: str, d: dict) -> str:
+    """A kill in the report's timeline, said in words: a ship destroyed (its event carries the
+    game's id for the vehicle) or someone killed."""
+    target = d.get("target")
+    if not target:
+        return f"{who} made a kill"
+    if "vehicle" in d:
+        return f"{who} destroyed {'a hostile ' if d.get('npc') == 'hostile' else ''}{target}"
+    return f"{who} killed {target}"
+
+
 class OpError(Exception):
     """A request the rules refuse: ``status`` for the HTTP answer."""
 
@@ -703,9 +714,7 @@ class Ops:
             if k == "kill":
                 c["kills"] += 1
                 totals["kills"] += 1
-                timeline.append(
-                    {"t": e["t"], "kind": "kill", "text": f"{who}: {d.get('target') or 'a kill'}"}
-                )
+                timeline.append({"t": e["t"], "kind": "kill", "text": kill_text(who, d)})
             elif k == "ship_lost":
                 c["lost"] += 1
                 totals["lost"] += 1
