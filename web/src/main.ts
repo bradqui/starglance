@@ -2,6 +2,7 @@ import { mount } from "svelte";
 import "./app.css";
 import "./designs.css";
 import "./settings.css";
+import { beatCss } from "./lib/beat-css";
 import type { HubMode } from "./lib/types";
 
 // One page, two homes: the agent serves it on 127.0.0.1 (your own cockpit view),
@@ -16,6 +17,7 @@ async function detectMode(): Promise<HubMode | null> {
   }
 }
 
+beatCss();
 const target = document.getElementById("app")!;
 const hub = await detectMode();
 // Each home loads only its own code (the shared parts are split out by the build).

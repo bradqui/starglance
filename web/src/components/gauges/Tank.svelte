@@ -63,6 +63,9 @@
     border: 1px solid var(--line-2);
     background: var(--bg-2);
     overflow: hidden;
+    /* A layer of its own: a level that eases to a new reading is painted again by itself,
+       not with the panel around it (spec decision 79). */
+    transform: translateZ(0);
   }
   .muted .glass {
     background: repeating-linear-gradient(-45deg, var(--bg-2) 0 6px, var(--panel-2) 6px 12px);

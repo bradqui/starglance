@@ -3,6 +3,8 @@ window, what the page may ask of it. (The window and tray are checked by hand.)"
 
 import asyncio
 import contextlib
+import subprocess
+import sys
 import threading
 from pathlib import Path
 
@@ -312,3 +314,25 @@ def test_resizing_leaves_pywebviews_user32_alone():
     )
     assert ctypes.windll.user32.SetWindowPos.argtypes == before
     assert ours.SetWindowPos is not shared
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows' priority classes")
+def test_the_agent_runs_below_normal_priority():
+    """The game first. The call was refused without a word until 1.4.1 (the handle was cut
+    to 32 bits), so ask Windows what the process's priority is afterwards. In a process of
+    its own, so the tests keep theirs."""
+    code = "; ".join(
+        [
+            "import ctypes",
+            "from ctypes import wintypes",
+            "from starglance.__main__ import _below_normal_priority",
+            "_below_normal_priority()",
+            "k = ctypes.WinDLL('kernel32')",
+            "k.GetCurrentProcess.restype = wintypes.HANDLE",
+            "k.GetPriorityClass.argtypes = [wintypes.HANDLE]",
+            "k.GetPriorityClass.restype = wintypes.DWORD",
+            "print(hex(k.GetPriorityClass(k.GetCurrentProcess())))",
+        ]
+    )
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    assert out.stdout.strip() == "0x4000"  # BELOW_NORMAL_PRIORITY_CLASS

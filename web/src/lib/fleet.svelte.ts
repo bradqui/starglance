@@ -1,3 +1,5 @@
+import { flushSync } from "svelte";
+import { onNextBeat } from "./beat";
 import { applyPatch } from "./patch";
 import type { FleetEvent, Me, MemberSummary, Op, Rank, Role, Snapshot, TelemetryEvent, Wing } from "./types";
 
@@ -106,7 +108,16 @@ export class FleetConnection {
       this.#retry = 500;
       if (this.focus) this.#send({ type: "focus", member: this.focus });
     };
-    ws.onmessage = (msg) => this.#handle(JSON.parse(msg.data));
+    // Taken in on the page's beat (beat.ts), in the order they came, and each one all the
+    // way through before the next, as when each had a turn of its own: what follows a reset
+    // (the history, the first reading) must find the page already cleared.
+    ws.onmessage = (msg) => {
+      const m = JSON.parse(msg.data);
+      onNextBeat(() => {
+        this.#handle(m);
+        flushSync();
+      });
+    };
     ws.onclose = () => {
       this.socket = "closed";
       if (this.#stopped) return;

@@ -16,6 +16,7 @@ import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Keep, type Kept } from "./cache";
+import { SLOW_EVERY, beatOf } from "../beat";
 import { BUDGET, detailFor, driftFor, lean, leanReady, type LeanIn, type LeanOut } from "./lean";
 import type { LeanAnswer } from "./lean.worker";
 import { FY, getJSON, gunHolo, sizeOf, slugFor } from "./models";
@@ -76,15 +77,29 @@ export interface HoloOptions {
 
 const WEAPON_TYPES = ["WeaponGun", "Turret", "MissileLauncher", "Missile", "TractorBeam", "WeaponMining", "UtilityTurret"];
 // The decoder works in threads of its own, which keep what they grew to (some 150 MB after
-// one small ship): once nothing has been loading for a while they're closed, and the next
-// ship starts new ones (the decoder itself comes from the browser's cache).
+// one small ship, 1.3 GB after four big ones): once nothing has been loading for a moment
+// they're closed, and the next ship starts new ones (the decoder itself comes from the
+// browser's cache). A moment, not longer: beside a game that memory is the game's.
 let loader: { gltf: GLTFLoader; draco: DRACOLoader } | null = null;
 let parsing = 0;
 let closing = 0;
-const DECODER_IDLE_MS = 10_000;
+const DECODER_IDLE_MS = 2_000;
+
+// One file is turned into a model at a time, however many ships are waiting: unpacked, a
+// big ship is hundreds of megabytes until it has been thinned, and four at once took the
+// page to 2.5 GB for as long as it lasted. Downloads don't wait their turn.
+let turn: Promise<unknown> = Promise.resolve();
+function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  const mine = turn.then(work, work);
+  turn = mine.catch(() => undefined);
+  return mine;
+}
 function parseGlb(buf: ArrayBuffer): Promise<THREE.Object3D> {
   if (!loader) {
-    const draco = new DRACOLoader().setDecoderPath(`${import.meta.env.BASE_URL}draco/`);
+    // One decoder thread, not the library's four: each grows to the largest piece it is
+    // given and keeps that, and what takes the time is the thinning after it, not this
+    // (four ships were ready as soon with one thread as with four, at 1 GB less).
+    const draco = new DRACOLoader().setWorkerLimit(1).setDecoderPath(`${import.meta.env.BASE_URL}draco/`);
     loader = { gltf: new GLTFLoader().setDRACOLoader(draco), draco };
   }
   const { gltf } = loader;
@@ -308,8 +323,8 @@ class Lease {
 /** How much of a file is here; `done` when it all is (what's left is our own work). */
 type Progress = (got: number, total: number, done?: boolean) => void;
 
-/** A model file: downloaded with progress (the file host sends its size) and parsed. */
-async function fetchGlb(url: string, onProgress?: Progress): Promise<THREE.Object3D> {
+/** A model file, downloaded with progress (the file host sends its size). */
+async function download(url: string, onProgress?: Progress): Promise<ArrayBuffer> {
   const r = await fetch(url, { credentials: "omit", referrerPolicy: "no-referrer" });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const total = Number(r.headers.get("content-length")) || 0;
@@ -336,12 +351,21 @@ async function fetchGlb(url: string, onProgress?: Progress): Promise<THREE.Objec
     buf = await r.arrayBuffer();
   }
   onProgress?.(buf.byteLength, total, true);
-  return parseGlb(buf);
+  return buf;
 }
+const fetchGlb = async (url: string): Promise<THREE.Object3D> => parseGlb(await download(url));
 
-/** A model file from FleetYards, for a view's budget of triangles. Only the first view to
- * ask for it hears the download. */
-const glb = (url: string, budget: number, onProgress?: Progress) => model(url, () => fetchGlb(url, onProgress), budget);
+/** A model file from FleetYards, for a view's budget of triangles: unpacked and made ready
+ * in its turn. Only the first view to ask for it hears the download. */
+const glb = (url: string, budget: number, onProgress?: Progress) =>
+  models.get(budget ? `${url}|${budget}` : url, async (m) => {
+    const buf = await download(url, onProgress);
+    return inTurn(async () => {
+      const scene = await parseGlb(buf);
+      await prepare(m, scene, budget);
+      return scene;
+    });
+  });
 
 // ---------------------------------------------------------------- the hologram material
 
@@ -605,10 +629,19 @@ function shared(): THREE.WebGLRenderer | null {
   return renderer;
 }
 
+// A slow turn doesn't need every frame: a big view draws 30 times a second and small ones
+// 15, all on the page's beat (beat.ts), so that views, and the gauges' needles, change in
+// the same frames and the browser puts the page together no more often than it must
+// (decision 79).
+let lastBeat = -1;
+
 function loop(now: number) {
   raf = views.size ? requestAnimationFrame(loop) : 0;
   if (document.hidden || lost) return;
-  for (const v of views) v.frame(now);
+  const n = beatOf(now);
+  const beat = n !== lastBeat;
+  lastBeat = n;
+  for (const v of views) v.frame(now, beat, beat && n % SLOW_EVERY === 0);
 }
 
 // ---------------------------------------------------------------- a view
@@ -1261,14 +1294,13 @@ export class HoloView {
   }
 
   /** One frame, through the shared renderer, copied into this view's canvas. */
-  frame(now: number) {
+  frame(now: number, beat: boolean, slowBeat: boolean) {
     const dt = Math.min(0.05, (now - this.lastT) / 1000);
     this.lastT = now;
     if (!this.visible || !this.w || !this.h || !this.ctx2d) return;
-    // A slow turn doesn't need every frame: small views draw 15 times a second, a big one
-    // 30, and every frame while it's dragged or a ship fades in.
-    const gap = this.fade.length || this.drag ? 0 : this.opts.mini ? 66 : 31;
-    if (gap && now - this.lastDraw < gap) return;
+    // On the shared beats (a big view every one, a small view every other), and every frame
+    // while it's dragged or a ship fades in.
+    if (!(this.fade.length || this.drag || (this.opts.mini ? slowBeat : beat))) return;
     const since = Math.min(0.1, (now - this.lastDraw) / 1000);
     this.lastDraw = now;
     const r = shared();

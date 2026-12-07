@@ -73,6 +73,9 @@
     border: 1px solid var(--line);
     overflow: hidden;
     position: relative;
+    /* A layer of its own: a level that eases to a new reading is painted again by itself,
+       not with the panel around it (spec decision 79). */
+    transform: translateZ(0);
   }
   .unknown .track {
     background: repeating-linear-gradient(-45deg, var(--bg-2) 0 6px, var(--panel-2) 6px 12px);

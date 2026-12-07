@@ -222,7 +222,7 @@
   .gcell > .label {
     align-self: flex-start;
   }
-  .gcell > :global(svg) {
+  .gcell > :global(.dial) {
     width: 100%;
     max-width: 180px;
     height: auto;
@@ -291,7 +291,7 @@
   .fill .tape {
     min-height: 0;
   }
-  .fill .gcell > :global(svg) {
+  .fill .gcell > :global(.dial) {
     flex: 1;
     min-height: 0;
     max-width: none;
