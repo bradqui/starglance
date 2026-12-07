@@ -175,7 +175,8 @@
     const w = el.clientWidth;
     // (Those are on-screen; the cards' height is in the page's own pixels, which differ
     // when the page is zoomed: Size on a big screen.)
-    const h = Math.max(MIN_H, Math.round((bottom - top) / zoomOf(el) - 6));
+    // Less a margin: the page's own padding under the cards on a phone (Board's main.phone).
+    const h = Math.max(MIN_H, Math.round((bottom - top) / zoomOf(el) - (sc ? 6 : 10)));
     // Only a real change (scrolling, or the cards themselves changing, mustn't).
     if (Math.abs(w - room.w) > 1 || Math.abs(h - room.h) > 1) room = { w, h };
   }

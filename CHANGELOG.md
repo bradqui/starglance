@@ -32,6 +32,7 @@ Each release's notes on GitHub, and its announcement, come from its section here
 - **The Fuel panel no longer stops after refuelling.** If the hydrogen level jumped up within a second of the last reading, the range estimate hit an error and the panel could stop updating.
 - **The app uses less of the PC at some landing areas**, where finding the place's name was repeated for every update from the game.
 - **The app gives way to the game, as it was always meant to.** Starglance asks Windows to run it at below-normal priority, so Star Citizen comes first when the processor is busy. Windows had been refusing that request without saying so; it now takes effect.
+- **Fleet cards on your phone, one tap away.** On a phone, the fleet's section now has **Roster | Cards** at its top, on the fleet page and in the app's view (Show on other devices), where the cards couldn't be reached at all before. On the fleet page they used to be under More.
 
 ## 1.4.1 (2026-12-04)
 

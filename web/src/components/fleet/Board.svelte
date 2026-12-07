@@ -147,10 +147,15 @@
 
   // The phone layout (spec decision 67): one section at a time. The hub's page has its own
   // bar (Roster, Overview, Ops, Hangar, More); in the cockpit, its bar picks (`section`).
-  // A member opens over the roster; Ops shows your op, with All ops beside it.
+  // A member opens over the roster; Ops shows your op, with All ops beside it. The roster's
+  // section switches between the roster and the cards, on both pages (issue #153).
   type PhoneSec = "roster" | "overview" | "ops" | "hangar" | "cards" | "more";
   let hubSection = $state<PhoneSec>(opAtStart !== null ? "ops" : "roster");
-  const phoneSec = $derived<PhoneSec>(embedded ? (section ?? "roster") : hubSection);
+  let rosterPick = $state<"roster" | "cards">("roster");
+  const phoneSec = $derived.by<PhoneSec>(() => {
+    const s = embedded ? (section ?? "roster") : hubSection;
+    return s === "roster" ? rosterPick : s;
+  });
   let opsPick = $state<"op" | "all">(opAtStart !== null ? "all" : "op");
   function openOp(id: number | null) {
     opOpen = id;
@@ -269,6 +274,11 @@
     if (phoneSec === "ops") return opsPick === "op" && tabOp ? "command" : "ops";
     return phoneSec;
   });
+  function pickRoster(pick: "roster" | "cards") {
+    rosterPick = pick;
+    if (fleet.focus) open(null);
+    scrollTo(0, 0);
+  }
   function pickSection(id: string) {
     hubSection = id as PhoneSec;
     if (fleet.focus) open(null);
@@ -343,6 +353,15 @@
 
 <svelte:window onkeydown={onKey} />
 
+<!-- On a phone, the roster's section: the roster or everyone's cards (issue #153). -->
+{#snippet rosterTabs()}
+  <div class="views" role="tablist" aria-label="Fleet">
+    {#each [["roster", "Roster"], ["cards", "Cards"]] as const as [id, label] (id)}
+      <button class="tap" role="tab" aria-selected={phoneSec === id} class:on={phoneSec === id} onclick={() => pickRoster(id)}>{label}</button>
+    {/each}
+  </div>
+{/snippet}
+
 {#if !embedded && pageDesign === "holo" && prefs.effects}<Backdrop />{/if}
 <div class="board" class:embedded bind:this={root}>
   <main class:detail={!!member} class:phone={phone.on} class="sec-{phoneSec}">
@@ -381,6 +400,7 @@
             </DockRail>
           </div>
         {/if}
+        {#if phone.on && phoneSec === "roster"}{@render rosterTabs()}{/if}
         <div class="roster-slot">
         <Roster
           {rows}
@@ -421,13 +441,10 @@
                below), so the view it would hold isn't built and kept up to date, ten times
                a second, for nobody (spec decision 82). -->
         {:else if phone.on && phoneSec === "more"}
-          <!-- The phone layout's More (spec decision 67): Cards and what the account menu holds. -->
+          <!-- The phone layout's More (spec decision 67): what the account menu holds. -->
           <div class="phone-more">
             <Group>
-              <Row label="Cards" hint="Everyone's numbers, card by card">
-                <button type="button" class="set-btn" onclick={() => ((hubSection = "cards"), scrollTo(0, 0))}>Open</button>
-              </Row>
-              {#if wingsDialog}
+                {#if wingsDialog}
                 <Row label="Wings" hint="Who flies with whom">
                   <button type="button" class="set-btn" onclick={() => openWings()}>Open</button>
                 </Row>
@@ -483,6 +500,7 @@
             </div>
           {/if}
           {#if phone.on}
+            {#if phoneSec === "cards"}{@render rosterTabs()}{/if}
             {#if phoneSec === "ops" && tabOp}
               <div class="views" role="tablist" aria-label="Ops">
                 <button class="tap optab" role="tab" aria-selected={shownView === "command"} class:on={shownView === "command"} onclick={() => (opsPick = "op")}
@@ -592,7 +610,7 @@
   </main>
 
   {#if phone.on && !embedded}
-    <PhoneNav sections={phoneSections} active={phoneSec === "cards" ? "more" : phoneSec} onPick={pickSection} />
+    <PhoneNav sections={phoneSections} active={phoneSec === "cards" ? "roster" : phoneSec} onPick={pickSection} />
   {/if}
 
   {#if customizing}
@@ -783,6 +801,14 @@
     display: block;
   }
   main.phone.phone aside {
+    height: auto;
+    display: flex;
+    flex-direction: column;
+  }
+  /* Under the Roster | Cards switch: the rest of the screen, never under the bar. */
+  main.phone .roster-slot.roster-slot {
+    flex: 1 1 auto;
+    min-height: 0;
     height: auto;
   }
   main.phone.phone:not(.sec-roster) aside,
