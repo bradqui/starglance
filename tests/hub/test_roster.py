@@ -239,3 +239,13 @@ def test_cards_get_outside_conditions_and_injuries_by_part():
     m.snapshot = {"vitals": {"health": 1.0}}
     vit = summarize(m, 1000, Config())["vitals"]
     assert vit["environment"] is None and vit["injured"] == []
+
+
+def test_contract_names_stay_home_without_missions():
+    from starglance_hub.fleet import enforce_sharing
+
+    state = {"session": {"contracts": 1, "earned": 5, "done": [{"title": "Defend Operative"}]}}
+    out = enforce_sharing(state, {"combat"})
+    assert out["session"] == {"contracts": 1, "earned": 0, "done": []}
+    kept = enforce_sharing({"session": {"done": [{"title": "X"}]}}, {"combat", "mission"})
+    assert kept["session"]["done"] == [{"title": "X"}]

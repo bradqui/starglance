@@ -150,6 +150,14 @@ export interface Session {
   earned: number;
   quantum_trips: number;
   system_jumps: number;
+  /** The contracts counted, the latest last (up to 50); only with "mission" shared. */
+  done?: DoneContract[];
+}
+
+export interface DoneContract {
+  title: string | null;
+  /** Shared with them by someone in their group. */
+  shared: boolean;
 }
 
 export interface Injury {

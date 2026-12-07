@@ -94,7 +94,7 @@ The **Wingmates** panel puts the fleet in your own cockpit view: everyone's ship
 
 ## On a phone
 
-On a phone the page has a bar of sections along the bottom (down the left edge with the phone on its side): **Roster**, **Overview**, **Ops**, **Hangar** (when your fleet has it on) and **More** (Cards, wings, your theme, your account, sign out). Tap someone in the roster to open them full screen; **Ops** shows your op, with **All ops** beside it. Dialogs fill the screen. Sign your phone in from **Your account → Sign in on another device** ([Joining a fleet](/fleet/joining#another-pc-or-your-phone)).
+On a phone the page has a bar of sections along the bottom (down the left edge with the phone on its side): **Roster**, **Overview**, **Ops**, **Hangar** (when your fleet has it on) and **More** (wings, your theme, your account, sign out). **Roster** switches between the roster and everyone's **Cards** at its top. Tap someone in the roster to open them full screen; **Ops** shows your op, with **All ops** beside it. Dialogs fill the screen. Sign your phone in from **Your account → Sign in on another device** ([Joining a fleet](/fleet/joining#another-pc-or-your-phone)).
 
 <img src="/shots/fleet-phone.jpg" alt="The fleet page on a phone" style="max-width: 320px">
 
