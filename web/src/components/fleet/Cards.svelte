@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { phone } from "../../lib/phone.svelte";
+  import { zoomOf } from "../../lib/scale";
   import type { Prefs } from "../../lib/prefs.svelte";
   import { ROLE_NAMES } from "../../lib/format";
   import type { FleetEvent, MemberSummary, Rank, Wing } from "../../lib/types";
@@ -172,7 +173,9 @@
     const bottom = sc ? sc.getBoundingClientRect().bottom : innerHeight - nav;
     const top = el.getBoundingClientRect().top;
     const w = el.clientWidth;
-    const h = Math.max(MIN_H, Math.round(bottom - top - 6));
+    // (Those are on-screen; the cards' height is in the page's own pixels, which differ
+    // when the page is zoomed: Size on a big screen.)
+    const h = Math.max(MIN_H, Math.round((bottom - top) / zoomOf(el) - 6));
     // Only a real change (scrolling, or the cards themselves changing, mustn't).
     if (Math.abs(w - room.w) > 1 || Math.abs(h - room.h) > 1) room = { w, h };
   }
@@ -307,6 +310,7 @@
 <div
   class="cards"
   class:filled={!!grid}
+  class:flow={!grid && listed.length > 0}
   role="list"
   style:--cols={grid?.cols ?? null}
   style:--card-h="{grid?.h ?? FLOW_H}px"

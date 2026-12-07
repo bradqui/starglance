@@ -56,6 +56,23 @@
   // Small holograms of their ships, unless the person chose the drawn outline (or this
   // browser can't draw them).
   const showHolo = $derived(modelsChoice(ctx.prefs) !== "outline" && canDraw());
+
+  // Only the rows in view (and one more each way) get their ship: the list scrolls, and in
+  // a fleet of 20 a ship for every row was 19 models made ready and kept, most of them for
+  // rows nobody could see (2 GB while they loaded; spec decision 81).
+  const inView = $state<Record<string, boolean>>({});
+  const canWatch = typeof IntersectionObserver === "function";
+  function row(node: HTMLElement, id: string) {
+    if (!canWatch) return {};
+    const io = new IntersectionObserver((es) => (inView[id] = es[es.length - 1].isIntersecting), { rootMargin: "44px 0px" });
+    io.observe(node);
+    return {
+      destroy() {
+        io.disconnect();
+        delete inView[id];
+      },
+    };
+  }
 </script>
 
 {#if !wing || wing.unlinked}
@@ -85,11 +102,11 @@
       {@const sp = speedIn(m.ship?.speed, ctx.prefs.speedUnit)}
       {@const alt = altitude(m.ship?.alt)}
       {@const w = m.wing != null ? wingById.get(m.wing) : undefined}
-      <li>
+      <li use:row={m.id}>
         <button onclick={openFleet} title="Open the fleet" class:holo={showHolo}>
           {#if showHolo}
             <span class="mini" aria-hidden="true">
-              {#if m.ship}<ShipHolo mini cls={m.ship.id} name={m.ship.model} prefs={ctx.prefs} landed={m.ship.landed === true} gear={m.ship.gear} />{/if}
+              {#if m.ship && (!canWatch || inView[m.id])}<ShipHolo mini cls={m.ship.id} name={m.ship.model} prefs={ctx.prefs} landed={m.ship.landed === true} gear={m.ship.gear} />{/if}
             </span>
           {/if}
           <span class="who">

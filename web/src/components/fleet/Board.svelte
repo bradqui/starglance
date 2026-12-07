@@ -679,6 +679,13 @@
   .main:has(> :global(.member)) {
     display: block;
   }
+  /* Cards that don't fit scroll here. The scrollbar's room is kept while they do: with a
+     scrollbar that comes and goes by itself, the browser lays every card out twice each
+     time a number on one changes (a tenth of the time per pass with its room kept). Only
+     then, so nothing shifts when the cards fit. */
+  .main:has(:global(.cards.flow)) {
+    scrollbar-gutter: stable;
+  }
   /* A member's dashboard filling the space (MemberView): it lays itself out, no scroll. */
   .main:has(> :global(.member.fill)) {
     overflow: hidden;
