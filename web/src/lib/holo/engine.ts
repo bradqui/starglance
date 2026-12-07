@@ -6,14 +6,18 @@
 // cards, so every view draws through one shared renderer and copies its frame into its own
 // 2D canvas. Small views draw at a quarter of the rate; views off screen don't draw.
 //
-// A model is prepared once per page (parsed, its outlines worked out) and every view that
-// shows it draws the same geometry with materials of its own. A view gives back what it held
-// when it lets a ship go, and models nobody shows are freed once the page holds too much.
+// A model is prepared once per page (parsed, thinned to what a view can show, its outlines
+// worked out: lean.ts, in a worker) and every view that shows it draws the same geometry
+// with materials of its own. A view gives back what it held when it lets a ship go, and
+// models nobody shows are freed once the page holds too much.
 
 import * as THREE from "three";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Keep, type Kept } from "./cache";
+import { BUDGET, detailFor, driftFor, lean, leanReady, type LeanIn, type LeanOut } from "./lean";
+import type { LeanAnswer } from "./lean.worker";
 import { FY, getJSON, gunHolo, sizeOf, slugFor } from "./models";
 
 export type HoloStyle = "holo" | "glass" | "screen" | "flat";
@@ -123,15 +127,100 @@ function edgesOf(g: THREE.BufferGeometry): THREE.BufferGeometry {
   return (g.userData.edges ??= new THREE.EdgesGeometry(g, 38)) as THREE.BufferGeometry;
 }
 
-/** Make a model ready to draw: normals and outlines, once. This is the slow part (about a
- * second for a small ship's 460,000 triangles), so the page gets a turn between meshes. The
- * model's own materials and textures aren't used: let them go. */
-async function prepare(m: Model, scene: THREE.Object3D): Promise<void> {
+// One worker makes geometry ready (lean.worker.ts); jobs wait their turn in it. It's asked
+// to answer once before it's trusted with anything (arrays handed to it can't be had back);
+// where there is no worker the page's own thread does the same work. Like the decoder's
+// threads it keeps what it grew to, so it's closed once it has had nothing to do for a
+// while, and started again for the next ship.
+let worker: Promise<Worker | null> | null = null;
+let workerless = false;
+let resting = 0;
+let jobs = 0;
+const waiting = new Map<number, { done: (o: LeanOut) => void; fail: (e: Error) => void }>();
+function leanWorker(): Promise<Worker | null> {
+  return (worker ??= new Promise((settle) => {
+    const none = () => {
+      for (const w of waiting.values()) w.fail(new Error("the worker stopped"));
+      waiting.clear();
+      workerless = true;
+      settle(null);
+    };
+    if (workerless) return settle(null);
+    try {
+      const w = new Worker(new URL("./lean.worker.ts", import.meta.url), { type: "module" });
+      const late = setTimeout(none, 5000);
+      w.onmessage = (e: MessageEvent<LeanAnswer | { pong: true }>) => {
+        if ("pong" in e.data) {
+          clearTimeout(late);
+          return settle(w);
+        }
+        const job = waiting.get(e.data.id);
+        if (!job) return;
+        waiting.delete(e.data.id);
+        if (e.data.ok) job.done(e.data);
+        else job.fail(new Error(e.data.error));
+        if (!waiting.size)
+          resting = window.setTimeout(() => {
+            if (waiting.size) return;
+            w.terminate();
+            worker = null;
+          }, DECODER_IDLE_MS);
+      };
+      w.onerror = () => {
+        clearTimeout(late);
+        none();
+      };
+      w.postMessage({ ping: true });
+    } catch {
+      none();
+    }
+  }));
+}
+async function readied(input: LeanIn): Promise<LeanOut> {
+  const w = await leanWorker();
+  if (!w) {
+    if (input.detail < 1) await leanReady();
+    await pause(); // the page gets a turn between meshes
+    return lean(input);
+  }
+  return new Promise<LeanOut>((done, fail) => {
+    const id = ++jobs;
+    clearTimeout(resting);
+    waiting.set(id, { done, fail });
+    const buffers = new Set<ArrayBufferLike>([input.position.buffer]);
+    if (input.normal) buffers.add(input.normal.buffer);
+    if (input.index) buffers.add(input.index.buffer);
+    w.postMessage({ id, ...input }, [...buffers] as Transferable[]);
+  });
+}
+
+/** An attribute as plain numbers in an array of its own (the files may pack them, or keep
+ * several in one buffer). */
+function plain(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute): Float32Array {
+  const arr = (a as THREE.BufferAttribute).array;
+  const whole = arr.byteOffset === 0 && arr.byteLength === arr.buffer.byteLength;
+  if (!(a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute && arr instanceof Float32Array && !a.normalized && a.itemSize === 3)
+    return whole ? arr : arr.slice();
+  const out = new Float32Array(a.count * 3);
+  for (let i = 0; i < a.count; i++) {
+    out[i * 3] = a.getX(i);
+    out[i * 3 + 1] = a.getY(i);
+    out[i * 3 + 2] = a.getZ(i);
+  }
+  return out;
+}
+const tris = (g: THREE.BufferGeometry) => (g.index ? g.index.count : g.attributes.position.count) / 3;
+
+/** Make a model ready to draw: thinned to its view's budget of triangles (0: as it is),
+ * with normals and outlines, once. The work is the worker's; a model of 3 million triangles
+ * takes it a few seconds, and the page stays free. The model's own materials and textures
+ * aren't used: let them go. */
+async function prepare(m: Model, scene: THREE.Object3D, budget: number): Promise<void> {
   const meshes: THREE.Mesh[] = [];
   scene.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
   });
-  let since = performance.now();
+  const own = new Set<THREE.BufferGeometry>();
   for (const me of meshes) {
     for (const mat of [me.material].flat()) {
       if (mat === UNUSED) continue;
@@ -144,25 +233,61 @@ async function prepare(m: Model, scene: THREE.Object3D): Promise<void> {
       mat.dispose();
     }
     me.material = UNUSED;
-    const g = me.geometry;
-    if (g.userData.owner) continue; // another model's (the generic ship, under its landing gear)
-    g.userData.owner = m.key;
-    if (!g.attributes.normal) g.computeVertexNormals();
-    m.bytes += geoBytes(g) + geoBytes(edgesOf(g));
-    if (performance.now() - since > 8) {
-      await pause();
-      since = performance.now();
+    // Not another model's (the generic ship, under its landing gear).
+    if (!me.geometry.userData.owner) own.add(me.geometry);
+  }
+  let total = 0;
+  for (const g of own) total += tris(g);
+  const detail = budget ? detailFor(total, budget) : 1;
+  // How far thinning may move a surface: a share of the whole model's size, in each
+  // geometry's own units (a part may be drawn larger or smaller than it is kept).
+  const drift = new Map<THREE.BufferGeometry, number>();
+  if (detail < 1) {
+    scene.updateMatrixWorld(true);
+    const size = new THREE.Box3().setFromObject(scene).getSize(new THREE.Vector3());
+    const across = Math.max(size.x, size.y, size.z);
+    const scale = new THREE.Vector3();
+    for (const me of meshes) {
+      if (drift.has(me.geometry)) continue;
+      me.getWorldScale(scale);
+      const by = Math.max(Math.abs(scale.x), Math.abs(scale.y), Math.abs(scale.z));
+      if (across > 0 && by > 0) drift.set(me.geometry, (driftFor(budget) * across) / by);
     }
   }
+  const made = new Map<THREE.BufferGeometry, THREE.BufferGeometry>();
+  await Promise.all(
+    [...own].map(async (g) => {
+      const idx = g.index?.array;
+      const out = await readied({
+        position: plain(g.attributes.position),
+        normal: g.attributes.normal ? plain(g.attributes.normal) : null,
+        index: !idx ? null : idx instanceof Uint32Array || idx instanceof Uint16Array ? idx.slice() : new Uint32Array(idx),
+        detail,
+        drift: drift.get(g),
+      });
+      const ready = new THREE.BufferGeometry();
+      ready.setAttribute("position", new THREE.BufferAttribute(out.position, 3));
+      ready.setAttribute("normal", new THREE.BufferAttribute(out.normal, 3));
+      if (out.index) ready.setIndex(new THREE.BufferAttribute(out.index, 1));
+      const edges = new THREE.BufferGeometry();
+      edges.setAttribute("position", new THREE.BufferAttribute(out.edges, 3));
+      ready.userData.edges = edges;
+      ready.userData.owner = m.key;
+      m.bytes += geoBytes(ready) + geoBytes(edges);
+      made.set(g, ready);
+      g.dispose();
+    }),
+  );
+  for (const me of meshes) me.geometry = made.get(me.geometry) ?? me.geometry;
 }
 
 /** A model, made ready once and kept (cache.ts). */
-const model = (key: string, make: () => Promise<THREE.Object3D>, pinned = false): Model =>
+const model = (key: string, make: () => Promise<THREE.Object3D>, budget = 0, pinned = false): Model =>
   models.get(
-    key,
+    budget ? `${key}|${budget}` : key,
     async (m) => {
       const scene = await make();
-      await prepare(m, scene);
+      await prepare(m, scene, budget);
       return scene;
     },
     pinned,
@@ -214,8 +339,9 @@ async function fetchGlb(url: string, onProgress?: Progress): Promise<THREE.Objec
   return parseGlb(buf);
 }
 
-/** A model file from FleetYards. Only the first view to ask for it hears the download. */
-const glb = (url: string, onProgress?: Progress) => model(url, () => fetchGlb(url, onProgress));
+/** A model file from FleetYards, for a view's budget of triangles. Only the first view to
+ * ask for it hears the download. */
+const glb = (url: string, budget: number, onProgress?: Progress) => model(url, () => fetchGlb(url, onProgress), budget);
 
 // ---------------------------------------------------------------- the hologram material
 
@@ -255,6 +381,7 @@ const generic = () =>
   model(
     "generic",
     () => fetchGlb(GENERIC_URL).catch(() => legacyShip()),
+    0, // 50,000 triangles: as it is, for every view
     true,
   );
 // With its gear down: the same geometry, and legs of its own.
@@ -266,6 +393,7 @@ const genericLanded = () =>
       ship.add(landingGear(ship));
       return ship;
     },
+    0,
     true,
   );
 
@@ -496,24 +624,49 @@ type LineMat = THREE.LineBasicMaterial & { userData: { role: string; edge: boole
 /** What one loaded ship owns in a view: its hold on the models and its materials. */
 type Bag = { lease: Lease; mats: (ShaderMat | LineMat)[] };
 type Arc = { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; v: number };
-type Ring = { ring: THREE.MeshBasicMaterial; tick: THREE.MeshBasicMaterial; track: THREE.MeshBasicMaterial; arcs: Record<Face, Arc> };
+type Ring = { fixed: THREE.ShaderMaterial; arcs: Record<Face, Arc> };
 
-// The shield ring's fixed parts, one geometry for every view.
+// The shield ring's fixed parts (the ring, its 72 ticks, the four tracks under the arcs):
+// one geometry for every view, drawn in one go, each part's strength in its corners.
 const RING_R = 1.2;
 const ARC_SPAN = (76 * Math.PI) / 180;
-let ringGeos: { ring: THREE.BufferGeometry; tick: THREE.BufferGeometry; tickLong: THREE.BufferGeometry; track: Record<Face, THREE.BufferGeometry> } | null = null;
-const ringGeo = () =>
-  (ringGeos ??= {
-    ring: new THREE.RingGeometry(RING_R - 0.1, RING_R - 0.075, 128),
-    tick: new THREE.PlaneGeometry(0.01, 0.03),
-    tickLong: new THREE.PlaneGeometry(0.01, 0.07),
-    track: Object.fromEntries(
-      (Object.entries(FACES) as [Face, number][]).map(([k, c]) => [
-        k,
-        new THREE.RingGeometry(RING_R, RING_R + 0.09, 48, 1, (c * Math.PI) / 180 - ARC_SPAN / 2, ARC_SPAN),
-      ]),
-    ) as unknown as Record<Face, THREE.BufferGeometry>,
-  });
+let ringFixed: THREE.BufferGeometry | null = null;
+function ringGeo(): THREE.BufferGeometry {
+  if (ringFixed) return ringFixed;
+  const R = RING_R;
+  const parts: THREE.BufferGeometry[] = [];
+  const at = new THREE.Object3D();
+  const add = (g: THREE.BufferGeometry, strength: number, place?: (o: THREE.Object3D) => void) => {
+    at.position.set(0, 0, 0);
+    at.rotation.set(-Math.PI / 2, 0, 0);
+    place?.(at);
+    at.updateMatrix();
+    g.applyMatrix4(at.matrix);
+    g.setAttribute("aOp", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(strength), 1));
+    parts.push(g);
+  };
+  add(new THREE.RingGeometry(R - 0.1, R - 0.075, 128), 0.35);
+  for (let i = 0; i < 72; i++) {
+    const a = (i / 72) * Math.PI * 2;
+    add(new THREE.PlaneGeometry(0.01, i % 6 ? 0.03 : 0.07), 0.4, (o) => {
+      o.position.x = Math.cos(a) * (R - 0.16);
+      o.position.z = -Math.sin(a) * (R - 0.16);
+      o.rotation.z = a - Math.PI / 2;
+    });
+  }
+  for (const c of Object.values(FACES)) add(new THREE.RingGeometry(R, R + 0.09, 48, 1, (c * Math.PI) / 180 - ARC_SPAN / 2, ARC_SPAN), 0.06);
+  ringFixed = mergeGeometries(parts);
+  for (const g of parts) g.dispose();
+  return ringFixed;
+}
+// A plain colour, each corner's own strength: what three's basic material does with one
+// strength for the whole mesh.
+const RING_VS = `attribute float aOp; varying float vOp;
+  void main() { vOp = aOp; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const RING_FS = `uniform vec3 uCol; varying float vOp;
+  void main() { gl_FragColor = vec4(uCol, vOp);
+    #include <colorspace_fragment>
+  }`;
 
 export class HoloView {
   private host: HTMLElement;
@@ -706,44 +859,37 @@ export class HoloView {
 
   // -- the shield ring
 
-  /** Built once; after that only what changed: where the floor is, the tints, and each arc
-   * (its length is its strength; low ones pulse in the warning colour). */
+  /** Built once (the fixed parts in one piece, shared by every view); after that only what
+   * changed: where the floor is, the tints, and each arc (its length is its strength; low
+   * ones pulse in the warning colour). */
   private updateBase() {
     if (this.opts.mini) return;
     const R = RING_R;
     if (!this.ring) {
-      const geo = ringGeo();
       const basic = (op: number) =>
         new THREE.MeshBasicMaterial({ transparent: true, opacity: op, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-      const flat = (g: THREE.BufferGeometry, m: THREE.MeshBasicMaterial) => {
-        const me = new THREE.Mesh(g, m);
-        me.rotation.x = -Math.PI / 2;
-        this.base.add(me);
-        return me;
-      };
-      const ring = basic(0.35);
-      const tick = basic(0.4);
-      const track = basic(0.06);
-      flat(geo.ring, ring);
-      for (let i = 0; i < 72; i++) {
-        const a = (i / 72) * Math.PI * 2;
-        const t = flat(i % 6 ? geo.tick : geo.tickLong, tick);
-        t.position.x = Math.cos(a) * (R - 0.16);
-        t.position.z = -Math.sin(a) * (R - 0.16);
-        t.rotation.z = a - Math.PI / 2;
-      }
+      const fixed = new THREE.ShaderMaterial({
+        uniforms: { uCol: { value: new THREE.Color() } },
+        vertexShader: RING_VS,
+        fragmentShader: RING_FS,
+        transparent: true,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      this.base.add(new THREE.Mesh(ringGeo(), fixed));
       const arcs = {} as Record<Face, Arc>;
       for (const k of Object.keys(FACES) as Face[]) {
-        flat(geo.track[k], track);
         const mat = basic(0.85);
-        arcs[k] = { mesh: flat(new THREE.BufferGeometry(), mat), mat, v: -1 };
+        const mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat);
+        mesh.rotation.x = -Math.PI / 2;
+        this.base.add(mesh);
+        arcs[k] = { mesh, mat, v: -1 };
       }
-      this.ring = { ring, tick, track, arcs };
+      this.ring = { fixed, arcs };
     }
     this.base.position.y = this.fit ? this.fit.floor : -0.4;
-    this.ring.ring.color.set(this.colors.ring);
-    this.ring.tick.color.set(this.colors.ring);
-    this.ring.track.color.set(this.colors.ring);
+    (this.ring.fixed.uniforms.uCol.value as THREE.Color).set(this.colors.ring);
     const sh = this.ship?.shields ?? null;
     const off = !!this.ship?.shieldsOff;
     this.lowShield = [];
@@ -833,7 +979,9 @@ export class HoloView {
       if (done) this.progress(`Preparing ${name}`);
       else this.progress(`Loading ${name}`, got, total);
     };
-    const get = (url: string) => bag.lease.take(glb(url, mine));
+    // One model of a ship for every view of it, small ones too (lean.ts says why).
+    const budget = BUDGET.ship;
+    const get = (url: string) => bag.lease.take(glb(url, budget, mine));
     this.progress(`Loading ${name}`); // (another view may already be fetching it)
     if (landed) {
       const url = (media.landedHoloLite ?? media.landedHolo)?.url;
@@ -897,7 +1045,7 @@ export class HoloView {
           try {
             const u = await mt.url;
             if (!u) throw new Error("no model");
-            const part = await bag.lease.take(glb(u));
+            const part = await bag.lease.take(glb(u, BUDGET.part));
             if (token !== this.token) return;
             mt.node.add(this.holo(part, mt.role, bag, mt.gun));
           } catch {
@@ -1117,7 +1265,11 @@ export class HoloView {
     const dt = Math.min(0.05, (now - this.lastT) / 1000);
     this.lastT = now;
     if (!this.visible || !this.w || !this.h || !this.ctx2d) return;
-    if (this.opts.mini && now - this.lastDraw < 66 && !this.fade.length) return;
+    // A slow turn doesn't need every frame: small views draw 15 times a second, a big one
+    // 30, and every frame while it's dragged or a ship fades in.
+    const gap = this.fade.length || this.drag ? 0 : this.opts.mini ? 66 : 31;
+    if (gap && now - this.lastDraw < gap) return;
+    const since = Math.min(0.1, (now - this.lastDraw) / 1000);
     this.lastDraw = now;
     const r = shared();
     if (!r) return;
@@ -1139,7 +1291,7 @@ export class HoloView {
       this.ortho.lookAt(0, 0, 0);
       cam = this.ortho;
     } else {
-      if (!this.drag) this.yaw += this.spin * (this.opts.mini ? Math.max(dt, 0.066) : dt);
+      if (!this.drag) this.yaw += this.spin * (this.opts.mini ? Math.max(dt, 0.066) : since);
       // Fit the ring and the ship's height inside the frame, whatever its shape.
       const a = this.persp.aspect || 1;
       const vf = (this.persp.fov * Math.PI) / 360;
@@ -1202,7 +1354,7 @@ export class HoloView {
     this.fade = [];
     this.mats.clear();
     if (this.ring) {
-      for (const m of [this.ring.ring, this.ring.tick, this.ring.track]) m.dispose();
+      this.ring.fixed.dispose();
       for (const arc of Object.values(this.ring.arcs)) {
         arc.mat.dispose();
         arc.mesh.geometry.dispose();
