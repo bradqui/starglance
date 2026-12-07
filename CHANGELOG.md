@@ -32,6 +32,7 @@ Each release's notes on GitHub, and its announcement, come from its section here
 - **The Fuel panel no longer stops after refuelling.** If the hydrogen level jumped up within a second of the last reading, the range estimate hit an error and the panel could stop updating.
 - **The app uses less of the PC at some landing areas**, where finding the place's name was repeated for every update from the game.
 - **The app gives way to the game, as it was always meant to.** Starglance asks Windows to run it at below-normal priority, so Star Citizen comes first when the processor is busy. Windows had been refusing that request without saying so; it now takes effect.
+- **Back no longer sends a paired phone to the pairing screen.** On a phone or tablet paired with Show on other devices, Back from the cockpit could bring up the pairing code screen. Pairing again added the same device twice, with the first one left behind. The pairing screen now leaves the history once you're paired, and a paired device that reaches it anyway goes straight to the cockpit.
 
 ## 1.4.1 (2026-12-04)
 
