@@ -32,7 +32,7 @@ Each release's notes on GitHub, and its announcement, come from its section here
 - **The Fuel panel no longer stops after refuelling.** If the hydrogen level jumped up within a second of the last reading, the range estimate hit an error and the panel could stop updating.
 - **The app uses less of the PC at some landing areas**, where finding the place's name was repeated for every update from the game.
 - **The app gives way to the game, as it was always meant to.** Starglance asks Windows to run it at below-normal priority, so Star Citizen comes first when the processor is busy. Windows had been refusing that request without saying so; it now takes effect.
-- **The heart monitor on a fleet card no longer flickers.** Each new heart rate started the trace over. It now speeds up or slows down where it is, and its beats are redrawn only when the rate has really changed.
+- **The heart monitor on a fleet card works like a real one.** It used to slide a fixed pattern and start it over with each new heart rate, so it flickered. Now a bright point sweeps across, writing each beat as it comes and wiping the old trace just ahead of it, as on a bedside monitor. A new rate only spaces out the beats still to come, so nothing already drawn moves, and each stretch keeps its colour: amber from 110, red from 140. The trace also keeps its width when the number beside it changes.
 
 ## 1.4.1 (2026-12-04)
 
