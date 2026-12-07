@@ -36,6 +36,7 @@ from pathlib import Path
 
 from starglance_shared import (
     Aboard,
+    DoneContract,
     Event,
     Injury,
     LastArrived,
@@ -420,6 +421,7 @@ LAST_ARRIVED_MS = 20 * 60_000
 ENDED_SHOWN_MS = 120_000
 """How long a finished, failed or abandoned contract stays up."""
 MAX_MISSIONS = 4
+MAX_DONE = 50  # contracts completed this session, kept by name (Session.done)
 
 
 class RouteTracker:
@@ -628,11 +630,16 @@ class LogState:
                 m.state, m.since = ("complete" if k == "contract_complete" else "failed"), t
                 if k == "contract_complete":
                     self.session.contracts += 1
+                    done = self.session.done
+                    done.append(DoneContract(title=m.title or d["title"], shared=m.shared))
+                    del done[:-MAX_DONE]
                     for o in m.objectives:  # done means all of it
                         if o.state == "active":
                             o.state = "complete"
                 else:
                     self.session.failed += 1
+            if k == "contract_complete":
+                return event(k, title=d["title"], shared=m.shared)
             return event(k, title=d["title"])
         if k == "end_mission":
             if d["how"].lower().startswith("abandon"):

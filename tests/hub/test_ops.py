@@ -1365,3 +1365,29 @@ def test_kill_text_says_what_happened():
     )
     assert kill_text("Rook", {"target": "Wingmate", "npc": None}) == "Rook killed Wingmate"
     assert kill_text("Rook", {}) == "Rook made a kill"
+
+
+def test_a_shared_contract_counts_once():
+    from starglance_hub.ops import contracts_done
+
+    m = 60_000
+    done = [
+        (0, "Rook", {"title": "Defend Operative"}),  # who shared it: no flag
+        (2 * m, "Ace", {"title": "Defend Operative", "shared": True}),
+        (3 * m, "Kestrel", {"title": "Defend Operative", "shared": True}),
+        (5 * m, "Vale", {"title": "Deliver cargo"}),
+        (6 * m, "Rook", {"title": "Deliver cargo"}),  # two of their own: two
+        (40 * m, "Ace", {"title": "Defend Operative", "shared": True}),  # later, again
+        (41 * m, "Rook", {"title": "Defend Operative"}),
+    ]
+    lines = contracts_done(done)
+    assert [x["text"] for x in lines] == [
+        "Rook, Ace and Kestrel: Defend Operative done",
+        "Ace and Rook: Defend Operative done",
+        "Vale: Deliver cargo done",
+        "Rook: Deliver cargo done",
+    ]
+    assert contracts_done([(0, "Rook", {}), (1, "Ace", {"shared": True})]) == [
+        {"t": 0, "kind": "contract", "text": "Rook: contract done"},
+        {"t": 1, "kind": "contract", "text": "Ace: contract done"},
+    ], "no title: nothing to match"
