@@ -323,6 +323,17 @@ class Api:
             webbrowser.open(url)
         return True
 
+    def pick_folder(self) -> str | None:
+        """Settings → Agent → Choose folder (issue #166): Windows' own folder picker. Only
+        the path comes back; the page hands it to the agent, which checks it."""
+        a = self._app
+        if a is None or a.window is None:
+            return None
+        import webview
+
+        chosen = a.window.create_file_dialog(webview.FOLDER_DIALOG)
+        return str(chosen[0]) if chosen else None
+
     def state(self) -> dict:
         a = self._app
         return {
