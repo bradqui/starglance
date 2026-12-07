@@ -512,7 +512,12 @@ def test_after_action_reports(tmp_path):
                 hub.ops.tick()
             started = hub.db.op(op["id"])["started_at"] - 300_000  # the op ran 5 minutes
             hub.db.set_op(op["id"], started_at=started)
-            hub.db.add_event(rid, started + 1000, "kill", {"target": "Cutlass Black"})
+            hub.db.add_event(
+                rid,
+                started + 1000,
+                "kill",
+                {"target": "Cutlass Black", "npc": None, "vehicle": "7"},
+            )
             hub.db.add_event(rid, started + 2000, "ship_lost", {"ship": "Gladius"})
             hub.db.add_event(vid, started + 3000, "contract_complete", {"title": "Deliver cargo"})
             hub.db.add_event(vid, started + 4000, "quantum_arrived", {"destination": "Area18"})
@@ -545,6 +550,7 @@ def test_after_action_reports(tmp_path):
                 "contract",
                 "quantum",
             ]
+            assert report["timeline"][0]["text"] == "Rook destroyed Cutlass Black"
             assert hub.db.integration_events()[-1]["data"]["report"]["flew"] == 2
 
             # Kept: the past list has it; members can't delete it, planners can.
@@ -1346,6 +1352,19 @@ def test_the_1_1_review_fixes(tmp_path):
 
 def hub_now_plus(ms: int) -> int:
     return now_ms() + ms
+
+
+def test_kill_text_says_what_happened():
+    from starglance_hub.ops import kill_text
+
+    assert kill_text("Rook", {"target": "Blade", "npc": "hostile", "vehicle": "9"}) == (
+        "Rook destroyed a hostile Blade"
+    )
+    assert kill_text("Rook", {"target": "Arrow", "npc": None, "vehicle": "9"}) == (
+        "Rook destroyed Arrow"
+    )
+    assert kill_text("Rook", {"target": "Wingmate", "npc": None}) == "Rook killed Wingmate"
+    assert kill_text("Rook", {}) == "Rook made a kill"
 
 
 def test_a_shared_contract_counts_once():
