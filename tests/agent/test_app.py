@@ -155,6 +155,52 @@ def test_fleet_settings_open_only_web_pages(monkeypatch):
     assert len(made) == 2
 
 
+def test_a_window_in_the_tray_tells_its_page_nobody_can_see_it(monkeypatch):
+    """Hidden to the tray, the page kept drawing as if on screen (spec decision 82): the app
+    says so before it hides the window, and takes it back before it shows it."""
+    did = []
+
+    class Window:
+        width, height, x, y = 1280, 800, 0, 0
+
+        def hide(self):
+            did.append("hide")
+
+        def show(self):
+            did.append("show")
+
+        def restore(self):
+            did.append("restore")
+
+    monkeypatch.setattr(app, "page_seen", lambda w, on: did.append(("seen", on)))
+    monkeypatch.setattr(app, "save_prefs", lambda prefs: None)
+    a = app.App.__new__(app.App)
+    a.window, a.prefs, a.maximized, a.hidden, a.quitting = Window(), {}, False, False, False
+    a.port = 8740
+
+    app.Api(a).hide()  # the page's own close button
+    assert did == [("seen", False), "hide"] and a.hidden
+    did.clear()
+    a.show()  # the tray, or a second launch
+    assert did == [("seen", True), "show", "restore"] and not a.hidden
+    did.clear()
+    assert a._on_closing(a.window) is False  # the title bar's close button
+    assert did == [("seen", False), "hide"] and a.hidden
+    did.clear()
+    a._loaded(a.window)  # started in the tray: the page loads unseen
+    assert did == [("seen", False)]
+    a.hidden = False
+    did.clear()
+    a._loaded(a.window)
+    assert did == []
+
+
+def test_telling_the_page_never_stops_the_window_hiding():
+    # No WebView2 window under it (a test, another platform, a pywebview that changed).
+    app.page_seen(object(), False)
+    app.page_seen(object(), True)
+
+
 def test_icon_draws():
     pytest.importorskip("PIL")
     img = app.draw_icon(32)

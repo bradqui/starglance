@@ -47,6 +47,9 @@ jobs:
       - name: Phones (spec decision 67)
         working-directory: site
         run: npm run phone
+      - name: Big screens, big fleets (spec decision 81)
+        working-directory: site
+        run: npm run screens
       - name: Screenshots and clips
         working-directory: site
         run: npm run shots -- demo clips

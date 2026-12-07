@@ -20,7 +20,7 @@ Double-click it. The first time, Starglance copies itself to your user's Program
 
 Starglance opens in its own window, with an icon in the system tray:
 
-- Closing the window keeps it running in the tray. Starting it again brings the window back.
+- Closing the window keeps it running in the tray, where it draws nothing and costs your PC next to nothing. Starting it again brings the window back, caught up.
 - Right-click the tray icon for **Fleet**, **Settings**, **Always on top**, **Hide the title bar**, **Start with Windows**, **Mark this moment**, **Report a problem** and **Quit**.
 - With the title bar hidden, drag the window by its top bar; minimize, maximize and close move there.
 - The same view is at `http://127.0.0.1:8740` in any browser on this PC, for a second monitor or a [VR overlay](/guide/other-devices#vr-overlays).

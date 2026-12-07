@@ -1,6 +1,7 @@
 import { flushSync } from "svelte";
 import { onNextBeat } from "./beat";
 import { applyPatch } from "./patch";
+import { whileSeen } from "./seen";
 import type { FleetEvent, Me, MemberSummary, Op, Rank, Role, Snapshot, TelemetryEvent, Wing } from "./types";
 
 const MAX_EVENTS = 200;
@@ -46,20 +47,49 @@ export class FleetConnection {
   #retry = 500;
   #timer: ReturnType<typeof setTimeout> | null = null;
   #stopped = false;
+  /** Nobody can see the page (seen.ts): the stream is closed until somebody can. */
+  #away = false;
+  #unwatch: (() => void) | null = null;
 
   start(): () => void {
     // Started already (the cockpit's fleet view starts it to learn who you are, then the
     // board starts it again): one socket.
-    if (this.#ws && !this.#stopped) return () => this.stop();
+    if ((this.#ws || this.#away) && !this.#stopped) return () => this.stop();
     this.#stopped = false;
     this.#connect();
+    this.#unwatch ??= whileSeen(
+      () => this.#leave(),
+      () => {
+        this.#away = false;
+        if (!this.#stopped) this.#connect(true);
+      },
+    );
     return () => this.stop();
   }
 
   stop(): void {
     this.#stopped = true;
     if (this.#timer) clearTimeout(this.#timer);
+    this.#unwatch?.();
+    this.#unwatch = null;
+    this.#away = false;
     this.#ws?.close();
+  }
+
+  /** Nobody can see the page: close the stream (it is changes to what the page holds, so
+   * none can be skipped), and the hub and the agent stop sending it. What the page holds
+   * stays on show; seen again, it connects and gets everything afresh, without saying it
+   * lost the fleet. */
+  #leave(): void {
+    this.#away = true;
+    if (this.#timer) clearTimeout(this.#timer);
+    const ws = this.#ws;
+    this.#ws = null;
+    if (ws) {
+      ws.onclose = null;
+      ws.onmessage = null;
+      ws.close();
+    }
   }
 
   open(memberId: string | null): void {
@@ -95,8 +125,8 @@ export class FleetConnection {
     if (this.#ws?.readyState === WebSocket.OPEN) this.#ws.send(JSON.stringify(msg));
   }
 
-  #connect(): void {
-    this.socket = "connecting";
+  #connect(quiet = false): void {
+    if (!(quiet && this.socket === "open")) this.socket = "connecting";
     const proto = location.protocol === "https:" ? "wss:" : "ws:";
     const path = this.local ? `/ws/fleet${this.hub ? `?hub=${encodeURIComponent(this.hub)}` : ""}` : "/ws/view";
     const ws = new WebSocket(`${proto}//${location.host}${path}`);
