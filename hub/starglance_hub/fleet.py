@@ -162,7 +162,9 @@ def enforce_sharing(state: dict, share: set[str]) -> dict:
             state[key] = None
     session = state.get("session")
     if "uec" not in share and isinstance(session, dict) and session.get("earned"):
-        state["session"] = {**session, "earned": 0}
+        state["session"] = session = {**session, "earned": 0}
+    if "mission" not in share and isinstance(session, dict) and session.get("done"):
+        state["session"] = {**session, "done": []}  # it names the contracts
     return state
 
 

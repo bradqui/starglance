@@ -105,7 +105,8 @@ Everyone with a linked PC, as the fleet page's roster shows them, the fleet's wi
                  "environment": {"temperature": 21, "breathable": true, "radiation": 0.0}},   // outside the suit, °C (hub 1.5+)
       "mission": {"title": "Combat Gauntlet - Scenario #1", "objective": "Defeat Hostile Ships"},
       "session": {"kills": 3, "ships_lost": 0, "deaths": 0, "incaps": 0, "contracts": 1,
-                  "failed": 0, "earned": 0, "quantum_trips": 2, "system_jumps": 0}
+                  "failed": 0, "earned": 0, "quantum_trips": 2, "system_jumps": 0,
+                  "done": [{"title": "Combat Gauntlet - Scenario #1", "shared": false}]}   // the contracts counted, latest last, up to 50; shared: someone in their group shared it, so count it once across the fleet (agent 1.5+)
     }
   ],
   "wings": [
@@ -137,7 +138,7 @@ Everyone with a linked PC, as the fleet page's roster shows them, the fleet's wi
 }
 ```
 
-Anything a member chose not to share is `null` (or `0` for `session.earned`).
+Anything a member chose not to share is `null` (or `0` for `session.earned`, and `[]` for `session.done` without `mission`).
 
 ### `GET /api/v1/members/{id}` (read)
 
