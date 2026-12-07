@@ -110,6 +110,7 @@ def test_pair_watch_and_remove():
             for method, path in [
                 ("POST", "/api/agent/share"),
                 ("POST", "/api/agent/telemetry"),
+                ("POST", "/api/agent/game-folder"),
                 ("POST", "/api/agent/lan"),
                 ("GET", "/api/agent/settings"),
                 ("POST", "/api/fleet/open"),
@@ -160,7 +161,7 @@ def test_pair_watch_and_remove():
     assert out["hello"]["type"] == "hello" and out["hello"]["remote"] is True
     assert out["online"] is True
     # share, telemetry, settings, open, wing, op: Full control's (refused); lan, app: absent
-    assert out["blocked"] == [403, 403, 404, 403, 403, 403, 403, 404], out["blocked"]
+    assert out["blocked"] == [403, 403, 404, 404, 403, 403, 403, 403, 404], out["blocked"]
     assert out["after_forget"] == []
     assert out["ws_closed"] in (aiohttp.WSMsgType.CLOSE, aiohttp.WSMsgType.CLOSED)
     assert out["state_after"] == 401

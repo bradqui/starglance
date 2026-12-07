@@ -4,7 +4,7 @@
 
 - Is the game's telemetry switched on? **Settings → Agent → Game telemetry** should say **On** for the channel you play (LIVE, PTU…). If you just switched it on, restart the game: it reads the setting when it starts.
 - Are you in the game? The stream starts once you've loaded in, not at the launcher or the main menu.
-- Installed the game somewhere unusual? Run `starglance installs` to see what Starglance found. If it's missing, run `starglance status --path "D:\Games\StarCitizen"` (your StarCitizen folder) once: Starglance remembers the folder from then on.
+- Installed the game somewhere unusual? In **Settings → Agent → Game telemetry**, choose **Choose folder…** and pick your `StarCitizen` folder (the one with `LIVE` in it): Starglance remembers it from then on. It also finds the folder by itself once the game is running in front. From a terminal, `starglance status --path "D:\Games\StarCitizen"` does the same.
 
 ## Ship panels are empty when I sit down
 

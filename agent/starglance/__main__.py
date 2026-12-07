@@ -97,13 +97,44 @@ def cmd_uninstall(args) -> None:
         ctypes.windll.user32.MessageBoxW(None, result, "Starglance", 0x40)
 
 
+def _follow(pipeline, loop, install: Install):
+    """Game.log and the place names for ``install``: the log's lines into the pipeline."""
+    from .gamelog import GameLogTail
+
+    pipeline.attach_log()
+    _load_place_names(pipeline, loop, install.path)
+    return GameLogTail(
+        install.game_log,
+        lambda line, quiet: loop.call_soon_threadsafe(lambda: pipeline.on_log(line, None, quiet)),
+        lambda: loop.call_soon_threadsafe(pipeline.on_new_log),
+    )
+
+
+async def _watch_game(control) -> None:
+    """While the game is in front, its folder: one Starglance didn't know is remembered, and
+    read from if no install was found (issue #166). Every 20 seconds; Windows only."""
+    import asyncio
+
+    from .keys import game_in_front
+
+    if sys.platform != "win32":
+        return
+    while True:
+        await asyncio.sleep(20)
+        try:
+            folder = game_in_front()
+            if folder is not None:
+                control.game_seen(folder)
+        except Exception:  # never the end of the agent
+            logging.getLogger(__name__).debug("Watching for the game's folder", exc_info=True)
+
+
 async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
     """The agent: read the game (or a replay), serve the local view, send to the fleet when
     linked. Until ``stop`` (an asyncio.Event) is set, or forever. ``on_ready(server)`` once
     the local view is up. ``run`` and the Windows app (app.py) both use this."""
     import asyncio
 
-    from .gamelog import GameLogTail
     from .localserver import LocalServer
     from .runtime import GameReader, Pipeline, ReplaySource
 
@@ -138,20 +169,13 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
         install = _find(args)
         reader = GameReader(pipeline, loop, install=install, port=args.game_port)
         if install is not None:
-            pipeline.attach_log()
-            _load_place_names(pipeline, loop, install.path)
-            tail = GameLogTail(
-                install.game_log,
-                lambda line, quiet: loop.call_soon_threadsafe(
-                    lambda: pipeline.on_log(line, None, quiet)
-                ),
-                lambda: loop.call_soon_threadsafe(pipeline.on_new_log),
-            )
+            tail = _follow(pipeline, loop, install)
         game = f"port {args.game_port}" if args.game_port else "port from Game.log"
         source = f"Game: {install.channel if install else 'no install found'}, {game}."
     reader.start()
     if tail is not None:
         tail.start()
+    game_watch = None
     # Live: send to the fleet when linked. Replay: only when asked (it isn't real play).
     from .control import AgentControl
 
@@ -192,6 +216,21 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
         install_dir=found.path if found else None,
         record=pipeline.record,
     )
+    if playhead is None:
+
+        def use_install(new: Install) -> None:
+            """Another install, chosen or found while running (issue #166): read the game,
+            its Game.log, its place names and its bindings from there."""
+            nonlocal tail
+            reader.install = control.install = reports.install = new
+            actions.install_dir = new.path
+            if tail is not None:
+                tail.stop()
+            tail = _follow(pipeline, loop, new)
+            tail.start()
+
+        control.use_install = use_install
+        game_watch = loop.create_task(_watch_game(control))
     lan = control.lan = LanView(server, announce=say)
     if lan.settings.enabled:
         await lan.start()
@@ -214,6 +253,8 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
         auto_updates.cancel()
         update_checks.cancel()
         pruning.cancel()
+        if game_watch is not None:
+            game_watch.cancel()
         reports.stop()
         await control.stop_uplinks()
         await lan.stop()

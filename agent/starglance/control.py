@@ -15,6 +15,7 @@ import asyncio
 import contextlib
 import logging
 from collections.abc import Callable
+from pathlib import Path
 
 import aiohttp
 from starglance_shared import SHARE_CATEGORIES
@@ -84,6 +85,8 @@ class AgentControl:
         self.pipeline = pipeline
         self.server = server
         self.install = install
+        self.use_install: Callable[[Install], None] | None = None
+        """serve(): read the game from another install while running (issue #166)."""
         self.hub_override = (hub_override or "").rstrip("/") or None
         """`run --hub X`: send only to that fleet."""
         self.uplink_wanted = uplink_wanted
@@ -705,6 +708,48 @@ class AgentControl:
             unlink(fleet.hub_url)
             self.announce(f"Fleet {fleet.label}: this PC no longer sends to {fleet.hub_url}.")
         return self.state()
+
+    def set_game_folder(self, path: str) -> dict:
+        """Settings → Agent → Choose folder (issue #166): the game in a folder Starglance
+        doesn't look in. Remembered as ``--path`` is; read from now on, no restart."""
+        text = str(path or "").strip().strip('"')
+        if not text:
+            raise ValueError("Choose a folder.")
+        found = installs.installs_under(Path(text).expanduser())
+        if not found:
+            raise ValueError(
+                "No Star Citizen there. Choose the StarCitizen folder: the one with LIVE in it."
+            )
+        installs.remember_root(installs.root_of(found[0].path))
+        self._read_from(installs.pick(found, self.install.channel if self.install else None))
+        return self.state()
+
+    def game_seen(self, channel_dir: Path) -> None:
+        """Star Citizen is running from ``channel_dir`` (its window in front): remember its
+        folder if Starglance didn't know it, and read the game from there if it had found
+        none (issue #166)."""
+        try:
+            here = channel_dir.resolve()
+            if any(i.path.resolve() == here for i in installs.find_installs()):
+                return
+        except OSError:
+            return
+        found = installs.installs_under(channel_dir)
+        if not found:
+            return
+        installs.remember_root(installs.root_of(channel_dir))
+        self.announce(f"Game: found Star Citizen at {installs.root_of(channel_dir)}.")
+        if self.install is None:
+            self._read_from(found[0])
+
+    def _read_from(self, install: Install | None) -> None:
+        if install is None or (self.install is not None and self.install.path == install.path):
+            return
+        if self.use_install is not None:
+            self.use_install(install)
+        else:
+            self.install = install
+        self.announce(f"Game: reading {install.channel} at {install.path}.")
 
     def set_telemetry(self, channel: str, on: bool) -> dict:
         found = {i.channel: i for i in installs.find_installs()}

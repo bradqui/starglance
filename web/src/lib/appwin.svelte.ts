@@ -24,6 +24,8 @@ interface AppApi {
   open_settings(url: string, title: string): Promise<boolean>;
   /** Actions in a small window of their own, on top of the game (spec decision 60). */
   open_actions(): Promise<boolean>;
+  /** Windows' folder picker: the game's folder, when Starglance didn't find it (issue #166). */
+  pick_folder(): Promise<string | null>;
 }
 
 declare global {

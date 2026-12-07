@@ -157,6 +157,37 @@
   async function enable(f: Fleet, on: boolean) {
     await act(`fleet-${f.hub}`, "fleet", { hub: f.hub, enabled: on });
   }
+  // The game in a folder Starglance doesn't look in (issue #166): Windows' folder picker in
+  // the app, a field in a browser. This PC's page only, never another device.
+  const canChoose = $derived(!view.remote);
+  let folderOpen = $state(false);
+  let folder = $state("");
+  let folderError = $state("");
+  async function useFolder(path: string) {
+    busy = "folder";
+    folderError = "";
+    try {
+      await call("game-folder", { path });
+      folderOpen = false;
+      folder = "";
+    } catch (e) {
+      folderError = (e as Error).message;
+      folder = path;
+      folderOpen = true;
+    } finally {
+      busy = null;
+    }
+  }
+  async function chooseFolder() {
+    const pick = appWindow.api?.pick_folder;
+    if (!pick) {
+      folderOpen = true;
+      return;
+    }
+    const path = await pick().catch(() => null);
+    if (path) await useFolder(path);
+  }
+
   async function telemetry(i: Install, on: boolean) {
     await act(`tel-${i.channel}`, "telemetry", { channel: i.channel, on });
     if (on) restartFor = i.channel;
@@ -301,9 +332,39 @@
         {/snippet}
       </Toggle>
     {:else}
-      <Row label="No Star Citizen install found" />
+      <Row label="No Star Citizen install found" hint={canChoose ? "Installed somewhere else? Choose its folder." : undefined}>
+        {#if canChoose}{@render chooser()}{/if}
+      </Row>
     {/each}
+    {#if canChoose && info.installs.length}
+      <Row label="Another copy of the game" hint="In a folder Starglance didn't find by itself">{@render chooser()}</Row>
+    {/if}
+    {#if canChoose && (folderOpen || folderError)}
+      <Row label="The game's folder" hint="Your StarCitizen folder: the one with LIVE in it" stack>
+        <form class="folder" onsubmit={(e) => (e.preventDefault(), useFolder(folder))}>
+          <input
+            class="set-input"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="The game's folder"
+            placeholder="D:\Games\StarCitizen"
+            bind:value={folder}
+            required
+          />
+          {#if folderError}<p class="set-alert" role="alert">{folderError}</p>{/if}
+          <div class="buttons">
+            <button class="set-btn primary" type="submit" disabled={busy === "folder" || !folder.trim()}>Use this folder</button>
+            <button class="set-btn" type="button" onclick={() => ((folderOpen = false), (folderError = ""))}>Cancel</button>
+          </div>
+        </form>
+      </Row>
+    {/if}
   </Group>
+
+  {#snippet chooser()}
+    <button class="set-btn" type="button" disabled={busy === "folder"} onclick={chooseFolder}>Choose folder…</button>
+  {/snippet}
 
   {#if info.lan}
     <OtherDevices
@@ -481,6 +542,10 @@
     color: var(--text-2);
   }
   form {
+    display: grid;
+    gap: 8px;
+  }
+  .folder {
     display: grid;
     gap: 8px;
   }

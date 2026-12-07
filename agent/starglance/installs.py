@@ -58,6 +58,19 @@ def installs_under(root: Path) -> list[Install]:
     return found
 
 
+def root_of(channel_dir: Path) -> Path:
+    r"""The ``StarCitizen`` folder a channel folder (``...\StarCitizen\LIVE``) is in."""
+    return channel_dir.parent if channel_dir.name.upper() in CHANNELS else channel_dir
+
+
+def pick(found: list[Install], channel: str | None = None) -> Install | None:
+    """The install to read: the same channel as before if there is one, else LIVE, else the
+    first."""
+    same = [i for i in found if channel and i.channel == channel]
+    live = [i for i in found if i.channel == "LIVE"]
+    return (same or live or found or [None])[0]
+
+
 def _drive_roots() -> list[Path]:
     if os.name != "nt":
         return []
