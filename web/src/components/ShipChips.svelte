@@ -59,6 +59,6 @@
     align-items: flex-end;
   }
   .pulse {
-    animation: pulse 0.9s ease-in-out infinite;
+    animation: pulse 0.9s steps(5, jump-none) infinite;
   }
 </style>

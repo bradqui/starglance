@@ -193,7 +193,7 @@
     align-self: center;
   }
   .quantum .dial {
-    animation: qt 1.6s ease-in-out infinite;
+    animation: qt 1.6s steps(8, jump-none) infinite;
   }
   @keyframes qt {
     50% {
@@ -416,7 +416,7 @@
     flex: none;
   }
   .route.jumping {
-    animation: pulse 1.2s ease-in-out infinite;
+    animation: pulse 1.2s steps(6, jump-none) infinite;
   }
   .route.arrived {
     border-left-color: var(--good);
@@ -431,6 +431,6 @@
     color: var(--warn);
   }
   .pulse {
-    animation: pulse 0.9s ease-in-out infinite;
+    animation: pulse 0.9s steps(5, jump-none) infinite;
   }
 </style>

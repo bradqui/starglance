@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { Tween } from "svelte/motion";
+  import { beat, onBeat } from "../../lib/beat.svelte";
   import { useDesign } from "../../lib/designs";
 
   // A 270° dial, drawn the way the page's design draws dials (designs.ts): Precision's thin
@@ -77,10 +78,21 @@
   // The value glides between readings (17 a second) instead of jumping.
   const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const eased = Tween.of(() => value ?? zero ?? min, { duration: still ? 0 : 150 });
+  // It moves on the page's beat, 30 times a second (decision 79): a needle redrawn every
+  // frame makes the browser put the whole page together 60 times a second for as long as
+  // any speed is changing. A small dial (a card's) moves on every other beat, as a card's
+  // ship does: 15 times a second, still more often than readings come.
+  let shown = $state(untrack(() => value ?? zero ?? min));
+  onMount(() => onBeat());
+  $effect(() => {
+    const n = beat.n;
+    if (untrack(() => compact) && n % 2) return;
+    shown = untrack(() => eased.current);
+  });
   const has = $derived(value != null);
   const a0 = 135;
   const a1 = 405;
-  const av = $derived(A(eased.current));
+  const av = $derived(A(shown));
   const az = $derived(A(zero ?? min));
 
   const step = $derived(span / labels);

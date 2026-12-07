@@ -16,6 +16,7 @@ import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Keep, type Kept } from "./cache";
+import { beatOf } from "../beat";
 import { BUDGET, detailFor, driftFor, lean, leanReady, type LeanIn, type LeanOut } from "./lean";
 import type { LeanAnswer } from "./lean.worker";
 import { FY, getJSON, gunHolo, sizeOf, slugFor } from "./models";
@@ -605,10 +606,19 @@ function shared(): THREE.WebGLRenderer | null {
   return renderer;
 }
 
+// A slow turn doesn't need every frame: a big view draws 30 times a second and small ones
+// 15, all on the page's beat (beat.ts), so that views, and the gauges' needles, change in
+// the same frames and the browser puts the page together no more often than it must
+// (decision 79).
+let lastBeat = -1;
+
 function loop(now: number) {
   raf = views.size ? requestAnimationFrame(loop) : 0;
   if (document.hidden || lost) return;
-  for (const v of views) v.frame(now);
+  const n = beatOf(now);
+  const beat = n !== lastBeat;
+  lastBeat = n;
+  for (const v of views) v.frame(now, beat, beat && n % 2 === 0);
 }
 
 // ---------------------------------------------------------------- a view
@@ -1261,14 +1271,13 @@ export class HoloView {
   }
 
   /** One frame, through the shared renderer, copied into this view's canvas. */
-  frame(now: number) {
+  frame(now: number, beat: boolean, slowBeat: boolean) {
     const dt = Math.min(0.05, (now - this.lastT) / 1000);
     this.lastT = now;
     if (!this.visible || !this.w || !this.h || !this.ctx2d) return;
-    // A slow turn doesn't need every frame: small views draw 15 times a second, a big one
-    // 30, and every frame while it's dragged or a ship fades in.
-    const gap = this.fade.length || this.drag ? 0 : this.opts.mini ? 66 : 31;
-    if (gap && now - this.lastDraw < gap) return;
+    // On the shared beats (a big view every one, a small view every other), and every frame
+    // while it's dragged or a ship fades in.
+    if (!(this.fade.length || this.drag || (this.opts.mini ? slowBeat : beat))) return;
     const since = Math.min(0.1, (now - this.lastDraw) / 1000);
     this.lastDraw = now;
     const r = shared();

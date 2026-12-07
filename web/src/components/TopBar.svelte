@@ -364,7 +364,7 @@
   .mode.qt {
     color: var(--nav);
     background: color-mix(in srgb, var(--nav) 16%, transparent);
-    animation: pulse 1.2s ease-in-out infinite;
+    animation: pulse 1.2s steps(6, jump-none) infinite;
   }
   .mode.off {
     color: var(--text-3);

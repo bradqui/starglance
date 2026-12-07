@@ -1354,7 +1354,7 @@ html.fx [data-design="holo"] .tank .fill {
     filter: grayscale(1) opacity(0.6);
   }
   .act.moving .act-key {
-    animation: act-pulse 0.8s ease-in-out infinite;
+    animation: act-pulse 0.8s steps(4, jump-none) infinite;
   }
   .act-tag {
     bottom: auto;
@@ -2017,7 +2017,7 @@ html.fx[data-design="holo"] .act.lit .act-emit::before {
   }
   .act.moving .act-face {
     border-color: var(--warn);
-    animation: act-pulse 0.8s ease-in-out infinite;
+    animation: act-pulse 0.8s steps(4, jump-none) infinite;
   }
   .act.blocked:not(.editing) .act-face {
     border-style: dashed;

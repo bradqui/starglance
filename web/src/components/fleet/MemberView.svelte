@@ -363,7 +363,7 @@
     background: color-mix(in srgb, var(--nav) 14%, transparent);
   }
   .mode.qt {
-    animation: pulse 1.2s ease-in-out infinite;
+    animation: pulse 1.2s steps(6, jump-none) infinite;
   }
   .none {
     padding: 48px 24px;

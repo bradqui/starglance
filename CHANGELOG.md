@@ -13,6 +13,7 @@ Each release's notes on GitHub, and its announcement, come from its section here
 ### App and hub
 
 - **Ship holograms are much lighter on your PC and its graphics card.** A real ship's model has from a few hundred thousand to three million triangles, far more than a view a few hundred pixels wide can show. Each model is now trimmed to what its view can show: the look is the same, and a ship takes a fraction of the memory and of the drawing, most of all a large one such as a Perseus or an Ironclad. A ship is also made ready in the background, so the page no longer pauses the first time one appears. The Ship panel's ship is drawn 30 times a second instead of 60 (every frame while you drag it), and the ring under it in 5 pieces instead of 81.
+- **The page asks less of your graphics card while things move.** A needle gliding to a new speed, a turning ship and a pulsing lamp each used to redraw on their own, which made the whole page redraw 60 times a second for as long as anything moved. Now they share one beat: 30 times a second in the cockpit, 15 on the fleet page's cards, and pulsing lamps and chips step about ten times a second. With four members flying, the fleet page's Cards takes about a fifth less of the graphics card, and a cockpit in a fleet about a quarter less.
 
 ### Fixes
 
