@@ -464,7 +464,13 @@
           <div class="tiles">
             <div class="tile heart">
               <span class="label">Heart</span>
-              <b class="num">{v.heart_rate ?? "—"}<small>bpm</small></b>
+              <!-- As wide as the widest rate, whatever the rate: a reading never changes the
+                   trace's width (issue #159). -->
+              <b class="num rate"
+                ><span class="hold" aria-hidden="true">000<small>bpm</small></span><span class="hold" aria-hidden="true"
+                  >888<small>bpm</small></span
+                ><span>{v.heart_rate ?? "—"}<small>bpm</small></span></b
+              >
               <span class="trace"><HeartTrace bpm={v.heart_rate} /></span>
             </div>
             {#if lg}
@@ -967,6 +973,16 @@
   }
   .tile.heart b {
     grid-column: 1;
+  }
+  .tile.heart b.rate {
+    display: grid;
+    justify-items: start;
+  }
+  .tile.heart b.rate > span {
+    grid-area: 1 / 1;
+  }
+  .tile.heart .hold {
+    visibility: hidden;
   }
   .tile.heart .trace {
     grid-column: 2;

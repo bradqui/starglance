@@ -107,6 +107,13 @@
   .local-fleet {
     height: calc(100dvh / var(--z, 1) - var(--safe-top) - var(--safe-bottom));
   }
+  /* On a phone the page scrolls (spec decision 67): as tall as what it shows, so the end of
+     a long page (an op's Sign up) scrolls clear of the sections' bar. */
+  :global(html.phone) .local-fleet {
+    display: grid; /* the board stretches to it, so a short section still fills the screen */
+    height: auto;
+    min-height: calc(100dvh / var(--z, 1) - var(--safe-top) - var(--safe-bottom) - var(--phone-nav-h, 0px));
+  }
   .waiting {
     max-width: 560px;
     margin: calc(12vh / var(--z, 1)) auto 0;

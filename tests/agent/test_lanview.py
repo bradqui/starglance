@@ -315,3 +315,37 @@ def test_the_home_screen_files_need_no_pairing(tmp_path):
     assert got["/icon-512.png"][0] == 404  # missing: never the page instead
     assert got["/assets/app.js"][0] == 303 and got["/"][0] == 303  # the rest needs pairing
     assert got["rebinding"] == 403  # the Host check still comes first
+
+
+def test_a_paired_browser_is_never_paired_again():
+    """Back to a pairing page left in the history (issue #157): the PC sends a paired
+    browser to the dashboard, without using up the code or adding it a second time."""
+
+    async def work(server, lan):
+        local = aiohttp.ClientSession()
+        device = aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar(unsafe=True))
+        try:
+            await _settings(local, server, "lan", {"on": True})
+            url = f"http://127.0.0.1:{lan.port}"
+            code = (await _settings(local, server, "lan/code", {}))["code"]["code"]
+            async with device.post(f"{url}/pair", data={"code": code}, allow_redirects=False):
+                pass
+            async with device.get(f"{url}/pair", allow_redirects=False) as r:
+                page = (r.status, r.headers.get("Location"))
+            code = (await _settings(local, server, "lan/code", {}))["code"]["code"]
+            async with device.post(f"{url}/pair", data={"code": code}, allow_redirects=False) as r:
+                again = (r.status, r.headers.get("Location"))
+            waiting = lan._waiting()
+            return page, again, len(lan.settings.devices), waiting and waiting.code == code
+        finally:
+            await local.close()
+            await device.close()
+
+    page, again, devices, code = asyncio.run(_agent(work))
+    assert page == (303, "/") and again == (303, "/")
+    assert devices == 1 and code, "one device, and the new code still waiting"
+
+
+def test_the_pairing_page_leaves_the_history():
+    page = lanview._page().text
+    assert 'location.replace("/")' in page and "e.persisted" in page
