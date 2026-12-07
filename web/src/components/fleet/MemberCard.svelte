@@ -70,8 +70,10 @@
   // Follow the ship: their maker's theme and design; otherwise yours. A preview in the
   // address (?theme=, ?design=, ?scheme=) shows on every card, as in the cockpit.
   const forced = forcedTheme();
+  // By the ship, not the roster row: the look changes when the ship does.
+  const shipId = $derived(m.ship?.id);
   const look = $derived.by(() => {
-    const own = resolveLook(prefs, m.ship?.id);
+    const own = resolveLook(prefs, shipId);
     return { theme: forced.theme ?? own.theme, design: forced.design ?? own.design };
   });
   provideDesign(() => look.design);

@@ -84,10 +84,17 @@
     if (d === "bold") return { ...base, hull: v("--text") };
     return { ...base, hull: data };
   }
+  // Only when the tints or the effect really changed (the watcher below hears every write
+  // to those attributes, same value or not).
+  let styled = "";
   function restyle() {
     if (!holo || !host) return;
+    const tints = colors();
+    const key = `${STYLE[d]}|${JSON.stringify(tints)}`;
+    if (key === styled) return;
+    styled = key;
     host.style.setProperty("--hv-accent", getComputedStyle(host).getPropertyValue("--accent").trim());
-    holo.setStyle(STYLE[d], colors());
+    holo.setStyle(STYLE[d], tints);
   }
 
   onMount(() => {
