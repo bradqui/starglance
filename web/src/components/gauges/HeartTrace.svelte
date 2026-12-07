@@ -5,17 +5,58 @@
   // shows as beats packed closer together, as on a real monitor. Still with reduced motion.
   // The drawing is two widths of beats, and the whole of it slides: moved as one piece it
   // is a layer of its own, which the browser only has to place, not paint again each time
-  // (spec decision 79).
+  // (spec decision 79), stepped on the page's beat. A new rate changes the slide's speed
+  // where it is, never starting it over, and the drawing only when the beats in a width
+  // change (lib/heart.ts).
+  import { BEAT_MS } from "../../lib/beat";
+  import { beatsFor, carry, widthMs } from "../../lib/heart";
+
   let { bpm }: { bpm: number | null } = $props();
 
   const W = 240;
   const H = 40;
-  const SWEEP = 4; // seconds across the trace, about
 
-  // Beats in one width (a whole number, so the loop is seamless) and the time they take.
-  const beats = $derived(bpm && bpm > 0 ? Math.max(1, Math.round((bpm / 60) * SWEEP)) : 0);
-  const seconds = $derived(bpm && beats ? (beats * 60) / bpm : SWEEP);
+  let held = 0; // the beats a width held, so a rate at a boundary doesn't flip between two
+  const beats = $derived.by(() => (held = beatsFor(bpm, held)));
   const tone = $derived(bpm == null ? "muted" : bpm >= 140 ? "bad" : bpm >= 110 ? "warn" : "good");
+
+  let svg = $state<SVGSVGElement>();
+  let slide: Animation | null = null;
+  let slideBeats = 0;
+  const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Started on a beat, like every other thing that moves (lib/beat-css.ts).
+  const onBeat = (a: Animation) => {
+    if (typeof a.startTime === "number") a.startTime = Math.round(a.startTime / BEAT_MS) * BEAT_MS;
+  };
+  $effect(() => {
+    const el = svg;
+    const b = beats;
+    const rate = bpm;
+    if (!el || still || typeof el.animate !== "function") return;
+    if (!b || !rate) {
+      slide?.cancel();
+      slide = null;
+      return;
+    }
+    const ms = widthMs(b, rate, BEAT_MS);
+    const timing = { duration: ms, easing: `steps(${Math.round(ms / BEAT_MS)}, end)` };
+    if (!slide) {
+      slide = el.animate([{ transform: "translateX(0)" }, { transform: "translateX(-50%)" }], {
+        ...timing,
+        iterations: Infinity,
+      });
+      slideBeats = b;
+      void slide.ready.then(onBeat, () => {});
+      return;
+    }
+    const was = Number(slide.effect?.getComputedTiming().duration) || ms;
+    const at = ((Number(slide.currentTime) || 0) % was) / was;
+    slide.effect?.updateTiming(timing);
+    slide.currentTime = carry(at, slideBeats, b) * ms;
+    slideBeats = b;
+    onBeat(slide);
+  });
+  $effect(() => () => slide?.cancel());
 
   const f = (n: number) => n.toFixed(1);
   // Two widths of beats: the trace slides one width, then starts over.
@@ -38,7 +79,7 @@
 </script>
 
 <div class="trace {tone}" aria-hidden="true">
-  <svg viewBox="0 0 {W * 2} {H}" preserveAspectRatio="none" style:--dur="{seconds.toFixed(2)}s" class:run={beats > 0}>
+  <svg bind:this={svg} viewBox="0 0 {W * 2} {H}" preserveAspectRatio="none">
     <path d={path} vector-effect="non-scaling-stroke" />
   </svg>
 </div>
@@ -69,18 +110,5 @@
   }
   .muted path {
     stroke: var(--text-3);
-  }
-  .run {
-    animation: sweep var(--dur) linear infinite;
-  }
-  @keyframes sweep {
-    to {
-      transform: translateX(-50%);
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .run {
-      animation: none;
-    }
   }
 </style>
