@@ -32,6 +32,7 @@ Each release's notes on GitHub, and its announcement, come from its section here
 - **The Fuel panel no longer stops after refuelling.** If the hydrogen level jumped up within a second of the last reading, the range estimate hit an error and the panel could stop updating.
 - **The app uses less of the PC at some landing areas**, where finding the place's name was repeated for every update from the game.
 - **The app gives way to the game, as it was always meant to.** Starglance asks Windows to run it at below-normal priority, so Star Citizen comes first when the processor is busy. Windows had been refusing that request without saying so; it now takes effect.
+- **A contract shared in a group counts once.** When a team shared a contract and each of them completed it, the fleet's Contracts total and an op's report counted it once for every member. They now count it once, and the report's timeline names everyone who completed it on one line. Each player's own count on their card is unchanged. Update both the app and the hub for this.
 
 ## 1.4.1 (2026-12-04)
 

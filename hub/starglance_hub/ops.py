@@ -96,6 +96,40 @@ quantum directly (5.0), mark those "direct" and they're offered."""
 AUTO_OFFERED = frozenset(k for k, v in AUTO.items() if v != "inferred")
 
 
+SAME_CONTRACT_MS = 10 * 60_000
+
+
+def contracts_done(completed: list[tuple[int, str, dict]]) -> list[dict]:
+    """The contracts an op's people completed, as the report's timeline lines: one each,
+    except a contract shared in a group (decision 83). Each of them completes it, so the
+    same title completed within ten minutes of the first, with any of them saying it was
+    shared (whoever shared it doesn't), is one contract, done by all of them."""
+    lines: list[dict] = []
+    groups: dict[str, list[list[tuple[int, str, dict]]]] = {}
+    for t, who, d in sorted(completed, key=lambda c: c[0]):
+        title = str(d.get("title") or "")
+        runs = groups.setdefault(title.casefold(), [])
+        if title and runs and t - runs[-1][0][0] <= SAME_CONTRACT_MS:
+            runs[-1].append((t, who, d))
+        else:
+            runs.append([(t, who, d)])
+    for runs in groups.values():
+        for run in runs:
+            if len(run) > 1 and any(d.get("shared") for _, _, d in run):
+                who = list(dict.fromkeys(w for _, w, _ in run))
+                both = ", ".join(who[:-1]) + " and " + who[-1] if len(who) > 1 else who[0]
+                run = [(run[0][0], both, run[0][2])]
+            for t, who, d in run:
+                lines.append(
+                    {
+                        "t": t,
+                        "kind": "contract",
+                        "text": f"{who}: {d.get('title') or 'contract'} done",
+                    }
+                )
+    return lines
+
+
 class OpError(Exception):
     """A request the rules refuse: ``status`` for the HTTP answer."""
 
@@ -682,6 +716,7 @@ class Ops:
         counts = {mid: {"kills": 0, "lost": 0, "downed": 0} for mid in ids}
         totals = {"contracts": 0, "quantum": 0, "kills": 0, "lost": 0, "downed": 0}
         timeline = []
+        completed: list[tuple[int, str, dict]] = []
         team_of = {w["id"]: w for w in op["wings"]}
         objectives = op.get("objectives") or []
         for o in objectives:
@@ -723,14 +758,7 @@ class Ops:
                     }
                 )
             elif k == "contract_complete":
-                totals["contracts"] += 1
-                timeline.append(
-                    {
-                        "t": e["t"],
-                        "kind": "contract",
-                        "text": f"{who}: {d.get('title') or 'contract'} done",
-                    }
-                )
+                completed.append((e["t"], who, d))
             elif k == "quantum_arrived":
                 totals["quantum"] += 1
                 timeline.append(
@@ -740,6 +768,9 @@ class Ops:
                         "text": f"{who} arrived at {d.get('destination') or 'the destination'}",
                     }
                 )
+        for line in contracts_done(completed):
+            totals["contracts"] += 1
+            timeline.append(line)
         for p in op["phases"][1:]:  # the first is the start itself
             if p["t"] <= t1:
                 timeline.append(

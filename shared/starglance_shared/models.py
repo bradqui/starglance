@@ -293,6 +293,15 @@ class Mission(_Model):
     shared: bool = False
 
 
+class DoneContract(_Model):
+    """A contract completed this session. A contract shared in a group is completed by each
+    of them: the fleet counts it once (spec decision 83)."""
+
+    title: str | None = None
+    shared: bool = False
+    """Shared with you by someone in your group (the game said "Contract Shared")."""
+
+
 class Session(_Model):
     """Counts for this game session, from Game.log."""
 
@@ -310,6 +319,9 @@ class Session(_Model):
     """Quantum routes completed (within a system)."""
     system_jumps: int = 0
     """Jump point transits to another star system."""
+    done: list[DoneContract] = Field(default_factory=list)
+    """The contracts in ``contracts``, the latest last (up to 50). Shared only with
+    "mission", since it names them."""
 
 
 class Snapshot(_Model):
@@ -514,7 +526,12 @@ def apply_sharing(snapshot: Snapshot, share: set[str] | list[str]) -> Snapshot:
 def _session_shared(session: Session | None, share: set[str]) -> Session | None:
     if session is None or "combat" not in share:
         return None
-    return session if "uec" in share else session.model_copy(update={"earned": 0})
+    update: dict = {}
+    if "uec" not in share:
+        update["earned"] = 0
+    if "mission" not in share:
+        update["done"] = []
+    return session.model_copy(update=update) if update else session
 
 
 EVENT_CATEGORY: dict[str, str] = {
