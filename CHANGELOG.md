@@ -37,6 +37,7 @@ Each release's notes on GitHub, and its announcement, come from its section here
 - **A contract shared in a group counts once.** When a team shared a contract and each of them completed it, the fleet's Contracts total and an op's report counted it once for every member. They now count it once, and the report's timeline names everyone who completed it on one line. Each player's own count on their card is unchanged. Update both the app and the hub for this.
 - **Sign up for an op on your phone.** In the app's view on a phone (Show on other devices), the bottom of a long page, such as an op's **Sign up** button, stayed under the bar along the bottom of the screen. The page now scrolls far enough, and the roster ends above the bar instead of under it.
 - **Fleet cards on your phone, one tap away.** On a phone, the fleet's section now has **Roster | Cards** at its top, on the fleet page and in the app's view (Show on other devices), where the cards couldn't be reached at all before. On the fleet page they used to be under More.
+- **Back no longer sends a paired phone to the pairing screen.** On a phone or tablet paired with Show on other devices, Back from the cockpit could bring up the pairing code screen. Pairing again added the same device twice, with the first one left behind. The pairing screen now leaves the history once you're paired, and a paired device that reaches it anyway goes straight to the cockpit.
 
 ## 1.4.1 (2026-12-04)
 

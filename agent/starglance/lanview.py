@@ -361,6 +361,10 @@ class LanView:
         return _page(code=request.query.get("code", ""))
 
     async def _pair(self, request: web.Request) -> web.Response:
+        if self._device(request) is not None:
+            # Paired already (a pairing page brought back by Back, issue #157): the
+            # dashboard, without using up the code or pairing this browser a second time.
+            raise web.HTTPSeeOther("/")
         form = await request.post()
         given = "".join(ch for ch in str(form.get("code", "")) if ch.isdigit())
         code = self._waiting()
@@ -874,7 +878,38 @@ button {{ padding: 10px; font: 700 1rem system-ui, sans-serif; color: var(--bg);
 </form>
 <p>Nothing on this device can change the PC's settings. It can use Actions in the game only
 if you switch them on for it on the PC.</p>
-</main></body></html>
+</main>
+<script>
+// Paired, this page leaves the history (location.replace), so Back from the dashboard
+// never comes here (issue #157). Brought back from the browser's cache anyway, it asks the
+// PC again, which sends a paired device to the dashboard. Without scripts the form still
+// posts, and the PC redirects as before.
+{{ // a block: an error page written over this one runs it again
+addEventListener("pageshow", (e) => {{ if (e.persisted) location.reload(); }});
+const form = document.querySelector("form");
+form.addEventListener("submit", async (e) => {{
+  e.preventDefault();
+  const button = form.querySelector("button");
+  button.disabled = true;
+  try {{
+    const r = await fetch("/pair", {{
+      method: "POST", body: new URLSearchParams(new FormData(form)), redirect: "manual",
+    }});
+    if (r.type === "opaqueredirect") {{ location.replace("/"); return; }}
+    const page = await r.text();
+    document.open(); document.write(page); document.close();
+  }} catch {{
+    button.disabled = false;
+    const note = document.querySelector(".error") || document.createElement("p");
+    note.className = "error";
+    note.setAttribute("role", "alert");
+    note.textContent = "Can't reach the PC. Is Starglance running there?";
+    form.before(note);
+  }}
+}});
+}}
+</script>
+</body></html>
 """
 
 
