@@ -13,7 +13,9 @@ Each release's notes on GitHub, and its announcement, come from its section here
 ### App and hub
 
 - **Ship holograms are much lighter on your PC and its graphics card.** A real ship's model has from a few hundred thousand to three million triangles, far more than a view a few hundred pixels wide can show. Each model is now trimmed to what its view can show: the look is the same, and a ship takes a fraction of the memory and of the drawing, most of all a large one such as a Perseus or an Ironclad. A ship is also made ready in the background, so the page no longer pauses the first time one appears. The Ship panel's ship is drawn 30 times a second instead of 60 (every frame while you drag it), and the ring under it in 5 pieces instead of 81.
-- **The page asks less of your graphics card while things move.** A needle gliding to a new speed, a turning ship and a pulsing lamp each used to redraw on their own, which made the whole page redraw 60 times a second for as long as anything moved. Now they share one beat: 30 times a second in the cockpit, 15 on the fleet page's cards, and pulsing lamps and chips step about ten times a second. With four members flying, the fleet page's Cards takes about a fifth less of the graphics card, and a cockpit in a fleet about a quarter less.
+- **The page takes far less of your graphics card and processor beside the game.** Each thing that moves (a needle, a level, a glow, the heart trace) is now drawn by itself, where the browser used to draw it again together with everything around it, and everything that moves by itself moves together, 30 times a second: needles, pulsing lamps and chips, turning ships. It looks the same, checked pixel by pixel in every design; needles and pulses are shown 30 times a second where they were shown 60. With four members flying, the fleet page's Cards takes a third of the graphics card it took in 1.4.1 (1.6% of an RTX 4070 Ti that the game is keeping busy, from 4.8%) and a cockpit in a fleet a third (2.6%, from 7.8%), and each takes a third to a half less of the processor.
+- **Glass blurs only what there is to blur.** With the Glass design, a panel's frosted blur was worked out again many times a second even with nothing behind the panel but the plain background, where it changes nothing you can see. It is now made only for dialogs over the page (and where a theme draws a pattern behind everything). Panels look the same and Glass costs about a third less of the graphics card.
+- **Loading ship models takes much less memory.** While real ships were being made ready the page briefly took up to 2.5 GB, and held most of it for ten seconds after it was done. Ships are now made ready one at a time and the helpers are closed straight away: a peak of 1.5 GB for half as long, and the ships appear as soon as before.
 
 ### Fixes
 
@@ -24,6 +26,7 @@ Each release's notes on GitHub, and its announcement, come from its section here
 - **Your own view on the fleet page stopped asking the hub for your Actions over and over.** With your own member open while playing, the page asked dozens of times a second and stayed busy for as long as it was open.
 - **The Fuel panel no longer stops after refuelling.** If the hydrogen level jumped up within a second of the last reading, the range estimate hit an error and the panel could stop updating.
 - **The app uses less of the PC at some landing areas**, where finding the place's name was repeated for every update from the game.
+- **The app gives way to the game, as it was always meant to.** Starglance asks Windows to run it at below-normal priority, so Star Citizen comes first when the processor is busy. Windows had been refusing that request without saying so; it now takes effect.
 
 ## 1.4.1 (2026-12-04)
 

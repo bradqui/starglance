@@ -561,9 +561,16 @@ def _below_normal_priority() -> None:
     if sys.platform != "win32":
         return
     import ctypes
+    from ctypes import wintypes
 
-    kernel32 = ctypes.windll.kernel32
-    kernel32.SetPriorityClass(kernel32.GetCurrentProcess(), 0x4000)  # BELOW_NORMAL
+    # With the types said: untyped, the process's handle is cut to 32 bits on its way in
+    # and Windows refuses the call (it did, without a word, until 1.4.1).
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+    kernel32.SetPriorityClass.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    kernel32.SetPriorityClass.restype = wintypes.BOOL
+    if not kernel32.SetPriorityClass(kernel32.GetCurrentProcess(), 0x4000):  # BELOW_NORMAL
+        logging.getLogger(__name__).debug("priority not lowered: error %s", ctypes.get_last_error())
 
 
 def main(argv: list[str] | None = None) -> None:

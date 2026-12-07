@@ -32,6 +32,6 @@
   }
   .live .dot {
     box-shadow: 0 0 10px var(--good);
-    animation: pulse 1.6s steps(8, jump-none) infinite;
+    animation: pulse 1.6s ease-in-out infinite;
   }
 </style>

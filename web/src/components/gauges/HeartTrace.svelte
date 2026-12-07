@@ -3,6 +3,9 @@
   // sends the rate only, never a waveform: the beat's shape is the usual one, its timing
   // theirs. The trace sweeps at about the same speed whatever the rate, so a racing heart
   // shows as beats packed closer together, as on a real monitor. Still with reduced motion.
+  // The drawing is two widths of beats, and the whole of it slides: moved as one piece it
+  // is a layer of its own, which the browser only has to place, not paint again each time
+  // (spec decision 79).
   let { bpm }: { bpm: number | null } = $props();
 
   const W = 240;
@@ -34,11 +37,11 @@
   });
 </script>
 
-<svg viewBox="0 0 {W} {H}" preserveAspectRatio="none" class="trace {tone}" aria-hidden="true">
-  <g style:--w="{W}px" style:--dur="{seconds.toFixed(2)}s" class:run={beats > 0}>
+<div class="trace {tone}" aria-hidden="true">
+  <svg viewBox="0 0 {W * 2} {H}" preserveAspectRatio="none" style:--dur="{seconds.toFixed(2)}s" class:run={beats > 0}>
     <path d={path} vector-effect="non-scaling-stroke" />
-  </g>
-</svg>
+  </svg>
+</div>
 
 <style>
   .trace {
@@ -46,6 +49,11 @@
     width: 100%;
     height: 100%;
     overflow: hidden;
+  }
+  svg {
+    display: block;
+    width: 200%;
+    height: 100%;
   }
   path {
     fill: none;
@@ -67,7 +75,7 @@
   }
   @keyframes sweep {
     to {
-      transform: translateX(calc(var(--w) * -1));
+      transform: translateX(-50%);
     }
   }
   @media (prefers-reduced-motion: reduce) {

@@ -1,4 +1,6 @@
+import { flushSync } from "svelte";
 import { actionsStore } from "./actions/store.svelte";
+import { onNextBeat } from "./beat";
 import { checkPaired, view } from "./remote.svelte";
 import type {
   AgentState,
@@ -111,7 +113,16 @@ export class LiveConnection {
       this.socket = "open";
       this.#retry = 500;
     };
-    ws.onmessage = (msg) => this.#handle(JSON.parse(msg.data));
+    // Taken in on the page's beat (beat.ts), in the order they came, and each one all the
+    // way through before the next, as when each had a turn of its own: what follows a reset
+    // (the history, the first reading) must find the page already cleared.
+    ws.onmessage = (msg) => {
+      const m = JSON.parse(msg.data);
+      onNextBeat(() => {
+        this.#handle(m);
+        flushSync();
+      });
+    };
     ws.onclose = () => {
       this.socket = "closed";
       void checkPaired();

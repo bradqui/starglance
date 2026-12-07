@@ -209,9 +209,20 @@ html[data-design="bold"] body {
     background: var(--glass-well);
   }
 }
-/* The blur costs graphics power: only with effects on (Settings → Look). */
+/* The blur costs graphics power, made again for every frame the page shows (1.3% of an
+   RTX 4070 Ti on a cockpit beside a game; spec decision 79): only with effects on (Settings
+   → Look), and only where something can be behind the panel to blur: a dialog over the
+   page, or the lattice a theme draws behind everything. A panel on the page's own
+   background looks the same without it (measured: 99.5% of its pixels within 2 of 255);
+   it stays a layer of its own, as the blur made it, so its text is drawn as it was. */
 html.fx [data-design="glass"] .panel-frame.panel-frame.panel-frame.panel-frame,
 html.fx[data-design="glass"] .panel-frame.panel-frame.panel-frame.panel-frame {
+  will-change: backdrop-filter;
+}
+html.fx [data-design="glass"] .panel-frame.panel-frame.panel-frame.panel-frame[role="dialog"],
+html.fx[data-design="glass"] .panel-frame.panel-frame.panel-frame.panel-frame[role="dialog"],
+html.fx[data-deco~="hex"] [data-design="glass"] .panel-frame.panel-frame.panel-frame.panel-frame,
+html.fx[data-deco~="hex"][data-design="glass"] .panel-frame.panel-frame.panel-frame.panel-frame {
   backdrop-filter: blur(22px) saturate(150%);
 }
 
@@ -1354,7 +1365,7 @@ html.fx [data-design="holo"] .tank .fill {
     filter: grayscale(1) opacity(0.6);
   }
   .act.moving .act-key {
-    animation: act-pulse 0.8s steps(4, jump-none) infinite;
+    animation: act-pulse 0.8s ease-in-out infinite;
   }
   .act-tag {
     bottom: auto;
@@ -2017,7 +2028,7 @@ html.fx[data-design="holo"] .act.lit .act-emit::before {
   }
   .act.moving .act-face {
     border-color: var(--warn);
-    animation: act-pulse 0.8s steps(4, jump-none) infinite;
+    animation: act-pulse 0.8s ease-in-out infinite;
   }
   .act.blocked:not(.editing) .act-face {
     border-style: dashed;

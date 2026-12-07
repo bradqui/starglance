@@ -283,10 +283,6 @@ html .display.display {
   }
 }
 
-/* An endless animation never runs smoothly (spec decision 79): each frame in which anything
-   on the page changes, the browser puts the whole page together again, and beside a game
-   that is graphics-card time. Endless ones move in steps, about ten a second:
-   `steps(n, jump-none)` with n = the duration in seconds times five. */
 @keyframes pulse {
   0%,
   100% {

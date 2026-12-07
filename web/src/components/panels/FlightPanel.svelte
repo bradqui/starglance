@@ -193,7 +193,7 @@
     align-self: center;
   }
   .quantum .dial {
-    animation: qt 1.6s steps(8, jump-none) infinite;
+    animation: qt 1.6s ease-in-out infinite;
   }
   @keyframes qt {
     50% {
@@ -222,7 +222,7 @@
   .gcell > .label {
     align-self: flex-start;
   }
-  .gcell > :global(svg) {
+  .gcell > :global(.dial) {
     width: 100%;
     max-width: 180px;
     height: auto;
@@ -291,7 +291,7 @@
   .fill .tape {
     min-height: 0;
   }
-  .fill .gcell > :global(svg) {
+  .fill .gcell > :global(.dial) {
     flex: 1;
     min-height: 0;
     max-width: none;
@@ -416,7 +416,7 @@
     flex: none;
   }
   .route.jumping {
-    animation: pulse 1.2s steps(6, jump-none) infinite;
+    animation: pulse 1.2s ease-in-out infinite;
   }
   .route.arrived {
     border-left-color: var(--good);
@@ -431,6 +431,6 @@
     color: var(--warn);
   }
   .pulse {
-    animation: pulse 0.9s steps(5, jump-none) infinite;
+    animation: pulse 0.9s ease-in-out infinite;
   }
 </style>

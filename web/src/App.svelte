@@ -507,7 +507,7 @@
     top: 30%;
     background: var(--accent);
     box-shadow: 0 0 10px var(--accent);
-    animation: pulse 2.4s steps(12, jump-none) infinite;
+    animation: pulse 2.4s ease-in-out infinite;
   }
   @keyframes spin {
     to {
