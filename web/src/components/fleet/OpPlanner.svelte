@@ -600,6 +600,17 @@
   .slot .count {
     flex: 0 0 7ch;
   }
+  /* On a phone the role gets a line of its own, so it isn't cut to a word; its ship (or
+     the ship it crews), how many and remove share the next. */
+  :global(html.phone) .slot {
+    flex-wrap: wrap;
+  }
+  :global(html.phone) .slot .role {
+    flex-basis: 100%;
+  }
+  :global(html.phone) .slot .set-select {
+    flex: 1 1 0;
+  }
   .set-btn.icon {
     flex: none;
     width: 30px;

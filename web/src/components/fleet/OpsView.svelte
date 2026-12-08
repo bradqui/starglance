@@ -109,7 +109,7 @@
     <LiveNow ops={liveOps} {rows} {me} {now} {hangar} act={signupAct} {viewOnly} onOpen={(id) => (onOpenLive ? onOpenLive(id) : onOpenOp(id))} />
     <div class="head">
       <span class="label">Upcoming ops</span>
-      {#if canPlan}<button class="plan" onclick={() => plan("new")}>+ Plan an op</button>{/if}
+      {#if canPlan}<button class="set-btn primary tap" onclick={() => plan("new")}>+ Plan an op</button>{/if}
     </div>
     {#each groups.upcoming.filter((o) => o.state !== "live") as op (op.id)}
       {@render card(op)}
@@ -125,7 +125,7 @@
       {#each groups.past as op (op.id)}{@render card(op)}{/each}
     {/if}
     {#if onHub && !olderDone}
-      <button class="older" onclick={loadOlder}>Older ops and their reports</button>
+      <button class="older tap" onclick={loadOlder}>Older ops and their reports</button>
     {/if}
   </div>
 {/if}
@@ -190,16 +190,6 @@
   }
   .label.sub {
     margin-top: 10px;
-  }
-  .plan {
-    border: 1px solid var(--accent);
-    background: var(--accent);
-    color: var(--bg);
-    border-radius: var(--radius-sm);
-    padding: 4px 12px;
-    font-weight: 800;
-    font-size: 0.8rem;
-    cursor: pointer;
   }
   .muted {
     color: var(--text-3);
@@ -273,6 +263,7 @@
     font-size: 0.82rem;
     cursor: pointer;
     text-decoration: underline;
+    --tap: 13px;
   }
   .when {
     margin-left: auto;

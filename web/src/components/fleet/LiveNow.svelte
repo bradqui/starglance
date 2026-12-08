@@ -108,7 +108,7 @@
       <div class="op" class:mine={inIt && !away}>
         <div class="top">
           {#if compact}
-            <button class="expand" aria-expanded={full} onclick={() => (opened = opened === op.id ? null : op.id)}>{full ? "▾" : "▸"}</button>
+            <button class="expand tap" aria-expanded={full} onclick={() => (opened = opened === op.id ? null : op.id)}>{full ? "▾" : "▸"}</button>
           {/if}
           <b class="title">{op.title}</b>
           <span class="phase {op.phase ?? 'running'}">{op.phase === "forming" ? "Forming" : "Running"}</span>
@@ -118,7 +118,7 @@
           {#if sum.needs.length}<small class="needs">Needs {sum.needs.join(", ")}</small>{/if}
           <span class="grow"></span>
           {#if inIt && !away}<span class="you">You're on it</span>{/if}
-          <button class="set-btn" onclick={() => onOpen(op.id)}>Open</button>
+          <button class="set-btn tap" onclick={() => onOpen(op.id)}>Open</button>
         </div>
         {#if full}
           <div class="teams">
@@ -135,7 +135,7 @@
           {#if !viewOnly}<div class="acts">
             {#if away}
               <Ask
-                class="set-btn primary"
+                class="set-btn primary tap"
                 label="Switch to this one"
                 question={onNow && onNow.id !== op.id ? `Switch from ${onNow.title} to ${op.title}? Your minutes so far stay in its report.` : null}
                 yes="Switch"
@@ -147,23 +147,23 @@
             {:else if inv}
               <span>You're invited{inv.wing ? ` to ${op.wings.find((w) => w.id === inv.wing)?.name ?? "a team"}` : ""}.</span>
               <Ask
-                class="set-btn primary"
+                class="set-btn primary tap"
                 label="Join"
                 question={onNow && onNow.id !== op.id ? `You're on ${onNow.title}. Switch to ${op.title}?` : null}
                 yes="Switch"
                 disabled={busy}
                 onyes={() => join(op)}
               />
-              <button class="set-btn" disabled={busy} onclick={() => call("decline", op)}>Not now</button>
+              <button class="set-btn tap" disabled={busy} onclick={() => call("decline", op)}>Not now</button>
             {:else if asked}
               <span>You asked to join.</span>
-              <button class="set-btn" disabled={busy} onclick={() => call("cancel_ask", op)}>Cancel</button>
+              <button class="set-btn tap" disabled={busy} onclick={() => call("cancel_ask", op)}>Cancel</button>
             {:else}
               <select class="set-select" bind:value={team[op.id]} aria-label="Which team">
                 <option value="">Any team</option>
                 {#each op.wings as w (w.id)}<option value={String(w.id)}>{w.name}</option>{/each}
               </select>
-              <button class="set-btn primary" disabled={busy} onclick={() => call("ask", op, { wing: team[op.id] ? Number(team[op.id]) : null })}
+              <button class="set-btn primary tap" disabled={busy} onclick={() => call("ask", op, { wing: team[op.id] ? Number(team[op.id]) : null })}
                 >Ask to join</button
               >
             {/if}
@@ -239,6 +239,9 @@
     color: var(--text-2);
     cursor: pointer;
     padding: 0 2px;
+    /* A small arrow with nothing to tap beside it: its touch area reaches to the sides. */
+    --tap: 14px;
+    --tap-x: 16px;
   }
   .team {
     display: inline-flex;
