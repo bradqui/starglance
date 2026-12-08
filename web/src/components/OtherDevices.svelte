@@ -41,6 +41,7 @@
   // paired there can use Actions once you switch them on for it (decision 63).
   import qrcode from "qrcode-generator";
   import Group from "./settings/Group.svelte";
+  import Ask from "./settings/Ask.svelte";
   import Row from "./settings/Row.svelte";
   import Toggle from "./settings/Toggle.svelte";
 
@@ -139,11 +140,7 @@
     return `${Math.round(s / 86400)} days ago`;
   }
 
-  const forget = (id: string | null, name: string) => {
-    if (!confirm(id ? `Remove ${name}? It stops showing this PC at once.` : "Remove every device? They stop showing this PC at once."))
-      return;
-    void act(`forget-${id ?? "all"}`, "lan/forget", { id });
-  };
+  const forget = (id: string | null) => act(`forget-${id ?? "all"}`, "lan/forget", { id });
 </script>
 
 <Group title="Other devices">
@@ -221,7 +218,14 @@
             )}</span
           >
         {/snippet}
-        <button class="set-btn danger" disabled={busy === `forget-${d.id}`} onclick={() => forget(d.id, d.name)}>Remove</button>
+        <Ask
+          class="set-btn danger"
+          label="Remove"
+          question="Remove {d.name}? It stops showing this PC at once."
+          danger
+          disabled={busy === `forget-${d.id}`}
+          onyes={() => forget(d.id)}
+        />
         {#snippet more()}
           <div class="set-card sub">
             {#if d.secure}
@@ -259,7 +263,14 @@
     {/each}
     {#if lan.devices.length > 1}
       <Row label="Every paired device" hint="They stop showing this PC at once.">
-        <button class="set-btn danger" disabled={busy === "forget-all"} onclick={() => forget(null, "")}>Remove all</button>
+        <Ask
+          class="set-btn danger"
+          label="Remove all"
+          question="Remove every device? They stop showing this PC at once."
+          danger
+          disabled={busy === "forget-all"}
+          onyes={() => forget(null)}
+        />
       </Row>
     {/if}
 

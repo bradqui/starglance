@@ -1,0 +1,257 @@
+# Building the interface
+
+This is the guide for anyone changing what Starglance's pages look like or how they behave: the cockpit (the app's window and `http://127.0.0.1:8740`), *Show on other devices* on a phone or tablet, the hub's fleet page and Fleet settings. Read it before your first change to `web/`, and use the checklist at the end before you open a pull request.
+
+It's the short version. The details live in three other documents, and this guide links to them rather than repeating them:
+
+- [THEMES.md](THEMES.md): designs, themes, every token, the hook classes, the settings kit's rules.
+- [PERFORMANCE.md](PERFORMANCE.md): what a page costs beside the game, the rules that keep it cheap, how to measure.
+- [SPEC.md](SPEC.md): the numbered decisions, with the reasons. The ones about the interface are 52–56 (designs, layouts, no scrolling, the hub's pages), 67 (phones), 72–76 (cards and top bars) and 77–82 (performance). Code comments cite them as "spec decision N".
+
+## What we're aiming for
+
+1. **One look, drawn five ways.** Every surface reads colors, type and corners from tokens, so it's drawn right in all five designs (Precision, Holo, Glass, Instrument, Bold), every theme, dark and light. Nothing has its own literal color.
+2. **It fits the screen.** The dashboard never scrolls in its full-screen layouts. A phone gets a layout of its own, made for a thumb, not the desktop squeezed.
+3. **Nothing jumps.** A reading that changes, a chip that appears, a label that gets longer: none of it moves or resizes anything else. Only the window changing size changes the layout.
+4. **Forms are calm and all alike.** Every place where people fill in, choose or manage something is built from the same kit, so one settings page teaches you all of them.
+5. **It costs little.** The page shares the graphics card with Star Citizen, stays open for hours and runs on old tablets. That's never paid for with the look.
+6. **Plain words.** Short labels, one line of help, and only for the choice that's made.
+
+## Where things are
+
+| What | Where |
+|---|---|
+| Tokens, base classes (`.label`, `.display`, `.num`, `.chip`, `.panel`, `.tap`, `.hd-btn`) | [web/src/app.css](../web/src/app.css) |
+| The settings kit's classes (`.set-*`) | [web/src/settings.css](../web/src/settings.css) |
+| The settings kit's components: `Group`, `Row`, `Toggle`, `Seg` | [web/src/components/settings/](../web/src/components/settings/) |
+| Each design's page-wide rules, and the makers' details | [web/src/designs.css](../web/src/designs.css) |
+| Themes and designs | [web/src/lib/themes.ts](../web/src/lib/themes.ts), [web/src/lib/designs.ts](../web/src/lib/designs.ts) |
+| Dialogs | [web/src/components/fleet/Dialog.svelte](../web/src/components/fleet/Dialog.svelte) |
+| Top bars | `TopBar.svelte` (cockpit), `fleet/FleetBar.svelte`, `header/ViewSwitch.svelte`, `header/Conn.svelte` |
+| Dashboard panels | `components/panels/`, framed by `PanelFrame.svelte`; registry in `lib/panels.ts`, layouts in `lib/layouts.ts` |
+| Fleet cards | `fleet/Cards.svelte`, `fleet/MemberCard.svelte`, `lib/priority.ts` |
+| Phones | `lib/phone.svelte.ts`, `PhoneNav.svelte` |
+| Fitting and zoom | `lib/fill.svelte.ts`, `lib/fit.ts`, `lib/scale.ts` (`zoomOf`) |
+| What moves | `lib/beat.ts`, `lib/beat.svelte.ts`, `lib/beat-css.ts`, `lib/glow.svelte.ts`, `lib/seen.ts` |
+
+The page is Svelte 5 with TypeScript. `web/src/lib/types.ts` mirrors the Python models, so a change to one is a change to both.
+
+## Tokens and type
+
+Use tokens for everything you'd otherwise write a value for. The full list is in [THEMES.md](THEMES.md#how-it-works). The ones you'll reach for most:
+
+- **Surfaces and lines:** `--bg`, `--bg-2`, `--panel`, `--panel-2`, `--line`, `--line-2`.
+- **Text:** `--text`, `--text-2`, `--text-3`, from strongest to faintest. Body copy is `--text` or `--text-2`; hints and small labels are `--text-3`.
+- **Accent:** `--accent` is the brand color: what's chosen, the one main button, focus rings. `--accent-2` is for details. Neither ever means good or bad.
+- **Status:** `--good`, `--warn`, `--bad`, `--nav` (and `--good-dim`, `--warn-dim`, `--bad-dim` for fills). They mean the same thing in every theme. Never use them for decoration.
+- **Corners:** `--radius` for panels and cards, `--radius-chip` for chips and badges (it may be a pill), `--radius-sm` for tiles, buttons and fields.
+- **Mixing:** need a tint? Mix tokens: `color-mix(in srgb, var(--accent) 22%, var(--bg-2))`. A color only one design needs becomes a design token in `designs.ts`, not a literal in a component.
+
+Type:
+
+- `.label` for small labels: it follows the theme's case, tracking and italic.
+- `.display` for ship names, big numbers and titles: the theme's display face.
+- `.num` (tabular figures) for any number that changes, so its width doesn't.
+- Sizes are in `rem`, never smaller than `0.62rem`. A phone makes the rem bigger so nothing reads under 11 px.
+
+**Surfaces take the design through hook classes:** `panel-frame` (and `panel-title` on its title) on a panel or card, `topbar` on a top bar, `stat` on a number tile, `chip` on a chip. A new surface that draws its own background and border instead stays in Precision's look whatever design is picked.
+
+## Buttons
+
+There are two sets of buttons. Which one you use depends on where it sits, not on what it does.
+
+| Class | Where | Notes |
+|---|---|---|
+| `set-btn` | Settings, dialogs, forms, editors, planners: anywhere built from the settings kit | Bordered, `--radius-sm`, the accent border on hover |
+| `set-btn primary` | The one main action of a form or dialog (Save, Join, Send) | Accent fill. **One per view**, never two side by side |
+| `set-btn danger` | What removes something or can't be undone (Delete, Leave, Revoke) | Red text, red border on hover. Asks in place first (below) |
+| `set-btn small` | A tight row: an item in a list, a sign-up, a suggested fix | Same look, less padding |
+| `set-btn on` | Something done that a second click undoes (*You're ready ✓*) | Good color, like `chip on` |
+| `hd-btn` | The top bars only | One height (26 px), `--radius-chip`; `aria-pressed="true"` lights it while its panel or mode is on |
+| `hd-btn hd-icon` | A top-bar button that is just an icon | Square; give it an `aria-label` and a `title` |
+
+How buttons behave:
+
+- **Labels say what happens**, verb first, sentence case, in a few words: *Save*, *Post it*, *Take command*, *Choose folder…*. An ellipsis means a picker or another step follows.
+- **A row of buttons never wraps.** A lone button falling onto a line of its own looks broken. Keep the main action and the common ones in the row, and put the rest under **More** (`components/settings/Menu.svelte`, items are `<button role="menuitem">`) when the row is narrow: render them in both places and let a container query on the row choose (see the op's buttons in `fleet/CommandView.svelte` and `fleet/OpPage.svelte`). Work out the narrow row's width from the widest themes (Starlight and Bold) at 360 px.
+- **Danger asks in place.** Use `Ask` (`components/settings/Ask.svelte`) for any button that removes something, can't be undone or changes things for other people: clicking it opens a short question beside the button, with the action named again (in a `danger` button when it removes) and a plain way back (`no`, *Back* unless something fits better: *Stay*, *Keep it*). Esc or a click outside is the way back too, and it works in a menu's item (`role="menuitem"`). Give `question` only when there's something to ask (*You're on Cargo night. Switch?*); without one it acts at once. Never the browser's `confirm()`, which says "127.0.0.1 says" in the app's window, and no second dialog.
+  ```svelte
+  <Ask class="set-btn danger" label="Remove" question="Remove {m.name}? Their PCs are unlinked." danger onyes={() => remove(m)} />
+  ```
+- **Closing with changes not saved** asks inside the dialog: give `Dialog` an `unsaved` function, and it shows *Your changes aren't saved* with **Discard them** / **Keep editing** when someone presses Esc, the × or outside it.
+- **Disabled says why.** A button that can't be used now is `disabled` with a hint beside it (the row's hint, or its `title`) saying what's missing. Don't hide controls that people are looking for; hide the ones that don't apply here at all (for example the PC-only controls on a paired device).
+- **Icons** are inline SVG with a 16×16 view box, drawn with `stroke: currentColor`, a 1.6 stroke width and round caps and joins, so they take the button's color in every design. Reuse the ones in `PhoneNav.svelte`'s `ICONS` where one fits. An icon is never the only clue to what a button does: there's a word beside it, or an `aria-label` and a `title`.
+- **Touch:** a small control gets the `tap` class, which widens its touch area on touch screens without changing how it looks (`--tap` above and below, `--tap-x` to the sides; leave `--tap-x` at 0 where buttons sit side by side). The kit's buttons, choices and tabs are already 44 px tall on a phone.
+
+## Settings pages, forms and dialog content: the settings kit
+
+Everything where people fill in, choose, configure, confirm or manage something is built from the settings kit: Settings (the drawer's Look, Layout, Display, Alerts and Agent tabs), Fleet settings and Admin, dialogs, editors, pickers, the op planner, sign-in and join pages. Panels and instruments on the dashboard are not; they're drawn per design.
+
+The shape is always the same:
+
+- **A page is groups.** A group is a title, at most one line about it (its `note`), and a card of rows.
+- **A row is one setting.** Its label and a short hint on the left, its control on the right. A wide control (a text field, a long list, more than three choices) goes under them with `stack`. Whatever belongs under a whole row (a list, a status, a device's own switches) goes in `more`.
+- **One column.** A second column only for a separate thing, such as a list of items beside the item being edited. No dense grids of small labeled fields.
+
+```svelte
+<script lang="ts">
+  import Group from "./settings/Group.svelte";
+  import Row from "./settings/Row.svelte";
+  import Toggle from "./settings/Toggle.svelte";
+  import Seg from "./settings/Seg.svelte";
+
+  let lowFuel = $state(true);
+  let units = $state<"metric" | "imperial">("metric");
+  let name = $state("");
+  const unitHint = $derived(units === "metric" ? "Meters and m/s." : "Feet and mph.");
+</script>
+
+<div class="set-page">
+  <Group title="Alerts" note="Shown in the top bar while they're on.">
+    <Toggle label="Low fuel" hint="When quantum fuel is under a quarter." bind:checked={lowFuel} />
+    <Row label="Units" hint={unitHint}>
+      <Seg label="Units" options={[{ id: "metric", label: "Metric" }, { id: "imperial", label: "Imperial" }]} bind:value={units} />
+    </Row>
+    <Row label="Name" stack>
+      <input class="set-input" bind:value={name} />
+    </Row>
+  </Group>
+</div>
+```
+
+Which control:
+
+| For | Use | Never |
+|---|---|---|
+| On or off | `Toggle` (a switch; the whole row is its label) | A bare checkbox |
+| One of a few (two to about five) | `Seg`; `fill` to take the row's width | A row of chips acting as choices, radio buttons |
+| One of many, or a long list | `<select class="set-select">` | A long `Seg` |
+| Text | `<input class="set-input">`; a field with its button on one line is `.set-inline` | Unstyled inputs |
+| Doing something that removes or can't be undone | `Ask` (asks beside the button) | `confirm()`, a second dialog |
+| More actions than fit, or ones used less | `Menu` (a ⋯ button and a list of `role="menuitem"` buttons; `danger` for one that removes) | A menu drawn by hand |
+| A picture of each choice (designs, layouts) | A `Group` with `bare` and a grid of cards with `role="radio"` (see Settings → Look) | |
+
+Words in forms:
+
+- A label says what it is, in a few words, sentence case.
+- A hint says what it does or what's chosen, in one short line. **Explain only the option that's picked**, not every option at once: the hint changes with the choice.
+- An error or warning sits **beside what it's about**: a `set-alert` (`set-alert warn` for a warning) under that row or group, never one message at the bottom of a long form. It says what to change.
+- A status uses `set-dot` (`ok`, `warn`, or neither) beside words that say it. Color is never the only clue.
+- `off` on a `Row` dims a setting that doesn't apply right now; its hint says why.
+
+On a phone the kit adapts by itself: a row whose control is wide puts its label above it, fields are 16 px (so Safari doesn't zoom in), and tabs that don't fit scroll sideways with a fade at the edge.
+
+## Tabs and switches
+
+Six kinds, each for one job. Pick by the job, and copy the existing one rather than drawing a new style.
+
+| Job | What to use | Looks like | Example |
+|---|---|---|---|
+| Sections of a settings page or dialog | `set-tabs`: a row of `<button role="tab" aria-selected class:on>` inside `role="tablist"` | Small label text, an accent underline under the chosen one | Settings drawer, Admin, Report a problem's files |
+| Switching what a section shows | `view-tabs` (`app.css`): `<button role="tab" aria-selected class:on>` inside `<div class="view-tabs" role="tablist">` | A joined row like `Seg` in the label style, the chosen one filled with the accent; on a phone, the row's full width and 44 px tall | Roster \| Cards, Overview \| Cards \| Ops, an op's Overview \| Readiness |
+| Grouping a list, or a view's angle, inside a panel | `view-tabs small`, `role="radiogroup"` with `role="radio"` buttons (or `aria-pressed`), each `tap` | The same row, smaller; keeps its size on a phone | The roster's and the hangar's *Group by*, the Ship panel's 3D \| Top |
+| Cockpit \| Fleet | `header/ViewSwitch.svelte` only | `Seg` at the top bar's height, with icons | Top bars |
+| Filtering a list | Small chip filters | Chips, several may be on | Activity's filters (`panels/EventsPanel.svelte`) |
+| Getting around on a phone | `PhoneNav.svelte` sections | A bar along the bottom, or a rail on the left when sideways | Ship, Actions, Fleet, Ops, More |
+
+`set-tabs` and `view-tabs` follow the theme's label case. Every tab row needs an `aria-label` saying what it switches between.
+
+## Dialogs
+
+Use `fleet/Dialog.svelte` rather than building a pop-up:
+
+- It has a title, the × in the corner, closes on Esc and on a click outside, and puts a `scrim` behind it.
+- `guard` is asked before it closes: a form with unsaved changes returns `false` and asks first, so nothing is lost by a stray click.
+- `footer` holds the dialog's buttons in a bar that stays at the bottom while the body scrolls: the `primary` action, then the rest.
+- `wide` for content that needs room (Admin, the planner); `inline` makes it a section of a page instead of a pop-up (Fleet settings uses this).
+- On a phone it becomes a sheet that covers the screen, with its buttons above the home indicator.
+- The body is built from the settings kit. Text shown once to be copied (a key or a link) goes in a `.secret` box.
+
+## Top bars
+
+The cockpit's bar and the fleet page's bar have one shape (decision 74), left to right:
+
+1. The logo.
+2. **Cockpit | Fleet**, only where both views exist, never on a phone.
+3. Who: your ship, or the fleet and its counts.
+4. A middle slot for what comes and goes: the location, or the master warning in its place while it's on.
+5. Notices and the view's own buttons, then **Tip**, the connection (`Conn`, a set width) and the Settings sliders. These last three never move, even when switching views.
+
+Buttons there are `hd-btn`. **Nothing that appears may push the rest of the bar aside.** Give it a slot of its own, with a set width or room to grow into.
+
+## Panels and cards
+
+- **Panels** sit in a `PanelFrame` and adapt to their own size with `@container panel` queries, never to the window's. In the layouts that fill the screen each panel gets a set box (`ctx.fill`); short variants use container height queries, and `fit` (`lib/fit.ts`) draws what still doesn't fit a little smaller. A panel never scrolls.
+- **Fleet cards** show what fits by importance: each piece has a `data-p` rank and `byPriority` (`lib/priority.ts`) leaves out the least important until the rest fit. New information goes in at the rank it deserves. Anything a card needs from the hub goes in `fleet.summarize` and [HUB_API.md](HUB_API.md).
+- **Instruments** (dials, rings, sparklines) draw per design through `useDesign()`; use the existing ones in `components/gauges/` rather than drawing a new kind.
+
+## Layout and screen sizes
+
+- **The dashboard never scrolls** (decision 54) in Center stage, the Context deck and Grid. When the window is too small, `lib/fill.svelte.ts` stacks the panels instead. Compact (the narrow VR view) is the exception and may scroll.
+- **Breakpoints ask the page, not the screen:** use `@container page` (or a panel's container), not `@media (width)`. The page is zoomed on big screens and by Settings → Display → Size, so on-screen pixels are not the page's own: anything measured must divide by the zoom (`zoomOf` in `lib/scale.ts`), and viewport units divide by `var(--z)`.
+- **Phones** (decision 67) are chosen by size, not by device: 760 px wide or less, or 500 px tall or less on its side, giving `<html class="phone">`. A tablet gets the desktop layouts; the app's own window never gets the phone layout. On a phone:
+  - each section is a full screen, reached by `PhoneNav`;
+  - dialogs are full-screen sheets (each dialog's `:global(html.phone)` rule);
+  - every target is at least 44 px to tap (the `tap` area counts);
+  - nothing scrolls sideways or sits off the screen;
+  - the page keeps out of the notch and home indicator (`--safe-top` and friends).
+- **Something not shown is not built.** Use `{#if}`, not `display: none`, for anything heavy. A scrolling list gives heavy things only to the rows in view.
+
+## Nothing jumps
+
+Live readings change many times a second. They must never change the size or position of anything, including themselves. Only the window changing size changes the layout.
+
+- Numbers use `.num`, so every digit is the same width.
+- A value whose text changes length gets the room of its longest text up front. Stack the widest text it can show, hidden, in the same grid cell (`grid-area: 1 / 1`), so the cell is always that wide. The heart rate on a fleet card holds `000bpm` and `888bpm` this way (`fleet/MemberCard.svelte`).
+- Chips and labels that change give themselves a set width: the flight mode chip fits QT, SCM, NAV and OFF; `Conn` fits "Connecting".
+- What comes and goes has a slot of its own, sized for it, rather than being inserted between things that are already there.
+- Something drawn to fit its box (a canvas, a trace) watches only its own box with a `ResizeObserver`, never the text beside it.
+
+## Motion and drawing cost
+
+The short version of [PERFORMANCE.md](PERFORMANCE.md):
+
+- **What moves by itself moves on the page's beat** (`lib/beat.ts`, 30 times a second): readings, needles, ship views, and CSS animations and transitions, which `beat-css` retimes for you. Write animations smooth; never step one by hand or start your own `requestAnimationFrame` loop.
+- **What changes often gets a layer of its own:** `transform: translateZ(0)` on a box no bigger than it (`overflow: hidden`). Keep text out of such layers and out from under them.
+- **A glow that follows something moving** is drawn in a canvas (`lib/glow.svelte.ts`), not with an SVG filter. Use `backdrop-filter` only where something can actually be behind it.
+- **No measuring of the page in anything that runs per update.**
+- **A page nobody can see does nothing:** anything new that runs by itself (a timer, a stream) goes quiet through `whileSeen` (`lib/seen.ts`).
+- **Effects** (Settings → Display) switch off glows, Holo's backdrop and Glass's blur; your effects should hang off `html.fx` the same way.
+- `prefers-reduced-motion` stops animations; something that only makes sense moving (the heart trace) draws a still version.
+
+## Words
+
+- US English: color, center, behavior.
+- Sentence case for labels, buttons and titles.
+- Say what it is in players' terms, not the code's: *Show on other devices*, not *lanview*.
+- **Actions:** say "use an action", never "press" (decision 60).
+- Explain only the choice that's made; say what to change when something's wrong.
+- The app never plays sounds; the game does.
+- Examples, screenshots and test data use made-up names (Rook, Ace, Kestrel, Wingmate; `fleet.example.org`). Never a real player, org or server.
+
+## Accessibility
+
+- Use roles that say what a control is: `tablist`/`tab` with `aria-selected`, `radiogroup`/`radio` with `aria-checked` (as `Seg` does), `switch` (as `Toggle` does), `aria-pressed` on toggle buttons.
+- Every icon-only control has an `aria-label`; decorative SVG has `aria-hidden="true"`.
+- Focus shows as a 2 px accent outline (`:focus-visible`). Don't remove it; match it on anything new.
+- Color is never the only clue: status chips have words, dots sit beside a label.
+- Keep contrast by using the text tokens on the surface tokens; check light schemes too.
+
+## Before you open a pull request
+
+- [ ] Tokens only: no literal colors, corners from the radius tokens, `.label`, `.display` and `.num` where they belong.
+- [ ] Forms, dialogs and settings are built from the settings kit; buttons are `set-btn` (one `primary`) or `hd-btn` in a top bar; tabs are the kind that fits the job.
+- [ ] Looked at in all five designs, dark and light: `?design=holo&scheme=light` (and `?theme=DRAK` for a maker).
+- [ ] Desktop: 1920×1080, 1440×900, 1366×768 and 1280×720 in every layout, with no scrollbar and nothing cut off. Fleet cards also at 2560×1440.
+- [ ] Phone: 390×844, 360×740, 844×390, and a tablet at 820×1180 (`?phone=1` previews the phone layout in a desktop browser).
+- [ ] Nothing jumps while readings change (play a recording: `uv run python -m starglance run --replay --open`).
+- [ ] What moves follows [PERFORMANCE.md](PERFORMANCE.md); if it changed what moves, compared by pixels against the build before.
+- [ ] `npm run check` and `npm test` in `web/`; `npm run demo && npm run phone && npm run screens` in `site/` (CI runs them too).
+- [ ] Screenshots in the pull request for anything visible, at desktop and phone size.
+- [ ] The guide in `site/` is still true; CHANGELOG says what players will notice.
+
+Headless Edge takes a screenshot without a browser tool: `msedge --headless=new --screenshot=out.png --window-size=1440,900 --virtual-time-budget=10000 URL` (its minimum width is 500 px, so use `site/`'s phone script for phones).
+
+## When a rule doesn't fit
+
+These rules came from real problems, each with a decision in [SPEC.md](SPEC.md) that says why. If one gets in the way of something better, say so in the pull request and add a new decision rather than working around it quietly. If you find a part of the page that breaks a rule here, it's a bug: open an issue.

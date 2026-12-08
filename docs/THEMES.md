@@ -1,5 +1,7 @@
 # Designs and themes
 
+New to the interface? Start with [UI.md](UI.md), the guide to building it; this page is the reference for designs, themes and tokens.
+
 The page (cockpit view and fleet page) is drawn in a **design** and coloured by a **theme** (spec decision 52). A design is how things are drawn: panels, dials, warning lights, bars. A theme is whose colours, typefaces, corners and small details: our own two, or one per Star Citizen ship maker. Every maker comes with its own design.
 
 Settings (Settings → Look, saved per browser):
@@ -62,7 +64,7 @@ Rules for new or changed UI: no literal colours (use tokens, or `color-mix()` of
 Every interface where people fill in, choose, configure, confirm or manage something (settings, dialogs, forms, editors, pickers, planners, admin screens, sign-in and join pages) is built from **one set of parts**, so they all read the same way: [web/src/settings.css](../web/src/settings.css) (the `.set-*` classes) and [web/src/components/settings/](../web/src/components/settings/) (`Group`, `Row`, `Toggle`, `Seg`). The dashboard's panels and instruments are not: they're drawn per design (above).
 
 - **A page is groups; a group is a title, maybe one line about it (its `note`), and a card of rows.** A row is a label with a short hint under it on the left and its control on the right; a wide control (a field, a list, many choices) goes under them with `stack`. `more` holds what belongs under a row (a list, a status, a sub-card of a device's own switches).
-- **Controls:** on/off is a switch (`Toggle`, never a bare checkbox); one of a few is `Seg` (`fill` to take the row's width), not a row of chips; many choices or a long list is a `set-select`; text is `set-input`; buttons are `set-btn` (`primary` for the one main action, `danger` for what removes or can't be undone, asking in place before it's done). Tabs along the top are `set-tabs`.
+- **Controls:** on/off is a switch (`Toggle`, never a bare checkbox); one of a few is `Seg` (`fill` to take the row's width), not a row of chips; many choices or a long list is a `set-select`; text is `set-input`; buttons are `set-btn` (`primary` for the one main action, `danger` for what removes or can't be undone, asking in place before it's done with `Ask`). Tabs along the top are `set-tabs`.
 - **Words:** a label says what it is in a few words, sentence case; the hint says what it does or what's chosen, one short line. Explain only the option picked, not every option at once. Say "Actions" (use an action), never "press".
 - **Errors and warnings sit beside what they're about** (`set-alert` under that row or group), never as one message at the bottom of a long form, and say what to change.
 - **Calm and roomy:** one column for settings; a second column only for a separate thing (a list of items beside the item being edited). No dense grids of tiny labelled fields.

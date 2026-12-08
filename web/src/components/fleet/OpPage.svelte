@@ -23,6 +23,8 @@
   import { fits, matchModel, myShips, type FyModel, type Hangar } from "../../lib/fleetyards";
   import type { Account, MemberSummary, Op, OpAnswer, Wing } from "../../lib/types";
   import Group from "../settings/Group.svelte";
+  import Ask from "../settings/Ask.svelte";
+  import Menu from "../settings/Menu.svelte";
   import Row from "../settings/Row.svelte";
   import Seg from "../settings/Seg.svelte";
   import OpReportView from "./OpReport.svelte";
@@ -69,6 +71,16 @@
   // Planners take command of an op at any time; once it's live, that's how they act on it.
   const canTake = $derived(plans && !commandsOp(op, me) && (op.state === "posted" || op.state === "live"));
   const open = $derived(op.state === "posted" || op.state === "live");
+  // The op's row beside Post it or Start and Change: in the row when there's room, else under
+  // More (one row, never wrapping: docs/UI.md, "Buttons").
+  const more = $derived.by(() => {
+    const m: { label: string; danger?: boolean; ask?: string; run: () => unknown }[] = [];
+    if (open && runs) m.push({ label: "End", ask: `End ${op.title} now?`, run: () => act("end") });
+    if (canTake && runs) m.push({ label: "Take command", ask: takeAsk, run: takeCommand });
+    if (open && plans && runs) m.push({ label: "Cancel op", ask: `Cancel ${op.title}? Everyone sees it's off.`, run: () => act("cancel") });
+    if (plans && runs) m.push({ label: "Delete", danger: true, ask: `Delete ${op.title}? Its sign-ups go with it.`, run: remove });
+    return m;
+  });
   /** Signing up from here: open, and not a view-only device. */
   const canSign = $derived(open && !viewOnly);
   const mine = $derived(mySignup(op, me.id));
@@ -125,16 +137,12 @@
     }, "signup");
   const withdraw = () =>
     run(() => (signupAct ? signupAct({ action: "withdraw", op: op.id }) : api("DELETE", `/api/ops/${op.id}/signup`)), "signup");
-  const act = (action: string, ask?: string) => {
-    if (ask && !confirm(ask)) return;
-    return run(() => calls.act(op.id, action));
-  };
-  const takeCommand = () => {
-    if (!confirm(`Take command of ${op.title}?${op.commander ? ` ${nameOf(op.commander) ?? "The commander"} won't be commanding it any more.` : ""}`)) return;
-    return run(() => calls.command(op.id, { commander: me.id }));
-  };
+  const act = (action: string) => run(() => calls.act(op.id, action));
+  const takeCommand = () => run(() => calls.command(op.id, { commander: me.id }));
+  const takeAsk = $derived(
+    `Take command of ${op.title}?${op.commander ? ` ${nameOf(op.commander) ?? "The commander"} won't be commanding it any more.` : ""}`,
+  );
   const remove = () => {
-    if (!confirm(`Delete ${op.title}? Its sign-ups go with it.`)) return;
     return run(async () => {
       await calls.remove(op.id);
       onBack();
@@ -192,11 +200,22 @@
       <div class="controls">
         {#if op.state === "draft" && plans}<button class="set-btn primary" disabled={busy} onclick={() => act("post")}>Post it</button>{/if}
         {#if op.state === "posted" && runs}<button class="set-btn primary" disabled={busy} onclick={() => act("start")}>Start the op</button>{/if}
-        {#if open && runs}<button class="set-btn" disabled={busy} onclick={() => act("end", `End ${op.title} now?`)}>End</button>{/if}
         {#if runs && op.state !== "ended" && op.state !== "cancelled"}<button class="set-btn" onclick={onEdit}>Change</button>{/if}
-        {#if canTake}<button class="set-btn" disabled={busy} onclick={takeCommand}>Take command</button>{/if}
-        {#if open && plans && runs}<button class="set-btn" disabled={busy} onclick={() => act("cancel", `Cancel ${op.title}? Everyone sees it's off.`)}>Cancel op</button>{/if}
-        {#if plans && runs}<button class="set-btn danger" disabled={busy} onclick={remove}>Delete</button>{/if}
+        {#if canTake && !runs}<Ask class="set-btn" label="Take command" question={takeAsk} disabled={busy} onyes={takeCommand} />{/if}
+        {#each more as m (m.label)}
+          <Ask class={["set-btn inline", m.danger && "danger"].filter(Boolean).join(" ")} label={m.label} question={m.ask} danger={m.danger} disabled={busy} onyes={m.run} />
+        {/each}
+        {#if more.length}
+          <span class="more">
+            <Menu label="More for this op">
+              {#snippet children(close)}
+                {#each more as m (m.label)}
+                  <Ask role="menuitem" class={m.danger ? "danger" : ""} label={m.label} question={m.ask} danger={m.danger} disabled={busy} onyes={() => (close(), m.run())} />
+                {/each}
+              {/snippet}
+            </Menu>
+          </span>
+        {/if}
       </div>
       {#if plans && !runs}<p class="muted">It's live: the commander and the deputy run it. Take command to change it.</p>{/if}
     {/if}
@@ -447,11 +466,29 @@
     color: var(--text-2);
     font-size: 0.85rem;
   }
+  /* The op's buttons: one row that never wraps. With room, every one is in it; without,
+     the less used go under More (the widest themes need about 600px for the most there can
+     be) and the buttons take less padding. */
   .controls {
+    container: op-controls / inline-size;
     display: flex;
+    align-items: center;
     gap: 6px;
-    flex-wrap: wrap;
     margin: 8px 0;
+  }
+  .controls .more {
+    display: none;
+  }
+  @container op-controls (max-width: 599px) {
+    .controls :global(.inline) {
+      display: none;
+    }
+    .controls .more {
+      display: contents;
+    }
+    .controls > :global(.set-btn) {
+      padding-inline: 8px;
+    }
   }
   table {
     width: 100%;
@@ -539,7 +576,8 @@
     color: var(--text-2);
     font-size: 0.82rem;
   }
-  .controls .set-btn.danger {
+  .controls > :global(.set-btn.danger),
+  .controls .more :global(.set-menu-box) {
     margin-left: auto;
   }
   .op-error {

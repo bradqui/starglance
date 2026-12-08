@@ -224,6 +224,16 @@ label.set-row {
 .set-btn.danger {
   color: var(--bad);
 }
+/* In a tight row (a list's item, a sign-up): smaller. */
+.set-btn.small {
+  padding: 1px 8px;
+  font-size: 0.74rem;
+}
+/* Done, and can be undone by clicking again (You're ready ✓): the good color. */
+.set-btn.on {
+  border-color: var(--good);
+  color: var(--good);
+}
 .set-btn:disabled {
   opacity: 0.5;
   cursor: default;
@@ -271,6 +281,108 @@ label.set-row {
 .set-select:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
+}
+
+/* An icon in a button: drawn with the text's color (docs/UI.md, "Buttons"). The menu's dots
+   are fatter strokes. */
+.set-btn svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.set-menu-box > .set-btn svg {
+  stroke-width: 2.6;
+}
+
+/* More actions under a button (components/settings/Menu.svelte) */
+.set-menu-box {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.set-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 20;
+  display: grid;
+  min-width: 180px;
+  padding: 4px 0;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--shadow) 60%, transparent);
+  /* Holo's panels are see-through; a menu over the page can't be. */
+  --holo-fill: var(--bg);
+}
+.set-menu > [role="menuitem"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: none;
+  padding: 7px 12px;
+  font: inherit;
+  font-size: 0.82rem;
+  text-align: left;
+  color: var(--text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.set-menu > [role="menuitem"].danger {
+  color: var(--bad);
+}
+.set-menu > [role="menuitem"]:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+@media (pointer: coarse) {
+  .set-menu > [role="menuitem"] {
+    padding: 12px 14px;
+  }
+}
+@media (hover: hover) {
+  .set-menu > [role="menuitem"]:not(:disabled):hover {
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+}
+.set-menu > [role="menuitem"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Asking before acting, beside the button (components/settings/Ask.svelte): the question,
+   the action named again, and a way back. In the top layer (a popover), placed by Ask. */
+.set-ask {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  z-index: 40;
+  width: max-content;
+  max-width: min(320px, calc(100vw / var(--z, 1) - 16px));
+  padding: 10px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+  color: var(--text);
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--shadow) 60%, transparent);
+  --holo-fill: var(--bg);
+}
+.set-ask p {
+  margin: 0 0 10px;
+  font-size: 0.84rem;
+  line-height: 1.4;
+  white-space: normal;
+  text-align: left;
+}
+.set-ask-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 /* Something to know: an error, or a warning */

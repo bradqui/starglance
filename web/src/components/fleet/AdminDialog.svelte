@@ -5,6 +5,7 @@
   import { issueUrl, type IssueFields } from "../../lib/issue";
   import type { Account, HubHost, Rank, Role } from "../../lib/types";
   import Group from "../settings/Group.svelte";
+  import Ask from "../settings/Ask.svelte";
   import Row from "../settings/Row.svelte";
   import Seg from "../settings/Seg.svelte";
   import Toggle from "../settings/Toggle.svelte";
@@ -127,7 +128,6 @@
     });
   }
   async function remove(m: MemberRow) {
-    if (!confirm(`Remove ${m.name}? Their PCs are unlinked and their history is deleted.`)) return;
     await run(`member:${m.id}`, async () => {
       await api("DELETE", `/api/admin/members/${m.id}`);
       await load.members();
@@ -165,9 +165,6 @@
     ladder = next;
   }
   function dropRank(i: number) {
-    const r = ladder[i];
-    const who = `${r.members} member${r.members === 1 ? "" : "s"}`;
-    if (r.members && !confirm(`Remove ${r.name || "this rank"}? Its ${who} keep their level, with no rank.`)) return;
     ladder = ladder.filter((_, j) => j !== i);
   }
   function setStarting(i: number, on: boolean) {
@@ -258,7 +255,6 @@
     });
   }
   async function deleteReport(r: Report) {
-    if (!confirm(`Delete ${r.member.name}'s report? It can't be brought back.`)) return;
     await run(`report:${r.id}`, async () => {
       await api("DELETE", `/api/admin/reports/${r.id}`);
       if (openReport === r.id) openReport = null;
@@ -320,7 +316,6 @@
     });
   }
   async function deleteKey(k: Key) {
-    if (!confirm(`Delete the key "${k.name}"? Anything using it stops working.`)) return;
     await run(`key:${k.id}`, async () => {
       await api("DELETE", `/api/admin/keys/${k.id}`);
       await load.integrations();
@@ -388,7 +383,6 @@
     fyBusy = false;
   }
   async function discordOff() {
-    if (!confirm("Turn off Discord sign-in? Members sign in with their PCs' links or codes instead.")) return;
     await run("discord", async () => {
       discordSecret = "";
       took(
@@ -490,8 +484,8 @@
     ["integrations", "Integrations"],
     ["settings", "Settings"],
   ];
-  /** Asked before the pop-up closes with changes not yet saved. */
-  const keep = () => !(settingsChanged || ladderChanged) || confirm("Close without saving your changes?");
+  /** Changes not yet saved: the pop-up asks before it closes. */
+  const unsaved = () => settingsChanged || ladderChanged;
 </script>
 
 <!-- What went wrong there, beside it. -->
@@ -528,7 +522,7 @@
   wide
   {inline}
   {onClose}
-  guard={keep}
+  {unsaved}
   footer={tab === "ranks" ? ranksFoot : tab === "settings" && settings ? settingsFoot : undefined}
 >
   <div class="set-tabs tabs" role="tablist" aria-label="Admin">
@@ -580,7 +574,7 @@
             </select>
             {#if m.id !== me.id}
               <button class="set-btn" onclick={() => setActive(m, !m.active)}>{m.active ? "Suspend" : "Restore"}</button>
-              <button class="set-btn danger" onclick={() => remove(m)}>Remove</button>
+              <Ask class="set-btn danger" label="Remove" question="Remove {m.name}? Their PCs are unlinked and their history is deleted." danger onyes={() => remove(m)} />
             {/if}
             {#snippet more()}{@render alert(`member:${m.id}`)}{/snippet}
           </Row>
@@ -603,7 +597,13 @@
               aria-label="Move down"
               title="Move down">▼</button
             >
-            <button class="set-btn danger" onclick={() => dropRank(i)}>Remove</button>
+            <Ask
+              class="set-btn danger"
+              label="Remove"
+              question={r.members ? `Remove ${r.name || "this rank"}? Its ${r.members} member${r.members === 1 ? "" : "s"} keep their level, with no rank.` : null}
+              danger
+              onyes={() => dropRank(i)}
+            />
             {#snippet more()}
               <div class="rank-edit">
                 <input class="set-input rname" type="text" bind:value={r.name} placeholder="Name, like Lieutenant" maxlength="32" aria-label="Name" />
@@ -737,7 +737,7 @@
                   >{saving[r.id] === "busy" ? "Downloading…" : saving[r.id] === "saved" ? "Saved ✓" : "Download"}</button
                 >
                 <button class="set-btn" onclick={() => forward(r)}>Open a GitHub issue</button>
-                <button class="set-btn danger" onclick={() => deleteReport(r)}>Delete</button>
+                <Ask class="set-btn danger" label="Delete" question="Delete {r.member.name}'s report? It can't be brought back." danger onyes={() => deleteReport(r)} />
               </div>
               {@render alert(`report:${r.id}`)}
               {#if openReport === r.id}
@@ -793,7 +793,7 @@
             label={k.name}
             hint="{scopes(k)} · {k.last_used ? `used ${ago(k.last_used, now)}` : 'never used'}"
           >
-            <button class="set-btn danger" onclick={() => deleteKey(k)}>Delete</button>
+            <Ask class="set-btn danger" label="Delete" question={`Delete the key "${k.name}"? Anything using it stops working.`} danger onyes={() => deleteKey(k)} />
             {#snippet more()}{@render alert(`key:${k.id}`)}{/snippet}
           </Row>
         {:else}
@@ -919,7 +919,7 @@
         {#if settings.discord}
           <Toggle label="Join without an invite" hint="Holders of the member role can join the fleet by signing in with Discord." bind:checked={settings.discord_autojoin} />
           <Row label="Turn off Discord" hint="Members sign in with their PCs' links or codes instead.">
-            <button class="set-btn danger" onclick={discordOff}>Turn off</button>
+            <Ask class="set-btn danger" label="Turn off" question="Turn off Discord sign-in? Members sign in with their PCs' links or codes instead." danger onyes={discordOff} />
             {#snippet more()}{@render alert("discord")}{/snippet}
           </Row>
         {/if}

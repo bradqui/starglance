@@ -4,6 +4,7 @@
   import { ago } from "../../lib/format";
   import type { Account } from "../../lib/types";
   import Group from "../settings/Group.svelte";
+  import Ask from "../settings/Ask.svelte";
   import Row from "../settings/Row.svelte";
   import Dialog from "./Dialog.svelte";
 
@@ -91,7 +92,6 @@
     }
   }
   async function deleteReport(r: SentReport) {
-    if (!confirm("Delete this report? The admins won't see it any more.")) return;
     try {
       await api("DELETE", `/api/me/reports/${r.id}`);
       sent = (sent ?? []).filter((x) => x.id !== r.id);
@@ -100,7 +100,6 @@
     }
   }
   async function unlink(pc: Pc) {
-    if (!confirm(`Unlink ${pc.machine}? It stops sending to the fleet until you link it again.`)) return;
     try {
       await api("POST", `/api/me/agents/${pc.id}/revoke`);
       pcs = (pcs ?? []).filter((p) => p.id !== pc.id);
@@ -109,8 +108,6 @@
     }
   }
   async function signOutDevice(d: Device) {
-    const what = d.current ? "this device" : (d.label ?? "that device");
-    if (!confirm(`Sign out ${what}? It needs a new code (or Discord) to get back in.`)) return;
     try {
       await api("POST", `/api/me/sessions/${d.id}/end`);
       if (d.current) location.href = "/";
@@ -120,7 +117,6 @@
     }
   }
   async function signOutOthers() {
-    if (!confirm("Sign out every other device? Only this one stays signed in.")) return;
     try {
       await api("POST", "/api/me/sessions/others/end");
       devices = (devices ?? []).filter((x) => x.current);
@@ -137,8 +133,6 @@
     location.reload();
   }
   async function deleteAccount() {
-    if (!confirm("Delete your account? Your PCs are unlinked and the fleet forgets your history. This can't be undone."))
-      return;
     try {
       await api("DELETE", "/api/me");
       location.href = "/";
@@ -195,7 +189,7 @@
                     : "Never connected"}</span
               >
             {/snippet}
-            <button class="set-btn danger" onclick={() => unlink(pc)}>Unlink</button>
+            <Ask class="set-btn danger" label="Unlink" question="Unlink {pc.machine}? It stops sending to the fleet until you link it again." danger onyes={() => unlink(pc)} />
           </Row>
         {:else}
           <Row label="No PCs linked yet" />
@@ -217,12 +211,12 @@
                   : `last active ${ago(d.last_seen ?? d.created_at, now)}`}</span
               >
             {/snippet}
-            <button class="set-btn danger" onclick={() => signOutDevice(d)}>Sign out</button>
+            <Ask class="set-btn danger" label="Sign out" question="Sign out {d.current ? 'this device' : (d.label ?? 'that device')}? It needs a new code (or Discord) to get back in." danger onyes={() => signOutDevice(d)} />
           </Row>
         {/each}
         {#if devices.length > 1}
           <Row label="Every other device" hint="Only this one stays signed in.">
-            <button class="set-btn" onclick={signOutOthers}>Sign out all</button>
+            <Ask class="set-btn" label="Sign out all" question="Sign out every other device? Only this one stays signed in." danger onyes={signOutOthers} />
           </Row>
         {/if}
       {/if}
@@ -235,7 +229,7 @@
             label={r.what.split("\n")[0] || "Problem report"}
             hint="{ago(r.created_at, now)}{r.status === 'forwarded' ? ' · sent on to the project' : ''}"
           >
-            <button class="set-btn danger" onclick={() => deleteReport(r)}>Delete</button>
+            <Ask class="set-btn danger" label="Delete" question="Delete this report? The admins won't see it any more." danger onyes={() => deleteReport(r)} />
           </Row>
         {/each}
       </Group>
@@ -277,7 +271,7 @@
 
     <Group title="Leave">
       <Row label="Delete my account" hint="Unlinks your PCs and removes your history from the fleet. This can't be undone.">
-        <button class="set-btn danger" onclick={deleteAccount}>Delete</button>
+        <Ask class="set-btn danger" label="Delete" question="Delete your account? Your PCs are unlinked and the fleet forgets your history. This can't be undone." yes="Delete my account" no="Keep it" danger onyes={deleteAccount} />
       </Row>
     </Group>
   </div>

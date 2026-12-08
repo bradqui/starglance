@@ -153,7 +153,7 @@
     <input type="search" bind:value={query} placeholder="Find a ship or an owner" aria-label="Find" />
   </div>
   <div class="tools">
-    <div class="seg" role="radiogroup" aria-label="Group by">
+    <div class="view-tabs small" role="radiogroup" aria-label="Group by">
       {#each [["type", "Type"], ["owner", "Owner"], ["maker", "Maker"], ["size", "Size"], ["none", "A–Z"]] as [id, text] (id)}
         <button role="radio" aria-checked={group === id} class:on={group === id} onclick={() => (group = id as Group)}>{text}</button>
       {/each}
@@ -250,30 +250,6 @@
     color: var(--text);
     font: inherit;
     font-size: 0.8rem;
-  }
-  .seg {
-    display: flex;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm);
-    overflow: hidden;
-  }
-  .seg button {
-    border: 0;
-    background: var(--bg-2);
-    color: var(--text-3);
-    font-size: 0.66rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    padding: 4px 9px;
-    cursor: pointer;
-  }
-  .seg button + button {
-    border-left: 1px solid var(--line-2);
-  }
-  .seg button.on {
-    color: var(--bg);
-    background: var(--accent);
   }
   label {
     display: inline-flex;
