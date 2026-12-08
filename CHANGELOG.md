@@ -6,6 +6,17 @@ Each release's notes on GitHub, and its announcement, come from its section here
 
 ## Unreleased
 
+### In this release
+
+- **Plan and change ops right in Starglance**, from the app's window, a phone or a tablet.
+- **Made for a finger on tablets and phones.** On a PC with a mouse, everything stays as compact as before.
+- **Far lighter beside the game:** about a third of the graphics card that 1.4.1 took, and next to nothing when closed to the tray.
+- **Ship models take less memory** and no longer freeze the page when you switch views.
+- **Choose your Star Citizen folder** if Starglance didn't find it.
+- **Many fixes,** among them fleet cards on 1440p and 4K screens and a heart monitor that works like a real one.
+
+Everything in detail below.
+
 ### Your hub
 
 - **Update your hub with this release.** The fleet page comes with the hub, so the fixes below reach it when the hub is updated.
