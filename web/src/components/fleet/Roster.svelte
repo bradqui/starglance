@@ -119,7 +119,7 @@
       <span class="label panel-title">Roster</span>
       {#if onHide}<DockHide edge="left" what="the roster" {onHide} />{/if}
     </div>
-    <div class="seg" role="radiogroup" aria-label="Group by">
+    <div class="view-tabs small seg" role="radiogroup" aria-label="Group by">
       {#each choices as [id, text] (id)}
         <button class="tap" role="radio" aria-checked={by === id} class:on={by === id} onclick={() => pick(id)}>{text}</button>
       {/each}
@@ -218,47 +218,15 @@
     min-width: 0;
     container: dockbar / inline-size;
   }
+  /* the grouping (app.css .view-tabs): up to seven (Op while one is live) in the roster's
+     width; a narrow roster (a tablet) takes two lines */
   .seg {
     display: flex;
-    flex-wrap: wrap; /* a narrow roster (a tablet): the buttons take two lines */
-    max-width: 100%;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm);
-    overflow: hidden;
-  }
-  /* touch screens: the buttons' bigger touch areas (.tap) reach outside; the end buttons
-     round their own corners instead */
-  @media (pointer: coarse) {
-    .seg {
-      overflow: visible;
-    }
-    .seg button:first-child {
-      border-radius: var(--radius-sm) 0 0 var(--radius-sm);
-    }
-    .seg button:last-child {
-      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-    }
+    flex-wrap: wrap;
   }
   .seg button {
-    border: 0;
-    background: var(--bg-2);
-    color: var(--text-3);
-    font-size: 0.66rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    /* up to seven of them (Op while one is live) in the roster's width */
     flex: 1 1 auto;
     padding: 3px 5px;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-  .seg button + button {
-    border-left: 1px solid var(--line-2);
-  }
-  .seg button.on {
-    color: var(--bg);
-    background: var(--accent);
   }
   .list {
     overflow-y: auto;

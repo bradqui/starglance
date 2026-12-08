@@ -65,6 +65,8 @@ There are two sets of buttons. Which one you use depends on where it sits, not o
 | `set-btn` | Settings, dialogs, forms, editors, planners: anywhere built from the settings kit | Bordered, `--radius-sm`, the accent border on hover |
 | `set-btn primary` | The one main action of a form or dialog (Save, Join, Send) | Accent fill. **One per view**, never two side by side |
 | `set-btn danger` | What removes something or can't be undone (Delete, Leave, Revoke) | Red text, red border on hover. Asks in place first (below) |
+| `set-btn small` | A tight row: an item in a list, a sign-up, a suggested fix | Same look, less padding |
+| `set-btn on` | Something done that a second click undoes (*You're ready ✓*) | Good color, like `chip on` |
 | `hd-btn` | The top bars only | One height (26 px), `--radius-chip`; `aria-pressed="true"` lights it while its panel or mode is on |
 | `hd-btn hd-icon` | A top-bar button that is just an icon | Square; give it an `aria-label` and a `title` |
 
@@ -134,12 +136,13 @@ On a phone the kit adapts by itself: a row whose control is wide puts its label 
 
 ## Tabs and switches
 
-Five kinds, each for one job. Pick by the job, and copy the existing one rather than drawing a new style.
+Six kinds, each for one job. Pick by the job, and copy the existing one rather than drawing a new style.
 
 | Job | What to use | Looks like | Example |
 |---|---|---|---|
 | Sections of a settings page or dialog | `set-tabs`: a row of `<button role="tab" aria-selected class:on>` inside `role="tablist"` | Small label text, an accent underline under the chosen one | Settings drawer, Admin, Report a problem's files |
 | Switching what a section shows | `view-tabs` (`app.css`): `<button role="tab" aria-selected class:on>` inside `<div class="view-tabs" role="tablist">` | A joined row like `Seg` in the label style, the chosen one filled with the accent; on a phone, the row's full width and 44 px tall | Roster \| Cards, Overview \| Cards \| Ops, an op's Overview \| Readiness |
+| Grouping a list, or a view's angle, inside a panel | `view-tabs small`, `role="radiogroup"` with `role="radio"` buttons (or `aria-pressed`), each `tap` | The same row, smaller; keeps its size on a phone | The roster's and the hangar's *Group by*, the Ship panel's 3D \| Top |
 | Cockpit \| Fleet | `header/ViewSwitch.svelte` only | `Seg` at the top bar's height, with icons | Top bars |
 | Filtering a list | Small chip filters | Chips, several may be on | Activity's filters (`panels/EventsPanel.svelte`) |
 | Getting around on a phone | `PhoneNav.svelte` sections | A bar along the bottom, or a rail on the left when sideways | Ship, Actions, Fleet, Ops, More |

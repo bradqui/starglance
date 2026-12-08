@@ -224,6 +224,16 @@ label.set-row {
 .set-btn.danger {
   color: var(--bad);
 }
+/* In a tight row (a list's item, a sign-up): smaller. */
+.set-btn.small {
+  padding: 1px 8px;
+  font-size: 0.74rem;
+}
+/* Done, and can be undone by clicking again (You're ready ✓): the good color. */
+.set-btn.on {
+  border-color: var(--good);
+  color: var(--good);
+}
 .set-btn:disabled {
   opacity: 0.5;
   cursor: default;
