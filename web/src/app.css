@@ -320,10 +320,12 @@ html.phone {
   }
 }
 
-/* Switching what a section shows (Roster | Cards, the fleet's views, an op's Overview |
-   Readiness; docs/UI.md, "Tabs and switches"): one joined row like the settings kit's Seg,
-   in the theme's label style, the chosen one filled with the accent. Sections of a settings
-   page or dialog are .set-tabs instead. */
+/* Switching what a section shows or how it's grouped (Roster | Cards, the fleet's views, an
+   op's Overview | Readiness, the roster's and hangar's grouping, the Ship panel's 3D | Top;
+   docs/UI.md, "Tabs and switches"): one joined row like the settings kit's Seg, in the
+   theme's label style, the chosen one filled with the accent. `small` inside a panel or a
+   list's header. Sections of a settings page or dialog are .set-tabs instead; one of a few
+   in a form is the kit's Seg. */
 .view-tabs {
   display: inline-flex;
   width: fit-content;
@@ -373,16 +375,34 @@ html.phone {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
-/* On a phone: the row's full width, each a finger's height. */
-html.phone .view-tabs {
+.view-tabs.small > button {
+  padding: 2px 8px;
+  font-size: 0.66rem;
+}
+/* Touch screens: a button's bigger touch area (.tap) reaches outside the row, so the row
+   doesn't clip; the end buttons round their own corners instead. */
+@media (pointer: coarse) {
+  .view-tabs {
+    overflow: visible;
+  }
+  .view-tabs > button:first-child {
+    border-radius: calc(var(--radius-sm) - 1px) 0 0 calc(var(--radius-sm) - 1px);
+  }
+  .view-tabs > button:last-child {
+    border-radius: 0 calc(var(--radius-sm) - 1px) calc(var(--radius-sm) - 1px) 0;
+  }
+}
+/* On a phone: the row's full width, each a finger's height. A small one keeps its size
+   (its buttons are .tap). */
+html.phone .view-tabs:not(.small) {
   display: flex;
   width: 100%;
 }
-html.phone .view-tabs > button {
+html.phone .view-tabs:not(.small) > button {
   flex: 1 1 auto;
 }
 @media (pointer: coarse) {
-  html.phone .view-tabs > button {
+  html.phone .view-tabs:not(.small) > button {
     min-height: 44px;
   }
 }

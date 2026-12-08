@@ -22,6 +22,7 @@
   import { fits, matchModel, myShips, type FyModel, type Hangar } from "../../lib/fleetyards";
   import type { Account, MemberSummary, Op, OpAnswer, Wing } from "../../lib/types";
   import Group from "../settings/Group.svelte";
+  import Menu from "../settings/Menu.svelte";
   import Row from "../settings/Row.svelte";
   import Seg from "../settings/Seg.svelte";
   import OpReportView from "./OpReport.svelte";
@@ -65,6 +66,16 @@
   // Planners take command of an op at any time; once it's live, that's how they act on it.
   const canTake = $derived(plans && !commandsOp(op, me) && (op.state === "posted" || op.state === "live"));
   const open = $derived(op.state === "posted" || op.state === "live");
+  // The op's row beside Post it or Start and Change: in the row when there's room, else under
+  // More (one row, never wrapping: docs/UI.md, "Buttons").
+  const more = $derived.by(() => {
+    const m: { label: string; danger?: boolean; run: () => void }[] = [];
+    if (open && runs) m.push({ label: "End", run: () => act("end", `End ${op.title} now?`) });
+    if (canTake && runs) m.push({ label: "Take command", run: takeCommand });
+    if (open && plans && runs) m.push({ label: "Cancel op", run: () => act("cancel", `Cancel ${op.title}? Everyone sees it's off.`) });
+    if (plans && runs) m.push({ label: "Delete", danger: true, run: remove });
+    return m;
+  });
   /** Signing up from here: open, and not a view-only device. */
   const canSign = $derived(open && !viewOnly);
   const mine = $derived(mySignup(op, me.id));
@@ -188,11 +199,22 @@
       <div class="controls">
         {#if op.state === "draft" && plans}<button class="set-btn primary" disabled={busy} onclick={() => act("post")}>Post it</button>{/if}
         {#if op.state === "posted" && runs}<button class="set-btn primary" disabled={busy} onclick={() => act("start")}>Start the op</button>{/if}
-        {#if open && runs}<button class="set-btn" disabled={busy} onclick={() => act("end", `End ${op.title} now?`)}>End</button>{/if}
         {#if runs && op.state !== "ended" && op.state !== "cancelled"}<button class="set-btn" onclick={onEdit}>Change</button>{/if}
-        {#if canTake}<button class="set-btn" disabled={busy} onclick={takeCommand}>Take command</button>{/if}
-        {#if open && plans && runs}<button class="set-btn" disabled={busy} onclick={() => act("cancel", `Cancel ${op.title}? Everyone sees it's off.`)}>Cancel op</button>{/if}
-        {#if plans && runs}<button class="set-btn danger" disabled={busy} onclick={remove}>Delete</button>{/if}
+        {#if canTake && !runs}<button class="set-btn" disabled={busy} onclick={takeCommand}>Take command</button>{/if}
+        {#each more as m (m.label)}
+          <button class={["set-btn", "inline", m.danger && "danger"]} disabled={busy} onclick={m.run}>{m.label}</button>
+        {/each}
+        {#if more.length}
+          <span class="more">
+            <Menu label="More for this op">
+              {#snippet children(close)}
+                {#each more as m (m.label)}
+                  <button role="menuitem" class:danger={m.danger} disabled={busy} onclick={() => (close(), m.run())}>{m.label}</button>
+                {/each}
+              {/snippet}
+            </Menu>
+          </span>
+        {/if}
       </div>
       {#if plans && !runs}<p class="muted">It's live: the commander and the deputy run it. Take command to change it.</p>{/if}
     {/if}
@@ -443,11 +465,29 @@
     color: var(--text-2);
     font-size: 0.85rem;
   }
+  /* The op's buttons: one row that never wraps. With room, every one is in it; without,
+     the less used go under More (the widest themes need about 600px for the most there can
+     be) and the buttons take less padding. */
   .controls {
+    container: op-controls / inline-size;
     display: flex;
+    align-items: center;
     gap: 6px;
-    flex-wrap: wrap;
     margin: 8px 0;
+  }
+  .controls .more {
+    display: none;
+  }
+  @container op-controls (max-width: 599px) {
+    .controls .inline {
+      display: none;
+    }
+    .controls .more {
+      display: contents;
+    }
+    .controls > .set-btn {
+      padding-inline: 8px;
+    }
   }
   table {
     width: 100%;
@@ -535,7 +575,8 @@
     color: var(--text-2);
     font-size: 0.82rem;
   }
-  .controls .set-btn.danger {
+  .controls .set-btn.danger,
+  .controls .more :global(.set-menu-box) {
     margin-left: auto;
   }
   .op-error {

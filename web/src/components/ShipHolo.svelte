@@ -145,8 +145,8 @@
     <div class="ask" role="group" aria-label="Real ship models">
       <span>Show real ship models? They load from FleetYards, a community site.</span>
       <span class="btns">
-        <button type="button" class="yes tap" onclick={() => (prefs.shipModels = "real")}>Show them</button>
-        <button type="button" class="tap" onclick={() => (prefs.shipModels = "generic")}>Not now</button>
+        <button type="button" class="set-btn small primary tap" onclick={() => (prefs.shipModels = "real")}>Show them</button>
+        <button type="button" class="set-btn small tap" onclick={() => (prefs.shipModels = "generic")}>Not now</button>
       </span>
     </div>
   {/if}
@@ -248,17 +248,5 @@
   .btns {
     display: inline-flex;
     gap: 6px;
-  }
-  .ask button {
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-chip);
-    background: var(--bg-2);
-    padding: 2px 10px;
-    font-size: 0.72rem;
-    cursor: pointer;
-  }
-  .ask .yes {
-    border-color: var(--accent);
-    color: var(--accent);
   }
 </style>

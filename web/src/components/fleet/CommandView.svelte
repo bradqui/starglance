@@ -5,6 +5,7 @@
   import type { Hangar } from "../../lib/fleetyards";
   import { autoRule, autoText, commandsOp, heldUntil, myInvite, opTime, opWhen, plansOps, shipText, slotPeople } from "../../lib/ops";
   import type { Account, FleetEvent, MemberSummary, Op, Rank, Wing } from "../../lib/types";
+  import Menu from "../settings/Menu.svelte";
   import AutoRulePicker from "./AutoRulePicker.svelte";
   import OpReportView from "./OpReport.svelte";
   import RankChip from "./RankChip.svelte";
@@ -79,6 +80,20 @@
   const canTake = $derived(plans && !commands && (op.state === "posted" || op.state === "live"));
   const leads = $derived(new Set(op.wings.filter((w) => w.lead).map((w) => w.lead as string)));
   const callsReady = $derived(runs || (!viewOnly && leads.has(me.id)));
+  // What the op's row shows beside its main step: in the row when there's room, else under
+  // More (one row, never wrapping: docs/UI.md, "Buttons").
+  const more = $derived.by(() => {
+    const m: { label: string; danger?: boolean; run: () => void }[] = [];
+    if (callsReady && soon) m.push({ label: "Ready check", run: () => call("ready_check") });
+    if (runs && op.state === "live" && op.phase === "running") m.push({ label: "Back to forming", run: () => call("regroup", {}, "Back to forming, to regroup?") });
+    if (runs && op.state === "live") m.push({ label: "End op", danger: true, run: () => call("end", {}, `End ${op.title} now? Its report is written.`) });
+    if (canTake)
+      m.push({
+        label: "Take command",
+        run: () => call("command", { commander: me.id }, `Take command of ${op.title}? ${name(op.commander) ?? "The commander"} won't be commanding it any more.`),
+      });
+    return m;
+  });
   const canMove = (wingId: number) => runs || (!viewOnly && op.wings.some((w) => w.id === wingId && w.lead === me.id));
   /** Adds and changes a team's objectives: those who run the op, and the team's lead. */
   const leadsTeam = (wingId: number) => canMove(wingId);
@@ -273,7 +288,7 @@
       <b class="title display">{op.title}</b>
       <span class="state">Done</span>
       <span class="grow"></span>
-      {#if onOpenOp}<button class="btn" onclick={() => onOpenOp(op.id)}>Details</button>{/if}
+      {#if onOpenOp}<button class="set-btn" onclick={() => onOpenOp(op.id)}>Details</button>{/if}
     </header>
     <OpReportView {op} report={op.report} canDelete={false} />
   </div>
@@ -281,7 +296,7 @@
   <div class="command">
     <header class="bar">
       {#if others.length && onPick}
-        <select value={String(op.id)} onchange={(e) => onPick(Number(e.currentTarget.value))} aria-label="Which op">
+        <select class="set-select" value={String(op.id)} onchange={(e) => onPick(Number(e.currentTarget.value))} aria-label="Which op">
           {#each [op, ...others] as o (o.id)}<option value={String(o.id)}>{o.title}</option>{/each}
         </select>
       {/if}
@@ -309,13 +324,13 @@
         <span
           >{name(myInv.by) ?? "Someone"} invites you{teamName(myInv.wing) ? ` to ${teamName(myInv.wing)}` : ""}.</span
         >
-        <button class="btn primary" disabled={busy} onclick={join}>Join</button>
-        <button class="btn" disabled={busy} onclick={() => call("decline")}>Not now</button>
+        <button class="set-btn primary" disabled={busy} onclick={join}>Join</button>
+        <button class="set-btn" disabled={busy} onclick={() => call("decline")}>Not now</button>
       </div>
     {:else if away && op.state === "live"}
       <div class="banner">
         <span>You're on another live op{onOther ? `, ${onOther.title}` : ""}. Your minutes there count there.</span>
-        <button class="btn primary" disabled={busy} onclick={() => call("on", {}, `Switch to ${op.title}?`)}>Switch to this one</button>
+        <button class="set-btn primary" disabled={busy} onclick={() => call("on", {}, `Switch to ${op.title}?`)}>Switch to this one</button>
       </div>
     {/if}
     <div class="controls">
@@ -330,21 +345,33 @@
           onclick={() => (tab = "readiness")}>Readiness</button
         >
       </div>
-      {#if onOpenOp}<button class="btn" onclick={() => onOpenOp(op.id)}>Details{mine || viewOnly ? "" : " and sign-up"}</button>{/if}
-      <span class="grow"></span>
-      {#if mine && op.ready_check_at && !viewOnly}
-        {#if isReady(op, mine)}
-          <button class="btn on" disabled={busy} onclick={() => call("ready", { ready: false })}>You're ready ✓</button>
-        {:else}
-          <button class="btn primary" disabled={busy} onclick={() => call("ready", { ready: true })}>I'm ready</button>
+      <div class="acts">
+        {#if onOpenOp}<button class="set-btn" onclick={() => onOpenOp(op.id)}>Details{mine || viewOnly ? "" : " and sign-up"}</button>{/if}
+        <span class="grow"></span>
+        {#if mine && op.ready_check_at && !viewOnly}
+          {#if isReady(op, mine)}
+            <button class="set-btn on" disabled={busy} onclick={() => call("ready", { ready: false })}>You're ready ✓</button>
+          {:else}
+            <button class="set-btn primary" disabled={busy} onclick={() => call("ready", { ready: true })}>I'm ready</button>
+          {/if}
         {/if}
-      {/if}
-      {#if callsReady && soon}<button class="btn" disabled={busy} onclick={() => call("ready_check")}>Ready check</button>{/if}
-      {#if runs && op.state === "posted"}<button class="btn primary" disabled={busy} onclick={() => call("start")}>Start the op</button>{/if}
-      {#if runs && op.state === "live" && op.phase === "forming"}<button class="btn primary" disabled={busy} onclick={() => call("go")}>Go</button>{/if}
-      {#if runs && op.state === "live" && op.phase === "running"}<button class="btn" disabled={busy} onclick={() => call("regroup", {}, "Back to forming, to regroup?")}>Back to forming</button>{/if}
-      {#if runs && op.state === "live"}<button class="btn danger" disabled={busy} onclick={() => call("end", {}, `End ${op.title} now? Its report is written.`)}>End op</button>{/if}
-      {#if canTake}<button class="btn" disabled={busy} onclick={() => call("command", { commander: me.id }, `Take command of ${op.title}? ${name(op.commander) ?? "The commander"} won't be commanding it any more.`)}>Take command</button>{/if}
+        {#each more as m (m.label)}
+          <button class={["set-btn", "inline", m.danger && "danger"]} disabled={busy} onclick={m.run}>{m.label}</button>
+        {/each}
+        {#if runs && op.state === "posted"}<button class="set-btn primary" disabled={busy} onclick={() => call("start")}>Start the op</button>{/if}
+        {#if runs && op.state === "live" && op.phase === "forming"}<button class="set-btn primary" disabled={busy} onclick={() => call("go")}>Go</button>{/if}
+        {#if more.length}
+          <span class="more">
+            <Menu label="More for this op">
+              {#snippet children(close)}
+                {#each more as m (m.label)}
+                  <button role="menuitem" class:danger={m.danger} disabled={busy} onclick={() => (close(), m.run())}>{m.label}</button>
+                {/each}
+              {/snippet}
+            </Menu>
+          </span>
+        {/if}
+      </div>
     </div>
     {#if readiness}
       <div class="strip">
@@ -443,7 +470,7 @@
                       bind:value={adding[w.id]}
                       onkeydown={(e) => e.key === "Enter" && void addObjective(w.id)}
                     />
-                    <button class="btn" disabled={busy || !adding[w.id]?.trim()} onclick={() => void addObjective(w.id)}>Add</button>
+                    <button class="set-btn small" disabled={busy || !adding[w.id]?.trim()} onclick={() => void addObjective(w.id)}>Add</button>
                     {#if adding[w.id]?.trim()}
                       <span class="arule"
                         ><AutoRulePicker
@@ -498,7 +525,7 @@
             }}
           >
             <input type="text" maxlength="32" placeholder="New team, e.g. Salvage" aria-label="New team's name" bind:value={newTeam} />
-            <button class="btn" type="submit" disabled={busy || !newTeam.trim()}>+ Team</button>
+            <button class="set-btn" type="submit" disabled={busy || !newTeam.trim()}>+ Team</button>
           </form>
         {/if}
       </div>
@@ -512,14 +539,14 @@
                 <span
                   >{r.name} asks to join {teamName(r.wing) ?? "the op"}{r.note ? ` · "${r.note}"` : ""}</span
                 >
-                <button class="btn" disabled={busy} onclick={() => call("answer", { member: r.member, accept: true })}>Accept</button>
-                <button class="btn" disabled={busy} onclick={() => call("answer", { member: r.member, accept: false })}>Decline</button>
+                <button class="set-btn small" disabled={busy} onclick={() => call("answer", { member: r.member, accept: true })}>Accept</button>
+                <button class="set-btn small" disabled={busy} onclick={() => call("answer", { member: r.member, accept: false })}>Decline</button>
               </li>
             {/each}
             {#each needs as n (n.key)}
               <li class={n.tone}>
                 <span>{n.text}</span>
-                {#each n.fixes as f (f.label)}<button class="btn" disabled={busy} onclick={() => fix(f)}>{f.label}</button>{/each}
+                {#each n.fixes as f (f.label)}<button class="set-btn small" disabled={busy} onclick={() => fix(f)}>{f.label}</button>{/each}
               </li>
             {/each}
           </ul>
@@ -533,7 +560,7 @@
               <li>
                 <span>{r.name}{r.ship ? ` · ${r.ship.model}` : ""}</span>
                 <button
-                  class="btn"
+                  class="set-btn small"
                   disabled={busy}
                   onclick={() => call("invite", { member: r.id, wing: runs ? null : ([...myTeams][0] ?? null) })}>Invite</button
                 >
@@ -559,7 +586,7 @@
 
 {#snippet moveTo(p: Op["signups"][number], wingId: number | null)}
   {#if (wingId !== null && canMove(wingId)) || (wingId === null && runs)}
-    <select class="move" value="" aria-label="Send {p.name} to" onchange={(e) => call("move", { member: p.member, slot: e.currentTarget.value === "none" ? null : Number(e.currentTarget.value) })}>
+    <select class="set-select move" value="" aria-label="Send {p.name} to" onchange={(e) => call("move", { member: p.member, slot: e.currentTarget.value === "none" ? null : Number(e.currentTarget.value) })}>
       <option value="" disabled>Send to…</option>
       {#each op.slots.filter((t) => runs || t.wing === wingId) as t (t.id)}<option value={String(t.id)}>{op.wings.find((w) => w.id === t.wing)?.tag} · {t.role}</option>{/each}
       {#if op.reserve !== false && runs}<option value="none">Reserve</option>{/if}
@@ -696,6 +723,31 @@
     gap: 6px 8px;
     flex-wrap: wrap;
   }
+  /* The op's buttons: one row that never wraps. With room, every one is in it; without,
+     the less used go under More (the widest themes need about 560px for the most there
+     can be) and the buttons take less padding. */
+  .acts {
+    container: acts / inline-size;
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .acts .more {
+    display: none;
+  }
+  @container acts (max-width: 559px) {
+    .acts .inline {
+      display: none;
+    }
+    .acts .more {
+      display: contents;
+    }
+    .acts > .set-btn {
+      padding-inline: 8px;
+    }
+  }
   .held {
     display: block;
     padding: 4px 10px;
@@ -768,10 +820,6 @@
   }
   .objs li.add input {
     flex: 1;
-  }
-  .objs li.add .btn {
-    padding: 1px 8px;
-    font-size: 0.74rem;
   }
   .wing.over {
     outline: 2px dashed var(--accent);
@@ -871,19 +919,11 @@
     min-width: 0;
     color: var(--text-2);
   }
-  .outside .btn {
-    padding: 1px 8px;
-    font-size: 0.75rem;
-  }
   .needs li.bad {
     border-left-color: var(--bad);
   }
   .needs li span {
     flex: 1 1 100%;
-  }
-  .needs .btn {
-    padding: 1px 8px;
-    font-size: 0.75rem;
   }
   .wing.reserve {
     border-top-style: dashed;
@@ -1085,14 +1125,12 @@
     display: block;
     color: var(--text-3);
   }
+  /* a small select (settings.css .set-select) under a sign-up */
   .move {
     justify-self: start;
     margin-top: 2px;
     font-size: 0.72rem;
     padding: 0 2px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm);
-    background: var(--bg-2);
     color: var(--text-2);
   }
   .activity {
@@ -1122,37 +1160,6 @@
   .activity time {
     color: var(--text-3);
     font-size: 0.72rem;
-  }
-  .btn {
-    border: 1px solid var(--line-2);
-    background: var(--bg-2);
-    border-radius: var(--radius-sm);
-    padding: 4px 10px;
-    font-size: 0.8rem;
-    cursor: pointer;
-  }
-  .btn.primary {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--bg);
-    font-weight: 800;
-  }
-  .btn.on {
-    border-color: var(--good);
-    color: var(--good);
-  }
-  .btn.danger {
-    border-color: var(--bad);
-    color: var(--bad);
-  }
-  select {
-    padding: 3px 6px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm);
-    background: var(--bg-2);
-    color: var(--text);
-    font: inherit;
-    font-size: 0.82rem;
   }
   .muted {
     color: var(--text-3);

@@ -65,12 +65,15 @@ There are two sets of buttons. Which one you use depends on where it sits, not o
 | `set-btn` | Settings, dialogs, forms, editors, planners: anywhere built from the settings kit | Bordered, `--radius-sm`, the accent border on hover |
 | `set-btn primary` | The one main action of a form or dialog (Save, Join, Send) | Accent fill. **One per view**, never two side by side |
 | `set-btn danger` | What removes something or can't be undone (Delete, Leave, Revoke) | Red text, red border on hover. Asks in place first (below) |
+| `set-btn small` | A tight row: an item in a list, a sign-up, a suggested fix | Same look, less padding |
+| `set-btn on` | Something done that a second click undoes (*You're ready ✓*) | Good color, like `chip on` |
 | `hd-btn` | The top bars only | One height (26 px), `--radius-chip`; `aria-pressed="true"` lights it while its panel or mode is on |
 | `hd-btn hd-icon` | A top-bar button that is just an icon | Square; give it an `aria-label` and a `title` |
 
 How buttons behave:
 
 - **Labels say what happens**, verb first, sentence case, in a few words: *Save*, *Post it*, *Take command*, *Choose folder…*. An ellipsis means a picker or another step follows.
+- **A row of buttons never wraps.** A lone button falling onto a line of its own looks broken. Keep the main action and the common ones in the row, and put the rest under **More** (`components/settings/Menu.svelte`, items are `<button role="menuitem">`) when the row is narrow: render them in both places and let a container query on the row choose (see the op's buttons in `fleet/CommandView.svelte` and `fleet/OpPage.svelte`). Work out the narrow row's width from the widest themes (Starlight and Bold) at 360 px.
 - **Danger asks in place.** Clicking it swaps the button for a short question and two answers, right where it was: the action named in a `danger` button, and a plain way back. For example *Replace your pages with the ready-made ones?* **Replace** / **Keep mine** (`actions/ActionsDeck.svelte`). No browser `confirm()` and no second dialog.
 - **Disabled says why.** A button that can't be used now is `disabled` with a hint beside it (the row's hint, or its `title`) saying what's missing. Don't hide controls that people are looking for; hide the ones that don't apply here at all (for example the PC-only controls on a paired device).
 - **Icons** are inline SVG with a 16×16 view box, drawn with `stroke: currentColor`, a 1.6 stroke width and round caps and joins, so they take the button's color in every design. Reuse the ones in `PhoneNav.svelte`'s `ICONS` where one fits. An icon is never the only clue to what a button does: there's a word beside it, or an `aria-label` and a `title`.
@@ -120,6 +123,7 @@ Which control:
 | One of a few (two to about five) | `Seg`; `fill` to take the row's width | A row of chips acting as choices, radio buttons |
 | One of many, or a long list | `<select class="set-select">` | A long `Seg` |
 | Text | `<input class="set-input">`; a field with its button on one line is `.set-inline` | Unstyled inputs |
+| More actions than fit, or ones used less | `Menu` (a ⋯ button and a list of `role="menuitem"` buttons; `danger` for one that removes) | A menu drawn by hand |
 | A picture of each choice (designs, layouts) | A `Group` with `bare` and a grid of cards with `role="radio"` (see Settings → Look) | |
 
 Words in forms:
@@ -134,12 +138,13 @@ On a phone the kit adapts by itself: a row whose control is wide puts its label 
 
 ## Tabs and switches
 
-Five kinds, each for one job. Pick by the job, and copy the existing one rather than drawing a new style.
+Six kinds, each for one job. Pick by the job, and copy the existing one rather than drawing a new style.
 
 | Job | What to use | Looks like | Example |
 |---|---|---|---|
 | Sections of a settings page or dialog | `set-tabs`: a row of `<button role="tab" aria-selected class:on>` inside `role="tablist"` | Small label text, an accent underline under the chosen one | Settings drawer, Admin, Report a problem's files |
 | Switching what a section shows | `view-tabs` (`app.css`): `<button role="tab" aria-selected class:on>` inside `<div class="view-tabs" role="tablist">` | A joined row like `Seg` in the label style, the chosen one filled with the accent; on a phone, the row's full width and 44 px tall | Roster \| Cards, Overview \| Cards \| Ops, an op's Overview \| Readiness |
+| Grouping a list, or a view's angle, inside a panel | `view-tabs small`, `role="radiogroup"` with `role="radio"` buttons (or `aria-pressed`), each `tap` | The same row, smaller; keeps its size on a phone | The roster's and the hangar's *Group by*, the Ship panel's 3D \| Top |
 | Cockpit \| Fleet | `header/ViewSwitch.svelte` only | `Seg` at the top bar's height, with icons | Top bars |
 | Filtering a list | Small chip filters | Chips, several may be on | Activity's filters (`panels/EventsPanel.svelte`) |
 | Getting around on a phone | `PhoneNav.svelte` sections | A bar along the bottom, or a rail on the left when sideways | Ship, Actions, Fleet, Ops, More |

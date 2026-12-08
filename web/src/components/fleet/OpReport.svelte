@@ -82,9 +82,9 @@
     <span class="label panel-title">After-action report</span>
     <small>{opTime(report.started_at)} to {clock(report.ended_at)} · {lengthText(report.minutes)}{report.commander ? ` · Commander ${report.commander}` : ""}{report.deputy ? ` · Deputy ${report.deputy}` : ""}</small>
     <span class="grow"></span>
-    <button class="btn" onclick={copyText}>{copied ? "Copied" : "Copy for Discord"}</button>
-    {#if !appWindow.inApp}<button class="btn" onclick={download}>Download</button>{/if}
-    {#if canDelete}<button class="btn danger" onclick={remove}>Delete</button>{/if}
+    <button class="set-btn" onclick={copyText}>{copied ? "Copied" : "Copy for Discord"}</button>
+    {#if !appWindow.inApp}<button class="set-btn" onclick={download}>Download</button>{/if}
+    {#if canDelete}<button class="set-btn danger" onclick={remove}>Delete</button>{/if}
   </header>
   {#if report.wings?.length}
     <p class="brought">
@@ -309,17 +309,6 @@
     font-family: var(--mono);
     color: var(--text-3);
     margin-right: 6px;
-  }
-  .btn {
-    border: 1px solid var(--line-2);
-    background: var(--bg-2);
-    border-radius: var(--radius-sm);
-    padding: 4px 10px;
-    font-size: 0.8rem;
-    cursor: pointer;
-  }
-  .btn.danger {
-    color: var(--bad);
   }
   .error {
     color: var(--bad);

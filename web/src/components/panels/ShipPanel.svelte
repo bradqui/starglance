@@ -92,7 +92,7 @@
       <span class="label shield-note">Shields · {shields.level != null ? `${Math.round(shields.level * 100)}%` : shieldsNote}</span>
     </div>
     <div class="corner chips-box">
-      <div class="seg" role="group" aria-label="Ship view">
+      <div class="view-tabs small" role="group" aria-label="Ship view">
         <button type="button" class="tap" class:on={view === "orbit"} aria-pressed={view === "orbit"} onclick={() => (view = "orbit")}>3D</button>
         <button type="button" class="tap" class:on={view === "top"} aria-pressed={view === "top"} onclick={() => (view = "top")}>Top</button>
       </div>
@@ -188,26 +188,6 @@
   }
   .chips-box :global(.chip) {
     pointer-events: none;
-  }
-  .seg {
-    display: inline-flex;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-chip);
-    overflow: hidden;
-  }
-  .seg button {
-    border: 0;
-    background: none;
-    padding: 2px 9px;
-    font-size: 0.66rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    color: var(--text-3);
-    cursor: pointer;
-  }
-  .seg button.on {
-    background: var(--accent);
-    color: var(--bg);
   }
   .face-label {
     position: absolute;
@@ -370,10 +350,10 @@
     animation: pulse 0.9s ease-in-out infinite;
   }
   /* The phone layout (spec decision 67): 3D and Top a finger wide. */
-  :global(html.phone) .seg {
+  :global(html.phone) .view-tabs {
     overflow: visible;
   }
-  :global(html.phone) .seg button {
+  :global(html.phone) .view-tabs button {
     min-width: 44px;
     --tap: 13px;
   }
