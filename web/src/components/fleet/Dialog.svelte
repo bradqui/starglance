@@ -6,7 +6,7 @@
     wide = false,
     inline = false,
     onClose,
-    guard,
+    unsaved,
     footer,
     children,
   }: {
@@ -15,20 +15,32 @@
     /** On the Fleet settings page: a section of the page, not a pop-up (no scrim, no ×). */
     inline?: boolean;
     onClose: () => void;
-    /** Asked before Esc, the × or a click outside closes it: false keeps it open (a form
-     * with changes asks first, rather than losing them). */
-    guard?: () => boolean;
+    /** Asked before Esc, the × or a click outside closes it: true (a form with changes not
+     * yet saved) asks in the dialog first, rather than losing them. */
+    unsaved?: () => boolean;
     /** The dialog's buttons: a bar that stays at the bottom while the body scrolls. */
     footer?: Snippet;
     children: Snippet;
   } = $props();
 
+  // Closing with changes not saved: asked in the dialog, never with the browser's confirm().
+  let leaving = $state(false);
+  let keepBtn: HTMLButtonElement | undefined = $state();
   function close() {
-    if (!guard || guard()) onClose();
+    if (unsaved?.()) {
+      leaving = true;
+      return;
+    }
+    onClose();
   }
+  $effect(() => {
+    if (leaving) keepBtn?.focus();
+  });
 
   function onKey(e: KeyboardEvent) {
-    if (e.key === "Escape" && !inline) close();
+    if (e.key !== "Escape" || inline) return;
+    if (leaving) leaving = false;
+    else close();
   }
 </script>
 
@@ -42,11 +54,18 @@
   </section>
 {:else}
   <div class="scrim" onclick={close} role="presentation"></div>
-  <div class="dialog panel-frame" class:wide class:footed={!!footer} role="dialog" aria-modal="true" aria-label={title}>
+  <div class="dialog panel-frame" class:wide class:footed={!!footer} class:leaving role="dialog" aria-modal="true" aria-label={title}>
     <header>
       <h2>{title}</h2>
       <button class="x tap" style:--tap-x="10px" onclick={close} aria-label="Close">×</button>
     </header>
+    {#if leaving}
+      <div class="unsaved set-alert warn" role="alertdialog" aria-label="Your changes aren't saved">
+        <span>Your changes aren't saved.</span>
+        <button type="button" class="set-btn danger" onclick={onClose}>Discard them</button>
+        <button type="button" class="set-btn" bind:this={keepBtn} onclick={() => (leaving = false)}>Keep editing</button>
+      </div>
+    {/if}
     <div class="body">{@render children()}</div>
     {#if footer}<footer class="foot">{@render footer()}</footer>{/if}
   </div>
@@ -91,6 +110,22 @@
   }
   .dialog.footed {
     grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .dialog.leaving {
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  .dialog.leaving.footed {
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+  .unsaved {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 10px 16px 0;
+  }
+  .unsaved span {
+    flex: 1 1 auto;
   }
   .foot {
     display: flex;

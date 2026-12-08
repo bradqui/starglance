@@ -22,6 +22,7 @@
   import { fits, matchModel, myShips, type FyModel, type Hangar } from "../../lib/fleetyards";
   import type { Account, MemberSummary, Op, OpAnswer, Wing } from "../../lib/types";
   import Group from "../settings/Group.svelte";
+  import Ask from "../settings/Ask.svelte";
   import Menu from "../settings/Menu.svelte";
   import Row from "../settings/Row.svelte";
   import Seg from "../settings/Seg.svelte";
@@ -69,11 +70,11 @@
   // The op's row beside Post it or Start and Change: in the row when there's room, else under
   // More (one row, never wrapping: docs/UI.md, "Buttons").
   const more = $derived.by(() => {
-    const m: { label: string; danger?: boolean; run: () => void }[] = [];
-    if (open && runs) m.push({ label: "End", run: () => act("end", `End ${op.title} now?`) });
-    if (canTake && runs) m.push({ label: "Take command", run: takeCommand });
-    if (open && plans && runs) m.push({ label: "Cancel op", run: () => act("cancel", `Cancel ${op.title}? Everyone sees it's off.`) });
-    if (plans && runs) m.push({ label: "Delete", danger: true, run: remove });
+    const m: { label: string; danger?: boolean; ask?: string; run: () => unknown }[] = [];
+    if (open && runs) m.push({ label: "End", ask: `End ${op.title} now?`, run: () => act("end") });
+    if (canTake && runs) m.push({ label: "Take command", ask: takeAsk, run: takeCommand });
+    if (open && plans && runs) m.push({ label: "Cancel op", ask: `Cancel ${op.title}? Everyone sees it's off.`, run: () => act("cancel") });
+    if (plans && runs) m.push({ label: "Delete", danger: true, ask: `Delete ${op.title}? Its sign-ups go with it.`, run: remove });
     return m;
   });
   /** Signing up from here: open, and not a view-only device. */
@@ -132,16 +133,12 @@
     }, "signup");
   const withdraw = () =>
     run(() => (signupAct ? signupAct({ action: "withdraw", op: op.id }) : api("DELETE", `/api/ops/${op.id}/signup`)), "signup");
-  const act = (action: string, ask?: string) => {
-    if (ask && !confirm(ask)) return;
-    return run(() => api("POST", `/api/ops/${op.id}/${action}`));
-  };
-  const takeCommand = () => {
-    if (!confirm(`Take command of ${op.title}?${op.commander ? ` ${nameOf(op.commander) ?? "The commander"} won't be commanding it any more.` : ""}`)) return;
-    return run(() => api("PUT", `/api/ops/${op.id}/command`, { commander: me.id }));
-  };
+  const act = (action: string) => run(() => api("POST", `/api/ops/${op.id}/${action}`));
+  const takeCommand = () => run(() => api("PUT", `/api/ops/${op.id}/command`, { commander: me.id }));
+  const takeAsk = $derived(
+    `Take command of ${op.title}?${op.commander ? ` ${nameOf(op.commander) ?? "The commander"} won't be commanding it any more.` : ""}`,
+  );
   const remove = () => {
-    if (!confirm(`Delete ${op.title}? Its sign-ups go with it.`)) return;
     return run(async () => {
       await api("DELETE", `/api/ops/${op.id}`);
       onBack();
@@ -200,16 +197,16 @@
         {#if op.state === "draft" && plans}<button class="set-btn primary" disabled={busy} onclick={() => act("post")}>Post it</button>{/if}
         {#if op.state === "posted" && runs}<button class="set-btn primary" disabled={busy} onclick={() => act("start")}>Start the op</button>{/if}
         {#if runs && op.state !== "ended" && op.state !== "cancelled"}<button class="set-btn" onclick={onEdit}>Change</button>{/if}
-        {#if canTake && !runs}<button class="set-btn" disabled={busy} onclick={takeCommand}>Take command</button>{/if}
+        {#if canTake && !runs}<Ask class="set-btn" label="Take command" question={takeAsk} disabled={busy} onyes={takeCommand} />{/if}
         {#each more as m (m.label)}
-          <button class={["set-btn", "inline", m.danger && "danger"]} disabled={busy} onclick={m.run}>{m.label}</button>
+          <Ask class={["set-btn inline", m.danger && "danger"].filter(Boolean).join(" ")} label={m.label} question={m.ask} danger={m.danger} disabled={busy} onyes={m.run} />
         {/each}
         {#if more.length}
           <span class="more">
             <Menu label="More for this op">
               {#snippet children(close)}
                 {#each more as m (m.label)}
-                  <button role="menuitem" class:danger={m.danger} disabled={busy} onclick={() => (close(), m.run())}>{m.label}</button>
+                  <Ask role="menuitem" class={m.danger ? "danger" : ""} label={m.label} question={m.ask} danger={m.danger} disabled={busy} onyes={() => (close(), m.run())} />
                 {/each}
               {/snippet}
             </Menu>
@@ -479,13 +476,13 @@
     display: none;
   }
   @container op-controls (max-width: 599px) {
-    .controls .inline {
+    .controls :global(.inline) {
       display: none;
     }
     .controls .more {
       display: contents;
     }
-    .controls > .set-btn {
+    .controls > :global(.set-btn) {
       padding-inline: 8px;
     }
   }
@@ -575,7 +572,7 @@
     color: var(--text-2);
     font-size: 0.82rem;
   }
-  .controls .set-btn.danger,
+  .controls > :global(.set-btn.danger),
   .controls .more :global(.set-menu-box) {
     margin-left: auto;
   }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Ask from "../settings/Ask.svelte";
   import { api, copy } from "../../lib/api";
   import { appWindow } from "../../lib/appwin.svelte";
   import { auec } from "../../lib/format";
@@ -68,7 +69,6 @@
   }
   let error = $state("");
   async function remove() {
-    if (!confirm("Delete this after-action report? The op stays; its report is gone for good.")) return;
     try {
       await api("DELETE", `/api/ops/${op.id}/report`);
     } catch (e) {
@@ -84,7 +84,7 @@
     <span class="grow"></span>
     <button class="set-btn" onclick={copyText}>{copied ? "Copied" : "Copy for Discord"}</button>
     {#if !appWindow.inApp}<button class="set-btn" onclick={download}>Download</button>{/if}
-    {#if canDelete}<button class="set-btn danger" onclick={remove}>Delete</button>{/if}
+    {#if canDelete}<Ask class="set-btn danger" label="Delete" question="Delete this after-action report? The op stays; its report is gone for good." danger onyes={remove} />{/if}
   </header>
   {#if report.wings?.length}
     <p class="brought">
