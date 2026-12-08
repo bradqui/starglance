@@ -71,7 +71,7 @@
   color-scheme: dark;
 }
 
-/* Effects (Settings → Look): the designs' glows, Holo's backdrop and Glass's blur
+/* Effects (Settings → Display): the designs' glows, Holo's backdrop and Glass's blur
    (designs.css) show only with html.fx. */
 html.fx {
   --glow: 6px;
@@ -317,6 +317,73 @@ html.phone {
   }
   html.phone .set-btn {
     min-width: 44px;
+  }
+}
+
+/* Switching what a section shows (Roster | Cards, the fleet's views, an op's Overview |
+   Readiness; docs/UI.md, "Tabs and switches"): one joined row like the settings kit's Seg,
+   in the theme's label style, the chosen one filled with the accent. Sections of a settings
+   page or dialog are .set-tabs instead. */
+.view-tabs {
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-sm);
+  background: var(--bg-2);
+  overflow: hidden;
+}
+.view-tabs > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  border: 0;
+  border-left: 1px solid var(--line-2);
+  background: none;
+  padding: 3px 12px;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: var(--label-spacing);
+  text-transform: var(--label-case);
+  font-style: var(--label-style);
+  color: var(--text-3);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.view-tabs > button:first-child {
+  border-left: 0;
+}
+.view-tabs > button.on {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.view-tabs > button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+@media (hover: hover) {
+  .view-tabs > button:not(.on, :disabled):hover {
+    color: var(--text);
+    background: color-mix(in srgb, var(--accent) 10%, var(--bg-2));
+  }
+}
+.view-tabs > button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+/* On a phone: the row's full width, each a finger's height. */
+html.phone .view-tabs {
+  display: flex;
+  width: 100%;
+}
+html.phone .view-tabs > button {
+  flex: 1 1 auto;
+}
+@media (pointer: coarse) {
+  html.phone .view-tabs > button {
+    min-height: 44px;
   }
 }
 

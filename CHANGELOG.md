@@ -21,6 +21,7 @@ Each release's notes on GitHub, and its announcement, come from its section here
 
 ### Fixes
 
+- **The fleet page's tabs look alike and are easier to tap on a phone.** Overview, Cards, Ops and an op's own tab, Roster | Cards, and an op's Overview | Readiness are now drawn one way in every design, as a joined row in the theme's lettering. On a phone they take the width of the screen and are a finger's height.
 - **Fleet cards fit the screen on 1440p and 4K screens.** With the page's size on Auto (as it comes) on a screen larger than 1080p, Cards made every card too tall: the last rows fell off the bottom and the page scrolled. The cards now share the screen there as they do at 1080p.
 - **Cards no longer bog down when there are more players than fit.** Whenever the cards scrolled (a big fleet, a small window, or the fault above), the page spent over a third of a processor core just keeping them laid out, and stuttered. That now takes a quarter of it, the same as when every card fits. With 20 players flying on a 1440p screen, Cards takes a third of the graphics card and of the processor it took in 1.4.1.
 - **A phone's Roster does half the work.** On a phone, the fleet's cards were built and kept up to date behind the roster, where they can't be seen.

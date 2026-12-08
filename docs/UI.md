@@ -139,12 +139,12 @@ Five kinds, each for one job. Pick by the job, and copy the existing one rather 
 | Job | What to use | Looks like | Example |
 |---|---|---|---|
 | Sections of a settings page or dialog | `set-tabs`: a row of `<button role="tab" aria-selected class:on>` inside `role="tablist"` | Small label text, an accent underline under the chosen one | Settings drawer, Admin, Report a problem's files |
-| Switching what a section shows | View buttons, the chosen one filled with the accent | Like `Seg`, chosen one filled | Roster \| Cards, an op's views, the Command view (`fleet/Board.svelte`, `fleet/CommandView.svelte`) |
+| Switching what a section shows | `view-tabs` (`app.css`): `<button role="tab" aria-selected class:on>` inside `<div class="view-tabs" role="tablist">` | A joined row like `Seg` in the label style, the chosen one filled with the accent; on a phone, the row's full width and 44 px tall | Roster \| Cards, Overview \| Cards \| Ops, an op's Overview \| Readiness |
 | Cockpit \| Fleet | `header/ViewSwitch.svelte` only | `Seg` at the top bar's height, with icons | Top bars |
 | Filtering a list | Small chip filters | Chips, several may be on | Activity's filters (`panels/EventsPanel.svelte`) |
 | Getting around on a phone | `PhoneNav.svelte` sections | A bar along the bottom, or a rail on the left when sideways | Ship, Actions, Fleet, Ops, More |
 
-`set-tabs` follow the theme's label case. Every tab row needs an `aria-label` saying what it switches between.
+`set-tabs` and `view-tabs` follow the theme's label case. Every tab row needs an `aria-label` saying what it switches between.
 
 ## Dialogs
 
