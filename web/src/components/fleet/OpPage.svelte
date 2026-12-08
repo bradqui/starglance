@@ -182,7 +182,7 @@
 <div class="op">
   <section class="plan panel-frame">
     <header>
-      <button class="back" onclick={onBack}>‹ Ops</button>
+      <button class="back tap" onclick={onBack}>‹ Ops</button>
       <span class="kind">{op.kind}</span>
       <h2 class="display">{op.title}</h2>
       {#if op.state !== "posted"}<span class="state {op.state}">{STATE_NAMES[op.state]}</span>{/if}
@@ -198,10 +198,10 @@
     {#if op.notes}<p class="notes">{op.notes}</p>{/if}
     {#if runs || plans}
       <div class="controls">
-        {#if op.state === "draft" && plans}<button class="set-btn primary" disabled={busy} onclick={() => act("post")}>Post it</button>{/if}
-        {#if op.state === "posted" && runs}<button class="set-btn primary" disabled={busy} onclick={() => act("start")}>Start the op</button>{/if}
-        {#if runs && op.state !== "ended" && op.state !== "cancelled"}<button class="set-btn" onclick={onEdit}>Change</button>{/if}
-        {#if canTake && !runs}<Ask class="set-btn" label="Take command" question={takeAsk} disabled={busy} onyes={takeCommand} />{/if}
+        {#if op.state === "draft" && plans}<button class="set-btn primary tap" disabled={busy} onclick={() => act("post")}>Post it</button>{/if}
+        {#if op.state === "posted" && runs}<button class="set-btn primary tap" disabled={busy} onclick={() => act("start")}>Start the op</button>{/if}
+        {#if runs && op.state !== "ended" && op.state !== "cancelled"}<button class="set-btn tap" onclick={onEdit}>Change</button>{/if}
+        {#if canTake && !runs}<Ask class="set-btn tap" label="Take command" question={takeAsk} disabled={busy} onyes={takeCommand} />{/if}
         {#each more as m (m.label)}
           <Ask class={["set-btn inline", m.danger && "danger"].filter(Boolean).join(" ")} label={m.label} question={m.ask} danger={m.danger} disabled={busy} onyes={m.run} />
         {/each}
@@ -254,7 +254,7 @@
                     {#if p.answer === "maybe"}<em>maybe</em>{/if}
                     {#if canMove(w.id)}
                       <select
-                        class="move"
+                        class="set-select move"
                         value=""
                         aria-label="Move {p.name}"
                         onclick={(e) => e.stopPropagation()}
@@ -318,7 +318,7 @@
                   ? "Choose one in the list, or come as reserve."
                   : "Choose one in the list."}
             >
-              {#if chosen && reserve}<button class="set-btn" onclick={() => (slot = null)}>Reserve instead</button>{/if}
+              {#if chosen && reserve}<button class="set-btn tap" onclick={() => (slot = null)}>Reserve instead</button>{/if}
             </Row>
           {/if}
           {#if answer !== "cant"}
@@ -357,8 +357,8 @@
         </Group>
         <div class="set-group">
           <div class="acts">
-            <button class="set-btn primary" disabled={busy} onclick={signUp}>{mine ? "Update" : "Sign up"}</button>
-            {#if mine}<button class="set-btn" disabled={busy} onclick={withdraw}>Withdraw</button>{/if}
+            <button class="set-btn primary tap" disabled={busy} onclick={signUp}>{mine ? "Update" : "Sign up"}</button>
+            {#if mine}<button class="set-btn tap" disabled={busy} onclick={withdraw}>Withdraw</button>{/if}
           </div>
           {#if error && errorAt === "signup"}<p class="set-alert" role="alert">{error}</p>{/if}
           {#if mine?.waitlist}
@@ -423,6 +423,9 @@
     color: var(--text-2);
     cursor: pointer;
     padding: 0;
+    /* Nothing to tap beside it: its touch area may reach to the sides too. */
+    --tap: 13px;
+    --tap-x: 8px;
   }
   .kind {
     padding: 0 5px;
@@ -553,14 +556,17 @@
     font-style: normal;
     font-size: 0.75rem;
   }
+  /* a small select (settings.css .set-select) beside a name */
   .move {
     margin-left: 4px;
     font-size: 0.72rem;
     padding: 0 2px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm);
-    background: var(--bg-2);
     color: var(--text-2);
+  }
+  @media (pointer: coarse) {
+    .move {
+      min-height: 44px;
+    }
   }
   .openspot {
     color: var(--text-3);
@@ -612,6 +618,46 @@
   @container page (max-width: 1100px) {
     .op {
       grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  /* Narrow (a phone): three columns leave each a word or two a line, so each slot is a
+     row of its own: its role and ship on one line, who's in it under them. */
+  .plan {
+    container: op-plan / inline-size;
+  }
+  @container op-plan (max-width: 520px) {
+    table,
+    tbody,
+    tr.wing,
+    tr.objrow,
+    tr.wing td,
+    tr.objrow td {
+      display: block;
+    }
+    thead {
+      display: none;
+    }
+    tr.slot {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 2px 8px;
+      padding: 6px;
+      border-bottom: 1px solid var(--line);
+    }
+    tr.slot td {
+      padding: 0;
+      border: 0;
+    }
+    td.crew {
+      padding-left: 0;
+    }
+    tr.slot td.who {
+      flex: 1 1 100%;
+    }
+    .objlist {
+      display: grid;
+      gap: 2px;
     }
   }
 </style>

@@ -96,7 +96,7 @@ The hub checks every minute while the op is live (forming or running), and the t
 
 ### Needs you
 
-From an hour before the op, the commander and the deputy get a **Needs you** list beside the teams: what's wrong, worst first, each with a fix where there is one.
+From an hour before the op, the commander and the deputy get a **Needs you** list beside the teams (above them on a phone or tablet, its first few with **Show more**): what's wrong, worst first, each with a fix where there is one.
 
 - Someone not in game, offline or without a PC: **Swap in** someone from the reserve who's in game, **To reserve**, or **Remove** them from the op.
 - Someone in the wrong ship: **Swap in** someone from the reserve who's in the right one.
@@ -107,7 +107,7 @@ A team's lead sees their own team's list, without the fixes: the reserve is the 
 
 ### Moving people
 
-The commander and the deputy drag people from one team to another (onto the team: they take its first open slot), or onto the reserve. **Send to…** under each person does the same from a list, on a phone or with the keyboard; a team's lead sends people within their team. **+ Team** at the end of the teams adds one while the op runs, with places for four.
+The commander and the deputy drag people from one team to another (onto the team: they take its first open slot), or onto the reserve. **Send to…** beside each person's name does the same from a list, on a phone or with the keyboard; a team's lead sends people within their team. **+ Team** at the end of the teams adds one while the op runs, with places for four.
 
 ### Forming, running, done
 

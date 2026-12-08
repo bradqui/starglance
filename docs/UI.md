@@ -81,7 +81,7 @@ How buttons behave:
 - **Closing with changes not saved** asks inside the dialog: give `Dialog` an `unsaved` function, and it shows *Your changes aren't saved* with **Discard them** / **Keep editing** when someone presses Esc, the × or outside it.
 - **Disabled says why.** A button that can't be used now is `disabled` with a hint beside it (the row's hint, or its `title`) saying what's missing. Don't hide controls that people are looking for; hide the ones that don't apply here at all (for example the PC-only controls on a paired device).
 - **Icons** are inline SVG with a 16×16 view box, drawn with `stroke: currentColor`, a 1.6 stroke width and round caps and joins, so they take the button's color in every design. Reuse the ones in `PhoneNav.svelte`'s `ICONS` where one fits. An icon is never the only clue to what a button does: there's a word beside it, or an `aria-label` and a `title`.
-- **Touch:** a small control gets the `tap` class, which widens its touch area on touch screens without changing how it looks (`--tap` above and below, `--tap-x` to the sides; leave `--tap-x` at 0 where buttons sit side by side). The kit's buttons, choices and tabs are already 44 px tall on a phone.
+- **Touch:** a small control gets the `tap` class, which widens its touch area on touch screens without changing how it looks (`--tap` above and below, `--tap-x` to the sides; leave `--tap-x` at 0 where buttons sit side by side). The kit's buttons, choices, tabs, fields and lists are already 44 px tall on a phone. A tablet is a touch screen with the desktop layout, so its kit controls keep their desktop size: give a page's own small controls `tap` (and a native checkbox a `<label>` around it, 44 px tall on `pointer: coarse`), as the op's page does.
 
 ## Settings pages, forms and dialog content: the settings kit
 
@@ -194,7 +194,8 @@ Buttons there are `hd-btn`. **Nothing that appears may push the rest of the bar 
   - dialogs are full-screen sheets (each dialog's `:global(html.phone)` rule);
   - every target is at least 44 px to tap (the `tap` area counts);
   - nothing scrolls sideways or sits off the screen;
-  - the page keeps out of the notch and home indicator (`--safe-top` and friends).
+  - the page keeps out of the notch and home indicator (`--safe-top` and friends);
+  - what you act on comes first: where a page stacks, put what needs the person (an op's *Needs you*) before the lists, and fold long lists to their first few with *Show more*.
 - **Something not shown is not built.** Use `{#if}`, not `display: none`, for anything heavy. A scrolling list gives heavy things only to the rows in view.
 
 ## Nothing jumps
@@ -246,7 +247,7 @@ The short version of [PERFORMANCE.md](PERFORMANCE.md):
 - [ ] Phone: 390×844, 360×740, 844×390, and a tablet at 820×1180 (`?phone=1` previews the phone layout in a desktop browser).
 - [ ] Nothing jumps while readings change (play a recording: `uv run python -m starglance run --replay --open`).
 - [ ] What moves follows [PERFORMANCE.md](PERFORMANCE.md); if it changed what moves, compared by pixels against the build before.
-- [ ] `npm run check` and `npm test` in `web/`; `npm run demo && npm run phone && npm run screens` in `site/` (CI runs them too).
+- [ ] `npm run check` and `npm test` in `web/`; `npm run demo && npm run phone && npm run screens` in `site/` (CI runs them too; `phone` also checks the Ops screens on a test hub, so it needs `uv`).
 - [ ] Screenshots in the pull request for anything visible, at desktop and phone size.
 - [ ] The guide in `site/` is still true; CHANGELOG says what players will notice.
 

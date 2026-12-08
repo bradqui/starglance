@@ -307,12 +307,12 @@ button {
 
 /* The phone layout (spec decision 67): the page's sizes are in rem, the smallest 0.62rem;
    on a phone a rem is a little bigger, so nothing reads under 11px. The settings kit's
-   buttons, choices and tabs are a finger's size (44px). */
+   buttons, choices, tabs, fields and lists are a finger's size (44px). */
 html.phone {
   font-size: 17.75px;
 }
 @media (pointer: coarse) {
-  html.phone :is(.set-btn, .set-seg > button, .set-tabs > button) {
+  html.phone :is(.set-btn, .set-seg > button, .set-tabs > button, .set-input, .set-select) {
     min-height: 44px;
   }
   html.phone .set-btn {
