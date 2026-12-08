@@ -1404,8 +1404,8 @@ class Hub:
         return self._op_call(self.ops.move, member, op_id, who, slot)
 
     async def op_command(self, request: web.Request) -> web.Response:
-        """Hand over command, name a deputy, or (a planner) take command: the hub's page
-        only, so a PC's key never takes command (decision 35)."""
+        """Hand over command, name a deputy, or (a planner) take command. The app does the
+        same through the PC's key (agent_op's "command", decision 84)."""
         member = await self._member(request)
         op_id = _int(request.match_info["id"])
         return self._op_call(self.ops.command, member, op_id, await _body(request))
@@ -1768,14 +1768,31 @@ class Hub:
         return web.json_response(self._fleetyards_status())
 
     async def agent_op(self, request: web.Request) -> web.Response:
-        """The app's fleet view, with the PC's key (spec decisions 36, 39): sign up or
-        withdraw, answer a ready check; and, for whoever the op's rules allow (its commander,
-        a wing's lead), run it: start, end, call a ready check, move people. Planning,
-        posting, cancelling and deleting stay on the hub's page."""
+        """The app's fleet view, with the PC's key (spec decisions 36, 39, 84): sign up or
+        withdraw, answer a ready check; and, for whoever the op's rules allow, plan, change,
+        post, cancel and delete ops, take or hand over command, and run them: start, end,
+        call a ready check, move people. The same rules as on the hub's page: the key acts
+        as its member, never more."""
         _, member = self._agent_member(request)
         body = await _body(request)
-        op_id = _int(str(body.get("op")))
         action = body.get("action")
+        plan = body.get("plan") if isinstance(body.get("plan"), dict) else {}
+        if action == "plan":
+            return self._op_call(self.ops.plan, member, plan)
+        op_id = _int(str(body.get("op")))
+        if action == "change":
+            return self._op_call(self.ops.change, member, op_id, plan)
+        if action in ("post", "cancel"):
+            return self._op_call(self.ops.act, member, op_id, action)
+        if action == "delete":
+            try:
+                self.ops.delete(member, op_id)
+            except OpError as exc:
+                raise _json_error(exc.status, str(exc)) from None
+            return web.json_response({"deleted": op_id})
+        if action == "command":
+            change = {k: body[k] for k in ("commander", "deputy") if k in body}
+            return self._op_call(self.ops.command, member, op_id, change)
         if action == "signup":
             return self._op_call(self.ops.sign_up, member, op_id, body)
         if action == "withdraw":
@@ -1815,8 +1832,9 @@ class Hub:
             return self._op_call(self.ops.move, member, op_id, str(body.get("member")), slot)
         raise _json_error(
             400,
-            "action is signup, withdraw, ready, ready_check, start, go, regroup, end, move, "
-            "remove, team, objective, on, ask, cancel_ask, answer, invite or decline",
+            "action is plan, change, post, cancel, delete, command, signup, withdraw, ready, "
+            "ready_check, start, go, regroup, end, move, remove, team, objective, on, ask, "
+            "cancel_ask, answer, invite or decline",
         )
 
     async def v1_ops(self, request: web.Request) -> web.Response:
@@ -2215,6 +2233,8 @@ class Hub:
                 "hub_version": __version__,
                 "org": self.auth.org_name(),
                 "me": {**member.public(), "role": member.role},
+                # What officers may do here: the app's fleet view plans ops by it (84).
+                "officer_can": self.officer_can(),
             }
         )
         # What this page has is the roster sent now: noted before the sends, since the

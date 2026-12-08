@@ -574,7 +574,6 @@
               {hangar}
               signupAct={manageWings ? undefined : opAction}
               {viewOnly}
-              planElsewhere={onSettings ? (what) => onSettings(what === "new" ? "ops/new" : `ops/${what}`) : undefined}
               onOpenLive={(id) => ((pickedOp = id), (opsPick = "op"), setView("command"))}
             />
           {:else if shownView === "cards"}

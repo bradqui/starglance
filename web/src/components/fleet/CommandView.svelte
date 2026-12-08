@@ -74,7 +74,7 @@
   const ids = $derived(people.map((s) => s.member));
   const shard = $derived(opShard(op, roster, ids));
   const commands = $derived(!viewOnly && commandsOp(op, me));
-  const plans = $derived(!viewOnly && plansOps(me, officerCan) && !act);
+  const plans = $derived(!viewOnly && plansOps(me, officerCan));
   const runs = $derived(commands || (plans && op.state !== "live"));
   const canTake = $derived(plans && !commands && (op.state === "posted" || op.state === "live"));
   const leads = $derived(new Set(op.wings.filter((w) => w.lead).map((w) => w.lead as string)));

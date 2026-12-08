@@ -15,6 +15,8 @@ export class FleetConnection {
   me = $state.raw<(Me & { role?: Role }) | null>(null);
   /** The org's name (from the hub's hello). */
   org = $state<string | null>(null);
+  /** What officers may do in this fleet (the hub's hello): the app plans ops by it. */
+  officerCan = $state<string[]>([]);
   /** Local only: this PC isn't linked to a fleet. */
   unlinked = $state(false);
   /** Local only: why the agent couldn't reach the hub. */
@@ -176,6 +178,7 @@ export class FleetConnection {
       case "hello":
         this.me = msg.me as Me & { role?: Role };
         this.org = (msg.org as string | undefined) ?? null;
+        this.officerCan = Array.isArray(msg.officer_can) ? (msg.officer_can as string[]) : [];
         this.unlinked = false;
         this.problem = null;
         break;

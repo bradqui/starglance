@@ -284,12 +284,19 @@ def test_op_actions_from_the_app_reach_the_hub():
             {"action": "invite", "op": 1, "member": "m_4", "wing": 2},
             {"action": "decline", "op": 1},
             {"action": "signup", "op": 1, "answer": "going", "slot": 3, "on": True},
+            # Planning and commanding from the app (decision 84): the hub checks the rules.
+            {"action": "plan", "plan": {"title": "Cargo night", "kind": "cargo"}},
+            {"action": "change", "op": 1, "plan": {"title": "Cargo run"}},
+            {"action": "post", "op": 1},
+            {"action": "cancel", "op": 1},
+            {"action": "delete", "op": 1},
+            {"action": "command", "op": 1, "commander": "m_1", "deputy": None},
         ]
         for body in bodies:
             await control.op("https://h", {**body, "sneaky": "x"})
         assert sent == bodies, "every field passed on, the unknown one dropped"
         with pytest.raises(ValueError):
-            await control.op("https://h", {"action": "command", "op": 1, "commander": "m_1"})
+            await control.op("https://h", {"action": "promote", "op": 1, "member": "m_1"})
 
     asyncio.run(main())
 

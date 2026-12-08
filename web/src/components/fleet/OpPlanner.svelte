@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
-  import { api } from "../../lib/api";
+  import { opCalls, type OpAct } from "../../lib/opcalls";
   import { autoRule, fromLocalInput, gameShips, knownShips, LENGTHS, lengthText, OP_KINDS, planProblems, REGIONS, slotForHub, toLocalInput } from "../../lib/ops";
   import { WING_COLOURS, type Account, type MemberSummary, type Op, type OpKind, type ShipKind, type Wing, type WingColour } from "../../lib/types";
   import { catalogValues, fits, kindSpec, matchModel, ownersOf, parseKind, type Hangar } from "../../lib/fleetyards";
@@ -25,6 +25,7 @@
     hangar = { on: false },
     onClose,
     onSaved,
+    act,
   }: {
     op?: Op | null;
     ops: Op[];
@@ -35,6 +36,8 @@
     hangar?: Hangar;
     onClose: () => void;
     onSaved: (id: number) => void;
+    /** The app's fleet view: saved through this PC (spec decision 84). */
+    act?: OpAct;
   } = $props();
 
   interface WingDraft {
@@ -299,7 +302,8 @@
     error = "";
     busy = true;
     try {
-      const saved = op ? await api<Op>("PUT", `/api/ops/${op.id}`, body) : await api<Op>("POST", "/api/ops", body);
+      const calls = opCalls(act);
+      const saved = op ? await calls.change(op.id, body) : await calls.plan(body);
       done = true;
       onSaved(saved.id);
     } catch (e) {
