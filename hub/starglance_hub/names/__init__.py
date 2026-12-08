@@ -27,3 +27,12 @@ Optional and off unless configured: it ships in the hub image so anyone can run 
 own, and the agent can be pointed at it or switched off. Run it with
 ``python -m starglance_hub.names`` (deploy/README.md, "Name service").
 """
+
+VERSION = 1
+"""The name service's own version, raised only when the service itself changes.
+
+It ships in every hub image, so each Starglance release is also a release of it; this
+number says whether that release has anything new for a running name service (Spaceport
+offers to update one only when it's higher). Version 1 is the service as it shipped in
+1.3.0. ``tests/hub/test_names_version.py`` fails when the code changes without it.
+"""

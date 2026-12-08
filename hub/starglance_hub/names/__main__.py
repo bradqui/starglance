@@ -7,6 +7,7 @@ import sys
 
 from aiohttp import web
 
+from . import VERSION
 from .config import ConfigError, load
 from .dnsupdate import DnsZone
 from .issuer import AcmeIssuer
@@ -23,7 +24,8 @@ def main() -> None:
     zone = DnsZone(cfg)
     service = NameService(cfg, zone, AcmeIssuer(cfg, zone))
     logging.info(
-        "Name service for %s (DNS %s, CAs %s) on %s:%d",
+        "Name service %d for %s (DNS %s, CAs %s) on %s:%d",
+        VERSION,
         cfg.zone,
         cfg.dns_server,
         ", ".join(ca.name for ca in cfg.cas),

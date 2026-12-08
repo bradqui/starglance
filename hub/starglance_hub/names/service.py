@@ -40,6 +40,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
 
 from ..app import client_ip
+from . import VERSION
 from .config import Config
 from .dnsupdate import DnsError, Zone
 from .issuer import Issued, IssueError, Issuer
@@ -257,7 +258,7 @@ class NameService:
     # -- the API
 
     async def _health(self, _request: web.Request) -> web.Response:
-        return web.json_response({"ok": True})
+        return web.json_response({"ok": True, "version": VERSION})
 
     async def _register(self, request: web.Request) -> web.Response:
         if self._too_many(client_ip(request, self.cfg.client_ip)):
