@@ -1,5 +1,7 @@
 # Designs and themes
 
+New to the interface? Start with [UI.md](UI.md), the guide to building it; this page is the reference for designs, themes and tokens.
+
 The page (cockpit view and fleet page) is drawn in a **design** and coloured by a **theme** (spec decision 52). A design is how things are drawn: panels, dials, warning lights, bars. A theme is whose colours, typefaces, corners and small details: our own two, or one per Star Citizen ship maker. Every maker comes with its own design.
 
 Settings (Settings → Look, saved per browser):
