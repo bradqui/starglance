@@ -332,6 +332,12 @@ class AgentControl:
     # What the fleet view may ask of an op through this PC's key, and the fields passed on;
     # the hub's rules decide who may do which (spec decisions 36, 39, 42 to 47, 49).
     OP_ACTIONS = (
+        "plan",
+        "change",
+        "post",
+        "cancel",
+        "delete",
+        "command",
         "signup",
         "withdraw",
         "ready",
@@ -373,11 +379,15 @@ class AgentControl:
         "role",
         "count",
         "lead",
+        "plan",
+        "commander",
+        "deputy",
     )
 
     async def op(self, hub_url: str | None, body: dict) -> dict:
         """An op in that fleet, for this PC's member: sign up, answer, and (for whoever the
-        op's rules allow) run it."""
+        op's rules allow) plan, change and run it (spec decision 84). The hub checks every
+        rule; ``plan`` is the planner's whole op."""
         action = body.get("action")
         if action not in self.OP_ACTIONS:
             raise ValueError(f"action is one of {', '.join(self.OP_ACTIONS)}")

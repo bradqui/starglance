@@ -104,7 +104,7 @@ FULL_ROUTES: list[tuple[str, str, str, str | None]] = [
     ("POST", "/api/agent/offer", "_agent_offer", "answered a request to link this PC"),
     ("POST", "/api/fleet/open", "_fleet_open", "opened your fleet's page"),
     ("POST", "/api/fleet/wing", "_fleet_wing", "changed your wing"),
-    ("POST", "/api/fleet/op", "_fleet_op", "changed your op sign-up"),
+    ("POST", "/api/fleet/op", "_fleet_op", "planned or changed an op, or your sign-up"),
     ("GET", "/api/fleet/actions", "_fleet_actions", None),
     ("POST", "/api/fleet/action", "_fleet_action", "used an action on a crewmate's ship"),
     ("GET", "/api/crew", "_crew", None),

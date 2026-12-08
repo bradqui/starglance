@@ -51,6 +51,7 @@
     discord: false,
     dev_login: false,
     setup: false,
+    officer_can: fleet.officerCan,
   });
 </script>
 

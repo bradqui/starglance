@@ -377,8 +377,9 @@ def test_viewers_and_the_app(tmp_path):
                     ) as r:
                         assert r.status == 200
                     await until(view, lambda d: d["type"] == "ops" and d["ops"][0]["signups"])
-                    async with pc.post(url, json={"action": "plan", "op": op["id"]}) as r:
-                        assert r.status == 400
+                    # Planning from the app follows the hub's rules: a member doesn't plan.
+                    async with pc.post(url, json={"action": "plan", "plan": plan()}) as r:
+                        assert r.status == 403
                     async with pc.post(url, json={"action": "withdraw", "op": op["id"]}) as r:
                         assert r.status == 200 and (await r.json())["signups"] == []
                 assert rid not in {s["member"] for s in hub.db.op(op["id"])["signups"]}
@@ -459,11 +460,12 @@ def test_ready_checks_and_running_the_op_from_the_app(tmp_path):
                 _, o = await call(vale, hub, "PUT", f"{base}/ready", {"ready": False})
                 assert next(s for s in o["signups"] if s["member"] == vid)["ready_at"] is None
 
-                # Moving people from the app, as commander; planning isn't possible there.
+                # Moving people from the app, as commander; posting and cancelling are for
+                # those who plan ops, from the app as on the page (decision 84).
                 fighter = next(s["id"] for s in op["slots"] if s["role"] == "Fighter pilot")
                 assert (await app("move", member=vid, slot=fighter))[0] == 200
-                assert (await app("post"))[0] == 400
-                assert (await app("cancel"))[0] == 400
+                assert (await app("post"))[0] in (403, 409)
+                assert (await app("cancel"))[0] == 403
                 assert (await app("end"))[1]["state"] == "ended"
                 # Not signed up: no answer to give.
                 assert (await app("ready", ready=True))[0] in (404, 409)
@@ -1391,3 +1393,57 @@ def test_a_shared_contract_counts_once():
         {"t": 0, "kind": "contract", "text": "Rook: contract done"},
         {"t": 1, "kind": "contract", "text": "Ace: contract done"},
     ], "no title: nothing to match"
+
+
+def test_planning_from_the_app(tmp_path):
+    """Decision 84: the PC's key plans, changes, posts, cancels and deletes ops and takes
+    command, by the same rules as the hub's page; a member who doesn't plan ops can't."""
+
+    async def main():
+        async with (
+            running_hub(tmp_path) as (hub, _srv),
+            browser() as admin,
+            browser() as rook,
+        ):
+            await sign_in(admin, hub, "Ace")
+            await sign_in(rook, hub, "Rook")
+            aid, rid = await member_id(admin, hub), await member_id(rook, hub)
+            tokens = {"Ace": await link_agent(hub, admin), "Rook": await link_agent(hub, rook)}
+            url = f"{hub.cfg.hub_url}/api/agent/op"
+
+            async def app(who, action, **body):
+                headers = {"Authorization": f"Bearer {tokens[who]}"}
+                async with (
+                    aiohttp.ClientSession(headers=headers) as pc,
+                    pc.post(url, json={"action": action, **body}) as r,
+                ):
+                    return r.status, await r.json()
+
+            # A member who doesn't plan ops can't from the app either.
+            assert (await app("Rook", "plan", plan=plan()))[0] == 403
+            # The admin plans one from the app, changes it, posts it.
+            status, op = await app("Ace", "plan", plan=plan(commander=rid))
+            assert status == 200 and op["state"] == "draft" and op["commander"] == rid
+            status, op = await app("Ace", "change", op=op["id"], plan=plan(title="Cargo run"))
+            assert status == 200 and op["title"] == "Cargo run"
+            assert (await app("Ace", "post", op=op["id"]))[1]["state"] == "posted"
+
+            # Live: its commander re-plans mid-op, objectives with rules and all; a planner
+            # who isn't commanding takes command first.
+            assert (await app("Rook", "start", op=op["id"]))[1]["state"] == "live"
+            replan = plan(title="Cargo run, rerouted", commander=rid)
+            replan["objectives"] = [
+                {"wing": "cgo", "text": "Everyone in a ship", "auto": {"kind": "in_ships"}}
+            ]
+            status, live = await app("Rook", "change", op=op["id"], plan=replan)
+            assert status == 200, live
+            assert live["title"] == "Cargo run, rerouted" and live["state"] == "live"
+            assert [o["auto"] for o in live["objectives"]] == [{"kind": "in_ships"}]
+            assert (await app("Ace", "change", op=op["id"], plan=replan))[0] == 403
+            status, live = await app("Ace", "command", op=op["id"], commander=aid)
+            assert status == 200 and live["commander"] == aid
+            assert (await app("Ace", "cancel", op=op["id"]))[1]["state"] == "cancelled"
+            assert (await app("Ace", "delete", op=op["id"])) == (200, {"deleted": op["id"]})
+            assert hub.db.op(op["id"]) is None
+
+    asyncio.run(main())

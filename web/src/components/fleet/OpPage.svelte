@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { api } from "../../lib/api";
+  import { opCalls } from "../../lib/opcalls";
   import {
     ANSWER_NAMES,
     clashes,
@@ -60,10 +61,13 @@
     onEdit: () => void;
   } = $props();
 
-  // Planning and running ops happen on the hub's page; the cockpit signs up through the PC.
+  // Planning and running ops: on the hub's page, and in the app through the PC (decision 84);
+  // a paired device without Full control only looks.
+  const calls = $derived(opCalls(signupAct));
+  // A report's own delete is the hub's page's (the app shows recent reports, not old ones).
   const onHub = $derived(!signupAct && !viewOnly);
-  const plans = $derived(plansOps(me, officerCan) && onHub);
-  const runs = $derived(runsOp(op, me, officerCan) && onHub);
+  const plans = $derived(plansOps(me, officerCan) && !viewOnly);
+  const runs = $derived(runsOp(op, me, officerCan) && !viewOnly);
   // Planners take command of an op at any time; once it's live, that's how they act on it.
   const canTake = $derived(plans && !commandsOp(op, me) && (op.state === "posted" || op.state === "live"));
   const open = $derived(op.state === "posted" || op.state === "live");
@@ -88,7 +92,7 @@
   const ships = $derived(knownShips(rows, ops, game));
   const others = $derived(clashes(op, ops, me.id));
   const leads = $derived(new Set(op.wings.filter((w) => w.lead === me.id).map((w) => w.id)));
-  const canMove = (wingId: number) => open && (runs || (onHub && leads.has(wingId)));
+  const canMove = (wingId: number) => open && (runs || (!viewOnly && leads.has(wingId)));
   const audience = $derived(
     op.audience.length
       ? `${op.audience.map((id) => wings.find((w) => w.id === id)?.name ?? "a wing").join(", ")}${
@@ -133,19 +137,19 @@
     }, "signup");
   const withdraw = () =>
     run(() => (signupAct ? signupAct({ action: "withdraw", op: op.id }) : api("DELETE", `/api/ops/${op.id}/signup`)), "signup");
-  const act = (action: string) => run(() => api("POST", `/api/ops/${op.id}/${action}`));
-  const takeCommand = () => run(() => api("PUT", `/api/ops/${op.id}/command`, { commander: me.id }));
+  const act = (action: string) => run(() => calls.act(op.id, action));
+  const takeCommand = () => run(() => calls.command(op.id, { commander: me.id }));
   const takeAsk = $derived(
     `Take command of ${op.title}?${op.commander ? ` ${nameOf(op.commander) ?? "The commander"} won't be commanding it any more.` : ""}`,
   );
   const remove = () => {
     return run(async () => {
-      await api("DELETE", `/api/ops/${op.id}`);
+      await calls.remove(op.id);
       onBack();
     });
   };
   const move = (member: string, to: string) =>
-    run(() => api("PUT", `/api/ops/${op.id}/signups/${member}`, { slot: to === "" ? null : Number(to) }));
+    run(() => calls.move(op.id, member, to === "" ? null : Number(to)));
 
   const chosen = $derived(op.slots.find((s) => s.id === slot));
   const invite = $derived(myInvite(op, me.id));

@@ -10,8 +10,9 @@
 - ``/api/fleet/wing?hub=``  POST ``{"action": "join" | "leave" | "fly", "wing": id}``: your own
   wings in that fleet, through the PC's key (spec decision 34); not on *Show on other devices*
 - ``/api/fleet/op?hub=``  POST ``{"action": ..., "op": id, ...}``: your own sign-up for an op,
-  the same way (spec decision 36), and what the op's rules let you do in it
-  (``control.AgentControl.OP_ACTIONS``)
+  the same way (spec decision 36), and what the op's rules let you do with ops: plan,
+  change, post, cancel, delete, command and run them (decision 84;
+  ``control.AgentControl.OP_ACTIONS``)
 - ``/api/agent/settings`` GET, and POST ``/api/agent/share``, ``/fleet``, ``/join``,
   ``/leave``, ``/telemetry``, ``/game-folder``: the cockpit's Agent settings
   (``control.AgentControl``);

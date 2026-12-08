@@ -25,7 +25,7 @@ You can sign up from Starglance itself, in the fleet view: no need to open the h
 
 ## Planning an op
 
-Admins plan ops, and so do officers unless an admin has switched that off (**Admin → Settings → What officers can do**). **+ Plan an op** on the Ops tab (in Starglance: it opens [Fleet settings](/fleet/fleet-page#inside-starglance)):
+Admins plan ops, and so do officers unless an admin has switched that off (**Admin → Settings → What officers can do**). **+ Plan an op** on the Ops tab, on the fleet page or in Starglance (on a phone or tablet too, if it has [Full control](/guide/other-devices)):
 
 - **Title**, **kind** (cargo, mining, salvage, bounty, combat, rescue, training, social), **when** (in your own time; everyone sees it in theirs) and **how long**.
 - **Meeting point**, **server region**, **notes**.
@@ -143,7 +143,7 @@ Only the commander and the deputy move people out of the **reserve**: it's outsi
 
 Those who plan ops can change an op until it starts. Once it's live, they have **Take command**: it makes them the commander, at any time, for when the commander has dropped and nobody else is there to run it. Leading a standing wing gives no say in an op by itself; a team's lead does.
 
-The commander and the deputy can run all of this from Starglance while in game: start, Go, back to forming, ready check, Needs you, move people, add a team, end. Planning, handing over or taking command, cancelling and deleting stay on the hub's page (or Fleet settings).
+The commander and the deputy can run all of this from Starglance while in game: start, Go, back to forming, ready check, Needs you, move people, add a team, end, and **Change** the plan itself mid-op (teams, slots, objectives and their rules). Planning, posting, handing over or taking command, cancelling and deleting work there too, by the same rules as on the fleet page.
 
 ![The op's tab in Starglance, for the commander](/shots/app/cockpit-command.jpg)
 

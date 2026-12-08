@@ -10,8 +10,8 @@
 
   // The Ops tab (spec decision 36): what's coming up, an op's page with signing up, and (for
   // those who plan ops) the planner. In the cockpit page, signing up goes through this PC
-  // (signupAct) and planning opens Fleet settings (planElsewhere); on a paired device without
-  // Full control (viewOnly) it only shows them.
+  // (signupAct), and so do planning and running them (spec decision 84); on a paired device
+  // without Full control (viewOnly) it only shows them.
   let {
     ops,
     wings,
@@ -23,7 +23,6 @@
     onOpenOp,
     signupAct,
     viewOnly = false,
-    planElsewhere,
     startPlanning = false,
     hangar = { on: false },
     onOpenLive,
@@ -41,8 +40,6 @@
     signupAct?: (body: Record<string, unknown>) => Promise<unknown>;
     /** A paired device without Full control (spec decisions 21, 68): ops to see, nothing to change. */
     viewOnly?: boolean;
-    /** The cockpit page: planning opens Fleet settings ("new" or an op's id). */
-    planElsewhere?: (what: number | "new") => void;
     /** Fleet settings opened on "plan an op": the planner shows at once. */
     startPlanning?: boolean;
     /** FleetYards' data, when on: kinds of ship, who owns what. */
@@ -75,11 +72,10 @@
   });
   let planning = $state<Op | "new" | null>(null);
   $effect(() => {
-    if (startPlanning && canPlan && !planElsewhere) planning = "new";
+    if (startPlanning && canPlan) planning = "new";
   });
   function plan(what: Op | "new") {
-    if (planElsewhere) planElsewhere(what === "new" ? "new" : what.id);
-    else planning = what;
+    planning = what;
   }
   const names = $derived(new Map(rows.map((r) => [r.id, r.name])));
   function nameOf(op: Op, id: string | null): string | null {
@@ -143,6 +139,7 @@
     {me}
     {officerCan}
     {hangar}
+    act={signupAct}
     onClose={() => (planning = null)}
     onSaved={(id) => {
       planning = null;
