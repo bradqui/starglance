@@ -127,7 +127,7 @@ Each player gets a row of checks:
 
 Green is yes, red is no, and a dashed one means they don't share that, so nobody can tell: never counted as a no. Above the teams, **On the op's server** says who's there and who isn't yet (not in game, on another server, no PC linked), so the group can regroup before it leaves. Warnings from anyone in the op (getting hit, badly hurt) show beneath, and the op's activity runs down the side.
 
-**Ready check**: the commander, the deputy or a team's lead asks; everyone in the op answers **I'm ready** at the top, on the hub's page or in Starglance, and gets a tick by their name; the top says how many are ready. A new ready check starts the count again.
+**Ready check**: the commander, the deputy or a team's lead asks; everyone in the op answers **I'm ready** at the top, on the hub's page or in Starglance, and their box shows **READY** (until then **WAITING**); the top says how many are ready. A new ready check starts the count again.
 
 The commander and the deputy have **Start the op**, **Go**, **Back to forming** and **End op**. If nobody ends it, it ends by itself 2 hours after its planned length. They can move people between slots, and a team's lead within their team. **Details** opens the op's page, with **Change**, **Cancel op** and signing up.
 

@@ -97,4 +97,10 @@
   .box {
     min-height: 0;
   }
+  /* Touch screens (spec decision 85): a finger's size. */
+  @media (pointer: coarse) {
+    .back {
+      min-height: 44px;
+    }
+  }
 </style>

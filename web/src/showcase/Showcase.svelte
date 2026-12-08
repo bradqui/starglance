@@ -106,7 +106,7 @@
               >Light</button
             >
           </div>
-          <label class="check"><input type="checkbox" bind:checked={prefs.matchShip} /> Follow the ship each pilot is in</label>
+          <label class="check">Follow the ship each pilot is in <input class="set-switch" type="checkbox" role="switch" bind:checked={prefs.matchShip} /></label>
         </div>
         <span class="lbl">Your design</span>
         <div class="brands designs" role="radiogroup" aria-label="Your design">
@@ -474,14 +474,12 @@
   }
   .check {
     display: inline-flex;
-    gap: 6px;
+    gap: 10px;
     align-items: center;
+    min-height: 44px;
     font-size: 0.86rem;
     color: var(--text-2);
     cursor: pointer;
-  }
-  .check input {
-    accent-color: var(--accent);
   }
   .brands {
     display: grid;

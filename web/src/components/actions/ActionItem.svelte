@@ -270,6 +270,7 @@
       class:sent={flash === "sent" && flashHalf === "up"}
       aria-label="{label}: {info?.label ?? item.action}"
       onpointerdown={(e) => down(e, item.action, "up")}
+      oncontextmenu={(e) => e.preventDefault()}
       onpointerup={finish}
       onpointercancel={finish}
       onlostpointercapture={finish}
@@ -288,6 +289,7 @@
       class:sent={flash === "sent" && flashHalf === "down"}
       aria-label="{label}: {info2?.label ?? item.action2 ?? 'nothing'}"
       onpointerdown={(e) => down(e, item.action2, "down")}
+      oncontextmenu={(e) => e.preventDefault()}
       onpointerup={finish}
       onpointercancel={finish}
       onlostpointercapture={finish}
@@ -306,6 +308,7 @@
       aria-label={faceLabel}
       aria-pressed={item.kind === "toggle" || item.kind === "button" ? (st?.on ?? undefined) : undefined}
       onpointerdown={(e) => down(e, item.action)}
+      oncontextmenu={(e) => e.preventDefault()}
       onpointerup={finish}
       onpointercancel={finish}
       onlostpointercapture={finish}

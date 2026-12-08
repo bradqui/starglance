@@ -743,6 +743,8 @@ html.fx [data-design="holo"] .tank .fill {
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  /* (holding one: no long-press menu, which would let it go; spec decision 85) */
+  -webkit-touch-callout: none;
 }
 :where(.act-face:focus-visible) {
   outline: 2px solid var(--accent);

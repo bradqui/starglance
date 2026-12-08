@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { phone } from "../../lib/phone.svelte";
+  import { touch } from "../../lib/touch.svelte";
   import { zoomOf } from "../../lib/scale";
   import type { Prefs } from "../../lib/prefs.svelte";
   import { ROLE_NAMES } from "../../lib/format";
@@ -8,7 +9,8 @@
   import MemberCard from "./MemberCard.svelte";
 
   // Everyone's basic numbers side by side, each in the same place every time you look:
-  // A to Z, or your own order (drag a card to move it). Nobody moves when someone boards a
+  // A to Z, or your own order (drag a card to move it; on a touch screen, where dragging
+  // doesn't work, Arrange gives each card Earlier and Later). Nobody moves when someone boards a
   // ship or logs off: offline people keep their place, dimmed (unless "Hide offline").
   // Saved in this browser, per fleet (orderKey).
   //
@@ -240,12 +242,42 @@
     custom = null;
     store(storeKey, null);
   }
+
+  // -- arranging on a touch screen (spec decision 85): Earlier and Later on each card. A
+  // pinned card moves among the pinned (their order is the pins'), the rest among the rest.
+  let arranging = $state(false);
+  $effect(() => {
+    if (!touch.on) arranging = false;
+  });
+  /** The card's neighbor that way among those shown with it, or null at an end. */
+  function neighbor(id: string, by: -1 | 1): string | null {
+    const group = pins.includes(id) ? pinned : listed.filter((m) => !pins.includes(m.id));
+    const i = group.findIndex((m) => m.id === id);
+    return i < 0 ? null : (group[i + by]?.id ?? null);
+  }
+  function moveCard(id: string, by: -1 | 1) {
+    const other = neighbor(id, by);
+    if (!other) return;
+    const swap = (ids: string[]) => {
+      const a = ids.indexOf(id);
+      const b = ids.indexOf(other);
+      [ids[a], ids[b]] = [ids[b], ids[a]];
+      return ids;
+    };
+    if (pins.includes(id)) {
+      pins = swap([...pins]);
+      store(pinKey, JSON.stringify(pins));
+    } else {
+      custom = swap(ordered.map((m) => m.id));
+      store(storeKey, JSON.stringify(custom));
+    }
+  }
 </script>
 
 <div class="cardsview">
 <div class="tools">
   <span class="label">{custom ? "Your order" : "A to Z"}</span>
-  <span class="hint">Drag a card to move it</span>
+  <span class="hint">{touch.on ? "Arrange to move cards" : "Drag a card to move it"}</span>
   {#if custom}<button class="az tap" onclick={alphabetical} title="Back to A to Z">A–Z</button>{/if}
   {#if wings.length}
     <select class="wingpick" bind:value={wingFilter} aria-label="Which wing">
@@ -254,7 +286,16 @@
       {#each wings as w (w.id)}<option value={String(w.id)}>{w.tag} · {w.name}</option>{/each}
     </select>
   {/if}
-  <label class="hide"><input type="checkbox" bind:checked={hideOffline} /> Hide offline</label>
+  {#if touch.on}
+    <label class="hide">Hide offline <input class="set-switch" type="checkbox" role="switch" bind:checked={hideOffline} /></label>
+    {#if listed.length > 1}
+      <button class="set-btn" class:primary={arranging} aria-pressed={arranging} onclick={() => (arranging = !arranging)}
+        >{arranging ? "Done" : "Arrange"}</button
+      >
+    {/if}
+  {:else}
+    <label class="hide"><input type="checkbox" bind:checked={hideOffline} /> Hide offline</label>
+  {/if}
   {#if !phone.on}
     <button
       class="focus tap"
@@ -274,6 +315,7 @@
     class="slot"
     class:offline={m.presence === "offline"}
     class:dragging={dragging === m.id}
+    class:arranging
     role="listitem"
     draggable="true"
     ondragstart={(e) => dragStart(e, m.id)}
@@ -305,6 +347,12 @@
       aria-label={pins.includes(m.id) ? `Unpin ${m.name}` : `Pin ${m.name}`}
       ><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2 14 6.5l-2 .5-2.5 2.5.5 3-1.5 1.5-2.6-2.6L3 14.5l-.5-.5 3-2.9L2.9 8.5 4.4 7l3 .5L10 5z" /></svg></button
     >
+    {#if arranging}
+      <div class="move" role="group" aria-label="Move {m.name}">
+        <button class="set-btn" disabled={!neighbor(m.id, -1)} onclick={() => moveCard(m.id, -1)}>◀ Earlier</button>
+        <button class="set-btn" disabled={!neighbor(m.id, 1)} onclick={() => moveCard(m.id, 1)}>Later ▶</button>
+      </div>
+    {/if}
   </div>
 {/snippet}
 
@@ -478,10 +526,46 @@
     opacity: 0.5;
     cursor: default;
   }
-  :global(html.phone) .pin {
-    width: 36px;
-    height: 36px;
-    opacity: 1;
+  /* Touch screens (spec decision 85): the tools a finger's size; a pin is bigger and shown
+     in full (there's no hovering to bring it up). */
+  @media (pointer: coarse) {
+    .az,
+    .focus,
+    .wingpick {
+      min-height: 44px;
+    }
+    .az {
+      min-width: 44px;
+    }
+    .hide {
+      gap: 10px;
+      min-height: 44px;
+    }
+    .pin {
+      width: 44px;
+      height: 44px;
+      opacity: 1;
+    }
+  }
+  /* Arranging: Earlier and Later along the card's foot, over what's there. */
+  .slot.arranging {
+    cursor: default;
+    outline: 2px dashed var(--accent);
+    outline-offset: -2px;
+  }
+  .move {
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 2;
+    display: flex;
+    gap: 8px;
+    padding: 10px;
+    border-top: 1px solid var(--accent);
+    border-radius: 0 0 var(--radius) var(--radius);
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+  }
+  .move > :global(.set-btn) {
+    flex: 1;
   }
   .slot.offline {
     opacity: 0.6;

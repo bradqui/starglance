@@ -288,4 +288,10 @@
       display: none;
     }
   }
+  /* Touch screens (spec decision 85): a finger's size. */
+  @media (pointer: coarse) {
+    button.holo {
+      min-height: 44px;
+    }
+  }
 </style>

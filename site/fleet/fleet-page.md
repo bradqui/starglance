@@ -56,7 +56,7 @@ Everyone's numbers side by side, for flying together, on small versions of the c
 
 Their recent activity fills what's left.
 
-**Pin** a card (the pin in its corner) to keep that player first, up to six; **Focus** then shows only the pinned players, each with more room. Drag a card to reorder; **Hide offline** keeps it tidy, and the wing menu shows one wing's cards. For everything about one player, open their dashboard.
+**Pin** a card (the pin in its corner) to keep that player first, up to six; **Focus** then shows only the pinned players, each with more room. Drag a card to reorder (on a tablet or phone, tap **Arrange** and use each card's **Earlier** and **Later**); **Hide offline** keeps it tidy, and the wing menu shows one wing's cards. For everything about one player, open their dashboard.
 
 After a quantum jump, a card shows where it ended, dimmed: **Arrived Bounty Beacon · 6m ago**. That's where they arrived, not necessarily where they are now: the game logs arriving, but not leaving. It goes away when they plot a new route, change server or die, or after 20 minutes.
 

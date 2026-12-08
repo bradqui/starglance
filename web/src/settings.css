@@ -145,6 +145,41 @@ label.set-row {
   cursor: default;
 }
 
+/* Ticking something off in a list (an op's objectives), inside a <label> that is the whole
+   line: the browser's own checkbox with a mouse; on a touch screen a 30px box with a clear
+   tick (spec decision 85). An on/off setting is a switch instead. */
+@media (pointer: coarse) {
+  .set-check {
+    appearance: none;
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 30px;
+    height: 30px;
+    margin: 0;
+    border: 2px solid var(--line-2);
+    border-radius: var(--radius-sm);
+    background: var(--bg-2);
+    cursor: pointer;
+  }
+  .set-check:checked {
+    background: var(--good);
+    border-color: var(--good);
+  }
+  .set-check:checked::after {
+    content: "";
+    width: 8px;
+    height: 15px;
+    margin-top: -3px;
+    border: solid var(--bg);
+    border-width: 0 3px 3px 0;
+    transform: rotate(45deg);
+  }
+  .set-check:disabled {
+    opacity: 0.45;
+  }
+}
+
 /* One of a few */
 .set-seg {
   display: inline-flex;
@@ -171,6 +206,12 @@ label.set-row {
   color: var(--text-2);
   white-space: nowrap;
   cursor: pointer;
+}
+/* Touch screens: each choice a finger's width too (spec decision 85). */
+@media (pointer: coarse) {
+  .set-seg button {
+    min-width: 44px;
+  }
 }
 .set-seg.fill button {
   flex: 1 1 auto;

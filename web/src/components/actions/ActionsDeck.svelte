@@ -335,6 +335,16 @@
     color: var(--good);
     border-color: color-mix(in srgb, var(--good) 55%, var(--line-2));
   }
+  /* Touch screens (spec decision 85): the page tabs and tools a finger's size. */
+  @media (pointer: coarse) {
+    .tool {
+      height: 44px;
+      min-width: 44px;
+    }
+    .tab {
+      min-height: 44px;
+    }
+  }
   .count {
     font-size: 0.7rem;
   }

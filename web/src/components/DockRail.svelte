@@ -110,4 +110,14 @@
     flex-direction: column;
     margin: auto 0 0;
   }
+  /* Touch screens (spec decision 85): a finger's size. */
+  @media (pointer: coarse) {
+    .dock-rail {
+      height: 44px;
+    }
+    .dock-rail.side {
+      width: 44px;
+      height: 100%;
+    }
+  }
 </style>

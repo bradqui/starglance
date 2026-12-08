@@ -252,4 +252,11 @@
       display: none;
     }
   }
+  /* Touch screens (spec decision 85): a finger's size. */
+  @media (pointer: coarse) {
+    nav button,
+    nav a {
+      min-height: 44px;
+    }
+  }
 </style>
