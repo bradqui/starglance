@@ -5,6 +5,7 @@
   import type { Hangar } from "../../lib/fleetyards";
   import { autoRule, autoText, commandsOp, heldUntil, myInvite, opTime, opWhen, plansOps, shipText, slotPeople } from "../../lib/ops";
   import type { Account, FleetEvent, MemberSummary, Op, Rank, Wing } from "../../lib/types";
+  import Ask from "../settings/Ask.svelte";
   import Menu from "../settings/Menu.svelte";
   import AutoRulePicker from "./AutoRulePicker.svelte";
   import OpReportView from "./OpReport.svelte";
@@ -83,14 +84,15 @@
   // What the op's row shows beside its main step: in the row when there's room, else under
   // More (one row, never wrapping: docs/UI.md, "Buttons").
   const more = $derived.by(() => {
-    const m: { label: string; danger?: boolean; run: () => void }[] = [];
+    const m: { label: string; danger?: boolean; ask?: string; run: () => unknown }[] = [];
     if (callsReady && soon) m.push({ label: "Ready check", run: () => call("ready_check") });
-    if (runs && op.state === "live" && op.phase === "running") m.push({ label: "Back to forming", run: () => call("regroup", {}, "Back to forming, to regroup?") });
-    if (runs && op.state === "live") m.push({ label: "End op", danger: true, run: () => call("end", {}, `End ${op.title} now? Its report is written.`) });
+    if (runs && op.state === "live" && op.phase === "running") m.push({ label: "Back to forming", ask: "Back to forming, to regroup?", run: () => call("regroup") });
+    if (runs && op.state === "live") m.push({ label: "End op", danger: true, ask: `End ${op.title} now? Its report is written.`, run: () => call("end") });
     if (canTake)
       m.push({
         label: "Take command",
-        run: () => call("command", { commander: me.id }, `Take command of ${op.title}? ${name(op.commander) ?? "The commander"} won't be commanding it any more.`),
+        ask: `Take command of ${op.title}? ${name(op.commander) ?? "The commander"} won't be commanding it any more.`,
+        run: () => call("command", { commander: me.id }),
       });
     return m;
   });
@@ -126,7 +128,7 @@
   });
   async function fix(f: Fix) {
     if (f.kind === "move") await call("move", { member: f.member, slot: f.slot });
-    else if (f.kind === "remove") await call("remove", { member: f.member }, f.ask);
+    else if (f.kind === "remove") await call("remove", { member: f.member });
     else {
       await call("move", { member: f.with, slot: f.slot });
       if (!error) await call("move", { member: f.member, slot: null });
@@ -174,7 +176,6 @@
   const onOther = $derived(others.find((o) => o.state === "live" && onOp(o, me.id) && !(o.away ?? []).includes(me.id)));
   const teamName = (id: number | null) => (id === null ? null : (op.wings.find((w) => w.id === id)?.name ?? null));
   function join() {
-    if (onOther && !confirm(`You're on ${onOther.title}. Switch to ${op.title}?`)) return;
     const slot = op.slots.find((s) => (myInv?.wing == null || s.wing === myInv.wing) && slotPeople(op, s).open > 0);
     return call("signup", { answer: "going", slot: slot?.id ?? null, on: true });
   }
@@ -240,8 +241,7 @@
       addingRule[wingId] = { kind: "", value: "" };
     }
   }
-  async function call(action: string, extra: Record<string, unknown> = {}, ask?: string) {
-    if (ask && !confirm(ask)) return;
+  async function call(action: string, extra: Record<string, unknown> = {}) {
     const id = op.id;
     error = "";
     busy = true;
@@ -324,13 +324,13 @@
         <span
           >{name(myInv.by) ?? "Someone"} invites you{teamName(myInv.wing) ? ` to ${teamName(myInv.wing)}` : ""}.</span
         >
-        <button class="set-btn primary" disabled={busy} onclick={join}>Join</button>
+        <Ask class="set-btn primary" label="Join" question={onOther ? `You're on ${onOther.title}. Switch to ${op.title}?` : null} yes="Switch" disabled={busy} onyes={join} />
         <button class="set-btn" disabled={busy} onclick={() => call("decline")}>Not now</button>
       </div>
     {:else if away && op.state === "live"}
       <div class="banner">
         <span>You're on another live op{onOther ? `, ${onOther.title}` : ""}. Your minutes there count there.</span>
-        <button class="set-btn primary" disabled={busy} onclick={() => call("on", {}, `Switch to ${op.title}?`)}>Switch to this one</button>
+        <Ask class="set-btn primary" label="Switch to this one" question="Switch to {op.title}?" yes="Switch" disabled={busy} onyes={() => call("on")} />
       </div>
     {/if}
     <div class="controls">
@@ -356,7 +356,7 @@
           {/if}
         {/if}
         {#each more as m (m.label)}
-          <button class={["set-btn", "inline", m.danger && "danger"]} disabled={busy} onclick={m.run}>{m.label}</button>
+          <Ask class={["set-btn inline", m.danger && "danger"].filter(Boolean).join(" ")} label={m.label} question={m.ask} danger={m.danger} disabled={busy} onyes={m.run} />
         {/each}
         {#if runs && op.state === "posted"}<button class="set-btn primary" disabled={busy} onclick={() => call("start")}>Start the op</button>{/if}
         {#if runs && op.state === "live" && op.phase === "forming"}<button class="set-btn primary" disabled={busy} onclick={() => call("go")}>Go</button>{/if}
@@ -365,7 +365,7 @@
             <Menu label="More for this op">
               {#snippet children(close)}
                 {#each more as m (m.label)}
-                  <button role="menuitem" class:danger={m.danger} disabled={busy} onclick={() => (close(), m.run())}>{m.label}</button>
+                  <Ask role="menuitem" class={m.danger ? "danger" : ""} label={m.label} question={m.ask} danger={m.danger} disabled={busy} onyes={() => (close(), m.run())} />
                 {/each}
               {/snippet}
             </Menu>
@@ -546,7 +546,7 @@
             {#each needs as n (n.key)}
               <li class={n.tone}>
                 <span>{n.text}</span>
-                {#each n.fixes as f (f.label)}<button class="set-btn small" disabled={busy} onclick={() => fix(f)}>{f.label}</button>{/each}
+                {#each n.fixes as f (f.label)}<Ask class="set-btn small" label={f.label} question={f.kind === "remove" ? f.ask : null} yes={f.label} danger={f.kind === "remove"} disabled={busy} onyes={() => fix(f)} />{/each}
               </li>
             {/each}
           </ul>
@@ -738,13 +738,13 @@
     display: none;
   }
   @container acts (max-width: 559px) {
-    .acts .inline {
+    .acts :global(.inline) {
       display: none;
     }
     .acts .more {
       display: contents;
     }
-    .acts > .set-btn {
+    .acts > :global(.set-btn) {
       padding-inline: 8px;
     }
   }

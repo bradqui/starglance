@@ -5,6 +5,7 @@
   import { appWindow } from "../../lib/appwin.svelte";
   import { WING_COLOURS, type Account, type MemberSummary, type Wing, type WingColour } from "../../lib/types";
   import Group from "../settings/Group.svelte";
+  import Ask from "../settings/Ask.svelte";
   import Row from "../settings/Row.svelte";
   import Dialog from "./Dialog.svelte";
   import WingTag from "./WingTag.svelte";
@@ -154,7 +155,6 @@
     });
   }
   async function close(w: Wing) {
-    if (!confirm(`Close ${w.name}? Its members stay in the fleet; the wing is gone.`)) return;
     const where = editing ? "form" : "wing";
     editing = false;
     await run(where, async () => {
@@ -178,11 +178,14 @@
     await put(w, adding);
     adding = "";
   }
+  /** Asked before leaving, when it changes more than you being in it: a pick-up wing's last
+   * one out closes it (the lead passes to whoever joined next); a standing wing's lead
+   * leaves it without one. */
+  function leaveAsk(w: Wing): string | null {
+    if (w.kind === "pickup") return w.members.length === 1 ? `You're the last in ${w.name}: leaving closes it.` : null;
+    return w.lead === me.id ? `You lead ${w.name}. Leave it without a lead?` : null;
+  }
   async function leave(w: Wing) {
-    if (w.kind === "pickup") {
-      // The lead passes to whoever joined next; the last one out closes it.
-      if (w.members.length === 1 && !confirm(`You're the last in ${w.name}: leaving closes it.`)) return;
-    } else if (w.lead === me.id && !confirm(`You lead ${w.name}. Leave it without a lead?`)) return;
     await drop(w, me.id, "wing");
   }
   // In the Windows app, links open in your browser (where Discord is), not in the app.
@@ -282,7 +285,7 @@
               {#if mineCount > 1 && wing.id !== myWing}
                 <button class="set-btn primary" disabled={busy} onclick={() => flyWith(wing!)}>Fly with this wing</button>
               {/if}
-              <button class="set-btn" disabled={busy} onclick={() => leave(wing!)}>Leave</button>
+              <Ask class="set-btn" label="Leave" question={leaveAsk(wing)} danger disabled={busy} onyes={() => leave(wing!)} />
               {#snippet more()}{@render alert("wing")}{/snippet}
             </Row>
           {:else if asked(wing)}
@@ -318,7 +321,7 @@
             </Row>
           {:else if canClose(wing) && !editing}
             <Row label="Close the wing" hint="Its members stay in the fleet.">
-              <button class="set-btn danger" disabled={busy} onclick={() => close(wing!)}>Close</button>
+              <Ask class="set-btn danger" label="Close" question="Close {wing.name}? Its members stay in the fleet; the wing is gone." yes="Close the wing" danger disabled={busy} onyes={() => close(wing!)} />
             </Row>
           {/if}
         </Group>
@@ -331,7 +334,7 @@
           <div class="actions">
             <button class="set-btn primary" disabled={busy} onclick={() => save(wing!)}>Save</button>
             <button class="set-btn" onclick={() => (editing = false)}>Cancel</button>
-            {#if canClose(wing)}<button class="set-btn danger apart" disabled={busy} onclick={() => close(wing!)}>Close the wing</button>{/if}
+            {#if canClose(wing)}<Ask class="set-btn danger apart" label="Close the wing" question="Close {wing.name}? Its members stay in the fleet; the wing is gone." danger disabled={busy} onyes={() => close(wing!)} />{/if}
           </div>
         {/if}
 
@@ -574,7 +577,7 @@
     gap: 8px;
     margin-top: -8px;
   }
-  .apart {
+  .actions > :global(.apart) {
     margin-left: auto;
   }
   .field {

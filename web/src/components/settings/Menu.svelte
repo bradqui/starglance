@@ -23,7 +23,8 @@
     if (open && !box.contains(e.target as Node)) open = false;
   }
   function onKey(e: KeyboardEvent) {
-    if (open && e.key === "Escape") open = false;
+    // Esc with an item's question open (Ask) closes only the question.
+    if (open && e.key === "Escape" && !box.querySelector(".set-ask")) open = false;
   }
 </script>
 

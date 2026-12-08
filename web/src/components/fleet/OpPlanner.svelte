@@ -310,7 +310,7 @@
   }
 </script>
 
-<Dialog title={op ? `Change ${op.title}` : "Plan an op"} wide {onClose} guard={() => !dirty || confirm("Discard your changes to this op?")}>
+<Dialog title={op ? `Change ${op.title}` : "Plan an op"} wide {onClose} unsaved={() => dirty}>
   {#snippet footer()}
     {#if error}<p class="set-alert foot-error" role="alert">{error}</p>{/if}
     <span class="grow"></span>

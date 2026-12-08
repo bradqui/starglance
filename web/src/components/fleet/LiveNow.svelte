@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Ask from "../settings/Ask.svelte";
   import { api } from "../../lib/api";
   import { checksFor, needsYou, onOp, opShard } from "../../lib/command";
   import type { Hangar } from "../../lib/fleetyards";
@@ -67,13 +68,10 @@
    * on another live op, after asking. */
   function join(op: Op) {
     const inv = myInvite(op, me.id);
-    const other = onNow && onNow.id !== op.id ? onNow : undefined;
-    if (other && !confirm(`You're on ${other.title}. Switch to ${op.title}?`)) return;
     const slot = op.slots.find((s) => (inv?.wing == null || s.wing === inv.wing) && slotPeople(op, s).open > 0);
     return call("signup", op, { answer: "going", slot: slot?.id ?? null, on: true });
   }
   function switchTo(op: Op) {
-    if (onNow && onNow.id !== op.id && !confirm(`Switch from ${onNow.title} to ${op.title}? Your minutes so far stay in its report.`)) return;
     return call("on", op);
   }
 
@@ -136,12 +134,26 @@
           </div>
           {#if !viewOnly}<div class="acts">
             {#if away}
-              <button class="set-btn primary" disabled={busy} onclick={() => switchTo(op)}>Switch to this one</button>
+              <Ask
+                class="set-btn primary"
+                label="Switch to this one"
+                question={onNow && onNow.id !== op.id ? `Switch from ${onNow.title} to ${op.title}? Your minutes so far stay in its report.` : null}
+                yes="Switch"
+                disabled={busy}
+                onyes={() => switchTo(op)}
+              />
             {:else if inIt}
               <!-- nothing to do here: open it -->
             {:else if inv}
               <span>You're invited{inv.wing ? ` to ${op.wings.find((w) => w.id === inv.wing)?.name ?? "a team"}` : ""}.</span>
-              <button class="set-btn primary" disabled={busy} onclick={() => join(op)}>Join</button>
+              <Ask
+                class="set-btn primary"
+                label="Join"
+                question={onNow && onNow.id !== op.id ? `You're on ${onNow.title}. Switch to ${op.title}?` : null}
+                yes="Switch"
+                disabled={busy}
+                onyes={() => join(op)}
+              />
               <button class="set-btn" disabled={busy} onclick={() => call("decline", op)}>Not now</button>
             {:else if asked}
               <span>You asked to join.</span>

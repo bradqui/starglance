@@ -355,6 +355,36 @@ label.set-row {
   outline-offset: -2px;
 }
 
+/* Asking before acting, beside the button (components/settings/Ask.svelte): the question,
+   the action named again, and a way back. In the top layer (a popover), placed by Ask. */
+.set-ask {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  z-index: 40;
+  width: max-content;
+  max-width: min(320px, calc(100vw / var(--z, 1) - 16px));
+  padding: 10px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+  color: var(--text);
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--shadow) 60%, transparent);
+  --holo-fill: var(--bg);
+}
+.set-ask p {
+  margin: 0 0 10px;
+  font-size: 0.84rem;
+  line-height: 1.4;
+  white-space: normal;
+  text-align: left;
+}
+.set-ask-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 /* Something to know: an error, or a warning */
 .set-alert {
   margin: 0;

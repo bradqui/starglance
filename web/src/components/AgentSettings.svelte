@@ -11,6 +11,7 @@
   import type { ReportsStatus, UpdaterStatus, UplinkStatus } from "../lib/types";
   import OtherDevices, { type Lan } from "./OtherDevices.svelte";
   import Group from "./settings/Group.svelte";
+  import Ask from "./settings/Ask.svelte";
   import Row from "./settings/Row.svelte";
   import Toggle from "./settings/Toggle.svelte";
   import { DISCORD_URL } from "../lib/help";
@@ -147,8 +148,6 @@
     }
   }
   async function leave(f: Fleet) {
-    if (!confirm(`Leave ${f.label}? This PC stops sending to it, and its hub forgets this PC. You can join again with an invite link.`))
-      return;
     await act(`leave-${f.hub}`, "leave", { hub: f.hub });
   }
   async function share(f: Fleet, s: Share, on: boolean) {
@@ -250,9 +249,16 @@
           {/snippet}
         </Row>
         <Row label="Leave {f.label}" hint="This PC stops sending to it, and its hub forgets this PC.">
-          <button class="set-btn danger" disabled={busy === `leave-${f.hub}`} onclick={() => leave(f)}
-            >{busy === `leave-${f.hub}` ? "Leaving…" : "Leave"}</button
-          >
+          <Ask
+            class="set-btn danger"
+            label={busy === `leave-${f.hub}` ? "Leaving…" : "Leave"}
+            question="Leave {f.label}? This PC stops sending to it, and its hub forgets this PC. You can join again with an invite link."
+            yes="Leave"
+            no="Stay"
+            danger
+            disabled={busy === `leave-${f.hub}`}
+            onyes={() => leave(f)}
+          />
         </Row>
       </div>
     {/each}
