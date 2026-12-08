@@ -134,7 +134,7 @@ On a phone the kit adapts by itself: a row whose control is wide puts its label 
 
 ## Tabs and switches
 
-Four kinds, each for one job. Pick by the job, and copy the existing one rather than drawing a new style.
+Five kinds, each for one job. Pick by the job, and copy the existing one rather than drawing a new style.
 
 | Job | What to use | Looks like | Example |
 |---|---|---|---|
