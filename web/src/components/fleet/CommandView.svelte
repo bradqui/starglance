@@ -5,6 +5,7 @@
   import type { Hangar } from "../../lib/fleetyards";
   import { autoRule, autoText, commandsOp, heldUntil, myInvite, opTime, opWhen, plansOps, shipText, slotPeople } from "../../lib/ops";
   import type { Account, FleetEvent, MemberSummary, Op, Rank, Wing } from "../../lib/types";
+  import Menu from "../settings/Menu.svelte";
   import AutoRulePicker from "./AutoRulePicker.svelte";
   import OpReportView from "./OpReport.svelte";
   import RankChip from "./RankChip.svelte";
@@ -79,6 +80,20 @@
   const canTake = $derived(plans && !commands && (op.state === "posted" || op.state === "live"));
   const leads = $derived(new Set(op.wings.filter((w) => w.lead).map((w) => w.lead as string)));
   const callsReady = $derived(runs || (!viewOnly && leads.has(me.id)));
+  // What the op's row shows beside its main step: in the row when there's room, else under
+  // More (one row, never wrapping: docs/UI.md, "Buttons").
+  const more = $derived.by(() => {
+    const m: { label: string; danger?: boolean; run: () => void }[] = [];
+    if (callsReady && soon) m.push({ label: "Ready check", run: () => call("ready_check") });
+    if (runs && op.state === "live" && op.phase === "running") m.push({ label: "Back to forming", run: () => call("regroup", {}, "Back to forming, to regroup?") });
+    if (runs && op.state === "live") m.push({ label: "End op", danger: true, run: () => call("end", {}, `End ${op.title} now? Its report is written.`) });
+    if (canTake)
+      m.push({
+        label: "Take command",
+        run: () => call("command", { commander: me.id }, `Take command of ${op.title}? ${name(op.commander) ?? "The commander"} won't be commanding it any more.`),
+      });
+    return m;
+  });
   const canMove = (wingId: number) => runs || (!viewOnly && op.wings.some((w) => w.id === wingId && w.lead === me.id));
   /** Adds and changes a team's objectives: those who run the op, and the team's lead. */
   const leadsTeam = (wingId: number) => canMove(wingId);
@@ -330,21 +345,33 @@
           onclick={() => (tab = "readiness")}>Readiness</button
         >
       </div>
-      {#if onOpenOp}<button class="set-btn" onclick={() => onOpenOp(op.id)}>Details{mine || viewOnly ? "" : " and sign-up"}</button>{/if}
-      <span class="grow"></span>
-      {#if mine && op.ready_check_at && !viewOnly}
-        {#if isReady(op, mine)}
-          <button class="set-btn on" disabled={busy} onclick={() => call("ready", { ready: false })}>You're ready ✓</button>
-        {:else}
-          <button class="set-btn primary" disabled={busy} onclick={() => call("ready", { ready: true })}>I'm ready</button>
+      <div class="acts">
+        {#if onOpenOp}<button class="set-btn" onclick={() => onOpenOp(op.id)}>Details{mine || viewOnly ? "" : " and sign-up"}</button>{/if}
+        <span class="grow"></span>
+        {#if mine && op.ready_check_at && !viewOnly}
+          {#if isReady(op, mine)}
+            <button class="set-btn on" disabled={busy} onclick={() => call("ready", { ready: false })}>You're ready ✓</button>
+          {:else}
+            <button class="set-btn primary" disabled={busy} onclick={() => call("ready", { ready: true })}>I'm ready</button>
+          {/if}
         {/if}
-      {/if}
-      {#if callsReady && soon}<button class="set-btn" disabled={busy} onclick={() => call("ready_check")}>Ready check</button>{/if}
-      {#if runs && op.state === "posted"}<button class="set-btn primary" disabled={busy} onclick={() => call("start")}>Start the op</button>{/if}
-      {#if runs && op.state === "live" && op.phase === "forming"}<button class="set-btn primary" disabled={busy} onclick={() => call("go")}>Go</button>{/if}
-      {#if runs && op.state === "live" && op.phase === "running"}<button class="set-btn" disabled={busy} onclick={() => call("regroup", {}, "Back to forming, to regroup?")}>Back to forming</button>{/if}
-      {#if runs && op.state === "live"}<button class="set-btn danger" disabled={busy} onclick={() => call("end", {}, `End ${op.title} now? Its report is written.`)}>End op</button>{/if}
-      {#if canTake}<button class="set-btn" disabled={busy} onclick={() => call("command", { commander: me.id }, `Take command of ${op.title}? ${name(op.commander) ?? "The commander"} won't be commanding it any more.`)}>Take command</button>{/if}
+        {#each more as m (m.label)}
+          <button class={["set-btn", "inline", m.danger && "danger"]} disabled={busy} onclick={m.run}>{m.label}</button>
+        {/each}
+        {#if runs && op.state === "posted"}<button class="set-btn primary" disabled={busy} onclick={() => call("start")}>Start the op</button>{/if}
+        {#if runs && op.state === "live" && op.phase === "forming"}<button class="set-btn primary" disabled={busy} onclick={() => call("go")}>Go</button>{/if}
+        {#if more.length}
+          <span class="more">
+            <Menu label="More for this op">
+              {#snippet children(close)}
+                {#each more as m (m.label)}
+                  <button role="menuitem" class:danger={m.danger} disabled={busy} onclick={() => (close(), m.run())}>{m.label}</button>
+                {/each}
+              {/snippet}
+            </Menu>
+          </span>
+        {/if}
+      </div>
     </div>
     {#if readiness}
       <div class="strip">
@@ -695,6 +722,31 @@
     align-items: center;
     gap: 6px 8px;
     flex-wrap: wrap;
+  }
+  /* The op's buttons: one row that never wraps. With room, every one is in it; without,
+     the less used go under More (the widest themes need about 560px for the most there
+     can be) and the buttons take less padding. */
+  .acts {
+    container: acts / inline-size;
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .acts .more {
+    display: none;
+  }
+  @container acts (max-width: 559px) {
+    .acts .inline {
+      display: none;
+    }
+    .acts .more {
+      display: contents;
+    }
+    .acts > .set-btn {
+      padding-inline: 8px;
+    }
   }
   .held {
     display: block;
