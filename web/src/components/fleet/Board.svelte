@@ -189,7 +189,12 @@
     const onPop = () => {
       fleet.open(fromHash());
       opOpen = opFromHash();
-      if (opOpen !== null) view = "ops";
+      if (opOpen !== null) {
+        view = "ops";
+        // On a phone the section shows it, as when the page opens on a link.
+        hubSection = "ops";
+        opsPick = "all";
+      }
     };
     if (!embedded) {
       fleet.open(fromHash());

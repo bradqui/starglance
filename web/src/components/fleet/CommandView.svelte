@@ -149,6 +149,12 @@
     if (open && people.find((p) => p.member === who)?.slot !== open.id) return call("move", { member: who, slot: open.id });
   }
   let newTeam = $state("");
+  /** Needs you, where the page stacks and it comes first: the first few, then Show more. */
+  const NEEDS_FOLDED = 4;
+  let needsAll = $state(false);
+  /** The op's activity, there too: it comes last, so a short list keeps the page short. */
+  const ACTIVITY_FOLDED = 8;
+  let activityAll = $state(false);
 
   // Live ops (decision 47): requests to join (the commander and deputy see all, a team's lead
   // their team's), people online who aren't on the op (to invite), and your own invite or
@@ -335,8 +341,9 @@
     {/if}
     <div class="controls">
       <div class="view-tabs" role="tablist" aria-label="View">
-        <button role="tab" aria-selected={tab === "overview"} class:on={tab === "overview"} onclick={() => (tab = "overview")}>Overview</button>
+        <button class="tap" role="tab" aria-selected={tab === "overview"} class:on={tab === "overview"} onclick={() => (tab = "overview")}>Overview</button>
         <button
+          class="tap"
           role="tab"
           aria-selected={readiness}
           class:on={readiness}
@@ -346,20 +353,20 @@
         >
       </div>
       <div class="acts">
-        {#if onOpenOp}<button class="set-btn" onclick={() => onOpenOp(op.id)}>Details{mine || viewOnly ? "" : " and sign-up"}</button>{/if}
+        {#if onOpenOp}<button class="set-btn tap" onclick={() => onOpenOp(op.id)}>Details{mine || viewOnly ? "" : " and sign-up"}</button>{/if}
         <span class="grow"></span>
         {#if mine && op.ready_check_at && !viewOnly}
           {#if isReady(op, mine)}
-            <button class="set-btn on" disabled={busy} onclick={() => call("ready", { ready: false })}>You're ready ✓</button>
+            <button class="set-btn on tap" disabled={busy} onclick={() => call("ready", { ready: false })}>You're ready ✓</button>
           {:else}
-            <button class="set-btn primary" disabled={busy} onclick={() => call("ready", { ready: true })}>I'm ready</button>
+            <button class="set-btn primary tap" disabled={busy} onclick={() => call("ready", { ready: true })}>I'm ready</button>
           {/if}
         {/if}
         {#each more as m (m.label)}
-          <Ask class={["set-btn inline", m.danger && "danger"].filter(Boolean).join(" ")} label={m.label} question={m.ask} danger={m.danger} disabled={busy} onyes={m.run} />
+          <Ask class={["set-btn inline tap", m.danger && "danger"].filter(Boolean).join(" ")} label={m.label} question={m.ask} danger={m.danger} disabled={busy} onyes={m.run} />
         {/each}
-        {#if runs && op.state === "posted"}<button class="set-btn primary" disabled={busy} onclick={() => call("start")}>Start the op</button>{/if}
-        {#if runs && op.state === "live" && op.phase === "forming"}<button class="set-btn primary" disabled={busy} onclick={() => call("go")}>Go</button>{/if}
+        {#if runs && op.state === "posted"}<button class="set-btn primary tap" disabled={busy} onclick={() => call("start")}>Start the op</button>{/if}
+        {#if runs && op.state === "live" && op.phase === "forming"}<button class="set-btn primary tap" disabled={busy} onclick={() => call("go")}>Go</button>{/if}
         {#if more.length}
           <span class="more">
             <Menu label="More for this op">
@@ -389,7 +396,7 @@
     {#if alarms.length}
       <div class="alarms" role="alert">
         <span class="tag">Warning</span>
-        {#each alarms as a (a.id)}<button onclick={() => onOpenMember(a.id)}>{a.text}</button>{/each}
+        {#each alarms as a (a.id)}<button class="tap" onclick={() => onOpenMember(a.id)}>{a.text}</button>{/each}
       </div>
     {/if}
     {#if error}<p class="error">{error}</p>{/if}
@@ -422,6 +429,8 @@
               <ol class="objs">
                 {#each list as o, i (o.id)}
                   <li class:done={!!o.done_at}>
+                    <!-- Ticked by the whole line, so a finger can (a label, not a span, when it ticks). -->
+                    <svelte:element this={ticks(w.id) ? "label" : "span"} class="otick">
                     {#if ticks(w.id)}
                       <input
                         type="checkbox"
@@ -445,6 +454,7 @@
                             .join(" · ")}</small
                         >{/if}
                     </span>
+                    </svelte:element>
                     {#if o.done_at && !o.note && ticks(w.id)}
                       <input
                         class="onote"
@@ -470,7 +480,7 @@
                       bind:value={adding[w.id]}
                       onkeydown={(e) => e.key === "Enter" && void addObjective(w.id)}
                     />
-                    <button class="set-btn small" disabled={busy || !adding[w.id]?.trim()} onclick={() => void addObjective(w.id)}>Add</button>
+                    <button class="set-btn small tap" disabled={busy || !adding[w.id]?.trim()} onclick={() => void addObjective(w.id)}>Add</button>
                     {#if adding[w.id]?.trim()}
                       <span class="arule"
                         ><AutoRulePicker
@@ -525,7 +535,7 @@
             }}
           >
             <input type="text" maxlength="32" placeholder="New team, e.g. Salvage" aria-label="New team's name" bind:value={newTeam} />
-            <button class="set-btn" type="submit" disabled={busy || !newTeam.trim()}>+ Team</button>
+            <button class="set-btn tap" type="submit" disabled={busy || !newTeam.trim()}>+ Team</button>
           </form>
         {/if}
       </div>
@@ -533,23 +543,29 @@
       {#if needs.length || requests.length}
         <aside class="needs panel-frame" aria-label="Needs you">
           <span class="label panel-title">Needs you <b>{needs.length + requests.length}</b></span>
-          <ul>
+          <ul class:all={needsAll}>
             {#each requests as r (r.member)}
               <li class="ask">
                 <span
                   >{r.name} asks to join {teamName(r.wing) ?? "the op"}{r.note ? ` · "${r.note}"` : ""}</span
                 >
-                <button class="set-btn small" disabled={busy} onclick={() => call("answer", { member: r.member, accept: true })}>Accept</button>
-                <button class="set-btn small" disabled={busy} onclick={() => call("answer", { member: r.member, accept: false })}>Decline</button>
+                <button class="set-btn small tap" disabled={busy} onclick={() => call("answer", { member: r.member, accept: true })}>Accept</button>
+                <button class="set-btn small tap" disabled={busy} onclick={() => call("answer", { member: r.member, accept: false })}>Decline</button>
               </li>
             {/each}
-            {#each needs as n (n.key)}
-              <li class={n.tone}>
+            {#each needs as n, i (n.key)}
+              <li class={n.tone} class:extra={requests.length + i >= NEEDS_FOLDED}>
                 <span>{n.text}</span>
-                {#each n.fixes as f (f.label)}<Ask class="set-btn small" label={f.label} question={f.kind === "remove" ? f.ask : null} yes={f.label} danger={f.kind === "remove"} disabled={busy} onyes={() => fix(f)} />{/each}
+                {#each n.fixes as f (f.label)}<Ask class="set-btn small tap" label={f.label} question={f.kind === "remove" ? f.ask : null} yes={f.label} danger={f.kind === "remove"} disabled={busy} onyes={() => fix(f)} />{/each}
               </li>
             {/each}
           </ul>
+          {#if requests.length + needs.length > NEEDS_FOLDED}
+            <!-- Only where the page stacks (a phone, a tablet): the list comes first there. -->
+            <button class="set-btn small tap fold" onclick={() => (needsAll = !needsAll)}
+              >{needsAll ? "Show fewer" : `Show ${requests.length + needs.length - NEEDS_FOLDED} more`}</button
+            >
+          {/if}
         </aside>
       {/if}
       {#if outside.length}
@@ -560,7 +576,7 @@
               <li>
                 <span>{r.name}{r.ship ? ` · ${r.ship.model}` : ""}</span>
                 <button
-                  class="set-btn small"
+                  class="set-btn small tap"
                   disabled={busy}
                   onclick={() => call("invite", { member: r.id, wing: runs ? null : ([...myTeams][0] ?? null) })}>Invite</button
                 >
@@ -571,13 +587,18 @@
       {/if}
       <aside class="activity panel-frame">
         <span class="label panel-title">The op's activity</span>
-        <ol>
+        <ol class:all={activityAll}>
           {#each activity as a, i (i)}
-            <li><b>{a.who}</b> <span>{a.text}</span> <time>{since(a.t, now)}</time></li>
+            <li class:extra={i >= ACTIVITY_FOLDED}><b>{a.who}</b> <span>{a.text}</span> <time>{since(a.t, now)}</time></li>
           {:else}
             <li class="muted">Nothing yet.</li>
           {/each}
         </ol>
+        {#if activity.length > ACTIVITY_FOLDED}
+          <button class="set-btn small tap fold" onclick={() => (activityAll = !activityAll)}
+            >{activityAll ? "Show fewer" : `Show ${activity.length - ACTIVITY_FOLDED} more`}</button
+          >
+        {/if}
       </aside>
       </div>
     </div>
@@ -610,9 +631,10 @@
     ondragend={() => (dragging = over = null)}
   >
     <div class="line1">
-      <button class="nm" onclick={() => onOpenMember(p.member)}
+      <button class="nm tap" onclick={() => onOpenMember(p.member)}
         >{p.name}{#if p.answer === "maybe"}<em>maybe</em>{/if}</button
       >
+      {@render moveTo(p, wingId)}
       {#if op.ready_check_at}<span class="rd" class:yes={isReady(op, p)} title={isReady(op, p) ? "Ready" : "Not answered"}>{isReady(op, p) ? "✓" : "·"}</span>{/if}
     </div>
     <small class="doing"
@@ -624,7 +646,6 @@
         {#each bad as [k, short, long] (k)}<span class="ck {c?.[k]}" title="{long}: {TITLE[c?.[k] as Check]}">{short}</span>{/each}
       </div>
     {/if}
-    {@render moveTo(p, wingId)}
   </div>
 {/snippet}
 
@@ -637,9 +658,12 @@
       <small class="role">{s ? `${s.parent !== null ? "↳ " : ""}${s.role}` : "Reserve"}</small>
       {#if op.ready_check_at}<span class="rd" class:yes={isReady(op, p)} title={isReady(op, p) ? "Ready" : "Not answered"}>{isReady(op, p) ? "✓" : "·"}</span>{/if}
     </div>
-    <button class="nm" onclick={() => onOpenMember(p.member)}
-      >{p.name}{#if rank}{" "}<RankChip {rank} />{/if}{#if p.answer === "maybe"}<em>maybe</em>{/if}</button
-    >
+    <div class="line1">
+      <button class="nm tap" onclick={() => onOpenMember(p.member)}
+        >{p.name}{#if rank}{" "}<RankChip {rank} />{/if}{#if p.answer === "maybe"}<em>maybe</em>{/if}</button
+      >
+      {@render moveTo(p, wingId)}
+    </div>
     <small class="doing">
       {#if !r}no PC linked{:else if r.ship}{r.ship.model}{r.ship.master_mode ? ` · ${r.ship.master_mode}` : ""}{r.location?.landing ? ` · ${r.location.landing}` : ""}{:else if r.presence === "offline"}offline{:else if r.presence === "idle"}agent on · not in game{:else}{r.location?.aboard ? `aboard ${r.location.aboard.ship}` : "on foot"}{r.location?.landing ? ` · ${r.location.landing}` : ""}{/if}
       {#if s}<span class="asks"> · wants {shipText(s, op)}</span>{/if}
@@ -656,7 +680,6 @@
       </div>
     {/if}
     {#if p.note}<small class="note">"{p.note}"</small>{/if}
-    {@render moveTo(p, wingId)}
   </div>
 {/snippet}
 
@@ -665,6 +688,8 @@
     display: grid;
     gap: var(--gap);
     align-content: start;
+    /* .tap's reach on touch screens: enough for the kit's small buttons (19px) to make 44. */
+    --tap: 13px;
   }
   .bar,
   .strip,
@@ -770,6 +795,16 @@
     gap: 7px;
     font-size: 0.85rem;
     min-width: 0;
+  }
+  .otick {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+  }
+  label.otick {
+    cursor: pointer;
   }
   .objs li.done .otext {
     color: var(--text-3);
@@ -1093,6 +1128,11 @@
     font-weight: 800;
     letter-spacing: 0.06em;
   }
+  /* On a phone, the smallest size the page uses (0.62rem reads 11px there). */
+  :global(html.phone) .ck,
+  :global(html.phone) .lead em {
+    font-size: 0.62rem;
+  }
   .ck.good {
     color: var(--good);
     background: color-mix(in srgb, var(--good) 12%, transparent);
@@ -1125,13 +1165,73 @@
     display: block;
     color: var(--text-3);
   }
-  /* a small select (settings.css .set-select) under a sign-up */
+  /* a small select (settings.css .set-select) beside the name */
   .move {
-    justify-self: start;
-    margin-top: 2px;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 60%;
+    margin-left: auto;
     font-size: 0.72rem;
     padding: 0 2px;
     color: var(--text-2);
+  }
+  .line1 {
+    gap: 6px;
+  }
+  .line1 .move + .rd {
+    margin-left: 0;
+  }
+  .fold {
+    display: none;
+    margin-top: 8px;
+  }
+  /* Touch screens (phones and tablets alike): each thing to tap is a finger's size. A name
+     reaches across its line, a whole objective ticks it, fields and lists are 44px. */
+  @media (pointer: coarse) {
+    .line1 .nm {
+      flex: 1 1 auto;
+      min-height: 44px;
+    }
+    .who .move,
+    .bar .set-select,
+    .objs input[type="text"],
+    .addteam input {
+      min-height: 44px;
+    }
+    label.otick {
+      min-height: 44px;
+      align-items: center;
+    }
+    .objs input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      margin: 0;
+    }
+    .objs li {
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    /* A done objective's note: a line of its own, under its text. */
+    .objs .onote {
+      flex: 1 1 100%;
+      width: auto;
+      margin-left: 27px;
+    }
+    .move {
+      max-width: 50%;
+    }
+    .acts > :global(.set-btn),
+    .acts .more :global(.set-menu-box > .set-btn) {
+      min-width: 44px;
+    }
+    .acts .more :global(.set-menu-box > .set-btn) {
+      position: relative;
+    }
+    .acts .more :global(.set-menu-box > .set-btn)::after {
+      content: "";
+      position: absolute;
+      inset: calc(-1 * var(--tap)) 0;
+    }
   }
   .activity {
     padding: 8px 12px;
@@ -1168,9 +1268,30 @@
     color: var(--bad);
     margin: 0;
   }
+  /* Stacked (a tablet, a phone, a narrow window): what needs you comes first, its first
+     few with Show more; then the teams, who to invite and the activity. */
   @container page (max-width: 1100px) {
     .grid {
       grid-template-columns: minmax(0, 1fr);
+    }
+    .side {
+      display: contents;
+    }
+    .needs {
+      order: -1;
+    }
+    .outside {
+      order: 1;
+    }
+    .activity {
+      order: 2;
+    }
+    .needs ul:not(.all) > li.extra,
+    .activity ol:not(.all) > li.extra {
+      display: none;
+    }
+    .fold {
+      display: inline-flex;
     }
   }
 </style>
