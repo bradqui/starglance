@@ -433,6 +433,7 @@
                     <svelte:element this={ticks(w.id) ? "label" : "span"} class="otick">
                     {#if ticks(w.id)}
                       <input
+                        class="set-check"
                         type="checkbox"
                         checked={!!o.done_at}
                         disabled={busy}
@@ -635,18 +636,29 @@
         >{p.name}{#if p.answer === "maybe"}<em>maybe</em>{/if}</button
       >
       {@render moveTo(p, wingId)}
-      {#if op.ready_check_at}<span class="rd" class:yes={isReady(op, p)} title={isReady(op, p) ? "Ready" : "Not answered"}>{isReady(op, p) ? "✓" : "·"}</span>{/if}
     </div>
     <small class="doing"
       >{[s ? `${s.parent !== null ? "↳ " : ""}${s.role}` : null, r?.ship?.model ?? p.ship].filter(Boolean).join(" · ")}</small
     >
-    {#if soon && (!r || bad.length)}
+    {#if (soon && (!r || bad.length)) || op.ready_check_at}
       <div class="cks">
-        {#if !r}<span class="ck bad" title="No PC linked: the game can't show anything">NO PC</span>{/if}
+        {#if soon && !r}<span class="ck bad" title="No PC linked: the game can't show anything">NO PC</span>{/if}
         {#each bad as [k, short, long] (k)}<span class="ck {c?.[k]}" title="{long}: {TITLE[c?.[k] as Check]}">{short}</span>{/each}
+        {@render ready(p)}
       </div>
     {/if}
   </div>
+{/snippet}
+
+<!-- The ready check's answer: a chip at the end of the person's chips, at the box's bottom
+     right. Only the person answers (I'm ready), so it's a chip, never a box to tick. -->
+{#snippet ready(p: Op["signups"][number])}
+  {#if op.ready_check_at}
+    {@const yes = isReady(op, p)}
+    <span class="ck rd" class:good={yes} title={yes ? "Answered the ready check: ready" : "Hasn't answered the ready check yet"}
+      >{yes ? "READY" : "WAITING"}</span
+    >
+  {/if}
 {/snippet}
 
 {#snippet person(p: Op["signups"][number], s: Op["slots"][number] | undefined, wingId: number | null)}
@@ -656,7 +668,6 @@
   <div class="who">
     <div class="line1">
       <small class="role">{s ? `${s.parent !== null ? "↳ " : ""}${s.role}` : "Reserve"}</small>
-      {#if op.ready_check_at}<span class="rd" class:yes={isReady(op, p)} title={isReady(op, p) ? "Ready" : "Not answered"}>{isReady(op, p) ? "✓" : "·"}</span>{/if}
     </div>
     <div class="line1">
       <button class="nm tap" onclick={() => onOpenMember(p.member)}
@@ -668,15 +679,16 @@
       {#if !r}no PC linked{:else if r.ship}{r.ship.model}{r.ship.master_mode ? ` · ${r.ship.master_mode}` : ""}{r.location?.landing ? ` · ${r.location.landing}` : ""}{:else if r.presence === "offline"}offline{:else if r.presence === "idle"}agent on · not in game{:else}{r.location?.aboard ? `aboard ${r.location.aboard.ship}` : "on foot"}{r.location?.landing ? ` · ${r.location.landing}` : ""}{/if}
       {#if s}<span class="asks"> · wants {shipText(s, op)}</span>{/if}
     </small>
-    {#if c}
+    {#if c || op.ready_check_at}
       <div class="cks">
-        {#each LABELS as [k, short, long] (k)}
-          {#if c[k] !== null}
+        {#each c ? LABELS : [] as [k, short, long] (k)}
+          {#if c?.[k] != null}
             <span class="ck {c[k]}" title="{long}: {TITLE[c[k] as Check]}"
               >{k === "fuel" && r?.ship?.h2_fuel != null && c.fuel === "warn" ? `${Math.round(r.ship.h2_fuel * 100)}%` : short}</span
             >
           {/if}
         {/each}
+        {@render ready(p)}
       </div>
     {/if}
     {#if p.note}<small class="note">"{p.note}"</small>{/if}
@@ -1067,22 +1079,13 @@
     text-transform: uppercase;
     color: var(--text-3);
   }
-  .rd {
+  /* The ready check's answer, at the end of the chips (the box's bottom right). */
+  .ck.rd {
     margin-left: auto;
-    display: inline-grid;
-    place-items: center;
-    width: 18px;
-    height: 18px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm);
-    color: var(--text-3);
-    font-size: 0.75rem;
+    padding: 0 6px;
   }
-  .rd.yes {
-    background: var(--good);
-    border-color: var(--good);
-    color: var(--bg);
-    font-weight: 800;
+  .ck.rd:not(.good) {
+    color: var(--text-3);
   }
   .nm {
     justify-self: start;
@@ -1178,9 +1181,6 @@
   .line1 {
     gap: 6px;
   }
-  .line1 .move + .rd {
-    margin-left: 0;
-  }
   .fold {
     display: none;
     margin-top: 8px;
@@ -1202,9 +1202,8 @@
       min-height: 44px;
       align-items: center;
     }
+    /* (the kit's tick box, .set-check, is 30px here) */
     .objs input[type="checkbox"] {
-      width: 20px;
-      height: 20px;
       margin: 0;
     }
     .objs li {
@@ -1215,7 +1214,11 @@
     .objs .onote {
       flex: 1 1 100%;
       width: auto;
-      margin-left: 27px;
+      margin-left: 37px;
+    }
+    /* Room between Needs you's buttons, so a finger can't land on the one beside. */
+    .needs li {
+      gap: 6px 8px;
     }
     .move {
       max-width: 50%;

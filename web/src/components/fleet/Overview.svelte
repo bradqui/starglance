@@ -194,7 +194,7 @@
       {#each feed as e (`${e.member}-${e.t}-${e.kind}`)}
         <li class="{eventTone(e.kind, e.data)} cat-{eventCategory(e.kind)}" class:nearby={e.kind === "vehicle_destroyed"}>
           <span class="icon"><EventIcon kind={e.kind} size={13} /></span>
-          <button class="name" onclick={() => onOpen(e.member)}>{roster[e.member]?.name ?? "Someone"}</button>
+          <button class="name tap" style:--tap="14px" onclick={() => onOpen(e.member)}>{roster[e.member]?.name ?? "Someone"}</button>
           <span class="text">{eventText(e.kind, e.data)}</span>
           <time class="num">{since(e.t, now)}</time>
         </li>
@@ -521,6 +521,10 @@
       content: "";
       position: absolute;
       inset: -6px 0;
+    }
+    .filters button {
+      min-width: 44px;
+      justify-content: center;
     }
   }
   :global(html.phone) .filters button {

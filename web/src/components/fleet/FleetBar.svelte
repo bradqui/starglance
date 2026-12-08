@@ -431,7 +431,9 @@
       background: var(--accent-dim);
     }
   }
-  @container page (max-width: 760px) {
+  /* A tablet on its end (768 to 834 px) and narrower: the first count only, so the warnings
+     in the middle keep their room. */
+  @container page (max-width: 860px) {
     .counts .kv:nth-child(n + 2),
     .right > :global(.conn) {
       display: none;
@@ -499,5 +501,11 @@
   :global(html.phone) .who-alarm {
     flex: none;
     min-height: 44px;
+  }
+  /* Touch screens (spec decision 85): a finger's size. */
+  @media (pointer: coarse) {
+    .who-alarm {
+      height: 44px;
+    }
   }
 </style>

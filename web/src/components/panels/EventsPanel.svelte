@@ -334,6 +334,10 @@
     }
     .filters button {
       padding: 8px 10px;
+      min-width: 44px;
+    }
+    .hist-tile {
+      min-height: 44px;
     }
   }
   .filters button b {

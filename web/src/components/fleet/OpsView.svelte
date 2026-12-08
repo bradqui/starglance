@@ -315,4 +315,10 @@
   .you.maybe {
     color: var(--warn);
   }
+  /* Touch screens (spec decision 85): a finger's size. */
+  @media (pointer: coarse) {
+    .older {
+      min-height: 44px;
+    }
+  }
 </style>

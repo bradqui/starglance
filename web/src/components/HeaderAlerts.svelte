@@ -178,4 +178,52 @@
   .na {
     color: var(--text-3);
   }
+  /* Touch screens (spec decision 85): each light a 44px tile that lights red (a warning) or
+     amber (a caution) when it's on, like the light it chooses; a mouse keeps the checkboxes. */
+  @media (pointer: coarse) {
+    td {
+      padding: 3px;
+    }
+    td > input {
+      appearance: none;
+      display: grid;
+      place-items: center;
+      width: 100%;
+      min-width: 52px;
+      height: 44px;
+      margin: 0;
+      border: 1px solid var(--line-2);
+      border-radius: var(--radius-sm);
+      background: var(--bg-2);
+      color: var(--text-3);
+      font: inherit;
+      font-size: 0.64rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+    }
+    td > input::after {
+      content: "OFF";
+    }
+    td > input:checked::after {
+      content: "ON";
+    }
+    input.warning:checked {
+      border-color: var(--bad);
+      background: var(--bad-dim);
+      color: var(--bad);
+      box-shadow: inset 0 0 0 1px var(--bad);
+    }
+    input.caution:checked {
+      border-color: var(--warn);
+      background: var(--warn-dim);
+      color: var(--warn);
+      box-shadow: inset 0 0 0 1px var(--warn);
+    }
+    .col {
+      min-height: 44px;
+      min-width: 44px;
+      padding: 8px 6px;
+    }
+  }
 </style>

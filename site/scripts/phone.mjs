@@ -1,7 +1,8 @@
 // The phone check (spec decision 67): the demos at phone sizes, failing on what a phone
 // can't use: a page that scrolls sideways, anything off the screen, and anything you tap
 // smaller than 44 px (counting the touch area a control reaches past its edges, and the
-// label around a checkbox). Small text is reported, not failed.
+// label around a checkbox). Small text is reported, not failed. Tablets too (spec decision
+// 85): the desktop layouts at a tablet's sizes, with a finger, 44 px to tap.
 //
 // Ops aren't in the demos (no hub behind them), so they're checked on a test hub: one with
 // test sign-in in a temporary folder, an upcoming op with sign-ups and a live op with a
@@ -31,12 +32,16 @@ const SIZES = {
   "390x844": { width: 390, height: 844 },
   "360x740": { width: 360, height: 740 },
   "844x390": { width: 844, height: 390 },
+  "820x1180": { width: 820, height: 1180 },
+  "1180x820": { width: 1180, height: 820 },
 };
+/** Tablets: the desktop layouts, not the phone's. */
+const TABLETS = new Set(["820x1180", "1180x820"]);
 
 // What to load, and the part of the page that is the app (the fleet demo sits in a write-up).
 const SURFACES = [
   { name: "cockpit", url: "/demo/cockpit.html?badge=0&live", wait: ".dash", root: "body" },
-  { name: "cockpit-more", url: "/demo/cockpit.html?badge=0&live#more", wait: ".set-card", root: "body" },
+  { name: "cockpit-more", url: "/demo/cockpit.html?badge=0&live#more", wait: ".set-card", root: "body", phoneOnly: true },
   { name: "cockpit-settings", url: "/demo/cockpit.html?badge=0&live&customize=look", wait: ".drawer", root: ".drawer" },
   { name: "fleet", url: "/demo/", wait: "#demo > .frame .board", root: "#demo > .frame" },
   { name: "fleet-member", url: "/demo/#ace", wait: "#demo > .frame .board", root: "#demo > .frame" },
@@ -130,7 +135,7 @@ const browser = await chromium.launch();
 let failed = 0;
 
 /** Checks the page as it is now, and says what's wrong with it. */
-async function judge(page, name, file, root, inFrame = false) {
+async function judge(page, name, file, root, inFrame = false, tablet = false) {
   const c = await page.evaluate(checks, root);
   if (SHOTS) {
     fs.mkdirSync(SHOTS, { recursive: true });
@@ -138,7 +143,7 @@ async function judge(page, name, file, root, inFrame = false) {
   }
   // (The fleet demo is a board inside a write-up: only its frame is checked.)
   const problems = [
-    !inFrame && !c.phone && "not in the phone layout",
+    !inFrame && !tablet && !c.phone && "not in the phone layout",
     c.sideways && "the page scrolls sideways",
     ...c.off.map((o) => `off the screen: ${o}`),
     ...c.small.map((o) => `too small to tap: ${o}`),
@@ -154,13 +159,14 @@ async function judge(page, name, file, root, inFrame = false) {
 for (const [size, viewport] of Object.entries(SIZES)) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
   for (const s of SURFACES) {
+    if (s.phoneOnly && TABLETS.has(size)) continue; // (a phone's section; a tablet has no More)
     const page = await ctx.newPage();
     const name = `${s.name} ${size}`;
     try {
       await page.goto(BASE + s.url);
       await page.waitForSelector(s.wait, { timeout: 20_000 });
       await sleep(2500);
-      await judge(page, name, `${s.name}-${size}`, s.root, s.root === "#demo > .frame");
+      await judge(page, name, `${s.name}-${size}`, s.root, s.root === "#demo > .frame", TABLETS.has(size));
     } catch (e) {
       failed++;
       console.log(`✗ ${name}: ${e.message.split("\n")[0]}`);
@@ -174,7 +180,7 @@ server.close();
 if (process.env.PHONE_OPS !== "0") await opsCheck();
 await browser.close();
 if (failed) {
-  console.log(`\n${failed} failed. Phones need: no sideways scrolling, nothing off the screen, 44 px to tap (spec decision 67).`);
+  console.log(`\n${failed} failed. Phones and tablets need: no sideways scrolling, nothing off the screen, 44 px to tap (spec decisions 67, 85).`);
   process.exit(1);
 }
 
@@ -210,16 +216,22 @@ async function opsCheck() {
     const { up, live } = await seedOps(hub);
 
     // Who looks, and how they get there. On a phone, Ops is a section of its own; your
-    // live op shows first, All ops beside it.
+    // live op shows first, All ops beside it. On a tablet (the desktop layouts) the live op
+    // has a tab of its own beside Ops.
+    const onPhone = async (page) => (await page.locator("nav.phone-nav").count()) > 0;
     const opsSection = async (page) => {
-      const nav = page.locator("nav").filter({ hasText: "Roster" }).last();
-      await nav.getByRole("button", { name: "Ops" }).or(nav.getByRole("tab", { name: "Ops" })).first().click();
+      if (await onPhone(page)) {
+        const nav = page.locator("nav.phone-nav");
+        await nav.getByRole("button", { name: "Ops" }).or(nav.getByRole("tab", { name: "Ops" })).first().click();
+      } else await page.getByRole("tab", { name: /Convoy run/ }).first().click();
       await sleep(800);
     };
     const allOps = async (page) => {
-      await opsSection(page);
-      const all = page.getByRole("tab", { name: "All ops" });
-      if (await all.count()) await all.click();
+      if (await onPhone(page)) {
+        await opsSection(page);
+        const all = page.getByRole("tab", { name: "All ops" });
+        if (await all.count()) await all.click();
+      } else await page.getByRole("tab", { name: /^Ops/ }).first().click();
       await sleep(800);
     };
     const visible = (page, name) => page.getByRole("button", { name }).filter({ visible: true }).first();
@@ -245,7 +257,7 @@ async function opsCheck() {
           await page.waitForSelector(".board", { timeout: 20_000 });
           await sleep(1500);
           if (s.go) await s.go(page);
-          await judge(page, name, `ops-${s.name}-${size}`, "body");
+          await judge(page, name, `ops-${s.name}-${size}`, "body", false, TABLETS.has(size));
         } catch (e) {
           failed++;
           console.log(`✗ ${name}: ${e.message.split("\n")[0]}`);

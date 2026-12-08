@@ -525,4 +525,13 @@
     background: var(--panel-2);
     outline: none;
   }
+  /* Touch screens (spec decision 85): a finger's size. */
+  @media (pointer: coarse) {
+    .btn,
+    .btn.play,
+    .speed {
+      min-height: 44px;
+      min-width: 44px;
+    }
+  }
 </style>

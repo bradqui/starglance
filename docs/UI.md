@@ -6,7 +6,7 @@ It's the short version. The details live in three other documents, and this guid
 
 - [THEMES.md](THEMES.md): designs, themes, every token, the hook classes, the settings kit's rules.
 - [PERFORMANCE.md](PERFORMANCE.md): what a page costs beside the game, the rules that keep it cheap, how to measure.
-- [SPEC.md](SPEC.md): the numbered decisions, with the reasons. The ones about the interface are 52–56 (designs, layouts, no scrolling, the hub's pages), 67 (phones), 72–76 (cards and top bars) and 77–82 (performance). Code comments cite them as "spec decision N".
+- [SPEC.md](SPEC.md): the numbered decisions, with the reasons. The ones about the interface are 52–56 (designs, layouts, no scrolling, the hub's pages), 67 (phones), 72–76 (cards and top bars), 77–82 (performance) and 85 (touch screens). Code comments cite them as "spec decision N".
 
 ## What we're aiming for
 
@@ -81,7 +81,12 @@ How buttons behave:
 - **Closing with changes not saved** asks inside the dialog: give `Dialog` an `unsaved` function, and it shows *Your changes aren't saved* with **Discard them** / **Keep editing** when someone presses Esc, the × or outside it.
 - **Disabled says why.** A button that can't be used now is `disabled` with a hint beside it (the row's hint, or its `title`) saying what's missing. Don't hide controls that people are looking for; hide the ones that don't apply here at all (for example the PC-only controls on a paired device).
 - **Icons** are inline SVG with a 16×16 view box, drawn with `stroke: currentColor`, a 1.6 stroke width and round caps and joins, so they take the button's color in every design. Reuse the ones in `PhoneNav.svelte`'s `ICONS` where one fits. An icon is never the only clue to what a button does: there's a word beside it, or an `aria-label` and a `title`.
-- **Touch:** a small control gets the `tap` class, which widens its touch area on touch screens without changing how it looks (`--tap` above and below, `--tap-x` to the sides; leave `--tap-x` at 0 where buttons sit side by side). The kit's buttons, choices, tabs, fields and lists are already 44 px tall on a phone. A tablet is a touch screen with the desktop layout, so its kit controls keep their desktop size: give a page's own small controls `tap` (and a native checkbox a `<label>` around it, 44 px tall on `pointer: coarse`), as the op's page does.
+- **Touch screens get touch controls** (decision 85). A touch screen is `@media (pointer: coarse)` in CSS and `touch.on` (`lib/touch.svelte.ts`) in code: a phone or a tablet; a laptop with a touch screen and a trackpad counts as a mouse. **A mouse keeps the compact controls; only a touch screen grows them.**
+  - The kit's buttons, choices, tabs, fields and lists, switches (`view-tabs`, small ones too) and the top bars' buttons are 44 px there by themselves. A page's own controls need a rule of their own in `@media (pointer: coarse)`: 44 px tall and at least 44 px wide.
+  - When a control has to stay small to look right, give it the `tap` class, which widens its touch area without changing how it looks (`--tap` above and below, `--tap-x` to the sides; leave `--tap-x` at 0 where buttons sit side by side). Leave 8 px between touch areas so a finger can't land on the one beside.
+  - No plain checkbox: on and off is a switch (`Toggle`, or `.set-switch` with `role="switch"`), ticking something off a list is the kit's tick box (`<input class="set-check" type="checkbox">` inside a `<label>` that is the whole line). `web/src/lib/touch.test.ts` fails otherwise. Where a mouse is better served by a checkbox (Settings → Alerts' table), give a touch screen its own control and list the file in that test.
+  - Nothing works only by dragging, hovering or right-clicking: give dragging a way with buttons (Cards' **Arrange**), and keep what a short chip means in its `title`: on a touch screen a tap shows it (`lib/hints.ts`; add the chip's class to `HINT_CHIPS` there and to the underline in `app.css` when the chip sits inside a row that's a button).
+  - Something held down (an Action) blocks the long-press menu (`oncontextmenu` and `-webkit-touch-callout: none`).
 
 ## Settings pages, forms and dialog content: the settings kit
 
@@ -124,6 +129,7 @@ Which control:
 | For | Use | Never |
 |---|---|---|
 | On or off | `Toggle` (a switch; the whole row is its label) | A bare checkbox |
+| Ticking something off a list | `<input class="set-check" type="checkbox">` in a `<label>` that is the whole line (a 30 px tick box on a touch screen, the browser's checkbox with a mouse) | A bare checkbox |
 | One of a few (two to about five) | `Seg`; `fill` to take the row's width | A row of chips acting as choices, radio buttons |
 | One of many, or a long list | `<select class="set-select">` | A long `Seg` |
 | Text | `<input class="set-input">`; a field with its button on one line is `.set-inline` | Unstyled inputs |
@@ -139,7 +145,7 @@ Words in forms:
 - A status uses `set-dot` (`ok`, `warn`, or neither) beside words that say it. Color is never the only clue.
 - `off` on a `Row` dims a setting that doesn't apply right now; its hint says why.
 
-On a phone the kit adapts by itself: a row whose control is wide puts its label above it, fields are 16 px (so Safari doesn't zoom in), and tabs that don't fit scroll sideways with a fade at the edge.
+On a touch screen the kit's controls are 44 px by themselves. On a phone it adapts further: a row whose control is wide puts its label above it, fields are 16 px (so Safari doesn't zoom in), and tabs that don't fit scroll sideways with a fade at the edge.
 
 ## Tabs and switches
 
@@ -148,8 +154,8 @@ Six kinds, each for one job. Pick by the job, and copy the existing one rather t
 | Job | What to use | Looks like | Example |
 |---|---|---|---|
 | Sections of a settings page or dialog | `set-tabs`: a row of `<button role="tab" aria-selected class:on>` inside `role="tablist"` | Small label text, an accent underline under the chosen one | Settings drawer, Admin, Report a problem's files |
-| Switching what a section shows | `view-tabs` (`app.css`): `<button role="tab" aria-selected class:on>` inside `<div class="view-tabs" role="tablist">` | A joined row like `Seg` in the label style, the chosen one filled with the accent; on a phone, the row's full width and 44 px tall | Roster \| Cards, Overview \| Cards \| Ops, an op's Overview \| Readiness |
-| Grouping a list, or a view's angle, inside a panel | `view-tabs small`, `role="radiogroup"` with `role="radio"` buttons (or `aria-pressed`), each `tap` | The same row, smaller; keeps its size on a phone | The roster's and the hangar's *Group by*, the Ship panel's 3D \| Top |
+| Switching what a section shows | `view-tabs` (`app.css`): `<button role="tab" aria-selected class:on>` inside `<div class="view-tabs" role="tablist">` | A joined row like `Seg` in the label style, the chosen one filled with the accent; on a touch screen 44 px tall, and on a phone the row's full width | Roster \| Cards, Overview \| Cards \| Ops, an op's Overview \| Readiness |
+| Grouping a list, or a view's angle, inside a panel | `view-tabs small`, `role="radiogroup"` with `role="radio"` buttons (or `aria-pressed`), each `tap` | The same row, smaller; on a touch screen as tall as the buttons beside it, each at least 44 px wide, still one line | The roster's and the hangar's *Group by*, the Ship panel's 3D \| Top |
 | Cockpit \| Fleet | `header/ViewSwitch.svelte` only | `Seg` at the top bar's height, with icons | Top bars |
 | Filtering a list | Small chip filters | Chips, several may be on | Activity's filters (`panels/EventsPanel.svelte`) |
 | Getting around on a phone | `PhoneNav.svelte` sections | A bar along the bottom, or a rail on the left when sideways | Ship, Actions, Fleet, Ops, More |
@@ -244,10 +250,10 @@ The short version of [PERFORMANCE.md](PERFORMANCE.md):
 - [ ] Forms, dialogs and settings are built from the settings kit; buttons are `set-btn` (one `primary`) or `hd-btn` in a top bar; tabs are the kind that fits the job.
 - [ ] Looked at in all five designs, dark and light: `?design=holo&scheme=light` (and `?theme=DRAK` for a maker).
 - [ ] Desktop: 1920×1080, 1440×900, 1366×768 and 1280×720 in every layout, with no scrollbar and nothing cut off. Fleet cards also at 2560×1440.
-- [ ] Phone: 390×844, 360×740, 844×390, and a tablet at 820×1180 (`?phone=1` previews the phone layout in a desktop browser).
+- [ ] Phone: 390×844, 360×740, 844×390, and a tablet at 820×1180 and 1180×820, with touch on (`?phone=1` previews the phone layout in a desktop browser; a tablet needs a touch emulation, as `site/scripts/phone.mjs` does). With a mouse, nothing should have grown.
 - [ ] Nothing jumps while readings change (play a recording: `uv run python -m starglance run --replay --open`).
 - [ ] What moves follows [PERFORMANCE.md](PERFORMANCE.md); if it changed what moves, compared by pixels against the build before.
-- [ ] `npm run check` and `npm test` in `web/`; `npm run demo && npm run phone && npm run screens` in `site/` (CI runs them too; `phone` also checks the Ops screens on a test hub, so it needs `uv`).
+- [ ] `npm run check` and `npm test` in `web/`; `npm run demo && npm run phone && npm run screens` in `site/` (CI runs them too; `phone` checks the tablet sizes too, and the Ops screens on a test hub, so it needs `uv`).
 - [ ] Screenshots in the pull request for anything visible, at desktop and phone size.
 - [ ] The guide in `site/` is still true; CHANGELOG says what players will notice.
 

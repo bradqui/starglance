@@ -357,4 +357,12 @@
     min-width: 44px;
     --tap: 13px;
   }
+  /* Touch screens (spec decision 85): a finger's width on the screen even when the panel is
+     drawn smaller to fit (--fit-s, lib/fit.ts); it sits over the ship, so it can't change the
+     panel's size. */
+  @media (pointer: coarse) {
+    .chips-box .view-tabs button {
+      min-width: calc(44px / var(--fit-s, 1));
+    }
+  }
 </style>

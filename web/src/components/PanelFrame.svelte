@@ -213,4 +213,14 @@
       outline: none;
     }
   }
+  /* Touch screens (spec decision 85): editing the Grid with a finger. */
+  @media (pointer: coarse) {
+    .tools {
+      gap: 6px;
+    }
+    .tool {
+      height: 44px;
+      min-width: 44px;
+    }
+  }
 </style>

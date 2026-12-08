@@ -453,4 +453,17 @@
   :global(html.phone) .seg button {
     min-width: 44px;
   }
+  /* Touch screens (spec decision 85): a finger's size. */
+  @media (pointer: coarse) {
+    .row {
+      min-height: 44px;
+    }
+    /* Each choice at least 44px wide: a little less room either side of the words and
+       between their letters, so the five still fit one line beside a tablet's roster in
+       every design (Glass's letters are the widest). */
+    .seg button {
+      padding-inline: 3px;
+      letter-spacing: min(var(--label-spacing), 0.1em);
+    }
+  }
 </style>

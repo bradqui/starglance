@@ -145,6 +145,30 @@ body {
   }
 }
 
+/* Tap to explain (lib/hints.ts, spec decision 85): on a touch screen a chip whose meaning is
+   in its title is underlined with dots, and a tap shows the words in this box. */
+@media (pointer: coarse) {
+  :is(.ck, .z, .rank, .wtag, .lead, .alarm, .zone, .mode, .light, .place, .kv)[title] {
+    text-decoration: underline dotted color-mix(in srgb, currentColor 55%, transparent);
+    text-underline-offset: 3px;
+  }
+}
+.tap-hint {
+  position: fixed;
+  inset: auto;
+  z-index: 1000;
+  max-width: min(280px, calc(100vw - 16px));
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  background: var(--bg-2);
+  color: var(--text);
+  font-size: 0.82rem;
+  line-height: 1.35;
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--shadow) 60%, transparent);
+}
+
 /* iPhone Safari zooms the page into any text field under 16px when it's tapped, and leaves
    it zoomed. On touch screens, fields are 16px; the components' own sizes stay for a mouse. */
 @media (pointer: coarse) {
@@ -306,16 +330,18 @@ button {
 }
 
 /* The phone layout (spec decision 67): the page's sizes are in rem, the smallest 0.62rem;
-   on a phone a rem is a little bigger, so nothing reads under 11px. The settings kit's
-   buttons, choices, tabs, fields and lists are a finger's size (44px). */
+   on a phone a rem is a little bigger, so nothing reads under 11px. */
 html.phone {
   font-size: 17.75px;
 }
+/* Touch screens, phones and tablets alike (spec decision 85): the settings kit's buttons,
+   choices, tabs, fields and lists are a finger's size (44px). A mouse keeps the compact
+   sizes. */
 @media (pointer: coarse) {
-  html.phone :is(.set-btn, .set-seg > button, .set-tabs > button, .set-input, .set-select) {
+  :is(.set-btn, .set-seg > button, .set-tabs > button, .set-input, .set-select) {
     min-height: 44px;
   }
-  html.phone .set-btn {
+  .set-btn {
     min-width: 44px;
   }
 }
@@ -392,19 +418,21 @@ html.phone {
     border-radius: 0 calc(var(--radius-sm) - 1px) calc(var(--radius-sm) - 1px) 0;
   }
 }
-/* On a phone: the row's full width, each a finger's height. A small one keeps its size
-   (its buttons are .tap). */
+/* Touch screens: each a finger's size, as tall as the kit's buttons beside it, small ones
+   too (spec decision 85). */
+@media (pointer: coarse) {
+  .view-tabs > button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+/* On a phone: the row's full width. */
 html.phone .view-tabs:not(.small) {
   display: flex;
   width: 100%;
 }
 html.phone .view-tabs:not(.small) > button {
   flex: 1 1 auto;
-}
-@media (pointer: coarse) {
-  html.phone .view-tabs:not(.small) > button {
-    min-height: 44px;
-  }
 }
 
 /* What doesn't fit, by importance (lib/priority.ts, spec decision 72): left out. */
@@ -436,6 +464,16 @@ html.phone .view-tabs:not(.small) > button {
 .hd-btn.hd-icon {
   width: 30px;
   padding: 0;
+}
+/* Touch screens: a finger's size (spec decision 85). */
+@media (pointer: coarse) {
+  .hd-btn {
+    height: 44px;
+    min-width: 44px;
+  }
+  .hd-btn.hd-icon {
+    width: 44px;
+  }
 }
 .hd-btn svg {
   width: 15px;

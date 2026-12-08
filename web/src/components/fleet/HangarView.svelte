@@ -1,6 +1,7 @@
 <script lang="ts">
   import { catalogValues, type FyModel, type Hangar } from "../../lib/fleetyards";
   import type { MemberSummary } from "../../lib/types";
+  import { touch } from "../../lib/touch.svelte";
 
   // The Hangar tab (spec decision 38): the fleet's ships from FleetYards. Grouped by type,
   // owner, maker or size (or one list), sorted, and filtered: a type, a size, members only,
@@ -172,8 +173,14 @@
       <option value="">Every size</option>
       {#each values.sizes as z (z)}<option value={z}>{label(z)}</option>{/each}
     </select>
-    <label><input type="checkbox" bind:checked={membersOnly} /> Fleet members only</label>
-    <label><input type="checkbox" bind:checked={flyingOnly} /> Flying now</label>
+    {#if touch.on}
+      <!-- Touch screens (spec decision 85): switches, a finger's size. -->
+      <label class="sw">Fleet members only <input class="set-switch" type="checkbox" role="switch" bind:checked={membersOnly} /></label>
+      <label class="sw">Flying now <input class="set-switch" type="checkbox" role="switch" bind:checked={flyingOnly} /></label>
+    {:else}
+      <label><input type="checkbox" bind:checked={membersOnly} /> Fleet members only</label>
+      <label><input type="checkbox" bind:checked={flyingOnly} /> Flying now</label>
+    {/if}
     {#if filtered}<button class="clear" onclick={clear}>Clear</button>{/if}
   </div>
   {#if hangar.error}<p class="warn">{hangar.error} Showing the last copy.</p>{/if}
@@ -261,6 +268,18 @@
   }
   label input {
     accent-color: var(--accent);
+  }
+  label.sw {
+    gap: 10px;
+    min-height: 44px;
+  }
+  /* Touch screens: the search and lists a finger's size too. */
+  @media (pointer: coarse) {
+    input[type="search"],
+    select,
+    .clear {
+      min-height: 44px;
+    }
   }
   .clear {
     border: 0;
