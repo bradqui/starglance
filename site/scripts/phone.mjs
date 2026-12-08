@@ -3,16 +3,24 @@
 // smaller than 44 px (counting the touch area a control reaches past its edges, and the
 // label around a checkbox). Small text is reported, not failed.
 //
+// Ops aren't in the demos (no hub behind them), so they're checked on a test hub: one with
+// test sign-in in a temporary folder, an upcoming op with sign-ups and a live op with a
+// ready check, seen by its commander, a member and an admin (the list, an op's page, the
+// planner, the live op's Overview and Readiness). Needs uv, and builds web/dist if missing.
+//
 //   npm run demo     build the demo pages first (public/demo/)
 //   npm run phone    check them (CI runs both); PHONE_SHOTS=<dir> also saves screenshots,
-//                    PHONE_TINY=1 lists the small text
+//                    PHONE_TINY=1 lists the small text, PHONE_OPS=0 skips the ops
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 
 const SITE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const ROOT = path.resolve(SITE, "..");
 const PUBLIC = path.join(SITE, "public");
 const PORT = 4192;
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -120,6 +128,29 @@ function checks(rootSel) {
 
 const browser = await chromium.launch();
 let failed = 0;
+
+/** Checks the page as it is now, and says what's wrong with it. */
+async function judge(page, name, file, root, inFrame = false) {
+  const c = await page.evaluate(checks, root);
+  if (SHOTS) {
+    fs.mkdirSync(SHOTS, { recursive: true });
+    await page.screenshot({ path: path.join(SHOTS, `${file}.png`) });
+  }
+  // (The fleet demo is a board inside a write-up: only its frame is checked.)
+  const problems = [
+    !inFrame && !c.phone && "not in the phone layout",
+    c.sideways && "the page scrolls sideways",
+    ...c.off.map((o) => `off the screen: ${o}`),
+    ...c.small.map((o) => `too small to tap: ${o}`),
+  ].filter(Boolean);
+  if (problems.length) {
+    failed++;
+    console.log(`✗ ${name}`);
+    for (const p of [...new Set(problems)].slice(0, 25)) console.log(`    ${p}`);
+  } else console.log(`✓ ${name}${c.tiny ? `  (${c.tiny} bits of text under 11px)` : ""}`);
+  if (process.env.PHONE_TINY) for (const t of c.tinyList) console.log(`    small text: ${t}`);
+}
+
 for (const [size, viewport] of Object.entries(SIZES)) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
   for (const s of SURFACES) {
@@ -129,24 +160,7 @@ for (const [size, viewport] of Object.entries(SIZES)) {
       await page.goto(BASE + s.url);
       await page.waitForSelector(s.wait, { timeout: 20_000 });
       await sleep(2500);
-      const c = await page.evaluate(checks, s.root);
-      if (SHOTS) {
-        fs.mkdirSync(SHOTS, { recursive: true });
-        await page.screenshot({ path: path.join(SHOTS, `${s.name}-${size}.png`) });
-      }
-      // (The fleet demo is a board inside a write-up: only its frame is checked.)
-      const problems = [
-        s.root !== "#demo > .frame" && !c.phone && "not in the phone layout",
-        c.sideways && "the page scrolls sideways",
-        ...c.off.map((o) => `off the screen: ${o}`),
-        ...c.small.map((o) => `too small to tap: ${o}`),
-      ].filter(Boolean);
-      if (problems.length) {
-        failed++;
-        console.log(`✗ ${name}`);
-        for (const p of [...new Set(problems)].slice(0, 25)) console.log(`    ${p}`);
-      } else console.log(`✓ ${name}${c.tiny ? `  (${c.tiny} bits of text under 11px)` : ""}`);
-      if (process.env.PHONE_TINY) for (const t of c.tinyList) console.log(`    small text: ${t}`);
+      await judge(page, name, `${s.name}-${size}`, s.root, s.root === "#demo > .frame");
     } catch (e) {
       failed++;
       console.log(`✗ ${name}: ${e.message.split("\n")[0]}`);
@@ -155,9 +169,153 @@ for (const [size, viewport] of Object.entries(SIZES)) {
   }
   await ctx.close();
 }
-await browser.close();
 server.close();
+
+if (process.env.PHONE_OPS !== "0") await opsCheck();
+await browser.close();
 if (failed) {
   console.log(`\n${failed} failed. Phones need: no sideways scrolling, nothing off the screen, 44 px to tap (spec decision 67).`);
   process.exit(1);
+}
+
+// -- Ops, on a test hub
+
+async function opsCheck() {
+  const hubPort = 8196;
+  const hub = `http://127.0.0.1:${hubPort}`;
+  if (!fs.existsSync(path.join(ROOT, "web", "dist", "index.html"))) {
+    const b = spawnSync("npm", ["run", "build", "--prefix", "web"], { cwd: ROOT, stdio: "inherit", shell: process.platform === "win32" });
+    if (b.status !== 0) throw new Error("Couldn't build the page (web/dist).");
+  }
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "sg-phone-"));
+  const proc = spawn("uv", ["run", "python", "-m", "starglance_hub"], {
+    cwd: ROOT,
+    shell: process.platform === "win32",
+    stdio: "ignore",
+    env: {
+      ...process.env,
+      HUB_DEV_LOGIN: "1",
+      HUB_DATA_DIR: path.join(tmp, "hub"),
+      HUB_PORT: String(hubPort),
+      HUB_URL: hub,
+      HUB_ORG_NAME: "Demo Fleet",
+      HUB_WEB_DIR: path.join(ROOT, "web", "dist"),
+    },
+  });
+  try {
+    for (let end = Date.now() + 60_000; ; await sleep(500)) {
+      if (await fetch(`${hub}/api/health`).then((r) => r.ok, () => false)) break;
+      if (Date.now() > end) throw new Error("The test hub didn't start.");
+    }
+    const { up, live } = await seedOps(hub);
+
+    // Who looks, and how they get there. On a phone, Ops is a section of its own; your
+    // live op shows first, All ops beside it.
+    const opsSection = async (page) => {
+      const nav = page.locator("nav").filter({ hasText: "Roster" }).last();
+      await nav.getByRole("button", { name: "Ops" }).or(nav.getByRole("tab", { name: "Ops" })).first().click();
+      await sleep(800);
+    };
+    const allOps = async (page) => {
+      await opsSection(page);
+      const all = page.getByRole("tab", { name: "All ops" });
+      if (await all.count()) await all.click();
+      await sleep(800);
+    };
+    const visible = (page, name) => page.getByRole("button", { name }).filter({ visible: true }).first();
+    const OPS = [
+      { name: "ops", who: "Ace", go: allOps },
+      { name: "op-member", who: "Mara", hash: `#op=${up}` },
+      { name: "op-planner", who: "Rook", hash: `#op=${up}` },
+      { name: "op-change", who: "Rook", hash: `#op=${up}`, go: async (p) => (await visible(p, /^Change/).click(), await sleep(1000)) },
+      { name: "op-new", who: "Rook", go: async (p) => (await allOps(p), await visible(p, /Plan an op/).click(), await sleep(1000)) },
+      { name: "live-commander", who: "Ace", go: opsSection },
+      { name: "live-readiness", who: "Ace", go: async (p) => (await opsSection(p), await p.getByRole("tab", { name: "Readiness" }).click(), await sleep(800)) },
+      { name: "live-member", who: "Mara", go: opsSection },
+      { name: "live-planner", who: "Rook", hash: `#op=${live}` },
+    ];
+    for (const [size, viewport] of Object.entries(SIZES)) {
+      for (const s of OPS) {
+        const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+        const page = await ctx.newPage();
+        const name = `${s.name} ${size}`;
+        try {
+          await page.goto(`${hub}/auth/dev?name=${s.who}`);
+          await page.goto(`${hub}/?board${s.hash ?? ""}`); // ?board: past the "set up this PC" steps
+          await page.waitForSelector(".board", { timeout: 20_000 });
+          await sleep(1500);
+          if (s.go) await s.go(page);
+          await judge(page, name, `ops-${s.name}-${size}`, "body");
+        } catch (e) {
+          failed++;
+          console.log(`✗ ${name}: ${e.message.split("\n")[0]}`);
+        }
+        await ctx.close();
+      }
+    }
+  } finally {
+    if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(proc.pid), "/T", "/F"]);
+    else proc.kill();
+    fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });
+  }
+}
+
+/** The ops to look at: Cargo night, tomorrow, with sign-ups; Convoy run, live, forming, a
+ *  ready check called and an objective done. Made-up names; nobody has a PC linked, so
+ *  the live op's Needs you has fixes to offer. */
+async function seedOps(hub) {
+  const as = async (name) => {
+    const c = await browser.newContext();
+    await (await c.newPage()).goto(`${hub}/auth/dev?name=${name}`);
+    return c;
+  };
+  const call = async (who, method, p, data) => {
+    const r = await who.request.fetch(`${hub}${p}`, { method, data, headers: { Origin: hub } });
+    if (!r.ok()) throw new Error(`${method} ${p}: ${r.status()} ${await r.text()}`);
+    return r.json();
+  };
+  const admin = await as("Rook"); // the first to sign in is the admin
+  for (const n of ["Ace", "Kestrel", "Mara", "Pike", "Vale", "Wren"]) await (await as(n)).close();
+  const ids = Object.fromEntries((await call(admin, "GET", "/api/admin/members")).map((m) => [m.name, m.id]));
+  const plan = (title, starts_at) => ({
+    title, kind: "cargo", starts_at, length_min: 120, meeting: "Seraphim Station", region: "US",
+    notes: "Hauling from Seraphim to Area18.\nEscorts stay within 5 km.", commander: ids.Ace,
+    wings: [
+      { key: "c", name: "Cargo", tag: "CGO", colour: "green", lead: ids.Kestrel },
+      { key: "e", name: "Escort", tag: "ESC", colour: "violet", lead: ids.Ace },
+    ],
+    slots: [
+      { key: "h", wing: "c", role: "Hauler pilot", ship_kind: "model", ship: "Crusader C2 Hercules", count: 1 },
+      { key: "g", wing: "c", parent: "h", role: "Turret gunner", ship_kind: "crew", count: 2 },
+      { key: "f", wing: "e", role: "Fighter pilot", ship_kind: "model", ship: "Aegis Gladius", count: 3 },
+    ],
+    objectives: [
+      { wing: "c", text: "Load 96 SCU at Seraphim" },
+      { wing: "c", text: "Unload at Riker Memorial" },
+      { wing: "e", text: "Clear the route", auto: { kind: "kills", value: 2 } },
+    ],
+    post: true,
+  });
+  const signUp = async (op, list) => {
+    for (const [name, role, answer] of list) {
+      const c = await as(name);
+      await call(c, "PUT", `/api/ops/${op.id}/signup`, { slot: op.slots.find((s) => s.role === role).id, answer });
+      await c.close();
+    }
+  };
+  const soon = Math.ceil((Date.now() + 26 * 3600e3) / 1800e3) * 1800e3;
+  const up = await call(admin, "POST", "/api/ops", plan("Cargo night", soon));
+  await signUp(up, [["Mara", "Hauler pilot", "going"], ["Pike", "Turret gunner", "going"], ["Wren", "Turret gunner", "maybe"], ["Vale", "Fighter pilot", "going"]]);
+  const live = await call(admin, "POST", "/api/ops", plan("Convoy run", Math.ceil(Date.now() / 1800e3) * 1800e3));
+  await signUp(live, [["Mara", "Hauler pilot", "going"], ["Pike", "Turret gunner", "going"], ["Ace", "Fighter pilot", "going"], ["Vale", "Fighter pilot", "going"]]);
+  const ace = await as("Ace");
+  await call(ace, "POST", `/api/ops/${live.id}/start`);
+  await call(ace, "POST", `/api/ops/${live.id}/ready-check`);
+  await call(ace, "PUT", `/api/ops/${live.id}/objectives/${live.objectives[0].id}`, { done: true });
+  await ace.close();
+  const mara = await as("Mara");
+  await call(mara, "PUT", `/api/ops/${live.id}/ready`, { ready: true });
+  await mara.close();
+  await admin.close();
+  return { up: up.id, live: live.id };
 }
