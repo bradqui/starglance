@@ -319,7 +319,7 @@
       </div>
     {/if}
     <div class="controls">
-      <div class="views" role="tablist" aria-label="View">
+      <div class="view-tabs" role="tablist" aria-label="View">
         <button role="tab" aria-selected={tab === "overview"} class:on={tab === "overview"} onclick={() => (tab = "overview")}>Overview</button>
         <button
           role="tab"
@@ -695,34 +695,6 @@
     align-items: center;
     gap: 6px 8px;
     flex-wrap: wrap;
-  }
-  .views {
-    display: inline-flex;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-sm);
-    overflow: hidden;
-  }
-  .views button {
-    border: 0;
-    background: var(--bg-2);
-    color: var(--text-2);
-    padding: 4px 12px;
-    font-size: 0.72rem;
-    font-weight: 800;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    cursor: pointer;
-  }
-  .views button + button {
-    border-left: 1px solid var(--line-2);
-  }
-  .views button.on {
-    background: var(--accent);
-    color: var(--bg);
-  }
-  .views button:disabled {
-    opacity: 0.45;
-    cursor: default;
   }
   .held {
     display: block;
