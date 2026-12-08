@@ -23,6 +23,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from cryptography.x509.oid import NameOID
+from starglance_hub import names
 from starglance_hub.names import config as names_config
 from starglance_hub.names.config import CA, Config, ConfigError, TsigKey, parse_key_file
 from starglance_hub.names.dnsupdate import DnsError, DnsZone
@@ -570,3 +571,11 @@ def test_an_unexpected_failure_at_one_ca_moves_on(tmp_path):
 
     issuer._issue = fake  # type: ignore[method-assign]
     assert issuer.issue(b"csr").ca == "second"
+
+
+def test_health_says_the_version(tmp_path):
+    async def work(http, url, service, zone, ca, clock):
+        async with http.get(f"{url}/health") as r:
+            return await r.json()
+
+    assert asyncio.run(_service(tmp_path, work)) == {"ok": True, "version": names.VERSION}

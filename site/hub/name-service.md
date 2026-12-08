@@ -196,7 +196,7 @@ volumes:
 docker compose pull
 docker compose up -d
 docker compose logs names
-curl -s http://127.0.0.1:8200/health     # {"ok": true}
+curl -s http://127.0.0.1:8200/health     # {"ok": true, "version": 1}
 ```
 
 The log starts with `Name service for home.example.net (DNS 127.0.0.1, CAs letsencrypt-staging) on 127.0.0.1:8200`. A setting that's missing or wrong stops it at once, with a line saying which.
@@ -253,7 +253,7 @@ server {
 
 :::
 
-`https://names.example.org/health` should answer `{"ok": true}`. That only says the service is up: the test below checks DNS and the certificate authorities.
+`https://names.example.org/health` should answer `{"ok": true, "version": 1}`. That only says the service is up, and its version: the test below checks DNS and the certificate authorities.
 
 ## 7. Test it with a PC, then go live
 
@@ -281,7 +281,7 @@ Each PC's random id, a hash of its secret, its home-network address (which is in
 
 Back up the `names-data` volume: it has the ACME accounts (losing Google's means making a new account key) and the PCs. If the PCs are lost, they register again by themselves the next time they check in, with new names, and their devices pair again.
 
-To update: `docker compose pull && docker compose up -d`, as for a hub.
+To update: `docker compose pull && docker compose up -d`, as for a hub. The name service comes in every hub image but changes far less often, so it has a version of its own: the `version` that `/health` gives, raised only when the service itself changes. A release with the same version as yours brings it nothing but newer libraries, and you can leave it where it is.
 
 ## How players use it
 

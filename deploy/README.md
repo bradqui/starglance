@@ -292,7 +292,7 @@ volumes:
 ```bash
 docker compose pull && docker compose up -d
 docker compose logs names     # Name service for home.example.net (DNS 127.0.0.1, CAs letsencrypt-staging) on 127.0.0.1:8200
-curl -s http://127.0.0.1:8200/health      # {"ok": true}
+curl -s http://127.0.0.1:8200/health      # {"ok": true, "version": 1}
 ```
 
 A missing or wrong setting stops it at once with a line saying which. Without host networking (BIND elsewhere, or you'd rather not): drop `network_mode`, add `NAMES_BIND=0.0.0.0` and `ports: ["127.0.0.1:8200:8200"]`, and set `NAMES_DNS_SERVER` to the DNS server's IP address as the container reaches it.
@@ -316,7 +316,7 @@ A missing or wrong setting stops it at once with a line saying which. Without ho
 
 ### 6. HTTPS in front, then test with a PC
 
-Proxy `names.example.org` to `127.0.0.1:8200` as for the hub (no WebSockets needed). A certificate takes a few seconds to a minute, so let the proxy wait a few minutes for an answer (nginx: `proxy_read_timeout 180s;`). `https://names.example.org/health` should answer `{"ok": true}` (it says the service is up, nothing more).
+Proxy `names.example.org` to `127.0.0.1:8200` as for the hub (no WebSockets needed). A certificate takes a few seconds to a minute, so let the proxy wait a few minutes for an answer (nginx: `proxy_read_timeout 180s;`). `https://names.example.org/health` should answer `{"ok": true, "version": 1}` (it says the service is up, and its version, nothing more).
 
 Then, on a PC with Starglance:
 
@@ -333,7 +333,7 @@ Each player chooses your service in Starglance: **Settings → Agent → Other d
 
 Each PC's random id, a hash of its secret, its home-network address (which is in the public DNS anyway), its current certificate and when it was last seen. A PC that never gets a certificate is forgotten after 7 days; one not heard from in 180 days is forgotten along with its name. The address a request comes from is used only to rate-limit new PCs, in memory, and isn't stored. Names only ever point at private addresses (10/8, 172.16/12, 192.168/16, 100.64/10). A PC gets a new certificate at most once a day unless the CA wants it replaced, and the CAs' renewal information is checked daily.
 
-Back up the `names-data` volume (the ACME accounts, and the PCs; lost PCs register again by themselves, with new names). Update with `docker compose pull && docker compose up -d`.
+Back up the `names-data` volume (the ACME accounts, and the PCs; lost PCs register again by themselves, with new names). Update with `docker compose pull && docker compose up -d`. The name service comes in every hub image, but it changes far less often than the hub: it has a version of its own (the `version` that `/health` gives, and the start line in its log), raised only when the service changes. A Starglance release whose `hub/starglance_hub/names/__init__.py` has the same `VERSION` as yours brings it nothing but newer libraries, so you can leave it on the version it's on (pin one with `HUB_VERSION`).
 
 ### Name service troubleshooting
 
