@@ -575,3 +575,87 @@ def test_the_catalog_keeps_to_the_game_last_in_front(tmp_path):
     asyncio.run(a.press("v_power_toggle"))
     front[0] = None  # back in the cockpit
     assert a.catalog()["channel"] == "PTU"
+
+
+# ---------------------------------------------------------------- in front, without the path
+
+
+def by_name(tmp_path, *, path, name, known=True, last=None):
+    """Actions when Windows may not say which file the window in front runs from
+    (decision 93). ``path``/``name``: what each check answers; ``known``: an install is."""
+    d = game(tmp_path)
+    b = bindings.Bindings(d, defaults())
+    sender = FakeSender()
+    a = actions.Actions(
+        install_dir=d if known else None,
+        sender=sender,
+        in_front=lambda: d if path else None,
+        in_front_by_name=lambda: name,
+        load=lambda _d: b,
+    )
+    a.last_dir = last
+    return a, sender, d
+
+
+def test_the_game_told_by_name_alone_still_gets_its_keys(tmp_path):
+    """The game's anti-cheat stops Windows giving the game's path. The window in front is
+    still known to be Star Citizen's, and the copy the agent reads lends its bindings."""
+    a, sender, d = by_name(tmp_path, path=False, name=True)
+    result = asyncio.run(a.press("v_toggle_all_doors"))
+    assert result.status == "sent" and len(sender.calls) == 1
+    assert a.last_dir == d
+
+
+def test_by_name_nothing_is_sent_unless_the_game_is_in_front(tmp_path):
+    a, sender, _d = by_name(tmp_path, path=False, name=False)
+    assert asyncio.run(a.press("v_toggle_all_doors")).status == "not_in_front"
+    assert sender.calls == [], "never on a guess"
+
+
+def test_by_name_the_copy_last_seen_in_front_lends_its_bindings(tmp_path):
+    other = tmp_path / "StarCitizen" / "PTU"
+    a, _sender, d = by_name(tmp_path, path=False, name=True, last=other)
+    assert a._front() == other and a._front() != d
+
+
+def test_by_name_with_no_copy_known_it_says_it_cannot_read_the_bindings(tmp_path):
+    a, sender, _d = by_name(tmp_path, path=False, name=True, known=False)
+    result = asyncio.run(a.press("v_toggle_all_doors"))
+    assert result.status == "no_bindings" and sender.calls == []
+
+
+def test_the_path_is_believed_when_windows_gives_it(tmp_path):
+    a, sender, d = by_name(tmp_path, path=True, name=False)
+    assert asyncio.run(a.press("v_toggle_all_doors")).status == "sent" and a.last_dir == d
+
+
+def test_a_test_that_brings_its_own_check_gets_no_fallback_behind_its_back(tmp_path):
+    a = make(tmp_path, front=False)
+    assert a.in_front_by_name() is False
+    real = actions.Actions(install_dir=tmp_path)
+    assert real.in_front_by_name is keys.game_in_front_by_name
+
+
+def test_in_front_by_name_asks_windows_for_names_and_opens_nothing(monkeypatch):
+    from starglance import gameproc
+
+    opened = []
+    monkeypatch.setattr(keys, "exe_of", lambda pid: opened.append(pid))
+    monkeypatch.setattr(keys, "front_pid", lambda: 4242)
+    monkeypatch.setattr(gameproc, "pids_named", lambda name: [7, 4242])
+    assert keys.game_in_front_by_name() and opened == []
+    monkeypatch.setattr(gameproc, "pids_named", lambda name: [7])
+    assert not keys.game_in_front_by_name()
+    monkeypatch.setattr(keys, "front_pid", lambda: None)
+    assert not keys.game_in_front_by_name()
+
+
+def test_the_path_check_gives_way_when_windows_will_not_say(monkeypatch, tmp_path):
+    exe = tmp_path / "StarCitizen" / "LIVE" / "Bin64" / "StarCitizen.exe"
+    monkeypatch.setattr(keys, "front_pid", lambda: 4242)
+    monkeypatch.setattr(keys, "exe_of", lambda pid: exe)
+    assert keys.game_in_front() == tmp_path / "StarCitizen" / "LIVE"
+    monkeypatch.setattr(keys, "exe_of", lambda pid: tmp_path / "notepad.exe")
+    assert keys.game_in_front() is None
+    monkeypatch.setattr(keys, "exe_of", lambda pid: None)  # refused
+    assert keys.game_in_front() is None

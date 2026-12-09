@@ -126,22 +126,37 @@ def plan(mode: Mode, name: str | None = None) -> tuple[int, int]:
 # ---------------------------------------------------------------- the window in front
 
 
-def game_in_front() -> Path | None:
-    """The channel folder (``...\\StarCitizen\\LIVE``) of the Star Citizen whose window is
-    in front, or None when the window in front isn't Star Citizen."""
+GAME_EXE = "starcitizen.exe"
+
+
+def front_pid() -> int | None:
+    """The id of the process whose window is in front. A question about windows: nothing
+    of any process is opened."""
     if sys.platform != "win32":
         return None
     import ctypes
     from ctypes import wintypes
 
     user32 = ctypes.windll.user32
-    kernel32 = ctypes.windll.kernel32
     hwnd = user32.GetForegroundWindow()
     if not hwnd:
         return None
     pid = wintypes.DWORD()
     user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-    handle = kernel32.OpenProcess(0x1000, False, pid.value)  # QUERY_LIMITED_INFORMATION
+    return int(pid.value) or None
+
+
+def exe_of(pid: int) -> Path | None:
+    """The file a process runs from, or None when Windows won't say. This opens the
+    process, with the weakest right there is, for a moment: the game's anti-cheat can
+    refuse it in any update, so nothing may depend on it alone (spec decision 93)."""
+    if sys.platform != "win32":
+        return None
+    import ctypes
+    from ctypes import wintypes
+
+    kernel32 = ctypes.windll.kernel32
+    handle = kernel32.OpenProcess(0x1000, False, pid)  # QUERY_LIMITED_INFORMATION
     if not handle:
         return None
     try:
@@ -149,12 +164,32 @@ def game_in_front() -> Path | None:
         size = wintypes.DWORD(len(buf))
         if not kernel32.QueryFullProcessImageNameW(handle, 0, buf, ctypes.byref(size)):
             return None
-        exe = Path(buf.value)
+        return Path(buf.value)
     finally:
         kernel32.CloseHandle(handle)
-    if exe.name.lower() != "starcitizen.exe":
+
+
+def game_in_front() -> Path | None:
+    """The channel folder (``...\\StarCitizen\\LIVE``) of the Star Citizen whose window is
+    in front, or None when the window in front isn't Star Citizen, or Windows won't say
+    which file it runs from (then ``game_in_front_by_name`` can still tell it's the game)."""
+    pid = front_pid()
+    exe = exe_of(pid) if pid else None
+    if exe is None or exe.name.lower() != GAME_EXE:
         return None
     return exe.parent.parent  # ...\LIVE\Bin64\StarCitizen.exe
+
+
+def game_in_front_by_name() -> bool:
+    """Whether the window in front is Star Citizen's, without opening its process: the
+    window's process id, looked up by name in Windows' list of running programs.
+
+    For when ``game_in_front`` can't read the path (decision 93). It says it's the game,
+    not which copy (LIVE, PTU...): the caller uses the copy it already knows."""
+    from .gameproc import pids_named
+
+    pid = front_pid()
+    return pid is not None and pid in pids_named(GAME_EXE)
 
 
 # ---------------------------------------------------------------- sending
