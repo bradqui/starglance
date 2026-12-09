@@ -146,6 +146,29 @@ def _frac(gauge: Any) -> float | None:
     return max(0.0, min(1.0, cur / mx))
 
 
+class _Level:
+    """A ship's hull or shield level as 0–1, whichever way the game sends it.
+
+    5.0 defines each as one number and no build has served one yet (docs/FIELDS.md), so
+    its range isn't known: 0–1 or 0–100. A reading above 1 settles it as a percentage for
+    the rest of that ship (a ship at 100 says so at once); until then it's taken as 0–1.
+    A ``{current, max}`` gauge, as vitals are sent, is read too. One per ship.
+    """
+
+    def __init__(self) -> None:
+        self._percent = False
+
+    def read(self, value: Any) -> float | None:
+        if isinstance(value, dict):
+            return _frac(value)
+        level = _num(value)
+        if level is None or level < 0 or level > 100:
+            return None
+        if level > 1:
+            self._percent = True
+        return level / 100 if self._percent else level
+
+
 def _enum(value: Any, prefix: str) -> str | None:
     """``ACTOR_LOCOMOTION_STATE_ON_FOOT`` -> ``on_foot``; UNSPECIFIED -> None."""
     if not isinstance(value, str) or not value:
@@ -220,6 +243,7 @@ class Normalizer:
         self._vehicle_since: int | None = None
         self._vehicle_id: str | None = None
         self._master_mode: str | None = None
+        self._hull, self._shield = _Level(), _Level()
         self._qt_fuel_seen = False
         self.route_active = False
         """A quantum route is plotted (from Game.log); see the module docstring."""
@@ -302,6 +326,7 @@ class Normalizer:
             self._vehicle_id = ship_id
             self._vehicle_since = t
             self._master_mode = None
+            self._hull, self._shield = _Level(), _Level()
             self._qt_reset()
 
         power = {
@@ -355,12 +380,12 @@ class Normalizer:
             model=model_name(class_name),
             manufacturer=manufacturer_for(class_name, vs.get("manufacturer")),
             type=_choice(_enum(vs.get("type"), "VEHICLE_TYPE_"), VEHICLE_TYPES) or "unknown",  # type: ignore[arg-type]
-            hull=_frac(vs.get("health")) if isinstance(vs.get("health"), dict) else None,
+            hull=self._hull.read(vs.get("health")),
             master_mode=self._infer_mode(lights.get("qdrv"), powered),
             powered=powered,
             shields=Shields(
                 powered=shields_powered,
-                level=_num(_get(vs, "shields", "level")),
+                level=self._shield.read(_get(vs, "shields", "level")),
             ),
             power=power,
             lights=lights,  # type: ignore[arg-type]

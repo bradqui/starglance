@@ -387,14 +387,14 @@ def cmd_installs(args) -> None:
         print("No Star Citizen installs found. Use --path to point at your StarCitizen folder.")
         return
     for inst in found:
-        st = gamecfg.status(inst.user_cfg)
+        st = switch.status(inst)
         flag = "ON " if st.telemetry_enabled else "off"
         print(f"[{flag}] {inst.channel:<13} {inst.path}")
 
 
 def cmd_status(args) -> None:
     inst = _pick(args)
-    st = gamecfg.status(inst.user_cfg)
+    st = switch.status(inst)
     print(f"{inst.channel}: {inst.user_cfg}{'' if st.exists else '  (missing)'}")
     print(f"  telemetry: {'ON' if st.telemetry_enabled else 'off'}")
     print(f"  game actions: {'ON' if st.actions_enabled else 'off'}")

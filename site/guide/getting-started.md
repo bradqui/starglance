@@ -39,6 +39,12 @@ The game only offers its telemetry when a line in its `user.cfg` says so. Stargl
 
 **Switch off** later puts `user.cfg` back exactly as it was.
 
+**Star Citizen 5.0** changes this a little, and Starglance follows by itself:
+
+- The game's own **Options** have the switch too (**Game Telemetry**). Either one will do. If your game was on 4.x when you switched it on, switch it on again after the update: 5.0 uses a different line.
+- The game asks apps for a **passphrase**. Starglance reads it from where the game keeps it, so there's nothing to do. If it ever can't, it asks: copy it in the game (Options → **Game Telemetry Passphrase**) and paste it under Settings → Agent. It stays on your PC and goes only to the game.
+- Leave **Local Services Access** on **Local Only**. *External* lets every computer on your network connect to your game; Starglance doesn't need it, and warns you if it's set.
+
 ## 4. Play
 
 Load into the game. Within a few seconds of your character spawning, the cockpit view fills in. Ship data arrives about five seconds after you sit down in a seat, once the animation finishes.

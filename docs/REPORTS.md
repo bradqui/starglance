@@ -9,7 +9,7 @@ Decision 24 in SPEC.md. Two ways to send one, both the player's choice: **to the
 While the game sends telemetry, the agent keeps the last **30 minutes** on disk, in `%LOCALAPPDATA%\Starglance\recent\`:
 
 - one gzipped JSON-lines file per minute, in the capture format (`tools/capture.py`, fixtures/README.md), so `run --replay` plays it:
-  - `{"t", "frame"}`: each telemetry frame, aUEC removed;
+  - `{"t", "frame"}`: each telemetry frame, aUEC and (5.0) your own name removed;
   - `{"t", "log"}`: each Game.log line the agent recognised;
   - `{"t", "event"}`: each event the agent derived;
   - `{"t", "state"}`: connected, streaming, lost, and why;
@@ -68,7 +68,8 @@ The page says plainly where it goes: GitHub issues are public; a fleet's admins 
 
 One module (`redact.py`), applied to every text in the report, and the preview shows its result:
 
-- aUEC balances removed (as in captures);
+- aUEC balances removed (as in captures), and from Star Citizen 5.0 your own name, which the game puts in every frame; a frame's tracked contract (its title, giver and objective: the one free text a frame has) is cleaned like every other text;
+- the game's telemetry passphrase (5.0) never gets in: the agent doesn't log or record it, and should a line carry one anyway (the ones the agent knows, or whatever follows `passphrase=` or `Bearer`) it becomes `<passphrase>`;
 - your handle becomes `<you>`; other players' handles, from the lines the agent recognises (kills, deaths, ships destroyed, ship channels, calibration), become `player-1`, `player-2`… consistently, so events and log lines still match;
 - account and session IDs (`playerGEID`, `PlayerId`, `sessionId`, `LoginSessionId`, the login `nickname`) and IP addresses removed;
 - hub addresses and fleet names become `<hub-1>`, `<fleet-1>`; any other web address loses its host; your PC's name and Windows user name become `<pc>` and `<user>`; anything shaped like an email address is removed.

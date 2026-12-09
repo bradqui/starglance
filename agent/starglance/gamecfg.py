@@ -24,12 +24,21 @@ from pathlib import Path
 TELEMETRY_SETTINGS: dict[str, str] = {
     "grpc.client.server.enabled": "1",
 }
-"""Turns on the local gRPC server, which serves telemetry on 127.0.0.1:2942.
+"""Up to 4.x: turns on the local gRPC server, which serves telemetry on 127.0.0.1:2942.
 
 Verified on LIVE (2026-11-23): this is the only key needed. The game logs it as
 ``[User CFG ] grpc.client.server.enabled=true`` and then registers
 GameTelemetryService. There is no port setting; the agent reads the port from
 Game.log instead (see ``client.discover_port``).
+"""
+
+NEW_TELEMETRY_SETTINGS: dict[str, str] = {
+    "server.game.telemetry.enabled": "1",
+}
+"""5.0: telemetry has a switch of its own, which starts the local server by itself
+(``gamebuild.build_of`` says whether a build has it). The old key alone starts a server
+with nothing on it there (5.0 PTU, 2026-11-30), so each build gets only its own key.
+The game copies this one into the player's saved Options too.
 """
 
 ACTION_SETTINGS: dict[str, str] = {
@@ -38,14 +47,17 @@ ACTION_SETTINGS: dict[str, str] = {
 """Game actions (button box, spec §7). Later phase; off unless asked for.
 Unverified: LIVE has no action RPCs and no such cvar string yet."""
 
-OBSOLETE_KEYS: dict[str, str] = {
-    "grpc.client.server.port": "50051",
-    "server.game.telemetry.enabled": "1",
-}
-"""Keys earlier versions wrote (from community notes) that the game doesn't have.
-Removed on the next switch-on or switch-off."""
+MANAGED_KEYS = (*TELEMETRY_SETTINGS, *NEW_TELEMETRY_SETTINGS, *ACTION_SETTINGS)
+"""Every key the agent has ever written for telemetry. Each build's switch writes its own
+and puts back any other the agent wrote before (the game was updated, or an early
+version of the agent wrote 5.0's key into a 4.x game from community notes). The port
+(``grpc.client.server.port``) is the player's: 5.0 reads it, so the agent never touches
+it, though early versions wrote one."""
 
-MANAGED_KEYS = (*TELEMETRY_SETTINGS, *ACTION_SETTINGS)
+
+def telemetry_settings(new_switch: bool) -> dict[str, str]:
+    return NEW_TELEMETRY_SETTINGS if new_switch else TELEMETRY_SETTINGS
+
 
 BACKUP_PREFIX = "user.cfg.bak-"
 
@@ -207,26 +219,33 @@ class CfgChange:
     backup: Path | None = None
 
 
-def status(cfg_path: Path) -> CfgStatus:
+def status(cfg_path: Path, *, new_switch: bool = False) -> CfgStatus:
+    """``new_switch``: the build this file belongs to has 5.0's switch."""
     cfg = CfgFile.read(cfg_path)
     values = {k: cfg.get(k) for k in MANAGED_KEYS}
+    wanted = telemetry_settings(new_switch)
     return CfgStatus(
         path=cfg_path,
         exists=cfg_path.exists(),
-        telemetry_enabled=all(values[k] == v for k, v in TELEMETRY_SETTINGS.items()),
+        telemetry_enabled=all(values[k] == v for k, v in wanted.items()),
         actions_enabled=all(values[k] == v for k, v in ACTION_SETTINGS.items()),
         values=values,
     )
 
 
 def enable(
-    cfg_path: Path, state: CfgState, *, actions: bool = False, now: datetime | None = None
+    cfg_path: Path,
+    state: CfgState,
+    *,
+    actions: bool = False,
+    new_switch: bool = False,
+    now: datetime | None = None,
 ) -> CfgChange:
     """Turn telemetry on (and game actions only if ``actions``). Safe to repeat."""
     cfg = CfgFile.read(cfg_path)
     before = cfg.render() if cfg_path.exists() else None
 
-    desired = dict(TELEMETRY_SETTINGS)
+    desired = dict(telemetry_settings(new_switch))
     if actions:
         desired.update(ACTION_SETTINGS)
 
@@ -234,7 +253,8 @@ def enable(
         state.remember(cfg_path, key, cfg.get(key))
         cfg.set(key, value)
 
-    # Anything else we changed earlier (actions now unwanted, obsolete keys): put it back.
+    # Anything else we changed earlier (actions now unwanted, the other build's switch, a
+    # port an early version wrote): put it back.
     originals = state.originals(cfg_path) or {}
     for key in [k for k in originals if k not in desired]:
         _restore(cfg, key, originals[key])
@@ -258,7 +278,11 @@ def disable(cfg_path: Path, state: CfgState, *, now: datetime | None = None) -> 
 
     if originals is None:
         # No record (state lost, or set by hand): remove only lines holding exactly our values.
-        for key, value in {**TELEMETRY_SETTINGS, **ACTION_SETTINGS, **OBSOLETE_KEYS}.items():
+        for key, value in {
+            **TELEMETRY_SETTINGS,
+            **NEW_TELEMETRY_SETTINGS,
+            **ACTION_SETTINGS,
+        }.items():
             cfg.remove(key, only_value=value)
     else:
         for key, original in originals.items():

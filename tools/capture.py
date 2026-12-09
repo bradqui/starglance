@@ -15,8 +15,8 @@ into the terminal while recording (press Enter), or written by the tool itself
 agent understands (quantum route, arrival, obstruction) are recorded as
 {"t", "label", "log": "..."}; no other log lines are kept.
 
-aUEC fields are scrubbed unless --raw is given. Captures stay in the gitignored
-captures/ folder. Also writes captures/telemetry.protoset for grpcurl.
+aUEC fields and your own name (5.0) are scrubbed unless --raw is given. Captures stay in
+the gitignored captures/ folder. Also writes captures/telemetry.protoset for grpcurl.
 """
 
 from __future__ import annotations
@@ -89,7 +89,7 @@ def record(channel, schema, rec: Recorder, args) -> None:
             for message in client.stream_frames(channel, schema):
                 frame = client.frame_to_dict(message)
                 if not args.raw:
-                    frame = scrub.scrub_uec(frame)
+                    frame = scrub.scrub_frame(frame)
                 rec.write({"frame": frame})
                 rec.frames += 1
 
@@ -122,7 +122,9 @@ def main() -> None:
     parser.add_argument("--channel", help="Install whose StarCitizen.exe has the definitions")
     parser.add_argument("--port", type=int, help="Default: read from Game.log, else 2942")
     parser.add_argument("--out-dir", default=str(ROOT / "captures"))
-    parser.add_argument("--raw", action="store_true", help="Keep aUEC values (don't commit these)")
+    parser.add_argument(
+        "--raw", action="store_true", help="Keep aUEC values and your name (don't commit these)"
+    )
     args = parser.parse_args()
 
     out_dir = Path(args.out_dir)

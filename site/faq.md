@@ -4,6 +4,8 @@
 
 - Is the game's telemetry switched on? **Settings → Agent → Game telemetry** should say **On** for the channel you play (LIVE, PTU…). If you just switched it on, restart the game: it reads the setting when it starts.
 - Are you in the game? The stream starts once you've loaded in, not at the launcher or the main menu.
+- Does it say **this build of the game isn't serving it**? Then telemetry is switched on and the game still offers none: CIG has it off in that build (as in the 5.0 PTU builds since late November 2026), and nothing on your PC can change that.
+- Does it say **the game asks for its telemetry passphrase**? From Star Citizen 5.0 the game wants one from every app. Starglance normally finds it by itself; when it can't, copy it in the game (Options → **Game Telemetry Passphrase**) and paste it under **Settings → Agent → Game telemetry**.
 - Installed the game somewhere unusual? In **Settings → Agent → Game telemetry**, choose **Choose folder…** and pick your `StarCitizen` folder (the one with `LIVE` in it): Starglance remembers it from then on. It also finds the folder by itself once the game is running in front. From a terminal, `starglance status --path "D:\Games\StarCitizen"` does the same.
 
 ## Ship panels are empty when I sit down

@@ -22,12 +22,12 @@ What each part reads, sends and keeps is on the [Privacy](/privacy) page. Found 
 
 Starglance reads two things the game offers on your own PC:
 
-- **The telemetry stream**, which the game serves on `127.0.0.1` once you switch it on in its `user.cfg`. Starglance only ever connects to it on this PC: it refuses any other address.
+- **The telemetry stream**, which the game serves on `127.0.0.1` once you switch it on in its `user.cfg` (from Star Citizen 5.0, or in its Options). Starglance only ever connects to it on this PC: it refuses any other address.
 - **Game.log**, the game's text log, read-only.
 
-It also reads, read-only, the game's own files for place names and your key bindings. It never reads or writes game memory, and never touches Easy Anti-Cheat. The only file of the game's it changes is `user.cfg`, when you switch telemetry on or off: it saves a backup beside it first, and switching off puts it back exactly.
+It also reads, read-only, the game's own files for place names, your key bindings and, from Star Citizen 5.0, the Options the game saved: whether Game Telemetry is on and the passphrase the game asks apps for. That passphrase goes back to the game on `127.0.0.1` and nowhere else: not to a hub, another device, a log or a problem report. It never reads or writes game memory, and never touches Easy Anti-Cheat. The only file of the game's it changes is `user.cfg`, when you switch telemetry on or off: it saves a backup beside it first, and switching off puts it back exactly.
 
-**What it doesn't protect against:** the stream is the game's, not Starglance's. The game serves it unencrypted and without a password on `127.0.0.1`, so any program running on your PC can read it too. That's how the game made it; Starglance can't change it.
+**What it doesn't protect against:** the stream is the game's, not Starglance's. Up to 4.x the game serves it unencrypted and without a password on `127.0.0.1`, so any program running on your PC can read it too; 5.0 adds a passphrase, which keeps out programs that can't read your game's files, and still doesn't encrypt it. Never set the game's **Local Services Access** to *External* unless you mean every computer on your network to reach your game: Starglance warns you when it is. That's how the game made it; Starglance can't change it.
 
 ## Actions: keys to the game
 

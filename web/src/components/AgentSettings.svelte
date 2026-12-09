@@ -19,10 +19,13 @@
   let {
     uplinks = {},
     updater = null,
+    gameReason = null,
   }: {
     uplinks?: Record<string, UplinkStatus>;
     /** Live update progress (the agent's feed); the settings call has it too. */
     updater?: UpdaterStatus | null;
+    /** Why the agent has no telemetry, if it knows: "passphrase" asks for one here. */
+    gameReason?: string | null;
   } = $props();
 
   interface Share {
@@ -46,6 +49,17 @@
     path: string;
     telemetry: boolean;
     current: boolean;
+    /** Star Citizen 5.0 (decision 87): the game has a switch of its own... */
+    new_switch?: boolean;
+    /** ...which its Options menu says is on, */
+    in_game?: boolean;
+    /** other computers may connect to the game (Local Services Access: External), */
+    external?: boolean;
+    /** and it asks apps for a passphrase. Where the agent has one from; never the passphrase. */
+    asks_passphrase?: boolean;
+    passphrase?: "game" | "pasted" | null;
+    /** One you pasted is kept (it can be forgotten here). */
+    pasted?: boolean;
   }
   interface State {
     agent_version: string;
@@ -191,6 +205,26 @@
     await act(`tel-${i.channel}`, "telemetry", { channel: i.channel, on });
     if (on) restartFor = i.channel;
   }
+  // The game's passphrase (5.0). The agent finds it by itself where the game keeps it; a
+  // field only when the game refused what it found, or to forget one pasted before. This
+  // PC's page only: a device never sends it.
+  let pass = $state("");
+  let passError = $state("");
+  function asksHere(i: Install): boolean {
+    return !!i.pasted || (!!i.asks_passphrase && i.current && gameReason === "passphrase");
+  }
+  async function savePass(i: Install, text: string) {
+    busy = `pass-${i.channel}`;
+    passError = "";
+    try {
+      await call("game-passphrase", { channel: i.channel, passphrase: text });
+      pass = "";
+    } catch (e) {
+      passError = (e as Error).message;
+    } finally {
+      busy = null;
+    }
+  }
 
   function live(f: Fleet): { text: string; ok: boolean } {
     if (!f.enabled) return { text: "Paused: nothing sent", ok: false };
@@ -322,7 +356,7 @@
   <Group
     title="Game telemetry"
     note={info.installs.length
-      ? "The game's own setting (in its user.cfg) that lets Starglance read it. Switching it off puts the file back as it was."
+      ? "The game's own setting (in its user.cfg) that lets Starglance read it. Switching it off puts the file back as it was. From Star Citizen 5.0 the game's Options have the same switch."
       : undefined}
   >
     {#each info.installs as i (i.path)}
@@ -335,8 +369,50 @@
       >
         {#snippet more()}
           {#if restartFor === i.channel && i.telemetry}<p class="set-alert warn">{info?.restart_note}</p>{/if}
+          {#if i.in_game && !i.telemetry}
+            <p class="set-note">Game Telemetry is on in the game's own Options, so this switch isn't needed. To switch it off, do it there.</p>
+          {/if}
+          {#if i.external}
+            <p class="set-alert warn">
+              The game is set to let other computers connect to it (Options → Local Services Access: External). Anyone on your network
+              could then read your game and use actions in it. Starglance only needs <b>Local Only</b>.
+            </p>
+          {/if}
         {/snippet}
       </Toggle>
+      {#if asksHere(i)}
+        <Row
+          label="Game Telemetry passphrase · {i.channel}"
+          hint={i.pasted && !(i.current && gameReason === "passphrase")
+            ? "Starglance keeps the one you pasted. It stays on this PC and goes only to the game."
+            : "The game asks apps for it, and Starglance couldn't find the right one. In the game: Options → Game Telemetry Passphrase copies it."}
+          stack
+        >
+          {#if view.remote}
+            <p class="set-note">Paste it into Starglance on the PC.</p>
+          {:else}
+            <form class="folder" onsubmit={(e) => (e.preventDefault(), savePass(i, pass))}>
+              <input
+                class="set-input"
+                type="password"
+                autocomplete="off"
+                spellcheck="false"
+                aria-label="Game Telemetry passphrase for {i.channel}"
+                placeholder="Paste it here"
+                maxlength="128"
+                bind:value={pass}
+              />
+              {#if passError}<p class="set-alert" role="alert">{passError}</p>{/if}
+              <div class="buttons">
+                <button class="set-btn primary" type="submit" disabled={busy === `pass-${i.channel}` || !pass.trim()}>Save</button>
+                {#if i.pasted}
+                  <button class="set-btn" type="button" disabled={busy === `pass-${i.channel}`} onclick={() => savePass(i, "")}>Forget it</button>
+                {/if}
+              </div>
+            </form>
+          {/if}
+        </Row>
+      {/if}
     {:else}
       <Row label="No Star Citizen install found" hint={canChoose ? "Installed somewhere else? Choose its folder." : undefined}>
         {#if canChoose}{@render chooser()}{/if}

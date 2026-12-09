@@ -250,6 +250,17 @@
   const strip = $derived(!!phase && (prefs.focus === "strip" || prefs.focus === "both"));
   const ship = $derived(snap?.ship ?? null);
   const waiting = $derived(live.socket !== "open" || !live.agent?.streaming || !snap);
+  // What to do about having no telemetry, when the agent knows why (the game's own log).
+  const WHY: Record<string, string> = {
+    off: "Switch it on under Settings → Agent, then restart the game.",
+    not_served: "CIG has it switched off in this build, so there's nothing to fix on this PC.",
+    passphrase: "Paste it under Settings → Agent.",
+  };
+  const why = $derived(
+    live.agent?.reason === "passphrase" && view.remote
+      ? "Paste it into Starglance on the PC: Settings → Agent."
+      : (WHY[live.agent?.reason ?? ""] ?? "Telemetry must be switched on and the game running."),
+  );
   // The Actions drawer beside the dashboard: this PC, the full view (Compact has the panel).
   // (A phone has its Actions section instead.)
   const drawer = $derived(canAct && !compactNow && !phoneOn);
@@ -327,7 +338,7 @@
         <p>Load into the game and your telemetry will appear here.</p>
       {:else}
         <h1>Waiting for Star Citizen</h1>
-        <p>{live.agent?.message ?? "Starting"}. Telemetry must be switched on and the game running.</p>
+        <p>{live.agent?.message ?? "Starting"}. {why}</p>
       {/if}
     </section>
   {:else}
@@ -396,7 +407,7 @@
 {/if}
 
 {#if customizing && (!fleetOpen || phoneOn)}
-  <Customize {store} compact={compactNow} agent={asPC() && !demo} uplinks={live.uplinks} updater={live.updater} tab={settingsTab} onClose={() => (customizing = false)} />
+  <Customize {store} compact={compactNow} agent={asPC() && !demo} uplinks={live.uplinks} updater={live.updater} gameReason={live.agent?.reason} tab={settingsTab} onClose={() => (customizing = false)} />
 {/if}
 
 <style>
