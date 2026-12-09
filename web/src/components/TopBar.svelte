@@ -52,10 +52,12 @@
 
   // The connection, in a word (its details in the title).
   const connState = $derived(
-    socket !== "open" ? "off" : agent?.streaming ? (replay ? "replay" : "live") : "waiting",
+    socket !== "open" ? "off" : agent?.streaming ? (replay ? "replay" : "live") : agent?.log_only ? "log" : "waiting",
   );
   const connLabel = $derived(
-    { off: "Offline", replay: "Replay", live: "Live", waiting: agent ? "Waiting" : "Connecting" }[connState],
+    { off: "Offline", replay: "Replay", live: "Live", log: "Log only", waiting: agent ? "Waiting" : "Connecting" }[
+      connState
+    ],
   );
   const ship = $derived(snapshot?.ship ?? null);
   const status = $derived(snapshot?.status ?? null);
@@ -177,6 +179,9 @@
       {#if status?.role}<span class="seat">{ROLE[status.role] ?? status.role}</span>{/if}
     {:else if status?.locomotion === "seated"}
       <span class="ship">Boarding…</span>
+    {:else if status?.log_only}
+      <!-- Game.log alone: in the universe, and whether on foot or seated isn't known. -->
+      <span class="ship muted">In game{#if aboard}<span class="aboard"> · aboard {aboard}</span>{/if}</span>
     {:else if status}
       <span class="ship muted"
         >{status.locomotion === "eva" ? "EVA" : "On foot"}{#if aboard}<span class="aboard"> · aboard {aboard}</span>{/if}</span
@@ -187,7 +192,7 @@
   <!-- Where you are, against the right; a master warning or caution takes its place while
        it's on. One slot, so nothing else in the bar moves when either changes. -->
   <div class="mid" class:alarmed={!!alarm}>
-    {#if loc}<LocationChips {loc} {place} />{/if}
+    {#if loc}<LocationChips {loc} {place} route={status?.log_only ? loc.route : null} />{/if}
     {#if alarm}
       <div class="alarm {alarm.level}" role="alert">
         <span class="tag">{alarm.level === "warning" ? "Warning" : "Caution"}</span>

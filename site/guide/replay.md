@@ -30,6 +30,6 @@ uv run python -m starglance run --replay --open            # the bundled recordi
 uv run python -m starglance run --replay captures/x.jsonl  # your own capture
 ```
 
-`--speed 4` starts it faster. Your own captures come from `tools/capture.py` while you play; see the [README](https://github.com/bradqui/starglance#capturing-telemetry).
+`--speed 4` starts it faster. `--log-only` plays only the recordings' Game.log lines and none of their telemetry: what Starglance shows when the game isn't serving any. Your own captures come from `tools/capture.py` while you play; see the [README](https://github.com/bradqui/starglance#capturing-telemetry).
 
 A [problem report](/guide/problem-reports) can be replayed the same way: `run --replay` takes the report's `.zip`, and the moment that was marked shows on the timeline.

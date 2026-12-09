@@ -250,7 +250,10 @@
   );
   const strip = $derived(!!phase && (prefs.focus === "strip" || prefs.focus === "both"));
   const ship = $derived(snap?.ship ?? null);
-  const waiting = $derived(live.socket !== "open" || !live.agent?.streaming || !snap);
+  // Playing: frames are arriving, or (the game isn't serving telemetry) its log says you're
+  // in the universe and the snapshots are the log's (decision 91).
+  const logOnly = $derived(!!live.agent?.log_only && !live.agent?.streaming);
+  const waiting = $derived(live.socket !== "open" || !(live.agent?.streaming || live.agent?.log_only) || !snap);
   // What to do about having no telemetry, when the agent knows why (the game's own log).
   // Which actions go through the game itself depends on the game that's running (5.0
   // lists them): ask again when the agent connects to one, or loses it.
@@ -351,7 +354,14 @@
       {/if}
     </section>
   {:else}
-    {#if strip && phase && !customizing}<FocusStrip {ctx} {phase} />{/if}
+    {#if logOnly}
+      <!-- In the Focus strip's row: it needs the ship's readings, which aren't there. -->
+      <p class="focus-strip log-only" role="status">
+        <b>Game.log only.</b>
+        {live.agent?.message}. {why} Meanwhile this is what the game's log gives: where you are, your contracts and what
+        happens. Actions work as usual.
+      </p>
+    {:else if strip && phase && !customizing}<FocusStrip {ctx} {phase} />{/if}
     <div class="dash-row dock-{prefs.actionsDock}" class:with-actions={drawer} class:open={drawer && prefs.actionsOpen}>
       <Dashboard
         {ctx}
@@ -430,6 +440,17 @@
   }
   /* The dashboard fills the screen: it takes what the top bar (and the Focus strip) leave.
      Not in Compact, or when the page is too small for it (lib/fill). */
+  /* Why most of the dashboard is missing, for as long as it is. */
+  .log-only {
+    margin: 0;
+    padding: 7px 12px;
+    border: 1px solid var(--warn);
+    border-radius: var(--radius-sm);
+    background: var(--warn-dim);
+    color: var(--text);
+    font-size: 0.82rem;
+    line-height: 1.4;
+  }
   main.fit {
     height: calc(100dvh / var(--z, 1) - var(--safe-top) - var(--safe-bottom));
     grid-template-rows: auto auto minmax(0, 1fr);

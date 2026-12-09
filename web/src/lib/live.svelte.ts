@@ -180,7 +180,7 @@ export class LiveConnection {
         break;
       case "state":
         this.agent = msg as unknown as AgentState;
-        if (!this.agent.streaming) this.snapshot = null;
+        if (!this.agent.streaming && !this.agent.log_only) this.snapshot = null;
         break;
       case "snapshot":
         this.snapshot = msg as unknown as Snapshot;

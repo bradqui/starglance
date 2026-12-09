@@ -101,6 +101,8 @@ _INTERESTING = (
     "<Legacy login response>",
     "<Join PU>",
     "<Update Shard Id>",
+    "RequestFrontEnd] Started",
+    "<SystemQuit>",
     "<EndMission>",
     "<Vehicle Destroyed>",
     "<Actor Death>",
@@ -148,6 +150,10 @@ def parse_line(line: str) -> LogEvent | None:
         return LogEvent("handle", {"handle": m.group(1)})
     if m := _SHARD.search(line):
         return LogEvent("shard", {"shard": m.group(1) or m.group(2)})
+    if "[CSessionManager::RequestFrontEnd] Started" in line:
+        return LogEvent("front_end")  # at the menus: starting up, or back from the universe
+    if "<SystemQuit>" in line:
+        return LogEvent("quit")
     if m := _END_MISSION.search(line):
         return LogEvent("end_mission", {"mission": _guid(m.group(1) or ""), "how": m.group(2)})
     if m := _VEHICLE.search(line):
@@ -479,6 +485,9 @@ class LogState:
         """A new game launch (new Game.log)."""
         self.route.reset()
         self.loc: dict = {}
+        self.in_universe = False
+        """Joined a server and not back at the menus since: what "in game" means when
+        there's no telemetry stream to say so (the Game.log-only mode, decision 91)."""
         self.aboard: Aboard | None = None
         self.last_arrived: LastArrived | None = None
         self._forget_place()
@@ -562,7 +571,11 @@ class LogState:
         if k == "handle":
             self.handle = d["handle"]
             return []
+        if k in ("front_end", "quit"):
+            self.in_universe = False
+            return []
         if k == "shard":
+            self.in_universe = True
             before = self.loc.get("shard")
             changed = before != d["shard"]
             self.loc["shard"] = d["shard"]

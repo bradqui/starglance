@@ -53,7 +53,8 @@ export function aboardText(m: MemberSummary, nameOf: (id: string) => string | un
 
 /** What someone not in a seat is doing: "On foot · aboard Wren's RSI Constellation Taurus". */
 export function footLine(m: MemberSummary, nameOf: (id: string) => string | undefined): string {
-  const base = m.locomotion === "eva" ? "EVA" : m.locomotion === "seated" ? "Seated" : "On foot";
+  // With Game.log alone (`log_only`) on foot or seated isn't known: in game is.
+  const base = m.log_only ? "In game" : m.locomotion === "eva" ? "EVA" : m.locomotion === "seated" ? "Seated" : "On foot";
   const aboard = aboardText(m, nameOf);
   return aboard ? `${base} · aboard ${aboard}` : base;
 }

@@ -33,6 +33,10 @@ export interface PanelInfo {
   blurb: string;
   /** Only means something in a ship (can auto-hide on foot). */
   ship: boolean;
+  /** Needs the game's telemetry though it isn't about the ship: with Game.log alone
+   * (`status.log_only`) it has nothing to show, and hides or stands by like a ship panel
+   * on foot. */
+  stream?: boolean;
   /** How tall it likes to be beside others, when Grid fills the screen: a row of panels
    * gets the tallest of its panels' shares of the height. */
   height: number;
@@ -53,8 +57,8 @@ export const PANELS: Record<PanelId, PanelInfo> = {
   fuel: { title: "Fuel", blurb: "Hydrogen, quantum fuel, boost", ship: true, height: 1 },
   power: { title: "Power", blurb: "Which ship systems are on", ship: true, height: 1 },
   weapons: { title: "Weapons", blurb: "Guns, gimbals, countermeasures", ship: true, height: 1 },
-  vitals: { title: "Vitals", blurb: "Health, oxygen, hunger, thirst, heart rate", ship: false, height: 1 },
-  environment: { title: "Environment", blurb: "Temperature, gravity, pressure, air", ship: false, height: 0.8 },
+  vitals: { title: "Vitals", blurb: "Health, oxygen, hunger, thirst, heart rate", ship: false, stream: true, height: 1 },
+  environment: { title: "Environment", blurb: "Temperature, gravity, pressure, air", ship: false, stream: true, height: 0.8 },
   mission: { title: "Contract", blurb: "Current contract, objective, rewards", ship: false, height: 1 },
   events: {
     title: "Activity",
@@ -237,4 +241,12 @@ export function repairLayout(saved: unknown, fallback: Layout): Layout {
   }
   for (const id of PANEL_IDS) if (!seen.has(id)) out.push({ id, span: 4, hidden: true });
   return out;
+}
+
+/** A panel with nothing to show right now: a ship panel out of a ship, or one that needs
+ * the game's telemetry while Starglance has only Game.log (decision 91). It hides (Hide
+ * ship panels on foot) or stands by. */
+export function standsBy(id: PanelId, inShip: boolean, logOnly: boolean): boolean {
+  const info = PANELS[id];
+  return (info.ship && !inShip) || (logOnly && !!info.stream);
 }

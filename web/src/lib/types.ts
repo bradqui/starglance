@@ -12,6 +12,9 @@ export interface Status {
   role: SeatRole | null;
   /** In-game handle, from Game.log. */
   handle?: string | null;
+  /** Made from Game.log alone, because the game isn't serving telemetry: the ship's
+   * readings, weapons, vitals, seat and locomotion are unknown, not empty. */
+  log_only?: boolean;
 }
 
 export interface Shields {
@@ -193,6 +196,8 @@ export interface AgentState {
   type: "state";
   connected: boolean;
   streaming: boolean;
+  /** No telemetry, but Game.log says you're in the universe: the snapshots are the log's. */
+  log_only?: boolean;
   port: number | null;
   message: string;
   /** Why there's no telemetry, when the agent can tell: the game is running with it
@@ -415,6 +420,9 @@ export interface MemberSummary extends Me {
   /** The categories they share (hub 1.0+): status, ship, weapons, vitals, uec, location... */
   shares?: string[];
   locomotion: Status["locomotion"] | null;
+  /** Their agent has only Game.log (the game isn't serving telemetry): no ship, vitals or
+   * locomotion; place, contract and session are there. */
+  log_only?: boolean;
   role: SeatRole | null;
   handle?: string | null;
   ship: {

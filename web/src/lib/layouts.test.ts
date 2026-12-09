@@ -113,4 +113,20 @@ describe("Grid filling the screen", () => {
     expect(rows[0].height).toBe(PANELS.flight.height);
     expect(rows[0].height).toBeGreaterThan(rows[1].height);
   });
+
+  it("drops a row with nothing to show, and the rest share the height", () => {
+    // Game.log alone: Vitals and Environment need the stream, so the deck's top row goes.
+    const logOnly = (id: string) => id !== "vitals" && id !== "environment" && id !== "wingmates";
+    const deck = arrange("deck", { aboard: false, deck: "foot", has: logOnly });
+    expect(deck.areas).toHaveLength(1);
+    expect(deck.rows).toBe("minmax(0, 1fr)");
+    expect(deck.panels).toEqual(["mission", "events"]);
+    expect(deck.rail).toBe(true);
+    // Center stage keeps both rows: Contract takes the first, Activity the second.
+    const center = arrange("center", { aboard: false, deck: "foot", has: logOnly });
+    expect(center.areas).toHaveLength(2);
+    expect(center.panels).toEqual(["mission", "events"]);
+    // Nothing at all to show keeps the template as it is, rather than an empty grid.
+    expect(arrange("center", { aboard: false, deck: "foot", has: () => false }).areas).toHaveLength(2);
+  });
 });

@@ -244,6 +244,9 @@ def summarize(m: MemberLive, now: int, cfg: Config) -> dict:
         # What they share (categories), so a page can tell "not shared" from "not there".
         "shares": sorted(m.share),
         "locomotion": status.get("locomotion"),
+        # Their agent has only Game.log (the game isn't serving telemetry, decision 91):
+        # place, contract and session are there; ship, vitals and locomotion are unknown.
+        "log_only": bool(status.get("log_only")),
         "role": status.get("role"),
         "handle": status.get("handle"),
         "ship": None,
