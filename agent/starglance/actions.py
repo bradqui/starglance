@@ -15,8 +15,11 @@ themselves. Both routes come after the agent's own rules:
 - only actions in the catalog: the game's labeled actions, minus the never list
   (self-destruct, firing guns or missiles, steering, aiming and walking);
 - only into Star Citizen, only while it's the window in front, using that install's
-  bindings (LIVE, PTU...). The API would work with the game behind another window; the
-  rule is kept on both routes until the API has been seen working (decision 89);
+  bindings (LIVE, PTU...). Which window is in front is told by the game's file path, or,
+  should Windows not give it (the game's anti-cheat decides that), by its name alone,
+  with the bindings of the copy already known; never sent on a guess (decision 93). The
+  API would work with the game behind another window; the rule is kept on both routes
+  until the API has been seen working (decision 89);
 - one press, one action; at most ``MAX_PER_SECOND`` presses a second from each source;
 - every press, sent or not, goes into the recent buffer for problem reports.
 
@@ -186,6 +189,7 @@ class Actions:
         record: Callable[[dict], None] | None = None,
         sender: keys_mod.Sender | None = None,
         in_front: Callable[[], Path | None] = keys_mod.game_in_front,
+        in_front_by_name: Callable[[], bool] | None = None,
         load: Callable[[Path], bindings_mod.Bindings | None] = bindings_mod.load,
         clock: Callable[[], float] = time.monotonic,
         game: GameActions | None = None,
@@ -200,6 +204,13 @@ class Actions:
         self.record = record
         self.sender = sender or keys_mod.Sender()
         self.in_front = in_front
+        # With the real check, its fallback; with a check of a test's own, none unless given.
+        if in_front_by_name is None:
+            real = in_front is keys_mod.game_in_front
+            in_front_by_name = keys_mod.game_in_front_by_name if real else (lambda: False)
+        self.in_front_by_name = in_front_by_name
+        """Star Citizen is in front, told without opening its process (decision 93)."""
+        self._front_unplaced = False
         self._load = load
         self.clock = clock
         self._bindings: dict[Path, bindings_mod.Bindings | None] = {}
@@ -222,7 +233,17 @@ class Actions:
         return b
 
     def _front(self) -> Path | None:
+        """The folder of the Star Citizen in front; None when it isn't in front.
+
+        By its file path when Windows gives it. When it doesn't, the game can still be told
+        by name, which says it's the game and not which copy: the copy last seen in front,
+        else the one the agent reads. (Two copies running at once could then get the other
+        one's bindings; a key is still only ever sent to Star Citizen.)"""
         d = self.in_front()
+        self._front_unplaced = False
+        if d is None and self.in_front_by_name():
+            d = self.last_dir or self.install_dir
+            self._front_unplaced = d is None  # in front, and no copy known to take keys from
         if d is not None:
             self.last_dir = d
         return d
@@ -316,7 +337,8 @@ class Actions:
             return Result("unsupported", name), None, None
         game_dir = self._front()
         if game_dir is None:
-            return Result("not_in_front", name), None, None
+            status = "no_bindings" if self._front_unplaced else "not_in_front"
+            return Result(status, name), None, None
         b = self.bindings(game_dir)
         if b is None:
             return Result("no_bindings", name), None, None
