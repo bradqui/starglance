@@ -404,10 +404,29 @@ def cmd_status(args) -> None:
     print(f"  game actions: {'ON' if st.actions_enabled else 'off'}")
     for key, value in st.values.items():
         print(f"    {key} = {value if value is not None else '(not set)'}")
-    from . import client
+    from . import client, gamebuild, gamepass
+    from .runtime import NOT_SERVED, SWITCHED_OFF
 
     port = client.port_from_log(inst.game_log)
     print(f"  port in last Game.log: {port or '(none: telemetry was off, or no game run yet)'}")
+    build = gamebuild.build_of(inst.exe)
+    if build.new_switch:  # Star Citizen 5.0 (spec decision 87)
+        print("  this build has its own telemetry switch (Star Citizen 5.0):")
+        on = "ON" if gamebuild.option_on(inst.path) else "off"
+        print(f"    Game Telemetry in the game's Options: {on}")
+        if gamebuild.external(inst.path, inst.user_cfg):
+            print("    Local Services Access is EXTERNAL: other computers can reach the game")
+        if build.passphrase:
+            where = {"game": "found in the game's files", "pasted": "the one you pasted"}
+            found = where.get(gamepass.source(inst) or "", "not found")
+            print(f"    passphrase (asked of every app): {found}")
+    facts = client.log_facts(inst.game_log)
+    if facts.settings_read and not facts.served:
+        on = facts.setting_on or gamebuild.option_on(inst.path)
+        if on and (facts.spawned or facts.no_services):
+            print(f"  last game session: {NOT_SERVED}")
+        elif not on:
+            print(f"  last game session: {SWITCHED_OFF.replace(' is running ', ' ran ')}")
     backups = gamecfg.existing_backups(inst.user_cfg)
     if backups:
         print(f"  backup: {backups[0]}")

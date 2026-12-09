@@ -155,6 +155,17 @@ uv run python tools/make_fixture.py captures/<file>.jsonl 8:20 10:30 <fixture-na
 
 Fixtures are committed and the repo is public, so scrub them: aUEC is scrubbed and tests check it; player names (in seat, kill and channel lines) you have to check by hand.
 
+### A new build of the game
+
+When a PTU build arrives, or a game version changes telemetry (as 5.0 does: [docs/FIELDS.md](docs/FIELDS.md), "Star Citizen 5.0"):
+
+```
+uv run python tools/gamecheck.py --channel PTU            # what the build defines; read-only
+uv run python tools/gamecheck.py --channel PTU --watch    # then wait for the game: does it serve?
+```
+
+The first says whether the build's message definitions are the ones in `fixtures/` (and lists every field that differs), which telemetry settings its exe names, how the switch and the passphrase stand, and what the last `Game.log` says. With `--watch`, start the game and load in: it reports when the game serves telemetry, the sections of the first frame, and the game's action list against `fixtures/actions-5.0.json`. From 5.0 the game asks for a passphrase; the check and the capture offer it as the agent does and never print or record it. Until a 5.0 build serves, `fixtures/made/` has a recording with 5.0's shape and made-up values ([fixtures/README.md](fixtures/README.md)).
+
 ### Layout
 
 ```
@@ -163,7 +174,7 @@ hub/       the fleet hub (starglance_hub, Dockerfile)
 deploy/    docker-compose.yml and how to run a hub
 web/       the page: cockpit view and fleet page (Svelte 5)
 shared/    the wire schema (Pydantic) and merge patches
-tools/     capture, summarize_capture, make_fixture, make_fixture_50, replay, logscan, demo_fleet
+tools/     capture, summarize_capture, make_fixture, make_fixture_50, gamecheck, replay, logscan, demo_fleet
 fixtures/  scrubbed slices of real captures (gzipped JSONL)
 docs/      field reference, hub API, themes, design spec
 ```

@@ -176,7 +176,7 @@ So the normalizer infers `flight.quantum` as: `thr` major, `qdrv` lit (NAV), and
 
 ## Star Citizen 5.0
 
-Read from the 5.0 PTU builds' `StarCitizen.exe`, default profile and option text (builds of 2026-11-25 to 2026-12-08). **No PTU build since 2026-11-25 has served telemetry**, so this is what 5.0 *defines*, not what it has been seen to send; spec decision 87 says how the agent is made ready for it.
+Read from the 5.0 PTU builds' `StarCitizen.exe`, default profile and option text (builds of 2026-11-25 to 2026-12-08); `tools/gamecheck.py` checks a new build against this, and `--watch` says when one serves. **No PTU build since 2026-11-25 has served telemetry**, so this is what 5.0 *defines*, not what it has been seen to send; spec decision 87 says how the agent is made ready for it.
 
 **Switching it on.** 5.0 gives telemetry a switch of its own, and the game's Options menu has it too.
 
