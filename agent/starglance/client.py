@@ -76,6 +76,9 @@ _SETTING_ON = re.compile(
     r"\s*=\s*(?:true|1)\b",
     re.IGNORECASE,
 )
+_OWN_SWITCH_ON = re.compile(
+    r"\]\s+-{0,2}server[.-]game[.-]telemetry[.-]enabled\s*=\s*(?:true|1)\b", re.IGNORECASE
+)
 QUIET_AFTER_S = 600
 """A log nothing was written to for this long isn't a running game's."""
 
@@ -89,6 +92,9 @@ class LogFacts:
     settings_read: bool = False
     setting_on: bool = False
     """The game read a telemetry switch as on (from ``user.cfg`` or its command line)."""
+    own_switch_on: bool = False
+    """...and it was 5.0's own (``server.game.telemetry.enabled``). 4.x's key, still in
+    ``user.cfg`` after the game was updated, is read as on too and serves nothing in 5.0."""
     served: bool = False
     """The telemetry service was put on the local server."""
     no_services: bool = False
@@ -109,6 +115,7 @@ def log_facts(game_log: Path | None, now: float | None = None) -> LogFacts:
         running=age < QUIET_AFTER_S and "<SystemQuit>" not in text,
         settings_read="<Startup Settings>" in text,
         setting_on=bool(_SETTING_ON.search(text)),
+        own_switch_on=bool(_OWN_SWITCH_ON.search(text)),
         served=bool(_LOG_PORT.search(text)) or "GameTelemetryService' registered" in text,
         no_services="No services configured" in text,
         spawned="Initializing game telemetry component" in text,

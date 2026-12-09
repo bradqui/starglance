@@ -282,8 +282,8 @@ SPAWNED = (
 QUIT = f"{TS}[Notice] <SystemQuit> CSystem::Quit invoked with - cause=30016\n"
 
 
-def why(tmp_path: Path, log: str, **options: str) -> tuple[str, str | None]:
-    install = game(tmp_path, exe=NEW)
+def why(tmp_path: Path, log: str, exe: bytes = NEW, **options: str) -> tuple[str, str | None]:
+    install = game(tmp_path, exe=exe)
     install.game_log.write_text(log, encoding="utf-8")
     if options:
         save_options(install, **options)
@@ -300,8 +300,16 @@ def test_switched_on_but_not_served_is_said(tmp_path):
     assert why(tmp_path, STARTUP + SETTING_NEW + SPAWNED) == (runtime.NOT_SERVED, "not_served")
 
 
-def test_a_server_with_nothing_on_it_is_not_served_either(tmp_path):
-    assert why(tmp_path, STARTUP + SETTING_OLD + NO_SERVICES)[1] == "not_served"
+def test_a_4x_server_with_nothing_on_it_is_not_served_either(tmp_path):
+    assert why(tmp_path, STARTUP + SETTING_OLD + NO_SERVICES, exe=OLD)[1] == "not_served"
+
+
+def test_a_game_updated_to_50_with_only_the_old_key_is_switched_off(tmp_path):
+    """The day 5.0 arrives for everyone who switched telemetry on in 4.x: the old key is
+    still in user.cfg, the game reads it as on, starts a server with nothing on it, and the
+    fix is on this PC (switch it on again), not CIG's."""
+    log = STARTUP + SETTING_OLD + NO_SERVICES + SPAWNED
+    assert why(tmp_path, log) == (runtime.SWITCHED_OFF, "off")
 
 
 def test_switched_on_in_the_games_options_counts(tmp_path):
