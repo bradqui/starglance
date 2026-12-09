@@ -28,6 +28,7 @@ node_modules/
 *.sqlite3
 *.protoset
 !fixtures/telemetry.protoset
+!fixtures/telemetry-5.0.protoset
 logs/
 
 # Raw (unscrubbed) captures — only scrubbed fixtures in /fixtures are committed
