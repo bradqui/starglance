@@ -252,7 +252,7 @@ The game's own debug log (`<channel>/Game.log`, a new file each launch; older on
 
 | What | Line | Notes |
 |---|---|---|
-| Your handle | `<Legacy login response> ... Handle[<handle>]` | To tell your kills from others', and sent under Status (`status.handle`) so the fleet can tell which ship channels are yours. |
+| Your handle | `<Legacy login response> ... Handle[<handle>]`; from 5.0 (PTU, 2026-12-09) `<CLoginSession> [CompleteAuthentication] {success} Fully authenticated : handle[<handle>]` | To tell your kills from others', and sent under Status (`status.handle`) so the fleet can tell which ship channels are yours. |
 | Server | `<Join PU> address[..] port[..] shard[pub_use1b_13165946_150]`, `<Update Shard Id> New Shard Id: ...` | Same shard = same universe instance. The address is never kept. |
 | Armistice | `Entering Armistice Zone - Combat Prohibited`, `Leaving Armistice Zone - Caution Advised` | Repeated by the game; deduplicated. |
 | Jurisdiction | `Entered <name> Jurisdiction` | Hurston Dynamics, UEE, ArcCorp, Crusader Industries, microTech, People's Alliance, Rough & Ready, Ungoverned... |

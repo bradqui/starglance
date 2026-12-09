@@ -72,7 +72,13 @@ _NOTICE_IDS = re.compile(
     r"MissionId: \[([^\]]*)\], ObjectiveId: \[([^\]]*)\]"
 )
 _ROUTE = re.compile(r"Player has selected point (\S+) as their destination")
-_HANDLE = re.compile(r"<Legacy login response>.*?Handle\[([^\]]+)\]")
+# Your handle, from the login line. 4.x: <Legacy login response> [CIG-net] User Login Success -
+# Handle[...]. 5.0 (PTU, 2026-12-09): <CLoginSession> [CompleteAuthentication] {success} Fully
+# authenticated : handle[...] hub[1] in 6.2s.
+_HANDLE = re.compile(
+    r"(?:<Legacy login response>.*?Handle|<CLoginSession>.*?Fully authenticated : handle)"
+    r"\[([^\]]+)\]"
+)
 _SHARD = re.compile(r"<Join PU>.*?shard\[([^\]]+)\]|<Update Shard Id> New Shard Id: ([\w-]+)")
 _END_MISSION = re.compile(r"<EndMission>.*?(?:MissionId\[([^\]]*)\].*?)?CompletionType\[(\w+)\]")
 _VEHICLE = re.compile(
@@ -99,6 +105,7 @@ _INTERESTING = (
     "Quantum Target",
     "Quantum Drive Arrived",
     "<Legacy login response>",
+    "<CLoginSession>",
     "<Join PU>",
     "<Update Shard Id>",
     "RequestFrontEnd] Started",

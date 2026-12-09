@@ -700,3 +700,27 @@ def test_a_quantum_trip_is_one_jump_however_many_legs():
 
 def test_without_game_log_each_leg_ends_on_its_own():
     assert _four_legs(log=False) == ["quantum_start", "quantum_end"] * 4
+
+
+def test_the_handle_is_read_from_50s_login_line_too(tmp_path):
+    """Star Citizen 5.0 replaced the login line (seen on the PTU, 2026-12-09). Without the
+    handle a problem report can't replace your own name, and kills aren't told as yours."""
+    from starglance.fleetlink import game_handle
+
+    new = (
+        f"{TS}[Notice] <CLoginSession> [CompleteAuthentication] {{success}} Fully authenticated "
+        f": handle[{ME}] hub[1] in 6.2s [Team_GameServices][Login]"
+    )
+    old = f"{TS}[Notice] <Legacy login response> [CIG-net] User Login Success - Handle[{ME}]"
+    for line in (new, old):
+        ev = parse_line(line)
+        assert ev is not None and ev.kind == "handle" and ev.data == {"handle": ME}
+        s = LogState()
+        s.on_log(ev, 1)
+        assert s.handle == ME
+        log = tmp_path / "Game.log"
+        log.write_text(line + "\n", encoding="utf-8")
+        assert game_handle(log) == ME
+    # Other lines of the login session name you too, and aren't the login line.
+    other = f"{TS}[Notice] <CLoginSession> Starting HubAuth for name[{ME}] : Login complete"
+    assert parse_line(other) is None
