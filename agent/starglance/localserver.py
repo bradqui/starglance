@@ -14,8 +14,8 @@
   change, post, cancel, delete, command and run them (decision 84;
   ``control.AgentControl.OP_ACTIONS``)
 - ``/api/agent/settings`` GET, and POST ``/api/agent/share``, ``/fleet``, ``/join``,
-  ``/leave``, ``/telemetry``, ``/game-passphrase``, ``/game-folder``: the cockpit's Agent
-  settings (``control.AgentControl``);
+  ``/leave``, ``/telemetry``, ``/game-passphrase``, ``/game50``, ``/game-folder``: the
+  cockpit's Agent settings (``control.AgentControl``);
   the fleet ones name a fleet by its ``hub``
 - ``/api/agent/lan``, ``/lan/code``, ``/lan/forget`` POST: Show on other devices
   (``lanview``: a second, view-only server on your network, opt-in, paired devices only)
@@ -199,6 +199,7 @@ class LocalServer:
                 web.post("/api/agent/fleet", self._agent_fleet),
                 web.post("/api/agent/telemetry", self._agent_telemetry),
                 web.post("/api/agent/game-passphrase", self._agent_game_passphrase),
+                web.post("/api/agent/game50", self._agent_game50),
                 web.post("/api/agent/game-folder", self._agent_game_folder),
                 web.post("/api/agent/lan", self._agent_lan),
                 web.post("/api/agent/lan/code", self._agent_lan_code),
@@ -435,6 +436,11 @@ class LocalServer:
                 str(b.get("channel", "")), str(b.get("passphrase", ""))
             ),
         )
+
+    async def _agent_game50(self, request: web.Request) -> web.Response:
+        """Star Citizen 5.0's new readings and action API, on or off (decision 90). This
+        server only."""
+        return await self._agent_call(request, lambda b: self.control.set_game50(bool(b.get("on"))))
 
     async def _agent_game_folder(self, request: web.Request) -> web.Response:
         """Settings → Agent → Choose folder (issue #166). This PC's page only: never on

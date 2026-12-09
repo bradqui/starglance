@@ -21,6 +21,13 @@ from starglance.runtime import Pipeline
 from starglance.schema import TelemetrySchema
 from starglance_shared import Location, Mission, Route
 
+
+@pytest.fixture(autouse=True)
+def _readings_on(monkeypatch):
+    """This suite is about 5.0's readings: switched on (decision 90; off is test_gate.py)."""
+    monkeypatch.setenv("STARGLANCE_GAME50", "1")
+
+
 ROOT = Path(__file__).parents[2]
 MADE = ROOT / "fixtures" / "made" / "5.0-quantum-travel.jsonl.gz"
 SCHEMA = TelemetrySchema.from_protoset(PROTOSET_50)

@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 import grpc
 from starglance_shared import Event, Snapshot
 
-from . import client, gamebuild, gamepass
+from . import client, game50, gamebuild, gamepass
 from .direct import Direct, Overlay, game_state
 from .events import EventDeriver
 from .gameapi import Session
@@ -173,7 +173,7 @@ class Pipeline:
     def on_frame(self, raw: dict, t: int) -> None:
         if self.recorder is not None:
             self._record({"frame": scrub_frame(raw)}, t)
-        where = game_state(raw) if isinstance(raw, dict) else None
+        where = game_state(raw) if game50.on() and isinstance(raw, dict) else None
         if where in ("front_end", "loading"):
             # 5.0 can send frames at the menus and while loading; up to 4.x they only come
             # once you're in. Either way you're in game only when you're in.
@@ -221,7 +221,10 @@ class Pipeline:
         return snap.model_copy(update=update)
 
     def _with_direct(self, snap: Snapshot, raw: dict, t: int) -> Snapshot:
-        """What 5.0's stream says outright wins over what Game.log gave (``direct.py``)."""
+        """What 5.0's stream says outright wins over what Game.log gave (``direct.py``),
+        once 5.0's readings are switched on (``game50.py``)."""
+        if not game50.on():
+            return snap
         d = Direct.read(raw if isinstance(raw, dict) else {})
         location = self._overlay.location(snap.location, d, t)
         missions = self._overlay.missions(snap.missions, d, t)

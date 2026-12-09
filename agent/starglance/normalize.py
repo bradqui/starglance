@@ -56,7 +56,7 @@ from starglance_shared import (
     Weapons,
 )
 
-from . import direct
+from . import direct, game50
 
 log = logging.getLogger(__name__)
 
@@ -309,7 +309,7 @@ class Normalizer:
             locomotion=locomotion,
             seat=seat,
             role=role,
-            handle=direct.handle({"actor": actor}),
+            handle=direct.handle({"actor": actor}) if game50.on() else None,
         )
 
     def _debounce_locomotion(self, value: str, t: int) -> str:
@@ -381,13 +381,17 @@ class Normalizer:
         )
 
         # 5.0 says both outright; the inferences still run, so they're right the moment
-        # the game stops saying.
-        stated = direct.quantum_state(vs)
+        # the game stops saying. Only with 5.0's readings switched on (``game50.py``): off,
+        # a 5.0 frame is read as a 4.x one, hull and shields included.
+        new = game50.on()
+        stated = direct.quantum_state(vs) if new else None
         if stated is not None:
             quantum = stated == "traveling"
         mode = self._infer_mode(lights.get("qdrv"), powered)
-        mode = direct.master_mode(vs) or mode
+        mode = (direct.master_mode(vs) if new else None) or mode
 
+        health = vs.get("health")
+        level = _get(vs, "shields", "level")
         faces = _get(vs, "shields", "faces")
         shields_powered = power.get("shield_generators")
         if shields_powered is not None and power.get("shield_emitters") is not None:
@@ -399,13 +403,13 @@ class Normalizer:
             model=model_name(class_name),
             manufacturer=manufacturer_for(class_name, vs.get("manufacturer")),
             type=_choice(_enum(vs.get("type"), "VEHICLE_TYPE_"), VEHICLE_TYPES) or "unknown",  # type: ignore[arg-type]
-            hull=self._hull.read(vs.get("health")),
+            hull=self._hull.read(health) if new or isinstance(health, dict) else None,
             master_mode=mode,  # type: ignore[arg-type]
             powered=powered,
             shields=Shields(
                 powered=shields_powered,
-                level=self._shield.read(_get(vs, "shields", "level")),
-                faces=self._faces(faces),
+                level=self._shield.read(level) if new else _num(level),
+                faces=self._faces(faces) if new else None,
             ),
             power=power,
             lights=lights,  # type: ignore[arg-type]

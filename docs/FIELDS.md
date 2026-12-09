@@ -201,7 +201,7 @@ Read from the 5.0 PTU builds' `StarCitizen.exe`, default profile and option text
 | `<Initializing Game Telemetry> Initializing game telemetry component of local player` | 5.0: the player loaded in |
 | `<SystemQuit>` | The game is closing |
 
-**New in the stream.** No field of 4.10's was removed or renumbered; `flight.instruments.quantum_fuel` and `.altitude` became optional (absent rather than zero). The definitions are in `fixtures/telemetry-5.0.protoset`. What the stream states outright wins over Game.log and the inferences, field by field (spec decision 88, `agent/starglance/direct.py`):
+**New in the stream.** No field of 4.10's was removed or renumbered; `flight.instruments.quantum_fuel` and `.altitude` became optional (absent rather than zero). The definitions are in `fixtures/telemetry-5.0.protoset`. What the stream states outright wins over Game.log and the inferences, field by field (spec decision 88, `agent/starglance/direct.py`), **once 5.0's readings are switched on** (decision 90: off as shipped until a real 5.0 game has been seen; `STARGLANCE_GAME50=1`, or Settings → Agent). Off, none of this table is read and the game's action calls aren't used:
 
 | Path | Type | In Starglance |
 |---|---|---|

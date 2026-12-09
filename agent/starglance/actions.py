@@ -43,8 +43,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import bindings as bindings_mod
+from . import game50, paths
 from . import keys as keys_mod
-from . import paths
 from .gameapi import GameActions
 
 log = logging.getLogger(__name__)
@@ -295,8 +295,9 @@ class Actions:
         return False
 
     def _by_game(self) -> dict[str, bool]:
-        """The actions the running game lists for apps (empty: none, or no such game)."""
-        if self.game is None:
+        """The actions the running game lists for apps (empty: none, no such game, or 5.0's
+        additions are switched off: ``game50.py``)."""
+        if self.game is None or not game50.on():
             return {}
         try:
             return self.game.listed()

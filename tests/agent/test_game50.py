@@ -358,7 +358,12 @@ def ship(**state) -> dict:
     return {"vehicle": {"state": {"name": "X_1234567", "class_name": "AEGS_Gladius", **state}}}
 
 
-def test_hull_and_shields_as_one_number_from_zero_to_one():
+@pytest.fixture
+def readings_on(monkeypatch):
+    monkeypatch.setenv("STARGLANCE_GAME50", "1")
+
+
+def test_hull_and_shields_as_one_number_from_zero_to_one(readings_on):
     n = Normalizer()
     s = n.feed(ship(health=0.6, shields={"level": 0.4, "faces": [0.4, 0.4]}), 1).ship
     assert s.hull == pytest.approx(0.6) and s.shields.level == pytest.approx(0.4)
@@ -366,7 +371,7 @@ def test_hull_and_shields_as_one_number_from_zero_to_one():
     assert n.feed(ship(), 3).ship.hull is None, "4.x sends none"
 
 
-def test_hull_as_a_percentage_is_read_as_one_for_the_whole_ship():
+def test_hull_as_a_percentage_is_read_as_one_for_the_whole_ship(readings_on):
     n = Normalizer()
     assert n.feed(ship(health=100.0, shields={"level": 80.0}), 1).ship.hull == 1.0
     s = n.feed(ship(health=0.5, shields={"level": 0.9}), 2).ship

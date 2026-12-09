@@ -7,6 +7,7 @@
   import { onMount } from "svelte";
   import { appWindow } from "../lib/appwin.svelte";
   import { openReport, reportCall } from "../lib/reports";
+  import { actionsStore } from "../lib/actions/store.svelte";
   import { view } from "../lib/remote.svelte";
   import type { ReportsStatus, UpdaterStatus, UplinkStatus } from "../lib/types";
   import OtherDevices, { type Lan } from "./OtherDevices.svelte";
@@ -68,6 +69,9 @@
     joining: string | null;
     suggested_name: string | null;
     installs: Install[];
+    /** Star Citizen 5.0's new readings and action API (decision 90): acted on or not, and
+     * whether this run decides it whatever is saved. */
+    game50?: { on: boolean; forced: boolean };
     restart_note: string;
     lan: Lan | null;
     updates: UpdaterStatus | null;
@@ -204,6 +208,13 @@
   async function telemetry(i: Install, on: boolean) {
     await act(`tel-${i.channel}`, "telemetry", { channel: i.channel, on });
     if (on) restartFor = i.channel;
+  }
+  // 5.0's new readings and action API wait behind one switch until they've been checked
+  // against a real 5.0 game (decision 90). Offered only when the game being read is 5.0.
+  const on50 = $derived(!!info?.installs.some((i) => i.current && i.new_switch));
+  async function game50(on: boolean) {
+    await act("game50", "game50", { on });
+    if (actionsStore.catalog) void actionsStore.refreshCatalog(); // which actions go through the game
   }
   // The game's passphrase (5.0). The agent finds it by itself where the game keeps it; a
   // field only when the game refused what it found, or to forget one pasted before. This
@@ -418,6 +429,19 @@
         {#if canChoose}{@render chooser()}{/if}
       </Row>
     {/each}
+    {#if on50 && info.game50}
+      <Toggle
+        label="Star Citizen 5.0's new readings and actions"
+        hint={view.remote
+          ? "Switched on the PC."
+          : info.game50.forced
+            ? "Decided for this run when Starglance was started."
+            : "Off until they've been checked against a real 5.0 game: until then Starglance reads 5.0 as it reads 4.x. On: hull, shields, master mode, quantum travel and location as the game states them, and Actions through the game itself where it offers them."}
+        checked={info.game50.on}
+        disabled={busy === "game50" || info.game50.forced || view.remote}
+        onchange={(on) => game50(on)}
+      />
+    {/if}
     {#if canChoose && info.installs.length}
       <Row label="Another copy of the game" hint="In a folder Starglance didn't find by itself">{@render chooser()}</Row>
     {/if}

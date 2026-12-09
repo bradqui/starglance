@@ -43,6 +43,7 @@ The game only offers its telemetry when a line in its `user.cfg` says so. Stargl
 
 - The game's own **Options** have the switch too (**Game Telemetry**). Either one will do. If your game was on 4.x when you switched it on, switch it on again after the update: 5.0 uses a different line.
 - The game asks apps for a **passphrase**. Starglance reads it from where the game keeps it, so there's nothing to do. If it ever can't, it asks: copy it in the game (Options → **Game Telemetry Passphrase**) and paste it under Settings → Agent. It stays on your PC and goes only to the game.
+- 5.0 also sends more (hull, shields, the master mode and your location, stated outright) and lets apps use some actions directly. Starglance has both behind one switch, **Star Citizen 5.0's new readings and actions** under Settings → Agent → Game telemetry, which is off until they've been checked against a real 5.0 game: until then it reads 5.0 exactly as it reads 4.x. A later version switches it on for everyone.
 - Leave **Local Services Access** on **Local Only**. *External* lets every computer on your network connect to your game; Starglance doesn't need it, and warns you if it's set.
 
 ## 4. Play
