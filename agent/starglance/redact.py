@@ -11,8 +11,11 @@ is replaced the same way in the log line it came from:
 - hub addresses -> ``<hub-1>``..., fleet names -> ``<fleet-1>``..., other web
   addresses keep their path but lose their host (github.com and RSI's site stay)
 - the PC's name -> ``<pc>``, the Windows user name in paths -> ``<user>``
+- the game's telemetry passphrase (5.0) -> ``<passphrase>``: the ones the agent knows,
+  wherever they appear, and whatever follows ``passphrase=`` or ``Bearer`` in a line
 
-aUEC balances are removed from frames separately (scrub.py), as in captures. Names in
+aUEC balances and your own name are removed from frames separately (scrub.py), as in
+captures; a frame's tracked contract (5.0), its only free text, is cleaned here. Names in
 lines the agent doesn't recognise can't be found, which is why the report is previewed.
 """
 
@@ -41,6 +44,11 @@ _IP = re.compile(
 _VERSION_BEFORE = re.compile(r"Version:\s*$")
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _URL = re.compile(r"\b(https?|wss?)://([^/\s'\"<>]+)")
+# `server.game.telemetry.passphrase=...`, `--server-game-telemetry-passphrase '...'`,
+# `authorization: Bearer ...`: whatever follows is the secret.
+_PASSPHRASE = re.compile(
+    r"(?i)(passphrase['\"]?\s*[=:]\s*['\"]?|-passphrase\s+['\"]?|\bbearer\s+)[^\s'\"<]+"
+)
 _USER_PATH = re.compile(r"([A-Za-z]:[\\/]+Users[\\/]+)([^\\/\s'\"]+)", re.IGNORECASE)
 _H = r"[0-9A-Fa-f]{1,4}"
 # An IPv6 address: eight groups, or "::" shortening them; times (12:34:56) aren't either.
@@ -86,7 +94,9 @@ class Redactor:
         hubs: Iterable[str] = (),
         fleets: Iterable[str] = (),
         pc: str | None = None,
+        secrets: Iterable[str] = (),
     ) -> None:
+        self.secrets = sorted({s for s in secrets if s and len(s) >= 4}, key=len, reverse=True)
         self.names: dict[str, str] = {}
         for name in [handle, *you]:
             if name and len(name) >= 2:
@@ -125,6 +135,9 @@ class Redactor:
         return sum(1 for v in self.names.values() if v.startswith("player-"))
 
     def text(self, s: str) -> str:
+        for secret in self.secrets:
+            s = s.replace(secret, "<passphrase>")
+        s = _PASSPHRASE.sub(lambda m: f"{m.group(1)}<passphrase>", s)
         for hub, alias in self.hubs.items():
             s = s.replace(hub, alias)
         s = _URL.sub(self._url, s)

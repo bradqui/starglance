@@ -31,12 +31,20 @@ def main() -> None:
     parser.add_argument("--speed", type=float, default=1.0, help="2 = twice as fast")
     parser.add_argument("--no-loop", action="store_true")
     parser.add_argument("--protoset", type=Path, default=DEFAULT_PROTOSET)
+    parser.add_argument(
+        "--passphrase", help="Ask clients for this passphrase, as the game does from 5.0"
+    )
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
 
     files = args.files or default_fixtures(ROOT / "fixtures")
     server = ReplayServer(
-        files, port=args.port, speed=args.speed, loop=not args.no_loop, protoset=args.protoset
+        files,
+        port=args.port,
+        speed=args.speed,
+        loop=not args.no_loop,
+        protoset=args.protoset,
+        passphrase=args.passphrase,
     ).start()
     total = sum(d for d, _ in server.frames) / args.speed
     print(

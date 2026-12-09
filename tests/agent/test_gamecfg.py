@@ -86,10 +86,11 @@ def test_existing_values_updated_in_place_and_restored(cfg, state):
 
 
 def test_obsolete_keys_from_earlier_versions_are_tidied(cfg, state):
-    """Earlier versions also wrote a port and telemetry key the game doesn't have."""
+    """Earlier versions also wrote a port and a telemetry key that 4.x doesn't have."""
     original = "g_language = english\n"
     cfg.write_text(original)
-    for key, value in gamecfg.OBSOLETE_KEYS.items():  # what the old version did
+    early = {"grpc.client.server.port": "50051", "server.game.telemetry.enabled": "1"}
+    for key, value in early.items():  # what the old version did
         state.remember(cfg, key, None)
         cfg.write_text(cfg.read_text() + f"{key} = {value}\n")
     state.remember(cfg, "grpc.client.server.enabled", None)

@@ -34,6 +34,7 @@
     agent = false,
     uplinks = {},
     updater = null,
+    gameReason = null,
     tab: startTab = "look",
     selfAlerts = true,
     layouts = true,
@@ -45,6 +46,8 @@
     agent?: boolean;
     uplinks?: Record<string, UplinkStatus>;
     updater?: UpdaterStatus | null;
+    /** Why the agent has no telemetry, if it knows (`AgentState.reason`). */
+    gameReason?: string | null;
     tab?: SettingsTab | "dashboard";
     /** Header alerts: your top bar's columns too (the cockpit view, not the hub's page). */
     selfAlerts?: boolean;
@@ -150,7 +153,7 @@
 
   <div class="set-page body">
     {#if tab === "agent"}
-      <AgentSettings {uplinks} {updater} />
+      <AgentSettings {uplinks} {updater} {gameReason} />
     {:else if tab === "look"}
       <Group>
         <Toggle

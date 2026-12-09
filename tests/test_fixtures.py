@@ -16,15 +16,16 @@ def records(path: Path):
             yield json.loads(line)
 
 
-def uec_values(value):
+def private_values(value):
+    """Every aUEC amount and player's name in a frame (scrub.py says which fields)."""
     if isinstance(value, dict):
         for k, v in value.items():
-            if scrub.is_uec_key(k):
+            if scrub.is_private_key(k):
                 yield v
-            yield from uec_values(v)
+            yield from private_values(v)
     elif isinstance(value, list):
         for v in value:
-            yield from uec_values(v)
+            yield from private_values(v)
 
 
 def test_fixtures_exist():
@@ -36,7 +37,9 @@ def test_fixture_is_valid_and_scrubbed(path):
     frames = [r["frame"] for r in records(path) if "frame" in r]
     assert frames, "fixture has frames"
     assert all("actor" in f for f in frames), "actor is in every frame"
-    assert all(v == scrub.SCRUBBED for f in frames for v in uec_values(f)), "aUEC scrubbed"
+    assert all(v == scrub.SCRUBBED for f in frames for v in private_values(f)), (
+        "aUEC and the player's name scrubbed"
+    )
 
 
 def test_constellation_seats_and_roles():

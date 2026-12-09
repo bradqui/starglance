@@ -195,6 +195,10 @@ export interface AgentState {
   streaming: boolean;
   port: number | null;
   message: string;
+  /** Why there's no telemetry, when the agent can tell: the game is running with it
+   * switched off, this build of the game doesn't serve it, or the game wants a
+   * passphrase the agent doesn't have (5.0). */
+  reason?: "off" | "not_served" | "passphrase" | null;
   since: number;
 }
 

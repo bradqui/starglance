@@ -388,8 +388,12 @@ class ReplayServer:
         speed: float = 1.0,
         loop: bool = False,
         protoset: Path = DEFAULT_PROTOSET,
+        passphrase: str | None = None,
     ):
         self.schema = TelemetrySchema.from_protoset(protoset)
+        self.passphrase = passphrase
+        """Asked of every call when set, as the game does from 5.0 (``gamepass.py``).
+        It can be changed while running: the game's "new passphrase" button."""
         self.frames = load_messages(self.schema, paths)
         self.speed = speed
         self.loop = loop
@@ -416,12 +420,23 @@ class ReplayServer:
         if not self.port:
             raise OSError(f"Couldn't listen on 127.0.0.1:{port} (is the game using it?)")
 
+    def _allowed(self, context) -> None:
+        """End the call the way the game does when the passphrase is missing or wrong."""
+        if self.passphrase is None:
+            return
+        sent = dict(context.invocation_metadata()).get("authorization")
+        if sent != f"Bearer {self.passphrase}":
+            context.abort(grpc.StatusCode.UNAUTHENTICATED, "Wrong or missing passphrase")
+
     def _stream(self, _request, context):
+        self._allowed(context)
         log.info("Client connected; replaying %d frames", len(self.frames))
         while True:
             for delay, payload in self.frames:
                 if not context.is_active():
                     return
+                if self.passphrase is not None:
+                    self._allowed(context)  # a new passphrase drops whoever has the old one
                 if delay and self.speed > 0:
                     time.sleep(delay / self.speed)
                 yield payload

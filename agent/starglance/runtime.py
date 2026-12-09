@@ -19,12 +19,12 @@ from dataclasses import dataclass, field
 import grpc
 from starglance_shared import Event, Snapshot
 
-from . import client
+from . import client, gamebuild, gamepass
 from .events import EventDeriver
 from .gamelog import LogState, parse_line
 from .installs import Install
 from .normalize import Normalizer, raw_game_events
-from .scrub import scrub_uec
+from .scrub import scrub_frame
 
 log = logging.getLogger(__name__)
 
@@ -32,6 +32,30 @@ RECENT_EVENTS = 50
 TREND_EVERY_MS = 250
 TREND_SAMPLES = 720
 """Flight trend history (3 minutes at 4/s) for pages that open mid-flight."""
+
+
+WAITING = "Waiting for the game"
+CONNECTED = "Connected; load into the game"
+SWITCHED_OFF = "The game is running with telemetry switched off"
+NOT_SERVED = "Telemetry is switched on, but this build of the game isn't serving it"
+PASSPHRASE_WANTED = "The game asks for its telemetry passphrase"
+
+
+def why_not(install: Install, facts: client.LogFacts) -> tuple[str, str | None]:
+    """What a game session that isn't serving telemetry says about why (message, reason).
+
+    On a 5.0 build only its own switch counts as on. A game updated from 4.x still has the
+    old key in ``user.cfg``, reads it as on and serves nothing: that is "switched off"
+    (switch it on again), not "this build doesn't serve it"."""
+    if gamebuild.build_of(install.exe).new_switch:
+        on = facts.own_switch_on or gamebuild.option_on(install.path)
+    else:
+        on = facts.setting_on
+    if on and (facts.spawned or facts.no_services):
+        return NOT_SERVED, "not_served"
+    if not on and facts.settings_read:
+        return SWITCHED_OFF, "off"
+    return WAITING, None
 
 
 def now_ms() -> int:
@@ -49,6 +73,10 @@ class GameState:
     """Frames are arriving (you're loaded in)."""
     port: int | None = None
     message: str = "Starting"
+    reason: str | None = None
+    """Why there's no telemetry, when the agent can tell (decision 87): "off" (the game is
+    running with telemetry switched off), "not_served" (switched on, but this build of the
+    game doesn't serve it) or "passphrase" (the game wants one the agent doesn't have)."""
     since: int = field(default_factory=now_ms)
 
     def as_dict(self) -> dict:
@@ -58,6 +86,7 @@ class GameState:
             "streaming": self.streaming,
             "port": self.port,
             "message": self.message,
+            "reason": self.reason,
             "since": self.since,
         }
 
@@ -115,11 +144,12 @@ class Pipeline:
     def set_state(self, **changes) -> None:
         old = self.state
         new = GameState(**{**old.__dict__, **changes})
-        if (new.connected, new.streaming, new.port, new.message) != (
+        if (new.connected, new.streaming, new.port, new.message, new.reason) != (
             old.connected,
             old.streaming,
             old.port,
             old.message,
+            old.reason,
         ):
             new.since = now_ms()
             self.state = new
@@ -137,9 +167,9 @@ class Pipeline:
 
     def on_frame(self, raw: dict, t: int) -> None:
         if self.recorder is not None:
-            self._record({"frame": scrub_uec(raw)}, t)
+            self._record({"frame": scrub_frame(raw)}, t)
         if not self.state.streaming:
-            self.set_state(streaming=True, message="Receiving telemetry")
+            self.set_state(streaming=True, message="Receiving telemetry", reason=None)
             self._emit(Event(t=t, kind="game_start"))
         self._normalizer.route_active = self._log_active and self._log.route.active
         snap = self._with_log(self._normalizer.feed(raw, t), t)
@@ -212,9 +242,9 @@ class Pipeline:
             self.latest = None
             self._notify("reset", None)
 
-    def on_disconnect(self, message: str) -> None:
+    def on_disconnect(self, message: str, reason: str | None = None) -> None:
         was_streaming = self.state.streaming
-        self.set_state(connected=False, streaming=False, message=message)
+        self.set_state(connected=False, streaming=False, message=message, reason=reason)
         if was_streaming:
             self._emit(Event(t=now_ms(), kind="game_exit"))
             self.trend.clear()
@@ -230,8 +260,30 @@ class Pipeline:
 # ---------------------------------------------------------------- reader thread
 
 
+class _Once:
+    """Runs ``fn`` the first time it's called, from whichever thread; never after ``cancel``."""
+
+    def __init__(self, fn: Callable[[], None]) -> None:
+        self._fn = fn
+        self._lock = threading.Lock()
+        self._done = False
+
+    def __call__(self) -> None:
+        with self._lock:
+            if not self._done:
+                self._done = True
+                self._fn()
+
+    def cancel(self) -> None:
+        with self._lock:
+            self._done = True
+
+
 class GameReader:
-    """Connects to the game (retrying with backoff) and streams frames into the pipeline."""
+    """Connects to the game (retrying with backoff) and streams frames into the pipeline.
+
+    From 5.0 the game wants its passphrase (``gamepass.py``): the reader offers what it can
+    find, afresh on every connection, and says so when the game takes none of them."""
 
     def __init__(
         self,
@@ -245,6 +297,9 @@ class GameReader:
         self.loop = loop
         self.install = install
         self.fixed_port = port
+        self._accepted: str | None = None
+        """The passphrase the game last took (in memory only)."""
+        self._refused = False
         self._stop = threading.Event()
         self._channel: grpc.Channel | None = None
         self._thread = threading.Thread(target=self._run, name="game-reader", daemon=True)
@@ -265,7 +320,68 @@ class GameReader:
     def _port(self) -> int:
         if self.fixed_port:
             return self.fixed_port
-        return client.discover_port(self.install.game_log if self.install else None)
+        if self.install is None:
+            return client.discover_port(None)
+        return client.discover_port(self.install.game_log, self.install.user_cfg)
+
+    def _why_not(self) -> tuple[str, str | None]:
+        """Nothing answers on the game's port: what to tell the player, and why if the
+        game's own log says (see ``client.log_facts``)."""
+        install = self.install
+        if install is None or self.fixed_port:
+            return WAITING, None
+        facts = client.log_facts(install.game_log)
+        if not facts.running or facts.served:
+            return WAITING, None
+        return why_not(install, facts)
+
+    def _passphrases(self) -> list[str | None]:
+        """What to offer the game, in order: the one it took last time, then any other the
+        agent can find. None alone when there is none (4.x asks for nothing)."""
+        found = gamepass.candidates(self.install) if self.install else []
+        if self._accepted in found:
+            found.remove(self._accepted)
+            found.insert(0, self._accepted)
+        return list(found) or [None]
+
+    def _stream(self, channel: grpc.Channel, schema, port: int) -> bool:
+        """Read frames until the stream ends. False: the game refused every passphrase."""
+        refused = self._refused
+        for passphrase in self._passphrases():
+            connected = _Once(
+                lambda: self._post(
+                    lambda: self.pipeline.set_state(
+                        connected=True, port=port, message=CONNECTED, reason=None
+                    )
+                )
+            )
+            # A refusal comes back at once. After one, wait a moment before saying
+            # "connected", so the page doesn't flick between the two on every try.
+            timer = threading.Timer(0.5, connected) if refused else None
+            if timer is not None:
+                timer.start()
+            else:
+                connected()
+            try:
+                for message in client.stream_frames(channel, schema, passphrase=passphrase):
+                    if self._stop.is_set():
+                        break
+                    connected()
+                    self._accepted = passphrase
+                    self._post(self.pipeline.on_frame, client.frame_to_dict(message), now_ms())
+                self._refused = False
+                return True
+            except grpc.RpcError as exc:
+                if exc.code() not in client.REFUSED:
+                    self._refused = False
+                    raise
+                refused = True
+            finally:
+                if timer is not None:
+                    timer.cancel()
+                connected.cancel()
+        self._refused = True
+        return False
 
     def _run(self) -> None:
         backoff = 1.0
@@ -275,7 +391,8 @@ class GameReader:
             self._channel = channel
             try:
                 if not client.wait_ready(channel, timeout=2.0):
-                    self._post(self.pipeline.on_disconnect, "Waiting for the game")
+                    self._refused = False
+                    self._post(self.pipeline.on_disconnect, *self._why_not())
                     self._stop.wait(backoff)
                     backoff = min(backoff * 1.5, 10.0)
                     continue
@@ -283,17 +400,13 @@ class GameReader:
                 self._post(
                     self.pipeline.on_schema, schema.file_set.SerializeToString(), schema.source
                 )
-                backoff = 1.0
-                self._post(
-                    lambda p=port: self.pipeline.set_state(
-                        connected=True, port=p, message="Connected; load into the game"
-                    )
-                )
-                for message in client.stream_frames(channel, schema):
-                    if self._stop.is_set():
-                        break
-                    self._post(self.pipeline.on_frame, client.frame_to_dict(message), now_ms())
-                self._post(self.pipeline.on_disconnect, "Game stream ended")
+                if self._stream(channel, schema, port):
+                    backoff = 1.0
+                    self._post(self.pipeline.on_disconnect, "Game stream ended")
+                else:
+                    self._post(self.pipeline.on_disconnect, PASSPHRASE_WANTED, "passphrase")
+                    self._stop.wait(backoff)
+                    backoff = min(backoff * 1.5, 10.0)
             except grpc.RpcError as exc:
                 if not self._stop.is_set():
                     self._post(

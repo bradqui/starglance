@@ -174,6 +174,35 @@ So the normalizer infers `flight.quantum` as: `thr` major, `qdrv` lit (NAV), and
   - `external_temperature` read -273.15 in space;
   - `breathable_atmosphere` turned false outside.
 
+## Star Citizen 5.0
+
+Read from the 5.0 PTU builds' `StarCitizen.exe`, default profile and option text (builds of 2026-11-25 to 2026-12-08). **No PTU build since 2026-11-25 has served telemetry**, so this is what 5.0 *defines*, not what it has been seen to send; spec decision 87 says how the agent is made ready for it.
+
+**Switching it on.** 5.0 gives telemetry a switch of its own, and the game's Options menu has it too.
+
+| `user.cfg` | Options (saved in `USER\Client\0\Profiles\default\attributes.xml`) | What the game says it does |
+|---|---|---|
+| `server.game.telemetry.enabled` | Game Telemetry (`GameTelemetryEnabled`) | "Sends live game data to external hardware and apps. Turning this on starts the local services server" |
+| `server.game.telemetry.passphrase` | Game Telemetry Passphrase (`GameTelemetryPassphrase`), with a button for a new one | "Passphrase that telemetry clients send as 'authorization: Bearer \<passphrase\>'. Up to 128 characters. When empty while Game Telemetry is on, the game generates one and saves it in the profile." |
+| `grpc.client.server.port` | | The local server's port, 1024 to 65535 |
+| `grpc.client.server.external` | Local Services Access: Local Only / External (`LocalServicesExternal`) | External binds `0.0.0.0`: other computers on the network can connect. The agent never sets it |
+| `server.game.telemetry.trigger.actions.enabled` | Game Telemetry Actions (`GameTelemetryTriggerActions`) | Lets apps use the two action calls (spec §2.6) |
+| `server.game.telemetry.debug.displayinfo` | Game Telemetry Debug Info (`GameTelemetryDebugInfo`) | Adds performance and network figures once a second |
+
+`grpc.client.server.enabled`, 4.x's only switch, starts a server with nothing on it in 5.0 (`<GRPC Server> No services configured`). `gamebuild.build_of` tells the two kinds of build apart by whether the exe names `server.game.telemetry.enabled`.
+
+**What the log says** (`client.log_facts`, for telling the player why there's no telemetry):
+
+| Line | Means |
+|---|---|
+| `<Startup Settings> ... [User CFG ] server.game.telemetry.enabled=true` | The game read the switch as on (4.x: `grpc.client.server.enabled=true`) |
+| `[sc.game.telemetry.v1.GameTelemetryService]: 127.0.0.1:2942 [Insecure]` | Served, on this port (seen on 4.x) |
+| `<GRPC Server> No services configured` | A local server with no telemetry on it |
+| `<Initializing Game Telemetry> Initializing game telemetry component of local player` | 5.0: the player loaded in |
+| `<SystemQuit>` | The game is closing |
+
+**In the stream** (so far in the agent): `vehicle.state.health` (one float, where LIVE's definitions have nothing) and `vehicle.state.shields.level`, read as hull and shield level, and `actor.state.player_name`, removed wherever frames are kept. The rest of 5.0's new fields come with their own change.
+
 ## Direct or inferred
 
 What an op's objectives may tick themselves on (spec decision 49, `hub/starglance_hub/ops.py` `AUTO`): only what the game gives **directly**, or a Game.log line with a **stable** pattern. What the agent pieces together is **inferred**, and isn't offered.

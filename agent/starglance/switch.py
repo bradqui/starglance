@@ -1,5 +1,8 @@
 """Switch telemetry on/off for a channel (the ``user.cfg`` setting).
 
+Which setting depends on the build: 5.0 has a switch of its own (``gamebuild.build_of``,
+decision 87).
+
 Earlier versions also set the ``GRPC_CLIENT_SERVER_ENABLED`` Windows user
 variable, as community notes suggested. The game's log shows it's ignored once
 ``user.cfg`` sets the same thing, so we no longer set it, and we undo it if an
@@ -11,10 +14,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import gamecfg, paths, winenv
+from . import gamebuild, gamecfg, paths, winenv
 from .installs import Install
 
 RESTART_NOTE = "Restart the game if it's running. It only reads user.cfg at startup."
+
+
+def status(install: Install) -> gamecfg.CfgStatus:
+    """Whether the agent's switch is on for this install, by the key its build uses."""
+    return gamecfg.status(install.user_cfg, new_switch=gamebuild.build_of(install.exe).new_switch)
 
 
 @dataclass
@@ -27,7 +35,12 @@ def switch_on(
     install: Install, *, actions: bool = False, state_path: Path | None = None
 ) -> SwitchResult:
     state = gamecfg.CfgState(state_path or paths.cfg_state_file())
-    change = gamecfg.enable(install.user_cfg, state, actions=actions)
+    change = gamecfg.enable(
+        install.user_cfg,
+        state,
+        actions=actions,
+        new_switch=gamebuild.build_of(install.exe).new_switch,
+    )
     return SwitchResult(change, _revert_env(state))
 
 

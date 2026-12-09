@@ -20,7 +20,7 @@ from pathlib import Path
 import aiohttp
 from starglance_shared import SHARE_CATEGORIES
 
-from . import __version__, gamecfg, installs, switch
+from . import __version__, gamebuild, gamecfg, gamepass, installs, switch
 from .fleetlink import (
     Fleet,
     FleetSettings,
@@ -457,20 +457,39 @@ class AgentControl:
             "joining": self._joining,
             "offer": self._offer,
             "suggested_name": game_handle(self.install.game_log if self.install else None),
-            "installs": [
-                {
-                    "channel": i.channel,
-                    "path": str(i.path),
-                    "telemetry": gamecfg.status(i.user_cfg).telemetry_enabled,
-                    "current": self.install is not None and i.path == self.install.path,
-                }
-                for i in found
-            ],
+            "installs": [self._install_state(i) for i in found],
             "restart_note": switch.RESTART_NOTE,
             "lan": self.lan.state() if self.lan is not None else None,
             "updates": self.updater.status() if self.updater is not None else None,
             "reports": self.reports.status() if self.reports is not None else None,
         }
+
+    def _install_state(self, i: Install) -> dict:
+        """One game install for the Agent tab. From 5.0 (decision 87) the game has its own
+        switch, kept in its Options too, and a passphrase: the page hears where the agent
+        has one from, never the passphrase."""
+        build = gamebuild.build_of(i.exe)
+        return {
+            "channel": i.channel,
+            "path": str(i.path),
+            "telemetry": switch.status(i).telemetry_enabled,
+            "current": self.install is not None and i.path == self.install.path,
+            "new_switch": build.new_switch,
+            "in_game": build.new_switch and gamebuild.option_on(i.path),
+            "external": build.new_switch and gamebuild.external(i.path, i.user_cfg),
+            "asks_passphrase": build.passphrase,
+            "passphrase": gamepass.source(i) if build.passphrase else None,
+            "pasted": gamepass.pasted(i.channel) is not None,
+        }
+
+    def set_passphrase(self, channel: str, passphrase: str) -> dict:
+        """Keep the passphrase the player pasted for this install (empty: forget it). The
+        game reader picks it up on its next try."""
+        found = {i.channel: i for i in installs.find_installs()}
+        if channel not in found:
+            raise LinkError(f"No {channel} install found.")
+        gamepass.paste(channel, passphrase)
+        return self.state()
 
     # -- problem reports (report.py): made here, attached to a GitHub issue by the player
 
@@ -612,7 +631,7 @@ class AgentControl:
         found = installs.find_installs()
         current = [i for i in found if self.install is not None and i.path == self.install.path]
         for i in current + [i for i in found if i not in current]:
-            if not gamecfg.status(i.user_cfg).telemetry_enabled:
+            if not switch.status(i).telemetry_enabled:
                 return {"channel": i.channel, "path": str(i.path)}
             if i in current:
                 return None  # the one in use is already on

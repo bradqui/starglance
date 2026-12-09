@@ -426,6 +426,7 @@ class Reports:
 
     def _context(self) -> dict:
         """What the build needs from the running agent (read on the loop thread)."""
+        from . import gamepass
         from .fleetlink import game_handle
         from .fleetlink import load_settings as fleet_settings
         from .lanview import load_settings as lan_settings
@@ -443,6 +444,7 @@ class Reports:
             "hubs": [f.hub_url for f in fleets],
             "fleet_names": [n for f in fleets for n in (f.org, f.label) if n],
             "you": [f.member_name for f in fleets if f.member_name],
+            "secrets": _safe(lambda: gamepass.candidates(self.install)) if self.install else [],
             "settings": {
                 "fleets": [
                     {
@@ -472,6 +474,7 @@ class Reports:
             hubs=ctx["hubs"],
             fleets=ctx["fleet_names"],
             pc=socket.gethostname(),
+            secrets=ctx.get("secrets") or (),
         )
         capture = io.BytesIO()
         events: list[str] = []
@@ -480,7 +483,9 @@ class Reports:
             for rec in records:
                 if "frame" in rec:
                     frames += 1
-                    clean = rec  # aUEC already removed when recorded; no names in frames
+                    # aUEC and your name were removed when it was recorded. A contract
+                    # (5.0) is the one place a frame carries free text.
+                    clean = _clean_frame(rec, red)
                 else:
                     clean = red.obj(rec)
                     if "event" in clean:
@@ -574,6 +579,20 @@ class Reports:
             "counts": report["counts"],
         }
         return draft, contents
+
+
+def _clean_frame(rec: dict, red: Redactor) -> dict:
+    """A frame's record with its tracked contract's text cleaned: the title, giver and
+    objective can name a player (a beacon someone set). Nothing else in a frame is free
+    text, so a frame without a contract is returned as it is."""
+    frame = rec.get("frame")
+    actor = frame.get("actor") if isinstance(frame, dict) else None
+    state = actor.get("state") if isinstance(actor, dict) else None
+    contract = state.get("tracked_contract") if isinstance(state, dict) else None
+    if not contract:
+        return rec
+    state = {**state, "tracked_contract": red.obj(contract)}
+    return {**rec, "frame": {**frame, "actor": {**actor, "state": state}}}
 
 
 def _safe(fn):

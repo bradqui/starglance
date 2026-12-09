@@ -4,7 +4,7 @@
 
 Times are min:sec from the start of the capture (as printed by
 summarize_capture.py --timeline). Writes fixtures/<name>.jsonl.gz, with every
-frame scrubbed of aUEC again (in case the capture was --raw) and checked.
+frame scrubbed of aUEC and your name again (in case the capture was --raw) and checked.
 """
 
 from __future__ import annotations
@@ -29,8 +29,8 @@ def parse_time(text: str) -> int:
 def assert_scrubbed(value, path="") -> None:
     if isinstance(value, dict):
         for k, v in value.items():
-            if scrub.is_uec_key(k) and v != scrub.SCRUBBED:
-                raise SystemExit(f"Unscrubbed aUEC at {path}.{k}")
+            if scrub.is_private_key(k) and v != scrub.SCRUBBED:
+                raise SystemExit(f"Unscrubbed aUEC or name at {path}.{k}")
             assert_scrubbed(v, f"{path}.{k}")
     elif isinstance(value, list):
         for v in value:
@@ -63,7 +63,7 @@ def main() -> None:
                 break
             rec["label"] = args.name
             if "frame" in rec:
-                rec["frame"] = scrub.scrub_uec(rec["frame"])
+                rec["frame"] = scrub.scrub_frame(rec["frame"])
                 assert_scrubbed(rec["frame"])
                 frames += 1
             else:
