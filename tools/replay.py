@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "agent"), str(ROOT / "shared")]
 
-from starglance.replay import DEFAULT_PROTOSET, ReplayServer, default_fixtures  # noqa: E402
+from starglance.replay import ReplayServer, default_fixtures  # noqa: E402
 
 
 def main() -> None:
@@ -30,7 +30,9 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=2943)
     parser.add_argument("--speed", type=float, default=1.0, help="2 = twice as fast")
     parser.add_argument("--no-loop", action="store_true")
-    parser.add_argument("--protoset", type=Path, default=DEFAULT_PROTOSET)
+    parser.add_argument(
+        "--protoset", type=Path, help="Default: 4.10's, or 5.0's for a 5.0 recording"
+    )
     parser.add_argument(
         "--passphrase", help="Ask clients for this passphrase, as the game does from 5.0"
     )

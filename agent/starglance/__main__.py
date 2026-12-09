@@ -266,7 +266,7 @@ def _report_protoset(files: list[Path]) -> Path:
     import tempfile
 
     from .capturefile import report_protoset
-    from .replay import DEFAULT_PROTOSET
+    from .replay import protoset_for
 
     for f in files:
         data = report_protoset(f)
@@ -274,7 +274,7 @@ def _report_protoset(files: list[Path]) -> Path:
             out = Path(tempfile.gettempdir()) / f"starglance-replay-{f.stem}.protoset"
             out.write_bytes(data)
             return out
-    return DEFAULT_PROTOSET
+    return protoset_for(files)
 
 
 def cmd_link(args) -> None:

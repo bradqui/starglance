@@ -15,9 +15,11 @@ in any patch. Quirks handled here:
   FLT_MAX) the game keeps sending the last value, frozen, however hard you turn:
   reported as None there.
 - ``quantum_fuel`` is always 0 -> None until a non-zero value is ever seen.
-- no master mode field: NAV when the quantum drive light is lit, SCM when it's
-  off, None when the ship is unpowered.
-- no quantum travel field. During a jump the flight instruments freeze: ``speed``
+- no master mode field up to 4.x: NAV when the quantum drive light is lit, SCM
+  when it's off, None when the ship is unpowered. 5.0 states it
+  (``master_mode.mode``), and a stated mode wins (``direct.py``).
+- no quantum travel field up to 4.x (5.0's ``quantum_travel.state`` wins when it's
+  sent). During a jump the flight instruments freeze: ``speed``
   repeats the exact same value (0, 0.05, 21.7, 1026, whatever it was) and G
   reads exactly 0. So does a ship sitting still in space, and the frozen reading
   can outlast the jump by seconds. What tells them apart is the thruster light
@@ -53,6 +55,8 @@ from starglance_shared import (
     Vitals,
     Weapons,
 )
+
+from . import direct
 
 log = logging.getLogger(__name__)
 
@@ -300,7 +304,13 @@ class Normalizer:
             role = self._role  # the UNSPECIFIED flicker
         if role:
             self._role = role
-        return Status(in_game=True, locomotion=locomotion, seat=seat, role=role)
+        return Status(
+            in_game=True,
+            locomotion=locomotion,
+            seat=seat,
+            role=role,
+            handle=direct.handle({"actor": actor}),
+        )
 
     def _debounce_locomotion(self, value: str, t: int) -> str:
         if self._locomotion is None:
@@ -370,6 +380,15 @@ class Normalizer:
             locked=None if thr is None else thr == "major",
         )
 
+        # 5.0 says both outright; the inferences still run, so they're right the moment
+        # the game stops saying.
+        stated = direct.quantum_state(vs)
+        if stated is not None:
+            quantum = stated == "traveling"
+        mode = self._infer_mode(lights.get("qdrv"), powered)
+        mode = direct.master_mode(vs) or mode
+
+        faces = _get(vs, "shields", "faces")
         shields_powered = power.get("shield_generators")
         if shields_powered is not None and power.get("shield_emitters") is not None:
             shields_powered = shields_powered and power["shield_emitters"]
@@ -381,11 +400,12 @@ class Normalizer:
             manufacturer=manufacturer_for(class_name, vs.get("manufacturer")),
             type=_choice(_enum(vs.get("type"), "VEHICLE_TYPE_"), VEHICLE_TYPES) or "unknown",  # type: ignore[arg-type]
             hull=self._hull.read(vs.get("health")),
-            master_mode=self._infer_mode(lights.get("qdrv"), powered),
+            master_mode=mode,  # type: ignore[arg-type]
             powered=powered,
             shields=Shields(
                 powered=shields_powered,
                 level=self._shield.read(_get(vs, "shields", "level")),
+                faces=self._faces(faces),
             ),
             power=power,
             lights=lights,  # type: ignore[arg-type]
@@ -413,6 +433,14 @@ class Normalizer:
                 quantum=quantum,
             ),
         )
+
+    def _faces(self, faces: Any) -> list[float] | None:
+        """Each shield face's level, 0-1, in the game's order (5.0; how many and which is
+        which hasn't been seen yet)."""
+        if not isinstance(faces, list) or not faces or len(faces) > 16:
+            return None
+        levels = [self._shield.read(f) for f in faces]
+        return None if any(v is None for v in levels) else levels  # type: ignore[return-value]
 
     def _qt_reset(self) -> None:
         self._qt_last: tuple[Any, Any] | None = None  # raw (speed, heading) last frame
@@ -535,7 +563,10 @@ class Normalizer:
 
     def _check_shape(self, raw: dict) -> None:
         """Log (once per session) top-level sections we don't know, to spot game changes."""
-        known = {"actor", "vehicle", "weapons", "events", "turret", "force_feedback"}
+        known = {
+            "actor", "vehicle", "weapons", "events", "turret", "force_feedback",
+            "header", "game",  # 5.0
+        }  # fmt: skip
         for key in raw:
             if key not in known and key not in self._warned:
                 self._warned.add(key)

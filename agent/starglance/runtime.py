@@ -20,6 +20,7 @@ import grpc
 from starglance_shared import Event, Snapshot
 
 from . import client, gamebuild, gamepass
+from .direct import Direct, Overlay, game_state
 from .events import EventDeriver
 from .gamelog import LogState, parse_line
 from .installs import Install
@@ -36,6 +37,7 @@ TREND_SAMPLES = 720
 
 WAITING = "Waiting for the game"
 CONNECTED = "Connected; load into the game"
+LOADING = "Connected; the game is loading"
 SWITCHED_OFF = "The game is running with telemetry switched off"
 NOT_SERVED = "Telemetry is switched on, but this build of the game isn't serving it"
 PASSPHRASE_WANTED = "The game asks for its telemetry passphrase"
@@ -105,6 +107,7 @@ class Pipeline:
         """[t, speed, alt, g] samples, oldest first."""
         self._normalizer = Normalizer()
         self._deriver = EventDeriver()
+        self._overlay = Overlay()
         self._log = LogState()
         self._log_active = False
         self._listeners: list[Callable[[str, object], None]] = []
@@ -160,6 +163,7 @@ class Pipeline:
         """Place names from the game's own files (places.load), once read."""
         self.names = names
         self._log.names = names
+        self._overlay.names = names
 
     def on_schema(self, file_set: bytes, source: str) -> None:
         """The game's message definitions were loaded (kept for problem reports)."""
@@ -168,11 +172,18 @@ class Pipeline:
     def on_frame(self, raw: dict, t: int) -> None:
         if self.recorder is not None:
             self._record({"frame": scrub_frame(raw)}, t)
+        where = game_state(raw) if isinstance(raw, dict) else None
+        if where in ("front_end", "loading"):
+            # 5.0 can send frames at the menus and while loading; up to 4.x they only come
+            # once you're in. Either way you're in game only when you're in.
+            self._left_game(LOADING if where == "loading" else CONNECTED)
+            return
         if not self.state.streaming:
             self.set_state(streaming=True, message="Receiving telemetry", reason=None)
             self._emit(Event(t=t, kind="game_start"))
         self._normalizer.route_active = self._log_active and self._log.route.active
         snap = self._with_log(self._normalizer.feed(raw, t), t)
+        snap = self._with_direct(snap, raw, t)
         for event in self._deriver.feed(snap, raw_game_events(raw)):
             if event.kind in ("spawn", "respawn"):
                 self._log.respawned()
@@ -200,13 +211,22 @@ class Pipeline:
             "missions": self._log.mission_list(t),
             "session": self._log.session.model_copy(),
         }
-        if snap.status is not None and self._log.handle:
+        if snap.status is not None and self._log.handle and not snap.status.handle:
             update["status"] = snap.status.model_copy(update={"handle": self._log.handle})
         if snap.vitals is not None and self._log.injuries:
             update["vitals"] = snap.vitals.model_copy(
                 update={"injuries": list(self._log.injuries.values())}
             )
         return snap.model_copy(update=update)
+
+    def _with_direct(self, snap: Snapshot, raw: dict, t: int) -> Snapshot:
+        """What 5.0's stream says outright wins over what Game.log gave (``direct.py``)."""
+        d = Direct.read(raw if isinstance(raw, dict) else {})
+        location = self._overlay.location(snap.location, d, t)
+        missions = self._overlay.missions(snap.missions, d, t)
+        if location is snap.location and missions is snap.missions:
+            return snap
+        return snap.model_copy(update={"location": location, "missions": missions})
 
     def attach_log(self) -> None:
         """A Game.log is being followed: snapshots carry its state from now on."""
@@ -234,6 +254,7 @@ class Pipeline:
         """Start fresh mid-stream (a replay jump): no seat/ship carry-over between scenes."""
         self._normalizer = Normalizer()
         self._deriver = EventDeriver()
+        self._overlay = Overlay(self.names)
         self._log = LogState()
         self._log.names = self.names
         if clear_history:
@@ -246,15 +267,26 @@ class Pipeline:
         was_streaming = self.state.streaming
         self.set_state(connected=False, streaming=False, message=message, reason=reason)
         if was_streaming:
-            self._emit(Event(t=now_ms(), kind="game_exit"))
-            self.trend.clear()
-            self.latest = None
-            self._log.balance_lost()
-            # A new game session starts fresh (seat, ship, debounce state).
-            self._normalizer = Normalizer()
-            self._deriver = EventDeriver()
-            # Game.log state (contracts, location) lives on: a new launch resets it via
-            # on_new_log, and a dropped stream mid-game shouldn't forget your contract.
+            self._session_over()
+
+    def _left_game(self, message: str) -> None:
+        """Still connected, but back at the menus or loading (5.0 says so in the stream)."""
+        was_streaming = self.state.streaming
+        self.set_state(connected=True, streaming=False, message=message, reason=None)
+        if was_streaming:
+            self._session_over()
+
+    def _session_over(self) -> None:
+        self._emit(Event(t=now_ms(), kind="game_exit"))
+        self.trend.clear()
+        self.latest = None
+        self._log.balance_lost()
+        # A new game session starts fresh (seat, ship, debounce state).
+        self._normalizer = Normalizer()
+        self._deriver = EventDeriver()
+        self._overlay = Overlay(self.names)
+        # Game.log state (contracts, location) lives on: a new launch resets it via
+        # on_new_log, and a dropped stream mid-game shouldn't forget your contract.
 
 
 # ---------------------------------------------------------------- reader thread
