@@ -19,7 +19,7 @@ starglance run --open         # the cockpit view in your browser, and send to th
 | `unlink` | Stop sending to a fleet and forget its key |
 | `share` | Show or change what you share: `share --off vitals uec`, `share --on vitals` |
 | `installs` | List your Star Citizen installs and whether telemetry is on |
-| `status` | Telemetry settings for one channel |
+| `status` | Telemetry settings for one channel: the switch, and on Star Citizen 5.0 whether it's on in the game's Options, whether Starglance has the game's passphrase, and whether the last session served telemetry at all |
 | `on` / `off` | Switch the game's telemetry on or off. `off` puts `user.cfg` back exactly |
 | `probe` | Check that the running game's telemetry server answers |
 | `protoset` | Extract the telemetry message definitions from `StarCitizen.exe` |

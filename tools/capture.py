@@ -17,6 +17,10 @@ agent understands (quantum route, arrival, obstruction) are recorded as
 
 aUEC fields and your own name (5.0) are scrubbed unless --raw is given. Captures stay in
 the gitignored captures/ folder. Also writes captures/telemetry.protoset for grpcurl.
+
+From Star Citizen 5.0 the game asks for a passphrase: the tool offers the ones the agent
+would (the game's saved Options, user.cfg, one pasted in Settings -> Agent) and never
+prints or records it.
 """
 
 from __future__ import annotations
@@ -33,7 +37,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "agent"))
 
 import grpc  # noqa: E402
-from starglance import client, installs, protoset, scrub  # noqa: E402
+from starglance import client, gamepass, installs, protoset, scrub  # noqa: E402
 from starglance.gamelog import GameLogTail  # noqa: E402
 
 STATUS_EVERY = 10.0  # seconds between progress lines
@@ -79,14 +83,27 @@ def read_notes(rec: Recorder) -> None:
             rec.note(line.strip())
 
 
-def record(channel, schema, rec: Recorder, args) -> None:
+def frames(channel, schema, install):
+    """The game's frames, offering each passphrase the agent can find (5.0) until the game
+    takes one. Read afresh every time: the player can make a new one mid-session."""
+    offers = (gamepass.candidates(install) if install else []) or [None]
+    for i, passphrase in enumerate(offers):
+        try:
+            yield from client.stream_frames(channel, schema, passphrase=passphrase)
+            return
+        except grpc.RpcError as exc:
+            if exc.code() not in client.REFUSED or i == len(offers) - 1:
+                raise
+
+
+def record(channel, schema, rec: Recorder, args, install=None) -> None:
     started = time.monotonic()
     last_status = started
     while True:
         if not client.wait_ready(channel, timeout=2.0):
             continue
         try:
-            for message in client.stream_frames(channel, schema):
+            for message in frames(channel, schema, install):
                 frame = client.frame_to_dict(message)
                 if not args.raw:
                     frame = scrub.scrub_frame(frame)
@@ -107,6 +124,11 @@ def record(channel, schema, rec: Recorder, args) -> None:
             reason = "stream ended"
         except grpc.RpcError as exc:
             reason = f"stream dropped ({exc.code().name})"
+            if exc.code() in client.REFUSED:
+                reason = (
+                    "the game refused the passphrase (copy it in the game's Options and "
+                    "paste it in Starglance: Settings -> Agent)"
+                )
         if args.seconds and time.monotonic() - started >= args.seconds:
             return
         rec.note(f"[capture] {reason}; waiting for the game")
@@ -136,7 +158,11 @@ def main() -> None:
     try:
         while True:
             # The port is announced in Game.log at startup, so re-read it while waiting.
-            port = args.port or client.discover_port(install.game_log if install else None)
+            port = args.port or (
+                client.discover_port(install.game_log, install.user_cfg)
+                if install
+                else client.DEFAULT_PORT
+            )
             channel = client.open_channel(port=port)
             if client.wait_ready(channel, timeout=2.0):
                 break
@@ -164,7 +190,7 @@ def main() -> None:
         tail.start()
 
     try:
-        record(channel, schema, rec, args)
+        record(channel, schema, rec, args, install)
     except KeyboardInterrupt:
         pass
     finally:
