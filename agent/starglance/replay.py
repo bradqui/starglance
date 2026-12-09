@@ -14,6 +14,7 @@ Two ways to use a recording:
 from __future__ import annotations
 
 import bisect
+import json
 import logging
 import threading
 import time
@@ -38,6 +39,17 @@ DEFAULT_PROTOSET = FIXTURES_DIR / "telemetry.protoset"
 PROTOSET_50 = FIXTURES_DIR / "telemetry-5.0.protoset"
 """Star Citizen 5.0's (from the PTU build of 2026-12-08): everything 4.10 has, plus the
 new fields and the two action calls."""
+ACTIONS_50 = FIXTURES_DIR / "actions-5.0.json"
+"""The actions that build lets an app use (``ListTriggerableActions``): name, category,
+whether it can be held."""
+DEBOUNCE_MS = 200
+"""The fake game's gap between two uses of the same action (the game's own is a setting,
+``server.game.telemetry.trigger.debounce.ms``; its default hasn't been seen)."""
+
+
+def actions_50() -> list[dict]:
+    return json.loads(ACTIONS_50.read_text(encoding="utf-8"))
+
 
 SESSION_ORDER = (
     "on-foot",
@@ -407,6 +419,15 @@ class ReplayServer:
         passphrase: str | None = None,
     ):
         self.schema = TelemetrySchema.from_protoset(protoset or protoset_for(paths))
+        self.actions: dict[str, dict] = {}
+        """The fake game's action calls (only with 5.0's definitions): what it lists, by
+        name. A test changes how it answers with the sets below, and reads ``triggered``."""
+        self.triggered: list[tuple[str, int | None]] = []
+        self.inactive_categories: set[str] = set()
+        """Categories whose action map isn't active (a ship action while on foot)."""
+        self.filtered: set[str] = set()
+        self.failing: set[str] = set()
+        self._last_trigger: dict[str, float] = {}
         self.passphrase = passphrase
         """Asked of every call when set, as the game does from 5.0 (``gamepass.py``).
         It can be changed while running: the game's "new passphrase" button."""
@@ -415,16 +436,25 @@ class ReplayServer:
         self.loop = loop
         request_cls = self.schema.request_class("TelemetryStream")
 
-        handler = grpc.method_handlers_generic_handler(
-            self.schema.service.full_name,
-            {
-                "TelemetryStream": grpc.unary_stream_rpc_method_handler(
-                    self._stream,
-                    request_deserializer=request_cls.FromString,
-                    response_serializer=lambda b: b,  # already serialized
+        handlers = {
+            "TelemetryStream": grpc.unary_stream_rpc_method_handler(
+                self._stream,
+                request_deserializer=request_cls.FromString,
+                response_serializer=lambda b: b,  # already serialized
+            )
+        }
+        if "TriggerGameAction" in self.schema.service.methods_by_name:
+            self.actions = {a["name"]: a for a in actions_50()}
+            for name, fn in (
+                ("ListTriggerableActions", self._list_actions),
+                ("TriggerGameAction", self._trigger),
+            ):
+                handlers[name] = grpc.unary_unary_rpc_method_handler(
+                    fn,
+                    request_deserializer=self.schema.request_class(name).FromString,
+                    response_serializer=self.schema.response_class(name).SerializeToString,
                 )
-            },
-        )
+        handler = grpc.method_handlers_generic_handler(self.schema.service.full_name, handlers)
         self.server = grpc.server(futures.ThreadPoolExecutor(max_workers=8))
         self.server.add_generic_rpc_handlers((handler,))
         reflection.enable_server_reflection(
@@ -443,6 +473,42 @@ class ReplayServer:
         sent = dict(context.invocation_metadata()).get("authorization")
         if sent != f"Bearer {self.passphrase}":
             context.abort(grpc.StatusCode.UNAUTHENTICATED, "Wrong or missing passphrase")
+
+    def _list_actions(self, _request, context):
+        self._allowed(context)
+        reply = {
+            "actions": [
+                {"action_name": a["name"], "category": a["category"], "holdable": a["holdable"]}
+                for a in self.actions.values()
+            ]
+        }
+        return json_format.ParseDict(reply, self.schema.response_class("ListTriggerableActions")())
+
+    def _trigger(self, request, context):
+        """Answers as the game's definitions say it can: each status has a way to happen."""
+        self._allowed(context)
+        name = request.action_name
+        hold = request.hold_ms if request.HasField("hold_ms") else None
+        action = self.actions.get(name)
+        now = time.monotonic()
+        if action is None:
+            status = "UNKNOWN_ACTION"
+        elif name in self.filtered:
+            status = "FILTERED"
+        elif action["category"] in self.inactive_categories:
+            status = "MAP_INACTIVE"
+        elif hold is not None and not action["holdable"]:
+            status = "HOLD_NOT_ALLOWED"
+        elif (now - self._last_trigger.get(name, float("-inf"))) * 1000 < DEBOUNCE_MS:
+            status = "RATE_LIMITED"
+        elif name in self.failing:
+            status = "FAILED"
+        else:
+            status = "OK"
+            self._last_trigger[name] = now
+            self.triggered.append((name, hold))
+        reply = {"status": f"TRIGGER_GAME_ACTION_STATUS_{status}", "message": status.lower()}
+        return json_format.ParseDict(reply, self.schema.response_class("TriggerGameAction")())
 
     def _stream(self, _request, context):
         self._allowed(context)

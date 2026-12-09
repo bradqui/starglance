@@ -3,6 +3,7 @@
   import type { PanelCtx } from "./lib/context";
   import { FleetConnection } from "./lib/fleet.svelte";
   import { fleetPick } from "./lib/fleetpick.svelte";
+  import { actionsStore } from "./lib/actions/store.svelte";
   import { LiveConnection } from "./lib/live.svelte";
   import { asPC, view } from "./lib/remote.svelte";
   import { PrefsStore } from "./lib/prefs.svelte";
@@ -251,6 +252,14 @@
   const ship = $derived(snap?.ship ?? null);
   const waiting = $derived(live.socket !== "open" || !live.agent?.streaming || !snap);
   // What to do about having no telemetry, when the agent knows why (the game's own log).
+  // Which actions go through the game itself depends on the game that's running (5.0
+  // lists them): ask again when the agent connects to one, or loses it.
+  $effect(() => {
+    void live.agent?.connected;
+    untrack(() => {
+      if (actionsStore.catalog) void actionsStore.refreshCatalog();
+    });
+  });
   const WHY: Record<string, string> = {
     off: "Switch it on under Settings → Agent, then restart the game.",
     not_served: "CIG has it switched off in this build, so there's nothing to fix on this PC.",

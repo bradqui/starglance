@@ -365,7 +365,7 @@
               <svg viewBox="0 0 16 16" aria-hidden="true"><path d={ICONS[iconFor(selected.action)]} /></svg>
               <span class="set-text">
                 <span class="set-label">{selected.action ? shortName(selected.action, selInfo?.label) : "Pick an action"}</span>
-                {#if selInfo}<span class="set-hint">{selInfo.label} · {selInfo.pressable ? selInfo.keys : "not bound to a key"}</span>{/if}
+                {#if selInfo}<span class="set-hint">{selInfo.label} · {selInfo.api ? "through the game" : selInfo.pressable ? selInfo.keys : "not bound to a key"}</span>{/if}
               </span>
               <span class="set-btn">Change</span>
             </button>
@@ -376,7 +376,7 @@
                 <svg viewBox="0 0 16 16" aria-hidden="true"><path d={ICONS[iconFor(selected.action2 ?? null)]} /></svg>
                 <span class="set-text">
                   <span class="set-label">{selected.action2 ? shortName(selected.action2, selInfo2?.label) : "Pick an action"}</span>
-                  {#if selInfo2}<span class="set-hint">{selInfo2.label} · {selInfo2.pressable ? selInfo2.keys : "not bound to a key"}</span>{/if}
+                  {#if selInfo2}<span class="set-hint">{selInfo2.label} · {selInfo2.api ? "through the game" : selInfo2.pressable ? selInfo2.keys : "not bound to a key"}</span>{/if}
                 </span>
                 <span class="set-btn">Change</span>
               </button>

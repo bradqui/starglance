@@ -35,6 +35,7 @@
   const report = $derived(store.catalog?.report ?? null);
 
   function why(a: CatalogAction): string {
+    if (a.api) return "Through the game";
     if (a.pressable) return a.keys ?? "";
     if (a.why === "stick") return "Only on a stick";
     if (a.why === "mouse") return "Only on the mouse";
@@ -71,7 +72,7 @@
     <div class="set-card">
       <Toggle label="Only ones I can use" bind:checked={onlyPressable}>
         {#snippet hint()}
-          {r.pressable} of {r.total} can be used with your key bindings{#if r.stick}{` · ${r.stick} only on a stick`}{/if}{#if r.mouse}{` · ${r.mouse} only on the mouse`}{/if}.
+          {r.pressable} of {r.total} can be used{#if r.api}: {r.api} through the game itself, the rest{/if} with your key bindings{#if r.stick}{` · ${r.stick} only on a stick`}{/if}{#if r.mouse}{` · ${r.mouse} only on the mouse`}{/if}.
           Bind a keyboard key in the game's Controls options to use the rest.
         {/snippet}
       </Toggle>
