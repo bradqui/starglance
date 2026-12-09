@@ -370,6 +370,7 @@ def test_catalog_and_bindings_report(tmp_path):
         "mouse": 1,
         "none": 0,
         "shared": 2,
+        "api": 0,
     }
 
 
@@ -398,6 +399,7 @@ def test_a_press_sends_the_bound_key_timed_by_its_mode(tmp_path):
             "source": "app",
             "status": "sent",
             "keys": "insert",
+            "route": "key",
         }
     }
 

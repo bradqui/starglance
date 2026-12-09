@@ -13,6 +13,9 @@ export interface CatalogAction {
   keys: string | null;
   source: "you" | "default" | "none";
   pressable: boolean;
+  /** The running game lists it for apps (Star Citizen 5.0): a tap goes through the game's
+   * own action call, and needs no key. */
+  api?: boolean;
   why: "none" | "stick" | "mouse" | "unpressable" | null;
   shared: boolean;
   states: string[];
@@ -23,7 +26,7 @@ export interface CatalogAction {
 export interface Catalog {
   channel: string | null;
   actions: CatalogAction[];
-  report: { total: number; pressable: number; stick: number; mouse: number; none: number; shared: number } | null;
+  report: { total: number; pressable: number; stick: number; mouse: number; none: number; shared: number; api?: number } | null;
 }
 
 // -- short names for buttons

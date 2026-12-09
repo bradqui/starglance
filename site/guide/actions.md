@@ -11,7 +11,7 @@ Starglance presses **the key you've bound to that action in the game**, the way 
 - If Star Citizen runs as administrator, Windows won't let Starglance press keys in it unless Starglance does too; the button says so.
 - Starglance never presses self-destruct, never fires guns or missiles, and never steers, aims or walks. One press is one action: no macros or sequences.
 
-Star Citizen 5.0 is expected to add an action API of its own. When a game version offers it, the actions it covers will go through it instead, and the rest stay on keys.
+Star Citizen 5.0 adds a way for apps to use some actions directly (about 190 of them: ship systems, landing gear, doors, lights, emotes; never guns or steering). When the game you're running offers it, a tap of one of those goes through the game itself, and needs no key bound: the picker shows **Through the game** where the key would be. Everything else, and any button you hold down, stays on your keys. Starglance decides by itself, the same rules apply either way (the game must be the window in front, and Starglance never uses self-destruct though the game would take it), and nothing changes on a game version without it.
 
 ## Where they are
 

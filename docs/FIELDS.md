@@ -223,6 +223,8 @@ Read from the 5.0 PTU builds' `StarCitizen.exe`, default profile and option text
 | `game.debug` | fps, frame and thread times, `gpu_ms`, `vram`, `network`, `server`, `universe_time_unix_ms`, `shard_id`, `shard_name` | Not read yet. Only sent with Game Telemetry Debug Info on |
 | `header.sequence`, `header.game_time_unix_ms` | uint64, int64 | Not read yet |
 
+**The action calls.** `ListTriggerableActions` returns each action an app may use (`action_name`, `category`, `holdable`): 191 in the build of 2026-12-08, in `fixtures/actions-5.0.json`. `TriggerGameAction(action_name, hold_ms?)` uses one and answers with a status: `OK`, `UNKNOWN_ACTION`, `MAP_INACTIVE`, `RATE_LIMITED`, `FAILED`, `HOLD_NOT_ALLOWED` or `FILTERED`, and a free-text `message`. Names are case-sensitive; five actions can be held (`foip_viewownplayer`, the speed limiter up and down, ping, scan). Starglance uses them for a tap of a listed action and keys for the rest (spec decision 89, `agent/starglance/gameapi.py`).
+
 "Not read yet" fields each need a place on the page and a sharing category: decided once a capture shows what the game fills in. Until there is a capture, `fixtures/made/` has a recording with 5.0's shape and made-up values (`tools/make_fixture_50.py`).
 
 ## Direct or inferred

@@ -1,13 +1,22 @@
-"""Actions: pressing game actions for the player, by keypress (spec decision 60).
+"""Actions: using game actions for the player (spec decisions 60 and 89).
 
 The cockpit page asks for an action by the game's name (``v_toggle_landing_system``),
-never for a key. The agent looks the key up in the player's own bindings (bindings.py)
-and sends it (keys.py), after its own rules:
+never for a key. Two routes do it, and the page doesn't choose:
+
+- **the game's own API** (``gameapi.py``, Star Citizen 5.0), for a tap of an action the
+  game itself lists as usable by apps. Nothing is typed, so it needs no key bound;
+- **a keypress** for everything else: the agent looks the key up in the player's own
+  bindings (bindings.py) and sends it (keys.py). A button held under a finger (``down``,
+  ``up``) is always a key: the API has no "until I let go".
+
+When a game version adds an action to its list, that action's buttons move over by
+themselves. Both routes come after the agent's own rules:
 
 - only actions in the catalog: the game's labeled actions, minus the never list
   (self-destruct, firing guns or missiles, steering, aiming and walking);
 - only into Star Citizen, only while it's the window in front, using that install's
-  bindings (LIVE, PTU...);
+  bindings (LIVE, PTU...). The API would work with the game behind another window; the
+  rule is kept on both routes until the API has been seen working (decision 89);
 - one press, one action; at most ``MAX_PER_SECOND`` presses a second from each source;
 - every press, sent or not, goes into the recent buffer for problem reports.
 
@@ -36,6 +45,7 @@ from pathlib import Path
 from . import bindings as bindings_mod
 from . import keys as keys_mod
 from . import paths
+from .gameapi import GameActions
 
 log = logging.getLogger(__name__)
 
@@ -110,7 +120,23 @@ MESSAGES = {
     "not_granted": "You don't have Actions on this ship.",
     "offline": "That PC isn't connected to the hub.",
     "not_held": "",
+    # The game's own answers (its action API, 5.0):
+    "map_inactive": "The game says that doesn't apply right now (on foot, or not in that seat).",
+    "rate_limited": "The game is still doing the last one. Try again in a moment.",
+    "filtered": "The game refused that action.",
+    "failed": "The game couldn't do that.",
 }
+
+GAME_STATUS = {
+    "ok": "sent",
+    "map_inactive": "map_inactive",
+    "rate_limited": "rate_limited",
+    "filtered": "filtered",
+    "failed": "failed",
+    "hold_not_allowed": "failed",
+}
+"""``TriggerGameAction``'s statuses as ours. ``unknown_action`` isn't here: the game's
+list was wrong about it, and the key is pressed instead."""
 
 
 def guarded(name: str) -> bool:
@@ -135,6 +161,8 @@ class Result:
     status: str
     action: str
     keys: str | None = None
+    route: str = "key"
+    """How it went to the game: "key", or "api" (the game's own action call)."""
 
     @property
     def ok(self) -> bool:
@@ -145,6 +173,7 @@ class Result:
             "ok": self.ok,
             "status": self.status,
             "action": self.action,
+            "route": self.route,
             "message": MESSAGES.get(self.status, "").format(keys=self.keys or ""),
         }
 
@@ -159,7 +188,10 @@ class Actions:
         in_front: Callable[[], Path | None] = keys_mod.game_in_front,
         load: Callable[[Path], bindings_mod.Bindings | None] = bindings_mod.load,
         clock: Callable[[], float] = time.monotonic,
+        game: GameActions | None = None,
     ) -> None:
+        self.game = game
+        """The game's own action calls, when the agent reads a live game (not a replay)."""
         self.install_dir = install_dir
         """The agent's install, for the catalog until a game has been in front."""
         self.last_dir: Path | None = None
@@ -205,21 +237,26 @@ class Actions:
         if b is None:
             return {"channel": game_dir.name if game_dir else None, "actions": [], "report": None}
         shared = {name for names in b.shared().values() for name in names}
+        by_game = self._by_game()
         out = []
-        counts = {"pressable": 0, "stick": 0, "mouse": 0, "none": 0, "shared": 0}
+        counts = {"pressable": 0, "stick": 0, "mouse": 0, "none": 0, "shared": 0, "api": 0}
         for action in b.actions.values():
             if not listed(action):
                 continue
             bd = b.binding(action.name)
             assert bd is not None
-            pressable = bd.why is None and keys_mod.parse(bd.keys) is not None
+            keyed = bd.why is None and keys_mod.parse(bd.keys) is not None
+            api = action.name in by_game
+            pressable = keyed or api  # the game's API needs no key
+            if api:
+                counts["api"] += 1
             if pressable:
                 counts["pressable"] += 1
             elif bd.why in ("stick", "mouse"):
                 counts[bd.why] += 1
             else:
                 counts["none"] += 1
-            if action.name in shared and pressable:
+            if action.name in shared and keyed and not api:
                 counts["shared"] += 1
             out.append(
                 {
@@ -230,6 +267,7 @@ class Actions:
                     "keys": bd.keys,
                     "source": bd.source,
                     "pressable": pressable,
+                    "api": api,
                     "why": None if pressable else (bd.why or "unpressable"),
                     "shared": action.name in shared,
                     "states": action.states,
@@ -256,12 +294,24 @@ class Actions:
         q.append(now)
         return False
 
+    def _by_game(self) -> dict[str, bool]:
+        """The actions the running game lists for apps (empty: none, or no such game)."""
+        if self.game is None:
+            return {}
+        try:
+            return self.game.listed()
+        except Exception:  # never let the game's side break the buttons
+            log.exception("Actions: can't ask the game for its list")
+            return {}
+
     def _check(
-        self, name: str
+        self, name: str, *, api: bool = False
     ) -> tuple[Result | None, list[int] | None, bindings_mod.Binding | None]:
+        """The rules both routes share, then the key's own. ``api``: the action is going
+        through the game, so no key is needed."""
         if not allowed(name):
             return Result("not_allowed", name), None, None
-        if not self.sender.supported:
+        if not api and not self.sender.supported:
             return Result("unsupported", name), None, None
         game_dir = self._front()
         if game_dir is None:
@@ -274,6 +324,8 @@ class Actions:
             return Result("unknown", name), None, None
         bd = b.binding(name)
         assert bd is not None
+        if api:
+            return None, None, bd
         if bd.why == "stick":
             return Result("stick", name), None, bd
         if bd.why == "mouse":
@@ -295,6 +347,10 @@ class Actions:
         return result
 
     async def _press(self, name: str, phase: str, source: str) -> Result:
+        if phase == "tap" and allowed(name) and name in await asyncio.to_thread(self._by_game):
+            result = await self._through_game(name, source)
+            if result is not None:
+                return result
         result, codes, bd = self._check(name)
         if result is not None:
             return result
@@ -313,6 +369,22 @@ class Actions:
             taps, hold = keys_mod.plan(bd.mode, name)
             ok = await asyncio.to_thread(self._locked, self.sender.tap, codes, taps, hold)
         return Result("sent" if ok else "blocked", name, bd.keys)
+
+    async def _through_game(self, name: str, source: str) -> Result | None:
+        """Use a listed action through the game's API, under the same rules as a key. None:
+        the game gave no answer (or no longer lists it), so the key is pressed instead."""
+        result, _codes, _bd = self._check(name, api=True)
+        if result is not None:
+            result.route = "api"  # the route it was on when a rule turned it down
+            return result
+        if self._too_fast(source):
+            return Result("too_fast", name, route="api")
+        assert self.game is not None
+        status = await asyncio.to_thread(self.game.trigger, name)
+        if status is None or status == "unknown_action":
+            self._recent[source].pop()  # not used: the key press that follows counts
+            return None
+        return Result(GAME_STATUS.get(status, "failed"), name, route="api")
 
     async def _release(self, name: str, source: str) -> Result:
         held = self._held.pop((source, name), None)
@@ -354,7 +426,8 @@ class Actions:
     def _note(self, result: Result, phase: str, source: str) -> None:
         if result.status == "not_held":
             return
-        log.info("Actions: %s %s from %s: %s", phase, result.action, source, result.status)
+        how = "through the game" if result.route == "api" else "by key"
+        log.info("Actions: %s %s from %s, %s: %s", phase, result.action, source, how, result.status)
         if self.record is not None:
             try:
                 self.record(
@@ -365,6 +438,7 @@ class Actions:
                             "source": source,
                             "status": result.status,
                             "keys": result.keys,
+                            "route": result.route,
                         }
                     }
                 )

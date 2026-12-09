@@ -22,6 +22,7 @@ from starglance_shared import Event, Snapshot
 from . import client, gamebuild, gamepass
 from .direct import Direct, Overlay, game_state
 from .events import EventDeriver
+from .gameapi import Session
 from .gamelog import LogState, parse_line
 from .installs import Install
 from .normalize import Normalizer, raw_game_events
@@ -315,6 +316,9 @@ class GameReader:
         self._accepted: str | None = None
         """The passphrase the game last took (in memory only)."""
         self._refused = False
+        self.session: Session | None = None
+        """The connection while a stream is open, for the game's action calls
+        (``gameapi.py``): the same channel, definitions and passphrase."""
         self._stop = threading.Event()
         self._channel: grpc.Channel | None = None
         self._thread = threading.Thread(target=self._run, name="game-reader", daemon=True)
@@ -382,6 +386,7 @@ class GameReader:
                 timer.start()
             else:
                 connected()
+            self.session = Session(channel, schema, passphrase)
             try:
                 for message in client.stream_frames(channel, schema, passphrase=passphrase):
                     if self._stop.is_set():
@@ -397,6 +402,7 @@ class GameReader:
                     raise
                 refused = True
             finally:
+                self.session = None
                 if timer is not None:
                     timer.cancel()
                 connected.cancel()

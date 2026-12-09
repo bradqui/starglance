@@ -212,9 +212,13 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
     from .actions import Actions
 
     found = control.install or _find(args)  # a replay still lists your real bindings
+    from .gameapi import GameActions
+
     actions = server.actions = Actions(
         install_dir=found.path if found else None,
         record=pipeline.record,
+        # The game's own action calls (5.0), over the reader's connection; not in a replay.
+        game=GameActions(lambda: reader.session) if playhead is None else None,
     )
     if playhead is None:
 
