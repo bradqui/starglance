@@ -34,6 +34,10 @@ log = logging.getLogger(__name__)
 
 FIXTURES_DIR = Path(__file__).resolve().parents[2] / "fixtures"
 DEFAULT_PROTOSET = FIXTURES_DIR / "telemetry.protoset"
+"""The game's definitions as LIVE (4.10) has them."""
+PROTOSET_50 = FIXTURES_DIR / "telemetry-5.0.protoset"
+"""Star Citizen 5.0's (from the PTU build of 2026-12-08): everything 4.10 has, plus the
+new fields and the two action calls."""
 
 SESSION_ORDER = (
     "on-foot",
@@ -58,6 +62,18 @@ def default_fixtures(fixtures_dir: Path) -> list[Path]:
     present = [p for p in ordered if p.exists()]
     extra = sorted(p for p in fixtures_dir.glob("*.jsonl.gz") if p not in present)
     return present + extra
+
+
+def protoset_for(paths: Iterable[Path]) -> Path:
+    """The definitions a recording was made with: 5.0's when its first frame has a
+    section only 5.0 sends (``header``, ``game``), else 4.10's. Played through 4.10's,
+    5.0's fields would be dropped."""
+    for path in paths:
+        for _t, raw in read_frames(path):
+            if "header" in raw or "game" in raw:
+                return PROTOSET_50
+            break
+    return DEFAULT_PROTOSET
 
 
 FLOAT32_MAX = float.fromhex("0x1.fffffep+127")
@@ -168,13 +184,13 @@ class Recording:
         }
 
     @classmethod
-    def load(cls, paths: list[Path], protoset: Path = DEFAULT_PROTOSET) -> Recording:
+    def load(cls, paths: list[Path], protoset: Path | None = None) -> Recording:
         from .capturefile import read_records
         from .events import EventDeriver
         from .gamelog import LogState, parse_line
         from .normalize import Normalizer, raw_game_events
 
-        schema = TelemetrySchema.from_protoset(protoset)
+        schema = TelemetrySchema.from_protoset(protoset or protoset_for(paths))
         rec = cls([], [], [], [], schema.response_class("TelemetryStream"))
         pos = 0.0
         for path in paths:
@@ -387,10 +403,10 @@ class ReplayServer:
         port: int = 0,
         speed: float = 1.0,
         loop: bool = False,
-        protoset: Path = DEFAULT_PROTOSET,
+        protoset: Path | None = None,
         passphrase: str | None = None,
     ):
-        self.schema = TelemetrySchema.from_protoset(protoset)
+        self.schema = TelemetrySchema.from_protoset(protoset or protoset_for(paths))
         self.passphrase = passphrase
         """Asked of every call when set, as the game does from 5.0 (``gamepass.py``).
         It can be changed while running: the game's "new passphrase" button."""

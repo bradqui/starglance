@@ -163,7 +163,7 @@ hub/       the fleet hub (starglance_hub, Dockerfile)
 deploy/    docker-compose.yml and how to run a hub
 web/       the page: cockpit view and fleet page (Svelte 5)
 shared/    the wire schema (Pydantic) and merge patches
-tools/     capture, summarize_capture, make_fixture, replay, logscan, demo_fleet
+tools/     capture, summarize_capture, make_fixture, make_fixture_50, replay, logscan, demo_fleet
 fixtures/  scrubbed slices of real captures (gzipped JSONL)
 docs/      field reference, hub API, themes, design spec
 ```

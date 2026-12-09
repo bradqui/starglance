@@ -8,6 +8,8 @@ import pytest
 from starglance import scrub
 
 FIXTURES = sorted((Path(__file__).parents[1] / "fixtures").glob("*.jsonl.gz"))
+MADE = sorted((Path(__file__).parents[1] / "fixtures" / "made").glob("*.jsonl.gz"))
+"""Recordings made by a tool, not captured (fixtures/README.md): held to the same rules."""
 
 
 def records(path: Path):
@@ -32,7 +34,7 @@ def test_fixtures_exist():
     assert len(FIXTURES) >= 10
 
 
-@pytest.mark.parametrize("path", FIXTURES, ids=lambda p: p.name)
+@pytest.mark.parametrize("path", [*FIXTURES, *MADE], ids=lambda p: p.name)
 def test_fixture_is_valid_and_scrubbed(path):
     frames = [r["frame"] for r in records(path) if "frame" in r]
     assert frames, "fixture has frames"
@@ -56,7 +58,7 @@ def test_constellation_seats_and_roles():
     assert ("RSI_Constellation_Mk5_Gunner_Right", "ACTOR_CREW_ROLE_CREW") in seen
 
 
-@pytest.mark.parametrize("path", FIXTURES, ids=lambda p: p.name)
+@pytest.mark.parametrize("path", [*FIXTURES, *MADE], ids=lambda p: p.name)
 def test_fixture_log_lines_are_scrubbed(path):
     """Game.log lines in fixtures: your handle is TestPilot, other players Wingmate, no address."""
     import re

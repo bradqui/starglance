@@ -201,7 +201,29 @@ Read from the 5.0 PTU builds' `StarCitizen.exe`, default profile and option text
 | `<Initializing Game Telemetry> Initializing game telemetry component of local player` | 5.0: the player loaded in |
 | `<SystemQuit>` | The game is closing |
 
-**In the stream** (so far in the agent): `vehicle.state.health` (one float, where LIVE's definitions have nothing) and `vehicle.state.shields.level`, read as hull and shield level, and `actor.state.player_name`, removed wherever frames are kept. The rest of 5.0's new fields come with their own change.
+**New in the stream.** No field of 4.10's was removed or renumbered; `flight.instruments.quantum_fuel` and `.altitude` became optional (absent rather than zero). The definitions are in `fixtures/telemetry-5.0.protoset`. What the stream states outright wins over Game.log and the inferences, field by field (spec decision 88, `agent/starglance/direct.py`):
+
+| Path | Type | In Starglance |
+|---|---|---|
+| `vehicle.state.health` | float | Hull, 0 to 1 (a reading above 1 makes it a percentage for that ship: the range hasn't been seen) |
+| `vehicle.state.shields.level`, `.faces[]` | float, repeated float | Shield level and faces, the same way. How many faces, and in what order, hasn't been seen: the Ship panel names them only when there are four |
+| `vehicle.state.master_mode.mode` | `VEHICLE_MASTER_MODE_{NAVIGATION, SCM, STEALTH}` | NAV or SCM as stated, over the quantum drive light. STEALTH: nothing uses it yet |
+| `vehicle.state.master_mode.spooled` | bool | Not read yet |
+| `vehicle.state.quantum_travel.state` | `QUANTUM_TRAVEL_STATE_{OFF, IDLE, ALIGNING, TRAVELING, COOLDOWN}` | In quantum travel when TRAVELING, over the frozen-instruments rule. With no route from Game.log: plotted (IDLE or ALIGNING with a destination), en route (TRAVELING) |
+| `vehicle.state.quantum_travel.destination` | `{id, display_name}` | The route's destination, by the name the game shows |
+| `vehicle.state.quantum_travel.spool_ratio`, `.calibration_ratio`, `.eta_seconds`, `.remaining_distance_m` | float, float, float, double | Not read yet |
+| `actor.state.location.armistice_zone`, `.jurisdiction` | bool, `{id, display_name}` | Armistice and jurisdiction, over Game.log's notices |
+| `actor.state.location.hierarchy[]` | repeated `{id, display_name}` | The star system when a level is named as one. Planet or moon and landing area only where Game.log gave none: which level is which hasn't been seen |
+| `actor.state.tracked_contract` | `revision`, `details`: `contract_id`, `title`, `giver_name`, `current_objective.text`, `objectives_completed`, `objectives_total`, `ends_at_unix_ms` | Listed (title and current objective) when Game.log has no active contract. Giver, progress and deadline: not read yet |
+| `actor.state.player_name` | string | Your handle, over Game.log's login line. Removed wherever frames are kept |
+| `actor.state.operator_mode` | `ACTOR_OPERATOR_MODE_{INACTIVE, FLIGHT, COMBAT, TURRET, MISSILE, SCANNING, MINING, QUANTUM_NAVIGATION, REFUEL, SALVAGE}` | Not read yet |
+| `actor.state.crime_stat` | uint32 | Not read yet |
+| `game.state` | `GAME_STATE_{FRONT_END, LOADING, IN_GAME}` | Anything but IN_GAME is not playing: no snapshot, and "load into the game" or "the game is loading" |
+| `game.menu_open`, `game.game_mode` | bool, string | Not read yet |
+| `game.debug` | fps, frame and thread times, `gpu_ms`, `vram`, `network`, `server`, `universe_time_unix_ms`, `shard_id`, `shard_name` | Not read yet. Only sent with Game Telemetry Debug Info on |
+| `header.sequence`, `header.game_time_unix_ms` | uint64, int64 | Not read yet |
+
+"Not read yet" fields each need a place on the page and a sharing category: decided once a capture shows what the game fills in. Until there is a capture, `fixtures/made/` has a recording with 5.0's shape and made-up values (`tools/make_fixture_50.py`).
 
 ## Direct or inferred
 
