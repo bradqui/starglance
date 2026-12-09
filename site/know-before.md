@@ -4,7 +4,7 @@ Starglance is a fan-made tool built on data the game doesn't promise to keep. We
 
 ## The game can change under it
 
-- **The telemetry stream is an undocumented game feature.** It's off unless switched on in the game's `user.cfg` (from 5.0, or in its Options), and CIG can change, rename or remove it in any patch, or leave it out of a build: Starglance then says the game isn't serving it. Starglance re-reads the stream's layout whenever the game's exe changes and treats every field as optional, so a change should leave gaps rather than crash it. Gaps can still last until we update.
+- **The telemetry stream is an undocumented game feature.** It's off unless switched on in the game's `user.cfg` (from 5.0, or in its Options), and CIG can change, rename or remove it in any patch, or leave it out of a build: Starglance then says the game isn't serving it, and shows what the game's log alone gives (where you are, contracts, what happens), marked **Log only**, until it's back. Starglance re-reads the stream's layout whenever the game's exe changes and treats every field as optional, so a change should leave gaps rather than crash it. Gaps can still last until we update.
 - **`Game.log` isn't an interface either.** Location, contracts, kills and losses, quantum routes and who's aboard which ship come from its text lines, and CIG can reword them at any time. When that happens, those parts go quiet until Starglance learns the new wording.
 
 ## What the game doesn't send today

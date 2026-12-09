@@ -185,6 +185,9 @@
     if (s) return null;
     if (eva) return { text: "EVA", cls: "eva" };
     if (aboard) return { text: "ABOARD", cls: "aboard" };
+    // Their game isn't sending telemetry: on foot or seated isn't known, and saying so
+    // explains the missing instruments.
+    if (m.log_only) return { text: "LOG ONLY", cls: "foot" };
     if (m.locomotion === "seated") return { text: "SEATED", cls: "foot" };
     return { text: "ON FOOT", cls: "foot" };
   });
@@ -194,7 +197,7 @@
     if (aboard)
       return { lbl: "Aboard", big: aboardText(m, nameOf) ?? aboard.ship, reg: region(loc?.landing ?? loc?.body, loc?.system), known: true };
     const name = placeName(loc);
-    const lbl = eva ? "EVA near" : m.locomotion === "seated" ? "Seated at" : "On foot at";
+    const lbl = eva ? "EVA near" : m.log_only ? "At" : m.locomotion === "seated" ? "Seated at" : "On foot at";
     if (loc?.landing) return { lbl, big: loc.landing, reg: region(loc.body, loc.system), known: true };
     if (name) return { lbl, big: name, reg: region(loc?.system), known: true };
     // No place from Game.log yet (the chip already says on foot or seated): said quietly.

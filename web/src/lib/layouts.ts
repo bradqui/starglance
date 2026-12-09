@@ -80,13 +80,16 @@ function template(mode: Exclude<LayoutMode, "grid">, aboard: boolean, deck: Deck
 /** A fixed arrangement for what's on screen now. `aboard`: the ship's panels are showing
  * (in a ship, or on foot with Hide ship panels off); `has(id)`: that panel has something
  * to show. A missing panel's cells go to its left neighbour in the row (its right one at
- * the start of a row). */
+ * the start of a row). A row with nothing left to show goes, and the rows that stay share
+ * the height (the deck's top row with only Game.log to go on: decision 91). */
 export function arrange(
   mode: Exclude<LayoutMode, "grid">,
   opts: { aboard: boolean; deck: Deck; has: (id: PanelId) => boolean },
 ): Arrangement {
   const t = template(mode, opts.aboard, opts.deck);
-  const areas = t.areas.map((line) => {
+  const kept = t.areas.filter((line) => line.split(" ").some((id) => id === "rail" || opts.has(id as PanelId)));
+  const rows = kept.length === t.areas.length || !kept.length ? t.rows : kept.map(() => "minmax(0, 1fr)").join(" ");
+  const areas = (kept.length ? kept : t.areas).map((line) => {
     const cells = line.split(" ");
     for (let i = 0; i < cells.length; i++) {
       const id = cells[i];
@@ -104,7 +107,7 @@ export function arrange(
     return cells.join(" ");
   });
   const panels = [...new Set(areas.flatMap((l) => l.split(" ")))].filter((id) => id !== "rail") as PanelId[];
-  return { areas, rows: t.rows, panels, rail: areas.some((l) => l.includes("rail")) };
+  return { areas, rows, panels, rail: areas.some((l) => l.includes("rail")) };
 }
 
 // -- the deck switching by itself

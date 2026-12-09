@@ -1,12 +1,12 @@
 <script lang="ts">
-  // Live, Replay, Connecting, Offline: the page's connection, in the top bar. A short word
+  // Live, Replay, Log only, Connecting, Offline: the page's connection, in the top bar. A short word
   // in a box of its own width, so nothing beside it moves when it changes; the details are
   // in its title.
   let {
     state,
     label,
     title = "",
-  }: { state: "live" | "replay" | "waiting" | "off"; label: string; title?: string } = $props();
+  }: { state: "live" | "replay" | "log" | "waiting" | "off"; label: string; title?: string } = $props();
 </script>
 
 <span class="conn {state}" {title} role="status"><span class="dot"></span>{label}</span>

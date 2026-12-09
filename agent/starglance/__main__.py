@@ -21,6 +21,7 @@ import argparse
 import contextlib
 import logging
 import sys
+import time
 from pathlib import Path
 
 from starglance_shared import SHARE_CATEGORIES
@@ -159,7 +160,7 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
         secret_file.write_text(server.secret, encoding="utf-8")
     loop = asyncio.get_running_loop()
     if playhead is not None:
-        reader = ReplaySource(pipeline, loop, playhead)
+        reader = ReplaySource(pipeline, loop, playhead, log_only=getattr(args, "log_only", False))
         rec = playhead.rec
         source = (
             f"Replaying {len(rec.chapters)} recording(s), {rec.duration / 60:.1f} min, "
@@ -207,6 +208,29 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
             reports.buffer.prune()
 
     pruning = loop.create_task(prune_recent())
+
+    async def log_only() -> None:
+        """With no telemetry, show what Game.log alone gives while you're in the universe
+        (decision 91). Once a second; whether the game is running, every five."""
+        from . import client
+        from .keys import game_process
+        from .runtime import now_ms
+
+        running, asked = False, 0.0
+        while True:
+            await asyncio.sleep(1)
+            try:
+                if time.monotonic() - asked >= 5:
+                    asked = time.monotonic()
+                    inst = control.install
+                    running = inst is not None and client.game_running(
+                        inst.game_log, await asyncio.to_thread(game_process)
+                    )
+                pipeline.log_tick(now_ms(), running)
+            except Exception:  # never the end of the agent
+                logging.getLogger(__name__).exception("Game.log-only mode")
+
+    log_watch = loop.create_task(log_only()) if playhead is None else None
     auto_updates = asyncio.get_running_loop().create_task(updater.auto_loop())
     update_checks = asyncio.get_running_loop().create_task(updater.check_loop())
     from .actions import Actions
@@ -257,6 +281,8 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
         auto_updates.cancel()
         update_checks.cancel()
         pruning.cancel()
+        if log_watch is not None:
+            log_watch.cancel()
         if game_watch is not None:
             game_watch.cancel()
         reports.stop()
@@ -557,6 +583,12 @@ def build_parser() -> argparse.ArgumentParser:
         nargs="*",
         metavar="FILE",
         help="No game: replay recordings with a timeline in the page (default: all fixtures)",
+    )
+    p.add_argument(
+        "--log-only",
+        action="store_true",
+        help="With --replay: play only the recording's Game.log lines, as when the game "
+        "serves no telemetry",
     )
     p.add_argument("--speed", type=float, default=1.0, help="Replay speed (default 1)")
     p.add_argument("--hub", help="Send only to this fleet (default: every fleet that's on)")

@@ -17,7 +17,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import grpc
-from starglance_shared import Event, Snapshot
+from starglance_shared import Event, Snapshot, Status, Vitals
 
 from . import client, game50, gamebuild, gamepass
 from .direct import Direct, Overlay, game_state
@@ -74,6 +74,9 @@ class GameState:
     """The game's telemetry server is reachable."""
     streaming: bool = False
     """Frames are arriving (you're loaded in)."""
+    log_only: bool = False
+    """No frames, but Game.log says you're in the universe: snapshots are made from the
+    log alone (decision 91). ``message`` and ``reason`` still say why there's no stream."""
     port: int | None = None
     message: str = "Starting"
     reason: str | None = None
@@ -87,6 +90,7 @@ class GameState:
             "type": "state",
             "connected": self.connected,
             "streaming": self.streaming,
+            "log_only": self.log_only,
             "port": self.port,
             "message": self.message,
             "reason": self.reason,
@@ -148,9 +152,10 @@ class Pipeline:
     def set_state(self, **changes) -> None:
         old = self.state
         new = GameState(**{**old.__dict__, **changes})
-        if (new.connected, new.streaming, new.port, new.message, new.reason) != (
+        if (new.connected, new.streaming, new.log_only, new.port, new.message, new.reason) != (
             old.connected,
             old.streaming,
+            old.log_only,
             old.port,
             old.message,
             old.reason,
@@ -180,8 +185,12 @@ class Pipeline:
             self._left_game(LOADING if where == "loading" else CONNECTED)
             return
         if not self.state.streaming:
-            self.set_state(streaming=True, message="Receiving telemetry", reason=None)
-            self._emit(Event(t=t, kind="game_start"))
+            already_in = self.state.log_only  # the log had you in the universe: no new start
+            self.set_state(
+                streaming=True, log_only=False, message="Receiving telemetry", reason=None
+            )
+            if not already_in:
+                self._emit(Event(t=t, kind="game_start"))
         self._normalizer.route_active = self._log_active and self._log.route.active
         snap = self._with_log(self._normalizer.feed(raw, t), t)
         snap = self._with_direct(snap, raw, t)
@@ -231,6 +240,43 @@ class Pipeline:
         if location is snap.location and missions is snap.missions:
             return snap
         return snap.model_copy(update={"location": location, "missions": missions})
+
+    def log_tick(self, t: int, running: bool) -> None:
+        """With no stream, show what Game.log alone gives (decision 91). Called about once
+        a second, and after a log line. ``running``: the game is.
+
+        Only while nothing answers on the game's port: a game that is serving telemetry
+        sends frames once you've loaded in, and until then the page waits as before."""
+        want = (
+            self._log_active
+            and running
+            and self._log.in_universe
+            and not self.state.streaming
+            and not self.state.connected
+        )
+        if not want:
+            if self.state.log_only:
+                self.set_state(log_only=False)
+                self._session_over()
+            return
+        if not self.state.log_only:
+            self.set_state(log_only=True)
+            self._emit(Event(t=t, kind="game_start"))
+        self.latest = self._log_snapshot(t)
+        self._notify("snapshot", self.latest)
+
+    def _log_snapshot(self, t: int) -> Snapshot:
+        """What the log knows. Everything only the stream gives stays None: unknown, which
+        the page and the fleet tell from "none" by ``status.log_only``."""
+        injuries = list(self._log.injuries.values())
+        return Snapshot(
+            t=t,
+            status=Status(in_game=True, handle=self._log.handle, log_only=True),
+            vitals=Vitals(injuries=injuries) if injuries else None,
+            location=self._log.location(t, None),
+            missions=self._log.mission_list(t),
+            session=self._log.session.model_copy(),
+        )
 
     def attach_log(self) -> None:
         """A Game.log is being followed: snapshots carry its state from now on."""
@@ -474,10 +520,20 @@ class ReplaySource:
     event list, as if it were one long session.
     """
 
-    def __init__(self, pipeline: Pipeline, loop: asyncio.AbstractEventLoop, playhead) -> None:
+    def __init__(
+        self,
+        pipeline: Pipeline,
+        loop: asyncio.AbstractEventLoop,
+        playhead,
+        *,
+        log_only: bool = False,
+    ) -> None:
         self.pipeline = pipeline
         self.loop = loop
         self.playhead = playhead
+        self.log_only = log_only
+        """Play the recording's Game.log lines and none of its frames: what Starglance
+        shows when the game serves no telemetry (decision 91; ``run --replay --log-only``)."""
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, name="replay-source", daemon=True)
         playhead.subscribe(self._on_status)
@@ -498,7 +554,17 @@ class ReplaySource:
         self._post(self.pipeline._notify, "replay", status)
 
     def _run(self) -> None:
-        self._post(lambda: self.pipeline.set_state(connected=True, port=None, message="Replaying"))
+        if self.log_only:
+            self._post(self.pipeline.attach_log)
+            self._post(
+                lambda: self.pipeline.set_state(
+                    connected=False, port=None, message=NOT_SERVED, reason="not_served"
+                )
+            )
+        else:
+            self._post(
+                lambda: self.pipeline.set_state(connected=True, port=None, message="Replaying")
+            )
         seq, epoch, chapter = -1, -1, 0
         last_status = 0.0
         # Frames are stamped on the recording's clock, so time-based rules (debounces,
@@ -533,4 +599,12 @@ class ReplaySource:
                 epoch_fed = tick.epoch
             for line, quiet in rec.logs.get(tick.index, ()):
                 self._post(self.pipeline.on_log, line, t, quiet)
-            self._post(self.pipeline.on_frame, rec.decode(tick.index), t)
+            if self.log_only:
+                self._post(self._log_frame, t)
+            else:
+                self._post(self.pipeline.on_frame, rec.decode(tick.index), t)
+
+    def _log_frame(self, t: int) -> None:
+        """A moment of a log-only replay: you're in the universe, and the log says the rest."""
+        self.pipeline._log.in_universe = True
+        self.pipeline.log_tick(t, True)

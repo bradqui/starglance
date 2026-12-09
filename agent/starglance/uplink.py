@@ -371,7 +371,8 @@ class Uplink:
                     self.sent["event"] += 1
                 now = time.monotonic()
                 snap: Snapshot | None = self.pipeline.latest
-                in_game = bool(self.pipeline.state.streaming and snap is not None)
+                playing = self.pipeline.state.streaming or self.pipeline.state.log_only
+                in_game = bool(playing and snap is not None)
                 if resync.is_set():
                     resync.clear()
                     base = None

@@ -18,12 +18,26 @@
     server = true,
     sameServer = false,
     place = null,
-  }: { loc: Where; server?: boolean; sameServer?: boolean; place?: string | null } = $props();
+    route = null,
+  }: {
+    loc: Where;
+    server?: boolean;
+    sameServer?: boolean;
+    place?: string | null;
+    /** The quantum route, where no Flight panel shows it (Game.log alone, decision 91). */
+    route?: { destination: string | null; state: string } | null;
+  } = $props();
+  const ROUTE: Record<string, string> = { plotted: "plotted", en_route: "en route", arrived: "arrived", blocked: "obstructed" };
   const shard = $derived(shardLabel(loc.shard));
 </script>
 
 <div class="where" aria-label="Location">
   {#if place}<span class="place" title="Where, from the game's log: the landing area, or the planet or moon">{place}</span>{/if}
+  {#if route}
+    <span class="kv" title="Quantum route, from the game's log"
+      ><b>Route</b><span>{route.destination ?? "Unknown"} · {ROUTE[route.state] ?? route.state}</span></span
+    >
+  {/if}
   {#if loc.armistice}<span class="z good" title="Armistice zone: weapons are disabled">Armistice</span>{/if}
   {#if loc.restricted}<span class="z bad" title="Restricted area">Restricted</span>{/if}
   {#if loc.private}<span class="z warn" title="Private property">Private</span>{/if}

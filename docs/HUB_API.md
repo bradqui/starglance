@@ -48,6 +48,9 @@ Everyone with a linked PC, as the fleet page's roster shows them, the fleet's wi
       "last_seen": null,            // ms; only when stale or offline
       "channel": "LIVE",
       "locomotion": "seated",       // on_foot | eva | seated | unknown
+      "log_only": false,            // true: their game isn't serving telemetry and the agent has only
+                                    // Game.log: location, mission and session are there; ship and vitals
+                                    // are null and locomotion is unknown, which means "not known", not "none"
       "role": "pilot",              // pilot | copilot | gunner | crew | null
       "handle": "Wren_SC",          // in-game handle (from Game.log), or null
       "ship": {                     // null when not in a ship (or not shared)

@@ -83,6 +83,23 @@ QUIET_AFTER_S = 600
 """A log nothing was written to for this long isn't a running game's."""
 
 
+STALE_AFTER_S = 1800
+"""With a Star Citizen running, how long its log may go unwritten and still be that game's."""
+
+
+def game_running(game_log: Path | None, process: bool | None, now: float | None = None) -> bool:
+    """Whether this install's game is running, without reading its log: a Star Citizen
+    is running (``process``; None where that can't be told) and the log was written to not
+    long ago. The log alone must be fresher, since a game that crashed leaves no line."""
+    if game_log is None or process is False:
+        return False
+    try:
+        age = (time.time() if now is None else now) - game_log.stat().st_mtime
+    except OSError:
+        return False
+    return age < (STALE_AFTER_S if process else QUIET_AFTER_S)
+
+
 @dataclass(frozen=True)
 class LogFacts:
     """What a Game.log says about why telemetry is or isn't there."""

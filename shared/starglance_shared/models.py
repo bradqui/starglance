@@ -96,6 +96,11 @@ class Status(_Model):
     """From the seat name, falling back to the game's crew role (it calls co-pilots PILOT)."""
     handle: str | None = None
     """Your in-game handle (Game.log login line): how other members' ship channels name you."""
+    log_only: bool = False
+    """Made from Game.log alone, because the game isn't serving telemetry (decision 91):
+    location, contracts, the session's counts, injuries and the ship you're aboard are
+    there; the ship's readings, weapons, vitals, your seat and whether you're on foot are
+    unknown, not empty."""
 
 
 class Shields(_Model):

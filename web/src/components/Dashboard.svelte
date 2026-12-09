@@ -6,7 +6,7 @@
   import type { PanelCtx } from "../lib/context";
   import { eventPanel, eventTone } from "../lib/format";
   import { arrange, type Deck, type LayoutMode } from "../lib/layouts";
-  import { gridRows, PANELS, type Layout, type PanelId, type Span } from "../lib/panels";
+  import { gridRows, PANELS, standsBy, type Layout, type PanelId, type Span } from "../lib/panels";
   import DeckRail from "./DeckRail.svelte";
   import PanelFrame from "./PanelFrame.svelte";
   import EnvironmentPanel from "./panels/EnvironmentPanel.svelte";
@@ -57,18 +57,22 @@
   // goes to its neighbour. Same object until what's arranged really changes.
   const fixed = $derived(mode !== "grid" && !ctx.compact);
   const aboard = $derived(!!ctx.ship || !ctx.prefs.autoHide);
+  // Game.log alone (the game isn't serving telemetry): panels that need the stream hide
+  // or stand by, as ship panels do on foot.
+  const logOnly = $derived(!!ctx.snap.status?.log_only);
   const hasWing = $derived(!!ctx.wing);
   let lastKey = "";
   let lastArr: ReturnType<typeof arrange> | null = null;
   const arrangement = $derived.by(() => {
     if (!fixed) return null;
-    const key = `${mode}|${aboard}|${deck}|${hasWing}`;
+    const key = `${mode}|${aboard}|${deck}|${hasWing}|${logOnly}`;
     if (key === lastKey && lastArr) return lastArr;
     lastKey = key;
     lastArr = arrange(mode as "center" | "deck", {
       aboard,
       deck,
-      has: (id) => (id === "wingmates" ? hasWing : PANELS[id].ship ? aboard : true),
+      has: (id) =>
+        id === "wingmates" ? hasWing : PANELS[id].ship ? aboard : !(logOnly && PANELS[id].stream && ctx.prefs.autoHide),
     });
     return lastArr;
   });
@@ -111,7 +115,7 @@
         !s.hidden &&
         !(s.id === "wingmates" && ctx.wing === undefined) && // the hub's pages: not yours to show
         !(s.id === "wingmates" && ctx.wing === null && !editing) && // not in a fleet: nothing to show
-        (editing || !(PANELS[s.id].ship && !inShip && ctx.prefs.autoHide)),
+        (editing || !(standsBy(s.id, inShip, logOnly) && ctx.prefs.autoHide)),
     );
     if (next.length === shown.length && next.every((s, i) => s === shown[i])) return shown;
     shown = next;
@@ -235,8 +239,8 @@
           dim={!editing && !!spotlight && !spotlight.includes(id)}
           pulse={pulses[id] ?? null}
         >
-          {#if info.ship && !ctx.ship}
-            <p class="standby">Standby · not in a ship</p>
+          {#if standsBy(id, !!ctx.ship, logOnly)}
+            <p class="standby">Standby · {logOnly ? "no telemetry from the game" : "not in a ship"}</p>
           {:else}
             <Panel ctx={pctx} />
           {/if}
@@ -282,8 +286,8 @@
         onHide={() => hide(slot.id)}
         onMove={(d) => move(slot.id, d)}
       >
-        {#if info.ship && !ctx.ship}
-          <p class="standby">Standby · not in a ship</p>
+        {#if standsBy(slot.id, !!ctx.ship, logOnly)}
+          <p class="standby">Standby · {logOnly ? "no telemetry from the game" : "not in a ship"}</p>
         {:else}
           <Panel ctx={pctx} />
         {/if}
