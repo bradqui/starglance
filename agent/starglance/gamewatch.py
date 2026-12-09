@@ -32,13 +32,17 @@ from .installs import Install
 
 log = logging.getLogger(__name__)
 
-PROBE_RUNNING_S = 30.0
-"""Between tries while the game runs and its log hasn't said telemetry is served: 5.0 can
-start its server from the Options menu mid-session, and may not log it."""
-PROBE_IDLE_S = 60.0
-"""Between tries while no game runs. Only a safeguard: a new Game.log wakes the reader."""
+PROBE_RUNNING_S = 10.0
+"""Between tries while the game runs and its log hasn't said telemetry is served: as often
+as before the watcher. 5.0 can start its server from the Options menu mid-session and may
+not log it, and a reworded line must not cost more than this."""
+PROBE_IDLE_S = 30.0
+"""Between tries while no game seems to run. A safeguard against the watcher being wrong
+about that: a new Game.log wakes the reader at once, and a try costs one refused
+connection (no file is read)."""
 FIND_EVERY_S = 15.0
-"""How often to look for the game's process while its log is fresh and no handle is held."""
+"""How often to look through the process list while no handle is held and the log is
+fresh: for a handle, and failing that for whether the game's name is there at all."""
 
 _MARKERS = (
     "<Startup Settings>",
@@ -59,10 +63,10 @@ class GameWatch:
         self,
         install: Install | None = None,
         *,
-        find: Callable[[Path], gameproc.Proc | None] = gameproc.find,
+        look: Callable[[Path], tuple[gameproc.Proc | None, bool | None]] = gameproc.look,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
-        self._find = find
+        self._look = look
         self._clock = clock
         self._changed = threading.Condition()
         self._count = 0
@@ -82,6 +86,10 @@ class GameWatch:
         self._port: int | None = None
         self._exited = False
         self._looked = float("-inf")
+        self._named: bool | None = None
+        """A process of the game's name exists, as of the last look (None: can't tell)."""
+        self._no_handle = False
+        """This session's handle couldn't say whether the game is alive: none is held again."""
         if self._proc is not None:
             self._proc.close()
             self._proc = None
@@ -140,35 +148,51 @@ class GameWatch:
             return self._port
 
     def running(self) -> bool:
-        """The game is running: its process is alive, or, where that can't be told, its
-        log was written to lately and doesn't say it closed."""
+        """The game is running. Three ways to know, each a fallback for the one before,
+        because the game's anti-cheat decides what the first two may see and can change
+        that in any update:
+
+        1. the game's own process, by a handle: alive or not, at once;
+        2. no usable handle: whether a process of the game's name exists at all (a list of
+           names, looked through every ``FIND_EVERY_S``; nothing of the game's is opened),
+           together with a log written to in the last half hour;
+        3. that can't be told either (not Windows): a log written to in the last ten
+           minutes that doesn't say the game closed.
+        """
         with self._changed:
             proc, install = self._proc, self.install
             if proc is not None:
-                if proc.alive():
+                alive = proc.alive()
+                if alive:
                     return True
                 proc.close()
-                self._proc, self._exited = None, True
-                self._bump()
-                return False
+                self._proc = None
+                if alive is False:
+                    self._exited = True
+                    self._bump()
+                    return False
+                # Granted, but not allowed to ask: never read as "it ended".
+                self._no_handle = True
+                log.info("Game: the process handle can't say if the game runs; using its log")
             if install is None or self._exited or self._ended:
                 return False
-            look = self._clock() - self._looked >= FIND_EVERY_S
-            if look:
+            due = self._clock() - self._looked >= FIND_EVERY_S
+            if due:
                 self._looked = self._clock()
-        fresh = client.game_running(install.game_log, None)
-        if not (fresh and look):
-            return fresh
-        found = self._find(install.exe)  # a look through the process list: off the lock
-        if found is None:
-            return fresh
-        with self._changed:
-            if self.install is install and self._proc is None and not self._exited:
-                self._proc = found
-                log.info("Game: %s is running (process %d)", install.channel, found.pid)
-            else:
+            named = self._named
+        if due:
+            found, named = self._look(install.exe)  # the process list: off the lock
+            with self._changed:
+                current = self.install is install and not self._exited
+                if current:
+                    self._named = named
+                if found is not None and current and self._proc is None and not self._no_handle:
+                    self._proc = found
+                    log.info("Game: %s is running (process %d)", install.channel, found.pid)
+                    return True
+            if found is not None:
                 found.close()
-        return True
+        return client.game_running(install.game_log, named)
 
     def facts(self) -> client.LogFacts:
         """What this session's log has said about telemetry (as ``client.log_facts`` reads

@@ -6,8 +6,14 @@ handle whether its process is still alive costs nothing and needs no list of wha
 running, and a crash shows at once, with no line in the log.
 
 Windows only, and read-only: the handle carries the two weakest rights there are (wait
-for it to end, read its file's path). Elsewhere, or when Windows refuses the handle,
-``find`` returns None and the caller falls back on how fresh the game's log is.
+for it to end, read its file's path).
+
+**Nothing may depend on getting one.** The game's anti-cheat decides what another program
+may do with the game's process and can change its mind in any update, without notice: it
+can refuse the handle, or grant it without the right to wait on it. Every answer here has
+a "can't tell" (None), and the caller then falls back, first on whether a process of the
+game's name exists at all (a list of names: nothing of the game's is opened), then on how
+fresh the game's log is.
 """
 
 from __future__ import annotations
@@ -24,17 +30,20 @@ _SYNCHRONIZE = 0x00100000
 _QUERY_LIMITED = 0x1000
 _SNAP_PROCESS = 0x2
 _WAIT_TIMEOUT = 0x102
+_WAIT_ENDED = 0x0
 
 
 class Proc:
-    """A running process, by handle. ``alive()`` until it ends; ``close()`` when done."""
+    """A running process, by handle. ``alive()`` is True until it ends, then False; None
+    when the handle can't say (it was granted without the right to wait). ``close()`` when
+    done."""
 
     def __init__(self, pid: int, handle: int, path: Path) -> None:
         self.pid = pid
         self.path = path
         self._handle: int | None = handle
 
-    def alive(self) -> bool:
+    def alive(self) -> bool | None:
         if self._handle is None:
             return False
         import ctypes
@@ -42,7 +51,10 @@ class Proc:
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
         kernel32.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
         kernel32.WaitForSingleObject.restype = ctypes.c_uint32
-        return kernel32.WaitForSingleObject(self._handle, 0) == _WAIT_TIMEOUT
+        answer = kernel32.WaitForSingleObject(self._handle, 0)
+        if answer == _WAIT_TIMEOUT:
+            return True
+        return False if answer == _WAIT_ENDED else None  # anything else: not allowed to ask
 
     def close(self) -> None:
         if self._handle is not None:
@@ -136,15 +148,25 @@ def _same(a: Path, b: Path) -> bool:
         return str(a).lower() == str(b).lower()
 
 
-def find(exe: Path) -> Proc | None:
-    """The running process whose file is ``exe`` (an install's StarCitizen.exe), held by a
-    handle; None when there is none, or it can't be told (not Windows, or Windows wouldn't
-    give a handle). One look through the process list, by name, and no more after that."""
-    for pid in pids_named(exe.name):
+def look(exe: Path) -> tuple[Proc | None, bool | None]:
+    """One look through the process list for ``exe`` (an install's StarCitizen.exe).
+
+    Returns the process running from that file, held by a handle, or None when there is
+    none or no handle was to be had; and whether any process of that name is running at
+    all (None where that can't be told: not Windows). The second answer opens nothing of
+    the game's, so it holds whatever the game's anti-cheat allows."""
+    if sys.platform != "win32":
+        return None, None
+    pids = pids_named(exe.name)
+    for pid in pids:
         proc = open_pid(pid)
         if proc is None:
             continue
         if _same(proc.path, exe):
-            return proc
+            return proc, True
         proc.close()
-    return None
+    return None, bool(pids)
+
+
+def find(exe: Path) -> Proc | None:
+    return look(exe)[0]

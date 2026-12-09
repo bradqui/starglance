@@ -943,7 +943,11 @@ class GameLogTail:
                         if line is None:
                             continue
                         if self.on_any is not None:
-                            self.on_any(line, quiet)
+                            try:
+                                self.on_any(line, quiet)
+                            except Exception:  # the watcher must never stop the follower
+                                log.exception("Game.log: the watcher failed on a line")
+                                self.on_any = None
                         if parse_line(line):
                             self.on_line(line, quiet)
                 quiet = False
