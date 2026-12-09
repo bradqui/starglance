@@ -374,11 +374,16 @@ class GameReader:
         *,
         install: Install | None,
         port: int | None = None,
+        watch=None,
     ) -> None:
         self.pipeline = pipeline
         self.loop = loop
         self.install = install
         self.fixed_port = port
+        self.watch = watch
+        """The game's watcher (``gamewatch.GameWatch``), when the agent follows the game's
+        log: it says where to connect and why not, and when another try is worth it. Without
+        one (tests, no install) the reader reads the log itself and tries on a timer."""
         self._accepted: str | None = None
         """The passphrase the game last took (in memory only)."""
         self._refused = False
@@ -407,7 +412,22 @@ class GameReader:
             return self.fixed_port
         if self.install is None:
             return client.discover_port(None)
+        if self.watch is not None:  # what this session's log announced, without reading it
+            try:
+                announced = self.watch.port()
+            except Exception:
+                self._watch_failed()
+            else:
+                return (
+                    announced or client.port_from_cfg(self.install.user_cfg) or client.DEFAULT_PORT
+                )
         return client.discover_port(self.install.game_log, self.install.user_cfg)
+
+    def _watch_failed(self) -> None:
+        """The watcher is a convenience: if it ever fails, the reader goes back to reading
+        the log itself and trying on a timer, as it did before there was one."""
+        log.exception("Game watcher failed; the reader carries on without it")
+        self.watch = None
 
     def _why_not(self) -> tuple[str, str | None]:
         """Nothing answers on the game's port: what to tell the player, and why if the
@@ -415,10 +435,28 @@ class GameReader:
         install = self.install
         if install is None or self.fixed_port:
             return WAITING, None
-        facts = client.log_facts(install.game_log)
+        facts = None
+        if self.watch is not None:
+            try:
+                facts = self.watch.facts()
+            except Exception:
+                self._watch_failed()
+        if facts is None:
+            facts = client.log_facts(install.game_log)
         if not facts.running or facts.served:
             return WAITING, None
         return why_not(install, facts)
+
+    def _pause(self, backoff: float) -> None:
+        """Between two tries at the game's port. With a watcher: until the log says another
+        try is worth it, or the seldom try is due (no game running: seldomer still)."""
+        if self.watch is not None and self.install is not None and not self.fixed_port:
+            try:
+                self.watch.wait(self._stop)
+                return
+            except Exception:
+                self._watch_failed()
+        self._stop.wait(backoff)
 
     def _passphrases(self) -> list[str | None]:
         """What to offer the game, in order: the one it took last time, then any other the
@@ -480,7 +518,7 @@ class GameReader:
                 if not client.wait_ready(channel, timeout=2.0):
                     self._refused = False
                     self._post(self.pipeline.on_disconnect, *self._why_not())
-                    self._stop.wait(backoff)
+                    self._pause(backoff)
                     backoff = min(backoff * 1.5, 10.0)
                     continue
                 schema = client.load_schema(channel, self.install.exe if self.install else None)

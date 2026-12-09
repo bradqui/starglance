@@ -908,10 +908,14 @@ class GameLogTail:
         path: Path,
         on_line: Callable[[str, bool], None],
         on_new_session: Callable[[], None] | None = None,
+        on_any: Callable[[str, bool], None] | None = None,
     ) -> None:
         self.path = path
         self.on_line = on_line
         self.on_new_session = on_new_session
+        self.on_any = on_any
+        """Every line, recognised or not, on this thread (``gamewatch.GameWatch.on_line``:
+        it keeps facts, never the line)."""
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, name="game-log", daemon=True)
 
@@ -943,7 +947,15 @@ class GameLogTail:
                     *lines, buf = (buf + chunk).split(b"\n")
                     for raw in lines:
                         line = joiner.feed(raw.decode("utf-8", errors="replace"))
-                        if line is not None and parse_line(line):
+                        if line is None:
+                            continue
+                        if self.on_any is not None:
+                            try:
+                                self.on_any(line, quiet)
+                            except Exception:  # the watcher must never stop the follower
+                                log.exception("Game.log: the watcher failed on a line")
+                                self.on_any = None
+                        if parse_line(line):
                             self.on_line(line, quiet)
                 quiet = False
             except FileNotFoundError:
