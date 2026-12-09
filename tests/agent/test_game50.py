@@ -24,7 +24,7 @@ from starglance.runtime import GameReader, Pipeline
 from starglance.schema import TelemetrySchema
 
 FIXTURES = Path(__file__).parents[2] / "fixtures"
-SECRET = "kestrel-7Q!made-up"
+MADE_UP = "kestrel-7Q!made-up"
 TS = "<2026-12-08T22:02:36.346Z> "
 
 
@@ -142,8 +142,8 @@ def test_the_passphrase_is_found_where_the_game_keeps_it(tmp_path):
     assert gamepass.candidates(install) == ["pasted-one"]
     assert gamepass.source(install) == "pasted"
     install.user_cfg.write_text('server.game.telemetry.passphrase = "from-cfg"\n')
-    save_options(install, GameTelemetryEnabled="1", GameTelemetryPassphrase=SECRET)
-    assert gamepass.candidates(install) == [SECRET, "from-cfg", "pasted-one"]
+    save_options(install, GameTelemetryEnabled="1", GameTelemetryPassphrase=MADE_UP)
+    assert gamepass.candidates(install) == [MADE_UP, "from-cfg", "pasted-one"]
     assert gamepass.source(install) == "game"
     gamepass.paste(install.channel, "")
     assert gamepass.pasted(install.channel) is None
@@ -176,9 +176,9 @@ def _frames(port: int, passphrase: str | None, n: int = 3) -> int:
 
 
 def test_the_game_refuses_a_call_without_its_passphrase():
-    server = ReplayServer([FIXTURES / "on-foot.jsonl.gz"], speed=50, passphrase=SECRET).start()
+    server = ReplayServer([FIXTURES / "on-foot.jsonl.gz"], speed=50, passphrase=MADE_UP).start()
     try:
-        assert _frames(server.port, SECRET) == 3
+        assert _frames(server.port, MADE_UP) == 3
         for wrong in (None, "not-it"):
             with pytest.raises(grpc.RpcError) as refused:
                 _frames(server.port, wrong)
@@ -204,9 +204,9 @@ async def _until(check, timeout: float = 15.0) -> None:
 
 def test_the_reader_connects_with_the_passphrase_and_follows_a_new_one(tmp_path):
     install = game(tmp_path, exe=NEW)
-    save_options(install, GameTelemetryEnabled="1", GameTelemetryPassphrase=SECRET)
+    save_options(install, GameTelemetryEnabled="1", GameTelemetryPassphrase=MADE_UP)
     server = ReplayServer(
-        [FIXTURES / "on-foot.jsonl.gz"], speed=50, loop=True, passphrase=SECRET
+        [FIXTURES / "on-foot.jsonl.gz"], speed=50, loop=True, passphrase=MADE_UP
     ).start()
 
     async def work():
@@ -220,14 +220,14 @@ def test_the_reader_connects_with_the_passphrase_and_follows_a_new_one(tmp_path)
             assert pipeline.state.reason is None
             # The player presses "New passphrase" in the game: whoever is connected is
             # dropped, and the game saves the new one.
-            server.passphrase = "second-" + SECRET
+            server.passphrase = "second-" + MADE_UP
             await _until(lambda: pipeline.state.reason == "passphrase")
             assert pipeline.state.message == runtime.PASSPHRASE_WANTED
             assert not pipeline.state.connected and not pipeline.state.streaming
             seen = len(states)
             await asyncio.sleep(2.5)  # it keeps trying, and says nothing new meanwhile
             assert [s.reason for s in states[seen:]] == []
-            save_options(install, GameTelemetryPassphrase="second-" + SECRET)
+            save_options(install, GameTelemetryPassphrase="second-" + MADE_UP)
             await _until(lambda: pipeline.state.streaming)
             assert pipeline.state.reason is None and pipeline.state.connected
         finally:
@@ -238,13 +238,13 @@ def test_the_reader_connects_with_the_passphrase_and_follows_a_new_one(tmp_path)
         states = asyncio.run(work())
     finally:
         server.stop()
-    assert all(SECRET not in str(s.as_dict()) for s in states), "never in what the page hears"
+    assert all(MADE_UP not in str(s.as_dict()) for s in states), "never in what the page hears"
 
 
 def test_a_pasted_passphrase_is_tried_when_the_games_own_is_not_found(tmp_path):
     install = game(tmp_path, exe=NEW)
     server = ReplayServer(
-        [FIXTURES / "on-foot.jsonl.gz"], speed=50, loop=True, passphrase=SECRET
+        [FIXTURES / "on-foot.jsonl.gz"], speed=50, loop=True, passphrase=MADE_UP
     ).start()
 
     async def work():
@@ -253,7 +253,7 @@ def test_a_pasted_passphrase_is_tried_when_the_games_own_is_not_found(tmp_path):
         reader.start()
         try:
             await _until(lambda: pipeline.state.reason == "passphrase")
-            gamepass.paste(install.channel, SECRET)
+            gamepass.paste(install.channel, MADE_UP)
             await _until(lambda: pipeline.state.streaming)
         finally:
             reader.stop()
@@ -390,7 +390,7 @@ def test_the_players_name_is_scrubbed_from_frames():
 
 
 def test_a_report_cleans_a_contracts_text_and_never_holds_the_passphrase():
-    red = Redactor(handle="Rook", players=["Kestrel"], secrets=[SECRET])
+    red = Redactor(handle="Rook", players=["Kestrel"], secrets=[MADE_UP])
     rec = {
         "t": 5,
         "frame": {
@@ -413,10 +413,10 @@ def test_a_report_cleans_a_contracts_text_and_never_holds_the_passphrase():
     assert _clean_frame(plain, red) is plain
 
     text = red.text(
-        f"[User CFG ] server.game.telemetry.passphrase={SECRET} and again {SECRET}; "
+        f"[User CFG ] server.game.telemetry.passphrase={MADE_UP} and again {MADE_UP}; "
         "--server-game-telemetry-passphrase 'another-one' authorization: Bearer third-one"
     )
-    for gone in (SECRET, "another-one", "third-one"):
+    for gone in (MADE_UP, "another-one", "third-one"):
         assert gone not in text
     assert text.count("<passphrase>") == 4
     assert red.text("The game asks for its telemetry passphrase") == (
@@ -440,7 +440,7 @@ def control() -> AgentControl:
 def test_the_agent_tab_hears_about_each_install_but_never_the_passphrase(tmp_path):
     old, new = game(tmp_path, "LIVE", exe=OLD), game(tmp_path, "PTU", exe=NEW)
     installs.remember_root(old.path.parent)
-    save_options(new, GameTelemetryEnabled="1", GameTelemetryPassphrase=SECRET)
+    save_options(new, GameTelemetryEnabled="1", GameTelemetryPassphrase=MADE_UP)
     c = control()
     by = {i["channel"]: i for i in c.state()["installs"]}
     assert by["LIVE"] | {"path": "", "current": False} == {
@@ -458,10 +458,10 @@ def test_the_agent_tab_hears_about_each_install_but_never_the_passphrase(tmp_pat
     assert by["PTU"]["new_switch"] and by["PTU"]["in_game"] and by["PTU"]["asks_passphrase"]
     assert by["PTU"]["passphrase"] == "game" and not by["PTU"]["telemetry"]
     assert not by["PTU"]["pasted"]
-    assert SECRET not in str(c.state())
+    assert MADE_UP not in str(c.state())
 
-    state = c.set_passphrase("PTU", "pasted-" + SECRET)
-    assert gamepass.pasted("PTU") == "pasted-" + SECRET and SECRET not in str(state)
+    state = c.set_passphrase("PTU", "pasted-" + MADE_UP)
+    assert gamepass.pasted("PTU") == "pasted-" + MADE_UP and MADE_UP not in str(state)
     ptu = next(i for i in state["installs"] if i["channel"] == "PTU")
     assert ptu["pasted"] and ptu["passphrase"] == "game", "both: the page can forget the pasted one"
     assert not next(i for i in c.set_passphrase("PTU", "")["installs"] if i["channel"] == "PTU")[
