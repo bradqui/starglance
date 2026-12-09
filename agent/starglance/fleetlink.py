@@ -638,6 +638,6 @@ def game_handle(game_log: Path | None) -> str | None:
     handle = None
     with contextlib.suppress(OSError), open(game_log, encoding="utf-8", errors="replace") as fh:
         for line in fh:
-            if "Handle[" in line and (m := _HANDLE.search(line)):
+            if "andle[" in line and (m := _HANDLE.search(line)):  # Handle[ (4.x), handle[ (5.0)
                 handle = m.group(1)
     return handle
