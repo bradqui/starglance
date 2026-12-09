@@ -20,7 +20,7 @@ from pathlib import Path
 import aiohttp
 from starglance_shared import SHARE_CATEGORIES
 
-from . import __version__, gamebuild, gamecfg, gamepass, installs, switch
+from . import __version__, game50, gamebuild, gamecfg, gamepass, installs, switch
 from .fleetlink import (
     Fleet,
     FleetSettings,
@@ -458,6 +458,7 @@ class AgentControl:
             "offer": self._offer,
             "suggested_name": game_handle(self.install.game_log if self.install else None),
             "installs": [self._install_state(i) for i in found],
+            "game50": {"on": game50.on(), "forced": game50.forced()},
             "restart_note": switch.RESTART_NOTE,
             "lan": self.lan.state() if self.lan is not None else None,
             "updates": self.updater.status() if self.updater is not None else None,
@@ -481,6 +482,12 @@ class AgentControl:
             "passphrase": gamepass.source(i) if build.passphrase else None,
             "pasted": gamepass.pasted(i.channel) is not None,
         }
+
+    def set_game50(self, on: bool) -> dict:
+        """Act on Star Citizen 5.0's new readings and its action API, or not (decision 90).
+        Applies from the next frame and the next action."""
+        game50.set_on(on)
+        return self.state()
 
     def set_passphrase(self, channel: str, passphrase: str) -> dict:
         """Keep the passphrase the player pasted for this install (empty: forget it). The

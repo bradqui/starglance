@@ -24,7 +24,9 @@ Summarize any of them: `uv run python tools/summarize_capture.py fixtures/<file>
 No Star Citizen 5.0 build has served telemetry yet, so there is no 5.0 capture. `made/5.0-quantum-travel.jsonl.gz` is the `quantum-travel` fixture with 5.0's fields added by `tools/make_fixture_50.py`: master mode, quantum state and the route's destination as the agent worked them out for the same frame, the place from the recording's Game.log lines, and plain made-up values for the rest (a full hull, shields that dip in the middle). Every frame is checked against 5.0's own definitions, so its shape is right; **its values say nothing about what the game sends.** It has no Game.log lines, so replaying it shows what the stream alone gives:
 
 ```
-uv run python -m starglance run --replay fixtures/made/5.0-quantum-travel.jsonl.gz --open
+STARGLANCE_GAME50=1 uv run python -m starglance run --replay fixtures/made/5.0-quantum-travel.jsonl.gz --open
 ```
+
+(`$env:STARGLANCE_GAME50 = "1"` first in PowerShell. 5.0's readings are off as shipped, spec decision 90; without this the recording plays as a 4.10 one would.)
 
 It isn't part of the default replay or the demos. Replace it with a slice of a real capture when there is one.

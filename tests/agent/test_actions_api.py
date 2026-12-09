@@ -23,6 +23,8 @@ WORD = "kestrel-7Q!made-up"
 @pytest.fixture(autouse=True)
 def _home(tmp_path, monkeypatch):
     monkeypatch.setenv("STARGLANCE_HOME", str(tmp_path / "home"))
+    # This suite is about the game's action API: switched on (decision 90).
+    monkeypatch.setenv("STARGLANCE_GAME50", "1")
 
 
 class Rig:
