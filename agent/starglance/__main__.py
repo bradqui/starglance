@@ -21,7 +21,6 @@ import argparse
 import contextlib
 import logging
 import sys
-import time
 from pathlib import Path
 
 from starglance_shared import SHARE_CATEGORIES
@@ -98,16 +97,24 @@ def cmd_uninstall(args) -> None:
         ctypes.windll.user32.MessageBoxW(None, result, "Starglance", 0x40)
 
 
-def _follow(pipeline, loop, install: Install):
-    """Game.log and the place names for ``install``: the log's lines into the pipeline."""
+def _follow(pipeline, loop, install: Install, watch=None):
+    """Game.log and the place names for ``install``: the log's lines into the pipeline, and
+    every line past the game's watcher (``gamewatch.py``)."""
     from .gamelog import GameLogTail
 
     pipeline.attach_log()
     _load_place_names(pipeline, loop, install.path)
+
+    def new_log() -> None:
+        if watch is not None:
+            watch.on_new_log()
+        loop.call_soon_threadsafe(pipeline.on_new_log)
+
     return GameLogTail(
         install.game_log,
         lambda line, quiet: loop.call_soon_threadsafe(lambda: pipeline.on_log(line, None, quiet)),
-        lambda: loop.call_soon_threadsafe(pipeline.on_new_log),
+        new_log,
+        watch.on_line if watch is not None else None,
     )
 
 
@@ -150,6 +157,7 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
         playhead = Playhead(Recording.load(files, _report_protoset(files)), speed=args.speed)
 
     tail = None
+    watch = None
     pipeline = Pipeline()
     server = LocalServer(pipeline, port=args.ui_port, playhead=playhead)
     await server.start()
@@ -167,10 +175,13 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
             f"{len(rec.markers)} events. Use the timeline at the bottom of the page."
         )
     else:
+        from .gamewatch import GameWatch
+
         install = _find(args)
-        reader = GameReader(pipeline, loop, install=install, port=args.game_port)
+        watch = GameWatch(install)
+        reader = GameReader(pipeline, loop, install=install, port=args.game_port, watch=watch)
         if install is not None:
-            tail = _follow(pipeline, loop, install)
+            tail = _follow(pipeline, loop, install, watch)
         game = f"port {args.game_port}" if args.game_port else "port from Game.log"
         source = f"Game: {install.channel if install else 'no install found'}, {game}."
     reader.start()
@@ -211,22 +222,14 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
 
     async def log_only() -> None:
         """With no telemetry, show what Game.log alone gives while you're in the universe
-        (decision 91). Once a second; whether the game is running, every five."""
-        from . import client
-        from .keys import game_process
+        (decision 91). Once a second; the game's watcher says whether the game is running
+        (its process handle: decision 92)."""
         from .runtime import now_ms
 
-        running, asked = False, 0.0
         while True:
             await asyncio.sleep(1)
             try:
-                if time.monotonic() - asked >= 5:
-                    asked = time.monotonic()
-                    inst = control.install
-                    running = inst is not None and client.game_running(
-                        inst.game_log, await asyncio.to_thread(game_process)
-                    )
-                pipeline.log_tick(now_ms(), running)
+                pipeline.log_tick(now_ms(), await asyncio.to_thread(watch.running))
             except Exception:  # never the end of the agent
                 logging.getLogger(__name__).exception("Game.log-only mode")
 
@@ -254,7 +257,8 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
             actions.install_dir = new.path
             if tail is not None:
                 tail.stop()
-            tail = _follow(pipeline, loop, new)
+            watch.use(new)
+            tail = _follow(pipeline, loop, new, watch)
             tail.start()
 
         control.use_install = use_install
@@ -283,6 +287,8 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
         pruning.cancel()
         if log_watch is not None:
             log_watch.cancel()
+        if watch is not None:
+            watch.close()
         if game_watch is not None:
             game_watch.cancel()
         reports.stop()
