@@ -43,6 +43,23 @@ NOT_SERVED = "Telemetry is switched on, but this build of the game isn't serving
 PASSPHRASE_WANTED = "The game asks for its telemetry passphrase"
 
 
+def why_not(install: Install, facts: client.LogFacts) -> tuple[str, str | None]:
+    """What a game session that isn't serving telemetry says about why (message, reason).
+
+    On a 5.0 build only its own switch counts as on. A game updated from 4.x still has the
+    old key in ``user.cfg``, reads it as on and serves nothing: that is "switched off"
+    (switch it on again), not "this build doesn't serve it"."""
+    if gamebuild.build_of(install.exe).new_switch:
+        on = facts.own_switch_on or gamebuild.option_on(install.path)
+    else:
+        on = facts.setting_on
+    if on and (facts.spawned or facts.no_services):
+        return NOT_SERVED, "not_served"
+    if not on and facts.settings_read:
+        return SWITCHED_OFF, "off"
+    return WAITING, None
+
+
 def now_ms() -> int:
     return int(time.time() * 1000)
 
@@ -348,12 +365,7 @@ class GameReader:
         facts = client.log_facts(install.game_log)
         if not facts.running or facts.served:
             return WAITING, None
-        on = facts.setting_on or gamebuild.option_on(install.path)
-        if on and (facts.spawned or facts.no_services):
-            return NOT_SERVED, "not_served"
-        if not on and facts.settings_read:
-            return SWITCHED_OFF, "off"
-        return WAITING, None
+        return why_not(install, facts)
 
     def _passphrases(self) -> list[str | None]:
         """What to offer the game, in order: the one it took last time, then any other the
