@@ -405,7 +405,7 @@ def cmd_status(args) -> None:
     for key, value in st.values.items():
         print(f"    {key} = {value if value is not None else '(not set)'}")
     from . import client, gamebuild, gamepass
-    from .runtime import NOT_SERVED, SWITCHED_OFF
+    from .runtime import why_not
 
     port = client.port_from_log(inst.game_log)
     print(f"  port in last Game.log: {port or '(none: telemetry was off, or no game run yet)'}")
@@ -422,11 +422,11 @@ def cmd_status(args) -> None:
             print(f"    passphrase (asked of every app): {found}")
     facts = client.log_facts(inst.game_log)
     if facts.settings_read and not facts.served:
-        on = facts.setting_on or gamebuild.option_on(inst.path)
-        if on and (facts.spawned or facts.no_services):
-            print(f"  last game session: {NOT_SERVED}")
-        elif not on:
-            print(f"  last game session: {SWITCHED_OFF.replace(' is running ', ' ran ')}")
+        message, reason = why_not(inst, facts)
+        if reason == "off":
+            message = message.replace(" is running ", " ran ")
+        if reason:
+            print(f"  last game session: {message}")
     backups = gamecfg.existing_backups(inst.user_cfg)
     if backups:
         print(f"  backup: {backups[0]}")
