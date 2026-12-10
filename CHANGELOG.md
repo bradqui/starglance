@@ -4,6 +4,28 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
+## 1.4.3 (2026-12-09)
+
+Starglance is getting ready for Star Citizen 5.0, and it no longer goes dark when the game sends no telemetry: it carries on with what the game's log gives, and tells you why. **Update your hub with this release:** the fleet page comes with the hub, so its changes reach you only when the hub is updated.
+
+### App and hub
+
+- **Ready for Star Citizen 5.0's telemetry.** 5.0 switches telemetry on with a different setting and asks every app for a passphrase. Starglance now writes the right setting for your version of the game and finds the passphrase by itself; if it ever can't, it asks you to paste it under **Settings → Agent → Game telemetry**. When your game updates from 4.x, switch telemetry on again there and restart the game. CIG has had telemetry switched off in every 5.0 test build we've tried since late November, so this is built from what those builds define and has not yet met a 5.0 game that serves it. We'll follow up as soon as one does.
+- **Starglance keeps working when the game sends no telemetry.** Until now that meant "Waiting for the game" and nothing else. Once you're in the universe, Starglance now shows what the game's log alone gives, marked **Log only**: where you are, your quantum route, contracts, kills and losses, injuries and the session's counts. Your fleet still sees you in game, with **LOG ONLY** on your card. Actions work as usual. The ship's instruments, weapons and vitals need the telemetry and come back with it.
+- **It says why it's waiting.** When the game is running with telemetry switched off, Starglance says so and where to switch it on. When telemetry is switched on but the game isn't serving it, it says that too, and that there's nothing to fix on your PC.
+- **5.0's new readings and actions are built, and switched off for now.** 5.0 will send hull and shield levels, the master mode, quantum travel and your location directly, and let apps use about 190 actions with no key bound. Starglance has that ready behind one switch (**Star Citizen 5.0's new readings and actions**, under Settings → Agent → Game telemetry, shown when your game is 5.0). It stays off until we've checked it against a real 5.0 game; a later release switches it on for everyone. Until then Starglance reads 5.0 exactly as it reads 4.x.
+- **Much less work while it waits for the game.** Starglance used to try the game's telemetry every few seconds for as long as it ran, and read the game's whole log again each time. It now learns from the log as the game writes it, connects the moment the game announces its telemetry, and notices right away when the game closes or crashes. To do that it finds the game's own process once when the game starts; PRIVACY.md says exactly what it looks at.
+- **Actions don't rest on a check the game's anti-cheat could block.** Starglance only uses an action while Star Citizen is the window in front. It now has a second way to tell, which asks Windows about windows and program names and opens nothing of the game's. If the first way is ever blocked by a game update, Actions keep working, and nothing is ever sent unless the game is confirmed in front.
+- **Your name and the passphrase stay on your PC.** 5.0 puts your in-game name in every piece of telemetry. Starglance removes it from the last 30 minutes it keeps and from problem reports, as it does your aUEC. The telemetry passphrase goes to the game on your own PC and nowhere else: not to a hub, another device, a log or a report.
+
+### Your hub
+
+- **The name service has a version of its own.** If you run the name service for *Show on other devices*, it no longer looks out of date after every release: it has its own version number, which its `/health` address and its start line say, and it needs updating only when that number goes up.
+
+### Fixes
+
+- **Your handle on 5.0.** The 5.0 test builds write a different login line to the game's log, so Starglance didn't learn your in-game name there. Without it a problem report couldn't replace your own name, and your kills weren't told from others'. It now reads both.
+
 ## 1.4.2 (2026-12-08)
 
 Plan and run ops from the app, a phone or a tablet, with controls made for a finger on touch screens; a PC with a mouse stays as compact as before. Starglance is also far lighter beside the game: about a third of the graphics card that 1.4.1 took, next to nothing when closed to the tray, and no more freezes from ship models. You can choose your Star Citizen folder if it wasn't found, and there are 20 fixes. **Update your hub with this release:** the fleet page comes with the hub, so its changes reach you only when the hub is updated.
