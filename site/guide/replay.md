@@ -1,3 +1,7 @@
+---
+description: "Replay recorded Star Citizen sessions in Starglance to try layouts and themes without loading in, with every event on a timeline."
+---
+
 # Replaying recordings
 
 Starglance can play recorded sessions instead of the live game: to try layouts and themes without loading in, or to look again at something that happened. The [live demo](https://www.starglance.app/demo/cockpit.html) is exactly this, in your browser.

@@ -1,3 +1,7 @@
+---
+description: "Join your Star Citizen org's fleet in Starglance with an invite link or Discord sign-in, link your PC, and choose what you share with your org."
+---
+
 # Joining a fleet
 
 A **fleet** is your org's group on its own **hub**, a small server one of your admins runs ([Running a hub](/hub/running)). Join it, and everyone in the fleet sees everyone: who's flying what, where, in which mode, with which warnings.

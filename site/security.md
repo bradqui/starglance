@@ -1,3 +1,7 @@
+---
+description: "How Starglance protects each link between the game, the app, your phones and tablets, your org's hub and its downloads, and what it doesn't protect against."
+---
+
 # Security
 
 Starglance is a few parts that talk to each other: the game and the app on your PC, the cockpit page, phones and tablets at home, an optional name service, your fleet's hub, the browsers that open it, and the downloads that bring you new versions. This page goes through each link: what protects it, and what it doesn't protect against.

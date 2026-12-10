@@ -1,3 +1,7 @@
+---
+description: "Fixes for common Starglance problems (Waiting for Star Citizen, empty ship panels, SmartScreen and antivirus warnings) and whether it's allowed in Star Citizen."
+---
+
 # FAQ and troubleshooting
 
 ## It says "Waiting for Star Citizen"

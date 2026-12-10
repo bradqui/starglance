@@ -1,3 +1,7 @@
+---
+description: "Every service Starglance can use, who runs it, and how to switch it off or run your own: hubs, the name service, update checks, Discord sign-in and FleetYards."
+---
+
 # Self-hosting
 
 Everything Starglance needs to run can be run by you. Each org already runs its own hub; there's no central service holding your fleet's data. This page lists every other service Starglance can use, who runs it, and how to switch it off or run your own. The project's authors receive nothing from your agent or your hub, except what the project's name service needs if your members use it.

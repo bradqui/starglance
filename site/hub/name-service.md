@@ -1,3 +1,7 @@
+---
+description: "Run your own Starglance name service, which gives players' PCs a name and a real certificate for HTTPS on their home network, with BIND and Docker."
+---
+
 # Running your own name service
 
 *Show on other devices* can give phones and tablets an HTTPS page on a player's home network, with nothing for the player to set up. For that, each PC gets a name of its own, `<pc id>.<zone>`, pointing at its home-network address, and a real certificate for it. The PC makes its own key; the **name service** gets the certificate from a certificate authority and hands it back. ([How it's secured](/security#the-name-service).)

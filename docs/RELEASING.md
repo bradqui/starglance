@@ -54,6 +54,8 @@ The first time the hub image is pushed, make the package public on GitHub so ser
 
 The docs and the live demos are published on GitHub Pages, at https://www.starglance.app/, by the [Docs site workflow](../.github/workflows/pages.yml) with each release: pushing a `v<version>` tag publishes them from that tag, so the guide never describes what players can't download yet. It also builds, without publishing, on pull requests that touch them and on every push to `main`. To publish between releases (a fix to the guide), run the workflow by hand (Actions → Docs site → Run workflow) from `main`. The `github-pages` environment allows deploys from `main` and `v*` tags. The guide is Markdown in `site/` ([VitePress](https://vitepress.dev)); the demos are `web/demo/` (the real cockpit view and fleet page on the bundled recordings).
 
+For search engines and AI tools, every page has a `description` in its front matter (a sentence or two, used in search results, link previews and `llms.txt`; give a new page one). `.vitepress/config.mts` adds each page's address (canonical, Open Graph) and title, the sitemap and `robots.txt`, the app's details on the home page and the FAQ's questions as structured data, and writes `llms.txt`, a plain map of the docs. The demos' own tags are in `web/demo/*.html`.
+
 ```
 cd site && npm install
 npm run demo                 # builds the demos into public/demo/ (needs uv and web's npm install)

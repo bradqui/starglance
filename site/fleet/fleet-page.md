@@ -1,3 +1,7 @@
+---
+description: "The fleet page shows everyone in your Star Citizen org live: who's flying what, where and in which mode, with each ship's speed, fuel, shields and warnings."
+---
+
 # The fleet page
 
 The fleet page shows everyone in your fleet, live. It's on your hub's address in any browser or phone, and inside Starglance: **Cockpit | Fleet**, next to the logo in the top bar, switches between your cockpit and the fleet in the same window.

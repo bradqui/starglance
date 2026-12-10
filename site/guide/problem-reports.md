@@ -1,3 +1,7 @@
+---
+description: "Report a Starglance problem with the data that shows it: mark the moment, even in game, and send the last 30 minutes to your org's hub or attach it to a GitHub issue."
+---
+
 # Reporting a problem
 
 Something looked wrong? Starglance keeps the last 30 minutes of what the game sent, on your PC only, so you can report it after the fact, with the data that shows what happened.

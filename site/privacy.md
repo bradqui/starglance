@@ -1,3 +1,7 @@
+---
+description: "Starglance privacy: no analytics or tracking. What the app reads on your PC, what it shares with your org's hub, and what each hub keeps."
+---
+
 # Privacy
 
 Starglance has two parts: the **agent** (the app on your gaming PC) and the **hub** (your org's own server). No analytics, no ads, no tracking, and the project's authors receive nothing from your agent or your org's hub. The one service the project runs is optional: a **name service** that gives your PC a secure address on your home network when you pair a phone or tablet (below).

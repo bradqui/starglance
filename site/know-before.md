@@ -1,3 +1,7 @@
+---
+description: "What to know before using Starglance: it's built on undocumented Star Citizen telemetry and Game.log lines that any patch can change, and what the game doesn't send."
+---
+
 # Know before you use it
 
 Starglance is a fan-made tool built on data the game doesn't promise to keep. We make a best effort to keep up with the game and fix things as we learn more, but some of what you see is a good guess, and any patch can change it.

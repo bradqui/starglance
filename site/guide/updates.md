@@ -1,3 +1,7 @@
+---
+description: "How Starglance updates itself from its GitHub releases, and how to check that a download is the genuine, signed starglance.exe."
+---
+
 # Updating and checking downloads
 
 ## Updating

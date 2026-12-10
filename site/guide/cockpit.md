@@ -1,3 +1,7 @@
+---
+description: "The Starglance cockpit view: a live Star Citizen dashboard with flight, heading, warnings, fuel, power, weapons, shields and vitals, from the game's own telemetry."
+---
+
 # The cockpit view
 
 The cockpit view is your own dashboard. It shows what the game sends about your ship and your character, about 17 times a second, plus what Starglance reads from the game's `Game.log`.
