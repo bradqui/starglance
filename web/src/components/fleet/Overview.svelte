@@ -13,6 +13,7 @@
   } from "../../lib/format";
   import { liveOpOf } from "../../lib/command";
   import { fleetContracts } from "../../lib/contracts";
+  import { keyedEvents } from "../../lib/keys";
   import type { FleetEvent, MemberSummary, Op, Session, Wing } from "../../lib/types";
   import EventIcon from "../EventIcon.svelte";
   import { crews, online, wingOrder } from "./roster";
@@ -191,7 +192,7 @@
       </div>
     </div>
     <ol>
-      {#each feed as e (`${e.member}-${e.t}-${e.kind}`)}
+      {#each keyedEvents(feed) as { e, key } (key)}
         <li class="{eventTone(e.kind, e.data)} cat-{eventCategory(e.kind)}" class:nearby={e.kind === "vehicle_destroyed"}>
           <span class="icon"><EventIcon kind={e.kind} size={13} /></span>
           <button class="name tap" style:--tap="14px" onclick={() => onOpen(e.member)}>{roster[e.member]?.name ?? "Someone"}</button>

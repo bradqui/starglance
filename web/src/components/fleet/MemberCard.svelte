@@ -22,6 +22,7 @@
   import HeartTrace from "../gauges/HeartTrace.svelte";
   import Ring from "../gauges/Ring.svelte";
   import { byPriority } from "../../lib/priority";
+  import { keyedEvents } from "../../lib/keys";
   import { aboardText, footLine } from "./roster";
   import RankChip from "./RankChip.svelte";
   import WingTag from "./WingTag.svelte";
@@ -595,7 +596,7 @@
   {#if events.length}
     <!-- What they've been doing: fills what's left, newest first, as many as fit. -->
     <ol class="activity" data-p={p}>
-      {#each events.slice(0, 30) as e (`${e.t}-${e.kind}`)}
+      {#each keyedEvents(events.slice(0, 30)) as { e, key } (key)}
         <li class={eventTone(e.kind, e.data)}>
           <EventIcon kind={e.kind} size={12} />
           <span>{eventText(e.kind, e.data)}</span>

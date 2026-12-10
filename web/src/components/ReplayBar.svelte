@@ -179,7 +179,7 @@
         </button>
         {#if listOpen}
           <div class="list" transition:fly={{ y: 8, duration: 160 }}>
-            {#each grouped as g (g.chapter.start)}
+            {#each grouped as g, gi (gi)}
               <div class="group">
                 <button class="gtitle" onclick={() => { seek(g.chapter.start); listOpen = false; }}>
                   {g.chapter.title}<span class="num">{duration(g.chapter.start)}</span>
@@ -220,7 +220,7 @@
       aria-valuemax={dur}
       aria-valuenow={Math.round(shown)}
     >
-      {#each index.chapters as c, i (c.start)}
+      {#each index.chapters as c, i (i)}
         <div
           class="chap"
           class:current={i === chapterIdx}
