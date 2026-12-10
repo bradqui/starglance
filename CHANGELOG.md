@@ -4,6 +4,12 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
+## Unreleased
+
+### App and hub
+
+- **Overview and Cards open again after Ops or Hangar.** When someone in the fleet had two events of the same kind at the same moment, switching to Overview or Cards changed the tab but left the page showing Ops or Hangar until you went to the cockpit and back. Fixed on the fleet page, in the app's Fleet view and on other devices (issue #204).
+
 ## 1.4.3 (2026-12-09)
 
 Starglance is getting ready for Star Citizen 5.0, and it no longer goes dark when the game sends no telemetry: it carries on with what the game's log gives, and tells you why. **Update your hub with this release:** the fleet page comes with the hub, so its changes reach you only when the hub is updated.
