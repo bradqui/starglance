@@ -3,6 +3,7 @@
   import type { TelemetryEvent } from "../lib/types";
   import { portal } from "../lib/portal";
   import EventIcon from "./EventIcon.svelte";
+  import { keyedEvents } from "../lib/eventkeys";
   import Dialog from "./fleet/Dialog.svelte";
 
   // Everything in Activity's history, newest first, whatever room the panel has: a pop-up
@@ -49,7 +50,7 @@
         {/each}
       </div>
       <ol>
-        {#each shown as e (`${e.t}-${e.kind}-${JSON.stringify(e.data)}`)}
+        {#each keyedEvents(shown) as { e, key } (key)}
           <li class="c-{eventCategory(e.kind)} {eventTone(e.kind, e.data)}" class:nearby={e.kind === "vehicle_destroyed"}>
             <span class="icon"><EventIcon kind={e.kind} size={13} /></span>
             <span class="text">{eventText(e.kind, e.data)}</span>

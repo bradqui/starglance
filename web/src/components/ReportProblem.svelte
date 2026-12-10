@@ -14,6 +14,7 @@
   import Row from "./settings/Row.svelte";
   import Seg from "./settings/Seg.svelte";
   import Toggle from "./settings/Toggle.svelte";
+  import { keyedEvents } from "../lib/eventkeys";
 
   let { reports = null, onClose }: { reports?: ReportsStatus | null; onClose: () => void } = $props();
 
@@ -315,7 +316,7 @@
 
         <Group title="Or what went wrong" note="From the last {tl.keep_minutes} minutes." bare>
           <ul class="set-card pick events">
-            {#each tl.events as e (`${e.t}-${e.kind}-${JSON.stringify(e.data)}`)}
+            {#each keyedEvents(tl.events) as { e, key } (key)}
               {@const on = pick?.kind === "event" && pick.t === e.t && pick.item.kind === e.kind}
               <li class={eventTone(e.kind, e.data)} class:on>
                 <button type="button" aria-pressed={on} onclick={() => (pick = { kind: "event", t: e.t, item: e })}>
