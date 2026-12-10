@@ -1,3 +1,7 @@
+---
+description: "Starglance's command line: switch Star Citizen's telemetry on, join a fleet, open the cockpit view in a browser and check the game's telemetry settings from a terminal."
+---
+
 # Command line
 
 Everything in Settings can also be done from a terminal. In the folder with `starglance.exe`:

@@ -1,3 +1,7 @@
+---
+description: "Download Starglance for Windows, switch on Star Citizen's game telemetry and open your cockpit dashboard: one file, no setup wizard, no admin rights."
+---
+
 # Getting started
 
 Starglance runs on the Windows PC you play on. It's one file, `starglance.exe`, that installs itself the first time you open it.

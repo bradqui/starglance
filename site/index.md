@@ -2,6 +2,7 @@
 layout: home
 title: Starglance
 titleTemplate: Your Star Citizen ship and crew, at a glance
+description: "A free, open-source cockpit dashboard for Star Citizen on a second screen, tablet, phone or VR overlay, and a live fleet page for your org, from the game's own telemetry."
 
 hero:
   name: Starglance

@@ -1,3 +1,7 @@
+---
+description: "Starglance Actions: buttons like a Stream Deck's that use Star Citizen actions for you (landing gear, power, doors, lights, shields) from your PC, tablet or phone."
+---
+
 # Actions
 
 Actions are buttons that press game actions for you: landing gear, power, engines, doors, lights, push to talk, decoys, shield faces and the rest. Arrange them on pages of your own, like a Stream Deck, and press them from the cockpit while you fly.

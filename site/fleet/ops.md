@@ -1,3 +1,7 @@
+---
+description: "Plan and run Star Citizen org ops in Starglance: teams and slots, sign-ups with the ship you'll bring, a ready check, the live Command view and an after-action report."
+---
+
 # Ops
 
 An **op** is something your org does together at a set time: a cargo night, a bunker sweep, a mining run. Someone plans it with the places it needs, members sign up for them with the ship they'll bring, and on the night its commander starts it.

@@ -1,3 +1,7 @@
+---
+description: "Set up a Starglance hub for your Star Citizen org: one Docker container behind HTTPS, in about ten minutes, with the fleet page, sign-in and your members' live ships."
+---
+
 # Setting up a hub
 
 The hub is one Docker container: the fleet page, sign-in, and the place your members' agents send their telemetry. Each org runs its own; there's no central service. (Everything else Starglance can use, and how to run or switch off each: [Self-hosting](/hub/self-hosting).)

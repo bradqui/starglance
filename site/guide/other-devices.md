@@ -1,3 +1,7 @@
+---
+description: "Show your Star Citizen cockpit on a second monitor, a tablet, a phone or in VR with Starglance: always on top, VR overlays, and devices paired on your home network."
+---
+
 # Tablets, phones and VR
 
 The cockpit view isn't tied to Starglance's window. Put it wherever it helps.

@@ -1,3 +1,7 @@
+---
+description: "Run your Star Citizen org's Starglance fleet: members and roles, invites, Discord sign-in, ranks, wings, what officers can do, problem reports and settings."
+---
+
 # Admin
 
 Admins manage the fleet from the hub's page, **your name → Admin**, or from Starglance: in the fleet view, **your name → Admin** opens it in a settings window of its own, signed in for you ([Fleet settings](/fleet/fleet-page#inside-starglance)). Everything on this page works in both.

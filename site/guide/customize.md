@@ -1,3 +1,7 @@
+---
+description: "Customize the Starglance dashboard: five designs, a theme for each ship maker, three layouts, units, alerts, and Follow the ship."
+---
+
 # Customizing
 
 Open **Settings** with the sliders button at the top right. Its tabs, **Look**, **Layout**, **Display** and **Alerts**, are about the dashboard; they're saved in this browser or window, so a tablet can look different from your PC. The **Agent** tab is about the app itself ([Getting started](/guide/getting-started#_3-switch-on-the-game-s-telemetry), [Joining a fleet](/fleet/joining)).
