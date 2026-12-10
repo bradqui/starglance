@@ -16,7 +16,7 @@
   } from "../../lib/format";
   import ActivityHistory from "../ActivityHistory.svelte";
   import EventIcon from "../EventIcon.svelte";
-  import { keyedEvents } from "../../lib/eventkeys";
+  import { keyedEvents } from "../../lib/keys";
 
   // The Activity panel: session counts, the latest thing that happened, and a
   // filterable timeline colored by category. History opens all of it in a pop-up.

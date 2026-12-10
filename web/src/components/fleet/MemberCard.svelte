@@ -22,7 +22,7 @@
   import HeartTrace from "../gauges/HeartTrace.svelte";
   import Ring from "../gauges/Ring.svelte";
   import { byPriority } from "../../lib/priority";
-  import { keyedEvents } from "../../lib/eventkeys";
+  import { keyedEvents } from "../../lib/keys";
   import { aboardText, footLine } from "./roster";
   import RankChip from "./RankChip.svelte";
   import WingTag from "./WingTag.svelte";

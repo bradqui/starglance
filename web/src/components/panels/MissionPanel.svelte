@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { PanelCtx } from "../../lib/context";
   import { auec } from "../../lib/format";
+  import { keyed } from "../../lib/keys";
   import { currentObjective, objectiveCount } from "../../lib/missions";
 
   // Current contract (from Game.log), its objectives, and how the session's going.
@@ -31,7 +32,7 @@
     <div class="head">
       <span class="badge">{STATE[main.state]}</span>
       {#if main.shared}<span class="badge shared">Shared</span>{/if}
-      {#each main.tags as tag (tag)}<span class="tag">{tag}</span>{/each}
+      {#each keyed(main.tags, (x) => x) as { e: tag, key } (key)}<span class="tag">{tag}</span>{/each}
     </div>
     <span class="title display">{main.title ?? "Objective"}</span>
     {#if main.objectives.length}

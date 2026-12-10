@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { keyedEvents } from "./eventkeys";
+import { keyed, keyedEvents } from "./keys";
 
 describe("keyedEvents", () => {
   it("keeps the order and gives every event its own key", () => {
@@ -19,5 +19,12 @@ describe("keyedEvents", () => {
       { t: 5, kind: "x" },
     ]).map((k) => k.key);
     expect(new Set(keys).size).toBe(3);
+  });
+});
+
+describe("keyed", () => {
+  it("gives repeats their own key and leaves the rest alone", () => {
+    const keys = keyed(["decoy", "unknown", "unknown", "noise", "unknown"], (x) => x).map((k) => k.key);
+    expect(keys).toEqual(["decoy", "unknown", "unknown#2", "noise", "unknown#3"]);
   });
 });

@@ -2,6 +2,7 @@
   import type { PanelCtx } from "../../lib/context";
   import { titleCase } from "../../lib/format";
   import Bar from "../Bar.svelte";
+  import { keyed } from "../../lib/keys";
 
   let { ctx }: { ctx: PanelCtx } = $props();
   const w = $derived(ctx.snap.weapons);
@@ -61,7 +62,7 @@
   {/if}
   {#if cms.length}
     <div class="cms">
-      {#each cms as cm (cm.type)}
+      {#each keyed(cms, (c) => c.type) as { e: cm, key } (key)}
         <Bar label="{titleCase(cm.type)}s" value={cm.frac} text={String(cm.count)} tone={cm.tone} />
       {/each}
     </div>

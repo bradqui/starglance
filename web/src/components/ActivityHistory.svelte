@@ -3,7 +3,7 @@
   import type { TelemetryEvent } from "../lib/types";
   import { portal } from "../lib/portal";
   import EventIcon from "./EventIcon.svelte";
-  import { keyedEvents } from "../lib/eventkeys";
+  import { keyedEvents } from "../lib/keys";
   import Dialog from "./fleet/Dialog.svelte";
 
   // Everything in Activity's history, newest first, whatever room the panel has: a pop-up

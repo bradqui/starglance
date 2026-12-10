@@ -14,7 +14,7 @@
   import Row from "./settings/Row.svelte";
   import Seg from "./settings/Seg.svelte";
   import Toggle from "./settings/Toggle.svelte";
-  import { keyedEvents } from "../lib/eventkeys";
+  import { keyedEvents } from "../lib/keys";
 
   let { reports = null, onClose }: { reports?: ReportsStatus | null; onClose: () => void } = $props();
 

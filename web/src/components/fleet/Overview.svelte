@@ -13,7 +13,7 @@
   } from "../../lib/format";
   import { liveOpOf } from "../../lib/command";
   import { fleetContracts } from "../../lib/contracts";
-  import { keyedEvents } from "../../lib/eventkeys";
+  import { keyedEvents } from "../../lib/keys";
   import type { FleetEvent, MemberSummary, Op, Session, Wing } from "../../lib/types";
   import EventIcon from "../EventIcon.svelte";
   import { crews, online, wingOrder } from "./roster";

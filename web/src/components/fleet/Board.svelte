@@ -32,6 +32,7 @@
   import PhoneNav, { ICONS, type PhoneSection } from "../PhoneNav.svelte";
   import DockRail from "../DockRail.svelte";
   import { chosen } from "../../lib/alerts";
+  import { keyed } from "../../lib/keys";
   import Group from "../settings/Group.svelte";
   import Row from "../settings/Row.svelte";
 
@@ -492,7 +493,7 @@
           <div class="tabsrow">
           {#if fleet.crew.length}
             <div class="deciding crewing">
-              {#each fleet.crew as c (c.member)}
+              {#each keyed(fleet.crew, (x) => x.member) as { e: c, key } (key)}
                 <span>You're crew on {c.name}'s ship ({ROLE_NAMES[c.role as CrewRole] ?? c.role}).</span>
                 <button onclick={() => open(c.member)}>Open</button>
               {/each}
