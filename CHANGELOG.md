@@ -4,16 +4,21 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
-## Unreleased
+## 1.4.4 (2026-12-11)
+
+A choice of what closing the window does, op reports that list each ship once with its time, and fixes for the fleet page and alerts. **Update your hub with this release:** the fleet page comes with the hub, so its fixes reach your org only when the hub is updated.
 
 ### App and hub
 
+- **Choose what closing the window does.** Settings → Agent → Window → **Show Starglance in** (or the tray menu): **Taskbar and tray** as before, where closing the window keeps Starglance running in the tray; **Tray only**, with no taskbar button, where minimizing hides it to the tray too; or **Taskbar only**, with no tray icon, where closing the window quits Starglance. With Taskbar only, Start with Windows starts it minimized (issue #200).
+- **Each ship once in an op's report.** The report listed a ship every time someone climbed into it or walked about it, often under two names ("Liberator" and "Anvil Liberator"), so an escort who landed in a carrier and took off again a few times got a long chain of the same two ships. Now each ship shows once, by its full name, in the order it was first flown, with how long the person was in or aboard it, and the first ships are no longer lost from a long list. A quick walk through someone else's ship is left out. Reports already written show each ship once too, without the times.
+- **FleetYards.net, front and center.** The real ship models and your org's hangar come from FleetYards.net, the community's ship database, and Starglance now says so: its logo and a link in the Hangar tab, when you're asked about ship models, and in Admin → Settings, where there's also a link to set up your fleet there. The guide has a FleetYards page with everything it adds and how to set it up.
+- **Compact's layouts are now Narrow and Narrow minimal.** They were called VR overlay and VR minimal, but Starglance has no tested way to use it in VR yet, so the docs no longer suggest one ([issue #211](https://github.com/bradqui/starglance/issues/211) is about doing it properly). Your saved layouts are unchanged.
+
+### Fixes
+
 - **Overview and Cards open again after Ops or Hangar.** When someone in the fleet had two events of the same kind at the same moment, switching to Overview or Cards changed the tab but left the page showing Ops or Hangar until you went to the cockpit and back. Fixed on the fleet page, in the app's Fleet view and on other devices (issue #204).
 - **No more false low-fuel alerts when you shut down.** Shutting your ship down after landing could tell the fleet your fuel had dropped below 25% and below 10% at once. Fuel is now reported empty only when the tank really is.
-- **FleetYards.net, front and center.** The real ship models and your org's hangar come from FleetYards.net, the community's ship database, and Starglance now says so: its logo and a link in the Hangar tab, when you're asked about ship models, and in Admin → Settings, where there's also a link to set up your fleet there. The guide has a FleetYards page with everything it adds and how to set it up.
-- **Each ship once in an op's report.** The report listed a ship every time someone climbed into it or walked about it, often under two names ("Liberator" and "Anvil Liberator"), so an escort who landed in a carrier and took off again a few times got a long chain of the same two ships. Now each ship shows once, by its full name, in the order it was first flown, with how long the person was in or aboard it, and the first ships are no longer lost from a long list. A quick walk through someone else's ship is left out. Reports already written show each ship once too, without the times.
-- **Choose what closing the window does.** Settings → Agent → Window → **Show Starglance in** (or the tray menu): **Taskbar and tray** as before, where closing the window keeps Starglance running in the tray; **Tray only**, with no taskbar button, where minimizing hides it to the tray too; or **Taskbar only**, with no tray icon, where closing the window quits Starglance. With Taskbar only, Start with Windows starts it minimized (issue #200).
-- **Compact's layouts are now Narrow and Narrow minimal.** They were called VR overlay and VR minimal, but Starglance has no tested way to use it in VR yet, so the docs no longer suggest one ([issue #211](https://github.com/bradqui/starglance/issues/211) is about doing it properly). Your saved layouts are unchanged.
 - **One alert for one big drop.** A hit that takes your hull from 80% to 20% now gives one "below 25%" alert instead of three, and a route plotted once shows once in the activity list.
 
 ## 1.4.3 (2026-12-09)
