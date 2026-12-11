@@ -439,6 +439,30 @@ def _words(name: str | None) -> set[str]:
     return set(out)
 
 
+def same_ship(a: str, b: str) -> bool:
+    """Two names for one ship: the model from the game's stream ("Hornet F7A Mk2", seated)
+    and its comms channel's name from Game.log ("Anvil F7A Hornet Mk II", aboard), one's
+    words all in the other's."""
+    wa, wb = _words(a), _words(b)
+    return bool(wa) and bool(wb) and (wa <= wb or wb <= wa)
+
+
+def distinct_ships(names: list[str]) -> list[str]:
+    """Each ship once, in the order first used, under its fuller name (spec decision 95):
+    someone who sits in their ship, walks about it and lands in a carrier gets a name for
+    each, minute by minute."""
+    out: list[str] = []
+    for name in names:
+        if not isinstance(name, str) or not name.strip():
+            continue
+        i = next((i for i, kept in enumerate(out) if same_ship(kept, name)), None)
+        if i is None:
+            out.append(name)
+        elif len(_words(name)) > len(_words(out[i])):
+            out[i] = name
+    return out
+
+
 # ---------------------------------------------------------------- viewers
 
 

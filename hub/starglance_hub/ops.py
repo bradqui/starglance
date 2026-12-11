@@ -55,6 +55,7 @@ import re
 from collections.abc import Callable
 
 from .db import WING_COLOURS, Database, Member, clean_name, now_ms
+from .fleet import distinct_ships
 
 log = logging.getLogger(__name__)
 
@@ -811,7 +812,7 @@ class Ops:
                     "wing": wings[slot["wing"]]["tag"] if slot else None,
                     "colour": wings[slot["wing"]]["colour"] if slot else None,
                     "minutes": min(cr["minutes"], longest) if cr else 0,
-                    "ships": (cr["ships"] if cr else [])
+                    "ships": distinct_ships(cr["ships"] if cr else [])
                     or ([s["ship"]] if s and s["ship"] else []),
                     "earned": cr["earned"] if cr else None,
                     **c,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoRule, autoText, planProblems, slotForHub } from "./ops";
+import { autoRule, autoText, distinctShips, planProblems, slotForHub } from "./ops";
 
 describe("objective rules (decision 49)", () => {
   it("by hand unless a rule's chosen", () => {
@@ -60,5 +60,17 @@ describe("an op plan's problems, by where they are", () => {
       ],
     });
     expect([...p.keys()]).toEqual(["title", "starts", "team:w1", "slot:s1", "slot:s2", "slot:s3"]);
+  });
+});
+
+describe("a report's ships (decision 95)", () => {
+  it("lists each ship once, by its fuller name, in the order first used", () => {
+    const written = ["Hornet F7A Mk2", "Anvil F7A Hornet Mk II", "Hornet F7A Mk2", "Anvil Liberator", "Hornet F7A Mk2", "Anvil Liberator"];
+    expect(distinctShips(written)).toEqual(["Anvil F7A Hornet Mk II", "Anvil Liberator"]);
+    expect(distinctShips(["Liberator", "Anvil Liberator", "Prospector", "MISC Prospector", "Liberator"])).toEqual([
+      "Anvil Liberator",
+      "MISC Prospector",
+    ]);
+    expect(distinctShips(["Cutlass Black", "Cutlass Red", ""])).toEqual(["Cutlass Black", "Cutlass Red"]);
   });
 });

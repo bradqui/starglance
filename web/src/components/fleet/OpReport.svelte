@@ -3,7 +3,7 @@
   import { api, copy } from "../../lib/api";
   import { appWindow } from "../../lib/appwin.svelte";
   import { auec } from "../../lib/format";
-  import { lengthText, opTime } from "../../lib/ops";
+  import { distinctShips, lengthText, opTime } from "../../lib/ops";
   import type { Op, OpReport } from "../../lib/types";
 
   // The after-action report (spec decision 40): written when the op ended, from who was in
@@ -46,7 +46,7 @@
         .filter((p) => p.minutes || p.role === "Commander")
         .map(
           (p) =>
-            `- **${p.name}**${p.role ? ` (${p.role})` : ""}${p.ships.length ? `, ${p.ships.join(" → ")}` : ""}, ${lengthText(p.minutes)}${p.kills ? `, ${p.kills} kills` : ""}${p.lost ? `, ${p.lost} lost` : ""}`,
+            `- **${p.name}**${p.role ? ` (${p.role})` : ""}${p.ships.length ? `, ${distinctShips(p.ships).join(", ")}` : ""}, ${lengthText(p.minutes)}${p.kills ? `, ${p.kills} kills` : ""}${p.lost ? `, ${p.lost} lost` : ""}`,
         ),
     ];
     if (report.timeline.length) {
@@ -114,7 +114,7 @@
         <tr class:absent={!p.minutes}>
           <td>{#if p.wing}<span class="wtag" style:--w="var(--wing-{p.colour})">{p.wing}</span>{/if}<b>{p.name}</b></td>
           <td>{p.role ?? "—"}</td>
-          <td>{p.ships.join(" → ") || "—"}</td>
+          <td>{distinctShips(p.ships).join(", ") || "—"}</td>
           <td class="num">{p.minutes ? lengthText(p.minutes) : "didn't fly"}</td>
           <td class="num">{p.kills}</td>
           <td class="num" class:bad={p.lost > 0}>{p.lost}</td>

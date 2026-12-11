@@ -1415,8 +1415,10 @@ class Database:
             op_id,
             member_id,
         )
+        # Each name once, in the order first seen (spec decision 95): a list of every change
+        # filled up with a ship and the carrier it lands in, and lost the first ones.
         ships = json.loads(row["ships"]) if row else []
-        if ship and (not ships or ships[-1] != ship):
+        if ship and ship not in ships and len(ships) < 24:
             ships.append(ship)
         first = row["earned_first"] if row and row["earned_first"] is not None else earned
         self.conn.execute(
@@ -1424,7 +1426,7 @@ class Database:
             "VALUES (?, ?, 1, ?, ?, ?) ON CONFLICT(op_id, member_id) DO UPDATE SET "
             "minutes=minutes+1, ships=excluded.ships, earned_first=excluded.earned_first, "
             "earned_last=COALESCE(excluded.earned_last, op_crew.earned_last)",
-            (op_id, member_id, json.dumps(ships[-12:]), first, earned),
+            (op_id, member_id, json.dumps(ships), first, earned),
         )
 
     def op_crew(self, op_id: int) -> list[dict]:

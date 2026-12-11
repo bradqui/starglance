@@ -496,21 +496,26 @@ def test_after_action_reports(tmp_path):
             await call(vale, hub, "PUT", f"{base}/signup", {"slot": hauler, "answer": "going"})
             await call(admin, hub, "POST", f"{base}/start")
 
-            # Three minutes: Rook flies two ships and earns; Vale is in for one minute.
+            # Five minutes: Rook flies two ships, back and forth, each under the stream's name
+            # (seated) and its channel's (aboard), and earns; Vale is in for one minute.
             live = {
                 rid: [
                     {"in_game": True, "ship": "Gladius", "earned": 1000},
+                    {"in_game": True, "ship": "Aegis Gladius", "earned": 2000},
                     {"in_game": True, "ship": "Arrow", "earned": 6000},
-                    {"in_game": True, "ship": "Arrow", "earned": 9000},
+                    {"in_game": True, "ship": "Gladius", "earned": 7000},
+                    {"in_game": True, "ship": "Anvil Arrow", "earned": 9000},
                 ],
                 vid: [
                     {"in_game": False},
                     {"in_game": True, "ship": "C2 Hercules", "earned": None},
                     {"in_game": False},
+                    {"in_game": False},
+                    {"in_game": False},
                 ],
             }
-            for minute in range(3):
-                hub.ops.crew = lambda mid, m=minute: (live.get(mid) or [None] * 3)[m]
+            for minute in range(5):
+                hub.ops.crew = lambda mid, m=minute: (live.get(mid) or [None] * 5)[m]
                 hub.ops.tick()
             started = hub.db.op(op["id"])["started_at"] - 300_000  # the op ran 5 minutes
             hub.db.set_op(op["id"], started_at=started)
@@ -539,10 +544,10 @@ def test_after_action_reports(tmp_path):
                 "downed": 0,
             }
             people = {p["name"]: p for p in report["people"]}
-            assert people["Rook"]["minutes"] == 3 and people["Rook"]["ships"] == [
-                "Gladius",
-                "Arrow",
-            ]
+            assert people["Rook"]["minutes"] == 5 and people["Rook"]["ships"] == [
+                "Aegis Gladius",
+                "Anvil Arrow",
+            ], "each ship once, by its fuller name, in the order first flown"
             assert people["Rook"]["earned"] == 8000 and people["Rook"]["role"] == "Fighter pilot"
             assert people["Vale"]["minutes"] == 1 and people["Vale"]["earned"] is None, "not shared"
             assert people["Ace"]["role"] == "Commander" and people["Ace"]["minutes"] == 0
@@ -1447,3 +1452,38 @@ def test_planning_from_the_app(tmp_path):
             assert hub.db.op(op["id"]) is None
 
     asyncio.run(main())
+
+
+def test_each_ship_once_in_a_report():
+    """Seated, the stream names the model; aboard, Game.log names the comms channel; landing
+    in a carrier and taking off again switches back and forth (spec decision 95)."""
+    from starglance_hub.fleet import distinct_ships
+
+    escort = [
+        "Liberator",
+        "Anvil Liberator",
+        "Prospector",
+        "MISC Prospector",
+        "Liberator",
+        "Anvil F7A Hornet Mk II",
+        "Liberator",
+        "Hornet F7A Mk2",
+        "Anvil F7A Hornet Mk II",
+        "Liberator",
+    ]
+    assert distinct_ships(escort) == [
+        "Anvil Liberator",
+        "MISC Prospector",
+        "Anvil F7A Hornet Mk II",
+    ]
+    medic = ["Anvil Liberator", "M80", "Anvil Liberator", "RSI Ursa Medivac", "M80"]
+    assert distinct_ships(medic) == ["Anvil Liberator", "M80", "RSI Ursa Medivac"]
+    # Different variants stay apart; blanks go.
+    assert distinct_ships(
+        ["Hornet F7A Mk2", "Hornet F7C Mk2", "", "Cutlass Black", "Cutlass Red"]
+    ) == [
+        "Hornet F7A Mk2",
+        "Hornet F7C Mk2",
+        "Cutlass Black",
+        "Cutlass Red",
+    ]
