@@ -7,6 +7,7 @@ import subprocess
 import sys
 import threading
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from starglance import app, paths
@@ -248,7 +249,131 @@ def test_autostart_on_and_off(monkeypatch):
 
 def test_page_state_without_a_window():
     state = app.Api().state()
-    assert state == {"frameless": False, "on_top": False, "maximized": False, "autostart": None}
+    assert state == {
+        "frameless": False,
+        "on_top": False,
+        "maximized": False,
+        "autostart": None,
+        "show_in": "both",
+    }
+
+
+class _Window:
+    width, height, x, y = 1280, 800, 0, 0
+
+    def __init__(self, did):
+        self.did = did
+
+    def __getattr__(self, name):  # hide, show, restore, minimize, destroy
+        return lambda *a: self.did.append(name)
+
+
+def _app(monkeypatch, did, **prefs):
+    monkeypatch.setattr(app, "page_seen", lambda w, on: did.append(("seen", on)))
+    monkeypatch.setattr(app, "save_prefs", lambda prefs: None)
+    monkeypatch.setattr(app, "taskbar_button", lambda w, on: did.append(("button", on)))
+    a = app.App.__new__(app.App)
+    a.window, a.prefs, a.maximized, a.hidden, a.quitting = _Window(did), prefs, False, False, False
+    a.settings = a.actions_window = a.icon = a.loop = a.stop = None
+    a.port = 8740
+    return a
+
+
+def test_where_the_app_shows(monkeypatch):
+    """Issue #200, spec decision 96: taskbar and tray, tray only, or taskbar only."""
+    did = []
+    a = _app(monkeypatch, did, show_in="nonsense")
+    assert a.show_in == "both" and app.Api(a).state()["show_in"] == "both"
+    a._on_minimized(a.window)
+    assert did == [], "both: minimizing is minimizing"
+    app.Api(a).minimize()
+    assert did == ["minimize"]
+
+    did.clear()
+    a = _app(monkeypatch, did, show_in="tray")
+    a.show()
+    assert did[-1] == ("button", False), "tray only: no taskbar button, at every show"
+    did.clear()
+    app.Api(a).minimize()  # the page's minimize button
+    assert did == [("seen", False), "hide"] and a.hidden
+    did.clear()
+    a.hidden = False
+    a._on_minimized(a.window)  # the title bar's: hidden, then put back unminimized
+    assert did == [("seen", False), "hide", "restore"] and a.hidden
+    did.clear()
+    assert a._on_closing(a.window) is False
+    assert did == [("seen", False), "hide"]
+
+    did.clear()
+    a = _app(monkeypatch, did, show_in="taskbar")
+    quits = []
+    monkeypatch.setattr(a, "quit_soon", lambda: quits.append(1))
+    assert a._on_closing(a.window) is True and quits == [1], "taskbar only: closing quits"
+    app.Api(a).hide()  # the page's close button
+    assert quits == [1, 1] and not a.hidden
+    a._taskbar(a.window)
+    assert ("button", False) not in did
+
+
+def test_switching_where_the_app_shows(monkeypatch):
+    did = []
+    a = _app(monkeypatch, did)
+    stopped = []
+
+    class Icon:
+        def stop(self):
+            stopped.append(1)
+
+        def run_detached(self):
+            did.append("tray")
+
+    a.icon = Icon()
+    monkeypatch.setattr(a, "_tray", Icon)
+    a.hidden = True  # in the tray when the tray goes: the window comes back
+    a.set_show_in("taskbar")
+    assert a.prefs["show_in"] == "taskbar" and not a.hidden and stopped == [1]
+    assert a.icon is None and did[-1] == ("button", True)
+    did.clear()
+    a.set_show_in("tray")
+    assert did == ["tray", ("button", False)] and a.icon is not None
+    did.clear()
+    a.set_show_in("both")
+    assert did == [("button", True)], "the tray icon stays"
+    a.set_show_in("elsewhere")
+    assert a.prefs["show_in"] == "both"
+
+
+def test_quitting_closes_every_window(monkeypatch):
+    did = []
+    a = _app(monkeypatch, did)
+    a.settings, a.actions_window = _Window(did), _Window(did)
+    a.quit()
+    assert did.count("destroy") == 3
+
+
+class _Events:
+    def __getattr__(self, name):
+        return self
+
+    def __iadd__(self, fn):
+        return self
+
+
+def test_a_hidden_start_with_no_tray_starts_minimized(monkeypatch):
+    """Start with Windows (and an update) start the app hidden in the tray; with no tray icon
+    it would be out of reach, so it starts minimized instead."""
+    made = {}
+
+    class Webview:
+        def create_window(self, *a, **kw):
+            made.update(kw)
+            return SimpleNamespace(events=_Events())
+
+    for where, hidden, minimized in (("both", True, False), ("taskbar", False, True)):
+        a = _app(monkeypatch, [], show_in=where)
+        a.webview, a.hidden = Webview(), True
+        a._create_window(hidden=True)
+        assert (made["hidden"], made["minimized"], a.hidden) == (hidden, minimized, hidden)
 
 
 def test_a_second_launch_hands_its_link_to_the_running_one(tmp_path, monkeypatch):
