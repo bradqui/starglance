@@ -1,5 +1,6 @@
 <script lang="ts">
   import { catalogValues, type FyModel, type Hangar } from "../../lib/fleetyards";
+  import FleetYardsMark from "../FleetYardsMark.svelte";
   import type { MemberSummary } from "../../lib/types";
   import { touch } from "../../lib/touch.svelte";
 
@@ -150,7 +151,8 @@
 <div class="hangar">
   <div class="head">
     <span class="label">Fleet hangar</span>
-    <small>{total} ships, {owners} owners on FleetYards{hangar.updated_at ? ` · updated ${ago(hangar.updated_at)}` : ""}</small>
+    <span class="from">from <FleetYardsMark size={18} /></span>
+    <small>{total} ships, {owners} owners{hangar.updated_at ? ` · updated ${ago(hangar.updated_at)}` : ""}</small>
     <input type="search" bind:value={query} placeholder="Find a ship or an owner" aria-label="Find" />
   </div>
   <div class="tools">
@@ -241,9 +243,15 @@
     gap: 8px 10px;
     flex-wrap: wrap;
   }
-  .head small {
+  .head small,
+  .from {
     color: var(--text-3);
     font-size: 0.78rem;
+  }
+  .from {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
   }
   .head input {
     margin-left: auto;

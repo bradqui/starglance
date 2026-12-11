@@ -1,6 +1,9 @@
 // FleetYards' public data on the page (spec decision 38): the fleet's ships and the catalog,
 // kinds of ship ("medium combat", "transport, 96 SCU or more"), and matching names to models.
 
+/** FleetYards' own site, where its logo links (components/FleetYardsMark.svelte). */
+export const FLEETYARDS_URL = "https://fleetyards.net";
+
 export interface FyModel {
   slug: string;
   /** The game's class id, lower case (orig_m80). */

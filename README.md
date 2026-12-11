@@ -18,6 +18,14 @@ Play with others? Join your org's fleet and everyone sees everyone at a glance: 
 
 Questions, problems or ideas? Join the **[Starglance Discord](https://discord.gg/FYBs8hhnZG)**: other players, org admins and the developers are there, and it's the quickest way to get help. Bugs can also go in [GitHub issues](https://github.com/bradqui/starglance/issues).
 
+## Works with FleetYards.net
+
+<a href="https://fleetyards.net"><img src="site/public/fleetyards/logo.webp" alt="FleetYards.net" width="96" align="left" hspace="12"></a>
+
+**[FleetYards.net](https://fleetyards.net)** is the community's database of every ship in Star Citizen. Starglance shows your ship as a hologram of its real 3D model from FleetYards, and with your org's fleet there, the fleet page gets a hangar of who owns what and ops get ships to pick by kind. See [FleetYards](https://www.starglance.app/fleet/fleetyards) in the guide. FleetYards.net is its own community site: it doesn't run or endorse Starglance.
+
+<br clear="left">
+
 ## How it fits together
 
 - **Agent** (Windows, each player): reads the game's local telemetry gRPC stream and a few lines of `Game.log` (location, contracts, kills, quantum routes), turns them into a compact status, shows the cockpit view on `127.0.0.1` (and, if you switch it on, to devices you pair on your home network), and sends what the player shares to their org's hub.
@@ -181,4 +189,4 @@ docs/      field reference, hub API, themes, design spec
 
 ## License
 
-The code and docs are MIT, see [LICENSE](LICENSE). The Starglance logo isn't: see [brand/LICENSE](brand/LICENSE) for what you may do with it. The logo files and the Discord art are in [brand/](brand/). The generic ship is adapted from "SF-1 WHITE GHOST – Futuristic Starfighter" by [ARTEL_3D_STUDIO](https://sketchfab.com/artel_3D), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): see [its credit](web/src/lib/holo/generic-ship.CREDITS.md).
+The code and docs are MIT, see [LICENSE](LICENSE). The Starglance logo isn't: see [brand/LICENSE](brand/LICENSE) for what you may do with it. The logo files and the Discord art are in [brand/](brand/). The generic ship is adapted from "SF-1 WHITE GHOST – Futuristic Starfighter" by [ARTEL_3D_STUDIO](https://sketchfab.com/artel_3D), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): see [its credit](web/src/lib/holo/generic-ship.CREDITS.md). The FleetYards.net logo belongs to FleetYards and is shown with its developer's permission; it isn't covered by the MIT license either (see [its note](web/src/assets/fleetyards/CREDITS.md)).

@@ -14,7 +14,7 @@ Everything Starglance needs to run can be run by you. Each org already runs its 
 | **Update downloads** (this project's GitHub releases) | GitHub | Only when a player clicks **Update**, or switched on **Update automatically** (off by default) | Don't click **Update**; keep automatic updates off |
 | **Hub image** (`ghcr.io/bradqui/starglance-hub`) | GitHub | `docker compose pull` | Build it from a checkout: `docker compose up -d --build` |
 | **Discord sign-in** | Discord, with your org's own application | Only if an admin sets it up | Leave it unset: invites and codes work without it ([Admin](/hub/admin#discord)) |
-| **FleetYards fleet** | FleetYards, a community site | Only once an admin enters the org's FleetYards fleet | Leave it empty ([Ops](/fleet/ops#fleetyards)) |
+| **FleetYards fleet** | FleetYards, a community site | Only once an admin enters the org's FleetYards fleet | Leave it empty ([FleetYards](/fleet/fleetyards)) |
 | **Ship models** | FleetYards | Only in a browser whose viewer said yes | Admins: **Admin → Settings → Ship models** off for the fleet page. Players: **Settings → Display → Ship models** |
 
 Nothing else is contacted. The **Tip** link only opens a page in your browser when clicked, and the Windows app's window is Microsoft Edge WebView2, part of Windows, which may contact Microsoft for its own updates. [PRIVACY.md](https://github.com/bradqui/starglance/blob/main/PRIVACY.md) says exactly what each sends.

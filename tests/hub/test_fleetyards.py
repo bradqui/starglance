@@ -1,13 +1,16 @@
 """FleetYards' public data (spec decision 38), against a fake FleetYards: switching it on,
-paging, matching owners to members, keeping the last good copy, and kinds of ship in ops."""
+paging, matching owners to members, keeping the last good copy, kinds of ship in ops, and
+keeping to FleetYards' limits (a 429's Retry-After, the hour's budget, a growing pause)."""
 
 from __future__ import annotations
 
 import asyncio
+from datetime import UTC, datetime
 
 import aiohttp
 from aiohttp import web
 from aiohttp.test_utils import TestServer
+from starglance_hub import fleetyards as fy
 
 from .test_hub import browser, link_agent, mode, running_hub, sign_in
 from .test_ops import call, plan
@@ -46,6 +49,11 @@ class FakeFleetYards:
             {"username": "Stranger", "loaner": True, "model": MODELS[3]},
         ]
         self.calls: list[str] = []
+        self.retry_after: str | None = None
+        """Set: every request is answered 429 with this Retry-After."""
+        self.left: int | None = None
+        self.reset: str | None = None
+        """X-RateLimit-Remaining and -Reset, sent with every answer when set."""
 
     def page(self, request, items):
         per = int(request.query.get("perPage", 24))
@@ -89,7 +97,22 @@ class FakeFleetYards:
                 }
             )
 
-        app = web.Application()
+        @web.middleware
+        async def limits(request, handler):
+            if self.retry_after is not None:
+                self.calls.append(request.path)
+                resp = web.json_response({"code": "rate_limit.exceeded"}, status=429)
+                resp.headers["Retry-After"] = self.retry_after
+            else:
+                resp = await handler(request)
+            if self.left is not None:
+                resp.headers["X-RateLimit-Remaining"] = str(self.left)
+                resp.headers["X-RateLimit-Limit"] = "5000"
+            if self.reset is not None:
+                resp.headers["X-RateLimit-Reset"] = self.reset
+            return resp
+
+        app = web.Application(middlewares=[limits])
         app.router.add_get("/v1/public/fleets/{slug}", fleet)
         app.router.add_get("/v1/public/fleets/{slug}/vehicles", vehicles)
         app.router.add_get("/v1/models", models)
@@ -204,6 +227,95 @@ def test_fleetyards(tmp_path):
                 assert hub.fleetyards.cache() == {}
                 # Requests only ever named the fleet.
                 assert all(p.startswith(("/v1/public/fleets/", "/v1/models")) for p in fake.calls)
+        finally:
+            await server.close()
+
+    asyncio.run(main())
+
+
+class Settings:
+    """What FleetYards keeps in the hub's database: its settings."""
+
+    def __init__(self) -> None:
+        self.values = {"fleetyards_fleet": "acme"}
+
+    def setting(self, key):
+        return self.values.get(key)
+
+    def set_setting(self, key, value):
+        self.values[key] = value
+
+
+def test_keeping_to_fleetyards_limits(monkeypatch):
+    clock = [1_800_000_000_000]
+    monkeypatch.setattr(fy, "now_ms", lambda: clock[0])
+
+    def later(minutes):
+        clock[0] += minutes * 60_000
+
+    async def main():
+        fake = FakeFleetYards()
+        server = TestServer(fake.app())
+        await server.start_server()
+        api = str(server.make_url("")).rstrip("/")
+        f = fy.FleetYards(Settings(), api, on_change=lambda: None)
+        try:
+            async with aiohttp.ClientSession() as http:
+
+                async def tries(force=False):
+                    before = len(fake.calls)
+                    await f.refresh(http, force=force)
+                    return len(fake.calls) - before
+
+                # A 429: the hub waits the Retry-After, even when an admin asks again.
+                fake.retry_after = "120"
+                assert await tries() == 1
+                assert "pause" in f.cache()["error"] and "2 minutes" in f.cache()["error"]
+                assert await tries(force=True) == 0
+                later(1)
+                assert await tries(force=True) == 0
+                fake.retry_after = None
+                later(2)
+                assert await tries(force=True) > 0 and f.cache()["error"] is None
+
+                # The hour nearly used: the hub stops before it runs out, mid-list included,
+                # and starts again when FleetYards' hour does (X-RateLimit-Reset).
+                reset = datetime.fromtimestamp((clock[0] + 10 * 60_000) / 1000, UTC)
+                fake.left, fake.reset = fy.LOW - 1, reset.isoformat()
+                assert await tries(force=True) == 1, "one page, then it waits"
+                assert "10 minutes" in f.cache()["error"]
+                fake.left = fake.reset = None
+                later(5)
+                assert await tries(force=True) == 0
+                later(6)
+                assert await tries(force=True) > 0 and f.cache()["error"] is None
+
+                # Down: a growing pause between the clock's tries (30 minutes, then an hour),
+                # which an admin's Refresh now may skip. (The fleet is due every 3 hours.)
+                fake.up = False
+                later(180)
+                assert await tries() == 1
+                later(29)
+                assert await tries() == 0
+                later(2)
+                assert await tries() == 1
+                later(59)
+                assert await tries() == 0
+                later(2)
+                assert await tries() == 1
+                assert await tries(force=True) == 1
+                fake.up = True
+                assert await tries(force=True) > 0 and f.cache()["error"] is None
+                later(180)
+                assert await tries() > 0, "back to its usual schedule"
+
+                # Clicking Refresh now during FleetYards' pause doesn't lengthen ours.
+                fake.retry_after = "60"
+                assert await tries(force=True) > 0
+                fake.retry_after = None
+                for _ in range(5):
+                    assert await tries(force=True) == 0
+                assert f._fails == 1
         finally:
             await server.close()
 

@@ -24,6 +24,11 @@
   font-style: var(--label-style);
   color: var(--text-3);
 }
+.set-title-icon {
+  display: inline-flex;
+  vertical-align: middle;
+  margin: -2px 6px 0 0;
+}
 .set-note {
   margin: 0 2px 2px;
   font-size: 0.78rem;

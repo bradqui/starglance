@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FleetYardsMark from "./FleetYardsMark.svelte";
   import { onMount } from "svelte";
   import { useDesign, type DesignId } from "../lib/designs";
   import type { Face, GunState, HoloColors, HoloStyle, HoloView } from "../lib/holo/engine";
@@ -143,7 +144,7 @@
   <div class="view" bind:this={host}></div>
   {#if asking}
     <div class="ask" role="group" aria-label="Real ship models">
-      <span>Show real ship models? They load from FleetYards, a community site.</span>
+      <span class="q"><FleetYardsMark size={16} /> Show real ship models from this community site?</span>
       <span class="btns">
         <button type="button" class="set-btn small primary tap" onclick={() => (prefs.shipModels = "real")}>Show them</button>
         <button type="button" class="set-btn small tap" onclick={() => (prefs.shipModels = "generic")}>Not now</button>
@@ -244,6 +245,10 @@
     color: var(--text-2);
     text-align: center;
     z-index: 3;
+  }
+  .q :global(.fy) {
+    vertical-align: middle;
+    margin-right: 4px;
   }
   .btns {
     display: inline-flex;
