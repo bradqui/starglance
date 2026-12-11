@@ -453,6 +453,21 @@ def test_route_states():
     assert r.route(5000 + ARRIVED_SHOWN_MS + 1, False) is None
 
 
+def test_the_same_route_twice_is_one_event():
+    """The game often writes the route line twice; a hub showed it as two routes."""
+    r = RouteTracker()
+    assert [e.kind for e in r.on_log(parse_line(SELECTED), 1000)] == ["quantum_route"]
+    assert r.on_log(parse_line(SELECTED), 1000) == []
+    assert r.route(1100, False).state == "plotted"
+    elsewhere = SELECTED.replace("OOC_Stanton_1b_Aberdeen", "Orison_LOC")
+    [ev] = r.on_log(parse_line(elsewhere), 2000)
+    assert ev.data["destination"] == "Orison"
+    r.on_log(parse_line(ARRIVED), 5000)
+    assert [e.kind for e in r.on_log(parse_line(elsewhere), 9000)] == ["quantum_route"], (
+        "after arriving, the same destination again is a new trip"
+    )
+
+
 GUID = "{00000000-0000-4000-8000-000000000001}"
 
 

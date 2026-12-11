@@ -172,7 +172,7 @@ Useful kinds for alerts:
 | Kind | `data` |
 |---|---|
 | `warning_on` / `warning_off` | `light` (pwr, wpn, thr, shld, cool, qdrv, radr, prox, hit, misl), `level` |
-| `hull_threshold` / `fuel_threshold` | `ship`, `below` (the threshold crossed), `hull` / `fuel` |
+| `hull_threshold` / `fuel_threshold` | `ship`, `below` (the threshold crossed; the lowest, when one drop crosses several), `hull` / `fuel` |
 | `kill` | `target` (ship model), `npc` (hostile, civilian, security, npc; null for a player), `reason`, `vehicle` |
 | `ship_lost` | `ship`, `by`, `reason`, `vehicle` |
 | `vehicle_destroyed` (a ship destroyed near them, by someone else: usually not fleet business) | `target`, `npc`, `by`, `reason`, `vehicle`. Every member who saw it reports it: `vehicle` (the game's id for the ship, the same in every report and in the shooter's `kill`) tells them apart. Older agents leave it out |
