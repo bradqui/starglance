@@ -6,7 +6,7 @@ The MIT license in this repository's LICENSE file covers Starglance's code and d
 not cover the Starglance logo (the wings: a star in a diamond between two sets of wings) or
 the artwork made from it. That is:
 
-- every image in this brand/ folder (masters/, discord/, site/);
+- every image in this brand/ folder (masters/, discord/, site/, video/);
 - the logo wherever else it appears in the repository: site/public/logo.svg,
   site/public/logo-light.svg, site/public/favicon.svg, the drawing in
   web/src/components/Logo.svelte, the favicon in web/index.html, and the icon that

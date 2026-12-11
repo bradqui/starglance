@@ -1,4 +1,4 @@
-// Starglance brand pack: the Wings emblem in Deep Space. SVG masters + every Discord PNG.
+// Starglance brand pack: the Wings emblem in Deep Space. SVG masters, every Discord PNG and the video watermarks.
 // Usage, from the repo root (needs site/ and web/ npm install): node brand/brand-export.cjs [out dir]
 // The page's icons always go to web/public.
 // The code is MIT; the artwork it draws is not (brand/LICENSE).
@@ -23,8 +23,8 @@ const star = (cx, cy, R, r, n = 5, rot = -90) => {
 const BARS = ["21,26.5 3,20.5 6.5,25.5 21,30.5", "21,33 7.5,28.5 10.5,33 21.5,37", "22.5,39.5 12.5,36.5 15.5,40.5 24,43"];
 const mirror = (p) => p.split(" ").map((xy) => { const [x, y] = xy.split(","); return `${64 - +x},${y}`; }).join(" ");
 const OPAC = [1, 0.72, 0.45];
-function wings(p, s, { solidDiamond = null } = {}) {
-  const bars = BARS.map((b, i) => `<g fill-opacity="${OPAC[i]}"><polygon points="${b}"/><polygon points="${mirror(b)}"/></g>`).join("");
+function wings(p, s, { solidDiamond = null, opac = OPAC } = {}) {
+  const bars = BARS.map((b, i) => `<g fill-opacity="${opac[i]}"><polygon points="${b}"/><polygon points="${mirror(b)}"/></g>`).join("");
   const diamondFill = solidDiamond ? `fill="${solidDiamond}"` : `fill="${p}" fill-opacity=".14"`;
   const inner = solidDiamond ? `<path d="M32 21 40 32 32 43 24 32Z" fill="${p}" fill-opacity=".14"/>` : "";
   return `<g fill="${p}">${bars}</g>` +
@@ -104,6 +104,34 @@ const ART = {
      <div class="tg" style="font-size:20px;margin-top:22px;color:#8fa0b2">Cockpit dashboard and live fleet page for Star Citizen. Free and open source.</div></div></div>`),
 };
 
+// ---------- video watermarks ----------
+// The emblem cropped to its width (it's wide), the back bars brighter than the logo's
+// (video compression smears faint shapes away), a shadow scaled to the mark so white
+// still reads on snow and sky. White is meant to be used at 70-80% opacity; color at full.
+const WM_VB = "-1 9.5 66 45";
+const WM_OPAC = [1, 0.8, 0.6];
+const WM_STYLES = {
+  white: () => wings("#fff", "#fff", { opac: WM_OPAC }),
+  color: () => wings(C.p, C.s, { solidDiamond: C.g, opac: WM_OPAC }),
+};
+// h: the emblem's height in px; kind: "emblem", "name" or "url" (the site under the name).
+function watermark(h, style, kind) {
+  const e = `<svg height="${h}" width="${f2((h * 66) / 45)}" viewBox="${WM_VB}" style="display:block;flex:none">${WM_STYLES[style]()}</svg>`;
+  const shadow = `filter:drop-shadow(0 ${f2(h * 0.012)}px ${f2(h * 0.02)}px rgba(0,0,0,.7)) drop-shadow(0 0 ${f2(h * 0.08)}px rgba(0,0,0,.5))`;
+  const name = (px) => `<div class="wm" style="font-size:${f2(px)}px;color:#fff;white-space:nowrap">STARGLANCE</div>`;
+  const words = kind === "emblem" ? ""
+    : kind === "url"
+      ? `<div style="margin-left:${f2(h * 0.22)}px">${name(h * 0.46)}<div class="ey" style="font-size:${f2(h * 0.2)}px;margin-top:${f2(h * 0.12)}px;letter-spacing:.12em;color:#fff;opacity:.85;white-space:nowrap">STARGLANCE.APP</div></div>`
+      : `<div style="margin-left:${f2(h * 0.22)}px">${name(h * 0.5)}</div>`;
+  return `<div style="display:flex;align-items:center;${shadow}">${e}${words}</div>`;
+}
+const wmDoc = (body) => `<!doctype html><html><head>${HEAD}</head><body>${body}</body></html>`;
+// Loose marks, large enough to scale down in any editor.
+const wmLoose = (style, kind) => wmDoc(`<div id="a" style="display:inline-block;padding:72px">${watermark(400, style, kind)}</div>`);
+// Full transparent frames with the mark bottom right: emblem 6% of the frame's height.
+const wmFrame = (W, H, style) => wmDoc(`<div id="a" style="width:${W}px;height:${H}px"><div style="position:absolute;right:${Math.round(H * 0.035)}px;bottom:${Math.round(H * 0.035)}px">${watermark(Math.round(H * 0.06), style, "name")}</div></div>`);
+const WM_FRAMES = { "1080p": [1920, 1080], "1440p": [2560, 1440], "2160p": [3840, 2160] };
+
 const page = (w, h, inner) => `<!doctype html><html><head>${HEAD}</head><body><div id="a" style="width:${w}px;height:${h}px"><svg width="${w}" height="${h}" viewBox="0 0 64 64">${inner}</svg></div></body></html>`;
 
 (async () => {
@@ -141,6 +169,12 @@ const page = (w, h, inner) => `<!doctype html><html><head>${HEAD}</head><body><d
   for (const [rel, make] of Object.entries(ART)) {
     const m = rel.match(/(\d+)x(\d+)/);
     await shot(rel, make(), +m[1], +m[2], false);
+  }
+  for (const style of Object.keys(WM_STYLES)) {
+    await shot(`video/starglance-watermark-${style}.png`, wmLoose(style, "name"), 3000, 1000, true);
+    await shot(`video/starglance-watermark-url-${style}.png`, wmLoose(style, "url"), 3000, 1000, true);
+    await shot(`video/starglance-watermark-emblem-${style}.png`, wmLoose(style, "emblem"), 3000, 1000, true);
+    for (const [tag, [W, H]] of Object.entries(WM_FRAMES)) await shot(`video/starglance-overlay-${tag}-${style}.png`, wmFrame(W, H, style), W, H, true);
   }
   await b.close();
   console.log("done");
