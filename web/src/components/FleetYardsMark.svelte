@@ -58,6 +58,11 @@
     line-height: 1;
     letter-spacing: 0.02em;
   }
+  /* Touch screens (spec decision 85): the touch area (.tap) reaches 44 px whatever the
+     mark's size, also where a panel is drawn smaller to fit (--fit-s, lib/fit.ts). */
+  a.fy {
+    --tap: max(12px, calc((44px / var(--fit-s, 1) - var(--fy-h)) / 2));
+  }
   a.fy:hover .name {
     color: var(--accent);
   }
