@@ -1,8 +1,8 @@
 ---
-description: "Show your Star Citizen cockpit on a second monitor, a tablet, a phone or in VR with Starglance: always on top, VR overlays, and devices paired on your home network."
+description: "Show your Star Citizen cockpit on a second monitor, a tablet or a phone with Starglance: always on top, a compact column, and devices paired on your home network."
 ---
 
-# Tablets, phones and VR
+# Second screens, tablets and phones
 
 The cockpit view isn't tied to Starglance's window. Put it wherever it helps.
 
@@ -10,15 +10,7 @@ The cockpit view isn't tied to Starglance's window. Put it wherever it helps.
 
 Drag Starglance's window there. **Always on top** (tray menu, or **Settings → Agent → Window**) keeps it over the game, and **Hide the title bar** gives it the whole window. Or open `http://127.0.0.1:8740` in a browser on that screen.
 
-## VR overlays
-
-Overlay apps like **OVR Toolkit** and **XSOverlay** can show a window or a web page in VR. Point them at Starglance's window, or at:
-
-```
-http://127.0.0.1:8740/?compact=1
-```
-
-**Compact** is a narrow single column sized for an overlay, with its own layouts (**VR overlay**, **VR minimal**) that you can change like any other ([Customizing](/guide/customize)).
+**Compact** (top bar, or `http://127.0.0.1:8740/?compact=1`) is a narrow single column for a thin window beside the game or a small side screen, with its own layouts (**Narrow**, **Narrow minimal**) that you can change like any other ([Customizing](/guide/customize)).
 
 <img src="/shots/cockpit-compact.jpg" alt="The compact layout" style="max-width: 360px">
 

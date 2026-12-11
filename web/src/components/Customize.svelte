@@ -306,7 +306,7 @@
         >
           <Seg label="Size" options={SIZES} bind:value={prefs.scale} fill />
         </Row>
-        <Toggle label="Effects" hint="Glows, Holo's backdrop and Glass's blur. Off for older PCs and VR overlays." bind:checked={prefs.effects} />
+        <Toggle label="Effects" hint="Glows, Holo's backdrop and Glass's blur. Off for older PCs." bind:checked={prefs.effects} />
         <Toggle
           label="Keep the screen awake"
           hint={wakeHint}

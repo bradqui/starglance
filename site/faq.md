@@ -48,6 +48,10 @@ Only what you share. **Location** covers your zone, jurisdiction, server, star s
 
 Sign it in again with a code: **Your account → Sign in on another device** on a signed-in browser or in Starglance (**Fleet → Open on the hub**).
 
+## Can someone host our org's hub?
+
+Yes: the Starglance project hosts hubs for orgs, free of charge. Ask on the [Starglance Discord](https://discord.gg/FYBs8hhnZG). Or run your own: [Setting up a hub](/hub/running) takes about ten minutes.
+
 ## Something else
 
 Ask on the [Starglance Discord](https://discord.gg/FYBs8hhnZG): other players and the developers are there, and it's the quickest way to get help. You can also search the [issues](https://github.com/bradqui/starglance/issues), or open one. For a problem with what's on screen, a [problem report](/guide/problem-reports) helps the most, wherever you ask.

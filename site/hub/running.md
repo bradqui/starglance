@@ -14,6 +14,10 @@ You need:
 
 About ten minutes, start to finish.
 
+::: tip Rather not run a server?
+The Starglance project hosts hubs for orgs, free of charge. Ask on the [Starglance Discord](https://discord.gg/FYBs8hhnZG). Your org can move to a server of its own whenever it likes: **Download everything** takes all of it with you ([Admin](/hub/admin#your-data)).
+:::
+
 ## 1. Start it
 
 ```bash

@@ -160,8 +160,8 @@ export const PRESETS: Preset[] = [
 export const COMPACT_PRESETS: Preset[] = [
   {
     id: "vr",
-    title: "VR overlay",
-    blurb: "Narrow, for OVR Toolkit or XSOverlay",
+    title: "Narrow",
+    blurb: "The essentials in one column",
     layout: layout([
       ["flight", 12],
       ["status", 12],
@@ -173,7 +173,7 @@ export const COMPACT_PRESETS: Preset[] = [
   },
   {
     id: "vr-min",
-    title: "VR minimal",
+    title: "Narrow minimal",
     blurb: "Flight and warnings only",
     layout: layout([
       ["flight", 12],

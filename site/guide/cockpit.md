@@ -67,7 +67,7 @@ Every layout fills the window, whatever its size, and nothing in it scrolls: eac
   <figure><img src="/shots/cockpit-deck.jpg" alt="The Context deck in combat"><figcaption>Context deck, in a fight</figcaption></figure>
 </div>
 
-**Compact** (top bar) switches to a narrow single column for VR overlays and side screens, with its own layouts: **VR overlay** and **VR minimal**. See [Tablets, phones and VR](/guide/other-devices).
+**Compact** (top bar) switches to a narrow single column for a thin window or a side screen, with its own layouts: **Narrow** and **Narrow minimal**. See [Second screens, tablets and phones](/guide/other-devices).
 
 ## What it can't show
 

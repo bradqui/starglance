@@ -1,6 +1,6 @@
 # Privacy
 
-Starglance has two parts: the **agent**, which runs on your gaming PC, and the **hub**, which your org runs on its own server. There are no analytics, no ads and no tracking. The project's authors don't receive anything from your agent or your org's hub. The one service the project runs itself is optional: the **name service** that gives your PC a secure address on your home network, used only if you pair a device with *Show on other devices*, and you can switch it off (below).
+Starglance has two parts: the **agent**, which runs on your gaming PC, and the **hub**, which your org runs on its own server. There are no analytics, no ads and no tracking. The project's authors don't receive anything from your agent or your org's hub, unless they host that hub for your org (its sign-in page then says **Hosted by**; see [The hub](#the-hub-your-orgs-server)). The one other service the project runs itself is optional: the **name service** that gives your PC a secure address on your home network, used only if you pair a device with *Show on other devices*, and you can switch it off (below).
 
 ## The agent (starglance.exe)
 

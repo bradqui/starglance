@@ -2,12 +2,12 @@
 layout: home
 title: Starglance
 titleTemplate: Your Star Citizen ship and crew, at a glance
-description: "A free, open-source cockpit dashboard for Star Citizen on a second screen, tablet, phone or VR overlay, and a live fleet page for your org, from the game's own telemetry."
+description: "A free, open-source cockpit dashboard for Star Citizen on a second screen, tablet or phone, and a live fleet page for your org, from the game's own telemetry."
 
 hero:
   name: Starglance
   text: Your ship and crew, at a glance
-  tagline: A cockpit dashboard for your second screen, tablet or VR overlay, and a live fleet page for your org. Built from Star Citizen's own telemetry. Free and open source.
+  tagline: A cockpit dashboard for your second screen, tablet or phone, and a live fleet page for your org. Built from Star Citizen's own telemetry. Free and open source.
   image:
     light: /logo-light.svg
     dark: /logo.svg
@@ -30,7 +30,7 @@ hero:
 features:
   - icon: 🛩️
     title: Your cockpit, on another screen
-    details: Flight, heading, warnings, fuel, power, weapons, vitals, location and your contract, live, on a second monitor, a tablet or a VR overlay.
+    details: Flight, heading, warnings, fuel, power, weapons, vitals, location and your contract, live, on a second monitor, a tablet or a phone.
     link: /guide/cockpit
     linkText: The cockpit view
   - icon: 🛰️
