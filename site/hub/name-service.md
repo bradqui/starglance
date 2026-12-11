@@ -293,7 +293,7 @@ Members choose your service in Starglance: **Settings → Agent → Other device
 
 - Starglance gets the PC's name from your service the next time they pair a device.
 - Switching services asks the old one to forget the PC at once, and deletes the PC's old name, key and certificate. Devices paired over the old secure address pair again, since their saved address was the old name.
-- If a player's router refuses names that point at home addresses (DNS rebinding protection), they allow **your** zone, `home.example.net`, where the guide says `home.starglance.net`: [Tablets, phones and VR](/guide/other-devices#a-tablet-or-another-pc-at-home).
+- If a player's router refuses names that point at home addresses (DNS rebinding protection), they allow **your** zone, `home.example.net`, where the guide says `home.starglance.net`: [Second screens, tablets and phones](/guide/other-devices#a-tablet-or-another-pc-at-home).
 
 ## Troubleshooting
 

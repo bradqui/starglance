@@ -257,7 +257,7 @@
       class="hd-btn compact-toggle"
       aria-pressed={compact}
       onclick={onToggleCompact}
-      title={compact ? "Back to the full view" : "Compact view for VR overlays"}>Compact</button
+      title={compact ? "Back to the full view" : "Compact view: one narrow column"}>Compact</button
     >
     <TipLink />
     <Conn state={connState} label={connLabel} title={agent?.message ?? ""} />
@@ -505,7 +505,7 @@
       display: none;
     }
   }
-  /* Compact (a narrow column for VR overlays): the controls shrink to icons, and where you
+  /* Compact (one narrow column): the controls shrink to icons, and where you
      are, or the alarm in its place, gets a line of its own. */
   .compact.top {
     flex-wrap: wrap;

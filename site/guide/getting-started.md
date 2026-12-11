@@ -28,7 +28,7 @@ Starglance opens in its own window, with an icon in the system tray:
 - Right-click the tray icon for **Fleet**, **Settings**, **Always on top**, **Hide the title bar**, **Start with Windows**, **Show Starglance in**, **Mark this moment**, **Report a problem** and **Quit**.
 - **Settings → Agent → Window → Show Starglance in** chooses where it lives: **Taskbar and tray** (as above), **Tray only** (no taskbar button; minimizing hides it to the tray too) or **Taskbar only** (no tray icon; closing the window quits Starglance, and your fleet stops seeing you until you start it again).
 - With the title bar hidden, drag the window by its top bar; minimize, maximize and close move there.
-- The same view is at `http://127.0.0.1:8740` in any browser on this PC, for a second monitor or a [VR overlay](/guide/other-devices#vr-overlays).
+- The same view is at `http://127.0.0.1:8740` in any browser on this PC, for a [second monitor, a tablet or a phone](/guide/other-devices).
 
 Until the game is running, it says it's waiting for Star Citizen.
 

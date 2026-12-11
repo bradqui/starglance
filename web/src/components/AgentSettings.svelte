@@ -609,7 +609,7 @@
       />
       <Toggle
         label="Always on top"
-        hint="Over the game, for a second screen or a VR overlay app."
+        hint="Over the game, for a second screen or a thin window beside it."
         checked={w.on_top}
         onchange={(on) => appWindow.setOnTop(on)}
       />

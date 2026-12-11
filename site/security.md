@@ -55,7 +55,7 @@ Starglance serves the cockpit page at `http://127.0.0.1:8740`, and only there: i
 - **Not from other websites.** A browser page must come from the cockpit itself (its Origin), so a website you visit can't read your telemetry through your browser or change anything.
 - **Changes need the page or a secret.** A request without a page's Origin can only read. Changing anything needs the page, or a secret made fresh each time Starglance starts, kept in your Windows user's own folder (the app's second copy uses it to hand over a **Link this PC** link).
 
-**What it doesn't protect against:** programs already running on your PC. Reading is open to them on purpose (that's how VR overlays and other tools show the page), and a program running as you could also read the secret. Anything with that much access to your PC could use your keyboard anyway.
+**What it doesn't protect against:** programs already running on your PC. Reading is open to them on purpose (that's how a browser or another tool on this PC shows the page), and a program running as you could also read the secret. Anything with that much access to your PC could use your keyboard anyway.
 
 ## Phones and tablets at home
 
@@ -169,4 +169,4 @@ How to check a download yourself: [Updating and checking downloads](/guide/updat
 
 Starglance is open source under the MIT license: everything above can be read and checked in [the repository](https://github.com/bradqui/starglance). Each org runs its own hub, and there's no central service holding your fleet's data.
 
-The project's authors receive nothing from your agent or your org's hub. The only service the project runs is the optional name service, which sees what it needs for your PC's secure name ([above](#the-name-service)) and which you can switch off or replace with your own. Asking GitHub for the latest version can be switched off too. [Self-hosting](/hub/self-hosting) lists every service Starglance can use and how to run or switch off each.
+The project's authors receive nothing from your agent or your org's hub, unless the project hosts that hub for your org (its sign-in page then says **Hosted by**). The only other service the project runs is the optional name service, which sees what it needs for your PC's secure name ([above](#the-name-service)) and which you can switch off or replace with your own. Asking GitHub for the latest version can be switched off too. [Self-hosting](/hub/self-hosting) lists every service Starglance can use and how to run or switch off each.

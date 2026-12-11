@@ -102,7 +102,7 @@ On a phone the page has a bar of sections along the bottom (down the left edge w
 
 <img src="/shots/fleet-phone.jpg" alt="The fleet page on a phone" style="max-width: 320px">
 
-**Add it to your Home Screen** to open it like an app, full screen with the Starglance icon: on iPhone, **Share → Add to Home Screen**; on Android, **Install app** (or **Add to Home screen**) in Chrome's menu. If it asks you to sign in, use **Your account → Sign in on another device** and type the code in the app. On iPhone, keeping the screen awake needs this (see [Tablets, phones and VR](/guide/other-devices#your-phone-anywhere)).
+**Add it to your Home Screen** to open it like an app, full screen with the Starglance icon: on iPhone, **Share → Add to Home Screen**; on Android, **Install app** (or **Add to Home screen**) in Chrome's menu. If it asks you to sign in, use **Your account → Sign in on another device** and type the code in the app. On iPhone, keeping the screen awake needs this (see [Second screens, tablets and phones](/guide/other-devices#your-phone-anywhere)).
 
 ## Inside Starglance
 

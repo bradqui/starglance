@@ -52,7 +52,7 @@ Kruger and Gatac follow their in-game screens and Argo its documented orange UI.
   - **Move** a panel by dragging it on the dashboard while Settings is open.
 - **Context deck**: Flight and Ship on top; below them a deck that switches by itself between **Flight**, **Combat**, **On foot** and **Ops** (when you're on a live op). Click a deck on its rail to pin it; click it again to let it switch.
 
-Compact (VR overlay and VR minimal) always uses its own Grid.
+Compact (Narrow and Narrow minimal) always uses its own Grid.
 
 ## Following the flight
 
@@ -66,7 +66,7 @@ The Focus strip takes about 45 px; everything else fits a 1080p screen as it is.
 
 ## Display
 
-- **Effects**: the designs' glows, Holo's tunnel and Glass's blur. Switch them off on an older PC or in a VR overlay.
+- **Effects**: the designs' glows, Holo's tunnel and Glass's blur. Switch them off on an older PC.
 - **Ship models**: **Real** shows each ship as a hologram of its real model, loaded by this browser from [FleetYards.net](/fleet/fleetyards), a community site (it's sent only which model). **Generic** is a hologram of one ship for every model, the SF-1 White Ghost by [ARTEL_3D_STUDIO](https://sketchfab.com/artel_3D) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), which also stands in when FleetYards has no model of a ship; **Outline** draws it from above, for older PCs. The Ship panel asks the first time. The fleet page's member cards show a ship only with **Real**: its real model, or none when FleetYards has no model of it.
 - **Hide ship panels on foot**: otherwise they wait on standby.
 - **Keep the screen awake**: for a phone or tablet beside the game, while the page is open. It needs the hub's https page or this PC; on iPhone and iPad, iOS 18.4 or later.

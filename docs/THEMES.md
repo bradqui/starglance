@@ -25,7 +25,7 @@ On the fleet page your design and theme draw the page; with Follow the ship, eac
 | Instrument | Matte plates with demarcation lines, black dials with a fighter pointer and an LED ring that follows it, backlit warning lights | Argo, Drake, Greycat, Tumbril |
 | Bold | Flat colour blocks, very large numbers, solid arcs with a knob | Mirai |
 
-Our own themes take the design's typefaces (Precision: Chakra Petch and IBM Plex; Holo: Oxanium and JetBrains Mono; Glass: Archivo; Instrument: Barlow Semi Condensed and Barlow; Bold: Red Hat Display); a maker keeps its own. **Effects** (Settings → Display) switch off the glows, Holo's tunnel and Glass's blur, for older PCs and VR overlays.
+Our own themes take the design's typefaces (Precision: Chakra Petch and IBM Plex; Holo: Oxanium and JetBrains Mono; Glass: Archivo; Instrument: Barlow Semi Condensed and Barlow; Bold: Red Hat Display); a maker keeps its own. **Effects** (Settings → Display) switch off the glows, Holo's tunnel and Glass's blur, for older PCs.
 
 ## How it works
 

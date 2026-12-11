@@ -193,7 +193,7 @@ Buttons there are `hd-btn`. **Nothing that appears may push the rest of the bar 
 
 ## Layout and screen sizes
 
-- **The dashboard never scrolls** (decision 54) in Center stage, the Context deck and Grid. When the window is too small, `lib/fill.svelte.ts` stacks the panels instead. Compact (the narrow VR view) is the exception and may scroll.
+- **The dashboard never scrolls** (decision 54) in Center stage, the Context deck and Grid. When the window is too small, `lib/fill.svelte.ts` stacks the panels instead. Compact (the narrow view) is the exception and may scroll.
 - **Breakpoints ask the page, not the screen:** use `@container page` (or a panel's container), not `@media (width)`. The page is zoomed on big screens and by Settings → Display → Size, so on-screen pixels are not the page's own: anything measured must divide by the zoom (`zoomOf` in `lib/scale.ts`), and viewport units divide by `var(--z)`.
 - **Phones** (decision 67) are chosen by size, not by device: 760 px wide or less, or 500 px tall or less on its side, giving `<html class="phone">`. A tablet gets the desktop layouts; the app's own window never gets the phone layout. On a phone:
   - each section is a full screen, reached by `PhoneNav`;

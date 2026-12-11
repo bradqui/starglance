@@ -9,7 +9,7 @@ const site = "https://www.starglance.app";
 // The Starglance Discord: help and community (the app's is web/src/lib/help.ts).
 const discord = "https://discord.gg/FYBs8hhnZG";
 const description =
-  "A free, open-source cockpit dashboard for Star Citizen on a second screen, tablet, phone or VR overlay, and a live fleet page for your org, from the game's own telemetry.";
+  "A free, open-source cockpit dashboard for Star Citizen on a second screen, tablet or phone, and a live fleet page for your org, from the game's own telemetry.";
 const image = `${site}/shots/cockpit-pilot.jpg`;
 
 // Where search engines and AI tools find the site (docs/RELEASING.md, "Docs site"): each page's
@@ -87,7 +87,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
       { text: "The cockpit view", link: "/guide/cockpit" },
       { text: "Actions", link: "/guide/actions" },
       { text: "Customizing", link: "/guide/customize" },
-      { text: "Tablets, phones and VR", link: "/guide/other-devices" },
+      { text: "Second screens, tablets and phones", link: "/guide/other-devices" },
       { text: "Replaying recordings", link: "/guide/replay" },
       { text: "Reporting a problem", link: "/guide/problem-reports" },
       { text: "Updating and checking downloads", link: "/guide/updates" },
@@ -196,7 +196,7 @@ export default defineConfig({
       "",
       `> ${description}`,
       "",
-      "Starglance is a fan-made Windows app for Star Citizen, free and MIT licensed. It reads the game's own local telemetry stream and its Game.log (never game memory) and shows your ship and character on a dashboard: on a second monitor, a tablet, a phone or a VR overlay. Orgs can run their own hub (one Docker container) for a live fleet page and ops. It is not affiliated with Cloud Imperium Games.",
+      "Starglance is a fan-made Windows app for Star Citizen, free and MIT licensed. It reads the game's own local telemetry stream and its Game.log (never game memory) and shows your ship and character on a dashboard: on a second monitor, a tablet or a phone. Orgs can run their own hub (one Docker container) for a live fleet page and ops. It is not affiliated with Cloud Imperium Games.",
       "",
       `Download: ${repo}/releases/latest`,
       `Source: ${repo}`,

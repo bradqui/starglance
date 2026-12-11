@@ -71,7 +71,7 @@
     <h1 class="display">Starglance</h1>
     <p class="lede">
       Live ship and crew status for your org, read from Star Citizen's own telemetry. Your own cockpit screen on a second
-      monitor or VR overlay, and the whole fleet at a glance on one page: who's flying what, where, in which mode, with
+      monitor or tablet, and the whole fleet at a glance on one page: who's flying what, where, in which mode, with
       which warnings.
     </p>
     <p class="links">
@@ -194,7 +194,7 @@
       <ul>
         <li>A live dashboard on <code>127.0.0.1</code>: heading, flight, ship, warnings, fuel, power, weapons, vitals, contract, activity, trends.</li>
         <li>Customize everything: Pilot, Combat, Explorer and Minimal layouts; show, hide, resize and drag panels.</li>
-        <li>A compact layout sized for VR overlays (OVR Toolkit, XSOverlay).</li>
+        <li>A compact layout: one narrow column for a thin window or a side screen.</li>
         <li>Replay recorded sessions with a timeline of every event, to try layouts without the game.</li>
         <li>The master warning lives in the header, so nothing on screen moves when it fires.</li>
       </ul>

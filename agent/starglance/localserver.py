@@ -30,7 +30,7 @@ In replay mode (``run --replay``) the page also gets the recording's timeline
 Nothing else a page sends is acted on.
 
 Each WebSocket client has a latest-wins snapshot slot and a bounded event
-queue, so a slow client (a VR overlay, a sleeping phone) never backs up the
+queue, so a slow client (a slow browser, a sleeping phone) never backs up the
 pipeline.
 
 Only same-machine pages may connect: the Host header must be 127.0.0.1 or

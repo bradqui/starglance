@@ -4,11 +4,11 @@ description: "Every service Starglance can use, who runs it, and how to switch i
 
 # Self-hosting
 
-Everything Starglance needs to run can be run by you. Each org already runs its own hub; there's no central service holding your fleet's data. This page lists every other service Starglance can use, who runs it, and how to switch it off or run your own. The project's authors receive nothing from your agent or your hub, except what the project's name service needs if your members use it.
+Everything Starglance needs to run can be run by you. Each org already runs its own hub; there's no central service holding your fleet's data. This page lists every other service Starglance can use, who runs it, and how to switch it off or run your own. The project's authors receive nothing from your agent or your hub, except what the project's name service needs if your members use it, and everything on a hub the project hosts for your org.
 
 | Service | Run by | Used when | Off, or your own |
 |---|---|---|---|
-| **Your hub** | You (or someone who hosts it for your org) | Members join a fleet | [Setting up a hub](/hub/running) |
+| **Your hub** | You (or someone who hosts it for your org: the project does, free, [ask on Discord](https://discord.gg/FYBs8hhnZG)) | Members join a fleet | [Setting up a hub](/hub/running) |
 | **The name service** (`names.starglance.app`) | The project | A player pairs a phone or tablet with *Show on other devices* | Each player: **Settings → Agent → Other devices → Secure connection**, **Off** or **My own name service…**. Run your own: [Running your own name service](/hub/name-service) |
 | **Update check** (`github.com/bradqui/starglance/releases/latest`) | GitHub | When Starglance starts, every 6 hours, and **Check now** | **Settings → Agent → Updates → Check for new versions** |
 | **Update downloads** (this project's GitHub releases) | GitHub | Only when a player clicks **Update**, or switched on **Update automatically** (off by default) | Don't click **Update**; keep automatic updates off |
