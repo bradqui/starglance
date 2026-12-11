@@ -451,6 +451,10 @@ class RouteTracker:
 
     def on_log(self, ev: LogEvent, t: int) -> list[Event]:
         if ev.kind == "route":
+            if self.state == "plotted" and ev.data["destination"] == self.destination:
+                # The game often writes the route line twice: the same route isn't news.
+                self.destination_id = ev.data.get("id") or self.destination_id
+                return []
             self.destination, self.state, self.since = ev.data["destination"], "plotted", t
             self.destination_id = ev.data.get("id")
             return [Event(t=t, kind="quantum_route", data={"destination": self.destination})]

@@ -9,6 +9,8 @@ Each release's notes on GitHub, and its announcement, come from its section here
 ### App and hub
 
 - **Overview and Cards open again after Ops or Hangar.** When someone in the fleet had two events of the same kind at the same moment, switching to Overview or Cards changed the tab but left the page showing Ops or Hangar until you went to the cockpit and back. Fixed on the fleet page, in the app's Fleet view and on other devices (issue #204).
+- **No more false low-fuel alerts when you shut down.** Shutting your ship down after landing could tell the fleet your fuel had dropped below 25% and below 10% at once. Fuel is now reported empty only when the tank really is.
+- **One alert for one big drop.** A hit that takes your hull from 80% to 20% now gives one "below 25%" alert instead of three, and a route plotted once shows once in the activity list.
 
 ## 1.4.3 (2026-12-09)
 

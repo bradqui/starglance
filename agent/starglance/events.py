@@ -142,6 +142,8 @@ class EventDeriver:
 
 
 def _crossed_down(before: float | None, after: float | None, levels) -> list[float]:
+    """The lowest level passed on the way down, if any: one big drop is one event."""
     if before is None or after is None:
         return []
-    return [lvl for lvl in levels if before >= lvl > after]
+    crossed = [lvl for lvl in levels if before >= lvl > after]
+    return [min(crossed)] if crossed else []

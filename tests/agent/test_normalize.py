@@ -249,6 +249,67 @@ def test_hull_threshold_events():
     assert [e.data["below"] for e in out if e.kind == "hull_threshold"] == [0.75, 0.5, 0.25]
 
 
+def _ship_frame(*, fuel: float | None = None, engines: bool | None = None, hp: int | None = None):
+    vs: dict = {"name": "ORIG_m80_1234567", "class_name": "ORIG_m80"}
+    if fuel is not None:
+        vs["flight"] = {"instruments": {"hydrogen_fuel": fuel}}
+    if engines is not None:
+        vs["power"] = {"powerplants": True, "engines": engines}
+    if hp is not None:
+        vs["health"] = {"current": hp, "max": 100}
+    return {"vehicle": {"state": vs}}
+
+
+def _fly(frames):
+    norm, deriver = Normalizer(), EventDeriver()
+    fuel, out = [], []
+    for t, raw in frames:
+        snap = norm.feed(raw, t)
+        fuel.append(snap.ship.flight.h2_fuel if snap.ship else None)
+        out.extend(deriver.feed(snap))
+    return fuel, out
+
+
+def test_shutting_down_is_not_an_empty_tank():
+    """Seen on a hub after landing: the gauge read 0 a frame before the engines read off,
+    and the fleet got "fuel below 25%" and "below 10%" at once."""
+    fuel, out = _fly(
+        [
+            (0, _ship_frame(fuel=0.8, engines=True)),
+            (3000, _ship_frame(fuel=0.8, engines=True)),
+            (3100, _ship_frame(fuel=0.0, engines=True)),  # the gauge first
+            (3200, _ship_frame(fuel=0.0, engines=False)),  # then the engines
+            (9000, _ship_frame(fuel=0.0, engines=False)),
+        ]
+    )
+    assert fuel == [0.8, 0.8, None, None, None]
+    assert not [e for e in out if e.kind == "fuel_threshold"]
+
+
+def test_a_tank_that_runs_dry_still_says_so():
+    fuel, out = _fly(
+        [
+            (0, _ship_frame(fuel=0.3, engines=True)),
+            (3000, _ship_frame(fuel=0.2, engines=True)),
+            (6000, _ship_frame(fuel=0.05, engines=True)),
+            (9000, _ship_frame(fuel=0.0, engines=True)),
+            (10000, _ship_frame(fuel=0.0, engines=True)),
+            (11500, _ship_frame(fuel=0.0, engines=True)),
+        ]
+    )
+    assert fuel == [0.3, 0.2, 0.05, None, None, 0.0]
+    assert [e.data["below"] for e in out if e.kind == "fuel_threshold"] == [0.25, 0.1]
+
+
+def test_one_big_drop_is_one_threshold_event():
+    _, out = _fly([(0, _ship_frame(hp=90)), (1, _ship_frame(hp=20))])
+    assert [e.data["below"] for e in out if e.kind == "hull_threshold"] == [0.25]
+    _, out = _fly(
+        [(0, _ship_frame(fuel=0.9, engines=True)), (1, _ship_frame(fuel=0.05, engines=True))]
+    )
+    assert [e.data["below"] for e in out if e.kind == "fuel_threshold"] == [0.1]
+
+
 @pytest.mark.parametrize(
     "seat,crew,expected",
     [

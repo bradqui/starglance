@@ -129,7 +129,7 @@ Capture: walking a station and hab, an Origin M80 flight (power cycle, takeoff, 
 - `speed` peaked at 1111 m/s. Quantum travel did **not** show up in `speed`.
 - `g_meter.current` reached 23 g.
 - `quantum_fuel` was always 0, as the spec expected.
-- `hydrogen_fuel` is a 0–1 fraction. It reads **0 whenever the engines are off**, and briefly after sitting down, so the normalizer reports "unknown" then rather than "empty". It refilled to 1.0 in the hangar.
+- `hydrogen_fuel` is a 0–1 fraction. It reads **0 whenever the engines are off**, and briefly after sitting down, so the normalizer reports "unknown" then rather than "empty". It refilled to 1.0 in the hangar. At shutdown it can read 0 a frame *before* `engines` reads off (seen on a hub as "below 25%" and "below 10%" together, seconds after landing), so a 0 with the engines on counts as empty only once it has lasted 2 s (`FUEL_ZERO_HOLD_MS`); a tank that really runs dry stays at 0.
 - `boost.reserves` ranged 0.29–1.
 - `gear` moves `DEPLOYED → RETRACTING → RETRACTED → DEPLOYING`, about 4 s per move.
 - `vtol` always reads `DEPLOYED`, even on ships without VTOL, so it's meaningless there.

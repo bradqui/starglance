@@ -9,7 +9,9 @@ in any patch. Quirks handled here:
 - ``locomotion`` flickers ON_FOOT <-> EVA around airlocks: a new value must hold
   for ``LOCOMOTION_HOLD_MS`` before it's reported.
 - ``hydrogen_fuel`` reads 0 whenever the engines are off, and for a moment after
-  the vehicle appears: reported as None (unknown) then, not as empty.
+  the vehicle appears: reported as None (unknown) then, not as empty. At shutdown it
+  can read 0 a frame before the engines read off, so a 0 with the engines on counts
+  as empty only once it has lasted ``FUEL_ZERO_HOLD_MS``.
 - altitude is FLT_MAX in space -> None.
 - heading is a compass bearing over the planet below. With no planet (altitude
   FLT_MAX) the game keeps sending the last value, frozen, however hard you turn:
@@ -68,6 +70,8 @@ QUANTUM_LOCK_MS = 300
 QUANTUM_MOVING_FRAMES = 4
 """Consecutive frames with a new speed that end a jump (a single step mid-jump doesn't)."""
 FUEL_SETTLE_MS = 2000
+FUEL_ZERO_HOLD_MS = 2000
+"""A 0 on the fuel gauge with the engines on: how long it must last to mean an empty tank."""
 FLT_MAX_ISH = 1e30
 
 _ENTITY_ID = re.compile(r"_\d{6,}$")
@@ -249,6 +253,7 @@ class Normalizer:
         self._master_mode: str | None = None
         self._hull, self._shield = _Level(), _Level()
         self._qt_fuel_seen = False
+        self._fuel_zero_since: int | None = None
         self.route_active = False
         """A quantum route is plotted (from Game.log); see the module docstring."""
         self._qt_reset()
@@ -337,6 +342,7 @@ class Normalizer:
             self._vehicle_since = t
             self._master_mode = None
             self._hull, self._shield = _Level(), _Level()
+            self._fuel_zero_since = None
             self._qt_reset()
 
         power = {
@@ -359,6 +365,16 @@ class Normalizer:
         settling = self._vehicle_since is not None and t - self._vehicle_since < FUEL_SETTLE_MS
         if h2 == 0 and (settling or power.get("engines") is False):
             h2 = None  # the gauge reads 0 whenever the engines are off
+            self._fuel_zero_since = None
+        elif h2 == 0:
+            # Shutting down, the gauge can read 0 a frame before the engines read off: a
+            # tank that really runs dry stays at 0 with the engines on.
+            if self._fuel_zero_since is None:
+                self._fuel_zero_since = t
+            if t - self._fuel_zero_since < FUEL_ZERO_HOLD_MS:
+                h2 = None
+        else:
+            self._fuel_zero_since = None
         qt = _num(inst.get("quantum_fuel"))
         if qt:
             self._qt_fuel_seen = True
