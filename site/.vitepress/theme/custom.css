@@ -101,3 +101,59 @@ html.dark {
   display: inline-block;
   margin-bottom: 8px;
 }
+
+/* FleetYards.net (fleet/fleetyards.md): its logo, and its name in Orbitron as its own site writes it. */
+.fy-hero {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  margin: 24px 0 32px;
+  padding: 24px 28px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 12px;
+  background: var(--vp-c-bg-soft);
+}
+.fy-hero > a {
+  flex: none;
+}
+.vp-doc .fy-hero img {
+  display: block;
+  width: 192px;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+}
+.vp-doc .fy-hero p {
+  margin: 0 0 12px;
+}
+.vp-doc .fy-hero .fy-name {
+  margin: 0 0 8px;
+  font-family: Orbitron, var(--vp-font-family-base);
+  font-size: 1.9rem;
+  line-height: 1.2;
+  color: var(--vp-c-text-1);
+}
+.vp-doc .fy-hero .fy-visit {
+  display: inline-block;
+  padding: 6px 16px;
+  border-radius: 20px;
+  background: var(--vp-button-brand-bg);
+  color: var(--vp-button-brand-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.vp-doc .fy-hero .fy-visit:hover {
+  background: var(--vp-button-brand-hover-bg);
+  color: var(--vp-button-brand-hover-text);
+}
+@media (max-width: 640px) {
+  .fy-hero {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 20px;
+  }
+  .vp-doc .fy-hero img {
+    width: 144px;
+  }
+}

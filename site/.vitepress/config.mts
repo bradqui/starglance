@@ -100,6 +100,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
       { text: "Joining a fleet", link: "/fleet/joining" },
       { text: "The fleet page", link: "/fleet/fleet-page" },
       { text: "Ops", link: "/fleet/ops" },
+      { text: "FleetYards", link: "/fleet/fleetyards" },
     ],
   },
   {

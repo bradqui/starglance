@@ -38,6 +38,11 @@ features:
     details: Who's flying what, who's aboard whose ship, in which mode, where, with which warnings. Anyone's full dashboard is a click away, on a PC or a phone.
     link: /fleet/fleet-page
     linkText: The fleet page
+  - icon: { src: /partners/fleetyards.webp, alt: "FleetYards.net", width: 64, height: 43 }
+    title: Real ships, from FleetYards.net
+    details: Every ship as a hologram of its real 3D model, from the community's ship database. With your org's fleet there, a hangar of who owns what, and your own ships to pick when you sign up for ops.
+    link: /fleet/fleetyards
+    linkText: FleetYards
   - icon: 🎨
     title: Five designs, nineteen themes
     details: Precision, Holo, Glass, Instrument or Bold, in our own themes or seventeen ship makers', dark or light. It can follow the maker of whatever you board.

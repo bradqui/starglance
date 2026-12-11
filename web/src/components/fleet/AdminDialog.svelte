@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FleetYardsMark from "../FleetYardsMark.svelte";
   import { onMount, untrack } from "svelte";
   import { api, copy } from "../../lib/api";
   import { ago } from "../../lib/format";
@@ -834,11 +835,17 @@
       </Group>
 
       <Group title="FleetYards">
+        {#snippet icon()}<FleetYardsMark size={18} link={false} name={false} />{/snippet}
         {#snippet note()}
-          Show your org's ships from <a href="https://fleetyards.net" target="_blank" rel="noopener noreferrer">FleetYards</a>: who owns
+          Show your org's ships from <a href="https://fleetyards.net" target="_blank" rel="noopener noreferrer">FleetYards.net</a>: who owns
           what (a Hangar tab on the fleet page), and ships by kind when planning ops ("medium combat", "96 SCU or more"). Your fleet
           must be public there. The hub reads FleetYards' public data every few hours; it sends nothing about your members.
         {/snippet}
+        {#if !settings.fleetyards?.fleet}
+          <Row label="Not on FleetYards yet?" hint="Make your org's fleet there and set it to public, then enter its name below.">
+            <FleetYardsMark size={18} />
+          </Row>
+        {/if}
         <Row
           label="Your fleet on FleetYards"
           hint={settings.fleetyards?.fleet

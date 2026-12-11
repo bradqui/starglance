@@ -12,6 +12,7 @@
     "screens": "node scripts/screens.mjs"
   },
   "devDependencies": {
+    "@fontsource/orbitron": "^5.3.1",
     "playwright": "1.65.1",
     "vitepress": "^1.6.4"
   },
