@@ -399,6 +399,9 @@ export interface OpReport {
     colour: WingColour | null;
     minutes: number;
     ships: string[];
+    /** Minutes in or aboard each ship, as `ships` lists them (spec decision 95; reports
+     * written before have none). Null where the minutes weren't counted. */
+    ship_time?: { ship: string; minutes: number | null }[];
     earned: number | null;
     kills: number;
     lost: number;

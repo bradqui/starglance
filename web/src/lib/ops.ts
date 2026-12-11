@@ -1,5 +1,6 @@
 // Ops on the page (spec decision 36): labels, times, who's where, and what you may do.
 import { kindText } from "./fleetyards";
+import { nameWords } from "./holo/models";
 import type { Account, AutoRule, MemberSummary, Op, OpAnswer, OpKind, OpState } from "./types";
 
 export const OP_KINDS: OpKind[] = ["cargo", "mining", "salvage", "bounty", "combat", "rescue", "training", "social"];
@@ -57,6 +58,42 @@ function span(ms: number): string {
   if (m < 60) return `${m}m`;
   if (m < 48 * 60) return `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`;
   return `${Math.round(m / 1440)} days`;
+}
+
+/** A report's ships for someone, each once (spec decision 95): the hub does this for new
+ * reports, and this does it for those written before. The same ship has two names, the
+ * model from the game's stream ("Hornet F7A Mk2", seated) and its comms channel's from
+ * Game.log ("Anvil F7A Hornet Mk II", aboard): one's words all in the other's. The fuller
+ * name is kept, in the order first used. */
+export function distinctShips(names: string[]): string[] {
+  const out: { name: string; words: Set<string> }[] = [];
+  for (const name of names) {
+    const words = new Set(nameWords(name));
+    if (!words.size) continue;
+    const within = (a: Set<string>, b: Set<string>) => [...a].every((w) => b.has(w));
+    const kept = out.find((k) => within(k.words, words) || within(words, k.words));
+    if (!kept) out.push({ name, words });
+    else if (words.size > kept.words.size) Object.assign(kept, { name, words });
+  }
+  return out.map((k) => k.name);
+}
+
+/** A report row's ships with the minutes in or aboard each, where the hub counted them and
+ * there's more than one ship (one ship's minutes are about what Flew says; spec decision
+ * 95); reports written before have the names alone. */
+export function shipsFlown(p: { ships: string[]; ship_time?: { ship: string; minutes: number | null }[] }): {
+  ship: string;
+  minutes: number | null;
+}[] {
+  if (p.ship_time && p.ship_time.length > 1) return p.ship_time;
+  return (p.ship_time?.length ? p.ship_time.map((s) => s.ship) : distinctShips(p.ships)).map((ship) => ({ ship, minutes: null }));
+}
+
+/** For Copy for Discord: "Anvil F7A Hornet Mk II (1h 20m), Anvil Liberator (21m)". */
+export function shipsText(p: Parameters<typeof shipsFlown>[0]): string {
+  return shipsFlown(p)
+    .map((s) => (s.minutes ? `${s.ship} (${lengthText(s.minutes)})` : s.ship))
+    .join(", ");
 }
 
 export function lengthText(min: number): string {

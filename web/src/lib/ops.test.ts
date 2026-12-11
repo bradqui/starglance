@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoRule, autoText, planProblems, slotForHub } from "./ops";
+import { autoRule, autoText, distinctShips, planProblems, shipsFlown, shipsText, slotForHub } from "./ops";
 
 describe("objective rules (decision 49)", () => {
   it("by hand unless a rule's chosen", () => {
@@ -60,5 +60,32 @@ describe("an op plan's problems, by where they are", () => {
       ],
     });
     expect([...p.keys()]).toEqual(["title", "starts", "team:w1", "slot:s1", "slot:s2", "slot:s3"]);
+  });
+});
+
+describe("a report's ships (decision 95)", () => {
+  it("lists each ship once, by its fuller name, in the order first used", () => {
+    const written = ["Hornet F7A Mk2", "Anvil F7A Hornet Mk II", "Hornet F7A Mk2", "Anvil Liberator", "Hornet F7A Mk2", "Anvil Liberator"];
+    expect(distinctShips(written)).toEqual(["Anvil F7A Hornet Mk II", "Anvil Liberator"]);
+    expect(distinctShips(["Liberator", "Anvil Liberator", "Prospector", "MISC Prospector", "Liberator"])).toEqual([
+      "Anvil Liberator",
+      "MISC Prospector",
+    ]);
+    expect(distinctShips(["Cutlass Black", "Cutlass Red", ""])).toEqual(["Cutlass Black", "Cutlass Red"]);
+  });
+});
+
+describe("a report's time per ship (decision 95)", () => {
+  it("uses the hub's minutes, and names alone for older reports", () => {
+    const now = { ships: ["Anvil F7A Hornet Mk II", "Anvil Liberator"], ship_time: [{ ship: "Anvil F7A Hornet Mk II", minutes: 80 }, { ship: "Anvil Liberator", minutes: 21 }] };
+    expect(shipsText(now)).toBe("Anvil F7A Hornet Mk II (1h 20m), Anvil Liberator (21m)");
+    const before = { ships: ["Liberator", "Anvil Liberator", "M80"] };
+    expect(shipsFlown(before)).toEqual([
+      { ship: "Anvil Liberator", minutes: null },
+      { ship: "M80", minutes: null },
+    ]);
+    expect(shipsText(before)).toBe("Anvil Liberator, M80");
+    // One ship: its minutes are about what Flew says, so they're not repeated.
+    expect(shipsText({ ships: ["M80"], ship_time: [{ ship: "M80", minutes: 40 }] })).toBe("M80");
   });
 });

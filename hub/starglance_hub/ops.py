@@ -55,6 +55,7 @@ import re
 from collections.abc import Callable
 
 from .db import WING_COLOURS, Database, Member, clean_name, now_ms
+from .fleet import ships_flown
 
 log = logging.getLogger(__name__)
 
@@ -797,6 +798,7 @@ class Ops:
         for mid in ids:
             s, cr, c = signup.get(mid), crew.get(mid), counts[mid]
             slot = slots.get(s["slot"]) if s and s["slot"] else None
+            flown = ships_flown(cr["ships"] if cr else [])
             people.append(
                 {
                     "member": mid,
@@ -811,8 +813,10 @@ class Ops:
                     "wing": wings[slot["wing"]]["tag"] if slot else None,
                     "colour": wings[slot["wing"]]["colour"] if slot else None,
                     "minutes": min(cr["minutes"], longest) if cr else 0,
-                    "ships": (cr["ships"] if cr else [])
+                    "ships": [name for name, _ in flown]
                     or ([s["ship"]] if s and s["ship"] else []),
+                    # Minutes in or aboard each (spec decision 95), as `ships` lists them.
+                    "ship_time": [{"ship": name, "minutes": m} for name, m in flown],
                     "earned": cr["earned"] if cr else None,
                     **c,
                 }
