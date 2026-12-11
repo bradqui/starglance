@@ -78,6 +78,24 @@ export function distinctShips(names: string[]): string[] {
   return out.map((k) => k.name);
 }
 
+/** A report row's ships with the minutes in or aboard each, where the hub counted them and
+ * there's more than one ship (one ship's minutes are about what Flew says; spec decision
+ * 95); reports written before have the names alone. */
+export function shipsFlown(p: { ships: string[]; ship_time?: { ship: string; minutes: number | null }[] }): {
+  ship: string;
+  minutes: number | null;
+}[] {
+  if (p.ship_time && p.ship_time.length > 1) return p.ship_time;
+  return (p.ship_time?.length ? p.ship_time.map((s) => s.ship) : distinctShips(p.ships)).map((ship) => ({ ship, minutes: null }));
+}
+
+/** For Copy for Discord: "Anvil F7A Hornet Mk II (1h 20m), Anvil Liberator (21m)". */
+export function shipsText(p: Parameters<typeof shipsFlown>[0]): string {
+  return shipsFlown(p)
+    .map((s) => (s.minutes ? `${s.ship} (${lengthText(s.minutes)})` : s.ship))
+    .join(", ");
+}
+
 export function lengthText(min: number): string {
   return min < 60 ? `${min}m` : `${Math.floor(min / 60)}h${min % 60 ? ` ${min % 60}m` : ""}`;
 }

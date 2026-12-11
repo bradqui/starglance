@@ -548,6 +548,13 @@ def test_after_action_reports(tmp_path):
                 "Aegis Gladius",
                 "Anvil Arrow",
             ], "each ship once, by its fuller name, in the order first flown"
+            assert people["Rook"]["ship_time"] == [
+                {"ship": "Aegis Gladius", "minutes": 3},
+                {"ship": "Anvil Arrow", "minutes": 2},
+            ]
+            assert people["Vale"]["ship_time"] == [{"ship": "C2 Hercules", "minutes": 1}], (
+                "a short stop stays when it's the only ship"
+            )
             assert people["Rook"]["earned"] == 8000 and people["Rook"]["role"] == "Fighter pilot"
             assert people["Vale"]["minutes"] == 1 and people["Vale"]["earned"] is None, "not shared"
             assert people["Ace"]["role"] == "Commander" and people["Ace"]["minutes"] == 0
@@ -1457,7 +1464,7 @@ def test_planning_from_the_app(tmp_path):
 def test_each_ship_once_in_a_report():
     """Seated, the stream names the model; aboard, Game.log names the comms channel; landing
     in a carrier and taking off again switches back and forth (spec decision 95)."""
-    from starglance_hub.fleet import distinct_ships
+    from starglance_hub.fleet import distinct_ships, ships_flown
 
     escort = [
         "Liberator",
@@ -1486,4 +1493,18 @@ def test_each_ship_once_in_a_report():
         "Hornet F7C Mk2",
         "Cutlass Black",
         "Cutlass Red",
+    ]
+    # Minutes in or aboard each, summed over both names; a walk through someone's ship (under
+    # 2 minutes) goes while a longer one is listed; names from before minutes were counted
+    # (an op live at the update) keep theirs unknown.
+    assert ships_flown(
+        [["Hornet F7A Mk2", 70], ["Anvil F7A Hornet Mk II", 10], ["Anvil Liberator", 21]]
+        + [["Drake Cutlass Black", 1]]
+    ) == [("Anvil F7A Hornet Mk II", 80), ("Anvil Liberator", 21)]
+    assert ships_flown([["Aegis Gladius", 1], ["Anvil Arrow", 1]]) == [
+        ("Aegis Gladius", 1),
+        ("Anvil Arrow", 1),
+    ]
+    assert ships_flown(["Gladius", ["Aegis Gladius", 4], ["Arrow", 1]]) == [
+        ("Aegis Gladius", None),
     ]

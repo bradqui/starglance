@@ -153,7 +153,7 @@ The commander and the deputy can run all of this from Starglance while in game: 
 
 ## After the op: the report
 
-When the commander ends an op, its page gets an **after-action report**: who flew and for how long, the ships they flew, kills, ships lost, contracts done, quantum trips, aUEC earned (only for those who share aUEC), and a timeline. While the op runs, the hub notes every minute who's in game and in what; the rest comes from the fleet's events during the op.
+When the commander ends an op, its page gets an **after-action report**: who flew and for how long, the ships they flew with the time in or aboard each (a fighter parked in a carrier counts as time aboard the carrier), kills, ships lost, contracts done, quantum trips, aUEC earned (only for those who share aUEC), and a timeline. While the op runs, the hub notes every minute who's in game and in what; the rest comes from the fleet's events during the op.
 
 ![An op's after-action report](/shots/app/op-report.jpg)
 

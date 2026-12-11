@@ -447,20 +447,36 @@ def same_ship(a: str, b: str) -> bool:
     return bool(wa) and bool(wb) and (wa <= wb or wb <= wa)
 
 
-def distinct_ships(names: list[str]) -> list[str]:
-    """Each ship once, in the order first used, under its fuller name (spec decision 95):
-    someone who sits in their ship, walks about it and lands in a carrier gets a name for
-    each, minute by minute."""
-    out: list[str] = []
-    for name in names:
+SHORT_STOP = 2
+"""Minutes in or aboard a ship below which a report leaves it out (a walk through a
+friend's ship), unless it's the only ship someone flew (spec decision 95)."""
+
+
+def ships_flown(entries: list) -> list[tuple[str, int | None]]:
+    """Each ship once, in the order first used, under its fuller name, with the minutes in or
+    aboard it (spec decision 95): someone who sits in their ship, walks about it and lands in
+    a carrier gets a name for each, minute by minute. An entry is a name (an op's minutes
+    sampled before minutes were counted: None) or [name, minutes]. Ships of fewer than
+    ``SHORT_STOP`` minutes are left out while a longer one is listed."""
+    out: list[list] = []
+    for entry in entries:
+        name, minutes = (entry, None) if isinstance(entry, str) else (entry[0], entry[1])
         if not isinstance(name, str) or not name.strip():
             continue
-        i = next((i for i, kept in enumerate(out) if same_ship(kept, name)), None)
-        if i is None:
-            out.append(name)
-        elif len(_words(name)) > len(_words(out[i])):
-            out[i] = name
-    return out
+        kept = next((k for k in out if same_ship(k[0], name)), None)
+        if kept is None:
+            out.append([name, minutes])
+            continue
+        if len(_words(name)) > len(_words(kept[0])):
+            kept[0] = name
+        kept[1] = None if kept[1] is None or minutes is None else kept[1] + minutes
+    longer = [k for k in out if k[1] is None or k[1] >= SHORT_STOP]
+    return [(k[0], k[1]) for k in (longer or out)]
+
+
+def distinct_ships(entries: list) -> list[str]:
+    """The names alone, as ``ships_flown`` lists them."""
+    return [name for name, _ in ships_flown(entries)]
 
 
 # ---------------------------------------------------------------- viewers

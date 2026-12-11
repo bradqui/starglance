@@ -1415,11 +1415,21 @@ class Database:
             op_id,
             member_id,
         )
-        # Each name once, in the order first seen (spec decision 95): a list of every change
-        # filled up with a ship and the carrier it lands in, and lost the first ones.
-        ships = json.loads(row["ships"]) if row else []
-        if ship and ship not in ships and len(ships) < 24:
-            ships.append(ship)
+        # Each name once, in the order first seen, with its minutes (spec decision 95): a list
+        # of every change filled up with a ship and the carrier it lands in, and lost the first
+        # ones. A plain name is from before minutes were counted (an op live at the update):
+        # its minutes stay unknown.
+        ships = [
+            s if isinstance(s, list) else [s, None]
+            for s in (json.loads(row["ships"]) if row else [])
+        ]
+        if ship:
+            kept = next((s for s in ships if s[0] == ship), None)
+            if kept is not None:
+                if kept[1] is not None:
+                    kept[1] += 1
+            elif len(ships) < 24:
+                ships.append([ship, 1])
         first = row["earned_first"] if row and row["earned_first"] is not None else earned
         self.conn.execute(
             "INSERT INTO op_crew (op_id, member_id, minutes, ships, earned_first, earned_last) "

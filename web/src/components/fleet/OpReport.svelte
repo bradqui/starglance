@@ -3,7 +3,7 @@
   import { api, copy } from "../../lib/api";
   import { appWindow } from "../../lib/appwin.svelte";
   import { auec } from "../../lib/format";
-  import { distinctShips, lengthText, opTime } from "../../lib/ops";
+  import { lengthText, opTime, shipsFlown, shipsText } from "../../lib/ops";
   import type { Op, OpReport } from "../../lib/types";
 
   // The after-action report (spec decision 40): written when the op ended, from who was in
@@ -46,7 +46,7 @@
         .filter((p) => p.minutes || p.role === "Commander")
         .map(
           (p) =>
-            `- **${p.name}**${p.role ? ` (${p.role})` : ""}${p.ships.length ? `, ${distinctShips(p.ships).join(", ")}` : ""}, ${lengthText(p.minutes)}${p.kills ? `, ${p.kills} kills` : ""}${p.lost ? `, ${p.lost} lost` : ""}`,
+            `- **${p.name}**${p.role ? ` (${p.role})` : ""}${p.ships.length ? `, ${shipsText(p)}` : ""}, ${lengthText(p.minutes)}${p.kills ? `, ${p.kills} kills` : ""}${p.lost ? `, ${p.lost} lost` : ""}`,
         ),
     ];
     if (report.timeline.length) {
@@ -108,13 +108,17 @@
     </div>
   {/if}
   <table>
-    <thead><tr><th>Who</th><th>Slot</th><th>Ship</th><th>Flew</th><th>Kills</th><th>Lost</th><th>aUEC</th></tr></thead>
+    <thead><tr><th>Who</th><th>Slot</th><th title="Each ship once, with the time in or aboard it">Ship</th><th>Flew</th><th>Kills</th><th>Lost</th><th>aUEC</th></tr></thead>
     <tbody>
       {#each report.people as p (p.member)}
         <tr class:absent={!p.minutes}>
           <td>{#if p.wing}<span class="wtag" style:--w="var(--wing-{p.colour})">{p.wing}</span>{/if}<b>{p.name}</b></td>
           <td>{p.role ?? "—"}</td>
-          <td>{distinctShips(p.ships).join(", ") || "—"}</td>
+          <td>
+            {#each shipsFlown(p) as s, i (s.ship)}{#if i}<span class="sep"> · </span>{/if}<span class="ship"
+                >{s.ship}{#if s.minutes}<small class="mins">&nbsp;{lengthText(s.minutes)}</small>{/if}</span
+              >{:else}—{/each}
+          </td>
           <td class="num">{p.minutes ? lengthText(p.minutes) : "didn't fly"}</td>
           <td class="num">{p.kills}</td>
           <td class="num" class:bad={p.lost > 0}>{p.lost}</td>
@@ -254,6 +258,16 @@
     color: var(--bad);
   }
   tr.absent td {
+    color: var(--text-3);
+  }
+  /* A ship's minutes stay beside its name; ships wrap between each other. */
+  .ship .mins {
+    font-family: var(--mono);
+    font-size: 0.85em;
+    color: var(--text-3);
+    white-space: nowrap;
+  }
+  .sep {
     color: var(--text-3);
   }
   .brought {
