@@ -1,14 +1,18 @@
 <script lang="ts">
   // Minimize, maximize and close for the Windows app with its title bar hidden (the top
-  // bar around these is the drag area). Close hides to the tray, like the title bar's.
+  // bar around these is the drag area). They do what the title bar's would: close hides to
+  // the tray, or quits with no tray icon; minimize hides to the tray with no taskbar button.
   import { appWindow } from "../lib/appwin.svelte";
 
   const show = $derived(appWindow.inApp && !!appWindow.state?.frameless);
+  const where = $derived(appWindow.state?.show_in ?? "both");
+  const close = $derived(where === "taskbar" ? "Quit Starglance" : "Close to the tray");
+  const minimize = $derived(where === "tray" ? "Minimize to the tray" : "Minimize");
 </script>
 
 {#if show}
   <div class="winbtns">
-    <button title="Minimize" aria-label="Minimize" onclick={appWindow.minimize}>
+    <button title={minimize} aria-label={minimize} onclick={appWindow.minimize}>
       <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5h8" /></svg>
     </button>
     <button
@@ -22,7 +26,7 @@
           />{/if}
       </svg>
     </button>
-    <button class="close" title="Close to the tray" aria-label="Close to the tray" onclick={appWindow.hide}>
+    <button class="close" title={close} aria-label={close} onclick={appWindow.hide}>
       <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" /></svg>
     </button>
   </div>

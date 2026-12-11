@@ -5,7 +5,7 @@
   // (spec decision 68) gets this too, without Other devices (the agent leaves them out),
   // installing updates or the window.
   import { onMount } from "svelte";
-  import { appWindow } from "../lib/appwin.svelte";
+  import { appWindow, type ShowIn } from "../lib/appwin.svelte";
   import { openReport, reportCall } from "../lib/reports";
   import { actionsStore } from "../lib/actions/store.svelte";
   import { view } from "../lib/remote.svelte";
@@ -15,7 +15,20 @@
   import Ask from "./settings/Ask.svelte";
   import Row from "./settings/Row.svelte";
   import Toggle from "./settings/Toggle.svelte";
+  import Seg from "./settings/Seg.svelte";
   import { DISCORD_URL } from "../lib/help";
+
+  // Where the app shows (spec decision 96, issue #200).
+  const SHOW_IN: { id: ShowIn; label: string }[] = [
+    { id: "both", label: "Taskbar and tray" },
+    { id: "tray", label: "Tray only" },
+    { id: "taskbar", label: "Taskbar only" },
+  ];
+  const SHOW_IN_HINT: Record<ShowIn, string> = {
+    both: "Closing the window keeps Starglance running in the tray.",
+    tray: "No taskbar button: closing or minimizing the window keeps Starglance running in the tray.",
+    taskbar: "No tray icon: closing the window quits Starglance, and your fleet stops seeing you until you start it again.",
+  };
 
   let {
     uplinks = {},
@@ -600,9 +613,22 @@
         checked={w.on_top}
         onchange={(on) => appWindow.setOnTop(on)}
       />
+      <Row label="Show Starglance in" hint={SHOW_IN_HINT[w.show_in ?? "both"]} stack>
+        <Seg
+          label="Show Starglance in"
+          options={SHOW_IN}
+          fill
+          value={w.show_in ?? "both"}
+          onchange={(where) => appWindow.setShowIn(where)}
+        />
+      </Row>
       <Toggle
         label="Start with Windows"
-        hint={w.autostart === null ? "Only in the installed starglance.exe." : "In the tray when you sign in, ready before the game."}
+        hint={w.autostart === null
+          ? "Only in the installed starglance.exe."
+          : w.show_in === "taskbar"
+            ? "Minimized when you sign in, ready before the game."
+            : "In the tray when you sign in, ready before the game."}
         checked={!!w.autostart}
         disabled={w.autostart === null}
         onchange={(on) => appWindow.setAutostart(on)}

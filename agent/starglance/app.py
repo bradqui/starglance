@@ -3,8 +3,11 @@
 ``starglance.exe`` with no arguments (or ``python -m starglance app``). The agent runs on
 a background thread (``__main__.serve``); the cockpit view shows in a window of its own
 (pywebview on Windows' Edge WebView2: no address bar, no tabs), with Windows' title bar or
-without (the page's top bar then drags the window and has its own buttons). Closing the
-window hides it to the tray; Quit in the tray menu stops everything. Starting it again
+without (the page's top bar then drags the window and has its own buttons). Where it shows
+is the player's (issue #200, spec decision 96): in the taskbar and the tray (closing the
+window hides it to the tray), the tray only (no taskbar button; minimizing hides it too) or
+the taskbar only (no tray icon; closing the window quits). Quit in the tray menu stops
+everything. Starting it again
 brings the window back instead of running twice. Window size, position, "always on top"
 and the title bar choice are remembered (app.json in the agent's folder); the page's own
 storage (dashboard layouts, themes) lives in its WebView2 profile there too. "Start with
@@ -43,7 +46,9 @@ RESIZE_EDGES = frozenset(
     ["left", "right", "top", "bottom", "top-left", "top-right", "bottom-left", "bottom-right"]
 )
 """The page's resize edges (ResizeEdges.svelte)."""
-"""No Windows title bar unless switched back on (Settings -> Agent -> Window, or the tray)."""
+SHOW_IN = ("both", "tray", "taskbar")
+"""Where the app shows (spec decision 96): taskbar and tray (closing hides to the tray), the
+tray only (no taskbar button), the taskbar only (no tray icon: closing quits)."""
 
 
 # ---------------------------------------------------------------- the icon
@@ -265,6 +270,60 @@ def _user32():
     return ctypes.WinDLL("user32", use_last_error=True)
 
 
+def _hwnd(window) -> int:
+    return int(window.native.Handle.ToInt64())
+
+
+_TASKBAR_LIST = "{56FDF344-FD6D-11d0-958A-006097C9A090}"  # CLSID_TaskbarList
+_ITASKBAR_LIST = "{56FDF342-FD6D-11d0-958A-006097C9A090}"  # IID_ITaskbarList
+
+
+def taskbar_button(window, on: bool) -> bool:
+    """Give a shown window its taskbar button, or take it away (ITaskbarList, as Windows
+    asks programs to: the window keeps its look and its place in Alt+Tab). Windows gives the
+    button back each time the window is shown, so this follows every show. True when done."""
+    if sys.platform != "win32":
+        return False
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        hwnd = _hwnd(window)
+        ole32 = ctypes.WinDLL("ole32")
+
+        class GUID(ctypes.Structure):
+            _fields_ = [("a", ctypes.c_uint32), ("b", ctypes.c_uint16), ("c", ctypes.c_uint16),
+                        ("d", ctypes.c_ubyte * 8)]  # fmt: skip
+
+        clsid, iid = GUID(), GUID()
+        ole32.CLSIDFromString(_TASKBAR_LIST, ctypes.byref(clsid))
+        ole32.CLSIDFromString(_ITASKBAR_LIST, ctypes.byref(iid))
+        started = ole32.CoInitialize(None) in (0, 1)  # S_OK, S_FALSE: ours to undo
+        obj = ctypes.c_void_p()
+        try:
+            hr = ole32.CoCreateInstance(
+                ctypes.byref(clsid), None, 1, ctypes.byref(iid), ctypes.byref(obj)
+            )  # CLSCTX_INPROC_SERVER
+            if hr != 0 or not obj.value:
+                return False
+            vtable = ctypes.cast(obj, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
+            call = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p)
+            with_hwnd = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, wintypes.HWND)
+            try:
+                if call(vtable[3])(obj) != 0:  # HrInit
+                    return False
+                # AddTab, DeleteTab
+                return with_hwnd(vtable[4 if on else 5])(obj, wintypes.HWND(hwnd)) == 0
+            finally:
+                call(vtable[2])(obj)  # Release
+        finally:
+            if started:
+                ole32.CoUninitialize()
+    except Exception:  # noqa: BLE001 (another pywebview backend, no taskbar)
+        log.warning("Couldn't change the taskbar button", exc_info=True)
+        return False
+
+
 def no_activate(window) -> bool:
     """Make a window one that clicking never brings to the front (WS_EX_NOACTIVATE): the
     game keeps the keyboard, so a key sent for an Actions button reaches it. True when set.
@@ -275,7 +334,7 @@ def no_activate(window) -> bool:
     try:
         import ctypes
 
-        hwnd = int(window.native.Handle.ToInt64())
+        hwnd = _hwnd(window)
         user32 = _user32()
         get = user32.GetWindowLongPtrW
         put = user32.SetWindowLongPtrW
@@ -341,11 +400,16 @@ class Api:
             "on_top": bool(a and a.prefs.get("on_top", False)),
             "maximized": bool(a and a.maximized),
             "autostart": autostart_enabled(),
+            "show_in": a.show_in if a else SHOW_IN[0],
         }
 
     def minimize(self) -> None:
+        """The page's minimize button: to the tray when there's no taskbar button."""
         if self._app and self._app.window:
-            self._app.window.minimize()
+            if self._app.show_in == "tray":
+                self._app.to_tray()
+            else:
+                self._app.window.minimize()
 
     def toggle_maximize(self) -> dict:
         if self._app and self._app.window:
@@ -356,12 +420,14 @@ class Api:
         return self.state()
 
     def hide(self) -> None:
-        """The page's close button: to the tray, like the title bar's."""
+        """The page's close button, like the title bar's: to the tray, or quit when there's
+        no tray icon."""
         if self._app and self._app.window:
-            self._app._remember()
-            page_seen(self._app.window, False)
-            self._app.window.hide()
-            self._app.hidden = True
+            if self._app.show_in == "taskbar":
+                self._app.quit_soon()
+            else:
+                self._app._remember()
+                self._app.to_tray()
 
     def start_resize(self, edge: str) -> None:
         """Frameless: the page's edge was pressed; Windows resizes from there."""
@@ -380,6 +446,11 @@ class Api:
 
     def set_autostart(self, on: bool) -> dict:
         set_autostart(bool(on))
+        return self.state()
+
+    def set_show_in(self, where: str) -> dict:
+        if self._app and where in SHOW_IN:
+            self._app.set_show_in(where)
         return self.state()
 
 
@@ -435,12 +506,22 @@ class App:
     def url(self, hash_: str = "") -> str:
         return f"http://127.0.0.1:{self.port}/{hash_}"
 
+    @property
+    def show_in(self) -> str:
+        """Where the app shows (SHOW_IN). Without a window, the tray is all there is."""
+        where = self.prefs.get("show_in")
+        return where if where in SHOW_IN and self.window is not None else SHOW_IN[0]
+
     # -- window
 
     def _create_window(self, *, hidden: bool):
         """The window. Frameless (no title bar): the page's top bar is the drag area, with
-        its own minimize, maximize and close buttons (WindowButtons.svelte)."""
+        its own minimize, maximize and close buttons (WindowButtons.svelte). Started hidden
+        with no tray icon to come back from (Start with Windows, an update): minimized."""
         p = self.prefs
+        minimized = hidden and p.get("show_in") == "taskbar"
+        if minimized:
+            hidden, self.hidden = False, False
         window = self.webview.create_window(
             APP_NAME,
             self.url(),
@@ -454,11 +535,14 @@ class App:
             frameless=bool(p.get("frameless", FRAMELESS_DEFAULT)),
             easy_drag=False,  # only the top bar drags (dragging panels must still work)
             hidden=hidden,
+            minimized=minimized,
             background_color=BG,
         )
         window.events.closing += lambda: self._on_closing(window)
         size = (int(p.get("width", 1280)), int(p.get("height", 800)))
         window.events.shown += lambda: self._measure_frame(window, size)
+        window.events.shown += lambda: self._taskbar(window)
+        window.events.minimized += lambda: self._on_minimized(window)
         window.events.loaded += lambda: self._loaded(window)
         window.events.maximized += lambda: self._set_maximized(True)
         window.events.restored += lambda: self._set_maximized(False)
@@ -556,6 +640,28 @@ class App:
         self.window.show()
         self.window.restore()
         self.hidden = False
+        self._taskbar(self.window)
+
+    def to_tray(self) -> None:
+        """Hide the window: the agent keeps running, the page draws nothing."""
+        page_seen(self.window, False)
+        self.window.hide()
+        self.hidden = True
+
+    def _taskbar(self, window) -> None:
+        """Tray only: the window has no taskbar button (Windows adds one at every show)."""
+        if window is self.window and self.show_in == "tray":
+            taskbar_button(window, False)
+
+    def _on_minimized(self, window) -> None:
+        """Tray only: a minimized window with no taskbar button would be lost, so minimizing
+        hides it to the tray, ready to come back as it was."""
+        if self.quitting or window is not self.window or self.show_in != "tray":
+            return
+        self._remember()
+        self.to_tray()
+        with contextlib.suppress(Exception):
+            window.restore()  # hidden, so nothing shows: the next show isn't minimized
 
     def _measure_frame(self, window, asked: tuple[int, int]) -> None:
         """A window is made at its outer size but reports its inner size (no borders or
@@ -579,9 +685,10 @@ class App:
         if self.quitting or window is not self.window:
             return True  # quitting, or an old window being replaced
         self._remember()
-        page_seen(window, False)
-        window.hide()  # to the tray: the agent keeps running
-        self.hidden = True
+        if self.show_in == "taskbar":
+            self.quit_soon()  # no tray icon to come back from: closing quits
+            return True
+        self.to_tray()  # the agent keeps running
         return False
 
     def start_resize(self, edge: str) -> None:
@@ -697,6 +804,29 @@ class App:
         if self.window is not None:
             self.window.on_top = on
 
+    def set_show_in(self, where: str) -> None:
+        """Taskbar and tray, tray only or taskbar only, from now on."""
+        if where not in SHOW_IN or self.window is None:
+            return
+        self.prefs["show_in"] = where
+        save_prefs(self.prefs)
+        if where == "taskbar":
+            if self.hidden:
+                self.show()  # in the tray, which is going: bring it back
+            self._stop_tray()
+        elif self.icon is None:
+            with contextlib.suppress(Exception):
+                self.icon = self._tray()
+                self.icon.run_detached()
+        if not self.hidden:
+            taskbar_button(self.window, where != "tray")
+
+    def _stop_tray(self) -> None:
+        icon, self.icon = self.icon, None
+        if icon is not None:
+            with contextlib.suppress(Exception):
+                icon.stop()
+
     def set_frameless(self, on: bool) -> None:
         """Title bar on or off: Windows can't change that on an open window, so open a new
         one in the same place and close the old."""
@@ -737,17 +867,18 @@ class App:
             return
         self.quitting = True
         self._remember()
-        if self.icon is not None:
-            with contextlib.suppress(Exception):
-                self.icon.stop()
+        self._stop_tray()
         if self.loop is not None and self.stop is not None:
             self.loop.call_soon_threadsafe(self.stop.set)
-        if self.settings is not None:
-            with contextlib.suppress(Exception):
-                self.settings.destroy()
-        if self.window is not None:
-            with contextlib.suppress(Exception):
-                self.window.destroy()
+        for w in (self.settings, self.actions_window, self.window):
+            if w is not None:
+                with contextlib.suppress(Exception):
+                    w.destroy()
+
+    def quit_soon(self) -> None:
+        """Quit from inside a window's own event (closing it): on a thread of its own, so the
+        window finishes closing first."""
+        threading.Thread(target=self.quit, name="quit", daemon=True).start()
 
     # -- tray
 
@@ -758,6 +889,13 @@ class App:
         report = "dispatchEvent(new CustomEvent('ft:report'))"
         item = pystray.MenuItem
         windowed = self.window is not None
+
+        def pick(where: str):
+            return lambda: self.set_show_in(where)
+
+        def picked(where: str):
+            return lambda _i: self.show_in == where
+
         return pystray.Icon(
             APP_NAME,
             draw_icon(64),
@@ -798,6 +936,20 @@ class App:
                     lambda: set_autostart(not autostart_enabled()),
                     checked=lambda _i: bool(autostart_enabled()),
                     visible=autostart_command() is not None,
+                ),
+                item(
+                    "Show Starglance in",
+                    pystray.Menu(
+                        *(
+                            item(label, pick(where), checked=picked(where), radio=True)
+                            for where, label in (
+                                ("both", "Taskbar and tray"),
+                                ("tray", "Tray only"),
+                                ("taskbar", "Taskbar only (closing quits)"),
+                            )
+                        )
+                    ),
+                    visible=windowed,
                 ),
                 pystray.Menu.SEPARATOR,
                 item("Open in browser", lambda: webbrowser.open(self.url())),
@@ -880,8 +1032,9 @@ class App:
         # bar itself, a bar full of chips left nothing to grab.
         webview.settings["DRAG_REGION_DIRECT_TARGET_ONLY"] = False
         self.window = self._create_window(hidden=bool(getattr(self.args, "hidden", False)))
-        self.icon = self._tray()
-        self.icon.run_detached()
+        if self.show_in != "taskbar":
+            self.icon = self._tray()
+            self.icon.run_detached()
         storage = paths.data_dir() / "webview"
         storage.mkdir(exist_ok=True)
         icon_file = Path(getattr(sys, "_MEIPASS", "")) / "starglance.ico"

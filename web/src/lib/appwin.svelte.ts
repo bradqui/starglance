@@ -8,7 +8,12 @@ export interface AppState {
   maximized: boolean;
   /** Start with Windows; null when it isn't available (running from source). */
   autostart: boolean | null;
+  /** Where the app shows (spec decision 96): the taskbar and the tray (closing hides to the
+   * tray), the tray only (no taskbar button), or the taskbar only (closing quits). */
+  show_in: ShowIn;
 }
+
+export type ShowIn = "both" | "tray" | "taskbar";
 
 interface AppApi {
   state(): Promise<AppState>;
@@ -19,6 +24,7 @@ interface AppApi {
   start_resize(edge: string): Promise<void>;
   set_frameless(on: boolean): Promise<AppState>;
   set_autostart(on: boolean): Promise<AppState>;
+  set_show_in(where: ShowIn): Promise<AppState>;
   open_external(url: string): Promise<boolean>;
   /** Fleet settings: the hub's settings page in its own window (spec decision 35). */
   open_settings(url: string, title: string): Promise<boolean>;
@@ -96,6 +102,9 @@ class AppWindow {
   }
   async setAutostart(on: boolean): Promise<void> {
     if (this.api) this.state = await this.api.set_autostart(on);
+  }
+  async setShowIn(where: ShowIn): Promise<void> {
+    if (this.api?.set_show_in) this.state = await this.api.set_show_in(where);
   }
 }
 
