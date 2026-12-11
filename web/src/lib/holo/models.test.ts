@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { classKey, gunKey, indexOf, matchName, nameWords, namesOf, sizeOf } from "./models";
 
 describe("finding FleetYards' models", () => {
@@ -45,5 +45,71 @@ describe("finding FleetYards' models", () => {
     expect(sizeOf("hardpoint_weapon_s3_left")).toBe(3);
     expect(sizeOf("mount_gimbal")).toBe(0);
     expect(sizeOf(null)).toBe(0);
+  });
+});
+
+describe("keeping to FleetYards' limits", () => {
+  type Answer = { status: number; headers?: Record<string, string> } | "offline";
+  let answers: Answer[] = [];
+  let calls = 0;
+
+  async function fresh() {
+    vi.resetModules();
+    calls = 0;
+    vi.stubGlobal("fetch", async () => {
+      calls += 1;
+      const a = answers.shift() ?? { status: 200 };
+      if (a === "offline") throw new TypeError("Failed to fetch");
+      return new Response("{}", { status: a.status, headers: a.headers });
+    });
+    return (await import("./models")).getJSON;
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-11T10:20:00Z"));
+    answers = [];
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("waits for FleetYards' next hour after a 429", async () => {
+    const getJSON = await fresh();
+    answers = [{ status: 429, headers: { "X-RateLimit-Reset": "2026-12-11T11:00:00+00:00" } }];
+    await expect(getJSON("https://x/a")).rejects.toThrow("HTTP 429");
+    await expect(getJSON("https://x/a")).rejects.toThrow("pause");
+    await expect(getJSON("https://x/b")).rejects.toThrow("pause");
+    expect(calls).toBe(1);
+    vi.setSystemTime(new Date("2026-12-11T11:00:01Z"));
+    await expect(getJSON("https://x/a")).resolves.toEqual({});
+    expect(calls).toBe(2);
+  });
+
+  it("stops before the hour's budget runs out", async () => {
+    const getJSON = await fresh();
+    const low = { "X-RateLimit-Remaining": "5", "X-RateLimit-Reset": "2026-12-11T11:00:00+00:00" };
+    answers = [{ status: 200, headers: low }];
+    await expect(getJSON("https://x/a")).resolves.toEqual({});
+    await expect(getJSON("https://x/b")).rejects.toThrow("pause");
+    expect(calls).toBe(1);
+    vi.setSystemTime(new Date("2026-12-11T11:00:01Z"));
+    await expect(getJSON("https://x/b")).resolves.toEqual({});
+  });
+
+  it("pauses longer after each failure, and not after a missing model", async () => {
+    const getJSON = await fresh();
+    answers = [{ status: 404 }, { status: 503 }, "offline"];
+    await expect(getJSON("https://x/none")).rejects.toThrow("HTTP 404");
+    await expect(getJSON("https://x/a")).rejects.toThrow("HTTP 503"); // 30 s
+    await expect(getJSON("https://x/a")).rejects.toThrow("pause");
+    vi.advanceTimersByTime(31_000);
+    await expect(getJSON("https://x/a")).rejects.toThrow("Failed to fetch"); // a minute
+    vi.advanceTimersByTime(31_000);
+    await expect(getJSON("https://x/a")).rejects.toThrow("pause");
+    vi.advanceTimersByTime(30_000);
+    await expect(getJSON("https://x/a")).resolves.toEqual({});
+    expect(calls).toBe(4);
   });
 });

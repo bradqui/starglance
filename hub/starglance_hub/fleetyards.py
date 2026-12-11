@@ -13,6 +13,14 @@ Both come paged in the body (``items``, ``meta.pagination``). Only what the page
 kept (the setting ``fleetyards_cache``), and the last good copy stays when FleetYards
 can't be reached; the page says when it last updated. No FleetYards login, no data in the
 repo: each hub fetches it for itself.
+
+Within FleetYards' limits (docs.fleetyards.net, API v1: rate limits and errors): a few
+requests a day against 5,000 an hour for each address, which hubs that share a server's
+address share. What FleetYards asks is kept even by an admin's Refresh now: after a 429 the
+hub waits the Retry-After it was given, and when fewer than ``LOW`` requests are left in the
+hour it waits for the next one (``X-RateLimit-Remaining`` and ``-Reset``). After any other
+failure it pauses longer each time (``PAUSE_MS``, doubling up to ``PAUSE_MAX_MS``); Refresh
+now skips that pause, so an admin who has just fixed a setting can try again.
 """
 
 from __future__ import annotations
@@ -21,6 +29,8 @@ import asyncio
 import json
 import logging
 import re
+from datetime import datetime
+from email.utils import parsedate_to_datetime
 
 import aiohttp
 
@@ -35,6 +45,35 @@ MODELS_EVERY_MS = 24 * 3600_000
 PER_PAGE = 240
 MAX_PAGES = 20
 HEADERS = {"User-Agent": "Starglance hub (fleet tool for Star Citizen orgs)"}
+LOW = 20
+"""Requests left in FleetYards' hour below which the hub waits for the next hour."""
+PAUSE_MS = 30 * 60_000
+PAUSE_MAX_MS = 6 * 3600_000
+WAIT_DEFAULT_S = 3600
+"""A 429 without a Retry-After the hub can read: wait the hour out."""
+
+
+def _when_ms(value: str | None) -> int | None:
+    """A Retry-After (seconds, or an HTTP date) or an X-RateLimit-Reset (ISO 8601) as a
+    moment in ms; None when there's nothing to read."""
+    if not value:
+        return None
+    value = value.strip()
+    if value.isdigit():
+        return now_ms() + int(value) * 1000
+    for parse in (datetime.fromisoformat, parsedate_to_datetime):
+        try:
+            when = parse(value)
+        except (ValueError, TypeError):
+            continue
+        if when.tzinfo is not None:
+            return int(when.timestamp() * 1000)
+    return None
+
+
+def _minutes(until_ms: int) -> str:
+    left = max(1, -(-(until_ms - now_ms()) // 60_000))
+    return "a minute" if left == 1 else f"{left} minutes"
 
 
 class FleetYardsError(Exception):
@@ -67,6 +106,11 @@ class FleetYards:
         self.on_change = on_change
         """The page should get the hangar again (viewers' next ask)."""
         self._busy = asyncio.Lock()
+        self._wait_until = 0
+        """FleetYards asked the hub to wait until then (a 429, or the hour nearly used)."""
+        self._fails = 0
+        self._retry_at = 0
+        """After a failure, the clock's next try (Refresh now doesn't wait for it)."""
 
     # -- settings and the cache
 
@@ -82,9 +126,31 @@ class FleetYards:
     def _save(self, **changes) -> None:
         self.db.set_setting("fleetyards_cache", json.dumps({**self.cache(), **changes}))
 
+    def _budget(self, headers) -> None:
+        """Slow down before FleetYards' hourly budget runs out, not after."""
+        try:
+            left = int(headers.get("X-RateLimit-Remaining", ""))
+        except ValueError:
+            return
+        if left < LOW:
+            reset = _when_ms(headers.get("X-RateLimit-Reset"))
+            self._wait_until = max(self._wait_until, reset or now_ms() + WAIT_DEFAULT_S * 1000)
+
+    def _pause(self) -> str:
+        return f"FleetYards asked for a pause: trying again in {_minutes(self._wait_until)}."
+
     async def _get(self, http: aiohttp.ClientSession, path: str, params=None) -> dict:
+        if now_ms() < self._wait_until:
+            raise FleetYardsError(self._pause())
         try:
             async with http.get(f"{self.api}{path}", params=params, headers=HEADERS) as resp:
+                self._budget(resp.headers)
+                if resp.status == 429:
+                    wait = _when_ms(resp.headers.get("Retry-After"))
+                    self._wait_until = max(
+                        self._wait_until, wait or now_ms() + WAIT_DEFAULT_S * 1000
+                    )
+                    raise FleetYardsError(self._pause())
                 if resp.status == 404:
                     raise FleetYardsError("FleetYards doesn't know that fleet, or it isn't public.")
                 if resp.status != 200:
@@ -123,6 +189,11 @@ class FleetYards:
         slug = self.fleet()
         if not slug:
             return
+        if now_ms() < self._wait_until:  # what FleetYards asked: not a failure of ours
+            self._save(error=self._pause(), error_at=now_ms())
+            return
+        if not force and now_ms() < self._retry_at:
+            return
         async with self._busy:
             now = now_ms()
             cache = self.cache()
@@ -151,7 +222,10 @@ class FleetYards:
                     ]
                     self._save(vehicles=vehicles, fleet_at=now, fleet_models=extra, error=None)
                     log.info("FleetYards: %d ships in %s", len(vehicles), slug)
+                self._fails, self._retry_at = 0, 0
             except FleetYardsError as exc:
+                self._fails += 1
+                self._retry_at = now + min(PAUSE_MS * 2 ** (self._fails - 1), PAUSE_MAX_MS)
                 self._save(error=str(exc), error_at=now)
                 log.warning("FleetYards: %s", exc)
         self.on_change()

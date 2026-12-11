@@ -20,9 +20,9 @@ Questions, problems or ideas? Join the **[Starglance Discord](https://discord.gg
 
 ## Works with FleetYards.net
 
-<a href="https://fleetyards.net"><img src="site/public/partners/fleetyards.webp" alt="FleetYards.net" width="96" align="left" hspace="12"></a>
+<a href="https://fleetyards.net"><img src="site/public/fleetyards/logo.webp" alt="FleetYards.net" width="96" align="left" hspace="12"></a>
 
-**[FleetYards.net](https://fleetyards.net)** is the community's database of every ship in Star Citizen. Starglance shows your ship as a hologram of its real 3D model from FleetYards, and with your org's fleet there, the fleet page gets a hangar of who owns what and ops get ships to pick by kind. See [FleetYards](https://www.starglance.app/fleet/fleetyards) in the guide.
+**[FleetYards.net](https://fleetyards.net)** is the community's database of every ship in Star Citizen. Starglance shows your ship as a hologram of its real 3D model from FleetYards, and with your org's fleet there, the fleet page gets a hangar of who owns what and ops get ships to pick by kind. See [FleetYards](https://www.starglance.app/fleet/fleetyards) in the guide. FleetYards.net is its own community site: it doesn't run or endorse Starglance.
 
 <br clear="left">
 

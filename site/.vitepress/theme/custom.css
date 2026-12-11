@@ -102,6 +102,48 @@ html.dark {
   margin-bottom: 8px;
 }
 
+/* The home page's FleetYards card (index.md): its logo as it comes, with room and no box
+   behind it, linked to FleetYards.net; the card's links in its text. */
+.VPFeature .icon:has(> .fy-card-logo) {
+  width: auto;
+  height: auto;
+  background: none;
+  border-radius: 0;
+  justify-content: flex-start;
+}
+.fy-card-logo img {
+  display: block;
+  width: 64px;
+  height: auto;
+}
+.VPFeature .details:has(> .fy-card-links) {
+  display: flex;
+  flex-direction: column;
+}
+.fy-card-links {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 16px;
+}
+.fy-card-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--vp-c-brand-1);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.fy-card-links a:hover {
+  color: var(--vp-c-brand-2);
+}
+.fy-card-links .vpi-arrow-right {
+  width: 14px;
+  height: 14px;
+}
+
 /* FleetYards.net (fleet/fleetyards.md): its logo, and its name in Orbitron as its own site writes it. */
 .fy-hero {
   display: flex;

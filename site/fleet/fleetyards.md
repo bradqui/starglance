@@ -5,7 +5,7 @@ description: "Starglance works with FleetYards.net, the community's database of 
 # FleetYards
 
 <div class="fy-hero">
-  <a href="https://fleetyards.net" target="_blank" rel="noopener noreferrer"><img src="/partners/fleetyards.webp" alt="The FleetYards.net logo" width="192" height="129"></a>
+  <a href="https://fleetyards.net" target="_blank" rel="noopener noreferrer"><img src="/fleetyards/logo.webp" alt="The FleetYards.net logo" width="192" height="129"></a>
   <div>
     <p class="fy-name">FleetYards.net</p>
     <p>The community's database of every ship in Star Citizen: specs, loadouts, 3D models, and the fleets and hangars players keep there.</p>
@@ -13,7 +13,7 @@ description: "Starglance works with FleetYards.net, the community's database of 
   </div>
 </div>
 
-Starglance uses FleetYards.net's public data and models in three places. Thanks to its developer for building it and for welcoming Starglance on its API.
+Starglance uses FleetYards.net's public data and models in three places. Thanks to its developer for building it and for keeping its data open to tools like this one.
 
 ## Real ship models
 
@@ -46,4 +46,4 @@ With the fleet switched on, [ops](/fleet/ops) use it too:
 
 The hub reads FleetYards' public data every few hours and keeps the last copy if FleetYards can't be reached. It sends nothing about your members.
 
-The FleetYards logo belongs to FleetYards.net and is shown here with its developer's permission.
+Starglance is a project of its own: FleetYards.net doesn't run, sponsor or endorse it. The FleetYards logo belongs to FleetYards.net and is shown here with its developer's permission, as its [media guidelines](https://docs.fleetyards.net/media/) describe.

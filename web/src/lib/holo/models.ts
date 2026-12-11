@@ -32,14 +32,51 @@ export function sizeOf(name: string | null | undefined): number {
 
 const json = new Map<string, Promise<unknown>>();
 
-/** One request per address per page load. */
+// Within FleetYards' limits (docs.fleetyards.net, API v1: rate limits and errors): 5,000
+// requests an hour for each address, which everyone behind the same router shares. This
+// page asks for little (the index once a week, a few requests for each ship it shows), and
+// when FleetYards asks it to wait, every page of it waits: after a 429 until FleetYards'
+// hour starts again (X-RateLimit-Reset: a browser can't read Retry-After from FleetYards),
+// and before then when fewer than LOW requests are left in the hour. After FleetYards
+// fails (5xx, or no answer), a pause that grows each time, up to half an hour.
+const LOW = 20;
+const PAUSE_MS = 30_000;
+const PAUSE_MAX_MS = 30 * 60_000;
+const HOUR_MS = 3600_000;
+let holdUntil = 0;
+let fails = 0;
+
+/** When FleetYards' hour starts again, from an answer; an hour from now if it doesn't say. */
+function resetOf(r: Response): number {
+  const at = Date.parse(r.headers.get("X-RateLimit-Reset") ?? "");
+  return Number.isFinite(at) ? at : Date.now() + HOUR_MS;
+}
+
+function failed(): void {
+  fails += 1;
+  holdUntil = Math.max(holdUntil, Date.now() + Math.min(PAUSE_MS * 2 ** (fails - 1), PAUSE_MAX_MS));
+}
+
+/** One request per address per page load, and none while FleetYards asked for a pause. */
 export function getJSON<T = unknown>(url: string): Promise<T> {
   let p = json.get(url);
   if (!p) {
-    p = fetch(url, { credentials: "omit", referrerPolicy: "no-referrer" }).then((r) => {
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      return r.json();
-    });
+    if (Date.now() < holdUntil) return Promise.reject(new Error("FleetYards asked for a pause"));
+    p = fetch(url, { credentials: "omit", referrerPolicy: "no-referrer" }).then(
+      (r) => {
+        const left = r.headers.get("X-RateLimit-Remaining");
+        if (left !== null && left !== "" && Number(left) < LOW) holdUntil = Math.max(holdUntil, resetOf(r));
+        if (r.status === 429) holdUntil = Math.max(holdUntil, resetOf(r));
+        else if (r.status >= 500) failed();
+        else if (r.ok) fails = 0;
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      },
+      (e) => {
+        failed(); // no answer: offline, or FleetYards down
+        throw e;
+      },
+    );
     p.catch(() => json.delete(url)); // try again next time
     json.set(url, p);
   }

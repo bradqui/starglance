@@ -835,7 +835,7 @@
       </Group>
 
       <Group title="FleetYards">
-        {#snippet icon()}<FleetYardsMark size={18} link={false} name={false} />{/snippet}
+        {#snippet icon()}<FleetYardsMark size={18} name={false} />{/snippet}
         {#snippet note()}
           Show your org's ships from <a href="https://fleetyards.net" target="_blank" rel="noopener noreferrer">FleetYards.net</a>: who owns
           what (a Hangar tab on the fleet page), and ships by kind when planning ops ("medium combat", "96 SCU or more"). Your fleet
