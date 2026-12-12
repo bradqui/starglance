@@ -152,7 +152,7 @@ END_ABANDON = (
         (
             note("Incapacitated: While incapacitated, ask others in your party..."),
             "incapacitated",
-            {},
+            {"at": 1795459517407},  # the line's own time, for its echo
         ),
         (note("Medical Bed: The bed has restored your health and reset your BDL."), "healed", {}),
         (note("Hangar Request Completed: "), "hangar_ready", {}),
@@ -418,6 +418,44 @@ def test_injuries_and_healing():
     assert [e.kind for e in feed(s, bed)] == ["healed"]
     assert s.injuries == {}
     assert feed(s, bed, bed) == [], "the game repeats it near a bed: nothing more to heal"
+
+
+def downed_at(stamp: str) -> str:
+    return note("Incapacitated: While incapacitated, ask others in your party...").replace(
+        TS, f"<{stamp}> "
+    )
+
+
+def test_one_downing_is_counted_once():
+    """The game shows the Incapacitated tip again about two minutes later, even after a
+    respawn: one downing, one event."""
+    s = LogState()
+    first, echo = downed_at("2026-08-08T07:10:10.555Z"), downed_at("2026-08-08T07:12:10.657Z")
+    assert [e.kind for e in feed(s, first, t=1000)] == ["incapacitated"]
+    assert feed(s, echo, t=121_000) == []
+    assert s.session.incaps == 1
+
+
+def test_two_downings_are_two():
+    s = LogState()
+    lines = [
+        downed_at("2026-08-08T07:10:00Z"),  # downed
+        downed_at("2026-08-08T07:10:50Z"),  # revived, downed again 50 s later
+        downed_at("2026-08-08T07:12:00Z"),  # the first one's echo
+        downed_at("2026-08-08T07:12:50Z"),  # the second one's
+        downed_at("2026-08-08T07:20:00Z"),  # a third, long after
+    ]
+    kinds = [e.kind for line in lines for e in feed(s, line)]
+    assert kinds == ["incapacitated"] * 3
+    assert s.session.incaps == 3
+
+
+def test_a_downing_read_back_is_counted_once():
+    """Catching up on a log already written, every line arrives at once: the lines' own
+    times still tell the echo."""
+    s = LogState()
+    feed(s, downed_at("2026-08-08T07:10:10Z"), downed_at("2026-08-08T07:12:10Z"), t=5)
+    assert s.session.incaps == 1
 
 
 def test_one_explosion_has_the_same_id_everywhere():

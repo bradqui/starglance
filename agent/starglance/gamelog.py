@@ -32,6 +32,7 @@ import re
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime
 from pathlib import Path
 
 from starglance_shared import (
@@ -64,6 +65,7 @@ class LogEvent:
 
 
 _TS = re.compile(r"^<\d{4}-\d\d-\d\dT[^>]*>\s?")
+_TS_AT = re.compile(r"^<(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?)Z>")
 _NOTIFICATION = re.compile(r'<UpdateNotificationItem> Notification "(.*)" \[(\d+)\], Action: Next')
 # The same notice when it's queued, with the ids the shown one lacks: which contract and
 # which objective it's about. Matched to the shown one by its number ([N]).
@@ -129,6 +131,8 @@ def parse_line(line: str) -> LogEvent | None:
         ev = parse_notification(m.group(1))
         if ev is not None and ev.kind.startswith(("contract_", "objective_")):
             ev = replace(ev, n=int(m.group(2)))
+        if ev is not None and ev.kind == "incapacitated" and (at := line_ms(line)) is not None:
+            ev = replace(ev, data={"at": at})  # to know its echo (LogState.on_log)
         return ev
     if m := _NOTICE_IDS.search(line):
         mission, objective = _guid(m.group(2)), m.group(3) or None
@@ -185,6 +189,17 @@ def parse_line(line: str) -> LogEvent | None:
     if m := _JUMP_DRIVE.search(line):
         return LogEvent("jump_drive", {"state": m.group(1), "system": m.group(2)})
     return None
+
+
+def line_ms(line: str) -> int | None:
+    """When the game wrote a line (its UTC stamp), in ms; None without one."""
+    if not (m := _TS_AT.match(line)):
+        return None
+    try:
+        at = datetime.fromisoformat(m.group(1)).replace(tzinfo=UTC)
+    except ValueError:
+        return None
+    return int(at.timestamp() * 1000)
 
 
 def parse_notification(text: str) -> LogEvent | None:
@@ -434,6 +449,8 @@ LAST_ARRIVED_MS = 20 * 60_000
 ENDED_SHOWN_MS = 120_000
 """How long a finished, failed or abandoned contract stays up."""
 MAX_MISSIONS = 4
+INCAP_ECHO = (100_000, 160_000)
+"""How long after an Incapacitated notice the game shows it again (seen: 120 to 129 s)."""
 MAX_DONE = 50  # contracts completed this session, kept by name (Session.done)
 
 
@@ -506,6 +523,8 @@ class LogState:
         self._notice_ids: dict[int, tuple[str | None, str | None]] = {}
         """Queued notices' (mission id, objective id), by number, until they're shown."""
         self.injuries: dict[str, Injury] = {}
+        self._incaps: list[int] = []
+        """When each counted Incapacitated notice came, until its echo has (on_log)."""
         self.session = Session()
         # aUEC earned, two ways: rises in your balance (telemetry), and "Awarded" notices.
         # Many payouts (hauling, for one) come with no notice; the balance may not be in
@@ -765,6 +784,17 @@ class LogState:
             self.injuries.clear()
             return event("healed") if hurt else []
         if k == "incapacitated":
+            # The game shows this tip twice for one downing, the second about two minutes
+            # after the first, even once you've respawned (its other help tips come in
+            # pairs too: Medication, Regeneration). Each counted one has one echo to
+            # swallow; timed by the line's own stamp, so a catch-up read counts it right.
+            at = d.get("at", t)
+            self._incaps = [x for x in self._incaps if at - x <= INCAP_ECHO[1]]
+            echo = next((x for x in self._incaps if at - x >= INCAP_ECHO[0]), None)
+            if echo is not None:
+                self._incaps.remove(echo)
+                return []
+            self._incaps.append(at)
             self.session.incaps += 1
             return event("incapacitated")
 
