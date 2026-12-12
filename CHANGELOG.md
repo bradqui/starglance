@@ -4,6 +4,12 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
+## Unreleased
+
+### Fixes
+
+- **Downed once means once.** Being downed showed twice in the activity list and in an op's report, two minutes apart, and counted twice in the session's Downed total. The game tells you you're incapacitated and then reminds you two minutes later, even if you've already respawned; Starglance counted the reminder as a second downing. Now it counts one. Reports already written keep the extra line.
+
 ## 1.4.4 (2026-12-11)
 
 A choice of what closing the window does, op reports that list each ship once with its time, and fixes for the fleet page and alerts. **Update your hub with this release:** the fleet page comes with the hub, so its fixes reach your org only when the hub is updated.
