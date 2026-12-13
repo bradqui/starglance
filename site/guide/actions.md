@@ -33,7 +33,7 @@ Four pages to start from:
 | Page | Buttons |
 |---|---|
 | **General** | Push to talk, accept and decline, map, chat, camera, exit seat |
-| **Flight** | Flight ready, power, engines, gear, doors, lights, request landing, quantum, push to talk, scan, mining, camera, map, exit seat |
+| **Flight** | Flight ready, power, engines, gear, doors, lights, contact ATC (landing, takeoff, docking), quantum, push to talk, scan, mining, camera, map, exit seat |
 | **Ship combat** | Weapons, engines and shields up and down, shield faces and reset, reset power, gimbals, master mode, decoys, nearest hostile, lock target, camera |
 | **On foot** | Push to talk, flashlight, visor wipe, third person, exit seat, eject, accept and decline, respawn, rescue |
 
