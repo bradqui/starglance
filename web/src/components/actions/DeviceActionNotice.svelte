@@ -27,7 +27,7 @@
 {#if shown}
   <div class="notice chip" role="status" aria-live="polite">
     <span class="dot"></span>
-    <span><b>{shown.device}</b> {shown.did}{#if shown.label} <b>{shown.label}</b>{/if}</span>
+    <span><b>{shown.device}</b> {shown.did}{#if shown.label}{" "}<b>{shown.label}</b>{/if}</span>
   </div>
 {/if}
 
