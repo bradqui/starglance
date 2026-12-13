@@ -11,6 +11,7 @@ Each release's notes on GitHub, and its announcement, come from its section here
 - **Downed once means once.** Being downed showed twice in the activity list and in an op's report, two minutes apart, and counted twice in the session's Downed total. The game tells you you're incapacitated and then reminds you two minutes later, even if you've already respawned; Starglance counted the reminder as a second downing. Now it counts one. Reports already written keep the extra line.
 - **Updating no longer fails to start.** Right after an update, the new version could start before the old one had fully let go, and stop with "Starglance couldn't start: error while attempting to bind on address ('127.0.0.1', 8740)". It now waits until the old one has gone. If you saw this, just start Starglance again.
 - **See which action a phone used.** The note on your PC when a phone or tablet uses an action ran the words together ("Chrome on Android usedEngines"), all in the same bold. The action now stands out: its icon, as on your Actions buttons, and its name in the accent color.
+- **Contact ATC, not Request landing.** The tower button asks for whatever you need there, takeoff and docking included, so it's now called **Contact ATC**, on your Actions pages too unless you renamed it yourself. Searching for takeoff, dock or tower finds it.
 
 ## 1.4.4 (2026-12-11)
 
