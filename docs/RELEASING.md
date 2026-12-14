@@ -18,7 +18,7 @@ Agents learn of the release from GitHub's "latest release" (they check at start 
 
    and add its section at the top of [CHANGELOG.md](../CHANGELOG.md): `## 0.2.0 (2026-11-24)`, then what changed, in words players and org admins use (what they'll notice, not how it's done), under `### Hub` or `### App` when a release has both. The release's notes and its Discord announcement are that section, and the workflow refuses a tag without one.
 
-   Commit it with `uv lock` if it changed anything (it can go in the pull request with the changes it releases), open a pull request, and merge it once the checks pass.
+   Commit it with `uv lock` if it changed anything (it can go in the pull request with the changes it releases), open a pull request, and merge it once it's approved (by someone other than you) and the checks pass.
 2. Tag the merged commit on `main` and push the tag:
 
    ```

@@ -30,6 +30,6 @@ cd web && npm install && npm run check && npm run build
   - **What a player switches off never leaves their PC.**
 - Don't copy code or design from projects without a license or with all rights reserved (for example `TheBanjolorian/7hills-link` and `citizenspooner/SpoonerSystems-Beta`). Implement from documented behavior instead.
 
-Work on a branch and open a pull request against `main`; nothing is pushed to `main` directly, and a pull request merges once its checks pass. CI runs the tests on Windows and Ubuntu, type-checks and builds the page, and builds and starts the hub image.
+Work on a branch and open a pull request against `main`; nothing is pushed to `main` directly, and a pull request merges once a maintainer other than its author has approved it and its checks pass (a push after the approval needs a new one). CI runs the tests on Windows and Ubuntu, type-checks and builds the page, and builds and starts the hub image.
 
 By contributing you agree that your contribution is licensed under the project's [MIT license](LICENSE), except changes to the logo artwork, which fall under [brand/LICENSE](brand/LICENSE).
