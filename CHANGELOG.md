@@ -4,6 +4,12 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
+## Unreleased
+
+### Fleet page
+
+- **Hide not in game.** Next to Hide offline on the fleet's cards: switch it on and only the players in the game have a card. Someone with Starglance running but the game closed no longer takes up room, and offline players go too.
+
 ## 1.4.5 (2026-12-13)
 
 ### Fixes
