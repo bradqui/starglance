@@ -20,7 +20,7 @@ Starglance can show the cockpit view, and your fleet, to devices on your home ne
 
 1. **Settings → Agent → Other devices**: switch on **Show on other devices**.
 2. Choose **Pair a device**.
-3. On the tablet, scan the QR code, or open the address shown and type the code.
+3. On the tablet, scan the QR code. On a device without a camera (a laptop, another PC), open the address shown under **On the device, open** and type the six-digit code: **Copy address** copies it, to paste into a message to yourself or type across. Bookmark it there afterwards.
 
 **A secure address.** The first time you pair a device, Starglance gets your PC a name of its own on your home network, like `https://k3x9q2m7a1bc.home.starglance.net:8742`, with a real certificate, from the project's name service. The QR code then opens that HTTPS address: it installs as an app on Android, keeps the screen awake, and nobody on your network can read or change what it shows. It takes a few seconds; until then, and if it doesn't work, devices pair over plain `http://` as before. **Secure connection** under Other devices shows how it went, and can point at your own name service or switch it off (what it sends: [Privacy](/privacy)). Devices paired before keep their plain address until you pair them again.
 
