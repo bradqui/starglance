@@ -99,6 +99,7 @@ In `.env` (the comments in [`.env.example`](.env.example) explain each one):
 | `HUB_EVENT_RETENTION_DAYS` | `30` | How long fleet events are kept |
 | `HUB_REPORT_RETENTION_DAYS` | `30` | How long problem reports members send to the admins are kept |
 | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_GUILD_ID`, `DISCORD_MEMBER_ROLE_ID` | | Optional defaults for Discord sign-in; easier to set on the page (below) |
+| `HUB_SECRET_KEY` | | With Discord sign-in: a key that encrypts members' Discord tokens in the database (below). 32 characters or more |
 | `HUB_CLIENT_IP` | `forwarded` | How the hub tells visitors apart for its rate limits: `forwarded` (the address your proxy adds to X-Forwarded-For), `cloudflare` (Cloudflare's CF-Connecting-IP, only if nothing but Cloudflare can reach your server), or `peer` (no proxy in front) |
 | `HUB_HOST_NAME`, `HUB_HOST_URL` | | Only if you run this hub for another org: "Hosted by" on the page, with a link to your privacy and terms page, and their admins can ask you to close it (spec decision 28) |
 | `HUB_LOG_LEVEL` | `INFO` | `DEBUG` for more |
@@ -115,6 +116,18 @@ Set it up under **Admin → Settings → Discord**: it shows the redirect to add
 - **Admin → Settings** can let holders of the role join without an invite: then just post the hub's address in your Discord. Members sign in with Discord and the page takes them through setting up Starglance.
 
 Nothing requires Discord: without it, everything above works with invites and codes.
+
+**Encrypt members' Discord tokens.** To re-check roles, the hub keeps each member's Discord tokens, and Discord's permission for that isn't limited to your server: whoever holds a member's token can ask for their nickname and roles in any server whose id they know. So with Discord on, give the hub a key:
+
+```
+openssl rand -base64 32        # then, in .env:  HUB_SECRET_KEY=<what it printed>
+docker compose up -d
+```
+
+- The hub encrypts the tokens it already holds when it starts with the key, and every one it stores after. Nobody signs in again. **Admin → Settings → Discord** says whether they're encrypted.
+- **Keep the key apart from your database backups.** A backup with the key beside it protects nothing; keep a copy of the key where you keep other secrets. Backups made before you set the key still hold tokens as they were: delete them, or keep them as carefully as a password file.
+- **Don't change it.** If the key is lost or changed, the tokens can't be read: each member's role check fails for a day, then they're signed out and sign in with Discord again, which stores new tokens under the new key. Nothing else is affected, and nobody sees an error.
+- Without a key the hub works as before, with the tokens stored as they are, and says so in its log and on the admin page. The org's own Discord client secret isn't encrypted either way: the hub needs it to let anyone sign in, admins included.
 
 ### Optional: a bot or other integration
 

@@ -56,6 +56,7 @@ from .db import (
 from .fleet import Fleet, ProtocolError, Viewer
 from .fleetyards import USERNAME, FleetYards, FleetYardsError
 from .ops import OpError, Ops
+from .vault import Vault
 
 log = logging.getLogger(__name__)
 
@@ -214,6 +215,7 @@ class Hub:
     def __init__(self, cfg: Config, db: Database | None = None) -> None:
         self.cfg = cfg
         self.db = db or Database(cfg.db_path)
+        self._seal_tokens()
         self.fleet = Fleet(cfg, self.db)
         self._action_limits: dict[str, RateLimit] = {}
         """Actions through the hub, per member (spec decision 64)."""
@@ -250,6 +252,31 @@ class Hub:
         for problem in self.cfg.problems():
             log.warning(problem)
         self.refresh_setup()
+
+    def _seal_tokens(self) -> None:
+        """Members' Discord tokens are encrypted when the hub has a key (decision 102):
+        give the database the key, seal what an earlier run stored as it was, and say
+        where things stand."""
+        self.db.vault = Vault(self.cfg.secret_key)
+        sealed_now = self.db.seal_discord_tokens()
+        if sealed_now:
+            log.info(
+                "Encrypted the Discord tokens of %d member(s) with HUB_SECRET_KEY.", sealed_now
+            )
+        counts = self.db.discord_token_counts()
+        if counts["unreadable"]:
+            log.warning(
+                "%d member(s) have Discord tokens encrypted with a key this hub doesn't have "
+                "(HUB_SECRET_KEY changed or missing). Their role can't be re-checked: they "
+                "are asked to sign in with Discord again within a day.",
+                counts["unreadable"],
+            )
+        if counts["plain"] and not self.db.vault.on:
+            log.warning(
+                "Discord tokens of %d member(s) are stored without encryption. Set "
+                "HUB_SECRET_KEY to encrypt them (deploy/README.md).",
+                counts["plain"],
+            )
 
     async def _ops_clock(self) -> None:
         """Every minute: op reminders, and ending ops nobody ended (ops.py)."""
@@ -1910,6 +1937,9 @@ class Hub:
                 # sent back, only whether there is one.
                 "discord_client_id": app.client_id,
                 "discord_secret_set": bool(app.client_secret),
+                # Members' Discord tokens: encrypted when the hub has HUB_SECRET_KEY
+                # (decision 102). The page says so when it hasn't.
+                "discord_tokens_encrypted": self.db.vault.on,
                 "discord_guild_id": app.guild_id,
                 "discord_redirect_uri": f"{self.cfg.hub_url}/auth/discord/callback",
                 "discord_autojoin": self.auth.discord_autojoin(),

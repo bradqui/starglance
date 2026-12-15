@@ -78,8 +78,9 @@ Discord is optional; without it, everything works with invites and codes. To tur
 3. In Discord, turn on **Developer Mode** (User Settings → Advanced). Right-click your server's icon → **Copy Server ID**. For a member role: Server Settings → Roles → right-click the role → **Copy Role ID**.
 4. **Save.** The hub checks the Client ID and secret with Discord; once saved, the secret is never shown again (type a new one to change it).
 
-This works the same whether you run the hub or someone [hosts it for you](#hosted-orgs). Then:
+This works the same whether you run the hub or someone [hosts it for you](#hosted-orgs). If you run it yourself, set `HUB_SECRET_KEY` too ([Running a hub](/hub/running)): it encrypts the Discord tokens the hub keeps for the role check, and Settings shows whether it's on. Then:
 
 - invite pages offer **Join with Discord**, and members can connect Discord under **Your account** and sign in with it anywhere;
 - members who connected Discord are suspended if they lose your server's member role, and restored if they get it back;
+- the sign-in and invite pages say, under the Discord button, what the hub does with what Discord asks for: the member's name, avatar and roles in your server, nothing else;
 - **Admin → Settings** can let holders of the role join without an invite. Then you don't need invites at all: post the hub's address in your Discord, and members sign in with Discord and set up Starglance from there.
