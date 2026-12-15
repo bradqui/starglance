@@ -21,7 +21,7 @@ That's it: the page shows your PC as linked, and Starglance sends to the fleet w
 
 <img src="/shots/app/hub-welcome.jpg" alt="After joining: download Starglance, open it, Link this PC" style="max-width: 480px">
 
-<img src="/shots/app/link-this-pc.jpg" alt="Starglance asks before joining: the fleet, its address, your name, and a switch for the game's telemetry">
+<img src="/shots/app/link-this-pc.jpg" alt="Starglance asks before joining: the hub's address, the fleet's name, your name, a name for this PC, and a switch for the game's telemetry">
 
 **Nothing happened when you clicked Link this PC?** Make sure Starglance is open, then click **Try again**. Your browser may also have blocked the prompt. Or skip the button: in Starglance, **Settings → Agent → Fleet → Or enter the hub's address here**, type the hub's address and confirm on the page that opens. That box takes an invite link too, and so does the command line: `starglance link <invite link>`.
 
