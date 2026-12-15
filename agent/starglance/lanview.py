@@ -270,7 +270,9 @@ class LanView:
         self._sockets: dict[str, set[web.WebSocketResponse]] = {}
         self._calls: dict[str, list[float]] = {}
         self._saved = 0
-        self.app = web.Application(middlewares=[self._guard])
+        from .localserver import nosniff
+
+        self.app = web.Application(middlewares=[nosniff, self._guard])
         self.app.add_routes(
             [
                 web.get("/pair", self._pair_page),

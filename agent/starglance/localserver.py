@@ -151,6 +151,19 @@ def _origin_ok(request: web.Request, port: int) -> bool:
     return origin in {f"http://{h}:{port}" for h in LOCAL_HOSTS}
 
 
+@web.middleware
+async def nosniff(request: web.Request, handler):
+    """Every answer says a browser must take its content type as given (the hub's do too)."""
+    try:
+        resp = await handler(request)
+    except web.HTTPException as exc:
+        exc.headers.setdefault("X-Content-Type-Options", "nosniff")
+        raise
+    if not resp.prepared:
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    return resp
+
+
 SECRET_HEADER = "X-Starglance-Secret"
 """Changes without a page's Origin (the app's second copy handing over a link) carry this
 run's secret, which only this Windows account can read (paths.data_dir()/local-secret)."""
@@ -180,7 +193,7 @@ class LocalServer:
         self.port = port
         self.secret = secrets.token_urlsafe(24)
         self.web_dir = web_dir or paths.web_dist_dir()
-        self.app = web.Application(middlewares=[self._guard])
+        self.app = web.Application(middlewares=[nosniff, self._guard])
         self.app.add_routes(
             [
                 web.get("/ws", self._ws),
@@ -431,7 +444,9 @@ class LocalServer:
     async def _agent_join(self, request: web.Request) -> web.Response:
         return await self._agent_call(
             request,
-            lambda b: self.control.join(str(b.get("target", "")), str(b.get("name", ""))),
+            lambda b: self.control.join(
+                str(b.get("target", "")), str(b.get("name", "")), b.get("machine")
+            ),
         )
 
     async def _agent_leave(self, request: web.Request) -> web.Response:
@@ -624,7 +639,10 @@ class LocalServer:
         return await self._agent_call(
             request,
             lambda b: self.control.answer(
-                int(b.get("id") or 0), bool(b.get("accept")), bool(b.get("telemetry"))
+                int(b.get("id") or 0),
+                bool(b.get("accept")),
+                bool(b.get("telemetry")),
+                b.get("machine"),
             ),
         )
 

@@ -33,11 +33,12 @@ from .fleetlink import (
     link,
     load_settings,
     load_token,
-    machine_name,
     parse_app_link,
     parse_target,
+    pc_name,
     redeem_pc_link,
     save_settings,
+    set_pc_name,
     unlink,
 )
 from .installs import Install
@@ -522,6 +523,7 @@ class AgentControl:
             "joining": self._joining,
             "offer": self._offer,
             "suggested_name": game_handle(self.install.game_log if self.install else None),
+            "pc_name": pc_name(),
             "installs": [self._install_state(i) for i in found],
             "game50": {"on": game50.on(), "forced": game50.forced()},
             "restart_note": switch.RESTART_NOTE,
@@ -712,7 +714,7 @@ class AgentControl:
     async def offer(self, url: str) -> dict:
         """A link the browser handed the app. Nothing is linked until ``answer(True)``."""
         self._offers += 1
-        offer: dict = {"id": self._offers, "state": "checking", "machine": machine_name()}
+        offer: dict = {"id": self._offers, "state": "checking", "machine": pc_name()}
         try:
             hub, code = parse_app_link(url)
         except LinkError as exc:
@@ -741,8 +743,18 @@ class AgentControl:
         )
         return self.state()
 
-    async def answer(self, offer_id: int, accept: bool, telemetry: bool) -> dict:
-        """The person's answer to the confirm dialog."""
+    @staticmethod
+    def _pc_named(machine: object) -> str:
+        """The name the player gave this PC in a join dialog (remembered for the next
+        fleet), or the one it has."""
+        if isinstance(machine, str) and machine.strip():
+            return set_pc_name(machine)
+        return pc_name()
+
+    async def answer(
+        self, offer_id: int, accept: bool, telemetry: bool, machine: object = None
+    ) -> dict:
+        """The person's answer to the confirm dialog, with the name they gave this PC."""
         offer, code = self._offer, self._offer_code
         if offer is None or offer.get("id") != offer_id:
             raise LinkError("That link was already dealt with.")
@@ -752,7 +764,7 @@ class AgentControl:
         self._set_offer({**offer, "state": "joining"})
         try:
             async with self._lock:
-                fleet = await redeem_pc_link(offer["hub"], code)
+                fleet = await redeem_pc_link(offer["hub"], code, machine=self._pc_named(machine))
                 await self._restart(fleet)
         except LinkError as exc:
             self._set_offer({**offer, "state": "error", "error": str(exc)})
@@ -765,14 +777,15 @@ class AgentControl:
         self._set_offer({**offer, "state": "done", "org": fleet.org or offer.get("org")})
         return {**self.state(), "telemetry_changed": changed}
 
-    async def join(self, target: str, name: str) -> dict:
+    async def join(self, target: str, name: str, machine: object = None) -> dict:
         """An invite link (new account) or a hub address (this PC, an existing account: the
         hub's page opens to confirm a code, and this waits until it's confirmed). Adds the
         fleet; the others carry on."""
         async with self._lock:
+            pc = self._pc_named(machine)
             if is_app_link(target):  # pasted a "Link this PC" link: pasting it is the yes
                 hub, code = parse_app_link(target)
-                fleet = await redeem_pc_link(hub, code)
+                fleet = await redeem_pc_link(hub, code, machine=pc)
                 await self._restart(fleet)
                 self.announce(f"Fleet {fleet.label}: this PC now sends to {fleet.hub_url}.")
                 return self.state()
@@ -781,11 +794,11 @@ class AgentControl:
                 name = name.strip() or self.state()["suggested_name"] or ""
                 if not name:
                     raise LinkError("Choose a display name.")
-                fleet = await join(hub, invite, name)
+                fleet = await join(hub, invite, name, machine=pc)
             else:
                 self._joining = hub
                 try:
-                    fleet = await link(hub, open_browser=True, say=self.announce)
+                    fleet = await link(hub, machine=pc, open_browser=True, say=self.announce)
                 finally:
                     self._joining = None
             await self._restart(fleet)

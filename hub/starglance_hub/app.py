@@ -752,7 +752,7 @@ class Hub:
             return web.json_response({"status": "pending"})
         assert agent is not None
         member = self.db.member(agent.member_id)
-        log.info("Linked PC %d (%s) to %s", agent.id, agent.machine, agent.member_id)
+        log.info("Linked PC %d to %s", agent.id, agent.member_id)
         if member is not None:
             self.fleet.live(member)
             self.fleet.refresh_roster()
@@ -799,7 +799,7 @@ class Hub:
         if used is None:
             raise _json_error(410, "This link was already used.")
         agent, token = used
-        log.info("Linked PC %d (%s) to %s from the page", agent.id, agent.machine, member.id)
+        log.info("Linked PC %d to %s from the page", agent.id, member.id)
         self.fleet.live(member)
         self.fleet.refresh_roster()
         return web.json_response(

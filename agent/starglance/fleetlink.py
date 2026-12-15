@@ -344,6 +344,29 @@ def machine_name() -> str:
     return (platform.node() or "PC")[:32]
 
 
+def pc_name() -> str:
+    """What this PC is called on its fleets' hubs: the name the player chose (kept with the
+    settings), else the Windows computer name, which the join dialogs show and let them
+    change before anything is sent (spec decision 100)."""
+    saved = _read_settings().get("pc_name")
+    if isinstance(saved, str) and saved.strip():
+        return saved.strip()[:32]
+    return machine_name()
+
+
+def set_pc_name(name: str | None) -> str:
+    """Remember the name the player gave this PC, for the next fleet too. Empty, or the
+    Windows name itself: nothing kept."""
+    name = " ".join(str(name or "").split())[:32]
+    data = _read_settings()
+    if name and name != machine_name():
+        data["pc_name"] = name
+    else:
+        data.pop("pc_name", None)
+    paths.settings_file().write_text(json.dumps(data, indent=2), encoding="utf-8")
+    return pc_name()
+
+
 def _save_link(hub_url: str, result: dict) -> Fleet:
     """Linked to a hub: add it to this PC's fleets (or refresh it, keeping its sharing and
     its Actions switches; a fleet new to this PC starts with those off)."""
@@ -419,7 +442,7 @@ async def join(hub_url: str, invite: str, name: str, *, machine: str | None = No
         status, body = await _post(
             http,
             f"{hub_url}/api/agent/join",
-            {"invite": invite, "name": name, "machine": machine or machine_name()},
+            {"invite": invite, "name": name, "machine": machine or pc_name()},
         )
         if status != 200:
             raise LinkError(body.get("error") or f"The hub refused ({status}).")
@@ -441,7 +464,7 @@ async def link(
     hub_url = hub_url.rstrip("/")
     async with hub_session(timeout=aiohttp.ClientTimeout(total=20)) as http:
         status, start = await _post(
-            http, f"{hub_url}/api/agent/link/start", {"machine": machine or machine_name()}
+            http, f"{hub_url}/api/agent/link/start", {"machine": machine or pc_name()}
         )
         if status != 200:
             raise LinkError(start.get("error") or f"The hub refused ({status}).")
@@ -620,7 +643,7 @@ async def redeem_pc_link(hub_url: str, code: str, *, machine: str | None = None)
         status, body = await _post(
             http,
             f"{hub_url}/api/agent/pc-link/redeem",
-            {"code": code, "machine": machine or machine_name()},
+            {"code": code, "machine": machine or pc_name()},
         )
         if status != 200:
             raise LinkError(body.get("error") or f"The hub refused ({status}).")

@@ -15,7 +15,7 @@ Your org gives you a link: an **invite** from an admin (like `https://fleet.exam
    - **Download** it ([Getting started](/guide/getting-started) has the details, including the Windows warning the first time);
    - **Open it**;
    - **Link this PC**. Your browser asks to open Starglance: allow it.
-3. Starglance asks you to confirm: the fleet's name, its address and your name. If the game's telemetry is off, leave **Switch on the game's telemetry** on, and choose **Join**. Restart the game if it's running.
+3. Starglance asks you to confirm: the hub's address, the fleet's name and your name. **This PC** is what the hub will call this computer: it starts as your Windows computer name, and you can change it to anything. If the game's telemetry is off, leave **Switch on the game's telemetry** on, and choose **Join**. Restart the game if it's running.
 
 That's it: the page shows your PC as linked, and Starglance sends to the fleet whenever it's running. **Skip for now** on that page lets you just watch the fleet from the browser, and you can set up a PC later at the hub's `/setup` page (or **Your account → Your PCs**).
 

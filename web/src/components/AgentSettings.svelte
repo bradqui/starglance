@@ -85,6 +85,8 @@
     can_send: boolean;
     joining: string | null;
     suggested_name: string | null;
+    /** What this PC is called on its fleets' hubs: the Windows name unless you changed it. */
+    pc_name?: string;
     installs: Install[];
     /** Star Citizen 5.0's new readings and action API (decision 90): acted on or not, and
      * whether this run decides it whatever is saved. */
@@ -100,6 +102,7 @@
   let busy = $state<string | null>(null);
   let target = $state("");
   let name = $state("");
+  let pcName = $state("");
   let restartFor = $state<string | null>(null);
   let adding = $state(false);
   /** Typing the hub's address instead of linking from its page. */
@@ -166,6 +169,7 @@
     try {
       await call("settings");
       name = info?.suggested_name ?? "";
+      pcName = info?.pc_name ?? "";
       if (info && info.fleets.length === 1) open = info.fleets[0].hub;
     } catch (e) {
       error = (e as Error).message;
@@ -176,7 +180,7 @@
   async function joinFleet(e: SubmitEvent) {
     e.preventDefault();
     const before = info?.fleets.length ?? 0;
-    await act("join", "join", { target, name });
+    await act("join", "join", { target, name, machine: pcName.trim() || undefined });
     if ((info?.fleets.length ?? 0) > before || !error) {
       target = "";
       adding = false;
@@ -389,6 +393,10 @@
                     <input class="set-input" type="text" bind:value={name} maxlength="32" placeholder="Your in-game handle" required /></label
                   >
                 {/if}
+                <label class="set-field"
+                  >This PC's name on the hub
+                  <input class="set-input" type="text" bind:value={pcName} maxlength="32" autocomplete="off" spellcheck="false" /></label
+                >
                 <div class="buttons">
                   <button class="set-btn primary" type="submit" disabled={busy === "join" || !target.trim()}>
                     {busy === "join" ? (info?.joining ? "Confirm in your browser…" : "Joining…") : isInvite ? "Join the fleet" : "Link this PC"}

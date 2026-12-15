@@ -316,20 +316,21 @@ def _report_protoset(files: list[Path]) -> Path:
 def cmd_link(args) -> None:
     import asyncio
 
-    from .fleetlink import LinkError, game_handle, join, link, parse_target
+    from .fleetlink import LinkError, game_handle, join, link, parse_target, set_pc_name
 
     try:
+        machine = set_pc_name(args.machine) if args.machine else None
         hub, invite = parse_target(args.target)
         if invite:
             install = _find(args)
             default = game_handle(install.game_log if install else None)
             name = args.name or _ask_name(default)
             print(f"Joining the fleet at {hub} as {name} ...")
-            fleet = asyncio.run(join(hub, invite, name))
+            fleet = asyncio.run(join(hub, invite, name, machine=machine))
         else:
             print(f"Linking this PC to your account at {hub}.")
             print("A browser window opens: sign in if asked, check the code and confirm.")
-            fleet = asyncio.run(link(hub, open_browser=not args.no_browser))
+            fleet = asyncio.run(link(hub, machine=machine, open_browser=not args.no_browser))
     except LinkError as exc:
         sys.exit(str(exc))
     from .fleetlink import load_settings
@@ -606,6 +607,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("target", help="The invite link from your admin, or the hub's address")
     p.add_argument("--name", help="Display name when joining (default: your in-game handle)")
     p.add_argument("--no-browser", action="store_true", help="Just print the address")
+    p.add_argument(
+        "--machine",
+        help="What this PC is called on the hub (default: its Windows computer name)",
+    )
     which = "Which fleet (hub address or org name), when you're in more than one"
     p = add("open", cmd_open, "Open a fleet's page in your browser, signed in")
     p.add_argument("--hub", help=which)

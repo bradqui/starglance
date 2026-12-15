@@ -9,6 +9,7 @@ Everything in Settings can also be done from a terminal. In the folder with `sta
 ```
 starglance on                 # switch the game's telemetry on (backs up user.cfg)
 starglance link <invite>      # join a fleet with the invite link from your org's admin
+                              # (--machine "Sim pit": what the hub calls this PC)
 starglance run --open         # the cockpit view in your browser, and send to the fleet
 ```
 

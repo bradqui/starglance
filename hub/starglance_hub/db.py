@@ -321,6 +321,11 @@ MIGRATIONS: list[str] = [
     ALTER TABLE members ADD COLUMN discord_failures INTEGER NOT NULL DEFAULT 0;
     UPDATE members SET suspended = 1 WHERE active = 0;
     """,
+    # 17: a PC that left the fleet (or was unlinked) no longer keeps its name: only PCs
+    # still linked have one, for telling them apart
+    """
+    UPDATE agents SET machine = 'PC' WHERE revoked = 1;
+    """,
 ]
 
 SESSION_DAYS = 30
@@ -785,7 +790,8 @@ class Database:
         self.conn.execute("UPDATE agents SET last_seen=? WHERE id=?", (now_ms(), agent_id))
 
     def revoke_agent(self, agent_id: int, member_id: str | None = None) -> bool:
-        sql, args = "UPDATE agents SET revoked=1 WHERE id=?", [agent_id]
+        # Its name goes with it: nothing is kept of a PC that left but that there was one.
+        sql, args = "UPDATE agents SET revoked=1, machine='PC' WHERE id=?", [agent_id]
         if member_id is not None:
             sql += " AND member_id=?"
             args.append(member_id)
