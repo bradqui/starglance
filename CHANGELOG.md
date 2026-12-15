@@ -11,6 +11,7 @@ Each release's notes on GitHub, and its announcement, come from its section here
 ### Security
 
 - **Your fleet's page uses Actions on your PC only if you say so.** Until now, joining a fleet also let you use your Actions from its page in a browser, with nothing to switch on. That's now a switch on your PC, one for each fleet: **Settings → Agent**, in the fleet's card, **Actions from its page**, with **Guarded actions from its page** under it for eject, emergency exit, respawn and door locks. **Both are off after this update, for every fleet, and for any fleet you join.** If you use your Actions from your fleet's page (on a phone away from home, say), switch it on once; until then the page tells you where the switch is. Only your PC can change it: not the hub, and not a paired phone or tablet. Why: your PC takes the hub's word that it's you, so this should be your choice for each hub, not something joining does. The cockpit, paired phones and tablets, your own ship in Starglance's Fleet view and crew are unchanged.
+- **Joining a fleet is done at the PC.** A phone or tablet with Full control could join a fleet for your PC, or answer a **Link this PC** request. It no longer can: whom your PC sends to is decided at the PC. Everything else Full control does is unchanged, including **Open on the hub** and Fleet settings from the device.
 - **Pause other devices is in the tray whenever it has something to pause**: a fleet's page that may use Actions, or crew, as well as a paired phone or tablet.
 
 ## 1.4.5 (2026-12-13)

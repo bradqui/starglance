@@ -107,7 +107,7 @@ class _Client:
         elif kind == "updater":
             self.messages.append(json.dumps({"type": "updater", **payload}))  # type: ignore[dict-item]
         elif kind == "offer":
-            if self.remote and not self.full:  # linking this PC is decided on this PC
+            if self.remote:  # linking this PC is decided on this PC (decision 99)
                 return
             self.messages.append(json.dumps({"type": "offer", **payload}))  # type: ignore[dict-item]
         elif kind == "reports":
@@ -751,7 +751,7 @@ class LocalServer:
         if updater is not None:
             await ws.send_str(json.dumps({"type": "updater", **updater.status()}))
         offer = getattr(self.control, "_offer", None)
-        if offer is not None and (full or not remote):
+        if offer is not None and not remote:
             await ws.send_str(json.dumps({"type": "offer", "offer": offer}))
         reports = getattr(self.control, "reports", None)
         if reports is not None:

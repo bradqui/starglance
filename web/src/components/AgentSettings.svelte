@@ -350,7 +350,16 @@
       </div>
     {/each}
 
-    {#if !info.fleets.length || adding}
+    {#if view.remote}
+      <!-- Whom this PC sends to is decided at the PC (spec decision 99). -->
+      <div class="set-card">
+        <Row
+          label={info.fleets.length ? "Another org's fleet" : "Join your org's fleet"}
+          hint="Joining a fleet, and linking this PC to one, is done in Starglance on the PC itself."
+          off
+        />
+      </div>
+    {:else if !info.fleets.length || adding}
       <div class="set-card">
         <Row label="Join {info.fleets.length ? "another org's" : "your org's"} fleet from its page" stack>
           {#snippet more()}

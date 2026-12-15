@@ -420,6 +420,23 @@ def test_full_control_from_a_device_paired_over_https(tmp_path):
                 out["hello_on"] = (await hello()).get("full")
                 # The PC's settings, without Other devices.
                 out["settings_on"] = await call("GET", "/api/agent/settings")
+                # A request to link this PC is the PC's to answer (decision 99): a device
+                # never hears of it, in the feed or in the settings.
+                server.control._offer = {"id": 7, "state": "ready", "hub": "https://hub.test"}
+
+                async def kinds(session, base):
+                    heard = []
+                    async with session.ws_connect(f"{base}/ws") as ws:
+                        try:
+                            while True:
+                                heard.append((await ws.receive_json(timeout=0.5)).get("type"))
+                        except (TimeoutError, TypeError):
+                            return heard
+
+                out["device_hears"] = await kinds(phone, url)
+                out["pc_hears"] = await kinds(local, f"http://127.0.0.1:{server.port}")
+                out["offer_in_settings"] = (await call("GET", "/api/agent/settings"))[1]["offer"]
+                server.control._offer = None
                 # Nor in any other answer carrying the agent's state, while the PC shows a
                 # pairing code (the security review before 1.4.0).
                 server.control.updater = StubUpdater()
@@ -443,6 +460,8 @@ def test_full_control_from_a_device_paired_over_https(tmp_path):
                         "/api/agent/lan/pause",
                         "/api/agent/lan/forget",
                         "/api/agent/fleet-actions",
+                        "/api/agent/join",
+                        "/api/agent/offer",
                         "/api/agent/update",
                         "/api/agent/update/auto",
                         "/api/app/show",
@@ -470,7 +489,9 @@ def test_full_control_from_a_device_paired_over_https(tmp_path):
         assert status == 200 and answer["lan"] is None and answer["device"] is True, answer
         assert out["showing"] not in json.dumps(answer)
     assert out["deck_on"][0] == 200 and out["no_origin"][0] == 403
-    assert out["never"] == [404] * 7, out["never"]
+    assert out["never"] == [404] * 9, out["never"]
+    assert "offer" in out["pc_hears"] and "offer" not in out["device_hears"], out
+    assert out["device_hears"] and out["offer_in_settings"] is None
     assert out["paused"][0] == 403 and out["paused_read"] == 200
     assert out["off_again"] == 403
     changed = {"device": device.name, "text": "changed your pages of Actions"}

@@ -82,14 +82,14 @@ The first time you pair a device, Starglance gets your PC a name of its own, lik
 
 ### Full control
 
-A device with **Full control** can act as your PC: your fleets and what you share with them, the game's telemetry switch, wings and op sign-ups, crew and Actions as crew, Fleet settings (the device is handed the hub's one-time sign-in link), problem reports, update checks and your pages of Actions.
+A device with **Full control** can act as your PC: what you share with your fleets (and switching one off, or leaving it), the game's telemetry switch, wings and op sign-ups, crew and Actions as crew, Fleet settings (the device is handed the hub's one-time sign-in link), problem reports, update checks and your pages of Actions.
 
 - Only a device **paired over the secure address**, and only after you switch **Full control** on for it on the PC. Every device starts with it off.
 - Every request must come over HTTPS, with that device's cookie, the page's own Origin and the switch, at most 30 every 10 seconds.
-- **Never from a device**, whatever its switches: the list of devices itself (pairing, switches, removing, Pause), installing an update, and the app's window. So a device can't give itself or another device more.
+- **Never from a device**, whatever its switches: the list of devices itself (pairing, switches, removing, Pause), installing an update, and the app's window. So a device can't give itself or another device more. Nor what decides whom your PC trusts: joining a fleet or linking your PC to one, answering a **Link this PC** request, and a fleet's **Actions from its page** switches. Those are done at the PC.
 - The PC shows a notice for every change a device makes, naming the device, and notes it for problem reports. **Pause other devices** stops every change from devices; switching Full control off, or removing the device, cuts it off at once.
 
-**What it trusts:** the device. Anyone holding it unlocked can do what you can at the PC, except manage devices. Switch it on only for a phone or tablet that's yours and locks.
+**What it trusts:** the device. Anyone holding it unlocked can do what you can at the PC, except manage devices and join fleets. That includes opening your fleet's page signed in as you: the sign-in link works once and for two minutes, the PC shows a notice when a device asks for one, and the browser it signs in shows under **Signed-in devices** on the hub, where you can sign it out. If you're an admin of that fleet, it's an admin's sign-in. Switch it on only for a phone or tablet that's yours and locks.
 
 ### Without the secure address
 

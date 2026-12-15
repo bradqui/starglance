@@ -248,8 +248,8 @@
               <Toggle
                 label="Full control"
                 hint={d.full
-                  ? "Acts as this PC: your fleets and what you share, the telemetry switch, wings and ops, crew, problem reports. Never this list of devices, installing updates or the window. You'll see a notice for each change it makes."
-                  : "Let this device act as this PC: your fleets, sharing, wings and ops, crew, problem reports. Anyone holding it unlocked could do the same."}
+                  ? "Acts as this PC: what you share with your fleets, the telemetry switch, wings and ops, Fleet settings, crew, problem reports. Never joining a fleet, this list of devices, installing updates or the window. You'll see a notice for each change it makes."
+                  : "Let this device act as this PC: sharing, wings and ops, Fleet settings signed in as you, crew, problem reports. Anyone holding it unlocked could do the same."}
                 checked={!!d.full}
                 disabled={busy === `dev-${d.id}`}
                 onchange={(full) => act(`dev-${d.id}`, "lan/device", { id: d.id, full })}

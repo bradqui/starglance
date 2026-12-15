@@ -90,7 +90,7 @@ A device paired over plain `http://` can only watch. Pair it again from the QR c
 
 ### Full control
 
-Switch on **Full control** for a device (under **Other devices**, beside its Actions) and it can do what the PC's own page does: join, leave and switch your fleets, choose what you share, the game's telemetry switch, wings and op sign-ups, give crew Actions and use Actions as crew, Fleet settings, problem reports, update checks and your pages of Actions. It still can't change **Other devices** (so it can't give itself or another device more), install an update, or change the app's window.
+Switch on **Full control** for a device (under **Other devices**, beside its Actions) and it can do what the PC's own page does: choose what you share with each fleet, switch a fleet off or leave it, the game's telemetry switch, wings and op sign-ups, give crew Actions and use Actions as crew, Fleet settings, problem reports, update checks and your pages of Actions. It still can't change **Other devices** (so it can't give itself or another device more), install an update, or change the app's window. Joining a fleet, linking this PC to one and a fleet's **Actions from its page** switches are done at the PC too.
 
 The PC shows a notice for each change a device makes ("Kitchen tablet changed what you share"), and **Pause other devices** stops them all. Only for a device paired over the secure address, and only one that's yours: anyone holding it unlocked can do what you can at the PC.
 

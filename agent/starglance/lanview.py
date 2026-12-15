@@ -97,11 +97,9 @@ FULL_ROUTES: list[tuple[str, str, str, str | None]] = [
     # (method, path, the LocalServer handler, what the PC's notice says it did; None: reads)
     ("GET", "/api/agent/settings", "_agent_settings", None),
     ("POST", "/api/agent/share", "_agent_share", "changed what you share"),
-    ("POST", "/api/agent/join", "_agent_join", "joined or linked a fleet"),
     ("POST", "/api/agent/leave", "_agent_leave", "left a fleet"),
     ("POST", "/api/agent/fleet", "_agent_fleet", "switched a fleet on or off"),
     ("POST", "/api/agent/telemetry", "_agent_telemetry", "switched the game's telemetry"),
-    ("POST", "/api/agent/offer", "_agent_offer", "answered a request to link this PC"),
     ("POST", "/api/fleet/open", "_fleet_open", "opened your fleet's page"),
     ("POST", "/api/fleet/wing", "_fleet_wing", "changed your wing"),
     ("POST", "/api/fleet/op", "_fleet_op", "planned or changed an op, or your sign-up"),
@@ -126,7 +124,9 @@ FULL_ROUTES: list[tuple[str, str, str, str | None]] = [
 ]
 """What a device with Full control may use (spec decision 68). Not here, ever: Other
 devices (/api/agent/lan*), installing updates (/api/agent/update, update/auto), the app's
-window (/api/app/*)."""
+window (/api/app/*), and what decides whom this PC trusts (decisions 98 and 99): joining or
+linking a fleet (/api/agent/join), answering a request to link this PC (/api/agent/offer)
+and a fleet's Actions switches (/api/agent/fleet-actions)."""
 FULL_RATE = 30
 """Requests a device with Full control may make in FULL_WINDOW_S seconds."""
 FULL_WINDOW_S = 10.0
@@ -531,6 +531,8 @@ class LanView:
             return resp
         data["lan"] = None
         data["device"] = True
+        if "offer" in data:  # a request to link this PC is answered on the PC (decision 99)
+            data["offer"] = None
         return web.json_response(data, status=resp.status)
 
     def _changed(self, device: Device, what: str, path: str) -> None:
