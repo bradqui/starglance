@@ -4,6 +4,15 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
+## Unreleased
+
+**Update your hub with this release.**
+
+### Security
+
+- **Your fleet's page uses Actions on your PC only if you say so.** Until now, joining a fleet also let you use your Actions from its page in a browser, with nothing to switch on. That's now a switch on your PC, one for each fleet: **Settings → Agent**, in the fleet's card, **Actions from its page**, with **Guarded actions from its page** under it for eject, emergency exit, respawn and door locks. **Both are off after this update, for every fleet, and for any fleet you join.** If you use your Actions from your fleet's page (on a phone away from home, say), switch it on once; until then the page tells you where the switch is. Only your PC can change it: not the hub, and not a paired phone or tablet. Why: your PC takes the hub's word that it's you, so this should be your choice for each hub, not something joining does. The cockpit, paired phones and tablets, your own ship in Starglance's Fleet view and crew are unchanged.
+- **Pause other devices is in the tray whenever it has something to pause**: a fleet's page that may use Actions, or crew, as well as a paired phone or tablet.
+
 ## 1.4.5 (2026-12-13)
 
 ### Fixes

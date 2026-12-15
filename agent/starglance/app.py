@@ -777,6 +777,17 @@ class App:
         lan = self._lan()
         return bool(lan and lan.settings.enabled and any(d.actions for d in lan.settings.devices))
 
+    def others_act(self) -> bool:
+        """Something besides this PC's own page may use Actions: a paired device, a fleet's
+        page (spec decision 98) or crew. Pause stops them all, so the tray offers it."""
+        control = getattr(self.server, "control", None)
+        crew = self._crew()
+        return (
+            self.devices_act()
+            or bool(crew and crew.any())
+            or bool(control is not None and self._lan() is not None and control.fleets_act())
+        )
+
     def devices_paused(self) -> bool:
         lan = self._lan()
         return bool(lan and lan.settings.paused)
@@ -911,7 +922,7 @@ class App:
                     "Pause other devices",
                     lambda: self.pause_devices(),
                     checked=lambda _i: self.devices_paused(),
-                    visible=lambda _i: self.devices_act(),
+                    visible=lambda _i: self.others_act(),
                 ),
                 item(
                     "Revoke all crew Actions",

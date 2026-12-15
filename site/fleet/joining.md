@@ -46,6 +46,8 @@ Never sent: world coordinates, chat, party channels, anything outside the game's
 That's the point of a fleet, but it means you should only join hubs run by people you trust. See [Privacy](/privacy).
 :::
 
+**Joining only shares.** A fleet's page can't use [Actions](/guide/actions) on your PC unless you switch that on for that fleet yourself: **Settings → Agent**, in the fleet's card, **Actions from its page**. It's off for every fleet you join. [Your own ship's Actions](/fleet/fleet-page#anyone-s-dashboard) has more.
+
 ## More than one fleet
 
 Play with more than one org? Open the other org's link the same way, or use **Join another fleet** in Starglance. Starglance sends to each, with its own **What you share**. The Fleet view and the Wingmates panel have a picker for which fleet to show.

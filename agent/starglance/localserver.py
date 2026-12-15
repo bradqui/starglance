@@ -197,6 +197,7 @@ class LocalServer:
                 web.post("/api/agent/join", self._agent_join),
                 web.post("/api/agent/leave", self._agent_leave),
                 web.post("/api/agent/fleet", self._agent_fleet),
+                web.post("/api/agent/fleet-actions", self._agent_fleet_actions),
                 web.post("/api/agent/telemetry", self._agent_telemetry),
                 web.post("/api/agent/game-passphrase", self._agent_game_passphrase),
                 web.post("/api/agent/game50", self._agent_game50),
@@ -410,6 +411,21 @@ class LocalServer:
         return await self._agent_call(
             request,
             lambda b: self.control.set_enabled(str(b.get("hub", "")), bool(b.get("enabled"))),
+        )
+
+    async def _agent_fleet_actions(self, request: web.Request) -> web.Response:
+        """Whether a fleet's page may use Actions on this PC, and the guarded ones (spec
+        decision 98). This server only: never a paired device, whatever its switches (not
+        in ``lanview.FULL_ROUTES``), and no hub can ask."""
+
+        def flag(value: object) -> bool | None:
+            return value if isinstance(value, bool) else None
+
+        return await self._agent_call(
+            request,
+            lambda b: self.control.set_fleet_actions(
+                str(b.get("hub", "")), flag(b.get("actions")), flag(b.get("guarded"))
+            ),
         )
 
     async def _agent_join(self, request: web.Request) -> web.Response:

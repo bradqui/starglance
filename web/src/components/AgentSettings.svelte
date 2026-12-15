@@ -57,6 +57,10 @@
     linked: boolean;
     sending: boolean;
     share: Share[];
+    /** This fleet's page may use Actions on this PC as you (spec decision 98)... */
+    actions?: boolean;
+    /** ...and the guarded ones. */
+    guarded?: boolean;
   }
   interface Install {
     channel: string;
@@ -187,6 +191,11 @@
   async function enable(f: Fleet, on: boolean) {
     await act(`fleet-${f.hub}`, "fleet", { hub: f.hub, enabled: on });
   }
+  // Whether a fleet's page may use Actions here is decided at this PC (spec decision 98):
+  // a device with Full control sees the switches and can't change them.
+  async function fleetActions(f: Fleet, change: { actions?: boolean; guarded?: boolean }) {
+    await act(`acts-${f.hub}`, "fleet-actions", { hub: f.hub, ...change });
+  }
   // The game in a folder Starglance doesn't look in (issue #166): Windows' folder picker in
   // the app, a field in a browser. This PC's page only, never another device.
   const canChoose = $derived(!view.remote);
@@ -306,6 +315,26 @@
             {/if}
           {/snippet}
         </Row>
+        <Toggle
+          label="Actions from its page"
+          hint={view.remote
+            ? "Whether you can use your Actions from this fleet's page in a browser. Changed at the PC only."
+            : f.actions
+              ? "You can use your Actions from this fleet's page in a browser, signed in as you. So could whoever runs its hub, while the game is in front."
+              : "Off: this fleet's page can't use Actions on this PC. Switch on to use yours from its page in a browser."}
+          checked={!!f.actions}
+          disabled={view.remote || busy === `acts-${f.hub}`}
+          onchange={(actions) => fleetActions(f, { actions })}
+        />
+        {#if f.actions}
+          <Toggle
+            label="Guarded actions from its page"
+            hint="Eject, emergency exit, respawn, door locks: what can't be undone."
+            checked={!!f.guarded}
+            disabled={view.remote || busy === `acts-${f.hub}`}
+            onchange={(guarded) => fleetActions(f, { guarded })}
+          />
+        {/if}
         <Row label="Leave {f.label}" hint="This PC stops sending to it, and its hub forgets this PC.">
           <Ask
             class="set-btn danger"

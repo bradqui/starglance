@@ -120,6 +120,14 @@ MESSAGES = {
     "device_off": "Actions are off for this device. Switch them on on the PC.",
     "guarded": "Guarded actions are off for this device. Switch them on on the PC.",
     "not_secure": "Use the secure address: pair this device again from the QR code.",
+    "fleet_off": (
+        "Actions from this fleet's page are off on your PC. Switch them on in Starglance "
+        "there: Settings → Agent, under this fleet."
+    ),
+    "fleet_guarded": (
+        "Guarded actions from this fleet's page are off on your PC. Switch them on in "
+        "Starglance there: Settings → Agent, under this fleet."
+    ),
     "not_granted": "You don't have Actions on this ship.",
     "offline": "That PC isn't connected to the hub.",
     "not_held": "",

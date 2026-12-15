@@ -1539,7 +1539,10 @@ class Hub:
 
     async def agent_actions(self, request: web.Request) -> web.Response:
         """An agent hands over its Actions catalog and pages, so its member's own page can
-        show their buttons. Kept in memory while that PC is connected."""
+        show their buttons. Kept in memory while that PC is connected. ``allowed`` and
+        ``guarded`` say whether that PC lets this fleet's page use them as its member
+        (decision 98: the PC's own switches, which it checks itself on every action; an
+        agent from before them says neither, and allowed both)."""
         agent, member = self._agent_member(request)
         body = await _body(request)
         catalog, deck = body.get("catalog"), body.get("deck")
@@ -1551,7 +1554,12 @@ class Hub:
         m = self.fleet.live(member)
         if agent.id not in m.sockets:
             raise _json_error(409, "this PC isn't connected")
-        m.actions_info[agent.id] = {"catalog": catalog, "deck": deck}
+        m.actions_info[agent.id] = {
+            "catalog": catalog,
+            "deck": deck,
+            "allowed": body.get("allowed") is not False,
+            "guarded": body.get("guarded") is not False,
+        }
         return web.json_response({"ok": True})
 
     def _actions_target(self, me: Member, member_id: str):
@@ -1646,6 +1654,11 @@ class Hub:
         if info is None:
             return web.json_response({"online": False, "catalog": None, "deck": None})
         if grant is None:
+            if not info.get("allowed", True):
+                # Their PC doesn't let this page use Actions: nothing to draw, and why.
+                return web.json_response(
+                    {"online": True, "role": None, "allowed": False, "catalog": None, "deck": None}
+                )
             return web.json_response({"online": True, "role": None, **info})
         # Crew: only what they were granted, and the PC's own pages stay its own.
         allowed = set(grant["actions"])

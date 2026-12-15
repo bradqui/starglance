@@ -73,6 +73,12 @@ class Fleet:
     enabled: bool = True
     """Send to this fleet now (off: still linked, nothing sent)."""
     share: dict[str, bool] = field(default_factory=_all_on)
+    actions: bool = False
+    """That fleet's page may use Actions on this PC, as you (spec decision 98). Off for a
+    fleet you join, and for every fleet joined before there was a switch: switching it on
+    is this PC's choice, never the hub's."""
+    guarded: bool = False
+    """...and the guarded ones (what can't be undone), with ``actions``."""
 
     @property
     def shared(self) -> set[str]:
@@ -142,6 +148,8 @@ def _fleet_from(d: dict) -> Fleet | None:
         agent_id=d.get("agent_id"),
         enabled=bool(d.get("enabled", True)),
         share={c: bool(saved.get(c, True)) for c in SHARE_CATEGORIES},  # new ones: on
+        actions=d.get("actions") is True,  # never on unless this PC saved it so
+        guarded=d.get("actions") is True and d.get("guarded") is True,
     )
 
 
@@ -165,6 +173,8 @@ def save_settings(s: FleetSettings) -> None:
             "agent_id": f.agent_id,
             "enabled": f.enabled,
             "share": f.share,
+            "actions": f.actions,
+            "guarded": f.guarded and f.actions,
         }
         for f in s.fleets
     ]
@@ -335,7 +345,8 @@ def machine_name() -> str:
 
 
 def _save_link(hub_url: str, result: dict) -> Fleet:
-    """Linked to a hub: add it to this PC's fleets (or refresh it, keeping its sharing)."""
+    """Linked to a hub: add it to this PC's fleets (or refresh it, keeping its sharing and
+    its Actions switches; a fleet new to this PC starts with those off)."""
     save_token(hub_url, result["token"])
     settings = load_settings()
     fleet = settings.add(hub_url)
@@ -542,9 +553,10 @@ async def send_ships(hub_url: str, token: str, channel: str | None, names: list[
 
 
 async def send_actions(hub_url: str, token: str, info: dict) -> bool:
-    """Give the hub this PC's Actions: the catalog (names, labels, keys) and your pages, so
-    your fleet's page can show your buttons (spec decision 64). False if the hub didn't
-    take them (an older hub has no such route)."""
+    """Give the hub this PC's Actions: the catalog (names, labels, keys) and, where this PC
+    allows Actions from that fleet's page (``allowed``, ``guarded``: spec decision 98), your
+    pages, so the page can show your buttons (decision 64). False if the hub didn't take
+    them (an older hub has no such route)."""
     async with hub_session(
         timeout=aiohttp.ClientTimeout(total=30), headers={"Authorization": f"Bearer {token}"}
     ) as http:

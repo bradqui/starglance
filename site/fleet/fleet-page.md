@@ -72,7 +72,7 @@ Click a name to open their dashboard: the same panels as your own cockpit view, 
 
 ![A member's dashboard](/shots/fleet-member.jpg)
 
-**Your own ship's Actions.** On your own dashboard, while you're in the game, **Actions** opens your pages of [Actions](/guide/actions) and uses them on your PC through the hub: handy from a phone away from home. They're the pages you made on the PC (edit them there). Your PC checks it's really you, and **Pause other devices** on the PC (Settings or the tray) stops them. Nobody else can use Actions on your ship unless you make them crew.
+**Your own ship's Actions.** On your own dashboard, while you're in the game, **Actions** opens your pages of [Actions](/guide/actions) and uses them on your PC through the hub: handy from a phone away from home. Switch it on first, on the PC: **Settings → Agent**, in this fleet's card, **Actions from its page** (and **Guarded actions from its page** for eject, exits, respawn and door locks). It's off for every fleet until you do, and only the PC itself can change it; until then the page says so in place of your buttons. They're the pages you made on the PC (edit them there). Your PC checks every action against those switches, and **Pause other devices** on the PC (Settings or the tray) stops them. [What switching it on trusts](/security#actions-from-your-fleet-s-page). Nobody else can use Actions on your ship unless you make them crew.
 
 **Crew.** In the cockpit, the **Crew** button in your Actions (the people icon) lists your fleet, with whoever is aboard your ship first. Give each player a role:
 
