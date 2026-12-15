@@ -4,6 +4,13 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
+## Unreleased
+
+### Fixes
+
+- **The folded roster no longer covers the op on a tablet.** With the roster folded to its bar on a touch screen, the bar ran under the edge of the page beside it, such as an op's tab. It now has room of its own.
+- **A team's people fit their card.** In an op's tab on a tablet, a long line such as "Bishop maybe" beside **Send to…** could be wider than the team's card, cutting off the end of that person's row (their chips and READY or WAITING). The row now fits and Send to… gets narrower.
+
 ## 1.4.5 (2026-12-13)
 
 ### Fixes
