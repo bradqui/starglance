@@ -14,7 +14,7 @@ What each part reads, sends and keeps is on the [Privacy](/privacy) page. Found 
 |---|---|
 | The game → Starglance | Your PC only (`127.0.0.1`); Game.log read-only; no game memory, nothing near Easy Anti-Cheat |
 | Starglance → the game (Actions) | Only Star Citizen, only while it's in front; a fixed catalog with a never list; 10 a second |
-| The cockpit page | Your PC only; the page's own origin, or a secret for this run |
+| The cockpit page | Your PC only, and on it your Windows account only: pages Starglance opened, or this PC's key |
 | Phones and tablets at home | Off until you switch it on; pairing codes; HTTPS with a real certificate; Actions per device, off until you allow them |
 | The name service | Signed DNS updates limited to one zone; names only point at home-network addresses; your PC's key never leaves it |
 | Your PC → your fleet's hub | Outgoing only, over HTTPS; a key per PC, stored as a hash; you choose what's shared |
@@ -53,9 +53,10 @@ Starglance serves the cockpit page at `http://127.0.0.1:8740`, and only there: i
 
 - **Only this PC.** A request must name `127.0.0.1` or `localhost`, which stops a website from reaching it through a trick called DNS rebinding.
 - **Not from other websites.** A browser page must come from the cockpit itself (its Origin), so a website you visit can't read your telemetry through your browser or change anything.
-- **Changes need the page or a secret.** A request without a page's Origin can only read. Changing anything needs the page, or a secret made fresh each time Starglance starts, kept in your Windows user's own folder (the app's second copy uses it to hand over a **Link this PC** link).
+- **Only your Windows account.** Starglance answers a page only if Starglance opened it: its own window, or a browser you opened from its tray icon (**Open in browser**). That browser stays connected afterwards. A page that turns up by itself is told how to open it properly, and gets nothing else. Other programs need this PC's key, which Starglance keeps in your Windows user's own folder and sets so that only your account can read it. So someone else with an account on your PC, or a program running as another user, can't read your cockpit or change anything through it, even though they can reach the same address.
+- **Changes come from the page.** A request that isn't from the connected page (its Origin) changes nothing unless it carries the key itself, which is how the command line and the app's second copy work.
 
-**What it doesn't protect against:** programs already running on your PC. Reading is open to them on purpose (that's how a browser or another tool on this PC shows the page), and a program running as you could also read the secret. Anything with that much access to your PC could use your keyboard anyway.
+**What it doesn't protect against:** programs running as you, and administrators of the PC. They can read the key, as they could use your keyboard. In a browser, the connection is a cookie, and browsers keep cookies by address, not port: another local web page you open at `127.0.0.1` in the same browser is sent it. And the game's own telemetry is the game's: up to 4.x any program on the PC can read it straight from the game (see [above](#the-game-and-starglance)).
 
 ## Phones and tablets at home
 

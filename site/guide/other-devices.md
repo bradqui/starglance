@@ -10,7 +10,7 @@ The cockpit view isn't tied to Starglance's window. Put it wherever it helps.
 
 Drag Starglance's window there. **Always on top** (tray menu, or **Settings → Agent → Window**) keeps it over the game, and **Hide the title bar** gives it the whole window. Or open `http://127.0.0.1:8740` in a browser on that screen.
 
-**Compact** (top bar, or `http://127.0.0.1:8740/?compact=1`) is a narrow single column for a thin window beside the game or a small side screen, with its own layouts (**Narrow**, **Narrow minimal**) that you can change like any other ([Customizing](/guide/customize)).
+**Compact** (top bar, or `http://127.0.0.1:8740/?compact=1` in a browser you've opened from the tray's **Open in browser** once) is a narrow single column for a thin window beside the game or a small side screen, with its own layouts (**Narrow**, **Narrow minimal**) that you can change like any other ([Customizing](/guide/customize)).
 
 <img src="/shots/cockpit-compact.jpg" alt="The compact layout" style="max-width: 360px">
 

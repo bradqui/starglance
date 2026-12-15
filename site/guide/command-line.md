@@ -21,6 +21,7 @@ starglance run --open         # the cockpit view in your browser, and send to th
 | `run` | The agent without a window: reads the game, serves the cockpit view, sends to your fleets. `--open` opens the view in your browser |
 | `link <invite>` | Join a fleet with an invite link (`--name` picks your display name), or link another PC with the hub's address |
 | `open` | Open your fleet's page in your browser, signed in |
+| `cockpit` | Open the running Starglance's cockpit in your browser, connected (`--page "#fleet"` picks where; `--print` gives the one-time link instead, for a script) |
 | `unlink` | Stop sending to a fleet and forget its key |
 | `share` | Show or change what you share: `share --off vitals uec`, `share --on vitals` |
 | `installs` | List your Star Citizen installs and whether telemetry is on |

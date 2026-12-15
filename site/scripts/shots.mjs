@@ -307,6 +307,18 @@ async function until(url, ms = 60_000) {
   }
   throw new Error(`${url} didn't come up`);
 }
+/** An agent answers only pages it connected (spec decision 101): ask it, with its own key
+ * (from its STARGLANCE_HOME), for a one-time link, and open that. The browser context is
+ * connected from then on. */
+async function connect(page, base, home, target = "") {
+  const key = fs.readFileSync(path.join(home, "local-secret"), "utf8").trim();
+  const r = await fetch(`${base}/api/local/ticket`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Starglance-Secret": key },
+    body: JSON.stringify({ target }),
+  });
+  await page.goto((await r.json()).url);
+}
 function kill(proc) {
   if (!proc || proc.exitCode !== null) return;
   if (process.platform === "win32") spawn("taskkill", ["/pid", String(proc.pid), "/T", "/F"]);
@@ -369,7 +381,7 @@ async function appShots(browser) {
       start("agent", "uv", ["run", "python", "-c", `"${link}"`, "run", "--path", path.join(tmp, "sc", "StarCitizen"),
         "--channel", "LIVE", "--game-port", "2953", "--ui-port", "8760"], agentEnv),
     );
-    await until(`${agentUrl}/api/agent/settings`);
+    await until(`${agentUrl}/api/mode`);
     // Two more players with Starglance running (recordings), so the Command view has live
     // checks to show: Mara in a ship, Pike on foot.
     for (const [i, name, recording] of [[1, "Mara", "cruise-nav-scm"], [2, "Pike", "on-foot"]]) {
@@ -473,7 +485,7 @@ async function appShots(browser) {
       await route.fulfill({ response: res, json: body });
     });
     const page = await agent.newPage();
-    await page.goto(agentUrl);
+    await connect(page, agentUrl, agentEnv.STARGLANCE_HOME);
     await ready(page);
     console.log("  waiting 70 s for a minute of play in the recent buffer");
     await sleep(70_000);
@@ -644,9 +656,9 @@ async function appShots(browser) {
       start("agent2", "uv", ["run", "python", "-c", `"${link}"`, "run", "--path", path.join(tmp, "sc", "StarCitizen"),
         "--channel", "LIVE", "--ui-port", "8761"], { STARGLANCE_HOME: path.join(tmp, "agent2") }),
     );
-    await until(`${freshUrl}/api/agent/settings`);
+    await until(`${freshUrl}/api/mode`);
     const fresh = await agent.newPage();
-    await fresh.goto(freshUrl);
+    await connect(fresh, freshUrl, path.join(tmp, "agent2"));
     await sleep(1500);
     // As the app hands it over (it sends its run's secret; here, the page's own origin).
     await fresh.request.post(`${freshUrl}/api/app/link`, { data: { url: pcLink }, headers: { Origin: freshUrl } });
