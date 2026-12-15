@@ -18,7 +18,7 @@ Agents learn of the release from GitHub's "latest release" (they check at start 
 
    and add its section at the top of [CHANGELOG.md](../CHANGELOG.md): `## 0.2.0 (2026-11-24)`, then what changed, in words players and org admins use (what they'll notice, not how it's done), under `### Hub` or `### App` when a release has both. The release's notes and its Discord announcement are that section, and the workflow refuses a tag without one.
 
-   Commit it with `uv lock` if it changed anything (it can go in the pull request with the changes it releases), open a pull request, and merge it once the checks pass.
+   Commit it with `uv lock` if it changed anything (it can go in the pull request with the changes it releases), open a pull request, and merge it once it's approved (by someone other than you) and the checks pass.
 2. Tag the merged commit on `main` and push the tag:
 
    ```
@@ -34,13 +34,21 @@ Agents learn of the release from GitHub's "latest release" (they check at start 
    - signs the program files inside the exe and the exe itself, and checks every one ([code signing](#code-signing), since 1.2.4; a copy of this repository without the signing variables builds the same exe unsigned);
    - records a build attestation for the exe (`actions/attest`), so anyone can check where it came from;
    - pushes the hub image;
-   - publishes the GitHub release with the exe and `SHA256SUMS.txt`, its notes starting with the changelog section;
+   - publishes the GitHub release with the exe and `SHA256SUMS.txt`, its notes starting with the changelog section (GitHub locks it and records a release attestation: [immutable releases](#releases-are-immutable));
    - posts that section to Discord, if set up (below).
 
    Keep those two names: the app's **Update** button downloads exactly `starglance.exe` and `SHA256SUMS.txt` from the `v<version>` release, and checks one against the other.
 4. **If signing is set up** and the `release` environment has a required reviewer, the run waits at the `agent` job: open it under **Actions** and choose **Review deployments → Approve**. (With SignPath instead, SignPath emails you a signing request, and the workflow waits up to an hour for it.)
 
-To publish a tag again, for example after setting up signing, use **Actions → Release → Run workflow** with the tag. Delete the old GitHub release first.
+### Releases are immutable
+
+Immutable releases are on for this repository (since 2026-12-13, so from the release after 1.4.5). Once a release is published, GitHub locks it:
+
+- nobody can add, replace or delete its files, so the exe and `SHA256SUMS.txt` that **Update** downloads stay the ones the workflow built;
+- its tag can't be moved or deleted, and if the release itself is deleted, that tag name can never be used again;
+- GitHub records a release attestation for the tag, the commit and the files, which anyone can check: `gh release verify v<version> --repo bradqui/starglance`, and `gh release verify-asset v<version> starglance.exe --repo bradqui/starglance` for a downloaded exe.
+
+The title and notes can still be edited. A release with something wrong in it, files included, is fixed by the next patch version, never in place. The workflow attaches the files before the release is published (`gh release create` with the files), which is what a locked release needs. A tag pushed but not yet released can still be run again with **Actions → Release → Run workflow** and the tag, for example after a failed run.
 
 To try a change to `release.yml` or to how the exe is built before it ships, run it from your branch with **dry run** ticked and an existing tag, or `gh workflow run release.yml --ref <branch> -f tag=v<version> -f dry_run=true`. It builds and tests the exe and the hub image from that branch (the tag only names the release it stands in for) and passes them between the jobs, but signs, pushes and publishes nothing. It still goes through the signing steps on unsigned files (which need signing, building the exe from the copies, listing what's inside), so only the signing itself is first tried by a real release.
 
