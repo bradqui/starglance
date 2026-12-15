@@ -150,14 +150,14 @@ From the pilot seat you can give fleet members a role on your ship (Co-pilot, En
 
 ## Downloads and updates
 
-- **Code-signed** from 1.2.4 on, with Azure Artifact Signing: the exe, and every program file packed inside it. The signing key stays in Microsoft's service, and only this repository's release workflow can use it; the repository holds no signing secret.
+- **Code-signed** from 1.2.4 on, with Azure Artifact Signing: the exe, and every program file packed inside it. The signing key stays in Microsoft's service, and only this repository's release workflow can use it; the repository holds no signing secret. The one job that can sign runs none of the page's build tools or the tests, only the packages that are in the exe and the packer, and it waits for a second person's approval.
 - **Built in the open.** Each release is built by this repository's release workflow on GitHub from a tagged commit, with a **build attestation** (a record, signed by GitHub, of the workflow, tag and commit) and a `SHA256SUMS.txt`. Nobody uploads an exe by hand.
 - **Updates only from this project.** The app downloads an update from a fixed address on this project's GitHub releases, built from the version number. A hub can say which version is current, never where to get it. Before installing, the app checks the checksum, and, once it's signed itself, that the new file is signed by the same publisher; a broken signature is always refused.
 - **Your choice.** **Update automatically** is off unless you switch it on, and then only updates while the game isn't running. **Check for new versions** (Settings → Agent → Updates) can be switched off.
 
 How to check a download yourself: [Updating and checking downloads](/guide/updates).
 
-**What it doesn't protect against:** the checksum comes from the same release page as the file, so on its own it shows the file arrived intact, not who made it; the signature and the attestation are what show that. Windows SmartScreen may still warn about a brand-new release until enough people have run it.
+**What it doesn't protect against:** the checksum comes from the same release page as the file, so on its own it shows the file arrived intact, not who made it; the signature and the attestation are what show that. And what those show is that a file came from this project's release pipeline, not that the people behind it weren't fooled or their accounts taken over: that's what the second person's approval, and switching **Update automatically** on only if you're comfortable with it, are for. If a release ever has to be pulled, it's deleted, its signature can be revoked, and the next release says so. Windows SmartScreen may still warn about a brand-new release until enough people have run it.
 
 ## Problem reports
 
