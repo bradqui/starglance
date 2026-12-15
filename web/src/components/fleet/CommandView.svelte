@@ -3,12 +3,14 @@
   import { checksFor, inOp, isReady, needsYou, onOp, opShard, opSoon, type Check, type Checks, type Fix } from "../../lib/command";
   import { eventText, since, LIGHT_NAMES } from "../../lib/format";
   import type { Hangar } from "../../lib/fleetyards";
+  import { prepCrew, prepLines, prepTallies } from "../../lib/prep";
   import { autoRule, autoText, commandsOp, heldUntil, myInvite, opTime, opWhen, plansOps, shipText, slotPeople } from "../../lib/ops";
   import type { Account, FleetEvent, MemberSummary, Op, Rank, Wing } from "../../lib/types";
   import Ask from "../settings/Ask.svelte";
   import Menu from "../settings/Menu.svelte";
   import AutoRulePicker from "./AutoRulePicker.svelte";
   import OpReportView from "./OpReport.svelte";
+  import PrepList from "./PrepList.svelte";
   import RankChip from "./RankChip.svelte";
   import WingTag from "./WingTag.svelte";
 
@@ -16,7 +18,8 @@
   // teams with who's in each, and only what's wrong with them. Readiness (live, or due within
   // the hour): every check (in game, on the op's server, in the ship, at the meeting point,
   // fuel) and who isn't on the op's server yet. Both: the phase (forming, running), the
-  // ready check, alarms and the op's activity; once it's done, its report. The commander,
+  // ready check, alarms, Needs you, your own prep (decision 98) and the op's activity, in a
+  // column on the left where there's room; once it's done, its report. The commander,
   // the deputy and team leads have the controls (decision 42), and planners can take
   // command. In the cockpit page the controls go through this PC (act), and taking command
   // stays on the hub's page.
@@ -118,17 +121,50 @@
   });
   const readyCount = $derived(people.filter((s) => isReady(op, s)).length);
 
+  // Prep (decision 98): each person's tally, and your own list. The commander, the deputy
+  // and a person's team lead acknowledge their can't.
+  const tallies = $derived(prepTallies(op, roster));
+  const prepDone = $derived([...tallies.values()].filter((t) => t.done === t.of).length);
+  const myLines = $derived(!viewOnly && prepCrew(op).includes(me.id) ? prepLines(op, me.id, roster) : []);
+  const myDone = $derived(myLines.filter((l) => l.state === "done").length);
+  /** Your prep folds away once the op is running (Show opens it again). */
+  let prepShown = $state<boolean | null>(null);
+  const prepOpen = $derived(prepShown ?? op.phase !== "running");
+  const teamOfMember = (id: string) => {
+    const s = op.signups.find((x) => x.member === id && !x.waitlist && x.answer !== "cant");
+    return s?.slot != null ? (op.slots.find((x) => x.id === s.slot)?.wing ?? null) : null;
+  };
+  const acks = (id: string) => {
+    const t = teamOfMember(id);
+    return runs || (t !== null && myTeams.has(t));
+  };
+  /** Go asks first when prep isn't finished, naming who and any can't not acknowledged. */
+  const goAsk = $derived.by(() => {
+    const left: string[] = [];
+    const cants: string[] = [];
+    for (const [id, t] of tallies) {
+      const n = t.of - t.done - t.cant.length;
+      if (n > 0) left.push(`${name(id)} (${n === t.of ? `${n}` : `${n} left`})`);
+      for (const l of t.unacked) cants.push(`${name(id)} can't: ${l.item.text}`);
+    }
+    if (!left.length && !cants.length) return null;
+    return `Go now? ${left.length ? `Prep isn't finished: ${left.join(", ")}.` : ""}${cants.length ? ` Not acknowledged: ${cants.join("; ")}.` : ""}`.trim();
+  });
+
   // Needs you (decision 46): the commander and deputy see the whole op's, with fixes; a
   // team's lead sees their own team's.
   const myTeams = $derived(new Set(viewOnly ? [] : op.wings.filter((w) => w.lead === me.id).map((w) => w.id)));
   const needs = $derived.by(() => {
     if (!soon || (!runs && !myTeams.size)) return [];
     const all = needsYou(op, roster, shard, hangar, (id) => checks.get(id));
-    return runs ? all : all.filter((n) => n.team !== null && myTeams.has(n.team)).map((n) => ({ ...n, fixes: [] }));
+    return runs
+      ? all
+      : all.filter((n) => n.team !== null && myTeams.has(n.team)).map((n) => ({ ...n, fixes: n.fixes.filter((f) => f.kind === "ack") }));
   });
   async function fix(f: Fix) {
     if (f.kind === "move") await call("move", { member: f.member, slot: f.slot });
     else if (f.kind === "remove") await call("remove", { member: f.member });
+    else if (f.kind === "ack") await call("prep_ack", { id: f.item, member: f.member });
     else {
       await call("move", { member: f.with, slot: f.slot });
       if (!error) await call("move", { member: f.member, slot: null });
@@ -227,6 +263,15 @@
     for (const o of objectives) {
       if (o.done_at) out.push({ t: o.done_at, who: name(o.done_by) ?? "?", text: `${o.text}: done${o.note ? ` (${o.note})` : ""}` });
     }
+    for (const [id, t] of tallies) {
+      if (t.doneAt) out.push({ t: t.doneAt, who: name(id) ?? "?", text: "Prep done" });
+    }
+    for (const a of op.prep_answers ?? []) {
+      const item = op.prep?.find((p) => p.id === a.item);
+      if (!item || a.state !== "cant") continue;
+      out.push({ t: a.at, who: name(a.member) ?? "?", text: `Can't: ${item.text}${a.reason ? ` (${a.reason})` : ""}` });
+      if (a.ack_by && a.ack_at) out.push({ t: a.ack_at, who: name(a.ack_by) ?? "?", text: `Acknowledged ${name(a.member)}'s can't: ${item.text}` });
+    }
     for (const [i, p] of (op.phases ?? []).entries()) {
       out.push({ t: p.t, who: p.by, text: i === 0 ? "Started the op: forming" : p.phase === "running" ? "Go: running" : "Back to forming" });
     }
@@ -266,6 +311,8 @@
       else if (action === "signup") await api("PUT", `/api/ops/${id}/signup`, extra);
       else if (action === "objective" && extra.id == null) await api("POST", `/api/ops/${id}/objectives`, extra);
       else if (action === "objective") await api("PUT", `/api/ops/${id}/objectives/${extra.id}`, { ...extra, id: undefined });
+      else if (action === "prep") await api("PUT", `/api/ops/${id}/prep/${extra.id}`, { state: extra.state, reason: extra.reason });
+      else if (action === "prep_ack") await api("POST", `/api/ops/${id}/prep/${extra.id}/ack`, { member: extra.member });
       else await api("POST", `/api/ops/${id}/${action}`);
     } catch (e) {
       error = (e as Error).message;
@@ -323,6 +370,7 @@
       <span class="grow"></span>
       {#if objectives.length}<span class="readyn" title="Objectives done, every team">Objectives <b>{objDone}/{objectives.length}</b></span>{/if}
       {#if soon && people.length}<span class="readyn" title="On the op's server">Server <b>{gathering.on.length}/{people.length}</b></span>{/if}
+      {#if tallies.size}<span class="readyn" title="Everyone with all their prep done">Prep <b>{prepDone}/{tallies.size}</b></span>{/if}
       {#if op.ready_check_at}<span class="readyn">Ready <b>{readyCount}/{people.length}</b></span>{/if}
     </header>
     {#if myInv}
@@ -366,7 +414,7 @@
           <Ask class={["set-btn inline tap", m.danger && "danger"].filter(Boolean).join(" ")} label={m.label} question={m.ask} danger={m.danger} disabled={busy} onyes={m.run} />
         {/each}
         {#if runs && op.state === "posted"}<button class="set-btn primary tap" disabled={busy} onclick={() => call("start")}>Start the op</button>{/if}
-        {#if runs && op.state === "live" && op.phase === "forming"}<button class="set-btn primary tap" disabled={busy} onclick={() => call("go")}>Go</button>{/if}
+        {#if runs && op.state === "live" && op.phase === "forming"}<Ask class="set-btn primary tap" label="Go" question={goAsk} yes="Go" disabled={busy} onyes={() => call("go")} />{/if}
         {#if more.length}
           <span class="more">
             <Menu label="More for this op">
@@ -389,6 +437,7 @@
         <span class="grow"></span>
         <span class="legend">
           {#each LABELS as [k, short, long] (k)}{#if k !== "meet" || op.meeting}<span class="ck good" title={long}>{short}</span>{/if}{/each}
+          {#if tallies.size}<span class="ck good" title="Prep: everything on their list done">PREP</span>{/if}
           <small>dashed: not shared</small>
         </span>
       </div>
@@ -569,6 +618,20 @@
           {/if}
         </aside>
       {/if}
+      {#if myLines.length}
+        <aside class="prep panel-frame" aria-label="Your prep">
+          <span class="label panel-title"
+            >Your prep <b class:all={myDone === myLines.length}>{myDone}/{myLines.length}</b>{#if op.phase === "running" || prepShown !== null}<button
+                class="set-btn small tap fold-prep"
+                onclick={() => (prepShown = !prepOpen)}>{prepOpen ? "Hide" : "Show"}</button
+              >{/if}</span
+          >
+          {#if prepOpen}
+            <small class="hint">{myDone === myLines.length ? "All done. Change one if it stops being true." : "Done when you have it. Can't tells the commander why."}</small>
+            <PrepList {op} lines={myLines} {now} {busy} {name} onAnswer={(id, state, reason) => call("prep", { id, state, reason })} />
+          {/if}
+        </aside>
+      {/if}
       {#if outside.length}
         <aside class="outside panel-frame" aria-label="Online, not on the op">
           <span class="label panel-title">Online, not on the op</span>
@@ -620,6 +683,8 @@
   {@const r = roster[p.member]}
   {@const bad = soon ? failing(checks.get(p.member)) : []}
   {@const c = checks.get(p.member)}
+  {@const pt = tallies.get(p.member)}
+  {@const prepShow = soon && pt && pt.done < pt.of}
   <div
     class="who brief"
     class:dragging={dragging === p.member}
@@ -640,14 +705,27 @@
     <small class="doing"
       >{[s ? `${s.parent !== null ? "↳ " : ""}${s.role}` : null, r?.ship?.model ?? p.ship].filter(Boolean).join(" · ")}</small
     >
-    {#if (soon && (!r || bad.length)) || op.ready_check_at}
+    {#if (soon && (!r || bad.length)) || op.ready_check_at || prepShow}
       <div class="cks">
         {#if soon && !r}<span class="ck bad" title="No PC linked: the game can't show anything">NO PC</span>{/if}
         {#each bad as [k, short, long] (k)}<span class="ck {c?.[k]}" title="{long}: {TITLE[c?.[k] as Check]}">{short}</span>{/each}
+        {#if prepShow && pt}{@render prepChip(pt)}{/if}
         {@render ready(p)}
       </div>
     {/if}
   </div>
+{/snippet}
+
+<!-- Prep (decision 98): PREP when all's done, else how much; CAN'T while something can't be
+     done (amber once acknowledged: someone's on it). -->
+{#snippet prepChip(t: { done: number; of: number; cant: unknown[]; unacked: unknown[] })}
+  {#if t.cant.length}
+    <span class="ck {t.unacked.length ? 'bad' : 'warn'}" title={t.unacked.length ? "Prep: can't do something, not acknowledged yet" : "Prep: can't do something (acknowledged)"}>CAN'T</span>
+  {:else if t.done === t.of}
+    <span class="ck good" title="Prep: all done">PREP</span>
+  {:else}
+    <span class="ck warn" title="Prep: {t.done} of {t.of} done">PREP {t.done}/{t.of}</span>
+  {/if}
 {/snippet}
 
 <!-- The ready check's answer: a chip at the end of the person's chips, at the box's bottom
@@ -664,6 +742,7 @@
 {#snippet person(p: Op["signups"][number], s: Op["slots"][number] | undefined, wingId: number | null)}
   {@const r = roster[p.member]}
   {@const c = checks.get(p.member)}
+  {@const pt = tallies.get(p.member)}
   {@const rank = r?.rank != null ? ranks.find((x) => x.id === r.rank) : undefined}
   <div class="who">
     <div class="line1">
@@ -679,7 +758,7 @@
       {#if !r}no PC linked{:else if r.ship}{r.ship.model}{r.ship.master_mode ? ` · ${r.ship.master_mode}` : ""}{r.location?.landing ? ` · ${r.location.landing}` : ""}{:else if r.presence === "offline"}offline{:else if r.presence === "idle"}agent on · not in game{:else}{r.location?.aboard ? `aboard ${r.location.aboard.ship}` : "on foot"}{r.location?.landing ? ` · ${r.location.landing}` : ""}{/if}
       {#if s}<span class="asks"> · wants {shipText(s, op)}</span>{/if}
     </small>
-    {#if c || op.ready_check_at}
+    {#if c || op.ready_check_at || pt}
       <div class="cks">
         {#each c ? LABELS : [] as [k, short, long] (k)}
           {#if c?.[k] != null}
@@ -688,8 +767,32 @@
             >
           {/if}
         {/each}
+        {#if pt}{@render prepChip(pt)}{/if}
         {@render ready(p)}
       </div>
+    {/if}
+    {#if pt && pt.done < pt.of}
+      {@const lines = prepLines(op, p.member, roster).filter((l) => l.state !== "done")}
+      <ul class="prepleft" aria-label="{p.name}'s prep left">
+        {#if !pt.done && lines.length > 3}
+          <li><i>○</i> Nothing ticked yet: {lines.length} to go</li>
+        {:else}
+          {#each lines as l (l.item.id)}
+            {#if l.state === "cant"}
+              <li class="bad">
+                <i>✕</i><span
+                  >{l.item.text}{l.answer?.reason ? `: ${l.answer.reason}` : ""}{#if l.answer?.ack_by}<em> · acknowledged by {name(l.answer.ack_by)}</em>{/if}</span
+                >
+              </li>
+              {#if !l.answer?.ack_by && acks(p.member)}
+                <li class="ackrow"><button class="set-btn small tap" disabled={busy} onclick={() => call("prep_ack", { id: l.item.id, member: p.member })}>Acknowledge</button></li>
+              {/if}
+            {:else}
+              <li><i>○</i><span>{l.item.text}{l.reading ? ` (the game sees ${l.reading.text})` : ""}</span></li>
+            {/if}
+          {/each}
+        {/if}
+      </ul>
     {/if}
     {#if p.note}<small class="note">"{p.note}"</small>{/if}
   </div>
@@ -897,7 +1000,10 @@
     font: inherit;
     font-size: 0.82rem;
   }
+  /* The column of what needs you, your prep and the activity: on the left, then the teams,
+     so one or two teams leave no hole in the middle of the page. */
   .side {
+    order: -1;
     display: grid;
     gap: var(--gap);
     align-content: start;
@@ -1021,7 +1127,7 @@
   }
   .grid {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 300px;
+    grid-template-columns: 300px minmax(0, 1fr);
     gap: var(--gap);
     align-items: start;
   }
@@ -1236,6 +1342,64 @@
       inset: calc(-1 * var(--tap)) 0;
     }
   }
+  /* Your prep (decision 98): PrepList's cards under a count. */
+  .prep {
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+  }
+  .prep .label b {
+    margin-left: 4px;
+    color: var(--warn);
+  }
+  .prep .label b.all {
+    color: var(--good);
+  }
+  .prep .hint {
+    display: block;
+    margin: 2px 0 4px;
+    color: var(--text-3);
+    font-size: 0.74rem;
+  }
+  .fold-prep {
+    float: right;
+    margin-top: -2px;
+  }
+  /* Readiness: what someone still has to get ready. */
+  .prepleft {
+    list-style: none;
+    margin: 4px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 2px;
+    font-size: 0.76rem;
+    color: var(--text-2);
+  }
+  .prepleft li {
+    display: flex;
+    gap: 6px;
+    min-width: 0;
+  }
+  .prepleft li i {
+    font-style: normal;
+    width: 10px;
+    flex: none;
+    color: var(--text-3);
+    font-family: var(--mono);
+  }
+  .prepleft li.bad,
+  .prepleft li.bad i {
+    color: var(--bad);
+  }
+  .prepleft li em {
+    color: var(--text-3);
+    font-style: normal;
+  }
+  .prepleft li.ackrow {
+    padding-left: 16px;
+    margin: 2px 0 4px;
+  }
   .activity {
     padding: 8px 12px;
     border: 1px solid var(--line);
@@ -1272,7 +1436,7 @@
     margin: 0;
   }
   /* Stacked (a tablet, a phone, a narrow window): what needs you comes first, its first
-     few with Show more; then the teams, who to invite and the activity. */
+     few with Show more, then your prep; then the teams, who to invite and the activity. */
   @container page (max-width: 1100px) {
     .grid {
       grid-template-columns: minmax(0, 1fr);
@@ -1280,7 +1444,8 @@
     .side {
       display: contents;
     }
-    .needs {
+    .needs,
+    .prep {
       order: -1;
     }
     .outside {

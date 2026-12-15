@@ -273,7 +273,7 @@ async function opsCheck() {
 }
 
 /** The ops to look at: Cargo night, tomorrow, with sign-ups; Convoy run, live, forming, a
- *  ready check called and an objective done. Made-up names; nobody has a PC linked, so
+ *  ready check called, an objective done and prep answered (a can't to acknowledge). Made-up names; nobody has a PC linked, so
  *  the live op's Needs you has fixes to offer. */
 async function seedOps(hub) {
   const as = async (name) => {
@@ -306,6 +306,12 @@ async function seedOps(hub) {
       { wing: "c", text: "Unload at Riker Memorial" },
       { wing: "e", text: "Clear the route", auto: { kind: "kills", value: 2 } },
     ],
+    prep: [
+      { text: "Armor on, helmet sealed" },
+      { text: "4 medpens and a MedGun" },
+      { wing: "e", slot: "f", text: "Military-grade quantum drive" },
+      { wing: "e", slot: "f", text: "Countermeasures full", auto: { kind: "decoys", value: 40 } },
+    ],
     post: true,
   });
   const signUp = async (op, list) => {
@@ -327,7 +333,14 @@ async function seedOps(hub) {
   await ace.close();
   const mara = await as("Mara");
   await call(mara, "PUT", `/api/ops/${live.id}/ready`, { ready: true });
+  // Prep (decision 98): one done, one she can't (with why); Vale can't either, so the
+  // commander has one to acknowledge.
+  await call(mara, "PUT", `/api/ops/${live.id}/prep/${live.prep[0].id}`, { state: "done" });
+  await call(mara, "PUT", `/api/ops/${live.id}/prep/${live.prep[1].id}`, { state: "cant", reason: "out of medpens" });
   await mara.close();
+  const vale = await as("Vale");
+  await call(vale, "PUT", `/api/ops/${live.id}/prep/${live.prep[2].id}`, { state: "cant", reason: "none in stock at Area18" });
+  await vale.close();
   await admin.close();
   return { up: up.id, live: live.id };
 }

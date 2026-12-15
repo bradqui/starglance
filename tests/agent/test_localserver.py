@@ -291,6 +291,10 @@ def test_op_actions_from_the_app_reach_the_hub():
             {"action": "cancel", "op": 1},
             {"action": "delete", "op": 1},
             {"action": "command", "op": 1, "commander": "m_1", "deputy": None},
+            # Prep (decision 98): your own answer, and acknowledging someone's can't.
+            {"action": "prep", "op": 1, "id": 6, "state": "cant", "reason": "none in stock"},
+            {"action": "prep", "op": 1, "id": 6, "state": None},
+            {"action": "prep_ack", "op": 1, "id": 6, "member": "m_2"},
         ]
         for body in bodies:
             await control.op("https://h", {**body, "sneaky": "x"})

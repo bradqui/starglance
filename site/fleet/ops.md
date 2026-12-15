@@ -38,9 +38,10 @@ Admins plan ops, and so do officers unless an admin has switched that off (**Adm
 - **Teams and slots**: an op's own groups, such as Cargo and Escort. Each team has a tag, a colour and a lead; each slot a role, the ship it asks for (search every ship in the game, a kind of ship with FleetYards, any ship, or on foot) and how many. **+ crew** adds crew slots under a ship, such as turret gunners on a hauler. **+ Bring a wing** makes a team from one of your wings, standing or pick-up: see below. A team belongs to the op: anyone can be on it, in a wing or not.
 
 - **Objectives** for each team, in order: "Load 96 SCU at Seraphim", "Jump to Area18". See below.
+- **Prep**: what each person gets ready before the op, for everyone ("Armor on, helmet sealed", "4 medpens and a MedGun"), for a team, or only for one of its slots ("Only fighter pilot: Military-grade quantum drive"). See below.
 - **Reserve** (on unless you switch it off): people can sign up without a slot, and the commander sends them where they're needed. Off, everyone picks a slot.
 
-**Save draft** keeps it to those who plan ops; **Post op** shows it to the fleet. **Copy an earlier op** starts from one you've run before.
+**Save draft** keeps it to those who plan ops; **Post op** shows it to the fleet. **Copy an earlier op** starts from one you've run before, its prep included.
 
 ![Planning an op: teams, slots, and kinds of ship with how many members own one](/shots/app/op-planner.jpg)
 
@@ -98,16 +99,34 @@ The after-action report counts them ("4/5 objectives") and puts each on its time
 
 The hub checks every minute while the op is live (forming or running), and the tick says "by the game". If it got one wrong, untick it: it won't tick itself again. Unticking one you ticked by hand leaves its rule on, so the game can still tick it. Anyone who doesn't share that information, or has no PC linked, keeps it from ticking. "Arrive at a place" and "quantum to a place" will come once the game reports where you are directly; today Starglance pieces that together, which isn't sure enough to tick an objective.
 
+### Prep
+
+Prep is what each person sees to before the op: armour, ammunition, medical supplies, a ship fitted the way the op needs. Planners write the lists into the plan: for everyone in the op (the commander too), for a team, or only for one of a team's slots.
+
+Everyone answers their own, from when the op is posted: under your sign-up on the op's page, and as **Your prep** in the op's tab. Each item is a card with three answers:
+
+- **Done**: you have it. The card folds to one line with **Change**, so what's left stands out.
+- **Not yet**: until you do.
+- **Can't**: say why ("none in stock at Area18") and press **Send**. Only you, the commander, the deputy and your team's lead see why; everyone else sees that you can't.
+
+Some items the game can see: **countermeasures** (at least so many decoys) and **fuel** (at least so much). Those tick themselves while the game shows it ("by the game · 48 decoys"); while it shows they're short, Done isn't offered. When the game can't tell (you aren't in your ship, or don't share weapons or ship), your own answer counts.
+
+The commander, the deputy and your team's lead **Acknowledge** a can't: it tells you someone's on it (you see "Ace acknowledged") and takes it off their Needs you. Sorting it out happens on comms. A new answer, or a new reason, needs acknowledging again.
+
+The top of the op's tab counts who has all of theirs done ("Prep 4/8"), and each person's box shows **PREP 2/3**, or **CAN'T** (red until acknowledged, then amber). Once the op is running, Your prep folds away; **Show** opens it.
+
 ### Needs you
 
-From an hour before the op, the commander and the deputy get a **Needs you** list beside the teams (above them on a phone or tablet, its first few with **Show more**): what's wrong, worst first, each with a fix where there is one.
+From an hour before the op, the commander and the deputy get a **Needs you** list in the column on the left of the teams (above them on a phone or tablet, its first few with **Show more**): what's wrong, worst first, each with a fix where there is one. Your prep and the op's activity are in the same column.
 
 - Someone not in game, offline or without a PC: **Swap in** someone from the reserve who's in game, **To reserve**, or **Remove** them from the op.
 - Someone in the wrong ship: **Swap in** someone from the reserve who's in the right one.
 - A slot still open: **Send** someone from the reserve.
 - Someone on another server, low on fuel, or not at the meeting point while forming: shown, for you to sort out on comms.
+- Someone who can't do a prep item, with why: **Acknowledge**. It stays until someone does, even once the op is running.
+- Someone with prep items left, while forming.
 
-A team's lead sees their own team's list, without the fixes: the reserve is the commander's.
+A team's lead sees their own team's list, without the fixes but with **Acknowledge**: the reserve is the commander's.
 
 ### Moving people
 
@@ -115,7 +134,7 @@ The commander and the deputy drag people from one team to another (onto the team
 
 ### Forming, running, done
 
-**Start the op** opens it **forming**: people gather, the commander calls ready checks. **Go** moves it to **running**. If things go wrong, **Back to forming** regroups, and Go again when ready. **End op** makes it done, and the tab shows its report. The phase and how long it's been in it show at the top, and each change goes on the op's activity, the report's timeline, and to Discord bots.
+**Start the op** opens it **forming**: people gather, the commander calls ready checks. **Go** moves it to **running** (if prep isn't finished, it asks first, naming who and any can't nobody has acknowledged). If things go wrong, **Back to forming** regroups, and Go again when ready. **End op** makes it done, and the tab shows its report. The phase and how long it's been in it show at the top, and each change goes on the op's activity, the report's timeline, and to Discord bots.
 
 ### Readiness
 
@@ -128,6 +147,7 @@ Each player gets a row of checks:
 - **SHIP**: in the ship their slot asks for (a model, a kind of ship, any ship), or aboard their pilot's ship for a crew slot.
 - **MEET**: at the meeting point (the place they're at, or last arrived at, has its name).
 - **FUEL**: fuel, amber when it's low.
+- **PREP**: all their prep done; else how much (**PREP 2/3**) or **CAN'T**. What they still have to do is listed under their checks, a can't with its reason and **Acknowledge**.
 
 Green is yes, red is no, and a dashed one means they don't share that, so nobody can tell: never counted as a no. Above the teams, **On the op's server** says who's there and who isn't yet (not in game, on another server, no PC linked), so the group can regroup before it leaves. Warnings from anyone in the op (getting hit, badly hurt) show beneath, and the op's activity runs down the side.
 
@@ -140,14 +160,14 @@ The commander and the deputy have **Start the op**, **Go**, **Back to forming** 
 What you can do in an op comes from your part in it:
 
 - The **commander** and the **deputy** can do everything: change it, start and end it, move anyone, hand command to someone else, name a deputy (in **Change**).
-- A **team's lead** calls ready checks and moves people within their team.
-- Everyone else manages their own sign-up and answers ready checks.
+- A **team's lead** calls ready checks, moves people within their team and acknowledges their team's can'ts.
+- Everyone else manages their own sign-up, answers their own prep and answers ready checks.
 
 Only the commander and the deputy move people out of the **reserve**: it's outside every team.
 
 Those who plan ops can change an op until it starts. Once it's live, they have **Take command**: it makes them the commander, at any time, for when the commander has dropped and nobody else is there to run it. Leading a standing wing gives no say in an op by itself; a team's lead does.
 
-The commander and the deputy can run all of this from Starglance while in game: start, Go, back to forming, ready check, Needs you, move people, add a team, end, and **Change** the plan itself mid-op (teams, slots, objectives and their rules). Planning, posting, handing over or taking command, cancelling and deleting work there too, by the same rules as on the fleet page.
+The commander and the deputy can run all of this from Starglance while in game: start, Go, back to forming, ready check, Needs you (acknowledging a can't too), move people, add a team, end, and **Change** the plan itself mid-op (teams, slots, objectives, prep and their rules). Everyone answers their own prep there too. Planning, posting, handing over or taking command, cancelling and deleting work there too, by the same rules as on the fleet page.
 
 ![The op's tab in Starglance, for the commander](/shots/app/cockpit-command.jpg)
 

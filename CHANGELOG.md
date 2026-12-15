@@ -4,6 +4,13 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
+## Unreleased
+
+### New
+
+- **Prep for ops.** Planners can list what each person gets ready before an op: for everyone ("Armor on, helmet sealed", "4 medpens and a MedGun"), for a team, or only for one slot ("Military-grade quantum drive" for fighter pilots). Everyone answers their own, on the op's page from when it's posted and in the op's tab: **Done**, **Not yet** or **Can't**, which asks why. Only you, the commander, the deputy and your team's lead see why. The commander, the deputy or your team's lead **Acknowledges** a can't, so you know someone's on it. Countermeasures and fuel can tick themselves while the game shows them. The op's tab counts who's ready ("Prep 4/8"), shows what each person has left, lists can'ts and what's left under Needs you, and **Go** asks first while prep isn't finished. Update the hub and the app together for it.
+- **The op's tab leads with what needs you.** Needs you, your prep and the op's activity are now a column on the left of the teams, so an op with one or two teams has no gap in the middle of the page.
+
 ## 1.4.5 (2026-12-13)
 
 ### Fixes

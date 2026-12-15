@@ -330,7 +330,7 @@ class AgentControl:
         return await uplink.wing(action, wing)
 
     # What the fleet view may ask of an op through this PC's key, and the fields passed on;
-    # the hub's rules decide who may do which (spec decisions 36, 39, 42 to 47, 49).
+    # the hub's rules decide who may do which (spec decisions 36, 39, 42 to 47, 49, 98).
     OP_ACTIONS = (
         "plan",
         "change",
@@ -350,6 +350,8 @@ class AgentControl:
         "remove",
         "team",
         "objective",
+        "prep",
+        "prep_ack",
         "on",
         "ask",
         "cancel_ask",
@@ -382,6 +384,8 @@ class AgentControl:
         "plan",
         "commander",
         "deputy",
+        "state",
+        "reason",
     )
 
     async def op(self, hub_url: str | None, body: dict) -> dict:

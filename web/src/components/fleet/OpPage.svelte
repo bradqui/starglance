@@ -28,10 +28,13 @@
   import Row from "../settings/Row.svelte";
   import Seg from "../settings/Seg.svelte";
   import OpReportView from "./OpReport.svelte";
+  import PrepList from "./PrepList.svelte";
+  import { prepCrew, prepLines } from "../../lib/prep";
   import WingTag from "./WingTag.svelte";
 
   // One op: when and where, its wings and slots with who's in each, signing up (pick a slot,
-  // the ship you'll bring, Going / Maybe / Can't), and the commander's Start and End.
+  // the ship you'll bring, Going / Maybe / Can't), your prep (decision 98), and the
+  // commander's Start and End.
   let {
     op,
     ops,
@@ -109,9 +112,9 @@
   let error = $state("");
   /** Where the last thing tried was: signing up, or running the op (its buttons, moving
    * people), so the problem shows beside it. */
-  let errorAt = $state<"signup" | "op">("op");
+  let errorAt = $state<"signup" | "op" | "prep">("op");
   let busy = $state(false);
-  async function run(fn: () => Promise<unknown>, at: "signup" | "op" = "op") {
+  async function run(fn: () => Promise<unknown>, at: "signup" | "op" | "prep" = "op") {
     error = "";
     errorAt = at;
     busy = true;
@@ -138,6 +141,18 @@
   const withdraw = () =>
     run(() => (signupAct ? signupAct({ action: "withdraw", op: op.id }) : api("DELETE", `/api/ops/${op.id}/signup`)), "signup");
   const act = (action: string) => run(() => calls.act(op.id, action));
+  // Your prep (decision 98): what the op asks of you, answered here from when it's posted.
+  const rosterMap = $derived(Object.fromEntries(rows.map((r) => [r.id, r])));
+  const myLines = $derived(open && prepCrew(op).includes(me.id) ? prepLines(op, me.id, rosterMap) : []);
+  const myDone = $derived(myLines.filter((l) => l.state === "done").length);
+  const answerPrep = (id: number, state: "done" | "cant" | null, reason?: string) =>
+    run(
+      () =>
+        signupAct
+          ? signupAct({ action: "prep", op: op.id, id, state, reason })
+          : api("PUT", `/api/ops/${op.id}/prep/${id}`, { state, reason }),
+      "prep",
+    );
   const takeCommand = () => run(() => calls.command(op.id, { commander: me.id }));
   const takeAsk = $derived(
     `Take command of ${op.title}?${op.commander ? ` ${nameOf(op.commander) ?? "The commander"} won't be commanding it any more.` : ""}`,
@@ -371,6 +386,16 @@
             </p>
           {/if}
         </div>
+        {#if myLines.length}
+          <section class="set-group yours" aria-label="Your prep">
+            <h3 class="set-title">Your prep · {myDone} of {myLines.length}</h3>
+            <p class="set-note">
+              {myDone === myLines.length ? "All done. Change one if it stops being true." : "What to get ready before the op. Can't tells the commander why."}
+            </p>
+            <PrepList {op} lines={myLines} {now} {busy} name={nameOf} onAnswer={answerPrep} />
+            {#if error && errorAt === "prep"}<p class="set-alert" role="alert">{error}</p>{/if}
+          </section>
+        {/if}
       {:else}
         <section class="set-group">
           <h3 class="set-title">Sign up</h3>

@@ -130,6 +130,7 @@ Which control:
 |---|---|---|
 | On or off | `Toggle` (a switch; the whole row is its label) | A bare checkbox |
 | Ticking something off a list | `<input class="set-check" type="checkbox">` in a `<label>` that is the whole line (a 30 px tick box on a touch screen, the browser's checkbox with a mouse) | A bare checkbox |
+| Someone answering for themselves (Coming? Going / Maybe / Can't; an op's prep: Done / Not yet / Can't) | `Seg` with `fill`, one per question; a done item may fold to a line with Change (`PrepList.svelte`) | A tick box: there are more answers than yes and no |
 | One of a few (two to about five) | `Seg`; `fill` to take the row's width | A row of chips acting as choices, radio buttons |
 | One of many, or a long list | `<select class="set-select">` | A long `Seg` |
 | Text | `<input class="set-input">`; a field with its button on one line is `.set-inline` | Unstyled inputs |

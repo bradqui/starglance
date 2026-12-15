@@ -3,6 +3,7 @@
 // meeting point, fuel. A check the player doesn't share is unknown, never failed.
 import { fits, matchModel, type Hangar } from "./fleetyards";
 import { shipText } from "./ops";
+import { prepTallies } from "./prep";
 import type { MemberSummary, Op } from "./types";
 
 export type Check = "good" | "warn" | "bad" | "unknown";
@@ -172,12 +173,14 @@ export function commandOps(ops: Op[], now: number): Op[] {
     .sort((a, b) => Number(b.state === "live") - Number(a.state === "live") || a.starts_at - b.starts_at);
 }
 
-/** A fix Needs you offers: a move (slot null: the reserve), taking someone off, or a swap
- * (someone from the reserve into a slot, the one there to the reserve). */
+/** A fix Needs you offers: a move (slot null: the reserve), taking someone off, a swap
+ * (someone from the reserve into a slot, the one there to the reserve), or acknowledging
+ * someone's can't on a prep item (decision 98). */
 export type Fix =
   | { label: string; kind: "move"; member: string; slot: number | null }
   | { label: string; kind: "remove"; member: string; ask: string }
-  | { label: string; kind: "swap"; member: string; with: string; slot: number };
+  | { label: string; kind: "swap"; member: string; with: string; slot: number }
+  | { label: string; kind: "ack"; member: string; item: number };
 
 export interface Need {
   key: string;
@@ -249,6 +252,25 @@ export function needsYou(
     if (c.fuel === "warn") out.push({ key: `fuel:${p.member}`, team: teamOf(p.slot), text: `${p.name} is low on fuel`, tone: "warn", fixes: [] });
     if (c.meet === "bad" && op.phase !== "running")
       out.push({ key: `meet:${p.member}`, team: teamOf(p.slot), text: `${p.name} isn't at ${op.meeting ?? "the meeting point"}`, tone: "warn", fixes: [] });
+  }
+  // Prep (decision 98): a can't until someone acknowledges it (whatever the phase), and
+  // what's left while the op forms.
+  const nameOf = (id: string) => op.signups.find((s) => s.member === id)?.name ?? op.names?.[id] ?? roster[id]?.name ?? "?";
+  for (const [id, t] of prepTallies(op, roster)) {
+    const team = teamOf(op.signups.find((s) => s.member === id && !s.waitlist && s.answer !== "cant")?.slot ?? null);
+    for (const l of t.unacked) {
+      const why = l.answer?.reason;
+      out.push({
+        key: `prep-cant:${id}:${l.item.id}`,
+        team,
+        text: `${nameOf(id)} can't: ${l.item.text}${why ? ` ("${why}")` : ""}`,
+        tone: "bad",
+        fixes: [{ label: "Acknowledge", kind: "ack", member: id, item: l.item.id }],
+      });
+    }
+    const left = t.of - t.done - t.cant.length;
+    if (left > 0 && op.phase !== "running")
+      out.push({ key: `prep:${id}`, team, text: `${nameOf(id)} has ${left} prep item${left === 1 ? "" : "s"} left`, tone: "warn", fixes: [] });
   }
   for (const slot of op.slots) {
     const taken = people.filter((s) => s.slot === slot.id).length;
