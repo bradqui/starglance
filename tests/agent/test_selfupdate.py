@@ -17,6 +17,7 @@ from starglance.selfupdate import (
     old_path,
     remove_old,
 )
+from starglance_shared.versions import version_name
 
 NEW = "99.0.0"
 
@@ -120,7 +121,7 @@ def test_blocked_message_says_whether_the_download_was_signed():
     assert "isn't code-signed" in unsigned and "Smart App Control" in unsigned
     assert "is code-signed" in signed and "Smart App Control" in signed
     for message in (unsigned, signed):
-        assert NEW in message and __version__ in message
+        assert NEW in message and version_name(__version__) in message
 
 
 def test_windows_powershell_gets_its_own_modules(monkeypatch):
@@ -165,13 +166,13 @@ async def _release(payload: bytes, *, sums: str | None = None):
         raise web.HTTPNotFound()
 
     app = web.Application()
-    app.router.add_get("/v{version}/{name}", handle)
+    app.router.add_get("/{tag}/{name}", handle)
     runner = web.AppRunner(app)
     await runner.setup()
     site = web.TCPSite(runner, "127.0.0.1", 0)
     await site.start()
     port = runner.addresses[0][1]
-    return runner, f"http://127.0.0.1:{port}/v{{version}}/{{name}}"
+    return runner, f"http://127.0.0.1:{port}/{{tag}}/{{name}}"
 
 
 def _updater(tmp_path, pipeline, relaunched):
@@ -256,7 +257,7 @@ def test_a_blocked_new_version_puts_the_old_one_back(tmp_path, monkeypatch):
 
     u, exe = asyncio.run(main())
     assert u.state == "error"
-    assert "Smart App Control" in u.error and __version__ in u.error
+    assert "Smart App Control" in u.error and version_name(__version__) in u.error
     assert exe.read_bytes() == b"the old version"
     assert not old_path(exe).exists()
     assert not exe.with_name("starglance.new.exe").exists()
@@ -287,9 +288,7 @@ def test_a_bad_download_is_not_installed(tmp_path, monkeypatch):
 def test_a_missing_release_says_so(tmp_path, monkeypatch):
     async def main():
         runner, url = await _release(b"x")
-        monkeypatch.setattr(
-            selfupdate, "DOWNLOAD", url.replace("/v{version}/", "/nothing/v{version}/")
-        )
+        monkeypatch.setattr(selfupdate, "DOWNLOAD", url.replace("/{tag}/", "/nothing/{tag}/"))
         u, exe = _updater(tmp_path, Pipeline(), [])
         u.available = NEW
         try:
@@ -310,31 +309,274 @@ def test_from_source_it_cannot_update_itself(tmp_path):
     assert u.status()["can"] is False and not u.start()
 
 
-def test_automatic_waits_for_the_game_to_close(tmp_path, monkeypatch):
+def _answers(value):
+    """A stand-in for asking GitHub: the value, or the error, each time."""
+
+    async def ask():
+        ask.asked += 1
+        if isinstance(value, Exception):
+            raise value
+        return value() if callable(value) else value
+
+    ask.asked = 0
+    return ask
+
+
+def _auto(tmp_path, monkeypatch, *, game=lambda: False, latest=NEW, beta=None, channel="stable"):
+    """An updater set to update by itself, with what it started listed in ``started``."""
     monkeypatch.setattr(selfupdate, "AUTO_EVERY_S", 0.01)
+    selfupdate.save_channel(channel)
+    u = Updater(Pipeline(), announce=str, exe=tmp_path / "s.exe", is_game_running=game)
+    u.relaunch = lambda: None
+    u.latest, u.latest_beta = _answers(latest), _answers(beta)
+    u.started = []
+    monkeypatch.setattr(u, "start", lambda: u.started.append(u.available) or True)
+    return u
+
+
+async def _for(u, seconds=0.1):
+    loop = asyncio.create_task(u.auto_loop())
+    await asyncio.sleep(seconds)
+    loop.cancel()
+
+
+def _heard(version, hours_ago):
+    selfupdate._save(
+        seen={"version": version, "at": selfupdate.now_ms() - int(hours_ago * 3600_000)}
+    )
+
+
+def test_automatic_waits_for_the_game_to_close(tmp_path, monkeypatch):
+    _heard(NEW, 25)
+    playing = [True]
+    u = _auto(tmp_path, monkeypatch, game=lambda: playing[0])
 
     async def main():
-        started = []
-        playing = [True]
-        u = Updater(
-            Pipeline(), announce=str, exe=tmp_path / "s.exe", is_game_running=lambda: playing[0]
-        )
-        u.relaunch = lambda: None
-        u.available = NEW
-        monkeypatch.setattr(u, "start", lambda: started.append(True) or True)
-        loop = asyncio.create_task(u.auto_loop())
-        await asyncio.sleep(0.1)
-        assert started == [], "off by default"
+        await u.check_once()
+        await _for(u)
+        assert u.started == [], "off by default"
         u.set_auto(True)
-        await asyncio.sleep(0.1)
-        assert started == [], "not while the game runs"
+        await _for(u)
+        assert u.started == [], "not while the game runs"
         playing[0] = False
-        await asyncio.sleep(0.1)
-        loop.cancel()
-        return started
+        await _for(u)
 
-    assert asyncio.run(main())
+    asyncio.run(main())
+    assert u.started and set(u.started) == {NEW}
     assert selfupdate.load_auto() is True, "the setting is saved"
+
+
+def test_automatic_waits_a_day_on_stable(tmp_path, monkeypatch):
+    u = _auto(tmp_path, monkeypatch)
+
+    async def main():
+        u.set_auto(True)
+        await u.check_once()
+        await _for(u)
+        assert u.started == [] and u.available == NEW, "offered, not installed"
+        until = u.status()["waits_until"]
+        day = 24 * 3600_000
+        assert day - 5000 < until - selfupdate.now_ms() <= day
+        # A restart doesn't start the day again.
+        again = Updater(Pipeline(), announce=str, exe=None)
+        again.latest = _answers(NEW)
+        await again.check_once()
+        assert again.waits_until() == until
+        _heard(NEW, 23.9)
+        await _for(u)
+        assert u.started == []
+        _heard(NEW, 24.1)
+        await _for(u)
+
+    asyncio.run(main())
+    assert u.started
+
+
+def test_a_newer_release_starts_the_day_again(tmp_path, monkeypatch):
+    _heard("98.0.0", 30)
+    u = _auto(tmp_path, monkeypatch)
+    asyncio.run(u.check_once())
+    assert u.waits_until() > selfupdate.now_ms() + 23 * 3600_000
+
+
+def test_a_clock_set_back_doesnt_wait_for_months(tmp_path, monkeypatch):
+    _heard(NEW, -24 * 90)
+    u = _auto(tmp_path, monkeypatch)
+    asyncio.run(u.check_once())
+    assert u.waits_until() <= selfupdate.now_ms() + 24 * 3600_000
+
+
+def test_a_release_that_was_pulled_is_never_installed_by_itself(tmp_path, monkeypatch):
+    _heard(NEW, 25)
+    current = [NEW]
+    u = _auto(tmp_path, monkeypatch, latest=lambda: current[0])
+
+    async def main():
+        u.set_auto(True)
+        u.pipeline._notify("uplink", {"hub": "h", "update": {"version": NEW}})
+        await u.check_once()
+        assert u.available == NEW
+        current[0] = __version__  # GitHub's latest is the one before again
+        await _for(u)
+
+    asyncio.run(main())
+    assert u.started == [] and u.available is None, "though the hub still names it"
+
+
+def test_no_answer_from_github_puts_an_automatic_update_off(tmp_path, monkeypatch):
+    _heard(NEW, 25)
+    u = _auto(tmp_path, monkeypatch, latest=OSError("offline"))
+
+    async def main():
+        u.set_auto(True)
+        u.pipeline._notify("uplink", {"hub": "h", "update": {"version": NEW}})
+        await _for(u)
+
+    asyncio.run(main())
+    assert u.available == NEW and u.started == []
+    assert u.latest.asked == 1, "and it isn't asked every minute"
+
+
+# -- Beta
+
+
+BETA1, BETA2 = "99.0.0b1", "99.0.0b2"
+
+
+def _listed(tag, *, files=("starglance.exe", "SHA256SUMS.txt"), **kw):
+    return {
+        "tag_name": tag,
+        "prerelease": True,
+        "draft": False,
+        "assets": [{"name": n} for n in files],
+        **kw,
+    }
+
+
+def test_betas_come_from_githubs_list():
+    listed = [
+        _listed("v99.0.0-beta.2"),
+        _listed("v99.0.0-beta.1"),
+        _listed("v99.0.0-beta.9", draft=True),
+        _listed("v99.0.0-beta.8", prerelease=False),
+        _listed("v99.0.0-beta.7", files=("starglance.exe",)),  # still being published
+        _listed("v98.0.0", prerelease=False),
+        _listed("../../evil-beta.1"),
+        _listed(None),
+        "junk",
+    ]
+    assert selfupdate.betas_in(listed) == [BETA2, BETA1]
+    for junk in (None, {}, "x", [{"assets": None}]):
+        assert selfupdate.betas_in(junk) == []
+    assert download_url(BETA2, "starglance.exe").endswith("/v99.0.0-beta.2/starglance.exe")
+
+
+def test_stable_never_hears_of_a_beta(tmp_path):
+    async def main():
+        u = Updater(Pipeline(), announce=str, exe=None)
+        u.latest, u.latest_beta = _answers(__version__), _answers(BETA2)
+        await u.check_once()
+        # Whoever names it: a hub on Beta too.
+        u.pipeline._notify("uplink", {"hub": "h", "update": {"version": BETA2}})
+        return u
+
+    u = asyncio.run(main())
+    assert u.available is None and u.latest_beta.asked == 0, "GitHub's list isn't even asked"
+
+
+def test_beta_takes_whichever_is_newer(tmp_path):
+    async def main():
+        u = Updater(Pipeline(), announce=str, exe=None)
+        u.set_channel("beta")
+        u.latest, u.latest_beta = _answers(__version__), _answers(BETA2)
+        await u.check_once()
+        first, waits = u.available, u.waits_until()
+        u.latest = _answers(NEW)  # the release the betas led to
+        await u.check_once()
+        second = u.available
+        u.set_channel("stable")
+        return first, waits, second, u
+
+    first, waits, second, u = asyncio.run(main())
+    assert first == BETA2 and waits is None, "betas install as soon as the game is closed"
+    assert second == NEW and u.available == NEW
+    assert selfupdate.load_channel() == "stable"
+    with pytest.raises(UpdateError):
+        u.set_channel("nightly")
+
+
+def test_leaving_beta_drops_the_offered_beta(tmp_path):
+    async def main():
+        u = Updater(Pipeline(), announce=str, exe=None)
+        u.set_channel("beta")
+        u.latest, u.latest_beta = _answers(__version__), _answers(BETA2)
+        await u.check_once()
+        assert u.available == BETA2
+        u.set_channel("stable")
+        return u.available
+
+    assert asyncio.run(main()) is None
+
+
+def test_going_back_to_stable(tmp_path, monkeypatch):
+    """On a beta, the latest Stable release is older, and only go_back installs it."""
+
+    async def main():
+        runner, url = await _release(b"stable" * 1000)
+        monkeypatch.setattr(selfupdate, "DOWNLOAD", url)
+        monkeypatch.setattr(selfupdate, "__version__", BETA2)
+        relaunched = []
+        u, exe = _updater(tmp_path, Pipeline(), relaunched)
+        u.set_channel("beta")
+        u.latest, u.latest_beta = _answers("98.0.0"), _answers(BETA2)
+        try:
+            await u.check_once()
+            assert u.available is None and u.status()["stable"] == "98.0.0"
+            u.set_channel("stable")
+            await u.check_once()
+            assert u.available is None, "switching alone waits for the next Stable release"
+            assert await u.go_back()
+            await u._task
+            return u, exe, relaunched
+        finally:
+            await runner.cleanup()
+
+    u, exe, relaunched = asyncio.run(main())
+    assert u.error is None and exe.read_bytes() == b"stable" * 1000 and relaunched == [True]
+    assert selfupdate.load_channel() == "stable"
+
+
+def test_going_back_only_from_a_beta(tmp_path, monkeypatch):
+    async def main():
+        u, _ = _updater(tmp_path, Pipeline(), [])
+        u.latest = _answers("98.0.0")
+        monkeypatch.setattr(selfupdate, "__version__", "98.0.0")
+        assert not await u.go_back() and u.state == "idle"
+        monkeypatch.setattr(selfupdate, "__version__", BETA2)
+        u.latest = _answers(OSError("offline"))
+        assert not await u.go_back()
+        return u
+
+    u = asyncio.run(main())
+    assert u.state == "error" and "Couldn't reach GitHub" in u.error
+
+
+def test_an_update_that_didnt_start_is_said_and_not_tried_again(tmp_path, monkeypatch):
+    selfupdate._save(installed=BETA2)
+    u = _auto(tmp_path, monkeypatch, channel="beta", latest=__version__, beta=BETA2)
+
+    async def main():
+        u.didnt_start("<script>")
+        assert u.state == "idle"
+        u.didnt_start(BETA2)
+        assert u.state == "error" and "99.0.0 beta 2 didn't start" in u.error
+        u._set("idle")
+        u.set_auto(True)
+        await u.check_once()
+        await _for(u)
+
+    asyncio.run(main())
+    assert u.available == BETA2 and u.started == []
 
 
 def test_automatic_never_installs_the_same_version_twice(tmp_path, monkeypatch):

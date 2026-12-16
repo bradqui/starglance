@@ -1,19 +1,26 @@
 name: Release
 
-# Push a tag v<version> (the version in pyproject.toml, starglance and starglance_hub) to release:
+# Push a tag to release (tools/release.py checks it; docs/RELEASING.md): v1.5.0, a Stable
+# release, on a commit whose files say that version, or v1.5.0-beta.2, a beta, on any commit
+# of main (its version is written into the checkouts here). It makes:
 #   - starglance.exe, built on GitHub's Windows runners from this commit, with a build
 #     attestation (gh attestation verify) that says so; code-signed, with every program
 #     file inside it, once Azure Artifact Signing is set up (docs/CODE_SIGNING.md, and
 #     docs/RELEASING.md "Code signing"); unsigned until then
-#   - the hub image, ghcr.io/<owner>/starglance-hub:<version> and :latest
+#   - the hub image, ghcr.io/<owner>/starglance-hub:<version>, and :latest for a Stable
+#     release; :beta is the newest of both
 #   - a GitHub release with the exe and its SHA-256, its notes from the version's section of
-#     CHANGELOG.md (required)
-#   - that section posted to Discord, if the DISCORD_RELEASE_WEBHOOK secret is set
+#     CHANGELOG.md (required), or for a beta (a prerelease, never "latest") from the pull
+#     requests merged since the release before it
+#   - those notes posted to Discord, if the DISCORD_RELEASE_WEBHOOK secret is set (a beta:
+#     DISCORD_BETA_WEBHOOK)
 # Run it by hand with dry_run to try a change to this workflow or to the build: the branch
-# it's run from is built (the tag only names the release it stands in for), and nothing is
-# signed, attested, pushed or published.
+# it's run from is built (the tag only names the release it stands in for, and needn't exist),
+# and nothing is signed, attested, pushed or published.
 #
-# Locks on the path from a tag to every player's PC: the tag must be on main; actions are
+# Locks on the path from a tag to every player's PC: the tag must be on main (a Stable one may
+# be on its stable/<x.y> branch, protected as main is); a Stable release that had betas must
+# be what its last beta was; actions are
 # pinned by commit; installs follow the lockfiles (npm with install scripts off); a release
 # that already exists is never pushed over (image tags included); and the job that can sign
 # (`agent`, in the "release" environment, which waits for a second person's approval) runs
@@ -26,7 +33,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing tag to release again, e.g. v0.2.0"
+        description: "Existing tag to release again, e.g. v1.5.0 or v1.5.0-beta.2"
         required: true
       dry_run:
         description: "Build everything, but don't sign, push the image or publish"
@@ -43,40 +50,43 @@ jobs:
     outputs:
       version: ${{ steps.v.outputs.version }}
       tag: ${{ steps.v.outputs.tag }}
-      published: ${{ steps.v.outputs.published }}
+      beta: ${{ steps.v.outputs.beta }}
+      name: ${{ steps.v.outputs.name }}
+      previous: ${{ steps.v.outputs.previous }}
+      images: ${{ steps.v.outputs.images }}
+      published: ${{ steps.p.outputs.published }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.tag || github.ref }}
-          fetch-depth: 0 # main's history, to check the tag is on it
+          ref: ${{ inputs.dry_run && github.sha || inputs.tag || github.ref }}
+          fetch-depth: 0 # main's history and every tag, to check this one against
       - id: v
-        name: The tag must be a release tag on main, matching the versions in the code
+        name: The tag must be one that may be released (tools/release.py)
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          git fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*'
+          if [ "$DRY_RUN" = "true" ]; then
+            python3 tools/release.py check "$TAG" --commit HEAD --dry-run
+          else
+            python3 tools/release.py check "$TAG"
+          fi
+      - id: p
+        name: Not released already, and its notes are written
         env:
           TAG: ${{ inputs.tag || github.ref_name }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="$TAG"
-          echo "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::Not a release tag: $tag"; exit 1; }
-          git fetch --quiet origin main
-          git merge-base --is-ancestor "$tag^{commit}" origin/main \
-            || { echo "::error::$tag isn't on main: releases come only from main"; exit 1; }
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             echo "published=true" >> "$GITHUB_OUTPUT"
-            echo "::warning::$tag is already released: nothing will be pushed or published"
+            echo "::warning::$TAG is already released: nothing will be pushed or published"
           else
             echo "published=false" >> "$GITHUB_OUTPUT"
           fi
-          version="${tag#v}"
-          py=$(grep -m1 '^version = ' pyproject.toml | cut -d'"' -f2)
-          agent=$(grep -m1 '__version__ = ' agent/starglance/__init__.py | cut -d'"' -f2)
-          hub=$(grep -m1 '__version__ = ' hub/starglance_hub/__init__.py | cut -d'"' -f2)
-          echo "tag=$tag pyproject=$py agent=$agent hub=$hub"
-          for v in "$py" "$agent" "$hub"; do
-            [ "$v" = "$version" ] || { echo "::error::Tag $tag doesn't match version $v"; exit 1; }
-          done
-          sh .github/scripts/changelog.sh "$version" > /dev/null
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if [ "${{ steps.v.outputs.beta }}" != "true" ] && [ "${{ inputs.dry_run }}" != "true" ]; then
+            sh .github/scripts/changelog.sh "${{ steps.v.outputs.version }}" > /dev/null
+          fi
 
   # Everything that runs other people's tools and isn't part of the exe: the tests (pytest
   # and the test-only packages) and the page's build (npm, 100-odd packages). No signing
@@ -102,6 +112,8 @@ jobs:
         with:
           python-version: "3.12"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: A beta's version, into this checkout
+        run: python tools/release.py stamp ${{ needs.version.outputs.tag }}
       - name: Tests
         # With the name service's packages (the hub image's `names` extra), as CI's tests
         # run: its tests and the agent's secure-name tests use it. The exe is built from
@@ -157,6 +169,9 @@ jobs:
         with:
           name: web-dist
           path: web/dist
+      # This repository's own script, standard library only, with the runner's Python.
+      - name: A beta's version, into this checkout
+        run: python tools/release.py stamp ${{ needs.version.outputs.tag }}
       # Code signing (docs/CODE_SIGNING.md; packaging/presign.py says why it's done this
       # way). Smart App Control checks every program file the app loads, and the exe unpacks
       # its own at each start, so each is signed before it's packed, then the exe itself:
@@ -202,8 +217,8 @@ jobs:
           ./dist/starglance.exe --help
           ver=$(powershell -NoProfile -Command "(Get-Item dist/starglance.exe).VersionInfo.ProductVersion")
           want="${{ needs.version.outputs.version }}"
-          # A dry run builds its own branch, whose version may be the next one already.
-          if [ "${{ inputs.dry_run }}" = "true" ]; then
+          # A dry run of a Stable release builds its own branch, whatever version that says.
+          if [ "${{ inputs.dry_run }}" = "true" ] && [ "${{ needs.version.outputs.beta }}" != "true" ]; then
             want=$(grep -m1 '__version__ = ' agent/starglance/__init__.py | cut -d'"' -f2)
           fi
           [ "$(echo $ver | tr -d '\r')" = "$want" ]
@@ -289,8 +304,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.dry_run && github.sha || needs.version.outputs.tag }}
+      - name: A beta's version, into this checkout
+        run: python3 tools/release.py stamp ${{ needs.version.outputs.tag }}
       - id: name
-        run: echo "image=ghcr.io/$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')/starglance-hub" >> "$GITHUB_OUTPUT"
+        run: |
+          image="ghcr.io/$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')/starglance-hub"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          {
+            echo "tags<<END"
+            for t in ${{ needs.version.outputs.images }}; do echo "$image:$t"; done
+            echo "END"
+          } >> "$GITHUB_OUTPUT"
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         if: ${{ !inputs.dry_run }}
         with:
@@ -302,9 +326,7 @@ jobs:
           context: .
           file: hub/Dockerfile
           push: ${{ !inputs.dry_run }}
-          tags: |
-            ${{ steps.name.outputs.image }}:${{ needs.version.outputs.version }}
-            ${{ steps.name.outputs.image }}:latest
+          tags: ${{ steps.name.outputs.tags }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.version=${{ needs.version.outputs.version }}
@@ -318,22 +340,38 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+      pull-requests: read # a beta's notes, from the pull requests' descriptions
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.version.outputs.tag }}
-          fetch-depth: 0 # the previous tag, for the compare link
+          ref: ${{ inputs.dry_run && github.sha || needs.version.outputs.tag }}
+          fetch-depth: 0 # the commits since the previous release, for a beta's notes
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: starglance
           path: out
       - name: Release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           tag="${{ needs.version.outputs.tag }}"
-          sh .github/scripts/changelog.sh "${{ needs.version.outputs.version }}" > whatsnew.md
-          prev=$(git describe --tags --abbrev=0 --match 'v*' "$tag^" 2>/dev/null || true)
+          prev="${{ needs.version.outputs.previous }}"
+          beta="${{ needs.version.outputs.beta }}"
+          if [ "$beta" = "true" ]; then
+            git fetch --quiet origin main
+            python3 tools/release.py notes "$tag" ${{ inputs.dry_run && '--commit HEAD' || '' }} > whatsnew.md
+          else
+            sh .github/scripts/changelog.sh "${{ needs.version.outputs.version }}" > whatsnew.md \
+              || [ "${{ inputs.dry_run }}" = "true" ]
+          fi
           {
-            echo "## What's new"
+            if [ "$beta" = "true" ]; then
+              echo "**This is Starglance ${{ needs.version.outputs.name }}.** It has features we're still trying out, so some things may not work yet. To get betas, choose **Beta** in Starglance under **Settings → Agent → Updates**. You can go back to Stable from the same place or from the tray icon's menu. If something breaks, [tell us](https://github.com/${{ github.repository }}/issues) or use **Report a problem** in the app."
+              echo
+              echo "## What's new since $prev"
+            else
+              echo "## What's new"
+            fi
             echo
             cat whatsnew.md
             echo
@@ -363,24 +401,35 @@ jobs:
             echo "docker pull ${{ needs.hub-image.outputs.image }}:${{ needs.version.outputs.version }}"
             echo '```'
             echo
+            if [ "$beta" = "true" ]; then
+              echo "Back up the hub's data first. A hub that has run a beta can't go back to an older version without that backup; it moves on to Stable once a newer Stable release is out."
+              echo
+            fi
             echo "See [deploy/README.md](https://github.com/${{ github.repository }}/blob/${{ needs.version.outputs.tag }}/deploy/README.md). Update the hub together with the agents: the hub tells agents when a newer one is out and refuses ones that are too old."
             echo
             echo "[Code signing and verifying downloads](https://github.com/${{ github.repository }}/blob/main/docs/CODE_SIGNING.md) · [Privacy](https://github.com/${{ github.repository }}/blob/main/PRIVACY.md)"
           } > notes.md
+      - name: The notes, in a dry run
+        if: ${{ inputs.dry_run }}
+        run: cat notes.md
       - name: Publish
         if: ${{ !inputs.dry_run }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # A beta is a prerelease: never what releases/latest says, which is all that apps on
+        # the Stable channel look at.
         run: |
           gh release create "${{ needs.version.outputs.tag }}" out/starglance.exe out/SHA256SUMS.txt \
             --repo "${{ github.repository }}" --title "${{ needs.version.outputs.tag }}" \
-            --notes-file notes.md --verify-tag
+            --notes-file notes.md --verify-tag \
+            ${{ needs.version.outputs.beta == 'true' && '--prerelease --latest=false' || '--latest' }}
       - name: Announce on Discord
         continue-on-error: true # the release is out either way
         env:
-          WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
+          # Betas only go to a channel of their own.
+          WEBHOOK: ${{ needs.version.outputs.beta == 'true' && secrets.DISCORD_BETA_WEBHOOK || needs.version.outputs.beta != 'true' && secrets.DISCORD_RELEASE_WEBHOOK || '' }}
         run: |
-          version="${{ needs.version.outputs.version }}"
+          version="${{ needs.version.outputs.name }}"
           url="https://github.com/${{ github.repository }}/releases/tag/${{ needs.version.outputs.tag }}"
           # One card: the changelog section, cut after whole lines if it's too long for
           # Discord, then "More in the release notes" and the download line, which always end
@@ -399,7 +448,7 @@ jobs:
             exit 0
           fi
           if [ -z "$WEBHOOK" ]; then
-            echo "No DISCORD_RELEASE_WEBHOOK secret: not announced."
+            echo "No webhook for this kind of release: not announced."
             exit 0
           fi
           curl -fsS -o /dev/null -F "payload_json=<discord.json" "${files[@]}" "$WEBHOOK"

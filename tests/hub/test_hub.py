@@ -12,6 +12,7 @@ import zipfile
 from pathlib import Path
 
 import aiohttp
+import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 from starglance.capturefile import read_frames
@@ -439,6 +440,55 @@ def test_admins_download_everything(tmp_path):
             assert copy.execute("PRAGMA journal_mode").fetchone()[0] == "delete"
         finally:
             copy.close()
+
+    asyncio.run(main())
+
+
+def test_a_database_from_a_newer_version_is_left_alone(tmp_path):
+    """Going back to an older hub: it says so rather than write to what it doesn't know."""
+    path = tmp_path / "hub.sqlite3"
+    db = Database(path)
+    db.set_setting("org_name", "Kestrel Wing")
+    db.conn.execute(f"PRAGMA user_version = {len(MIGRATIONS) + 1}")
+    db.close()
+    with pytest.raises(SystemExit, match="newer version of the hub"):
+        Database(path)
+    raw = sqlite3.connect(path)
+    assert raw.execute("PRAGMA user_version").fetchone()[0] == len(MIGRATIONS) + 1
+    raw.execute(f"PRAGMA user_version = {len(MIGRATIONS)}")
+    raw.close()
+    assert Database(path).setting("org_name") == "Kestrel Wing"
+
+
+def test_a_hosted_org_asks_for_beta(tmp_path):
+    async def main():
+        async def put(http, hub, body):
+            url = f"{hub.cfg.hub_url}/api/admin/settings"
+            return await http.put(url, json=body, headers={"Origin": hub.cfg.origin})
+
+        # Self-hosted: whoever runs it picks the image.
+        async with running_hub(tmp_path / "own") as (hub, _srv), browser() as admin:
+            await sign_in(admin, hub, "Admin")
+            assert (await put(admin, hub, {"update_channel": "beta"})).status == 404
+            settings = await (await admin.get(f"{hub.cfg.hub_url}/api/admin/settings")).json()
+            assert settings["update_channel"] is None and settings["version"]
+
+        hub_ctx = running_hub(tmp_path / "hosted", host_name="Example Hosting")
+        async with hub_ctx as (hub, _), browser() as admin, browser() as member:
+            await sign_in(admin, hub, "Admin")
+            await sign_in(member, hub, "Ace")
+            assert (await put(member, hub, {"update_channel": "beta"})).status == 403
+            assert (await put(admin, hub, {"update_channel": "nightly"})).status == 400
+            await put(admin, hub, {"update_channel": "stable"})
+            assert hub.db.setting("update_channel") is None, "Stable already: nothing asked"
+            resp = await put(admin, hub, {"update_channel": "beta"})
+            asked = (await resp.json())["update_channel"]
+            assert asked["channel"] == "beta" and asked["by"] == "Admin" and asked["at"] > 0
+            assert json.loads(hub.db.setting("update_channel")) == asked
+            again = await put(admin, hub, {"update_channel": "beta"})
+            assert (await again.json())["update_channel"] == asked, "asking twice keeps the first"
+            resp = await put(admin, hub, {"update_channel": "stable"})
+            assert (await resp.json())["update_channel"]["channel"] == "stable"
 
     asyncio.run(main())
 

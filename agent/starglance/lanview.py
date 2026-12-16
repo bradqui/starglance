@@ -230,13 +230,28 @@ def load_settings() -> LanSettings:
         return LanSettings()
 
 
+def _with_unknown(data: dict) -> dict:
+    """``data`` over what the file has now: the keys this version doesn't know stay."""
+    try:
+        was = json.loads(settings_file().read_text(encoding="utf-8"))
+        devices = {d["id"]: d for d in was["devices"]}
+    except (OSError, ValueError, TypeError, KeyError):
+        return data
+    return {
+        **was,
+        **data,
+        "devices": [{**devices.get(d["id"], {}), **d} for d in data["devices"]],
+    }
+
+
 def save_settings(s: LanSettings) -> None:
     """Written beside the file and swapped in, so being stopped halfway (an update, a crash,
-    the PC switched off) can't lose the paired devices."""
+    the PC switched off) can't lose the paired devices. What a newer version wrote, and this
+    one doesn't know, is kept as it was (going back from a beta, and forward again)."""
     path = settings_file()
     tmp = path.with_suffix(".tmp")
     try:
-        tmp.write_text(json.dumps(asdict(s), indent=2), encoding="utf-8")
+        tmp.write_text(json.dumps(_with_unknown(asdict(s)), indent=2), encoding="utf-8")
         tmp.replace(path)
     except OSError as exc:  # held open by another program for a moment: the next save does it
         log.warning("Other devices: couldn't save the list: %s", exc)

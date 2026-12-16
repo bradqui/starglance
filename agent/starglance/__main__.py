@@ -80,6 +80,12 @@ def cmd_app(args) -> None:
     run_app(args)
 
 
+def cmd_update(args) -> None:
+    from .handover import update_command
+
+    update_command(args.channel)
+
+
 def cmd_uninstall(args) -> None:
     """Windows' Settings -> Apps -> Uninstall runs this (install.py)."""
     from .app import _local
@@ -587,6 +593,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--open-link", metavar="URL", help=argparse.SUPPRESS)
     # Started by the previous version after updating: wait for it to quit, then delete it.
     p.add_argument("--updated", action="store_true", help=argparse.SUPPRESS)
+    # Started by the version an update replaced, after the new one didn't start.
+    p.add_argument("--update-failed", metavar="VERSION", help=argparse.SUPPRESS)
     p.add_argument(
         "--no-install",
         action="store_true",
@@ -600,6 +608,16 @@ def build_parser() -> argparse.ArgumentParser:
         "uninstall", help="Remove the Windows app from this PC (what Settings -> Apps runs)"
     )
     p.set_defaults(func=cmd_uninstall)
+
+    p = sub.add_parser(
+        "update", help="Update the Windows app, or go back from a beta with --channel stable"
+    )
+    p.add_argument(
+        "--channel",
+        choices=("stable", "beta"),
+        help="Which releases to take from now on (default: the one it's on)",
+    )
+    p.set_defaults(func=cmd_update)
 
     p = add("run", cmd_run, "Run the agent: read the game, serve the local view")
     p.add_argument("--open", action="store_true", help="Open the local view in your browser")

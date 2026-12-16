@@ -6,7 +6,7 @@ players will notice is written in the pull request's description, under "## Chan
 gathered from there when a release is made.
 
     uv run python tools/pullreq.py check --pr 231      # this branch, before asking for review
-    uv run python tools/pullreq.py changelog           # at release: notes merged since the last tag
+    uv run python tools/pullreq.py changelog           # at release: notes since the last Stable
     uv run python tools/pullreq.py changelog --write   # ... into CHANGELOG.md's Unreleased section
 
 `check` is what the Pull request workflow runs. Standard library only: CI runs it with the
@@ -359,7 +359,9 @@ def _check(args: argparse.Namespace) -> int:
 
 
 def _changelog(args: argparse.Namespace) -> int:
-    since = args.since or _git("describe", "--tags", "--abbrev=0", "--match", "v*", args.ref)
+    # The last Stable release: a release's notes cover its betas too.
+    last = ("describe", "--tags", "--abbrev=0", "--match", "v*", "--exclude", "*-*", args.ref)
+    since = args.since or _git(*last)
     since = since.strip()
     log = _git("log", f"{since}..{args.ref}", "--first-parent", "--reverse", "--format=%s")
     pulls = [_gh(number) for number in numbers(log.splitlines())]
@@ -392,8 +394,8 @@ def main(argv: list[str] | None = None) -> int:
     one.add_argument("--author", default="", help="who opened it (bots write no notes)")
     one.set_defaults(run=_check)
 
-    many = sub.add_parser("changelog", help="the notes of every pull request since the last tag")
-    many.add_argument("--since", help="the tag to start after (default: the last v* tag)")
+    many = sub.add_parser("changelog", help="the notes of pull requests since the last Stable")
+    many.add_argument("--since", help="the tag to start after (default: the last Stable release)")
     many.add_argument("--ref", default="origin/main", help="up to here (default: origin/main)")
     many.add_argument("--write", action="store_true", help=f"put them in {CHANGELOG}'s Unreleased")
     many.set_defaults(run=_changelog)

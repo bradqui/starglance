@@ -13,7 +13,8 @@ installed apps (Settings -> Apps), whose Uninstall runs ``starglance.exe uninsta
 Nothing about the person goes anywhere: it's files and registry values for this Windows
 user. Settings, fleet links and logs stay in the agent's data folder, as before. Not from
 source, not with ``STARGLANCE_HOME`` set (tests, portable use), not with ``--no-install``.
-A newer copy already installed wins over an older one started from elsewhere.
+A newer copy already installed wins over an older one started from elsewhere, except that a
+Stable release started with a beta installed asks whether to go back to it.
 """
 
 from __future__ import annotations
@@ -30,7 +31,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from starglance_shared import version_tuple
+from starglance_shared.versions import is_beta, newer, version_name
 
 from . import DISCORD_URL, __version__, winenv
 
@@ -70,17 +71,34 @@ def same_path(a: Path, b: Path) -> bool:
 
 
 def plan(
-    current: Path, installed: Path, installed_version: str | None, version: str = __version__
+    current: Path, installed: Path, installed_version: str | None, version: str | None = None
 ) -> str:
     """What a start from ``current`` does: "here" (it is the installed copy: carry on),
-    "start" (a newer copy is installed: start that one) or "install" (copy this one there,
-    over an older or unknown one, and start it)."""
+    "start" (a newer copy is installed: start that one), "ask" (the newer one is a beta and
+    this is a Stable release: a way back from a broken beta, if the person says so) or
+    "install" (copy this one there, over an older or unknown one, and start it)."""
+    version = version or __version__
     if same_path(current, installed):
         return "here"
-    theirs, ours = version_tuple(installed_version), version_tuple(version)
-    if installed.exists() and theirs and ours and theirs > ours:
-        return "start"
+    if installed.exists() and newer(installed_version, version):
+        return "ask" if is_beta(installed_version) and not is_beta(version) else "start"
     return "install"
+
+
+def replace_beta(installed_version: str, *, question: Callable[[str], bool] | None = None) -> bool:
+    """A downloaded Stable release, started with a beta installed: go back to it? Yes also
+    puts this PC on the Stable channel, or the beta would be offered again at once."""
+    question = question or ask
+    if not question(
+        f"Starglance {version_name(installed_version)} is installed. Do you want to replace it "
+        f"with {version_name(__version__)} and go back to Stable?\n\n"
+        "Your settings and fleet links stay. If you choose No, the installed beta opens."
+    ):
+        return False
+    from .selfupdate import STABLE, save_channel
+
+    save_channel(STABLE)
+    return True
 
 
 def copy_to(current: Path, installed: Path) -> None:
@@ -118,6 +136,31 @@ def wanted(args) -> bool:
     )
 
 
+def over_a_beta(args) -> bool:
+    """Before anything else at start: this is a Stable release and a beta is installed. Ask,
+    and on Yes end the beta and install this one over it, so the start carries on from there
+    (``maybe_install`` finds nothing newer). False: not that case, or they said no."""
+    target = installed_exe()
+    if not wanted(args) or target is None or getattr(args, "open_link", None):
+        return False
+    there = installed_version()
+    if plan(Path(sys.executable), target, there) != "ask" or not replace_beta(there or ""):
+        return False
+    from .handover import stop_others
+
+    stop_others()
+    for _ in range(20):
+        try:
+            copy_to(Path(sys.executable), target)
+            break
+        except OSError:
+            time.sleep(0.5)  # Windows still holds the file of the copy that just ended
+    else:
+        log.warning("Couldn't replace %s", target)
+        return False
+    return True
+
+
 def maybe_install(args) -> bool:
     """At start: run from the install folder. True when another copy was started (this one
     quits); False to carry on here (already installed, or installing didn't work)."""
@@ -128,6 +171,8 @@ def maybe_install(args) -> bool:
     action = plan(current, target, installed_version())
     if action == "here":
         return False
+    if action == "ask":  # already asked (``over_a_beta``): open what's installed now
+        action = "start"
     try:
         if action == "install":
             copy_to(current, target)

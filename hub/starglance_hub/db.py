@@ -523,8 +523,18 @@ class Database:
         self.migrate()
 
     def migrate(self) -> int:
-        """Bring the schema up to date. Returns the version it's at."""
+        """Bring the schema up to date. Returns the version it's at. A database from a newer
+        version is left alone: this one doesn't know what that version changed, and writing to
+        it could spoil it."""
         version = self.conn.execute("PRAGMA user_version").fetchone()[0]
+        if version > len(MIGRATIONS):
+            self.conn.close()
+            raise SystemExit(
+                f"This database was last used by a newer version of the hub (it's at version "
+                f"{version}, and this one knows up to {len(MIGRATIONS)}). Nothing was changed. "
+                "Run that newer version or a later one, or restore a backup from before the "
+                "update (deploy/README.md, Troubleshooting)."
+            )
         for number, script in enumerate(MIGRATIONS[version:], start=version + 1):
             self.conn.executescript(f"BEGIN;\n{script}\nPRAGMA user_version = {number};\nCOMMIT;")
         return len(MIGRATIONS)

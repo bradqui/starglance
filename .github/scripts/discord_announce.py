@@ -2,6 +2,8 @@
 
     python3 .github/scripts/discord_announce.py <version> <release url> whatsnew.md [image.png]
 
+The version is as people read it ("1.5.0", "1.5.0 beta 2"); a beta says how to get it.
+
 The release image goes with the post as an attachment (the caller uploads the file as
 files[0]) and the card shows it as its own image, which Discord draws at the card's bottom.
 Discord embeds don't show ### headings, so they become bold lines. A description holds at
@@ -26,9 +28,13 @@ def is_heading(line: str) -> bool:
     return line.startswith("**") and line.endswith("**") and len(line) > 4
 
 
-def fit(text: str, url: str, limit: int = LIMIT) -> str:
+UPDATE = "or use **Update** in the app."
+JOIN_BETA = "or choose the **Beta** channel in the app, under Settings → Agent → Updates."
+
+
+def fit(text: str, url: str, limit: int = LIMIT, how: str = UPDATE) -> str:
     """`text` with the download line at its end, cut to whole lines if it's too long."""
-    download = f"[Download and notes]({url}) · or use **Update** in the app."
+    download = f"[Download and notes]({url}) · {how}"
     whole = f"{text}\n\n{download}"
     if len(whole) <= limit:
         return whole
@@ -56,7 +62,7 @@ def payload(version: str, url: str, markdown: str, image: str | None = None) -> 
         "title": f"Starglance {version} is out",
         "url": url,
         "color": COLOR,
-        "description": fit(body(markdown), url),
+        "description": fit(body(markdown), url, how=JOIN_BETA if "beta" in version else UPDATE),
     }
     post: dict = {"username": "Starglance", "embeds": [card]}
     if image:

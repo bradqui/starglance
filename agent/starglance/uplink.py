@@ -34,11 +34,12 @@ from starglance_shared import (
     apply_sharing,
     event_shared,
     make_patch,
-    version_tuple,
 )
+from starglance_shared.versions import BETA, is_beta, newer
 
 from . import __version__
 from .fleetlink import hub_session
+from .selfupdate import load_channel
 
 log = logging.getLogger(__name__)
 
@@ -67,9 +68,10 @@ def update_notice(welcome: dict) -> dict | None:
     one -> {"version", "url"} for the cockpit's update chip. Only from the hub you linked
     to: the agent never asks anyone else."""
     latest = welcome.get("latest_agent")
-    mine, theirs = version_tuple(__version__), version_tuple(latest)
-    if mine is None or theirs is None or theirs <= mine:
+    if not newer(latest, __version__):
         return None
+    if is_beta(latest) and load_channel() != BETA:
+        return None  # a hub on the Beta channel: this PC is on Stable
     url = welcome.get("download")
     if not (isinstance(url, str) and url.startswith("https://")):
         url = RELEASES_URL

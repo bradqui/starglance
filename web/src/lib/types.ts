@@ -616,6 +616,14 @@ export interface UpdaterStatus {
   auto: boolean;
   /** Ask GitHub for the latest release (at start and every few hours). */
   check: boolean;
+  /** Which releases this PC takes. A beta on Stable stays until Stable passes it, unless
+   * the player goes back. */
+  channel: "stable" | "beta";
+  /** The latest Stable release, once GitHub has said. */
+  stable: string | null;
+  /** When an automatic update may install what's available (ms since epoch): on Stable, a
+   * day after this PC first heard of it. Null: no waiting, or not automatic. */
+  waits_until: number | null;
   /** When GitHub last answered (ms since epoch); null before the first answer. */
   checked: number | null;
   checking: boolean;

@@ -11,6 +11,7 @@
   import Seg from "../settings/Seg.svelte";
   import Toggle from "../settings/Toggle.svelte";
   import Dialog from "./Dialog.svelte";
+  import { isBeta, versionName } from "../../lib/version";
 
   type Tab = "members" | "ranks" | "invites" | "reports" | "integrations" | "settings";
   let {
@@ -28,6 +29,8 @@
 
   interface MemberRow extends Account {
     pcs: number;
+    /** Their app's version, once it has connected since the hub started. */
+    version?: string | null;
     last_seen: number | null;
     presence: string;
   }
@@ -61,6 +64,10 @@
     discord_member_role_id: string | null;
     host: HubHost | null;
     close_request: { at: number; by: string } | null;
+    /** The hub's own version, and on a hosted hub the channel an admin asked for (null: never
+     * asked, so Stable). */
+    version: string;
+    update_channel: { channel: "stable" | "beta"; at: number; by: string } | null;
     /** What officers may do (spec decision 32), and every choice with its label. */
     officer_can: string[];
     officer_options: Record<string, string>;
@@ -446,6 +453,14 @@
     });
   }
 
+  // -- a hosted hub's update channel
+  async function setChannel(channel: "stable" | "beta") {
+    await run("channel", async () => {
+      const s = await api<Settings>("PUT", "/api/admin/settings", { update_channel: channel });
+      if (settings) settings.update_channel = s.update_channel; // what's typed elsewhere here stays
+    });
+  }
+
   const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
   function roleName(role: string): string {
@@ -550,7 +565,7 @@
                 ? ""
                 : "s"} · {m.presence === "offline" ? (m.last_seen ? `seen ${ago(m.last_seen, now)}` : "never seen") : m.presence}{m.discord
                 ? " · Discord"
-                : ""}
+                : ""}{m.version ? ` · Starglance ${versionName(m.version)}` : ""}
             {/snippet}
             {#if ranks.length}
               <select
@@ -721,8 +736,9 @@
         {#each reports as r (r.id)}
           <Row
             label={r.what.split("\n")[0] || "Problem report"}
-            hint="{r.member.name}{r.machine ? ` (${r.machine})` : ''} · {ago(r.created_at, now)} · Starglance {r.agent_version ??
-              '?'}{r.game ? ` · ${r.game}` : ''} · {kb(r.size)}"
+            hint="{r.member.name}{r.machine ? ` (${r.machine})` : ''} · {ago(r.created_at, now)} · Starglance {versionName(
+              r.agent_version ?? '?',
+            )}{r.game ? ` · ${r.game}` : ''} · {kb(r.size)}"
           >
             <select class="set-select" value={r.status} onchange={(e) => setStatus(r, (e.target as HTMLSelectElement).value)} aria-label="Status">
               {#each Object.entries(STATUS) as [id, label] (id)}<option value={id}>{label}</option>{/each}
@@ -951,6 +967,47 @@
             >{exporting === "busy" ? "Preparing…" : exporting === "saved" ? "Saved ✓" : "Download"}</button
           >
           {#snippet more()}{@render alert("export")}{/snippet}
+        </Row>
+      </Group>
+
+      <Group title="Updates">
+        {@const onBeta = isBeta(settings.version)}
+        {@const asked = settings.update_channel}
+        {@const beta = asked?.channel === "beta"}
+        <Row label="This hub runs {versionName(settings.version)}">
+          {#snippet hint()}
+            {#if !settings?.host}
+              Whoever runs the hub's server updates it and chooses its channel.
+            {:else if beta && onBeta}
+              You're on Beta, so this hub gets new versions early.
+            {:else if beta}
+              {asked?.by} asked for Beta on {day(asked?.at ?? 0)}. {settings.host.name} moves this hub to the next beta when they update it.
+            {:else if onBeta}
+              You're going back to Stable. This hub stays on the beta until a Stable release is newer. If you can't wait, ask {settings.host
+                .name} to restore the backup from before the switch.
+            {:else}
+              You're on Stable. Beta gets new versions early, so some things may not work yet.
+            {/if}
+          {/snippet}
+          {#if settings.host && beta && onBeta}
+            <Ask
+              label="Switch to Stable"
+              question="Switch this hub back to Stable? It stays on this beta until a Stable release is newer, and nothing is lost."
+              onyes={() => setChannel("stable")}
+            />
+          {:else if settings.host && beta}
+            <button class="set-btn" onclick={() => setChannel("stable")}>Stay on Stable</button>
+          {:else if settings.host && onBeta}
+            <button class="set-btn" onclick={() => setChannel("beta")}>Stay on Beta</button>
+          {:else if settings.host}
+            <Ask
+              label="Switch to Beta"
+              question="Switch this hub to Beta? {settings.host
+                .name} backs it up first. To come back, you wait for the next Stable release, or they restore that backup and you lose what changed since. Members choose their own app's channel."
+              onyes={() => setChannel("beta")}
+            />
+          {/if}
+          {#snippet more()}{@render alert("channel")}{/snippet}
         </Row>
       </Group>
 

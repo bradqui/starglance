@@ -33,7 +33,10 @@ WEB = ROOT / "web" / "dist"
 if not (WEB / "index.html").exists():
     raise SystemExit("Build the web UI first: cd web && npm ci && npm run build")
 
-nums = tuple(int(p) for p in __version__.split(".")[:3]) + (0,)
+# Windows' four numbers: 1.5.0b2 is 1.5.0.2, and a release is 1.5.0.0 (nothing compares them;
+# ProductVersion below, the version as the app says it, is what install.py reads).
+_base, _, _beta = __version__.partition("b")
+nums = tuple(int(p) for p in _base.split(".")[:3]) + (int(_beta or 0),)
 PRODUCT = "Starglance"
 version_info = VSVersionInfo(
     ffi=FixedFileInfo(filevers=nums, prodvers=nums),

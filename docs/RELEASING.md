@@ -3,11 +3,44 @@
 The hub and the agent share one version number. A release consists of:
 
 - `starglance.exe`, attached to the GitHub release;
-- the hub image, `ghcr.io/bradqui/starglance-hub:<version>` and `:latest`.
+- the hub image, `ghcr.io/bradqui/starglance-hub:<version>` and `:latest` (a beta: `<version>` and `:beta`).
 
-Agents learn of the release from GitHub's "latest release" (they check at start and every few hours), and from hubs, which announce their own version: an agent that's behind shows **Update** in the cockpit. Publish the release only once its assets are attached: the moment it's "latest", agents may download it. The hub refuses agents older than `MIN_AGENT_VERSION` (in `hub/starglance_hub/__init__.py`). Raise that only when an older agent would break or mislead the fleet.
+There are two channels (decision 230.1). **Beta** releases are cut from `main` whenever there's something to try, with a tag and nothing else. A **Stable** release is cut when a beta has held up, or on its own for a small fix.
 
-## Cutting a release
+| | Tag | Version in the app and the hub | People read |
+|---|---|---|---|
+| Beta | `v1.5.0-beta.2` | `1.5.0b2` | 1.5.0 beta 2 |
+| Stable | `v1.5.0` | `1.5.0` | 1.5.0 |
+
+Agents learn of the release from GitHub's "latest release" (they check at start and every few hours), and from hubs, which announce their own version: an agent that's behind shows **Update** in the cockpit. Publish the release only once its assets are attached: the moment it's "latest", agents may download it. The hub refuses agents older than `MIN_AGENT_VERSION` (in `hub/starglance_hub/__init__.py`). Raise that only when an older agent would break or mislead the fleet, and never above the last Stable release: the workflow refuses a release that would shut out the app everyone on Stable has.
+
+## Cutting a beta
+
+Pick the version the betas lead to: the next minor (`1.5.0`) when there's something new, a patch (`1.4.6`) when there are only fixes. Then tag what's on `main`:
+
+```
+git switch main && git pull
+git tag v1.5.0-beta.1
+git push origin v1.5.0-beta.1
+```
+
+There's no pull request and no version to change: the files on `main` keep saying the last Stable version, and the build writes `1.5.0b1` into its own checkout (`tools/release.py stamp`). Everything in the beta was reviewed on its way into `main`, and a second person still approves the signing ([below](#cutting-a-stable-release), step 4). The [Release workflow](../.github/workflows/release.yml):
+
+- refuses a tag that isn't on `main`, or isn't after every release and beta already out (`tools/release.py check`; try it first with `uv run python tools/release.py check v1.5.0-beta.1 --commit origin/main`);
+- builds, signs and attests the exe as for any release;
+- pushes the hub image as `:1.5.0b1` and `:beta`, never `:latest`;
+- publishes a GitHub **prerelease**, which `releases/latest` never points to, with notes gathered from the pull requests merged since the last beta (or the last Stable release, for the first one);
+- doesn't publish the docs site, and posts to Discord only if the `DISCORD_BETA_WEBHOOK` secret is set (a webhook in a channel of its own).
+
+A beta that turns out bad is fixed by the next one (`v1.5.0-beta.2`), like any release: they're immutable too. If nobody should have it at all, delete it ([below](#if-a-release-must-be-pulled)).
+
+**What a beta may not do**, because Stable and Beta apps and hubs meet in every combination:
+
+- It never needs its other half. With an app or a hub of the last Stable release on the other side, a new feature works or stays hidden.
+- It never changes a player's file so that the Stable app can't read it, and the Stable app never drops what a beta saved there (`tests/agent/test_back_and_forward.py`).
+- Its database migrations are final once it's out: hubs on Beta have run them. A mistake in one is fixed by another migration.
+
+## Cutting a Stable release
 
 `main` only changes through pull requests whose checks pass, so the version bump goes through one too.
 
@@ -23,7 +56,7 @@ Agents learn of the release from GitHub's "latest release" (they check at start 
    uv run python tools/pullreq.py changelog --write
    ```
 
-   That reads every pull request merged since the last tag (through the `gh` CLI) and puts each section, word for word, into the file's `## Unreleased` section, under the headings their authors gave them; notes with no heading go under "Other changes". It lists the pull requests that had no section (write those notes yourself) and the ones that said None. Without `--write` it only prints. Then rename the heading to `## 0.2.0 (2026-11-24)`, put the notes in the order players should read them, and add a line at the top when the hub must be updated too. Keep to words players and org admins use (what they'll notice, not how it's done). The release's notes and its Discord announcement are that section, and the workflow refuses a tag without one.
+   That reads every pull request merged since the last Stable release, betas or not (through the `gh` CLI) and puts each section, word for word, into the file's `## Unreleased` section, under the headings their authors gave them; notes with no heading go under "Other changes". It lists the pull requests that had no section (write those notes yourself) and the ones that said None. Without `--write` it only prints. Then rename the heading to `## 0.2.0 (2026-11-24)`, put the notes in the order players should read them, and add a line at the top when the hub must be updated too. Keep to words players and org admins use (what they'll notice, not how it's done). The release's notes and its Discord announcement are that section, and the workflow refuses a tag without one.
 
    The branch is named `release/<version>`: that is what lets its pull request edit the changelog. Commit it with `uv lock` if it changed anything, open a pull request, and merge it once it's approved (by someone other than you) and the checks pass.
 2. Tag the merged commit on `main` and push the tag:
@@ -35,17 +68,30 @@ Agents learn of the release from GitHub's "latest release" (they check at start 
    ```
 
 3. The [Release workflow](../.github/workflows/release.yml) then:
-   - checks the tag is a release tag (`v1.2.3`) on `main`, matches the versions, and isn't released already (a tag that is gets nothing pushed or published again);
+   - checks the tag is a release tag (`v1.2.3`) on `main` (or its [`stable/` branch](#an-urgent-fix)), matches the versions, comes after every Stable release, and isn't released already (a tag that is gets nothing pushed or published again);
+   - if the version had betas, checks that it **is** the last one: nothing that goes into the app or the hub may differ but the version. (The changelog, other Markdown, `docs/`, `site/` and `tests/` may.) If something else was merged to `main` since, either cut another beta with it, or release what was tried: make `stable/<x.y>` from the beta's tag and release from there, as below;
    - runs the tests;
    - builds the web UI and `starglance.exe`;
    - signs the program files inside the exe and the exe itself, and checks every one ([code signing](#code-signing), since 1.2.4; a copy of this repository without the signing variables builds the same exe unsigned);
    - records a build attestation for the exe (`actions/attest`), so anyone can check where it came from;
-   - pushes the hub image;
+   - pushes the hub image as `:<version>` and `:latest`, and as `:beta` too unless a newer beta is out, so hubs on Beta move on to it;
    - publishes the GitHub release with the exe and `SHA256SUMS.txt`, its notes starting with the changelog section (GitHub locks it and records a release attestation: [immutable releases](#releases-are-immutable));
    - posts that section to Discord, if set up (below).
 
    Keep those two names: the app's **Update** button downloads exactly `starglance.exe` and `SHA256SUMS.txt` from the `v<version>` release, and checks one against the other.
 4. **The run waits at the `agent` job for a second person.** That job is the only one that can sign, and it runs in the `release` environment, whose required reviewer is someone other than whoever started the run ([setup](#setting-up-azure-artifact-signing), step 9). The reviewer opens the run under **Actions** and chooses **Review deployments → Approve**: once per release. Before approving, look at what's being released: the tag is the one you expect, it's on `main`, and the `page` job passed. (With SignPath instead, SignPath emails you a signing request, and the workflow waits up to an hour for it.)
+
+### An urgent fix
+
+When `main` has things that aren't ready and Stable needs a fix now:
+
+1. Make a branch from the last Stable release: `git push origin v1.4.5^{commit}:refs/heads/stable/1.4`. The ruleset protects `stable/*` as it does `main`, so from here on it only changes through reviewed pull requests.
+2. Open a pull request into `stable/1.4` with the fix, the version (`1.4.6`) and its changelog section, from a branch named `release/1.4.6`.
+3. Tag the merged commit `v1.4.6` and approve the signing. `:beta` doesn't move if a newer beta is out.
+4. Bring the fix and the changelog section to `main` with a pull request of their own, and cut a beta with it if one is running. The next beta is after `1.4.6` whatever `main`'s files say.
+5. Delete `stable/1.4` once a Stable release from `main` has the fix.
+
+If `main` has nothing that isn't ready, none of this is needed: release the patch from `main`.
 
 ### Releases are immutable
 
@@ -57,20 +103,20 @@ Immutable releases are on for this repository (since 2026-12-13, so from the rel
 
 The title and notes can still be edited. A release with something wrong in it, files included, is fixed by the next patch version, never in place. The workflow attaches the files before the release is published (`gh release create` with the files), which is what a locked release needs. A tag pushed but not yet released can still be run again with **Actions → Release → Run workflow** and the tag, for example after a failed run.
 
-To try a change to `release.yml` or to how the exe is built before it ships, run it from your branch with **dry run** ticked and an existing tag, or `gh workflow run release.yml --ref <branch> -f tag=v<version> -f dry_run=true`. It builds and tests the exe and the hub image from that branch (the tag only names the release it stands in for) and passes them between the jobs, but signs, pushes and publishes nothing. It still goes through the signing steps on unsigned files (which need signing, building the exe from the copies, listing what's inside), so only the signing itself is first tried by a real release.
+To try a change to `release.yml` or to how the exe is built before it ships, run it from your branch with **dry run** ticked and a tag, or `gh workflow run release.yml --ref <branch> -f tag=v1.5.0-beta.1 -f dry_run=true`. It builds and tests the exe and the hub image from that branch (the tag only names the release it stands in for, and needn't exist; what `check` would refuse is a warning) and passes them between the jobs, but signs, pushes and publishes nothing. It still goes through the signing steps on unsigned files (which need signing, building the exe from the copies, listing what's inside), so only the signing itself is first tried by a real release.
 
 ### If a release must be pulled
 
 A release that shouldn't be out there: a bad bug is fixed by the next patch, as above. This is for the other case, a release that wasn't ours (an account was taken over, something got signed that shouldn't have been) or one that harms the PCs it runs on. Releases are immutable, so nothing is edited in place. In this order:
 
-1. **Stop it spreading.** Delete the release on GitHub (its tag name is then burned for good, which is right). The app's **Update** downloads from `releases/download/v<version>/`, so nobody can fetch it any more, and `releases/latest` falls back to the release before. If an account may be taken over, do the account steps first: change its password, sign out its sessions, revoke its tokens (`gh auth` tokens, personal access tokens, authorized apps), and check the repository's collaborators, rulesets, environments and Actions variables are as they were.
+1. **Stop it spreading.** Delete the release on GitHub (its tag name is then burned for good, which is right). The app's **Update** downloads from `releases/download/v<version>/`, so nobody can fetch it any more, and `releases/latest` falls back to the release before. On Stable, an automatic update waits 24 hours from when that PC first heard of a release and asks GitHub again before installing it, so a release deleted within a day is hardly installed by itself anywhere (on Beta there's no wait). If an account may be taken over, do the account steps first: change its password, sign out its sessions, revoke its tokens (`gh auth` tokens, personal access tokens, authorized apps), and check the repository's collaborators, rulesets, environments and Actions variables are as they were.
 2. **Stop hubs recommending it.** A hub tells agents its own version is current. If hubs already run the pulled version, their admins need the next good release (step 4) before agents stop being told about the bad one; say so in the announcement.
 3. **Revoke the signature**, if the file is one nobody should trust: in the Azure portal, on the Artifact Signing account, find the certificate by its thumbprint (`(Get-AuthenticodeSignature starglance.exe).SignerCertificate.Thumbprint` on the bad file), choose **Revoke**, and set the revocation time to just before the bad file was signed. It needs the subscription's Owner role, it's done in the portal only, and **it can't be undone**. Signing certificates are new each day and last 72 hours, so this touches only what that one certificate signed from that time on: every earlier release keeps its signature. If a good release was signed with the same certificate after that time, it goes too: release it again. Microsoft's documentation doesn't say how fast Windows learns of a revocation; assume hours to days, and don't count on it alone. If the signing service itself was misused, contact Azure support as well.
 4. **Put out a good release** with a higher version number than the pulled one, from `main`, through the normal path, so that automatic updates and the hubs' notices move people forward. Its changelog entry says plainly what happened and what to do.
 5. **Tell people where they'll see it:** the release's announcement on Discord, the changelog (which is the release's notes), and a line on the docs site's front page until it's old news. Say which version, how to tell which one you have (Settings → Agent shows it), and what to do: update, or download the new one by hand if the bad one can't be trusted to update itself.
 6. **Afterwards:** write down what happened and what let it happen, in an issue; if it involved a security report or a break-in, also as a GitHub security advisory.
 
-What limits the damage before any of this: a release needs a second person's approval to be signed, an automatic update installs only while the game isn't running, and [SECURITY.md](../SECURITY.md) says how to report a problem privately.
+What limits the damage before any of this: a release needs a second person's approval to be signed, an automatic update installs only while the game isn't running and, on Stable, a day after the release, and [SECURITY.md](../SECURITY.md) says how to report a problem privately.
 
 ### Announcing releases on Discord
 
@@ -80,7 +126,7 @@ The first time the hub image is pushed, make the package public on GitHub so ser
 
 ## Docs site
 
-The docs and the live demos are published on GitHub Pages, at https://www.starglance.app/, by the [Docs site workflow](../.github/workflows/pages.yml) with each release: pushing a `v<version>` tag publishes them from that tag, so the guide never describes what players can't download yet. It also builds, without publishing, on pull requests that touch them and on every push to `main`. To publish between releases (a fix to the guide), run the workflow by hand (Actions → Docs site → Run workflow) from `main`. The `github-pages` environment allows deploys from `main` and `v*` tags. The guide is Markdown in `site/` ([VitePress](https://vitepress.dev)); the demos are `web/demo/` (the real cockpit view and fleet page on the bundled recordings).
+The docs and the live demos are published on GitHub Pages, at https://www.starglance.app/, by the [Docs site workflow](../.github/workflows/pages.yml) with each release: pushing a Stable release's tag publishes them from that tag (a beta's doesn't), so the guide never describes what players can't download yet. It also builds, without publishing, on pull requests that touch them and on every push to `main`. To publish between releases (a fix to the guide), run the workflow by hand (Actions → Docs site → Run workflow) from `main`. The `github-pages` environment allows deploys from `main` and `v*` tags. The guide is Markdown in `site/` ([VitePress](https://vitepress.dev)); the demos are `web/demo/` (the real cockpit view and fleet page on the bundled recordings).
 
 For search engines and AI tools, every page has a `description` in its front matter (a sentence or two, used in search results, link previews and `llms.txt`; give a new page one). `.vitepress/config.mts` adds each page's address (canonical, Open Graph) and title, the sitemap and `robots.txt`, the app's details on the home page and the FAQ's questions as structured data, and writes `llms.txt`, a plain map of the docs. The demos' own tags are in `web/demo/*.html`.
 

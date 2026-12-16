@@ -80,6 +80,8 @@ Choose **Save** at the bottom when you're done. It tells you when you have chang
 
 If someone else runs your hub for you, the sign-in page says **Hosted by** with their name and a link to their privacy and terms, and Settings has a **Hosting** section. **Ask to close this org** asks them to delete the org and everything in it, and you type the org's name to confirm. Download your data first if you want to keep it. You can take the request back until they act on it. You won't see this on a hub you run yourself, because you can just stop it.
 
+Under **Updates**, you can ask them to put your hub on Beta, which gets new versions early. They back it up first and switch it the next time they update it. To come back, you wait until a Stable release is newer than your beta, or ask them to restore the backup, which loses what changed since. It doesn't affect your members' apps. Each member [picks their own channel](/guide/updates#stable-and-beta), and the Members tab shows which version each of them has.
+
 ### Discord
 
 You don't need Discord, because everything works with invites and codes. If you'd like to use it, connect your org's own Discord application and server under **Admin → Settings → Discord**:

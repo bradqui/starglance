@@ -68,6 +68,10 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
+STOP_WITHIN_S = 2
+"""Stopping, open pages get this long to finish (aiohttp waits a minute): after an update the
+new version can't start until this one lets go of the port."""
+
 LOCAL_HOSTS = {"127.0.0.1", "localhost"}
 CLIENT_EVENT_QUEUE = 200
 
@@ -310,6 +314,7 @@ class LocalServer:
                 web.post("/api/agent/update/auto", self._agent_update_auto),
                 web.post("/api/agent/update/check", self._agent_update_check),
                 web.post("/api/agent/update/check-now", self._agent_update_check_now),
+                web.post("/api/agent/update/channel", self._agent_update_channel),
                 web.post("/api/agent/report/keep", self._report_keep),
                 web.post("/api/agent/report/hotkey", self._report_hotkey),
                 web.post("/api/agent/report/mark", self._report_mark),
@@ -726,6 +731,14 @@ class LocalServer:
     async def _agent_update_check_now(self, request: web.Request) -> web.Response:
         return await self._agent_call(request, lambda _b: self.control.check_updates_now())
 
+    async def _agent_update_channel(self, request: web.Request) -> web.Response:
+        return await self._agent_call(
+            request,
+            lambda b: self.control.set_update_channel(
+                str(b.get("channel")), now=bool(b.get("now"))
+            ),
+        )
+
     # Problem reports (docs/REPORTS.md): this PC only; the view for other devices has none.
 
     async def _report_keep(self, request: web.Request) -> web.Response:
@@ -1001,7 +1014,7 @@ class LocalServer:
     # -- lifecycle
 
     async def start(self) -> None:
-        self._runner = web.AppRunner(self.app, access_log=None)
+        self._runner = web.AppRunner(self.app, access_log=None, shutdown_timeout=STOP_WITHIN_S)
         await self._runner.setup()
         site = web.TCPSite(self._runner, "127.0.0.1", self.port)  # never 0.0.0.0
         await site.start()
