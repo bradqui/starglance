@@ -1,0 +1,34 @@
+name: Pull request
+
+# A pull request's notes and numbers (spec decision 226.1): its description has a Changelog
+# section, it leaves CHANGELOG.md to the release, and a decision it adds to the spec carries
+# its own number. Runs again when the description is edited, which the tests don't.
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  notes:
+    name: notes and numbers
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # The merge of the pull request into its base, and the base itself (HEAD^1) to compare with.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      # The description, branch and author go in as environment values, never into the command.
+      - run: python3 tools/pullreq.py check --pr "$PR_NUMBER" --base HEAD^1 --branch "$PR_BRANCH" --author "$PR_AUTHOR"
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}

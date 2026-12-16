@@ -2,10 +2,15 @@
 
 <!-- What changes for players or admins, and the issue it closes (Closes #N). -->
 
+## Changelog
+
+<!-- What players and admins will notice, in plain words, as it should read in the release notes: the release copies this section word for word. A heading groups it if that helps (### New, ### Fixes, ### Fleet page). Write None if they won't notice anything. Don't edit CHANGELOG.md here. -->
+
 ## Checked
 
 - [ ] `uv run pytest -q` and `uv run ruff check .`
-- [ ] CHANGELOG (written for players), and the guide in `site/` if a feature changed
+- [ ] The guide in `site/` if a feature changed
+- [ ] A new spec decision is numbered by this pull request (`<its number>.1`, `.2`), and a new migration takes a number no open pull request has
 
 <!-- Changed the page (web/)? Go through the checklist at the end of docs/UI.md and add screenshots at desktop and phone size. Delete this section if not. -->
 ### Interface

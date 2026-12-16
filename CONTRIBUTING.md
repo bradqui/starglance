@@ -20,7 +20,7 @@ cd web && npm install && npm run check && npm run build
 ```
 
 - Everything runs without the game: `uv run python -m starglance run --replay --open` plays real recordings.
-- Read [docs/SPEC.md](docs/SPEC.md) first, especially its numbered decisions. A change that goes against one should say why, and add a new decision.
+- Read [docs/SPEC.md](docs/SPEC.md) first, especially its numbered decisions. A change that goes against one should say why, and add a new decision. A new decision takes its pull request's number (`231.1`, `231.2`), so open the pull request as a draft before writing it.
 - Changing the page (`web/`)? Read [docs/UI.md](docs/UI.md) first: how the interface is built (tokens, buttons, settings pages, tabs, dialogs, phones), and the checklist to go through before a pull request.
 - Treat every field from the game as optional: CIG can change the stream in any patch. A behaviour change in the normalizer comes with a test against a recording.
 - New recordings must be scrubbed of aUEC and player names before they're committed (`tests/test_fixtures.py` checks). Test names are made up (Rook, Ace, Kestrel...).
@@ -31,5 +31,7 @@ cd web && npm install && npm run check && npm run build
 - Don't copy code or design from projects without a license or with all rights reserved (for example `TheBanjolorian/7hills-link` and `citizenspooner/SpoonerSystems-Beta`). Implement from documented behavior instead.
 
 Work on a branch and open a pull request against `main`; nothing is pushed to `main` directly, and a pull request merges once a maintainer other than its author has approved it and its checks pass (a push after the approval needs a new one). CI runs the tests on Windows and Ubuntu, type-checks and builds the page, and builds and starts the hub image.
+
+Say what players and admins will notice under `## Changelog` in the pull request's description (the template has the heading), in plain words, or `None` if they won't notice anything. Don't edit `CHANGELOG.md`: a release gathers these sections word for word, and two pull requests editing that file would conflict. A check on the pull request looks for the section.
 
 By contributing you agree that your contribution is licensed under the project's [MIT license](LICENSE), except changes to the logo artwork, which fall under [brand/LICENSE](brand/LICENSE).
