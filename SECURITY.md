@@ -11,4 +11,4 @@ What's in scope:
 - **The name service** (`hub/starglance_hub/names/`): names, certificates and the DNS updates it makes.
 - **Release builds:** an exe that wasn't built from this repository, or a signing problem. See [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md); what happens if a release has to be pulled is in [docs/RELEASING.md](docs/RELEASING.md#if-a-release-must-be-pulled).
 
-Only the latest release is supported. Hubs and agents should be updated together.
+Only the latest Stable release and the latest beta are supported. Hubs and agents should be updated together.

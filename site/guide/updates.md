@@ -10,10 +10,36 @@ When there's a new version, an **Update** button shows up in the top bar. Click 
 
 - Starglance asks GitHub for the latest version when it starts and every 6 hours, so you'll see the button whether or not you're in a fleet. Your fleet's hub will also tell you when you're behind.
 - If you hear about a release before Starglance does, choose **Settings → Agent → Updates → Check now**.
-- **Update automatically** installs new versions by itself when the game isn't running.
+- **Update automatically** installs new versions by itself when the game isn't running. On Stable, it waits 24 hours after it first sees a release, so if we have to pull one, you most likely won't get it. The **Update** button doesn't wait.
 - If you turn off **Check for new versions**, you'll only hear about them from your fleet's hub or the [releases page](https://github.com/bradqui/starglance/releases).
 
 Updates only ever come from the project's GitHub releases, at a fixed address. A hub can tell Starglance which version is current, but not where to get it. Before installing an update, Starglance checks it against the release's checksums.
+
+If a new version doesn't start, the old one comes back by itself after about two minutes and tells you what happened.
+
+## Stable and Beta
+
+**Settings → Agent → Updates → Channel** picks which releases you get:
+
+- **Stable** is for everyone, and it's what you have unless you change it. These releases have been tried for a while first.
+- **Beta** gets new versions early, so some things may not work yet. If you find a problem, please [tell us](https://github.com/bradqui/starglance/issues) or use **Report a problem**. You'll get the Stable release too when it comes out.
+
+Your fleet's hub can be on a different channel than you are, and everything still works together. A hub on Beta never moves you to a beta. If a new feature needs something your hub doesn't have yet, it stays hidden.
+
+### Going back to Stable {#back-to-stable}
+
+Choose **Stable** under **Settings → Agent → Updates**. You stay on the beta you have until a Stable release is newer, or you can choose **Go back** to install the latest Stable release right away. Your settings and fleet links stay either way.
+
+If a beta is broken enough that you can't get to Settings, you have three more ways back:
+
+1. Right-click Starglance's icon in the tray and choose **Go back to Stable…**
+2. Open a terminal and run this:
+
+   ```
+   & "$env:LOCALAPPDATA\Programs\Starglance\starglance.exe" update --channel stable
+   ```
+
+3. Download `starglance.exe` from the [latest release](https://github.com/bradqui/starglance/releases/latest) and run it. It asks if you want to replace the beta.
 
 ## Checking a download
 

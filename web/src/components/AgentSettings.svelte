@@ -9,6 +9,7 @@
   import { openReport, reportCall } from "../lib/reports";
   import { actionsStore } from "../lib/actions/store.svelte";
   import { view } from "../lib/remote.svelte";
+  import { isBeta, versionName } from "../lib/version";
   import type { ReportsStatus, UpdaterStatus, UplinkStatus } from "../lib/types";
   import OtherDevices, { type Lan } from "./OtherDevices.svelte";
   import Group from "./settings/Group.svelte";
@@ -548,9 +549,10 @@
       title="Updates"
       note="Starglance only downloads updates from the project's GitHub releases, and it checks each one before installing it."
     >
-      <Row label="Starglance {u.current}">
+      <Row label="Starglance {versionName(u.current)}">
         {#snippet hint()}
-          {#if u.available}<b class="new">{u.available} is out.</b>
+          {#if u.available}<b class="new">{versionName(u.available)} is out.</b>
+            {#if u.auto && u.can && u.waits_until && u.waits_until > Date.now()}It installs by itself after {checkedAt(u.waits_until)}.{/if}
           {:else if u.check_error}<span class="warn">{u.check_error}</span>
           {:else if u.check || info?.fleets.length}You're up to date{u.checked ? `, as of ${checkedAt(u.checked)}` : ""}.
           {:else}The regular check is off and you're not in a fleet, so Starglance won't hear about new versions. Use Check now or look at the
@@ -567,10 +569,10 @@
                 ? "Checking the download…"
                 : u.state === "installing"
                   ? "Restarting…"
-                  : `Update to ${u.available}`}
+                  : `Update to ${versionName(u.available)}`}
           </button>
         {:else if u.available}
-          <a class="set-btn" href={u.releases} target="_blank" rel="noopener noreferrer">Download {u.available}</a>
+          <a class="set-btn" href={u.releases} target="_blank" rel="noopener noreferrer">Download {versionName(u.available)}</a>
         {:else}
           <button
             class="set-btn"
@@ -586,6 +588,43 @@
           {/if}
         {/snippet}
       </Row>
+      <Row
+        label="Channel"
+        hint={view.remote
+          ? "You choose this on the PC."
+          : u.channel === "beta"
+            ? "You get new versions early, so some things may not work yet."
+            : "You get finished releases only."}
+      >
+        <Seg
+          label="Channel"
+          options={[
+            { id: "stable", label: "Stable" },
+            { id: "beta", label: "Beta" },
+          ]}
+          value={u.channel}
+          disabled={view.remote || busy === "channel" || working}
+          onchange={(channel) => act("channel", "update/channel", { channel })}
+        />
+      </Row>
+      {#if u.channel === "stable" && isBeta(u.current) && !u.available && !view.remote}
+        <Row
+          label="Still on {versionName(u.current)}"
+          hint="You'll get the next Stable release once it's newer than this beta, or you can go back now."
+        >
+          {#if u.can}
+            <Ask
+              label={u.stable ? `Go back to ${u.stable}` : "Go back to Stable"}
+              question="Go back to {u.stable ?? 'the latest Stable release'}? Starglance restarts, and your settings and fleet links stay."
+              yes="Go back"
+              disabled={working || busy === "channel"}
+              onyes={() => act("channel", "update/channel", { channel: "stable", now: true })}
+            />
+          {:else}
+            <a class="set-btn" href={u.releases} target="_blank" rel="noopener noreferrer">Releases page</a>
+          {/if}
+        </Row>
+      {/if}
       <Toggle
         label="Check for new versions"
         hint="Asks GitHub for the latest version at startup and every few hours. It doesn't send anything about you or your game."
@@ -596,7 +635,9 @@
       {#if u.can && !view.remote}
         <Toggle
           label="Update automatically"
-          hint="Installs new versions and restarts by itself when Star Citizen isn't running."
+          hint={u.channel === "beta"
+            ? "Installs new versions and restarts by itself when Star Citizen isn't running."
+            : "Installs new versions a day after they come out and restarts by itself when Star Citizen isn't running."}
           checked={u.auto}
           disabled={busy === "auto"}
           onchange={(on) => act("auto", "update/auto", { on })}
@@ -688,7 +729,7 @@
     </Row>
   </Group>
 
-  <p class="set-note">Agent {info.agent_version}. These settings are saved on this PC.</p>
+  <p class="set-note">Agent {versionName(info.agent_version)}. These settings are saved on this PC.</p>
 {/if}
 </div>
 

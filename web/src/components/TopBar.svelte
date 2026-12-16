@@ -11,6 +11,7 @@
   import Conn from "./header/Conn.svelte";
   import ViewSwitch from "./header/ViewSwitch.svelte";
   import type { AgentState, ReportsStatus, Snapshot, UpdaterStatus, UplinkStatus } from "../lib/types";
+  import { versionName } from "../lib/version";
 
   let {
     socket,
@@ -88,11 +89,12 @@
   );
   // A newer release, whoever said so: the agent's own check of GitHub (start, then every 6 h;
   // a solo player's only source) or a fleet's hub (which the updater hears too).
-  const update = $derived(
-    updater?.available
-      ? { version: updater.available, url: updater.releases }
-      : (links.find((u) => u.update)?.update ?? null),
-  );
+  // With an updater only its word counts: it knows this PC's channel, and which release a
+  // hub names was withdrawn since.
+  const update = $derived.by(() => {
+    if (!updater) return links.find((u) => u.update)?.update ?? null;
+    return updater.available ? { version: updater.available, url: updater.releases } : null;
+  });
   // The packaged app updates itself in one click; from source, the releases page.
   const updating = $derived(updater && ["downloading", "checking", "installing"].includes(updater.state));
   const updateLabel = $derived.by(() => {
@@ -101,7 +103,7 @@
     if (updater.state === "checking") return "Checking…";
     if (updater.state === "installing") return "Restarting…";
     if (updater.state === "error") return "Update failed";
-    return `Update ${updater.available ?? update.version}`;
+    return `Update ${versionName(update.version)}`;
   });
   async function updateNow() {
     await fetch("/api/agent/update", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(
@@ -214,7 +216,7 @@
         onclick={updateNow}
         title={updater.state === "error"
           ? `${updater.error ?? "The update failed."} Click to try again.`
-          : `Starglance ${updater.available ?? update.version} is out. Click to download it, check it, and restart in a few seconds. You'll keep your settings.`}
+          : `Starglance ${versionName(update.version)} is out. Click to download it, check it, and restart in a few seconds. You'll keep your settings.`}
         >{updateLabel}</button
       >
     {:else if update}
@@ -223,8 +225,8 @@
         href={update.url}
         target="_blank"
         rel="noopener noreferrer"
-        title="Agent {update.version} is out. Download it from the project's releases page."
-        >Update {update.version}</a
+        title="Agent {versionName(update.version)} is out. Download it from the project's releases page."
+        >Update {versionName(update.version)}</a
       >
     {/if}
     {#if canMark}

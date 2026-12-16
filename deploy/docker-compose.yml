@@ -4,7 +4,7 @@
 #   docker compose pull && docker compose up -d   # the released image
 #   docker compose logs hub   # the first time: the link that creates the admin account
 #
-# HUB_VERSION in .env pins a release (e.g. 0.2.0; default: latest). To build from this
+# HUB_VERSION in .env pins a release (e.g. 0.2.0; beta: new versions early; default: latest). To build from this
 # checkout instead: docker compose up -d --build
 #
 # The port is published on 127.0.0.1 only: put a reverse proxy with https in front

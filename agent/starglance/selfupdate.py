@@ -23,7 +23,15 @@ Updating to it:
 
 Only in the packaged app (``starglance.exe``); from source, Update opens the releases page.
 Automatic updates are off unless switched on, and then only happen while the game isn't
-running.
+running, and on Stable only once this PC has known of the release for a day: one that has to
+be pulled is gone before it installs by itself.
+
+**Channels.** Stable (the default) or Beta, this PC's own choice (``updates.json``
+"channel"). Betas are GitHub prereleases, which "latest release" never names, so finding them
+takes GitHub's list of releases (``latest_beta``), asked only on Beta. Beta takes whichever is
+newer, a beta or a Stable release. On Stable a beta is never offered or installed, whoever
+names it. Going back from a beta (``go_back``) is the one time an older version is installed:
+the latest Stable, by the same fixed address and the same checks.
 """
 
 from __future__ import annotations
@@ -42,22 +50,40 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 import aiohttp
-from starglance_shared import RELEASES_URL, version_tuple
+from starglance_shared import RELEASES_URL
+from starglance_shared.versions import (
+    BETA,
+    CHANNELS,
+    STABLE,
+    from_tag,
+    is_beta,
+    newer,
+    newest,
+    release_tag,
+    version_key,
+    version_name,
+)
 
 from . import __version__, paths, winenv
 
 log = logging.getLogger(__name__)
 
-DOWNLOAD = "https://github.com/bradqui/starglance/releases/download/v{version}/{name}"
+DOWNLOAD = "https://github.com/bradqui/starglance/releases/download/{tag}/{name}"
 EXE_NAME = "starglance.exe"
 SUMS_NAME = "SHA256SUMS.txt"
 AUTO_EVERY_S = 60
+AUTO_WAIT_S = 24 * 3600
+"""On Stable, an automatic update waits this long after this PC first heard of the release."""
+AUTO_RETRY_S = 600
+"""GitHub couldn't confirm the release just before an automatic update: ask again after this."""
+HUB_CHECK_GAP_S = 300
+"""A hub names a newer release than GitHub did: ask GitHub again, at most this often."""
 LATEST = "https://github.com/bradqui/starglance/releases/latest"
+RELEASE_LIST = "https://api.github.com/repos/bradqui/starglance/releases?per_page=30"
 CHECK_FIRST_S = 15
 CHECK_EVERY_S = 6 * 3600
 CHECK_NOW_GAP_S = 5
 """Check now, clicked again within this: the last answer stands (GitHub isn't asked)."""
-_VERSION = re.compile(r"\d{1,4}\.\d{1,4}\.\d{1,4}")
 _NO_WINDOW = 0x08000000  # CREATE_NO_WINDOW: no console flashing up from the windowed app
 
 
@@ -102,6 +128,15 @@ def save_check(on: bool) -> None:
     _save(check=on)
 
 
+def load_channel() -> str:
+    """Which releases this PC takes: Stable unless Beta was chosen."""
+    return BETA if _load().get("channel") == BETA else STABLE
+
+
+def save_channel(channel: str) -> None:
+    _save(channel=channel)
+
+
 def version_from_redirect(location: str | None) -> str | None:
     """GitHub's "latest release" redirect -> its version:
     ``.../bradqui/starglance/releases/tag/v0.6.2`` -> ``0.6.2``. Anything else: None."""
@@ -124,11 +159,43 @@ async def latest_release() -> str | None:
         return version_from_redirect(r.headers.get("Location"))
 
 
+def betas_in(listed: object) -> list[str]:
+    """The beta versions in GitHub's list of releases: published prereleases whose tag is one
+    of ours, with the two files an update needs."""
+    found = []
+    for r in listed if isinstance(listed, list) else []:
+        if not isinstance(r, dict) or r.get("draft") or not r.get("prerelease"):
+            continue
+        version = from_tag(r.get("tag_name"))
+        files = {a.get("name") for a in r.get("assets") or [] if isinstance(a, dict)}
+        if is_beta(version) and {EXE_NAME, SUMS_NAME} <= files:
+            found.append(version)
+    return found
+
+
+async def latest_beta() -> str | None:
+    """The newest beta, from GitHub's list of this project's releases (no account, nothing
+    sent but the request). Only asked on the Beta channel."""
+    timeout = aiohttp.ClientTimeout(total=30)
+    headers = {
+        "User-Agent": f"starglance/{__version__}",
+        "Accept": "application/vnd.github+json",
+    }
+    async with (
+        aiohttp.ClientSession(timeout=timeout, headers=headers) as http,
+        http.get(RELEASE_LIST, allow_redirects=False) as r,
+    ):
+        r.raise_for_status()
+        return newest(betas_in(await r.json()))
+
+
 def download_url(version: str, name: str) -> str:
     """The official release's file: only a plain version number goes in the address."""
-    if not _VERSION.fullmatch(version or ""):
-        raise UpdateError(f"Not a version number: {version!r}")
-    return DOWNLOAD.format(version=version, name=name)
+    try:
+        tag = release_tag(version)
+    except ValueError as exc:
+        raise UpdateError(str(exc)) from exc
+    return DOWNLOAD.format(tag=tag, name=name)
 
 
 def expected_sum(sums: str, name: str = EXE_NAME) -> str:
@@ -221,6 +288,31 @@ def check_signature(
     return theirs == "Valid"
 
 
+async def download(
+    version: str, dest: Path, progress: Callable[[float], None] = lambda _part: None
+) -> None:
+    """The official release's exe, checked against that release's checksums."""
+    timeout = aiohttp.ClientTimeout(total=600, sock_read=60)
+    async with aiohttp.ClientSession(timeout=timeout) as http:
+        async with http.get(download_url(version, SUMS_NAME)) as r:
+            r.raise_for_status()
+            want = expected_sum(await r.text())
+        digest = hashlib.sha256()
+        async with http.get(download_url(version, EXE_NAME)) as r:
+            r.raise_for_status()
+            total = r.content_length or 0
+            done = 0
+            with dest.open("wb") as f:
+                async for chunk in r.content.iter_chunked(1 << 16):
+                    f.write(chunk)
+                    digest.update(chunk)
+                    done += len(chunk)
+                    if total:
+                        progress(round(done / total, 2))
+    if digest.hexdigest() != want:
+        raise UpdateError("The download doesn't match the release's checksum: not installed.")
+
+
 def old_path(exe: Path) -> Path:
     return exe.with_name(f"{exe.stem}.old{exe.suffix}")
 
@@ -278,14 +370,18 @@ def blocked_message(exc: OSError, version: str, sac: str | None, *, signed: bool
             "download isn't code-signed"
         )
         return (
-            f"Windows blocked {version} from starting ({why}). "
-            f"You're still on {__version__}; nothing was changed."
+            f"Windows blocked {version_name(version)} from starting ({why}). "
+            f"You're still on {version_name(__version__)}, and nothing was changed."
         )
-    return f"Windows wouldn't start {version} ({exc}). You're still on {__version__}."
+    return (
+        f"Windows wouldn't start {version_name(version)} ({exc}). "
+        f"You're still on {version_name(__version__)}."
+    )
 
 
-def remove_old(exe: Path, *, tries: int = 30, wait_s: float = 2.0) -> bool:
-    """After an update: delete the previous exe once its process has let go of it."""
+def remove_old(exe: Path, *, tries: int = 100, wait_s: float = 2.0) -> bool:
+    """After an update: delete the previous exe once its process has let go of it (it stays
+    until it has seen this one answer: ``app.watch_update``)."""
     import time
 
     old = old_path(exe)
@@ -344,7 +440,15 @@ class Updater:
         self.error: str | None = None
         self.auto = load_auto()
         self.check = load_check()
+        self.channel = load_channel()
         self.latest: Callable[[], Awaitable[str | None]] = latest_release
+        self.latest_beta: Callable[[], Awaitable[str | None]] = latest_beta
+        self.stable: str | None = None
+        """The latest Stable release, once GitHub has said (what going back installs)."""
+        self._github: str | None = None
+        self._hubs: dict[str, str] = {}
+        """What GitHub, and each hub you're linked to, last named as current."""
+        self._auto_next = 0.0
         self._check_now = asyncio.Event()
         self.checked: int | None = None
         """When GitHub last answered (ms since epoch)."""
@@ -363,17 +467,46 @@ class Updater:
         if kind != "uplink" or not isinstance(payload, dict):
             return
         update = payload.get("update")
-        self.offer(update.get("version") if isinstance(update, dict) else None)
+        version = update.get("version") if isinstance(update, dict) else None
+        hub = str(payload.get("hub") or "")
+        if not isinstance(version, str) or version_key(version) is None:
+            return
+        self._hubs[hub] = version
+        self._settle()
+        news = self.available == version and newer(version, self._github or "0.0.0")
+        if self.check and news and now_ms() - (self.checked or 0) > HUB_CHECK_GAP_S * 1000:
+            self._check_now.set()  # let GitHub confirm it: it may have been withdrawn since
 
-    def offer(self, version: object) -> None:
-        """A hub or GitHub names the current version: remember it when it's newer."""
-        if not isinstance(version, str) or not _VERSION.fullmatch(version):
-            return
-        if version_tuple(version) <= (version_tuple(__version__) or (0,)):
-            return
-        if self.available is None or version_tuple(version) > version_tuple(self.available):
-            self.available = version
+    def takes(self, version: object) -> bool:
+        """Whether this PC's channel takes that version: a beta only on Beta, whoever names
+        it, and only releases after the one that's running."""
+        if is_beta(version) and self.channel != BETA:
+            return False
+        if version_key(__version__) is None:  # a development build
+            return version_key(version) is not None
+        return newer(version, __version__)
+
+    def _settle(self) -> None:
+        """The newest release anyone named that this PC takes, remembering when it was first
+        heard of."""
+        best = newest([v for v in (self._github, *self._hubs.values()) if self.takes(v)])
+        if best != self.available:
+            self.available = best
+            if best is not None and _load().get("seen", {}).get("version") != best:
+                _save(seen={"version": best, "at": now_ms()})
             self._notify()
+
+    def waits_until(self) -> int | None:
+        """When an automatic update may install what's available (ms since epoch). On Stable,
+        a day after this PC first heard of it; None on Beta, or with nothing to install."""
+        if self.available is None or self.channel == BETA:
+            return None
+        seen = _load().get("seen")
+        at = seen.get("at") if isinstance(seen, dict) else None
+        if not isinstance(at, int) or seen.get("version") != self.available or at > now_ms():
+            at = now_ms()  # not noted yet, or the PC's clock went back: the day starts now
+            _save(seen={"version": self.available, "at": at})
+        return at + AUTO_WAIT_S * 1000
 
     @property
     def can(self) -> bool:
@@ -389,6 +522,9 @@ class Updater:
             "error": self.error,
             "auto": self.auto,
             "check": self.check,
+            "channel": self.channel,
+            "stable": self.stable,
+            "waits_until": self.waits_until() if self.auto else None,
             "checked": self.checked,
             "checking": self.checking,
             "check_error": self.check_error,
@@ -416,6 +552,34 @@ class Updater:
             self._check_now.set()
         self._notify()
 
+    def set_channel(self, channel: str) -> None:
+        """Stable or Beta, from now on. What's running stays: a beta on Stable waits for the
+        next Stable release unless the player goes back (``go_back``)."""
+        if channel not in CHANNELS:
+            raise UpdateError("The channel is stable or beta.")
+        if channel != self.channel:
+            self.channel = channel
+            save_channel(channel)
+            self._settle()
+            self._check_now.set()
+        self._notify()
+
+    async def go_back(self) -> bool:
+        """From a beta to the latest Stable release, though it's older. Switches this PC to
+        Stable too. False: nothing to go back from, or at it already."""
+        self.set_channel(STABLE)
+        if not self.can or not is_beta(__version__) or self.busy:
+            return False
+        try:
+            self.stable = await self.latest() or self.stable
+        except (TimeoutError, aiohttp.ClientError, OSError) as exc:
+            log.info("Couldn't ask GitHub for the latest release: %s", exc)
+        if self.stable is None:
+            self._set("error", error="Couldn't reach GitHub. Try again in a moment.")
+            return False
+        self._begin(self.stable)
+        return True
+
     async def check_loop(self) -> None:
         """Ask GitHub for the latest release soon after start, then every few hours."""
         wait: float = CHECK_FIRST_S
@@ -441,7 +605,15 @@ class Updater:
             self.checking = True
             self._notify()
             try:
-                self.offer(await self.latest())
+                stable = await self.latest()
+                beta = await self.latest_beta() if self.channel == BETA else None
+                self.stable = stable or self.stable
+                self._github = newest([stable, beta])
+                if self._github is not None:
+                    # GitHub is where releases are: a hub on one that isn't there (any more)
+                    # names nothing to install.
+                    self._hubs = {h: v for h, v in self._hubs.items() if not newer(v, self._github)}
+                self._settle()
                 self.checked, self.check_error = now_ms(), None
             except (TimeoutError, aiohttp.ClientError, OSError) as exc:
                 log.info("Couldn't ask GitHub for the latest release: %s", exc)
@@ -452,24 +624,27 @@ class Updater:
 
     # -- updating
 
+    @property
+    def busy(self) -> bool:
+        return self.state in ("downloading", "checking", "installing")
+
     def start(self) -> bool:
         """Update now, in the background. False: nothing to do, or already at it."""
-        if (
-            not self.can
-            or not self.available
-            or self.state in ("downloading", "checking", "installing")
-        ):
+        if not self.can or not self.available or self.busy:
             return False
-        self._set("downloading", progress=0.0)  # at once: the page's button shows it
-        self._task = asyncio.get_running_loop().create_task(self.update(self.available))
+        self._begin(self.available)
         return True
+
+    def _begin(self, version: str) -> None:
+        self._set("downloading", progress=0.0)  # at once: the page's button shows it
+        self._task = asyncio.get_running_loop().create_task(self.update(version))
 
     async def update(self, version: str) -> None:
         assert self.exe is not None
         new = self.exe.with_name(f"{self.exe.stem}.new{self.exe.suffix}")
         try:
             self._set("downloading", progress=0.0)
-            await self._download(version, new)
+            await download(version, new, self._progress)
             self._set("checking")
             signed = await asyncio.to_thread(check_signature, new, self.exe, verdict=self.verdict)
             self._set("installing")
@@ -483,7 +658,7 @@ class Updater:
                 ) from exc
             self.tried = version  # tried once: automatic updates don't try it again
             _save(installed=version)
-            self.announce(f"Updated to {version}: restarting.")
+            self.announce(f"Updated to {version_name(version)}: restarting.")
             if self.relaunch is not None:
                 try:
                     self.relaunch()
@@ -499,36 +674,29 @@ class Updater:
                 new.unlink()
             message = str(exc) or exc.__class__.__name__
             if isinstance(exc, (aiohttp.ClientError, asyncio.TimeoutError)):
-                message = f"Couldn't download {version} from GitHub ({message})."
+                message = f"Couldn't download {version_name(version)} from GitHub ({message})."
             log.warning("Update to %s failed: %s", version, message)
             self._set("error", error=message)
 
-    async def _download(self, version: str, dest: Path) -> None:
-        timeout = aiohttp.ClientTimeout(total=600, sock_read=60)
-        async with aiohttp.ClientSession(timeout=timeout) as http:
-            async with http.get(download_url(version, SUMS_NAME)) as r:
-                r.raise_for_status()
-                want = expected_sum(await r.text())
-            digest = hashlib.sha256()
-            async with http.get(download_url(version, EXE_NAME)) as r:
-                r.raise_for_status()
-                total = r.content_length or 0
-                done = 0
-                with dest.open("wb") as f:
-                    async for chunk in r.content.iter_chunked(1 << 16):
-                        f.write(chunk)
-                        digest.update(chunk)
-                        done += len(chunk)
-                        if total:
-                            p = round(done / total, 2)
-                            if p != self.progress:
-                                self.progress = p
-                                self._notify()
-        if digest.hexdigest() != want:
-            raise UpdateError("The download doesn't match the release's checksum: not installed.")
+    def _progress(self, part: float) -> None:
+        if part != self.progress:
+            self.progress = part
+            self._notify()
+
+    def didnt_start(self, version: str) -> None:
+        """The version before this start was installed, never answered, and the old copy (this
+        one) was put back (handover.py): say so. ``tried`` keeps it from happening again by
+        itself."""
+        if version_key(version) is not None:
+            self._set(
+                "error",
+                error=f"Starglance {version_name(version)} didn't start, so you're back on "
+                f"{version_name(__version__)}.",
+            )
 
     async def auto_loop(self) -> None:
-        """Switched on: update when one's available and the game isn't running."""
+        """Switched on: update when one's available and the game isn't running; on Stable,
+        a day after this PC first heard of it."""
         while True:
             await asyncio.sleep(AUTO_EVERY_S)
             # After a failure ("error") it waits for a click or a restart: no retry loop.
@@ -536,7 +704,20 @@ class Updater:
                 continue
             if self.available == self.tried:
                 continue  # installed once already and still offered: not again by itself
+            if time.monotonic() < self._auto_next or now_ms() < (self.waits_until() or 0):
+                continue
             if await asyncio.to_thread(self.is_game_running):
                 continue
-            self.announce(f"Updating to {self.available} by itself (the game isn't running).")
+            if self.check:
+                # Still the current release? One that was pulled isn't installed by itself.
+                wanted = self.available
+                await self.check_once()
+                if self.check_error is not None:
+                    self._auto_next = time.monotonic() + AUTO_RETRY_S
+                    continue
+                if self.available != wanted:
+                    continue
+            self.announce(
+                f"Updating to {version_name(self.available)} by itself (the game isn't running)."
+            )
             self.start()

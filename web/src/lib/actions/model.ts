@@ -39,6 +39,9 @@ export interface DeckPage {
   cols: number;
   rows: number;
   items: DeckItem[];
+  /** Items of a kind this version doesn't know (saved by a newer one, before going back from
+   * a beta): not drawn, and saved again as they are. */
+  other?: unknown[];
 }
 
 export interface ActionDeck {
@@ -120,6 +123,10 @@ export function parseDeck(raw: unknown): ActionDeck | null {
     for (const i of Array.isArray(rp.items) ? rp.items : []) {
       if (!i || typeof i !== "object") continue;
       const ri = i as Record<string, unknown>;
+      if (typeof ri.kind === "string" && !KIND_IDS.has(ri.kind as ItemKind)) {
+        (page.other ??= []).push(i);
+        continue;
+      }
       let kind = KIND_IDS.has(ri.kind as ItemKind) ? (ri.kind as ItemKind) : "button";
       // "Confirm" (tap twice) is gone: what had it is behind a cover now.
       if (ri.treatment === "confirm" && kind !== "rocker") kind = "guarded";
@@ -139,6 +146,12 @@ export function parseDeck(raw: unknown): ActionDeck | null {
       if (icon) item.icon = icon;
       if (kind !== "guarded" && TREATMENT_IDS.has(ri.treatment as Treatment)) item.treatment = ri.treatment as Treatment;
       if (fits(page, item)) page.items.push(item);
+    }
+    // Saved by this version earlier; known now, and back where they were if there's room.
+    if (Array.isArray(rp.other)) {
+      const back = parseDeck({ pages: [{ ...rp, other: undefined, items: rp.other }] })!.pages[0];
+      for (const item of back.items) if (fits(page, item)) page.items.push(item);
+      if (back.other) page.other = [...(page.other ?? []), ...back.other];
     }
     out.push(page);
   }

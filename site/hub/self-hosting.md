@@ -13,6 +13,7 @@ We don't receive anything from your agent or your hub, with two exceptions. If y
 | **Your hub** | You, or someone who hosts it for your org. The project does that for free, so [ask on Discord](https://discord.gg/FYBs8hhnZG) | When members join a fleet | [Setting up a hub](/hub/running) |
 | **The name service** (`names.starglance.app`) | The project | When a player pairs a phone or tablet with *Show on other devices* | Each player can set **Settings → Agent → Other devices → Secure connection** to **Off** or **My own name service…**. You can also [run your own](/hub/name-service) |
 | **Update check** (`github.com/bradqui/starglance/releases/latest`) | GitHub | When Starglance starts, every 6 hours, and when you choose **Check now** | **Settings → Agent → Updates → Check for new versions** |
+| **Beta releases** (`api.github.com/repos/bradqui/starglance/releases`) | GitHub | With the update check, but only if the player chose the **Beta** channel | The same switch, or the **Stable** channel |
 | **Update downloads** (this project's GitHub releases) | GitHub | When a player clicks **Update**, or has switched on **Update automatically**, which is off by default | Don't click **Update**, and leave automatic updates off |
 | **Hub image** (`ghcr.io/bradqui/starglance-hub`) | GitHub | When you run `docker compose pull` | Build it from the source with `docker compose up -d --build` |
 | **Discord sign-in** | Discord, with your org's own application | Only if an admin sets it up | Leave it unset, because invites and codes work without it ([Admin](/hub/admin#discord)) |
@@ -29,7 +30,7 @@ To run your own, you'll need a zone on a DNS server that takes signed updates, t
 
 ## Updates and releases
 
-The agent asks GitHub which version is the latest, and it only downloads an update when the player asks for it or has switched on automatic updates. The address is fixed in the app, and the download is checked ([Downloads and updates](/security#downloads-and-updates)). A hub can only say which version is current.
+The agent asks GitHub which version is the latest, and it only downloads an update when the player asks for it or has switched on automatic updates. The address is fixed in the app, and the download is checked ([Downloads and updates](/security#downloads-and-updates)). A hub can only say which version is current, and a player on Stable never gets a beta from it.
 
 You can also build both parts yourself from the same source as the releases:
 

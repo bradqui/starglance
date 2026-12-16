@@ -98,7 +98,7 @@ These are the settings in `.env` you're most likely to change:
 | `DISCORD_*` | Optional defaults for Discord sign-in. It's easier to set up on the page ([Admin](/hub/admin#discord)) |
 | `HUB_SECRET_KEY` | If you use Discord sign-in, this key encrypts members' Discord tokens in the database. Make one with `openssl rand -base64 32` (it needs 32 characters or more), set it once, and don't change it. Keep a copy somewhere apart from your backups ([more about it](https://github.com/bradqui/starglance/blob/main/deploy/README.md#optional-discord)) |
 | `HUB_CLIENT_IP` | How the hub tells visitors apart for its sign-in limits. `forwarded` is the default and uses the address your proxy adds. Use `cloudflare` only if nothing but Cloudflare can reach your server, and `peer` if there's no proxy in front |
-| `HUB_VERSION` | Keeps the hub on one version, like `1.2.4` |
+| `HUB_VERSION` | Keeps the hub on one version, like `1.2.4`, or gets new versions early with `beta` ([Betas](#betas)) |
 | `HUB_HOST_NAME`, `HUB_HOST_URL` | Only for a hub you run for another org. The page says "Hosted by" you, and their admins can ask you to close it ([Admin](/hub/admin#hosted-orgs)) |
 | `HUB_LOG_LEVEL` | `INFO` by default, or `DEBUG` for more |
 
@@ -111,6 +111,12 @@ cd starglance && git pull && cd deploy && docker compose pull && docker compose 
 ```
 
 The database upgrades itself when the hub starts, and your members' PCs reconnect by themselves. The hub and Starglance are released together with the same version number. After you update the hub, members who are behind see an **Update** button, and anyone on a version the hub no longer supports is told to update.
+
+### Betas {#betas}
+
+Set `HUB_VERSION=beta` in `.env` and update as above to get new versions early. Some things may not work yet. `:beta` is always the newest release, so your hub moves to the Stable one when it comes out. Your members don't need to do anything, because each of them [picks their own channel](/guide/updates#stable-and-beta).
+
+**Back up your hub before you switch.** A beta can change the database, and an older hub won't open it after that. To go back, remove the line and wait until a Stable release is newer than your beta, or restore the backup and lose what changed since.
 
 ## Your data
 
@@ -145,6 +151,8 @@ A name service is what gives phones and tablets an HTTPS page from a player's PC
 ## Troubleshooting
 
 **If it says `unable to open database file` and keeps restarting,** the hub's own user (uid 10001) can't write to `/data`. The image has fixed this by itself since 0.5.0, so update with `docker compose pull && docker compose up -d`. On an older image or a read-only mount, run `sudo chown -R 10001:10001 <your data folder>`.
+
+**If it says the database was last used by a newer version of the hub,** you're starting an older version than the one that last ran, usually after going back from a beta. Run the newer version again, or restore a backup from before you updated.
 
 **If everyone gets "too many attempts" at once,** update the hub. Versions before 0.5.0 couldn't see visitors' real addresses behind Docker's network, so everyone shared one limit.
 

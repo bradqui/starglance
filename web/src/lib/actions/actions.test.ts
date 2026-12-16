@@ -47,11 +47,10 @@ describe("pages as the agent keeps them", () => {
       ],
     });
     expect(d?.pages).toHaveLength(1);
-    const [a, c] = d!.pages[0].items;
-    expect(d!.pages[0].items).toHaveLength(2);
+    const [a] = d!.pages[0].items;
+    expect(d!.pages[0].items).toHaveLength(1);
+    expect(d!.pages[0].other).toHaveLength(1); // a kind from a newer version, perhaps
     expect(a).toMatchObject({ kind: "toggle", treatment: "arm" });
-    expect(c.kind).toBe("button");
-    expect(c.treatment).toBeUndefined();
     expect(parseDeck({ pages: "no" })).toBeNull();
     expect(parseDeck(null)).toBeNull();
   });
@@ -74,6 +73,28 @@ describe("pages as the agent keeps them", () => {
     expect(e).toMatchObject({ kind: "guarded", action: "v_eject" });
     expect(e.treatment).toBeUndefined();
     expect(g.treatment).toBeUndefined();
+  });
+});
+
+describe("pages a newer version saved", () => {
+  const dial = { id: "d", kind: "dial", x: 1, y: 0, w: 1, h: 1, action: "v_throttle", ring: 3 };
+  const button = { id: "b", kind: "button", x: 0, y: 0, w: 1, h: 1, action: "v_gear" };
+  const page = { id: "x", name: "New", cols: 2, rows: 1, items: [button, dial] };
+
+  it("keep a kind of button this one doesn't know, and don't draw it as another", () => {
+    const p = parseDeck({ pages: [page] })!.pages[0];
+    expect(p.items.map((i) => i.id)).toEqual(["b"]);
+    expect(p.other).toEqual([dial]);
+    // Saved and read again, as often as you like.
+    expect(parseDeck(JSON.parse(JSON.stringify({ pages: [p] })))!.pages[0].other).toEqual([dial]);
+  });
+  it("give it back to the version that knows it, if its place is still free", () => {
+    const known = { ...dial, kind: "toggle" };
+    const p = parseDeck({ pages: [{ ...page, items: [button], other: [known] }] })!.pages[0];
+    expect(p.items.map((i) => i.id)).toEqual(["b", "d"]);
+    expect(p.other).toBeUndefined();
+    const full = { ...button, id: "c", x: 1 };
+    expect(parseDeck({ pages: [{ ...page, items: [button, full], other: [known] }] })!.pages[0].items).toHaveLength(2);
   });
 });
 

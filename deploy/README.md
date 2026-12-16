@@ -105,7 +105,7 @@ These go in `.env`, and the comments in [`.env.example`](.env.example) explain e
 | `HUB_CLIENT_IP` | `forwarded` | How the hub tells visitors apart for its rate limits. `forwarded` uses the address your proxy adds to X-Forwarded-For. `cloudflare` uses Cloudflare's CF-Connecting-IP, and is only safe if nothing but Cloudflare can reach your server. Use `peer` if there's no proxy in front |
 | `HUB_HOST_NAME`, `HUB_HOST_URL` | | Only for a hub you run for another org. The page says "Hosted by" you, with a link to your privacy and terms page, and their admins can ask you to close it (spec decision 28) |
 | `HUB_LOG_LEVEL` | `INFO` | Use `DEBUG` for more detail |
-| `HUB_VERSION` | `latest` | Which released image to run, like `1.2.4` (`docker-compose.yml` reads this) |
+| `HUB_VERSION` | `latest` | Which released image to run, like `1.2.4`, or `beta` for new versions early (`docker-compose.yml` reads this) |
 
 The image sets `HUB_BIND=0.0.0.0` and `HUB_DATA_DIR=/data` itself. `docker-compose.yml` only publishes the port on `127.0.0.1`, so nothing can reach the hub except through your proxy. `HUB_DEV_LOGIN=1` lets people sign in with just a name. It's only for trying the hub on your own PC, and an https hub ignores it.
 
@@ -140,6 +140,10 @@ cd starglance && git pull && cd deploy && docker compose pull && docker compose 
 ```
 
 The database upgrades itself when the hub starts, and your members' PCs reconnect by themselves. The hub and Starglance are released together with the same version number. After you update the hub, members who are behind see an **Update** button, and anyone on a version the hub no longer supports is told to update. If you want to stay on one version, set `HUB_VERSION=1.2.4` in `.env`. If you've made your own changes, `docker compose up -d --build` builds from your checkout.
+
+**To run betas,** set `HUB_VERSION=beta` in `.env` and update as above. You get new versions early, so some things may not work yet. `:beta` is always the newest release, so your hub moves to the Stable one when it comes out. Your members don't need to do anything, because each of them picks their own app's channel.
+
+Back up the hub's data before you switch. A beta can change the database, and an older hub won't open it after that. To go back, remove the line and wait until a Stable release is newer than your beta, or put the backup back and lose what changed since.
 
 ### Your data
 
@@ -365,7 +369,7 @@ To update it, run `docker compose pull && docker compose up -d`. The name servic
 Your hub doesn't need anything we run. These are the services Starglance can contact besides the game and your hub, and how to switch each one off. [PRIVACY.md](../PRIVACY.md) has the details.
 
 - **The project's name service** (`names.starglance.app`) is only used once a player pairs a device with *Show on other devices*. Each player can set **Settings → Agent → Other devices → Secure connection** to **Off** or to your own service. If it's off, devices pair over plain HTTP and can only watch.
-- **GitHub** is asked for the latest version when the agent starts and every 6 hours. Players can switch that off with **Settings → Agent → Updates → Check for new versions**. Updates are only downloaded when a player clicks **Update** or has switched on **Update automatically**, which is off by default. They only come from this project's releases, at an address fixed in the app.
+- **GitHub** is asked for the latest version when the agent starts and every 6 hours, and for the list of releases if the player chose the Beta channel. Players can switch that off with **Settings → Agent → Updates → Check for new versions**. Updates are only downloaded when a player clicks **Update** or has switched on **Update automatically**, which is off by default. They only come from this project's releases, at an address fixed in the app.
 - **The hub image** comes from `ghcr.io`, or you can build it from your checkout with `docker compose up -d --build`. You can build the exe from source too ([docs/RELEASING.md](../docs/RELEASING.md#building-the-exe-yourself)), but your own unsigned build still updates to the official release if someone clicks **Update**.
 - **Discord** is only used if your admins set it up.
 - **FleetYards** is only contacted by the hub once an admin enters the org's fleet. Ship models are only loaded in a browser where the person said yes, and admins can switch them off for the fleet page.
@@ -373,6 +377,8 @@ Your hub doesn't need anything we run. These are the services Starglance can con
 ## Troubleshooting
 
 **If it says `sqlite3.OperationalError: unable to open database file` and keeps restarting,** the hub's own user (uid 10001) can't write to `/data`. That happens if you mounted a host folder there that root owns (`./data:/data`), or if an older setup made the volume as root. The image has fixed this by itself since 0.5.0, so update with `docker compose pull && docker compose up -d`. On an older image, or if `/data` is mounted read-only, run `sudo chown -R 10001:10001 <your data folder>`.
+
+**If it says the database was last used by a newer version of the hub,** you're starting an older version than the one that last ran, usually after going back from a beta. The hub stops so it can't damage your data. Run the newer version again, or restore a backup from before you updated.
 
 **If everyone gets "too many attempts" at once,** update the hub. Versions before 0.5.0 only trusted the proxy's forwarded address from 127.0.0.1. In Docker, the proxy's connections come from the Docker bridge, so every visitor shared one limit.
 

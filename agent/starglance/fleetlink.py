@@ -163,16 +163,30 @@ def load_settings() -> FleetSettings:
 
 
 def save_settings(s: FleetSettings) -> None:
+    """What a newer version wrote about a fleet, and this one doesn't know, is kept as it was:
+    going back from a beta and forward again loses nothing, and a category switched off there
+    is still off."""
     data = _read_settings()
     data.pop("fleet", None)
+    was = {
+        (d.get("hub_url") or "").rstrip("/"): d
+        for d in (data.get("fleets") if isinstance(data.get("fleets"), list) else [])
+        if isinstance(d, dict)
+    }
+
+    def share(f: Fleet) -> dict:
+        saved = was.get(f.hub_url, {}).get("share")
+        return {**(saved if isinstance(saved, dict) else {}), **f.share}
+
     data["fleets"] = [
         {
+            **was.get(f.hub_url, {}),
             "hub_url": f.hub_url,
             "member_name": f.member_name,
             "org": f.org,
             "agent_id": f.agent_id,
             "enabled": f.enabled,
-            "share": f.share,
+            "share": share(f),
             "actions": f.actions,
             "guarded": f.guarded and f.actions,
         }

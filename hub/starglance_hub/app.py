@@ -35,6 +35,7 @@ from urllib.parse import urlencode, urlsplit
 import aiohttp
 from aiohttp import WSMsgType, web
 from starglance_shared import RELEASES_URL
+from starglance_shared.versions import CHANNELS, STABLE
 
 from . import MIN_AGENT_VERSION, __version__
 from . import reports as reports_mod
@@ -65,6 +66,8 @@ AGENT_DOWNLOAD_URL = f"{RELEASES_URL}/download/starglance.exe"
 fetches it; the hub never contacts GitHub)."""
 
 CLOSE_REQUEST = "close_request"
+UPDATE_CHANNEL = "update_channel"
+"""Which releases a hosted org asked for (spec decision 230.1): the host's tools read it."""
 """Settings key: {"at": ms, "by": name, "by_id": member id} while the org's admins have asked
 the host to close it (spec decision 28). Hosting tools read it from the database."""
 
@@ -1086,6 +1089,8 @@ class Hub:
                     "pcs": len(self.db.agents_of(m.id)),
                     "last_seen": seen.get(m.id),
                     "presence": live.presence(now_ms(), self.cfg) if live else "offline",
+                    # Their app's version, as it last said (since this hub started).
+                    "version": live.agent_version if live else None,
                 }
             )
         return web.json_response(out)
@@ -1975,6 +1980,8 @@ class Hub:
                 "fleetyards": self._fleetyards_status(),
                 "host": self.cfg.host,
                 "close_request": self._close_request(),
+                "version": __version__,
+                "update_channel": self._asked(UPDATE_CHANNEL) if self.cfg.host else None,
             }
         )
 
@@ -1993,6 +2000,8 @@ class Hub:
             self.db.set_setting("officer_can", json.dumps([k for k in OFFICER_CAN if k in chosen]))
         if "fleetyards_fleet" in body:
             await self._set_fleetyards(admin, str(body["fleetyards_fleet"] or "").strip().lower())
+        if "update_channel" in body:
+            self._set_update_channel(admin, body["update_channel"])
         if "ship_models" in body:
             if not isinstance(body["ship_models"], bool):
                 raise _json_error(400, "ship_models is true or false")
@@ -2102,12 +2111,28 @@ class Hub:
                 z.writestr("README.txt", note)
             return buf.getvalue()
 
-    def _close_request(self) -> dict | None:
-        raw = self.db.setting(CLOSE_REQUEST)
+    def _asked(self, what: str) -> dict | None:
+        """What an admin asked the host for: a setting the host's tools read."""
+        raw = self.db.setting(what)
         try:
             return json.loads(raw) if raw else None
         except ValueError:
             return None
+
+    def _close_request(self) -> dict | None:
+        return self._asked(CLOSE_REQUEST)
+
+    def _set_update_channel(self, admin: Member, channel: object) -> None:
+        """A hosted org on Stable or Beta: the hub can't change its own version, so this is
+        for whoever runs it. ``{"channel", "at", "by", "by_id"}``."""
+        host = self._hosted()
+        if channel not in CHANNELS:
+            raise _json_error(400, "update_channel is stable or beta")
+        if channel == (self._asked(UPDATE_CHANNEL) or {"channel": STABLE}).get("channel"):
+            return
+        asked = {"channel": channel, "at": now_ms(), "by": admin.name, "by_id": admin.id}
+        self.db.set_setting(UPDATE_CHANNEL, json.dumps(asked))
+        log.warning("%s asked %s to put this hub on %s.", admin.name, host["name"], channel)
 
     def _hosted(self) -> dict:
         if self.cfg.host is None:

@@ -34,6 +34,8 @@ import webbrowser
 from pathlib import Path
 from urllib.request import Request, urlopen
 
+from starglance_shared.versions import is_beta, version_name
+
 from . import DISCORD_URL, __version__, paths
 
 log = logging.getLogger(__name__)
@@ -478,6 +480,8 @@ class App:
         self.hidden = bool(getattr(args, "hidden", False))
         """The window is in the tray (an update restarts it the same way)."""
         self.prefs = load_prefs()
+        self.updated_to = None
+        """The new version's process, once an update started it (handover.py watches it)."""
 
     # -- the agent, on its own thread
 
@@ -495,6 +499,9 @@ class App:
             updater = getattr(server.control, "updater", None)
             if updater is not None and getattr(sys, "frozen", False):
                 updater.relaunch = self.relaunch
+                failed = getattr(self.args, "update_failed", None)
+                if failed:
+                    updater.didnt_start(failed)
             self.ready.set()
 
         try:
@@ -865,19 +872,60 @@ class App:
 
     def relaunch(self) -> None:
         """Start the new exe (it waits for this one to let go of the port), then quit.
-        The window comes back as it was: open, or in the tray."""
+        The window comes back as it was: open, or in the tray. This process stays until the
+        new one answers (``watch_update``)."""
+        self.updated_to = self._start_exe(["--updated"])
+        log.info("Started the new version; quitting this one")
+        self.quit()
+
+    def _start_exe(self, how: list[str]):
         import os
         import subprocess
 
-        args = [sys.executable, "app", "--updated", "--ui-port", str(self.port)]
+        args = [sys.executable, "app", *how, "--ui-port", str(self.port)]
         if self.hidden:
             args.append("--hidden")
         # A one-file exe started from another must unpack itself afresh, not reuse ours.
         env = {**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"}
         flags = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
-        subprocess.Popen(args, env=env, close_fds=True, creationflags=flags)  # noqa: S603
-        log.info("Started the new version; quitting this one")
-        self.quit()
+        return subprocess.Popen(args, env=env, close_fds=True, creationflags=flags)  # noqa: S603
+
+    def watch_update(self) -> None:
+        """After quitting for an update: wait for the new version to answer, and put this one
+        back if it doesn't (handover.py)."""
+        if self.updated_to is None:
+            return
+        from . import handover
+
+        self.agent_thread.join(20)  # the port is the new version's once this one lets go
+        if handover.watch(self.updated_to, self.port):
+            log.info("The new version is up")
+            return
+        version = getattr(getattr(self.server.control, "updater", None), "tried", None) or "?"
+        handover.put_back(self.updated_to, Path(sys.executable), version, self._start_exe)
+
+    def back_to_stable(self) -> None:
+        """The tray's way back from a beta: it works when the page is what's broken."""
+        from .install import ask
+
+        updater = getattr(getattr(self.server, "control", None), "updater", None)
+        if updater is None or self.loop is None:
+            return
+        if not ask(
+            f"You're on Starglance {version_name(__version__)}. Do you want to go back to the "
+            "latest Stable release?\n\nYour settings and fleet links stay, and Starglance "
+            "restarts."
+        ):
+            return
+
+        async def go() -> str | None:
+            if await updater.go_back() and updater._task is not None:
+                await updater._task
+            return updater.error
+
+        error = asyncio.run_coroutine_threadsafe(go(), self.loop).result(900)
+        if error:
+            _message(error)
 
     # -- quit
 
@@ -918,7 +966,7 @@ class App:
         return pystray.Icon(
             APP_NAME,
             draw_icon(64),
-            f"{APP_NAME} {__version__}",
+            f"{APP_NAME} {version_name(__version__)}",
             menu=pystray.Menu(
                 item("Open Starglance", lambda: self.show(""), default=True),
                 item("Fleet", lambda: self.show("#fleet")),
@@ -971,6 +1019,13 @@ class App:
                     visible=windowed,
                 ),
                 pystray.Menu.SEPARATOR,
+                item(
+                    "Go back to Stable...",
+                    lambda: threading.Thread(
+                        target=self.back_to_stable, name="back", daemon=True
+                    ).start(),
+                    visible=is_beta(__version__) and getattr(sys, "frozen", False),
+                ),
                 item("Open in browser", lambda: webbrowser.open(self.url())),
                 item("Logs folder", lambda: _open_folder(paths.logs_dir())),
                 item("Get help on Discord", lambda: webbrowser.open(DISCORD_URL)),
@@ -1165,12 +1220,17 @@ def run_app(args) -> None:
     if getattr(args, "updated", False):
         log.info("Updated: waiting for the previous version to quit")
         _after_update(args.ui_port)
-    if already_running(args.ui_port, getattr(args, "open_link", None)):
+    from .install import maybe_install, over_a_beta
+
+    # A downloaded Stable release with a beta installed: ask before handing over to the
+    # running beta, which may be what's broken.
+    if not over_a_beta(args) and already_running(args.ui_port, getattr(args, "open_link", None)):
         log.info("Already running: showed its window")
         return
-    from .install import maybe_install
-
     if maybe_install(args):
         log.info("Started the installed copy; quitting this one")
         return
-    sys.exit(App(args).run())
+    app = App(args)
+    code = app.run()
+    app.watch_update()
+    sys.exit(code)

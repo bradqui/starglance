@@ -42,6 +42,7 @@ from .fleetlink import (
     unlink,
 )
 from .installs import Install
+from .selfupdate import UpdateError
 
 log = logging.getLogger(__name__)
 
@@ -607,6 +608,20 @@ class AgentControl:
         if self.updater is None:
             raise LinkError("Updates aren't available here.")
         self.updater.set_check(on)
+        return self.state()
+
+    async def set_update_channel(self, channel: str, *, now: bool = False) -> dict:
+        """Stable or Beta. ``now``, on a beta: go back to the latest Stable release rather
+        than wait for the next."""
+        if self.updater is None:
+            raise LinkError("Updates aren't available here.")
+        if now and channel == "stable":
+            await self.updater.go_back()
+        else:
+            try:
+                self.updater.set_channel(channel)
+            except UpdateError as exc:
+                raise LinkError(str(exc)) from exc
         return self.state()
 
     # -- other devices (lanview): view only, on your network

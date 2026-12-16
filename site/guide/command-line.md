@@ -28,6 +28,7 @@ Because `starglance.exe` is a windowed app, the prompt in PowerShell or cmd can 
 | `status` | Shows the telemetry settings for one channel. On Star Citizen 5.0, it also shows whether telemetry is on in the game's Options, whether Starglance has the game's passphrase, and whether the last session sent any telemetry |
 | `on` / `off` | Switches the game's telemetry on or off. `off` puts `user.cfg` back exactly how it was |
 | `probe` | Checks whether the running game's telemetry server answers |
+| `update` | Updates the Windows app. `--channel beta` or `--channel stable` switches channels first, and `--channel stable` also takes you [back from a beta](/guide/updates#back-to-stable) |
 | `protoset` | Extracts the telemetry message definitions from `StarCitizen.exe` |
 
 If you're in more than one fleet, `--hub <address>` tells `open`, `unlink`, and `share` which one you mean. `--channel PTU` (or EPTU, TECH-PREVIEW, or HOTFIX) picks a game channel, and `--path` sets your StarCitizen folder if Starglance doesn't find it by itself.

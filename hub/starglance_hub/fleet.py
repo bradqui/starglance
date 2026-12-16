@@ -42,8 +42,8 @@ from starglance_shared import (
     expected_light,
     fleet_alarm_lights,
     make_patch,
-    version_tuple,
 )
+from starglance_shared.versions import newer
 
 from .config import Config
 from .db import Database, Member, now_ms
@@ -86,8 +86,7 @@ def too_old(agent_version: str) -> None:
     """Refuse an agent older than MIN_AGENT_VERSION (development builds always pass)."""
     from . import MIN_AGENT_VERSION
 
-    have, need = version_tuple(agent_version), version_tuple(MIN_AGENT_VERSION)
-    if have is not None and need is not None and have < need:
+    if newer(MIN_AGENT_VERSION, agent_version):
         raise ProtocolError(
             f"Your agent ({agent_version}) is older than this hub supports "
             f"({MIN_AGENT_VERSION} or newer). Download the latest: {RELEASES_URL}",

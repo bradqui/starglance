@@ -465,6 +465,7 @@ def test_full_control_from_a_device_paired_over_https(tmp_path):
                         "/api/agent/offer",
                         "/api/agent/update",
                         "/api/agent/update/auto",
+                        "/api/agent/update/channel",
                         "/api/app/show",
                     )
                 ]
@@ -490,7 +491,7 @@ def test_full_control_from_a_device_paired_over_https(tmp_path):
         assert status == 200 and answer["lan"] is None and answer["device"] is True, answer
         assert out["showing"] not in json.dumps(answer)
     assert out["deck_on"][0] == 200 and out["no_origin"][0] == 403
-    assert out["never"] == [404] * 10, out["never"]
+    assert out["never"] == [404] * 11, out["never"]
     assert "offer" in out["pc_hears"] and "offer" not in out["device_hears"], out
     assert out["device_hears"] and out["offer_in_settings"] is None
     assert out["paused"][0] == 403 and out["paused_read"] == 200

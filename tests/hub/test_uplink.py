@@ -241,10 +241,11 @@ def test_update_notice_only_for_a_newer_agent():
     from starglance import __version__
     from starglance.uplink import update_notice
     from starglance_shared import RELEASES_URL, version_tuple
+    from starglance_shared.versions import version_key
 
     assert version_tuple("0.2.0") == (0, 2, 0) and version_tuple("v1.10") == (1, 10)
     assert version_tuple("dev") is None and version_tuple(None) is None
-    major, minor, patch = version_tuple(__version__)
+    major, minor, patch, *_ = version_key(__version__)
     newer = f"{major}.{minor}.{patch + 1}"
     notice = update_notice({"latest_agent": newer, "download": "https://example.org/dl"})
     assert notice == {"version": newer, "url": "https://example.org/dl"}
@@ -274,3 +275,13 @@ def test_every_event_kind_has_a_share_category():
     # What the review saw slip through: ship and vitals events under Status alone.
     assert not event_shared(Event(t=0, kind="ship_change"), ["status"])
     assert not event_shared(Event(t=0, kind="downed"), ["status", "combat"])
+
+
+def test_a_hub_on_beta_never_tells_a_stable_pc_to_update(tmp_path, monkeypatch):
+    from starglance import selfupdate
+    from starglance.uplink import update_notice
+
+    monkeypatch.setenv("STARGLANCE_HOME", str(tmp_path))
+    assert update_notice({"latest_agent": "99.0.0b1"}) is None
+    selfupdate.save_channel("beta")
+    assert update_notice({"latest_agent": "99.0.0b1"})["version"] == "99.0.0b1"
