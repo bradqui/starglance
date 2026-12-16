@@ -62,7 +62,7 @@ Starglance serves the cockpit page at `http://127.0.0.1:8740`, and only there: i
 
 *Show on other devices* (Settings → Agent → Other devices) shows the cockpit view on your home network. It's off until you switch it on, and only devices you pair get in. [How to use it](/guide/other-devices#a-tablet-or-another-pc-at-home).
 
-- **Pairing:** the PC shows a 6-digit code (and a QR code with it) that lasts 5 minutes and allows 5 tries; then it's gone and you make a new one. A paired device gets a random key in a cookie that pages can't read (HttpOnly) and that other sites can't use (SameSite=Strict). The PC keeps only a hash of the key, at most 20 devices, and you can remove any of them, which cuts it off at once.
+- **Pairing:** the PC shows a 6-digit code (and a QR code with it) that lasts 5 minutes and allows 5 tries; then it's gone and you make a new one. A paired device gets a random key in a cookie that pages can't read (HttpOnly) and that browsers leave out of what other sites send or embed (SameSite=Lax); anything that changes something must also come from Starglance's own page. The PC keeps only a hash of the key, at most 20 devices, and you can remove any of them, which cuts it off at once.
 - **Only your PC's address.** A request must name the PC's IP address, its name on your network or its secure name, and a browser page must come from that same address, so websites can't reach it through DNS rebinding.
 - **Watching, unless you allow more.** Devices get the view, the fleet and the Hangar, and can **mark a moment** for a problem report. Actions and **Full control** are separate switches for each device, off until you switch them on, and only for a device paired over the secure address ([below](#full-control)).
 

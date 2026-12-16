@@ -29,7 +29,10 @@ an update, and the app's window. Pause stops Actions and every change from devic
 Pairing: a device that isn't paired gets a page asking for a code. The PC shows one
 (Pair a device): 6 digits, for 5 minutes and 5 tries. The device then keeps a random key
 in a cookie; this PC keeps only its hash, with a rough name ("Safari on iPad") and when it
-was last seen, and can remove it (which also cuts it off at once).
+was last seen, and can remove it (which also cuts it off at once). The cookie is renewed on
+every visit. A device that has to pair again all the same (its browser's data cleared, a new
+address) gets a new entry, and the PC asks whether it takes the old one's place (decision
+227.1).
 
 The address must be an IP address or this PC's name, so a website can't reach this server
 through DNS rebinding; a browser's Origin must be the address itself.
@@ -159,6 +162,9 @@ class Device:
     """Guarded actions too (eject, emergency exit...): a second switch."""
     full: bool = False
     """Full control: may act as this PC (spec decision 68)."""
+    again: str | None = None
+    """The older entry this one may be the same device as: the PC asks whether to replace it
+    (decision 227.1). None once answered, or once the older one turns up by itself."""
 
 
 DEVICE = web.RequestKey("device", Device)
@@ -184,7 +190,11 @@ def _device(data: dict) -> Device:
 
 def load_settings() -> LanSettings:
     try:
-        data = json.loads(settings_file().read_text(encoding="utf-8"))
+        text = settings_file().read_text(encoding="utf-8")
+    except OSError:
+        return LanSettings()
+    try:
+        data = json.loads(text)
         return LanSettings(
             enabled=bool(data.get("enabled", False)),
             port=int(data.get("port", LAN_PORT)),
@@ -193,12 +203,29 @@ def load_settings() -> LanSettings:
             devices=[_device(d) for d in data.get("devices", [])],
             paused=bool(data.get("paused", False)),
         )
-    except (OSError, ValueError, TypeError):
+    except (AttributeError, ValueError, TypeError) as exc:
+        # Every paired device is in there: keep it to look at, rather than write over it.
+        log.warning("Other devices: can't read the list (%s); starting a new one", exc)
+        with contextlib.suppress(OSError):
+            settings_file().replace(settings_file().with_suffix(".unreadable.json"))
         return LanSettings()
 
 
 def save_settings(s: LanSettings) -> None:
-    settings_file().write_text(json.dumps(asdict(s), indent=2), encoding="utf-8")
+    """Written beside the file and swapped in, so being stopped halfway (an update, a crash,
+    the PC switched off) can't lose the paired devices."""
+    path = settings_file()
+    tmp = path.with_suffix(".tmp")
+    try:
+        tmp.write_text(json.dumps(asdict(s), indent=2), encoding="utf-8")
+        tmp.replace(path)
+    except OSError as exc:  # held open by another program for a moment: the next save does it
+        log.warning("Other devices: couldn't save the list: %s", exc)
+
+
+def _system(name: str) -> str:
+    """The device in a rough name: "Chrome on Android" and "Edge on Android" may be one."""
+    return name.rpartition(" on ")[2]
 
 
 def lan_addresses() -> list[str]:
@@ -365,6 +392,9 @@ class LanView:
 
     def _seen(self, device: Device) -> None:
         device.seen = _now_ms()
+        for d in self.settings.devices:
+            if d.again == device.id:
+                d.again = None  # still in use: another device after all
         if device.seen - self._saved > SEEN_SAVE_MS:
             self._saved = device.seen
             save_settings(self.settings)
@@ -421,13 +451,42 @@ class LanView:
             paired=now,
             seen=now,
             secure=request.secure,
+            again=self._maybe_again(request),
         )
         self.settings.devices.append(device)
         save_settings(self.settings)
-        self.announce(f"Other devices: paired {device.name}.")
+        self.announce(f"Other devices: paired {device.name} ({device.id}).")
         resp = web.HTTPSeeOther("/")
         self._keep(resp, request, f"{device.id}.{key}")
         raise resp
+
+    def _maybe_again(self, request: web.Request) -> str | None:
+        """The entry a device being paired may already have (decision 227.1): the same kind
+        of device, not connected now, the one seen last. Only a guess, so the PC asks."""
+        name = device_label(request.headers.get("User-Agent", "")) or "A browser"
+        same = [
+            d
+            for d in self.settings.devices
+            if _system(d.name) == _system(name) and d.id not in self._sockets
+        ]
+        return max(same, key=lambda d: d.seen).id if same else None
+
+    async def same_device(self, device_id: str, same: bool) -> None:
+        """The PC's answer to "is this the same device?": yes, and the new entry takes the
+        old one's place, with the switches you gave it; no, and both stay."""
+        new = next((d for d in self.settings.devices if d.id == device_id), None)
+        if new is None:
+            raise ValueError("No such device.")
+        old = next((d for d in self.settings.devices if d.id == new.again), None)
+        new.again = None
+        if not same or old is None:
+            save_settings(self.settings)
+            return
+        if new.secure:  # over plain HTTP a device only watches, whatever the old one could do
+            new.actions, new.guarded, new.full = old.actions, old.guarded, old.full
+        await self.forget(old.id)
+        self.announce(f"Other devices: {new.name} ({new.id}) takes the place of {old.id}.")
+        await self._close(new.id)  # it reconnects with what it may do now
 
     # -- what a paired device gets
 
@@ -764,6 +823,12 @@ class LanView:
     async def forget(self, device_id: str | None) -> None:
         """Remove one device (or all, with None) and cut it off now."""
         keep = [d for d in self.settings.devices if device_id and d.id != device_id]
+        for d in self.settings.devices:
+            if d not in keep:
+                self.announce(f"Other devices: removed {d.name} ({d.id}).")
+        for d in keep:
+            if d.again == device_id:
+                d.again = None
         self.settings.devices = keep
         save_settings(self.settings)
         self._release(device_id)
@@ -823,6 +888,17 @@ class LanView:
         self.announce(f"Other devices: {'paused' if paused else 'carry on'}.")
         await self._close()
 
+    def _again(self, device: Device) -> dict | None:
+        """What the PC asks about a newly paired device, and what a yes would carry over."""
+        old = next((d for d in self.settings.devices if d.id == device.again), None)
+        if old is None:
+            return None
+        return {
+            "name": old.name,
+            "seen": old.seen,
+            "keeps": device.secure and (old.actions or old.full),
+        }
+
     def state(self) -> dict:
         code = self._waiting()
         port = self.port or self.settings.port
@@ -857,6 +933,7 @@ class LanView:
                     "actions": d.actions,
                     "guarded": d.guarded,
                     "full": d.full,
+                    "again": self._again(d),
                 }
                 for d in sorted(self.settings.devices, key=lambda d: -d.seen)
             ],

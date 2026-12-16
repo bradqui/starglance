@@ -402,3 +402,115 @@ def test_the_pairing_page_asks_whether_this_device_is_paired():
     page's own request, which does carry it."""
     page = lanview._page().text
     assert 'fetch("/api/mode"' in page and "r.ok" in page
+
+
+PHONE = "Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 Chrome/142.0 Mobile Safari/537.36"
+TABLET = "Mozilla/5.0 (iPad; CPU OS 18_4) AppleWebKit/605.1.15 Version/18.4 Safari/604.1"
+
+
+async def _pair(local, server, lan, agent=PHONE):
+    """A new browser, paired: its session, and its id on the PC."""
+    jar = aiohttp.CookieJar(unsafe=True)
+    device = aiohttp.ClientSession(cookie_jar=jar, headers={"User-Agent": agent})
+    code = (await _settings(local, server, "lan/code", {}))["code"]["code"]
+    url = f"http://127.0.0.1:{lan.port}"
+    async with device.post(f"{url}/pair", data={"code": code}, allow_redirects=False) as r:
+        assert r.status == 303
+    return device, lan.settings.devices[-1]
+
+
+def _with_devices(work):
+    async def run(server, lan):
+        async with aiohttp.ClientSession() as local:
+            await _settings(local, server, "lan", {"on": True})
+            return await work(local, server, lan)
+
+    return asyncio.run(_agent(run))
+
+
+def test_a_device_paired_again_takes_its_old_place():
+    """Decision 227.1: the PC asks; yes, and the old entry goes, its switches kept."""
+
+    async def work(local, server, lan):
+        first, old = await _pair(local, server, lan)
+        tablet, other = await _pair(local, server, lan, TABLET)
+        old.secure = old.actions = old.guarded = old.full = True
+        second, new = await _pair(local, server, lan)
+        new.secure = True  # as over the secure address
+        listed = {d["id"]: d["again"] for d in lan.state()["devices"]}
+        assert listed[old.id] is None and listed[other.id] is None, "another kind of device"
+        assert listed[new.id] == {"name": "Chrome on Android", "seen": old.seen, "keeps": True}
+        assert new.actions is False, "nothing is carried over before the answer"
+        state = await _settings(local, server, "lan/same", {"id": new.id, "same": True})
+        for s in (first, tablet, second):
+            await s.close()
+        assert {d["id"] for d in state["devices"]} == {other.id, new.id}
+        assert new.actions and new.guarded and new.full and new.again is None
+        saved = lanview.load_settings().devices
+        assert [d for d in saved if d.id == new.id][0].full is True
+
+    _with_devices(work)
+
+
+def test_two_of_the_same_phone_both_stay():
+    async def work(local, server, lan):
+        first, old = await _pair(local, server, lan)
+        second, new = await _pair(local, server, lan)
+        assert new.again == old.id
+        await _settings(local, server, "lan/same", {"id": new.id, "same": False})
+        assert len(lan.settings.devices) == 2 and new.again is None
+
+        # And the question goes by itself when the older one turns up.
+        third, newest = await _pair(local, server, lan)
+        assert newest.again == new.id
+        async with second.get(f"http://127.0.0.1:{lan.port}/api/mode") as r:
+            assert r.status == 200
+        assert newest.again is None and lan.state()["devices"][0]["again"] is None
+
+        # One that's connected now is never the one being paired.
+        async with (
+            first.ws_connect(f"http://127.0.0.1:{lan.port}/ws"),
+            second.ws_connect(f"http://127.0.0.1:{lan.port}/ws"),
+            third.ws_connect(f"http://127.0.0.1:{lan.port}/ws"),
+        ):
+            await asyncio.sleep(0.1)
+            fourth, last = await _pair(local, server, lan)
+            assert last.again is None
+        for s in (first, second, third, fourth):
+            await s.close()
+
+    _with_devices(work)
+
+
+def test_over_plain_http_nothing_is_carried_over():
+    async def work(local, server, lan):
+        first, old = await _pair(local, server, lan)
+        old.secure = old.actions = old.full = True
+        second, new = await _pair(local, server, lan)  # plain HTTP: it can only watch
+        assert lan.state()["devices"][0]["again"]["keeps"] is False
+        await _settings(local, server, "lan/same", {"id": new.id, "same": True})
+        assert lan.settings.devices == [new] and not (new.actions or new.full)
+        await first.close()
+        await second.close()
+
+    _with_devices(work)
+
+
+def test_a_list_that_cant_be_read_is_kept():
+    path = lanview.settings_file()
+    path.write_text('{"enabled": true, "devices": [{"id": "ab', encoding="utf-8")
+    assert lanview.load_settings().devices == []
+    assert not path.exists()
+    assert path.with_suffix(".unreadable.json").read_text(encoding="utf-8").endswith('"ab')
+
+
+def test_stopped_while_saving_loses_nothing(monkeypatch):
+    device = lanview.Device(id="ab", name="Safari on iPad", key_hash="x", paired=1, seen=1)
+    lanview.save_settings(lanview.LanSettings(enabled=True, devices=[device]))
+
+    def stop(self, target):
+        raise PermissionError("held open")
+
+    monkeypatch.setattr(Path, "replace", stop)
+    lanview.save_settings(lanview.LanSettings())  # doesn't raise, and the old list stays
+    assert lanview.load_settings().devices == [device]

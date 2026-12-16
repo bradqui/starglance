@@ -650,6 +650,14 @@ class AgentControl:
             raise LinkError(str(exc)) from None
         return self.state()
 
+    async def lan_same(self, device_id: str, same: bool) -> dict:
+        """Whether a newly paired device is one paired before (decision 227.1)."""
+        try:
+            await self._lan().same_device(device_id, same)
+        except ValueError as exc:
+            raise LinkError(str(exc)) from None
+        return self.state()
+
     async def lan_pause(self, paused: bool) -> dict:
         await self._lan().set_paused(paused)
         return self.state()
