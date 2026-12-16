@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 // only where a touch screen gets its own control instead; each is listed here with what.
 const ALLOWED: Record<string, string> = {
   "components/HeaderAlerts.svelte": "lit tiles on a touch screen (its own CSS)",
-  "components/fleet/Cards.svelte": "Hide offline is a switch on a touch screen",
+  "components/fleet/Cards.svelte": "Hide offline and Hide not in game are switches on a touch screen",
   "components/fleet/HangarView.svelte": "its filters are switches on a touch screen",
 };
 

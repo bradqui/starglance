@@ -11,7 +11,8 @@
   // Everyone's basic numbers side by side, each in the same place every time you look:
   // A to Z, or your own order (drag a card to move it; on a touch screen, where dragging
   // doesn't work, Arrange gives each card Earlier and Later). Nobody moves when someone boards a
-  // ship or logs off: offline people keep their place, dimmed (unless "Hide offline").
+  // ship or logs off: offline people keep their place, dimmed (unless "Hide offline"), and so
+  // do those whose game isn't running (unless "Hide not in game", which hides offline too).
   // Saved in this browser, per fleet (orderKey).
   //
   // The cards fill the room (spec decision 70): the biggest of three sizes at which every
@@ -98,6 +99,11 @@
   });
   let hideOffline = $state(load("ft.cards.hideOffline") === "1");
   $effect(() => store("ft.cards.hideOffline", hideOffline ? "1" : "0"));
+  // Only those in the game: the agent on but the game not running (idle) goes, and offline.
+  let hideOutOfGame = $state(load("ft.cards.hideOutOfGame") === "1");
+  $effect(() => store("ft.cards.hideOutOfGame", hideOutOfGame ? "1" : "0"));
+  const inGame = (m: MemberSummary) => m.presence === "live" || m.presence === "stale";
+  const present = (m: MemberSummary) => (hideOutOfGame ? inGame(m) : !hideOffline || m.presence !== "offline");
   // One wing's cards ("mine": the one you fly with, whichever it is), or everyone's.
   let wingFilter = $state(load("ft.cards.wing") ?? "all");
   $effect(() => store("ft.cards.wing", wingFilter === "all" ? null : wingFilter));
@@ -118,7 +124,7 @@
     return [...known, ...fresh];
   });
   const shown = $derived(
-    ordered.filter((m) => (!hideOffline || m.presence !== "offline") && (!filtering || m.wing === wingShown)),
+    ordered.filter((m) => present(m) && (!filtering || m.wing === wingShown)),
   );
   const names = $derived(new Map(rows.map((r) => [r.id, r.name])));
   const nameOf = (id: string) => names.get(id);
@@ -287,14 +293,20 @@
     </select>
   {/if}
   {#if touch.on}
-    <label class="hide">Hide offline <input class="set-switch" type="checkbox" role="switch" bind:checked={hideOffline} /></label>
+    <span class="hides">
+      <label class="hide">Hide offline <input class="set-switch" type="checkbox" role="switch" bind:checked={hideOffline} /></label>
+      <label class="hide">Hide not in game <input class="set-switch" type="checkbox" role="switch" bind:checked={hideOutOfGame} /></label>
+    </span>
     {#if listed.length > 1}
       <button class="set-btn" class:primary={arranging} aria-pressed={arranging} onclick={() => (arranging = !arranging)}
         >{arranging ? "Done" : "Arrange"}</button
       >
     {/if}
   {:else}
-    <label class="hide"><input type="checkbox" bind:checked={hideOffline} /> Hide offline</label>
+    <span class="hides">
+      <label class="hide"><input type="checkbox" bind:checked={hideOffline} /> Hide offline</label>
+      <label class="hide"><input type="checkbox" bind:checked={hideOutOfGame} /> Hide not in game</label>
+    </span>
   {/if}
   {#if !phone.on}
     <button
@@ -369,7 +381,13 @@
     {@render card(m)}
   {:else}
     <p class="empty">
-      {rows.length ? (filtering ? "Nobody from that wing here." : "Nobody's online right now.") : "Nobody in this fleet yet."}
+      {rows.length
+        ? filtering
+          ? "Nobody from that wing here."
+          : hideOutOfGame
+            ? "Nobody's in the game right now."
+            : "Nobody's online right now."
+        : "Nobody in this fleet yet."}
     </p>
   {/each}
 </div>
@@ -403,7 +421,7 @@
     margin: -4px 0 8px;
     flex-wrap: wrap;
   }
-  /* Phones: dragging is a mouse thing; the wing and Hide offline share a line. */
+  /* Phones: dragging is a mouse thing; the wing and the Hide switches share a line. */
   :global(html.phone) .tools > .label,
   :global(html.phone) .tools > .hint {
     display: none;
@@ -432,11 +450,17 @@
     font-size: 0.75rem;
     padding: 1px 6px;
   }
-  .wingpick + .hide {
+  .wingpick + .hides {
     margin-left: 0;
   }
-  .hide {
+  /* Both Hide switches together, wrapping as one. */
+  .hides {
     margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .hide {
     display: flex;
     align-items: center;
     gap: 5px;

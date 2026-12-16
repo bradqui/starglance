@@ -25,6 +25,10 @@ Each release's notes on GitHub, and its announcement, come from its section here
 - **What Discord sign-in is for, on the page.** Under the Discord button, the sign-in and invite pages now say what the hub does with what Discord asks for: your name, avatar and roles in your org's server. It can't list your servers or see your messages, and an invite link joins without Discord.
 - **Pause other devices is in the tray whenever it has something to pause**: a fleet's page that may use Actions, or crew, as well as a paired phone or tablet.
 
+### Fleet page
+
+- **Hide not in game.** Next to Hide offline on the fleet's cards: switch it on and only the players in the game have a card. Someone with Starglance running but the game closed no longer takes up room, and offline players go too.
+
 ### Fixes
 
 - **The folded roster no longer covers the op on a tablet.** With the roster folded to its bar on a touch screen, the bar ran under the edge of the page beside it, such as an op's tab. It now has room of its own.
