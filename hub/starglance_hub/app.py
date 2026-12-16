@@ -462,6 +462,9 @@ class Hub:
                 web.post("/api/ops/{id}/objectives", self.op_objective_new),
                 web.put("/api/ops/{id}/objectives/{oid}", self.op_objective),
                 web.delete("/api/ops/{id}/objectives/{oid}", self.op_objective_delete),
+                # prep (decision 104)
+                web.put("/api/ops/{id}/prep/{item}", self.op_prep),
+                web.post("/api/ops/{id}/prep/{item}/ack", self.op_prep_ack),
                 web.get("/api/ops/past", self.ops_past),
                 web.delete("/api/ops/{id}/report", self.op_report_delete),
                 web.put("/api/ops/{id}/ready", self.op_ready),
@@ -1452,6 +1455,17 @@ class Hub:
         op_id, oid = _int(request.match_info["id"]), _int(request.match_info["oid"])
         return self._op_call(self.ops.delete_objective, member, op_id, oid)
 
+    async def op_prep(self, request: web.Request) -> web.Response:
+        member = await self._member(request)
+        op_id, item = _int(request.match_info["id"]), _int(request.match_info["item"])
+        return self._op_call(self.ops.prep_answer, member, op_id, item, await _body(request))
+
+    async def op_prep_ack(self, request: web.Request) -> web.Response:
+        member = await self._member(request)
+        op_id, item = _int(request.match_info["id"]), _int(request.match_info["item"])
+        who = str((await _body(request)).get("member"))
+        return self._op_call(self.ops.prep_ack, member, op_id, item, who)
+
     async def op_remove(self, request: web.Request) -> web.Response:
         member = await self._member(request)
         op_id, who = _int(request.match_info["id"]), request.match_info["member"]
@@ -1849,6 +1863,14 @@ class Hub:
             oid = _int(str(body.get("id")))
             change = {k: body[k] for k in ("done", "note") if k in body}
             return self._op_call(self.ops.objective, member, op_id, oid, change)
+        if action == "prep":  # your answer to a prep item (decision 104)
+            item = _int(str(body.get("id")))
+            change = {k: body[k] for k in ("state", "reason") if k in body}
+            return self._op_call(self.ops.prep_answer, member, op_id, item, change)
+        if action == "prep_ack":
+            item = _int(str(body.get("id")))
+            who = str(body.get("member"))
+            return self._op_call(self.ops.prep_ack, member, op_id, item, who)
         if action == "on":
             return self._op_call(self.ops.be_on, member, op_id)
         if action == "ask":
@@ -1873,7 +1895,8 @@ class Hub:
         raise _json_error(
             400,
             "action is plan, change, post, cancel, delete, command, signup, withdraw, ready, "
-            "ready_check, start, go, regroup, end, move, remove, team, objective, on, ask, "
+            "ready_check, start, go, regroup, end, move, remove, team, objective, prep, "
+            "prep_ack, on, ask, "
             "cancel_ask, answer, invite or decline",
         )
 

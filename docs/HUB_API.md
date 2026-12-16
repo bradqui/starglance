@@ -220,6 +220,13 @@ Posted, running and recently ended or cancelled ops (not drafts), each whole, pl
   // auto: it ticks itself when this holds (in_game, in_ships, fuel, left_armistice, contract, kills).
   "objectives": [{"id": 3, "wing": 1, "text": "Clear the route", "done_at": null, "done_by": null, "note": null,
                   "auto": {"kind": "kills", "value": 2}}],
+  // Prep (what each person gets ready): for everyone (wing null), a team, or a slot of it.
+  // auto: the game can see it (decoys, fuel: at least value); the page reads it live.
+  "prep": [{"id": 5, "wing": null, "slot": null, "text": "Armor on, helmet sealed", "auto": null},
+           {"id": 6, "wing": 1, "slot": 4, "text": "Countermeasures full", "auto": {"kind": "decoys", "value": 40}}],
+  // Each person's own answer (none: not yet): done, or cant with why; ack_by: who acknowledged a cant.
+  "prep_answers": [{"item": 5, "member": "m_...", "state": "cant", "reason": "out of medpens",
+                    "at": 1795500050000, "ack_by": null, "ack_at": null}],
   "ready_check_at": 1795500090000, "ready_check_by": "m_...",   // the latest ready check, or null
   "summary": {"id": 7, "title": "Cargo night", "kind": "cargo", "state": "posted", "starts_at": 1795500000000,
               "length_min": 120, "meeting": "Seraphim Station", "region": "US", "commander": "Vale",
@@ -228,6 +235,8 @@ Posted, running and recently ended or cancelled ops (not drafts), each whole, pl
 ```
 
 An op that ran has its after-action report in `report` once it ends: `started_at`, `ended_at`, `minutes`, `commander`, `deputy`, `totals` (as in `event_ended`), `people` (each: `member`, `name`, `role`, `wing`, `minutes` flown, `ships` (each ship once, in the order first flown, by its fuller name: the game names a ship one way when you're seated and another when you're aboard; ships of under 2 minutes are left out unless there's no other), `ship_time` (the same ships with the `minutes` in or aboard each: `[{"ship", "minutes"}]`, minutes null where they weren't counted; absent from reports written before), `kills`, `lost`, `downed`, `earned`: null unless they share aUEC) `timeline` (`t`, `kind`: kill, lost, downed, contract, quantum, phase, objective; `text`) and `wings`: each wing brought to it (`id`, `name`, `tag`, `colour`) with how many of its members flew (`flew`), on any team.
+
+A plan sent to the hub (by the app, the page or anything else that plans ops) may carry `prep` the way it carries `objectives`: each item with a `key` (an existing item's id keeps it and its answers), `wing` and `slot` as the keys of the plan's teams and slots, `text` and `auto`; a plan without `prep` leaves it as it was. Prep sends no events.
 
 `ship_kind` is `model` (the ship in `ship`), `kind` (a kind of ship from FleetYards' data, `ship` as `type/size/least cargo in SCU`, each part optional: `combat/small/`, `transport//96`), `any`, `foot`, or `crew` (aboard the `parent` slot's ship). `answer` is `going`, `maybe` or `cant`; `slot` null is the reserve; `waitlist` is true while the slot is full, or while its team is held for a wing the member isn't in. `invited` are the members of a brought wing, invited to its team when the op was posted.
 

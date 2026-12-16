@@ -4,7 +4,9 @@
   import { autoRule, fromLocalInput, gameShips, knownShips, LENGTHS, lengthText, OP_KINDS, planProblems, REGIONS, slotForHub, toLocalInput } from "../../lib/ops";
   import { WING_COLOURS, type Account, type MemberSummary, type Op, type OpKind, type ShipKind, type Wing, type WingColour } from "../../lib/types";
   import { catalogValues, fits, kindSpec, matchModel, ownersOf, parseKind, type Hangar } from "../../lib/fleetyards";
+  import { prepRule } from "../../lib/prep";
   import AutoRulePicker from "./AutoRulePicker.svelte";
+  import PrepRulePicker from "./PrepRulePicker.svelte";
   import Dialog from "./Dialog.svelte";
   import Group from "../settings/Group.svelte";
   import Row from "../settings/Row.svelte";
@@ -13,9 +15,9 @@
   import WingTag from "./WingTag.svelte";
 
   // Plan an op, or change one (spec decision 36): when and where, who it's for, who commands
-  // it (and their deputy, decision 42), and its teams with their slots: a role, the ship it
-  // asks for, how many. Crew slots hang under a ship. The page calls an op's groups teams;
-  // the API still calls them wings.
+  // it (and their deputy, decision 42), its prep (decision 104: for everyone, a team or a
+  // slot), and its teams with their slots: a role, the ship it asks for, how many. Crew slots
+  // hang under a ship. The page calls an op's groups teams; the API still calls them wings.
   let {
     op = null,
     ops,
@@ -67,6 +69,16 @@
     auto: string;
     value: string;
   }
+  interface PrepDraft {
+    key: string;
+    /** "" for everyone, else a team's key; slot: "" for the whole team, else a slot's key. */
+    wing: string;
+    slot: string;
+    text: string;
+    /** Ticks itself on a reading (decision 104), "" for by hand, and its value. */
+    auto: string;
+    value: string;
+  }
   interface Form {
     title: string;
     kind: OpKind;
@@ -83,6 +95,7 @@
     wings: WingDraft[];
     slots: SlotDraft[];
     objectives: ObjectiveDraft[];
+    prep: PrepDraft[];
   }
 
   let n = 0;
@@ -129,6 +142,14 @@
         auto: x.auto?.kind ?? "",
         value: x.auto?.value != null ? String(x.auto.value) : "",
       })),
+      prep: (o.prep ?? []).map((x) => ({
+        key: key(x.id),
+        wing: x.wing !== null ? key(x.wing) : "",
+        slot: x.slot !== null ? key(x.slot) : "",
+        text: x.text,
+        auto: x.auto?.kind ?? "",
+        value: x.auto?.value != null ? String(x.auto.value) : "",
+      })),
     };
   }
   function blank(): Form {
@@ -149,6 +170,7 @@
       wings: [{ key: w, name: "Main", tag: "OP", colour: "cyan", lead: "", standing: null, held: "" }],
       slots: [{ key: fresh(), wing: w, parent: "", role: "Pilot", ship_kind: "any", ship: "", count: 4 }],
       objectives: [],
+      prep: [],
     };
   }
   let form = $state<Form>(untrack(() => (op ? fromOp(op, false) : blank())));
@@ -227,6 +249,13 @@
     form.wings = form.wings.filter((w) => w.key !== key);
     form.slots = form.slots.filter((s) => s.wing !== key);
     form.objectives = form.objectives.filter((o) => o.wing !== key);
+    form.prep = form.prep.filter((p) => p.wing !== key);
+  }
+  /** Prep (decision 104): everyone's (wing ""), or a team's, its own after its others. */
+  const prepOf = (wing: string) => form.prep.filter((p) => p.wing === wing);
+  function addPrep(wing: string) {
+    const last = Math.max(-1, ...form.prep.map((p, i) => (p.wing === wing ? i : -1)));
+    form.prep.splice(last >= 0 ? last + 1 : form.prep.length, 0, { key: fresh(), wing, slot: "", text: "", auto: "", value: "" });
   }
   const objectivesOf = (wing: string) => form.objectives.filter((o) => o.wing === wing);
   function addObjective(wing: string) {
@@ -250,7 +279,10 @@
     form.slots.splice(after + 1, 0, slot);
   }
   function removeSlot(key: string) {
-    form.slots = form.slots.filter((s) => s.key !== key && s.parent !== key);
+    const gone = new Set(form.slots.filter((s) => s.key === key || s.parent === key).map((s) => s.key));
+    form.slots = form.slots.filter((s) => !gone.has(s.key));
+    // Its prep stays, for the whole team: the planner removes it if it's no longer wanted.
+    for (const p of form.prep) if (gone.has(p.slot)) p.slot = "";
   }
   const slotsOf = (wing: string) => form.slots.filter((s) => s.wing === wing);
 
@@ -297,6 +329,9 @@
       objectives: form.objectives
         .filter((o) => o.text.trim())
         .map(({ auto, value, ...o }) => ({ ...o, auto: autoRule(auto, value) })),
+      prep: form.prep
+        .filter((p) => p.text.trim())
+        .map(({ auto, value, ...p }) => ({ ...p, wing: p.wing || null, slot: p.slot || null, auto: prepRule(auto, value) })),
       post,
     };
     error = "";
@@ -329,7 +364,7 @@
   <div class="plan set-page">
     {#if !op && ops.length}
       <Group>
-        <Row label="Start from an earlier op" hint="Copies its teams, slots and objectives. You pick the time.">
+        <Row label="Start from an earlier op" hint="Copies its prep, teams, slots and objectives. You pick the time.">
           <select class="set-select" bind:value={copyFrom} onchange={copy} aria-label="Copy an earlier op">
             <option value="">Choose…</option>
             {#each ops as o (o.id)}<option value={String(o.id)}>{o.title}</option>{/each}
@@ -427,8 +462,28 @@
     </Group>
 
     <section class="set-group">
+      <h3 class="set-title">Prep</h3>
+      <p class="set-note">What each person gets ready before the op, and ticks for themselves. Teams and slots add their own below.</p>
+      <div class="set-card">
+        <Row label="For everyone" hint="Everyone in the op, the commander too." />
+        {#each prepOf("") as p, i (p.key)}
+          <Row label="Item {i + 1}" stack>
+            <div class="set-inline">
+              <input class="set-input" type="text" bind:value={p.text} maxlength="80" placeholder="Armor on, helmet sealed" aria-label="Prep item {i + 1}" />
+              <button class="set-btn icon" onclick={() => (form.prep = form.prep.filter((x) => x.key !== p.key))} aria-label="Remove the item" title="Remove the item">×</button>
+            </div>
+            {#snippet more()}<PrepRulePicker bind:kind={p.auto} bind:value={p.value} label="Item {i + 1} is answered" />{/snippet}
+          </Row>
+        {/each}
+        <div class="set-row">
+          <div class="set-control left"><button class="set-btn" onclick={() => addPrep("")}>+ Item</button></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="set-group">
       <h3 class="set-title">Teams and slots</h3>
-      <p class="set-note">Each team has its own slots (a role, the ship it needs, how many) and its own objectives.</p>
+      <p class="set-note">Each team has its own slots (a role, the ship it needs, how many), its own objectives and its own prep.</p>
       {#each form.wings as w (w.key)}
         {@const from = w.standing !== null ? orgWing(w.standing) : null}
         <div class="set-card team">
@@ -515,10 +570,24 @@
               {#snippet more()}<AutoRulePicker bind:kind={o.auto} bind:value={o.value} label="Objective {i + 1} ticks itself when" />{/snippet}
             </Row>
           {/each}
+          {#each prepOf(w.key) as p, i (p.key)}
+            <Row label="Prep {i + 1}" stack>
+              <div class="set-inline">
+                <select class="set-select" bind:value={p.slot} aria-label="Prep {i + 1} is for">
+                  <option value="">Everyone on the team</option>
+                  {#each slotsOf(w.key).filter((x) => x.role.trim()) as x (x.key)}<option value={x.key}>Only {x.role.trim().toLowerCase()}</option>{/each}
+                </select>
+                <input class="set-input" type="text" bind:value={p.text} maxlength="80" placeholder="Size 3 repeaters fitted" aria-label="Prep {i + 1}" />
+                <button class="set-btn icon" onclick={() => (form.prep = form.prep.filter((x) => x.key !== p.key))} aria-label="Remove the prep item" title="Remove the prep item">×</button>
+              </div>
+              {#snippet more()}<PrepRulePicker bind:kind={p.auto} bind:value={p.value} label="Prep {i + 1} is answered" />{/snippet}
+            </Row>
+          {/each}
           <div class="set-row">
             <div class="set-control left">
               <button class="set-btn" onclick={() => addSlot(w.key)}>+ Slot</button>
               <button class="set-btn" onclick={() => addObjective(w.key)}>+ Objective</button>
+              <button class="set-btn" onclick={() => addPrep(w.key)}>+ Prep</button>
             </div>
             <div class="set-control">
               {#if form.wings.length > 1}<button class="set-btn danger" onclick={() => removeWing(w.key)}>Remove team</button>{/if}

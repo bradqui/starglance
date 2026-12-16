@@ -375,6 +375,37 @@ export interface Op {
   requests?: { member: string; name: string; wing: number | null; note: string | null; at: number }[];
   /** Its people who are on another live op right now. */
   away?: string[];
+  /** Prep (decision 104): everyone's items (wing null), then each team's; slot: only that
+   * slot's people. auto: a reading the game gives, which the page checks live. */
+  prep?: PrepItem[];
+  /** Each person's answer (none: not yet). reason: why they can't, given only to them, the
+   * commander, the deputy and their team's lead. */
+  prep_answers?: PrepAnswer[];
+}
+
+export interface PrepItem {
+  id: number;
+  wing: number | null;
+  slot: number | null;
+  text: string;
+  auto?: PrepRule | null;
+}
+
+/** Prep the game can see (ops.py PREP_AUTO): at least `value` decoys, at least `value` % fuel. */
+export interface PrepRule {
+  kind: "decoys" | "fuel";
+  value: number;
+}
+
+export interface PrepAnswer {
+  item: number;
+  member: string;
+  state: "done" | "cant";
+  reason: string | null;
+  at: number;
+  /** Who acknowledged a can't, and when; a new answer clears it. */
+  ack_by: string | null;
+  ack_at: number | null;
 }
 
 /** An objective's rule (decision 49): ops.py AUTO. */

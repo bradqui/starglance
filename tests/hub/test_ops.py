@@ -973,6 +973,179 @@ def test_team_objectives(tmp_path):
     asyncio.run(main())
 
 
+def test_prep(tmp_path):
+    """Decision 104: prep for everyone, a team or a slot, kept across changes; each person
+    answers their own (can't says why) from posting until the end; the commander, the deputy
+    and the team's lead acknowledge a can't; only they and the person see why; the app too."""
+
+    async def main():
+        async with (
+            running_hub(tmp_path) as (hub, _srv),
+            browser() as admin,
+            browser() as rook,
+            browser() as vale,
+            browser() as kes,
+            browser() as wren,
+        ):
+            await sign_in(admin, hub, "Ace")
+            await sign_in(rook, hub, "Rook")
+            await sign_in(vale, hub, "Vale")
+            await sign_in(kes, hub, "Kestrel")
+            await sign_in(wren, hub, "Wren")
+            aid, rid = await member_id(admin, hub), await member_id(rook, hub)
+            vid = await member_id(vale, hub)
+            prep = [
+                {"key": "a", "text": "Armor on, helmet sealed"},
+                {"key": "b", "wing": "cgo", "text": "Cargo grid clear"},
+                {"key": "c", "wing": "esc", "slot": "f", "text": "Military-grade quantum drive"},
+                {
+                    "key": "d",
+                    "wing": "esc",
+                    "slot": "f",
+                    "text": "Countermeasures full",
+                    "auto": {"kind": "decoys", "value": 40},
+                },
+            ]
+            body = plan(
+                wings=[
+                    {"key": "cgo", "name": "Cargo", "tag": "CGO", "colour": "green", "lead": rid},
+                    {"key": "esc", "name": "Escort", "tag": "ESC", "colour": "violet"},
+                ],
+                prep=prep,
+            )
+            bad = [
+                [{"wing": "nope", "text": "x"}],
+                [{"wing": "cgo", "slot": "f", "text": "x"}],  # f is Escort's
+                [{"slot": "f", "text": "x"}],
+                [{"text": ""}],
+                [{"text": "x", "auto": {"kind": "kills", "value": 2}}],
+                [{"text": "x", "auto": {"kind": "decoys", "value": 0}}],
+                [{"text": f"x{i}"} for i in range(21)],
+            ]
+            for b in bad:
+                assert (await call(admin, hub, "POST", "/api/ops", {**body, "prep": b}))[0] == 400
+            _, op = await call(admin, hub, "POST", "/api/ops", body)
+            base = f"/api/ops/{op['id']}"
+            assert [p["text"] for p in op["prep"]] == [p["text"] for p in prep]
+            assert op["prep"][0]["wing"] is None and op["prep"][3]["auto"]["value"] == 40
+            item = {p["text"].split()[0]: p["id"] for p in op["prep"]}
+            armor, grid, qd = item["Armor"], item["Cargo"], item["Military-grade"]
+            slot = {s["role"]: s["id"] for s in op["slots"]}
+            assert op["prep"][2]["slot"] == slot["Fighter pilot"] and op["prep"][1]["slot"] is None
+            done = {"state": "done"}
+            # Answered once it's posted.
+            assert (await call(admin, hub, "PUT", f"{base}/prep/{armor}", done))[0] == 409
+            await call(admin, hub, "POST", f"{base}/post")
+            for who, role in ((rook, "Turret gunner"), (vale, "Hauler pilot")):
+                await call(
+                    who, hub, "PUT", f"{base}/signup", {"slot": slot[role], "answer": "going"}
+                )
+            await call(
+                kes,
+                hub,
+                "PUT",
+                f"{base}/signup",
+                {"slot": slot["Fighter pilot"], "answer": "going"},
+            )
+            # Only what's yours: Everyone's for the commander with no slot; a team's for its
+            # people; a slot's for that slot; nothing for someone not in the op.
+            assert (await call(admin, hub, "PUT", f"{base}/prep/{armor}", done))[0] == 200
+            assert (await call(admin, hub, "PUT", f"{base}/prep/{grid}", done))[0] == 403
+            assert (await call(vale, hub, "PUT", f"{base}/prep/{qd}", done))[0] == 403
+            assert (await call(wren, hub, "PUT", f"{base}/prep/{armor}", done))[0] in (403, 404)
+            assert (await call(vale, hub, "PUT", f"{base}/prep/{grid}", done))[0] == 200
+            maybe = {"state": "maybe"}
+            assert (await call(vale, hub, "PUT", f"{base}/prep/{grid}", maybe))[0] == 400
+            # Can't says why.
+            cant = {"state": "cant", "reason": "none in stock at Area18"}
+            assert (await call(kes, hub, "PUT", f"{base}/prep/{qd}", {"state": "cant"}))[0] == 400
+            kid = await member_id(kes, hub)
+            _, op = await call(kes, hub, "PUT", f"{base}/prep/{qd}", cant)
+            mine = {(a["item"], a["member"]): a for a in op["prep_answers"]}
+            assert mine[(qd, kid)]["state"] == "cant"
+            assert mine[(qd, kid)]["reason"] == "none in stock at Area18"
+            assert (aid and (armor, aid) in mine) and (grid, vid) in mine
+            # Not yet: no answer at all.
+            await call(vale, hub, "PUT", f"{base}/prep/{grid}", {"state": None})
+
+            async def seen(who) -> dict:
+                ops = (await call(who, hub, "GET", "/api/ops"))[1]
+                o = next(o for o in ops if o["id"] == op["id"])
+                return {(a["item"], a["member"]): a for a in o["prep_answers"]}
+
+            # Why: the person, the commander, that team's lead; others see only "can't".
+            assert (await seen(admin))[(qd, kid)]["reason"] == "none in stock at Area18"
+            assert (await seen(vale))[(qd, kid)]["reason"] is None
+            assert (await seen(vale))[(qd, kid)]["state"] == "cant"
+            assert (await seen(rook))[(qd, kid)]["reason"] is None  # leads Cargo, not Escort
+            assert (grid, vid) not in await seen(vale)
+
+            # Acknowledged by the commander (or the deputy, or the team's lead), not others;
+            # only a can't.
+            ack = {"member": kid}
+            assert (await call(rook, hub, "POST", f"{base}/prep/{qd}/ack", ack))[0] == 403
+            assert (await call(vale, hub, "POST", f"{base}/prep/{qd}/ack", ack))[0] == 403
+            assert (await call(admin, hub, "POST", f"{base}/prep/{armor}/ack", {"member": aid}))[
+                0
+            ] == 409
+            _, op = await call(admin, hub, "POST", f"{base}/prep/{qd}/ack", ack)
+            a = next(a for a in op["prep_answers"] if a["item"] == qd)
+            assert a["ack_by"] == aid and a["ack_at"]
+            # A team's lead acknowledges their own team's.
+            no_grid = {"state": "cant", "reason": "hold full"}
+            await call(vale, hub, "PUT", f"{base}/prep/{grid}", no_grid)
+            status, o = await call(rook, hub, "POST", f"{base}/prep/{grid}/ack", {"member": vid})
+            assert status == 200
+            assert next(a for a in o["prep_answers"] if a["item"] == grid)["ack_by"] == rid
+            # A new answer drops it.
+            again = {"state": "cant", "reason": "none anywhere"}
+            _, op = await call(kes, hub, "PUT", f"{base}/prep/{qd}", again)
+            assert next(a for a in op["prep_answers"] if a["item"] == qd)["ack_by"] is None
+            # Bots hear nothing of prep (for now).
+            assert not any("prep" in e["kind"] for e in hub.db.integration_events())
+
+            # Changing the plan keeps the answers, unless an item's words change; an item left
+            # out goes with its answers.
+            await call(vale, hub, "PUT", f"{base}/prep/{grid}", done)
+            keep = [
+                {
+                    "key": str(p["id"]),
+                    "wing": str(p["wing"]) if p["wing"] else None,
+                    "slot": str(p["slot"]) if p["slot"] else None,
+                    "text": p["text"] if p["id"] != grid else "Cargo grid clear and locked",
+                    "auto": p["auto"],
+                }
+                for p in op["prep"]
+                if p["id"] != armor
+            ]
+            _, op = await call(admin, hub, "PUT", base, {**resend(op), "prep": keep})
+            assert [p["id"] for p in op["prep"]] == [grid, qd, item["Countermeasures"]]
+            assert {a["item"] for a in op["prep_answers"]} == {qd}
+            # A plan sent without prep leaves it as it is.
+            _, op = await call(admin, hub, "PUT", base, resend(op))
+            assert len(op["prep"]) == 3
+
+            # The app answers too (the PC's key, for its member), and acknowledges.
+            token = await link_agent(hub, vale)
+            async with (
+                aiohttp.ClientSession(headers={"Authorization": f"Bearer {token}"}) as pc,
+                pc.post(
+                    f"{hub.cfg.hub_url}/api/agent/op",
+                    json={"action": "prep", "op": op["id"], "id": grid, "state": "done"},
+                ) as r,
+            ):
+                assert r.status == 200
+                assert any(a["item"] == grid for a in (await r.json())["prep_answers"])
+
+            # Live, still; over, no more.
+            await call(admin, hub, "POST", f"{base}/start")
+            assert (await call(kes, hub, "PUT", f"{base}/prep/{qd}", done))[0] == 200
+            await call(admin, hub, "POST", f"{base}/end")
+            assert (await call(kes, hub, "PUT", f"{base}/prep/{qd}", done))[0] == 409
+
+    asyncio.run(main())
+
+
 def test_commander_tools(tmp_path):
     """Decision 46: the commander takes someone off the op and adds a team during it; others
     can't; the app can too."""
