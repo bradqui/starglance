@@ -9,6 +9,8 @@
     devices: {
       id: string;
       name: string;
+      /** You gave it that name; else it's what its browser says. */
+      named?: boolean;
       paired: number;
       seen: number;
       online: boolean;
@@ -151,6 +153,17 @@
     return `${Math.round(s / 86400)} days ago`;
   }
 
+  // Naming a device, in its row (decision 227.1).
+  let naming = $state<string | null>(null);
+  let newName = $state("");
+  async function rename(e: SubmitEvent): Promise<void> {
+    e.preventDefault();
+    const id = naming;
+    naming = null;
+    if (id) await act(`dev-${id}`, "lan/device", { id, name: newName.trim() });
+  }
+  const focus = (el: HTMLInputElement) => el.select();
+
   const forget = (id: string | null) => act(`forget-${id ?? "all"}`, "lan/forget", { id });
 </script>
 
@@ -232,6 +245,14 @@
             )}</span
           >
         {/snippet}
+        <button
+          class="set-btn"
+          aria-expanded={naming === d.id}
+          onclick={() => {
+            newName = d.name;
+            naming = naming === d.id ? null : d.id;
+          }}>Rename</button
+        >
         <Ask
           class="set-btn danger"
           label="Remove"
@@ -241,6 +262,28 @@
           onyes={() => forget(d.id)}
         />
         {#snippet more()}
+          {#if naming === d.id}
+            <form class="set-inline naming" onsubmit={rename}>
+              <input
+                class="set-input"
+                type="text"
+                maxlength="40"
+                autocomplete="off"
+                spellcheck="false"
+                aria-label="Name for {d.name}"
+                placeholder={d.named ? "Empty: what its browser says" : "Kitchen tablet"}
+                bind:value={newName}
+                use:focus
+                onkeydown={(e) => {
+                  if (e.key === "Escape") {
+                    e.stopPropagation();
+                    naming = null;
+                  }
+                }}
+              />
+              <button class="set-btn primary" type="submit">Save</button>
+            </form>
+          {/if}
           <div class="set-card sub">
             {#if d.again}
               <Row
@@ -326,6 +369,9 @@
 </Group>
 
 <style>
+  .naming {
+    margin-bottom: 8px;
+  }
   .addr {
     color: var(--accent);
     user-select: all;

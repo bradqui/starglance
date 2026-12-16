@@ -82,9 +82,14 @@ MAX_DEVICES = 20
 COOKIE = "sg_device"
 COOKIE_MAX_AGE = 400 * 86400  # browsers keep cookies at most 400 days
 SEEN_SAVE_MS = 60_000
+NAME_MAX = 40
+ASK_MODEL = {"Accept-CH": "Sec-CH-UA-Model"}
+"""Asks the browser to say which phone it is, so two of them can be told apart in the list
+(decision 227.1). Only Chrome and its relatives answer, and only over HTTPS."""
 # Served before pairing: the page's Home Screen name and icons (spec decision 31). Browsers
 # fetch the manifest without cookies, so behind the pairing check a tablet would get /pair
-# instead. They hold only the app's name and logo.
+# instead. They hold only the app's name and logo. And the pairing page's own camera
+# (web/src/pair/scan.ts, decision 227.1), which is needed before pairing by its nature.
 PUBLIC_FILES = frozenset(
     {
         "/manifest.json",
@@ -92,6 +97,7 @@ PUBLIC_FILES = frozenset(
         "/icon-192.png",
         "/icon-512.png",
         "/icon-maskable-512.png",
+        "/pair-scan.js",
     }
 )
 _LAN_SUFFIXES = {"local", "lan", "home", "home.arpa", "localdomain"}
@@ -162,9 +168,22 @@ class Device:
     """Guarded actions too (eject, emergency exit...): a second switch."""
     full: bool = False
     """Full control: may act as this PC (spec decision 68)."""
+    model: str | None = None
+    """What the browser says it is ("Pixel 9"; Chrome on Android, over HTTPS)."""
+    label: str | None = None
+    """The name you gave it on the PC. Shown on the PC only: the log and the recent buffer
+    (which go into problem reports) say ``name``."""
     again: str | None = None
     """The older entry this one may be the same device as: the PC asks whether to replace it
     (decision 227.1). None once answered, or once the older one turns up by itself."""
+
+    @property
+    def shown(self) -> str:
+        """What the PC calls it: your name for it, else "Chrome on Pixel 9"."""
+        if self.label:
+            return self.label
+        browser, on, _system = self.name.rpartition(" on ")
+        return f"{browser}{on}{self.model}" if self.model and on else self.name
 
 
 DEVICE = web.RequestKey("device", Device)
@@ -221,6 +240,17 @@ def save_settings(s: LanSettings) -> None:
         tmp.replace(path)
     except OSError as exc:  # held open by another program for a moment: the next save does it
         log.warning("Other devices: couldn't save the list: %s", exc)
+
+
+def _clean(text: str) -> str | None:
+    """A name as it may be shown: printable, one line, not endless. None: nothing left."""
+    text = " ".join("".join(c if c.isprintable() else " " for c in text).split())
+    return text[:NAME_MAX].strip() or None
+
+
+def _model(request: web.Request) -> str | None:
+    """The device's model, if its browser says (asked for with ASK_MODEL)."""
+    return _clean(request.headers.get("Sec-CH-UA-Model", "").strip().strip('"'))
 
 
 def _system(name: str) -> str:
@@ -354,7 +384,7 @@ class LanView:
                 return web.json_response({"error": "This device isn't paired."}, status=401)
             raise web.HTTPSeeOther("/pair")
         request[DEVICE] = device
-        self._seen(device)
+        self._seen(device, _model(request))
         resp = await handler(request)
         page = not request.path.startswith(("/api/", "/ws", "/assets/"))
         if page and request.method == "GET" and not resp.prepared:
@@ -362,6 +392,7 @@ class LanView:
             # that still has a SameSite=Strict cookie (1.4.5 and before) gets the new kind.
             # The browser asks each time (its copy would skip this, and outlive an update).
             resp.headers["Cache-Control"] = "no-cache"
+            resp.headers.update(ASK_MODEL)
             self._keep(resp, request, request.cookies[COOKIE])
         return resp
 
@@ -390,8 +421,11 @@ class LanView:
             raise web.HTTPNotFound()
         return web.FileResponse(f)
 
-    def _seen(self, device: Device) -> None:
+    def _seen(self, device: Device, model: str | None = None) -> None:
         device.seen = _now_ms()
+        if model and device.model != model:  # paired before it said, or before this was asked
+            device.model = model
+            self._saved = 0
         for d in self.settings.devices:
             if d.again == device.id:
                 d.again = None  # still in use: another device after all
@@ -451,6 +485,7 @@ class LanView:
             paired=now,
             seen=now,
             secure=request.secure,
+            model=_model(request),
             again=self._maybe_again(request),
         )
         self.settings.devices.append(device)
@@ -464,10 +499,13 @@ class LanView:
         """The entry a device being paired may already have (decision 227.1): the same kind
         of device, not connected now, the one seen last. Only a guess, so the PC asks."""
         name = device_label(request.headers.get("User-Agent", "")) or "A browser"
+        model = _model(request)
         same = [
             d
             for d in self.settings.devices
-            if _system(d.name) == _system(name) and d.id not in self._sockets
+            if _system(d.name) == _system(name)
+            and d.id not in self._sockets
+            and not (model and d.model and d.model != model)
         ]
         return max(same, key=lambda d: d.seen).id if same else None
 
@@ -484,6 +522,7 @@ class LanView:
             return
         if new.secure:  # over plain HTTP a device only watches, whatever the old one could do
             new.actions, new.guarded, new.full = old.actions, old.guarded, old.full
+        new.label = new.label or old.label
         await self.forget(old.id)
         self.announce(f"Other devices: {new.name} ({new.id}) takes the place of {old.id}.")
         await self._close(new.id)  # it reconnects with what it may do now
@@ -617,7 +656,7 @@ class LanView:
     def _changed(self, device: Device, what: str, path: str) -> None:
         """The PC's notice, and a line in the recent buffer, for a change a device made."""
         log.info("Other devices: %s %s (%s)", device.name, what, path)
-        self.local.pipeline._notify("device_action", {"device": device.name, "text": what})
+        self.local.pipeline._notify("device_action", {"device": device.shown, "text": what})
         with contextlib.suppress(Exception):
             self.local.pipeline.record({"device": {"name": device.name, "did": what, "path": path}})
 
@@ -669,7 +708,7 @@ class LanView:
         if result.status == "sent" and phase != "up":
             self.local.pipeline._notify(
                 "device_action",
-                {"device": device.name, "action": name},
+                {"device": device.shown, "action": name},
             )
         return web.json_response(result.as_dict())
 
@@ -846,12 +885,19 @@ class LanView:
         actions: bool | None = None,
         guarded: bool | None = None,
         full: bool | None = None,
+        name: str | None = None,
     ) -> None:
         """Switch a device's Actions (and guarded actions), or Full control, on or off. Its
-        connection is cut, so its page reconnects with what it may do now."""
+        connection is cut, so its page reconnects with what it may do now. Or name it (an
+        empty name: back to what its browser says)."""
         d = next((d for d in self.settings.devices if d.id == device_id), None)
         if d is None:
             raise ValueError("No such device.")
+        if name is not None:
+            d.label = _clean(name)
+            save_settings(self.settings)
+            if actions is None and guarded is None and full is None:
+                return
         if (actions or guarded or full) and not d.secure:
             raise ValueError(
                 "This device was paired over plain HTTP: it can only watch. Pair it again "
@@ -894,7 +940,7 @@ class LanView:
         if old is None:
             return None
         return {
-            "name": old.name,
+            "name": old.shown,
             "seen": old.seen,
             "keeps": device.secure and (old.actions or old.full),
         }
@@ -925,7 +971,8 @@ class LanView:
             "devices": [
                 {
                     "id": d.id,
-                    "name": d.name,
+                    "name": d.shown,
+                    "named": bool(d.label),
                     "paired": d.paired,
                     "seen": d.seen,
                     "online": d.id in self._sockets,
@@ -961,15 +1008,21 @@ b {{ color: var(--text); }}
 input {{ width: 100%; padding: 10px; font: 700 1.6rem/1 ui-monospace, monospace;
   letter-spacing: 0.3em; text-align: center; color: var(--text); background: var(--bg);
   border: 1px solid var(--line); border-radius: 4px; }}
-button {{ padding: 10px; font: 700 1rem system-ui, sans-serif; color: var(--bg);
-  background: var(--accent); border: 0; border-radius: 4px; cursor: pointer; }}
+button {{ padding: 10px; min-height: 44px; font: 700 1rem system-ui, sans-serif;
+  color: var(--bg); background: var(--accent); border: 0; border-radius: 4px; cursor: pointer; }}
+button.second {{ color: var(--text); background: none; border: 1px solid var(--line); }}
+video {{ display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px;
+  background: #000; }}
+[hidden] {{ display: none; }}
 .error {{ color: var(--bad); }}
 </style></head>
 <body><main>
 <h1>Starglance</h1>
-<p>To watch this PC's cockpit view here, enter the code it shows: on the PC, open
+<p>To watch this PC's cockpit view here, use the code it shows: on the PC, open
 <b>Settings → Agent → Other devices</b> and choose <b>Pair a device</b>.</p>
+<video hidden muted playsinline aria-label="The camera: point it at the QR code"></video>
 {error}
+<button type="button" class="second" id="scan" hidden>Scan the QR code</button>
 <form method="post" action="/pair" style="display: grid; gap: 10px">
 <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*"
   maxlength="7" placeholder="000000" value="{code}" aria-label="Pairing code" required autofocus>
@@ -1002,6 +1055,7 @@ form.addEventListener("submit", async (e) => {{
   e.preventDefault();
   const button = form.querySelector("button");
   button.disabled = true;
+  stopped();
   try {{
     const r = await fetch("/pair", {{
       method: "POST", body: new URLSearchParams(new FormData(form)), redirect: "manual",
@@ -1011,13 +1065,53 @@ form.addEventListener("submit", async (e) => {{
     document.open(); document.write(page); document.close();
   }} catch {{
     button.disabled = false;
-    const note = document.querySelector(".error") || document.createElement("p");
-    note.className = "error";
-    note.setAttribute("role", "alert");
-    note.textContent = "Can't reach the PC. Is Starglance running there?";
-    form.before(note);
+    say("Can't reach the PC. Is Starglance running there?");
   }}
 }});
+function say(text) {{
+  const note = document.querySelector(".error") || document.createElement("p");
+  note.className = "error";
+  note.setAttribute("role", "alert");
+  note.textContent = text;
+  form.before(note);
+}}
+// The camera (/pair-scan.js, decision 227.1): only where the browser gives pages one, which
+// is over the secure address. What it finds is the code, posted as if it were typed.
+const view = document.querySelector("video");
+const scan = document.getElementById("scan");
+let stop = null;
+function stopped() {{
+  if (stop) stop();
+  stop = null;
+  view.hidden = true;
+  scan.textContent = "Scan the QR code";
+}}
+const camera = () => window.StarglancePair || new Promise((done, failed) => {{
+  const s = document.createElement("script");
+  s.src = "/pair-scan.js";
+  s.onload = () => done(window.StarglancePair);
+  s.onerror = () => failed(new Error("The camera didn't load. Type the code instead."));
+  document.head.append(s);
+}});
+scan.hidden = !(window.isSecureContext && navigator.mediaDevices?.getUserMedia);
+scan.addEventListener("click", async () => {{
+  if (stop) return stopped();
+  scan.disabled = true;
+  document.querySelector(".error")?.remove();
+  try {{
+    view.hidden = false;
+    stop = await (await camera()).scan(view, (code) => {{
+      form.elements.code.value = code;
+      form.requestSubmit();
+    }}, say);
+    scan.textContent = "Stop the camera";
+  }} catch (e) {{
+    stopped();
+    say(e.message);
+  }}
+  scan.disabled = false;
+}});
+document.addEventListener("visibilitychange", () => {{ if (document.hidden) stopped(); }});
 }}
 </script>
 </body></html>
@@ -1031,5 +1125,5 @@ def _page(*, code: str = "", error: str = "", status: int = 200) -> web.Response
         status=status,
         content_type="text/html",
         text=_PAGE.format(error=err, code=escape(code)),
-        headers={"Cache-Control": "no-store", "X-Frame-Options": "DENY"},
+        headers={"Cache-Control": "no-store", "X-Frame-Options": "DENY", **ASK_MODEL},
     )

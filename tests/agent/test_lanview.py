@@ -4,6 +4,7 @@ import asyncio
 import json
 import socket
 from pathlib import Path
+from types import SimpleNamespace
 
 import aiohttp
 import pytest
@@ -514,3 +515,61 @@ def test_stopped_while_saving_loses_nothing(monkeypatch):
     monkeypatch.setattr(Path, "replace", stop)
     lanview.save_settings(lanview.LanSettings())  # doesn't raise, and the old list stays
     assert lanview.load_settings().devices == [device]
+
+
+def test_devices_say_which_they_are_and_take_a_name():
+    async def work(local, server, lan):
+        first, old = await _pair(local, server, lan)
+        url = f"http://127.0.0.1:{lan.port}"
+        async with first.get(f"{url}/pair") as r:  # asks for the model, as the pairing page does
+            assert r.headers["Accept-CH"] == "Sec-CH-UA-Model"
+        # Paired before its browser said: it does on its next visit.
+        pixel = {"Sec-CH-UA-Model": '"Pixel 9"'}
+        async with first.get(f"{url}/", headers=pixel):
+            pass
+        assert lan.state()["devices"][0]["name"] == "Chrome on Pixel 9"
+        assert lanview.load_settings().devices[0].model == "Pixel 9"
+
+        # Another model is another device; one that doesn't say may be the same.
+        second, new = await _pair(local, server, lan)
+        assert new.again == old.id
+        new.model, new.again = "SM-S938B", None
+        first.headers.update(pixel)
+        assert lan._maybe_again(SimpleNamespace(headers={"User-Agent": PHONE, **pixel})) == old.id
+
+        name = {"id": old.id, "name": "  Kitchen\n phone " + "x" * 60}
+        state = await _settings(local, server, "lan/device", name)
+        row = next(d for d in state["devices"] if d["id"] == old.id)
+        assert row["name"].startswith("Kitchen phone x") and len(row["name"]) == 40 and row["named"]
+        assert old.actions is False, "naming changes nothing else"
+        # Your name for it stays on the PC's page: what's recorded says what kind it is.
+        kept = []
+        lan.local.pipeline.record = kept.append
+        lan._changed(old, "changed your wing", "/api/fleet/wing")
+        assert kept[0]["device"]["name"] == "Chrome on Android"
+        state = await _settings(local, server, "lan/device", {"id": old.id, "name": ""})
+        row = next(d for d in state["devices"] if d["id"] == old.id)
+        assert row["name"] == "Chrome on Pixel 9" and not row["named"]
+        await first.close()
+        await second.close()
+
+    _with_devices(work)
+
+
+def test_the_pairing_page_can_scan(tmp_path):
+    """Its camera's script is there before pairing; nothing else of the page is."""
+    web_dir = tmp_path / "web"
+    web_dir.mkdir()
+    (web_dir / "index.html").write_text("<!doctype html><title>page</title>")
+    (web_dir / "pair-scan.js").write_text("var StarglancePair = {};")
+
+    async def work(server, lan):
+        async with aiohttp.ClientSession() as http:
+            await _settings(http, server, "lan", {"on": True})
+            async with http.get(f"http://127.0.0.1:{lan.port}/pair-scan.js") as r:
+                return r.status, r.content_type, await r.text()
+
+    status, kind, text = asyncio.run(_agent(work, web_dir))
+    assert (status, kind) == (200, "text/javascript") and "StarglancePair" in text
+    page = lanview._page().text
+    assert "isSecureContext" in page and "/pair-scan.js" in page

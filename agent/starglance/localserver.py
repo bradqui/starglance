@@ -687,7 +687,11 @@ class LocalServer:
         return await self._agent_call(
             request,
             lambda b: self.control.lan_device(
-                str(b.get("id", "")), b.get("actions"), b.get("guarded"), b.get("full")
+                str(b.get("id", "")),
+                b.get("actions"),
+                b.get("guarded"),
+                b.get("full"),
+                b.get("name"),
             ),
         )
 

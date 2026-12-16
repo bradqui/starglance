@@ -635,16 +635,22 @@ class AgentControl:
         return self.state()
 
     async def lan_device(
-        self, device_id: str, actions: object, guarded: object, full: object = None
+        self,
+        device_id: str,
+        actions: object,
+        guarded: object,
+        full: object = None,
+        name: object = None,
     ) -> dict:
         """A device's Actions and guarded actions (spec decision 63), or Full control
-        (decision 68), on or off."""
+        (decision 68), on or off; or your name for it (decision 227.1)."""
         try:
             await self._lan().set_device(
                 device_id,
                 actions=None if actions is None else bool(actions),
                 guarded=None if guarded is None else bool(guarded),
                 full=None if full is None else bool(full),
+                name=None if name is None else str(name),
             )
         except ValueError as exc:
             raise LinkError(str(exc)) from None

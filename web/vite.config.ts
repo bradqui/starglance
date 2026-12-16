@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { draco } from "./draco";
+import { pairScan } from "./pair-scan";
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -19,7 +20,7 @@ function agentKey(): Record<string, string> {
 }
 
 export default defineConfig({
-  plugins: [svelte(), draco()],
+  plugins: [svelte(), draco(), pairScan()],
   base: "/", // absolute: the page also lives at /join/<code>
   server: {
     port: 5173,
