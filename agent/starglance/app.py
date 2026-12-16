@@ -897,7 +897,10 @@ class App:
             return
         from . import handover
 
-        self.agent_thread.join(20)  # the port is the new version's once this one lets go
+        if not handover.let_go(self.agent_thread, self.port):
+            # Ending is what frees it for certain: the new version waits for that a minute.
+            log.warning("Still holding port %d: leaving the new version to it", self.port)
+            return
         if handover.watch(self.updated_to, self.port):
             log.info("The new version is up")
             return

@@ -47,6 +47,21 @@ def answering(port: int) -> bool:
         return False
 
 
+def let_go(agent, port: int, *, within_s: float = 20.0) -> bool:
+    """This copy's server has stopped and its port is free, or the new version's already."""
+    from .app import port_free
+
+    until = time.monotonic() + within_s
+    agent.join(within_s)
+    while not agent.is_alive():
+        if port_free(port) or answering(port):
+            return True
+        if time.monotonic() > until:
+            break
+        time.sleep(0.1)
+    return False
+
+
 def watch(
     proc,
     port: int,

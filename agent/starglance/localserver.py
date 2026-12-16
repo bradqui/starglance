@@ -68,6 +68,10 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
+STOP_WITHIN_S = 2
+"""Stopping, open pages get this long to finish (aiohttp waits a minute): after an update the
+new version can't start until this one lets go of the port."""
+
 LOCAL_HOSTS = {"127.0.0.1", "localhost"}
 CLIENT_EVENT_QUEUE = 200
 
@@ -1010,7 +1014,7 @@ class LocalServer:
     # -- lifecycle
 
     async def start(self) -> None:
-        self._runner = web.AppRunner(self.app, access_log=None)
+        self._runner = web.AppRunner(self.app, access_log=None, shutdown_timeout=STOP_WITHIN_S)
         await self._runner.setup()
         site = web.TCPSite(self._runner, "127.0.0.1", self.port)  # never 0.0.0.0
         await site.start()

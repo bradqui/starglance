@@ -39,6 +39,50 @@ def test_the_new_version_has_to_answer():
     assert _watch(Proc(code=0, after=3), []), "the player quit it at once: not a failure"
 
 
+def test_the_old_copy_lets_go_of_the_port_first():
+    """It stays to watch, so nothing but its server stopping frees the port; if that fails it
+    ends instead, as it did before it watched."""
+    import socket
+    import threading
+
+    done = threading.Thread(target=lambda: None)
+    done.start()
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        s.listen()
+        port = s.getsockname()[1]
+        assert not handover.let_go(done, port, within_s=0.3)
+    assert handover.let_go(done, port, within_s=2)
+    stop = threading.Event()
+    stuck = threading.Thread(target=stop.wait, daemon=True)
+    stuck.start()
+    assert not handover.let_go(stuck, port, within_s=0.1)
+    stop.set()
+
+
+def test_an_open_page_doesnt_hold_the_server_up(tmp_path, monkeypatch):
+    import time
+
+    import aiohttp
+    from starglance.localserver import LocalServer
+    from starglance.runtime import Pipeline
+
+    monkeypatch.setenv("STARGLANCE_HOME", str(tmp_path))
+
+    async def main():
+        server = LocalServer(Pipeline(), port=0)
+        await server.start()
+        base = f"http://127.0.0.1:{server.port}"
+        async with aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar(unsafe=True)) as page:
+            await (await page.get(server.open_url(""))).read()
+            async with page.ws_connect(f"{base}/ws", headers={"Origin": base}):
+                start = time.monotonic()
+                await server.stop()
+                return time.monotonic() - start
+
+    assert asyncio.run(main()) < 10
+
+
 def test_a_version_that_doesnt_start_is_undone(tmp_path, monkeypatch):
     monkeypatch.setattr(handover, "end", lambda p: p.kill())
     exe = tmp_path / "starglance.exe"
