@@ -105,6 +105,7 @@ These go in `.env`, and the comments in [`.env.example`](.env.example) explain e
 | `HUB_CLIENT_IP` | `forwarded` | How the hub tells visitors apart for its rate limits. `forwarded` uses the address your proxy adds to X-Forwarded-For. `cloudflare` uses Cloudflare's CF-Connecting-IP, and is only safe if nothing but Cloudflare can reach your server. Use `peer` if there's no proxy in front |
 | `HUB_HOST_NAME`, `HUB_HOST_URL` | | Only for a hub you run for another org. The page says "Hosted by" you, with a link to your privacy and terms page, and their admins can ask you to close it (spec decision 28) |
 | `HUB_LOG_LEVEL` | `INFO` | Use `DEBUG` for more detail |
+| `HUB_RESTARTS` | | `1` says something starts the hub again when it ends, like Docker's `restart: unless-stopped`. Admins then get **Restart the hub** under Admin → Settings. `docker-compose.yml` sets it |
 | `HUB_VERSION` | `latest` | Which released image to run, like `1.2.4`, or `beta` for new versions early (`docker-compose.yml` reads this) |
 
 The image sets `HUB_BIND=0.0.0.0` and `HUB_DATA_DIR=/data` itself. `docker-compose.yml` only publishes the port on `127.0.0.1`, so nothing can reach the hub except through your proxy. `HUB_DEV_LOGIN=1` lets people sign in with just a name. It's only for trying the hub on your own PC, and an https hub ignores it.
@@ -140,6 +141,14 @@ cd starglance && git pull && cd deploy && docker compose pull && docker compose 
 ```
 
 The database upgrades itself when the hub starts, and your members' PCs reconnect by themselves. The hub and Starglance are released together with the same version number. After you update the hub, members who are behind see an **Update** button, and anyone on a version the hub no longer supports is told to update. If you want to stay on one version, set `HUB_VERSION=1.2.4` in `.env`. If you've made your own changes, `docker compose up -d --build` builds from your checkout.
+
+**To update by itself,** put this in the server's crontab (`crontab -e`), with your own path. It looks for a new version every morning at 5:30 and only restarts the hub if there is one:
+
+```
+30 5 * * * cd ~/starglance/deploy && docker compose pull -q && docker compose up -d
+```
+
+Make a nightly backup too if you do this, and have it run first ([Your data](#your-data)).
 
 **To run betas,** set `HUB_VERSION=beta` in `.env` and update as above. You get new versions early, so some things may not work yet. `:beta` is always the newest release, so your hub moves to the Stable one when it comes out. Your members don't need to do anything, because each of them picks their own app's channel.
 
