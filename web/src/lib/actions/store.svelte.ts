@@ -24,6 +24,10 @@ export type ActionsSource =
   | { kind: "hub"; member: string }
   | { kind: "relay"; member: string; hub: string | null };
 
+/** Your PC doesn't let this fleet's page use Actions: where to switch them on. */
+export const FLEET_OFF =
+  "Actions from this fleet's page are off on your PC. Switch them on in Starglance there: Settings → Agent, under this fleet.";
+
 export class ActionsStore {
   catalog = $state.raw<Catalog | null>(null);
   /** The pages shown: yours, or the ready-made ones until you change anything. */
@@ -98,10 +102,16 @@ export class ActionsStore {
       catalog?: Catalog | null;
       deck?: unknown;
       role?: CrewRole | null;
+      allowed?: boolean;
       error?: string;
     };
     if (!r.ok) {
       this.error = body.error ?? "Actions aren't available here.";
+      return;
+    }
+    if (body.online && body.allowed === false) {
+      // Your PC decides whether this fleet's page may use Actions (spec decision 98).
+      this.error = FLEET_OFF;
       return;
     }
     if (!body.online || !body.catalog) {

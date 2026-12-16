@@ -62,7 +62,8 @@ def test_nothing_running(monkeypatch):
 
 
 def test_a_plain_run_opens_in_the_browser(tmp_path, monkeypatch):
-    """`starglance run` (no app window) is running: show it in the browser instead."""
+    """`starglance run` (no app window) is running: show it in the browser instead, through
+    a one-time link from that copy, so the browser is connected (spec decision 101)."""
     monkeypatch.setenv("STARGLANCE_HOME", str(tmp_path))
     opened = []
     monkeypatch.setattr(app.webbrowser, "open", opened.append)
@@ -84,7 +85,8 @@ def test_a_plain_run_opens_in_the_browser(tmp_path, monkeypatch):
     threading.Thread(target=serve, daemon=True).start()
     assert ready.wait(10)
     assert app.already_running(port_box["port"]) is True
-    assert opened == [f"http://127.0.0.1:{port_box['port']}/"]
+    assert len(opened) == 1
+    assert opened[0].startswith(f"http://127.0.0.1:{port_box['port']}/open?t=")
 
 
 def test_window_prefs_round_trip(tmp_path, monkeypatch):

@@ -98,6 +98,7 @@ The ones in `.env` you'll most likely touch:
 | `HUB_EVENT_RETENTION_DAYS` | How long fleet events are kept (30 days by default) |
 | `HUB_REPORT_RETENTION_DAYS` | How long problem reports are kept (30 days by default) |
 | `DISCORD_*` | Optional defaults for Discord sign-in; easier to set up on the page ([Admin](/hub/admin#discord)) |
+| `HUB_SECRET_KEY` | With Discord sign-in: a key (32 characters or more, `openssl rand -base64 32`) that encrypts members' Discord tokens in the database. Set it once, keep a copy apart from your backups, and don't change it: [more](https://github.com/bradqui/starglance/blob/main/deploy/README.md#optional-discord) |
 | `HUB_CLIENT_IP` | How the hub tells visitors apart for its sign-in limits: `forwarded` (default: the address your proxy adds), `cloudflare` (only if nothing but Cloudflare can reach your server), or `peer` (no proxy in front) |
 | `HUB_VERSION` | Stay on one version, e.g. `1.2.4` |
 | `HUB_HOST_NAME`, `HUB_HOST_URL` | Only if you run this hub for another org: "Hosted by" on the page, and their admins can ask you to close it ([Admin](/hub/admin#hosted-orgs)) |
@@ -124,7 +125,7 @@ docker compose exec -u hub hub python -c "import sqlite3; s=sqlite3.connect('/da
 docker compose cp hub:/data/backup.sqlite3 ./hub-backup.sqlite3
 ```
 
-Keep a backup made this way private: besides the hashes, it has the org's Discord client secret and members' Discord tokens, which **Download everything** leaves out.
+Keep a backup made this way private: besides the hashes, it has the org's Discord client secret and members' Discord tokens, which **Download everything** leaves out. With `HUB_SECRET_KEY` set the tokens in it are encrypted, as long as the key isn't in the same backup.
 
 To restore one (or a **Download everything** file's `hub.sqlite3`), stop the hub, put it in place, and start it again:
 

@@ -14,8 +14,11 @@ name: Release
 # signed, attested, pushed or published.
 #
 # Locks on the path from a tag to every player's PC: the tag must be on main; actions are
-# pinned by commit; installs follow the lockfiles; a release that already exists is never
-# pushed over (image tags included).
+# pinned by commit; installs follow the lockfiles (npm with install scripts off); a release
+# that already exists is never pushed over (image tags included); and the job that can sign
+# (`agent`, in the "release" environment, which waits for a second person's approval) runs
+# no npm package, no test and no development tool: the `page` job does those with no rights
+# at all and hands over the built page as plain files (spec decision 103).
 
 on:
   push:
@@ -75,10 +78,54 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
-  agent:
+  # Everything that runs other people's tools and isn't part of the exe: the tests (pytest
+  # and the test-only packages) and the page's build (npm, 100-odd packages). No signing
+  # rights, no environment, nothing to steal: a package that misbehaved here could spoil
+  # the page this run builds (as it could in any arrangement: the page is what npm's
+  # packages make), but could not ask Azure to sign a file of its own.
+  page:
     needs: version
     runs-on: windows-latest
-    timeout-minutes: 90 # includes waiting for a signing approval
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      UV_PYTHON_DOWNLOADS: never
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.dry_run && github.sha || needs.version.outputs.tag }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: Tests
+        # With the name service's packages (the hub image's `names` extra), as CI's tests
+        # run: its tests and the agent's secure-name tests use it. The exe is built from
+        # `--extra app` in the next job, so none of it goes into the exe.
+        run: |
+          uv sync --python 3.12 --locked --extra names
+          uv run --locked --extra names pytest -q
+      - name: Web UI
+        working-directory: web
+        # Exactly what the lockfile says (it holds every platform's packages), and no
+        # package's install script runs.
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-dist
+          path: web/dist
+          if-no-files-found: error
+
+  agent:
+    needs: [version, page]
+    runs-on: windows-latest
+    timeout-minutes: 90
     # Signing happens in the "release" environment: Azure trusts this repository's runs in
     # that environment and nothing else, and the environment can ask for an approval first.
     # No environment for a dry run, or before signing is set up.
@@ -97,28 +144,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.dry_run && github.sha || needs.version.outputs.tag }}
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
+      # This job can sign, so it runs only what ends up in the exe or packs it: the locked
+      # Python packages of `--extra app` and PyInstaller (`--group build`), never npm, the
+      # tests or the development tools (`--no-dev`). Those packages are inside the signed
+      # exe anyway: one that turned bad wouldn't need this job's rights to reach players.
+      # The page comes from the `page` job as built files.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      - name: Tests
-        # With the name service's packages (the hub image's `names` extra), as CI's tests
-        # run: its tests and the agent's secure-name tests use it. The exe is built from
-        # `--extra app` below, so none of it goes into the exe.
-        run: |
-          uv sync --python 3.12 --locked --extra names
-          uv run --locked --extra names pytest -q
-      - name: Web UI
-        working-directory: web
-        # Not `npm ci`, as in tests.yml: a lockfile made on one platform lacks the other
-        # platforms' optional packages (Vite's bundler bindings), and `npm ci` calls that out
-        # of sync. 1.2.0's first run failed on it.
-        run: |
-          npm install --no-audit --no-fund
-          npm run build
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web-dist
+          path: web/dist
       # Code signing (docs/CODE_SIGNING.md; packaging/presign.py says why it's done this
       # way). Smart App Control checks every program file the app loads, and the exe unpacks
       # its own at each start, so each is signed before it's packed, then the exe itself:
@@ -130,7 +168,7 @@ jobs:
       - name: Program files to sign
         env:
           STARGLANCE_STAGE: build/presign
-        run: uv run --locked --extra app --group build pyinstaller packaging/starglance.spec --noconfirm
+        run: uv run --locked --no-dev --extra app --group build pyinstaller packaging/starglance.spec --noconfirm
       # Azure Artifact Signing, signed in to with this run's own identity (OIDC): there's no
       # stored secret. Runs once the repo has the ARTIFACT_SIGNING_* and AZURE_* variables.
       - id: azure
@@ -157,7 +195,7 @@ jobs:
       - name: starglance.exe
         env:
           STARGLANCE_SIGNED: build/presign
-        run: uv run --locked --extra app --group build pyinstaller packaging/starglance.spec --noconfirm
+        run: uv run --locked --no-dev --extra app --group build pyinstaller packaging/starglance.spec --noconfirm
       - name: It starts
         shell: bash
         run: |
@@ -217,7 +255,7 @@ jobs:
       # The release fails here if the exe, or any program file it unpacks, lacks a valid,
       # timestamped signature. Unsigned builds only list what they hold.
       - name: Every program file is signed
-        run: uv run --locked --extra app --group build python packaging/presign.py check dist/starglance.exe ${{ steps.sign.outcome != 'success' && '--report' || '' }}
+        run: uv run --locked --no-dev --extra app --group build python packaging/presign.py check dist/starglance.exe ${{ steps.sign.outcome != 'success' && '--report' || '' }}
 
       - name: Checksum
         shell: bash

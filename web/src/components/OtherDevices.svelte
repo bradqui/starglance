@@ -40,6 +40,7 @@
   // secure name (spec decision 62) the QR opens the HTTPS address instead, and a device
   // paired there can use Actions once you switch them on for it (decision 63).
   import qrcode from "qrcode-generator";
+  import { copy } from "../lib/api";
   import Group from "./settings/Group.svelte";
   import Ask from "./settings/Ask.svelte";
   import Row from "./settings/Row.svelte";
@@ -92,6 +93,13 @@
   const secureUrl = $derived(secure?.url && secure.resolves !== false ? secure.url : null);
   const main = $derived(secureUrl ?? lan.addresses[0] ?? `http://this-pc:${lan.port}`);
   const others = $derived(secureUrl ? [] : lan.addresses.slice(1));
+  // For a device with no camera (a laptop): the address to type there, or to send it. The
+  // secure one is long and random, so copying beats typing.
+  let copied = $state(false);
+  async function copyAddress() {
+    copied = await copy(main);
+    if (copied) setTimeout(() => (copied = false), 1500);
+  }
 
   let customNames = $state("");
   const namesChoice = $derived(
@@ -181,6 +189,9 @@
       {#snippet hint()}
         <b class="addr">{main}</b>{#if others.length}<span class="others">or {others.join(" · ")}</span>{/if}
       {/snippet}
+      <button class="set-btn copy" onclick={copyAddress} title="For a device that can't scan the code: paste it there, then type the pairing code"
+        >{copied ? "Copied" : "Copy address"}</button
+      >
     </Row>
 
     {#if lan.code}
@@ -248,8 +259,8 @@
               <Toggle
                 label="Full control"
                 hint={d.full
-                  ? "Acts as this PC: your fleets and what you share, the telemetry switch, wings and ops, crew, problem reports. Never this list of devices, installing updates or the window. You'll see a notice for each change it makes."
-                  : "Let this device act as this PC: your fleets, sharing, wings and ops, crew, problem reports. Anyone holding it unlocked could do the same."}
+                  ? "Acts as this PC: what you share with your fleets, the telemetry switch, wings and ops, Fleet settings, crew, problem reports. Never joining a fleet, this list of devices, installing updates or the window. You'll see a notice for each change it makes."
+                  : "Let this device act as this PC: sharing, wings and ops, Fleet settings signed in as you, crew, problem reports. Anyone holding it unlocked could do the same."}
                 checked={!!d.full}
                 disabled={busy === `dev-${d.id}`}
                 onchange={(full) => act(`dev-${d.id}`, "lan/device", { id: d.id, full })}
@@ -297,6 +308,10 @@
   }
   .others {
     display: block;
+  }
+  /* Room for the longer of its two labels: "Copied" doesn't shrink the button. */
+  .copy {
+    min-width: 13ch;
   }
   .seen {
     display: inline-flex;
