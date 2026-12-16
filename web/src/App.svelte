@@ -409,7 +409,7 @@
   <ReplayBar {live} />
 {/if}
 
-{#if live.offer && asPC() && !demo}
+{#if live.offer && !view.remote && !demo}
   <LinkOffer offer={live.offer} />
 {/if}
 

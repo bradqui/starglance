@@ -12,6 +12,10 @@
   let { offer }: { offer: LinkOffer } = $props();
 
   let telemetry = $state(true);
+  // What this PC is called on the hub: the Windows computer name unless you change it here
+  // (spec decision 100). Nothing is sent before Join.
+  // svelte-ignore state_referenced_locally
+  let machine = $state(offer.machine);
   let busy = $state(false);
   let error = $state("");
   let switched = $state(false);
@@ -30,7 +34,9 @@
         ? "Can't use this link"
         : offer.state === "done"
           ? `You're in ${offer.org ?? "the fleet"}`
-          : `Join ${offer.org ?? "this fleet"}?`,
+          : // Any website can open a link, and the fleet's name is whatever its hub says:
+            // the address is what you're saying yes to (spec decision 100).
+            `Join the fleet at ${host || "this address"}?`,
   );
 
   async function answer(accept: boolean) {
@@ -40,7 +46,12 @@
       const r = await fetch("/api/agent/offer", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: offer.id, accept, telemetry: accept && telemetry && !!offer.telemetry }),
+        body: JSON.stringify({
+          id: offer.id,
+          accept,
+          telemetry: accept && telemetry && !!offer.telemetry,
+          machine: accept ? machine.trim() : undefined,
+        }),
       });
       const data = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(data.error ?? `The agent said ${r.status}.`);
@@ -84,10 +95,21 @@
       {/if}
     {:else}
       <Group>
-        <Row label="Fleet"><span class="val">{offer.org ?? "—"}</span></Row>
-        <Row label="Address" hint="The hub this PC would send to."><span class="val host">{host}</span></Row>
+        <Row label="Address" hint="The hub this PC would send to. Check it's the one you meant."><span class="val host">{host}</span></Row>
+        <Row label="Fleet" hint="What this hub calls itself."><span class="val">{offer.org ?? "—"}</span></Row>
         <Row label="You" hint="Who this PC sends to the fleet as."><span class="val">{offer.member}</span></Row>
-        <Row label="This PC"><span class="val">{offer.machine}</span></Row>
+        <Row label="This PC" hint="Its name on the hub, for telling your PCs apart. Yours to change.">
+          <input
+            class="set-input pc"
+            type="text"
+            aria-label="This PC's name on the hub"
+            maxlength="32"
+            autocomplete="off"
+            spellcheck="false"
+            bind:value={machine}
+            disabled={offer.state === "joining"}
+          />
+        </Row>
       </Group>
       {#if offer.already && offer.already_as && offer.already_as !== offer.member}
         <p class="set-alert warn">This PC is already in this fleet as <b>{offer.already_as}</b>. Joining moves it to <b>{offer.member}</b>.</p>
@@ -181,6 +203,11 @@
   .host {
     font-family: var(--mono);
     font-size: 0.82rem;
+  }
+  /* The PC's name: a field as wide as a name gets (32 characters), never the row. */
+  .pc {
+    width: 24ch;
+    max-width: 100%;
   }
   .foot {
     display: flex;

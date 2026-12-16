@@ -1,7 +1,7 @@
 <script lang="ts">
   import { PREP_RULES } from "../../lib/prep";
 
-  // How a prep item is answered (decision 98): by the person, or by a reading the game
+  // How a prep item is answered (decision 104): by the person, or by a reading the game
   // gives (the page reads it live; the person answers where the game can't tell).
   let {
     kind = $bindable(""),

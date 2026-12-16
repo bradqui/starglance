@@ -56,6 +56,7 @@ from .db import (
 from .fleet import Fleet, ProtocolError, Viewer
 from .fleetyards import USERNAME, FleetYards, FleetYardsError
 from .ops import OpError, Ops
+from .vault import Vault
 
 log = logging.getLogger(__name__)
 
@@ -214,6 +215,7 @@ class Hub:
     def __init__(self, cfg: Config, db: Database | None = None) -> None:
         self.cfg = cfg
         self.db = db or Database(cfg.db_path)
+        self._seal_tokens()
         self.fleet = Fleet(cfg, self.db)
         self._action_limits: dict[str, RateLimit] = {}
         """Actions through the hub, per member (spec decision 64)."""
@@ -250,6 +252,31 @@ class Hub:
         for problem in self.cfg.problems():
             log.warning(problem)
         self.refresh_setup()
+
+    def _seal_tokens(self) -> None:
+        """Members' Discord tokens are encrypted when the hub has a key (decision 102):
+        give the database the key, seal what an earlier run stored as it was, and say
+        where things stand."""
+        self.db.vault = Vault(self.cfg.secret_key)
+        sealed_now = self.db.seal_discord_tokens()
+        if sealed_now:
+            log.info(
+                "Encrypted the Discord tokens of %d member(s) with HUB_SECRET_KEY.", sealed_now
+            )
+        counts = self.db.discord_token_counts()
+        if counts["unreadable"]:
+            log.warning(
+                "%d member(s) have Discord tokens encrypted with a key this hub doesn't have "
+                "(HUB_SECRET_KEY changed or missing). Their role can't be re-checked: they "
+                "are asked to sign in with Discord again within a day.",
+                counts["unreadable"],
+            )
+        if counts["plain"] and not self.db.vault.on:
+            log.warning(
+                "Discord tokens of %d member(s) are stored without encryption. Set "
+                "HUB_SECRET_KEY to encrypt them (deploy/README.md).",
+                counts["plain"],
+            )
 
     async def _ops_clock(self) -> None:
         """Every minute: op reminders, and ending ops nobody ended (ops.py)."""
@@ -435,7 +462,7 @@ class Hub:
                 web.post("/api/ops/{id}/objectives", self.op_objective_new),
                 web.put("/api/ops/{id}/objectives/{oid}", self.op_objective),
                 web.delete("/api/ops/{id}/objectives/{oid}", self.op_objective_delete),
-                # prep (decision 98)
+                # prep (decision 104)
                 web.put("/api/ops/{id}/prep/{item}", self.op_prep),
                 web.post("/api/ops/{id}/prep/{item}/ack", self.op_prep_ack),
                 web.get("/api/ops/past", self.ops_past),
@@ -755,7 +782,7 @@ class Hub:
             return web.json_response({"status": "pending"})
         assert agent is not None
         member = self.db.member(agent.member_id)
-        log.info("Linked PC %d (%s) to %s", agent.id, agent.machine, agent.member_id)
+        log.info("Linked PC %d to %s", agent.id, agent.member_id)
         if member is not None:
             self.fleet.live(member)
             self.fleet.refresh_roster()
@@ -802,7 +829,7 @@ class Hub:
         if used is None:
             raise _json_error(410, "This link was already used.")
         agent, token = used
-        log.info("Linked PC %d (%s) to %s from the page", agent.id, agent.machine, member.id)
+        log.info("Linked PC %d to %s from the page", agent.id, member.id)
         self.fleet.live(member)
         self.fleet.refresh_roster()
         return web.json_response(
@@ -1553,7 +1580,10 @@ class Hub:
 
     async def agent_actions(self, request: web.Request) -> web.Response:
         """An agent hands over its Actions catalog and pages, so its member's own page can
-        show their buttons. Kept in memory while that PC is connected."""
+        show their buttons. Kept in memory while that PC is connected. ``allowed`` and
+        ``guarded`` say whether that PC lets this fleet's page use them as its member
+        (decision 98: the PC's own switches, which it checks itself on every action; an
+        agent from before them says neither, and allowed both)."""
         agent, member = self._agent_member(request)
         body = await _body(request)
         catalog, deck = body.get("catalog"), body.get("deck")
@@ -1565,7 +1595,12 @@ class Hub:
         m = self.fleet.live(member)
         if agent.id not in m.sockets:
             raise _json_error(409, "this PC isn't connected")
-        m.actions_info[agent.id] = {"catalog": catalog, "deck": deck}
+        m.actions_info[agent.id] = {
+            "catalog": catalog,
+            "deck": deck,
+            "allowed": body.get("allowed") is not False,
+            "guarded": body.get("guarded") is not False,
+        }
         return web.json_response({"ok": True})
 
     def _actions_target(self, me: Member, member_id: str):
@@ -1660,6 +1695,11 @@ class Hub:
         if info is None:
             return web.json_response({"online": False, "catalog": None, "deck": None})
         if grant is None:
+            if not info.get("allowed", True):
+                # Their PC doesn't let this page use Actions: nothing to draw, and why.
+                return web.json_response(
+                    {"online": True, "role": None, "allowed": False, "catalog": None, "deck": None}
+                )
             return web.json_response({"online": True, "role": None, **info})
         # Crew: only what they were granted, and the PC's own pages stay its own.
         allowed = set(grant["actions"])
@@ -1823,7 +1863,7 @@ class Hub:
             oid = _int(str(body.get("id")))
             change = {k: body[k] for k in ("done", "note") if k in body}
             return self._op_call(self.ops.objective, member, op_id, oid, change)
-        if action == "prep":  # your answer to a prep item (decision 98)
+        if action == "prep":  # your answer to a prep item (decision 104)
             item = _int(str(body.get("id")))
             change = {k: body[k] for k in ("state", "reason") if k in body}
             return self._op_call(self.ops.prep_answer, member, op_id, item, change)
@@ -1920,6 +1960,9 @@ class Hub:
                 # sent back, only whether there is one.
                 "discord_client_id": app.client_id,
                 "discord_secret_set": bool(app.client_secret),
+                # Members' Discord tokens: encrypted when the hub has HUB_SECRET_KEY
+                # (decision 102). The page says so when it hasn't.
+                "discord_tokens_encrypted": self.db.vault.on,
                 "discord_guild_id": app.guild_id,
                 "discord_redirect_uri": f"{self.cfg.hub_url}/auth/discord/callback",
                 "discord_autojoin": self.auth.discord_autojoin(),

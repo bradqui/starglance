@@ -232,12 +232,16 @@ class Auth:
             self.discord is None
             or member.discord_id is None
             or self.member_role() is None
-            or member.discord_refresh is None
+            or (member.discord_refresh is None and not member.discord_unreadable)
         ):
             return member
         if not force and now_ms() - (member.discord_checked or 0) < RECHECK_MS:
             return member
         try:
+            if member.discord_unreadable:
+                # Sealed with a key the hub no longer has (vault.py): as good as Discord
+                # refusing the token. They sign in with Discord again, which stores new ones.
+                raise PermissionError("the stored Discord tokens can't be read")
             token = member.discord_access
             if not token or (member.discord_expires or 0) < now_ms() + 60_000:
                 fresh = await self.discord.refresh(member.discord_refresh)

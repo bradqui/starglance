@@ -535,6 +535,27 @@ def test_refusals(tmp_path):
     asyncio.run(main())
 
 
+def test_a_pc_that_left_keeps_no_name(tmp_path):
+    """A PC's name is for telling your linked PCs apart: when one leaves or is unlinked,
+    the name goes (decision 100), and migration 17 cleared the ones that had already left."""
+    db = Database(tmp_path / "hub.sqlite3")
+    rook = db.new_member("Rook")
+    gone, _ = db.new_agent(rook.id, "DESKTOP-ROOK")
+    kept, _ = db.new_agent(rook.id, "Sim pit")
+    assert db.revoke_agent(gone.id, rook.id)
+    names = dict(db.conn.execute("SELECT id, machine FROM agents"))
+    assert names == {gone.id: "PC", kept.id: "Sim pit"}
+    assert [a.machine for a in db.agents_of(rook.id)] == ["Sim pit"]
+    # A database from before: the name of a PC that had left is still there, until 17 runs.
+    db.conn.execute("UPDATE agents SET machine='DESKTOP-ROOK' WHERE id=?", (gone.id,))
+    db.conn.execute(f"PRAGMA user_version = {16}")
+    db.conn.commit()
+    db.close()
+    again = Database(tmp_path / "hub.sqlite3")
+    assert dict(again.conn.execute("SELECT id, machine FROM agents")) == names
+    again.close()
+
+
 def test_database_migrations_run_once(tmp_path):
     db = Database(tmp_path / "hub.sqlite3")
     db.new_member("Keep me")

@@ -4,7 +4,7 @@
   import type { Op } from "../../lib/types";
   import Seg from "../settings/Seg.svelte";
 
-  // Your prep (spec decision 98): each item its own little card, its words in bold, then
+  // Your prep (spec decision 104): each item its own little card, its words in bold, then
   // Done | Not yet | Can't (the kit's Seg, as the sign-up's Coming? is: one answer of a few,
   // a finger's width each on a touch screen). Can't opens a line for why. A done item folds
   // to a line with Change, so what's still to do stands out; the order never changes. Where

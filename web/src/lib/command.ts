@@ -175,7 +175,7 @@ export function commandOps(ops: Op[], now: number): Op[] {
 
 /** A fix Needs you offers: a move (slot null: the reserve), taking someone off, a swap
  * (someone from the reserve into a slot, the one there to the reserve), or acknowledging
- * someone's can't on a prep item (decision 98). */
+ * someone's can't on a prep item (decision 104). */
 export type Fix =
   | { label: string; kind: "move"; member: string; slot: number | null }
   | { label: string; kind: "remove"; member: string; ask: string }
@@ -253,7 +253,7 @@ export function needsYou(
     if (c.meet === "bad" && op.phase !== "running")
       out.push({ key: `meet:${p.member}`, team: teamOf(p.slot), text: `${p.name} isn't at ${op.meeting ?? "the meeting point"}`, tone: "warn", fixes: [] });
   }
-  // Prep (decision 98): a can't until someone acknowledges it (whatever the phase), and
+  // Prep (decision 104): a can't until someone acknowledges it (whatever the phase), and
   // what's left while the op forms.
   const nameOf = (id: string) => op.signups.find((s) => s.member === id)?.name ?? op.names?.[id] ?? roster[id]?.name ?? "?";
   for (const [id, t] of prepTallies(op, roster)) {

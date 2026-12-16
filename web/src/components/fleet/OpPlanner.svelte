@@ -15,7 +15,7 @@
   import WingTag from "./WingTag.svelte";
 
   // Plan an op, or change one (spec decision 36): when and where, who it's for, who commands
-  // it (and their deputy, decision 42), its prep (decision 98: for everyone, a team or a
+  // it (and their deputy, decision 42), its prep (decision 104: for everyone, a team or a
   // slot), and its teams with their slots: a role, the ship it asks for, how many. Crew slots
   // hang under a ship. The page calls an op's groups teams; the API still calls them wings.
   let {
@@ -75,7 +75,7 @@
     wing: string;
     slot: string;
     text: string;
-    /** Ticks itself on a reading (decision 98), "" for by hand, and its value. */
+    /** Ticks itself on a reading (decision 104), "" for by hand, and its value. */
     auto: string;
     value: string;
   }
@@ -251,7 +251,7 @@
     form.objectives = form.objectives.filter((o) => o.wing !== key);
     form.prep = form.prep.filter((p) => p.wing !== key);
   }
-  /** Prep (decision 98): everyone's (wing ""), or a team's, its own after its others. */
+  /** Prep (decision 104): everyone's (wing ""), or a team's, its own after its others. */
   const prepOf = (wing: string) => form.prep.filter((p) => p.wing === wing);
   function addPrep(wing: string) {
     const last = Math.max(-1, ...form.prep.map((p, i) => (p.wing === wing ? i : -1)));

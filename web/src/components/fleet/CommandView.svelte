@@ -18,7 +18,7 @@
   // teams with who's in each, and only what's wrong with them. Readiness (live, or due within
   // the hour): every check (in game, on the op's server, in the ship, at the meeting point,
   // fuel) and who isn't on the op's server yet. Both: the phase (forming, running), the
-  // ready check, alarms, Needs you, your own prep (decision 98) and the op's activity, in a
+  // ready check, alarms, Needs you, your own prep (decision 104) and the op's activity, in a
   // column on the left where there's room; once it's done, its report. The commander,
   // the deputy and team leads have the controls (decision 42), and planners can take
   // command. In the cockpit page the controls go through this PC (act), and taking command
@@ -121,7 +121,7 @@
   });
   const readyCount = $derived(people.filter((s) => isReady(op, s)).length);
 
-  // Prep (decision 98): each person's tally, and your own list. The commander, the deputy
+  // Prep (decision 104): each person's tally, and your own list. The commander, the deputy
   // and a person's team lead acknowledge their can't.
   const tallies = $derived(prepTallies(op, roster));
   const prepDone = $derived([...tallies.values()].filter((t) => t.done === t.of).length);
@@ -716,7 +716,7 @@
   </div>
 {/snippet}
 
-<!-- Prep (decision 98): PREP when all's done, else how much; CAN'T while something can't be
+<!-- Prep (decision 104): PREP when all's done, else how much; CAN'T while something can't be
      done (amber once acknowledged: someone's on it). -->
 {#snippet prepChip(t: { done: number; of: number; cant: unknown[]; unacked: unknown[] })}
   {#if t.cant.length}
@@ -1342,7 +1342,7 @@
       inset: calc(-1 * var(--tap)) 0;
     }
   }
-  /* Your prep (decision 98): PrepList's cards under a count. */
+  /* Your prep (decision 104): PrepList's cards under a count. */
   .prep {
     padding: 8px 12px;
     border: 1px solid var(--line);

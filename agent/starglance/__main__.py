@@ -68,7 +68,7 @@ def cmd_run(args) -> None:
 
     def ready(server) -> None:
         if args.open:
-            webbrowser.open(f"http://127.0.0.1:{server.port}/")
+            webbrowser.open(server.open_url())  # a one-time link: it connects the browser
 
     with contextlib.suppress(KeyboardInterrupt):
         asyncio.run(serve(args, on_ready=ready))
@@ -143,7 +143,7 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
     the local view is up. ``run`` and the Windows app (app.py) both use this."""
     import asyncio
 
-    from .localserver import LocalServer
+    from .localserver import LocalServer, local_key
     from .runtime import GameReader, Pipeline, ReplaySource
 
     playhead = None
@@ -160,12 +160,10 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
     watch = None
     pipeline = Pipeline()
     server = LocalServer(pipeline, port=args.ui_port, playhead=playhead)
+    # This PC's key (spec decision 101): only this Windows account can read it, so its
+    # pages, the app's second copy and the command line can prove they're the player's.
+    server.secret = await asyncio.to_thread(local_key)
     await server.start()
-    # The app's second copy proves it's this Windows account with this run's secret.
-    with contextlib.suppress(OSError):
-        secret_file = paths.data_dir() / "local-secret"
-        secret_file.parent.mkdir(parents=True, exist_ok=True)
-        secret_file.write_text(server.secret, encoding="utf-8")
     loop = asyncio.get_running_loop()
     if playhead is not None:
         reader = ReplaySource(pipeline, loop, playhead, log_only=getattr(args, "log_only", False))
@@ -271,7 +269,10 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
             "Fleet: not sending to any. Local view only. To join a fleet: Settings -> Agent "
             "in the cockpit view, or starglance link <invite link>."
         )
-    say(f"Starglance agent: local view at http://127.0.0.1:{server.port}/")
+    say(
+        f"Starglance agent: local view on 127.0.0.1:{server.port}. Open it with --open, or "
+        "with: starglance cockpit"
+    )
     say(source)
     if on_ready is not None:
         on_ready(server)
@@ -316,20 +317,21 @@ def _report_protoset(files: list[Path]) -> Path:
 def cmd_link(args) -> None:
     import asyncio
 
-    from .fleetlink import LinkError, game_handle, join, link, parse_target
+    from .fleetlink import LinkError, game_handle, join, link, parse_target, set_pc_name
 
     try:
+        machine = set_pc_name(args.machine) if args.machine else None
         hub, invite = parse_target(args.target)
         if invite:
             install = _find(args)
             default = game_handle(install.game_log if install else None)
             name = args.name or _ask_name(default)
             print(f"Joining the fleet at {hub} as {name} ...")
-            fleet = asyncio.run(join(hub, invite, name))
+            fleet = asyncio.run(join(hub, invite, name, machine=machine))
         else:
             print(f"Linking this PC to your account at {hub}.")
             print("A browser window opens: sign in if asked, check the code and confirm.")
-            fleet = asyncio.run(link(hub, open_browser=not args.no_browser))
+            fleet = asyncio.run(link(hub, machine=machine, open_browser=not args.no_browser))
     except LinkError as exc:
         sys.exit(str(exc))
     from .fleetlink import load_settings
@@ -372,6 +374,25 @@ def cmd_open(args) -> None:
         sys.exit(str(exc))
     webbrowser.open(url)
     print(f"Opened {fleet.label} ({fleet.hub_url}) in your browser.")
+
+
+def cmd_cockpit(args) -> None:
+    """The running agent's cockpit in your browser. The agent answers only pages it has
+    connected and whoever holds this PC's key (spec decision 101), so this asks it, with
+    the key, for a link that works once."""
+    import webbrowser
+
+    from .app import _local
+
+    answer = _local(args.ui_port, "/api/local/ticket", "POST", body={"target": args.page or ""})
+    url = (answer or {}).get("url")
+    if not url:
+        sys.exit(f"No Starglance answering on 127.0.0.1:{args.ui_port} for this Windows account.")
+    if args.print:
+        print(url)
+        return
+    webbrowser.open(url)
+    print("Opened the cockpit in your browser.")
 
 
 def cmd_unlink(args) -> None:
@@ -606,9 +627,19 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("target", help="The invite link from your admin, or the hub's address")
     p.add_argument("--name", help="Display name when joining (default: your in-game handle)")
     p.add_argument("--no-browser", action="store_true", help="Just print the address")
+    p.add_argument(
+        "--machine",
+        help="What this PC is called on the hub (default: its Windows computer name)",
+    )
     which = "Which fleet (hub address or org name), when you're in more than one"
     p = add("open", cmd_open, "Open a fleet's page in your browser, signed in")
     p.add_argument("--hub", help=which)
+    p = add("cockpit", cmd_cockpit, "Open the running agent's cockpit in your browser")
+    p.add_argument("--ui-port", type=int, default=8740, help="Local view port (default 8740)")
+    p.add_argument("--page", help='What to open, e.g. "?customize" or "#fleet"')
+    p.add_argument(
+        "--print", action="store_true", help="Print the one-time link instead of opening it"
+    )
     p = add("unlink", cmd_unlink, "Stop sending to a fleet and forget its key")
     p.add_argument("--hub", help=which)
     p.add_argument("--all", action="store_true", help="Every fleet")

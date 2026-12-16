@@ -47,9 +47,9 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: web/package-lock.json
-      # Not `npm ci`: a lockfile made on Windows lacks some Linux-only optional deps
-      # (Vite's native bundler bindings), which `npm ci` treats as out of sync.
-      - run: npm install --no-audit --no-fund
+      # Exactly what the lockfile says (it holds every platform's packages), and no
+      # package's install script runs (spec decision 103).
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run check
       - run: npm test
       - run: npm run build

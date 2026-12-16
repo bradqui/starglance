@@ -33,7 +33,7 @@
   import WingTag from "./WingTag.svelte";
 
   // One op: when and where, its wings and slots with who's in each, signing up (pick a slot,
-  // the ship you'll bring, Going / Maybe / Can't), your prep (decision 98), and the
+  // the ship you'll bring, Going / Maybe / Can't), your prep (decision 104), and the
   // commander's Start and End.
   let {
     op,
@@ -141,7 +141,7 @@
   const withdraw = () =>
     run(() => (signupAct ? signupAct({ action: "withdraw", op: op.id }) : api("DELETE", `/api/ops/${op.id}/signup`)), "signup");
   const act = (action: string) => run(() => calls.act(op.id, action));
-  // Your prep (decision 98): what the op asks of you, answered here from when it's posted.
+  // Your prep (decision 104): what the op asks of you, answered here from when it's posted.
   const rosterMap = $derived(Object.fromEntries(rows.map((r) => [r.id, r])));
   const myLines = $derived(open && prepCrew(op).includes(me.id) ? prepLines(op, me.id, rosterMap) : []);
   const myDone = $derived(myLines.filter((l) => l.state === "done").length);

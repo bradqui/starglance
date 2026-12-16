@@ -974,7 +974,7 @@ def test_team_objectives(tmp_path):
 
 
 def test_prep(tmp_path):
-    """Decision 98: prep for everyone, a team or a slot, kept across changes; each person
+    """Decision 104: prep for everyone, a team or a slot, kept across changes; each person
     answers their own (can't says why) from posting until the end; the commander, the deputy
     and the team's lead acknowledge a can't; only they and the person see why; the app too."""
 

@@ -333,7 +333,7 @@ async function seedOps(hub) {
   await ace.close();
   const mara = await as("Mara");
   await call(mara, "PUT", `/api/ops/${live.id}/ready`, { ready: true });
-  // Prep (decision 98): one done, one she can't (with why); Vale can't either, so the
+  // Prep (decision 104): one done, one she can't (with why); Vale can't either, so the
   // commander has one to acknowledge.
   await call(mara, "PUT", `/api/ops/${live.id}/prep/${live.prep[0].id}`, { state: "done" });
   await call(mara, "PUT", `/api/ops/${live.id}/prep/${live.prep[1].id}`, { state: "cant", reason: "out of medpens" });

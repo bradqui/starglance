@@ -41,7 +41,7 @@ gives directly, or Game.log lines with a stable pattern. Rules on data the agent
 together (where someone is, quantum arrivals) are written but not offered until the game's
 telemetry gives them directly.
 
-Prep (decision 98): what each person gets ready before an op (armour, ammunition, medical
+Prep (decision 104): what each person gets ready before an op (armour, ammunition, medical
 supplies, a ship fitted a certain way), listed for everyone in the op, for a team, or for a
 slot. Each person answers their own items: done, not yet, or can't with a reason. The
 commander, the deputy and that person's team lead acknowledge a can't (sorting it out
@@ -89,7 +89,7 @@ MAX_PREP = 20
 """Per list: everyone's, and each team's (its slots' items included)."""
 PREP_STATES = ("done", "cant")
 PREP_AUTO = {"decoys": (1, 999), "fuel": (1, 100)}
-"""Prep the game can see (decision 98), each with the range of its value: at least that many
+"""Prep the game can see (decision 104), each with the range of its value: at least that many
 decoys, at least that much hydrogen fuel (%). The page reads them live from the roster."""
 REINVITE_AFTER_MS = 3600_000
 """After "Not now", the same op doesn't invite them again for an hour."""
@@ -217,7 +217,7 @@ class Ops:
         if self.runs(member, op) or self.commands(member, op):
             return op
         teams = {w["id"] for w in op["wings"] if w["lead"] == member.id}
-        # Why someone can't (decision 98): theirs, and those who'd sort it out.
+        # Why someone can't (decision 104): theirs, and those who'd sort it out.
         slots = {s["id"]: s["wing"] for s in op["slots"]}
         led = {s["member"] for s in op["signups"] if slots.get(s["slot"]) in teams}
         return {
@@ -657,7 +657,7 @@ class Ops:
         self.on_change()
         return self.get(op_id)
 
-    # -- prep (decision 98)
+    # -- prep (decision 104)
 
     def prep_people(self, op: dict, item: dict) -> list[str]:
         """Who an item asks: everyone in the op (signed up and not waiting, the commander and
@@ -1114,7 +1114,7 @@ class Ops:
 
     @staticmethod
     def _checked_prep(listed, wings: set[str], slots: dict[str, tuple[str, str]]) -> list[dict]:
-        """The plan's prep (decision 98): each item for everyone (no wing), a team, or one of
+        """The plan's prep (decision 104): each item for everyone (no wing), a team, or one of
         its slots (``slot``, a slot's key in that team)."""
         if not isinstance(listed, list) or not all(isinstance(p, dict) for p in listed):
             raise OpError(400, "prep is a list of items.")
@@ -1568,7 +1568,7 @@ def _auto(value) -> dict | None:
 
 
 def _prep_auto(value) -> dict | None:
-    """A prep item's reading (decision 98), checked: one of ``PREP_AUTO`` with its value."""
+    """A prep item's reading (decision 104), checked: one of ``PREP_AUTO`` with its value."""
     if not value:
         return None
     if not isinstance(value, dict) or value.get("kind") not in PREP_AUTO:

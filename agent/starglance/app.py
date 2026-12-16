@@ -108,12 +108,13 @@ def _local(
     if method == "POST":
         req.add_header("Content-Type", "application/json")
         req.data = json.dumps(body or {}).encode()
-        # The running copy's secret (localserver.SECRET_HEADER): changes need it or a page.
-        with contextlib.suppress(OSError):
-            req.add_header(
-                "X-Starglance-Secret",
-                (paths.data_dir() / "local-secret").read_text(encoding="utf-8").strip(),
-            )
+    # This PC's key (localserver.SECRET_HEADER): the running copy answers only its own
+    # pages and whoever holds it.
+    with contextlib.suppress(OSError):
+        req.add_header(
+            "X-Starglance-Secret",
+            (paths.data_dir() / "local-secret").read_text(encoding="utf-8").strip(),
+        )
     try:
         with urlopen(req, timeout=timeout) as resp:  # noqa: S310 (our own 127.0.0.1)
             return json.loads(resp.read() or b"{}")
@@ -130,7 +131,9 @@ def already_running(port: int, link: str | None = None) -> bool:
     if link and _local(port, "/api/app/link", "POST", body={"url": link}) is not None:
         return True
     if _local(port, "/api/app/show", "POST") is None:
-        webbrowser.open(f"http://127.0.0.1:{port}/")  # a plain `run`: open it in the browser
+        # A plain `run`: open it in the browser, with a one-time link from that copy.
+        link = (_local(port, "/api/local/ticket", "POST") or {}).get("url")
+        webbrowser.open(link or f"http://127.0.0.1:{port}/")
     return True
 
 
@@ -504,6 +507,11 @@ class App:
             loop.close()
 
     def url(self, hash_: str = "") -> str:
+        """The cockpit's address for a window or a browser to open: a one-time link, which
+        connects whatever opens it (spec decision 101)."""
+        server = getattr(self, "server", None)
+        if server is not None:
+            return server.open_url(hash_)
         return f"http://127.0.0.1:{self.port}/{hash_}"
 
     @property
@@ -549,7 +557,7 @@ class App:
         return window
 
     def _loaded(self, window) -> None:
-        log.info("Window loaded %s", self.url())
+        log.info("Window loaded http://127.0.0.1:%s/", self.port)
         if self.hidden and window is self.window:
             page_seen(window, False)  # started in the tray: loaded where nobody can see it
 
@@ -777,6 +785,17 @@ class App:
         lan = self._lan()
         return bool(lan and lan.settings.enabled and any(d.actions for d in lan.settings.devices))
 
+    def others_act(self) -> bool:
+        """Something besides this PC's own page may use Actions: a paired device, a fleet's
+        page (spec decision 98) or crew. Pause stops them all, so the tray offers it."""
+        control = getattr(self.server, "control", None)
+        crew = self._crew()
+        return (
+            self.devices_act()
+            or bool(crew and crew.any())
+            or bool(control is not None and self._lan() is not None and control.fleets_act())
+        )
+
     def devices_paused(self) -> bool:
         lan = self._lan()
         return bool(lan and lan.settings.paused)
@@ -911,7 +930,7 @@ class App:
                     "Pause other devices",
                     lambda: self.pause_devices(),
                     checked=lambda _i: self.devices_paused(),
-                    visible=lambda _i: self.devices_act(),
+                    visible=lambda _i: self.others_act(),
                 ),
                 item(
                     "Revoke all crew Actions",

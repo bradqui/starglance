@@ -1,4 +1,4 @@
-// Prep (spec decision 98): what each person gets ready before an op, listed for everyone in
+// Prep (spec decision 104): what each person gets ready before an op, listed for everyone in
 // it, a team or a slot, and answered by each person for themselves: done, not yet, or can't
 // with a reason. An item can name a reading the game gives (decoys, fuel); the page reads it
 // live from the roster, and what the game says wins wherever it knows. The person's own

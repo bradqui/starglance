@@ -375,7 +375,7 @@ export interface Op {
   requests?: { member: string; name: string; wing: number | null; note: string | null; at: number }[];
   /** Its people who are on another live op right now. */
   away?: string[];
-  /** Prep (decision 98): everyone's items (wing null), then each team's; slot: only that
+  /** Prep (decision 104): everyone's items (wing null), then each team's; slot: only that
    * slot's people. auto: a reading the game gives, which the page checks live. */
   prep?: PrepItem[];
   /** Each person's answer (none: not yet). reason: why they can't, given only to them, the

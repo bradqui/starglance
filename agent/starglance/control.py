@@ -33,11 +33,12 @@ from .fleetlink import (
     link,
     load_settings,
     load_token,
-    machine_name,
     parse_app_link,
     parse_target,
+    pc_name,
     redeem_pc_link,
     save_settings,
+    set_pc_name,
     unlink,
 )
 from .installs import Install
@@ -162,7 +163,7 @@ class AgentControl:
             channel=self.install.channel if self.install else None,
             on_status=status,
             on_action=self.hub_action,
-            actions_info=self.actions_info,
+            actions_info=lambda hub=fleet.hub_url: self.actions_info(hub),
             crew_info=lambda hub=fleet.hub_url: self.crew.listed(hub),
         )
         uplink.status["org"] = fleet.org
@@ -193,20 +194,76 @@ class AgentControl:
         from fleet pages."""
         return bool(self.lan is not None and self.lan.settings.paused)
 
-    async def actions_info(self) -> dict | None:
-        """This PC's Actions catalog and pages, for its hubs: your buttons on the fleet page."""
+    def fleet_allows(self, hub_url: str | None) -> tuple[bool, bool]:
+        """Whether that fleet's page may use Actions on this PC as you, and the guarded ones
+        (spec decision 98): this PC's own switches, read as saved. A fleet this PC isn't in:
+        neither."""
+        fleet = load_settings().get(hub_url)
+        if fleet is None or not fleet.actions:
+            return False, False
+        return True, fleet.guarded
+
+    def fleets_act(self) -> bool:
+        """Some fleet's page may use Actions here (the tray's Pause item)."""
+        return any(f.actions for f in load_settings().fleets)
+
+    async def actions_info(self, hub_url: str | None = None) -> dict | None:
+        """This PC's Actions catalog and pages, for a hub: your buttons on the fleet page.
+        Your pages go only to a fleet whose page may use them (decision 98); the catalog
+        always, since a crew grant (decision 65) is shown from it."""
         from .actions import load_deck
 
         actions = self._actions()
         if actions is None:
             return None
         catalog = await asyncio.to_thread(actions.catalog)
-        return {"catalog": catalog, "deck": load_deck()}
+        if hub_url is None:
+            return {"catalog": catalog, "deck": load_deck()}
+        allowed, guarded = self.fleet_allows(hub_url)
+        return {
+            "catalog": catalog,
+            "deck": load_deck() if allowed else None,
+            "allowed": allowed,
+            "guarded": guarded,
+        }
+
+    async def set_fleet_actions(
+        self, hub_url: str, actions: bool | None, guarded: bool | None
+    ) -> dict:
+        """Let that fleet's page use Actions on this PC as you, or not, and the guarded ones
+        (spec decision 98). Decided on this PC only: the 127.0.0.1 page, never a hub and
+        never a paired device (not in ``lanview.FULL_ROUTES``)."""
+        async with self._lock:
+            settings = load_settings()
+            fleet = self._fleet(settings, hub_url)
+            if actions is not None:
+                fleet.actions = actions
+            if guarded is not None:
+                fleet.guarded = guarded
+            fleet.guarded = fleet.guarded and fleet.actions
+            save_settings(settings)
+        uplink = self.uplinks.get(fleet.hub_url)
+        if uplink is not None:
+            # The hub hears, so the page shows your buttons or where to switch them on.
+            uplink.actions_dirty = True
+            wake = getattr(uplink, "_wake", None)
+            if wake is not None:
+                wake.set()
+            held = self._actions()
+            if held is not None and uplink.member_id:  # what the page held is let go
+                held.release_source(f"hub:{fleet.hub_url}:{uplink.member_id}")
+        self.announce(
+            f"Fleet {fleet.label}: Actions from its page are "
+            + ("on" + (" (guarded too)" if fleet.guarded else "") if fleet.actions else "off")
+            + "."
+        )
+        return self.state()
 
     async def hub_action(self, hub_url: str, msg: dict) -> dict:
-        """An action a hub sends: from you, signed in on that fleet's page (crew grants come
-        later). This PC decides, by its own rules (actions.py), as for the cockpit."""
-        from .actions import Result
+        """An action a hub sends: from you, signed in on that fleet's page, if this PC lets
+        that page use Actions (decision 98), or from crew you granted (decision 65). This
+        PC decides, by its own rules (actions.py), as for the cockpit."""
+        from .actions import Result, guarded
 
         actions = self._actions()
         name = str(msg.get("action") or "")[:128]
@@ -220,6 +277,13 @@ class AgentControl:
         grant = None if own else self.crew.may(hub_url, member, name)
         if not own and grant is None and phase != "up":
             return actions.refuse("not_granted", name, phase, source).as_dict()
+        if own and phase != "up":
+            # The hub's word that it's you isn't enough: this PC's own switches decide.
+            allowed, guarded_too = self.fleet_allows(hub_url)
+            if not allowed:
+                return actions.refuse("fleet_off", name, phase, source).as_dict()
+            if guarded(name) and not guarded_too:
+                return actions.refuse("fleet_guarded", name, phase, source).as_dict()
         if self.actions_paused() and phase != "up":
             return actions.refuse("paused", name, phase, source).as_dict()
         result = await actions.press(name, phase, source)
@@ -330,7 +394,7 @@ class AgentControl:
         return await uplink.wing(action, wing)
 
     # What the fleet view may ask of an op through this PC's key, and the fields passed on;
-    # the hub's rules decide who may do which (spec decisions 36, 39, 42 to 47, 49, 98).
+    # the hub's rules decide who may do which (spec decisions 36, 39, 42 to 47, 49, 104).
     OP_ACTIONS = (
         "plan",
         "change",
@@ -454,6 +518,8 @@ class AgentControl:
                         {"id": c, "label": SHARE_LABEL[c], "help": SHARE_HELP[c], "on": f.share[c]}
                         for c in SHARE_CATEGORIES
                     ],
+                    "actions": f.actions,
+                    "guarded": f.guarded and f.actions,
                 }
                 for f in settings.fleets
             ],
@@ -461,6 +527,7 @@ class AgentControl:
             "joining": self._joining,
             "offer": self._offer,
             "suggested_name": game_handle(self.install.game_log if self.install else None),
+            "pc_name": pc_name(),
             "installs": [self._install_state(i) for i in found],
             "game50": {"on": game50.on(), "forced": game50.forced()},
             "restart_note": switch.RESTART_NOTE,
@@ -651,7 +718,7 @@ class AgentControl:
     async def offer(self, url: str) -> dict:
         """A link the browser handed the app. Nothing is linked until ``answer(True)``."""
         self._offers += 1
-        offer: dict = {"id": self._offers, "state": "checking", "machine": machine_name()}
+        offer: dict = {"id": self._offers, "state": "checking", "machine": pc_name()}
         try:
             hub, code = parse_app_link(url)
         except LinkError as exc:
@@ -680,8 +747,18 @@ class AgentControl:
         )
         return self.state()
 
-    async def answer(self, offer_id: int, accept: bool, telemetry: bool) -> dict:
-        """The person's answer to the confirm dialog."""
+    @staticmethod
+    def _pc_named(machine: object) -> str:
+        """The name the player gave this PC in a join dialog (remembered for the next
+        fleet), or the one it has."""
+        if isinstance(machine, str) and machine.strip():
+            return set_pc_name(machine)
+        return pc_name()
+
+    async def answer(
+        self, offer_id: int, accept: bool, telemetry: bool, machine: object = None
+    ) -> dict:
+        """The person's answer to the confirm dialog, with the name they gave this PC."""
         offer, code = self._offer, self._offer_code
         if offer is None or offer.get("id") != offer_id:
             raise LinkError("That link was already dealt with.")
@@ -691,7 +768,7 @@ class AgentControl:
         self._set_offer({**offer, "state": "joining"})
         try:
             async with self._lock:
-                fleet = await redeem_pc_link(offer["hub"], code)
+                fleet = await redeem_pc_link(offer["hub"], code, machine=self._pc_named(machine))
                 await self._restart(fleet)
         except LinkError as exc:
             self._set_offer({**offer, "state": "error", "error": str(exc)})
@@ -704,14 +781,15 @@ class AgentControl:
         self._set_offer({**offer, "state": "done", "org": fleet.org or offer.get("org")})
         return {**self.state(), "telemetry_changed": changed}
 
-    async def join(self, target: str, name: str) -> dict:
+    async def join(self, target: str, name: str, machine: object = None) -> dict:
         """An invite link (new account) or a hub address (this PC, an existing account: the
         hub's page opens to confirm a code, and this waits until it's confirmed). Adds the
         fleet; the others carry on."""
         async with self._lock:
+            pc = self._pc_named(machine)
             if is_app_link(target):  # pasted a "Link this PC" link: pasting it is the yes
                 hub, code = parse_app_link(target)
-                fleet = await redeem_pc_link(hub, code)
+                fleet = await redeem_pc_link(hub, code, machine=pc)
                 await self._restart(fleet)
                 self.announce(f"Fleet {fleet.label}: this PC now sends to {fleet.hub_url}.")
                 return self.state()
@@ -720,11 +798,11 @@ class AgentControl:
                 name = name.strip() or self.state()["suggested_name"] or ""
                 if not name:
                     raise LinkError("Choose a display name.")
-                fleet = await join(hub, invite, name)
+                fleet = await join(hub, invite, name, machine=pc)
             else:
                 self._joining = hub
                 try:
-                    fleet = await link(hub, open_browser=True, say=self.announce)
+                    fleet = await link(hub, machine=pc, open_browser=True, say=self.announce)
                 finally:
                     self._joining = None
             await self._restart(fleet)
