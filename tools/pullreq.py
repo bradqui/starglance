@@ -1,4 +1,4 @@
-"""A pull request's notes and numbers (spec decision PR.1).
+"""A pull request's notes and numbers (spec decision 226.1).
 
 Two pull requests open at once used to take the same decision number and write at the same
 spot in CHANGELOG.md. So a decision's number is its pull request's (231.1, 231.2), and what

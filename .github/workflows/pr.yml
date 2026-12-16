@@ -1,6 +1,6 @@
 name: Pull request
 
-# A pull request's notes and numbers (spec decision PR.1): its description has a Changelog
+# A pull request's notes and numbers (spec decision 226.1): its description has a Changelog
 # section, it leaves CHANGELOG.md to the release, and a decision it adds to the spec carries
 # its own number. Runs again when the description is edited, which the tests don't.
 

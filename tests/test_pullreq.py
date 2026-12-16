@@ -1,4 +1,4 @@
-"""A pull request's notes and numbers (tools/pullreq.py, spec decision PR.1): the Changelog
+"""A pull request's notes and numbers (tools/pullreq.py, spec decision 226.1): the Changelog
 section of a description, the check the Pull request workflow runs, and gathering the notes
 for a release. The decisions named here are made up."""
 

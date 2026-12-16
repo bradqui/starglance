@@ -1,4 +1,4 @@
-"""The spec's decisions and the places that cite them (spec decision PR.1): every decision a
+"""The spec's decisions and the places that cite them (spec decision 226.1): every decision a
 comment, a doc or a guide page names exists in docs/SPEC.md, none is defined twice, and the
 numbered list stays as it was (new ones carry their pull request's number)."""
 
