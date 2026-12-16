@@ -328,6 +328,32 @@ MIGRATIONS: list[str] = [
     """
     UPDATE agents SET machine = 'PC' WHERE revoked = 1;
     """,
+    # 18: prep (decision 104): what each person gets ready before an op, for everyone in it, a
+    # team or a slot; and each person's own answer: done, or can't with why (no row: not yet).
+    # IF NOT EXISTS: tests rewind user_version on a migrated database to run 17 again
+    """
+    CREATE TABLE IF NOT EXISTS op_prep (
+        id           INTEGER PRIMARY KEY,
+        op_id        INTEGER NOT NULL REFERENCES ops(id) ON DELETE CASCADE,
+        wing_id      INTEGER REFERENCES op_wings(id) ON DELETE CASCADE,  -- null: everyone
+        slot_id      INTEGER REFERENCES op_slots(id) ON DELETE CASCADE,  -- null: the team
+        position     INTEGER NOT NULL,
+        text         TEXT NOT NULL,
+        auto         TEXT,                                -- JSON {"kind", "value"}: the game's
+        added_by     TEXT
+    );
+    CREATE INDEX IF NOT EXISTS op_prep_op ON op_prep(op_id);
+    CREATE TABLE IF NOT EXISTS op_prep_answers (
+        item_id      INTEGER NOT NULL REFERENCES op_prep(id) ON DELETE CASCADE,
+        member_id    TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+        state        TEXT NOT NULL,                       -- done | cant
+        reason       TEXT,                                -- why not (cant)
+        at           INTEGER NOT NULL,
+        ack_by       TEXT,                                -- who acknowledged a cant
+        ack_at       INTEGER,
+        PRIMARY KEY (item_id, member_id)
+    );
+    """,
 ]
 
 SESSION_DAYS = 30
@@ -1469,6 +1495,37 @@ class Database:
                     (op_id,),
                 )
             ],
+            # Prep (decision 104): the lists, everyone's first, then each team's in order.
+            "prep": [
+                {
+                    "id": p["id"],
+                    "wing": p["wing_id"],
+                    "slot": p["slot_id"],
+                    "text": p["text"],
+                    "auto": json.loads(p["auto"]) if p["auto"] else None,
+                }
+                for p in self.conn.execute(
+                    "SELECT * FROM op_prep WHERE op_id=? "
+                    "ORDER BY wing_id IS NOT NULL, wing_id, position, id",
+                    (op_id,),
+                )
+            ],
+            "prep_answers": [
+                {
+                    "item": a["item_id"],
+                    "member": a["member_id"],
+                    "state": a["state"],
+                    "reason": a["reason"],
+                    "at": a["at"],
+                    "ack_by": a["ack_by"],
+                    "ack_at": a["ack_at"],
+                }
+                for a in self.conn.execute(
+                    "SELECT a.* FROM op_prep_answers a JOIN op_prep p ON p.id = a.item_id "
+                    "WHERE p.op_id=? ORDER BY a.at",
+                    (op_id,),
+                )
+            ],
         }
 
     # -- after-action reports (decision 40)
@@ -1657,6 +1714,29 @@ class Database:
                         "added_by": fields.get("created_by") or fields.get("by"),
                     },
                 )
+            # Prep (decision 104), the same way: kept by id with its answers, unless its words
+            # changed (then it asks something else, and everyone answers again).
+            if fields.get("prep") is not None:
+                was = dict(
+                    self.conn.execute("SELECT id, text FROM op_prep WHERE op_id=?", (op_id,))
+                )
+                ids = self._save_rows(
+                    "op_prep",
+                    op_id,
+                    fields["prep"],
+                    lambda p, i: {
+                        "position": i,
+                        "wing_id": wing_ids[p["wing"]] if p.get("wing") else None,
+                        "slot_id": slot_ids[p["slot"]] if p.get("slot") else None,
+                        "text": p["text"],
+                        "auto": json.dumps(p["auto"]) if p.get("auto") else None,
+                        "added_by": fields.get("created_by") or fields.get("by"),
+                    },
+                )
+                for p in fields["prep"]:
+                    item = ids[p["key"]]
+                    if item in was and was[item] != p["text"]:
+                        self.conn.execute("DELETE FROM op_prep_answers WHERE item_id=?", (item,))
             self.conn.execute("COMMIT")
         except BaseException:
             self.conn.execute("ROLLBACK")
@@ -1825,6 +1905,30 @@ class Database:
 
     def delete_objective(self, objective_id: int) -> None:
         self.conn.execute("DELETE FROM op_objectives WHERE id=?", (objective_id,))
+
+    def set_prep_answer(
+        self, item_id: int, member_id: str, state: str | None, reason: str | None
+    ) -> None:
+        """A person's answer to a prep item (decision 104): done, cant (with why) or, with
+        None, not yet. A new answer drops the acknowledgement: it was of the old one."""
+        if state is None:
+            self.conn.execute(
+                "DELETE FROM op_prep_answers WHERE item_id=? AND member_id=?", (item_id, member_id)
+            )
+            return
+        self.conn.execute(
+            "INSERT INTO op_prep_answers (item_id, member_id, state, reason, at) "
+            "VALUES (?, ?, ?, ?, ?) ON CONFLICT(item_id, member_id) DO UPDATE SET "
+            "state=excluded.state, reason=excluded.reason, at=excluded.at, ack_by=NULL, "
+            "ack_at=NULL",
+            (item_id, member_id, state, reason, now_ms()),
+        )
+
+    def ack_prep(self, item_id: int, member_id: str, by: str) -> None:
+        self.conn.execute(
+            "UPDATE op_prep_answers SET ack_by=?, ack_at=? WHERE item_id=? AND member_id=?",
+            (by, now_ms(), item_id, member_id),
+        )
 
     def set_waitlist(self, op_id: int, member_id: str, waitlist: bool) -> None:
         self.conn.execute(

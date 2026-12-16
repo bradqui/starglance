@@ -8,6 +8,11 @@ Each release's notes on GitHub, and its announcement, come from its section here
 
 **Update your hub with this release.**
 
+### New
+
+- **Prep for ops.** Planners can list what each person gets ready before an op: for everyone ("Armor on, helmet sealed", "4 medpens and a MedGun"), for a team, or only for one slot ("Military-grade quantum drive" for fighter pilots). Everyone answers their own, on the op's page from when it's posted and in the op's tab: **Done**, **Not yet** or **Can't**, which asks why. Only you, the commander, the deputy and your team's lead see why. The commander, the deputy or your team's lead **Acknowledges** a can't, so you know someone's on it. Countermeasures and fuel can tick themselves while the game shows them. The op's tab counts who's ready ("Prep 4/8"), shows what each person has left, lists can'ts and what's left under Needs you, and **Go** asks first while prep isn't finished. Update the hub and the app together for it.
+- **The op's tab leads with what needs you.** Needs you, your prep and the op's activity are now a column on the left of the teams, so an op with one or two teams has no gap in the middle of the page.
+
 ### Security
 
 - **Your fleet's page uses Actions on your PC only if you say so.** Until now, joining a fleet also let you use your Actions from its page in a browser, with nothing to switch on. That's now a switch on your PC, one for each fleet: **Settings → Agent**, in the fleet's card, **Actions from its page**, with **Guarded actions from its page** under it for eject, emergency exit, respawn and door locks. **Both are off after this update, for every fleet, and for any fleet you join.** If you use your Actions from your fleet's page (on a phone away from home, say), switch it on once; until then the page tells you where the switch is. Only your PC can change it: not the hub, and not a paired phone or tablet. Why: your PC takes the hub's word that it's you, so this should be your choice for each hub, not something joining does. The cockpit, paired phones and tablets, your own ship in Starglance's Fleet view and crew are unchanged.

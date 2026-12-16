@@ -41,6 +41,14 @@ gives directly, or Game.log lines with a stable pattern. Rules on data the agent
 together (where someone is, quantum arrivals) are written but not offered until the game's
 telemetry gives them directly.
 
+Prep (decision 104): what each person gets ready before an op (armour, ammunition, medical
+supplies, a ship fitted a certain way), listed for everyone in the op, for a team, or for a
+slot. Each person answers their own items: done, not yet, or can't with a reason. The
+commander, the deputy and that person's team lead acknowledge a can't (sorting it out
+happens outside the app, for now). Reasons are theirs and the person's alone. An item can
+name a reading the game gives (``PREP_AUTO``); the page reads it live, and the person's own
+answer counts only where the game can't tell.
+
 Live ops (decision 47): you're **on** one live op at a time (``op_on``; the minute clock
 counts you only there), though you can be signed up for several. Anyone who can see a live
 or posted op can **ask to join** it (``op_requests``), which the commander, the deputy or
@@ -77,6 +85,12 @@ KEEP_MS = 14 * 86_400_000
 MAX_WINGS, MAX_SLOTS, MAX_COUNT = 12, 60, 20
 MAX_OBJECTIVES = 20
 """Per team."""
+MAX_PREP = 20
+"""Per list: everyone's, and each team's (its slots' items included)."""
+PREP_STATES = ("done", "cant")
+PREP_AUTO = {"decoys": (1, 999), "fuel": (1, 100)}
+"""Prep the game can see (decision 104), each with the range of its value: at least that many
+decoys, at least that much hydrogen fuel (%). The page reads them live from the roster."""
 REINVITE_AFTER_MS = 3600_000
 """After "Not now", the same op doesn't invite them again for an hour."""
 
@@ -203,8 +217,17 @@ class Ops:
         if self.runs(member, op) or self.commands(member, op):
             return op
         teams = {w["id"] for w in op["wings"] if w["lead"] == member.id}
+        # Why someone can't (decision 104): theirs, and those who'd sort it out.
+        slots = {s["id"]: s["wing"] for s in op["slots"]}
+        led = {s["member"] for s in op["signups"] if slots.get(s["slot"]) in teams}
         return {
             **op,
+            "prep_answers": [
+                a
+                if a["member"] == member.id or a["member"] in led or not a["reason"]
+                else {**a, "reason": None}
+                for a in op.get("prep_answers", [])
+            ],
             "requests": [
                 r for r in op["requests"] if r["member"] == member.id or r["wing"] in teams
             ],
@@ -634,6 +657,71 @@ class Ops:
         self.on_change()
         return self.get(op_id)
 
+    # -- prep (decision 104)
+
+    def prep_people(self, op: dict, item: dict) -> list[str]:
+        """Who an item asks: everyone in the op (signed up and not waiting, the commander and
+        the deputy), a team's people, or a slot's."""
+        if item["wing"] is None:
+            return self.crew_ids(op)
+        slots = {s["id"]: s["wing"] for s in op["slots"]}
+        return [
+            s["member"]
+            for s in op["signups"]
+            if s["answer"] != "cant"
+            and not s["waitlist"]
+            and (
+                s["slot"] == item["slot"] if item["slot"] else slots.get(s["slot"]) == item["wing"]
+            )
+        ]
+
+    def _team_of(self, op: dict, member_id: str) -> int | None:
+        slots = {s["id"]: s["wing"] for s in op["slots"]}
+        mine = next((s for s in op["signups"] if s["member"] == member_id), None)
+        return slots.get(mine["slot"]) if mine and mine["slot"] else None
+
+    def prep_answer(self, member: Member, op_id: int, item_id: int, body: dict) -> dict:
+        """Your own answer: done, not yet (``state`` null), or can't, which says why."""
+        op = self._seen(member, op_id)
+        item = next((p for p in op["prep"] if p["id"] == item_id), None)
+        if item is None:
+            raise OpError(404, "no such prep item")
+        if op["state"] not in ("posted", "live"):
+            raise OpError(409, "Prep is answered from when the op is posted until it ends.")
+        if member.id not in self.prep_people(op, item):
+            raise OpError(403, "That item is for someone else.")
+        state = body.get("state")
+        if state is not None and state not in PREP_STATES:
+            raise OpError(400, "state is done, cant or null (not yet).")
+        reason = _text(body.get("reason"), 120, "The reason") if state == "cant" else None
+        if state == "cant" and not reason:
+            raise OpError(400, "Say why you can't, for the commander.")
+        self.db.set_prep_answer(item_id, member.id, state, reason)
+        self.on_change()
+        return self.for_viewer(member, self.get(op_id))
+
+    def prep_ack(self, actor: Member, op_id: int, item_id: int, member_id: str) -> dict:
+        """Acknowledge someone's can't: the commander, the deputy or their team's lead."""
+        op = self._seen(actor, op_id)
+        item = next((p for p in op["prep"] if p["id"] == item_id), None)
+        if item is None:
+            raise OpError(404, "no such prep item")
+        if op["state"] not in ("posted", "live"):
+            raise OpError(409, "This op is over.")
+        team = self._team_of(op, member_id)
+        if not (self.runs(actor, op) or (team is not None and self._leads(actor, op, team))):
+            raise OpError(403, "The commander, the deputy and their team's lead acknowledge it.")
+        answer = next(
+            (a for a in op["prep_answers"] if a["item"] == item_id and a["member"] == member_id),
+            None,
+        )
+        if answer is None or answer["state"] != "cant":
+            raise OpError(409, "Only a can't is acknowledged.")
+        if not answer["ack_by"]:
+            self.db.ack_prep(item_id, member_id, actor.id)
+        self.on_change()
+        return self.for_viewer(actor, self.get(op_id))
+
     # -- bringing a wing (decision 43)
 
     def _invite(self, op_id: int, by: Member) -> None:
@@ -1020,7 +1108,39 @@ class Ops:
                 if sum(o["wing"] == k for o in objectives) > MAX_OBJECTIVES:
                     raise OpError(400, f"Up to {MAX_OBJECTIVES} objectives a team.")
             f["objectives"] = objectives
+        if "prep" in body:
+            f["prep"] = self._checked_prep(body.get("prep"), keys, kinds)
         return f, wings, slots
+
+    @staticmethod
+    def _checked_prep(listed, wings: set[str], slots: dict[str, tuple[str, str]]) -> list[dict]:
+        """The plan's prep (decision 104): each item for everyone (no wing), a team, or one of
+        its slots (``slot``, a slot's key in that team)."""
+        if not isinstance(listed, list) or not all(isinstance(p, dict) for p in listed):
+            raise OpError(400, "prep is a list of items.")
+        out: list[dict] = []
+        seen: set[str] = set()
+        for i, p in enumerate(listed):
+            key = str(p.get("key") or f"new{i}")
+            if key in seen:
+                raise OpError(400, "Each prep item needs its own key.")
+            seen.add(key)
+            wing, slot = p.get("wing"), p.get("slot")
+            if wing is not None and (not isinstance(wing, str) or wing not in wings):
+                raise OpError(400, "A prep item is for everyone or one of the op's teams.")
+            if slot is not None and (
+                wing is None or not isinstance(slot, str) or slots.get(slot, ("", ""))[1] != wing
+            ):
+                raise OpError(400, "A prep item for a slot names a slot in its team.")
+            text = _text(p.get("text"), 80, "A prep item")
+            if not text:
+                raise OpError(400, "Each prep item needs a few words.")
+            auto = _prep_auto(p.get("auto"))
+            out.append({"key": key, "wing": wing, "slot": slot, "text": text, "auto": auto})
+        for w in (None, *wings):
+            if sum(p["wing"] == w for p in out) > MAX_PREP:
+                raise OpError(400, f"Up to {MAX_PREP} prep items for everyone, and a team.")
+        return out
 
     def _member_id(self, value, what: str) -> str | None:
         if not value:
@@ -1445,6 +1565,19 @@ def _auto(value) -> dict | None:
         text = _text(v, 60, "The name")
         return {"kind": kind, "value": text} if text or kind == "contract" else None
     return {"kind": kind}
+
+
+def _prep_auto(value) -> dict | None:
+    """A prep item's reading (decision 104), checked: one of ``PREP_AUTO`` with its value."""
+    if not value:
+        return None
+    if not isinstance(value, dict) or value.get("kind") not in PREP_AUTO:
+        raise OpError(400, f"Prep the game sees is one of: {', '.join(PREP_AUTO)}.")
+    kind, v = value["kind"], value.get("value")
+    low, high = PREP_AUTO[kind]
+    if not isinstance(v, int) or isinstance(v, bool) or not low <= v <= high:
+        raise OpError(400, f"That reading is a number, {low} to {high}.")
+    return {"kind": kind, "value": v}
 
 
 def _text(value, limit: int, what: str, *, lines: bool = False) -> str | None:
