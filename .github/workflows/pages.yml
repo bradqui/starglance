@@ -37,9 +37,9 @@ jobs:
       - run: uv sync --python 3.12
       - name: Install
         run: |
-          npm install --prefix web --no-audit --no-fund
+          npm ci --ignore-scripts --prefix web --no-audit --no-fund
           cd site
-          npm ci --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
           npx playwright install --with-deps chromium
       - name: Demos
         working-directory: site

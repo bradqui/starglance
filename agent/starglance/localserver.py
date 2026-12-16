@@ -41,13 +41,20 @@ localhost (stops DNS rebinding) and a browser Origin must be this server
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hmac
 import json
 import logging
+import os
+import re
 import secrets
+import subprocess
+import sys
+import time
 from collections import deque
 from pathlib import Path
 from typing import TYPE_CHECKING
+from urllib.parse import urlencode
 
 from aiohttp import WSMsgType, web
 from starglance_shared import Event, Snapshot
@@ -107,7 +114,7 @@ class _Client:
         elif kind == "updater":
             self.messages.append(json.dumps({"type": "updater", **payload}))  # type: ignore[dict-item]
         elif kind == "offer":
-            if self.remote and not self.full:  # linking this PC is decided on this PC
+            if self.remote:  # linking this PC is decided on this PC (decision 99)
                 return
             self.messages.append(json.dumps({"type": "offer", **payload}))  # type: ignore[dict-item]
         elif kind == "reports":
@@ -151,10 +158,89 @@ def _origin_ok(request: web.Request, port: int) -> bool:
     return origin in {f"http://{h}:{port}" for h in LOCAL_HOSTS}
 
 
+@web.middleware
+async def nosniff(request: web.Request, handler):
+    """Every answer says a browser must take its content type as given (the hub's do too)."""
+    try:
+        resp = await handler(request)
+    except web.HTTPException as exc:
+        exc.headers.setdefault("X-Content-Type-Options", "nosniff")
+        raise
+    if not resp.prepared:
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    return resp
+
+
 SECRET_HEADER = "X-Starglance-Secret"
-"""Changes without a page's Origin (the app's second copy handing over a link) carry this
-run's secret, which only this Windows account can read (paths.data_dir()/local-secret)."""
+"""A request that isn't from a connected page (the app's second copy, the command line, your
+own tools) carries this PC's key, which only this Windows account can read
+(paths.data_dir()/local-secret, ``local_key``)."""
 READS = frozenset({"GET", "HEAD", "OPTIONS"})
+SESSION_COOKIE = "sg_local"
+"""A connected page's cookie (spec decision 101): made from this PC's key, HttpOnly. Its
+name ends with the port (``LocalServer.cookie_name``): a browser keeps cookies by host, not
+port, so two agents on one PC would otherwise overwrite each other's."""
+SESSION_DAYS = 400
+TICKET_TTL_S = 60.0
+"""How long a one-time link (``LocalServer.open_url``) can be opened."""
+LOCAL_SESSION = web.RequestKey("local_session", bool)
+OPEN_PATHS = frozenset({"/api/mode"})
+"""What answers without a session: only what a page asks to learn whether it has one."""
+NO_SESSION = (
+    "This isn't connected to Starglance on this PC. Open the cockpit from Starglance "
+    "(its tray icon, Open in browser), or send this PC's key."
+)
+
+
+def key_file() -> Path:
+    return paths.data_dir() / "local-secret"
+
+
+def _only_this_account(path: Path) -> None:
+    """Take the file out of reach of the PC's other accounts. The data folder under
+    %LOCALAPPDATA% already is; a folder chosen with STARGLANCE_HOME may not be."""
+    if sys.platform != "win32":
+        with contextlib.suppress(OSError):
+            path.chmod(0o600)
+        return
+    user, domain = os.environ.get("USERNAME"), os.environ.get("USERDOMAIN")
+    if not user:
+        return
+    who = f"{domain}\\{user}" if domain else user
+
+    def icacls(*args: str) -> bool:
+        try:
+            done = subprocess.run(  # noqa: S603 (Windows' own tool, our own file)
+                ["icacls", str(path), *args],  # noqa: S607
+                capture_output=True,
+                timeout=10,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except (OSError, subprocess.SubprocessError):
+            return False
+        return done.returncode == 0
+
+    # Ours first, and only then drop what the folder hands down: never a file nobody reads.
+    if icacls("/grant:r", f"{who}:(R,W,D)"):
+        icacls("/inheritance:r")
+
+
+def local_key() -> str:
+    """This PC's key for its own cockpit (spec decision 101): made once, kept across
+    restarts in the data folder so a browser you connected stays connected, and readable
+    by this Windows account only. Delete the file to disconnect every browser."""
+    f = key_file()
+    try:
+        key = f.read_text(encoding="utf-8").strip()
+    except OSError:
+        key = ""
+    if not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", key):
+        key = secrets.token_urlsafe(32)
+        with contextlib.suppress(OSError):
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(key, encoding="utf-8")
+    _only_this_account(f)
+    return key
 
 
 def _hub_error(exc: Exception) -> str:
@@ -178,9 +264,12 @@ class LocalServer:
         self.pipeline = pipeline
         self.playhead = playhead
         self.port = port
-        self.secret = secrets.token_urlsafe(24)
+        self.secret = secrets.token_urlsafe(32)
+        """This PC's key. ``serve`` gives it the kept one (``local_key``); by itself, a
+        server has one of its own for as long as it runs."""
+        self._tickets: dict[str, float] = {}
         self.web_dir = web_dir or paths.web_dist_dir()
-        self.app = web.Application(middlewares=[self._guard])
+        self.app = web.Application(middlewares=[nosniff, self._guard])
         self.app.add_routes(
             [
                 web.get("/ws", self._ws),
@@ -188,6 +277,8 @@ class LocalServer:
                 web.get("/api/ships", self._ships),
                 web.get("/api/fleetyards", self._fleetyards),
                 web.get("/api/mode", self._api_mode),
+                web.get("/open", self._open),
+                web.post("/api/local/ticket", self._local_ticket),
                 web.post("/api/fleet/open", self._fleet_open),
                 web.post("/api/fleet/wing", self._fleet_wing),
                 web.post("/api/fleet/op", self._fleet_op),
@@ -197,6 +288,7 @@ class LocalServer:
                 web.post("/api/agent/join", self._agent_join),
                 web.post("/api/agent/leave", self._agent_leave),
                 web.post("/api/agent/fleet", self._agent_fleet),
+                web.post("/api/agent/fleet-actions", self._agent_fleet_actions),
                 web.post("/api/agent/telemetry", self._agent_telemetry),
                 web.post("/api/agent/game-passphrase", self._agent_game_passphrase),
                 web.post("/api/agent/game50", self._agent_game50),
@@ -273,15 +365,81 @@ class LocalServer:
             return web.Response(status=403, text="Local access only.")
         if not _origin_ok(request, self.port):
             return web.Response(status=403, text="Cross-origin access refused.")
+        # Whose request is it? The checks above stop other websites; only this PC's key
+        # (a connected page's cookie, or the key itself) stops the PC's other accounts,
+        # whose programs can send any Host and Origin they like (spec decision 101).
+        keyed = hmac.compare_digest(request.headers.get(SECRET_HEADER, ""), self.secret)
+        session = request[LOCAL_SESSION] = keyed or self._has_session(request)
         if (
-            request.method not in READS
-            and "Origin" not in request.headers
-            and not hmac.compare_digest(request.headers.get(SECRET_HEADER, ""), self.secret)
+            not session
+            and request.path not in OPEN_PATHS
+            and request.path.startswith(("/api/", "/ws"))
         ):
-            # Not our page and not this run's secret: a redirected request, or another
-            # program. Reading stays open (overlays); changing anything doesn't.
+            return web.json_response({"error": NO_SESSION, "code": "no_session"}, status=401)
+        if request.method not in READS and "Origin" not in request.headers and not keyed:
+            # A cookie alone changes nothing: a change comes from the page (its Origin) or
+            # with the key.
             return web.Response(status=403, text="Local changes come from the cockpit page.")
         return await handler(request)
+
+    # -- this PC's own pages (spec decision 101)
+
+    @property
+    def page_cookie(self) -> str:
+        """What a connected page holds: made from the key, never the key itself."""
+        return hmac.new(self.secret.encode(), b"cockpit page", "sha256").hexdigest()
+
+    @property
+    def cookie_name(self) -> str:
+        return f"{SESSION_COOKIE}_{self.port}"
+
+    def _has_session(self, request: web.Request) -> bool:
+        return hmac.compare_digest(request.cookies.get(self.cookie_name, ""), self.page_cookie)
+
+    def open_url(self, target: str = "") -> str:
+        """An address that connects the browser that opens it, once and within a minute,
+        then shows the cockpit there. ``target``: what comes after the ``/`` (a query, a
+        ``#`` part, or both)."""
+        now = time.monotonic()
+        for old in [t for t, until in self._tickets.items() if until < now]:
+            del self._tickets[old]
+        ticket = secrets.token_urlsafe(24)
+        self._tickets[ticket] = now + TICKET_TTL_S
+        rest, _, frag = target.partition("#")
+        query = {"t": ticket}
+        if rest.lstrip("/"):
+            query["next"] = "/" + rest.lstrip("/")
+        return f"http://127.0.0.1:{self.port}/open?{urlencode(query)}" + (
+            f"#{frag}" if frag else ""
+        )
+
+    async def _open(self, request: web.Request) -> web.StreamResponse:
+        """A one-time link: connect this browser (its cookie), then on to the page. A link
+        that was used or has lapsed connects nothing, and the page says how to get one."""
+        until = self._tickets.pop(request.query.get("t", ""), None)
+        nxt = request.query.get("next") or "/"
+        if not nxt.startswith("/") or nxt.startswith("//") or "\\" in nxt:
+            nxt = "/"
+        resp = web.Response(status=303, headers={"Location": nxt})
+        if until is not None and time.monotonic() < until:
+            resp.set_cookie(
+                self.cookie_name,
+                self.page_cookie,
+                max_age=SESSION_DAYS * 86400,
+                httponly=True,
+                samesite="Strict",
+                path="/",
+            )
+        return resp
+
+    async def _local_ticket(self, request: web.Request) -> web.Response:
+        """A one-time link for whoever already holds the key or a session: the command line
+        (``starglance cockpit``), the app's second copy, a script."""
+        body: object = {}
+        with contextlib.suppress(ValueError):
+            body = await request.json() if request.can_read_body else {}
+        target = str(body.get("target") or "") if isinstance(body, dict) else ""
+        return web.json_response({"url": self.open_url(target[:512])})
 
     # -- routes
 
@@ -412,10 +570,27 @@ class LocalServer:
             lambda b: self.control.set_enabled(str(b.get("hub", "")), bool(b.get("enabled"))),
         )
 
+    async def _agent_fleet_actions(self, request: web.Request) -> web.Response:
+        """Whether a fleet's page may use Actions on this PC, and the guarded ones (spec
+        decision 98). This server only: never a paired device, whatever its switches (not
+        in ``lanview.FULL_ROUTES``), and no hub can ask."""
+
+        def flag(value: object) -> bool | None:
+            return value if isinstance(value, bool) else None
+
+        return await self._agent_call(
+            request,
+            lambda b: self.control.set_fleet_actions(
+                str(b.get("hub", "")), flag(b.get("actions")), flag(b.get("guarded"))
+            ),
+        )
+
     async def _agent_join(self, request: web.Request) -> web.Response:
         return await self._agent_call(
             request,
-            lambda b: self.control.join(str(b.get("target", "")), str(b.get("name", ""))),
+            lambda b: self.control.join(
+                str(b.get("target", "")), str(b.get("name", "")), b.get("machine")
+            ),
         )
 
     async def _agent_leave(self, request: web.Request) -> web.Response:
@@ -608,7 +783,10 @@ class LocalServer:
         return await self._agent_call(
             request,
             lambda b: self.control.answer(
-                int(b.get("id") or 0), bool(b.get("accept")), bool(b.get("telemetry"))
+                int(b.get("id") or 0),
+                bool(b.get("accept")),
+                bool(b.get("telemetry")),
+                b.get("machine"),
             ),
         )
 
@@ -649,8 +827,16 @@ class LocalServer:
         self.pipeline._notify("actions_deck", deck)
         return web.json_response({"deck": deck})
 
-    async def _api_mode(self, _request: web.Request) -> web.Response:
-        return web.json_response({"mode": "local", "agent_version": __version__})
+    async def _api_mode(self, request: web.Request) -> web.Response:
+        # ``session``: whether the asking page is connected (lanview's devices have their
+        # own pairing, and their own answer).
+        return web.json_response(
+            {
+                "mode": "local",
+                "agent_version": __version__,
+                "session": bool(request.get(LOCAL_SESSION, True)),
+            }
+        )
 
     async def _ships(self, _request: web.Request) -> web.Response:
         from .places import ship_names
@@ -735,7 +921,7 @@ class LocalServer:
         if updater is not None:
             await ws.send_str(json.dumps({"type": "updater", **updater.status()}))
         offer = getattr(self.control, "_offer", None)
-        if offer is not None and (full or not remote):
+        if offer is not None and not remote:
             await ws.send_str(json.dumps({"type": "offer", "offer": offer}))
         reports = getattr(self.control, "reports", None)
         if reports is not None:

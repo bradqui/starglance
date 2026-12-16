@@ -42,6 +42,9 @@ class Config:
     discord_member_role_id: str | None = None
     """With Discord on: only holders of this role (when set) may sign in with Discord, and
     a member who loses it is suspended."""
+    secret_key: str | None = None
+    """HUB_SECRET_KEY: encrypts members' Discord tokens in the database (vault.py). Kept
+    outside the database and its backups; without it they are stored as they are."""
     discord_api: str = "https://discord.com/api/v10"
     discord_authorize: str = "https://discord.com/oauth2/authorize"
     fleetyards_api: str = "https://api.fleetyards.net"
@@ -111,6 +114,7 @@ class Config:
             discord_client_secret=_env("DISCORD_CLIENT_SECRET"),
             discord_guild_id=_env("DISCORD_GUILD_ID"),
             discord_member_role_id=_env("DISCORD_MEMBER_ROLE_ID"),
+            secret_key=_env("HUB_SECRET_KEY"),
             host_name=" ".join((_env("HUB_HOST_NAME") or "").split())[:64] or None,
             host_url=_env("HUB_HOST_URL"),
             dev_login=_env("HUB_DEV_LOGIN", "0") == "1",
@@ -140,6 +144,11 @@ class Config:
             out.append("HUB_HOST_URL must start with https:// (or http://); it's not shown.")
         if self.host_url and not self.host_name:
             out.append("HUB_HOST_URL is shown only with HUB_HOST_NAME set.")
+        if self.secret_key and len(self.secret_key.strip()) < 32:
+            out.append(
+                "HUB_SECRET_KEY is shorter than 32 characters, so it isn't used: members' "
+                "Discord tokens are stored without encryption."
+            )
         return out
 
 

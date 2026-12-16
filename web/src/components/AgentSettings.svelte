@@ -57,6 +57,10 @@
     linked: boolean;
     sending: boolean;
     share: Share[];
+    /** This fleet's page may use Actions on this PC as you (spec decision 98)... */
+    actions?: boolean;
+    /** ...and the guarded ones. */
+    guarded?: boolean;
   }
   interface Install {
     channel: string;
@@ -81,6 +85,8 @@
     can_send: boolean;
     joining: string | null;
     suggested_name: string | null;
+    /** What this PC is called on its fleets' hubs: the Windows name unless you changed it. */
+    pc_name?: string;
     installs: Install[];
     /** Star Citizen 5.0's new readings and action API (decision 90): acted on or not, and
      * whether this run decides it whatever is saved. */
@@ -96,6 +102,7 @@
   let busy = $state<string | null>(null);
   let target = $state("");
   let name = $state("");
+  let pcName = $state("");
   let restartFor = $state<string | null>(null);
   let adding = $state(false);
   /** Typing the hub's address instead of linking from its page. */
@@ -162,6 +169,7 @@
     try {
       await call("settings");
       name = info?.suggested_name ?? "";
+      pcName = info?.pc_name ?? "";
       if (info && info.fleets.length === 1) open = info.fleets[0].hub;
     } catch (e) {
       error = (e as Error).message;
@@ -172,7 +180,7 @@
   async function joinFleet(e: SubmitEvent) {
     e.preventDefault();
     const before = info?.fleets.length ?? 0;
-    await act("join", "join", { target, name });
+    await act("join", "join", { target, name, machine: pcName.trim() || undefined });
     if ((info?.fleets.length ?? 0) > before || !error) {
       target = "";
       adding = false;
@@ -186,6 +194,11 @@
   }
   async function enable(f: Fleet, on: boolean) {
     await act(`fleet-${f.hub}`, "fleet", { hub: f.hub, enabled: on });
+  }
+  // Whether a fleet's page may use Actions here is decided at this PC (spec decision 98):
+  // a device with Full control sees the switches and can't change them.
+  async function fleetActions(f: Fleet, change: { actions?: boolean; guarded?: boolean }) {
+    await act(`acts-${f.hub}`, "fleet-actions", { hub: f.hub, ...change });
   }
   // The game in a folder Starglance doesn't look in (issue #166): Windows' folder picker in
   // the app, a field in a browser. This PC's page only, never another device.
@@ -306,6 +319,26 @@
             {/if}
           {/snippet}
         </Row>
+        <Toggle
+          label="Actions from its page"
+          hint={view.remote
+            ? "Whether you can use your Actions from this fleet's page in a browser. Changed at the PC only."
+            : f.actions
+              ? "You can use your Actions from this fleet's page in a browser, signed in as you. So could whoever runs its hub, while the game is in front."
+              : "Off: this fleet's page can't use Actions on this PC. Switch on to use yours from its page in a browser."}
+          checked={!!f.actions}
+          disabled={view.remote || busy === `acts-${f.hub}`}
+          onchange={(actions) => fleetActions(f, { actions })}
+        />
+        {#if f.actions}
+          <Toggle
+            label="Guarded actions from its page"
+            hint="Eject, emergency exit, respawn, door locks: what can't be undone."
+            checked={!!f.guarded}
+            disabled={view.remote || busy === `acts-${f.hub}`}
+            onchange={(guarded) => fleetActions(f, { guarded })}
+          />
+        {/if}
         <Row label="Leave {f.label}" hint="This PC stops sending to it, and its hub forgets this PC.">
           <Ask
             class="set-btn danger"
@@ -321,7 +354,16 @@
       </div>
     {/each}
 
-    {#if !info.fleets.length || adding}
+    {#if view.remote}
+      <!-- Whom this PC sends to is decided at the PC (spec decision 99). -->
+      <div class="set-card">
+        <Row
+          label={info.fleets.length ? "Another org's fleet" : "Join your org's fleet"}
+          hint="Joining a fleet, and linking this PC to one, is done in Starglance on the PC itself."
+          off
+        />
+      </div>
+    {:else if !info.fleets.length || adding}
       <div class="set-card">
         <Row label="Join {info.fleets.length ? "another org's" : "your org's"} fleet from its page" stack>
           {#snippet more()}
@@ -351,6 +393,10 @@
                     <input class="set-input" type="text" bind:value={name} maxlength="32" placeholder="Your in-game handle" required /></label
                   >
                 {/if}
+                <label class="set-field"
+                  >This PC's name on the hub
+                  <input class="set-input" type="text" bind:value={pcName} maxlength="32" autocomplete="off" spellcheck="false" /></label
+                >
                 <div class="buttons">
                   <button class="set-btn primary" type="submit" disabled={busy === "join" || !target.trim()}>
                     {busy === "join" ? (info?.joining ? "Confirm in your browser…" : "Joining…") : isInvite ? "Join the fleet" : "Link this PC"}

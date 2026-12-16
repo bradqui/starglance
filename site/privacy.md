@@ -24,7 +24,7 @@ It never reads game memory and never touches Easy Anti-Cheat. The only thing it 
 
 - your cockpit view, to this PC only (and, if you switch on *Show on other devices*, to devices you pair on your home network);
 - once you pair a device with *Show on other devices*, to the project's name service: a random name for your PC, its address on your home network (like `192.168.1.20`) and a certificate request whose key stays on your PC, so devices get an HTTPS page. Switch it off under **Settings → Agent → Other devices → Secure connection**, and it forgets your PC;
-- to the hubs of the fleets you join, and nowhere else: your display name and PC's name when you join, then only what you choose to share with each fleet, plus your Actions pages and key bindings so your fleet's page can show your buttons to you (kept in memory while you're connected, shown to nobody else);
+- to the hubs of the fleets you join, and nowhere else: your display name and a name for your PC when you join (your Windows computer name unless you change it in the join dialog; the hub forgets it when the PC leaves), then only what you choose to share with each fleet, plus your Actions pages and key bindings so your fleet's page can show your buttons to you (kept in memory while you're connected, shown to nobody else);
 - a question to GitHub every few hours: which version is the latest (nothing about you; you can switch it off);
 - update downloads from GitHub, when you update;
 - a problem report, only when you click Send, to the fleet you pick.

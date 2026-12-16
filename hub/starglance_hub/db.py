@@ -23,6 +23,8 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from .vault import Vault
+
 MIGRATIONS: list[str] = [
     # 1: accounts owned by the hub; Discord optional
     """
@@ -321,6 +323,11 @@ MIGRATIONS: list[str] = [
     ALTER TABLE members ADD COLUMN discord_failures INTEGER NOT NULL DEFAULT 0;
     UPDATE members SET suspended = 1 WHERE active = 0;
     """,
+    # 17: a PC that left the fleet (or was unlinked) no longer keeps its name: only PCs
+    # still linked have one, for telling them apart
+    """
+    UPDATE agents SET machine = 'PC' WHERE revoked = 1;
+    """,
 ]
 
 SESSION_DAYS = 30
@@ -388,6 +395,9 @@ class Member:
     discord_id: str | None = None
     discord_access: str | None = None
     discord_refresh: str | None = None
+    discord_unreadable: bool = False
+    """Tokens are stored but can't be read: sealed with a key the hub no longer has
+    (vault.py). Not a column. The role check treats it as Discord refusing the token."""
     discord_expires: int | None = None
     discord_checked: int | None = None
     flying_with: int | None = None
@@ -465,6 +475,8 @@ class Invite:
 
 class Database:
     def __init__(self, path: Path | str) -> None:
+        self.vault = Vault(None)
+        """Seals members' Discord tokens. The hub gives it the key, if it has one."""
         if str(path) != ":memory:":
             Path(path).parent.mkdir(parents=True, exist_ok=True)
         try:
@@ -518,17 +530,68 @@ class Database:
         assert member is not None
         return member
 
+    def _member(self, row) -> Member:
+        """A member as the hub uses them: Discord tokens opened (vault.py)."""
+        data = dict(row)
+        for field in ("discord_access", "discord_refresh"):
+            data[field], ok = self.vault.open(data.get(field))
+            if not ok:
+                data["discord_unreadable"] = True
+        return Member(**data)
+
+    def seal_discord_tokens(self) -> int:
+        """Encrypt every Discord token still stored as it is (a hub that just got its
+        key). How many members that was."""
+        if not self.vault.on:
+            return 0
+        rows = self.conn.execute(
+            "SELECT id, discord_access, discord_refresh FROM members "
+            "WHERE discord_access IS NOT NULL OR discord_refresh IS NOT NULL"
+        ).fetchall()
+        done = 0
+        for row in rows:
+            sealed = [
+                self.vault.seal(row["discord_access"]),
+                self.vault.seal(row["discord_refresh"]),
+            ]
+            if sealed != [row["discord_access"], row["discord_refresh"]]:
+                self.conn.execute(
+                    "UPDATE members SET discord_access=?, discord_refresh=? WHERE id=?",
+                    (*sealed, row["id"]),
+                )
+                done += 1
+        if done:
+            # Gone from the file too, not only from the rows: what was there as it was
+            # would otherwise sit in the file's free pages.
+            self.conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            self.conn.execute("VACUUM")
+        return done
+
+    def discord_token_counts(self) -> dict[str, int]:
+        """Members with Discord tokens stored: as they are, sealed, and sealed with a key
+        this hub doesn't have."""
+        rows = self.conn.execute(
+            "SELECT discord_refresh FROM members WHERE discord_refresh IS NOT NULL"
+        ).fetchall()
+        stored = [r[0] for r in rows]
+        sealed = [s for s in stored if self.vault.sealed(s)]
+        return {
+            "plain": len(stored) - len(sealed),
+            "sealed": len(sealed),
+            "unreadable": sum(1 for s in sealed if not self.vault.open(s)[1]),
+        }
+
     def member(self, member_id: str) -> Member | None:
         row = self._one("SELECT * FROM members WHERE id=?", member_id)
-        return Member(**dict(row)) if row else None
+        return self._member(row) if row else None
 
     def member_by_discord(self, discord_id: str) -> Member | None:
         row = self._one("SELECT * FROM members WHERE discord_id=?", discord_id)
-        return Member(**dict(row)) if row else None
+        return self._member(row) if row else None
 
     def members(self) -> list[Member]:
         rows = self.conn.execute("SELECT * FROM members ORDER BY name COLLATE NOCASE").fetchall()
-        return [Member(**dict(r)) for r in rows]
+        return [self._member(r) for r in rows]
 
     def admin_count(self) -> int:
         return self._one("SELECT COUNT(*) FROM members WHERE role='admin' AND active=1")[0]
@@ -654,8 +717,8 @@ class Database:
                WHERE id=?""",
             (
                 discord_id,
-                access,
-                refresh,
+                self.vault.seal(access),
+                self.vault.seal(refresh),
                 expires,
                 now_ms() if discord_id else None,
                 avatar,
@@ -677,7 +740,7 @@ class Database:
                    discord_refresh=COALESCE(?, discord_refresh),
                    discord_expires=COALESCE(?, discord_expires)
                WHERE id=?""",
-            (now_ms(), access, refresh, expires, member_id),
+            (now_ms(), self.vault.seal(access), self.vault.seal(refresh), expires, member_id),
         )
 
     # -- sessions (browser sign-in)
@@ -746,7 +809,7 @@ class Database:
             sha256(sid),
             now_ms(),
         )
-        return Member(**dict(row)) if row else None
+        return self._member(row) if row else None
 
     def end_session(self, sid: str) -> None:
         self.conn.execute("DELETE FROM sessions WHERE id_hash=?", (sha256(sid),))
@@ -785,7 +848,8 @@ class Database:
         self.conn.execute("UPDATE agents SET last_seen=? WHERE id=?", (now_ms(), agent_id))
 
     def revoke_agent(self, agent_id: int, member_id: str | None = None) -> bool:
-        sql, args = "UPDATE agents SET revoked=1 WHERE id=?", [agent_id]
+        # Its name goes with it: nothing is kept of a PC that left but that there was one.
+        sql, args = "UPDATE agents SET revoked=1, machine='PC' WHERE id=?", [agent_id]
         if member_id is not None:
             sql += " AND member_id=?"
             args.append(member_id)

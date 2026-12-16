@@ -10,7 +10,7 @@ The cockpit view isn't tied to Starglance's window. Put it wherever it helps.
 
 Drag Starglance's window there. **Always on top** (tray menu, or **Settings → Agent → Window**) keeps it over the game, and **Hide the title bar** gives it the whole window. Or open `http://127.0.0.1:8740` in a browser on that screen.
 
-**Compact** (top bar, or `http://127.0.0.1:8740/?compact=1`) is a narrow single column for a thin window beside the game or a small side screen, with its own layouts (**Narrow**, **Narrow minimal**) that you can change like any other ([Customizing](/guide/customize)).
+**Compact** (top bar, or `http://127.0.0.1:8740/?compact=1` in a browser you've opened from the tray's **Open in browser** once) is a narrow single column for a thin window beside the game or a small side screen, with its own layouts (**Narrow**, **Narrow minimal**) that you can change like any other ([Customizing](/guide/customize)).
 
 <img src="/shots/cockpit-compact.jpg" alt="The compact layout" style="max-width: 360px">
 
@@ -20,7 +20,7 @@ Starglance can show the cockpit view, and your fleet, to devices on your home ne
 
 1. **Settings → Agent → Other devices**: switch on **Show on other devices**.
 2. Choose **Pair a device**.
-3. On the tablet, scan the QR code, or open the address shown and type the code.
+3. On the tablet, scan the QR code. On a device without a camera (a laptop, another PC), open the address shown under **On the device, open** and type the six-digit code: **Copy address** copies it, to paste into a message to yourself or type across. Bookmark it there afterwards.
 
 **A secure address.** The first time you pair a device, Starglance gets your PC a name of its own on your home network, like `https://k3x9q2m7a1bc.home.starglance.net:8742`, with a real certificate, from the project's name service. The QR code then opens that HTTPS address: it installs as an app on Android, keeps the screen awake, and nobody on your network can read or change what it shows. It takes a few seconds; until then, and if it doesn't work, devices pair over plain `http://` as before. **Secure connection** under Other devices shows how it went, and can point at your own name service or switch it off (what it sends: [Privacy](/privacy)). Devices paired before keep their plain address until you pair them again.
 
@@ -90,7 +90,7 @@ A device paired over plain `http://` can only watch. Pair it again from the QR c
 
 ### Full control
 
-Switch on **Full control** for a device (under **Other devices**, beside its Actions) and it can do what the PC's own page does: join, leave and switch your fleets, choose what you share, the game's telemetry switch, wings and op sign-ups, give crew Actions and use Actions as crew, Fleet settings, problem reports, update checks and your pages of Actions. It still can't change **Other devices** (so it can't give itself or another device more), install an update, or change the app's window.
+Switch on **Full control** for a device (under **Other devices**, beside its Actions) and it can do what the PC's own page does: choose what you share with each fleet, switch a fleet off or leave it, the game's telemetry switch, wings and op sign-ups, give crew Actions and use Actions as crew, Fleet settings, problem reports, update checks and your pages of Actions. It still can't change **Other devices** (so it can't give itself or another device more), install an update, or change the app's window. Joining a fleet, linking this PC to one and a fleet's **Actions from its page** switches are done at the PC too.
 
 The PC shows a notice for each change a device makes ("Kitchen tablet changed what you share"), and **Pause other devices** stops them all. Only for a device paired over the secure address, and only one that's yours: anyone holding it unlocked can do what you can at the PC.
 

@@ -24,7 +24,7 @@ Star Citizen 5.0 adds a way for apps to use some actions directly (about 190 of 
 - **Its own window**: **⋯ More → Open in its own window** opens your Actions in a small window that stays on top of the game. In the app, clicking that window never takes the keyboard from the game, so the key reaches it.
 - **The whole screen**: **⋯ More → Whole screen** (in the drawer or the panel) shows your Actions on their own, as big as they'll go: handy on a second screen. **◀ Cockpit** goes back.
 
-On a phone or tablet at home, [Show on other devices](/guide/other-devices#actions-on-a-phone-or-tablet) can show your buttons too, once you switch Actions on for that device. Away from home, your fleet's page has them, and you can let fleet members help as [crew](/fleet/fleet-page#anyone-s-dashboard).
+On a phone or tablet at home, [Show on other devices](/guide/other-devices#actions-on-a-phone-or-tablet) can show your buttons too, once you switch Actions on for that device. Away from home, your fleet's page has them once you switch **Actions from its page** on for that fleet (Settings → Agent, in the fleet's card; it's off until you do), and you can let fleet members help as [crew](/fleet/fleet-page#anyone-s-dashboard).
 
 ## The ready-made pages
 
