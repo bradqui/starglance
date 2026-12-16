@@ -68,6 +68,19 @@ jobs:
           curl -fs http://127.0.0.1:8100/api/mode
           curl -fs http://127.0.0.1:8100/ | grep -q '<div id="app">'
           docker logs hub 2>&1 | tee /dev/stderr | grep -q 'No admin yet'
+      - name: An admin restarts it from the page, and Docker starts it again
+        run: |
+          docker run -d --name hub3 --restart unless-stopped -p 127.0.0.1:8102:8100 -e HUB_DEV_LOGIN=1 \
+            -e HUB_RESTARTS=1 -e HUB_URL=http://127.0.0.1:8102 starglance-hub:ci
+          started() { curl -fs http://127.0.0.1:8102/api/health | jq -r .started; }
+          for i in $(seq 1 30); do started && break; sleep 1; done
+          before=$(started)
+          curl -fs -L -c jar -b jar -o /dev/null "http://127.0.0.1:8102/auth/dev?name=Rook"
+          curl -fs -b jar -H 'Origin: http://127.0.0.1:8102' -H 'Content-Type: application/json' \
+            -d '{}' http://127.0.0.1:8102/api/admin/restart
+          for i in $(seq 1 20); do sleep 1; now=$(started || true); [ -n "$now" ] && [ "$now" != "$before" ] && break; done
+          echo "before $before, now $now, after $i s"
+          [ -n "$now" ] && [ "$now" != "$before" ]
       - name: A data folder owned by root (a host folder mounted at /data) still works
         run: |
           mkdir -p "$RUNNER_TEMP/hubdata" && sudo chown root:root "$RUNNER_TEMP/hubdata"

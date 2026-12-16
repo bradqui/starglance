@@ -24,6 +24,7 @@ import ipaddress
 import json
 import logging
 import re
+import signal
 import sqlite3
 import tempfile
 import time
@@ -218,6 +219,9 @@ class Hub:
     def __init__(self, cfg: Config, db: Database | None = None) -> None:
         self.cfg = cfg
         self.db = db or Database(cfg.db_path)
+        self.started = now_ms()
+        self.ending = asyncio.Event()
+        """Set to end this run (a restart from the page, or Docker stopping it)."""
         self._seal_tokens()
         self.fleet = Fleet(cfg, self.db)
         self._action_limits: dict[str, RateLimit] = {}
@@ -494,6 +498,7 @@ class Hub:
                 web.get("/api/admin/settings", self.admin_settings),
                 web.put("/api/admin/settings", self.admin_settings_update),
                 web.get("/api/admin/export", self.admin_export),
+                web.post("/api/admin/restart", self.admin_restart),
                 web.post("/api/admin/close", self.admin_close_request),
                 web.delete("/api/admin/close", self.admin_close_cancel),
                 web.get("/api/admin/keys", self.admin_keys),
@@ -623,7 +628,8 @@ class Hub:
     # -- basics
 
     async def health(self, _request: web.Request) -> web.Response:
-        return web.json_response({"ok": True, "version": __version__})
+        # `started`: another number is another run (the page waiting out a restart).
+        return web.json_response({"ok": True, "version": __version__, "started": self.started})
 
     async def mode(self, request: web.Request) -> web.Response:
         member = await self.auth.current(request)
@@ -1981,6 +1987,7 @@ class Hub:
                 "host": self.cfg.host,
                 "close_request": self._close_request(),
                 "version": __version__,
+                "can_restart": self.cfg.restarts,
                 "update_channel": self._asked(UPDATE_CHANNEL) if self.cfg.host else None,
             }
         )
@@ -2138,6 +2145,16 @@ class Hub:
         if self.cfg.host is None:
             raise _json_error(404, "this hub isn't hosted for the org; whoever runs it decides")
         return self.cfg.host
+
+    async def admin_restart(self, request: web.Request) -> web.Response:
+        """End, for whatever runs this hub to start it again (``Config.restarts``)."""
+        admin = await self._admin(request)
+        if not self.cfg.restarts:
+            raise _json_error(404, "this hub can't restart itself; whoever runs it can")
+        log.warning("%s restarted this hub (Admin → Settings).", admin.name)
+        # The answer first: the page waits for the hub to come back once it has it.
+        asyncio.get_running_loop().call_later(0.5, self.ending.set)
+        return web.json_response({"ok": True, "started": self.started})
 
     async def admin_close_request(self, request: web.Request) -> web.Response:
         admin = await self._admin(request)
@@ -2394,14 +2411,18 @@ def _int(value: str) -> int:
 
 
 async def serve(cfg: Config) -> None:
-    """Run the hub until cancelled."""
+    """Run the hub until cancelled, or told to end."""
     hub = Hub(cfg)
-    runner = web.AppRunner(hub.app(), access_log=None)
+    # Open pages and agents reconnect by themselves: don't wait a minute for them (Docker
+    # gives a hub 10 s to stop, then kills it).
+    runner = web.AppRunner(hub.app(), access_log=None, shutdown_timeout=2)
+    with contextlib.suppress(NotImplementedError):  # Windows
+        asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, hub.ending.set)
     await runner.setup()
     await web.TCPSite(runner, cfg.bind, cfg.port).start()
     log.info("Hub %s on %s:%d (public: %s)", __version__, cfg.bind, cfg.port, cfg.hub_url)
     try:
-        await asyncio.Event().wait()
+        await hub.ending.wait()
     finally:
         await runner.cleanup()
         hub.db.close()
