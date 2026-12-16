@@ -349,3 +349,56 @@ def test_a_paired_browser_is_never_paired_again():
 def test_the_pairing_page_leaves_the_history():
     page = lanview._page().text
     assert 'location.replace("/")' in page and "e.persisted" in page
+
+
+def test_the_cookie_works_from_an_installed_app_and_is_renewed(tmp_path):
+    """Chrome on Android opens an installed app, or a link from another app, as if another
+    site had asked, and leaves SameSite=Strict cookies out: the cookie is Lax, and each
+    visit to the page renews it (which also swaps the Strict one of a device paired before)."""
+    web_dir = tmp_path / "web"
+    (web_dir / "assets").mkdir(parents=True)
+    (web_dir / "index.html").write_text("<!doctype html><title>page</title>")
+    (web_dir / "assets" / "app.js").write_text("// the page")
+
+    async def work(server, lan):
+        local = aiohttp.ClientSession()
+        device = aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar(unsafe=True))
+        out = {}
+        try:
+            await _settings(local, server, "lan", {"on": True})
+            url = f"http://127.0.0.1:{lan.port}"
+            code = (await _settings(local, server, "lan/code", {}))["code"]["code"]
+            async with device.get(f"{url}/pair") as r:
+                out["unpaired"] = r.headers.get("Set-Cookie")
+            async with device.post(f"{url}/pair", data={"code": code}, allow_redirects=False) as r:
+                out["paired"] = r.headers["Set-Cookie"]
+            for path in ("/", "/assets/app.js", "/api/state"):
+                async with device.get(url + path) as r:
+                    out[path] = r.headers.get("Set-Cookie")
+                    if path == "/":
+                        out["cache"], tag = r.headers["Cache-Control"], r.headers["ETag"]
+            async with device.get(f"{url}/", headers={"If-None-Match": tag}) as r:
+                out["unchanged"] = (r.status, r.headers.get("Set-Cookie"))
+            async with device.get(f"{url}/pair") as r:  # on to the dashboard, renewed there
+                out["pair_page"] = (r.url.path, r.headers.get("Set-Cookie"))
+        finally:
+            await local.close()
+            await device.close()
+        return out
+
+    out = asyncio.run(_agent(work, web_dir))
+    assert out["unpaired"] is None
+    for cookie in (out["paired"], out["/"], out["pair_page"][1]):
+        assert "SameSite=Lax" in cookie and "HttpOnly" in cookie
+        assert f"Max-Age={lanview.COOKIE_MAX_AGE}" in cookie and "Secure" not in cookie
+    assert out["/"].split(";")[0] == out["paired"].split(";")[0], "the same key"
+    assert out["/assets/app.js"] is None and out["/api/state"] is None
+    assert out["pair_page"][0] == "/"
+    assert out["cache"] == "no-cache" and out["unchanged"] == (304, out["/"])
+
+
+def test_the_pairing_page_asks_whether_this_device_is_paired():
+    """A device whose browser left the cookie out of opening the page is let in by the
+    page's own request, which does carry it."""
+    page = lanview._page().text
+    assert 'fetch("/api/mode"' in page and "r.ok" in page

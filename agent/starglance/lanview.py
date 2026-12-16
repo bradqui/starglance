@@ -328,7 +328,33 @@ class LanView:
             raise web.HTTPSeeOther("/pair")
         request[DEVICE] = device
         self._seen(device)
-        return await handler(request)
+        resp = await handler(request)
+        page = not request.path.startswith(("/api/", "/ws", "/assets/"))
+        if page and request.method == "GET" and not resp.prepared:
+            # Opening the page renews its cookie, so a device in use never runs out, and one
+            # that still has a SameSite=Strict cookie (1.4.5 and before) gets the new kind.
+            # The browser asks each time (its copy would skip this, and outlive an update).
+            resp.headers["Cache-Control"] = "no-cache"
+            self._keep(resp, request, request.cookies[COOKIE])
+        return resp
+
+    @staticmethod
+    def _keep(resp: web.StreamResponse, request: web.Request, value: str) -> None:
+        """Give the device its key. SameSite=Lax, not Strict: Chrome on Android opens an
+        installed app, and any link from another app (the camera's QR code, a chat), as if
+        another site had asked, and leaves Strict cookies out, so a paired phone got the
+        pairing page every time it opened the app. Lax sends it when the page is opened and
+        still keeps it from what other sites post or embed, which the Origin check refuses
+        anyway; no GET here changes anything."""
+        resp.set_cookie(
+            COOKIE,
+            value,
+            max_age=COOKIE_MAX_AGE,
+            httponly=True,
+            secure=request.secure,
+            samesite="Lax",
+            path="/",
+        )
 
     def _public_file(self, path: str) -> web.FileResponse:
         """One of PUBLIC_FILES, or 404: never the page, which needs pairing."""
@@ -400,15 +426,7 @@ class LanView:
         save_settings(self.settings)
         self.announce(f"Other devices: paired {device.name}.")
         resp = web.HTTPSeeOther("/")
-        resp.set_cookie(
-            COOKIE,
-            f"{device.id}.{key}",
-            max_age=COOKIE_MAX_AGE,
-            httponly=True,
-            secure=request.secure,
-            samesite="Strict",
-            path="/",
-        )
+        self._keep(resp, request, f"{device.id}.{key}")
         raise resp
 
     # -- what a paired device gets
@@ -888,8 +906,20 @@ if you switch them on for it on the PC.</p>
 // never comes here (issue #157). Brought back from the browser's cache anyway, it asks the
 // PC again, which sends a paired device to the dashboard. Without scripts the form still
 // posts, and the PC redirects as before.
+// A paired device can land here anyway: one paired with 1.4.5 or before has a cookie its
+// browser leaves out when the page is opened from another app or the Home Screen. This page's own
+// requests do carry it, so it asks first, showing nothing until it knows, and goes on to the
+// dashboard, where the cookie is replaced.
 {{ // a block: an error page written over this one runs it again
 addEventListener("pageshow", (e) => {{ if (e.persisted) location.reload(); }});
+const box = document.querySelector("main");
+box.style.opacity = 0;
+const show = () => {{ box.style.opacity = 1; }};
+const late = setTimeout(show, 1500);
+fetch("/api/mode", {{ cache: "no-store" }}).then((r) => {{
+  if (r.ok) location.replace("/");
+  else {{ clearTimeout(late); show(); }}
+}}, show);
 const form = document.querySelector("form");
 form.addEventListener("submit", async (e) => {{
   e.preventDefault();
