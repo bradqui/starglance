@@ -55,7 +55,7 @@
   {:else if phase === "done"}
     <div class="intro">
       <h1>Linked</h1>
-      <p><b>{info?.machine}</b> now sends your telemetry to the fleet. The agent picks it up in a few seconds; you can close this tab.</p>
+      <p><b>{info?.machine}</b> now sends your telemetry to the fleet. Starglance picks it up in a few seconds, so you can close this tab.</p>
     </div>
     <div class="actions"><a class="set-btn primary" href="/">Go to the fleet</a></div>
   {:else if phase === "ready" && info}
@@ -63,9 +63,9 @@
       <h1>Link <b>{info.machine}</b> to {me.name}?</h1>
     </div>
     <Group>
-      <Row label={info.machine} hint={info.started_at ? `The PC that asked, ${ago(info.started_at)}.` : "The PC that asked."} />
+      <Row label={info.machine} hint={info.started_at ? `This PC asked ${ago(info.started_at)}.` : "This is the PC that asked."} />
     </Group>
-    <p class="set-alert warn">Only link a PC you're sitting at: a linked PC sends data as you, and can open the fleet page as you.</p>
+    <p class="set-alert warn">Only link a PC you're sitting at, because a linked PC sends data as you and can open the fleet page as you.</p>
     <div class="actions">
       <button class="set-btn primary" onclick={confirm}>Link this PC</button>
       <a class="set-btn" href="/">Cancel</a>
@@ -73,7 +73,7 @@
   {:else}
     <div class="intro">
       <h1>Link a PC</h1>
-      <p>Type the code Starglance shows on the PC you're linking (it ran <code>starglance link</code>).</p>
+      <p>Type the code Starglance shows on the PC you're linking, after you run <code>starglance link</code> there.</p>
     </div>
     <form class="set-page" onsubmit={check}>
       <Group>

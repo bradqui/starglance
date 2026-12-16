@@ -51,9 +51,8 @@
 
 <Group title="Header alerts">
   {#snippet note()}
-    Which warning lights {self ? "show in your top bar and the fleet header" : "show in the fleet header"}: a <b>warning</b> is a
-    light at major (red), a <b>caution</b> at minor (amber). In the fleet header a light shows once it's been on for a second.
-    Cards and dashboards always show every light.
+    Choose which warning lights show up in {self ? "your top bar and the fleet header" : "the fleet header"}. A <b>warning</b> is
+    major (red) and a <b>caution</b> is minor (amber). The fleet header waits until a light has been on for a second. Cards and dashboards always show every light.
   {/snippet}
   <div class="grid">
     <table>
@@ -70,7 +69,7 @@
               <button
                 class="col {c.level}"
                 onclick={() => toggleColumn(c)}
-                title={`${c.level === "warning" ? "Warnings" : "Cautions"}: all on or all off`}>{c.label}</button
+                title={`Turn all ${c.level === "warning" ? "warnings" : "cautions"} on or off`}>{c.label}</button
               >
             </th>
           {/each}
@@ -111,9 +110,9 @@
 </Group>
 
 <Group>
-  <Toggle label="You in the fleet header too" hint="Your own lights, as the fleet sees them." bind:checked={alerts.fleet.me} />
+  <Toggle label="You in the fleet header too" hint="Adds your own lights, the way the fleet sees them." bind:checked={alerts.fleet.me} />
   <Row label="Start from">
-    <button class="set-btn" onclick={() => preset("default")} title="Your own: everything. The fleet: getting hit and radar, as warnings."
+    <button class="set-btn" onclick={() => preset("default")} title="All of your own lights, and getting hit and radar as warnings for the fleet"
       >Defaults</button
     >
     <button class="set-btn" onclick={() => preset("all")}>All</button>

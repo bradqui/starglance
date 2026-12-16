@@ -97,26 +97,26 @@
     </Row>
   {:else}
     <Row label="1. Download Starglance">
-      {#snippet hint()}One file, <code>starglance.exe</code>. It can stay in Downloads: opening it installs it for you, with a Start menu entry.{/snippet}
+      {#snippet hint()}One file, <code>starglance.exe</code>. Save it anywhere, because it installs itself when you open it.{/snippet}
       <a class="set-btn primary" href={download}>Download</a>
     </Row>
     <Row label="2. Open it">
-      {#snippet hint()}If Windows says it protected your PC, choose <b>More info → Run anyway</b> (Windows warns about a new release until
-        enough people have run it). It opens in its own window. If Windows says <b>Smart App Control</b> blocked it, see
+      {#snippet hint()}If Windows says it protected your PC, choose <b>More info → Run anyway</b>. It warns about a new release until
+        enough people have run it. If Windows says <b>Smart App Control</b> blocked it, see
         <a href="https://www.starglance.app/guide/updates#if-smart-app-control-blocks-it" target="_blank" rel="noopener noreferrer"
           >what to do</a
         >.{/snippet}
     </Row>
     <Row label="3. Link this PC">
-      {#snippet hint()}Your browser asks to open Starglance: allow it, then choose <b>Join</b> in Starglance.{/snippet}
+      {#snippet hint()}Your browser will ask to open Starglance. Allow it, then choose <b>Join</b> in Starglance.{/snippet}
       <button class="set-btn primary" disabled={phase === "opening"} onclick={linkPC}
         >{phase === "idle" ? "Link this PC" : "Try again"}</button
       >
       {#snippet more()}
         {#if phase === "waiting" || phase === "opening"}
           <p class="set-alert warn" aria-live="polite">
-            Waiting for Starglance… Nothing happened? Make sure Starglance is open (step 2), then click <b>Try again</b>. Or in
-            Starglance, open <b>Settings → Agent</b>, choose <b>Or enter the hub's address</b>, and enter <code>{location.host}</code>.
+            Waiting for Starglance… If nothing happens, make sure Starglance is open (step 2) and click <b>Try again</b>. You can also
+            go to <b>Settings → Agent</b> in Starglance, choose <b>Enter the hub's address</b>, and type <code>{location.host}</code>.
           </p>
         {/if}
         {#if error}<p class="set-alert" role="alert">{error}</p>{/if}
@@ -126,6 +126,6 @@
 </Group>
 {#if phase !== "linked"}
   <p class="set-note">
-    Stuck? Ask on the <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer">Starglance Discord</a>.
+    If you get stuck, ask on the <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer">Starglance Discord</a>.
   </p>
 {/if}

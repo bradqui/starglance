@@ -462,8 +462,8 @@ class LanView:
         code = self._waiting()
         if code is None:
             return _page(
-                error="No code is waiting. On the PC: Settings → Agent → Other devices → "
-                "Pair a device.",
+                error="There's no code waiting. On the PC, go to Settings → Agent → "
+                "Other devices and choose Pair a device.",
                 status=400,
             )
         if not hmac.compare_digest(given, code.code):
@@ -597,9 +597,9 @@ class LanView:
     def _can_control(self, device: Device, request: web.Request) -> str | None:
         """Why this device can't act as the PC over this connection, or None if it can."""
         if not (device.secure and request.secure):
-            return "Use the secure address: pair this device again from the QR code."
+            return "This needs the secure address. Pair this device again with the QR code."
         if not device.full:
-            return "Full control is off for this device. Switch it on on the PC."
+            return "Full control is off for this device. You can switch it on at the PC."
         return None
 
     def _full(self, handler, what: str | None):
@@ -615,7 +615,9 @@ class LanView:
                 paused = {"error": "Other devices are paused on the PC."}
                 return web.json_response(paused, status=403)
             if not self._rate_ok(device.id):
-                return web.json_response({"error": "Too many requests: slow down."}, status=429)
+                return web.json_response(
+                    {"error": "That's too many requests. Slow down."}, status=429
+                )
             resp = await handler(request)
             if isinstance(resp, web.Response) and resp.content_type == "application/json":
                 # Every answer, not just the settings: most of the agent's routes answer

@@ -307,7 +307,7 @@ class Auth:
             if request.query["error"] in ("consent_required", "interaction_required"):
                 # prompt=none fails until the app is approved once: ask properly.
                 raise web.HTTPFound(self.discord.authorize_url(state, prompt=True))
-            return page(403, "Sign-in cancelled", "Discord didn't sign you in.")
+            return page(403, "Sign-in canceled", "Discord didn't sign you in.")
         token = await self.discord.exchange(request.query.get("code", ""))
         try:
             ident = await self.discord.guild_member(token["access_token"])

@@ -245,6 +245,8 @@
   const corner = $derived(wide && playing && (!!holoShip || !!tally));
   // This session goes in the body when the corner holds the ship, or there's no corner.
   const sessionInBody = $derived(!!session && !(corner && !holoShown && tally));
+  /** What a meter's label says where the whole word would run into its number (a narrow card). */
+  const BRIEF: Record<string, string> = { Oxygen: "O2", Health: "HP", Shields: "Shld", Quantum: "QT" };
   const pct = (x: number | null | undefined) => (x == null ? "—" : `${Math.round(x * 100)}%`);
   const tone = (x: number | null | undefined) => (x == null ? "" : x < 0.25 ? "bad" : x < 0.5 ? "warn" : "good");
 </script>
@@ -253,8 +255,11 @@
   <div class="meters" style:--n={items.length}>
     {#each items as [label, x, data] (label)}
       <div class="meter {data ? 'data' : tone(x)}">
-        <span class="label">{label}</span>
-        <b class="num">{pct(x)}</b>
+        <div class="meter-row">
+          <span class="label whole">{label}</span>
+          <span class="label brief" title={label}>{BRIEF[label] ?? label}</span>
+          <b class="num">{pct(x)}</b>
+        </div>
         <i style:--v={x ?? 0}></i>
       </div>
     {/each}
@@ -551,7 +556,7 @@
       <b>{route.destination ?? "?"}</b>
     </p>
   {:else if lastArrived}
-    <p class="route last" title="Where their last quantum jump ended. They may have moved on since.">
+    <p class="route last" title="Where their last quantum jump ended. They may not be there anymore.">
       <span>Arrived</span>
       <b>{lastArrived.destination}</b>
       <small>{ago(lastArrived.since, now)}</small>
@@ -1046,12 +1051,32 @@
   }
   .meter {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
     gap: 4px;
+    container: meter / inline-size; /* its label is the short one where the word doesn't fit */
+  }
+  .meter-row {
+    display: flex;
+    justify-content: space-between;
     align-items: baseline;
+    gap: 4px;
   }
   .meter b {
     font-size: 0.86rem;
+  }
+  .meter .brief {
+    display: none;
+    letter-spacing: 0.02em;
+  }
+  @container meter (max-width: 7.4rem) {
+    .meter .whole {
+      display: none;
+    }
+    .meter .brief {
+      display: inline;
+    }
+    .meter b {
+      font-size: 0.8rem;
+    }
   }
   .meter i,
   .face i {

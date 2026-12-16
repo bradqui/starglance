@@ -321,7 +321,7 @@ class Ops:
         if not self.plans(member):
             raise OpError(403, "Only those who plan ops delete them.")
         if not self.runs(member, op):
-            raise OpError(403, "It's live: take command first, or end it.")
+            raise OpError(403, "It's live, so take command first or end it.")
         self.db.delete_op(op_id)
         log.info("%s deleted the op %s", member.name, op["title"])
         self.on_change()
@@ -367,12 +367,12 @@ class Ops:
             if not (self.plans(member) and runs):
                 raise OpError(
                     403,
-                    "It's live: take command first, or end it."
+                    "It's live, so take command first or end it."
                     if self.plans(member)
                     else "Only those who plan ops cancel them.",
                 )
             if state not in ("posted", "live"):
-                raise OpError(409, "Only a posted op can be cancelled (delete a draft).")
+                raise OpError(409, "Only a posted op can be canceled. You can delete a draft.")
             self.db.set_op(op_id, state="cancelled", ended_at=now)
             self._event("event_cancelled", op_id)
         else:
@@ -415,7 +415,7 @@ class Ops:
             and not taking
         ):
             # Decision 42: on a live op a planner only takes (or gives) command.
-            raise OpError(403, "Take command first; then name a deputy.")
+            raise OpError(403, "Take command first, and then name a deputy.")
         commander, deputy = op["commander"], op["deputy"]
         if "commander" in body:
             commander = self._member_id(body["commander"], "The commander")
@@ -533,9 +533,11 @@ class Ops:
             self.db.set_objective(objective_id, auto=json.dumps(rule) if rule else None)
         if "done" in body or "note" in body:
             if not (leads or self._in_team(member, op, obj["wing"])):
-                raise OpError(403, "The team's people tick its objectives.")
+                raise OpError(
+                    403, "Only the team and whoever leads it or the op can check these off."
+                )
             if op["state"] != "live":
-                raise OpError(409, "Objectives are ticked while the op is live.")
+                raise OpError(409, "You can only check off objectives while the op is live.")
             note = _text(body.get("note"), 120, "The note") if "note" in body else obj["note"]
             done = bool(body["done"]) if "done" in body else obj["done_at"] is not None
             was = obj["done_at"] is not None
@@ -1018,7 +1020,7 @@ class Ops:
             if not key or key in keys:
                 raise OpError(400, "Each wing needs its own key.")
             if not name or not TAG.match(tag) or w.get("colour") not in WING_COLOURS:
-                raise OpError(400, "Each wing needs a name, a 2 to 4 letter tag and a colour.")
+                raise OpError(400, "Each wing needs a name, a 2 to 4 letter tag, and a color.")
             if w.get("standing") is not None and w["standing"] not in any_wing:
                 raise OpError(400, "That wing is gone.")
             held = w.get("held_until")
@@ -1214,7 +1216,7 @@ class Ops:
         if op["state"] != "live":
             raise OpError(409, "It isn't live.")
         if not self._part(member.id, op):
-            raise OpError(403, "You aren't in this op: sign up or ask to join first.")
+            raise OpError(403, "You aren't in this op. Sign up or ask to join first.")
         self.db.set_on(member.id, op_id)
         self.on_change()
         return self.get(op_id)
@@ -1268,7 +1270,7 @@ class Ops:
             if slot is None and not op["reserve"]:
                 slot = slots[0]["id"] if slots else None
             if slot is None and not op["reserve"] and op["slots"]:
-                raise OpError(409, "No open place, and this op has no reserve.")
+                raise OpError(409, "There's no open place, and this op has no reserve.")
             self.db.set_signup(
                 op_id,
                 member_id,
@@ -1315,7 +1317,7 @@ class Ops:
             None,
         )
         if said_no and now_ms() - said_no < REINVITE_AFTER_MS:
-            raise OpError(409, "They said not now: ask them another way, or later.")
+            raise OpError(409, "They said not now. Ask them another way, or try later.")
         if any(i["member"] == mid and not i.get("declined_at") for i in op["invited"]):
             return self.get(op_id)  # already invited: nothing new to tell anyone
         self.db.invite_to_op(op_id, mid, wing, actor.id)
@@ -1378,7 +1380,7 @@ class Ops:
         tag = re.sub(r"[^A-Z0-9]", "", tag)[:4]
         colour = body.get("colour") or WING_COLOURS[len(op["wings"]) % len(WING_COLOURS)]
         if not name or not TAG.match(tag) or colour not in WING_COLOURS:
-            raise OpError(400, "A team needs a name, a 2 to 4 letter tag and a colour.")
+            raise OpError(400, "A team needs a name, a 2 to 4 letter tag, and a color.")
         role = " ".join(str(body.get("role") or "Member").split())[:40]
         count = body.get("count", 4)
         if not isinstance(count, int) or not 1 <= count <= MAX_COUNT:

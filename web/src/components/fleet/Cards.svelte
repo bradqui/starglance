@@ -315,7 +315,7 @@
       aria-pressed={focusing}
       disabled={!pinned.length}
       onclick={() => (focus = !focus)}
-      title={pinned.length ? "Only the pinned players: bigger cards, with more on them" : "Pin up to six players (the pin on a card) to focus on them"}
+      title={pinned.length ? "Show only the pinned players, with bigger cards" : "Pin up to six players with the pin on their cards to focus on them"}
       ><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 2.5h4.5v4.5H2.5z M9 2.5h4.5v4.5H9z M2.5 9h4.5v4.5H2.5z M9 9h4.5v4.5H9z" /></svg
       >Focus{#if pinned.length}<b class="num">{pinned.length}</b>{/if}</button
     >
@@ -355,7 +355,7 @@
       aria-pressed={pins.includes(m.id)}
       disabled={!pins.includes(m.id) && pins.length >= MAX_PINS}
       onclick={() => togglePin(m.id)}
-      title={pins.includes(m.id) ? `Unpin ${m.name}` : pins.length >= MAX_PINS ? "Six are pinned: unpin one first" : `Pin ${m.name}: first, and in Focus`}
+      title={pins.includes(m.id) ? `Unpin ${m.name}` : pins.length >= MAX_PINS ? "You've pinned six, so unpin one first" : `Pin ${m.name} to keep them first and in Focus`}
       aria-label={pins.includes(m.id) ? `Unpin ${m.name}` : `Pin ${m.name}`}
       ><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2 14 6.5l-2 .5-2.5 2.5.5 3-1.5 1.5-2.6-2.6L3 14.5l-.5-.5 3-2.9L2.9 8.5 4.4 7l3 .5L10 5z" /></svg></button
     >

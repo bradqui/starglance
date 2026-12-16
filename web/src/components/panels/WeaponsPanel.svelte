@@ -38,7 +38,7 @@
 </script>
 
 {#if !w}
-  <p class="muted">No weapons data for this seat.</p>
+  <p class="muted">There's no weapons data for this seat.</p>
 {:else}
   <div class="top">
     <span class="count" role="img" aria-label="{ready} of {total} guns ready">

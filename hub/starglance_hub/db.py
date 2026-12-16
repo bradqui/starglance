@@ -368,7 +368,7 @@ ROLES = ("member", "officer", "admin")
 API_SCOPES = ("read", "invites")
 OFFICER_CAN = {
     "ops": "Plan ops and name their commanders",
-    "wings": "Start, change and close standing wings",
+    "wings": "Start, change, and close standing wings",
     "wing_members": "Add and remove members of any wing",
 }
 """What an admin can let officers do (Admin -> Settings); admins can always do all of it."""

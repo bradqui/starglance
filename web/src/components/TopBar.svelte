@@ -214,7 +214,7 @@
         onclick={updateNow}
         title={updater.state === "error"
           ? `${updater.error ?? "The update failed."} Click to try again.`
-          : `Starglance ${updater.available ?? update.version} is out. Click to update: it downloads the official release, checks it, and restarts in a few seconds. Your settings stay.`}
+          : `Starglance ${updater.available ?? update.version} is out. Click to download it, check it, and restart in a few seconds. You'll keep your settings.`}
         >{updateLabel}</button
       >
     {:else if update}
@@ -232,7 +232,7 @@
         <span
           class="hd-btn marked"
           class:fresh
-          title="Moments marked for a problem report, kept on the PC for a day. Report one on the PC: click this there, or Report a problem in the tray menu."
+          title="These moments are marked for a problem report and kept on the PC for a day. To report one, click this on the PC."
           >⚑ {marked} marked</span
         >
       {:else if marked}
@@ -240,7 +240,7 @@
           class="hd-btn marked"
           class:fresh
           onclick={openReport}
-          title="Moments marked for a problem report, kept for a day. Click to report one.">⚑ {marked} marked</button
+          title="These moments are marked for a problem report and kept for a day. Click to report one.">⚑ {marked} marked</button
         >
       {/if}
       <button

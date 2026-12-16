@@ -19,8 +19,8 @@
 
 <span class="rule">
   <select class="set-select" bind:value={kind} aria-label={label}>
-    <option value="">Ticked by hand</option>
-    {#each PREP_RULES as r (r.kind)}<option value={r.kind}>Ticks itself: {r.label.toLowerCase()}</option>{/each}
+    <option value="">Checked off by hand</option>
+    {#each PREP_RULES as r (r.kind)}<option value={r.kind}>Checks itself off: {r.label.toLowerCase()}</option>{/each}
   </select>
   {#if rule}<input class="set-input num" type="number" min="1" max={rule.max} bind:value placeholder={rule.hint} aria-label="{rule.label}, {rule.unit}" />{rule.unit}{/if}
 </span>

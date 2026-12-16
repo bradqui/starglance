@@ -78,9 +78,9 @@
 {#if !wing || wing.unlinked}
   <p class="muted">
     {#if !asPC()}
-      Not in a fleet yet. Join one on the PC: Settings → Agent.
+      You're not in a fleet yet. You can join one on the PC, under Settings → Agent.
     {:else}
-      Not in a fleet yet. <button class="join" onclick={joinFleet}>Join a fleet</button> with the invite link from your org's admin.
+      You're not in a fleet yet. <button class="join" onclick={joinFleet}>Join a fleet</button> with the invite link from your org's admin.
     {/if}
   </p>
 {:else if wing.problem}

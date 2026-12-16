@@ -74,9 +74,9 @@ export function reading(rule: PrepRule, r: MemberSummary | undefined): Reading |
   return f == null ? null : { ok: f * 100 >= rule.value, text: `fuel ${Math.round(f * 100)}%` };
 }
 
-/** An item's rule in words: "countermeasures at least 40 decoys". */
+/** What an item's rule needs, in words: "at least 40 decoys". */
 export function prepRuleText(rule: PrepRule): string {
-  return rule.kind === "decoys" ? `countermeasures at least ${rule.value} decoys` : `fuel at least ${rule.value}%`;
+  return rule.kind === "decoys" ? `at least ${rule.value} decoys` : `at least ${rule.value}% fuel`;
 }
 
 /** Where someone stands on one item. The game's reading wins when it can tell: done when it

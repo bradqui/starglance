@@ -541,7 +541,7 @@
       {@render alert("members")}
       <Group
         title="Members · {members.length}"
-        note="A rank gives its level (Ranks tab); choosing a level here takes the rank away. Officers start and run wings, as Settings allows; admins manage everything."
+        note="A person's rank sets their level, so choosing a level here takes their rank away. Admins manage everything, and officers can do what you allow in Settings."
       >
         {#each members as m (m.id)}
           <Row label={m.name}>
@@ -588,7 +588,7 @@
     <div class="set-page narrow-stack">
       <Group
         title="Ranks, highest first"
-        note="Each rank gives a level (member, officer or admin), so promoting someone is choosing their rank on the Members tab. Ranks show by members' names, and the roster can be grouped by them."
+        note="Each rank sets a level, which is member, officer, or admin. To promote someone, pick their new rank on the Members tab. Ranks show next to people's names, and you can group the roster by them."
       >
         {#each ladder as r, i (r.key)}
           <Row label={rankName(r)} hint="{r.members ? people(r.members) : 'Nobody yet'}{r.starting ? ' · new members start here' : ''}">
@@ -625,11 +625,11 @@
             {/snippet}
           </Row>
         {:else}
-          <Row label="No ranks yet" hint="Members have only their level. Start from a sample ladder and change it, or add your own.">
+          <Row label="No ranks yet" hint="Start from a sample and change it, or add your own.">
             <button class="set-btn" onclick={sampleLadder}>Start from a sample</button>
           </Row>
         {/each}
-        <Row label="Add a rank" hint={ladder.length >= 20 ? "Twenty is the most." : "It goes at the bottom; move it with the arrows."}>
+        <Row label="Add a rank" hint={ladder.length >= 20 ? "You can have up to twenty." : "It goes at the bottom, and you can move it with the arrows."}>
           <button class="set-btn" onclick={addRank} disabled={ladder.length >= 20}>Add</button>
         </Row>
       </Group>
@@ -637,7 +637,7 @@
         <Group title="New members">
           <Row
             label="They start at"
-            hint={startKey ? "Those invited as officers or admins start without a rank." : "No rank: they have only their level."}
+            hint={startKey ? "People you invite as officers or admins start without a rank." : "They start without a rank."}
           >
             <select class="set-select" value={startKey} onchange={(e) => startAt(e.currentTarget.value)} aria-label="New members start at">
               <option value="">No rank</option>
@@ -678,15 +678,15 @@
         <Row label="Role" hint={ROLE_HINT[invRole]}>
           <Seg label="Role" bind:value={invRole} options={LEVELS} />
         </Row>
-        <Row label="Note" hint="Who it's for, to tell the links apart.">
+        <Row label="Note" hint="Who it's for, so you can tell the links apart">
           <input class="set-input field" type="text" bind:value={invNote} placeholder="Optional" maxlength="80" aria-label="Note" />
         </Row>
-        <Row label="Make the link" hint="It's shown once, here: copy it and send it.">
+        <Row label="Make the link" hint="It's only shown once, so copy it and send it.">
           <button class="set-btn primary" onclick={createInvite}>Create</button>
           {#snippet more()}
             {@render alert("invite")}
             {#if newInvite}
-              <span class="set-hint">Send this link. Players run <code>starglance link &lt;link&gt;</code>; anyone can also open it in a browser.</span>
+              <span class="set-hint">Send this link. People can open it in a browser or run <code>starglance link &lt;link&gt;</code>.</span>
               <div class="secret">
                 <code>{newInvite}</code>
                 <button class="set-btn" onclick={() => copyNow(newInvite!)}>{copied ? "Copied" : "Copy"}</button>
@@ -705,7 +705,7 @@
             {#snippet more()}{@render alert(`invite:${i.id}`)}{/snippet}
           </Row>
         {:else}
-          <Row label="None" hint="A link is only shown when it's created." />
+          <Row label="None" hint="A link is only shown when you make it." />
         {/each}
       </Group>
     </div>
@@ -714,9 +714,9 @@
       {@render alert("reports")}
       <Group title="Problem reports">
         {#snippet note()}
-          Reports members sent from Starglance (Report a problem). They hold a few minutes of their telemetry and Game.log, with
-          names, IDs and addresses taken out, and are deleted after 30 days. A real bug? <b>Open a GitHub issue</b> fills in the
-          project's bug form; download the report and drop it in.
+          These are reports your members sent from Starglance. They have a few minutes of telemetry and Game.log, with names, IDs,
+          and addresses taken out, and they're deleted after 30 days. If one looks like a real bug, download it, choose <b>Open a
+          GitHub issue</b>, and attach it to the form.
         {/snippet}
         {#each reports as r (r.id)}
           <Row
@@ -760,7 +760,7 @@
             {/snippet}
           </Row>
         {:else}
-          <Row label="None yet" hint="Members send them from Starglance: Report a problem, then Send to my fleet's admins." />
+          <Row label="None yet" hint="Members send them from Starglance with Report a problem." />
         {/each}
       </Group>
     </div>
@@ -769,15 +769,15 @@
       {@render alert("integrations")}
       <Group title="New key">
         {#snippet note()}
-          API keys let a Discord bot or a script read the fleet, follow events and create invites. See <code>docs/HUB_API.md</code> in
-          the project.
+          API keys let a Discord bot or a script read the fleet, follow events, and create invites. <code>docs/HUB_API.md</code> in the
+          project explains how.
         {/snippet}
-        <Row label="Name" hint="What uses it.">
+        <Row label="Name" hint="What will use it">
           <input class="set-input field" type="text" bind:value={keyName} placeholder="Discord bot" maxlength="32" aria-label="Name" />
         </Row>
-        <Toggle label="Read the fleet" hint="The roster, members' live status, ops and events." bind:checked={keyRead} />
-        <Toggle label="Create invites" hint="Member invites only, never officer or admin ones." bind:checked={keyInvites} />
-        <Row label="Make the key" hint="It's shown once, here: copy it now.">
+        <Toggle label="Read the fleet" hint="The roster, members' live status, ops, and events" bind:checked={keyRead} />
+        <Toggle label="Create invites" hint="Only for members, never officers or admins" bind:checked={keyInvites} />
+        <Row label="Make the key" hint="It's only shown once, so copy it now.">
           <button class="set-btn primary" onclick={createKey}>Create key</button>
           {#snippet more()}
             {@render alert("key")}
@@ -807,14 +807,14 @@
   {:else if settings}
     <div class="set-page">
       <Group title="Org">
-        <Row label="Org name" hint="On the fleet page, its title and its invites.">
+        <Row label="Org name" hint="Shows on the fleet page and its invites.">
           <input class="set-input field" type="text" bind:value={settings.org_name} maxlength="32" aria-label="Org name" />
         </Row>
       </Group>
 
       <Group
         title="What officers can do"
-        note="Officers never manage members, invites, keys or settings. A wing's lead runs their own wing whatever their role."
+        note="Officers can't manage members, invites, keys, or settings. A wing's lead can always run their own wing."
       >
         {#each Object.entries(settings.officer_options) as [key, text] (key)}
           <Toggle
@@ -826,7 +826,7 @@
         {/each}
       </Group>
 
-      <Group title="Pick-up wings" note="Wings for one night: anyone can join, and they close when everyone leaves or has been offline 2 hours.">
+      <Group title="Pick-up wings" note="These wings are for one night. Anyone can join, and they close when everyone leaves or has been offline for 2 hours.">
         <Row label="Who can start one">
           <select class="set-select" bind:value={settings.pickup_starters} aria-label="Who can start a pick-up wing">
             <option value="members">Everyone</option>
@@ -839,9 +839,9 @@
       <Group title="FleetYards">
         {#snippet icon()}<FleetYardsMark size={18} name={false} />{/snippet}
         {#snippet note()}
-          Show your org's ships from <a href="https://fleetyards.net" target="_blank" rel="noopener noreferrer">FleetYards.net</a>: who owns
-          what (a Hangar tab on the fleet page), and ships by kind when planning ops ("medium combat", "96 SCU or more"). Your fleet
-          must be public there. The hub reads FleetYards' public data every few hours; it sends nothing about your members.
+          Show your org's ships from <a href="https://fleetyards.net" target="_blank" rel="noopener noreferrer">FleetYards.net</a>. You get a
+          Hangar tab with who owns what, and you can ask for a kind of ship when you plan ops, like "medium combat" or "96 SCU or more."
+          Your fleet has to be public there. The hub reads FleetYards' public data every few hours and doesn't send anything about your members.
         {/snippet}
         {#if !settings.fleetyards?.fleet}
           <Row label="Not on FleetYards yet?" hint="Make your org's fleet there and set it to public, then enter its name below.">
@@ -865,7 +865,7 @@
         </Row>
         <Toggle
           label="Ship models"
-          hint="Members' ships as holograms of the real model, which each visitor's browser loads from FleetYards (each person is asked first). Off: a generic ship for everyone."
+          hint="Shows members' ships as holograms of the real models. Each person is asked first, and their browser loads them from FleetYards. If this is off, everyone sees a generic ship."
           bind:checked={settings.ship_models}
         />
       </Group>
@@ -876,7 +876,7 @@
           ? "On: members can connect Discord and sign in with it, through your own Discord application."
           : "Off. To offer “Sign in with Discord”, connect your org's Discord application and server."}
       >
-        <Row label="How to set it up" hint="Three steps in Discord, then fill in the four fields below.">
+        <Row label="How to set it up" hint="Do these three steps in Discord, then fill in the four fields below.">
           <button class="set-btn" aria-expanded={howto ?? !settings.discord} onclick={() => (howto = !(howto ?? !settings!.discord))}
             >{(howto ?? !settings.discord) ? "Hide" : "Show"}</button
           >
@@ -886,7 +886,7 @@
                 <li>
                   At <a href="https://discord.com/developers/applications" target="_blank" rel="noopener noreferrer"
                     >discord.com/developers</a
-                  >, choose <b>New Application</b> and name it after your org (members see the name when they sign in).
+                  >, choose <b>New Application</b> and name it after your org. Members see the name when they sign in.
                 </li>
                 <li>
                   On its <b>OAuth2</b> page, add this redirect, then copy the Client ID and Client Secret below:
@@ -914,7 +914,7 @@
         </Row>
         <Row
           label="Member role ID"
-          hint="Optional. Only its holders can sign in, and members who connected Discord are suspended if they lose it (restored if they get it back)."
+          hint="Optional. Only people with this role can sign in. Members who connected Discord are suspended if they lose it and restored if they get it back."
         >
           <input
             class="set-input field"
@@ -932,9 +932,9 @@
               ? "Encrypted in this hub's database, with a key kept outside it."
               : settings.host
                 ? `Stored without encryption. ${settings.host.name} can switch it on for this hub.`
-                : "Stored without encryption. Set HUB_SECRET_KEY where the hub runs to encrypt them (the guide: Running a hub)."}
+                : "These aren't encrypted. Set HUB_SECRET_KEY where the hub runs to encrypt them. The guide explains how under Setting up a hub."}
           />
-          <Toggle label="Join without an invite" hint="Holders of the member role can join the fleet by signing in with Discord." bind:checked={settings.discord_autojoin} />
+          <Toggle label="Join without an invite" hint="People with the member role can join just by signing in with Discord." bind:checked={settings.discord_autojoin} />
           <Row label="Turn off Discord" hint="Members sign in with their PCs' links or codes instead.">
             <Ask class="set-btn danger" label="Turn off" question="Turn off Discord sign-in? Members sign in with their PCs' links or codes instead." danger onyes={discordOff} />
             {#snippet more()}{@render alert("discord")}{/snippet}
@@ -945,7 +945,7 @@
       <Group title="Your data">
         <Row
           label="Download everything"
-          hint="Everything this hub keeps, as one file: members, linked PCs, invites, settings, the event history and problem reports (tokens and keys only as hashes). Keep it as a backup, or run it as your own hub."
+          hint="Saves everything this hub keeps as one file. Tokens and keys in it are only hashes. Use it as a backup or to run your own hub."
         >
           <button class="set-btn" class:saved={exporting === "saved"} disabled={exporting === "busy"} onclick={downloadAll}
             >{exporting === "busy" ? "Preparing…" : exporting === "saved" ? "Saved ✓" : "Download"}</button
@@ -975,7 +975,7 @@
           {:else}
             <Row
               label="Close this org"
-              hint="Asks {settings.host.name} to delete it and everything in it. Download your data first if you want to keep it or move to your own hub. To confirm, type the org's name."
+              hint="Asks {settings.host.name} to delete it and everything in it. Download your data first if you want to keep it. Type the org's name to confirm."
               stack
             >
               <div class="set-inline close">

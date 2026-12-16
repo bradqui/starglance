@@ -43,38 +43,38 @@ export interface PanelInfo {
 }
 
 export const PANELS: Record<PanelId, PanelInfo> = {
-  heading: { title: "Heading", blurb: "Compass tape", ship: true, height: 0.4 },
+  heading: { title: "Heading", blurb: "Your heading on a compass tape", ship: true, height: 0.4 },
   flight: {
     title: "Flight",
-    blurb: "Speed dial, altitude, climb, G; the compass and their history when those panels are off",
+    blurb: "Your speed, altitude, climb, and G, plus the compass and trends if those panels are off",
     ship: true,
     height: 1.6,
   },
-  ship: { title: "Hull & shields", blurb: "Ship diagram, hull and shield levels", ship: true, height: 1.3 },
-  warnings: { title: "Warnings", blurb: "The ten warning lights, gear, landed", ship: true, height: 0.8 },
-  status: { title: "Ship", blurb: "Hull, shields, power, gear and the ten warning lights", ship: true, height: 1.5 },
-  trends: { title: "Trends", blurb: "Speed, altitude and G over the last 3 minutes", ship: true, height: 1 },
-  fuel: { title: "Fuel", blurb: "Hydrogen, quantum fuel, boost", ship: true, height: 1 },
+  ship: { title: "Hull & shields", blurb: "A diagram of your ship with its hull and shields", ship: true, height: 1.3 },
+  warnings: { title: "Warnings", blurb: "The ten warning lights, your landing gear, and whether you're landed", ship: true, height: 0.8 },
+  status: { title: "Ship", blurb: "Your hull, shields, power, landing gear, and the ten warning lights", ship: true, height: 1.5 },
+  trends: { title: "Trends", blurb: "Your speed, altitude, and G over the last 3 minutes", ship: true, height: 1 },
+  fuel: { title: "Fuel", blurb: "Your hydrogen fuel, quantum fuel, and boost", ship: true, height: 1 },
   power: { title: "Power", blurb: "Which ship systems are on", ship: true, height: 1 },
-  weapons: { title: "Weapons", blurb: "Guns, gimbals, countermeasures", ship: true, height: 1 },
-  vitals: { title: "Vitals", blurb: "Health, oxygen, hunger, thirst, heart rate", ship: false, stream: true, height: 1 },
-  environment: { title: "Environment", blurb: "Temperature, gravity, pressure, air", ship: false, stream: true, height: 0.8 },
-  mission: { title: "Contract", blurb: "Current contract, objective, rewards", ship: false, height: 1 },
+  weapons: { title: "Weapons", blurb: "Your guns, gimbals, and countermeasures", ship: true, height: 1 },
+  vitals: { title: "Vitals", blurb: "Your health, oxygen, hunger, thirst, and heart rate", ship: false, stream: true, height: 1 },
+  environment: { title: "Environment", blurb: "The temperature, gravity, pressure, and air around you", ship: false, stream: true, height: 0.8 },
+  mission: { title: "Contract", blurb: "Your contract, its objective, and what it pays", ship: false, height: 1 },
   events: {
     title: "Activity",
-    blurb: "What just happened, session counts, filters; your contract when that panel is off",
+    blurb: "What just happened this session, plus your contract if that panel is off",
     ship: false,
     height: 1.1,
   },
   wingmates: {
     title: "Wingmates",
-    blurb: "Your fleet: ship, mode, speed, altitude (when linked)",
+    blurb: "Everyone in your fleet, with their ship, mode, speed, and altitude",
     ship: false,
     height: 1,
   },
   actions: {
     title: "Actions",
-    blurb: "Your buttons for game actions: gear, power, talk (on this PC)",
+    blurb: "Your buttons for landing gear, power, push to talk, and more",
     ship: false,
     height: 1.2,
   },
@@ -107,7 +107,7 @@ export const PRESETS: Preset[] = [
   {
     id: "pilot",
     title: "Pilot",
-    blurb: "Everything, flight first",
+    blurb: "Everything, with flight first",
     layout: layout([
       ["flight", 6],
       ["status", 6],
@@ -122,7 +122,7 @@ export const PRESETS: Preset[] = [
   {
     id: "combat",
     title: "Combat",
-    blurb: "Shields, warnings and guns up front",
+    blurb: "Shields, warnings, and guns up front",
     layout: layout([
       ["status", 6],
       ["flight", 6],
@@ -137,7 +137,7 @@ export const PRESETS: Preset[] = [
   {
     id: "explorer",
     title: "Explorer",
-    blurb: "Trends, environment and vitals",
+    blurb: "Flight, your surroundings, and your vitals",
     layout: layout([
       ["flight", 6],
       ["environment", 3],
@@ -149,7 +149,7 @@ export const PRESETS: Preset[] = [
   {
     id: "minimal",
     title: "Minimal",
-    blurb: "Just the essentials",
+    blurb: "Just flight and your ship",
     layout: layout([
       ["flight", 8],
       ["status", 4],
@@ -174,7 +174,7 @@ export const COMPACT_PRESETS: Preset[] = [
   {
     id: "vr-min",
     title: "Narrow minimal",
-    blurb: "Flight and warnings only",
+    blurb: "Just flight and warnings",
     layout: layout([
       ["flight", 12],
       ["warnings", 12],

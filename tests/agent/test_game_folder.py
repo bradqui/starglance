@@ -32,7 +32,7 @@ def test_choosing_a_folder_reads_the_game_from_there(tmp_path):
     said, used = [], []
     c = control(said)
     c.use_install = used.append
-    with pytest.raises(ValueError, match="No Star Citizen there"):
+    with pytest.raises(ValueError, match="Star Citizen isn't there"):
         c.set_game_folder(str(tmp_path / "E"))
     with pytest.raises(ValueError, match="Choose a folder"):
         c.set_game_folder("  ")

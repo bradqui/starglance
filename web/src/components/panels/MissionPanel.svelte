@@ -21,11 +21,11 @@
 </script>
 
 {#if missions === null}
-  <p class="muted">Contracts come from the game's log, which the agent can't read here.</p>
+  <p class="muted">Contracts come from the game's log, and Starglance can't read it here.</p>
 {:else if !main}
   <div class="none">
     <span class="title">No active contract</span>
-    <span class="muted">Accept one from your mobiGlas and it shows up here.</span>
+    <span class="muted">Accept one from your mobiGlas, and it'll show up here.</span>
   </div>
 {:else}
   <div class="main {main.state}">

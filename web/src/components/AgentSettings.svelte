@@ -26,8 +26,8 @@
   ];
   const SHOW_IN_HINT: Record<ShowIn, string> = {
     both: "Closing the window keeps Starglance running in the tray.",
-    tray: "No taskbar button: closing or minimizing the window keeps Starglance running in the tray.",
-    taskbar: "No tray icon: closing the window quits Starglance, and your fleet stops seeing you until you start it again.",
+    tray: "There's no taskbar button, so closing or minimizing the window leaves Starglance in the tray.",
+    taskbar: "There's no tray icon, so closing the window quits Starglance and your fleet stops seeing you.",
   };
 
   let {
@@ -264,8 +264,8 @@
   }
 
   function live(f: Fleet): { text: string; ok: boolean } {
-    if (!f.enabled) return { text: "Paused: nothing sent", ok: false };
-    if (!info?.can_send) return { text: "Not sending (replay, or --no-uplink)", ok: false };
+    if (!f.enabled) return { text: "Paused", ok: false };
+    if (!info?.can_send) return { text: "Not sending (replay or --no-uplink)", ok: false };
     const u = uplinks[f.hub];
     if (!u || u.state === "unlinked") return { text: f.sending ? "Connecting…" : "Not sending", ok: false };
     if (u.state === "connected") return { text: "Connected", ok: true };
@@ -284,7 +284,7 @@
   <section class="set-group">
     <h3 class="set-title">{info.fleets.length > 1 ? "Fleets" : "Fleet"}</h3>
     {#if info.fleets.length > 1}
-      <p class="set-note">Each org's hub sees only what you share with it. Switch a fleet off to stop sending to it without leaving.</p>
+      <p class="set-note">Each hub only sees what you share with it. Switch a fleet off to stop sending without leaving it.</p>
     {/if}
     {#each info.fleets as f (f.hub)}
       {@const st = live(f)}
@@ -297,7 +297,9 @@
         </Toggle>
         <Row
           label="What you share"
-          hint={offCount(f) ? `${offCount(f)} switched off for this hub` : "Everything: switch any of it off for this hub"}
+          hint={offCount(f)
+            ? `${offCount(f)} switched off for this hub`
+            : "You're sharing everything with this hub."}
         >
           <button class="set-btn" onclick={() => (open = open === f.hub ? null : f.hub)} aria-expanded={open === f.hub}>
             {open === f.hub ? "Done" : "Change"}
@@ -315,17 +317,15 @@
                   />
                 {/each}
               </div>
-              <p class="set-note">Anything off never leaves this PC for {f.label}.</p>
+              <p class="set-note">Anything you switch off here never gets sent to {f.label}.</p>
             {/if}
           {/snippet}
         </Row>
         <Toggle
           label="Actions from its page"
           hint={view.remote
-            ? "Whether you can use your Actions from this fleet's page in a browser. Changed at the PC only."
-            : f.actions
-              ? "You can use your Actions from this fleet's page in a browser, signed in as you. So could whoever runs its hub, while the game is in front."
-              : "Off: this fleet's page can't use Actions on this PC. Switch on to use yours from its page in a browser."}
+            ? "Lets you use your Actions from this fleet's page in a browser. You can only change this on the PC."
+            : "Lets you use your Actions from this fleet's page in a browser. Whoever runs its hub could use them too, while the game is in front."}
           checked={!!f.actions}
           disabled={view.remote || busy === `acts-${f.hub}`}
           onchange={(actions) => fleetActions(f, { actions })}
@@ -333,7 +333,7 @@
         {#if f.actions}
           <Toggle
             label="Guarded actions from its page"
-            hint="Eject, emergency exit, respawn, door locks: what can't be undone."
+            hint="Adds eject, emergency exit, respawn, and the door locks, which you can't undo."
             checked={!!f.guarded}
             disabled={view.remote || busy === `acts-${f.hub}`}
             onchange={(guarded) => fleetActions(f, { guarded })}
@@ -359,7 +359,7 @@
       <div class="set-card">
         <Row
           label={info.fleets.length ? "Another org's fleet" : "Join your org's fleet"}
-          hint="Joining a fleet, and linking this PC to one, is done in Starglance on the PC itself."
+          hint="You can only do this in Starglance on the PC."
           off
         />
       </div>
@@ -368,9 +368,9 @@
         <Row label="Join {info.fleets.length ? "another org's" : "your org's"} fleet from its page" stack>
           {#snippet more()}
             <ol class="steps">
-              <li>Open the link your org gave you (an invite, or the hub's address) in your browser.</li>
+              <li>Open the invite or hub address your org gave you in your browser.</li>
               <li>Sign in, then click <b>Link this PC</b>.</li>
-              <li>Starglance asks you here to confirm. That's all.</li>
+              <li>Confirm it here in Starglance.</li>
             </ol>
             {#if manual}
               <form onsubmit={joinFleet}>
@@ -403,7 +403,7 @@
                   </button>
                   {#if info?.fleets.length}<button class="set-btn" type="button" onclick={() => (adding = false)}>Cancel</button>{/if}
                 </div>
-                {#if !isInvite}<p class="set-note">The hub's page opens in your browser to confirm it's you.</p>{/if}
+                {#if !isInvite}<p class="set-note">The hub's page opens in your browser so you can confirm it's you.</p>{/if}
               </form>
             {:else}
               <div class="buttons">
@@ -416,7 +416,7 @@
       </div>
     {:else}
       <div class="set-card">
-        <Row label="Another org's fleet" hint="Play with more than one org? Each hub gets only what you share with it.">
+        <Row label="Another org's fleet" hint="Each hub only gets what you share with it.">
           <button class="set-btn" onclick={() => (adding = true)}>Join</button>
         </Row>
       </div>
@@ -426,7 +426,7 @@
   <Group
     title="Game telemetry"
     note={info.installs.length
-      ? "The game's own setting (in its user.cfg) that lets Starglance read it. Switching it off puts the file back as it was. From Star Citizen 5.0 the game's Options have the same switch."
+      ? "This is a line in the game's user.cfg file that lets Starglance read its telemetry. Switching it off puts the file back the way it was. From Star Citizen 5.0 on, the game's Options have this switch too."
       : undefined}
   >
     {#each info.installs as i (i.path)}
@@ -440,12 +440,12 @@
         {#snippet more()}
           {#if restartFor === i.channel && i.telemetry}<p class="set-alert warn">{info?.restart_note}</p>{/if}
           {#if i.in_game && !i.telemetry}
-            <p class="set-note">Game Telemetry is on in the game's own Options, so this switch isn't needed. To switch it off, do it there.</p>
+            <p class="set-note">Game Telemetry is already on in the game's Options, so you don't need this switch. You can only turn it off there.</p>
           {/if}
           {#if i.external}
             <p class="set-alert warn">
-              The game is set to let other computers connect to it (Options → Local Services Access: External). Anyone on your network
-              could then read your game and use actions in it. Starglance only needs <b>Local Only</b>.
+              <b>Local Services Access</b> is on <b>External</b> in the game's Options, so anyone on your network could read your game and
+              use actions in it. Starglance only needs <b>Local Only</b>.
             </p>
           {/if}
         {/snippet}
@@ -454,8 +454,8 @@
         <Row
           label="Game Telemetry passphrase · {i.channel}"
           hint={i.pasted && !(i.current && gameReason === "passphrase")
-            ? "Starglance keeps the one you pasted. It stays on this PC and goes only to the game."
-            : "The game asks apps for it, and Starglance couldn't find the right one. In the game: Options → Game Telemetry Passphrase copies it."}
+            ? "You pasted this one. It stays on this PC and only goes to the game."
+            : "Starglance couldn't find the game's passphrase. Copy it in the game under Options → Game Telemetry Passphrase."}
           stack
         >
           {#if view.remote}
@@ -484,7 +484,7 @@
         </Row>
       {/if}
     {:else}
-      <Row label="No Star Citizen install found" hint={canChoose ? "Installed somewhere else? Choose its folder." : undefined}>
+      <Row label="No Star Citizen install found" hint={canChoose ? "If it's somewhere else, choose its folder." : undefined}>
         {#if canChoose}{@render chooser()}{/if}
       </Row>
     {/each}
@@ -492,20 +492,20 @@
       <Toggle
         label="Star Citizen 5.0's new readings and actions"
         hint={view.remote
-          ? "Switched on the PC."
+          ? "You can only change this on the PC."
           : info.game50.forced
-            ? "Decided for this run when Starglance was started."
-            : "Off until they've been checked against a real 5.0 game: until then Starglance reads 5.0 as it reads 4.x. On: hull, shields, master mode, quantum travel and location as the game states them, and Actions through the game itself where it offers them."}
+            ? "This was set when Starglance started."
+            : "Gets your hull, shields, master mode, quantum travel, and location straight from the game, and uses Actions through it where it can. It's off until we can check it against a real 5.0 game."}
         checked={info.game50.on}
         disabled={busy === "game50" || info.game50.forced || view.remote}
         onchange={(on) => game50(on)}
       />
     {/if}
     {#if canChoose && info.installs.length}
-      <Row label="Another copy of the game" hint="In a folder Starglance didn't find by itself">{@render chooser()}</Row>
+      <Row label="Another copy of the game" hint="Choose a folder Starglance didn't find.">{@render chooser()}</Row>
     {/if}
     {#if canChoose && (folderOpen || folderError)}
-      <Row label="The game's folder" hint="Your StarCitizen folder: the one with LIVE in it" stack>
+      <Row label="The game's folder" hint="Your StarCitizen folder, the one with LIVE in it" stack>
         <form class="folder" onsubmit={(e) => (e.preventDefault(), useFolder(folder))}>
           <input
             class="set-input"
@@ -546,14 +546,14 @@
     {@const working = ["downloading", "checking", "installing"].includes(u.state)}
     <Group
       title="Updates"
-      note="GitHub or your fleet's hub says when there's a new version. Starglance downloads it from the project's GitHub releases only, and checks it before replacing itself. Your settings stay."
+      note="Starglance only downloads updates from the project's GitHub releases, and it checks each one before installing it."
     >
       <Row label="Starglance {u.current}">
         {#snippet hint()}
           {#if u.available}<b class="new">{u.available} is out.</b>
           {:else if u.check_error}<span class="warn">{u.check_error}</span>
-          {:else if u.check || info?.fleets.length}Up to date{u.checked ? ` · checked at ${checkedAt(u.checked)}` : ""}.
-          {:else}With the regular check off and no fleet, nothing tells it about new versions: use Check now, or the
+          {:else if u.check || info?.fleets.length}You're up to date{u.checked ? `, as of ${checkedAt(u.checked)}` : ""}.
+          {:else}The regular check is off and you're not in a fleet, so Starglance won't hear about new versions. Use Check now or look at the
             <a href={u.releases} target="_blank" rel="noopener noreferrer">releases page</a>.{/if}
         {/snippet}
         {#if u.available && view.remote}
@@ -588,7 +588,7 @@
       </Row>
       <Toggle
         label="Check for new versions"
-        hint="Asks this project's GitHub page which release is the latest, when Starglance starts and every few hours. Nothing about you or your game goes with it."
+        hint="Asks GitHub for the latest version at startup and every few hours. It doesn't send anything about you or your game."
         checked={u.check !== false}
         disabled={busy === "check"}
         onchange={(on) => act("check", "update/check", { on })}
@@ -596,7 +596,7 @@
       {#if u.can && !view.remote}
         <Toggle
           label="Update automatically"
-          hint="When a new version is out and Star Citizen isn't running. Starglance restarts by itself, back where it was (open or in the tray)."
+          hint="Installs new versions and restarts by itself when Star Citizen isn't running."
           checked={u.auto}
           disabled={busy === "auto"}
           onchange={(on) => act("auto", "update/auto", { on })}
@@ -609,22 +609,22 @@
     {@const r = info.reports}
     <Group title="Problem reports">
       {#snippet note()}
-        Something shown wrong, or missing? <b>Report a problem</b> makes one file from the minutes around it, to attach to a GitHub
-        issue. Mark the moment with the flag in the top bar (or the hotkey) and report it later.
+        If something looks wrong, <b>Report a problem</b> puts the minutes around it into one file for your fleet's admins or a GitHub
+        issue. You can also mark the moment with the flag in the top bar and report it later.
       {/snippet}
-      <Row label="Report a problem" hint={r.keep ? "From the last few minutes, or a moment you marked." : "Switch on keeping the last minutes first."}>
+      <Row label="Report a problem" hint={r.keep ? "Covers the last few minutes or a moment you marked." : "Switch on the setting below first."}>
         <button class="set-btn" disabled={!r.keep} onclick={openReport}>Report…</button>
       </Row>
       <Toggle
         label="Keep the last {r.keep_minutes} minutes"
-        hint="What the game sent and what Starglance made of it, on this PC only (1–2.5 MB). Marked moments are kept for a day. Switching it off deletes it all."
+        hint="Keeps what the game sent on this PC only, in 1 to 2.5 MB. Moments you mark are kept for a day. Switching this off deletes all of it."
         checked={r.keep}
         disabled={busy === "keep"}
         onchange={(on) => reportSet("keep", "keep", { on })}
       />
       <Row
         label="Hotkey to mark a moment"
-        hint={r.hotkey_on ? "Works over the game; a short sound says it marked. The key does nothing else while it's on." : "From inside the game, without leaving it."}
+        hint={r.hotkey_on ? "Works in the game and plays a short sound. The key won't do anything else while this is on." : "Lets you mark a moment without leaving the game."}
         off={!r.keep}
       >
         <select
@@ -649,13 +649,13 @@
     <Group title="Window">
       <Toggle
         label="Hide the title bar"
-        hint="Drag the window by its top bar; its buttons move there too."
+        hint="You can still drag the window by its top bar."
         checked={w.frameless}
         onchange={(on) => appWindow.setFrameless(on)}
       />
       <Toggle
         label="Always on top"
-        hint="Over the game, for a second screen or a thin window beside it."
+        hint="Keeps the window above the game."
         checked={w.on_top}
         onchange={(on) => appWindow.setOnTop(on)}
       />
@@ -671,10 +671,10 @@
       <Toggle
         label="Start with Windows"
         hint={w.autostart === null
-          ? "Only in the installed starglance.exe."
+          ? "Only works in the installed starglance.exe."
           : w.show_in === "taskbar"
-            ? "Minimized when you sign in, ready before the game."
-            : "In the tray when you sign in, ready before the game."}
+            ? "Starts minimized when you sign in."
+            : "Starts in the tray when you sign in."}
         checked={!!w.autostart}
         disabled={w.autostart === null}
         onchange={(on) => appWindow.setAutostart(on)}
@@ -683,12 +683,12 @@
   {/if}
 
   <Group title="Help">
-    <Row label="Ask on the Starglance Discord" hint="Questions, problems and ideas: other players and the developers are there.">
+    <Row label="Ask on the Starglance Discord" hint="Other players and the developers are there to help.">
       <a class="set-btn" href={DISCORD_URL} target="_blank" rel="noopener noreferrer">Discord</a>
     </Row>
   </Group>
 
-  <p class="set-note">Agent {info.agent_version} · settings saved on this PC, for every window.</p>
+  <p class="set-note">Agent {info.agent_version}. These settings are saved on this PC.</p>
 {/if}
 </div>
 

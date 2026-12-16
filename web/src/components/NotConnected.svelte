@@ -26,12 +26,12 @@
   <div class="intro">
     <h1>Open this from Starglance</h1>
     <p>
-      This browser isn't connected to Starglance on this PC yet. Right-click Starglance's icon in the tray (by the clock) and choose
-      <b>Open in browser</b>. After that, this address works here by itself.
+      This browser isn't connected to Starglance yet. Right-click Starglance's icon in the tray, by the clock, and choose
+      <b>Open in browser</b>. You only have to do this once.
     </p>
     <p class="set-note">
-      From a terminal: <code>starglance cockpit</code>. Starglance only answers pages it opened itself, so nobody else using this PC
-      can see or use your cockpit.
+      You can also run <code>starglance cockpit</code> in a terminal. Starglance only answers pages it opened, so nobody else using this
+      PC can see or use your cockpit.
     </p>
   </div>
 </Card>

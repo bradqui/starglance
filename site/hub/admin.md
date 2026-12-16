@@ -1,86 +1,99 @@
 ---
-description: "Run your Star Citizen org's Starglance fleet: members and roles, invites, Discord sign-in, ranks, wings, what officers can do, problem reports and settings."
+description: "How to run your Star Citizen org's Starglance fleet, including members and roles, invites, Discord sign-in, ranks, wings, problem reports, and settings."
 ---
 
 # Admin
 
-Admins manage the fleet from the hub's page, **your name → Admin**, or from Starglance: in the fleet view, **your name → Admin** opens it in a settings window of its own, signed in for you ([Fleet settings](/fleet/fleet-page#inside-starglance)). Everything on this page works in both.
+You manage the fleet from **your name → Admin** on the hub's page. You can also get there from Starglance's fleet view, where **your name → Admin** opens it in its own window, already signed in ([Inside Starglance](/fleet/fleet-page#inside-starglance)). Everything on this page works in both.
 
 ## Members
 
-Everyone in the fleet, with their linked PCs and whether they're live. Give someone a role: **Member**, **Officer** or **Admin**. **Suspend** them (they can't sign in or send until restored), or **Remove** them, which deletes their PCs and history.
+This lists everyone in the fleet, with their linked PCs and whether they're live. You can make someone a **Member**, an **Officer**, or an **Admin**. **Suspend** keeps a person from signing in or sending anything until you restore them, and **Remove** takes them out of the fleet and deletes their PCs and history.
 
-Officers help run the fleet without managing it: they never touch members, invites, keys or settings. What they can do is up to you, under **Settings → What officers can do**: plan [ops](/fleet/ops) and name their commanders, start, change and close wings, and add and remove people in any wing. All on to begin with.
+Officers help run the fleet, but they can't touch members, invites, keys, or settings. You choose what they can do under **Settings → What officers can do**. They can plan [ops](/fleet/ops) and name their commanders, start, change, and close wings, and add and remove people in any wing. All of those start out on.
 
 ![Admin → Members](/shots/app/hub-admin-members.jpg)
 
 ## Ranks
 
-Your org's own ranks: Admiral, Captain, Lieutenant, or whatever yours are. List them highest first, each with a name, a 2 to 4 letter short form (shown by people's names) and the level it gives: member, officer or admin. **Start from a sample** if you'd like something to edit, and move ranks up and down with the arrows. Under **New members**, choose the rank they start at (or none). Changes to the ladder are saved together, with **Save ranks** at the bottom.
+You can set up your org's own ranks, like Admiral, Captain, and Lieutenant. List them from highest to lowest, and give each one a name, a 2 to 4 letter short form that shows next to people's names, and the level it gives, which is member, officer, or admin. **Start from a sample** gives you something to edit, and the arrows move ranks up and down. Under **New members**, choose the rank people start at, if any. Nothing changes until you choose **Save ranks** at the bottom.
 
-Once you have ranks, the Members tab gets a rank for each person. Choosing their rank sets their level, so promoting someone is one choice; change a rank's level and everyone holding it changes with it. Pick a level directly and they lose the rank. Removing a rank leaves its people their level. The hub won't let a change leave the fleet without an admin.
+Once you have ranks, you can pick one for each person in the Members tab, and their rank sets their level. If you change a rank's level, it changes for everyone who has it. If you pick a level for someone directly, they lose their rank, and if you delete a rank, the people who had it keep their level. The hub won't let you make a change that leaves the fleet without an admin.
 
-Ranks show beside names on the roster, the cards and an op's Readiness view, and **Group by → Rank** lists the fleet by them.
+Ranks show up next to names on the roster, the cards, and an op's Readiness view, and **Group by → Rank** lists the fleet by them.
 
 ![Admin → Ranks](/shots/app/hub-admin-ranks.jpg)
 
 ## Invites
 
-Pick how many people can use an invite and how long it lasts, whether it makes them a member, an officer or an admin, and a note to tell your links apart. **Create** gives you a link to send; it's only shown then. Revoke any invite that's still open.
+Choose how many people can use an invite, how long it lasts, and whether it makes them a member, an officer, or an admin. You can add a note so you can tell your links apart. **Create** gives you the link to send, and it's only shown that once. You can revoke any invite that's still open.
 
 ![Admin → Invites](/shots/app/hub-admin-invites.jpg)
 
-A new member opens the link in a browser on their gaming PC, joins, and the page walks them through downloading Starglance and linking the PC: [Joining a fleet](/fleet/joining).
+A new member opens the link in a browser on their gaming PC and joins, and then the page walks them through downloading Starglance and linking the PC ([Joining a fleet](/fleet/joining)).
 
 <img src="/shots/app/hub-join.jpg" alt="An invite, as a new member sees it" style="max-width: 480px">
 
 ## Problem reports
 
-When a member sends a [problem report](/guide/problem-reports) to the fleet's admins, it shows up here, with a count of new ones on the tab.
+When a member sends a [problem report](/guide/problem-reports) to the fleet's admins, it shows up here, and the tab shows how many are new.
 
 - **View** shows what they wrote and every file in the report.
 - **Download** saves the report's `.zip`.
-- **Open a GitHub issue** opens the project's bug form, filled in from the report, and marks it as forwarded. Attach the downloaded file to the issue.
-- Set a status to keep track, or **Delete** it. Reports are deleted after 30 days anyway (`HUB_REPORT_RETENTION_DAYS`).
+- **Open a GitHub issue** opens the project's bug form with everything filled in and marks the report as forwarded. You still need to attach the file you downloaded.
+- You can set a status to keep track of a report, or **Delete** it. They're deleted after 30 days anyway, unless you change `HUB_REPORT_RETENTION_DAYS`.
 
 ![Admin → Reports](/shots/app/hub-admin-reports.jpg)
 
-The hub never sends anything to GitHub by itself: an issue is only opened when you do it, from your own browser and GitHub account.
+The hub never sends anything to GitHub by itself. An issue is only opened when you do it, from your own browser and GitHub account.
 
 ## Wings
 
-Wings are your org's squadrons: **your name → Wings** on the fleet page. Admins, and officers if you let them, start one with a name, a 2 to 4 letter tag, a color, a line about it, a link to its Discord voice channel, and a lead. The lead runs it from there: changing its details, adding people and letting in those who ask to join. Members can be in several wings and pick which one they fly with. **Pick-up wings** are for one night: anyone can join, and they close when everyone leaves or has been offline 2 hours; you choose who can start them under **Settings**. See [The fleet page](/fleet/fleet-page#wings).
+Wings are your org's squadrons, and they're under **your name → Wings** on the fleet page. To start one, give it a name, a 2 to 4 letter tag, a color, a short description, a link to its Discord voice channel, and a lead. Officers can start them too if you let them. The lead takes it from there and can change its details, add people, and let in anyone who asks to join. Members can be in several wings and pick which one they fly with.
+
+**Pick-up wings** are for one night. Anyone can join one, and it closes when everyone leaves or has been offline for 2 hours. You choose who can start them under **Settings**. There's more in [The fleet page](/fleet/fleet-page#wings).
 
 ## Integrations
 
-API keys for a Discord bot, a stream overlay or a script: read the roster and anyone's live state, follow every event as it happens (warnings, kills, contracts, quantum jumps), and hand out invites. Enough to build a `!fleet` command, readiness checks and alerts. Name the key and switch on what it may do (**Read the fleet**, **Create invites**). The key is shown once; delete it to cut it off. See the [API reference](https://github.com/bradqui/starglance/blob/main/docs/HUB_API.md).
+You can make API keys here for a Discord bot, a stream overlay, or a script. A key can read the roster and anyone's live state, follow events like warnings, kills, contracts, and quantum jumps as they happen, and hand out invites. That's enough to build a `!fleet` command, readiness checks, or alerts. Give the key a name and choose what it can do (**Read the fleet**, **Create invites**). The key is only shown once, and deleting it cuts it off. The [API reference](https://github.com/bradqui/starglance/blob/main/docs/HUB_API.md) has everything it can do.
 
 ## Settings
 
-The org's name, what officers can do, who can start pick-up wings (everyone, officers and admins, or admins only), [FleetYards](/fleet/fleetyards) (your fleet's name there, to show who owns what and plan ops by kind of ship), **Ship models** (members' ships as holograms of the real models on the fleet page, which each visitor's browser loads from FleetYards after they say yes; off shows a generic ship to everyone), Discord options, and the org's data. Changes are saved together with **Save** at the bottom, which says when you have changes to save.
+This is where you'll find:
+
+- The org's name
+- What officers can do
+- Who can start pick-up wings, which can be everyone, officers and admins, or just admins
+- [FleetYards](/fleet/fleetyards), where you enter your fleet's name to see who owns what and to plan ops by kind of ship
+- **Ship models**, which shows real models on the fleet page. Each visitor's browser loads them from FleetYards after they say yes. If you turn it off, everyone sees a generic ship
+- Discord and the org's data
+
+Choose **Save** at the bottom when you're done. It tells you when you have changes to save.
 
 ![Admin → Settings: what officers can do, and pick-up wings](/shots/app/hub-admin-settings.jpg)
 
 ### Your data
 
-**Download everything** saves the whole hub as one file (a zip with `hub.sqlite3`): members, linked PCs, invites, settings, the event history and problem reports, with every token and key only as a hash. Keep it as a backup, or use it to run your own hub: put it in the new hub's data folder before its first start, and members link their PCs to the new address. Their accounts and history are already there.
+**Download everything** saves the whole hub as one file, which is a zip with `hub.sqlite3` in it. It has your members, linked PCs, invites, settings, event history, and problem reports, and every token and key in it is only a hash. You can keep it as a backup or use it to move to your own hub. Put it in the new hub's data folder before its first start, and have your members link their PCs to the new address. Their accounts and history will already be there.
 
 ### Hosted orgs
 
-If someone else runs your hub for you, the sign-in page says **Hosted by** them, with a link to their privacy and terms page, and Settings shows a **Hosting** section. **Ask to close this org** (type the org's name to confirm) asks them to delete the org and everything in it; download your data first if you want to keep it. You can withdraw the request until they act on it. A hub you run yourself doesn't have this: you just stop it.
+If someone else runs your hub for you, the sign-in page says **Hosted by** with their name and a link to their privacy and terms, and Settings has a **Hosting** section. **Ask to close this org** asks them to delete the org and everything in it, and you type the org's name to confirm. Download your data first if you want to keep it. You can take the request back until they act on it. You won't see this on a hub you run yourself, because you can just stop it.
 
 ### Discord
 
-Discord is optional; without it, everything works with invites and codes. To turn it on, connect your org's own Discord application and server under **Admin → Settings → Discord**:
+You don't need Discord, because everything works with invites and codes. If you'd like to use it, connect your org's own Discord application and server under **Admin → Settings → Discord**:
 
-1. At [discord.com/developers](https://discord.com/developers/applications), choose **New Application** and name it after your org (members see the name when they sign in).
-2. On its **OAuth2** page, add the redirect the Settings page shows (your hub's address followed by `/auth/discord/callback`), and copy the **Client ID** and **Client Secret** into Settings.
-3. In Discord, turn on **Developer Mode** (User Settings → Advanced). Right-click your server's icon → **Copy Server ID**. For a member role: Server Settings → Roles → right-click the role → **Copy Role ID**.
-4. **Save.** The hub checks the Client ID and secret with Discord; once saved, the secret is never shown again (type a new one to change it).
+1. Go to [discord.com/developers](https://discord.com/developers/applications), choose **New Application**, and name it after your org. Members will see the name when they sign in.
+2. On its **OAuth2** page, add the redirect that the Settings page shows, which is your hub's address followed by `/auth/discord/callback`. Then copy the **Client ID** and **Client Secret** into Settings.
+3. In Discord, turn on **Developer Mode** under User Settings → Advanced. Right-click your server's icon and choose **Copy Server ID**. If you want to use a member role, go to Server Settings → Roles, right-click the role, and choose **Copy Role ID**.
+4. Choose **Save**. The hub checks the Client ID and secret with Discord. It never shows the secret again, but you can type a new one to change it.
 
-This works the same whether you run the hub or someone [hosts it for you](#hosted-orgs). If you run it yourself, set `HUB_SECRET_KEY` too ([Running a hub](/hub/running)): it encrypts the Discord tokens the hub keeps for the role check, and Settings shows whether it's on. Then:
+This works the same way whether you run the hub or someone [hosts it for you](#hosted-orgs). If you run it yourself, set `HUB_SECRET_KEY` too ([Setting up a hub](/hub/running)). It encrypts the Discord tokens the hub keeps for checking roles, and Settings shows whether it's on.
 
-- invite pages offer **Join with Discord**, and members can connect Discord under **Your account** and sign in with it anywhere;
-- members who connected Discord are suspended if they lose your server's member role, and restored if they get it back;
-- the sign-in and invite pages say, under the Discord button, what the hub does with what Discord asks for: the member's name, avatar and roles in your server, nothing else;
-- **Admin → Settings** can let holders of the role join without an invite. Then you don't need invites at all: post the hub's address in your Discord, and members sign in with Discord and set up Starglance from there.
+Once Discord is connected:
+
+- Invite pages offer **Join with Discord**. Members can also connect Discord under **Your account** and then sign in with it anywhere.
+- Members who connected Discord are suspended if they lose your server's member role, and restored if they get it back.
+- The sign-in and invite pages explain what the hub does with what Discord asks for. It only uses the member's name, avatar, and roles in your server.
+- You can let anyone with the role join without an invite, under **Admin → Settings**. Then all you have to do is post the hub's address in your Discord, and members can sign in and set up Starglance from there.

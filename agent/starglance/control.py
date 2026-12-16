@@ -46,17 +46,17 @@ from .installs import Install
 log = logging.getLogger(__name__)
 
 SHARE_HELP = {
-    "status": "In game, on foot or seated, your seat, your in-game handle",
-    "ship": "Ship, mode, warning lights, fuel, flight data",
-    "weapons": "Guns ready, countermeasures",
-    "vitals": "Health, oxygen, food and water, injuries",
-    "uec": "aUEC balance and contract rewards",
+    "status": "Your handle, your seat, and whether you're in the game or on foot",
+    "ship": "Your ship, its mode, warning lights, fuel, and flight data",
+    "weapons": "Your guns and countermeasures",
+    "vitals": "Your health, oxygen, food, water, and injuries",
+    "uec": "Your balance and what your contracts pay",
     "location": (
-        "Zone, jurisdiction, server, star system, planet or moon, landing area, "
-        "quantum destination, ship you're aboard"
+        "Your system, planet or moon, landing area, zone, jurisdiction, server, quantum "
+        "destination, and whose ship you're aboard"
     ),
-    "mission": "Current contracts and objectives",
-    "combat": "Kills, ships lost, session counts",
+    "mission": "Your contracts and their objectives",
+    "combat": "Your kills, lost ships, and counts for the session",
 }
 SHARE_LABEL = {
     "status": "Status",
@@ -583,10 +583,11 @@ class AgentControl:
             raise LinkError("Updates aren't available here.")
         if not self.updater.can:
             raise LinkError(
-                "Only the Starglance app updates itself: download it from the releases page."
+                "Only the Starglance app can update itself. "
+                "Download the new version from the releases page."
             )
         if not self.updater.available:
-            raise LinkError("No newer version: you're up to date.")
+            raise LinkError("You're up to date.")
         self.updater.start()
         return self.state()
 
@@ -850,7 +851,7 @@ class AgentControl:
         found = installs.installs_under(Path(text).expanduser())
         if not found:
             raise ValueError(
-                "No Star Citizen there. Choose the StarCitizen folder: the one with LIVE in it."
+                "Star Citizen isn't there. Choose the StarCitizen folder, the one with LIVE in it."
             )
         installs.remember_root(installs.root_of(found[0].path))
         self._read_from(installs.pick(found, self.install.channel if self.install else None))

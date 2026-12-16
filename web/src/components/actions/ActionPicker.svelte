@@ -59,7 +59,7 @@
     bind:value={query}
     class="q"
     type="search"
-    placeholder="Search in your words: gear, flares, talk, quantum…"
+    placeholder="Search for gear, flares, talk, quantum…"
     aria-label="Search actions"
   />
   <div class="filters">
@@ -94,7 +94,7 @@
       <li class="empty">{store.catalog ? "Nothing matches." : "Loading your bindings…"}</li>
     {/each}
   </ul>
-  {#if found.length > shown.length}<p class="more">{found.length - shown.length} more: search to narrow them down.</p>{/if}
+  {#if found.length > shown.length}<p class="more">There are {found.length - shown.length} more. Search to narrow them down.</p>{/if}
 </div>
 
 <style>

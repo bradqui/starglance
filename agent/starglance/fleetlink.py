@@ -336,7 +336,7 @@ def parse_app_link(url: str) -> tuple[str, str]:
     if hub_parts.scheme == "http" and not _local_host(hub_parts.hostname):
         raise LinkError("The hub in that link isn't secure (https).")
     if not re.fullmatch(r"[A-Za-z0-9_-]{16,128}", code):
-        raise LinkError("The link is incomplete: open it again from the fleet page.")
+        raise LinkError("The link is incomplete. Open it again from the fleet page.")
     return hub, code
 
 
@@ -510,7 +510,7 @@ async def wing_action(hub_url: str, token: str, action: str, wing: int | None) -
             http, f"{hub_url}/api/agent/wing", {"action": action, "wing": wing}
         )
     if status == 404 and "error" not in body:
-        raise LinkError("Your fleet's hub can't do this yet: ask its admin to update it.")
+        raise LinkError("Your fleet's hub can't do this yet. Ask its admin to update it.")
     if status != 200:
         raise LinkError(body.get("error") or f"The hub refused ({status}).")
     return body
@@ -523,7 +523,7 @@ async def op_action(hub_url: str, token: str, body: dict) -> dict:
     ) as http:
         status, answer = await _post(http, f"{hub_url}/api/agent/op", body)
     if status == 404 and "error" not in answer:
-        raise LinkError("Your fleet's hub can't do this yet: ask its admin to update it.")
+        raise LinkError("Your fleet's hub can't do this yet. Ask its admin to update it.")
     if status != 200:
         raise LinkError(answer.get("error") or f"The hub refused ({status}).")
     return answer
@@ -540,7 +540,7 @@ async def member_actions(hub_url: str, token: str, member: str) -> dict:
     ):
         data = await resp.json(content_type=None) if resp.status != 404 else {}
         if resp.status == 404 and "error" not in data:
-            raise LinkError("Your fleet's hub can't do this yet: ask its admin to update it.")
+            raise LinkError("Your fleet's hub can't do this yet. Ask its admin to update it.")
         if resp.status != 200:
             raise LinkError(data.get("error") or f"The hub refused ({resp.status}).")
         return data
@@ -557,7 +557,7 @@ async def member_action(hub_url: str, token: str, member: str, action: str, phas
             {"action": action, "phase": phase},
         )
     if status == 404 and "error" not in answer and "status" not in answer:
-        raise LinkError("Your fleet's hub can't do this yet: ask its admin to update it.")
+        raise LinkError("Your fleet's hub can't do this yet. Ask its admin to update it.")
     if "status" in answer:  # how it went, refused or not: the page shows it on the button
         return answer
     raise LinkError(answer.get("error") or f"The hub refused ({status}).")
@@ -606,7 +606,7 @@ async def crew_candidates(hub_url: str, token: str) -> list[dict]:
         http.get(f"{hub_url}/api/agent/crew/candidates") as resp,
     ):
         if resp.status == 404:
-            raise LinkError("Your fleet's hub can't do crew yet: ask its admin to update it.")
+            raise LinkError("Your fleet's hub can't do crew yet. Ask its admin to update it.")
         if resp.status != 200:
             raise LinkError(f"The hub refused ({resp.status}).")
         data = await resp.json(content_type=None)

@@ -61,11 +61,11 @@
   {:else if info}
     <div class="intro">
       <h1>Join {info.org}{info.role !== "member" ? ` as ${info.role}` : ""}</h1>
-      <p>See who's flying what, where, live, and share your own ship and status with the fleet.</p>
+      <p>See who's flying what and where they are, and share your own ship and status with the fleet.</p>
     </div>
     {#if mode.discord}
       <a class="discord" href="/auth/discord?mode=join&invite={encodeURIComponent(code)}&next=/">Join with Discord</a>
-      <DiscordAsks org={info.org} instead="Rather not? Pick a name below: it joins without Discord." />
+      <DiscordAsks org={info.org} instead="If you'd rather not, pick a name below to join without Discord." />
     {/if}
     <Group title={mode.discord ? "Or pick a name" : "Pick a name"}>
       <Row label="Your name in the fleet" hint="Your in-game handle is a good choice." stack>
@@ -76,7 +76,7 @@
         {#snippet more()}{#if error}<p class="set-alert" role="alert">{error}</p>{/if}{/snippet}
       </Row>
     </Group>
-    <p class="next">Next, this page helps you set up Starglance on your PC: download it, then one click to link it.</p>
+    <p class="next">After you join, this page helps you download Starglance and link your PC.</p>
   {/if}
 </Card>
 

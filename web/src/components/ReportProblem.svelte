@@ -174,7 +174,7 @@
     {#if sentTo.length || saved}<button class="set-btn primary" onclick={close}>Done</button>{/if}
   {:else}
     {#if errorFor("preview")}<p class="set-alert foot-error" role="alert">{errorFor("preview")}</p>{/if}
-    <span class="set-hint grow">Nothing leaves this PC: you'll see everything in it before it's saved.</span>
+    <span class="set-hint grow">Nothing leaves this PC, and you'll see everything in it before it's saved.</span>
     <button class="set-btn primary" type="submit" form="report-form" disabled={!pick || !what.trim() || busy === "preview"}
       >{busy === "preview" ? "Making it…" : "Preview the report"}</button
     >
@@ -183,19 +183,19 @@
 
 <Dialog title="Report a problem" wide onClose={close} footer={ready ? foot : undefined}>
   <div class="report set-page">
-    <p class="set-note">One file for your fleet's admins or a GitHub issue. Nothing goes anywhere until you send it.</p>
+    <p class="set-note">This makes one file for your fleet's admins or a GitHub issue. Nothing goes anywhere until you send it.</p>
 
     {#if errorFor("load")}<p class="set-alert" role="alert">{errorFor("load")}</p>{/if}
 
     {#if !tl}
       {#if !errorFor("load")}<p class="set-note">Loading…</p>{/if}
     {:else if !tl.available}
-      <p class="set-note">Reports are made from live play, not a replay.</p>
+      <p class="set-note">You can't make a report from a replay.</p>
     {:else if !tl.keep}
       <Group>
         <Toggle
           label="Keep the last {tl.keep_minutes} minutes"
-          hint="It's off, so there's nothing to report from. Switch it on, then report the next time something goes wrong."
+          hint="This is off, so there's nothing to report yet. Switch it on for the next time something goes wrong."
           checked={tl.keep}
           disabled={busy === "keep"}
           onchange={(on) => on && keepOn()}
@@ -225,15 +225,16 @@
             <code>telemetry.protoset</code> (the game's message definitions){/if}.
         </p>
         <p class="set-alert warn">
-          Your handle, other players' names, account and session IDs, addresses and fleet names are replaced; your ship, location, server
-          and what happened stay. Read it through: a name in a line Starglance doesn't know can slip past.
+          Your handle, other players' names, account and session IDs, addresses, and fleet names are replaced. Your ship, location,
+          server, and what happened are still in it. Please read it through, because a name can slip past in a line Starglance doesn't
+          recognize.
         </p>
       </Group>
 
       {#if tl.fleets.length}
         <Group
           title="Send to your fleet's admins"
-          note="Only {fleetLabel}'s admins see it, and all of it, including what you don't share with that fleet (where you were, combat). Its hub keeps it for 30 days; you can delete it under Your account on the fleet page."
+          note="Only {fleetLabel}'s admins can see it, but they see all of it, including things you don't share with that fleet. Its hub keeps it for 30 days, and you can delete it sooner under Your account on the fleet page."
         >
           {#if tl.fleets.length > 1}
             <Row label="Fleet">
@@ -258,13 +259,13 @@
 
       <Group
         title={tl.fleets.length ? "Or a GitHub issue" : "A GitHub issue"}
-        note="Public: anyone can read the issue and download the file. Needs a free GitHub account."
+        note="This is public, so anyone can read the issue and download the file. You need a free GitHub account."
       >
         {#if saved}
           <Row label="Saved to Downloads">
             {#snippet hint()}
-              <code>{saved!.path}</code> (Explorer shows it). Open the issue (it's filled in), drag the file into <b>Log or recording</b>,
-              and submit.
+              <code>{saved!.path}</code>. Open the issue, which is already filled in, drag the file into <b>Log or recording</b>, and
+              submit it.
             {/snippet}
             <button class="set-btn" onclick={() => openExternal(saved!.issue_url)}>Open a GitHub issue</button>
           </Row>
@@ -285,7 +286,7 @@
       </Group>
     {:else}
       <form id="report-form" class="set-page" onsubmit={makePreview}>
-        <Group title="When" note="A moment you marked, or just now." bare>
+        <Group title="When" note="Pick a moment you marked, or just now." bare>
           <ul class="set-card pick">
             {#each marks as m (m.id)}
               <li class:on={isPick(pick, "mark", m.t)}>
@@ -314,7 +315,7 @@
           {#if errorFor("forget")}<p class="set-alert" role="alert">{errorFor("forget")}</p>{/if}
         </Group>
 
-        <Group title="Or what went wrong" note="From the last {tl.keep_minutes} minutes." bare>
+        <Group title="Or what went wrong" note="These are from the last {tl.keep_minutes} minutes." bare>
           <ul class="set-card pick events">
             {#each keyedEvents(tl.events) as { e, key } (key)}
               {@const on = pick?.kind === "event" && pick.t === e.t && pick.item.kind === e.kind}
@@ -326,16 +327,16 @@
                 </button>
               </li>
             {:else}
-              <li class="none">Nothing recorded yet. It starts when the game sends telemetry.</li>
+              <li class="none">Nothing has been recorded yet. It starts when the game sends telemetry.</li>
             {/each}
           </ul>
         </Group>
 
         <Group title="How much" note={windowText ? `From ${windowText}.` : undefined}>
-          <Row label="Before" hint="Minutes before that moment.">
+          <Row label="Before" hint="Minutes before that moment">
             <Seg label="Minutes before" options={minutes(tl.before)} bind:value={before} />
           </Row>
-          <Row label="After" hint="Minutes after it.">
+          <Row label="After" hint="Minutes after it">
             <Seg label="Minutes after" options={minutes(tl.after)} bind:value={after} />
           </Row>
         </Group>
@@ -349,13 +350,13 @@
               required
               maxlength="4000"
               aria-label="What you saw"
-              placeholder="E.g. it said I left quantum twice during one jump."
+              placeholder="It said I left quantum twice during one jump."
             ></textarea>
           </Row>
           <Row label="What you expected" hint="Optional." stack>
             <textarea class="set-input" bind:value={expected} rows="2" maxlength="4000" aria-label="What you expected"></textarea>
           </Row>
-          <Row label="Where" hint="Which part of Starglance." stack>
+          <Row label="Where" hint="Which part of Starglance it was" stack>
             <select class="set-select" bind:value={part} aria-label="Where">
               {#each tl.parts as p (p)}<option value={p}>{p}</option>{/each}
             </select>

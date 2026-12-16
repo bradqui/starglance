@@ -37,8 +37,8 @@ TREND_SAMPLES = 720
 
 
 WAITING = "Waiting for the game"
-CONNECTED = "Connected; load into the game"
-LOADING = "Connected; the game is loading"
+CONNECTED = "Connected. Load into the game"
+LOADING = "Connected. The game is loading"
 SWITCHED_OFF = "The game is running with telemetry switched off"
 NOT_SERVED = "Telemetry is switched on, but this build of the game isn't serving it"
 PASSPHRASE_WANTED = "The game asks for its telemetry passphrase"

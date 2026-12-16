@@ -84,7 +84,7 @@
     <span class="grow"></span>
     <button class="set-btn" onclick={copyText}>{copied ? "Copied" : "Copy for Discord"}</button>
     {#if !appWindow.inApp}<button class="set-btn" onclick={download}>Download</button>{/if}
-    {#if canDelete}<Ask class="set-btn danger" label="Delete" question="Delete this after-action report? The op stays; its report is gone for good." danger onyes={remove} />{/if}
+    {#if canDelete}<Ask class="set-btn danger" label="Delete" question="Delete this after-action report? The op stays, but you can't get the report back." danger onyes={remove} />{/if}
   </header>
   {#if report.wings?.length}
     <p class="brought">
@@ -108,7 +108,7 @@
     </div>
   {/if}
   <table>
-    <thead><tr><th>Who</th><th>Slot</th><th title="Each ship once, with the time in or aboard it">Ship</th><th>Flew</th><th>Kills</th><th>Lost</th><th>aUEC</th></tr></thead>
+    <thead><tr><th>Who</th><th>Slot</th><th title="Each ship, with how long they were in it or aboard it">Ship</th><th>Flew</th><th>Kills</th><th>Lost</th><th>aUEC</th></tr></thead>
     <tbody>
       {#each report.people as p (p.member)}
         <tr class:absent={!p.minutes}>

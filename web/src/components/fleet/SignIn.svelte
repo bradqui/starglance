@@ -43,7 +43,7 @@
   <div class="intro">
     {#if mode.discord_join}
       <h1>Join {mode.org}</h1>
-      <p>In the {mode.org} Discord? Sign in with Discord to join the fleet (or to sign back in). Next, this page helps you set up Starglance on your PC.</p>
+      <p>If you're in the {mode.org} Discord, sign in with Discord to join the fleet or sign back in. After that, this page helps you set up Starglance on your PC.</p>
     {:else}
       <h1>Sign in to see the fleet</h1>
     {/if}
@@ -51,11 +51,11 @@
 
   {#if mode.discord}
     <a class="discord" href="/auth/discord?next={encodeURIComponent(next)}">Sign in with Discord</a>
-    <DiscordAsks org={mode.org} instead="Rather not? An invite link joins without Discord." />
+    <DiscordAsks org={mode.org} instead="If you'd rather not, you can join with an invite link instead." />
   {/if}
 
   <Group title="I have an invite">
-    <Row label="Invite link" hint={mode.discord_join ? undefined : "New here? Ask your org's admins for one."} stack>
+    <Row label="Invite link" hint={mode.discord_join ? undefined : "If you're new here, ask your org's admins for one."} stack>
       <form class="set-inline" onsubmit={useInvite}>
         <input class="set-input" bind:value={invite} placeholder="Paste the invite link" required aria-label="Invite link" />
         <button class="set-btn">Open</button>
@@ -65,7 +65,7 @@
 
   <Group title="I have a code">
     <Row label="Your code" stack>
-      {#snippet hint()}From <b>Your account → Sign in on another device</b>, on a device that's signed in.{/snippet}
+      {#snippet hint()}Get one from <b>Your account → Sign in on another device</b> on a device that's signed in.{/snippet}
       <form class="set-inline" onsubmit={useCode}>
         <input
           class="set-input"
@@ -90,7 +90,7 @@
 
   {#if mode.dev_login}
     <Group title="Test sign-in (local hub only)">
-      <Row label="Name" hint="Any name: this hub lets anyone in, for testing." stack>
+      <Row label="Name" hint="Use any name, because this hub lets anyone in for testing." stack>
         <form class="set-inline" method="get" action="/auth/dev">
           <input type="hidden" name="next" value={next} />
           <input class="set-input" name="name" placeholder="Any name" bind:value={devName} required maxlength="32" aria-label="Name" />
@@ -101,7 +101,7 @@
   {/if}
 
   <p class="set-note">
-    Stuck? Your org's admins can help, or ask on the <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer"
+    If you get stuck, your org's admins can help, or you can ask on the <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer"
       >Starglance Discord</a
     >.
   </p>

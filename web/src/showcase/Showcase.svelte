@@ -52,7 +52,7 @@
   });
 
   const pilots = [
-    { id: "m_rook", who: "Rook", what: "Aegis Gladius, in a dogfight: three kills and a contract" },
+    { id: "m_rook", who: "Rook", what: "Aegis Gladius, in a dogfight with three kills and a contract" },
     { id: "m_ace", who: "Ace", what: "Drake Cutlass Black, quantum jumping to Bounty Beacon" },
     { id: "m_kestrel", who: "Kestrel", what: "RSI Constellation, moving between seats, with Wren as co-pilot" },
     { id: "m_vale", who: "Vale", what: "Anvil Hornet, leaving an armistice zone" },
@@ -70,18 +70,17 @@
     <p class="eyebrow">Star Citizen · ship and crew status</p>
     <h1 class="display">Starglance</h1>
     <p class="lede">
-      Live ship and crew status for your org, read from Star Citizen's own telemetry. Your own cockpit screen on a second
-      monitor or tablet, and the whole fleet at a glance on one page: who's flying what, where, in which mode, with
-      which warnings.
+      Starglance reads Star Citizen's own telemetry and puts your cockpit on a second monitor, a tablet, or a phone. It also
+      shows your org the whole fleet at a glance, with who's flying what, where they are, and who's in trouble.
     </p>
     <p class="links">
       <a href="./cockpit.html">Try the cockpit view</a><span aria-hidden="true">·</span><a href="../">Docs and guide</a
       ><span aria-hidden="true">·</span><a href="https://github.com/bradqui/starglance/releases/latest">Download</a>
     </p>
     <ul class="facts">
-      <li><b>Reads only what the game offers</b> its local telemetry stream and log file; no memory reading, nothing near Easy Anti-Cheat</li>
-      <li><b>You choose what's shared</b> eight categories, each one yours to switch off</li>
-      <li><b>Your org runs its own hub</b> open source and self-hosted: no central service</li>
+      <li><b>It only reads what the game offers</b> Starglance uses the game's local telemetry and log file, and it never touches the game's memory or Easy Anti-Cheat.</li>
+      <li><b>You choose what's shared</b> There are eight categories, and you can switch any of them off.</li>
+      <li><b>Your org runs its own hub</b> It's open source, and there's no central service that holds your fleet's data.</li>
     </ul>
   </header>
 
@@ -90,9 +89,10 @@
       <div>
         <h2 class="display">Try it</h2>
         <p>
-          This is the real fleet page, running on telemetry recorded in game and played on a loop. The cards show
-          everyone's numbers at a glance; click anyone to open their live dashboard. Pick a design and a theme below: with
-          <b>Follow the ship</b> on, each pilot shows up in the theme and design of the ship they're flying.
+          This is the real fleet page, playing telemetry we recorded in the game. The cards show everyone's numbers at a
+          glance, and you can click anyone to open their live dashboard. You can also pick a design and a theme.
+          <b>Follow the ship</b> starts out on, so each pilot shows up in the theme and design of the ship they're flying. Turn it
+          off to see your own picks everywhere.
         </p>
       </div>
       <div class="switcher" aria-label="Theme">
@@ -153,50 +153,50 @@
       {#each pilots as p (p.id)}
         <button onclick={() => openPilot(p.id)}><b>{p.who}</b> {p.what}</button>
       {/each}
-      <span class="note">Plus Pike (agent running, not in game) and Juno (offline). Ship names are relabelled to show more makers; the telemetry is as recorded.</span>
+      <span class="note">You'll also see Pike, who isn't in the game, and Juno, who's offline. We changed the ship names to show more makers, but the telemetry is just as it was recorded.</span>
     </div>
   </section>
 
   <section>
     <h2 class="display">How it fits together</h2>
     <div class="flow" aria-label="How the parts connect">
-      <div class="node"><b>Star Citizen</b><span>Telemetry stream on your PC, plus its Game.log</span></div>
+      <div class="node"><b>Star Citizen</b><span>Sends its telemetry on your own PC and writes its Game.log</span></div>
       <div class="arrow" aria-hidden="true">→</div>
-      <div class="node accent"><b>Agent</b><span>On each player's PC: reads the game, shows your cockpit view, sends what you share</span></div>
+      <div class="node accent"><b>Agent</b><span>Runs on each player's PC, shows your cockpit view, and sends what you share</span></div>
       <div class="arrow" aria-hidden="true">→</div>
-      <div class="node accent"><b>Hub</b><span>On your org's server: accounts and invites, the fleet page, an API for bots</span></div>
+      <div class="node accent"><b>Hub</b><span>Runs on your org's server, with the fleet page, invites, and an API for bots</span></div>
       <div class="arrow" aria-hidden="true">→</div>
-      <div class="node"><b>Everyone</b><span>Fleet page in any browser or phone; Discord bots through the API</span></div>
+      <div class="node"><b>Everyone</b><span>Opens the fleet page in any browser, or uses a Discord bot</span></div>
     </div>
     <p class="small">
-      The agent only ever connects out. Nobody opens ports, and nothing goes from the server back to anyone's game.
+      Your PC only connects out, so you don't have to open any ports. A hub can't do anything in your game unless you switch on Actions for it or make someone crew.
     </p>
   </section>
 
   <section class="cols">
     <div>
       <h2 class="display">On your PC</h2>
-      <p>The agent reads two things the game already writes for this kind of use:</p>
+      <p>Starglance reads two things on your PC:</p>
       <ul>
         <li>
-          <b>The telemetry stream</b> (switched on with one line in <code>user.cfg</code>; the agent does it and can undo it
-          exactly): ship, flight, power, warning lights, weapons, fuel, vitals, seat and role, about 17 times a second.
+          <b>The game's telemetry</b> has your ship, flight data, power, warning lights, weapons, fuel, vitals, and seat, about 17
+          times a second. It takes one line in <code>user.cfg</code> to turn on, and Starglance can add it and take it out again.
         </li>
         <li>
-          <b>Game.log</b>: where you are (armistice, jurisdiction, monitored space, server), quantum routes, contracts and
-          objectives, rewards, ships destroyed by or near you, injuries.
+          <b>Game.log</b> has where you are, your quantum routes, contracts, rewards, and injuries, and ships destroyed by you or
+          near you.
         </li>
       </ul>
-      <p>It works out what the game doesn't say outright: quantum travel, NAV or SCM, takeoff and landing, crews.</p>
+      <p>The game doesn't say everything, so Starglance works out the rest, like quantum travel, NAV or SCM, takeoffs, landings, and crews.</p>
     </div>
     <div>
       <h2 class="display">Your cockpit view</h2>
       <ul>
-        <li>A live dashboard on <code>127.0.0.1</code>: heading, flight, ship, warnings, fuel, power, weapons, vitals, contract, activity, trends.</li>
-        <li>Customize everything: Pilot, Combat, Explorer and Minimal layouts; show, hide, resize and drag panels.</li>
-        <li>A compact layout: one narrow column for a thin window or a side screen.</li>
-        <li>Replay recorded sessions with a timeline of every event, to try layouts without the game.</li>
-        <li>The master warning lives in the header, so nothing on screen moves when it fires.</li>
+        <li>You get a live dashboard with your flight data, ship, warnings, fuel, power, weapons, vitals, and contract.</li>
+        <li>There are three layouts, and in one of them you can show, hide, resize, and drag the panels yourself.</li>
+        <li>A compact layout puts everything in one narrow column for a thin window or a side screen.</li>
+        <li>You can replay recorded sessions, with a timeline of every event, to try things out without the game.</li>
+        <li>The master warning is in the top bar, so nothing on the screen moves when it fires.</li>
       </ul>
     </div>
   </section>
@@ -205,21 +205,22 @@
     <div>
       <h2 class="display">The fleet page</h2>
       <ul>
-        <li><b>Roster</b> by ship (crews together under their pilot), by server (who you can actually meet in game), or by status.</li>
-        <li><b>Member detail</b>: anyone's live dashboard, the same panels as your own.</li>
-        <li><b>Fleet alarms</b> in the header: anyone's master warning or a bad injury, one click to their screen.</li>
-        <li><b>Cards</b>: everyone's numbers side by side for flying together. Speed, altitude, climb rate, heading, G, fuel and quantum destination in a ship; health, oxygen, food, water and injuries on foot.</li>
-        <li><b>Overview</b>: session totals, ships out with their crews, and everyone's activity as it happens.</li>
-        <li>Works on phones: the roster is the page, a member opens full screen.</li>
+        <li><b>The roster</b> groups people by ship, wing, or status, or by server, so you know who you can actually meet in the game.</li>
+        <li><b>Anyone's dashboard</b> is a click away, with the same panels as your own.</li>
+        <li><b>Fleet alarms</b> show up in the top bar when someone has a master warning or a bad injury, and one click takes you to their screen.</li>
+        <li><b>Cards</b> put everyone's numbers side by side for when you're flying together. In a ship, that's their speed, altitude, fuel, and where they're going. On foot, it's their health, oxygen, food, water, and injuries.</li>
+        <li><b>The overview</b> has the session's totals, which ships are out and who's aboard, and everyone's activity as it happens.</li>
+        <li><b>Ops</b> let you plan a night, take sign-ups, run it live, and read a report afterward.</li>
+        <li>All of it works on a phone too.</li>
       </ul>
     </div>
     <div>
-      <h2 class="display">Themes</h2>
+      <h2 class="display">Designs and themes</h2>
       <ul>
-        <li>Seventeen themes, one per ship maker: colours, typefaces, corners and the details that make each brand recognisable, like Drake's hazard stripes or Argo's metal frame.</li>
-        <li>Dark or light, your choice; everything else comes from the manufacturer.</li>
-        <li>Optional: switch to the maker of whatever you board, and back to your default on foot.</li>
-        <li>Kruger and Gatac follow their in-game screens and Argo its documented orange UI. The rest interpret the lore, to be tuned with screenshots from the game.</li>
+        <li>There are five designs and nineteen themes. Two of the themes are ours, and there's one for each of seventeen ship makers, with details you'd recognize, like Drake's hazard stripes.</li>
+        <li>Every design and theme comes in dark and light.</li>
+        <li>Starglance can switch to match the maker of whatever you board, and back to yours when you get out.</li>
+        <li>Kruger and Gatac follow their screens in the game, and Argo follows its documented orange interface. The rest are our take on the lore, and we'll adjust them as we collect screenshots.</li>
       </ul>
     </div>
   </section>
@@ -228,29 +229,30 @@
     <div>
       <h2 class="display">Joining</h2>
       <ul>
-        <li>An admin sends an invite link. On your gaming PC: <code>starglance link &lt;invite&gt;</code> makes your account (named after your in-game handle unless you pick another) and links the PC in one step.</li>
-        <li>Open the fleet page from the agent, already signed in. On a phone, type a short code from a signed-in device.</li>
-        <li>No passwords anywhere, and no Discord needed. Discord sign-in can be switched on as an extra.</li>
-        <li>Admins: invites with use limits and expiry, suspend or remove members (with their history), make other admins.</li>
+        <li>Open the link your org gave you on your gaming PC. The page walks you through downloading Starglance and linking the PC.</li>
+        <li>Starglance opens the fleet page already signed in. On a phone, you type a short code from a device that's signed in.</li>
+        <li>There aren't any passwords. You don't need Discord either, but your org can turn on signing in with it.</li>
+        <li>Admins can limit how many people use an invite and how long it lasts, and they can suspend or remove members.</li>
       </ul>
     </div>
     <div>
       <h2 class="display">What gets shared</h2>
       <table>
         <tbody>
-          <tr><th>status</th><td>in game, on foot or seated, your seat</td></tr>
-          <tr><th>ship</th><td>ship, mode, warning lights, fuel, flight data</td></tr>
-          <tr><th>weapons</th><td>guns ready, countermeasures</td></tr>
-          <tr><th>vitals</th><td>health, oxygen, injuries</td></tr>
-          <tr><th>uec</th><td>aUEC and contract rewards</td></tr>
-          <tr><th>location</th><td>zone, jurisdiction, server, planet or moon, landing area, quantum destination</td></tr>
-          <tr><th>mission</th><td>current contracts and objectives</td></tr>
-          <tr><th>combat</th><td>kills, ships lost, session counts</td></tr>
+          <tr><th>status</th><td>your handle, your seat, and whether you're in the game or on foot</td></tr>
+          <tr><th>ship</th><td>your ship, its mode, warning lights, fuel, and flight data</td></tr>
+          <tr><th>weapons</th><td>your guns and countermeasures</td></tr>
+          <tr><th>vitals</th><td>your health, oxygen, food, water, and injuries</td></tr>
+          <tr><th>uec</th><td>your balance and what your contracts pay</td></tr>
+          <tr><th>location</th><td>your system, planet or moon, landing area, zone, jurisdiction, server, quantum destination, and whose ship you're aboard</td></tr>
+          <tr><th>mission</th><td>your contracts and their objectives</td></tr>
+          <tr><th>combat</th><td>your kills, lost ships, and counts for the session</td></tr>
         </tbody>
       </table>
       <p class="small">
-        All on by default; anything you switch off never leaves your PC. Never collected: world coordinates, chat and party
-        channels, anything outside the game's telemetry and log. Whoever runs the hub can see what you share.
+        Everything is on when you join, and whatever you switch off never gets sent to that fleet. Starglance never sends your
+        coordinates, chat, party channels, or anything that isn't in the game's telemetry and log. Whoever runs the hub can see what
+        you share.
       </p>
     </div>
   </section>
@@ -259,16 +261,16 @@
     <div>
       <h2 class="display">For bots and tools</h2>
       <p>
-        Admins make API keys on the page. With one, a Discord bot or script can read the roster and anyone's live state,
-        follow every event as it happens (warnings, kills, contracts, quantum jumps), and hand out invites: enough to build a
-        <code>!fleet</code> command, readiness checks and alerts.
+        Admins can make API keys for a Discord bot or a script. A key can read the roster and anyone's live state, follow events like
+        warnings, kills, and quantum jumps as they happen, and hand out invites. That's enough to build a <code>!fleet</code> command,
+        readiness checks, or alerts.
       </p>
     </div>
     <div>
       <h2 class="display">Running a hub</h2>
       <p>
-        One Docker container on one port behind an https proxy, about ten minutes to set up. The first start prints a link
-        that makes you admin. Open source under the MIT license.
+        A hub is one Docker container behind an https proxy, and it takes about ten minutes to set up. The first time it starts, it
+        prints a link that makes you the admin. If you'd rather not run a server, we host hubs for orgs for free.
       </p>
     </div>
   </section>
@@ -279,19 +281,20 @@
       <div>
         <h3>Built and tested</h3>
         <ul>
-          <li>The Windows app: its own window and tray icon, one-click updates</li>
-          <li>The cockpit view, with the fleet and a Wingmates panel inside it, and on a tablet at home</li>
-          <li>Hub with invites, admin tools, the fleet page and the bot API</li>
-          <li>The seventeen themes</li>
-          <li>About 250 automated tests on recorded sessions; the server image builds and starts in CI</li>
+          <li>The Windows app, with its own window, a tray icon, and one-click updates</li>
+          <li>The cockpit view, including on a tablet or phone at home</li>
+          <li>Actions, which are buttons that use your own key bindings in the game</li>
+          <li>The hub, with the fleet page, ops, invites, admin tools, and the bot API</li>
+          <li>All five designs and nineteen themes</li>
+          <li>More than 700 automated tests, many of them on recorded sessions</li>
         </ul>
       </div>
       <div>
         <h3>Next</h3>
         <ul>
-          <li>Ops with after-action summaries</li>
-          <li>Tune the themes from in-game screenshots of each maker's screens</li>
-          <li>More from the game as CIG adds it (hull and shield levels)</li>
+          <li>Star Citizen 5.0's new readings, like hull and shields, once we can check them against the real game</li>
+          <li>Better themes, as we collect screenshots of each maker's screens</li>
+          <li>More from the game as CIG adds it</li>
         </ul>
       </div>
     </div>
@@ -299,7 +302,7 @@
 
   <footer>
     <p>
-      This is an unofficial Star Citizen fan site, not affiliated with the Cloud Imperium group of companies. All content on this site not authored by its host or users are property of their respective owners. Star Citizen is a trademark of Cloud Imperium Rights LLC. Source:
+      This is an unofficial Star Citizen fan site, not affiliated with the Cloud Imperium group of companies. All content on this site not authored by its host or users are property of their respective owners. Star Citizen is a trademark of Cloud Imperium Rights LLC. The source code is at
       <a href="https://github.com/bradqui/starglance" target="_blank" rel="noopener">github.com/bradqui/starglance</a>
     </p>
   </footer>

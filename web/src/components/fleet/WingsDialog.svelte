@@ -182,7 +182,7 @@
    * one out closes it (the lead passes to whoever joined next); a standing wing's lead
    * leaves it without one. */
   function leaveAsk(w: Wing): string | null {
-    if (w.kind === "pickup") return w.members.length === 1 ? `You're the last in ${w.name}: leaving closes it.` : null;
+    if (w.kind === "pickup") return w.members.length === 1 ? `You're the last one in ${w.name}, so leaving closes it.` : null;
     return w.lead === me.id ? `You lead ${w.name}. Leave it without a lead?` : null;
   }
   async function leave(w: Wing) {
@@ -232,7 +232,7 @@
       {/if}
       {#if selfOnly && onHub}
         <p class="hubnote">
-          Starting, changing and managing wings is in your fleet's settings.
+          You can start, change, and manage wings in your fleet's settings.
           <button class="link" onclick={onHub}>Open them</button>
         </p>
       {/if}
@@ -242,7 +242,7 @@
       {#if selected === "pickup"}
         <Group
           title="Start a pick-up wing"
-          note="For tonight: you lead it and anyone in the fleet can join. It closes when everyone leaves, or after 2 hours with everyone offline."
+          note="This is a wing for tonight. You lead it, and anyone in the fleet can join. It closes when everyone leaves or has been offline for 2 hours."
         >
           {@render fields(null)}
         </Group>
@@ -251,7 +251,7 @@
           <button class="set-btn primary" disabled={busy || !form.name.trim() || !form.tag.trim()} onclick={create}>Start and join</button>
         </div>
       {:else if selected === "new"}
-        <Group title="New standing wing" note="A squadron that stays: its members fly together and see each other first on the fleet page.">
+        <Group title="New standing wing" note="This is a squadron that stays. Its members see each other first on the fleet page.">
           {@render fields(rows)}
         </Group>
         {@render alert("form")}
@@ -278,8 +278,8 @@
               label="You're in this wing"
               hint={mineCount > 1
                 ? wing.id === myWing
-                  ? "You fly with it: the fleet page shows you in it."
-                  : "You're in more than one: choose which you fly with."
+                  ? "The fleet page shows you in this one."
+                  : "You're in more than one, so choose which one you fly with."
                 : undefined}
             >
               {#if mineCount > 1 && wing.id !== myWing}
@@ -289,17 +289,17 @@
               {#snippet more()}{@render alert("wing")}{/snippet}
             </Row>
           {:else if asked(wing)}
-            <Row label="You asked to join" hint="Its lead lets you in.">
+            <Row label="You asked to join" hint="Its lead decides who gets in.">
               <button class="set-btn" disabled={busy} onclick={() => drop(wing!, me.id, "wing")}>Take it back</button>
               {#snippet more()}{@render alert("wing")}{/snippet}
             </Row>
           {:else if managesMembers(wing) || wing.kind === "pickup"}
-            <Row label="Not in this wing" hint={wing.kind === "pickup" ? "Anyone in the fleet can join." : "You can join straight away."}>
+            <Row label="Not in this wing" hint={wing.kind === "pickup" ? "Anyone in the fleet can join." : "You can join right away."}>
               <button class="set-btn primary" disabled={busy} onclick={() => put(wing!, me.id, "wing")}>Join</button>
               {#snippet more()}{@render alert("wing")}{/snippet}
             </Row>
           {:else}
-            <Row label="Not in this wing" hint="Its lead lets you in.">
+            <Row label="Not in this wing" hint="Its lead decides who gets in.">
               <button class="set-btn primary" disabled={busy} onclick={() => put(wing!, me.id, "wing")}>Ask to join</button>
               {#snippet more()}{@render alert("wing")}{/snippet}
             </Row>
@@ -316,12 +316,12 @@
             </Row>
           {/if}
           {#if canEdit(wing) && !editing}
-            <Row label="Change the wing" hint="Its name, tag, color, about, voice channel and lead.">
+            <Row label="Change the wing" hint="Its name, tag, color, description, voice channel, and lead">
               <button class="set-btn" onclick={() => (editing = true)}>Change</button>
             </Row>
           {:else if canClose(wing) && !editing}
             <Row label="Close the wing" hint="Its members stay in the fleet.">
-              <Ask class="set-btn danger" label="Close" question="Close {wing.name}? Its members stay in the fleet; the wing is gone." yes="Close the wing" danger disabled={busy} onyes={() => close(wing!)} />
+              <Ask class="set-btn danger" label="Close" question="Close {wing.name}? Its members stay in the fleet, but the wing is gone." yes="Close the wing" danger disabled={busy} onyes={() => close(wing!)} />
             </Row>
           {/if}
         </Group>
@@ -334,7 +334,7 @@
           <div class="actions">
             <button class="set-btn primary" disabled={busy} onclick={() => save(wing!)}>Save</button>
             <button class="set-btn" onclick={() => (editing = false)}>Cancel</button>
-            {#if canClose(wing)}<Ask class="set-btn danger apart" label="Close the wing" question="Close {wing.name}? Its members stay in the fleet; the wing is gone." danger disabled={busy} onyes={() => close(wing!)} />{/if}
+            {#if canClose(wing)}<Ask class="set-btn danger apart" label="Close the wing" question="Close {wing.name}? Its members stay in the fleet, but the wing is gone." danger disabled={busy} onyes={() => close(wing!)} />{/if}
           </div>
         {/if}
 
@@ -404,7 +404,7 @@
   <Row label="Name">
     <input class="set-input field" type="text" bind:value={form.name} maxlength="32" placeholder="Blackjack" aria-label="Name" />
   </Row>
-  <Row label="Tag" hint="2 to 4 letters or digits.">
+  <Row label="Tag" hint="2 to 4 letters or digits">
     {#if form.tag}<WingTag wing={{ tag: form.tag, colour: form.colour, name: form.name }} />{/if}
     <input
       type="text"
@@ -431,10 +431,10 @@
       {/each}
     </div>
   </Row>
-  <Row label="About" hint="A line about the wing, under its name." stack>
+  <Row label="About" hint="A line about the wing that shows under its name" stack>
     <input class="set-input" type="text" bind:value={form.description} maxlength="200" placeholder="Light fighters. Escort for cargo nights." aria-label="About" />
   </Row>
-  <Row label="Voice channel" hint="A link to its channel: a button opens it." stack>
+  <Row label="Voice channel" hint="A link to its channel, which people can open with a button" stack>
     <input class="set-input" type="text" bind:value={form.voice} placeholder="https://discord.com/channels/…" aria-label="Voice channel link" />
   </Row>
   {#if leadFrom}

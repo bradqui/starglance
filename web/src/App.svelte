@@ -270,8 +270,8 @@
   };
   const why = $derived(
     live.agent?.reason === "passphrase" && view.remote
-      ? "Paste it into Starglance on the PC: Settings → Agent."
-      : (WHY[live.agent?.reason ?? ""] ?? "Telemetry must be switched on and the game running."),
+      ? "Paste it into Starglance on the PC, under Settings → Agent."
+      : (WHY[live.agent?.reason ?? ""] ?? "Make sure telemetry is on and the game is running."),
   );
   // The Actions drawer beside the dashboard: this PC, the full view (Compact has the panel).
   // (A phone has its Actions section instead.)
@@ -340,7 +340,7 @@
       {#if live.socket !== "open"}
         {#if view.remote}
           <h1>Can't reach the PC</h1>
-          <p>Is Starglance running there, with Show on other devices on? This page reconnects by itself.</p>
+          <p>Make sure Starglance is running there with Show on other devices on. This page will reconnect by itself.</p>
         {:else}
           <h1>Can't reach the agent</h1>
           <p>Start it with <code>python -m starglance run</code>. This page reconnects by itself.</p>
@@ -358,8 +358,8 @@
       <!-- In the Focus strip's row: it needs the ship's readings, which aren't there. -->
       <p class="focus-strip log-only" role="status">
         <b>Game.log only.</b>
-        {live.agent?.message}. {why} Meanwhile this is what the game's log gives: where you are, your contracts and what
-        happens. Actions work as usual.
+        {live.agent?.message}. {why} You can still see what's in the game's log, like where you are,
+        your contracts, and what just happened. Actions work as usual.
       </p>
     {:else if strip && phase && !customizing}<FocusStrip {ctx} {phase} />{/if}
     <div class="dash-row dock-{prefs.actionsDock}" class:with-actions={drawer} class:open={drawer && prefs.actionsOpen}>

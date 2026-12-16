@@ -73,7 +73,7 @@ def test_pair_watch_and_remove():
                 await device.ws_connect(f"{url}/ws")
             out["unpaired_ws"] = refused.value.status
             async with device.post(f"{url}/pair", data={"code": "123456"}) as r:
-                out["no_code"] = (r.status, "No code is waiting" in await r.text())
+                out["no_code"] = (r.status, "no code waiting" in await r.text())
 
             # The PC shows a code; a wrong one costs a try, the right one pairs.
             code = (await _settings(local, server, "lan/code", {}))["code"]["code"]
@@ -187,7 +187,7 @@ def test_too_many_wrong_codes():
 
     texts, late, devices = asyncio.run(_agent(work))
     assert "1 try left" in texts[3] and "Too many tries" in texts[4]
-    assert "No code is waiting" in late and devices == []
+    assert "no code waiting" in late and devices == []
 
 
 def test_foreign_sites_are_refused():
