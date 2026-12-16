@@ -256,7 +256,7 @@ The short version of [PERFORMANCE.md](PERFORMANCE.md):
 - [ ] What moves follows [PERFORMANCE.md](PERFORMANCE.md); if it changed what moves, compared by pixels against the build before.
 - [ ] `npm run check` and `npm test` in `web/`; `npm run demo && npm run phone && npm run screens` in `site/` (CI runs them too; `phone` checks the tablet sizes too, and the Ops screens on a test hub, so it needs `uv`).
 - [ ] Screenshots in the pull request for anything visible, at desktop and phone size.
-- [ ] The guide in `site/` is still true; CHANGELOG says what players will notice.
+- [ ] The guide in `site/` is still true; the description's Changelog section says what players will notice.
 
 Headless Edge takes a screenshot without a browser tool: `msedge --headless=new --screenshot=out.png --window-size=1440,900 --virtual-time-budget=10000 URL` (its minimum width is 500 px, so use `site/`'s phone script for phones).
 
