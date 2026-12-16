@@ -50,7 +50,9 @@ If your org runs its own name service, set **Secure connection** to **My own nam
 Setting **Secure connection** to **Off** works the same way, without a new name: devices then pair over plain `http://` and can only watch. Running a name service: [Running your own name service](/hub/name-service). How it's secured: [Security](/security#phones-and-tablets-at-home).
 :::
 
-The page can go on the tablet's Home Screen too (**Share → Add to Home Screen** on iPad), to open full screen. On Android, Chrome installs it as an app from the secure address; from a plain `http://` address, **Add to Home screen** makes a shortcut that opens in Chrome instead.
+The page can go on the tablet's Home Screen too (**Share → Add to Home Screen** on iPad), to open full screen. On Android, Chrome installs it as an app from the secure address; from a plain `http://` address, **Add to Home screen** makes a shortcut that opens in Chrome instead. On Android it stays paired. On an iPhone or iPad the Home Screen app keeps its data apart from Safari's, so it asks to be paired once of its own: on the PC choose **Pair a device**, then tap **Scan the QR code** in the app, or type the code. (The scan button is there on the secure address; on a plain `http://` one browsers don't give pages the camera, so type the code.)
+
+**Pairing again.** A device stays paired until you remove it, but clearing its browser's data, a new address for your PC or moving to the secure address means pairing it once more. Other devices then asks **Is this a device you paired before?** Choose **Same device** and it takes its old entry's place, with the Actions and Full control switches you gave it (only over the secure address), or **Keep both** if they're two devices.
 
 ::::: details Installing the plain address as an app on Android anyway (Chrome)
 Chrome on Android has a setting that treats one plain `http://` address as if it were secure, which lets it install the page:
@@ -67,7 +69,7 @@ This weakens a protection Chrome gives you: pages from an address on this list g
 Windows asks once whether Starglance may use your network: allow it on **private networks**.
 
 - It's off until you switch it on, and only paired devices get in.
-- You can remove a paired device at any time in the same place.
+- You can remove a paired device at any time in the same place, or **Rename** it, so you know which is which.
 - With a secure address it's HTTPS. Without one it's plain HTTP, so use it on your home network, not on public Wi-Fi.
 
 ### On a phone

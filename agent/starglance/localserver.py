@@ -17,7 +17,7 @@
   ``/leave``, ``/telemetry``, ``/game-passphrase``, ``/game50``, ``/game-folder``: the
   cockpit's Agent settings (``control.AgentControl``);
   the fleet ones name a fleet by its ``hub``
-- ``/api/agent/lan``, ``/lan/code``, ``/lan/forget`` POST: Show on other devices
+- ``/api/agent/lan``, ``/lan/code``, ``/lan/same``, ``/lan/forget`` POST: Show on other devices
   (``lanview``: a second, view-only server on your network, opt-in, paired devices only)
 - ``/api/app/show`` POST: the Windows app brings its window forward (a second launch)
 - ``/ws/fleet?hub=``  WebSocket: that fleet's stream from its hub, relayed (default: the
@@ -303,6 +303,7 @@ class LocalServer:
                 web.get("/api/crew/candidates", self._crew_candidates),
                 web.post("/api/crew/grant", self._crew_grant),
                 web.post("/api/crew/revoke", self._crew_revoke),
+                web.post("/api/agent/lan/same", self._agent_lan_same),
                 web.post("/api/agent/lan/pause", self._agent_lan_pause),
                 web.post("/api/agent/lan/names", self._agent_lan_names),
                 web.post("/api/agent/update", self._agent_update),
@@ -686,8 +687,17 @@ class LocalServer:
         return await self._agent_call(
             request,
             lambda b: self.control.lan_device(
-                str(b.get("id", "")), b.get("actions"), b.get("guarded"), b.get("full")
+                str(b.get("id", "")),
+                b.get("actions"),
+                b.get("guarded"),
+                b.get("full"),
+                b.get("name"),
             ),
+        )
+
+    async def _agent_lan_same(self, request: web.Request) -> web.Response:
+        return await self._agent_call(
+            request, lambda b: self.control.lan_same(str(b.get("id", "")), b.get("same") is True)
         )
 
     async def _agent_lan_pause(self, request: web.Request) -> web.Response:

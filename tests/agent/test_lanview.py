@@ -4,6 +4,7 @@ import asyncio
 import json
 import socket
 from pathlib import Path
+from types import SimpleNamespace
 
 import aiohttp
 import pytest
@@ -349,3 +350,226 @@ def test_a_paired_browser_is_never_paired_again():
 def test_the_pairing_page_leaves_the_history():
     page = lanview._page().text
     assert 'location.replace("/")' in page and "e.persisted" in page
+
+
+def test_the_cookie_works_from_an_installed_app_and_is_renewed(tmp_path):
+    """Chrome on Android opens an installed app, or a link from another app, as if another
+    site had asked, and leaves SameSite=Strict cookies out: the cookie is Lax, and each
+    visit to the page renews it (which also swaps the Strict one of a device paired before)."""
+    web_dir = tmp_path / "web"
+    (web_dir / "assets").mkdir(parents=True)
+    (web_dir / "index.html").write_text("<!doctype html><title>page</title>")
+    (web_dir / "assets" / "app.js").write_text("// the page")
+
+    async def work(server, lan):
+        local = aiohttp.ClientSession()
+        device = aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar(unsafe=True))
+        out = {}
+        try:
+            await _settings(local, server, "lan", {"on": True})
+            url = f"http://127.0.0.1:{lan.port}"
+            code = (await _settings(local, server, "lan/code", {}))["code"]["code"]
+            async with device.get(f"{url}/pair") as r:
+                out["unpaired"] = r.headers.get("Set-Cookie")
+            async with device.post(f"{url}/pair", data={"code": code}, allow_redirects=False) as r:
+                out["paired"] = r.headers["Set-Cookie"]
+            for path in ("/", "/assets/app.js", "/api/state"):
+                async with device.get(url + path) as r:
+                    out[path] = r.headers.get("Set-Cookie")
+                    if path == "/":
+                        out["cache"], tag = r.headers["Cache-Control"], r.headers["ETag"]
+            async with device.get(f"{url}/", headers={"If-None-Match": tag}) as r:
+                out["unchanged"] = (r.status, r.headers.get("Set-Cookie"))
+            async with device.get(f"{url}/pair") as r:  # on to the dashboard, renewed there
+                out["pair_page"] = (r.url.path, r.headers.get("Set-Cookie"))
+        finally:
+            await local.close()
+            await device.close()
+        return out
+
+    out = asyncio.run(_agent(work, web_dir))
+    assert out["unpaired"] is None
+    for cookie in (out["paired"], out["/"], out["pair_page"][1]):
+        assert "SameSite=Lax" in cookie and "HttpOnly" in cookie
+        assert f"Max-Age={lanview.COOKIE_MAX_AGE}" in cookie and "Secure" not in cookie
+    assert out["/"].split(";")[0] == out["paired"].split(";")[0], "the same key"
+    assert out["/assets/app.js"] is None and out["/api/state"] is None
+    assert out["pair_page"][0] == "/"
+    assert out["cache"] == "no-cache" and out["unchanged"] == (304, out["/"])
+
+
+def test_the_pairing_page_asks_whether_this_device_is_paired():
+    """A device whose browser left the cookie out of opening the page is let in by the
+    page's own request, which does carry it."""
+    page = lanview._page().text
+    assert 'fetch("/api/mode"' in page and "r.ok" in page
+
+
+PHONE = "Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 Chrome/142.0 Mobile Safari/537.36"
+TABLET = "Mozilla/5.0 (iPad; CPU OS 18_4) AppleWebKit/605.1.15 Version/18.4 Safari/604.1"
+
+
+async def _pair(local, server, lan, agent=PHONE):
+    """A new browser, paired: its session, and its id on the PC."""
+    jar = aiohttp.CookieJar(unsafe=True)
+    device = aiohttp.ClientSession(cookie_jar=jar, headers={"User-Agent": agent})
+    code = (await _settings(local, server, "lan/code", {}))["code"]["code"]
+    url = f"http://127.0.0.1:{lan.port}"
+    async with device.post(f"{url}/pair", data={"code": code}, allow_redirects=False) as r:
+        assert r.status == 303
+    return device, lan.settings.devices[-1]
+
+
+def _with_devices(work):
+    async def run(server, lan):
+        async with aiohttp.ClientSession() as local:
+            await _settings(local, server, "lan", {"on": True})
+            return await work(local, server, lan)
+
+    return asyncio.run(_agent(run))
+
+
+def test_a_device_paired_again_takes_its_old_place():
+    """Decision 227.1: the PC asks; yes, and the old entry goes, its switches kept."""
+
+    async def work(local, server, lan):
+        first, old = await _pair(local, server, lan)
+        tablet, other = await _pair(local, server, lan, TABLET)
+        old.secure = old.actions = old.guarded = old.full = True
+        second, new = await _pair(local, server, lan)
+        new.secure = True  # as over the secure address
+        listed = {d["id"]: d["again"] for d in lan.state()["devices"]}
+        assert listed[old.id] is None and listed[other.id] is None, "another kind of device"
+        assert listed[new.id] == {"name": "Chrome on Android", "seen": old.seen, "keeps": True}
+        assert new.actions is False, "nothing is carried over before the answer"
+        state = await _settings(local, server, "lan/same", {"id": new.id, "same": True})
+        for s in (first, tablet, second):
+            await s.close()
+        assert {d["id"] for d in state["devices"]} == {other.id, new.id}
+        assert new.actions and new.guarded and new.full and new.again is None
+        saved = lanview.load_settings().devices
+        assert [d for d in saved if d.id == new.id][0].full is True
+
+    _with_devices(work)
+
+
+def test_two_of_the_same_phone_both_stay():
+    async def work(local, server, lan):
+        first, old = await _pair(local, server, lan)
+        second, new = await _pair(local, server, lan)
+        assert new.again == old.id
+        await _settings(local, server, "lan/same", {"id": new.id, "same": False})
+        assert len(lan.settings.devices) == 2 and new.again is None
+
+        # And the question goes by itself when the older one turns up.
+        third, newest = await _pair(local, server, lan)
+        assert newest.again == new.id
+        async with second.get(f"http://127.0.0.1:{lan.port}/api/mode") as r:
+            assert r.status == 200
+        assert newest.again is None and lan.state()["devices"][0]["again"] is None
+
+        # One that's connected now is never the one being paired.
+        async with (
+            first.ws_connect(f"http://127.0.0.1:{lan.port}/ws"),
+            second.ws_connect(f"http://127.0.0.1:{lan.port}/ws"),
+            third.ws_connect(f"http://127.0.0.1:{lan.port}/ws"),
+        ):
+            await asyncio.sleep(0.1)
+            fourth, last = await _pair(local, server, lan)
+            assert last.again is None
+        for s in (first, second, third, fourth):
+            await s.close()
+
+    _with_devices(work)
+
+
+def test_over_plain_http_nothing_is_carried_over():
+    async def work(local, server, lan):
+        first, old = await _pair(local, server, lan)
+        old.secure = old.actions = old.full = True
+        second, new = await _pair(local, server, lan)  # plain HTTP: it can only watch
+        assert lan.state()["devices"][0]["again"]["keeps"] is False
+        await _settings(local, server, "lan/same", {"id": new.id, "same": True})
+        assert lan.settings.devices == [new] and not (new.actions or new.full)
+        await first.close()
+        await second.close()
+
+    _with_devices(work)
+
+
+def test_a_list_that_cant_be_read_is_kept():
+    path = lanview.settings_file()
+    path.write_text('{"enabled": true, "devices": [{"id": "ab', encoding="utf-8")
+    assert lanview.load_settings().devices == []
+    assert not path.exists()
+    assert path.with_suffix(".unreadable.json").read_text(encoding="utf-8").endswith('"ab')
+
+
+def test_stopped_while_saving_loses_nothing(monkeypatch):
+    device = lanview.Device(id="ab", name="Safari on iPad", key_hash="x", paired=1, seen=1)
+    lanview.save_settings(lanview.LanSettings(enabled=True, devices=[device]))
+
+    def stop(self, target):
+        raise PermissionError("held open")
+
+    monkeypatch.setattr(Path, "replace", stop)
+    lanview.save_settings(lanview.LanSettings())  # doesn't raise, and the old list stays
+    assert lanview.load_settings().devices == [device]
+
+
+def test_devices_say_which_they_are_and_take_a_name():
+    async def work(local, server, lan):
+        first, old = await _pair(local, server, lan)
+        url = f"http://127.0.0.1:{lan.port}"
+        async with first.get(f"{url}/pair") as r:  # asks for the model, as the pairing page does
+            assert r.headers["Accept-CH"] == "Sec-CH-UA-Model"
+        # Paired before its browser said: it does on its next visit.
+        pixel = {"Sec-CH-UA-Model": '"Pixel 9"'}
+        async with first.get(f"{url}/", headers=pixel):
+            pass
+        assert lan.state()["devices"][0]["name"] == "Chrome on Pixel 9"
+        assert lanview.load_settings().devices[0].model == "Pixel 9"
+
+        # Another model is another device; one that doesn't say may be the same.
+        second, new = await _pair(local, server, lan)
+        assert new.again == old.id
+        new.model, new.again = "SM-S938B", None
+        first.headers.update(pixel)
+        assert lan._maybe_again(SimpleNamespace(headers={"User-Agent": PHONE, **pixel})) == old.id
+
+        name = {"id": old.id, "name": "  Kitchen\n phone " + "x" * 60}
+        state = await _settings(local, server, "lan/device", name)
+        row = next(d for d in state["devices"] if d["id"] == old.id)
+        assert row["name"].startswith("Kitchen phone x") and len(row["name"]) == 40 and row["named"]
+        assert old.actions is False, "naming changes nothing else"
+        # Your name for it stays on the PC's page: what's recorded says what kind it is.
+        kept = []
+        lan.local.pipeline.record = kept.append
+        lan._changed(old, "changed your wing", "/api/fleet/wing")
+        assert kept[0]["device"]["name"] == "Chrome on Android"
+        state = await _settings(local, server, "lan/device", {"id": old.id, "name": ""})
+        row = next(d for d in state["devices"] if d["id"] == old.id)
+        assert row["name"] == "Chrome on Pixel 9" and not row["named"]
+        await first.close()
+        await second.close()
+
+    _with_devices(work)
+
+
+def test_the_pairing_page_can_scan(tmp_path):
+    """Its camera's script is there before pairing; nothing else of the page is."""
+    web_dir = tmp_path / "web"
+    web_dir.mkdir()
+    (web_dir / "index.html").write_text("<!doctype html><title>page</title>")
+    (web_dir / "pair-scan.js").write_text("var StarglancePair = {};")
+
+    async def work(server, lan):
+        async with aiohttp.ClientSession() as http:
+            await _settings(http, server, "lan", {"on": True})
+            async with http.get(f"http://127.0.0.1:{lan.port}/pair-scan.js") as r:
+                return r.status, r.content_type, await r.text()
+
+    status, kind, text = asyncio.run(_agent(work, web_dir))
+    assert (status, kind) == (200, "text/javascript") and "StarglancePair" in text
+    page = lanview._page().text
+    assert "isSecureContext" in page and "/pair-scan.js" in page

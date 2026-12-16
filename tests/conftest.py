@@ -4,6 +4,13 @@ import pytest
 
 
 @pytest.fixture(autouse=True)
+def _a_folder_of_its_own(monkeypatch, tmp_path_factory):
+    """No test reads or writes the Starglance data of whoever runs it (settings, fleets,
+    paired devices), even one that forgets to say where its own go."""
+    monkeypatch.setenv("STARGLANCE_HOME", str(tmp_path_factory.mktemp("starglance-home")))
+
+
+@pytest.fixture(autouse=True)
 def _game50_as_shipped(monkeypatch):
     """Star Citizen 5.0's readings and action API are off unless a test switches them on
     (decision 90), whatever this machine's environment or an earlier test left."""
