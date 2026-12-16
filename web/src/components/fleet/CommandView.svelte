@@ -1170,8 +1170,11 @@
     padding: 7px 10px;
     border-bottom: 1px solid var(--line);
   }
+  /* The team's width, never its content's: a long name line (Bishop maybe, and Send to…
+     beside it) otherwise widened the column past the card, which cut off the chips. */
   .who {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 2px;
   }
   .line1 {

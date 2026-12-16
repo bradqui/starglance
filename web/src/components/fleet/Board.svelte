@@ -677,8 +677,10 @@
     height: 100%;
   }
   /* The roster folded to a rail (its button, or the rail to open it again). */
+  /* As wide as the rail makes itself (32px, 44px on a touch screen: DockRail), as the
+     cockpit's Actions rail is: a set 32px let the touch one run under the page beside it. */
   .body.folded {
-    grid-template-columns: 32px minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr);
   }
   .folded .roster-slot {
     display: none;
