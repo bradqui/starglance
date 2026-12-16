@@ -41,6 +41,10 @@ If you never join a fleet or pair a device, the only thing the agent contacts is
 
 **Your account** on the fleet page lets you unlink PCs, sign out devices, delete your problem reports, and delete your account, which removes your history from the hub.
 
+## This website
+
+The site doesn't have analytics or cookies. The video on the home page only loads from YouTube when you click **Watch the video**, and then YouTube sees your visit like it would on its own site.
+
 ## Stopping
 
 - To stop sharing something, switch it off under **Settings → Agent → What you share**.
