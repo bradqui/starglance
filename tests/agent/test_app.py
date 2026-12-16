@@ -10,7 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from starglance import app, paths
+from starglance import app, handover, paths
 from starglance.localserver import LocalServer
 from starglance.runtime import Pipeline
 
@@ -520,14 +520,14 @@ def test_port_free_only_once_the_port_is_let_go():
     held.bind(("127.0.0.1", 0))
     held.listen()
     port = held.getsockname()[1]
-    assert app.port_free(port) is False
+    assert handover.port_free(port) is False
     held.close()
-    assert app.port_free(port) is True
+    assert handover.port_free(port) is True
 
 
 def test_after_an_update_it_waits_for_the_port(monkeypatch):
     answers = iter([False, False, True])
-    monkeypatch.setattr(app, "port_free", lambda port: next(answers))
+    monkeypatch.setattr(handover, "port_free", lambda port: next(answers))
     monkeypatch.setattr("time.sleep", lambda s: None)
     app._after_update(8740)
     assert next(answers, "done") == "done", "asked until the port was free, then stopped"

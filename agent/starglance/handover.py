@@ -10,6 +10,11 @@ with nothing for the player to do.
 **Without the window.** ``starglance.exe update --channel stable`` (``update_command``) goes
 back from a beta whose window or tray is what's broken, and so does running a downloaded
 Stable exe (``install.replace_beta``). Both end the running copy first (``stop_others``).
+
+**Nothing here may be imported after the swap.** The packed exe reads its modules from its own
+file when they're first imported, and by then that file is the new version: the import fails,
+and the crash dialog it ends in keeps the old copy, and the port, forever. So app.py imports
+this at its top, and ``load`` runs what Python itself loads late while the file is still ours.
 """
 
 from __future__ import annotations
@@ -19,8 +24,10 @@ import contextlib
 import json
 import logging
 import os
+import socket
 import subprocess
 import sys
+import threading
 import time
 import urllib.request
 from collections.abc import Callable
@@ -47,10 +54,23 @@ def answering(port: int) -> bool:
         return False
 
 
+def load(port: int) -> None:
+    """Make everything the watch uses (urllib's and the socket's own late imports) load now."""
+    threading.Thread(target=answering, args=(port,), name="handover", daemon=True).start()
+
+
+def port_free(port: int) -> bool:
+    """Whether this app's server could listen on 127.0.0.1:``port`` now (as it binds it)."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        try:
+            s.bind(("127.0.0.1", port))
+        except OSError:
+            return False
+    return True
+
+
 def let_go(agent, port: int, *, within_s: float = 20.0) -> bool:
     """This copy's server has stopped and its port is free, or the new version's already."""
-    from .app import port_free
-
     until = time.monotonic() + within_s
     agent.join(within_s)
     while not agent.is_alive():

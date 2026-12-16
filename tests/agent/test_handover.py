@@ -200,3 +200,50 @@ def test_a_downloaded_stable_asks_before_replacing_a_beta(tmp_path, monkeypatch)
     assert install.over_a_beta(args) and there.read_bytes() == b"stable"
     assert selfupdate.load_channel() == "stable", "or the beta would be offered again at once"
     assert install.plan(here, there, "99.0.0") == "start", "a newer Stable still wins, unasked"
+
+
+def test_nothing_is_imported_after_the_swap(tmp_path):
+    """The packed exe imports from its own file, which is the new version by then: an import
+    that comes late fails there, though never from source. So none may be left to come."""
+    import subprocess
+    import sys
+
+    script = """
+import sys, threading, http.server
+from pathlib import Path
+from starglance import app, handover, selfupdate
+
+class Page(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200); self.end_headers(); self.wfile.write(b'{"mode": "local"}')
+    def log_message(self, *a): pass
+
+web = http.server.HTTPServer(("127.0.0.1", 0), Page)
+threading.Thread(target=web.serve_forever, daemon=True).start()
+port = web.server_address[1]
+assert handover.answering(port)  # what load() does
+
+class Proc:
+    pid = 0
+    code = 1
+    def poll(self): return self.code
+    def kill(self): pass
+
+before = set(sys.modules)
+exe = Path(sys.argv[1]) / "starglance.exe"
+exe.write_bytes(b"new")
+selfupdate.old_path(exe).write_bytes(b"old")
+done = threading.Thread(target=int)
+done.start()
+assert handover.let_go(done, port)
+web.shutdown(); web.server_close()
+assert handover.let_go(done, port)
+assert not handover.watch(Proc(), port)
+assert handover.put_back(Proc(), exe, "9.9.9", lambda how: None)
+late = sorted(set(sys.modules) - before)
+assert not late, late
+"""
+    done = subprocess.run(
+        [sys.executable, "-c", script, str(tmp_path)], capture_output=True, text=True, timeout=60
+    )
+    assert done.returncode == 0, done.stderr

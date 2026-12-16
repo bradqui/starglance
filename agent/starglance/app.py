@@ -36,7 +36,7 @@ from urllib.request import Request, urlopen
 
 from starglance_shared.versions import is_beta, version_name
 
-from . import DISCORD_URL, __version__, paths
+from . import DISCORD_URL, __version__, handover, paths
 
 log = logging.getLogger(__name__)
 
@@ -499,6 +499,7 @@ class App:
             updater = getattr(server.control, "updater", None)
             if updater is not None and getattr(sys, "frozen", False):
                 updater.relaunch = self.relaunch
+                handover.load(self.port)
                 failed = getattr(self.args, "update_failed", None)
                 if failed:
                     updater.didnt_start(failed)
@@ -895,8 +896,12 @@ class App:
         back if it doesn't (handover.py)."""
         if self.updated_to is None:
             return
-        from . import handover
+        try:
+            self._watch_update()
+        except Exception:  # an error here must not keep this copy, and its port, alive
+            log.exception("Couldn't watch the new version start")
 
+    def _watch_update(self) -> None:
         if not handover.let_go(self.agent_thread, self.port):
             # Ending is what frees it for certain: the new version waits for that a minute.
             log.warning("Still holding port %d: leaving the new version to it", self.port)
@@ -1177,18 +1182,6 @@ def _log_to_file(verbose: bool) -> None:
         logging.getLogger(noisy).setLevel(logging.WARNING)
 
 
-def port_free(port: int) -> bool:
-    """Whether this app's server could listen on 127.0.0.1:``port`` now (as it binds it)."""
-    import socket
-
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        try:
-            s.bind(("127.0.0.1", port))
-        except OSError:
-            return False
-    return True
-
-
 def _after_update(port: int) -> None:
     """Started by the previous version after it put this exe in place: wait for it to quit
     (it holds the port), then delete it in the background."""
@@ -1199,7 +1192,7 @@ def _after_update(port: int) -> None:
     # Not "it stopped answering": a version busy quitting can miss a reply and still hold
     # the port for a while (Windows then refuses ours, error 10048). Wait until it's free.
     for _ in range(240):
-        if port_free(port):
+        if handover.port_free(port):
             break
         time.sleep(0.25)
     else:
