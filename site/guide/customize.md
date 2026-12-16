@@ -1,10 +1,10 @@
 ---
-description: "Customize the Starglance dashboard: five designs, a theme for each ship maker, three layouts, units, alerts, and Follow the ship."
+description: "How to customize the Starglance dashboard with five designs, a theme for each ship maker, three layouts, units, alerts, and Follow the ship."
 ---
 
 # Customizing
 
-Open **Settings** with the sliders button at the top right. Its tabs, **Look**, **Layout**, **Display** and **Alerts**, are about the dashboard; they're saved in this browser or window, so a tablet can look different from your PC. The **Agent** tab is about the app itself ([Getting started](/guide/getting-started#_3-switch-on-the-game-s-telemetry), [Joining a fleet](/fleet/joining)).
+Open **Settings** with the sliders button at the top right. The **Look**, **Layout**, **Display**, and **Alerts** tabs change the dashboard, and they're saved in this browser or window, so your tablet can look different from your PC. The **Agent** tab is for the app itself, which is covered in [Getting started](/guide/getting-started#_3-switch-on-the-game-s-telemetry) and [Joining a fleet](/fleet/joining).
 
 <Demo at="cruise" query="customize">Try it in the live demo</Demo>
 
@@ -12,92 +12,97 @@ Open **Settings** with the sliders button at the top right. Its tabs, **Look**, 
 
 ## Designs and themes
 
-Settings → **Look** sets how the dashboard is drawn (the **design**) and whose colours it wears (the **theme**).
+Under **Settings → Look**, the **design** is how the dashboard is drawn, and the **theme** is whose colors it uses.
 
-<Clip name="clip-themes" caption="Switching designs, then themes." />
+<Clip name="clip-themes" caption="Switching between designs, then themes." />
 
-- **Follow the ship** (on by default): every ship maker has its own theme and design, and Starglance wears them while you're in one of its ships: Drake in Instrument with hazard stripes, Origin in Glass, Esperia in its reddish-orange Holo. When you're not in a ship, your own design and theme apply. Switch it off to use yours everywhere.
-- **Design**: five ways to draw the dashboard.
+- **Follow the ship** is on by default. Every ship maker has its own theme and design, and Starglance switches to them when you're in one of its ships. Drake gets Instrument with hazard stripes, for example, and Origin gets Glass. When you're not in a ship you get your own design and theme, and you can turn this off to use yours all the time.
+- **Design** gives you five ways to draw the dashboard:
 
-  | Design | Looks like |
+  | Design | What it looks like |
   |---|---|
-  | Precision | Crisp lines, soft gradients, thin arcs with fine ticks. The default |
-  | Holo | A projected display: corner brackets, segmented glowing arcs, a faint tunnel behind the panels |
-  | Glass | Frosted panels, dials under glass with a glowing blade |
-  | Instrument | A real cockpit panel: fighter-style pointers with an LED ring that follows them, backlit warning lights |
-  | Bold | Flat colour blocks and very large numbers, to read from across the desk |
+  | Precision | Crisp lines, soft gradients, and thin arcs with fine ticks. This is the default. |
+  | Holo | A projected display with glowing, segmented arcs and a faint tunnel behind the panels |
+  | Glass | Frosted panels and dials under glass, with a glowing blade for a needle |
+  | Instrument | A real cockpit panel with fighter-style pointers, LED rings, and backlit warning lights |
+  | Bold | Flat blocks of color and numbers you can read from across the desk |
 
-- **Theme**: Starglance's own **Starlight** (warm midnight, amber and ice cyan; the default) and **Deep Space** (ink blue, ice cyan and amber), or one of seventeen ship makers: their colours, typefaces and the details that make each brand recognisable, like Drake's hazard stripes or Argo's orange working band.
-- **Scheme**: dark or light. Every design has both.
+- **Theme** has two of our own and one for each of seventeen ship makers. Ours are **Starlight**, which is the default, and **Deep Space**. The makers' themes have their colors, their typefaces, and details you'd recognize, like Drake's hazard stripes or Argo's orange band.
+- **Scheme** is dark or light, and every design has both.
 
 <div class="shots">
   <figure><img src="/shots/design-holo.jpg" alt="Holo design"><figcaption>Holo</figcaption></figure>
   <figure><img src="/shots/design-glass.jpg" alt="Glass design"><figcaption>Glass</figcaption></figure>
   <figure><img src="/shots/design-instrument.jpg" alt="Instrument design"><figcaption>Instrument</figcaption></figure>
   <figure><img src="/shots/design-bold.jpg" alt="Bold design"><figcaption>Bold</figcaption></figure>
-  <figure><img src="/shots/theme-drake.jpg" alt="Drake theme, in Instrument"><figcaption>Drake (Instrument)</figcaption></figure>
-  <figure><img src="/shots/theme-light.jpg" alt="Origin theme, light, in Glass"><figcaption>Origin, light (Glass)</figcaption></figure>
+  <figure><img src="/shots/theme-drake.jpg" alt="Drake theme, in Instrument"><figcaption>Drake in Instrument</figcaption></figure>
+  <figure><img src="/shots/theme-light.jpg" alt="Origin theme, light, in Glass"><figcaption>Origin in Glass, light</figcaption></figure>
 </div>
 
-Kruger and Gatac follow their in-game screens and Argo its documented orange UI. The rest interpret the lore; they'll be tuned as we collect screenshots of each maker's screens in game.
+The Kruger and Gatac themes follow their screens in the game, and Argo follows its documented orange interface. The rest are our take on the lore, and we'll adjust them as we collect screenshots of each maker's real screens.
 
 ## Layouts and panels
 
-**Settings → Layout** picks one of three:
+**Settings → Layout** has three to choose from:
 
-- **Center stage** (the default): Flight large in the middle, your ship's systems either side, Activity, Contract and Wingmates underneath. It fills the screen and rearranges itself on foot.
-- **Grid**: your own arrangement, filling the screen like the others: each row is as tall as its panels need.
-  - **Presets**: start from Pilot, Combat, Explorer or Minimal.
-  - **Panels**: show or hide each one, and set its width (¼, ⅓, ½, ⅔ or full).
-  - **Move** a panel by dragging it on the dashboard while Settings is open.
-- **Context deck**: Flight and Ship on top; below them a deck that switches by itself between **Flight**, **Combat**, **On foot** and **Ops** (when you're on a live op). Click a deck on its rail to pin it; click it again to let it switch.
+- **Center stage** is the default. Flight is large in the middle, with your ship's systems on either side and Activity, Contract, and Wingmates underneath. It rearranges itself when you're on foot.
+- **Grid** lets you arrange the panels yourself:
+  - Start from one of the **presets**, which are Pilot, Combat, Explorer, and Minimal.
+  - Under **Panels**, choose which ones to show and how wide each one is.
+  - To move a panel, drag it on the dashboard while Settings is open.
+- **Context deck** keeps Flight and Ship on top and switches the deck below them between **Flight**, **Combat**, **On foot**, and **Ops** to match what you're doing. Click a deck to keep it there, and click it again to let it switch.
 
-Compact (Narrow and Narrow minimal) always uses its own Grid.
+Compact always uses its own version of Grid.
 
 ## Following the flight
 
-**Settings → Layout → Follow the flight** lets the dashboard follow what you're doing (takeoff and landing, cruise, quantum, combat, on foot). Panels never move, so your eyes always know where things are; only the emphasis changes.
+With **Settings → Layout → Follow the flight**, the dashboard can point out what matters while you're landing, cruising, in quantum, in combat, or on foot. The panels never move, so you always know where to look.
 
-- **Spotlight** lights the panels that matter now and dims the rest: in combat, Ship, Weapons and Power; when landing, Flight, Ship and Fuel.
-- **Focus strip** adds one slim band at the top with that phase's numbers: height above ground, climb rate and gear when landing; shields, warnings, guns and decoys in combat.
-- **Both**, or **Off** (the default).
+- **Spotlight** lights up the panels that matter and dims the rest. In combat that's Ship, Weapons, and Power, and when you're landing it's Flight, Ship, and Fuel.
+- **Focus strip** adds a slim band at the top with the numbers you need. When you're landing, it shows your height, climb rate, and gear. In combat, it shows your shields, warnings, guns, and decoys.
+- You can also choose **Both** or **Off**, which is the default.
 
-The Focus strip takes about 45 px; everything else fits a 1080p screen as it is.
+The Focus strip takes up about 45 pixels, and everything else still fits on a 1080p screen.
 
 ## Display
 
-- **Effects**: the designs' glows, Holo's tunnel and Glass's blur. Switch them off on an older PC.
-- **Ship models**: **Real** shows each ship as a hologram of its real model, loaded by this browser from [FleetYards.net](/fleet/fleetyards), a community site (it's sent only which model). **Generic** is a hologram of one ship for every model, the SF-1 White Ghost by [ARTEL_3D_STUDIO](https://sketchfab.com/artel_3D) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), which also stands in when FleetYards has no model of a ship; **Outline** draws it from above, for older PCs. The Ship panel asks the first time. The fleet page's member cards show a ship only with **Real**: its real model, or none when FleetYards has no model of it.
-- **Hide ship panels on foot**: otherwise they wait on standby.
-- **Keep the screen awake**: for a phone or tablet beside the game, while the page is open. It needs the hub's https page or this PC; on iPhone and iPad, iOS 18.4 or later.
-- **Speed in** m/s or km/h.
-- **Size**: **Auto** (the default) fits the dashboard to big screens: on a 1440p or 4K monitor everything grows evenly, so it fills the screen the way it fills a 1080p one (the fleet page too). Or pick a size from 90% to 200%. It's saved per browser or window, so a tablet keeps its own.
+- **Size** is on **Auto** by default, which grows the dashboard evenly to fill a 1440p or 4K monitor the way it fills a 1080p one. You can also pick a size from 90% to 200%. Each browser or window keeps its own.
+- **Effects** are the glows, Holo's tunnel, and Glass's blur. Turn them off on an older PC.
+- **Keep the screen awake** stops a phone or tablet from going to sleep while the page is open. It only works on an https page or on this PC, and iPhones and iPads need iOS 18.4 or later.
+- **Speed in** switches between m/s and km/h.
+- **Ship models** sets how your ship is drawn. The Ship panel asks you the first time.
+  - **Real** shows a hologram of each ship's real model, which your browser loads from [FleetYards.net](/fleet/fleetyards), a community site. It only tells FleetYards which model it needs.
+  - **Generic** shows every ship as the same hologram, the SF-1 White Ghost by [ARTEL_3D_STUDIO](https://sketchfab.com/artel_3D) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). You'll also see it when FleetYards doesn't have a model of your ship.
+  - **Outline** draws that ship from above, which is easier on an older PC.
+
+  On the fleet page, member cards only show a ship if you chose **Real** and FleetYards has a model of it.
+- **Hide ship panels on foot** puts them away when you're out of your ship. Otherwise they stay on the page in standby.
 
 ## Activity
 
-**Settings → Display → Ships destroyed** chooses which ship losses the Activity panel and the fleet show:
+**Settings → Display → Ships destroyed** chooses which losses you see in the Activity panel and the fleet:
 
-- **Fleet**: ships fleet members destroy, and members' own ships lost.
-- **Players**: also ships destroyed near a member where a player shot or lost one.
-- **All**: every one the game logs nearby, NPCs too.
+- **Fleet** lists the ships your fleet destroys or loses.
+- **Players** adds ships destroyed near a member when a player shot or lost one.
+- **All** adds every ship destroyed nearby, including NPCs.
 
-Nearby ones show small and gray.
+The nearby ones are smaller and gray.
 
 ## Alerts
 
-**Settings → Alerts**: which warning lights make the top bar flash *Warning* or *Caution*, for you and, on the fleet page, for the fleet. Turn off any you'd rather not be told about.
+**Settings → Alerts** chooses which warning lights make the top bar flash *Warning* or *Caution*. On the fleet page, it does the same for your fleet. You can turn off any you don't care about.
 
-**Reset everything**, at the bottom of **Display**, puts every dashboard setting back to how it started.
+If you want to start over, **Reset everything** at the bottom of **Display** puts every dashboard setting back to how it started.
 
 ## Links that set the look
 
-Handy for a shortcut or an overlay app:
+You can add these to the address, which is handy for a shortcut or an overlay app:
 
-| Add to the address | Does |
+| Add to the address | What it does |
 |---|---|
-| `?compact=1` | the compact layout |
-| `?theme=DRAK` | that theme and its design, without saving them (`SL` for Starlight, `SG` for Deep Space, `AEGS`, `ANVL`, `ORIG`, `RSI`, `CRUS`, `DRAK`, `MISC`, `CNOU`, `ARGO`, `MRAI`, `KRIG`, `ESPR`, `AOPOA`, `GAMA`, `BANU`, `GRIN`, `TMBL`) |
-| `?layout=deck` | that layout, without saving it (`center`, `grid`, `deck`); `&deck=combat` holds the deck on one |
-| `?design=holo` | that design, without saving it (`precision`, `holo`, `glass`, `instrument`, `bold`) |
-| `?scheme=light` | light or dark, without saving it |
-| `?customize` | opens Settings; `?customize=layout` opens it on that tab (`look`, `layout`, `display`, `alerts`, `agent`) |
+| `?compact=1` | Opens the compact layout |
+| `?theme=DRAK` | Uses that theme and its design without saving them (`SL` for Starlight, `SG` for Deep Space, `AEGS`, `ANVL`, `ORIG`, `RSI`, `CRUS`, `DRAK`, `MISC`, `CNOU`, `ARGO`, `MRAI`, `KRIG`, `ESPR`, `AOPOA`, `GAMA`, `BANU`, `GRIN`, `TMBL`) |
+| `?layout=deck` | Uses that layout without saving it (`center`, `grid`, `deck`), and `&deck=combat` keeps the deck on one |
+| `?design=holo` | Uses that design without saving it (`precision`, `holo`, `glass`, `instrument`, `bold`) |
+| `?scheme=light` | Uses light or dark without saving it |
+| `?customize` | Opens Settings, and `?customize=layout` opens it on that tab (`look`, `layout`, `display`, `alerts`, `agent`) |

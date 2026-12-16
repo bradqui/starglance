@@ -304,7 +304,7 @@ def uninstall(*, running: Callable[[], bool], question: Callable[[str], bool] = 
 
     if running():
         return (
-            "Starglance is running. Quit it first (right-click its tray icon, then Quit), "
+            "Starglance is running. Right-click its tray icon and choose Quit, "
             "then uninstall again."
         )
     data = paths.data_dir()

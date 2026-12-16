@@ -123,13 +123,13 @@
     } else void act("names", "lan/names", { names: choice });
   }
   const secureText = $derived.by(() => {
-    if (!secure || secure.status === "off") return "Off: devices connect over plain HTTP.";
+    if (!secure || secure.status === "off") return "Devices connect over plain HTTP.";
     if (secure.status === "idle") return "Starts the first time you pair a device.";
     if (secure.status === "working") return "Getting this PC's secure name…";
-    if (secure.status === "error") return `Couldn't get a secure name. ${secure.error ?? ""} Devices pair over plain HTTP for now.`;
+    if (secure.status === "error") return `Starglance couldn't get a secure name, so devices will pair over plain HTTP for now. ${secure.error ?? ""}`;
     if (secure.resolves === false)
-      return `Your router won't look up ${secure.name}, so devices pair over plain HTTP. Allow ${secure.name?.split(".").slice(1).join(".")} in its DNS rebinding protection, or use a phone with private DNS on.`;
-    return `On: ${secure.url}`;
+      return `Your router won't look up ${secure.name}, so devices pair over plain HTTP. Allow ${secure.name?.split(".").slice(1).join(".")} in the router's DNS rebinding protection, or use a phone with private DNS turned on.`;
+    return `On, at ${secure.url}`;
   });
 
   /** The QR: the pairing page with the code filled in. Dark on light, whatever the theme:
@@ -170,17 +170,16 @@
 <Group title="Other devices">
   {#snippet note()}
     {#if lan.running}
-      Windows may ask whether Starglance can use your network: allow it on private networks.
-      {#if secureUrl}New devices pair over HTTPS; ones paired before use plain HTTP until you pair them again.{:else}It's plain
-        HTTP, so use it at home, not on public Wi-Fi.{/if}
+      If Windows asks, allow Starglance on private networks.
+      {#if secureUrl}New devices pair over HTTPS. Any you paired over plain HTTP stay that way until you pair them
+        again.{:else}It's plain HTTP, so use it at home and not on public Wi-Fi.{/if}
     {:else}
-      A tablet or phone on your home network can watch this cockpit view and the fleet, and use Actions if you switch
-      them on for it.
+      Put this cockpit view and your fleet on a tablet or phone on your home network.
     {/if}
   {/snippet}
   <Toggle
     label="Show on other devices"
-    hint="Paired devices watch. Actions and Full control only for devices you switch them on for."
+    hint="Paired devices can only watch, unless you give them Actions or Full control."
     checked={lan.enabled}
     disabled={busy === "lan"}
     onchange={(on) => act("lan", "lan", { on })}
@@ -193,7 +192,7 @@
   {#if fleets || lan.devices.some((d) => d.actions || d.full)}
     <Toggle
       label="Pause other devices"
-      hint="Phones, tablets and your fleets' pages keep watching, but can't use Actions or change anything until you switch this off. Also in the tray."
+      hint="Stops devices and your fleets' pages from using Actions or changing anything. They can still watch. You can also do this from the tray."
       checked={!!lan.paused}
       disabled={busy === "pause"}
       onchange={(paused) => act("pause", "lan/pause", { paused })}
@@ -205,7 +204,7 @@
       {#snippet hint()}
         <b class="addr">{main}</b>{#if others.length}<span class="others">or {others.join(" · ")}</span>{/if}
       {/snippet}
-      <button class="set-btn copy" onclick={copyAddress} title="For a device that can't scan the code: paste it there, then type the pairing code"
+      <button class="set-btn copy" onclick={copyAddress} title="If the device can't scan the code, paste this address there and type the pairing code."
         >{copied ? "Copied" : "Copy address"}</button
       >
     </Row>
@@ -224,14 +223,14 @@
               {#if secureUrl}<span class="lock">HTTPS</span>{/if}
               <span class="label">Pairing code</span>
               <b class="display code">{lan.code?.code.slice(0, 3)} {lan.code?.code.slice(3)}</b>
-              <small>Scan it, or enter the code on the device. {clock} left.</small>
+              <small>Scan the QR code or type this code. You have {clock} left.</small>
               <button class="set-btn" onclick={() => act("code", "lan/code", { cancel: true })}>Cancel</button>
             </div>
           </div>
         {/snippet}
       </Row>
     {:else}
-      <Row label="Pair a device" hint="A code and a QR code to scan on the device. Pair each one once.">
+      <Row label="Pair a device" hint="You only have to pair each device once.">
         <button class="set-btn primary" disabled={busy === "code"} onclick={() => act("code", "lan/code", {})}>Pair</button>
       </Row>
     {/if}
@@ -256,7 +255,7 @@
         <Ask
           class="set-btn danger"
           label="Remove"
-          question="Remove {d.name}? It stops showing this PC at once."
+          question="Remove {d.name}? It will stop showing this PC right away."
           danger
           disabled={busy === `forget-${d.id}`}
           onyes={() => forget(d.id)}
@@ -271,7 +270,7 @@
                 autocomplete="off"
                 spellcheck="false"
                 aria-label="Name for {d.name}"
-                placeholder={d.named ? "Empty: what its browser says" : "Kitchen tablet"}
+                placeholder={d.named ? "Leave empty for its own name" : "Kitchen tablet"}
                 bind:value={newName}
                 use:focus
                 onkeydown={(e) => {
@@ -288,7 +287,7 @@
             {#if d.again}
               <Row
                 label="Is this a device you paired before?"
-                hint="{d.again.name}, last seen {ago(d.again.seen)}, is on this list too. If it's the same one, this takes its place{d
+                hint="{d.again.name}, last seen {ago(d.again.seen)}, is already on this list. If this is the same device, it takes over that place{d
                   .again.keeps
                   ? ' and keeps its Actions and Full control switches'
                   : ''}."
@@ -309,7 +308,7 @@
             {#if d.secure}
               <Toggle
                 label="Actions"
-                hint="Use your pages of buttons in the game from this device."
+                hint="Lets this device use your buttons in the game."
                 checked={!!d.actions}
                 disabled={busy === `dev-${d.id}`}
                 onchange={(actions) => act(`dev-${d.id}`, "lan/device", { id: d.id, actions })}
@@ -317,7 +316,7 @@
               {#if d.actions}
                 <Toggle
                   label="Guarded actions"
-                  hint="Eject, emergency exit, respawn, door locks: what can't be undone."
+                  hint="Adds eject, emergency exit, respawn, and the door locks, which you can't undo."
                   checked={!!d.guarded}
                   disabled={busy === `dev-${d.id}`}
                   onchange={(guarded) => act(`dev-${d.id}`, "lan/device", { id: d.id, guarded })}
@@ -326,25 +325,25 @@
               <Toggle
                 label="Full control"
                 hint={d.full
-                  ? "Acts as this PC: what you share with your fleets, the telemetry switch, wings and ops, Fleet settings, crew, problem reports. Never joining a fleet, this list of devices, installing updates or the window. You'll see a notice for each change it makes."
-                  : "Let this device act as this PC: sharing, wings and ops, Fleet settings signed in as you, crew, problem reports. Anyone holding it unlocked could do the same."}
+                  ? "This device can do most of what you can do here. It can't join a fleet, change a fleet's Actions switches, change this list, install updates, or control the window. You'll see a notice for each change it makes."
+                  : "Lets this device do most of what you can do here, including Fleet settings signed in as you. So could anyone holding it unlocked."}
                 checked={!!d.full}
                 disabled={busy === `dev-${d.id}`}
                 onchange={(full) => act(`dev-${d.id}`, "lan/device", { id: d.id, full })}
               />
             {:else}
-              <Row label="Watch only" hint="Paired over plain HTTP. Pair it again from the QR code to use Actions or Full control." off />
+              <Row label="Watch only" hint="You paired this one over plain HTTP. Pair it again to use Actions or Full control." off />
             {/if}
           </div>
         {/snippet}
       </Row>
     {/each}
     {#if lan.devices.length > 1}
-      <Row label="Every paired device" hint="They stop showing this PC at once.">
+      <Row label="Every paired device" hint="They all stop showing this PC right away.">
         <Ask
           class="set-btn danger"
           label="Remove all"
-          question="Remove every device? They stop showing this PC at once."
+          question="Remove every device? They will all stop showing this PC right away."
           danger
           disabled={busy === "forget-all"}
           onyes={() => forget(null)}

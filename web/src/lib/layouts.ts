@@ -12,8 +12,8 @@ import type { Phase } from "./phase";
 
 export type LayoutMode = "center" | "grid" | "deck";
 export const LAYOUT_MODES: { id: LayoutMode; name: string; blurb: string }[] = [
-  { id: "center", name: "Center stage", blurb: "Flight large in the middle" },
-  { id: "grid", name: "Grid", blurb: "Arrange your own panels" },
+  { id: "center", name: "Center stage", blurb: "Puts Flight large in the middle" },
+  { id: "grid", name: "Grid", blurb: "Lets you arrange your own panels" },
   { id: "deck", name: "Context deck", blurb: "Changes with what you're doing" },
 ];
 export const DEFAULT_LAYOUT: LayoutMode = "center";

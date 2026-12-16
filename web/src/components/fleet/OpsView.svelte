@@ -117,7 +117,7 @@
       <p class="muted">No ops planned.{canPlan ? " Plan one for the fleet." : ""}</p>
     {/each}
     {#if groups.drafts.length}
-      <span class="label sub">Drafts · only those who plan ops see these</span>
+      <span class="label sub">Drafts · only people who plan ops can see these</span>
       {#each groups.drafts as op (op.id)}{@render card(op)}{/each}
     {/if}
     {#if groups.past.length}

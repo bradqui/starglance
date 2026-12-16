@@ -364,7 +364,7 @@
   <div class="plan set-page">
     {#if !op && ops.length}
       <Group>
-        <Row label="Start from an earlier op" hint="Copies its prep, teams, slots and objectives. You pick the time.">
+        <Row label="Start from an earlier op" hint="Copies its prep, teams, slots, and objectives. You pick the time.">
           <select class="set-select" bind:value={copyFrom} onchange={copy} aria-label="Copy an earlier op">
             <option value="">Choose…</option>
             {#each ops as o (o.id)}<option value={String(o.id)}>{o.title}</option>{/each}
@@ -383,7 +383,7 @@
           {#each OP_KINDS as k (k)}<option value={k}>{k[0].toUpperCase() + k.slice(1)}</option>{/each}
         </select>
       </Row>
-      <Row label="Starts" hint="Your time. Everyone sees it in their own.">
+      <Row label="Starts" hint="In your time zone. Everyone else sees it in theirs.">
         <input class="set-input when" type="datetime-local" bind:value={form.starts} aria-label="Starts" />
         {#snippet more()}{#if problems.get("starts")}<p class="set-alert">{problems.get("starts")}</p>{/if}{/snippet}
       </Row>
@@ -442,7 +442,7 @@
         </label>
       {/each}
       {#if form.audience.length}
-        <Row label="Everyone else from" hint="Empty: only these wings. Set a time to give them a head start.">
+        <Row label="Everyone else from" hint="Set a time to give these wings a head start, or leave it empty to keep it to them.">
           <input class="set-input when" type="datetime-local" bind:value={form.everyone} aria-label="Everyone else from" />
         </Row>
       {/if}
@@ -463,9 +463,9 @@
 
     <section class="set-group">
       <h3 class="set-title">Prep</h3>
-      <p class="set-note">What each person gets ready before the op, and ticks for themselves. Teams and slots add their own below.</p>
+      <p class="set-note">What each person gets ready before the op. You can add more for a team or a slot below.</p>
       <div class="set-card">
-        <Row label="For everyone" hint="Everyone in the op, the commander too." />
+        <Row label="For everyone" hint="Everyone in the op, including the commander" />
         {#each prepOf("") as p, i (p.key)}
           <Row label="Item {i + 1}" stack>
             <div class="set-inline">
@@ -483,7 +483,7 @@
 
     <section class="set-group">
       <h3 class="set-title">Teams and slots</h3>
-      <p class="set-note">Each team has its own slots (a role, the ship it needs, how many), its own objectives and its own prep.</p>
+      <p class="set-note">Each team has its own slots, objectives, and prep. A slot is a role, the ship it needs, and how many people.</p>
       {#each form.wings as w (w.key)}
         {@const from = w.standing !== null ? orgWing(w.standing) : null}
         <div class="set-card team">
@@ -495,8 +495,8 @@
             </div>
             {#snippet more()}{#if problems.get(`team:${w.key}`)}<p class="set-alert">{problems.get(`team:${w.key}`)}</p>{/if}{/snippet}
           </Row>
-          <Row label="Colour and lead">
-            <select class="set-select" bind:value={w.colour} aria-label="Colour">
+          <Row label="Color and lead">
+            <select class="set-select" bind:value={w.colour} aria-label="Color">
               {#each WING_COLOURS as c (c)}<option value={c}>{c[0].toUpperCase() + c.slice(1)}</option>{/each}
             </select>
             <select class="set-select" bind:value={w.lead} aria-label="Lead">
@@ -567,7 +567,7 @@
                 <input class="set-input" type="text" bind:value={o.text} maxlength="80" placeholder="Load 96 SCU at Seraphim" aria-label="Objective {i + 1}" />
                 <button class="set-btn icon" onclick={() => (form.objectives = form.objectives.filter((x) => x.key !== o.key))} aria-label="Remove the objective" title="Remove the objective">×</button>
               </div>
-              {#snippet more()}<AutoRulePicker bind:kind={o.auto} bind:value={o.value} label="Objective {i + 1} ticks itself when" />{/snippet}
+              {#snippet more()}<AutoRulePicker bind:kind={o.auto} bind:value={o.value} label="Objective {i + 1} checks itself off when" />{/snippet}
             </Row>
           {/each}
           {#each prepOf(w.key) as p, i (p.key)}
@@ -597,7 +597,7 @@
       {/each}
       <datalist id="op-plan-ships">{#each ships as s (s)}<option value={s}></option>{/each}</datalist>
       <div class="set-card">
-        <Row label="Another team" hint="Your own, or a wing brought in with its members invited.">
+        <Row label="Another team" hint="Make your own, or bring in a wing and invite its members.">
           <button class="set-btn" onclick={() => addWing()}>+ Team</button>
           {#if wings.length}
             <select class="set-select" bind:value={fromStanding} onchange={addStanding} aria-label="Bring a wing">

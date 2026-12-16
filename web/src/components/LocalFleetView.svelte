@@ -81,7 +81,7 @@
     <section class="waiting">
       <button class="back" onclick={onBack}>‹ Cockpit</button>
       {#if fleet.unlinked}
-        <h1>Not in a fleet yet</h1>
+        <h1>You're not in a fleet yet</h1>
         <p>
           Open the link your org gave you in your browser{asPC() ? "" : " on the PC"}, sign in, and click
           <b>Link this PC</b>.
@@ -95,7 +95,7 @@
       {:else if fleet.socket === "closed"}
         <h1>Can't reach the {view.remote ? "PC" : "agent"}</h1>
         <p>
-          {#if view.remote}Is Starglance running there?{:else}Start it with <code>python -m starglance run</code>.{/if} This page reconnects by itself.
+          {#if view.remote}Make sure Starglance is running there.{:else}Start it with <code>python -m starglance run</code>.{/if} This page will reconnect by itself.
         </p>
       {:else}
         <h1>Connecting to the fleet…</h1>

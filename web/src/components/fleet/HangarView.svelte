@@ -227,7 +227,7 @@
         FleetYards page yet.{/if}
     </p>
   {/each}
-  <p class="muted small">From FleetYards' public data: "owns" means it's in their FleetYards hangar, not that they're flying it.</p>
+  <p class="muted small">This is FleetYards' public data. "Owns" means a ship is in someone's FleetYards hangar, not that they're flying it.</p>
 </div>
 
 <style>

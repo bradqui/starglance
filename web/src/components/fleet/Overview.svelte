@@ -200,7 +200,7 @@
           <time class="num">{since(e.t, now)}</time>
         </li>
       {:else}
-        <li class="empty">Nothing yet. Events from everyone show up here as they happen.</li>
+        <li class="empty">Nothing has happened yet. Events from everyone show up here as they happen.</li>
       {/each}
     </ol>
   </section>

@@ -21,8 +21,8 @@
 
 <span class="rule">
   <select class="set-select" bind:value={kind} aria-label={label} {disabled}>
-    <option value="">Ticked by hand</option>
-    {#each AUTO_KINDS as a (a.kind)}<option value={a.kind}>Ticks itself: {a.label.toLowerCase()}</option>{/each}
+    <option value="">Checked off by hand</option>
+    {#each AUTO_KINDS as a (a.kind)}<option value={a.kind}>Checks itself off: {a.label.toLowerCase()}</option>{/each}
   </select>
   {#if asks === "percent"}<input class="set-input num" type="number" min="1" max="100" bind:value placeholder="90" aria-label="Fuel, percent" {disabled} />%{/if}
   {#if asks === "count"}<input class="set-input num" type="number" min="1" max="999" bind:value placeholder="2" aria-label="How many kills" {disabled} />{/if}

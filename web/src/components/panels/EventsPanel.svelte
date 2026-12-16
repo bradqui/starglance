@@ -187,7 +187,7 @@
   </div>
   {:else}
     <p class="empty">
-      Nothing yet. Contracts, kills, zones, quantum jumps, seats, takeoff and warnings show up here as they happen.
+      Nothing has happened yet. Contracts, kills, quantum jumps, warnings, and more show up here as they happen.
     </p>
   {/if}
 </div>

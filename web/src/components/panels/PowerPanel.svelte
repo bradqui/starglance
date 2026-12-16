@@ -39,7 +39,7 @@
 </script>
 
 {#if total === 0}
-  <p class="muted">No power data for this ship.</p>
+  <p class="muted">There's no power data for this ship.</p>
 {:else}
   <div class="bus" class:live={plant !== false}>
     <div class="top">

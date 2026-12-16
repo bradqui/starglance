@@ -81,7 +81,7 @@
     if (open && runs) m.push({ label: "End", ask: `End ${op.title} now?`, run: () => act("end") });
     if (canTake && runs) m.push({ label: "Take command", ask: takeAsk, run: takeCommand });
     if (open && plans && runs) m.push({ label: "Cancel op", ask: `Cancel ${op.title}? Everyone sees it's off.`, run: () => act("cancel") });
-    if (plans && runs) m.push({ label: "Delete", danger: true, ask: `Delete ${op.title}? Its sign-ups go with it.`, run: remove });
+    if (plans && runs) m.push({ label: "Delete", danger: true, ask: `Delete ${op.title}? This deletes its sign-ups too.`, run: remove });
     return m;
   });
   /** Signing up from here: open, and not a view-only device. */
@@ -232,7 +232,7 @@
           </span>
         {/if}
       </div>
-      {#if plans && !runs}<p class="muted">It's live: the commander and the deputy run it. Take command to change it.</p>{/if}
+      {#if plans && !runs}<p class="muted">This op is live, so only the commander and the deputy can change it. Take command if you need to.</p>{/if}
     {/if}
     {#if error && errorAt === "op"}<p class="set-alert op-error" role="alert">{error}</p>{/if}
 
@@ -289,7 +289,7 @@
         </tbody>
       {/each}
     </table>
-    {#if !op.slots.length}<p class="muted">No slots: just say whether you're coming.</p>{/if}
+    {#if !op.slots.length}<p class="muted">This op doesn't have slots, so just say whether you're coming.</p>{/if}
     <p class="lists">
       {#if loose.length}<span><b>Reserve:</b> {loose.map((s) => s.name).join(", ")}</span>{/if}
       {#if waiting.length}<span><b>Waitlist:</b> {waiting.map((s) => s.name).join(", ")}</span>{/if}
@@ -305,7 +305,7 @@
           <p class="set-note">
             {mine
               ? `${mine.waitlist ? "Waitlist" : ANSWER_NAMES[mine.answer]}${teamOf(mine.slot) ? `, ${teamOf(mine.slot)!.name}` : ""}${mine.ship ? ` · ${mine.ship}` : ""}. `
-              : ""}This device only shows the op: sign up on the PC, or from a device with Full control.
+              : ""}You can't sign up from this device. Use the PC or a device with Full control.
           </p>
         </section>
       {:else if open}
@@ -337,7 +337,7 @@
             </Row>
           {/if}
           {#if answer !== "cant"}
-            <Row label="Ship" hint="The ship you'll bring: search the list, or type one." stack>
+            <Row label="Ship" hint="Search the list or type one." stack>
               <input
                 class="set-input"
                 type="text"
@@ -382,7 +382,7 @@
             <p class="set-alert warn">
               {held
                 ? `${team!.name} is for ${wingName(team!.standing)} until ${opTime(held)}: you're on the waitlist, and move up then if there's room.`
-                : "That slot is full: you're on its waitlist, and move up when a place opens."}
+                : "That slot is full, so you're on its waitlist. You'll move up when a place opens."}
             </p>
           {/if}
         </div>
@@ -390,7 +390,7 @@
           <section class="set-group yours" aria-label="Your prep">
             <h3 class="set-title">Your prep · {myDone} of {myLines.length}</h3>
             <p class="set-note">
-              {myDone === myLines.length ? "All done. Change one if it stops being true." : "What to get ready before the op. Can't tells the commander why."}
+              {myDone === myLines.length ? "You're all done. Change one if it stops being true." : "Here's what to get ready before the op. If you choose Can't, the commander sees why."}
             </p>
             <PrepList {op} lines={myLines} {now} {busy} name={nameOf} onAnswer={answerPrep} />
             {#if error && errorAt === "prep"}<p class="set-alert" role="alert">{error}</p>{/if}
@@ -401,9 +401,9 @@
           <h3 class="set-title">Sign up</h3>
           <p class="set-note">
             {op.state === "draft"
-              ? "A draft: the fleet sees it once it's posted."
+              ? "This is a draft. The fleet will see it once you post it."
               : op.state === "cancelled"
-                ? "This op was cancelled."
+                ? "This op was canceled."
                 : "This op is over."}
           </p>
         </section>

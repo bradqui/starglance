@@ -264,7 +264,7 @@
 
   <div class="body">
     <aside class="palette set-page">
-      <Group title="Add" note="Select one to add it, or drag it onto the page. Drag buttons to move them, and their corner to resize.">
+      <Group title="Add" note="Click one to add it, or drag it onto the page. You can drag a button to move it, or its corner to resize it.">
         {#each KINDS as k (k.kind)}
           <button
             type="button"
@@ -353,7 +353,7 @@
           </div>
         </div>
       {:else}
-        <p class="hint">No pages. Add one with + Page.</p>
+        <p class="hint">There aren't any pages. Add one with + Page.</p>
       {/if}
     </section>
 
@@ -385,7 +385,7 @@
           <Row
             label="Type"
             hint={selected.kind === "toggle" && selected.action && !hasState(selected.action)
-              ? "The game doesn't say whether this is on, so the switch shows no side."
+              ? "The game doesn't say whether this is on, so the switch doesn't show a side."
               : KINDS.find((k) => k.kind === selected.kind)?.blurb}
             stack
           >
@@ -407,19 +407,19 @@
               </select>
             </Row>
           {:else}
-            <Row label="Behavior" hint="Tap to lift the cover, then hold to use it. A quick tap covers it again; it covers itself after 6 s." />
+            <Row label="Behavior" hint="Tap to lift the cover, then hold to use it. A quick tap puts the cover back, and it closes by itself after 6 seconds." />
           {/if}
-          <Row label="Label" hint="Empty: the action's own short name." stack>
+          <Row label="Label" hint="Leave it empty to use the action's own name." stack>
             <input class="set-input" value={selected.label ?? ""} placeholder={shortName(selected.action, selInfo?.label)} maxlength="40" oninput={(e) => setLabel(e.currentTarget.value)} />
           </Row>
-          <Row label="Width" hint="Grid cells across.">
+          <Row label="Width" hint="How many grid cells across">
             <span class="stepper">
               <button type="button" class="set-btn" onclick={() => sizeBy(-1, 0)} aria-label="Narrower">−</button>
               <b>{selected.w}</b>
               <button type="button" class="set-btn" onclick={() => sizeBy(1, 0)} aria-label="Wider">+</button>
             </span>
           </Row>
-          <Row label="Height" hint="Grid cells down.">
+          <Row label="Height" hint="How many grid cells down">
             <span class="stepper">
               <button type="button" class="set-btn" onclick={() => sizeBy(0, -1)} aria-label="Shorter">−</button>
               <b>{selected.h}</b>
@@ -449,7 +449,7 @@
               <button type="button" class="set-btn" onclick={() => resizePage(0, 1)} aria-label="More rows">+</button>
             </span>
           </Row>
-          <Row label="Order" hint="Where its tab sits.">
+          <Row label="Order" hint="Where its tab sits">
             <button type="button" class="set-btn" onclick={() => movePage(-1)} aria-label="Move page left">Move left</button>
             <button type="button" class="set-btn" onclick={() => movePage(1)} aria-label="Move page right">Move right</button>
           </Row>
@@ -467,19 +467,19 @@
         {#if store.custom}
           <Group>
             {#if asking === "restore"}
-              <Row label="Replace all your pages?" hint="With the four ready-made ones. Yours are forgotten.">
+              <Row label="Replace all your pages?" hint="You'll get the four ready-made ones, and yours will be deleted.">
                 <button type="button" class="set-btn danger" onclick={restore}>Restore</button>
                 <button type="button" class="set-btn" onclick={() => (asking = null)}>Cancel</button>
               </Row>
             {:else}
-              <Row label="Ready-made pages" hint="Start again from General, Flight, Ship combat and On foot.">
+              <Row label="Ready-made pages" hint="Start over with General, Flight, Ship combat, and On foot.">
                 <button type="button" class="set-btn" onclick={() => (asking = "restore")}>Restore</button>
               </Row>
             {/if}
           </Group>
         {/if}
       {:else}
-        <p class="set-note">No pages. Add one with + Page.</p>
+        <p class="set-note">There aren't any pages. Add one with + Page.</p>
       {/if}
     </aside>
   </div>

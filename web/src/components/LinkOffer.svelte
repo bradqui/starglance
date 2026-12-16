@@ -78,27 +78,27 @@
 
   <div class="body set-page">
     {#if offer.state === "checking"}
-      <p class="set-note">Asking {host || "the hub"} whose link this is.</p>
+      <p class="set-note">Asking {host || "the hub"} whose link this is…</p>
     {:else if offer.state === "error"}
       <p class="set-alert" role="alert">{offer.error}</p>
     {:else if offer.state === "done"}
       <Group>
-        <Row label="You" hint="Who this PC sends to the fleet as."><span class="val">{offer.member}</span></Row>
+        <Row label="You" hint="Who this PC sends as"><span class="val">{offer.member}</span></Row>
       </Group>
       {#if switched}
         <p class="set-alert warn">
-          The game's telemetry is switched on for {offer.telemetry?.channel}. <b>Restart Star Citizen</b> if it's running: it reads the
+          The game's telemetry is on for {offer.telemetry?.channel}. If Star Citizen is running, <b>restart it</b>, because it only reads the
           setting when it starts.
         </p>
       {:else if offer.telemetry}
-        <p class="set-alert warn">The game's telemetry is still off: switch it on under Settings → Agent.</p>
+        <p class="set-alert warn">The game's telemetry is still off. You can switch it on under Settings → Agent.</p>
       {/if}
     {:else}
       <Group>
-        <Row label="Address" hint="The hub this PC would send to. Check it's the one you meant."><span class="val host">{host}</span></Row>
-        <Row label="Fleet" hint="What this hub calls itself."><span class="val">{offer.org ?? "—"}</span></Row>
-        <Row label="You" hint="Who this PC sends to the fleet as."><span class="val">{offer.member}</span></Row>
-        <Row label="This PC" hint="Its name on the hub, for telling your PCs apart. Yours to change.">
+        <Row label="Address" hint="Make sure this is the hub you meant."><span class="val host">{host}</span></Row>
+        <Row label="Fleet" hint="What this hub calls itself"><span class="val">{offer.org ?? "—"}</span></Row>
+        <Row label="You" hint="Who this PC sends as"><span class="val">{offer.member}</span></Row>
+        <Row label="This PC" hint="Its name on the hub, which you can change">
           <input
             class="set-input pc"
             type="text"
@@ -114,21 +114,21 @@
       {#if offer.already && offer.already_as && offer.already_as !== offer.member}
         <p class="set-alert warn">This PC is already in this fleet as <b>{offer.already_as}</b>. Joining moves it to <b>{offer.member}</b>.</p>
       {:else if offer.already}
-        <p class="set-alert warn">This PC is already in this fleet: joining again gives it a new key.</p>
+        <p class="set-alert warn">This PC is already in this fleet. Joining again gives it a new key.</p>
       {/if}
       {#if offer.telemetry}
         <Group>
           <Toggle
             label="Switch on the game's telemetry"
-            hint="For {offer.telemetry.channel}. Starglance needs it to read the game. It changes one line in the game's user.cfg; switching it off puts it back."
+            hint="Starglance needs this to read the game. It changes one line in user.cfg for {offer.telemetry.channel}, and switching it off puts the file back."
             bind:checked={telemetry}
             disabled={offer.state === "joining"}
           />
         </Group>
       {/if}
       <p class="set-note">
-        Whoever runs this hub sees what you share. Everything is shared at first; choose what under <b>Settings → Agent</b>. Didn't click
-        <b>Link this PC</b> on a page you trust? Cancel.
+        Whoever runs this hub can see what you share. Everything is shared at first, and you can change that under <b>Settings → Agent</b>.
+        If you didn't click <b>Link this PC</b> on a page you trust, choose Cancel.
       </p>
     {/if}
   </div>

@@ -10,7 +10,7 @@ export const STATE_NAMES: Record<OpState, string> = {
   posted: "Posted",
   live: "Live",
   ended: "Ended",
-  cancelled: "Cancelled",
+  cancelled: "Canceled",
 };
 export const ANSWER_NAMES: Record<OpAnswer, string> = { going: "Going", maybe: "Maybe", cant: "Can't" };
 export const LENGTHS = [30, 60, 90, 120, 180, 240, 360, 480];

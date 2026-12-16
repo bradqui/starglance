@@ -133,7 +133,7 @@
           type="button"
           class="tool"
           class:lit={crew > 0}
-          title={crew > 0 ? `Crew: ${crew} can use Actions on your ship` : "Crew: let fleet members use Actions on your ship"}
+          title={crew > 0 ? `${crew} crew can use Actions on your ship` : "Let fleet members use Actions on your ship"}
           onclick={() => dispatchEvent(new CustomEvent("sg:crew"))}
         >
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 7.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm-4.5 6c0-2.2 2-3.8 4.5-3.8s4.5 1.6 4.5 3.8 M11 7a2 2 0 1 0 0-4 M12 9.8c1.6.4 2.8 1.7 2.8 3.4" /></svg>
@@ -204,7 +204,7 @@
       </div>
     </div>
   {:else}
-    <p class="note">No pages. Use the pencil to make one.</p>
+    <p class="note">There aren't any pages yet. Use the pencil to make one.</p>
   {/if}
 </div>
 

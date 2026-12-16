@@ -102,24 +102,24 @@ only aiming."""
 
 MESSAGES = {
     "sent": "",
-    "not_allowed": "Starglance never presses that.",
-    "unknown": "Not an action in this game version.",
+    "not_allowed": "Starglance never uses that one.",
+    "unknown": "This version of the game doesn't have that action.",
     "not_in_front": "Star Citizen isn't the window in front.",
     "no_bindings": "Can't read the game's key bindings.",
-    "no_key": "No key bound. Bind one in the game's Controls options.",
-    "stick": "Bound only on a stick or gamepad. Add a keyboard key in the game too.",
-    "mouse": "Bound to a mouse button. Add a keyboard key in the game.",
+    "no_key": "There's no key bound. Bind one in the game's Controls options.",
+    "stick": "It's only bound on a stick or gamepad. Add a keyboard key in the game too.",
+    "mouse": "It's bound to a mouse button. Add a keyboard key in the game.",
     "unpressable": "Starglance can't press that key ({keys}).",
-    "too_fast": "Too fast: at most 10 presses a second.",
+    "too_fast": "That's too fast. You can use 10 actions a second at most.",
     "blocked": (
         "Windows blocked the key. If Star Citizen runs as administrator, run Starglance "
         "the same way."
     ),
     "unsupported": "Pressing keys only works on Windows.",
     "paused": "Actions from other devices are paused on the PC.",
-    "device_off": "Actions are off for this device. Switch them on on the PC.",
-    "guarded": "Guarded actions are off for this device. Switch them on on the PC.",
-    "not_secure": "Use the secure address: pair this device again from the QR code.",
+    "device_off": "Actions are off for this device. You can switch them on at the PC.",
+    "guarded": "Guarded actions are off for this device. You can switch them on at the PC.",
+    "not_secure": "This needs the secure address. Pair this device again with the QR code.",
     "fleet_off": (
         "Actions from this fleet's page are off on your PC. Switch them on in Starglance "
         "there: Settings → Agent, under this fleet."

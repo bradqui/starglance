@@ -16,9 +16,9 @@
     <h1>{first ? `Welcome aboard, ${me.name}` : "Set up Starglance on this PC"}</h1>
     <p>
       {linked
-        ? "All set. Start Star Citizen and you'll show up in the fleet."
+        ? "You're all set. Start Star Citizen, and you'll show up in the fleet."
         : first
-        ? "You're in the fleet. Set up Starglance on the PC you play on, and the fleet sees your ship, crew and status live, and you see theirs."
+        ? "You're in the fleet. Set up Starglance on the PC you play on, so you and the fleet can see each other's ships, crew, and status live."
         : "Link the PC you play on, and it sends to the fleet whenever Starglance is running."}
     </p>
   </div>
@@ -27,7 +27,7 @@
     {#if linked}
       <button class="set-btn primary" onclick={onDone}>Go to the fleet</button>
     {:else}
-      <button class="skip" onclick={onDone}>{first ? "Skip for now: just watch the fleet" : "Back to the fleet"}</button>
+      <button class="skip" onclick={onDone}>{first ? "Skip for now and just watch the fleet" : "Back to the fleet"}</button>
     {/if}
   </div>
 </Card>

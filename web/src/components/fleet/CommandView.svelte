@@ -89,12 +89,12 @@
   const more = $derived.by(() => {
     const m: { label: string; danger?: boolean; ask?: string; run: () => unknown }[] = [];
     if (callsReady && soon) m.push({ label: "Ready check", run: () => call("ready_check") });
-    if (runs && op.state === "live" && op.phase === "running") m.push({ label: "Back to forming", ask: "Back to forming, to regroup?", run: () => call("regroup") });
+    if (runs && op.state === "live" && op.phase === "running") m.push({ label: "Back to forming", ask: "Go back to forming so you can regroup?", run: () => call("regroup") });
     if (runs && op.state === "live") m.push({ label: "End op", danger: true, ask: `End ${op.title} now? Its report is written.`, run: () => call("end") });
     if (canTake)
       m.push({
         label: "Take command",
-        ask: `Take command of ${op.title}? ${name(op.commander) ?? "The commander"} won't be commanding it any more.`,
+        ask: `Take command of ${op.title}? ${name(op.commander) ?? "The commander"} won't be commanding it anymore.`,
         run: () => call("command", { commander: me.id }),
       });
     return m;
@@ -383,7 +383,7 @@
       </div>
     {:else if away && op.state === "live"}
       <div class="banner">
-        <span>You're on another live op{onOther ? `, ${onOther.title}` : ""}. Your minutes there count there.</span>
+        <span>You're on another live op{onOther ? `, ${onOther.title}` : ""}. Your minutes there count for that op.</span>
         <Ask class="set-btn primary" label="Switch to this one" question="Switch to {op.title}?" yes="Switch" disabled={busy} onyes={() => call("on")} />
       </div>
     {/if}
@@ -437,7 +437,7 @@
         <span class="grow"></span>
         <span class="legend">
           {#each LABELS as [k, short, long] (k)}{#if k !== "meet" || op.meeting}<span class="ck good" title={long}>{short}</span>{/if}{/each}
-          {#if tallies.size}<span class="ck good" title="Prep: everything on their list done">PREP</span>{/if}
+          {#if tallies.size}<span class="ck good" title="Everything on their list is done.">PREP</span>{/if}
           <small>dashed: not shared</small>
         </span>
       </div>
@@ -498,7 +498,7 @@
                           >{[
                             o.note,
                             o.done_at ? (o.done_by ? name(o.done_by) : "by the game") : null,
-                            !o.done_at && o.auto ? `ticks itself: ${autoText(o.auto)?.toLowerCase()}` : null,
+                            !o.done_at && o.auto ? `checks itself off: ${autoText(o.auto)?.toLowerCase()}` : null,
                           ]
                             .filter(Boolean)
                             .join(" · ")}</small
@@ -536,7 +536,7 @@
                         ><AutoRulePicker
                           bind:kind={() => addingRule[w.id]?.kind ?? "", (kind) => (addingRule[w.id] = { value: addingRule[w.id]?.value ?? "", kind })}
                           bind:value={() => addingRule[w.id]?.value ?? "", (value) => (addingRule[w.id] = { kind: addingRule[w.id]?.kind ?? "", value })}
-                          label="The new objective ticks itself when"
+                          label="The new objective checks itself off when"
                           disabled={busy}
                         /></span
                       >
@@ -707,7 +707,7 @@
     >
     {#if (soon && (!r || bad.length)) || op.ready_check_at || prepShow}
       <div class="cks">
-        {#if soon && !r}<span class="ck bad" title="No PC linked: the game can't show anything">NO PC</span>{/if}
+        {#if soon && !r}<span class="ck bad" title="They don't have a PC linked, so the game can't show anything.">NO PC</span>{/if}
         {#each bad as [k, short, long] (k)}<span class="ck {c?.[k]}" title="{long}: {TITLE[c?.[k] as Check]}">{short}</span>{/each}
         {#if prepShow && pt}{@render prepChip(pt)}{/if}
         {@render ready(p)}
@@ -720,7 +720,7 @@
      done (amber once acknowledged: someone's on it). -->
 {#snippet prepChip(t: { done: number; of: number; cant: unknown[]; unacked: unknown[] })}
   {#if t.cant.length}
-    <span class="ck {t.unacked.length ? 'bad' : 'warn'}" title={t.unacked.length ? "Prep: can't do something, not acknowledged yet" : "Prep: can't do something (acknowledged)"}>CAN'T</span>
+    <span class="ck {t.unacked.length ? 'bad' : 'warn'}" title={t.unacked.length ? "They can't do something, and nobody has acknowledged it yet." : "They can't do something, and someone has acknowledged it."}>CAN'T</span>
   {:else if t.done === t.of}
     <span class="ck good" title="Prep: all done">PREP</span>
   {:else}
@@ -733,7 +733,7 @@
 {#snippet ready(p: Op["signups"][number])}
   {#if op.ready_check_at}
     {@const yes = isReady(op, p)}
-    <span class="ck rd" class:good={yes} title={yes ? "Answered the ready check: ready" : "Hasn't answered the ready check yet"}
+    <span class="ck rd" class:good={yes} title={yes ? "They're ready." : "They haven't answered the ready check yet."}
       >{yes ? "READY" : "WAITING"}</span
     >
   {/if}
@@ -775,7 +775,7 @@
       {@const lines = prepLines(op, p.member, roster).filter((l) => l.state !== "done")}
       <ul class="prepleft" aria-label="{p.name}'s prep left">
         {#if !pt.done && lines.length > 3}
-          <li><i>○</i> Nothing ticked yet: {lines.length} to go</li>
+          <li><i>○</i> Nothing's checked off yet, with {lines.length} to go</li>
         {:else}
           {#each lines as l (l.item.id)}
             {#if l.state === "cant"}

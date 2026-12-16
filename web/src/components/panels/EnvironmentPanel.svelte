@@ -10,7 +10,7 @@
 </script>
 
 {#if !v || !env}
-  <p class="muted">No environment data yet.</p>
+  <p class="muted">There's no environment data yet.</p>
 {:else}
   <div class="readouts">
     <Readout

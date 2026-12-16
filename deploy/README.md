@@ -1,15 +1,17 @@
 # Self-hosting: a hub, and a name service
 
-Everything Starglance needs can be run by you:
+You can run everything Starglance needs yourself:
 
-- **The hub** ([below](#running-a-hub)): one Docker container per org, with the fleet page, sign-in, and the place your members' agents send their telemetry. There's no central hub.
-- **The name service** ([below](#optional-the-name-service)), optional: it gives each player's PC an HTTPS name on its home network, so phones and tablets get a secure page. The project runs one that Starglance uses by default; you can run your own, and players can switch it off.
+- **The hub** is one Docker container per org. It serves the fleet page, handles sign-in, and receives the telemetry from your members' PCs. There's no central hub. [Running a hub](#running-a-hub) covers how to set one up.
+- **The name service** is optional. It gives each player's PC an HTTPS name on its home network, so phones and tablets get a secure page. We run one that Starglance uses by default, but you can [run your own](#optional-the-name-service), and players can switch it off.
 
-Every other service Starglance can use (GitHub for updates, Discord, FleetYards) is optional and has an off switch: see [Project services and their off switches](#project-services-and-their-off-switches). The same guide is on the docs site: [Setting up a hub](https://www.starglance.app/hub/running), [Running your own name service](https://www.starglance.app/hub/name-service) and [Self-hosting](https://www.starglance.app/hub/self-hosting). How each link is secured: [Security](https://www.starglance.app/security).
+Every other service Starglance can use is optional and has an off switch, including GitHub for updates, Discord, and FleetYards. They're all listed under [Project services and their off switches](#project-services-and-their-off-switches).
+
+The docs site has this guide too, in [Setting up a hub](https://www.starglance.app/hub/running), [Running your own name service](https://www.starglance.app/hub/name-service), and [Self-hosting](https://www.starglance.app/hub/self-hosting). [Security](https://www.starglance.app/security) explains how each connection is protected.
 
 ## Running a hub
 
-You need a server with Docker (ports 80 and 443 open), a domain name, and a reverse proxy that does https. About ten minutes.
+It takes about ten minutes, and you'll need a server with Docker and ports 80 and 443 open, a domain name, and a reverse proxy that handles https.
 
 ### 1. Start it
 
@@ -23,20 +25,20 @@ docker compose up -d
 docker compose logs hub
 ```
 
-The log shows a **setup link** the first time:
+The first time you start it, the log shows a **setup link**:
 
 ```
 WARNING starglance_hub.app: No admin yet. Open this link to create the admin account:
 WARNING starglance_hub.app:     https://fleet.example.org/join/AbC...
 ```
 
-Open it once your proxy is up (step 2), or paste it into your agent: `starglance link <setup link>` creates your admin account and links your PC in one go. The link works once. If you lose it, restart the container while there's still no admin, and a new one is logged.
+Open it once your proxy is working (step 2). You can also run `starglance link <setup link>` on your own PC, which makes your admin account and links your PC at the same time. The link only works once. If you lose it and there's no admin yet, restart the container, and the log will have a new one.
 
-The hub listens on `127.0.0.1:8100` only. `curl -s http://127.0.0.1:8100/api/health` should answer.
+The hub only listens on `127.0.0.1:8100`. To check that it's up, run `curl -s http://127.0.0.1:8100/api/health`, and it should answer.
 
 ### 2. https in front
 
-Point a DNS name at the server, then proxy it to `127.0.0.1:8100` with WebSockets allowed. Pick one:
+Point a DNS name to the server, and then proxy it to `127.0.0.1:8100` with WebSockets allowed. Pick one of these:
 
 **Caddy** (gets certificates by itself):
 
@@ -73,24 +75,24 @@ ProxyPass        /  http://127.0.0.1:8100/ upgrade=websocket
 ProxyPassReverse /  http://127.0.0.1:8100/
 ```
 
-Redirect plain http to https. Starglance only links to an https hub (plain http only for one on the same PC or home network), and the hub marks its sign-in cookies Secure once `HUB_URL` starts with `https://`.
+Redirect plain http to https, because Starglance only links to an https hub unless it's on the same PC or home network. The hub also marks its sign-in cookies Secure once `HUB_URL` starts with `https://`.
 
-**Cloudflare's proxy** (orange cloud) works: set SSL/TLS to **Full (strict)**, keep WebSockets on, and turn **Bot Fight Mode off** (it blocks agents). If only Cloudflare can reach your server (a firewall allowing just [Cloudflare's addresses](https://www.cloudflare.com/ips/), or Authenticated Origin Pulls), set `HUB_CLIENT_IP=cloudflare` so rate limits see each visitor; otherwise leave it, and they see the address your proxy forwards. Get the certificate first with the record DNS-only (gray) if your server issues its own.
+**Cloudflare's proxy** (the orange cloud) works too. Set SSL/TLS to **Full (strict)**, keep WebSockets on, and turn **Bot Fight Mode off**, because it blocks your members' PCs. If your server gets its own certificate, do that first while the record is DNS-only (the gray cloud). If only Cloudflare can reach your server, because of a firewall that only allows [Cloudflare's addresses](https://www.cloudflare.com/ips/) or Authenticated Origin Pulls, set `HUB_CLIENT_IP=cloudflare` so the rate limits can tell visitors apart. Otherwise, leave it alone, and the limits use the address your proxy forwards.
 
 ### 3. Bring your org in
 
-On the fleet page, **your name → Admin → Invites**: pick how many uses and how long it lasts, create, and send the link.
+On the fleet page, go to **your name → Admin → Invites**. Choose how many people can use the invite and how long it lasts, create it, and send the link.
 
-- **Players** open the link in a browser on their gaming PC and join (with Discord, or a name). The page then walks them through downloading Starglance and **Link this PC**, which opens the app to confirm. (`starglance link <invite link>` still works too.) `starglance open`, or **Fleet** in the cockpit view, opens the fleet page signed in.
-- **Watchers without the game** join the same way and skip the setup.
-- **Another device**: **Your account → Sign in on another device** shows a short code to type on it.
-- **Another PC**: open `https://fleet.example.org/setup` on it, sign in, and follow the steps (or `starglance link https://fleet.example.org`, then confirm the code on the page).
+- **Players** open the link in a browser on their gaming PC and join with Discord or a name. The page then walks them through downloading Starglance and choosing **Link this PC**, which opens the app to confirm. They can also run `starglance link <invite link>`. After that, `starglance open`, or **Fleet** in the cockpit view, opens the fleet page signed in.
+- **People who only want to watch** join the same way and skip the setup.
+- **To sign in on another device**, use **Your account → Sign in on another device** to get a short code, and type it there.
+- **To add another PC**, open `https://fleet.example.org/setup` on it, sign in, and follow the steps. You can also run `starglance link https://fleet.example.org` on it and confirm the code on the page.
 
-Admins can suspend or remove members (removing deletes their PCs and history), make other admins and officers, and change the org name (**Admin → Members / Settings**).
+Under **Admin → Members**, admins can make other admins and officers, and suspend or remove members. Removing someone deletes their PCs and history. They can change the org's name under **Admin → Settings**.
 
 ### Settings
 
-In `.env` (the comments in [`.env.example`](.env.example) explain each one):
+These go in `.env`, and the comments in [`.env.example`](.env.example) explain each one:
 
 | Setting | Default | What it is |
 |---|---|---|
@@ -98,40 +100,38 @@ In `.env` (the comments in [`.env.example`](.env.example) explain each one):
 | `HUB_ORG_NAME` | `Fleet` | Your org's name on the page (admins can change it later under Admin → Settings) |
 | `HUB_EVENT_RETENTION_DAYS` | `30` | How long fleet events are kept |
 | `HUB_REPORT_RETENTION_DAYS` | `30` | How long problem reports members send to the admins are kept |
-| `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_GUILD_ID`, `DISCORD_MEMBER_ROLE_ID` | | Optional defaults for Discord sign-in; easier to set on the page (below) |
-| `HUB_SECRET_KEY` | | With Discord sign-in: a key that encrypts members' Discord tokens in the database (below). 32 characters or more |
-| `HUB_CLIENT_IP` | `forwarded` | How the hub tells visitors apart for its rate limits: `forwarded` (the address your proxy adds to X-Forwarded-For), `cloudflare` (Cloudflare's CF-Connecting-IP, only if nothing but Cloudflare can reach your server), or `peer` (no proxy in front) |
-| `HUB_HOST_NAME`, `HUB_HOST_URL` | | Only if you run this hub for another org: "Hosted by" on the page, with a link to your privacy and terms page, and their admins can ask you to close it (spec decision 28) |
-| `HUB_LOG_LEVEL` | `INFO` | `DEBUG` for more |
-| `HUB_VERSION` | `latest` | Which released image to run, e.g. `1.2.4` (read by `docker-compose.yml`) |
+| `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_GUILD_ID`, `DISCORD_MEMBER_ROLE_ID` | | Optional defaults for Discord sign-in. It's easier to set up on the page (below) |
+| `HUB_SECRET_KEY` | | If you use Discord sign-in, this key encrypts members' Discord tokens in the database (below). It needs 32 characters or more |
+| `HUB_CLIENT_IP` | `forwarded` | How the hub tells visitors apart for its rate limits. `forwarded` uses the address your proxy adds to X-Forwarded-For. `cloudflare` uses Cloudflare's CF-Connecting-IP, and is only safe if nothing but Cloudflare can reach your server. Use `peer` if there's no proxy in front |
+| `HUB_HOST_NAME`, `HUB_HOST_URL` | | Only for a hub you run for another org. The page says "Hosted by" you, with a link to your privacy and terms page, and their admins can ask you to close it (spec decision 28) |
+| `HUB_LOG_LEVEL` | `INFO` | Use `DEBUG` for more detail |
+| `HUB_VERSION` | `latest` | Which released image to run, like `1.2.4` (`docker-compose.yml` reads this) |
 
-The image sets `HUB_BIND=0.0.0.0` and `HUB_DATA_DIR=/data` itself, and `docker-compose.yml` publishes the port on `127.0.0.1` only, so nothing reaches the hub except through your proxy. `HUB_DEV_LOGIN=1` (sign in by name) is for trying it on your PC only, and is refused on an https hub.
+The image sets `HUB_BIND=0.0.0.0` and `HUB_DATA_DIR=/data` itself. `docker-compose.yml` only publishes the port on `127.0.0.1`, so nothing can reach the hub except through your proxy. `HUB_DEV_LOGIN=1` lets people sign in with just a name. It's only for trying the hub on your own PC, and an https hub ignores it.
 
 ### Optional: Discord
 
-Set it up under **Admin → Settings → Discord**: it shows the redirect to add to your Discord application and where to find each id. (The `DISCORD_*` settings in `.env` still work, as defaults.) Then:
+You don't need Discord, because everything above works with invites and codes. If you'd like to use it, set it up under **Admin → Settings → Discord**, which shows you the redirect to add to your Discord application and where to find each ID. The `DISCORD_*` settings in `.env` still work as defaults. Once it's connected:
 
-- invite pages offer **Join with Discord**, and members can connect Discord under **Your account**, then sign in with it anywhere;
-- members who connected Discord are suspended if they lose the member role, and restored if they get it back (checked about hourly);
-- **Admin → Settings** can let holders of the role join without an invite: then just post the hub's address in your Discord. Members sign in with Discord and the page takes them through setting up Starglance.
+- Invite pages offer **Join with Discord**. Members can also connect Discord under **Your account** and then sign in with it anywhere.
+- Members who connected Discord are suspended if they lose the member role, and restored if they get it back. The hub checks about once an hour.
+- You can let anyone with the role join without an invite, under **Admin → Settings**. Then you can just post the hub's address in your Discord. Members sign in with Discord, and the page walks them through setting up Starglance.
 
-Nothing requires Discord: without it, everything above works with invites and codes.
-
-**Encrypt members' Discord tokens.** To re-check roles, the hub keeps each member's Discord tokens, and Discord's permission for that isn't limited to your server: whoever holds a member's token can ask for their nickname and roles in any server whose id they know. So with Discord on, give the hub a key:
+**Encrypt members' Discord tokens.** The hub keeps each member's Discord tokens so it can check their role again. Discord's permission for that isn't limited to your server, so anyone who gets hold of a member's token could ask for their nickname and roles in any server whose ID they know. If you use Discord, give the hub a key:
 
 ```
 openssl rand -base64 32        # then, in .env:  HUB_SECRET_KEY=<what it printed>
 docker compose up -d
 ```
 
-- The hub encrypts the tokens it already holds when it starts with the key, and every one it stores after. Nobody signs in again. **Admin → Settings → Discord** says whether they're encrypted.
-- **Keep the key apart from your database backups.** A backup with the key beside it protects nothing; keep a copy of the key where you keep other secrets. Backups made before you set the key still hold tokens as they were: delete them, or keep them as carefully as a password file.
-- **Don't change it.** If the key is lost or changed, the tokens can't be read: each member's role check fails for a day, then they're signed out and sign in with Discord again, which stores new tokens under the new key. Nothing else is affected, and nobody sees an error.
-- Without a key the hub works as before, with the tokens stored as they are, and says so in its log and on the admin page. The org's own Discord client secret isn't encrypted either way: the hub needs it to let anyone sign in, admins included.
+- When the hub starts with the key, it encrypts the tokens it already has, and then every new one. Nobody has to sign in again. **Admin → Settings → Discord** tells you whether they're encrypted.
+- **Keep the key apart from your database backups.** If a backup has the key next to it, the encryption doesn't protect anything. Keep a copy of the key wherever you keep your other secrets. Backups from before you set the key still have the tokens as they were, so delete them or be as careful with them as you would be with a password file.
+- **Don't change it.** If you lose or change the key, the hub can't read the tokens. Each member's role check fails for a day, and then they're signed out and have to sign in with Discord again, which stores new tokens under the new key. Nothing else is affected, and nobody sees an error.
+- The hub still works without a key, but it stores the tokens as they are, and it says so in its log and on the admin page. The org's own Discord client secret isn't encrypted either way. If that depended on the key, losing it would lock out everyone who signs in with Discord, including admins.
 
 ### Optional: a bot or other integration
 
-**Admin → Integrations** makes API keys for bots and scripts: read the fleet, follow events live, create invites. See [docs/HUB_API.md](../docs/HUB_API.md).
+You can make API keys for bots and scripts under **Admin → Integrations**. A key can read the fleet, follow events live, and create invites, and [docs/HUB_API.md](../docs/HUB_API.md) explains how.
 
 ### Updating
 
@@ -139,22 +139,22 @@ docker compose up -d
 cd starglance && git pull && cd deploy && docker compose pull && docker compose up -d
 ```
 
-The database upgrades itself on start. Agents reconnect by themselves. Hub and agents are released together (same version): after updating the hub, agents that are behind show an **Update** button in their cockpit view, and agents older than the hub supports are told to update. To stay on a version, set `HUB_VERSION=1.2.4` in `.env`. To run your own changes, `docker compose up -d --build` builds from the checkout.
+The database upgrades itself when the hub starts, and your members' PCs reconnect by themselves. The hub and Starglance are released together with the same version number. After you update the hub, members who are behind see an **Update** button, and anyone on a version the hub no longer supports is told to update. If you want to stay on one version, set `HUB_VERSION=1.2.4` in `.env`. If you've made your own changes, `docker compose up -d --build` builds from your checkout.
 
 ### Your data
 
-One SQLite file in the `hub-data` volume (`hub.sqlite3`): members, sign-in sessions, linked PCs, invites, API keys, ops, the event log (30 days by default) and problem reports. Every token, code and key is stored as a hash; the exceptions are what the hub must send on, the org's Discord client secret and members' Discord tokens. Live telemetry is held in memory only. Whoever runs the hub can see everything members share, so run it for people who trust you.
+Everything is in one SQLite file, `hub.sqlite3`, in the `hub-data` volume. It has your members, sign-in sessions, linked PCs, invites, API keys, ops, the event log (30 days by default), and problem reports. Tokens, codes, and keys are only stored as hashes, except for the two things the hub has to send on, which are the org's Discord client secret and members' Discord tokens. Live telemetry is only kept in memory. Whoever runs the hub can see everything members share, so run it for people who trust you.
 
-Back up while running: **Admin → Settings → Download everything** saves a consistent copy (a zip with `hub.sqlite3`, without the Discord secret and tokens). For a scheduled backup on the server:
+You can back it up while it's running. **Admin → Settings → Download everything** saves a copy as a zip with `hub.sqlite3` in it, without the Discord secret and tokens. If you'd like a scheduled backup on the server:
 
 ```bash
 docker compose exec -u hub hub python -c "import sqlite3; s=sqlite3.connect('/data/hub.sqlite3'); s.backup(sqlite3.connect('/data/backup.sqlite3'))"
 docker compose cp hub:/data/backup.sqlite3 ./hub-backup.sqlite3
 ```
 
-That copy has the Discord secret and tokens: keep it private.
+That copy has the Discord secret and tokens in it, so keep it private.
 
-To restore one (or a **Download everything** file's `hub.sqlite3`, to move an org to this hub), stop the hub, put it in place, and start it again:
+To restore one, stop the hub, put the file in place, and start it again. You can do the same with the `hub.sqlite3` from **Download everything** to move an org to this hub:
 
 ```bash
 docker compose stop hub
@@ -165,16 +165,16 @@ docker compose start hub
 
 ## Optional: the name service
 
-*Show on other devices* can serve HTTPS on players' home networks, with nothing for them to set up (spec decision 62). For that, each PC gets a name of its own, `<pc id>.<zone>`, pointing at its home-network address, and a real certificate for it. The PC makes its own key; the name service gets the certificate from a CA by an ACME DNS-01 check in the zone, and hands it back. The project runs one; this is how to run your own. A hub doesn't need one, and one doesn't need a hub.
+*Show on other devices* can give players HTTPS on their home networks without them setting anything up (spec decision 62). To do that, each PC gets its own name, `<pc id>.<zone>`, which points to its home network address, and a real certificate for it. The PC makes its own key. The name service gets the certificate from a CA, using an ACME DNS-01 check in the zone, and hands it back. We run one, and this section shows you how to run your own. A hub doesn't need a name service, and a name service doesn't need a hub.
 
-You need:
+You'll need:
 
-- **A server with Docker**, reachable from the internet on port 53 (UDP and TCP) and 443. Your hub's server will do.
-- **A zone you can delegate** (`home.example.net`) to a DNS server that takes signed dynamic updates (RFC 2136 with TSIG): BIND, Knot, PowerDNS. Use a domain of its own if you can, not the one your hub is on, so a page served by a player's PC can never set cookies for your hub (and Let's Encrypt's weekly limit, counted per registered domain, is the names' alone).
-- **An HTTPS address for the service** (`https://names.example.org`), which players type into Starglance.
-- **An ACME CA that allows certificates on behalf of others, in quantity.** By default the service tries **Google Trust Services** first (about 100 new certificates an hour per Google Cloud project; needs a one-time account key), then **Let's Encrypt** (50 a week per registered domain, until the zone is on the Public Suffix List).
+- **A server with Docker** that the internet can reach on port 53 (UDP and TCP) and port 443. Your hub's server is fine.
+- **A zone you can delegate**, like `home.example.net`, to a DNS server that takes signed dynamic updates (RFC 2136 with TSIG), such as BIND, Knot, or PowerDNS. If you can, don't use the domain your hub is on. That way, a page served by a player's PC can never set cookies for your hub. It also keeps the names from sharing Let's Encrypt's weekly limit, which is counted per registered domain.
+- **An HTTPS address for the service**, like `https://names.example.org`, which players type into Starglance.
+- **An ACME CA that lets you get a lot of certificates for other people.** By default, the service tries **Google Trust Services** first, which allows about 100 new certificates an hour per Google Cloud project and needs a one-time account key. Then it tries **Let's Encrypt**, which allows 50 a week per registered domain until the zone is on the Public Suffix List.
 
-In the examples, the server is `203.0.113.10`, its DNS name `ns1.example.net`, the zone `home.example.net`, and the service `names.example.org`.
+In the examples, the server is `203.0.113.10`, its DNS name is `ns1.example.net`, the zone is `home.example.net`, and the service is `names.example.org`.
 
 ### 1. The zone (BIND)
 
@@ -184,7 +184,7 @@ sudo tsig-keygen -a hmac-sha256 starglance-names | sudo tee /etc/bind/starglance
 sudo chown root:bind /etc/bind/starglance-names.key && sudo chmod 640 /etc/bind/starglance-names.key
 ```
 
-In `/etc/bind/named.conf.local`. The `update-policy` lets the key change only A and TXT records inside the zone, which is all the service needs:
+Add this to `/etc/bind/named.conf.local`. The `update-policy` only lets the key change A and TXT records inside the zone, which is all the service needs:
 
 ```
 include "/etc/bind/starglance-names.key";
@@ -196,7 +196,7 @@ zone "home.example.net" {
 };
 ```
 
-In `/etc/bind/named.conf.options`, add `recursion no;` to `options { ... }`. The zone file, `/var/lib/bind/home.example.net.zone` (owned by `bind`):
+In `/etc/bind/named.conf.options`, add `recursion no;` to `options { ... }`. Then create the zone file, `/var/lib/bind/home.example.net.zone`, which `bind` has to own:
 
 ```
 $TTL 300
@@ -213,9 +213,9 @@ sudo ufw allow 53     # UDP and TCP, from anywhere
 
 ### 2. Delegate it
 
-At the DNS provider for `example.net`: an A record `ns1.example.net` → `203.0.113.10`, and an NS record `home.example.net` → `ns1.example.net`.
+At the DNS provider for `example.net`, add an A record `ns1.example.net` → `203.0.113.10` and an NS record `home.example.net` → `ns1.example.net`.
 
-**If your DNS provider proxies records (Cloudflare's orange cloud), the NS target's A record must be "DNS only" (gray).** A proxied record answers with the provider's addresses, which don't serve your zone: names never resolve and every certificate fails its DNS check, with no other error.
+**If your DNS provider proxies records, like Cloudflare does with the orange cloud, the NS target's A record has to be "DNS only" (gray).** A proxied record answers with the provider's addresses, and those don't serve your zone. Names will never resolve and every certificate will fail its DNS check, and you won't see any other error.
 
 ```bash
 dig +short ns1.example.net           # 203.0.113.10: your server, not your provider's
@@ -236,29 +236,29 @@ dig +short test.home.example.net @127.0.0.1    # 192.168.1.20
 dig +short test.home.example.net @1.1.1.1      # the same, through public DNS
 ```
 
-The same with `update add test.home.example.net 60 CNAME example.org.` must fail with `REFUSED` (the policy allows A and TXT only). Remove the test name with `update delete test.home.example.net A`.
+If you do the same with `update add test.home.example.net 60 CNAME example.org.`, it should fail with `REFUSED`, because the policy only allows A and TXT. Remove the test name with `update delete test.home.example.net A`.
 
 ### 4. Google's account key (optional)
 
-Do this once, when you're ready to start the service: the key can be used once, and expires after 7 days if unused. In a Google Cloud project ([Cloud Shell](https://shell.cloud.google.com) will do):
+Wait to do this until you're ready to start the service, because the key only works once and expires after 7 days. In a Google Cloud project, run this ([Cloud Shell](https://shell.cloud.google.com) is fine):
 
 ```bash
 gcloud services enable publicca.googleapis.com
 gcloud publicca external-account-keys create
 ```
 
-Its `keyId` and `b64MacKey` go in `NAMES_GOOGLE_EAB_KID` and `NAMES_GOOGLE_EAB_HMAC`. The service registers its account with them the first time it asks Google for a certificate and keeps the account in its data folder; after that, the two can be removed. Lose the data folder and you need a new key. Without Google, set `NAMES_CAS=letsencrypt`.
+The `keyId` and `b64MacKey` it prints go in `NAMES_GOOGLE_EAB_KID` and `NAMES_GOOGLE_EAB_HMAC`. The service uses them to register its account the first time it asks Google for a certificate. It keeps the account in its data folder, so you can remove both settings afterward. If you lose the data folder, you'll need a new key. If you don't want to use Google, set `NAMES_CAS=letsencrypt`.
 
 ### 5. Run it
 
-From the hub image, as a container of its own. Give it a copy of the key its user (uid 10001) can read:
+The service is in the hub image, and you run it as its own container. Give it a copy of the key that its user (uid 10001) can read:
 
 ```bash
 mkdir -p ~/starglance-names && cd ~/starglance-names
 sudo install -m 0400 -o 10001 -g 10001 /etc/bind/starglance-names.key names.key
 ```
 
-`names.env`, testing first with Let's Encrypt's staging CA:
+This is `names.env`. Start with Let's Encrypt's staging CA, so you can test it first:
 
 ```bash
 NAMES_ZONE=home.example.net
@@ -273,7 +273,7 @@ NAMES_EMAIL=you@example.org
 # NAMES_GOOGLE_EAB_HMAC=...
 ```
 
-`docker-compose.yml`:
+And this is `docker-compose.yml`:
 
 ```yaml
 services:
@@ -308,72 +308,75 @@ docker compose logs names     # Name service for home.example.net (DNS 127.0.0.1
 curl -s http://127.0.0.1:8200/health      # {"ok": true, "version": 1}
 ```
 
-A missing or wrong setting stops it at once with a line saying which. Without host networking (BIND elsewhere, or you'd rather not): drop `network_mode`, add `NAMES_BIND=0.0.0.0` and `ports: ["127.0.0.1:8200:8200"]`, and set `NAMES_DNS_SERVER` to the DNS server's IP address as the container reaches it.
+If a setting is missing or wrong, the service stops right away and the log tells you which one. If BIND is on another server, or you'd rather not use host networking, drop `network_mode`, add `NAMES_BIND=0.0.0.0` and `ports: ["127.0.0.1:8200:8200"]`, and set `NAMES_DNS_SERVER` to the DNS server's IP address as the container reaches it.
 
 | Setting | Default | What it is |
 |---|---|---|
 | `NAMES_ZONE` | (required) | The zone PCs get names in (`home.example.net`) |
-| `NAMES_DNS_SERVER` | (required) | The DNS server that takes the updates: an IP address or a host name the container can look up, with `:port` if not 53. Updates go over TCP |
+| `NAMES_DNS_SERVER` | (required) | The DNS server that takes the updates, as an IP address or a host name the container can look up, with `:port` if it isn't 53. Updates go over TCP |
 | `NAMES_TSIG_KEY_FILE` | | A BIND key file, as `tsig-keygen` writes it. Or instead: |
 | `NAMES_TSIG_NAME`, `NAMES_TSIG_SECRET` | | The key's name and secret (base64) |
 | `NAMES_TSIG_ALGORITHM` | `hmac-sha256` | With `NAMES_TSIG_NAME` (a key file names its own) |
 | `NAMES_CAS` | `google,letsencrypt` | The CAs to try, in order: `google`, `google-staging`, `letsencrypt`, `letsencrypt-staging`, or an ACME directory URL |
 | `NAMES_GOOGLE_EAB_KID`, `NAMES_GOOGLE_EAB_HMAC` | | Google's account key, until the account is registered (also for `google-staging`) |
 | `NAMES_EMAIL` | | Contact address for the CAs. **Required** when `NAMES_CAS` includes Google |
-| `NAMES_DATA_DIR` | `data` | Its database (`names.sqlite3`) and ACME accounts (`acme/`). In Docker, `/data`: the default is inside the container and lost when it's replaced |
+| `NAMES_DATA_DIR` | `data` | Where it keeps its database (`names.sqlite3`) and ACME accounts (`acme/`). In Docker, set it to `/data`, because the default is inside the container and is lost when the container is replaced |
 | `NAMES_BIND` | `127.0.0.1` | The address it listens on |
 | `NAMES_PORT` | `8200` | The port it listens on |
-| `NAMES_CLIENT_IP` | `forwarded` | As `HUB_CLIENT_IP`: `forwarded`, `cloudflare` or `peer` |
+| `NAMES_CLIENT_IP` | `forwarded` | Works like `HUB_CLIENT_IP`, with `forwarded`, `cloudflare`, or `peer` |
 | `NAMES_REGISTER_PER_HOUR` | `10` | New PCs an hour from one address |
 | `NAMES_REGISTER_TOTAL_PER_HOUR` | `300` | New PCs an hour in all |
 
 ### 6. HTTPS in front, then test with a PC
 
-Proxy `names.example.org` to `127.0.0.1:8200` as for the hub (no WebSockets needed). A certificate takes a few seconds to a minute, so let the proxy wait a few minutes for an answer (nginx: `proxy_read_timeout 180s;`). `https://names.example.org/health` should answer `{"ok": true, "version": 1}` (it says the service is up, and its version, nothing more).
+Proxy `names.example.org` to `127.0.0.1:8200` the same way you did for the hub, but without WebSockets. A certificate can take up to a minute, so let the proxy wait a few minutes for an answer (in nginx, that's `proxy_read_timeout 180s;`). `https://names.example.org/health` should answer `{"ok": true, "version": 1}`, which only tells you the service is up and which version it is.
 
 Then, on a PC with Starglance:
 
-1. **Settings → Agent → Other devices**: switch on **Show on other devices**; set **Secure connection** to **My own name service…** and type `https://names.example.org`.
-2. **Pair a device.** **Secure connection** says *Getting this PC's secure name…*, then *On: https://…home.example.net:8742*, and the service logs `Names: issued a certificate for … (letsencrypt-staging)`. A staging certificate isn't trusted, so a phone warns: that's expected.
-3. Set `NAMES_CAS=google,letsencrypt` with Google's key and `NAMES_EMAIL` in `names.env`, and `docker compose up -d`.
-4. On the test PC, set **Secure connection** to **Off**, then back to your service, and pair a device again: a fresh name with a trusted certificate. Remove Google's key settings once it has issued one.
+1. Go to **Settings → Agent → Other devices** and switch on **Show on other devices**. Then set **Secure connection** to **My own name service…** and type `https://names.example.org`.
+2. Choose **Pair a device**. **Secure connection** should say *Getting this PC's secure name…* and then *On, at https://…home.example.net:8742*, and the service should log `Names: issued a certificate for … (letsencrypt-staging)`. Your phone will warn you, because browsers don't trust staging certificates, and that's expected.
+3. Set `NAMES_CAS=google,letsencrypt` with Google's key and `NAMES_EMAIL` in `names.env`, and run `docker compose up -d`.
+4. On the test PC, set **Secure connection** to **Off** and then back to your service, and pair a device again. It gets a new name with a trusted certificate. Once Google has issued one, you can remove its key settings.
 
 ### What players do
 
-Each player chooses your service in Starglance: **Settings → Agent → Other devices** (with **Show on other devices** on) → **Secure connection → My own name service…**, and types its `https://` address (nothing else is accepted). The PC gets its name from your service the next time they pair a device. Switching asks the old service to forget the PC and deletes the old name, key and certificate; devices paired over the old secure address pair again. A player whose router blocks names that point at home addresses (DNS rebinding protection) allows your zone where the guide says `home.starglance.net` ([Tablets, phones and VR](https://www.starglance.app/guide/other-devices)).
+With **Show on other devices** on, each player goes to **Settings → Agent → Other devices → Secure connection → My own name service…** and types your service's address, which has to start with `https://`. The PC gets its name from your service the next time they pair a device. When they switch, Starglance asks the old service to forget the PC and deletes the old name, key, and certificate, so devices that used the old secure address have to be paired again. If a player's router blocks names that point to home addresses, which is called DNS rebinding protection, they need to allow your zone wherever [the guide](https://www.starglance.app/guide/other-devices) says `home.starglance.net`.
 
 ### What it keeps
 
-Each PC's random id, a hash of its secret, its home-network address (which is in the public DNS anyway), its current certificate and when it was last seen. A PC that never gets a certificate is forgotten after 7 days; one not heard from in 180 days is forgotten along with its name. The address a request comes from is used only to rate-limit new PCs, in memory, and isn't stored. Names only ever point at private addresses (10/8, 172.16/12, 192.168/16, 100.64/10). A PC gets a new certificate at most once a day unless the CA wants it replaced, and the CAs' renewal information is checked daily.
+The service keeps each PC's random ID, a hash of its secret, its home network address (which is in public DNS anyway), its current certificate, and when it last heard from the PC. It forgets a PC that never gets a certificate after 7 days, and one it hasn't heard from in 180 days, along with its name. It only uses the address a request comes from to limit new PCs, in memory, and doesn't store it. Names can only point to private addresses (10/8, 172.16/12, 192.168/16, 100.64/10). A PC gets a new certificate once a day at most, unless the CA wants it replaced, and the service checks the CAs' renewal information daily.
 
-Back up the `names-data` volume (the ACME accounts, and the PCs; lost PCs register again by themselves, with new names). Update with `docker compose pull && docker compose up -d`. The name service comes in every hub image, but it changes far less often than the hub: it has a version of its own (the `version` that `/health` gives, and the start line in its log), raised only when the service changes. A Starglance release whose `hub/starglance_hub/names/__init__.py` has the same `VERSION` as yours brings it nothing but newer libraries, so you can leave it on the version it's on (pin one with `HUB_VERSION`).
+Back up the `names-data` volume, which has the ACME accounts and the list of PCs. If you lose the PCs, they register again by themselves, but with new names.
+
+To update it, run `docker compose pull && docker compose up -d`. The name service comes in every hub image but doesn't change nearly as often as the hub, so it has its own version, which is the `version` that `/health` gives you and the one in the first line of its log. If a release's `hub/starglance_hub/names/__init__.py` has the same `VERSION` as yours, all it has is newer libraries, and you can skip it. You can stay on one version with `HUB_VERSION`.
 
 ### Name service troubleshooting
 
-- **"Name service: Set …", and it stops.** A required setting is missing; `Set NAMES_EMAIL` means Google is in `NAMES_CAS` without a contact address.
-- **"The DNS server didn't take the update".** The container can't reach `NAMES_DNS_SERVER` over TCP port 53 (wrong address, BIND not listening there, a firewall).
-- **"The DNS server refused the update".** The key's name or secret doesn't match BIND's, or the zone's `update-policy` doesn't grant it `zonesub A TXT`: try step 3 with the same key.
-- **"google couldn't issue … needs an external account binding".** Set Google's account key; if it was used by an account whose data folder is gone, make a new one.
-- **Certificates fail the DNS check.** Run step 2's `dig` checks from outside the server: usually the NS target's A record is proxied, or port 53 is closed.
-- **Players see "Can't reach the name service."** Check the address they typed, and that `/health` answers from outside.
-- **Players' Secure connection says their router won't look up the name.** Their router's DNS rebinding protection (above).
+- **"Name service: Set …", and it stops.** A required setting is missing. `Set NAMES_EMAIL` means you have Google in `NAMES_CAS` but no contact address.
+- **"The DNS server didn't take the update".** The container can't reach `NAMES_DNS_SERVER` over TCP port 53. It could be the wrong address, BIND not listening there, or a firewall.
+- **"The DNS server refused the update".** Either the key's name or secret doesn't match BIND's, or the zone's `update-policy` doesn't grant it `zonesub A TXT`. Try step 3 with the same key.
+- **"google couldn't issue … needs an external account binding".** Set Google's account key. If it was already used by an account whose data folder is gone, make a new one.
+- **Certificates fail the DNS check.** Run the `dig` checks in step 2 from outside the server. It's usually because the NS target's A record is proxied or port 53 is closed.
+- **Players see "Can't reach the name service."** Check the address they typed, and make sure `/health` answers from outside.
+- **Players' Secure connection says their router won't look up the name.** That's their router's DNS rebinding protection, which is covered above.
 
 ## Project services and their off switches
 
-The project runs nothing your hub needs. What Starglance can contact besides the game and your hub, and how to switch each off ([PRIVACY.md](../PRIVACY.md) has the details):
+Your hub doesn't need anything we run. These are the services Starglance can contact besides the game and your hub, and how to switch each one off. [PRIVACY.md](../PRIVACY.md) has the details.
 
-- **The project's name service** (`names.starglance.app`), only once a player pairs a device with *Show on other devices*: each player can set **Settings → Agent → Other devices → Secure connection** to **Off** (devices then pair over plain HTTP and can only watch) or to your own (above).
-- **GitHub, to ask for the latest version**, when the agent starts and every 6 hours: **Settings → Agent → Updates → Check for new versions**. Downloads happen only when a player clicks **Update** or switched on **Update automatically** (off by default), and only from this project's releases, at an address fixed in the app.
-- **The hub image** from `ghcr.io`: or build it from your checkout, `docker compose up -d --build`. The exe can be built from source too ([docs/RELEASING.md](../docs/RELEASING.md#building-the-exe-yourself)); an unsigned build of your own still updates to the official release if someone clicks **Update**.
-- **Discord** only if your admins set it up; **FleetYards** for the hub only once an admin enters the org's fleet, and for ship models only in a browser whose viewer said yes (admins can switch models off for the fleet page).
+- **The project's name service** (`names.starglance.app`) is only used once a player pairs a device with *Show on other devices*. Each player can set **Settings → Agent → Other devices → Secure connection** to **Off** or to your own service. If it's off, devices pair over plain HTTP and can only watch.
+- **GitHub** is asked for the latest version when the agent starts and every 6 hours. Players can switch that off with **Settings → Agent → Updates → Check for new versions**. Updates are only downloaded when a player clicks **Update** or has switched on **Update automatically**, which is off by default. They only come from this project's releases, at an address fixed in the app.
+- **The hub image** comes from `ghcr.io`, or you can build it from your checkout with `docker compose up -d --build`. You can build the exe from source too ([docs/RELEASING.md](../docs/RELEASING.md#building-the-exe-yourself)), but your own unsigned build still updates to the official release if someone clicks **Update**.
+- **Discord** is only used if your admins set it up.
+- **FleetYards** is only contacted by the hub once an admin enters the org's fleet. Ship models are only loaded in a browser where the person said yes, and admins can switch them off for the fleet page.
 
 ## Troubleshooting
 
-**`sqlite3.OperationalError: unable to open database file`, restarting over and over.** The hub runs as its own user (uid 10001), which couldn't write to `/data`. That happens with a host folder mounted there (`./data:/data`, owned by root) or a volume an older setup made as root. Since 0.5.0 the image hands `/data` to that user on start; update with `docker compose pull && docker compose up -d`. On an older image, or if `/data` is mounted read-only: `sudo chown -R 10001:10001 <your data folder>`.
+**If it says `sqlite3.OperationalError: unable to open database file` and keeps restarting,** the hub's own user (uid 10001) can't write to `/data`. That happens if you mounted a host folder there that root owns (`./data:/data`), or if an older setup made the volume as root. The image has fixed this by itself since 0.5.0, so update with `docker compose pull && docker compose up -d`. On an older image, or if `/data` is mounted read-only, run `sudo chown -R 10001:10001 <your data folder>`.
 
-**Everyone gets "too many attempts" at once.** Hubs before 0.5.0 only trusted the proxy's forwarded address from 127.0.0.1, but in Docker the proxy's connections come from the Docker bridge, so every visitor shared one limit. Update the hub.
+**If everyone gets "too many attempts" at once,** update the hub. Versions before 0.5.0 only trusted the proxy's forwarded address from 127.0.0.1. In Docker, the proxy's connections come from the Docker bridge, so every visitor shared one limit.
 
-**Agents can't connect through Cloudflare.** Turn Bot Fight Mode off, and check that WebSockets are on.
+**If PCs can't connect through Cloudflare,** turn Bot Fight Mode off and make sure WebSockets are on.
 
 ## Trying it on your PC
 
@@ -381,7 +384,7 @@ The project runs nothing your hub needs. What Starglance can contact besides the
 HUB_DEV_LOGIN=1 uv run python -m starglance_hub
 ```
 
-Open `http://127.0.0.1:8100`, sign in with any name (the first one becomes admin), and create an invite under **Admin → Invites**. Then, in another terminal (`STARGLANCE_HOME` keeps this test apart from your real agent settings):
+Open `http://127.0.0.1:8100`, sign in with any name, and create an invite under **Admin → Invites**. The first person to sign in becomes the admin. Then run this in another terminal, where `STARGLANCE_HOME` keeps the test apart from your real settings:
 
 ```bash
 export STARGLANCE_HOME=/tmp/fleet-test
@@ -389,4 +392,4 @@ uv run python -m starglance link <invite link> --name "Test Pilot"
 uv run python -m starglance run --replay --uplink     # recordings, sent to your test hub
 ```
 
-Test sign-in is refused on an https hub.
+This kind of sign-in doesn't work on an https hub.

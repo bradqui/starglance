@@ -32,23 +32,23 @@
 </script>
 
 <div class="where" aria-label="Location">
-  {#if place}<span class="place" title="Where, from the game's log: the landing area, or the planet or moon">{place}</span>{/if}
+  {#if place}<span class="place" title="Where you are, from the game's log">{place}</span>{/if}
   {#if route}
-    <span class="kv" title="Quantum route, from the game's log"
+    <span class="kv" title="Your quantum route, from the game's log"
       ><b>Route</b><span>{route.destination ?? "Unknown"} · {ROUTE[route.state] ?? route.state}</span></span
     >
   {/if}
-  {#if loc.armistice}<span class="z good" title="Armistice zone: weapons are disabled">Armistice</span>{/if}
+  {#if loc.armistice}<span class="z good" title="Weapons are disabled in this armistice zone">Armistice</span>{/if}
   {#if loc.restricted}<span class="z bad" title="Restricted area">Restricted</span>{/if}
   {#if loc.private}<span class="z warn" title="Private property">Private</span>{/if}
   {#if loc.comms === false}
-    <span class="z warn" title="The local comm array is down: crimes aren't reported">Comms down</span>
+    <span class="z warn" title="The local comm array is down, so crimes aren't reported">Comms down</span>
   {:else if loc.monitored === false}
     <span class="z warn" title="Outside monitored space">Unmonitored</span>
   {/if}
   {#if loc.system}<span class="kv sys" title="Star system"><b>System</b><span>{loc.system}</span></span>{/if}
   {#if loc.jurisdiction}
-    <span class="kv jur" title="Jurisdiction: whose laws apply here"><b>Jurisdiction</b><span>{loc.jurisdiction}</span></span>
+    <span class="kv jur" title="Whose laws apply here"><b>Jurisdiction</b><span>{loc.jurisdiction}</span></span>
   {/if}
   {#if server && shard}
     <span class="kv srv" class:same={sameServer} title="Server {loc.shard}{sameServer ? ' (same as yours)' : ''}"

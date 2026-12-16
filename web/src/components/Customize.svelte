@@ -71,33 +71,33 @@
   const prefs = $derived(store.value);
   const wake = wakeSupport();
   const FOCUS: { id: Focus; label: string; hint: string }[] = [
-    { id: "off", label: "Off", hint: "Panels stay as they are, whatever you're doing." },
+    { id: "off", label: "Off", hint: "Panels look the same no matter what you're doing." },
     {
       id: "spot",
       label: "Spotlight",
-      hint: "Lights the panels that matter in what you're doing (takeoff and landing, cruise, quantum, combat, on foot) and dims the rest.",
+      hint: "Lights up the panels that matter for what you're doing and dims the rest.",
     },
-    { id: "strip", label: "Focus strip", hint: "Adds a band at the top with the numbers for what you're doing." },
-    { id: "both", label: "Both", hint: "Lights the panels that matter, and adds the band of numbers at the top." },
+    { id: "strip", label: "Focus strip", hint: "Adds a band at the top with the numbers that matter right now." },
+    { id: "both", label: "Both", hint: "Lights up the panels that matter and adds the band of numbers." },
   ];
   const SHIP_MODELS: { id: "real" | "generic" | "outline"; label: string; hint: string }[] = [
     {
       id: "real",
       label: "Real",
-      hint: "A hologram of each ship's real model, loaded by this browser from FleetYards (fleetyards.net), a community site. It's sent only the model's address.",
+      hint: "Shows each ship's real model. This browser loads them from FleetYards (fleetyards.net), a community site, and only tells it which model it needs.",
     },
     {
       id: "generic",
       label: "Generic",
-      hint: "A hologram of one ship for every model: the SF-1 White Ghost by ARTEL_3D_STUDIO (CC BY 4.0).",
+      hint: "Shows every ship as the same hologram, the SF-1 White Ghost by ARTEL_3D_STUDIO (CC BY 4.0).",
     },
-    { id: "outline", label: "Outline", hint: "The White Ghost drawn from above: lightest, for older PCs." },
+    { id: "outline", label: "Outline", hint: "Draws every ship as the White Ghost from above, which is easiest on an older PC." },
   ];
   const DESTROYED: { id: Destroyed; label: string; hint: string }[] = [
-    { id: "none", label: "None", hint: "Activity doesn't list ships destroyed." },
-    { id: "fleet", label: "Fleet", hint: "Ships fleet members destroy, and members' own ships lost." },
-    { id: "players", label: "Players", hint: "Also ships destroyed near a member where a player shot or lost one. Nearby ones show small and gray." },
-    { id: "all", label: "All", hint: "Every ship the game logs destroyed nearby, NPCs too. Nearby ones show small and gray." },
+    { id: "none", label: "None", hint: "Leaves destroyed ships out of Activity." },
+    { id: "fleet", label: "Fleet", hint: "Lists the ships your fleet destroys or loses." },
+    { id: "players", label: "Players", hint: "Adds ships destroyed nearby when a player shot or lost one. Those are smaller and gray." },
+    { id: "all", label: "All", hint: "Adds every ship destroyed nearby, including NPCs. Those are smaller and gray." },
   ];
   const SIZES = $derived([
     { id: "auto" as const, label: "Auto" },
@@ -122,12 +122,12 @@
   }
   const wakeHint = $derived(
     wake === "insecure"
-      ? "Needs the hub's https page; not available over your home network."
+      ? "Only works on an https page, and this one isn't."
       : wake === "unsupported"
-        ? "This browser can't (on iPhone and iPad: iOS 18.4 or later)."
+        ? "This browser can't do it. iPhones and iPads need iOS 18.4 or later."
         : awake.status === "refused"
-          ? "The browser said no for now (low power mode?). Tap the page to try again."
-          : "For a phone or tablet beside the game, while this page is open.",
+          ? "The browser said no, maybe because of low power mode. Tap the page to try again."
+          : "Keeps a phone or tablet's screen on while this page is open.",
   );
 </script>
 
@@ -139,7 +139,7 @@
       <div>
         <h2>Settings</h2>
         <p>
-          {tab === "agent" ? "This PC's agent · saved by the agent" : `${compact ? "Compact" : "Full"} view · saved in this browser`}
+          {tab === "agent" ? "Saved on the PC" : `${compact ? "Compact" : "Full"} view, saved in this browser`}
         </p>
       </div>
       <button class="done tap" onclick={onClose}>Done</button>
@@ -158,12 +158,12 @@
       <Group>
         <Toggle
           label="Follow the ship"
-          hint="In a ship, its maker's own theme and design. Yours, below, the rest of the time."
+          hint="In a ship, you get its maker's theme and design instead of yours."
           bind:checked={prefs.matchShip}
         />
       </Group>
 
-      <Group title="Design" note={prefs.matchShip ? "Yours when you're not in a ship." : undefined} bare>
+      <Group title="Design" note={prefs.matchShip ? "You get this one when you're not in a ship." : undefined} bare>
         <div class="designs" role="radiogroup" aria-label="Design">
           {#each DESIGNS as d (d.id)}
             <button
@@ -233,14 +233,14 @@
           </div>
           <p class="set-note after">
             {#if prefs.layout === "center"}
-              <b>{mode?.name}</b>: {mode?.blurb}. It fills the screen; panels with nothing to show (ship panels on foot, Wingmates
-              without a fleet) make room for the others.
+              <b>{mode?.name}</b> puts Flight large in the middle and fills the screen. Panels with nothing to show give their
+              space to the others.
             {:else if prefs.layout === "deck"}
-              <b>{mode?.name}</b>: the deck under Flight and Ship switches by itself: Combat when you're hit or under fire, Ops
-              on a live op, On foot, otherwise Flight. Click a deck on its rail to pin it; click again to let it switch.
+              <b>{mode?.name}</b> switches the deck under Flight and Ship to match what you're doing, whether that's combat, a live op,
+              being on foot, or just flying. Click a deck to keep it there, and click it again to let it switch.
             {:else}
-              <b>{mode?.name}</b>: {mode?.blurb}. Start from a preset, then show, size and order the panels below, or drag them
-              on the page.
+              <b>{mode?.name}</b> lets you arrange the panels yourself. Start with a preset, then change it below or drag panels on the
+              page.
             {/if}
           </p>
         </Group>
@@ -257,7 +257,7 @@
           </div>
         </Group>
 
-        <Group title="Panels" note="Drag panels on the page, or use the arrows here. Sizes shrink on narrow screens.">
+        <Group title="Panels" note="Drag panels on the page, or move them with the arrows here.">
           {#each layout as slot, i (slot.id)}
             <!-- A shown panel's width and place, under its switch; a hidden one is one line. -->
             {#snippet size()}
@@ -300,13 +300,13 @@
         <Row
           label="Size"
           hint={prefs.scale === "auto"
-            ? `Fits the dashboard to big screens (1440p, 4K), everything in proportion${zoom !== 1 ? `: ${Math.round(zoom * 100)}% here` : ""}. Or pick a size, in percent.`
-            : `Everything at ${Math.round(prefs.scale * 100)}%. Auto fits it to the screen.`}
+            ? `Fits the dashboard to big screens like 1440p and 4K${zoom !== 1 ? `. It's at ${Math.round(zoom * 100)}% here` : ""}.`
+            : `Everything is at ${Math.round(prefs.scale * 100)}%. Auto fits it to the screen.`}
           stack
         >
           <Seg label="Size" options={SIZES} bind:value={prefs.scale} fill />
         </Row>
-        <Toggle label="Effects" hint="Glows, Holo's backdrop and Glass's blur. Off for older PCs." bind:checked={prefs.effects} />
+        <Toggle label="Effects" hint="Glows, Holo's backdrop, and Glass's blur. Turn them off on an older PC." bind:checked={prefs.effects} />
         <Toggle
           label="Keep the screen awake"
           hint={wakeHint}
@@ -329,7 +329,7 @@
         <Row label="Ship models" hint={SHIP_MODELS.find((o) => o.id === shipModel)?.hint} stack>
           <Seg label="Ship models" options={SHIP_MODELS} value={shipModel} onchange={(v) => (prefs.shipModels = v)} fill />
         </Row>
-        <Toggle label="Hide ship panels on foot" hint="Otherwise they wait on standby." bind:checked={prefs.autoHide} />
+        <Toggle label="Hide ship panels on foot" hint="Otherwise they stay on the page in standby." bind:checked={prefs.autoHide} />
       </Group>
 
       <Group title="Activity">
@@ -339,7 +339,7 @@
       </Group>
 
       <Group>
-        <Row label="Reset everything" hint="Look, layout, display and alerts, back to how they started, in this browser.">
+        <Row label="Reset everything" hint="Puts the settings in this browser back to how they started.">
           <button class="set-btn danger" onclick={() => store.reset()}>Reset</button>
         </Row>
       </Group>

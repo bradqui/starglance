@@ -229,6 +229,14 @@ The short version of [PERFORMANCE.md](PERFORMANCE.md):
 
 ## Words
 
+Text in the app and on the site should read like a person explaining something to one player.
+
+- Write full sentences in notes, messages and the guide: "You can also do this from the tray.", not "Also in the tray." Labels, buttons, titles and short statuses ("Connected") don't need to be sentences.
+- Keep the line under a label short. A plain description is enough ("Your hydrogen fuel, quantum fuel, and boost", "Keeps the window above the game."). Add a second sentence only for something the player would want to know before choosing.
+- Say how things connect with "and", "but", "so" and "because". Don't use a colon or a semicolon to stand in for them, and don't string fragments together ("Any time. No setup.").
+- Say "you" for the player and name who does what. "We" is the people who make Starglance.
+- No dashes as punctuation. Use the serial comma, and contractions.
+- Say what something costs or can't do as plainly as what it does.
 - US English: color, center, behavior.
 - Sentence case for labels, buttons and titles.
 - Say what it is in players' terms, not the code's: *Show on other devices*, not *lanview*.

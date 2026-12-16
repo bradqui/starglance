@@ -44,8 +44,8 @@
       : range === "idle"
         ? "Not burning"
         : range.minutes >= 120
-          ? "Range: over 2 h at this burn"
-          : `Range: about ${Math.max(1, Math.round(range.minutes))} min at this burn`,
+          ? "Over 2 h left at this burn"
+          : `About ${Math.max(1, Math.round(range.minutes))} min left at this burn`,
   );
 </script>
 

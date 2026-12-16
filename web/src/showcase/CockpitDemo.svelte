@@ -48,7 +48,7 @@
   <aside class="badge" class:open>
     <button class="tag" onclick={() => (open = !open)} aria-expanded={open} title="About this demo">Demo</button>
     {#if open}
-      <span class="what">A recorded flight session, played in the real cockpit view. Drag the timeline or click an event.</span>
+      <span class="what">This is a recorded flight in the real cockpit view. Drag the timeline or click an event.</span>
       <a href="./">Fleet demo</a>
       <a href="../">Docs</a>
       <a href="https://github.com/bradqui/starglance/releases/latest" target="_blank" rel="noopener">Download</a>

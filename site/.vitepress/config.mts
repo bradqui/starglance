@@ -9,7 +9,7 @@ const site = "https://www.starglance.app";
 // The Starglance Discord: help and community (the app's is web/src/lib/help.ts).
 const discord = "https://discord.gg/FYBs8hhnZG";
 const description =
-  "A free, open-source cockpit dashboard for Star Citizen on a second screen, tablet or phone, and a live fleet page for your org, from the game's own telemetry.";
+  "Starglance is a free, open-source cockpit dashboard for Star Citizen that runs on a second screen, tablet, or phone, with a live fleet page for your org.";
 const image = `${site}/shots/cockpit-pilot.jpg`;
 
 // Where search engines and AI tools find the site (docs/RELEASING.md, "Docs site"): each page's
@@ -233,7 +233,7 @@ export default defineConfig({
     editLink: { pattern: `${repo}/edit/main/site/:path`, text: "Suggest a change to this page" },
     footer: {
       message:
-        `Questions or problems? Ask on the <a href="${discord}" target="_blank" rel="noopener noreferrer">Starglance Discord</a>.<br>` +
+        `If you have a question or a problem, ask on the <a href="${discord}" target="_blank" rel="noopener noreferrer">Starglance Discord</a>.<br>` +
         '<img class="community-badge" src="/made-by-the-community.png" alt="Made by the Community" width="72" height="72"><br>' +
         "This is an unofficial Star Citizen fan site, not affiliated with the Cloud Imperium group of companies. All content on this site not authored by its host or users are property of their respective owners. Star Citizen is a trademark of Cloud Imperium Rights LLC. Starglance is MIT licensed.",
     },

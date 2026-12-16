@@ -84,7 +84,7 @@
     <Group title="Problem reports">
       <Row
         label="Mark this moment"
-        hint={markNote || (marked ? `${marked} marked, kept on the PC for a day` : "Something looked wrong? Mark it, then report it")}
+        hint={markNote || (marked ? `${marked} marked, kept on the PC for a day` : "If something looked wrong, mark it and report it later")}
       >
         <button type="button" class="set-btn" onclick={mark}>Mark</button>
       </Row>
@@ -93,7 +93,7 @@
           <button type="button" class="set-btn" onclick={openReport}>Report</button>
         </Row>
       {:else if marked}
-        <Row label="Report a problem" hint="On the PC: Report a problem in the tray menu" off />
+        <Row label="Report a problem" hint="On the PC, choose Report a problem in the tray menu" off />
       {/if}
     </Group>
   {/if}

@@ -48,16 +48,16 @@ export interface ActionDeck {
 
 export const KINDS: { kind: ItemKind; name: string; short: string; blurb: string; w: number; h: number }[] = [
   { kind: "button", name: "Button", short: "Button", blurb: "One action", w: 1, h: 1 },
-  { kind: "toggle", name: "Toggle switch", short: "Toggle", blurb: "On and off, with its state", w: 2, h: 1 },
-  { kind: "rocker", name: "Rocker", short: "Rocker", blurb: "Two actions: up and down", w: 1, h: 2 },
-  { kind: "guarded", name: "Guarded switch", short: "Guarded", blurb: "Lift the cover, then hold", w: 1, h: 1 },
+  { kind: "toggle", name: "Toggle switch", short: "Toggle", blurb: "Turns something on and off, and shows which it is", w: 2, h: 1 },
+  { kind: "rocker", name: "Rocker", short: "Rocker", blurb: "Has one action for up and one for down", w: 1, h: 2 },
+  { kind: "guarded", name: "Guarded switch", short: "Guarded", blurb: "Has a cover to lift, then you hold it", w: 1, h: 1 },
 ];
 
 export const TREATMENTS: { id: Treatment; name: string; blurb: string }[] = [
-  { id: "tap", name: "Tap", blurb: "Fires at once" },
-  { id: "hold", name: "Hold", blurb: "Held while your finger is down" },
-  { id: "repeat", name: "Repeat", blurb: "Holding repeats it" },
-  { id: "arm", name: "Hold to arm", blurb: "Hold 0.6 s, then it fires" },
+  { id: "tap", name: "Tap", blurb: "Uses the action right away" },
+  { id: "hold", name: "Hold", blurb: "Holds the key while your finger is down" },
+  { id: "repeat", name: "Repeat", blurb: "Repeats while you hold it" },
+  { id: "arm", name: "Hold to arm", blurb: "Uses the action after you hold it for 0.6 seconds" },
 ];
 
 export const MAX_COLS = 12;

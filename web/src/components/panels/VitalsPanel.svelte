@@ -12,7 +12,7 @@
 </script>
 
 {#if !v}
-  <p class="muted">No vitals yet.</p>
+  <p class="muted">There aren't any vitals yet.</p>
 {:else}
   <div class="rings">
     <Ring label="Health" value={v.health} />

@@ -1,35 +1,35 @@
 ---
-description: "Starglance's command line: switch Star Citizen's telemetry on, join a fleet, open the cockpit view in a browser and check the game's telemetry settings from a terminal."
+description: "How to use Starglance from a terminal to switch on Star Citizen's telemetry, join a fleet, open the cockpit view in a browser, and check the game's telemetry settings."
 ---
 
 # Command line
 
-Everything in Settings can also be done from a terminal. In the folder with `starglance.exe`:
+You can do most of what's in Settings from a terminal too. Open one in the folder with `starglance.exe`:
 
 ```
 starglance on                 # switch the game's telemetry on (backs up user.cfg)
 starglance link <invite>      # join a fleet with the invite link from your org's admin
-                              # (--machine "Sim pit": what the hub calls this PC)
+                              # (--machine "Sim pit" sets what the hub calls this PC)
 starglance run --open         # the cockpit view in your browser, and send to the fleet
 ```
 
-`starglance.exe` is a windowed app, so in PowerShell or cmd the prompt can come back before its output. `start /wait starglance.exe installs` waits for it.
+Because `starglance.exe` is a windowed app, the prompt in PowerShell or cmd can come back before its output does. Use `start /wait starglance.exe installs` if you want it to wait.
 
-| Command | Does |
+| Command | What it does |
 |---|---|
-| `app` | The Windows app, with its tray icon and window (what double-clicking does) |
-| `run` | The agent without a window: reads the game, serves the cockpit view, sends to your fleets. `--open` opens the view in your browser |
-| `link <invite>` | Join a fleet with an invite link (`--name` picks your display name), or link another PC with the hub's address |
-| `open` | Open your fleet's page in your browser, signed in |
-| `cockpit` | Open the running Starglance's cockpit in your browser, connected (`--page "#fleet"` picks where; `--print` gives the one-time link instead, for a script) |
-| `unlink` | Stop sending to a fleet and forget its key |
-| `share` | Show or change what you share: `share --off vitals uec`, `share --on vitals` |
-| `installs` | List your Star Citizen installs and whether telemetry is on |
-| `status` | Telemetry settings for one channel: the switch, and on Star Citizen 5.0 whether it's on in the game's Options, whether Starglance has the game's passphrase, and whether the last session served telemetry at all |
-| `on` / `off` | Switch the game's telemetry on or off. `off` puts `user.cfg` back exactly |
-| `probe` | Check that the running game's telemetry server answers |
-| `protoset` | Extract the telemetry message definitions from `StarCitizen.exe` |
+| `app` | Opens the Windows app with its window and tray icon, the same as double-clicking it |
+| `run` | Runs Starglance without a window. It reads the game, serves the cockpit view, and sends to your fleets. Add `--open` to open the view in your browser |
+| `link <invite>` | Joins a fleet with an invite link (`--name` sets your display name), or links another PC if you give it the hub's address |
+| `open` | Opens your fleet's page in your browser, signed in |
+| `cockpit` | Opens the running Starglance's cockpit in your browser. `--page "#fleet"` picks the page, and `--print` gives you the one-time link instead, for a script |
+| `unlink` | Stops sending to a fleet and forgets its key |
+| `share` | Shows or changes what you share, like `share --off vitals uec` or `share --on vitals` |
+| `installs` | Lists your Star Citizen installs and whether telemetry is on for each |
+| `status` | Shows the telemetry settings for one channel. On Star Citizen 5.0, it also shows whether telemetry is on in the game's Options, whether Starglance has the game's passphrase, and whether the last session sent any telemetry |
+| `on` / `off` | Switches the game's telemetry on or off. `off` puts `user.cfg` back exactly how it was |
+| `probe` | Checks whether the running game's telemetry server answers |
+| `protoset` | Extracts the telemetry message definitions from `StarCitizen.exe` |
 
-In several fleets, `--hub <address>` picks which one `open`, `unlink` and `share` mean. `--channel PTU` (or EPTU, TECH-PREVIEW, HOTFIX) picks a game channel, and `--path` your StarCitizen folder if it isn't found by itself.
+If you're in more than one fleet, `--hub <address>` tells `open`, `unlink`, and `share` which one you mean. `--channel PTU` (or EPTU, TECH-PREVIEW, or HOTFIX) picks a game channel, and `--path` sets your StarCitizen folder if Starglance doesn't find it by itself.
 
 `starglance <command> --help` lists every option.

@@ -155,7 +155,7 @@
         </form>
       </Row>
       {#if fleetyards}
-        <Row label="FleetYards username" hint="So the fleet's ships there show as yours. Empty if it's your name here.">
+        <Row label="FleetYards username" hint="Shows the ships you have there as yours. Leave it empty if it's the same as your name here.">
           <form class="set-inline" onsubmit={(e) => (e.preventDefault(), saveFleetYards())}>
             <input
               class="set-input field"
@@ -173,7 +173,7 @@
 
     <Group title="Your PCs">
       {#snippet note()}
-        These send your telemetry to the fleet. To add one, open <a href="/setup">{hub}/setup</a> on it and follow the steps.
+        These PCs send your telemetry to the fleet. To add one, open <a href="/setup">{hub}/setup</a> on it and follow the steps.
       {/snippet}
       {#if pcs === null}
         <Row label="Loading…" />
@@ -189,7 +189,7 @@
                     : "Never connected"}</span
               >
             {/snippet}
-            <Ask class="set-btn danger" label="Unlink" question="Unlink {pc.machine}? It stops sending to the fleet until you link it again." danger onyes={() => unlink(pc)} />
+            <Ask class="set-btn danger" label="Unlink" question="Unlink {pc.machine}? It will stop sending to the fleet until you link it again." danger onyes={() => unlink(pc)} />
           </Row>
         {:else}
           <Row label="No PCs linked yet" />
@@ -197,7 +197,7 @@
       {/if}
     </Group>
 
-    <Group title="Signed-in devices" note="Browsers signed in to the fleet page. Lost a phone? Sign it out here.">
+    <Group title="Signed-in devices" note="These browsers are signed in to the fleet page. If you lost a phone, sign it out here.">
       {#if devices === null}
         <Row label="Loading…" />
       {:else}
@@ -211,7 +211,7 @@
                   : `last active ${ago(d.last_seen ?? d.created_at, now)}`}</span
               >
             {/snippet}
-            <Ask class="set-btn danger" label="Sign out" question="Sign out {d.current ? 'this device' : (d.label ?? 'that device')}? It needs a new code (or Discord) to get back in." danger onyes={() => signOutDevice(d)} />
+            <Ask class="set-btn danger" label="Sign out" question="Sign out {d.current ? 'this device' : (d.label ?? 'that device')}? You'll need a new code or Discord to sign it back in." danger onyes={() => signOutDevice(d)} />
           </Row>
         {/each}
         {#if devices.length > 1}
@@ -223,13 +223,13 @@
     </Group>
 
     {#if sent?.length}
-      <Group title="Problem reports you sent" note="The admins can read these. They're deleted after 30 days, or now if you'd rather.">
+      <Group title="Problem reports you sent" note="The admins can read these. They're deleted after 30 days, or you can delete them now.">
         {#each sent as r (r.id)}
           <Row
             label={r.what.split("\n")[0] || "Problem report"}
             hint="{ago(r.created_at, now)}{r.status === 'forwarded' ? ' · sent on to the project' : ''}"
           >
-            <Ask class="set-btn danger" label="Delete" question="Delete this report? The admins won't see it any more." danger onyes={() => deleteReport(r)} />
+            <Ask class="set-btn danger" label="Delete" question="Delete this report? The admins won't be able to see it anymore." danger onyes={() => deleteReport(r)} />
           </Row>
         {/each}
       </Group>
@@ -249,7 +249,7 @@
           {/snippet}
         </Row>
       {:else}
-        <Row label="A one-time code" hint="To type on the other device. It works once, for 10 minutes.">
+        <Row label="A one-time code" hint="Type it on the other device. It works once and lasts 10 minutes.">
           <button class="set-btn" onclick={addDevice}>Show a code</button>
         </Row>
       {/if}
@@ -271,7 +271,7 @@
 
     <Group title="Leave">
       <Row label="Delete my account" hint="Unlinks your PCs and removes your history from the fleet. This can't be undone.">
-        <Ask class="set-btn danger" label="Delete" question="Delete your account? Your PCs are unlinked and the fleet forgets your history. This can't be undone." yes="Delete my account" no="Keep it" danger onyes={deleteAccount} />
+        <Ask class="set-btn danger" label="Delete" question="Delete your account? This unlinks your PCs and removes your history from the fleet, and it can't be undone." yes="Delete my account" no="Keep it" danger onyes={deleteAccount} />
       </Row>
     </Group>
   </div>

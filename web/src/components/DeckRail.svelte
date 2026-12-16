@@ -18,7 +18,7 @@
       class="rt"
       class:on
       aria-pressed={on}
-      title={pinned === d.id ? "Pinned: click to let the deck switch by itself again" : `Show ${d.name} and keep it there`}
+      title={pinned === d.id ? "Click to let the deck switch by itself again" : `Show ${d.name} and keep it there`}
       onclick={() => onPin(pinned === d.id ? null : d.id)}
     >
       <b class="display">{d.name}</b>

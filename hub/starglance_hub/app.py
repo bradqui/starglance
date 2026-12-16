@@ -377,7 +377,7 @@ class Hub:
         while hits and now - hits[0] > 60:
             hits.popleft()
         if len(hits) >= per_minute:
-            raise _json_error(429, "too many attempts; wait a minute")
+            raise _json_error(429, "That's too many attempts. Wait a minute.")
         hits.append(now)
 
     # -- the app
@@ -695,7 +695,7 @@ class Hub:
         while misses and now - misses[0] > 600:
             misses.popleft()
         if len(misses) >= CODE_MISSES_PER_10_MIN:
-            raise _json_error(429, "Too many wrong codes just now: wait a few minutes.")
+            raise _json_error(429, "There have been too many wrong codes. Wait a few minutes.")
 
     def _code_missed(self) -> None:
         self._limits[("code-miss", "*")].append(time.monotonic())
@@ -895,7 +895,7 @@ class Hub:
         """Delete my account and everything the hub holds about me."""
         member = await self._member(request)
         if member.is_admin and self.db.admin_count() <= 1:
-            raise _json_error(409, "You're the only admin: make someone else admin first.")
+            raise _json_error(409, "You're the only admin, so make someone else one first.")
         await self._remove(member.id, "Your account was deleted.")
         resp = web.json_response({"ok": True})
         resp.del_cookie(SESSION_COOKIE, path="/")
@@ -991,12 +991,12 @@ class Hub:
             chunks.append(chunk)
         data = b"".join(chunks)
         if self.db.reports_since(member.id, now_ms() - 86_400_000) >= reports_mod.PER_DAY:
-            raise _json_error(429, "That's a lot of reports today: try again tomorrow.")
+            raise _json_error(429, "That's a lot of reports today. Try again tomorrow.")
         tries = self._limits[("report-bad", member.id)]
         while tries and time.monotonic() - tries[0] > 86_400:
             tries.popleft()
         if len(tries) >= reports_mod.PER_DAY:
-            raise _json_error(429, "That's a lot of reports today: try again tomorrow.")
+            raise _json_error(429, "That's a lot of reports today. Try again tomorrow.")
         try:
             # Checking a zip (up to its unpacked limit) is work: not on the event loop.
             summary = await asyncio.to_thread(reports_mod.check, data)
@@ -1237,7 +1237,7 @@ class Hub:
             if not self.can_start_pickup(member):
                 raise _json_error(403, "This fleet's admins haven't let you start pick-up wings.")
             if any(w["kind"] == "pickup" and w["lead"] == member.id for w in self.db.wings()):
-                raise _json_error(409, "You already lead a pick-up wing: close it first.")
+                raise _json_error(409, "You already lead a pick-up wing, so close it first.")
             fields = {**self._wing_fields({**body, "lead": None}), "kind": "pickup"}
             fields["lead"] = member.id
             wing_id = self.db.new_wing(fields, member.id)
@@ -1745,7 +1745,7 @@ class Hub:
                     "ok": False,
                     "status": "too_fast",
                     "action": action,
-                    "message": "Too fast: at most 10 a second.",
+                    "message": "That's too fast. You can use 10 a second at most.",
                 },
                 status=429,
             )
@@ -2287,7 +2287,7 @@ class Hub:
             member = await self._member(request)
             session = self.db.session_public_id(request.cookies.get(SESSION_COOKIE, ""))
         if sum(v.member_id == member.id for v in self.fleet.viewers) >= MAX_VIEWS_PER_MEMBER:
-            raise _json_error(429, "Too many fleet pages open: close some and reload.")
+            raise _json_error(429, "You have too many fleet pages open. Close some and reload.")
         ws = web.WebSocketResponse(heartbeat=25, max_msg_size=4096)
         await ws.prepare(request)
         viewer = Viewer(ws, member, session, agent_id)

@@ -95,7 +95,7 @@
             <span class="t">{l.item.text}</span>
             {#if l.item.auto}
               <small
-                >{l.reading ? `The game sees ${l.reading.text}: ${prepRuleText(l.item.auto)}.` : `Ticks itself when the game can see it: ${prepRuleText(l.item.auto)}.`}</small
+                >{l.reading ? `The game sees ${l.reading.text}, and this needs ${prepRuleText(l.item.auto)}.` : `Checks itself off when the game sees ${prepRuleText(l.item.auto)}.`}</small
               >
             {/if}
           </span>

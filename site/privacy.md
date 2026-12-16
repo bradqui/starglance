@@ -1,49 +1,49 @@
 ---
-description: "Starglance privacy: no analytics or tracking. What the app reads on your PC, what it shares with your org's hub, and what each hub keeps."
+description: "Starglance doesn't have analytics or tracking. Here's what the app reads on your PC, what it shares with your org's hub, and what each hub keeps."
 ---
 
 # Privacy
 
-Starglance has two parts: the **agent** (the app on your gaming PC) and the **hub** (your org's own server). No analytics, no ads, no tracking, and the project's authors receive nothing from your agent or your org's hub. The one service the project runs is optional: a **name service** that gives your PC a secure address on your home network when you pair a phone or tablet (below).
+Starglance has two parts. The **agent** is the app on your gaming PC, and the **hub** is your org's own server. There aren't any analytics, ads, or tracking, and we don't receive anything from your agent or your org's hub, unless we host that hub for you. We do run one optional service, a **name service** that gives your PC a secure address on your home network when you pair a phone or tablet.
 
-The full policy, with every file and setting, is [PRIVACY.md](https://github.com/bradqui/starglance/blob/main/PRIVACY.md); how each link is protected is on [Security](/security). In short:
+This page is the short version. The full policy, with every file and setting, is in [PRIVACY.md](https://github.com/bradqui/starglance/blob/main/PRIVACY.md), and [Security](/security) explains how each connection is protected.
 
 ## On your PC
 
-**It reads**, on your PC only:
+**What it reads.** Starglance reads these on your PC:
 
-- the game's telemetry stream, on `127.0.0.1`, once you switch it on;
-- the game's `Game.log`, read-only: location, quantum routes, contracts, kills and losses, injuries, the ship you're aboard, your handle;
-- the game's `user.cfg`, only when you switch telemetry on or off (it backs it up and restores it exactly);
-- from Star Citizen 5.0, the Options the game saved (read-only): whether Game Telemetry is on, and the passphrase the game asks apps for, which Starglance sends back to the game on your PC and nowhere else;
-- the game's own place names, from its `Data.p4k`, once per game version, so places show as "Lorville" rather than an internal id.
+- The game's telemetry, on `127.0.0.1`, once you switch it on.
+- The game's `Game.log`, for your location, quantum routes, contracts, kills, losses, injuries, the ship you're aboard, and your handle. It never changes this file.
+- The game's `user.cfg`, only when you switch telemetry on or off. It backs the file up first and restores it exactly.
+- The Options the game saved, from Star Citizen 5.0 on. Those say whether Game Telemetry is on and what passphrase the game asks for. Starglance sends the passphrase back to the game on your PC and nowhere else.
+- The game's own place names from its `Data.p4k`, once per game version, so you see "Lorville" and not an internal ID.
 
-It never reads game memory and never touches Easy Anti-Cheat. The only thing it sends the game is the key for an Actions button you use (from the cockpit, a phone or tablet you've allowed, or your fleet's page signed in as you), and only while Star Citizen is the window in front.
+It never reads the game's memory or touches Easy Anti-Cheat. The only thing it sends to the game is the key for an Actions button, and only while Star Citizen is the window in front. That button can be in the cockpit, on a phone or tablet you've allowed, or on your fleet's page when you're signed in.
 
-**It sends**:
+**What it sends.**
 
-- your cockpit view, to this PC only (and, if you switch on *Show on other devices*, to devices you pair on your home network);
-- once you pair a device with *Show on other devices*, to the project's name service: a random name for your PC, its address on your home network (like `192.168.1.20`) and a certificate request whose key stays on your PC, so devices get an HTTPS page. Switch it off under **Settings → Agent → Other devices → Secure connection**, and it forgets your PC;
-- to the hubs of the fleets you join, and nowhere else: your display name and a name for your PC when you join (your Windows computer name unless you change it in the join dialog; the hub forgets it when the PC leaves), then only what you choose to share with each fleet, plus your Actions pages and key bindings so your fleet's page can show your buttons to you (kept in memory while you're connected, shown to nobody else);
-- a question to GitHub every few hours: which version is the latest (nothing about you; you can switch it off);
-- update downloads from GitHub, when you update;
-- a problem report, only when you click Send, to the fleet you pick.
+- Your cockpit view only goes to this PC, and to devices you pair on your home network if you switch on *Show on other devices*.
+- Once you pair a device, the project's name service gets a random name for your PC, its address on your home network (like `192.168.1.20`), and a certificate request. The key for it stays on your PC. This is how your devices get an HTTPS page. You can switch it off under **Settings → Agent → Other devices → Secure connection**, and then it forgets your PC.
+- The hubs of the fleets you join get your display name and a name for your PC. That's your Windows computer name unless you change it when you join, and the hub forgets it when the PC leaves. After that, each hub only gets what you choose to share with it.
+- Each hub also gets the list of game actions with your key bindings, so it can show buttons to you and your crew. It only gets your own pages of buttons if you switch on **Actions from its page** for that fleet. The hub keeps both in memory while you're connected, and it doesn't show your pages to anybody else.
+- GitHub gets asked for the latest version every few hours. That doesn't include anything about you, and you can switch it off. Updates are downloaded from GitHub too.
+- A problem report only goes to the fleet you pick, and only when you click Send.
 
-If you never join a fleet and never pair a device, the agent only asks GitHub for the latest version.
+If you never join a fleet or pair a device, the only thing the agent contacts is GitHub, to ask for the latest version.
 
-**Ship models**, only if you say yes: the page (not the agent) loads each ship's 3D model from FleetYards, a community site. It asks only for the model; FleetYards sees your IP address, as for any web request. Until you say yes the page draws a generic ship and contacts no one. Change it under **Settings → Display → Ship models**.
+**Ship models.** If you say yes to these, the page loads each ship's 3D model from FleetYards, a community site. It only asks for the model, but FleetYards sees your IP address, like any website would. Until you say yes, the page draws a generic ship and doesn't contact anyone. You can change this under **Settings → Display → Ship models**.
 
-**It keeps**, in `%LOCALAPPDATA%\Starglance`: its settings, your dashboard layout, the last 30 minutes of game data for problem reports (aUEC removed; switch it off any time), and the key that links your PC to a hub (in Windows Credential Manager).
+**What it keeps.** Starglance keeps its settings, your dashboard layout, and the last 30 minutes of game data for problem reports in `%LOCALAPPDATA%\Starglance`. The game data has your aUEC removed, and you can switch it off whenever you like. The key that links your PC to a hub is in Windows Credential Manager.
 
 ## On your org's hub
 
-**Whoever runs your org's hub can see everything you share.** The hub keeps your account (display name; Discord ID and avatar if you connect Discord), your linked PCs, the browsers signed in as you, fleet events for 30 days, problem reports you sent for 30 days, and your live state in memory only while you're online.
+**Whoever runs your org's hub can see everything you share.** The hub keeps your account, which is your display name, plus your Discord ID and avatar if you connect Discord. It also keeps a list of your linked PCs and the browsers signed in as you. Fleet events and any problem reports you send are kept for 30 days. Your live state is only in memory while you're online.
 
-**Your account** on the fleet page lets you unlink PCs, sign out devices, delete your problem reports and delete your account, which removes your history from the hub.
+**Your account** on the fleet page lets you unlink PCs, sign out devices, delete your problem reports, and delete your account, which removes your history from the hub.
 
 ## Stopping
 
-- Stop sharing something: switch it off under **Settings → Agent → What you share**.
-- Leave a fleet: **Leave**, or `starglance unlink`.
-- Switch the game's telemetry off: **Settings → Agent**, or `starglance off`.
-- Remove Starglance: **Uninstall** it under Windows' **Settings → Apps** (it removes the app, its Start menu entry, *Start with Windows* and its `starglance:` links), then delete `%LOCALAPPDATA%\Starglance`, which keeps your settings and fleet links. Leave your fleets first to unlink the PC.
+- To stop sharing something, switch it off under **Settings → Agent → What you share**.
+- To leave a fleet, choose **Leave** or run `starglance unlink`.
+- To switch the game's telemetry off, go to **Settings → Agent** or run `starglance off`.
+- To remove Starglance, leave your fleets first so the PC is unlinked, and then choose **Uninstall** under Windows' **Settings → Apps**. That removes the app, its Start menu entry, *Start with Windows*, and its `starglance:` links. Your settings and fleet links stay in `%LOCALAPPDATA%\Starglance`, so delete that folder too if you want everything gone.

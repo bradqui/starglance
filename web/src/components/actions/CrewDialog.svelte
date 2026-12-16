@@ -100,8 +100,8 @@
 
   const OPTIONS = [
     { id: "off", label: "Off" },
-    { id: "copilot", label: "Co-pilot", title: "Flight systems: gear, quantum, docking, lights, doors, scanning, decoys" },
-    { id: "engineer", label: "Engineer", title: "Power, shields and coolers" },
+    { id: "copilot", label: "Co-pilot", title: "Flight systems like gear, quantum, docking, lights, doors, scanning, and decoys" },
+    { id: "engineer", label: "Engineer", title: "Power, shields, and coolers" },
     { id: "captain", label: "Captain", title: "Every ship system" },
   ] as const;
 
@@ -125,9 +125,9 @@
       <button type="button" class="set-btn primary" onclick={onClose}>Done</button>
     </header>
     <p class="set-note">
-      Fleet members you give a role can use those Actions on your ship from their fleet page, even if they aren't in the game.
-      They act as if you pressed them, from your seat, so roles are ship systems only: never eject, exit seat or respawn.
-      Grants end when you take them back or close the game.
+      Give fleet members a role, and they can use those Actions on your ship from their fleet page, even if they aren't in the
+      game. It works as if you pressed the keys from your seat, so they only get ship systems and never eject, exit seat, or
+      respawn. Grants end when you take them back or close the game.
     </p>
 
     {#if fleets.length > 1}
@@ -143,7 +143,7 @@
     {#if error}<p class="set-alert" role="alert">{error}</p>{/if}
 
     {#if !fleet}
-      <p class="set-note">Join a fleet first (Settings → Agent): crew are members of your fleet.</p>
+      <p class="set-note">Crew are members of your fleet, so join one first under Settings → Agent.</p>
     {:else if !fleet.connected}
       <p class="set-note">Not connected to {fleet.org ?? "that fleet"}'s hub right now.</p>
     {:else if loading && !members.length}
@@ -167,13 +167,13 @@
           </Group>
         {/if}
       {:else}
-        <p class="set-note">Nobody else in this fleet yet.</p>
+        <p class="set-note">Nobody else is in this fleet yet.</p>
       {/each}
     {/if}
 
     {#if anyGrant}
       <Group>
-        <Row label="Revoke all" hint="Every crew grant, in every fleet, at once. Also in the tray.">
+        <Row label="Revoke all" hint="Ends every crew grant in every fleet. You can also do this from the tray.">
           <button type="button" class="set-btn danger" disabled={busy === "all"} onclick={revokeAll}>Revoke all</button>
         </Row>
       </Group>
