@@ -53,6 +53,8 @@
     discord_client_id: string | null;
     /** There's a client secret; it's never sent back. */
     discord_secret_set: boolean;
+    /** Members' Discord tokens are stored encrypted: the hub has HUB_SECRET_KEY (spec decision 102). */
+    discord_tokens_encrypted?: boolean;
     discord_guild_id: string | null;
     discord_redirect_uri: string;
     discord_autojoin: boolean;
@@ -924,6 +926,14 @@
           />
         </Row>
         {#if settings.discord}
+          <Row
+            label="Members' Discord tokens"
+            hint={settings.discord_tokens_encrypted
+              ? "Encrypted in this hub's database, with a key kept outside it."
+              : settings.host
+                ? `Stored without encryption. ${settings.host.name} can switch it on for this hub.`
+                : "Stored without encryption. Set HUB_SECRET_KEY where the hub runs to encrypt them (the guide: Running a hub)."}
+          />
           <Toggle label="Join without an invite" hint="Holders of the member role can join the fleet by signing in with Discord." bind:checked={settings.discord_autojoin} />
           <Row label="Turn off Discord" hint="Members sign in with their PCs' links or codes instead.">
             <Ask class="set-btn danger" label="Turn off" question="Turn off Discord sign-in? Members sign in with their PCs' links or codes instead." danger onyes={discordOff} />

@@ -5,6 +5,7 @@
   import Group from "../settings/Group.svelte";
   import Row from "../settings/Row.svelte";
   import Card from "./Card.svelte";
+  import DiscordAsks from "./DiscordAsks.svelte";
 
   // /join/<code>: an invite. Join here (with Discord, or a name), then the page walks you
   // through getting Starglance onto your PC (Welcome.svelte). The app also takes the
@@ -64,6 +65,7 @@
     </div>
     {#if mode.discord}
       <a class="discord" href="/auth/discord?mode=join&invite={encodeURIComponent(code)}&next=/">Join with Discord</a>
+      <DiscordAsks org={info.org} instead="Rather not? Pick a name below: it joins without Discord." />
     {/if}
     <Group title={mode.discord ? "Or pick a name" : "Pick a name"}>
       <Row label="Your name in the fleet" hint="Your in-game handle is a good choice." stack>

@@ -5,6 +5,7 @@
   import Group from "../settings/Group.svelte";
   import Row from "../settings/Row.svelte";
   import Card from "./Card.svelte";
+  import DiscordAsks from "./DiscordAsks.svelte";
 
   let { mode }: { mode: HubMode } = $props();
   const next = location.pathname + location.search + location.hash;
@@ -50,6 +51,7 @@
 
   {#if mode.discord}
     <a class="discord" href="/auth/discord?next={encodeURIComponent(next)}">Sign in with Discord</a>
+    <DiscordAsks org={mode.org} instead="Rather not? An invite link joins without Discord." />
   {/if}
 
   <Group title="I have an invite">
