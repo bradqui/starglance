@@ -93,4 +93,3 @@ def test_the_docs_site_is_published_after_a_release_never_beside_it():
     assert check < min(build.index(step) for step in ("setup-node", "uv sync", "npm ci"))
     assert "refs/tags" not in deploy
     assert "pages: write" in deploy and "pages: write" not in build
-
