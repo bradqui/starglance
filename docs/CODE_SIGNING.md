@@ -50,6 +50,10 @@ What GitHub enforces, for everyone, the owner included (nobody can bypass it):
 - The one job that can sign waits for the approval of someone other than whoever started the run.
 - A published release can't be changed, and its tag can't be moved or deleted.
 
+What GitHub enforces for everyone but the owner:
+
+- Only the owner can create a release tag (`v*`) or a `stable/<x.y>` branch.
+
 What is checked, not enforced:
 
 - Releases are tagged from `main`, or for an urgent fix from a `stable/<x.y>` branch that takes changes the same way. The workflow's first job refuses any other tag, but that check is the tagged commit's own copy of the workflow. So the second person looks before approving: the tagged commit is on `main`, and the workflow file there is `main`'s ([docs/RELEASING.md](RELEASING.md), step 4).
