@@ -547,13 +547,35 @@ class Database:
 
     # -- members
 
+    def name_taken(self, name: str, *, but: str | None = None) -> bool:
+        """Whether another member has this display name, upper and lower case alike."""
+        row = self._one(
+            "SELECT id FROM members WHERE lower(name)=lower(?) AND id IS NOT ?",
+            clean_name(name),
+            but,
+        )
+        return row is not None
+
+    def free_name(self, name: str) -> str:
+        """The name, or with a number after it if someone has it already: a new member
+        never arrives under a name that's taken (an admin's, say)."""
+        name = clean_name(name) or "Pilot"
+        if not self.name_taken(name):
+            return name
+        for n in range(2, 1000):
+            tail = f" {n}"
+            numbered = name[: 32 - len(tail)].rstrip() + tail
+            if not self.name_taken(numbered):
+                return numbered
+        return name[:23] + " " + secrets.token_hex(4)
+
     def new_member(self, name: str, *, role: str = "member", avatar: str | None = None) -> Member:
         mid = "m_" + secrets.token_hex(8)
         self.conn.execute(
             "INSERT INTO members (id, name, avatar, role, created_at) VALUES (?, ?, ?, ?, ?)",
             (
                 mid,
-                clean_name(name) or "Pilot",
+                self.free_name(name),
                 avatar,
                 role if role in ROLES else "member",
                 now_ms(),

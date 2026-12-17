@@ -107,6 +107,7 @@ These go in `.env`, and the comments in [`.env.example`](.env.example) explain e
 | `HUB_LOG_LEVEL` | `INFO` | Use `DEBUG` for more detail |
 | `HUB_RESTARTS` | | `1` says something starts the hub again when it ends, like Docker's `restart: unless-stopped`. Admins then get **Restart the hub** under Admin → Settings. `docker-compose.yml` sets it |
 | `HUB_VERSION` | `latest` | Which released image to run, like `1.2.4`, or `beta` for new versions early (`docker-compose.yml` reads this) |
+| `HUB_MEMORY` | `1g` | The most memory the hub's container may use (`docker-compose.yml` reads this). Past it, Docker restarts the hub; raise it for a very large org |
 
 The image sets `HUB_BIND=0.0.0.0` and `HUB_DATA_DIR=/data` itself. `docker-compose.yml` only publishes the port on `127.0.0.1`, so nothing can reach the hub except through your proxy. `HUB_DEV_LOGIN=1` lets people sign in with just a name. It's only for trying the hub on your own PC, and an https hub ignores it.
 

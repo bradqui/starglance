@@ -38,6 +38,12 @@ from .db import Database, Member, now_ms
 log = logging.getLogger(__name__)
 
 SESSION_COOKIE = "ft_session"
+"""The session cookie's name over plain http (a hub being tried out), and its old name
+everywhere: a session signed in before 1.5 keeps working under it until it ends."""
+HOST_COOKIE = "__Host-" + SESSION_COOKIE
+"""Its name over https. A browser takes a ``__Host-`` cookie only from the very host it is
+for, over https, for every path: another site under the same parent domain (hosted orgs
+are neighbours there) can't plant one that this hub would read."""
 
 STATE_COOKIE = "ft_oauth"
 RECHECK_MS = 3_600_000
@@ -209,8 +215,10 @@ class Auth:
     ) -> None:
         agent = request.headers.get("User-Agent", "") if request is not None else ""
         sid = self.db.new_session(member.id, device_label(agent), how)
+        if self.cfg.secure:  # the old name's cookie, if there is one, is done with
+            resp.del_cookie(SESSION_COOKIE, path="/")
         resp.set_cookie(
-            SESSION_COOKIE,
+            self.cookie,
             sid,
             max_age=30 * 86400,
             httponly=True,
@@ -219,9 +227,24 @@ class Auth:
             path="/",
         )
 
+    @property
+    def cookie(self) -> str:
+        """The session cookie's name on this hub."""
+        return HOST_COOKIE if self.cfg.secure else SESSION_COOKIE
+
+    def sid(self, request: web.Request) -> str:
+        """This request's session id ("" if none): under the cookie's name here, else under
+        its old one."""
+        return request.cookies.get(self.cookie) or request.cookies.get(SESSION_COOKIE) or ""
+
+    def forget(self, resp: web.StreamResponse) -> None:
+        """Take the session cookie off this browser, under either name."""
+        for name in {self.cookie, SESSION_COOKIE}:
+            resp.del_cookie(name, path="/")
+
     async def current(self, request: web.Request) -> Member | None:
         """The signed-in, active member for this request, if any."""
-        sid = request.cookies.get(SESSION_COOKIE)
+        sid = self.sid(request)
         member = self.db.session_member(sid) if sid else None
         if member is None:
             return None
@@ -256,6 +279,9 @@ class Auth:
                     expires=expires_at(fresh),
                 )
             ident = await self.discord.guild_member(token or "")
+            if ident is not None and member.discord_id and ident.id != member.discord_id:
+                # Tokens that answer for someone else aren't this member's to be checked by.
+                raise PermissionError("the stored Discord tokens are another account's")
         except (PermissionError, web.HTTPException, aiohttp.ClientError) as exc:
             # Can't ask Discord right now: keep what we knew, try again later. But an
             # authorisation that keeps failing (taken back in Discord) can't dodge the

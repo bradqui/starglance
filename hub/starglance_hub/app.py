@@ -41,7 +41,7 @@ from starglance_shared.webfiles import page_file
 
 from . import MIN_AGENT_VERSION, __version__
 from . import reports as reports_mod
-from .auth import SESSION_COOKIE, SNOWFLAKE, Auth, page, valid_next
+from .auth import SNOWFLAKE, Auth, page, valid_next
 from .config import Config
 from .db import (
     API_SCOPES,
@@ -76,7 +76,8 @@ the host to close it (spec decision 28). Hosting tools read it from the database
 EXPORT_README = """Starglance hub data for "{org}", downloaded {day} from {url} (hub {version}).
 
 hub.sqlite3 is everything the hub keeps: members and their accounts, linked PCs, signed-in
-browsers, invites, API keys and sign-in codes (every token, code and key as a hash only),
+browsers, invites, API keys and sign-in codes (every token and key as a hash only; a
+sign-in or linking code still waiting to be typed, ten minutes old at most, as it is),
 the org's settings, the event history and problem reports. Live telemetry isn't stored.
 Open it with any SQLite tool. Discord credentials are left out: the org's Discord client
 secret and members' Discord sign-in tokens.
@@ -93,7 +94,12 @@ HUB = web.AppKey("hub", "Hub")
 AGENT_MAX_MESSAGE = 64 * 1024
 LIMITS_KEPT = 5000
 """Rate-limit buckets kept before the idle ones are forgotten."""
-CODE_MISSES_PER_10_MIN = 100
+CODE_MISSES_PER_10_MIN = 300
+"""Wrong codes from everyone together before codes pause for all: far fewer than guessing
+one takes, and more than one address can run up alone (below)."""
+CODE_MISSES_PER_ADDRESS = 20
+"""Wrong codes from one address in 10 minutes before codes pause for that address."""
+HSTS_S = 30 * 86400
 """Wrong short codes (sign-in, link) from everyone together before codes pause."""
 MAX_VIEWS_PER_MEMBER = 12
 """Fleet pages (and PC relays) one member can have open at once."""
@@ -557,10 +563,21 @@ class Hub:
 
     @web.middleware
     async def _headers(self, request: web.Request, handler):
-        resp = await handler(request)
+        """On every answer: an error or a redirect is raised, not returned, and gets them
+        all the same."""
+        try:
+            resp = await handler(request)
+        except web.HTTPException as exc:
+            self._with_headers(exc)
+            raise
+        return self._with_headers(resp)
+
+    def _with_headers(self, resp: web.StreamResponse) -> web.StreamResponse:
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
         resp.headers.setdefault("Referrer-Policy", "same-origin")
         resp.headers.setdefault("X-Frame-Options", "DENY")
+        if self.cfg.secure:  # the hub's address is https: browsers keep to it for a month
+            resp.headers.setdefault("Strict-Transport-Security", f"max-age={HSTS_S}")
         return resp
 
     @web.middleware
@@ -723,26 +740,32 @@ class Hub:
         self.auth.sign_in(resp, member, request, "invite")
         return resp
 
-    def _codes_guarded(self) -> None:
-        """However many addresses guesses come from, codes stop working for everyone for a
-        while after too many wrong ones: guessing a code takes far more tries than that."""
-        misses = self._limits[("code-miss", "*")]
+    def _codes_guarded(self, request: web.Request) -> None:
+        """Codes (sign-in, linking) stop for a while after too many wrong ones: for the
+        address they came from first, so that one visitor can't stop them for everyone,
+        and for all only when many addresses are at it. Guessing a code takes far more
+        tries than either allows."""
         now = time.monotonic()
-        while misses and now - misses[0] > 600:
-            misses.popleft()
-        if len(misses) >= CODE_MISSES_PER_10_MIN:
+        mine = self._limits[("code-miss", client_ip(request, self.cfg.client_ip))]
+        everyone = self._limits[("code-miss", "*")]
+        for misses in (mine, everyone):
+            while misses and now - misses[0] > 600:
+                misses.popleft()
+        if len(mine) >= CODE_MISSES_PER_ADDRESS or len(everyone) >= CODE_MISSES_PER_10_MIN:
             raise _json_error(429, "There have been too many wrong codes. Wait a few minutes.")
 
-    def _code_missed(self) -> None:
-        self._limits[("code-miss", "*")].append(time.monotonic())
+    def _code_missed(self, request: web.Request) -> None:
+        now = time.monotonic()
+        self._limits[("code-miss", "*")].append(now)
+        self._limits[("code-miss", client_ip(request, self.cfg.client_ip))].append(now)
 
     async def signin_code(self, request: web.Request) -> web.Response:
         """Sign this browser in with a code from a device that's signed in already."""
         self._limited(request, "signin", 10)
-        self._codes_guarded()
+        self._codes_guarded(request)
         member = self.db.use_signin_code(str((await _body(request)).get("code", "")))
         if member is None or not member.active:
-            self._code_missed()
+            self._code_missed(request)
             raise _json_error(404, "That code has expired or was mistyped.")
         resp = web.json_response({"ok": True, "me": member.account()})
         self.auth.sign_in(resp, member, request, "code")
@@ -758,11 +781,11 @@ class Hub:
         raise resp
 
     async def logout(self, request: web.Request) -> web.Response:
-        sid = request.cookies.get(SESSION_COOKIE)
+        sid = self.auth.sid(request)
         if sid:
             self.db.end_session(sid)
         resp = web.json_response({"ok": True})
-        resp.del_cookie(SESSION_COOKIE, path="/")
+        self.auth.forget(resp)
         return resp
 
     async def dev_login(self, request: web.Request) -> web.StreamResponse:
@@ -900,10 +923,10 @@ class Hub:
     async def link_info(self, request: web.Request) -> web.Response:
         await self._member(request)
         self._limited(request, "link-code", 10)
-        self._codes_guarded()
+        self._codes_guarded(request)
         row = self.db.link_code(request.match_info["code"])
         if row is None:
-            self._code_missed()
+            self._code_missed(request)
             raise _json_error(404, "This code has expired or was mistyped.")
         return web.json_response(
             {
@@ -918,9 +941,9 @@ class Hub:
     async def link_confirm(self, request: web.Request) -> web.Response:
         member = await self._member(request)
         self._limited(request, "link-code", 10)
-        self._codes_guarded()
+        self._codes_guarded(request)
         if not self.db.confirm_link_code(request.match_info["code"], member.id):
-            self._code_missed()
+            self._code_missed(request)
             raise _json_error(404, "This code has expired or was already used.")
         return web.json_response({"ok": True})
 
@@ -934,6 +957,8 @@ class Hub:
         name = clean_name(str((await _body(request)).get("name", "")))
         if not name:
             raise _json_error(400, "choose a display name")
+        if self.db.name_taken(name, but=member.id):
+            raise _json_error(409, "Someone in the fleet has that name already.")
         self.db.rename(member.id, name)
         updated = self.db.member(member.id)
         assert updated is not None
@@ -947,7 +972,7 @@ class Hub:
             raise _json_error(409, "You're the only admin, so make someone else one first.")
         await self._remove(member.id, "Your account was deleted.")
         resp = web.json_response({"ok": True})
-        resp.del_cookie(SESSION_COOKIE, path="/")
+        self.auth.forget(resp)
         return resp
 
     async def _remove(self, member_id: str, reason: str) -> None:
@@ -992,7 +1017,7 @@ class Hub:
     async def my_sessions(self, request: web.Request) -> web.Response:
         """Your signed-in devices (browsers), this one marked."""
         member = await self._member(request)
-        here = self.db.session_public_id(request.cookies.get(SESSION_COOKIE, ""))
+        here = self.db.session_public_id(self.auth.sid(request))
         return web.json_response(
             [{**s, "current": s["id"] == here} for s in self.db.member_sessions(member.id)]
         )
@@ -1005,14 +1030,14 @@ class Hub:
             raise _json_error(404, "no such device")
         await self.fleet.close_viewers(member.id, public_id)
         resp = web.json_response({"ok": True})
-        if public_id == self.db.session_public_id(request.cookies.get(SESSION_COOKIE, "")):
-            resp.del_cookie(SESSION_COOKIE, path="/")
+        if public_id == self.db.session_public_id(self.auth.sid(request)):
+            self.auth.forget(resp)
         return resp
 
     async def end_other_sessions(self, request: web.Request) -> web.Response:
         """Sign out everywhere but here."""
         member = await self._member(request)
-        here = request.cookies.get(SESSION_COOKIE, "")
+        here = self.auth.sid(request)
         ended = self.db.end_other_sessions(member.id, here)
         await self.fleet.close_viewers(member.id, keep=self.db.session_public_id(here))
         return web.json_response({"ok": True, "ended": ended})
@@ -1174,6 +1199,8 @@ class Hub:
                 await self.fleet.drop_member(target.id, "Your membership is suspended.")
                 await self.fleet.close_member_views(target.id, "Your membership is suspended.")
         if "name" in body and clean_name(str(body["name"])):
+            if self.db.name_taken(str(body["name"]), but=target.id):
+                raise _json_error(409, "Someone in the fleet has that name already.")
             self.db.rename(target.id, str(body["name"]))
         updated = self.db.member(target.id)
         assert updated is not None
@@ -1443,6 +1470,11 @@ class Hub:
             result = fn(member, *args)
         except OpError as exc:
             raise _json_error(exc.status, str(exc)) from None
+        except (TypeError, AttributeError, KeyError) as exc:
+            # A body of the wrong shape (a list where a name goes, a missing part): the
+            # sender's mistake, not the hub's.
+            log.info("An ops request that couldn't be read: %r", exc)
+            raise _json_error(400, "That isn't something the hub can read.") from None
         if isinstance(result, dict) and "signups" in result and "wings" in result:
             result = self.ops.for_viewer(member, result)
         return web.json_response(result)
@@ -2381,7 +2413,7 @@ class Hub:
                 raise _json_error(403, "membership suspended")
         else:
             member = await self._member(request)
-            session = self.db.session_public_id(request.cookies.get(SESSION_COOKIE, ""))
+            session = self.db.session_public_id(self.auth.sid(request))
         if sum(v.member_id == member.id for v in self.fleet.viewers) >= MAX_VIEWS_PER_MEMBER:
             raise _json_error(429, "You have too many fleet pages open. Close some and reload.")
         ws = web.WebSocketResponse(heartbeat=25, max_msg_size=4096)
