@@ -660,7 +660,7 @@ class AgentControl:
         noted: object = None,
     ) -> dict:
         """A device's Actions and guarded actions (spec decision 63), or Full control
-        (decision 68, which includes both: decision DECISION), on or off; or your name for
+        (decision 68, which includes both: decision 236.1), on or off; or your name for
         it (decision 227.1); or the note about its Full control, put away."""
         try:
             await self._lan().set_device(

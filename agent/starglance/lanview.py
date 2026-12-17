@@ -18,8 +18,9 @@ Devices paired over plain HTTP watch only.
 
 Full control (spec decision 68): a device paired over the secure address may act as this
 PC once its **Full control** switch is on (off for every device until then). It includes
-Actions, guarded ones too (decision DECISION): switching it on switches both on, and they
-can't be switched off while it's on. The cockpit's own routes reach such a device here (``FULL_ROUTES``: fleets and what you share, the game's telemetry
+Actions, guarded ones too (decision 236.1): switching it on switches both on, and they
+can't be switched off while it's on. The cockpit's own routes reach such a device here
+(``FULL_ROUTES``: fleets and what you share, the game's telemetry
 switch, wings, op sign-ups, crew, Actions as crew, Fleet settings' sign-in links, problem
 reports, update checks, editing the pages of Actions). Each needs HTTPS, the device's
 cookie, the page's own Origin and the switch, with a rate limit per device; each change
@@ -169,13 +170,13 @@ class Device:
     """Guarded actions too (eject, emergency exit...): a second switch."""
     full: bool = False
     """Full control: may act as this PC (spec decision 68). It includes Actions and guarded
-    actions (decision DECISION): ``actions`` and ``guarded`` are on whenever this is."""
+    actions (decision 236.1): ``actions`` and ``guarded`` are on whenever this is."""
     before_full: list[bool] | None = None
     """Its Actions and guarded switches from before Full control was switched on: what they
     go back to when it's switched off."""
     full_ended: bool = False
     """Full control was switched off for this device when it came to include Actions
-    (decision DECISION), because nobody had chosen those for it. The PC says so until Full
+    (decision 236.1), because nobody had chosen those for it. The PC says so until Full
     control is switched again or the note is put away."""
     model: str | None = None
     """What the browser says it is ("Pixel 9"; Chrome on Android, over HTTPS)."""
@@ -221,7 +222,7 @@ def _device(data: dict) -> Device:
 
 
 def full_means_actions(devices: list[Device]) -> list[Device]:
-    """Full control includes Actions, guarded ones too (decision DECISION). A device that has
+    """Full control includes Actions, guarded ones too (decision 236.1). A device that has
     it without them had it switched on before it meant that (or by an older version since):
     it loses Full control, rather than gain Actions nobody chose for it, and the PC says so.
     Returns the devices that lost it."""
@@ -942,7 +943,7 @@ class LanView:
         empty name: back to what its browser says), or put away the note that an update
         switched its Full control off (``noted``).
 
-        Full control includes Actions and guarded actions (decision DECISION): switching it on
+        Full control includes Actions and guarded actions (decision 236.1): switching it on
         switches both on, switching it off puts them back as they were before, and while
         it's on neither can be switched off by itself."""
         d = next((d for d in self.settings.devices if d.id == device_id), None)
@@ -964,8 +965,7 @@ class LanView:
         stays_full = d.full if full is None else full
         if stays_full and (actions is False or guarded is False):
             raise ValueError(
-                "Full control includes Actions and guarded actions. Switch Full control "
-                "off first."
+                "Full control includes Actions and guarded actions. Switch Full control off first."
             )
         if full is not None:
             d.full_ended = False

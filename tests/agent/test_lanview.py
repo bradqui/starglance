@@ -578,15 +578,13 @@ def test_the_pairing_page_can_scan(tmp_path):
 async def _refused(http, server, body) -> str:
     """Why the PC's page was told no when it asked to change a device."""
     page = f"http://127.0.0.1:{server.port}"
-    async with http.post(
-        f"{page}/api/agent/lan/device", json=body, headers={"Origin": page}
-    ) as r:
+    async with http.post(f"{page}/api/agent/lan/device", json=body, headers={"Origin": page}) as r:
         assert r.status >= 400, await r.text()
         return (await r.json())["error"]
 
 
 def test_full_control_includes_actions_and_guarded_actions():
-    """Decision DECISION: a device that acts as the PC uses Actions as the PC does."""
+    """Decision 236.1: a device that acts as the PC uses Actions as the PC does."""
 
     async def work(local, server, lan):
         session, device = await _pair(local, server, lan)

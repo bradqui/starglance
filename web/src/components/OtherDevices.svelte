@@ -19,7 +19,7 @@
       actions?: boolean;
       guarded?: boolean;
       /** Full control: acts as this PC (spec decision 68), Actions and guarded actions
-       * included (decision DECISION): both are on, and locked, while it's on. */
+       * included (decision 236.1): both are on, and locked, while it's on. */
       full?: boolean;
       /** An update switched its Full control off, because it now includes Actions. */
       full_ended?: boolean;
