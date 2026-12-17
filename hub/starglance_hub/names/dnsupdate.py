@@ -1,14 +1,18 @@
 """Changing the zone: signed dynamic updates (RFC 2136 with TSIG) to its DNS server.
 
-Only two kinds of record, and only inside the zone: a PC's address (A) and, for a few
-seconds while a certificate is issued, the CA's DNS check (TXT at ``_acme-challenge``). The
-DNS server's update policy should allow exactly that (BIND: ``grant <key> zonesub A TXT``).
+Only two kinds of record, and only in two places: a PC's address (A) at ``<pc>.<zone>``
+and, for a few seconds while a certificate is issued, the CA's DNS check (TXT) at
+``_acme-challenge.<pc>.<zone>``. Never the zone itself, never a wildcard, never anything
+deeper: a DNS check at ``_acme-challenge.<zone>`` would be for a certificate that covers
+every PC's name. The DNS server's update policy should allow no more than that either
+(BIND: ``grant <key> zonesub A TXT``).
 """
 
 from __future__ import annotations
 
 import ipaddress
 import logging
+import re
 import socket
 from typing import Protocol
 
@@ -26,6 +30,9 @@ from .config import Config
 log = logging.getLogger(__name__)
 
 TIMEOUT_S = 10
+CHALLENGE = b"_acme-challenge"
+_LABEL = re.compile(rb"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+"""A PC's label: a plain host name's, so no wildcard and no underscore."""
 
 
 class DnsError(Exception):
@@ -51,10 +58,28 @@ class DnsZone:
         self.keyname = dns.name.from_text(cfg.tsig.name)
         self.algorithm = dns.name.from_text(cfg.tsig.algorithm)
 
-    def _inside(self, name: str) -> dns.name.Name:
-        n = dns.name.from_text(name)
+    def _below(self, name: str) -> tuple[dns.name.Name, tuple[bytes, ...]]:
+        """The name, and its labels below the zone (lower case)."""
+        try:
+            n = dns.name.from_text(name)
+        except (dns.exception.DNSException, UnicodeError) as exc:
+            raise DnsError(f"{name!r} isn't a name") from exc
         if not n.is_subdomain(self.zone) or n == self.zone:
             raise DnsError(f"{name} isn't inside {self.zone}")
+        return n, tuple(label.lower() for label in n.relativize(self.zone).labels)
+
+    def _pc(self, name: str) -> dns.name.Name:
+        """A PC's own name: one plain label below the zone."""
+        n, labels = self._below(name)
+        if len(labels) != 1 or not _LABEL.fullmatch(labels[0]):
+            raise DnsError(f"{name} isn't a PC's name in {self.zone}")
+        return n
+
+    def _check(self, name: str) -> dns.name.Name:
+        """Where a CA looks for one PC's DNS check, and nowhere else."""
+        n, labels = self._below(name)
+        if len(labels) != 2 or labels[0] != CHALLENGE or not _LABEL.fullmatch(labels[1]):
+            raise DnsError(f"{name} isn't a PC's certificate check in {self.zone}")
         return n
 
     def message(self) -> dns.update.UpdateMessage:
@@ -90,20 +115,20 @@ class DnsZone:
 
     def set_address(self, name: str, ip: str) -> None:
         msg = self.message()
-        msg.replace(self._inside(name), self.ttl, "A", ip)
+        msg.replace(self._pc(name), self.ttl, "A", ip)
         self.send(msg)
 
     def remove(self, name: str) -> None:
         msg = self.message()
-        msg.delete(self._inside(name), "A")
+        msg.delete(self._pc(name), "A")
         self.send(msg)
 
     def add_txt(self, name: str, value: str) -> None:
         msg = self.message()
-        msg.add(self._inside(name), 30, "TXT", f'"{value}"')
+        msg.add(self._check(name), 30, "TXT", f'"{value}"')
         self.send(msg)
 
     def remove_txt(self, name: str, value: str) -> None:
         msg = self.message()
-        msg.delete(self._inside(name), "TXT", f'"{value}"')
+        msg.delete(self._check(name), "TXT", f'"{value}"')
         self.send(msg)

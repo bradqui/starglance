@@ -38,6 +38,7 @@ from aiohttp import web
 from cryptography import x509
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
+from cryptography.x509.oid import NameOID
 
 from ..app import client_ip
 from . import VERSION
@@ -113,20 +114,36 @@ class CsrError(ValueError):
 
 def check_csr(pem: str, name: str) -> tuple[bytes, str]:
     """The request as PEM bytes and its public key's id, if it's a valid request for
-    exactly ``name`` with a key we accept."""
+    exactly ``name`` with a key we accept.
+
+    Exactly means everywhere a request can carry a name. The CA is asked for every one of
+    them, the subject's common name as well as the alternative names (the ACME library
+    orders both), and the issuer answers the CA's DNS check for each: a request that also
+    named another PC, or the zone, would get a certificate for it. So: one alternative
+    name, the PC's own, of no other kind; and a subject that is empty (what the app sends)
+    or that same name."""
     try:
         csr = x509.load_pem_x509_csr(pem.encode())
     except ValueError as exc:
         raise CsrError("That isn't a certificate request (PEM).") from exc
     if not csr.is_signature_valid:
         raise CsrError("The certificate request's signature doesn't check out.")
+    alone = CsrError(f"The certificate request must be for {name} alone.")
     try:
-        sans = csr.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
-        names = sorted(n.lower() for n in sans.get_values_for_type(x509.DNSName))
+        subject = list(csr.subject)
+        sans = list(csr.extensions.get_extension_for_class(x509.SubjectAlternativeName).value)
     except x509.ExtensionNotFound:
-        names = []
-    if names != [name]:
-        raise CsrError(f"The certificate request must be for {name} alone.")
+        raise alone from None
+    except (ValueError, TypeError, x509.DuplicateExtension, x509.UnsupportedGeneralNameType) as exc:
+        raise CsrError("That certificate request can't be read.") from exc
+    if len(sans) != 1 or not isinstance(sans[0], x509.DNSName) or sans[0].value.lower() != name:
+        raise alone
+    if subject and not (
+        len(subject) == 1
+        and subject[0].oid == NameOID.COMMON_NAME
+        and str(subject[0].value).lower() == name
+    ):
+        raise alone
     key = csr.public_key()
     if isinstance(key, ec.EllipticCurvePublicKey):
         if key.curve.name not in ("secp256r1", "secp384r1"):
@@ -293,9 +310,10 @@ class NameService:
 
     async def _certificate(self, request: web.Request) -> web.Response:
         row = request[PC]
+        name = self.name(row["id"])
         try:
             pem = str((await self._body(request)).get("csr", ""))
-            csr, key_id = check_csr(pem, self.name(row["id"]))
+            csr, key_id = check_csr(pem, name)
         except CsrError as exc:
             return web.json_response({"error": str(exc)}, status=400)
         lock = self._issuing.setdefault(row["id"], asyncio.Lock())
@@ -312,7 +330,7 @@ class NameService:
                     status=429,
                 )
             try:
-                issued: Issued = await asyncio.to_thread(self.issuer.issue, csr)
+                issued: Issued = await asyncio.to_thread(self.issuer.issue, csr, name)
             except IssueError as exc:
                 log.warning("Names: no certificate for %s: %s", row["id"], exc)
                 return web.json_response(
