@@ -6,14 +6,21 @@ import { withBase } from "vitepress";
 import { nextTick, onMounted, ref } from "vue";
 
 const VIDEO = "U6o5cqf9r-0";
-const LOOP = "/shots/clip-replay"; // .webm and its first frame, .jpg
+// 0:42 to 1:05 of that video, without its sound, fading from and to black:
+// ffmpeg -ss 42 -t 23 -i <video> -an -vf "fps=30,scale=1280:-2,fade=t=in:st=0:d=0.7,fade=t=out:st=22.3:d=0.7"
+const LOOP = "/hero/loop"; // .mp4, .webm for browsers without H.264, and .jpg, a still
+// The players named in it are the people who make Starglance, and they're fine with it.
 
 const open = ref(false);
 const dialog = ref<HTMLDialogElement>();
 const loop = ref<HTMLVideoElement>();
-/** Someone who asked their system for less motion gets the still picture. */
+/** The still picture instead: for someone who asked their system for less motion, and where
+ * the browser won't play it by itself (a phone saving its battery), as the loop starts black. */
 const still = ref(false);
-onMounted(() => (still.value = matchMedia("(prefers-reduced-motion: reduce)").matches));
+onMounted(() => {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) still.value = true;
+  else loop.value?.play().catch((e: DOMException) => (still.value = e.name === "NotAllowedError"));
+});
 
 async function play() {
   loop.value?.pause();
@@ -24,27 +31,29 @@ async function play() {
 /** Esc, the button, or a click beside the player: taking the player away is what stops it. */
 function closed() {
   open.value = false;
-  if (!still.value) loop.value?.play().catch(() => {});
+  loop.value?.play().catch(() => {});
 }
 </script>
 
 <template>
   <div class="hero-video">
     <button type="button" aria-label="Watch the Starglance video" @click="play">
+      <img v-if="still" :src="withBase(`${LOOP}.jpg`)" alt="" />
       <video
+        v-else
         ref="loop"
-        :key="String(still)"
-        :src="withBase(`${LOOP}.webm`)"
-        :poster="withBase(`${LOOP}.jpg`)"
-        :autoplay="!still"
+        autoplay
         muted
         loop
         playsinline
-        preload="metadata"
+        preload="auto"
         aria-hidden="true"
         tabindex="-1"
-      ></video>
-      <span class="hero-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg>Watch the video</span>
+      >
+        <source :src="withBase(`${LOOP}.mp4`)" type="video/mp4" />
+        <source :src="withBase(`${LOOP}.webm`)" type="video/webm" />
+      </video>
+      <span class="hero-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg>Watch the video<small>1:22</small></span>
     </button>
     <dialog v-if="open" ref="dialog" aria-label="The Starglance video" @close="closed" @click.self="dialog?.close()">
       <iframe

@@ -228,30 +228,33 @@ html.dark {
   outline: 2px solid var(--vp-c-brand-1);
   outline-offset: 3px;
 }
-.hero-video video {
+.hero-video video,
+.hero-video > button > img {
   display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
   object-fit: cover;
-  object-position: top;
+  background: #000;
 }
+/* Under the picture: the video has its own logo in the corner. */
 .hero-play {
-  position: absolute;
-  left: 12px;
-  bottom: 12px;
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 44px;
-  padding: 0 16px 0 12px;
-  border-radius: 8px;
+  min-height: 48px;
+  padding: 0 14px;
+  border-top: 1px solid var(--vp-c-border);
   font-size: 0.95rem;
   font-weight: 600;
-  color: var(--vp-button-brand-text);
-  background: var(--vp-c-brand-1);
+  color: var(--vp-c-brand-1);
+}
+.hero-play small {
+  margin-left: auto;
+  font-weight: 500;
+  color: var(--vp-c-text-2);
 }
 .hero-video > button:hover .hero-play {
-  background: var(--vp-c-brand-2);
+  color: var(--vp-c-brand-2);
 }
 .hero-play svg {
   width: 20px;
