@@ -67,6 +67,7 @@ This is where you'll find:
 - [FleetYards](/fleet/fleetyards), where you enter your fleet's name to see who owns what and to plan ops by kind of ship
 - **Ship models**, which shows real models on the fleet page. Each visitor's browser loads them from FleetYards after they say yes. If you turn it off, everyone sees a generic ship
 - Discord and the org's data
+- Which version the hub runs, and **Restart the hub**, for when something on it is stuck. Everyone reconnects by themselves within a few seconds, and nothing is lost
 
 Choose **Save** at the bottom when you're done. It tells you when you have changes to save.
 
@@ -78,9 +79,9 @@ Choose **Save** at the bottom when you're done. It tells you when you have chang
 
 ### Hosted orgs
 
-If someone else runs your hub for you, the sign-in page says **Hosted by** with their name and a link to their privacy and terms, and Settings has a **Hosting** section. **Ask to close this org** asks them to delete the org and everything in it, and you type the org's name to confirm. Download your data first if you want to keep it. You can take the request back until they act on it. You won't see this on a hub you run yourself, because you can just stop it.
+If someone else runs your hub for you (the Starglance project [does that for free](/hub/hosting)), the sign-in page says **Hosted by** with their name and a link to their privacy and terms, and Settings has a **Hosting** section. **Ask to close this org** asks them to delete the org and everything in it, and you type the org's name to confirm. Download your data first if you want to keep it. You can take the request back until they act on it. You won't see this on a hub you run yourself, because you can just stop it.
 
-Under **Updates**, you can ask them to put your hub on Beta, which gets new versions early. They back it up first and switch it the next time they update it. To come back, you wait until a Stable release is newer than your beta, or ask them to restore the backup, which loses what changed since. It doesn't affect your members' apps. Each member [picks their own channel](/guide/updates#stable-and-beta), and the Members tab shows which version each of them has.
+Under **This hub**, you can ask them to put your hub on Beta, which gets new versions early. They back it up first and switch it the next time they update it. To come back, you wait until a Stable release is newer than your beta, or ask them to restore the backup, which loses what changed since. It doesn't affect your members' apps. Each member [picks their own channel](/guide/updates#stable-and-beta), and the Members tab shows which version each of them has.
 
 ### Discord
 

@@ -107,6 +107,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
     text: "Running a hub",
     items: [
       { text: "Setting up a hub", link: "/hub/running" },
+      { text: "Hosted hubs", link: "/hub/hosting" },
       { text: "Admin", link: "/hub/admin" },
       { text: "Your own name service", link: "/hub/name-service" },
       { text: "Self-hosting", link: "/hub/self-hosting" },

@@ -57,6 +57,11 @@ class Config:
     host_url: str | None = None
     """The host's page about hosted orgs (privacy, terms), linked beside the name."""
 
+    restarts: bool = False
+    """HUB_RESTARTS=1: whatever runs this hub starts it again when it ends (Docker's
+    ``restart: unless-stopped``), so an admin may restart it from the page. Said by the
+    compose file that has that line, never guessed: otherwise "restart" would be "stop"."""
+
     dev_login: bool = False
     """Sign in by name without anything else (``/auth/dev``). Local testing only; refused
     on an https hub."""
@@ -117,6 +122,7 @@ class Config:
             secret_key=_env("HUB_SECRET_KEY"),
             host_name=" ".join((_env("HUB_HOST_NAME") or "").split())[:64] or None,
             host_url=_env("HUB_HOST_URL"),
+            restarts=_env("HUB_RESTARTS", "0") == "1",
             dev_login=_env("HUB_DEV_LOGIN", "0") == "1",
             event_retention_days=int(_env("HUB_EVENT_RETENTION_DAYS", "30") or 30),
             # For testing against a stand-in: FleetYards' API address.

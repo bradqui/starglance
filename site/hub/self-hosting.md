@@ -10,7 +10,7 @@ We don't receive anything from your agent or your hub, with two exceptions. If y
 
 | Service | Who runs it | When it's used | How to switch it off or run your own |
 |---|---|---|---|
-| **Your hub** | You, or someone who hosts it for your org. The project does that for free, so [ask on Discord](https://discord.gg/FYBs8hhnZG) | When members join a fleet | [Setting up a hub](/hub/running) |
+| **Your hub** | You, or someone who hosts it for your org. The project does that for free, and [Hosted hubs](/hub/hosting) explains how | When members join a fleet | [Setting up a hub](/hub/running) |
 | **The name service** (`names.starglance.app`) | The project | When a player pairs a phone or tablet with *Show on other devices* | Each player can set **Settings → Agent → Other devices → Secure connection** to **Off** or **My own name service…**. You can also [run your own](/hub/name-service) |
 | **Update check** (`github.com/bradqui/starglance/releases/latest`) | GitHub | When Starglance starts, every 6 hours, and when you choose **Check now** | **Settings → Agent → Updates → Check for new versions** |
 | **Beta releases** (`api.github.com/repos/bradqui/starglance/releases`) | GitHub | With the update check, but only if the player chose the **Beta** channel | The same switch, or the **Stable** channel |
