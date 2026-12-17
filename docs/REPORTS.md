@@ -47,7 +47,7 @@ The page says plainly where it goes: GitHub issues are public; a fleet's admins 
 
 ## On the hub
 
-- `POST /api/agent/report` (the PC's key): the zip, at most 4 MB. The hub checks it's a report (a zip with `report.json`, only the expected files, not too big unpacked), keeps it in its database with who sent it and from which PC, and reads the summary from `report.json`. At most 10 a day per member.
+- `POST /api/agent/report` (the PC's key): the zip, at most 4 MB. The hub checks it's a report (a zip with `report.json`, only the expected files, not too big unpacked), keeps it in its database with who sent it and from which PC (the PC's name goes from it when that PC leaves or is unlinked), and reads the summary from `report.json`. At most 10 a day per member.
 - **Admin → Reports**: every report, newest first, with the count of new ones on the tab. Each shows who, when, what happened, the agent and game versions; **View** shows the text files; **Download**; **Open a GitHub issue** (the same pre-filled form, saying it came through a fleet hub; the admin drags the file in); a status (*New*, *Forwarded*, *Not a bug*); **Delete**.
 - **Your account → Reports you sent**: a member sees and can delete their own.
 - Deleted after 30 days (`HUB_REPORT_RETENTION_DAYS`), and with the member's account.

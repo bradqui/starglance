@@ -521,6 +521,7 @@ class Database:
         self.conn.execute("PRAGMA journal_mode=WAL")
         self.conn.execute("PRAGMA foreign_keys=ON")
         self.migrate()
+        self.forget_gone_pcs()
 
     def migrate(self) -> int:
         """Bring the schema up to date. Returns the version it's at. A database from a newer
@@ -921,7 +922,19 @@ class Database:
         if member_id is not None:
             sql += " AND member_id=?"
             args.append(member_id)
-        return self.conn.execute(sql, args).rowcount > 0
+        done = self.conn.execute(sql, args).rowcount > 0
+        self.forget_gone_pcs()
+        return done
+
+    def forget_gone_pcs(self) -> int:
+        """A problem report says which PC it came from only while that PC is linked: when
+        the PC leaves, its name goes from the reports the hub holds too (decision 236.8).
+        Also run when the database opens, for the ones that left before this."""
+        return self.conn.execute(
+            "UPDATE reports SET machine=NULL WHERE machine IS NOT NULL AND NOT EXISTS ("
+            "SELECT 1 FROM agents a WHERE a.member_id=reports.member_id AND a.revoked=0 "
+            "AND a.machine=reports.machine)"
+        ).rowcount
 
     def member_last_seen(self) -> dict[str, int]:
         rows = self.conn.execute(
