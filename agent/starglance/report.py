@@ -21,7 +21,7 @@ import socket
 import sys
 import zipfile
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlencode
@@ -151,6 +151,8 @@ class Draft:
     path: Path
     name: str
     issue: dict
+    texts: dict[str, str] = field(default_factory=dict)
+    """Every text file in it, whole: the preview shows each in parts (``Reports.text``)."""
 
 
 def downloads_dir() -> Path:
@@ -336,6 +338,16 @@ class Reports:
         self._draft = draft
         return {"id": draft.id, "name": draft.name, **contents}
 
+    def text(self, draft_id: str, name: str, offset: int) -> dict:
+        """The next part of one of the draft's text files, from ``offset`` characters in:
+        the preview shows a long file in parts, and this is each part after the first."""
+        whole = self._the_draft(draft_id).texts.get(name)
+        if whole is None or offset < 0:
+            raise ValueError("No such file in that report.")
+        part = whole[offset : offset + PREVIEW_CHARS]
+        end = offset + len(part)
+        return {"name": name, "text": part, "next": end if end < len(whole) else None}
+
     def _the_draft(self, draft_id: str) -> Draft:
         d = self._draft
         if d is None or d.id != draft_id or not d.path.exists():
@@ -426,8 +438,8 @@ class Reports:
 
     def _context(self) -> dict:
         """What the build needs from the running agent (read on the loop thread)."""
-        from . import gamepass
-        from .fleetlink import game_handle
+        from . import gamepass, securename
+        from .fleetlink import game_handle, pc_name
         from .fleetlink import load_settings as fleet_settings
         from .lanview import load_settings as lan_settings
         from .selfupdate import load_auto, load_check
@@ -444,6 +456,7 @@ class Reports:
             "hubs": [f.hub_url for f in fleets],
             "fleet_names": [n for f in fleets for n in (f.org, f.label) if n],
             "you": [f.member_name for f in fleets if f.member_name],
+            "pc_names": [_safe(pc_name), _safe(lambda: securename.load_state().name)],
             "secrets": _safe(lambda: gamepass.candidates(self.install)) if self.install else [],
             "settings": {
                 "fleets": [
@@ -474,6 +487,7 @@ class Reports:
             hubs=ctx["hubs"],
             fleets=ctx["fleet_names"],
             pc=socket.gethostname(),
+            pcs=ctx.get("pc_names") or (),
             secrets=ctx.get("secrets") or (),
         )
         capture = io.BytesIO()
@@ -568,31 +582,26 @@ class Reports:
         contents = {
             "size": path.stat().st_size,
             "files": files,
-            "texts": {
-                k: (
-                    v
-                    if len(v) <= PREVIEW_CHARS
-                    else v[:PREVIEW_CHARS] + "\n… (cut here in the preview; the file has it all)"
-                )
-                for k, v in texts.items()
-            },
+            # The first part of each; a longer one comes in more parts (``Reports.text``),
+            # so all of it can be read before it's sent.
+            "texts": {k: v[:PREVIEW_CHARS] for k, v in texts.items()},
+            "more": {k: len(v) for k, v in texts.items() if len(v) > PREVIEW_CHARS},
             "counts": report["counts"],
         }
+        draft.texts = texts
         return draft, contents
 
 
 def _clean_frame(rec: dict, red: Redactor) -> dict:
     """A frame's record with its tracked contract's text cleaned: the title, giver and
-    objective can name a player (a beacon someone set). Nothing else in a frame is free
-    text, so a frame without a contract is returned as it is."""
+    objective can name a player (a beacon someone set). Every other text in the frame is
+    cleaned the same way: the recording is the one part of a report the preview can't show
+    (it's thousands of frames), and a game update can add a text of the player's own, as
+    5.0's ship and weapon-preset names may be."""
     frame = rec.get("frame")
-    actor = frame.get("actor") if isinstance(frame, dict) else None
-    state = actor.get("state") if isinstance(actor, dict) else None
-    contract = state.get("tracked_contract") if isinstance(state, dict) else None
-    if not contract:
+    if not isinstance(frame, dict):
         return rec
-    state = {**state, "tracked_contract": red.obj(contract)}
-    return {**rec, "frame": {**frame, "actor": {**actor, "state": state}}}
+    return {**rec, "frame": red.obj(frame)}
 
 
 def _safe(fn):

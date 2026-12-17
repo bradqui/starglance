@@ -94,6 +94,7 @@ class Redactor:
         hubs: Iterable[str] = (),
         fleets: Iterable[str] = (),
         pc: str | None = None,
+        pcs: Iterable[str | None] = (),
         secrets: Iterable[str] = (),
     ) -> None:
         self.secrets = sorted({s for s in secrets if s and len(s) >= 4}, key=len, reverse=True)
@@ -106,8 +107,12 @@ class Redactor:
             if name and len(name) >= 2 and name not in self.names:
                 n += 1
                 self.names[name] = f"player-{n}"
-        if pc and len(pc) >= 2:
-            self.names.setdefault(pc, "<pc>")
+        # The PC by every name it goes by: Windows', the one its player gave it for fleets,
+        # and its secure name on the home network (which is in public DNS, and says which
+        # PC a report came from).
+        for name in [pc, *pcs]:
+            if name and len(name) >= 2:
+                self.names.setdefault(name, "<pc>")
         login = os.environ.get("USERNAME") or os.environ.get("USER")
         if login and len(login) >= 3:
             self.names.setdefault(login, "<user>")

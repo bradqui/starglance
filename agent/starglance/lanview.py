@@ -128,6 +128,7 @@ FULL_ROUTES: list[tuple[str, str, str, str | None]] = [
     ("POST", "/api/agent/report/forget", "_report_forget", "forgot marked moments"),
     ("POST", "/api/agent/report/timeline", "_report_timeline", None),
     ("POST", "/api/agent/report/preview", "_report_preview", None),
+    ("POST", "/api/agent/report/text", "_report_text", None),
     ("POST", "/api/agent/report/save", "_report_save", "saved a problem report"),
     ("POST", "/api/agent/report/send", "_report_send", "sent a problem report"),
     ("POST", "/api/agent/report/discard", "_report_discard", None),

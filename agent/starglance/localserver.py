@@ -297,6 +297,7 @@ class LocalServer:
                 web.post("/api/agent/report/forget", self._report_forget),
                 web.post("/api/agent/report/timeline", self._report_timeline),
                 web.post("/api/agent/report/preview", self._report_preview),
+                web.post("/api/agent/report/text", self._report_text),
                 web.post("/api/agent/report/save", self._report_save),
                 web.post("/api/agent/report/send", self._report_send),
                 web.post("/api/agent/report/discard", self._report_discard),
@@ -759,6 +760,17 @@ class LocalServer:
 
     async def _report_preview(self, request: web.Request) -> web.Response:
         return await self._agent_call(request, lambda b: self.control._reports().preview(b))
+
+    async def _report_text(self, request: web.Request) -> web.Response:
+        """The next part of a long text in the report being previewed."""
+
+        def part(b: dict) -> dict:
+            offset = b.get("offset")
+            return self.control._reports().text(
+                str(b.get("id", "")), str(b.get("name", "")), offset if type(offset) is int else -1
+            )
+
+        return await self._agent_call(request, part)
 
     async def _report_save(self, request: web.Request) -> web.Response:
         return await self._agent_call(
