@@ -4,14 +4,15 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
-## 1.5.0 (2026-12-16)
+## 1.5.0 (2026-12-17)
 
-**Please update soon, because this release has a security fix. Update your hub too.** If you run your own, get the new `docker-compose.yml` with `git pull` first.
+**Please update soon, because this release has security fixes. Update your hub too.** If you run your own, get the new `docker-compose.yml` with `git pull` first.
 
-Two things work differently after you update:
+Three things work differently after you update:
 
 - **Your fleet's page can't use Actions on your PC until you allow it.** If you use your Actions from your fleet's page, like on a phone away from home, switch on **Actions from its page** for that fleet under **Settings → Agent**.
 - **A browser can't open your cockpit by its address the first time.** Choose **Open in browser** in the tray menu once, and that browser stays connected after that.
+- **A phone or tablet may lose Full control.** Full control now includes every Action. If a device already had Full control without Actions, Full control is switched off for it when you update, so that no device gets Actions you didn't choose. **Other devices** says which, and you can switch it on again there.
 
 ### Prep for ops
 
@@ -27,7 +28,7 @@ Prep needs both the hub and the app to be updated.
 
 - **You can get new versions early.** Choose a channel under **Settings → Agent → Updates**. Stable is what you have now. Beta gets new versions sooner, so some things may not work yet. You can go back to Stable any time, from the same place or from the tray icon's menu, and your settings stay.
 - **An update that doesn't start undoes itself.** Starglance goes back to the version you had and tells you.
-- **Automatic updates wait a day.** With **Update automatically** on, Stable installs a release 24 hours after it first sees it. The **Update** button still installs right away.
+- **Automatic updates wait a day.** With **Update automatically** on, Stable installs a release 24 hours after GitHub lists it, and checks with GitHub again right before installing. The **Update** button still installs right away.
 
 ### Phones and tablets
 
@@ -35,22 +36,32 @@ Prep needs both the hub and the app to be updated.
 - **Scan the QR code from the app.** The pairing page has a **Scan the QR code** button, so an app on your Home Screen can pair with the camera. You need the secure address for it. On a plain `http://` address, type the code like before.
 - **No more second copies of the same phone.** If a device has to pair again, Starglance asks if it's one you paired before. Choose **Same device**, and it keeps the Actions and Full control switches you gave it.
 - **You can tell your devices apart.** The list shows the phone's model if its browser says what it is, like Chrome on Pixel 9, and **Rename** gives a device your own name.
+- **Full control now includes every Action**, guarded ones too. Switching it on for a device switches **Actions** and **Guarded actions** on with it, and they stay on until you switch Full control off.
 - **Copy address** helps you pair a laptop or anything else without a camera.
 - **Pause other devices** is in the tray whenever there's something to pause.
 - The folded roster doesn't cover the op on a tablet anymore, and a team's people fit on their card.
+- A fleet card's pin doesn't cover the player's status (On foot, Seated, Aboard) anymore.
+
+### Actions
+
+- **A held action is let go as soon as the game isn't the window in front.** Before, it stayed down for up to 30 seconds, into whatever window you switched to.
+- **If you link a PC to a fleet again as a different member, Actions from its page is switched off for that fleet** until you switch it on again.
 
 ### Fleet page
 
 - **Hide not in game** is next to **Hide offline** on the fleet's cards, so you can see only the players who are in the game.
 - Labels on small cards don't run into their numbers anymore. If there isn't room for "Oxygen," the card says "O2."
+- **A new member whose name is already taken gets a number after it,** and nobody can change their name to someone else's. Names that already match stay as they are.
 
 ### Security and privacy
 
 - **Fixed a security problem in how Starglance serves its own page.** It affects 1.4.5 and earlier.
+- **Fixed a security problem in the name service**, which gives PCs their secure name for *Show on other devices*. The project's own service is updated for you. If you run your own name service, please update it. Nothing changes in the app.
 - **You decide if a fleet's page can use Actions on your PC.** Joining a fleet used to allow it. Now there's a switch for each fleet, with a second one for guarded actions like eject. Both are off until you switch them on at your PC. Your cockpit, paired phones and tablets, your own ship in the Fleet view, and crew work like before.
 - **Your cockpit only answers you.** Another Windows account on the same PC can't open it. If you've scripted anything against its address, it needs a key now, and the [security page](https://www.starglance.app/security) explains how.
 - **You join fleets at your PC.** A phone or tablet with Full control can't join one or answer a **Link this PC** request anymore.
 - **You choose what your PC is called on a hub.** The join dialog shows the name before anything is sent. The hub forgets it when the PC leaves.
+- **Report a problem shows all of a long log before you send it.** **Show more** brings the next part. The recording that goes with a report now has every name in it replaced too, and so are your PC's own names. A hub no longer keeps a PC's name on a report after that PC has left the fleet.
 - **The join dialog leads with the hub's address,** because that's the part nobody can fake.
 - The sign-in and invite pages explain what the hub does with your Discord details.
 
@@ -62,6 +73,11 @@ Prep needs both the hub and the app to be updated.
 - **Admin → Members** shows which version of Starglance each member has.
 - A hub doesn't start on a database that a newer version has used, and it tells you what to do instead.
 - Updating a hub is about 10 seconds faster.
+- **A member who loses the Discord member role is cut off right away,** including a fleet page they had open with no PC connected.
+- **A member keeps up to 16 linked PCs.** Linking one more unlinks the one that hasn't been seen for the longest.
+- **Each release now says exactly which hub image is its own.** The image is published only once the release is approved, and the release has a file, `hub-image.txt`, with the image's digest. A tag like `latest` can be moved; a digest can't. To pin it, put the line from that file where your compose file names the image.
+- **The hub's container has a memory limit** in `docker-compose.yml`, 1 GB unless you set `HUB_MEMORY`. If you copied the compose file, take the new lines; raise the limit for a very large org.
+- **The name service limits new certificates.** If you run your own: it now gives out 60 new certificates an hour in all and 3 a day to one address (`NAMES_CERTS_PER_HOUR`, `NAMES_CERTS_PER_ADDRESS_PER_DAY`), so one visitor can't use up what your certificate authority allows for the zone. Renewals aren't affected.
 
 ### The website
 
