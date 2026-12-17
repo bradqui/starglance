@@ -52,6 +52,16 @@ You can sign it back in with a code. Go to **Your account → Sign in on another
 
 Yes, the Starglance project hosts hubs for orgs for free. Ask on the [Starglance Discord](https://discord.gg/FYBs8hhnZG). If you'd rather run your own, [setting up a hub](/hub/running) takes about ten minutes.
 
+## Where are hosted hubs, and who can see our data?
+
+They're on our own server in a commercial data center in Hillsboro, Oregon. Each org has its own hub and its own database, so other orgs can't see yours. Your members see the fleet page, and your admins can download everything. Whoever runs a server can technically read what's on it, and here that's one person, Starglance's maintainer.
+
+The hub stores your members' accounts, ops, and 30 days of fleet events and problem reports. Connections are encrypted, and sign-in codes and keys are only stored as hashes. [Hosted hubs](/hub/hosting) has the details, including the other companies involved, backups, and how to leave with your data.
+
+## Do hosted hubs cost anything?
+
+No, and there isn't a paid version. It's run by volunteers, so we can't promise it will never be down.
+
 ## Something else
 
 The quickest way to get help is to ask on the [Starglance Discord](https://discord.gg/FYBs8hhnZG), where you'll find other players and the developers. You can also search the [issues](https://github.com/bradqui/starglance/issues) or open a new one. If something on the screen looks wrong, a [problem report](/guide/problem-reports) helps us the most, wherever you ask.

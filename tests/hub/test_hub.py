@@ -7,6 +7,7 @@ import asyncio
 import contextlib
 import io
 import json
+import socket
 import sqlite3
 import zipfile
 from pathlib import Path
@@ -17,6 +18,7 @@ from aiohttp import web
 from aiohttp.test_utils import TestServer
 from starglance.capturefile import read_frames
 from starglance.normalize import Normalizer
+from starglance_hub import app as app_mod
 from starglance_hub.app import Hub
 from starglance_hub.config import Config
 from starglance_hub.db import MIGRATIONS, Database
@@ -491,6 +493,61 @@ def test_a_hosted_org_asks_for_beta(tmp_path):
             assert (await resp.json())["update_channel"]["channel"] == "stable"
 
     asyncio.run(main())
+
+
+def test_an_admin_restarts_the_hub(tmp_path):
+    async def main():
+        # Nothing said it would be started again: ending it would only stop it.
+        async with running_hub(tmp_path / "own") as (hub, _srv), browser() as admin:
+            await sign_in(admin, hub, "Admin")
+            assert (await post(admin, hub, "/api/admin/restart", {})).status == 404
+            assert not hub.ending.is_set()
+        hub_ctx = running_hub(tmp_path / "docker", restarts=True)
+        async with hub_ctx as (hub, _srv), browser() as admin, browser() as member:
+            await sign_in(admin, hub, "Admin")
+            await sign_in(member, hub, "Ace")
+            assert (await post(member, hub, "/api/admin/restart", {})).status == 403
+            health = await (await member.get(f"{hub.cfg.hub_url}/api/health")).json()
+            resp = await post(admin, hub, "/api/admin/restart", {})
+            assert (await resp.json())["started"] == health["started"]
+            await asyncio.wait_for(hub.ending.wait(), 5)
+
+    asyncio.run(main())
+
+
+def test_an_ending_hub_doesnt_wait_for_open_pages(tmp_path, monkeypatch):
+    """Docker kills a hub that takes over 10 s to stop, and a restart should take a few."""
+    made = []
+
+    class Watched(app_mod.Hub):
+        def __init__(self, cfg):
+            super().__init__(cfg)
+            made.append(self)
+
+    monkeypatch.setattr(app_mod, "Hub", Watched)
+
+    async def main():
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        url = f"http://127.0.0.1:{port}"
+        cfg = Config(data_dir=tmp_path, port=port, hub_url=url, dev_login=True)
+        run = asyncio.create_task(app_mod.serve(cfg))
+        async with browser() as page:
+            for _ in range(50):
+                with contextlib.suppress(aiohttp.ClientError):
+                    async with page.get(f"{url}/api/health"):
+                        break
+                await asyncio.sleep(0.1)
+            await sign_in(page, made[0], "Admin")
+            async with page.ws_connect(f"{url}/ws/view", headers={"Origin": url}) as ws:
+                await ws.receive()
+                start = asyncio.get_running_loop().time()
+                made[0].ending.set()
+                await asyncio.wait_for(run, 9)
+                return asyncio.get_running_loop().time() - start
+
+    assert asyncio.run(main()) < 9
 
 
 def test_closing_a_hosted_org(tmp_path):

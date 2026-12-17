@@ -67,6 +67,8 @@
     /** The hub's own version, and on a hosted hub the channel an admin asked for (null: never
      * asked, so Stable). */
     version: string;
+    /** Whatever runs the hub starts it again when it ends: Restart is offered. */
+    can_restart: boolean;
     update_channel: { channel: "stable" | "beta"; at: number; by: string } | null;
     /** What officers may do (spec decision 32), and every choice with its label. */
     officer_can: string[];
@@ -459,6 +461,29 @@
       const s = await api<Settings>("PUT", "/api/admin/settings", { update_channel: channel });
       if (settings) settings.update_channel = s.update_channel; // what's typed elsewhere here stays
     });
+  }
+
+  // -- restarting the hub: it ends, and Docker starts it again
+  let restarting = $state<"busy" | "done" | null>(null);
+  async function restartHub() {
+    restarting = "busy";
+    await run("restart", async () => {
+      const { started } = await api<{ started: number }>("POST", "/api/admin/restart", {});
+      const until = Date.now() + 60_000;
+      while (Date.now() < until) {
+        await new Promise((r) => setTimeout(r, 1000));
+        const up = await fetch("/api/health", { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null);
+        if (up && up.started !== started) {
+          restarting = "done";
+          setTimeout(() => (restarting = null), 4000);
+          return;
+        }
+      }
+      throw new Error("The hub hasn't come back yet. Give it another minute, then ask whoever runs its server.");
+    });
+    if (restarting === "busy") restarting = null;
   }
 
   const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
@@ -970,7 +995,7 @@
         </Row>
       </Group>
 
-      <Group title="Updates">
+      <Group title="This hub">
         {@const onBeta = isBeta(settings.version)}
         {@const asked = settings.update_channel}
         {@const beta = asked?.channel === "beta"}
@@ -1009,6 +1034,18 @@
           {/if}
           {#snippet more()}{@render alert("channel")}{/snippet}
         </Row>
+        {#if settings.can_restart}
+          <Row label="Restart the hub" hint="Try this if something on it is stuck. Everyone reconnects by themselves within a few seconds.">
+            <Ask
+              label={restarting === "busy" ? "Restarting…" : restarting === "done" ? "Restarted ✓" : "Restart"}
+              question="Restart the hub? The fleet page and everyone's connection drop for a few seconds. Nothing is lost."
+              yes="Restart"
+              disabled={restarting !== null}
+              onyes={restartHub}
+            />
+            {#snippet more()}{@render alert("restart")}{/snippet}
+          </Row>
+        {/if}
       </Group>
 
       {#if settings.host}
