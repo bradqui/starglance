@@ -537,7 +537,8 @@
     position: absolute;
     inset: 0;
     background: conic-gradient(from 0deg, var(--accent-dim), transparent 25%);
-    animation: spin 2.4s linear infinite;
+    /* The fade runs clockwise from the bright edge, so the arm turns the other way to lead with it. */
+    animation: spin 2.4s linear infinite reverse;
   }
   .radar i {
     position: absolute;
