@@ -26,7 +26,7 @@ The game doesn't tell us when you're in quantum, so Starglance has to work it ou
 
 ## Windows says it "protected your PC"
 
-That's SmartScreen, which warns you about any program that not many people have run yet, even when it's code-signed like Starglance is. Choose **More info** and read the publisher's name. If it says **PUBLISHER-NAME**, choose **Run anyway**. If it says **Unknown publisher** or any other name, don't run it, and download it again from the [latest release](https://github.com/bradqui/starglance/releases/latest). If you'd like to check the file further, see [Checking a download](/guide/updates#checking-a-download).
+That's SmartScreen, which warns you about any program that not many people have run yet, even when it's code-signed like Starglance is. Choose **More info** and read the publisher's name. If it says **Brad Quillen**, choose **Run anyway**. If it says **Unknown publisher** or any other name, don't run it, and download it again from the [latest release](https://github.com/bradqui/starglance/releases/latest). If you'd like to check the file further, see [Checking a download](/guide/updates#checking-a-download).
 
 ## My antivirus flagged it
 

@@ -49,7 +49,7 @@ Start with the signature, because it's the one check that doesn't depend on the 
 Get-AuthenticodeSignature starglance.exe | Format-List Status, SignerCertificate
 ```
 
-`Status` should say `Valid`, and the certificate's subject should start with `CN=PUBLISHER-NAME`. That's also the publisher Windows shows when you start the file. If the status is anything else, or the name is someone else's, don't run it.
+`Status` should say `Valid`, and the certificate's subject should start with `CN=Brad Quillen`. That's also the publisher Windows shows when you start the file. If the status is anything else, or the name is someone else's, don't run it.
 
 Every `starglance.exe` also comes with a **build attestation**. That's a record, signed by GitHub, showing that this exact file was built by the project's release workflow from that release's source, and anyone can check it.
 

@@ -2,7 +2,7 @@
 
 **Releases of `starglance.exe` are code-signed, from 1.2.4 on**, with [Azure Artifact Signing](https://learn.microsoft.com/azure/artifact-signing/overview), Microsoft's signing service: the exe and every program file inside it. [Signed releases](#signed-releases) below says how it works and how to check a download. Releases before 1.2.4 aren't signed.
 
-- Windows SmartScreen may still warn the first time you run a newly downloaded release, until enough people have run it: choose **More info**, see that the publisher is **PUBLISHER-NAME**, then **Run anyway**. If it says **Unknown publisher** or another name, the file isn't one of this project's releases: don't run it. Updates that Starglance installs itself don't show the warning.
+- Windows SmartScreen may still warn the first time you run a newly downloaded release, until enough people have run it: choose **More info**, see that the publisher is **Brad Quillen**, then **Run anyway**. If it says **Unknown publisher** or another name, the file isn't one of this project's releases: don't run it. Updates that Starglance installs itself don't show the warning.
 - Windows 11's **Smart App Control** blocks a program Microsoft doesn't recognise unless it's signed by a trusted publisher, which is why unsigned releases couldn't run at all on a PC with it on, an update included. Signed releases meet that rule. If Windows still refuses to start an update, the updater puts the running version back under the app's name (1.2.4 and later) and says why; please tell us in an issue.
 
 Signed or not, every release has a **build attestation**: a record, signed by GitHub, of which workflow built the exact file, from which tag and commit. You can check it yourself (below).
@@ -15,7 +15,7 @@ The exe contains this project's code plus open-source dependencies, unmodified, 
 
 ## Checking a download
 
-Start with the signature ([Signed releases](#signed-releases) has the command): `Valid`, and signed by `CN=PUBLISHER-NAME`. It's the one check that doesn't depend on the page the file came from.
+Start with the signature ([Signed releases](#signed-releases) has the command): `Valid`, and signed by `CN=Brad Quillen`. It's the one check that doesn't depend on the page the file came from.
 
 Then the attestation, with the [GitHub CLI](https://cli.github.com), putting the version you downloaded in place of `1.5.0`:
 
