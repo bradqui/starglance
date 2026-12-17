@@ -45,28 +45,31 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # After a release, the release's own commit (empty otherwise: the usual one).
-          ref: ${{ github.event.workflow_run.head_sha }}
-          fetch-depth: ${{ github.event_name == 'workflow_run' && 0 || 1 }}
+          fetch-depth: ${{ github.event_name == 'workflow_run' && 0 || 1 }} # main's history, to check against
           persist-credentials: false
-      # Before anything from that commit runs. A run named Release can come from any tag or
-      # branch, with a workflow file of its own that asks nobody. Only a commit on main has
-      # main's reviewed Release workflow, whose success means the approval was given.
-      - name: The released commit is on main
+      # After a release this starts on main, and moves to the release's own commit only once
+      # that commit is known to be on main: nothing of it is on disk before then. A run
+      # named Release can come from any tag or branch, with a workflow file of its own that
+      # asks nobody. Only a commit on main has main's reviewed Release workflow, whose
+      # success means the approval was given, and only reviewed code is built here.
+      - name: The released commit is on main, and is what's built
         if: github.event_name == 'workflow_run'
         env:
           SHA: ${{ github.event.workflow_run.head_sha }}
           TAG: ${{ github.event.workflow_run.head_branch }}
         run: |
-          git fetch --quiet origin main
-          if ! git merge-base --is-ancestor "$SHA" FETCH_HEAD; then
+          case "$SHA" in *[!0-9a-f]*|"") echo "::error::not a commit: $SHA"; exit 1 ;; esac
+          if ! git merge-base --is-ancestor "$SHA" HEAD; then
             echo "::error::$TAG ($SHA) isn't on main: the site isn't published from it."
             exit 1
           fi
+          git checkout --quiet --detach "$SHA"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: ${{ github.event_name != 'workflow_run' }} # a run that publishes takes and leaves no cache
       - run: uv sync --python 3.12
       - name: Install
         run: |
