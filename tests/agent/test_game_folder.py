@@ -62,7 +62,7 @@ def test_the_running_game_shows_where_it_is(tmp_path):
 
 
 def test_a_second_copy_found_running_is_remembered_and_read(tmp_path):
-    """The game in front is the one to read (decision 248.1), a copy in a folder Starglance
+    """The game in front is the one to read (decision 247.1), a copy in a folder Starglance
     didn't know included."""
     first = game(tmp_path / "A" / "StarCitizen", "LIVE")
     other = game(tmp_path / "B" / "StarCitizen", "LIVE")

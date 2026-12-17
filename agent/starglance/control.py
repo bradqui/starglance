@@ -891,6 +891,7 @@ class AgentControl:
                 "Star Citizen isn't there. Choose the StarCitizen folder, the one with LIVE in it."
             )
         installs.remember_root(installs.root_of(found[0].path))
+        self._known = (float("-inf"), [])
         self._read_from(installs.pick(found, self.install.channel if self.install else None))
         return self.state()
 

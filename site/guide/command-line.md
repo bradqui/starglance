@@ -31,6 +31,6 @@ Because `starglance.exe` is a windowed app, the prompt in PowerShell or cmd can 
 | `update` | Updates the Windows app. `--channel beta` or `--channel stable` switches channels first, and `--channel stable` also takes you [back from a beta](/guide/updates#back-to-stable) |
 | `protoset` | Extracts the telemetry message definitions from `StarCitizen.exe` |
 
-If you're in more than one fleet, `--hub <address>` tells `open`, `unlink`, and `share` which one you mean. `--channel PTU` (or EPTU, TECH-PREVIEW, or HOTFIX) picks a game channel, and `--path` sets your StarCitizen folder if Starglance doesn't find it by itself.
+If you're in more than one fleet, `--hub <address>` tells `open`, `unlink`, and `share` which one you mean. `--channel PTU` (or EPTU, TECH-PREVIEW, or HOTFIX) picks a game channel and keeps Starglance on it, where it would otherwise follow the install the game is running from, and `--path` sets your StarCitizen folder if Starglance doesn't find it by itself.
 
 `starglance <command> --help` lists every option.

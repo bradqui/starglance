@@ -1,4 +1,4 @@
-"""The agent reads the game from the install it is running from (spec decision 248.1): the
+"""The agent reads the game from the install it is running from (spec decision 247.1): the
 window in front says which, and where that can't be read, the Game.log being written.
 Made-up game folders, logs with set times, a fake process."""
 

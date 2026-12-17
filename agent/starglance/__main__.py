@@ -127,7 +127,7 @@ def _follow(pipeline, loop, install: Install, watch=None, still=lambda: True):
 
 def _starting_install(args) -> tuple[Install | None, bool]:
     """The install to read as the agent starts, and whether it then follows the game to
-    another (decision 248.1): not when one was named (``--channel``, ``--game-port``).
+    another (decision 247.1): not when one was named (``--channel``, ``--game-port``).
     Unnamed, it is the one a game is being played from if the logs say so, else LIVE."""
     from .gamewatch import written_elsewhere
 
@@ -142,7 +142,7 @@ def _starting_install(args) -> tuple[Install | None, bool]:
 async def _watch_game(control) -> None:
     """Every 20 seconds, where the game is running. While its window is in front, its
     folder: one Starglance didn't know is remembered (issue #166), and the game is read
-    from there. Otherwise the install whose Game.log is being written (decision 248.1)."""
+    from there. Otherwise the install whose Game.log is being written (decision 247.1)."""
     import asyncio
 
     from .keys import game_in_front
@@ -272,7 +272,7 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
     if playhead is None:
 
         def use_install(new: Install) -> None:
-            """Another install, chosen or found while running (issue #166, decision 248.1):
+            """Another install, chosen or found while running (issue #166, decision 247.1):
             read the game, its Game.log, its place names and its bindings from there.
             What the log of the one before said (where you were, its session) is let go."""
             nonlocal tail

@@ -41,7 +41,7 @@ Starglance will say it's waiting for Star Citizen until the game is running.
 The game only shares its telemetry when a line in its `user.cfg` file tells it to. Starglance can add that line for you:
 
 1. Open **Settings** (the sliders button at the top right), then **Agent**.
-2. Under **Game telemetry**, turn on the switch next to your install, such as LIVE or PTU. If Starglance didn't find your game, choose **Choose folder…** and pick your `StarCitizen` folder, which is the one with `LIVE` in it. Starglance will also find it on its own the first time the game is running in front.
+2. Under **Game telemetry**, turn on the switch next to your install, such as LIVE or PTU. If Starglance didn't find your game, choose **Choose folder…** and pick your `StarCitizen` folder, which is the one with `LIVE` in it. Starglance will also find it on its own the first time the game is running in front. If you have more than one install, it reads whichever one the game is running from and moves over by itself when you start another.
 3. Restart the game, because it only reads that setting when it starts.
 
 <img src="/shots/app/agent-settings.jpg" alt="Settings, Agent tab: the fleet, what you share, and Game telemetry switched on for LIVE" style="max-width: 400px">
