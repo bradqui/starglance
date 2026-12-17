@@ -378,6 +378,8 @@ def _changelog(args: argparse.Namespace) -> int:
         path.write_bytes(merge_into(text, found.groups).encode("utf-8"))
         print(f"Wrote {CHANGELOG}'s Unreleased section.", file=say)
     else:
+        if hasattr(sys.stdout, "reconfigure"):  # a Windows console's own code page
+            sys.stdout.reconfigure(encoding="utf-8")
         print(render(found.groups))
     return 0
 

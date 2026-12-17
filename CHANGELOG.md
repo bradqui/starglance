@@ -4,35 +4,89 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
-## Unreleased
+## 1.5.0 (2026-12-17)
 
-**Update your hub with this release.**
+**Please update soon, because this release has security fixes. Update your hub too.** If you run your own, get the new `docker-compose.yml` with `git pull` first.
 
-### New
+Three things work differently after you update:
 
-- **Prep for ops.** Planners can list what each person gets ready before an op: for everyone ("Armor on, helmet sealed", "4 medpens and a MedGun"), for a team, or only for one slot ("Military-grade quantum drive" for fighter pilots). Everyone answers their own, on the op's page from when it's posted and in the op's tab: **Done**, **Not yet** or **Can't**, which asks why. Only you, the commander, the deputy and your team's lead see why. The commander, the deputy or your team's lead **Acknowledges** a can't, so you know someone's on it. Countermeasures and fuel can tick themselves while the game shows them. The op's tab counts who's ready ("Prep 4/8"), shows what each person has left, lists can'ts and what's left under Needs you, and **Go** asks first while prep isn't finished. Update the hub and the app together for it.
-- **The op's tab leads with what needs you.** Needs you, your prep and the op's activity are now a column on the left of the teams, so an op with one or two teams has no gap in the middle of the page.
+- **Your fleet's page can't use Actions on your PC until you allow it.** If you use your Actions from your fleet's page, like on a phone away from home, switch on **Actions from its page** for that fleet under **Settings → Agent**.
+- **A browser can't open your cockpit by its address the first time.** Choose **Open in browser** in the tray menu once, and that browser stays connected after that.
+- **A phone or tablet may lose Full control.** Full control now includes every Action. If a device already had Full control without Actions, Full control is switched off for it when you update, so that no device gets Actions you didn't choose. **Other devices** says which, and you can switch it on again there.
 
-### Security
+### Prep for ops
 
-- **Your fleet's page uses Actions on your PC only if you say so.** Until now, joining a fleet also let you use your Actions from its page in a browser, with nothing to switch on. That's now a switch on your PC, one for each fleet: **Settings → Agent**, in the fleet's card, **Actions from its page**, with **Guarded actions from its page** under it for eject, emergency exit, respawn and door locks. **Both are off after this update, for every fleet, and for any fleet you join.** If you use your Actions from your fleet's page (on a phone away from home, say), switch it on once; until then the page tells you where the switch is. Only your PC can change it: not the hub, and not a paired phone or tablet. Why: your PC takes the hub's word that it's you, so this should be your choice for each hub, not something joining does. The cockpit, paired phones and tablets, your own ship in Starglance's Fleet view and crew are unchanged.
-- **Joining a fleet is done at the PC.** A phone or tablet with Full control could join a fleet for your PC, or answer a **Link this PC** request. It no longer can: whom your PC sends to is decided at the PC. Everything else Full control does is unchanged, including **Open on the hub** and Fleet settings from the device.
-- **You choose what your PC is called on a hub.** Joining a fleet sent your Windows computer name to its hub, so you could tell your PCs apart there. The join dialog now shows it as **This PC** and lets you change it before anything is sent (`--machine` on the command line). The hub forgets the name when a PC leaves or is unlinked, and this update clears the names of PCs that already left.
-- **The join dialog asks about the hub's address.** Its title is now "Join the fleet at fleet.example.org?", with the fleet's name underneath as what that hub calls itself: any website can open a join link, and the address is the part that can't be made up.
-- **Your cockpit answers only you.** The cockpit page on your PC used to answer any program on the PC, which meant someone else with a Windows account on the same computer could read it, and with some effort use it. It now answers only Starglance's own window, a browser you opened from Starglance, and programs that hold a key only your Windows account can read. **What you'll notice:** typing `127.0.0.1:8740` into a browser shows "Open this from Starglance" the first time. Use **Open in browser** in the tray menu once (or `starglance cockpit`), and that browser stays connected from then on. If you've scripted anything against the cockpit's address, it now needs the key: see the security page.
-- **Copy address, for pairing a laptop.** A device without a camera pairs by opening the PC's address and typing the code. The secure address is long, so **Other devices** now has a **Copy address** button beside it.
-- **Hubs with Discord sign-in: encrypt members' Discord tokens.** To re-check roles, a hub keeps the tokens Discord gives it for each member. Set `HUB_SECRET_KEY` (any 32 characters or more, in the hub's `.env`) and the hub encrypts them in its database, including the ones it already holds: nobody signs in again. Keep a copy of the key somewhere other than your database backups. Without a key the hub works as before, and **Admin → Settings → Discord** says the tokens aren't encrypted. Details in the hub's deploy guide.
-- **What Discord sign-in is for, on the page.** Under the Discord button, the sign-in and invite pages now say what the hub does with what Discord asks for: your name, avatar and roles in your org's server. It can't list your servers or see your messages, and an invite link joins without Discord.
-- **Pause other devices is in the tray whenever it has something to pause**: a fleet's page that may use Actions, or crew, as well as a paired phone or tablet.
+- **Planners can list what each person gets ready before an op.** It can be for everyone ("Armor on, helmet sealed"), for a team, or for one slot ("Military-grade quantum drive" for fighter pilots). You answer your own list with **Done**, **Not yet**, or **Can't**.
+- If you can't, you say why, and only the commander, the deputy, and your team's lead see the reason. One of them acknowledges it, so you know someone's on it.
+- Countermeasures and fuel can check themselves off while the game shows them.
+- The op's tab counts who's ready and lists what's left. **Go** asks first if prep isn't finished.
+- **The op's tab starts with what needs you.** That, your prep, and the op's activity are now in a column on the left of the teams.
+
+Prep needs both the hub and the app to be updated.
+
+### Stable and Beta
+
+- **You can get new versions early.** Choose a channel under **Settings → Agent → Updates**. Stable is what you have now. Beta gets new versions sooner, so some things may not work yet. You can go back to Stable any time, from the same place or from the tray icon's menu, and your settings stay.
+- **An update that doesn't start undoes itself.** Starglance goes back to the version you had and tells you.
+- **Automatic updates wait a day.** With **Update automatically** on, Stable installs a release 24 hours after GitHub lists it, and checks with GitHub again right before installing. The **Update** button still installs right away.
+
+### Phones and tablets
+
+- **A paired phone stays paired.** On Android, opening Starglance from its Home Screen icon or a link could bring back the pairing page. Now it goes straight to your ship, and you don't need to pair again for this.
+- **Scan the QR code from the app.** The pairing page has a **Scan the QR code** button, so an app on your Home Screen can pair with the camera. You need the secure address for it. On a plain `http://` address, type the code like before.
+- **No more second copies of the same phone.** If a device has to pair again, Starglance asks if it's one you paired before. Choose **Same device**, and it keeps the Actions and Full control switches you gave it.
+- **You can tell your devices apart.** The list shows the phone's model if its browser says what it is, like Chrome on Pixel 9, and **Rename** gives a device your own name.
+- **Full control now includes every Action**, guarded ones too. Switching it on for a device switches **Actions** and **Guarded actions** on with it, and they stay on until you switch Full control off.
+- **Copy address** helps you pair a laptop or anything else without a camera.
+- **Pause other devices** is in the tray whenever there's something to pause.
+- The folded roster doesn't cover the op on a tablet anymore, and a team's people fit on their card.
+- A fleet card's pin doesn't cover the player's status (On foot, Seated, Aboard) anymore.
+
+### Actions
+
+- **A held action is let go as soon as the game isn't the window in front.** Before, it stayed down for up to 30 seconds, into whatever window you switched to.
+- **If you link a PC to a fleet again as a different member, Actions from its page is switched off for that fleet** until you switch it on again.
+
+### Cockpit
+
+- The radar on the waiting screen doesn't sweep backwards anymore.
 
 ### Fleet page
 
-- **Hide not in game.** Next to Hide offline on the fleet's cards: switch it on and only the players in the game have a card. Someone with Starglance running but the game closed no longer takes up room, and offline players go too.
+- **Hide not in game** is next to **Hide offline** on the fleet's cards, so you can see only the players who are in the game.
+- Labels on small cards don't run into their numbers anymore. If there isn't room for "Oxygen," the card says "O2."
+- **A new member whose name is already taken gets a number after it,** and nobody can change their name to someone else's. Names that already match stay as they are.
 
-### Fixes
+### Security and privacy
 
-- **The folded roster no longer covers the op on a tablet.** With the roster folded to its bar on a touch screen, the bar ran under the edge of the page beside it, such as an op's tab. It now has room of its own.
-- **A team's people fit their card.** In an op's tab on a tablet, a long line such as "Bishop maybe" beside **Send to…** could be wider than the team's card, cutting off the end of that person's row (their chips and READY or WAITING). The row now fits and Send to… gets narrower.
+- **Fixed a security problem in how Starglance serves its own page.** It affects 1.4.5 and earlier.
+- **Fixed a security problem in the name service**, which gives PCs their secure name for *Show on other devices*. The project's own service is updated for you. If you run your own name service, please update it. Nothing changes in the app.
+- **You decide if a fleet's page can use Actions on your PC.** Joining a fleet used to allow it. Now there's a switch for each fleet, with a second one for guarded actions like eject. Both are off until you switch them on at your PC. Your cockpit, paired phones and tablets, your own ship in the Fleet view, and crew work like before.
+- **Your cockpit only answers you.** Another Windows account on the same PC can't open it. If you've scripted anything against its address, it needs a key now, and the [security page](https://www.starglance.app/security) explains how.
+- **You join fleets at your PC.** A phone or tablet with Full control can't join one or answer a **Link this PC** request anymore.
+- **You choose what your PC is called on a hub.** The join dialog shows the name before anything is sent. The hub forgets it when the PC leaves.
+- **Report a problem shows all of a long log before you send it.** **Show more** brings the next part. The recording that goes with a report now has every name in it replaced too, and so are your PC's own names. A hub no longer keeps a PC's name on a report after that PC has left the fleet.
+- **The join dialog leads with the hub's address,** because that's the part nobody can fake.
+- The sign-in and invite pages explain what the hub does with your Discord details.
+
+### For hub admins
+
+- **Restart your hub** under **Admin → Settings** if something on it is stuck.
+- **Encrypt your members' Discord tokens** by setting `HUB_SECRET_KEY` to 32 or more random characters. Nobody has to sign in again. Keep a copy of the key somewhere other than your database backups. Hubs we host get one automatically.
+- **Run betas** by setting `HUB_VERSION=beta`. Back up your hub first, because it can't go back to an older version without that backup. If someone hosts your hub, you can ask them for Beta under **Admin → Settings**.
+- **Admin → Members** shows which version of Starglance each member has.
+- A hub doesn't start on a database that a newer version has used, and it tells you what to do instead.
+- Updating a hub is about 10 seconds faster.
+- **A member who loses the Discord member role is cut off right away,** including a fleet page they had open with no PC connected.
+- **A member keeps up to 16 linked PCs.** Linking one more unlinks the one that hasn't been seen for the longest.
+- **Each release now says exactly which hub image is its own.** The image is published only once the release is approved, and the release has a file, `hub-image.txt`, with the image's digest. A tag like `latest` can be moved; a digest can't. To pin it, put the line from that file where your compose file names the image.
+- **The hub's container has a memory limit** in `docker-compose.yml`, 1 GB unless you set `HUB_MEMORY`. If you copied the compose file, take the new lines; raise the limit for a very large org.
+- **The name service limits new certificates.** If you run your own: it now gives out 60 new certificates an hour in all and 3 a day to one address (`NAMES_CERTS_PER_HOUR`, `NAMES_CERTS_PER_ADDRESS_PER_DAY`), so one visitor can't use up what your certificate authority allows for the zone. Renewals aren't affected.
+
+### The website
+
+- The site, the README, and the privacy policy are rewritten in plain language, with new screenshots. The text in the app is easier to read too.
+- [Hosted hubs](https://www.starglance.app/hub/hosting) explains where the hubs we host run, what's stored, and who can see it.
 
 ## 1.4.5 (2026-12-13)
 
