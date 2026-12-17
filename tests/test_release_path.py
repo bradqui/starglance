@@ -56,6 +56,20 @@ def test_the_hub_image_waits_for_the_approval_and_says_its_digest():
     assert "out/hub-image.txt" in release.split("gh release create", 1)[1].split("\n", 2)[0]
 
 
+def test_the_notes_are_written_before_the_approval_and_published_as_read():
+    """A beta's notes come from pull requests' descriptions, which can be edited after they
+    merge. They're gathered once, in the first job, where the approver reads them; the job
+    that publishes takes that file and can't read a pull request."""
+    all_jobs = jobs(RELEASE)
+    version, release = lines(all_jobs["version"]), lines(all_jobs["release"])
+    assert "tools/release.py notes" in version and "GITHUB_STEP_SUMMARY" in version
+    assert "name: whatsnew" in version and "name: whatsnew" in release
+    assert "tools/release.py notes" not in release and "changelog.sh" not in release
+    assert "pull-requests" not in release
+    for name, job in all_jobs.items():
+        assert ("pull-requests" in lines(job)) == (name == "version"), name
+
+
 def test_installs_follow_the_lockfiles_everywhere():
     files = [*WORKFLOWS, ROOT / "hub" / "Dockerfile"]
     for path in files:

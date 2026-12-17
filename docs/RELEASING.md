@@ -29,7 +29,7 @@ There's no pull request and no version to change: the files on `main` keep sayin
 - refuses a tag that isn't on `main`, or isn't after every release and beta already out (`tools/release.py check`; try it first with `uv run python tools/release.py check v1.5.0-beta.1 --commit origin/main`);
 - builds, signs and attests the exe as for any release;
 - pushes the hub image as `:1.5.0b1` and `:beta`, never `:latest`;
-- publishes a GitHub **prerelease**, which `releases/latest` never points to, with notes gathered from the pull requests merged since the last beta (or the last Stable release, for the first one);
+- publishes a GitHub **prerelease**, which `releases/latest` never points to, with notes gathered from the pull requests merged since the last beta (or the last Stable release, for the first one). They're gathered in the run's first job and shown on its page, for the approver to read, and published as they were read;
 - doesn't publish the docs site, and posts to Discord only if the `DISCORD_BETA_WEBHOOK` secret is set (a webhook in a channel of its own).
 
 A beta that turns out bad is fixed by the next one (`v1.5.0-beta.2`), like any release: they're immutable too. If nobody should have it at all, delete it ([below](#if-a-release-must-be-pulled)).
@@ -79,13 +79,21 @@ A beta that turns out bad is fixed by the next one (`v1.5.0-beta.2`), like any r
    - posts that section to Discord, if set up (below).
 
    Keep those two names: the app's **Update** button downloads exactly `starglance.exe` and `SHA256SUMS.txt` from the `v<version>` release, and checks one against the other.
-4. **The run waits at the `agent` job for a second person.** That job is the only one that can sign, and it runs in the `release` environment, whose required reviewer is someone other than whoever started the run ([setup](#setting-up-azure-artifact-signing), step 9). The reviewer opens the run under **Actions** and chooses **Review deployments → Approve**: once per release. Before approving, look at what's being released: the tag is the one you expect, it's on `main`, and the `page` job passed. (With SignPath instead, SignPath emails you a signing request, and the workflow waits up to an hour for it.)
+4. **The run waits at the `agent` job for a second person.** That job is the only one that can sign, and it runs in the `release` environment, whose required reviewer is someone other than whoever started the run ([setup](#setting-up-azure-artifact-signing), step 9). The reviewer opens the run under **Actions** and chooses **Review deployments → Approve**: once per release. Before approving, look at what's being released:
+
+   - **The tag** is the one you expect.
+   - **Its commit is on `main`** (or on the `stable/<x.y>` branch of an urgent fix): `git fetch && git branch -r --contains v1.5.0` names `origin/main`. The run's first job checks this too, but with the tagged commit's own copy of the workflow, so don't take its word alone.
+   - **The workflow is `main`'s**: `git diff origin/main v1.5.0 -- .github packaging tools/release.py` shows nothing, or only what a pull request you know of changed.
+   - **The notes** are what should go out. They're on the run's page, under **What's new in v1.5.0, as it will be published**, and the release and the Discord post use exactly that text. A beta's notes come from pull requests' descriptions, which can be edited after they merge, and this is the one place anyone reads them.
+   - **The `page` job passed.**
+
+   (With SignPath instead, SignPath emails you a signing request, and the workflow waits up to an hour for it.)
 
 ### An urgent fix
 
 When `main` has things that aren't ready and Stable needs a fix now:
 
-1. Make a branch from the last Stable release: `git push origin v1.4.5^{commit}:refs/heads/stable/1.4`. The ruleset protects `stable/*` as it does `main`, so from here on it only changes through reviewed pull requests.
+1. Make a branch from the last Stable release: `git push origin v1.4.5^{commit}:refs/heads/stable/1.4`. The ruleset protects `stable/*` much as it does `main` (reviewed pull requests only, no force pushes), so from here on it only changes that way. Two differences: anyone with write access can create a `stable/*` branch, at any commit, and delete one. So whoever approves the release checks where the branch started: `git merge-base --is-ancestor v1.4.5 v1.4.6` succeeds, and everything between the two came in through pull requests.
 2. Open a pull request into `stable/1.4` with the fix, the version (`1.4.6`) and its changelog section, from a branch named `release/1.4.6`.
 3. Tag the merged commit `v1.4.6` and approve the signing. `:beta` doesn't move if a newer beta is out.
 4. Bring the fix and the changelog section to `main` with a pull request of their own, and cut a beta with it if one is running. The next beta is after `1.4.6` whatever `main`'s files say.

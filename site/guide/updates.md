@@ -43,21 +43,23 @@ If a beta is broken enough that you can't get to Settings, you have three more w
 
 ## Checking a download
 
-Releases have been code-signed since 1.2.4, including every program file inside the exe. In PowerShell, `Status` should say `Valid`:
+Start with the signature, because it's the one check that doesn't depend on the page you downloaded from. Releases have been code-signed since 1.2.4, including every program file inside the exe. In PowerShell:
 
 ```
 Get-AuthenticodeSignature starglance.exe | Format-List Status, SignerCertificate
 ```
+
+`Status` should say `Valid`, and the certificate's subject should start with `CN=Brad Quillen`. That's also the publisher Windows shows when you start the file. If the status is anything else, or the name is someone else's, don't run it.
 
 Every `starglance.exe` also comes with a **build attestation**. That's a record, signed by GitHub, showing that this exact file was built by the project's release workflow from that release's source, and anyone can check it.
 
 With the [GitHub CLI](https://cli.github.com):
 
 ```
-gh attestation verify starglance.exe --repo bradqui/starglance
+gh attestation verify starglance.exe --repo bradqui/starglance --signer-workflow bradqui/starglance/.github/workflows/release.yml --source-ref refs/tags/v1.5.0
 ```
 
-It names the workflow, tag, and commit the file was built from, and it fails if the file didn't come from this repository. You can also see every attestation on the repository's [Attestations](https://github.com/bradqui/starglance/attestations) page. Versions 0.7.0 and earlier don't have one.
+Put the version you downloaded in place of `1.5.0` (a beta's tag looks like `v1.5.0-beta.1`). It names the workflow, tag, and commit the file was built from, and it fails if the file wasn't built by the release workflow for that version's tag. The last two options matter. Without them the check also passes for a file that any other workflow in this repository built. You can also see every attestation on the repository's [Attestations](https://github.com/bradqui/starglance/attestations) page. Versions 0.7.0 and earlier don't have one.
 
 If you don't have the CLI, compare the file's SHA-256 with the one in the release's `SHA256SUMS.txt`. In PowerShell:
 
