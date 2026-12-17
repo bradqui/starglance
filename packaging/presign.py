@@ -18,6 +18,13 @@ signed before it's packed comes out signed, and the app stays one file:
 
 Without signing set up (a dry run, a build at home) the same steps run on unsigned copies,
 and ``check --report`` only says what it found.
+
+Only our own and our packages' program files are ever signed (spec decision 236.3). The
+page in ``web/`` is built by a job that runs npm and a hundred-odd packages and has no
+rights; a program file among its files would otherwise be signed in the project's name
+like any other. So the build stops if the page holds one (``programs_in``), nothing under
+``web/`` is staged, and ``check`` fails on one inside the exe, and on a program file signed
+by anyone but the exe's own signer, Microsoft or the Python Software Foundation.
 """
 
 from __future__ import annotations
@@ -35,6 +42,12 @@ Entry = tuple[str, str, str]
 """PyInstaller's (name inside the exe, file on disk, kind)."""
 Verdict = dict[str, tuple[str, str | None, bool]]
 """File (relative, forward slashes) -> (status, signer, timestamped)."""
+
+PAGE = "web"
+"""The built page's folder inside the exe: never a place for program files."""
+EXPECTED_SIGNERS = ("O=Microsoft Corporation", "O=Python Software Foundation")
+"""Who else's program files the exe holds, already signed (Windows' runtime and WebView2's
+loader, Python's own files). Anyone else's signature inside it is a surprise to look at."""
 
 _VERDICTS = (
     "Get-ChildItem -LiteralPath $env:SG_DIR -Recurse -File | ForEach-Object { "
@@ -89,14 +102,40 @@ def signed(verdict: tuple[str, str | None, bool]) -> bool:
     return status == "Valid" and stamped
 
 
+def in_page(name: str) -> bool:
+    """A name inside the exe that is part of the built page."""
+    first = Path(name).as_posix().split("/", 1)[0]
+    return first.lower() == PAGE
+
+
+def programs_in(folder: Path) -> list[str]:
+    """The program files under a folder (the built page: there must be none)."""
+    return sorted(
+        p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file() and is_program(p)
+    )
+
+
+def expected(signer: str | None, own: str | None) -> bool:
+    """A signer the exe is meant to hold files from: its own, or a known publisher."""
+    if signer is None:
+        return False
+    if own is not None and signer == own:
+        return True
+    parts = [part.strip() for part in signer.split(",")]
+    return any(e in parts for e in EXPECTED_SIGNERS)
+
+
 def stage(
     toc: Iterable[Entry], folder: Path, *, verdicts: Callable[[Path], Verdict] = verdicts
 ) -> list[str]:
     """Copy the program files that still need a signature into the (emptied) folder, under
-    their names inside the exe. Returns those names."""
+    their names inside the exe. Returns those names. Nothing from the page is ever staged:
+    it comes from a job that runs other people's tools, and holds no program of ours."""
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
     for name, src, _kind in toc:
+        if in_page(name):
+            continue
         if is_program(Path(src)):
             dest = folder / name
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -149,22 +188,47 @@ def check(
         if not inside:
             raise SystemExit(f"{exe} holds no program files: is it a PyInstaller one-file exe?")
         found = verdicts(root)
+    lines, failures = judge(exe.name, inside, found, report=report)
+    print("\n".join(lines))
+    return failures
+
+
+def judge(
+    exe_name: str, inside: list[str], found: Verdict, *, report: bool = False
+) -> tuple[list[str], int]:
+    """What ``check`` says about the exe and the program files inside it, and how many of
+    them are wrong. Not signed and timestamped, or signed by someone the exe isn't meant to
+    hold files from: wrong for a release, only told with ``report``. A program file in the
+    page: wrong always."""
     by_signer: dict[str, int] = {}
     unsigned = []
+    own = found[exe_name][1] if signed(found.get(exe_name, ("", None, False))) else None
+    strangers = []
     for name, verdict in sorted(found.items()):
         if signed(verdict):
             by_signer[verdict[1] or "?"] = by_signer.get(verdict[1] or "?", 0) + 1
+            if not expected(verdict[1], own):
+                strangers.append(f"{name}: signed by {verdict[1]}")
         else:
             status, _, stamped = verdict
             unsigned.append(f"{name}: {status if status != 'Valid' else 'no timestamp'}")
-    print(f"{exe.name} and the {len(inside)} program files inside it:")
+    in_the_page = [name for name in inside if in_page(name)]
+    lines = [f"{exe_name} and the {len(inside)} program files inside it:"]
     for signer, n in sorted(by_signer.items(), key=lambda kv: -kv[1]):
-        print(f"  {n} signed by {signer}")
+        lines.append(f"  {n} signed by {signer}")
     if unsigned:
-        print(f"  {len(unsigned)} not signed:")
-        for line in unsigned:
-            print(f"    {line}")
-    return 0 if report else len(unsigned)
+        lines.append(f"  {len(unsigned)} not signed:")
+        lines += [f"    {line}" for line in unsigned]
+    if strangers:
+        lines.append(
+            f"  {len(strangers)} signed by someone the exe isn't meant to hold files from:"
+        )
+        lines += [f"    {line}" for line in strangers]
+    if in_the_page:
+        lines.append(f"  {len(in_the_page)} program files in the page, which must hold none:")
+        lines += [f"    {name}" for name in in_the_page]
+    failures = len(in_the_page) + (0 if report else len(unsigned) + len(strangers))
+    return lines, failures
 
 
 def main(argv: list[str]) -> int:

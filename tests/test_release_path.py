@@ -1,0 +1,78 @@
+"""The path from a tag to a player's PC, as the workflow files say it (spec decisions 103
+and 236.3): which job may sign and what it may run, when the hub image is pushed, and that
+installs follow the lockfiles. These are rules in a YAML file that nothing else checks; a
+change that breaks one should be a decision, not a slip."""
+
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).parent.parent
+WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+RELEASE = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+
+
+def jobs(text: str) -> dict[str, str]:
+    """Each job's own text, by name."""
+    body = text.split("\njobs:\n", 1)[1]
+    parts = re.split(r"(?m)^  ([A-Za-z0-9_-]+):\n", body)
+    return dict(zip(parts[1::2], parts[2::2], strict=True))
+
+
+def lines(job: str) -> str:
+    """A job without its comments."""
+    return "\n".join(line for line in job.splitlines() if not line.lstrip().startswith("#"))
+
+
+def test_only_the_agent_job_can_sign():
+    for name, job in jobs(RELEASE).items():
+        can = "id-token: write" in lines(job) or "environment:" in lines(job)
+        assert can == (name == "agent"), name
+
+
+def test_the_signing_job_runs_only_what_is_in_the_exe():
+    agent = lines(jobs(RELEASE)["agent"])
+    for never in ("npm ", "npx ", "pytest", "pip install", "ruff", "uv run --with"):
+        assert never not in agent, never
+    syncs = re.findall(r"uv sync[^\n]*", agent)
+    assert syncs == ["uv sync --locked --no-dev --no-install-project --extra app --group build"]
+    assert all("--no-sync" in run for run in re.findall(r"uv run[^\n]*", agent))
+    assert agent.count("enable-cache: false") == 1
+    assert "cache-dependencies: false" in agent
+
+
+def test_the_page_job_has_no_rights_and_no_install_scripts():
+    page = lines(jobs(RELEASE)["page"])
+    assert "contents: read" in page and "packages:" not in page and "secrets." not in page
+    assert "npm ci --ignore-scripts" in page and "enable-cache: false" in page
+
+
+def test_the_hub_image_waits_for_the_approval_and_says_its_digest():
+    all_jobs = jobs(RELEASE)
+    image = lines(all_jobs["hub-image"])
+    assert "needs: [version, agent]" in image
+    assert "digest: ${{ steps.push.outputs.digest }}" in image
+    release = lines(all_jobs["release"])
+    assert "needs: [version, agent, hub-image]" in release
+    assert "out/hub-image.txt" in release.split("gh release create", 1)[1].split("\n", 2)[0]
+
+
+def test_installs_follow_the_lockfiles_everywhere():
+    files = [*WORKFLOWS, ROOT / "hub" / "Dockerfile"]
+    for path in files:
+        text = lines(path.read_text(encoding="utf-8"))
+        assert not re.search(r"npm (install|i)\b", text), path.name
+        for npm in re.findall(r"npm ci[^\n]*", text):
+            assert "--ignore-scripts" in npm, (path.name, npm)
+    docker = lines((ROOT / "hub" / "Dockerfile").read_text(encoding="utf-8"))
+    for pip in re.findall(r"pip install[^\n]*", docker):
+        assert "--require-hashes" in pip, pip
+    for base in re.findall(r"(?m)^FROM [^\n]+", docker):
+        assert "@sha256:" in base, base
+
+
+def test_every_action_is_pinned_by_commit():
+    for path in WORKFLOWS:
+        for used in re.findall(r"uses: ([^\s#]+)", path.read_text(encoding="utf-8")):
+            if used.startswith("./"):
+                continue
+            assert re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", used), (path.name, used)
