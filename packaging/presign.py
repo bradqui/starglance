@@ -104,7 +104,7 @@ def signed(verdict: tuple[str, str | None, bool]) -> bool:
 
 def in_page(name: str) -> bool:
     """A name inside the exe that is part of the built page."""
-    first = Path(name).as_posix().split("/", 1)[0]
+    first = name.replace("\\", "/").split("/", 1)[0]  # either slash, on any system
     return first.lower() == PAGE
 
 
