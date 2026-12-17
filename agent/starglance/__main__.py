@@ -88,11 +88,11 @@ def cmd_update(args) -> None:
 
 def cmd_uninstall(args) -> None:
     """Windows' Settings -> Apps -> Uninstall runs this (install.py)."""
-    from .app import _local
+    from . import localcall
     from .install import uninstall
 
     def running() -> bool:
-        mode = _local(8740, "/api/mode")
+        mode = localcall.ask(8740, "/api/mode")  # what anyone may ask: nothing of ours in it
         return bool(mode and mode.get("mode") == "local")
 
     result = uninstall(running=running)
@@ -388,10 +388,9 @@ def cmd_cockpit(args) -> None:
     the key, for a link that works once."""
     import webbrowser
 
-    from .app import _local
+    from . import localcall
 
-    answer = _local(args.ui_port, "/api/local/ticket", "POST", body={"target": args.page or ""})
-    url = (answer or {}).get("url")
+    url = localcall.Running(args.ui_port).open_link(args.page or "")
     if not url:
         sys.exit(f"No Starglance answering on 127.0.0.1:{args.ui_port} for this Windows account.")
     if args.print:

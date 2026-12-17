@@ -18,6 +18,11 @@ services:
       dockerfile: hub/Dockerfile
     container_name: starglance-hub
     restart: unless-stopped
+    # A hub is one process and keeps live state in memory: with a limit, something that
+    # grows without end restarts the hub, not the server. Raise it for a very large org.
+    mem_limit: ${HUB_MEMORY:-1g}
+    security_opt:
+      - no-new-privileges:true
     environment:
       HUB_RESTARTS: "1" # says the line above is there: admins get a Restart button
     env_file: .env

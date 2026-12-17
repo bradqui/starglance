@@ -18,8 +18,11 @@
       secure?: boolean;
       actions?: boolean;
       guarded?: boolean;
-      /** Full control: acts as this PC (spec decision 68). */
+      /** Full control: acts as this PC (spec decision 68), Actions and guarded actions
+       * included (decision 236.1): both are on, and locked, while it's on. */
       full?: boolean;
+      /** An update switched its Full control off, because it now includes Actions. */
+      full_ended?: boolean;
       /** Just paired, and an older entry may be the same device: asked until it's answered
        * (decision 227.1). `keeps`: the old one has switches a yes carries over. */
       again?: { name: string; seen: number; keeps: boolean } | null;
@@ -308,25 +311,40 @@
             {#if d.secure}
               <Toggle
                 label="Actions"
-                hint="Lets this device use your buttons in the game."
+                hint={d.full ? "On with Full control." : "Lets this device use your buttons in the game."}
                 checked={!!d.actions}
-                disabled={busy === `dev-${d.id}`}
+                disabled={busy === `dev-${d.id}` || !!d.full}
                 onchange={(actions) => act(`dev-${d.id}`, "lan/device", { id: d.id, actions })}
               />
               {#if d.actions}
                 <Toggle
                   label="Guarded actions"
-                  hint="Adds eject, emergency exit, respawn, and the door locks, which you can't undo."
+                  hint={d.full
+                    ? "On with Full control."
+                    : "Adds eject, emergency exit, respawn, and the door locks, which you can't undo."}
                   checked={!!d.guarded}
-                  disabled={busy === `dev-${d.id}`}
+                  disabled={busy === `dev-${d.id}` || !!d.full}
                   onchange={(guarded) => act(`dev-${d.id}`, "lan/device", { id: d.id, guarded })}
                 />
+              {/if}
+              {#if d.full_ended}
+                <Row
+                  label="Full control was switched off"
+                  hint="Full control now includes every Action, guarded ones too. Switch it on again if you want that for this device."
+                  stack
+                >
+                  <button
+                    class="set-btn"
+                    disabled={busy === `dev-${d.id}`}
+                    onclick={() => act(`dev-${d.id}`, "lan/device", { id: d.id, noted: true })}>OK</button
+                  >
+                </Row>
               {/if}
               <Toggle
                 label="Full control"
                 hint={d.full
-                  ? "This device can do most of what you can do here. It can't join a fleet, change a fleet's Actions switches, change this list, install updates, or control the window. You'll see a notice for each change it makes."
-                  : "Lets this device do most of what you can do here, including Fleet settings signed in as you. So could anyone holding it unlocked."}
+                  ? "This device can do most of what you can do here, and use every Action. It can't join a fleet, change a fleet's Actions switches, change this list, install updates, or control the window. You'll see a notice for each change it makes."
+                  : "Lets this device do most of what you can do here, including every Action and Fleet settings signed in as you. So could anyone holding it unlocked."}
                 checked={!!d.full}
                 disabled={busy === `dev-${d.id}`}
                 onchange={(full) => act(`dev-${d.id}`, "lan/device", { id: d.id, full })}

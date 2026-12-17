@@ -573,3 +573,107 @@ def test_the_pairing_page_can_scan(tmp_path):
     assert (status, kind) == (200, "text/javascript") and "StarglancePair" in text
     page = lanview._page().text
     assert "isSecureContext" in page and "/pair-scan.js" in page
+
+
+async def _refused(http, server, body) -> str:
+    """Why the PC's page was told no when it asked to change a device."""
+    page = f"http://127.0.0.1:{server.port}"
+    async with http.post(f"{page}/api/agent/lan/device", json=body, headers={"Origin": page}) as r:
+        assert r.status >= 400, await r.text()
+        return (await r.json())["error"]
+
+
+def test_full_control_includes_actions_and_guarded_actions():
+    """Decision 236.1: a device that acts as the PC uses Actions as the PC does."""
+
+    async def work(local, server, lan):
+        session, device = await _pair(local, server, lan)
+        device.secure = True  # as over the secure address
+        listed = (await _settings(local, server, "lan/device", {"id": device.id, "full": True}))[
+            "devices"
+        ][0]
+        assert listed["full"] and listed["actions"] and listed["guarded"]
+        # While it's on, neither can be switched off by itself.
+        for less in ({"actions": False}, {"guarded": False}, {"full": True, "actions": False}):
+            why = await _refused(local, server, {"id": device.id, **less})
+            assert "Full control includes Actions" in why
+        assert device.full and device.actions and device.guarded
+        # Off: back to what it had before, which was nothing.
+        await _settings(local, server, "lan/device", {"id": device.id, "full": False})
+        assert not (device.full or device.actions or device.guarded)
+        # With Actions of its own (and no guarded ones), those are what it goes back to.
+        await _settings(local, server, "lan/device", {"id": device.id, "actions": True})
+        await _settings(local, server, "lan/device", {"id": device.id, "full": True})
+        assert device.actions and device.guarded and device.before_full == [True, False]
+        saved = lanview.load_settings().devices[0]
+        assert saved.full and saved.actions and saved.guarded and saved.before_full == [True, False]
+        await _settings(local, server, "lan/device", {"id": device.id, "full": False})
+        assert device.actions and not device.guarded and not device.full
+        assert device.before_full is None
+        await session.close()
+
+    _with_devices(work)
+
+
+def test_full_control_from_before_it_meant_actions_is_switched_off():
+    """Nobody chose Actions for a device that got Full control when it didn't include
+    them: it loses Full control, and the PC says so. One that has all three keeps them."""
+
+    def device(n, **switches):
+        made = lanview.Device(id=f"d{n}", name="Safari on iPad", key_hash=f"h{n}", paired=1, seen=n)
+        for key, value in switches.items():
+            setattr(made, key, value)
+        return made
+
+    lanview.save_settings(
+        lanview.LanSettings(
+            enabled=True,
+            devices=[
+                device(1, secure=True, full=True),
+                device(2, secure=True, full=True, actions=True),
+                device(3, secure=True, full=True, actions=True, guarded=True),
+                device(4, secure=True, actions=True, guarded=True),
+                device(5, full=True, actions=True, guarded=True),  # plain HTTP: never
+            ],
+        )
+    )
+
+    async def work(server, lan):
+        by_id = {d.id: d for d in lan.settings.devices}
+        assert [d.id for d in lan.settings.devices if d.full] == ["d3"]
+        assert [d.id for d in lan.settings.devices if d.full_ended] == ["d1", "d2", "d5"]
+        # What it had of its own stays; nothing is added.
+        assert not by_id["d1"].actions and by_id["d2"].actions and not by_id["d2"].guarded
+        assert by_id["d4"].actions and by_id["d4"].guarded and not by_id["d4"].full_ended
+        saved = {d.id: d for d in lanview.load_settings().devices}
+        assert not saved["d1"].full and saved["d1"].full_ended and saved["d3"].full
+        listed = {d["id"]: d["full_ended"] for d in lan.state()["devices"]}
+        assert listed == {"d1": True, "d2": True, "d3": False, "d4": False, "d5": True}
+        async with aiohttp.ClientSession() as local:
+            # The note goes when it's put away, or when Full control is switched again.
+            await _settings(local, server, "lan/device", {"id": "d1", "noted": True})
+            assert not by_id["d1"].full_ended and not by_id["d1"].full
+            await _settings(local, server, "lan/device", {"id": "d2", "full": True})
+            assert by_id["d2"].full and by_id["d2"].guarded and not by_id["d2"].full_ended
+        assert not lanview.load_settings().devices[0].full_ended
+
+    asyncio.run(_agent(work))
+    # Started again, nothing more changes.
+    again = lanview.load_settings().devices
+    assert lanview.full_means_actions(again) == [d for d in again if d.id == "d5" and d.full]
+
+
+def test_an_older_version_that_switched_full_control_on_is_caught_at_the_next_start():
+    """Going back to a version from before this, switching Full control on there, and coming
+    forward again: that device has it without Actions, and loses it as above."""
+    path = lanview.settings_file()
+    old = lanview.Device(id="ab", name="Safari on iPad", key_hash="x", paired=1, seen=1)
+    old.secure = old.full = True
+    lanview.save_settings(lanview.LanSettings(devices=[old]))
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["devices"][0]["before_full"] = "yes"  # not what this version writes
+    path.write_text(json.dumps(data), encoding="utf-8")
+    loaded = lanview.load_settings().devices
+    assert loaded[0].before_full is None
+    assert [d.id for d in lanview.full_means_actions(loaded)] == ["ab"]
+    assert not loaded[0].full and not loaded[0].actions

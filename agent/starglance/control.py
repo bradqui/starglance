@@ -269,7 +269,7 @@ class AgentControl:
         actions = self._actions()
         name = str(msg.get("action") or "")[:128]
         phase = msg.get("phase") if msg.get("phase") in ("tap", "down", "up") else "tap"
-        member = str(msg.get("member") or "")
+        member = str(msg.get("member") or "")[:64]
         uplink = self._uplink(hub_url)
         source = f"hub:{hub_url}:{member}"
         if actions is None or not name or uplink is None:
@@ -657,9 +657,11 @@ class AgentControl:
         guarded: object,
         full: object = None,
         name: object = None,
+        noted: object = None,
     ) -> dict:
         """A device's Actions and guarded actions (spec decision 63), or Full control
-        (decision 68), on or off; or your name for it (decision 227.1)."""
+        (decision 68, which includes both: decision 236.1), on or off; or your name for
+        it (decision 227.1); or the note about its Full control, put away."""
         try:
             await self._lan().set_device(
                 device_id,
@@ -667,6 +669,7 @@ class AgentControl:
                 guarded=None if guarded is None else bool(guarded),
                 full=None if full is None else bool(full),
                 name=None if name is None else str(name),
+                noted=None if noted is None else bool(noted),
             )
         except ValueError as exc:
             raise LinkError(str(exc)) from None

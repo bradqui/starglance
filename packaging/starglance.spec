@@ -32,6 +32,14 @@ from starglance import __version__  # noqa: E402
 WEB = ROOT / "web" / "dist"
 if not (WEB / "index.html").exists():
     raise SystemExit("Build the web UI first: cd web && npm ci && npm run build")
+# The page is built by npm and its packages, in a job with no rights of its own. It is
+# files for a browser: a program file among them is never ours, and must never be signed
+# or shipped (presign.py, spec decision 236.3).
+_programs = presign.programs_in(WEB)
+if _programs:
+    raise SystemExit(
+        "The built page holds program files, which it never should: " + ", ".join(_programs[:8])
+    )
 
 # Windows' four numbers: 1.5.0b2 is 1.5.0.2, and a release is 1.5.0.0 (nothing compares them;
 # ProductVersion below, the version as the app says it, is what install.py reads).

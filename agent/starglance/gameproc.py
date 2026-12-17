@@ -100,8 +100,19 @@ def open_pid(pid: int) -> Proc | None:
 
 def pids_named(name: str = EXE) -> list[int]:
     """The ids of the processes with this file name (Windows; empty elsewhere)."""
+    return _pids(name) or []
+
+
+def running(name: str = EXE) -> bool | None:
+    """Whether any process of this name exists, from Windows' list of names (nothing of
+    the game's is opened). None: can't tell (not Windows, or the list couldn't be had)."""
+    found = _pids(name)
+    return None if found is None else bool(found)
+
+
+def _pids(name: str) -> list[int] | None:
     if sys.platform != "win32":
-        return []
+        return None
     import ctypes
     from ctypes import wintypes
 
@@ -126,7 +137,7 @@ def pids_named(name: str = EXE) -> list[int]:
     kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
     snapshot = kernel32.CreateToolhelp32Snapshot(_SNAP_PROCESS, 0)
     if not snapshot or snapshot == ctypes.c_void_p(-1).value:
-        return []
+        return None
     found = []
     try:
         entry = Entry()

@@ -19,6 +19,16 @@
   let busy = $state(false);
   let error = $state("");
   let switched = $state(false);
+  // Any website can open a link, and a new one replaces the request shown here. Join waits
+  // a moment after that, so a click meant for the request before can't land on this one.
+  let settled = $state(false);
+  $effect(() => {
+    void offer.id;
+    void offer.hub;
+    settled = false;
+    const t = setTimeout(() => (settled = true), 1500);
+    return () => clearTimeout(t);
+  });
 
   const host = $derived.by(() => {
     try {
@@ -112,7 +122,7 @@
         </Row>
       </Group>
       {#if offer.already && offer.already_as && offer.already_as !== offer.member}
-        <p class="set-alert warn">This PC is already in this fleet as <b>{offer.already_as}</b>. Joining moves it to <b>{offer.member}</b>.</p>
+        <p class="set-alert warn">This PC is already in this fleet as <b>{offer.already_as}</b>. Joining moves it to <b>{offer.member}</b>, and switches off Actions from this fleet's page until you switch them on again.</p>
       {:else if offer.already}
         <p class="set-alert warn">This PC is already in this fleet. Joining again gives it a new key.</p>
       {/if}
@@ -146,7 +156,7 @@
         {#if error}<p class="set-alert foot-error" role="alert">{error}</p>{/if}
         <span class="grow"></span>
         <button class="set-btn" disabled={offer.state === "joining"} onclick={close}>Cancel</button>
-        <button class="set-btn primary" disabled={busy || offer.state === "joining"} onclick={() => answer(true)}
+        <button class="set-btn primary" disabled={busy || !settled || offer.state === "joining"} onclick={() => answer(true)}
           >{offer.state === "joining" ? "Joining…" : "Join"}</button
         >
       {/if}

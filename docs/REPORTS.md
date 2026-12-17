@@ -38,7 +38,7 @@ A mark says "this moment": it doesn't have to be made at the time, since the las
 1. **When:** a mark, an event from the last 30 minutes ("this one was wrong"), or now.
 2. **How much:** 1–8 minutes before and 1–2 after; 3 and 1 by default.
 3. **What happened** (required), **what you expected**, and which part (as on the issue form).
-4. **Preview:** the report is built and its contents listed; each text file can be read in full, as it will be sent.
+4. **Preview:** the report is built and its contents listed; each text file can be read in full, as it will be sent (a long one a part at a time, with **Show more**). The telemetry recording isn't shown, because it's thousands of readings: it has aUEC removed and every text in it cleaned as the text files are.
 5. **Send** it, either way (or both):
    - **Send to my fleet's admins** (when the PC is in a fleet; with several, pick which): the agent uploads the file to that hub with the PC's key. The main button when there's a fleet.
    - **Save for a GitHub issue:** `Starglance-report-<date>-<time>.zip` goes to Downloads and Explorer shows it. **Open a GitHub issue** opens the bug form filled in (what happened, version, game version, part); the player drags the file in. Needs a free GitHub account.
@@ -47,7 +47,7 @@ The page says plainly where it goes: GitHub issues are public; a fleet's admins 
 
 ## On the hub
 
-- `POST /api/agent/report` (the PC's key): the zip, at most 4 MB. The hub checks it's a report (a zip with `report.json`, only the expected files, not too big unpacked), keeps it in its database with who sent it and from which PC, and reads the summary from `report.json`. At most 10 a day per member.
+- `POST /api/agent/report` (the PC's key): the zip, at most 4 MB. The hub checks it's a report (a zip with `report.json`, only the expected files, not too big unpacked), keeps it in its database with who sent it and from which PC (the PC's name goes from it when that PC leaves or is unlinked), and reads the summary from `report.json`. At most 10 a day per member.
 - **Admin → Reports**: every report, newest first, with the count of new ones on the tab. Each shows who, when, what happened, the agent and game versions; **View** shows the text files; **Download**; **Open a GitHub issue** (the same pre-filled form, saying it came through a fleet hub; the admin drags the file in); a status (*New*, *Forwarded*, *Not a bug*); **Delete**.
 - **Your account → Reports you sent**: a member sees and can delete their own.
 - Deleted after 30 days (`HUB_REPORT_RETENTION_DAYS`), and with the member's account.
@@ -74,7 +74,7 @@ One module (`redact.py`), applied to every text in the report, and the preview s
 - account and session IDs (`playerGEID`, `PlayerId`, `sessionId`, `LoginSessionId`, the login `nickname`) and IP addresses removed;
 - hub addresses and fleet names become `<hub-1>`, `<fleet-1>`; any other web address loses its host; your PC's name and Windows user name become `<pc>` and `<user>`; anything shaped like an email address is removed.
 
-Game.log lines the agent doesn't recognise are included, cleaned the same way: they're what a report needs when CIG changes the log. They may hold a name the cleaning can't recognise, which is why the preview shows everything.
+Game.log lines the agent doesn't recognise are included, cleaned the same way: they're what a report needs when CIG changes the log. They may hold a name the cleaning can't recognise, which is why the preview shows every line of them.
 
 ## Reading a report
 

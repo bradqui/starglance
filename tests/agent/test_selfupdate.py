@@ -713,3 +713,99 @@ def test_check_now_says_when_github_cant_be_reached():
 
     status = asyncio.run(main())
     assert status["check_error"] and status["checked"] is None and not status["checking"]
+
+
+# -- only GitHub's word starts a release's day (decision 236.7)
+
+
+H = 3600_000  # an hour, in ms
+
+
+def _hub_says(u, version, hub="https://fleet.example.org"):
+    u.pipeline._notify("uplink", {"hub": hub, "update": {"version": version}})
+
+
+def test_a_hub_naming_a_release_early_doesnt_use_up_its_day(tmp_path, monkeypatch):
+    """A hub can name a version before it's out. The day starts when GitHub names it."""
+    current = [__version__]
+    u = _auto(tmp_path, monkeypatch, latest=lambda: current[0])
+
+    async def main():
+        u.set_auto(True)
+        await u.check_once()  # GitHub: nothing newer
+        _hub_says(u, NEW)  # a hub: there is
+        assert u.available == NEW and u.github_named() is None
+        early = selfupdate._load().get("seen")
+        await _for(u)
+        assert u.started == [], "only a hub's word: not installed"
+        await u.check_once()
+        assert u.available is None, "and GitHub doesn't know it: nothing to install"
+        # Thirty hours on, GitHub publishes it. The day starts then, not when the hub spoke.
+        monkeypatch.setattr(selfupdate, "now_ms", lambda real=selfupdate.now_ms: real() + 30 * H)
+        current[0] = NEW
+        await u.check_once()
+        left = u.waits_until() - selfupdate.now_ms()
+        await _for(u)
+        return early, left
+
+    early, left = asyncio.run(main())
+    assert (early or {}).get("version") != NEW, "a hub's version is never noted as seen"
+    assert 24 * H - 5000 < left <= 24 * H and u.started == []
+
+
+def test_a_hub_naming_a_made_up_release_doesnt_start_the_day_again(tmp_path, monkeypatch):
+    _heard(NEW, 23.5)
+    u = _auto(tmp_path, monkeypatch)
+
+    async def main():
+        u.set_auto(True)
+        await u.check_once()
+        before = u.waits_until()
+        for _ in range(3):  # at every reconnect, say
+            _hub_says(u, "9999.0.0")
+            assert u.available == "9999.0.0" and u.started == []
+            assert u.waits_until() > selfupdate.now_ms() + 23 * H, "nothing of a hub's installs"
+            await u.check_once()  # GitHub: no such release
+            assert u.available == NEW and u.waits_until() == before
+        _heard(NEW, 24.1)
+        await _for(u)
+
+    asyncio.run(main())
+    assert u.started and set(u.started) == {NEW}
+
+
+def test_with_checks_off_github_is_still_asked_before_installing(tmp_path, monkeypatch):
+    """An automatic update downloads from GitHub anyway: with the regular check switched
+    off, GitHub is asked when a hub names a release, and again before it's installed."""
+    monkeypatch.setattr(selfupdate, "AUTO_RETRY_S", 0.0)
+    u = _auto(tmp_path, monkeypatch)
+
+    async def main():
+        u.set_check(False)
+        u.set_auto(True)
+        _hub_says(u, NEW)
+        assert u.latest.asked == 0 and u.github_named() is None
+        await _for(u)
+        asked = u.latest.asked
+        assert asked >= 1 and u.github_named() is not None and u.started == []
+        _heard(NEW, 24.1)
+        await _for(u)
+        return asked
+
+    asked = asyncio.run(main())
+    assert u.started and u.latest.asked > asked
+
+
+def test_a_copy_whose_own_signature_cant_be_read_takes_no_unsigned_update(tmp_path):
+    cur, new = tmp_path / "cur.exe", tmp_path / "new.exe"
+
+    def verdicts(mine, theirs):
+        return lambda p: mine if p == cur else theirs
+
+    pub = ("Valid", "CN=Starglance")
+    for mine in ("HashMismatch", "NotTrusted", "UnknownError"):
+        with pytest.raises(UpdateError, match="isn't signed"):
+            check_signature(new, cur, verdict=verdicts((mine, None), ("NotSigned", None)))
+        assert check_signature(new, cur, verdict=verdicts((mine, None), pub))
+    # Never signed (a build from source, a release from before signing): as before.
+    assert not check_signature(new, cur, verdict=verdicts(("NotSigned", None), ("NotSigned", None)))

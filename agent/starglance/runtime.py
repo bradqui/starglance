@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 import grpc
 from starglance_shared import Event, Snapshot, Status, Vitals
 
-from . import client, game50, gamebuild, gamepass
+from . import client, game50, gamebuild, gamepass, gameproc
 from .direct import Direct, Overlay, game_state
 from .events import EventDeriver
 from .gameapi import Session
@@ -458,9 +458,26 @@ class GameReader:
                 self._watch_failed()
         self._stop.wait(backoff)
 
+    def _game_runs(self) -> bool:
+        """Whether a passphrase may be offered to what listens on the game's port: not while
+        no Star Citizen is running at all (decision 236.9). Then whatever answers there
+        isn't the game, and the passphrase is the game's alone (decision 87). A port named
+        by hand (the fake game, a test) is the person's own choice; and where Windows won't
+        say what's running, it's offered as before: a block may cost this precaution, never
+        the telemetry (decision 93)."""
+        if self.fixed_port:
+            return True
+        try:
+            return gameproc.running() is not False
+        except Exception:  # noqa: BLE001 (the list couldn't be had: can't tell)
+            return True
+
     def _passphrases(self) -> list[str | None]:
         """What to offer the game, in order: the one it took last time, then any other the
-        agent can find. None alone when there is none (4.x asks for nothing)."""
+        agent can find. None alone when there is none (4.x asks for nothing), or when no
+        game is running to offer one to."""
+        if not self._game_runs():
+            return [None]
         found = gamepass.candidates(self.install) if self.install else []
         if self._accepted in found:
             found.remove(self._accepted)

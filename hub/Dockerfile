@@ -6,7 +6,8 @@
 FROM node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS web
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
-RUN npm install --no-audit --no-fund
+# Exactly what the lockfile says, and no package's install script runs.
+RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY web/ ./
 RUN npm run build
 
@@ -20,11 +21,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 # Dependencies pinned by uv.lock (the same versions the tests ran with), with their hashes.
-COPY pyproject.toml uv.lock ./
-RUN pip install --no-cache-dir uv==0.9.25 \
+# uv reads the lockfile, and is itself installed by hash (hub/uv.txt).
+COPY pyproject.toml uv.lock hub/uv.txt ./
+RUN pip install --no-cache-dir --require-hashes -r uv.txt \
     && uv export --frozen --no-dev --extra names --no-emit-project -o /tmp/requirements.txt \
     && pip install --no-cache-dir --require-hashes -r /tmp/requirements.txt \
-    && pip uninstall -y uv && rm /tmp/requirements.txt
+    && pip uninstall -y uv && rm /tmp/requirements.txt uv.txt
 
 COPY shared/ shared/
 COPY hub/starglance_hub/ hub/starglance_hub/

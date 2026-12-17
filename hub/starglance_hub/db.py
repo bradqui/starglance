@@ -521,6 +521,7 @@ class Database:
         self.conn.execute("PRAGMA journal_mode=WAL")
         self.conn.execute("PRAGMA foreign_keys=ON")
         self.migrate()
+        self.forget_gone_pcs()
 
     def migrate(self) -> int:
         """Bring the schema up to date. Returns the version it's at. A database from a newer
@@ -547,13 +548,35 @@ class Database:
 
     # -- members
 
+    def name_taken(self, name: str, *, but: str | None = None) -> bool:
+        """Whether another member has this display name, upper and lower case alike."""
+        row = self._one(
+            "SELECT id FROM members WHERE lower(name)=lower(?) AND id IS NOT ?",
+            clean_name(name),
+            but,
+        )
+        return row is not None
+
+    def free_name(self, name: str) -> str:
+        """The name, or with a number after it if someone has it already: a new member
+        never arrives under a name that's taken (an admin's, say)."""
+        name = clean_name(name) or "Pilot"
+        if not self.name_taken(name):
+            return name
+        for n in range(2, 1000):
+            tail = f" {n}"
+            numbered = name[: 32 - len(tail)].rstrip() + tail
+            if not self.name_taken(numbered):
+                return numbered
+        return name[:23] + " " + secrets.token_hex(4)
+
     def new_member(self, name: str, *, role: str = "member", avatar: str | None = None) -> Member:
         mid = "m_" + secrets.token_hex(8)
         self.conn.execute(
             "INSERT INTO members (id, name, avatar, role, created_at) VALUES (?, ?, ?, ?, ?)",
             (
                 mid,
-                clean_name(name) or "Pilot",
+                self.free_name(name),
                 avatar,
                 role if role in ROLES else "member",
                 now_ms(),
@@ -873,6 +896,16 @@ class Database:
         row = self._one("SELECT * FROM agents WHERE token_hash=? AND revoked=0", sha256(token))
         return _agent(row) if row else None
 
+    def spare_agents(self, member_id: str, keep: int) -> list[Agent]:
+        """A member's linked PCs past the ``keep`` most recently seen (a PC never seen
+        counts from when it was linked), the longest unseen first."""
+        rows = self.conn.execute(
+            "SELECT * FROM agents WHERE member_id=? AND revoked=0 "
+            "ORDER BY COALESCE(last_seen, created_at) DESC, id DESC",
+            (member_id,),
+        ).fetchall()
+        return [_agent(r) for r in reversed(rows[keep:])]
+
     def agents_of(self, member_id: str) -> list[Agent]:
         rows = self.conn.execute(
             "SELECT * FROM agents WHERE member_id=? AND revoked=0 ORDER BY created_at",
@@ -889,7 +922,19 @@ class Database:
         if member_id is not None:
             sql += " AND member_id=?"
             args.append(member_id)
-        return self.conn.execute(sql, args).rowcount > 0
+        done = self.conn.execute(sql, args).rowcount > 0
+        self.forget_gone_pcs()
+        return done
+
+    def forget_gone_pcs(self) -> int:
+        """A problem report says which PC it came from only while that PC is linked: when
+        the PC leaves, its name goes from the reports the hub holds too (decision 236.8).
+        Also run when the database opens, for the ones that left before this."""
+        return self.conn.execute(
+            "UPDATE reports SET machine=NULL WHERE machine IS NOT NULL AND NOT EXISTS ("
+            "SELECT 1 FROM agents a WHERE a.member_id=reports.member_id AND a.revoked=0 "
+            "AND a.machine=reports.machine)"
+        ).rowcount
 
     def member_last_seen(self) -> dict[str, int]:
         rows = self.conn.execute(

@@ -293,3 +293,67 @@ def test_reports_drop_ipv6_hub_hosts_and_the_login_name(monkeypatch):
     assert "jdoe" not in text
     # Times and versions aren't mistaken for addresses.
     assert red.text("at 12:34:56, version 4.0.2") == "at 12:34:56, version 4.0.2"
+
+
+def test_all_of_a_long_file_can_be_read_before_its_sent(home, monkeypatch):
+    """The preview shows the first part of each text; the rest comes in parts, and together
+    they are the file that goes in the report, to the character (decision 236.8)."""
+    monkeypatch.setattr(report_mod, "PREVIEW_CHARS", 700)
+    reports, _clock, _downloads = _setup(home, monkeypatch)
+    mark = reports.buffer.marks[0]
+    preview = asyncio.run(
+        reports.preview({"t": mark.t, "before": 1, "after": 1, "mark": mark.id, "what": "x"})
+    )
+    assert preview["more"], "something in it is longer than the first part"
+    whole = {}
+    for name, first in preview["texts"].items():
+        assert len(first) <= 700
+        text, offset = first, len(first)
+        while name in preview["more"] and offset is not None and offset < preview["more"][name]:
+            part = reports.text(preview["id"], name, offset)
+            text, offset = text + part["text"], part["next"]
+        whole[name] = text
+    for name in preview["more"]:
+        assert len(whole[name]) == preview["more"][name] > 700
+    saved = Path(reports.save(preview["id"])["path"])
+    with zipfile.ZipFile(saved) as z:
+        for name, text in whole.items():
+            assert z.read(name).decode("utf-8") == text, name
+    for bad in (("nope.txt", 0), ("report.json", -1)):
+        with pytest.raises(ValueError):
+            reports.text(preview["id"], *bad)
+    with pytest.raises(ValueError):
+        reports.text("another-draft", "report.json", 0)
+
+
+def test_the_pcs_other_names_and_every_text_in_the_recording_are_cleaned(home, monkeypatch):
+    """The name you gave this PC for fleets and its secure name say whose report it is as
+    surely as the Windows name does. And the recording, which the preview can't show, has
+    every text in it cleaned, not only the tracked contract's."""
+    from starglance import fleetlink, securename
+
+    secure = "k3x9q2m7a1bc.home.example.net"
+    fleetlink.set_pc_name("Kitchen-Rig")
+    state = securename._state_file()
+    state.parent.mkdir(parents=True, exist_ok=True)
+    state.write_text(json.dumps({"service": "x", "id": "k3x9q2m7a1bc", "name": secure}))
+    frames = _frames()
+    frames[150] = {**frames[150], "nickname": "Me_Myself's ride", "seen_at": "Kitchen-Rig"}
+    monkeypatch.setitem(globals(), "_frames", lambda: frames)
+    reports, _clock, _downloads = _setup(home, monkeypatch)
+    log = home / "LIVE" / "Game.log"
+    stamp = log.read_text(encoding="utf-8").splitlines()[-1].split("> ", 1)[0] + "> "
+    extra = f"{stamp}[Notice] <Some Other Line> secure name {secure} ready on Kitchen-Rig\n"
+    log.write_text(log.read_text(encoding="utf-8") + extra, encoding="utf-8")
+    mark = reports.buffer.marks[0]
+    preview = asyncio.run(
+        reports.preview({"t": mark.t, "before": 1, "after": 1, "mark": mark.id, "what": "x"})
+    )
+    assert "<Some Other Line>" in preview["texts"]["gamelog.txt"]
+    for text in preview["texts"].values():
+        assert secure not in text and "Kitchen-Rig" not in text
+    saved = Path(reports.save(preview["id"])["path"])
+    with zipfile.ZipFile(saved) as z:
+        capture = gzip.decompress(z.read("capture.jsonl.gz")).decode()
+    assert "nickname" in capture, "the frame is there"
+    assert "Me_Myself" not in capture and "Kitchen-Rig" not in capture
