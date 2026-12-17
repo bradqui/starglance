@@ -28,7 +28,7 @@ own, and the agent can be pointed at it or switched off. Run it with
 ``python -m starglance_hub.names`` (deploy/README.md, "Name service").
 """
 
-VERSION = 2
+VERSION = 3
 """The name service's own version, raised only when the service itself changes.
 
 It ships in every hub image, so each Starglance release is also a release of it; this
@@ -40,4 +40,6 @@ when the code changes without it.
 - 2: a certificate is for the asking PC's name alone, checked on the request, the order
   and the certificate, and the zone takes a DNS check only at a PC's own name. Update a
   running name service to this one.
+- 3: limits on new certificates (a day, for one address and in all, kept across restarts),
+  on a PC's address changes, and a wait after a CA refused. Renewals never wait.
 """
