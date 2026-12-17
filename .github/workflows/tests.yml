@@ -20,6 +20,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: latest-known # the uv this pinned commit has the checksum of, never the newest that day
+          require-checksums: true
       - run: uv sync --python 3.12 --extra names
       - run: uv run ruff check .
       - run: uv run ruff format --check .
@@ -32,6 +35,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: latest-known # the uv this pinned commit has the checksum of, never the newest that day
+          require-checksums: true
       - run: uv run --python 3.11 --with "pydantic>=2.8" python -c "import sys; sys.path.insert(0, 'shared'); import starglance_shared; print(starglance_shared.SCHEMA_VERSION)"
 
   web:

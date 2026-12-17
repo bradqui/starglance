@@ -107,3 +107,18 @@ def test_the_docs_site_is_published_after_a_release_never_beside_it():
     assert check < min(build.index(step) for step in ("setup-node", "uv sync", "npm ci"))
     assert "refs/tags" not in deploy
     assert "pages: write" in deploy and "pages: write" not in build
+
+
+def test_uv_is_the_one_the_pinned_action_knows():
+    """setup-uv installs the newest uv of the day unless it's told otherwise. With
+    ``latest-known`` it takes the newest one whose checksum came with the action, which is
+    pinned to a commit: uv changes only when a pull request moves that commit."""
+    seen = 0
+    for path in WORKFLOWS:
+        steps = re.split(r"(?m)^\s*- ", lines(path.read_text(encoding="utf-8")))
+        for step in (s for s in steps if "astral-sh/setup-uv@" in s):
+            seen += 1
+            assert re.search(r"astral-sh/setup-uv@[0-9a-f]{40} ", step), path.name
+            assert "version: latest-known" in step, path.name
+            assert "require-checksums: true" in step, path.name
+    assert seen >= 4  # the release's two, the tests and the docs site
