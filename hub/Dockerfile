@@ -11,6 +11,9 @@ RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY web/ ./
 RUN npm run build
 
+# uv, to read the lockfile below: a tool for the build, so it isn't in the finished image.
+FROM ghcr.io/astral-sh/uv:0.13.12@sha256:9a080616fc96583cc7014041433121eec66b0e00d255a25b4d9ba81397716fbb AS uv
+
 FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -21,12 +24,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 # Dependencies pinned by uv.lock (the same versions the tests ran with), with their hashes.
-# uv reads the lockfile, and is itself installed by hash (hub/uv.txt).
-COPY pyproject.toml uv.lock hub/uv.txt ./
-RUN pip install --no-cache-dir --require-hashes -r uv.txt \
-    && uv export --frozen --no-dev --extra names --no-emit-project -o /tmp/requirements.txt \
+# uv reads the lockfile, and comes from its own image, pinned by digest above.
+COPY pyproject.toml uv.lock ./
+RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
+    uv export --frozen --no-dev --extra names --no-emit-project -o /tmp/requirements.txt \
     && pip install --no-cache-dir --require-hashes -r /tmp/requirements.txt \
-    && pip uninstall -y uv && rm /tmp/requirements.txt uv.txt
+    && rm /tmp/requirements.txt
 
 COPY shared/ shared/
 COPY hub/starglance_hub/ hub/starglance_hub/
