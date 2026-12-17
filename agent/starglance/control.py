@@ -269,7 +269,7 @@ class AgentControl:
         actions = self._actions()
         name = str(msg.get("action") or "")[:128]
         phase = msg.get("phase") if msg.get("phase") in ("tap", "down", "up") else "tap"
-        member = str(msg.get("member") or "")
+        member = str(msg.get("member") or "")[:64]
         uplink = self._uplink(hub_url)
         source = f"hub:{hub_url}:{member}"
         if actions is None or not name or uplink is None:

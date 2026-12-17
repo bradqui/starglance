@@ -659,3 +659,28 @@ def test_the_path_check_gives_way_when_windows_will_not_say(monkeypatch, tmp_pat
     assert keys.game_in_front() is None
     monkeypatch.setattr(keys, "exe_of", lambda pid: None)  # refused
     assert keys.game_in_front() is None
+
+
+def test_a_held_key_is_let_go_when_the_game_leaves_the_front(tmp_path, monkeypatch):
+    """A key that's down goes to whatever window is in front: once that isn't the game,
+    every held key is released, not left for its button or the 30 seconds."""
+    monkeypatch.setattr(actions, "HELD_CHECK_S", 0.02)
+    d = game(tmp_path)
+    b = bindings.Bindings(d, defaults())
+    front = [True]
+    sender = FakeSender()
+    a = actions.Actions(
+        install_dir=d, sender=sender, in_front=lambda: d if front[0] else None, load=lambda _d: b
+    )
+
+    async def main():
+        assert (await a.press("foip_pushtotalk", "down", "app")).status == "sent"
+        await asyncio.sleep(0.1)
+        still = [c[0] for c in sender.calls]  # in front: still held
+        front[0] = False
+        await asyncio.sleep(0.15)
+        return still, [c[0] for c in sender.calls], dict(a._held), a._watching
+
+    still, after, held, watching = asyncio.run(main())
+    assert still == ["down"] and after == ["down", "up"]
+    assert held == {} and watching is None
