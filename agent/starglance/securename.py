@@ -36,7 +36,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
-from . import __version__, paths
+from . import __version__, paths, winenv
 
 log = logging.getLogger(__name__)
 
@@ -84,8 +84,7 @@ def _private(path: Path, data: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_bytes(data)
-    with contextlib.suppress(OSError):
-        tmp.chmod(0o600)
+    winenv.only_this_account(tmp)  # before it has its name: never readable under it
     tmp.replace(path)
 
 

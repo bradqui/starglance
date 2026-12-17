@@ -152,6 +152,8 @@ Make a nightly backup too if you do this, and have it run first ([Your data](#yo
 
 **To run betas,** set `HUB_VERSION=beta` in `.env` and update as above. You get new versions early, so some things may not work yet. `:beta` is always the newest release, so your hub moves to the Stable one when it comes out. Your members don't need to do anything, because each of them picks their own app's channel.
 
+**To pin one release's exact image,** take the line from the file `hub-image.txt` on that release's page (from 1.5.0 on) and put it in `docker-compose.yml` in place of the `image:` line's value. A tag like `latest` or `1.5.0` can be moved in a registry; that line names one image by its digest, the one that release was approved with.
+
 Back up the hub's data before you switch. A beta can change the database, and an older hub won't open it after that. To go back, remove the line and wait until a Stable release is newer than your beta, or put the backup back and lose what changed since.
 
 ### Your data

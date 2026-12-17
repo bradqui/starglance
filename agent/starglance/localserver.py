@@ -45,11 +45,8 @@ import contextlib
 import hmac
 import json
 import logging
-import os
 import re
 import secrets
-import subprocess
-import sys
 import time
 from collections import deque
 from pathlib import Path
@@ -60,7 +57,7 @@ from aiohttp import WSMsgType, web
 from starglance_shared import Event, Snapshot
 from starglance_shared.webfiles import page_file
 
-from . import __version__, paths
+from . import __version__, localcall, paths, winenv
 from .report import Reports
 from .runtime import Pipeline
 
@@ -177,9 +174,10 @@ async def nosniff(request: web.Request, handler):
 
 
 SECRET_HEADER = "X-Starglance-Secret"
-"""A request that isn't from a connected page (the app's second copy, the command line, your
-own tools) carries this PC's key, which only this Windows account can read
-(paths.data_dir()/local-secret, ``local_key``)."""
+"""A request that isn't from a connected page proves it holds this PC's key, which only this
+Windows account can read (paths.data_dir()/local-secret, ``local_key``). The app's second
+copy and the command line prove it without sending it (``localcall.PROOF_HEADER``, spec
+decision 236.4); a tool of your own may send the key itself in this header."""
 READS = frozenset({"GET", "HEAD", "OPTIONS"})
 SESSION_COOKIE = "sg_local"
 """A connected page's cookie (spec decision 101): made from this PC's key, HttpOnly. Its
@@ -198,36 +196,11 @@ NO_SESSION = (
 
 
 def key_file() -> Path:
-    return paths.data_dir() / "local-secret"
+    return localcall.key_file()
 
 
 def _only_this_account(path: Path) -> None:
-    """Take the file out of reach of the PC's other accounts. The data folder under
-    %LOCALAPPDATA% already is; a folder chosen with STARGLANCE_HOME may not be."""
-    if sys.platform != "win32":
-        with contextlib.suppress(OSError):
-            path.chmod(0o600)
-        return
-    user, domain = os.environ.get("USERNAME"), os.environ.get("USERDOMAIN")
-    if not user:
-        return
-    who = f"{domain}\\{user}" if domain else user
-
-    def icacls(*args: str) -> bool:
-        try:
-            done = subprocess.run(  # noqa: S603 (Windows' own tool, our own file)
-                ["icacls", str(path), *args],  # noqa: S607
-                capture_output=True,
-                timeout=10,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            )
-        except (OSError, subprocess.SubprocessError):
-            return False
-        return done.returncode == 0
-
-    # Ours first, and only then drop what the folder hands down: never a file nobody reads.
-    if icacls("/grant:r", f"{who}:(R,W,D)"):
-        icacls("/inheritance:r")
+    winenv.only_this_account(path)
 
 
 def local_key() -> str:
@@ -273,6 +246,8 @@ class LocalServer:
         """This PC's key. ``serve`` gives it the kept one (``local_key``); by itself, a
         server has one of its own for as long as it runs."""
         self._tickets: dict[str, float] = {}
+        self._proofs: dict[str, float] = {}
+        """Numbers used once in proved requests lately (``localcall``): none works twice."""
         self.web_dir = web_dir or paths.web_dist_dir()
         self.app = web.Application(middlewares=[nosniff, self._guard])
         self.app.add_routes(
@@ -376,6 +351,16 @@ class LocalServer:
         # (a connected page's cookie, or the key itself) stops the PC's other accounts,
         # whose programs can send any Host and Origin they like (spec decision 101).
         keyed = hmac.compare_digest(request.headers.get(SECRET_HEADER, ""), self.secret)
+        proof = request.headers.get(localcall.PROOF_HEADER)
+        if not keyed and proof:
+            # The app's second copy, the command line: an HMAC over this very request, under
+            # the key, so the key itself is never sent to a port anyone could listen on.
+            # (Read here, the body is kept for the handler: handlers ask ``body_exists``,
+            # which stays true, never ``can_read_body``, which this read turns off.)
+            body = await request.read() if request.body_exists else b""
+            keyed = localcall.check_request_proof(
+                self.secret, self.port, request.method, request.raw_path, body, proof, self._proofs
+            )
         session = request[LOCAL_SESSION] = keyed or self._has_session(request)
         if (
             not session
@@ -425,7 +410,14 @@ class LocalServer:
         that was used or has lapsed connects nothing, and the page says how to get one."""
         until = self._tickets.pop(request.query.get("t", ""), None)
         nxt = request.query.get("next") or "/"
-        if not nxt.startswith("/") or nxt.startswith("//") or "\\" in nxt:
+        # Only this page's own paths: a tab or a newline after the slash would turn into
+        # another site's address in a browser.
+        if (
+            not nxt.startswith("/")
+            or nxt.startswith("//")
+            or "\\" in nxt
+            or any(ord(c) <= 0x20 or ord(c) == 0x7F for c in nxt)
+        ):
             nxt = "/"
         resp = web.Response(status=303, headers={"Location": nxt})
         if until is not None and time.monotonic() < until:
@@ -444,7 +436,7 @@ class LocalServer:
         (``starglance cockpit``), the app's second copy, a script."""
         body: object = {}
         with contextlib.suppress(ValueError):
-            body = await request.json() if request.can_read_body else {}
+            body = await request.json() if request.body_exists else {}
         target = str(body.get("target") or "") if isinstance(body, dict) else ""
         return web.json_response({"url": self.open_url(target[:512])})
 
@@ -550,9 +542,7 @@ class LocalServer:
         if request.method == "POST" and request.content_type != "application/json":
             return web.json_response({"error": "expected JSON"}, status=415)
         try:
-            body = (
-                await request.json() if request.method == "POST" and request.can_read_body else {}
-            )
+            body = await request.json() if request.method == "POST" and request.body_exists else {}
             result = action(body if isinstance(body, dict) else {})
             if asyncio.iscoroutine(result):
                 result = await result
@@ -855,13 +845,17 @@ class LocalServer:
     async def _api_mode(self, request: web.Request) -> web.Response:
         # ``session``: whether the asking page is connected (lanview's devices have their
         # own pairing, and their own answer).
-        return web.json_response(
-            {
-                "mode": "local",
-                "agent_version": __version__,
-                "session": bool(request.get(LOCAL_SESSION, True)),
-            }
-        )
+        answer = {
+            "mode": "local",
+            "agent_version": __version__,
+            "session": bool(request.get(LOCAL_SESSION, True)),
+        }
+        # A second copy of the app asks who's listening before it says anything else: this
+        # proves we hold this PC's key, for this port, without showing it (decision 236.4).
+        proof = localcall.server_proof(self.secret, self.port, request.query.get("challenge", ""))
+        if proof is not None:
+            answer["proof"] = proof
+        return web.json_response(answer)
 
     async def _ships(self, _request: web.Request) -> web.Response:
         from .places import ship_names

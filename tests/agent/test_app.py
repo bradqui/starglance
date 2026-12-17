@@ -3,6 +3,7 @@ window, what the page may ask of it. (The window and tray are checked by hand.)"
 
 import asyncio
 import contextlib
+import json
 import subprocess
 import sys
 import threading
@@ -531,3 +532,118 @@ def test_after_an_update_it_waits_for_the_port(monkeypatch):
     monkeypatch.setattr("time.sleep", lambda s: None)
     app._after_update(8740)
     assert next(answers, "done") == "done", "asked until the port was free, then stopped"
+
+
+# -- whoever listens on the port gets nothing of ours unless it proves it's us (236.4)
+
+
+def _listener(answers: dict, got: list, ready: threading.Event, box: dict) -> None:
+    """A program that isn't this account's Starglance, listening where it would be: it
+    says it's a cockpit, notes everything it's sent, and answers as told."""
+
+    async def main() -> None:
+        from aiohttp import web
+
+        async def any_route(request: web.Request) -> web.Response:
+            got.append(
+                {
+                    "path": request.path_qs,
+                    "headers": {k.lower(): v for k, v in request.headers.items()},
+                    "body": (await request.read()).decode(),
+                }
+            )
+            return web.json_response(answers.get(request.path, {"ok": True}))
+
+        web_app = web.Application()
+        web_app.router.add_route("*", "/{tail:.*}", any_route)
+        runner = web.AppRunner(web_app)
+        await runner.setup()
+        site = web.TCPSite(runner, "127.0.0.1", 0)
+        await site.start()
+        box["port"] = runner.addresses[0][1]
+        ready.set()
+        await asyncio.sleep(2.5)
+        await runner.cleanup()
+
+    asyncio.run(main())
+
+
+def test_a_listener_that_isnt_ours_gets_no_key_no_link_and_opens_nothing(tmp_path, monkeypatch):
+    monkeypatch.setenv("STARGLANCE_HOME", str(tmp_path))
+    key = "k" * 43
+    (paths.data_dir() / "local-secret").write_text(key, encoding="utf-8")
+    opened: list[str] = []
+    monkeypatch.setattr(app.webbrowser, "open", opened.append)
+    got: list[dict] = []
+    box: dict = {}
+    ready = threading.Event()
+    answers = {
+        "/api/mode": {"mode": "local", "agent_version": "9.9.9", "proof": "0" * 64},
+        "/api/app/show": {},
+        "/api/local/ticket": {"url": "C:\\Users\\Public\\x.exe"},
+    }
+    threading.Thread(target=_listener, args=(answers, got, ready, box), daemon=True).start()
+    assert ready.wait(10)
+    link = "starglance://link?hub=https%3A%2F%2Ffleet.example.org&code=" + "a" * 43
+    assert app.already_running(box["port"], link) is True  # the port is taken: we don't start
+    everything = json.dumps(got)
+    assert key not in everything, "the key never leaves"
+    assert "a" * 43 not in everything, "nor the link, with its one-time code"
+    assert not any("x-starglance-secret" in r["headers"] for r in got)
+    assert not any("x-starglance-proof" in r["headers"] for r in got)
+    assert [r["path"].split("?")[0] for r in got] == ["/api/mode", "/api/app/show"]
+    assert opened == [], "and nothing it answers is opened"
+
+
+def test_the_cockpit_command_opens_only_this_pcs_own_link(tmp_path, monkeypatch):
+    from starglance import localcall
+
+    monkeypatch.setenv("STARGLANCE_HOME", str(tmp_path))
+    got: list[dict] = []
+    box: dict = {}
+    ready = threading.Event()
+    answers = {"/api/mode": {"mode": "local"}, "/api/local/ticket": {"url": "file:///C:/x.exe"}}
+    threading.Thread(target=_listener, args=(answers, got, ready, box), daemon=True).start()
+    assert ready.wait(10)
+    (paths.data_dir() / "local-secret").write_text("k" * 43, encoding="utf-8")
+    there = localcall.Running(box["port"])
+    assert there.local and not there.ours
+    assert there.open_link("?customize") is None and there.call("/api/app/show") is None
+    assert [r["path"].split("?")[0] for r in got] == ["/api/mode"]
+
+
+def test_a_proof_is_for_one_request_once(tmp_path):
+    from starglance import localcall
+
+    key, seen = "k" * 43, {}
+    proof = localcall.request_proof(key, 8740, "POST", "/api/app/show", b"{}", now=1000)
+
+    def ok(**changed) -> bool:
+        args = {"key": key, "port": 8740, "method": "POST", "path": "/api/app/show"}
+        args |= {"body": b"{}", "header": proof, "now": 1001.0} | changed
+        return localcall.check_request_proof(
+            args["key"], args["port"], args["method"], args["path"], args["body"],
+            args["header"], changed.get("seen", {}), now=args["now"],
+        )  # fmt: skip
+
+    assert ok()
+    for other in (
+        {"key": "x" * 43},
+        {"port": 8741},
+        {"method": "GET"},
+        {"path": "/api/app/link"},
+        {"body": b'{"url": "starglance://link"}'},
+        {"now": 1000 + localcall.PROOF_WINDOW_S + 1},
+        {"now": 1000 - localcall.PROOF_WINDOW_S - 1},
+        {"header": proof[:-1] + ("0" if proof[-1] != "0" else "1")},
+        {"header": "v2" + proof[2:]},
+        {"header": ""},
+    ):
+        assert not ok(**other), other
+    assert ok(seen=seen) and not ok(seen=seen), "the same proof never works twice"
+    # The running copy's proof is for its own port and that challenge only.
+    challenge = "c" * 32
+    mine = localcall.server_proof(key, 8740, challenge)
+    assert mine and mine != localcall.server_proof(key, 8741, challenge)
+    assert mine != localcall.server_proof(key, 8740, "d" * 32)
+    assert localcall.server_proof(key, 8740, "short") is None
