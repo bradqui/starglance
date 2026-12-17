@@ -59,7 +59,7 @@ A beta that turns out bad is fixed by the next one (`v1.5.0-beta.2`), like any r
    That reads every pull request merged since the last Stable release, betas or not (through the `gh` CLI) and puts each section, word for word, into the file's `## Unreleased` section, under the headings their authors gave them; notes with no heading go under "Other changes". It lists the pull requests that had no section (write those notes yourself) and the ones that said None. Without `--write` it only prints. Then rename the heading to `## 0.2.0 (2026-11-24)`, put the notes in the order players should read them, and add a line at the top when the hub must be updated too. Keep to words players and org admins use (what they'll notice, not how it's done). The release's notes and its Discord announcement are that section, and the workflow refuses a tag without one.
 
    The branch is named `release/<version>`: that is what lets its pull request edit the changelog. Commit it with `uv lock` if it changed anything, open a pull request, and merge it once it's approved (by someone other than you) and the checks pass.
-2. Tag the merged commit on `main` and push the tag:
+2. Tag the merged commit on `main` and push the tag (only the repository's owner can create a `v*` tag: a ruleset refuses anyone else's):
 
    ```
    git switch main && git pull
@@ -93,7 +93,7 @@ A beta that turns out bad is fixed by the next one (`v1.5.0-beta.2`), like any r
 
 When `main` has things that aren't ready and Stable needs a fix now:
 
-1. Make a branch from the last Stable release: `git push origin v1.4.5^{commit}:refs/heads/stable/1.4`. The ruleset protects `stable/*` much as it does `main` (reviewed pull requests only, no force pushes), so from here on it only changes that way. Two differences: anyone with write access can create a `stable/*` branch, at any commit, and delete one. So whoever approves the release checks where the branch started: `git merge-base --is-ancestor v1.4.5 v1.4.6` succeeds, and everything between the two came in through pull requests.
+1. Make a branch from the last Stable release: `git push origin v1.4.5^{commit}:refs/heads/stable/1.4`. The ruleset protects `stable/*` much as it does `main` (reviewed pull requests only, no force pushes), so from here on it only changes that way. Two differences: only the repository's owner can create a `stable/*` branch, but at any commit, and anyone with write access can delete one. So whoever approves the release checks where the branch started: `git merge-base --is-ancestor v1.4.5 v1.4.6` succeeds, and everything between the two came in through pull requests.
 2. Open a pull request into `stable/1.4` with the fix, the version (`1.4.6`) and its changelog section, from a branch named `release/1.4.6`.
 3. Tag the merged commit `v1.4.6` and approve the signing. `:beta` doesn't move if a newer beta is out.
 4. Bring the fix and the changelog section to `main` with a pull request of their own, and cut a beta with it if one is running. The next beta is after `1.4.6` whatever `main`'s files say.
