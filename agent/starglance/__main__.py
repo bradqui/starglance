@@ -103,9 +103,10 @@ def cmd_uninstall(args) -> None:
         ctypes.windll.user32.MessageBoxW(None, result, "Starglance", 0x40)
 
 
-def _follow(pipeline, loop, install: Install, watch=None):
+def _follow(pipeline, loop, install: Install, watch=None, still=lambda: True):
     """Game.log and the place names for ``install``: the log's lines into the pipeline, and
-    every line past the game's watcher (``gamewatch.py``)."""
+    every line past the game's watcher (``gamewatch.py``). ``still``: this install is the
+    one being read; lines on their way when another took its place are dropped."""
     from .gamelog import GameLogTail
 
     pipeline.attach_log()
@@ -114,31 +115,46 @@ def _follow(pipeline, loop, install: Install, watch=None):
     def new_log() -> None:
         if watch is not None:
             watch.on_new_log()
-        loop.call_soon_threadsafe(pipeline.on_new_log)
+        loop.call_soon_threadsafe(lambda: still() and pipeline.on_new_log())
+
+    def line(text: str, quiet: bool) -> None:
+        loop.call_soon_threadsafe(lambda: still() and pipeline.on_log(text, None, quiet))
 
     return GameLogTail(
-        install.game_log,
-        lambda line, quiet: loop.call_soon_threadsafe(lambda: pipeline.on_log(line, None, quiet)),
-        new_log,
-        watch.on_line if watch is not None else None,
+        install.game_log, line, new_log, watch.on_line if watch is not None else None
     )
 
 
+def _starting_install(args) -> tuple[Install | None, bool]:
+    """The install to read as the agent starts, and whether it then follows the game to
+    another (decision 248.1): not when one was named (``--channel``, ``--game-port``).
+    Unnamed, it is the one a game is being played from if the logs say so, else LIVE."""
+    from .gamewatch import written_elsewhere
+
+    install = _find(args)
+    follows = not args.channel and not getattr(args, "game_port", None)
+    if follows and install is not None:
+        extra = [Path(args.path)] if args.path else []
+        install = written_elsewhere(install, installs.find_installs(extra)) or install
+    return install, follows
+
+
 async def _watch_game(control) -> None:
-    """While the game is in front, its folder: one Starglance didn't know is remembered, and
-    read from if no install was found (issue #166). Every 20 seconds; Windows only."""
+    """Every 20 seconds, where the game is running. While its window is in front, its
+    folder: one Starglance didn't know is remembered (issue #166), and the game is read
+    from there. Otherwise the install whose Game.log is being written (decision 248.1)."""
     import asyncio
 
     from .keys import game_in_front
 
-    if sys.platform != "win32":
-        return
     while True:
         await asyncio.sleep(20)
         try:
-            folder = game_in_front()
+            folder = game_in_front() if sys.platform == "win32" else None
             if folder is not None:
                 control.game_seen(folder)
+            else:
+                control.game_written_elsewhere()
         except Exception:  # never the end of the agent
             logging.getLogger(__name__).debug("Watching for the game's folder", exc_info=True)
 
@@ -164,6 +180,8 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
 
     tail = None
     watch = None
+    install = None
+    follows = False
     pipeline = Pipeline()
     server = LocalServer(pipeline, port=args.ui_port, playhead=playhead)
     # This PC's key (spec decision 101): only this Windows account can read it, so its
@@ -181,11 +199,11 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
     else:
         from .gamewatch import GameWatch
 
-        install = _find(args)
+        install, follows = _starting_install(args)
         watch = GameWatch(install)
         reader = GameReader(pipeline, loop, install=install, port=args.game_port, watch=watch)
         if install is not None:
-            tail = _follow(pipeline, loop, install, watch)
+            tail = _follow(pipeline, loop, install, watch, lambda i=install: reader.install is i)
         game = f"port {args.game_port}" if args.game_port else "port from Game.log"
         source = f"Game: {install.channel if install else 'no install found'}, {game}."
     reader.start()
@@ -198,7 +216,7 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
     control = AgentControl(
         pipeline,
         server,
-        install=None if playhead else _find(args),
+        install=install,
         hub_override=args.hub,
         uplink_wanted=args.uplink if playhead is not None else not args.no_uplink,
         announce=say,
@@ -254,18 +272,22 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
     if playhead is None:
 
         def use_install(new: Install) -> None:
-            """Another install, chosen or found while running (issue #166): read the game,
-            its Game.log, its place names and its bindings from there."""
+            """Another install, chosen or found while running (issue #166, decision 248.1):
+            read the game, its Game.log, its place names and its bindings from there.
+            What the log of the one before said (where you were, its session) is let go."""
             nonlocal tail
             reader.install = control.install = reports.install = new
             actions.install_dir = new.path
             if tail is not None:
                 tail.stop()
             watch.use(new)
-            tail = _follow(pipeline, loop, new, watch)
+            pipeline.on_new_log()
+            tail = _follow(pipeline, loop, new, watch, lambda: reader.install is new)
             tail.start()
 
         control.use_install = use_install
+        control.follows = follows
+        control.game_held = watch.held
         game_watch = loop.create_task(_watch_game(control))
     lan = control.lan = LanView(server, announce=say)
     if lan.settings.enabled:
