@@ -338,7 +338,7 @@ If a setting is missing or wrong, the service stops right away and the log tells
 | `NAMES_PORT` | `8200` | The port it listens on |
 | `NAMES_CLIENT_IP` | `forwarded` | Works like `HUB_CLIENT_IP`, with `forwarded`, `cloudflare`, or `peer` |
 | `NAMES_REGISTER_PER_HOUR` | `10` | New PCs an hour from one address |
-| `NAMES_CERTS_PER_DAY` | `30` | New certificates a day for all PCs together. Keep it under what your CAs allow for the zone. A renewal that's due never counts |
+| `NAMES_CERTS_PER_HOUR` | `60` | New certificates an hour for all PCs together. Keep it under what your first CA takes in an hour, with room for renewals (Google Trust Services: 100 requests an hour for a project). A renewal that's due never counts |
 | `NAMES_CERTS_PER_ADDRESS_PER_DAY` | `3` | New certificates a day from one address (a household's PCs) |
 | `NAMES_REGISTER_TOTAL_PER_HOUR` | `300` | New PCs an hour in all |
 
@@ -359,7 +359,7 @@ With **Show on other devices** on, each player goes to **Settings → Agent → 
 
 ### What it keeps
 
-The service keeps each PC's random ID, a hash of its secret, its home network address (which is in public DNS anyway), its current certificate, and when it last heard from the PC. It forgets a PC that never gets a certificate after 7 days, and one it hasn't heard from in 180 days, along with its name. It only uses the address a request comes from to limit new PCs and new certificates, in memory, and doesn't store it. For the day's budget of new certificates it keeps when each was issued, and nothing about who asked. Names can only point to private addresses (10/8, 172.16/12, 192.168/16, 100.64/10). A PC gets a new certificate once a day at most, unless the CA wants it replaced, and the service checks the CAs' renewal information daily. Anyone can register, and the CAs count certificates for the whole zone, so new certificates have a budget: a few a day from one address and a number a day in all. A PC may change its address 12 times an hour, and after a CA refuses, that PC waits 15 minutes (everyone waits an hour after ten refusals). None of this keeps a PC that has a certificate from renewing it.
+The service keeps each PC's random ID, a hash of its secret, its home network address (which is in public DNS anyway), its current certificate, and when it last heard from the PC. It forgets a PC that never gets a certificate after 7 days, and one it hasn't heard from in 180 days, along with its name. It only uses the address a request comes from to limit new PCs and new certificates, in memory, and doesn't store it. For the budget of new certificates it keeps when each was issued, and nothing about who asked. Names can only point to private addresses (10/8, 172.16/12, 192.168/16, 100.64/10). A PC gets a new certificate once a day at most, unless the CA wants it replaced, and the service checks the CAs' renewal information daily. Anyone can register, and the CAs count certificates for the whole zone, so new certificates have a budget: a few a day from one address, and 60 an hour in all, which is what the first CA takes in an hour with room left for renewals. A PC that asks past it waits an hour. A PC may change its address 12 times an hour, and after a CA refuses, that PC waits 15 minutes (everyone waits an hour after ten refusals). None of this keeps a PC that has a certificate from renewing it.
 
 Back up the `names-data` volume, which has the ACME accounts and the list of PCs. If you lose the PCs, they register again by themselves, but with new names.
 

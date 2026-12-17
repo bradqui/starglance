@@ -22,8 +22,9 @@ used only for the limits on new PCs and new certificates, in memory.
 
 The limits are there because the CAs have their own, for the whole zone: anyone can
 register, so without ours one visitor could use up a week of certificates for everyone.
-New PCs an hour from one address and in all; new certificates a day from one address and
-in all (kept across restarts); address changes an hour for one PC; and a wait after a CA
+New PCs an hour from one address and in all; new certificates a day from one address, and
+an hour in all (kept across restarts, and sized to what the first CA takes in an hour, so
+a rush of new players isn't turned away); address changes an hour for one PC; and a wait after a CA
 refused, for that PC, and for everyone when the CAs refuse again and again. None of them
 can keep a PC that has a certificate from renewing it.
 """
@@ -223,7 +224,7 @@ class Store:
     def count(self) -> int:
         return self.db.execute("SELECT COUNT(*) FROM pcs").fetchone()[0]
 
-    # New certificates, for the day's budget: when, and nothing else.
+    # New certificates, for the hour's budget: when, and nothing else.
 
     def issued_since(self, since: int) -> int:
         return self.db.execute("SELECT COUNT(*) FROM issued WHERE at > ?", (since,)).fetchone()[0]
@@ -328,8 +329,8 @@ class NameService:
             mine.popleft()
         if len(mine) >= self.cfg.certs_per_address_per_day:
             return "Your address has had its new certificates for today. Try again tomorrow."
-        if self.store.issued_since(now - DAY_S) >= self.cfg.certs_per_day:
-            return "The name service has given out today's new certificates. Try again tomorrow."
+        if self.store.issued_since(now - 3600) >= self.cfg.certs_per_hour:
+            return "The name service is busy with new certificates. Try again in an hour."
         return None
 
     def _wait(self, pc_id: str, now: int) -> tuple[int, str] | None:
@@ -418,7 +419,7 @@ class NameService:
             if wait := self._wait(row["id"], now):
                 return web.json_response({"error": wait[1]}, status=wait[0])
             # A PC that has a certificate always gets its next: only new ones (a first, or
-            # one for a new key before the old was due) come out of the day's budget.
+            # one for a new key before the old was due) come out of the budget.
             renewal = bool(row["fullchain"]) and due
             who = bucket(client_ip(request, self.cfg.client_ip))
             spent = None

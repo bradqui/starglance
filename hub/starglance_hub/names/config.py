@@ -53,11 +53,13 @@ class Config:
     register_per_hour: int = 10
     """New PCs from one address an hour."""
     register_total_per_hour: int = 300
-    certs_per_day: int = 30
-    """New certificates a day for all PCs together. A renewal that's due isn't one: a PC
-    that has a certificate always gets its next. Keep it under what the CAs allow."""
+    certs_per_hour: int = 60
+    """New certificates an hour for all PCs together. A renewal that's due isn't one: a PC
+    that has a certificate always gets its next. Sized to the first CA's own limit, with
+    room left for renewals (Google Trust Services: 100 requests an hour for a project), so
+    a rush of new players is served as fast as the CA takes them."""
     certs_per_address_per_day: int = 3
-    """And from one address (a household's PCs)."""
+    """New certificates a day from one address (a household's PCs)."""
     ttl: int = 60
     """For address records: short, since the agent updates them when its address changes."""
 
@@ -142,6 +144,6 @@ def load(env: dict[str, str] | None = None) -> Config:
         client_ip=(get("NAMES_CLIENT_IP") or "forwarded").lower(),
         register_per_hour=int(get("NAMES_REGISTER_PER_HOUR") or 10),
         register_total_per_hour=int(get("NAMES_REGISTER_TOTAL_PER_HOUR") or 300),
-        certs_per_day=int(get("NAMES_CERTS_PER_DAY") or 30),
+        certs_per_hour=int(get("NAMES_CERTS_PER_HOUR") or 60),
         certs_per_address_per_day=int(get("NAMES_CERTS_PER_ADDRESS_PER_DAY") or 3),
     )

@@ -40,6 +40,6 @@ when the code changes without it.
 - 2: a certificate is for the asking PC's name alone, checked on the request, the order
   and the certificate, and the zone takes a DNS check only at a PC's own name. Update a
   running name service to this one.
-- 3: limits on new certificates (a day, for one address and in all, kept across restarts),
-  on a PC's address changes, and a wait after a CA refused. Renewals never wait.
+- 3: limits on new certificates (a day for one address, an hour in all, kept across
+  restarts), on a PC's address changes, and a wait after a CA refused. Renewals never wait.
 """

@@ -91,10 +91,10 @@ def test_settings_from_the_environment(tmp_path):
         names_config.load(base)
     assert names_config.load({**base, "NAMES_CAS": "letsencrypt"}).email is None
     c = names_config.load({**base, "NAMES_CAS": "letsencrypt"})
-    assert (c.certs_per_day, c.certs_per_address_per_day) == (30, 3)
-    limits = {"NAMES_CERTS_PER_DAY": "12", "NAMES_CERTS_PER_ADDRESS_PER_DAY": "2"}
+    assert (c.certs_per_hour, c.certs_per_address_per_day) == (60, 3)
+    limits = {"NAMES_CERTS_PER_HOUR": "12", "NAMES_CERTS_PER_ADDRESS_PER_DAY": "2"}
     c = names_config.load({**base, "NAMES_CAS": "letsencrypt", **limits})
-    assert (c.certs_per_day, c.certs_per_address_per_day) == (12, 2)
+    assert (c.certs_per_hour, c.certs_per_address_per_day) == (12, 2)
     with pytest.raises(ConfigError):
         names_config.load(
             {
@@ -469,20 +469,22 @@ def test_one_address_gets_a_few_new_certificates_a_day(tmp_path):
     assert issued == 4, "a refusal never reaches the CA"
 
 
-def test_the_days_new_certificates_are_counted_across_restarts(tmp_path):
+def test_the_hours_new_certificates_are_counted_across_restarts(tmp_path):
+    """Sized to what the first CA takes in an hour: past it a PC waits an hour, no longer."""
+
     async def first(http, url, service, zone, ca, clock):
         return [(await _ask(http, url, await _new_pc(http, url)))[0] for _ in range(3)]
 
     async def after_a_restart(http, url, service, zone, ca, clock):
         refused = await _ask(http, url, await _new_pc(http, url))
-        clock.t += 86_400
+        clock.t += 3600
         return refused, (await _ask(http, url, await _new_pc(http, url)))[0], len(ca.issued)
 
-    limits = {"certs_per_day": 2, "certs_per_address_per_day": 50}
+    limits = {"certs_per_hour": 2, "certs_per_address_per_day": 50}
     assert asyncio.run(_service(tmp_path, first, **limits)) == [200, 200, 429]
-    refused, tomorrow, issued = asyncio.run(_service(tmp_path, after_a_restart, **limits))
-    assert refused[0] == 429 and "today's new certificates" in refused[1]
-    assert (tomorrow, issued) == (200, 1)
+    refused, an_hour_on, issued = asyncio.run(_service(tmp_path, after_a_restart, **limits))
+    assert refused[0] == 429 and "Try again in an hour" in refused[1]
+    assert (an_hour_on, issued) == (200, 1)
     # What's kept for it: when, and nothing about who.
     with contextlib.closing(sqlite3.connect(tmp_path / "names.sqlite3")) as db:
         columns = [row[1] for row in db.execute("PRAGMA table_info(issued)")]
@@ -501,7 +503,7 @@ def test_a_refusal_costs_nothing_but_a_wait(tmp_path):
         later = (await _ask(http, url, pc))[0]
         return down, at_once, reached, later, service.store.issued_since(0)
 
-    limits = {"certs_per_day": 1, "certs_per_address_per_day": 1}
+    limits = {"certs_per_hour": 1, "certs_per_address_per_day": 1}
     down, at_once, reached, later, counted = asyncio.run(_service(tmp_path, work, **limits))
     assert down == 502
     assert at_once[0] == 429 and "15 minutes" in at_once[1]
