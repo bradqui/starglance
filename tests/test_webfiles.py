@@ -11,11 +11,11 @@ from starglance_shared.webfiles import page_file
 # Decoded address paths that name something outside the page's folder. The first ones are
 # network paths on Windows: asking whether such a file exists makes Windows connect there.
 OUTSIDE = [
-    "//files.example.org/share/x.png",
-    "/files.example.org/share/x.png",
-    "\\\\files.example.org\\share\\x.png",
-    "assets/\\\\files.example.org\\share\\x.png",
-    "\\\\?\\UNC\\files.example.org\\share\\x.png",
+    "//otherpc/share/x.png",
+    "/otherpc/share/x.png",
+    "\\\\otherpc\\share\\x.png",
+    "assets/\\\\otherpc\\share\\x.png",
+    "\\\\?\\UNC\\otherpc\\share\\x.png",
     "/etc/passwd",
     "C:/Windows/win.ini",
     "C:\\Windows\\win.ini",
@@ -58,9 +58,9 @@ def test_a_path_out_of_the_folder_is_refused_before_the_disk_is_asked(web, monke
 @pytest.mark.parametrize(
     "path",
     [
-        "/%5C%5Cfiles.example.org%5Cshare%5Cx.png",
-        "///files.example.org/share/x.png",
-        "/%2F%2Ffiles.example.org/share/x.png",
+        "/%5C%5Cotherpc%5Cshare%5Cx.png",
+        "///otherpc/share/x.png",
+        "/%2F%2Fotherpc/share/x.png",
     ],
 )
 def test_a_website_cant_make_the_agent_open_a_network_path(web, monkeypatch, path):
@@ -70,7 +70,7 @@ def test_a_website_cant_make_the_agent_open_a_network_path(web, monkeypatch, pat
         real = getattr(Path, name)
 
         def spy(self, *a, _real=real, **k):
-            if "files.example.org" in str(self):
+            if "otherpc" in str(self):
                 asked.append(str(self))
                 return self  # never let it reach the network
             return _real(self, *a, **k)
