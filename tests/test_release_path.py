@@ -82,6 +82,8 @@ def test_installs_follow_the_lockfiles_everywhere():
         assert "--require-hashes" in pip, pip
     for base in re.findall(r"(?m)^FROM [^\n]+", docker):
         assert "@sha256:" in base, base
+    # uv too, in the form Dependabot raises: its own image, by version and digest.
+    assert re.search(r"(?m)^FROM ghcr\.io/astral-sh/uv:[\d.]+@sha256:[0-9a-f]{64} AS uv$", docker)
 
 
 def test_every_action_is_pinned_by_commit():
