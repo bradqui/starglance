@@ -422,8 +422,12 @@ def test_a_report_cleans_a_contracts_text_and_never_holds_the_passphrase():
     details = clean["frame"]["actor"]["state"]["tracked_contract"]["details"]
     assert details == {"title": "Rescue player-1", "giver_name": "player-1"}
     assert clean["frame"]["actor"]["state"]["seat_name"] == "pilot"
+    # A frame with nothing to clean comes out the same; one with a name anywhere in it,
+    # not only in a contract, comes out without it (decision 236.8).
     plain = {"t": 6, "frame": {"actor": {"state": {"seat_name": "pilot"}}}}
-    assert _clean_frame(plain, red) is plain
+    assert _clean_frame(plain, red) == plain
+    named = {"t": 7, "frame": {"vehicle": {"name": "Kestrel's Cutter"}}}
+    assert _clean_frame(named, red)["frame"]["vehicle"]["name"] == "player-1's Cutter"
 
     text = red.text(
         f"[User CFG ] server.game.telemetry.passphrase={MADE_UP} and again {MADE_UP}; "
@@ -484,3 +488,46 @@ def test_the_agent_tab_hears_about_each_install_but_never_the_passphrase(tmp_pat
         c.set_passphrase("LIVE", "x" * 200)
     with pytest.raises(Exception, match="No EPTU install"):
         c.set_passphrase("EPTU", "abc")
+
+
+def test_no_passphrase_is_offered_while_no_game_runs(tmp_path, monkeypatch):
+    """The reader tries the game's port every half minute, game or no game, and whatever
+    listens there gets what's sent. The passphrase is the game's alone (decision 87): with
+    no Star Citizen running, none is offered (decision 236.9)."""
+    from starglance import gameproc
+
+    install = game(tmp_path, exe=NEW)
+    save_options(install, GameTelemetryEnabled="1", GameTelemetryPassphrase=MADE_UP)
+    said = [False]
+    monkeypatch.setattr(gameproc, "running", lambda: said[0])
+
+    async def work():
+        loop = asyncio.get_running_loop()
+        found = GameReader(Pipeline(), loop, install=install)
+        by_hand = GameReader(Pipeline(), loop, install=install, port=2943)
+        out = {"none": found._passphrases(), "by_hand": by_hand._passphrases()}
+        said[0] = True
+        out["running"] = found._passphrases()
+        said[0] = None  # Windows wouldn't say (or this isn't Windows)
+        out["cant_tell"] = found._passphrases()
+        monkeypatch.setattr(gameproc, "running", lambda: 1 / 0)
+        out["failed"] = found._passphrases()
+        return out
+
+    out = asyncio.run(work())
+    assert out["none"] == [None], "nothing of the game's goes to a port the game isn't on"
+    assert MADE_UP in out["by_hand"], "a port named by hand is the person's own choice"
+    assert MADE_UP in out["running"]
+    assert MADE_UP in out["cant_tell"] and MADE_UP in out["failed"], (
+        "never at the cost of telemetry"
+    )
+
+
+def test_the_process_list_says_when_it_cant_tell(monkeypatch):
+    from starglance import gameproc
+
+    assert gameproc.running("no-such-program-anywhere.exe") in (False, None)
+    monkeypatch.setattr(gameproc, "_pids", lambda _name: None)
+    assert gameproc.running() is None and gameproc.pids_named() == []
+    monkeypatch.setattr(gameproc, "_pids", lambda _name: [4242])
+    assert gameproc.running() is True and gameproc.pids_named() == [4242]
