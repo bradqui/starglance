@@ -873,6 +873,16 @@ class Database:
         row = self._one("SELECT * FROM agents WHERE token_hash=? AND revoked=0", sha256(token))
         return _agent(row) if row else None
 
+    def spare_agents(self, member_id: str, keep: int) -> list[Agent]:
+        """A member's linked PCs past the ``keep`` most recently seen (a PC never seen
+        counts from when it was linked), the longest unseen first."""
+        rows = self.conn.execute(
+            "SELECT * FROM agents WHERE member_id=? AND revoked=0 "
+            "ORDER BY COALESCE(last_seen, created_at) DESC, id DESC",
+            (member_id,),
+        ).fetchall()
+        return [_agent(r) for r in reversed(rows[keep:])]
+
     def agents_of(self, member_id: str) -> list[Agent]:
         rows = self.conn.execute(
             "SELECT * FROM agents WHERE member_id=? AND revoked=0 ORDER BY created_at",

@@ -98,6 +98,11 @@ CODE_MISSES_PER_10_MIN = 100
 MAX_VIEWS_PER_MEMBER = 12
 """Fleet pages (and PC relays) one member can have open at once."""
 AGENT_RATE = 40.0
+EVENT_RATE, EVENT_BURST = 1.0, 120
+"""Events from one PC: a lasting one a second, and a fight's worth at once. They're kept
+for a month and go to every viewer, so they have a budget of their own inside AGENT_RATE."""
+MAX_PCS = 16
+"""Linked PCs a member keeps. One more, and the one unseen longest is unlinked."""
 """Messages per second an agent may send (10 Hz deltas plus bursts of events)."""
 MEMBERSHIP_CHECK_S = 900
 PICKUP_IDLE_MS = 2 * 3600 * 1000
@@ -760,11 +765,22 @@ class Hub:
         body = await _body(request)
         member = self._create_from_invite(str(body.get("invite", "")), str(body.get("name", "")))
         agent, token = self.db.new_agent(member.id, str(body.get("machine") or "PC"))
+        await self._room_for_pcs(member.id)
         self.fleet.live(member)
         self.fleet.refresh_roster()
         return web.json_response(
             {"status": "linked", "token": token, "agent_id": agent.id, "member": member.public()}
         )
+
+    async def _room_for_pcs(self, member_id: str) -> None:
+        """A member keeps MAX_PCS linked PCs: after linking one more, the ones unseen
+        longest are unlinked, as if removed under Account."""
+        for old in self.db.spare_agents(member_id, MAX_PCS):
+            self.db.revoke_agent(old.id)
+            await self.fleet.drop_agent(
+                member_id, old.id, "This PC was unlinked: the account has newer ones."
+            )
+            log.info("Unlinked PC %d of %s: more than %d linked", old.id, member_id, MAX_PCS)
 
     async def link_start(self, request: web.Request) -> web.Response:
         """An existing member links another PC: the agent shows a code to confirm."""
@@ -793,6 +809,7 @@ class Hub:
         assert agent is not None
         member = self.db.member(agent.member_id)
         log.info("Linked PC %d to %s", agent.id, agent.member_id)
+        await self._room_for_pcs(agent.member_id)
         if member is not None:
             self.fleet.live(member)
             self.fleet.refresh_roster()
@@ -840,6 +857,7 @@ class Hub:
             raise _json_error(410, "This link was already used.")
         agent, token = used
         log.info("Linked PC %d to %s from the page", agent.id, member.id)
+        await self._room_for_pcs(member.id)
         self.fleet.live(member)
         self.fleet.refresh_roster()
         return web.json_response(
@@ -1040,7 +1058,8 @@ class Hub:
     async def admin_report(self, request: web.Request) -> web.Response:
         await self._admin(request)
         meta, data = self._a_report(request)
-        files = reports_mod.texts(data)
+        # Off the loop: a report unpacks to megabytes, and every member's page waits on it.
+        files = await asyncio.to_thread(reports_mod.texts, data)
         return web.json_response({**meta, "texts": files})
 
     async def admin_report_download(self, request: web.Request) -> web.Response:
@@ -2286,6 +2305,7 @@ class Hub:
             }
         )
         limit = RateLimit(AGENT_RATE, AGENT_RATE * 2)
+        events = RateLimit(EVENT_RATE, EVENT_BURST)
         bad = 0
         try:
             async for msg in ws:
@@ -2296,7 +2316,11 @@ class Hub:
                 if not limit.take():
                     continue  # over the rate: drop (the next delta catches up)
                 try:
-                    reply = self.fleet.agent_message(live, json.loads(msg.data), agent.id)
+                    data = json.loads(msg.data)
+                    is_event = isinstance(data, dict) and data.get("type") == "event"
+                    if is_event and not events.take():
+                        continue  # past its budget: not kept, not passed on
+                    reply = self.fleet.agent_message(live, data, agent.id)
                 except (ProtocolError, ValueError) as exc:
                     fatal = isinstance(exc, ProtocolError) and exc.fatal
                     bad += 1

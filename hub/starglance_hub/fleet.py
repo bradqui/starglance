@@ -70,6 +70,29 @@ SHARE_KEYS = {
 """Share category -> the snapshot key it covers."""
 
 
+MAX_SNAPSHOT_BYTES = 64 * 1024
+"""The most a member's state may come to, as JSON: what one message from an agent may hold.
+A full snapshot can't be more; a run of deltas could add up to more, a key at a time. The
+biggest in every recording we have is under 3 KB."""
+MAX_SYSTEMS = 32
+"""Entries in a ship's ``power`` (9 in the game today) and, at half that, in ``lights`` (10):
+the two places in a snapshot where any name is a valid key, and so the two a delta could
+grow without limit. Both go to every viewer in the roster."""
+MAX_KEY = 32
+
+
+def fits(snapshot: dict) -> bool:
+    """Whether a member's state, already checked against the model, is of a size a ship's
+    state can be (spec decision 236.5)."""
+    ship = snapshot.get("ship") or {}
+    power, lights = ship.get("power") or {}, ship.get("lights") or {}
+    if len(power) > MAX_SYSTEMS or len(lights) > MAX_SYSTEMS // 2:
+        return False
+    if any(len(key) > MAX_KEY for key in (*power, *lights)):
+        return False
+    return len(json.dumps(snapshot, separators=(",", ":"))) <= MAX_SNAPSHOT_BYTES
+
+
 class ProtocolError(Exception):
     """A message an agent shouldn't send. ``fatal``: close the connection."""
 
@@ -713,8 +736,10 @@ class Fleet:
             if kind in ("snapshot", "delta") and agent_id is not None:
                 m.playing = agent_id
             if kind == "snapshot":
-                snap = Snapshot.model_validate(data)
-                self._set_snapshot(m, snap.model_dump(mode="json", by_alias=True))
+                snap = Snapshot.model_validate(data).model_dump(mode="json", by_alias=True)
+                if not fits(snap):
+                    raise ProtocolError("more than a ship's state can be", code="too_big")
+                self._set_snapshot(m, snap)
                 return None
             if kind == "delta":
                 if m.snapshot is None:
@@ -729,7 +754,13 @@ class Fleet:
                     return {"type": "resync"}
                 # What the model made of it, not what was sent: numbers as numbers, unknown
                 # keys gone (a patch can't grow the hub's memory or break the roster).
-                self._set_snapshot(m, snap.model_dump(mode="json", by_alias=True))
+                state = snap.model_dump(mode="json", by_alias=True)
+                if not fits(state):
+                    # Deltas only add and change: a run of them had made more of this
+                    # member's state than a ship's can be. Keep what we had, ask for all
+                    # of it again (which has to fit in one message).
+                    return {"type": "resync"}
+                self._set_snapshot(m, state)
                 return None
             if kind == "event":
                 event = Event.model_validate(data)
@@ -879,11 +910,14 @@ class Fleet:
         while True:
             await asyncio.sleep(TICK_S)
             tick += 1
-            if tick % ROSTER_EVERY == 0:
-                self.refresh_roster()
-            for viewer in self.viewers:
-                if viewer.focus is not None:
-                    viewer.wake.set()
+            try:
+                if tick % ROSTER_EVERY == 0:
+                    self.refresh_roster()
+                for viewer in self.viewers:
+                    if viewer.focus is not None:
+                        viewer.wake.set()
+            except Exception:  # one bad tick must not stop every page's clock for good
+                log.exception("The fleet's clock: a tick failed")
 
     # -- for the internal API
 
