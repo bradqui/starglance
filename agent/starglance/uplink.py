@@ -43,6 +43,11 @@ from .selfupdate import load_channel
 
 log = logging.getLogger(__name__)
 
+ACTIONS_PER_S = 40
+"""Actions a hub may pass on in a second, all its members together (the hub lets each member
+send 10): past that they're dropped here, before any is checked, logged or noted."""
+ACTIONS_AT_ONCE = 32
+
 RATE_HZ = 10
 FULL_EVERY_S = 30.0
 HEARTBEAT_S = 8.0
@@ -298,6 +303,19 @@ class Uplink:
                 reply = {"type": "action_result", "id": data.get("id"), "result": result}
                 await ws.send_str(json.dumps(reply))
 
+        asked: deque[float] = deque()
+
+        def too_many() -> bool:
+            """More actions than a fleet's members could send between them: the rest are
+            dropped unanswered, before anything is logged or noted for them."""
+            now = time.monotonic()
+            while asked and now - asked[0] > 1:
+                asked.popleft()
+            if len(asked) >= ACTIONS_PER_S or len(working) >= ACTIONS_AT_ONCE:
+                return True
+            asked.append(now)
+            return False
+
         async def receive() -> None:
             nonlocal stop_for_good
             async for msg in ws:
@@ -305,6 +323,8 @@ class Uplink:
                     continue
                 with contextlib.suppress(ValueError):
                     data = json.loads(msg.data)
+                    if not isinstance(data, dict):
+                        continue  # not a message of ours: the connection carries on
                     kind = data.get("type")
                     if kind == "welcome":
                         member = (data.get("member") or {}).get("name")
@@ -322,6 +342,8 @@ class Uplink:
                     elif kind == "resync":
                         resync.set()
                     elif kind == "action" and self.on_action is not None:
+                        if too_many():
+                            continue
                         task = asyncio.create_task(act(data))
                         working.add(task)
                         task.add_done_callback(working.discard)

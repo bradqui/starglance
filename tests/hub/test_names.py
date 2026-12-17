@@ -5,8 +5,10 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import contextlib
 import datetime as dt
 import socket
+import sqlite3
 import struct
 import threading
 from pathlib import Path
@@ -17,6 +19,7 @@ import dns.rcode
 import dns.tsig
 import dns.tsigkeyring
 import pytest
+from acme import challenges as acme_challenges
 from acme import errors as acme_errors
 from acme import messages as acme_messages
 from cryptography import x509
@@ -27,8 +30,8 @@ from starglance_hub import names
 from starglance_hub.names import config as names_config
 from starglance_hub.names.config import CA, Config, ConfigError, TsigKey, parse_key_file
 from starglance_hub.names.dnsupdate import DnsError, DnsZone
-from starglance_hub.names.issuer import AcmeIssuer, Issued, IssueError
-from starglance_hub.names.service import NameService, check_csr, home_ip
+from starglance_hub.names.issuer import AcmeIssuer, Issued, IssueError, Refused
+from starglance_hub.names.service import CsrError, NameService, bucket, check_csr, home_ip
 
 ZONE = "home.example.net"
 SECRET = base64.b64encode(b"k" * 32).decode()
@@ -87,6 +90,11 @@ def test_settings_from_the_environment(tmp_path):
     with pytest.raises(ConfigError, match="NAMES_EMAIL"):
         names_config.load(base)
     assert names_config.load({**base, "NAMES_CAS": "letsencrypt"}).email is None
+    c = names_config.load({**base, "NAMES_CAS": "letsencrypt"})
+    assert (c.certs_per_hour, c.certs_per_address_per_day) == (60, 3)
+    limits = {"NAMES_CERTS_PER_HOUR": "12", "NAMES_CERTS_PER_ADDRESS_PER_DAY": "2"}
+    c = names_config.load({**base, "NAMES_CAS": "letsencrypt", **limits})
+    assert (c.certs_per_hour, c.certs_per_address_per_day) == (12, 2)
     with pytest.raises(ConfigError):
         names_config.load(
             {
@@ -200,6 +208,7 @@ class FakeZone:
     def __init__(self):
         self.records: dict[str, str] = {}
         self.txt: list[tuple[str, str]] = []
+        self.seen: list[str] = []
         self.fail = False
 
     def set_address(self, name, ip):
@@ -211,6 +220,7 @@ class FakeZone:
         self.records.pop(name, None)
 
     def add_txt(self, name, value):
+        self.seen.append(name)
         self.txt.append((name, value))
 
     def remove_txt(self, name, value):
@@ -240,7 +250,7 @@ class FakeCA:
         self.renew_at: int | None = None
         self.fail = False
 
-    def issue(self, csr_pem: bytes) -> Issued:
+    def issue(self, csr_pem: bytes, name: str = "") -> Issued:
         if self.fail:
             raise IssueError("test CA: down")
         self.issued.append(csr_pem)
@@ -422,6 +432,132 @@ def test_registrations_are_rate_limited(tmp_path):
     assert asyncio.run(_service(tmp_path, work, register_per_hour=3)) == [200, 200, 200, 429]
 
 
+async def _new_pc(http, url) -> dict:
+    async with http.post(f"{url}/v1/pcs") as r:
+        assert r.status == 200
+        return await r.json()
+
+
+async def _ask(http, url, pc) -> tuple[int, str]:
+    """Ask for a certificate with a new key, as the app does; the status and the error."""
+    body = {"csr": make_csr(pc["name"])[0]}
+    async with http.post(f"{url}/v1/pcs/me/certificate", json=body, headers=_auth(pc)) as r:
+        return r.status, (await r.json()).get("error", "")
+
+
+def test_one_address_gets_a_few_new_certificates_a_day(tmp_path):
+    """Anyone can register, and the CAs count certificates for the whole zone: one visitor
+    mustn't be able to use up everyone's."""
+
+    async def work(http, url, service, zone, ca, clock):
+        pcs = [await _new_pc(http, url) for _ in range(4)]
+        got = [(await _ask(http, url, pc))[0] for pc in pcs[:3]]
+        refused = await _ask(http, url, pcs[2])
+        # A PC that has a certificate always gets its next, whatever was spent today.
+        service.store.update(pcs[0]["id"], renew_at=clock.t)
+        renewal = (await _ask(http, url, pcs[0]))[0]
+        clock.t += 86_400
+        tomorrow = (await _ask(http, url, pcs[2]))[0]
+        return got, refused, renewal, tomorrow, len(ca.issued)
+
+    got, refused, renewal, tomorrow, issued = asyncio.run(
+        _service(tmp_path, work, certs_per_address_per_day=2)
+    )
+    assert got == [200, 200, 429]
+    assert refused[0] == 429 and "Your address" in refused[1]
+    assert (renewal, tomorrow) == (200, 200)
+    assert issued == 4, "a refusal never reaches the CA"
+
+
+def test_the_hours_new_certificates_are_counted_across_restarts(tmp_path):
+    """Sized to what the first CA takes in an hour: past it a PC waits an hour, no longer."""
+
+    async def first(http, url, service, zone, ca, clock):
+        return [(await _ask(http, url, await _new_pc(http, url)))[0] for _ in range(3)]
+
+    async def after_a_restart(http, url, service, zone, ca, clock):
+        refused = await _ask(http, url, await _new_pc(http, url))
+        clock.t += 3600
+        return refused, (await _ask(http, url, await _new_pc(http, url)))[0], len(ca.issued)
+
+    limits = {"certs_per_hour": 2, "certs_per_address_per_day": 50}
+    assert asyncio.run(_service(tmp_path, first, **limits)) == [200, 200, 429]
+    refused, an_hour_on, issued = asyncio.run(_service(tmp_path, after_a_restart, **limits))
+    assert refused[0] == 429 and "Try again in an hour" in refused[1]
+    assert (an_hour_on, issued) == (200, 1)
+    # What's kept for it: when, and nothing about who.
+    with contextlib.closing(sqlite3.connect(tmp_path / "names.sqlite3")) as db:
+        columns = [row[1] for row in db.execute("PRAGMA table_info(issued)")]
+    assert columns == ["at"]
+
+
+def test_a_refusal_costs_nothing_but_a_wait(tmp_path):
+    async def work(http, url, service, zone, ca, clock):
+        pc = await _new_pc(http, url)
+        ca.fail = True
+        down = (await _ask(http, url, pc))[0]
+        ca.fail = False
+        at_once = await _ask(http, url, pc)
+        reached = len(ca.issued)
+        clock.t += 900
+        later = (await _ask(http, url, pc))[0]
+        return down, at_once, reached, later, service.store.issued_since(0)
+
+    limits = {"certs_per_hour": 1, "certs_per_address_per_day": 1}
+    down, at_once, reached, later, counted = asyncio.run(_service(tmp_path, work, **limits))
+    assert down == 502
+    assert at_once[0] == 429 and "15 minutes" in at_once[1]
+    assert reached == 0, "not asked again while it waits"
+    assert (later, counted) == (200, 1), "the failed try took nothing from the budget"
+
+
+def test_cas_that_keep_refusing_are_left_alone(tmp_path):
+    """Their limits on failed checks are for our whole account."""
+
+    async def work(http, url, service, zone, ca, clock):
+        pcs = [await _new_pc(http, url) for _ in range(12)]
+        ca.fail = True
+        failed = [(await _ask(http, url, pc))[0] for pc in pcs[:11]]
+        ca.fail = False
+        clock.t += 3600
+        return failed, (await _ask(http, url, pcs[11]))[0]
+
+    limits = {"register_per_hour": 50, "certs_per_address_per_day": 50}
+    failed, later = asyncio.run(_service(tmp_path, work, **limits))
+    assert failed == [502] * 10 + [503]
+    assert later == 200
+
+
+def test_a_pcs_address_changes_are_counted(tmp_path):
+    """Each one is a signed update of the zone."""
+
+    async def work(http, url, service, zone, ca, clock):
+        pc, other = await _new_pc(http, url), await _new_pc(http, url)
+
+        async def move(who, n) -> int:
+            body = {"ip": f"192.168.1.{n}"}
+            async with http.put(f"{url}/v1/pcs/me/address", json=body, headers=_auth(who)) as r:
+                return r.status
+
+        moves = [await move(pc, n) for n in range(1, 14)]
+        same = await move(pc, 12)  # where it already is: nothing to change, nothing counted
+        theirs = await move(other, 1)
+        clock.t += 3600
+        return moves, same, theirs, await move(pc, 20), zone.records[pc["name"]]
+
+    moves, same, theirs, later, points_at = asyncio.run(_service(tmp_path, work))
+    assert moves == [200] * 12 + [429]
+    assert (same, theirs, later) == (200, 200, 200)
+    assert points_at == "192.168.1.20"
+
+
+def test_an_ipv6_visitor_is_their_whole_network():
+    assert bucket("203.0.113.7") == "203.0.113.7"
+    assert bucket("2001:db8:1:2:aaaa::1") == bucket("2001:db8:1:2:bbbb::2") == "2001:db8:1:2::/64"
+    assert bucket("2001:db8:1:3::1") != bucket("2001:db8:1:2::1")
+    assert bucket("not an address") == "not an address"
+
+
 def test_unused_and_long_gone_pcs_are_forgotten(tmp_path):
     async def work(http, url, service, zone, ca, clock):
         pcs = []
@@ -494,17 +630,17 @@ def test_the_next_ca_takes_over(tmp_path):
     issuer = AcmeIssuer(c, FakeZone())
     tried = []
 
-    def fake(account, csr):
+    def fake(account, csr, name):
         tried.append(account.ca.name)
         if account.ca.name == "first":
             raise IssueError("quota")
         return Issued("pem", account.ca.name, 1)
 
     issuer._issue = fake  # type: ignore[method-assign]
-    assert issuer.issue(b"csr").ca == "second" and tried == ["first", "second"]
-    issuer._issue = lambda a, c: (_ for _ in ()).throw(IssueError("down"))  # type: ignore[method-assign]
+    assert issuer.issue(b"csr", "pc.example").ca == "second" and tried == ["first", "second"]
+    issuer._issue = lambda a, c, n: (_ for _ in ()).throw(IssueError("down"))  # type: ignore[method-assign]
     with pytest.raises(IssueError, match="first: down; second: down"):
-        issuer.issue(b"csr")
+        issuer.issue(b"csr", "pc.example")
 
 
 class FakeAcme:
@@ -564,13 +700,13 @@ def test_an_unexpected_failure_at_one_ca_moves_on(tmp_path):
     c.cas = [CA("first", "https://one.example/d"), CA("second", "https://two.example/d")]
     issuer = AcmeIssuer(c, FakeZone())
 
-    def fake(account, csr):
+    def fake(account, csr, name):
         if account.ca.name == "first":
             raise TypeError("not JSON serializable")
         return Issued("pem", account.ca.name, 1)
 
     issuer._issue = fake  # type: ignore[method-assign]
-    assert issuer.issue(b"csr").ca == "second"
+    assert issuer.issue(b"csr", "pc.example").ca == "second"
 
 
 def test_health_says_the_version(tmp_path):
@@ -579,3 +715,224 @@ def test_health_says_the_version(tmp_path):
             return await r.json()
 
     assert asyncio.run(_service(tmp_path, work)) == {"ok": True, "version": names.VERSION}
+
+
+# ------------------------------------------------------------------ one name, the PC's own
+#
+# A certificate request can carry names in its subject as well as its alternative names,
+# and the CA is asked for all of them. A PC may ask for its own name and nothing else:
+# checked on the request, again on the order and the certificate, and in what the zone
+# will take.
+
+MINE, THEIRS = f"aaaaaaaaaaaa.{ZONE}", f"bbbbbbbbbbbb.{ZONE}"
+CN = NameOID.COMMON_NAME
+
+
+def csr_with(subject: list[tuple[x509.ObjectIdentifier, str]], sans: list | None) -> str:
+    key = ec.generate_private_key(ec.SECP256R1())
+    builder = x509.CertificateSigningRequestBuilder().subject_name(
+        x509.Name([x509.NameAttribute(oid, value) for oid, value in subject])
+    )
+    if sans is not None:
+        builder = builder.add_extension(x509.SubjectAlternativeName(sans), critical=False)
+    return builder.sign(key, hashes.SHA256()).public_bytes(serialization.Encoding.PEM).decode()
+
+
+def test_a_request_may_name_only_the_pc_itself():
+    import ipaddress
+
+    own = [x509.DNSName(MINE)]
+    assert check_csr(csr_with([], own), MINE)[1]  # what the app sends
+    assert check_csr(csr_with([(CN, MINE)], own), MINE)[1]
+    assert check_csr(csr_with([(CN, MINE.upper())], [x509.DNSName(MINE.upper())]), MINE)[1]
+    subjects = [
+        [(CN, THEIRS)],  # another PC
+        [(CN, f"*.{ZONE}")],  # every PC
+        [(CN, ZONE)],
+        [(CN, "example.net")],
+        [(CN, MINE), (CN, THEIRS)],
+        [(CN, THEIRS), (CN, MINE)],
+        [(CN, MINE), (NameOID.ORGANIZATION_NAME, "Someone")],
+        [(NameOID.ORGANIZATION_NAME, MINE)],
+    ]
+    for subject in subjects:
+        with pytest.raises(CsrError, match="alone"):
+            check_csr(csr_with(subject, own), MINE)
+    lists = [
+        None,
+        [x509.DNSName(THEIRS)],
+        [x509.DNSName(f"*.{ZONE}")],
+        [x509.DNSName(MINE), x509.DNSName(THEIRS)],
+        [x509.DNSName(MINE), x509.DNSName(MINE)],
+        [x509.DNSName(MINE), x509.IPAddress(ipaddress.ip_address("192.168.1.5"))],
+        [x509.IPAddress(ipaddress.ip_address("192.168.1.5"))],
+        [x509.DNSName(MINE), x509.RFC822Name("someone@example.net")],
+        [x509.DNSName(MINE), x509.UniformResourceIdentifier("https://example.net/")],
+    ]
+    for sans in lists:
+        with pytest.raises(CsrError, match="alone"):
+            check_csr(csr_with([], sans), MINE)
+    with pytest.raises(CsrError):
+        check_csr(
+            "-----BEGIN CERTIFICATE REQUEST-----\nAAAA\n-----END CERTIFICATE REQUEST-----", MINE
+        )
+
+
+def test_a_request_that_names_another_pc_reaches_no_ca(tmp_path):
+    async def work(http, url, service, zone, ca, clock):
+        async with http.post(f"{url}/v1/pcs") as r:
+            pc = await r.json()
+        async with http.post(f"{url}/v1/pcs") as r:
+            other = await r.json()
+        statuses = []
+        for common_name in (other["name"], f"*.{ZONE}", ZONE):
+            pem = csr_with([(CN, common_name)], [x509.DNSName(pc["name"])])
+            async with http.post(
+                f"{url}/v1/pcs/me/certificate", json={"csr": pem}, headers=_auth(pc)
+            ) as r:
+                statuses.append(r.status)
+        return statuses, ca.issued, zone.seen
+
+    assert asyncio.run(_service(tmp_path, work)) == ([400, 400, 400], [], [])
+
+
+def test_the_zone_takes_a_pcs_address_and_its_check_and_nothing_else(tmp_path):
+    server = FakeDns()
+    try:
+        c = cfg(tmp_path)
+        c.dns_port = server.port
+        zone = DnsZone(c)
+        checks = [
+            f"_acme-challenge.{ZONE}",  # the check for *.<zone>, and for the zone itself
+            f"_acme-challenge.a.b.{ZONE}",
+            f"_acme-challenge.*.{ZONE}",
+            f"_acme-challenge._x.{ZONE}",
+            f"x.abc.{ZONE}",
+            f"abc.{ZONE}",
+            "_acme-challenge.abc.evil.example",
+            ZONE,
+        ]
+        for name in checks:
+            with pytest.raises(DnsError):
+                zone.add_txt(name, "token")
+            with pytest.raises(DnsError):
+                zone.remove_txt(name, "token")
+        addresses = [
+            f"*.{ZONE}",
+            f"a.b.{ZONE}",
+            f"_acme-challenge.{ZONE}",
+            f"_dmarc.{ZONE}",
+            f"-abc.{ZONE}",
+            ZONE,
+            "abc.evil.example",
+        ]
+        for name in addresses:
+            with pytest.raises(DnsError):
+                zone.set_address(name, "192.168.1.5")
+            with pytest.raises(DnsError):
+                zone.remove(name)
+        assert server.updates == []
+        zone.set_address(f"ABC.{ZONE}", "192.168.1.5")
+        zone.add_txt(f"_ACME-Challenge.abc.{ZONE}", "token")
+        assert len(server.updates) == 2
+    finally:
+        server.close()
+
+
+def _fqdn(name: str) -> acme_messages.Identifier:
+    return acme_messages.Identifier(typ=acme_messages.IDENTIFIER_FQDN, value=name)
+
+
+class FakeOrders:
+    """An ACME client that answers an order as it's told to, and notes what it's asked."""
+
+    def __init__(self, asked: list, fullchain: str, *, checks: list | None = None, wild=False):
+        self.asked, self.fullchain, self.wild = asked, fullchain, wild
+        self.checks = asked if checks is None else checks
+        self.orders = 0
+        self.answered: list[str] = []
+
+    def new_order(self, csr_pem):
+        self.orders += 1
+        authzs = [
+            acme_messages.AuthorizationResource(
+                uri=f"https://ca.example/authz/{n}",
+                body=acme_messages.Authorization(
+                    identifier=identifier,
+                    wildcard=self.wild or None,
+                    challenges=(
+                        acme_messages.ChallengeBody(
+                            chall=acme_challenges.DNS01(token=b"t" * 32),
+                            uri=f"https://ca.example/chall/{n}",
+                            status=acme_messages.STATUS_PENDING,
+                        ),
+                    ),
+                ),
+            )
+            for n, identifier in enumerate(self.checks)
+        ]
+        return acme_messages.OrderResource(
+            uri="https://ca.example/order/1",
+            body=acme_messages.Order(identifiers=tuple(self.asked)),
+            authorizations=authzs,
+            csr_pem=csr_pem,
+        )
+
+    def answer_challenge(self, chall, response):
+        self.answered.append(chall.uri)
+
+    def poll_and_finalize(self, order, deadline):
+        return order.update(fullchain_pem=self.fullchain)
+
+
+def _issuer(tmp_path, *clients):
+    c = cfg(tmp_path)
+    c.cas = [CA(f"ca{n}", f"https://ca{n}.example/d") for n in range(len(clients))]
+    zone = FakeZone()
+    issuer = AcmeIssuer(c, zone)
+    for account, acme in zip(issuer.accounts, clients, strict=True):
+        account._client = acme
+    return issuer, zone
+
+
+def test_the_issuer_orders_checks_and_hands_out_one_name_only(tmp_path):
+    ca = FakeCA()
+    pem = make_csr(MINE)[0].encode()
+    mine = ca.issue(pem).fullchain
+    both = ca.issue(make_csr(MINE, extra=[THEIRS])[0].encode()).fullchain
+    wild = ca.issue(make_csr(f"*.{ZONE}")[0].encode()).fullchain
+
+    good = FakeOrders([_fqdn(MINE)], mine)
+    issuer, zone = _issuer(tmp_path, good)
+    assert issuer.issue(pem, MINE.upper()).fullchain == mine
+    assert zone.seen == [f"_acme-challenge.{MINE}"] and zone.txt == []
+    assert len(good.answered) == 1
+
+    ip = acme_messages.Identifier(typ=acme_messages.IDENTIFIER_IP, value="192.168.1.5")
+    refused = {
+        "another PC too": FakeOrders([_fqdn(THEIRS), _fqdn(MINE)], both),
+        "another PC only": FakeOrders([_fqdn(THEIRS)], mine),
+        "every PC": FakeOrders([_fqdn(f"*.{ZONE}")], wild),
+        "the zone": FakeOrders([_fqdn(ZONE)], mine),
+        "an address too": FakeOrders([_fqdn(MINE), ip], mine),
+        "nothing": FakeOrders([], mine),
+        "a check for another name": FakeOrders([_fqdn(MINE)], mine, checks=[_fqdn(THEIRS)]),
+        "a second check": FakeOrders([_fqdn(MINE)], mine, checks=[_fqdn(MINE), _fqdn(THEIRS)]),
+        "a wildcard's check": FakeOrders([_fqdn(MINE)], mine, wild=True),
+    }
+    for why, first in refused.items():
+        second = FakeOrders([_fqdn(MINE)], mine)
+        issuer, zone = _issuer(tmp_path, first, second)
+        with pytest.raises(Refused):
+            issuer.issue(pem, MINE)
+        # Nothing but the PC's own check ever reaches the zone, no other name's check is
+        # answered, and the next CA isn't asked the same thing.
+        assert set(zone.seen) <= {f"_acme-challenge.{MINE}"} and zone.txt == [], why
+        assert len(first.answered) <= 1 and second.orders == 0, why
+
+    # A CA that issued more than it was asked for: the certificate is never handed out.
+    for chain in (both, wild):
+        issuer, zone = _issuer(tmp_path, FakeOrders([_fqdn(MINE)], chain))
+        with pytest.raises(Refused, match="issued for"):
+            issuer.issue(pem, MINE)
+        assert zone.txt == []

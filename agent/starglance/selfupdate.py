@@ -285,6 +285,13 @@ def check_signature(
             )
     elif theirs not in ("Valid", "NotSigned"):
         raise UpdateError(f"The download's signature is broken ({theirs}): not installed.")
+    elif mine != "NotSigned" and theirs != "Valid":
+        # This copy has a signature Windows can't vouch for right now (damaged, or the
+        # check itself failed): it was signed, so it doesn't take an unsigned update.
+        raise UpdateError(
+            f"This copy's own signature couldn't be checked ({mine}), and the download "
+            "isn't signed: not installed."
+        )
     return theirs == "Valid"
 
 
@@ -487,26 +494,44 @@ class Updater:
         return newer(version, __version__)
 
     def _settle(self) -> None:
-        """The newest release anyone named that this PC takes, remembering when it was first
-        heard of."""
+        """The newest release anyone named that this PC takes."""
         best = newest([v for v in (self._github, *self._hubs.values()) if self.takes(v)])
         if best != self.available:
             self.available = best
-            if best is not None and _load().get("seen", {}).get("version") != best:
-                _save(seen={"version": best, "at": now_ms()})
             self._notify()
+
+    def _github_named(self, version: str | None) -> None:
+        """GitHub named this release as the latest: note when it first did. Only GitHub's
+        word starts a release's day (decision 236.7): a hub can name any version it likes,
+        early or made up, and that neither uses the day up nor starts it again."""
+        if version is None:
+            return
+        seen = _load().get("seen")
+        if not isinstance(seen, dict) or seen.get("version") != version:
+            _save(seen={"version": version, "at": now_ms()})
+
+    def github_named(self, version: str | None = None) -> int | None:
+        """When GitHub first named ``version`` (what's available, if none given) as the
+        latest, in ms since epoch. None: only a hub has, so far."""
+        seen = _load().get("seen")
+        version = self.available if version is None else version
+        if not isinstance(seen, dict) or version is None or seen.get("version") != version:
+            return None
+        at = seen.get("at")
+        if not isinstance(at, int) or at > now_ms():
+            at = now_ms()  # the PC's clock went back: the day starts now, not in months
+            _save(seen={"version": version, "at": at})
+        return at
 
     def waits_until(self) -> int | None:
         """When an automatic update may install what's available (ms since epoch). On Stable,
-        a day after this PC first heard of it; None on Beta, or with nothing to install."""
+        a day after GitHub first told this PC of it, and not before GitHub has: a day from
+        now, for as long as only a hub has named it. None on Beta, or with nothing to
+        install."""
         if self.available is None or self.channel == BETA:
             return None
-        seen = _load().get("seen")
-        at = seen.get("at") if isinstance(seen, dict) else None
-        if not isinstance(at, int) or seen.get("version") != self.available or at > now_ms():
-            at = now_ms()  # not noted yet, or the PC's clock went back: the day starts now
-            _save(seen={"version": self.available, "at": at})
-        return at + AUTO_WAIT_S * 1000
+        at = self.github_named()
+        return (now_ms() if at is None else at) + AUTO_WAIT_S * 1000
 
     @property
     def can(self) -> bool:
@@ -609,6 +634,7 @@ class Updater:
                 beta = await self.latest_beta() if self.channel == BETA else None
                 self.stable = stable or self.stable
                 self._github = newest([stable, beta])
+                self._github_named(self._github)
                 if self._github is not None:
                     # GitHub is where releases are: a hub on one that isn't there (any more)
                     # names nothing to install.
@@ -704,19 +730,27 @@ class Updater:
                 continue
             if self.available == self.tried:
                 continue  # installed once already and still offered: not again by itself
-            if time.monotonic() < self._auto_next or now_ms() < (self.waits_until() or 0):
+            if time.monotonic() < self._auto_next:
+                continue
+            if self.channel != BETA and self.github_named() is None:
+                # Only a hub has named it. GitHub is asked, checks switched off or not (an
+                # automatic update downloads from there anyway): its word starts the day.
+                self._auto_next = time.monotonic() + AUTO_RETRY_S
+                await self.check_once()
+                continue
+            if now_ms() < (self.waits_until() or 0):
                 continue
             if await asyncio.to_thread(self.is_game_running):
                 continue
-            if self.check:
-                # Still the current release? One that was pulled isn't installed by itself.
-                wanted = self.available
-                await self.check_once()
-                if self.check_error is not None:
-                    self._auto_next = time.monotonic() + AUTO_RETRY_S
-                    continue
-                if self.available != wanted:
-                    continue
+            # Still the current release? One that was pulled isn't installed by itself. Asked
+            # whether or not the regular check is on: this is the moment before installing.
+            wanted = self.available
+            await self.check_once()
+            if self.check_error is not None:
+                self._auto_next = time.monotonic() + AUTO_RETRY_S
+                continue
+            if self.available != wanted:
+                continue
             self.announce(
                 f"Updating to {version_name(self.available)} by itself (the game isn't running)."
             )

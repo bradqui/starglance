@@ -26,7 +26,9 @@ class Vault:
     def __init__(self, key: str | None) -> None:
         key = (key or "").strip()
         self._fernet: Fernet | None = None
-        if len(key) >= MIN_KEY:
+        # Long enough, and not one character over and over: `openssl rand -base64 32`
+        # (deploy/.env.example) is neither.
+        if len(key) >= MIN_KEY and len(set(key)) >= 8:
             derived = HKDF(
                 algorithm=hashes.SHA256(),
                 length=32,

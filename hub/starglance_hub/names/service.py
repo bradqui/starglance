@@ -9,14 +9,24 @@ Agents call it (never browsers), authenticated by the PC's id and secret
 - ``POST /v1/pcs/me/certificate`` ``{csr}``: a certificate for the PC's name, from its own
   certificate request -> ``{certificate, ca, not_after, renew_at}``. Asked again with the
   same key before it's due, the same certificate comes back; a new one at most once a day
-  unless the CA wants it replaced;
+  unless the CA wants it replaced. New certificates have a budget (below); a renewal
+  that's due never waits for it;
 - ``GET /v1/pcs/me/certificate``: when to renew (from the CA's renewal information,
   checked daily), so a certificate the CA revokes is replaced in time;
 - ``DELETE /v1/pcs/me``: forget the PC and its name.
 
 Kept: each PC's id, a hash of its secret, its home-network address (it's in the public DNS
-anyway), its current certificate and when it was last seen. The public address a request
-comes from is used only for the registration rate limit, in memory.
+anyway), its current certificate and when it was last seen, and the times of the last
+week's new certificates (no PC, no address). The public address a request comes from is
+used only for the limits on new PCs and new certificates, in memory.
+
+The limits are there because the CAs have their own, for the whole zone: anyone can
+register, so without ours one visitor could use up a week of certificates for everyone.
+New PCs an hour from one address and in all; new certificates a day from one address, and
+an hour in all (kept across restarts, and sized to what the first CA takes in an hour, so
+a rush of new players isn't turned away); address changes an hour for one PC; and a wait after a CA
+refused, for that PC, and for everyone when the CAs refuse again and again. None of them
+can keep a PC that has a certificate from renewing it.
 """
 
 from __future__ import annotations
@@ -38,6 +48,7 @@ from aiohttp import web
 from cryptography import x509
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
+from cryptography.x509.oid import NameOID
 
 from ..app import client_ip
 from . import VERSION
@@ -62,6 +73,14 @@ REISSUE_COOLDOWN_S = 86400
 MAINTAIN_EVERY_S = 3600
 ARI_EVERY_S = 86400
 MAX_BODY = 16 * 1024
+DAY_S = 86400
+MOVES_PER_HOUR = 12
+"""Address changes for one PC: each is a signed update of the zone."""
+FAILED_WAIT_S = 900
+"""After a CA refused a PC's certificate: how long before that PC may ask again."""
+FAILURES_PER_HOUR = 10
+"""Refusals in an hour, from all PCs, after which the CAs are left alone for the rest of
+it. Their limits on failed checks are for our whole account."""
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS pcs (
@@ -78,6 +97,7 @@ CREATE TABLE IF NOT EXISTS pcs (
     renew_at INTEGER,
     ari_checked INTEGER
 );
+CREATE TABLE IF NOT EXISTS issued (at INTEGER NOT NULL);
 """
 
 
@@ -102,6 +122,18 @@ def home_ip(text: object) -> str | None:
     return str(ip) if any(ip in net for net in HOME_NETS) else None
 
 
+def bucket(ip: str) -> str:
+    """An address as the limits count it: an IPv6 visitor is their whole /64, since one
+    home (or one rented server) has all of it."""
+    try:
+        addr = ipaddress.ip_address(ip.strip())
+    except ValueError:
+        return ip
+    if addr.version == 6:
+        return f"{ipaddress.ip_network(f'{addr}/64', strict=False).network_address}/64"
+    return str(addr)
+
+
 def default_renew_at(issued: int, not_after: int) -> int:
     """Two thirds of the way through, as the CAs suggest when they say nothing else."""
     return issued + (not_after - issued) * 2 // 3
@@ -113,20 +145,36 @@ class CsrError(ValueError):
 
 def check_csr(pem: str, name: str) -> tuple[bytes, str]:
     """The request as PEM bytes and its public key's id, if it's a valid request for
-    exactly ``name`` with a key we accept."""
+    exactly ``name`` with a key we accept.
+
+    Exactly means everywhere a request can carry a name. The CA is asked for every one of
+    them, the subject's common name as well as the alternative names (the ACME library
+    orders both), and the issuer answers the CA's DNS check for each: a request that also
+    named another PC, or the zone, would get a certificate for it. So: one alternative
+    name, the PC's own, of no other kind; and a subject that is empty (what the app sends)
+    or that same name."""
     try:
         csr = x509.load_pem_x509_csr(pem.encode())
     except ValueError as exc:
         raise CsrError("That isn't a certificate request (PEM).") from exc
     if not csr.is_signature_valid:
         raise CsrError("The certificate request's signature doesn't check out.")
+    alone = CsrError(f"The certificate request must be for {name} alone.")
     try:
-        sans = csr.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
-        names = sorted(n.lower() for n in sans.get_values_for_type(x509.DNSName))
+        subject = list(csr.subject)
+        sans = list(csr.extensions.get_extension_for_class(x509.SubjectAlternativeName).value)
     except x509.ExtensionNotFound:
-        names = []
-    if names != [name]:
-        raise CsrError(f"The certificate request must be for {name} alone.")
+        raise alone from None
+    except (ValueError, TypeError, x509.DuplicateExtension, x509.UnsupportedGeneralNameType) as exc:
+        raise CsrError("That certificate request can't be read.") from exc
+    if len(sans) != 1 or not isinstance(sans[0], x509.DNSName) or sans[0].value.lower() != name:
+        raise alone
+    if subject and not (
+        len(subject) == 1
+        and subject[0].oid == NameOID.COMMON_NAME
+        and str(subject[0].value).lower() == name
+    ):
+        raise alone
     key = csr.public_key()
     if isinstance(key, ec.EllipticCurvePublicKey):
         if key.curve.name not in ("secp256r1", "secp384r1"):
@@ -176,6 +224,21 @@ class Store:
     def count(self) -> int:
         return self.db.execute("SELECT COUNT(*) FROM pcs").fetchone()[0]
 
+    # New certificates, for the hour's budget: when, and nothing else.
+
+    def issued_since(self, since: int) -> int:
+        return self.db.execute("SELECT COUNT(*) FROM issued WHERE at > ?", (since,)).fetchone()[0]
+
+    def note_issued(self, at: int) -> int:
+        cur = self.db.execute("INSERT INTO issued (at) VALUES (?)", (at,))
+        self.db.execute("DELETE FROM issued WHERE at < ?", (at - 7 * DAY_S,))
+        self.db.commit()
+        return int(cur.lastrowid or 0)
+
+    def unnote_issued(self, rowid: int) -> None:
+        self.db.execute("DELETE FROM issued WHERE rowid = ?", (rowid,))
+        self.db.commit()
+
 
 PC = web.RequestKey("pc", sqlite3.Row)
 
@@ -189,6 +252,10 @@ class NameService:
         self.store = Store(cfg.db_path)
         self._registered: dict[str, deque[float]] = {}
         self._registered_all: deque[float] = deque()
+        self._certs: dict[str, deque[int]] = {}  # address -> new certificates, when
+        self._moves: dict[str, deque[int]] = {}  # PC -> address changes, when
+        self._refused: dict[str, int] = {}  # PC -> when a CA last refused it
+        self._refusals: deque[int] = deque()
         self._issuing: dict[str, asyncio.Lock] = {}
         self._tasks: list[asyncio.Task] = []
         self.app = web.Application(middlewares=[self._auth], client_max_size=MAX_BODY)
@@ -255,13 +322,46 @@ class NameService:
                 del self._registered[k]
         return False
 
+    def _budget(self, who: str, now: int) -> str | None:
+        """Why there's no new certificate for this address now, or None."""
+        mine = self._certs.setdefault(who, deque())
+        while mine and now - mine[0] >= DAY_S:
+            mine.popleft()
+        if len(mine) >= self.cfg.certs_per_address_per_day:
+            return "Your address has had its new certificates for today. Try again tomorrow."
+        if self.store.issued_since(now - 3600) >= self.cfg.certs_per_hour:
+            return "The name service is busy with new certificates. Try again in an hour."
+        return None
+
+    def _wait(self, pc_id: str, now: int) -> tuple[int, str] | None:
+        """A status and why, while the CAs are to be left alone: for this PC after a
+        refusal, for everyone after many."""
+        while self._refusals and now - self._refusals[0] >= 3600:
+            self._refusals.popleft()
+        if len(self._refusals) >= FAILURES_PER_HOUR:
+            return 503, "The certificate authorities aren't issuing now. Try again in an hour."
+        if pc_id in self._refused and now - self._refused[pc_id] < FAILED_WAIT_S:
+            minutes = FAILED_WAIT_S // 60
+            return 429, f"The certificate authority just refused. Try again in {minutes} minutes."
+        return None
+
+    def _moved(self, pc_id: str, now: int) -> bool:
+        """Count an address change; True when this PC has had its hour's worth."""
+        mine = self._moves.setdefault(pc_id, deque())
+        while mine and now - mine[0] >= 3600:
+            mine.popleft()
+        if len(mine) >= MOVES_PER_HOUR:
+            return True
+        mine.append(now)
+        return False
+
     # -- the API
 
     async def _health(self, _request: web.Request) -> web.Response:
         return web.json_response({"ok": True, "version": VERSION})
 
     async def _register(self, request: web.Request) -> web.Response:
-        if self._too_many(client_ip(request, self.cfg.client_ip)):
+        if self._too_many(bucket(client_ip(request, self.cfg.client_ip))):
             return web.json_response(
                 {"error": "Too many new PCs from your address. Try again in an hour."},
                 status=429,
@@ -283,6 +383,10 @@ class NameService:
                 status=400,
             )
         if ip != row["ip"]:
+            if self._moved(row["id"], self.clock()):
+                return web.json_response(
+                    {"error": "Too many address changes. Try again in an hour."}, status=429
+                )
             try:
                 await asyncio.to_thread(self.zone.set_address, self.name(row["id"]), ip)
             except DnsError as exc:
@@ -293,9 +397,10 @@ class NameService:
 
     async def _certificate(self, request: web.Request) -> web.Response:
         row = request[PC]
+        name = self.name(row["id"])
         try:
             pem = str((await self._body(request)).get("csr", ""))
-            csr, key_id = check_csr(pem, self.name(row["id"]))
+            csr, key_id = check_csr(pem, name)
         except CsrError as exc:
             return web.json_response({"error": str(exc)}, status=400)
         lock = self._issuing.setdefault(row["id"], asyncio.Lock())
@@ -311,14 +416,33 @@ class NameService:
                     {"error": "A new certificate at most once a day. Try again tomorrow."},
                     status=429,
                 )
+            if wait := self._wait(row["id"], now):
+                return web.json_response({"error": wait[1]}, status=wait[0])
+            # A PC that has a certificate always gets its next: only new ones (a first, or
+            # one for a new key before the old was due) come out of the budget.
+            renewal = bool(row["fullchain"]) and due
+            who = bucket(client_ip(request, self.cfg.client_ip))
+            spent = None
+            if not renewal:
+                if why := self._budget(who, now):
+                    return web.json_response({"error": why}, status=429)
+                # Taken before the CA is asked, so PCs asking at once can't pass it together.
+                spent = self.store.note_issued(now)
+                self._certs[who].append(now)
             try:
-                issued: Issued = await asyncio.to_thread(self.issuer.issue, csr)
+                issued: Issued = await asyncio.to_thread(self.issuer.issue, csr, name)
             except IssueError as exc:
                 log.warning("Names: no certificate for %s: %s", row["id"], exc)
+                if spent is not None:  # nothing was issued: back into the budget
+                    self.store.unnote_issued(spent)
+                    self._certs[who].remove(now)
+                self._refused[row["id"]] = now
+                self._refusals.append(now)
                 return web.json_response(
                     {"error": "The certificate authority didn't issue one. Try again later."},
                     status=502,
                 )
+            self._refused.pop(row["id"], None)
             self.store.update(
                 row["id"],
                 fullchain=issued.fullchain,
@@ -366,12 +490,20 @@ class NameService:
             except DnsError as exc:
                 log.warning("Names: %s", exc)
         self.store.delete(row["id"])
+        for counted in (self._moves, self._refused, self._issuing):
+            counted.pop(row["id"], None)
 
     # -- upkeep
 
     async def maintain(self) -> None:
         """Forget unused and long-gone PCs; ask the CAs when to renew (daily, per PC)."""
         now = self.clock()
+        # The counters stay as small as the last day's visitors.
+        for counts, age in ((self._certs, DAY_S), (self._moves, 3600)):
+            for key in [k for k, q in counts.items() if not q or now - q[-1] >= age]:
+                del counts[key]
+        for key in [k for k, at in self._refused.items() if now - at >= FAILED_WAIT_S]:
+            del self._refused[key]
         for row in self.store.all():
             unused = not row["fullchain"] and now - row["created"] > UNUSED_DAYS * 86400
             gone = now - row["seen"] > GONE_DAYS * 86400

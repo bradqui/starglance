@@ -190,3 +190,105 @@ def test_the_switch_is_this_pcs_page_only(tmp_path, monkeypatch):
     fleet = load_settings().get(HUB)
     assert fleet.actions is True and fleet.guarded is False
     assert "/api/agent/fleet-actions" not in {path for _m, path, _h, _n in lanview.FULL_ROUTES}
+
+
+def test_linked_again_as_someone_else_the_switches_go_off(tmp_path, monkeypatch):
+    """The switches say that you, on that fleet's page, may use Actions here. A link that
+    moves this PC to another member (or to one it can't tell) starts with them off."""
+    from starglance.fleetlink import _save_link
+
+    monkeypatch.setenv("STARGLANCE_HOME", str(tmp_path))
+
+    def link(member_id, name="Rook"):
+        result = {"token": "t", "agent_id": 1, "org": "Example Wing"}
+        if member_id is not None:
+            result["member"] = {"id": member_id, "name": name}
+        _save_link(HUB, result)
+        return load_settings().get(HUB)
+
+    def switch_on():
+        settings = load_settings()
+        fleet = settings.get(HUB)
+        fleet.actions = fleet.guarded = True
+        save_settings(settings)
+
+    first = link("m_rook")
+    assert first.member_id == "m_rook" and not first.actions, "off for a fleet you join"
+    switch_on()
+    same = link("m_rook")
+    assert same.actions and same.guarded, "linked again as yourself: kept"
+    other = link("m_ace", "Ace")
+    assert other.member_id == "m_ace" and not other.actions and not other.guarded
+    switch_on()
+    unknown = link(None)
+    assert not unknown.actions and unknown.member_id is None
+    # A fleet joined before the member's id was kept: linked again, off (once).
+    save_settings(FleetSettings(fleets=[Fleet(hub_url=HUB, actions=True, guarded=True)]))
+    before = link("m_rook")
+    assert not before.actions and before.member_id == "m_rook"
+    # Another fleet's switches are its own.
+    switch_on()
+    _save_link("https://other.example.org", {"token": "t", "member": {"id": "m_x", "name": "X"}})
+    assert load_settings().get(HUB).actions
+
+
+def test_a_hub_that_floods_actions_or_sends_nonsense(tmp_path, monkeypatch):
+    """A hub's actions are limited before any is looked at, logged or noted, and a message
+    that isn't one of ours doesn't end the connection."""
+    from starglance import uplink as uplink_mod
+    from starglance.uplink import Uplink
+
+    monkeypatch.setenv("STARGLANCE_HOME", str(tmp_path))
+    results: list[dict] = []
+    done = asyncio.Event()
+
+    async def agent_socket(request):
+        ws = aiohttp.web.WebSocketResponse()
+        await ws.prepare(request)
+        await ws.receive()  # its hello
+        await ws.send_json({"type": "welcome", "member": {"id": "m_rook", "name": "Rook"}})
+        for nonsense in ("[1, 2]", '"hello"', "5", "null", "not json"):
+            await ws.send_str(nonsense)
+        for n in range(300):
+            await ws.send_json({"type": "action", "id": n, "action": GEAR, "member": "m" * 500})
+
+        async def read():
+            async for msg in ws:
+                data = json.loads(msg.data)
+                if data.get("type") == "action_result":
+                    results.append(data)
+
+        reader = asyncio.create_task(read())
+        await asyncio.sleep(0.5)
+        done.set()
+        reader.cancel()
+        await ws.close()
+        return ws
+
+    asked: list[dict] = []
+
+    async def on_action(hub_url, msg):
+        asked.append(msg)
+        return {"ok": False, "status": "fleet_off", "action": msg["action"], "message": ""}
+
+    async def main():
+        app = aiohttp.web.Application()
+        app.add_routes([aiohttp.web.get("/ws/agent", agent_socket)])
+        runner = aiohttp.web.AppRunner(app)
+        await runner.setup()
+        site = aiohttp.web.TCPSite(runner, "127.0.0.1", 0)
+        await site.start()
+        url = f"http://127.0.0.1:{runner.addresses[0][1]}"
+        uplink = Uplink(Pipeline(), url, "token", {"status"}, on_action=on_action)
+        uplink.start()
+        try:
+            await asyncio.wait_for(done.wait(), 5)
+            return uplink.member_id
+        finally:
+            await uplink.stop()
+            await runner.cleanup()
+
+    member_id = asyncio.run(main())
+    assert member_id == "m_rook", "the nonsense before the welcome's messages ended nothing"
+    assert 0 < len(asked) <= uplink_mod.ACTIONS_PER_S
+    assert len(results) == len(asked)

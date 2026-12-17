@@ -1681,3 +1681,86 @@ def test_each_ship_once_in_a_report():
     assert ships_flown(["Gladius", ["Aegis Gladius", 4], ["Arrow", 1]]) == [
         ("Aegis Gladius", None),
     ]
+
+
+def test_an_answer_never_carries_what_isnt_the_askers_to_see(tmp_path):
+    """Decision 104 and the requests' rule, for every answer with an op in it: why someone
+    can't, and what someone wrote when asking to join, go to the people who'd sort it out
+    and nobody else, whichever route hands the op back (decision 236.6)."""
+    import json
+
+    why, note = "my drive is in the shop until Friday", "Gladius ready, been flying since 2948"
+
+    async def main():
+        async with (
+            running_hub(tmp_path) as (hub, _srv),
+            browser() as admin,
+            browser() as rook,
+            browser() as vale,
+            browser() as kes,
+            browser() as wren,
+        ):
+            for who, name in (
+                (admin, "Ace"),
+                (rook, "Rook"),
+                (vale, "Vale"),
+                (kes, "Kestrel"),
+                (wren, "Wren"),
+            ):
+                await sign_in(who, hub, name)
+            rid, vid = await member_id(rook, hub), await member_id(vale, hub)
+            assert await set_role(admin, hub, rid, "officer") == 200  # plans, doesn't command
+            prep = [{"key": "c", "wing": "esc", "slot": "f", "text": "Military-grade drive"}]
+            _, op = await call(admin, hub, "POST", "/api/ops", plan(prep=prep))
+            base = f"/api/ops/{op['id']}"
+            await call(admin, hub, "POST", f"{base}/post")
+            slot = {s["role"]: s["id"] for s in op["slots"]}
+            escort = next(w["id"] for w in op["wings"] if w["name"] == "Escort")
+            going = {"slot": slot["Fighter pilot"], "answer": "going"}
+            await call(kes, hub, "PUT", f"{base}/signup", going)
+            cant = {"state": "cant", "reason": why}
+            status, mine = await call(kes, hub, "PUT", f"{base}/prep/{op['prep'][0]['id']}", cant)
+            assert status == 200 and why in json.dumps(mine)
+            status, asked = await call(
+                wren, hub, "PUT", f"{base}/ask", {"wing": escort, "note": note}
+            )
+            assert status == 200 and note in json.dumps(asked) and why not in json.dumps(asked)
+
+            # A plain member, by every route that answers them with the op.
+            hauler = {"slot": slot["Hauler pilot"], "answer": "going"}
+            _agent, token = hub.db.new_agent(vid, "Vale's PC")
+            key = {"Authorization": f"Bearer {token}"}
+            url = f"{hub.cfg.hub_url}/api/agent/op"
+            answers = [
+                await call(vale, hub, "PUT", f"{base}/signup", hauler),
+                await call(vale, hub, "PUT", f"{base}/signup", {**hauler, "answer": "maybe"}),
+                await call(vale, hub, "PUT", f"{base}/ready", {"ready": True}),
+                await call(vale, hub, "POST", f"{base}/on"),
+                await call(vale, hub, "GET", "/api/ops"),
+            ]
+            async with aiohttp.ClientSession() as pc:
+                for body in (
+                    {"action": "signup", "op": op["id"], **hauler},
+                    {"action": "ready", "op": op["id"], "ready": True},
+                    {"action": "withdraw", "op": op["id"]},
+                ):
+                    async with pc.post(url, json=body, headers=key) as r:
+                        answers.append((r.status, await r.json()))
+            answers.append(await call(vale, hub, "PUT", f"{base}/signup", hauler))
+            answers.append(await call(vale, hub, "DELETE", f"{base}/signup"))
+            assert sum(status == 200 for status, _ in answers) >= 6, [s for s, _ in answers]
+            for _status, body in answers:
+                text = json.dumps(body)
+                assert why not in text and note not in text
+
+            async def listed(who) -> str:
+                return json.dumps((await call(who, hub, "GET", "/api/ops"))[1])
+
+            # Who does see them: the commander both; an officer who plans, the request
+            # (they answer it) but not the reason; the people themselves, their own.
+            both, planner = await listed(admin), await listed(rook)
+            assert why in both and note in both
+            assert note in planner and why not in planner
+            assert why in await listed(kes) and note in await listed(wren)
+
+    asyncio.run(main())

@@ -32,11 +32,10 @@ import sys
 import threading
 import webbrowser
 from pathlib import Path
-from urllib.request import Request, urlopen
 
 from starglance_shared.versions import is_beta, version_name
 
-from . import DISCORD_URL, __version__, handover, paths
+from . import DISCORD_URL, __version__, handover, localcall, paths
 
 log = logging.getLogger(__name__)
 
@@ -103,39 +102,33 @@ def draw_icon(size: int = 64):
 # ---------------------------------------------------------------- one at a time
 
 
-def _local(
-    port: int, path: str, method: str = "GET", timeout: float = 1.0, body: dict | None = None
-) -> dict | None:
-    req = Request(f"http://127.0.0.1:{port}{path}", method=method)
-    if method == "POST":
-        req.add_header("Content-Type", "application/json")
-        req.data = json.dumps(body or {}).encode()
-    # This PC's key (localserver.SECRET_HEADER): the running copy answers only its own
-    # pages and whoever holds it.
-    with contextlib.suppress(OSError):
-        req.add_header(
-            "X-Starglance-Secret",
-            (paths.data_dir() / "local-secret").read_text(encoding="utf-8").strip(),
-        )
-    try:
-        with urlopen(req, timeout=timeout) as resp:  # noqa: S310 (our own 127.0.0.1)
-            return json.loads(resp.read() or b"{}")
-    except (OSError, ValueError):
-        return None
-
-
 def already_running(port: int, link: str | None = None) -> bool:
     """Another Starglance on this port: ask it to show its window (and pass it the link
-    Windows started this copy with)."""
-    mode = _local(port, "/api/mode")
-    if not mode or mode.get("mode") != "local":
+    Windows started this copy with).
+
+    Whatever listens on the port gets what's sent to it, and another account's program can
+    listen there first. So the listener proves it holds this PC's key before anything of
+    ours goes to it (``localcall``, spec decision 236.4): not the key, which is never sent
+    at all, not the link with its one-time code, and nothing it answers is opened."""
+    there = localcall.Running(port)
+    if not there.local:
         return False
-    if link and _local(port, "/api/app/link", "POST", body={"url": link}) is not None:
+    if not there.ours:
+        # A Starglance from before the key, or another program on our port. Either way it
+        # gets a bare "show your window" and nothing else, and this copy doesn't start
+        # (the port is taken).
+        log.warning(
+            "Port %d is answered by something that isn't this account's Starglance: an "
+            "older version still running, or another program. Nothing was handed to it.",
+            port,
+        )
+        localcall.nudge(port)
         return True
-    if _local(port, "/api/app/show", "POST") is None:
+    if link and there.call("/api/app/link", "POST", {"url": link}) is not None:
+        return True
+    if there.call("/api/app/show", "POST") is None:
         # A plain `run`: open it in the browser, with a one-time link from that copy.
-        link = (_local(port, "/api/local/ticket", "POST") or {}).get("url")
-        webbrowser.open(link or f"http://127.0.0.1:{port}/")
+        webbrowser.open(there.open_link() or f"http://127.0.0.1:{port}/")
     return True
 
 

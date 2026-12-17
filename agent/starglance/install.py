@@ -338,6 +338,14 @@ def _delete_tree(root: int, path: str) -> None:
         winreg.DeleteKey(root, path)
 
 
+def _later(command: str) -> str:
+    """One command line for Windows' cmd that waits a moment and then runs ``command``:
+    every tool by its full path (never by a bare name, which Windows would look for in this
+    folder first), and ``/s`` so that cmd takes the outer quotes off and nothing else."""
+    cmd, ping = winenv.system_tool("cmd"), winenv.system_tool("ping")
+    return f'"{cmd}" /s /c ""{ping}" 127.0.0.1 -n 3 >nul & {command}"'
+
+
 def uninstall(*, running: Callable[[], bool], question: Callable[[str], bool] = ask) -> str:
     """Settings -> Apps -> Starglance -> Uninstall (``starglance.exe uninstall``): remove
     the app, its Start menu entry, Start with Windows, starglance: links and its
@@ -378,7 +386,7 @@ def uninstall(*, running: Callable[[], bool], question: Callable[[str], bool] = 
         # This exe can't delete itself while it runs: a moment after it quits, cmd does.
         # One command line as Windows takes it (a list would quote the inner quotes).
         subprocess.Popen(  # noqa: S603 (Windows' own cmd, our own folder)
-            f'"{winenv.system_tool("cmd")}" /c ping 127.0.0.1 -n 3 >nul & rmdir /s /q "{target}"',
+            _later(f'rmdir /s /q "{target}"'),
             creationflags=_DETACHED,
             close_fds=True,
         )

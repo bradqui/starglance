@@ -211,32 +211,35 @@ class Ops:
         return op
 
     def for_viewer(self, member: Member, op: dict) -> dict:
-        """The op as this member may see it: requests to join, and invites someone said no
-        to, only for those who answer them (the commander, the deputy, that team's lead) and
-        the person themselves. Integrations get the whole op."""
-        if self.runs(member, op) or self.commands(member, op):
-            return op
+        """The op as this member may see it. Requests to join, and invites someone said no
+        to: only for those who answer them (whoever runs the op, that team's lead) and the
+        person themselves. Why someone can't do a prep item (decision 104): theirs, and
+        those who'd sort it out, which is the commander, the deputy and their team's lead,
+        not everyone who may plan. Integrations get the whole op.
+
+        Every answer the hub gives a member with an op in it goes through here (``Hub.
+        _op_call``, the ops list, the fleet view): never hand out ``get()`` as it is."""
         teams = {w["id"] for w in op["wings"] if w["lead"] == member.id}
-        # Why someone can't (decision 104): theirs, and those who'd sort it out.
-        slots = {s["id"]: s["wing"] for s in op["slots"]}
-        led = {s["member"] for s in op["signups"] if slots.get(s["slot"]) in teams}
-        return {
-            **op,
-            "prep_answers": [
+        out = dict(op)
+        if not self.commands(member, op):
+            slots = {s["id"]: s["wing"] for s in op["slots"]}
+            led = {s["member"] for s in op["signups"] if slots.get(s["slot"]) in teams}
+            out["prep_answers"] = [
                 a
                 if a["member"] == member.id or a["member"] in led or not a["reason"]
                 else {**a, "reason": None}
                 for a in op.get("prep_answers", [])
-            ],
-            "requests": [
+            ]
+        if not self.runs(member, op):
+            out["requests"] = [
                 r for r in op["requests"] if r["member"] == member.id or r["wing"] in teams
-            ],
-            "invited": [
+            ]
+            out["invited"] = [
                 i
                 for i in op["invited"]
                 if i["member"] == member.id or not i.get("declined_at") or i["wing"] in teams
-            ],
-        }
+            ]
+        return out
 
     @staticmethod
     def commands(member: Member, op: dict) -> bool:

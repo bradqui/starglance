@@ -47,6 +47,9 @@ jobs:
   version:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read # a beta's notes, from the pull requests' descriptions
     outputs:
       version: ${{ steps.v.outputs.version }}
       tag: ${{ steps.v.outputs.tag }}
@@ -87,6 +90,31 @@ jobs:
           if [ "${{ steps.v.outputs.beta }}" != "true" ] && [ "${{ inputs.dry_run }}" != "true" ]; then
             sh .github/scripts/changelog.sh "${{ steps.v.outputs.version }}" > /dev/null
           fi
+      # What the release will say, written here, before anyone approves it, and shown on the
+      # run's page. A beta's notes come from pull requests' descriptions, which can be edited
+      # after they merge: the release job publishes this file as it is, so what the approver
+      # read is what goes out, to the release and to Discord.
+      - name: What's new, for whoever approves this release to read
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ steps.v.outputs.beta }}" = "true" ]; then
+            python3 tools/release.py notes "$TAG" ${{ inputs.dry_run && '--commit HEAD' || '' }} > whatsnew.md
+          else
+            sh .github/scripts/changelog.sh "${{ steps.v.outputs.version }}" > whatsnew.md \
+              || [ "${{ inputs.dry_run }}" = "true" ]
+          fi
+          {
+            echo "## What's new in $TAG, as it will be published"
+            echo
+            cat whatsnew.md
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: whatsnew
+          path: whatsnew.md
+          if-no-files-found: error
 
   # Everything that runs other people's tools and isn't part of the exe: the tests (pytest
   # and the test-only packages) and the page's build (npm, 100-odd packages). No signing
@@ -112,6 +140,8 @@ jobs:
         with:
           python-version: "3.12"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false # a release never takes packages from a cache, or leaves one
       - name: A beta's version, into this checkout
         run: python tools/release.py stamp ${{ needs.version.outputs.tag }}
       - name: Tests
@@ -160,11 +190,17 @@ jobs:
       # Python packages of `--extra app` and PyInstaller (`--group build`), never npm, the
       # tests or the development tools (`--no-dev`). Those packages are inside the signed
       # exe anyway: one that turned bad wouldn't need this job's rights to reach players.
-      # The page comes from the `page` job as built files.
+      # The project itself isn't installed (`--no-install-project`: the spec reads it from
+      # this checkout), so nothing is built here but the one package of the app's that has
+      # no wheel, with the tools pyproject.toml pins for that. No cache: nothing another job
+      # or an earlier run left behind is used. The page comes from the `page` job as built
+      # files, and none of them is a program (the spec stops if one is).
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: web-dist
@@ -180,10 +216,14 @@ jobs:
       #   3. build the exe from those copies
       #   4. sign the exe         (skipped likewise)
       #   5. unpack the exe and check every program file in it
+      # Once, exactly as locked, and without this project: every `uv run --no-sync` below
+      # uses what this installed and installs nothing more.
+      - name: The exe's packages, and PyInstaller
+        run: uv sync --locked --no-dev --no-install-project --extra app --group build
       - name: Program files to sign
         env:
           STARGLANCE_STAGE: build/presign
-        run: uv run --locked --no-dev --extra app --group build pyinstaller packaging/starglance.spec --noconfirm
+        run: uv run --no-sync pyinstaller packaging/starglance.spec --noconfirm
       # Azure Artifact Signing, signed in to with this run's own identity (OIDC): there's no
       # stored secret. Runs once the repo has the ARTIFACT_SIGNING_* and AZURE_* variables.
       - id: azure
@@ -210,7 +250,7 @@ jobs:
       - name: starglance.exe
         env:
           STARGLANCE_SIGNED: build/presign
-        run: uv run --locked --no-dev --extra app --group build pyinstaller packaging/starglance.spec --noconfirm
+        run: uv run --no-sync pyinstaller packaging/starglance.spec --noconfirm
       - name: It starts
         shell: bash
         run: |
@@ -270,7 +310,7 @@ jobs:
       # The release fails here if the exe, or any program file it unpacks, lacks a valid,
       # timestamped signature. Unsigned builds only list what they hold.
       - name: Every program file is signed
-        run: uv run --locked --no-dev --extra app --group build python packaging/presign.py check dist/starglance.exe ${{ steps.sign.outcome != 'success' && '--report' || '' }}
+        run: uv run --no-sync python packaging/presign.py check dist/starglance.exe ${{ steps.sign.outcome != 'success' && '--report' || '' }}
 
       - name: Checksum
         shell: bash
@@ -292,8 +332,12 @@ jobs:
     outputs:
       signed: ${{ steps.sign.outcome == 'success' && 'azure' || steps.signpath.outcome == 'success' && 'signpath' || '' }}
 
+  # After `agent`, so after the release's approval: an image pushed before it would be out,
+  # under :latest, whether or not the second person then said yes (spec decision 236.3).
+  # Its digest goes into the release (hub-image.txt), which is approved and then locked: a
+  # tag in a registry can be moved, a digest can't.
   hub-image:
-    needs: version
+    needs: [version, agent]
     if: ${{ inputs.dry_run || needs.version.outputs.published != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -321,7 +365,8 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      - id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: hub/Dockerfile
@@ -333,6 +378,7 @@ jobs:
             org.opencontainers.image.licenses=MIT
     outputs:
       image: ${{ steps.name.outputs.image }}
+      digest: ${{ steps.push.outputs.digest }}
 
   release:
     needs: [version, agent, hub-image]
@@ -340,16 +386,18 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
-      pull-requests: read # a beta's notes, from the pull requests' descriptions
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.dry_run && github.sha || needs.version.outputs.tag }}
-          fetch-depth: 0 # the commits since the previous release, for a beta's notes
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: starglance
           path: out
+      # The notes the approver read (the version job wrote them): never gathered again here.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: whatsnew
       - name: Release notes
         env:
           GH_TOKEN: ${{ github.token }}
@@ -357,13 +405,12 @@ jobs:
           tag="${{ needs.version.outputs.tag }}"
           prev="${{ needs.version.outputs.previous }}"
           beta="${{ needs.version.outputs.beta }}"
-          if [ "$beta" = "true" ]; then
-            git fetch --quiet origin main
-            python3 tools/release.py notes "$tag" ${{ inputs.dry_run && '--commit HEAD' || '' }} > whatsnew.md
-          else
-            sh .github/scripts/changelog.sh "${{ needs.version.outputs.version }}" > whatsnew.md \
-              || [ "${{ inputs.dry_run }}" = "true" ]
-          fi
+          # The image this run pushed, by digest (none in a dry run): a file of the release.
+          digest="${{ needs.hub-image.outputs.digest }}"
+          case "$digest" in
+            sha256:*) echo "${{ needs.hub-image.outputs.image }}@$digest" > out/hub-image.txt ;;
+            *) digest="" ;;
+          esac
           {
             if [ "$beta" = "true" ]; then
               echo "**This is Starglance ${{ needs.version.outputs.name }}.** It has features we're still trying out, so some things may not work yet. To get betas, choose **Beta** in Starglance under **Settings → Agent → Updates**. You can go back to Stable from the same place or from the tray icon's menu. If something breaks, [tell us](https://github.com/${{ github.repository }}/issues) or use **Report a problem** in the app."
@@ -393,7 +440,7 @@ jobs:
               echo "Not code-signed, so Windows SmartScreen may warn the first time you run it: choose *More info → Run anyway*. (Updates installed from inside Starglance don't show it.)"
             fi
             echo
-            echo "To check that the file was built by this repository's release workflow from this tag: \`gh attestation verify starglance.exe --repo ${{ github.repository }}\`, or compare its SHA-256 with SHA256SUMS.txt."
+            echo "To check that the file was built by this repository's release workflow from this tag: \`gh attestation verify starglance.exe --repo ${{ github.repository }} --signer-workflow ${{ github.repository }}/.github/workflows/release.yml --source-ref refs/tags/$tag\`, or compare its SHA-256 with SHA256SUMS.txt."
             echo
             echo "## Hub (Docker)"
             echo
@@ -401,6 +448,10 @@ jobs:
             echo "docker pull ${{ needs.hub-image.outputs.image }}:${{ needs.version.outputs.version }}"
             echo '```'
             echo
+            if [ -n "$digest" ]; then
+              echo "This release's image is \`${{ needs.hub-image.outputs.image }}@$digest\`, also in **hub-image.txt** below. A tag can be moved; that digest is this release's image and no other."
+              echo
+            fi
             if [ "$beta" = "true" ]; then
               echo "Back up the hub's data first. A hub that has run a beta can't go back to an older version without that backup; it moves on to Stable once a newer Stable release is out."
               echo
@@ -419,7 +470,8 @@ jobs:
         # A beta is a prerelease: never what releases/latest says, which is all that apps on
         # the Stable channel look at.
         run: |
-          gh release create "${{ needs.version.outputs.tag }}" out/starglance.exe out/SHA256SUMS.txt \
+          [ -f out/hub-image.txt ] || { echo "::error::No digest for the hub image"; exit 1; }
+          gh release create "${{ needs.version.outputs.tag }}" out/starglance.exe out/SHA256SUMS.txt out/hub-image.txt \
             --repo "${{ github.repository }}" --title "${{ needs.version.outputs.tag }}" \
             --notes-file notes.md --verify-tag \
             ${{ needs.version.outputs.beta == 'true' && '--prerelease --latest=false' || '--latest' }}

@@ -91,6 +91,46 @@ def system_tool(name: str) -> str:
     return where.get(name, os.path.join(root, "System32", f"{name}.exe"))
 
 
+def only_this_account(path) -> bool:
+    """Take a file out of reach of the PC's other accounts. The data folder under
+    %LOCALAPPDATA% already is; a folder chosen with STARGLANCE_HOME may not be. True when
+    it's done (or there's nothing to do it with: not Windows, where the mode is set)."""
+    import contextlib
+    import logging
+    import os
+    import subprocess
+    import sys
+
+    if sys.platform != "win32":
+        with contextlib.suppress(OSError):
+            path.chmod(0o600)
+        return True
+    user, domain = os.environ.get("USERNAME"), os.environ.get("USERDOMAIN")
+    if not user:
+        return False
+    who = f"{domain}\\{user}" if domain else user
+
+    def icacls(*args: str) -> bool:
+        try:
+            done = subprocess.run(  # noqa: S603 (Windows' own tool by its full path, our file)
+                [system_tool("icacls"), str(path), *args],
+                capture_output=True,
+                timeout=10,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except (OSError, subprocess.SubprocessError):
+            return False
+        return done.returncode == 0
+
+    # Ours first, and only then drop what the folder hands down: never a file nobody reads.
+    ok = icacls("/grant:r", f"{who}:(R,W,D)") and icacls("/inheritance:r")
+    if not ok:
+        logging.getLogger(__name__).warning(
+            "Couldn't limit %s to this Windows account: it keeps its folder's access", path.name
+        )
+    return ok
+
+
 def tool_env(**extra: str) -> dict[str, str]:
     """The environment for a Windows tool, plus ``extra``. Without PSModulePath: started
     from PowerShell 7 (a terminal, or anything it started), the app inherits PowerShell 7's

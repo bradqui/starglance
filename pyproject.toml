@@ -43,6 +43,17 @@ names = [
     "dnspython>=2.9",
 ]
 
+[tool.uv]
+# uv.lock pins every package, but not the tools that build one from source when it's
+# installed: this project itself (hatchling) and the one dependency of the app that has no
+# wheel (proxy-tools, by setuptools). The release's signing job builds that one, so the
+# tools are pinned here; raise them now and then.
+build-constraint-dependencies = [
+    "hatchling==1.33.0",
+    "setuptools==84.2.1",
+    "wheel==0.48.0",
+]
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

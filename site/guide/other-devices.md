@@ -94,7 +94,7 @@ A device you paired over plain `http://` can only watch, so pair it again with t
 
 ### Full control
 
-If you switch on **Full control** for a device, it can do almost everything you can do on the PC. That includes choosing what you share, pausing or leaving a fleet, the game's telemetry switch, wings and op sign-ups, crew, Fleet settings, problem reports, checking for updates, and editing your Actions pages.
+If you switch on **Full control** for a device, it can do almost everything you can do on the PC. That includes every Action, guarded ones too, so switching it on also switches on **Actions** and **Guarded actions** for that device, and they stay on until you switch Full control off. It also includes choosing what you share, pausing or leaving a fleet, the game's telemetry switch, wings and op sign-ups, crew, Fleet settings, problem reports, checking for updates, and editing your Actions pages.
 
 There are some things it can't do. It can't change **Other devices**, so it can't give itself or another device more access. It also can't install an update, control the app's window, join a fleet, link the PC to one, or change a fleet's **Actions from its page** switches. You have to do those on the PC.
 

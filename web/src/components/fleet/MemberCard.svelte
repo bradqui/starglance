@@ -682,6 +682,12 @@
   .card.pinnable header {
     padding-right: 30px;
   }
+  /* Touch screens: the pin is 44px (Cards, decision 85), so the mode stops clear of it. */
+  @media (pointer: coarse) {
+    .card.pinnable header {
+      padding-right: 48px;
+    }
+  }
 
   /* ---- the header ---- */
   header {

@@ -54,6 +54,8 @@ log = logging.getLogger(__name__)
 
 MAX_PER_SECOND = 10
 MAX_HOLD_S = 30.0
+HELD_CHECK_S = 0.5
+"""How often, while a key is held, to look that the game is still the window in front."""
 
 NEVER_NAMES = {"v_self_destruct"}
 NEVER = re.compile(
@@ -224,6 +226,7 @@ class Actions:
         self._bindings: dict[Path, bindings_mod.Bindings | None] = {}
         self._recent: dict[str, deque[float]] = {}
         self._held: dict[tuple[str, str], tuple[list[int], float]] = {}
+        self._watching: asyncio.Future | None = None
         self._lock = threading.Lock()
         """One press at a time: keys from two presses never interleave."""
 
@@ -396,6 +399,8 @@ class Actions:
                 asyncio.get_running_loop().call_later(
                     MAX_HOLD_S, lambda: asyncio.ensure_future(self._expire(name, source))
                 )
+                if self._watching is None:
+                    self._watching = asyncio.ensure_future(self._watch_held())
         else:
             taps, hold = keys_mod.plan(bd.mode, name)
             ok = await asyncio.to_thread(self._locked, self.sender.tap, codes, taps, hold)
@@ -423,6 +428,24 @@ class Actions:
             return Result("not_held", name)
         ok = await asyncio.to_thread(self._locked, self.sender.up, held[0])
         return Result("sent" if ok else "blocked", name)
+
+    async def _watch_held(self) -> None:
+        """While any key is held: let go of them all as soon as the game isn't the window in
+        front. A key that's down goes to whatever window is, so a held one would otherwise
+        carry on into another program until its release or MAX_HOLD_S."""
+        try:
+            while self._held:
+                await asyncio.sleep(HELD_CHECK_S)
+                if not self._held:
+                    break
+                in_front = await asyncio.to_thread(
+                    lambda: self.in_front() is not None or self.in_front_by_name()
+                )
+                if not in_front:
+                    log.info("Actions: the game left the front; let go of every held key")
+                    await asyncio.to_thread(self.release_all)
+        finally:
+            self._watching = None
 
     async def _expire(self, name: str, source: str) -> None:
         held = self._held.get((source, name))

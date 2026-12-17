@@ -2,26 +2,28 @@
 
 **Releases of `starglance.exe` are code-signed, from 1.2.4 on**, with [Azure Artifact Signing](https://learn.microsoft.com/azure/artifact-signing/overview), Microsoft's signing service: the exe and every program file inside it. [Signed releases](#signed-releases) below says how it works and how to check a download. Releases before 1.2.4 aren't signed.
 
-- Windows SmartScreen may still warn the first time you run a newly downloaded release, until enough people have run it: choose **More info → Run anyway**. Updates that Starglance installs itself don't show the warning.
+- Windows SmartScreen may still warn the first time you run a newly downloaded release, until enough people have run it: choose **More info**, see that the publisher is **Brad Quillen**, then **Run anyway**. If it says **Unknown publisher** or another name, the file isn't one of this project's releases: don't run it. Updates that Starglance installs itself don't show the warning.
 - Windows 11's **Smart App Control** blocks a program Microsoft doesn't recognise unless it's signed by a trusted publisher, which is why unsigned releases couldn't run at all on a PC with it on, an update included. Signed releases meet that rule. If Windows still refuses to start an update, the updater puts the running version back under the app's name (1.2.4 and later) and says why; please tell us in an issue.
 
-Signed or not, every release has a **build attestation**: a record, signed by GitHub, that the exact file was built by this repository's release workflow from that release's tag. You can check it yourself (below).
+Signed or not, every release has a **build attestation**: a record, signed by GitHub, of which workflow built the exact file, from which tag and commit. You can check it yourself (below).
 
 ## How releases are built
 
-`starglance.exe`, the Windows agent attached to each [release](https://github.com/bradqui/starglance/releases), is built by the [Release workflow](../.github/workflows/release.yml) on GitHub-hosted runners, from a tagged commit of this public repository. One job, with no access to signing, runs the tests and builds the web UI; a second packages the agent with PyInstaller from that built UI and signs it, and that job waits for the approval of a second person before it starts. The same workflow run records the attestation and the file's SHA-256 (`SHA256SUMS.txt`) and publishes the release. Nobody uploads an exe by hand.
+`starglance.exe`, the Windows agent attached to each [release](https://github.com/bradqui/starglance/releases), is built by the [Release workflow](../.github/workflows/release.yml) on GitHub-hosted runners, from a tagged commit of this public repository. One job, with no access to signing, runs the tests and builds the web UI; a second packages the agent with PyInstaller from that built UI and signs it, and that job waits for the approval of a second person before it starts. The same workflow run records the attestation and the file's SHA-256 (`SHA256SUMS.txt`) and publishes the release. We never upload an exe by hand. That's our practice, not something GitHub enforces: someone with write access could make a release by hand, which is why the checks below look at the file itself.
 
-The exe contains this project's code plus open-source dependencies, unmodified, as installed from PyPI and npm. The full list is in `pyproject.toml`, `uv.lock` (PyInstaller included, in the `build` group) and `web/package-lock.json`; the release build installs exactly those (`uv sync --locked`, `npm ci --ignore-scripts`: no npm package's install script runs), with actions pinned by commit; the job that signs runs no npm package, test or development tool, only the Python packages that are in the exe and PyInstaller; and the build uses PyInstaller's own open-source bootloader. The hub image installs from `uv.lock` with hashes, on base images pinned by digest.
+The exe contains this project's code plus open-source dependencies, unmodified, as installed from PyPI and npm. The full list is in `pyproject.toml`, `uv.lock` (PyInstaller included, in the `build` group) and `web/package-lock.json`; the release build installs exactly those (`uv sync --locked`, `npm ci --ignore-scripts`: no npm package's install script runs), with actions pinned by commit; the job that signs runs no npm package, test or development tool, only the Python packages that are in the exe and PyInstaller, and it doesn't install this project or take anything from a cache. One of those packages has no ready-built file on PyPI and is built there from its source, with build tools pinned in `pyproject.toml`. Only our own and our packages' program files are signed: the built page comes from the other job, the build stops if it holds a program file, and the last check fails on any file signed by someone other than this project, Microsoft or the Python Software Foundation. The build uses PyInstaller's own open-source bootloader. The hub image installs from `uv.lock` and `web/package-lock.json` (`npm ci --ignore-scripts`) with hashes, on base images pinned by digest, and is pushed only after the release's approval; its digest is in the release, as `hub-image.txt`.
 
 ## Checking a download
 
-With the [GitHub CLI](https://cli.github.com):
+Start with the signature ([Signed releases](#signed-releases) has the command): `Valid`, and signed by `CN=Brad Quillen`. It's the one check that doesn't depend on the page the file came from.
+
+Then the attestation, with the [GitHub CLI](https://cli.github.com), putting the version you downloaded in place of `1.5.0`:
 
 ```
-gh attestation verify starglance.exe --repo bradqui/starglance
+gh attestation verify starglance.exe --repo bradqui/starglance --signer-workflow bradqui/starglance/.github/workflows/release.yml --source-ref refs/tags/v1.5.0
 ```
 
-It prints the workflow, tag and commit the file was built from, or fails if the file wasn't built by this repository. Every attestation is also listed on the repository's [Attestations](https://github.com/bradqui/starglance/attestations) page.
+It prints the workflow, tag and commit the file was built from, or fails if the file wasn't built by the Release workflow for that tag. Without the last two options it also passes for a file built by any other workflow in this repository, on any branch. Every attestation is also listed on the repository's [Attestations](https://github.com/bradqui/starglance/attestations) page.
 
 Without the CLI, compare the file's SHA-256 with the release's `SHA256SUMS.txt`, in PowerShell:
 
@@ -39,9 +41,19 @@ Programs packaged with PyInstaller, especially unsigned ones, are sometimes flag
 
 | Role | Members |
 |---|---|
-| Committers, reviewers and release managers | [@bradqui](https://github.com/bradqui) (owner) |
+| Committer and release manager | [@bradqui](https://github.com/bradqui) (owner) |
+| Reviewer, and the second person who approves each release | [@aukteris](https://github.com/aukteris) |
 
-Changes from anyone else come in as pull requests and are reviewed by a committer before merging. Releases are tagged from `main` after the merge; the release workflow refuses a tag that isn't on `main`. Everyone in these roles uses multi-factor authentication on GitHub.
+What GitHub enforces, for everyone, the owner included (nobody can bypass it):
+
+- `main` changes only through pull requests. Each needs the approval of someone other than its author and other than whoever pushed to it last, and a new push clears an approval.
+- The one job that can sign waits for the approval of someone other than whoever started the run.
+- A published release can't be changed, and its tag can't be moved or deleted.
+
+What is checked, not enforced:
+
+- Releases are tagged from `main`, or for an urgent fix from a `stable/<x.y>` branch that takes changes the same way. The workflow's first job refuses any other tag, but that check is the tagged commit's own copy of the workflow. So the second person looks before approving: the tagged commit is on `main`, and the workflow file there is `main`'s ([docs/RELEASING.md](RELEASING.md), step 4).
+- We use two-factor authentication on GitHub. GitHub can't require it on a personal repository, so that's our word, not a setting.
 
 ## Signed releases
 
@@ -49,8 +61,8 @@ A signed release is signed throughout: the exe, and every program file inside it
 
 - **Why the files inside.** `starglance.exe` is one file that carries Python and the libraries the app uses, about a hundred `.dll` and `.pyd` files, and unpacks them into a temporary folder each time it starts. Smart App Control checks each of those as it's loaded, so a signature on the exe alone wouldn't be enough.
 - **How.** The files that their makers signed already (Microsoft's, and Python's own) are left as they are. The release workflow signs the rest before they're packed, builds the exe from the signed copies, signs the exe, then unpacks it again and fails the release unless the exe and every program file in it carries a valid, timestamped signature ([`packaging/presign.py`](../packaging/presign.py)).
-- **Who signs.** Azure Artifact Signing, for the maintainer as an individual: Microsoft checks their identity against government ID, and the certificate names them (name, city, state and country). The signing key never leaves Microsoft's service. For each release the workflow signs in to Azure as itself (OpenID Connect), so the repository holds no signing secret, and Azure accepts only this repository's Release workflow, in its `release` environment.
-- **What's signed.** Only releases the Release workflow builds from a tag on `main`. Nothing is signed by hand, and trial runs of the workflow never sign.
+- **Who signs.** Azure Artifact Signing, for the maintainer as an individual: Microsoft checks their identity against government ID, and the certificate names them (name, city, state and country). The signing key never leaves Microsoft's service. For each release the workflow signs in to Azure as itself (OpenID Connect), so the repository holds no signing secret. Azure accepts that sign-in only from a run of this repository in its `release` environment, and GitHub lets a run in there only once the second person has approved it. That approval is the lock: Azure doesn't look at which workflow file is running.
+- **What's signed.** Only releases the Release workflow builds from a tag on `main` (or on a `stable/<x.y>` branch, for an urgent fix), after the second person's approval. Nothing is signed by hand, and trial runs of the workflow never sign.
 - **Timestamps.** The service's certificates last three days, so every signature is timestamped, which keeps it valid after its certificate has expired.
 
 To check a signed download, in PowerShell:

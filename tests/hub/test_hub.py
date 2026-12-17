@@ -642,6 +642,29 @@ def test_refusals(tmp_path):
     asyncio.run(main())
 
 
+def test_a_pc_that_left_isnt_named_on_its_reports(tmp_path):
+    """The hub keeps a problem report up to 30 days with the name of the PC it came from.
+    When that PC leaves, the name goes from its reports too (decision 236.8)."""
+    db = Database(tmp_path / "hub.sqlite3")
+    rook, ace = db.new_member("Rook"), db.new_member("Ace")
+    gone, _ = db.new_agent(rook.id, "DESKTOP-ROOK")
+    kept, _ = db.new_agent(rook.id, "Sim pit")
+    same, _ = db.new_agent(ace.id, "DESKTOP-ROOK")  # someone else's PC of the same name
+    for agent in (gone, kept, same):
+        db.add_report(agent.member_id, agent.machine, {"what": "x"}, b"zip")
+    assert db.revoke_agent(gone.id, rook.id)
+    named = [r[0] for r in db.conn.execute("SELECT machine FROM reports ORDER BY id")]
+    assert named == [None, "Sim pit", "DESKTOP-ROOK"]
+    # One that left before the hub did this: forgotten when the database next opens.
+    db.conn.execute("UPDATE reports SET machine='DESKTOP-ROOK' WHERE machine IS NULL")
+    db.conn.commit()
+    db.close()
+    db = Database(tmp_path / "hub.sqlite3")
+    named = [r[0] for r in db.conn.execute("SELECT machine FROM reports ORDER BY id")]
+    assert named == [None, "Sim pit", "DESKTOP-ROOK"]
+    db.close()
+
+
 def test_a_pc_that_left_keeps_no_name(tmp_path):
     """A PC's name is for telling your linked PCs apart: when one leaves or is unlinked,
     the name goes (decision 100), and migration 17 cleared the ones that had already left."""

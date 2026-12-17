@@ -1,0 +1,109 @@
+"""The path from a tag to a player's PC, as the workflow files say it (spec decisions 103
+and 236.3): which job may sign and what it may run, when the hub image is pushed, and that
+installs follow the lockfiles. These are rules in a YAML file that nothing else checks; a
+change that breaks one should be a decision, not a slip."""
+
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).parent.parent
+WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+RELEASE = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+
+
+def jobs(text: str) -> dict[str, str]:
+    """Each job's own text, by name."""
+    body = text.split("\njobs:\n", 1)[1]
+    parts = re.split(r"(?m)^  ([A-Za-z0-9_-]+):\n", body)
+    return dict(zip(parts[1::2], parts[2::2], strict=True))
+
+
+def lines(job: str) -> str:
+    """A job without its comments."""
+    return "\n".join(line for line in job.splitlines() if not line.lstrip().startswith("#"))
+
+
+def test_only_the_agent_job_can_sign():
+    for name, job in jobs(RELEASE).items():
+        can = "id-token: write" in lines(job) or "environment:" in lines(job)
+        assert can == (name == "agent"), name
+
+
+def test_the_signing_job_runs_only_what_is_in_the_exe():
+    agent = lines(jobs(RELEASE)["agent"])
+    for never in ("npm ", "npx ", "pytest", "pip install", "ruff", "uv run --with"):
+        assert never not in agent, never
+    syncs = re.findall(r"uv sync[^\n]*", agent)
+    assert syncs == ["uv sync --locked --no-dev --no-install-project --extra app --group build"]
+    assert all("--no-sync" in run for run in re.findall(r"uv run[^\n]*", agent))
+    assert agent.count("enable-cache: false") == 1
+    assert "cache-dependencies: false" in agent
+
+
+def test_the_page_job_has_no_rights_and_no_install_scripts():
+    page = lines(jobs(RELEASE)["page"])
+    assert "contents: read" in page and "packages:" not in page and "secrets." not in page
+    assert "npm ci --ignore-scripts" in page and "enable-cache: false" in page
+
+
+def test_the_hub_image_waits_for_the_approval_and_says_its_digest():
+    all_jobs = jobs(RELEASE)
+    image = lines(all_jobs["hub-image"])
+    assert "needs: [version, agent]" in image
+    assert "digest: ${{ steps.push.outputs.digest }}" in image
+    release = lines(all_jobs["release"])
+    assert "needs: [version, agent, hub-image]" in release
+    assert "out/hub-image.txt" in release.split("gh release create", 1)[1].split("\n", 2)[0]
+
+
+def test_the_notes_are_written_before_the_approval_and_published_as_read():
+    """A beta's notes come from pull requests' descriptions, which can be edited after they
+    merge. They're gathered once, in the first job, where the approver reads them; the job
+    that publishes takes that file and can't read a pull request."""
+    all_jobs = jobs(RELEASE)
+    version, release = lines(all_jobs["version"]), lines(all_jobs["release"])
+    assert "tools/release.py notes" in version and "GITHUB_STEP_SUMMARY" in version
+    assert "name: whatsnew" in version and "name: whatsnew" in release
+    assert "tools/release.py notes" not in release and "changelog.sh" not in release
+    assert "pull-requests" not in release
+    for name, job in all_jobs.items():
+        assert ("pull-requests" in lines(job)) == (name == "version"), name
+
+
+def test_installs_follow_the_lockfiles_everywhere():
+    files = [*WORKFLOWS, ROOT / "hub" / "Dockerfile"]
+    for path in files:
+        text = lines(path.read_text(encoding="utf-8"))
+        assert not re.search(r"npm (install|i)\b", text), path.name
+        for npm in re.findall(r"npm ci[^\n]*", text):
+            assert "--ignore-scripts" in npm, (path.name, npm)
+    docker = lines((ROOT / "hub" / "Dockerfile").read_text(encoding="utf-8"))
+    for pip in re.findall(r"pip install[^\n]*", docker):
+        assert "--require-hashes" in pip, pip
+    for base in re.findall(r"(?m)^FROM [^\n]+", docker):
+        assert "@sha256:" in base, base
+
+
+def test_every_action_is_pinned_by_commit():
+    for path in WORKFLOWS:
+        for used in re.findall(r"uses: ([^\s#]+)", path.read_text(encoding="utf-8")):
+            if used.startswith("./"):
+                continue
+            assert re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", used), (path.name, used)
+
+
+def test_the_docs_site_is_published_after_a_release_never_beside_it():
+    """Decision 241.1: pushing a tag takes one person, so it publishes nothing. The site goes
+    out when main's Release workflow has finished for a Stable tag, from a commit on main."""
+    pages = (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
+    head, body = pages.split("\njobs:\n", 1)
+    assert "tags:" not in lines(head)
+    assert "workflow_run:" in head and "workflows: [Release]" in head
+    build, deploy = (lines(job) for job in (jobs(pages)["build"], jobs(pages)["deploy"]))
+    for needed in ("conclusion == 'success'", "event == 'push'", "!contains("):
+        assert needed in build, needed
+    # The check that the commit is on main comes before anything of that commit's runs.
+    check = build.index("git merge-base --is-ancestor")
+    assert check < min(build.index(step) for step in ("setup-node", "uv sync", "npm ci"))
+    assert "refs/tags" not in deploy
+    assert "pages: write" in deploy and "pages: write" not in build

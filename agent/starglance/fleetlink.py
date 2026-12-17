@@ -68,6 +68,9 @@ class Fleet:
 
     hub_url: str
     member_name: str | None = None
+    member_id: str | None = None
+    """Who this PC sends as there, by the hub's own id (names can be shared or changed).
+    From the link; None for a fleet joined before this was kept."""
     org: str | None = None
     agent_id: int | None = None
     enabled: bool = True
@@ -144,6 +147,7 @@ def _fleet_from(d: dict) -> Fleet | None:
     return Fleet(
         hub_url=hub,
         member_name=d.get("member_name"),
+        member_id=d.get("member_id") if isinstance(d.get("member_id"), str) else None,
         org=d.get("org"),
         agent_id=d.get("agent_id"),
         enabled=bool(d.get("enabled", True)),
@@ -183,6 +187,7 @@ def save_settings(s: FleetSettings) -> None:
             **was.get(f.hub_url, {}),
             "hub_url": f.hub_url,
             "member_name": f.member_name,
+            "member_id": f.member_id,
             "org": f.org,
             "agent_id": f.agent_id,
             "enabled": f.enabled,
@@ -382,13 +387,24 @@ def set_pc_name(name: str | None) -> str:
 
 
 def _save_link(hub_url: str, result: dict) -> Fleet:
-    """Linked to a hub: add it to this PC's fleets (or refresh it, keeping its sharing and
-    its Actions switches; a fleet new to this PC starts with those off)."""
+    """Linked to a hub: add it to this PC's fleets (or refresh it, keeping its sharing; a
+    fleet new to this PC starts with its Actions switches off).
+
+    The Actions switches say that *you*, signed in on that fleet's page, may use Actions
+    here (decision 98). So they're kept only when the link is for the member it was for
+    before, by the hub's id: linked again as anyone else, or as nobody this PC can tell,
+    they go off, and switching them on again is a choice made here."""
     save_token(hub_url, result["token"])
     settings = load_settings()
+    was = settings.get(hub_url)
     fleet = settings.add(hub_url)
+    member = result.get("member") if isinstance(result.get("member"), dict) else {}
+    member_id = str(member["id"])[:64] if member.get("id") not in (None, "") else None
+    if was is not None and not (was.member_id and was.member_id == member_id):
+        fleet.actions = fleet.guarded = False
+    fleet.member_id = member_id
     fleet.agent_id = result.get("agent_id")
-    fleet.member_name = (result.get("member") or {}).get("name")
+    fleet.member_name = member.get("name")
     fleet.org = result.get("org") or fleet.org
     fleet.enabled = True
     save_settings(settings)

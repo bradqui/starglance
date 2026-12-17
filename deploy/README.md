@@ -107,6 +107,7 @@ These go in `.env`, and the comments in [`.env.example`](.env.example) explain e
 | `HUB_LOG_LEVEL` | `INFO` | Use `DEBUG` for more detail |
 | `HUB_RESTARTS` | | `1` says something starts the hub again when it ends, like Docker's `restart: unless-stopped`. Admins then get **Restart the hub** under Admin → Settings. `docker-compose.yml` sets it |
 | `HUB_VERSION` | `latest` | Which released image to run, like `1.2.4`, or `beta` for new versions early (`docker-compose.yml` reads this) |
+| `HUB_MEMORY` | `1g` | The most memory the hub's container may use (`docker-compose.yml` reads this). Past it, Docker restarts the hub; raise it for a very large org |
 
 The image sets `HUB_BIND=0.0.0.0` and `HUB_DATA_DIR=/data` itself. `docker-compose.yml` only publishes the port on `127.0.0.1`, so nothing can reach the hub except through your proxy. `HUB_DEV_LOGIN=1` lets people sign in with just a name. It's only for trying the hub on your own PC, and an https hub ignores it.
 
@@ -151,6 +152,8 @@ The database upgrades itself when the hub starts, and your members' PCs reconnec
 Make a nightly backup too if you do this, and have it run first ([Your data](#your-data)).
 
 **To run betas,** set `HUB_VERSION=beta` in `.env` and update as above. You get new versions early, so some things may not work yet. `:beta` is always the newest release, so your hub moves to the Stable one when it comes out. Your members don't need to do anything, because each of them picks their own app's channel.
+
+**To pin one release's exact image,** take the line from the file `hub-image.txt` on that release's page (from 1.5.0 on) and put it in `docker-compose.yml` in place of the `image:` line's value. A tag like `latest` or `1.5.0` can be moved in a registry; that line names one image by its digest, the one that release was approved with.
 
 Back up the hub's data before you switch. A beta can change the database, and an older hub won't open it after that. To go back, remove the line and wait until a Stable release is newer than your beta, or put the backup back and lose what changed since.
 
@@ -338,6 +341,8 @@ If a setting is missing or wrong, the service stops right away and the log tells
 | `NAMES_PORT` | `8200` | The port it listens on |
 | `NAMES_CLIENT_IP` | `forwarded` | Works like `HUB_CLIENT_IP`, with `forwarded`, `cloudflare`, or `peer` |
 | `NAMES_REGISTER_PER_HOUR` | `10` | New PCs an hour from one address |
+| `NAMES_CERTS_PER_HOUR` | `60` | New certificates an hour for all PCs together. Keep it under what your first CA takes in an hour, with room for renewals (Google Trust Services: 100 requests an hour for a project). A renewal that's due never counts |
+| `NAMES_CERTS_PER_ADDRESS_PER_DAY` | `3` | New certificates a day from one address (a household's PCs) |
 | `NAMES_REGISTER_TOTAL_PER_HOUR` | `300` | New PCs an hour in all |
 
 ### 6. HTTPS in front, then test with a PC
@@ -357,7 +362,7 @@ With **Show on other devices** on, each player goes to **Settings → Agent → 
 
 ### What it keeps
 
-The service keeps each PC's random ID, a hash of its secret, its home network address (which is in public DNS anyway), its current certificate, and when it last heard from the PC. It forgets a PC that never gets a certificate after 7 days, and one it hasn't heard from in 180 days, along with its name. It only uses the address a request comes from to limit new PCs, in memory, and doesn't store it. Names can only point to private addresses (10/8, 172.16/12, 192.168/16, 100.64/10). A PC gets a new certificate once a day at most, unless the CA wants it replaced, and the service checks the CAs' renewal information daily.
+The service keeps each PC's random ID, a hash of its secret, its home network address (which is in public DNS anyway), its current certificate, and when it last heard from the PC. It forgets a PC that never gets a certificate after 7 days, and one it hasn't heard from in 180 days, along with its name. It only uses the address a request comes from to limit new PCs and new certificates, in memory, and doesn't store it. For the budget of new certificates it keeps when each was issued, and nothing about who asked. Names can only point to private addresses (10/8, 172.16/12, 192.168/16, 100.64/10). A PC gets a new certificate once a day at most, unless the CA wants it replaced, and the service checks the CAs' renewal information daily. Anyone can register, and the CAs count certificates for the whole zone, so new certificates have a budget: a few a day from one address, and 60 an hour in all, which is what the first CA takes in an hour with room left for renewals. A PC that asks past it waits an hour. A PC may change its address 12 times an hour, and after a CA refuses, that PC waits 15 minutes (everyone waits an hour after ten refusals). None of this keeps a PC that has a certificate from renewing it.
 
 Back up the `names-data` volume, which has the ACME accounts and the list of PCs. If you lose the PCs, they register again by themselves, but with new names.
 

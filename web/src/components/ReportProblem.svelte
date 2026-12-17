@@ -38,6 +38,9 @@
     size: number;
     files: { name: string; size: number }[];
     texts: Record<string, string>;
+    /** Files longer than the first part shown: their whole length, in characters. The rest
+     * comes in parts (`text`), so all of it can be read before it's sent. */
+    more?: Record<string, number>;
     counts: Record<string, number>;
   }
   interface Saved {
@@ -120,6 +123,22 @@
       shown = preview.texts["gamelog.txt"] ? "gamelog.txt" : "report.json";
     });
   }
+  /** How much of a file the preview hasn't shown yet. */
+  function left(name: string): number {
+    const whole = preview?.more?.[name] ?? 0;
+    return Math.max(0, whole - (preview?.texts[name]?.length ?? 0));
+  }
+
+  function showMore(name: string) {
+    if (!preview) return;
+    const { id } = preview;
+    const offset = preview.texts[name]?.length ?? 0;
+    void run("more", async () => {
+      const part = await reportCall<{ text: string; next: number | null }>("text", { id, name, offset });
+      if (preview?.id === id) preview.texts[name] = (preview.texts[name] ?? "") + part.text;
+    });
+  }
+
   function back() {
     void reportCall("discard").catch(() => {});
     preview = null;
@@ -219,9 +238,20 @@
             {/each}
           </div>
           <pre>{preview.texts[shown] || "(empty)"}</pre>
+          {#if left(shown) > 0}
+            <Row
+              label="There's more of this file"
+              hint="{left(shown).toLocaleString()} more characters aren't shown yet. All of it goes in the report."
+            >
+              <button class="set-btn" disabled={busy === "more"} onclick={() => showMore(shown)}
+                >{busy === "more" ? "Loading…" : "Show more"}</button
+              >
+            </Row>
+          {/if}
         </div>
         <p class="set-note">
-          Also: <code>capture.jsonl.gz</code> (the telemetry, aUEC removed){#if preview.files.some((f) => f.name === "telemetry.protoset")},
+          Also, not shown here because it's thousands of readings: <code>capture.jsonl.gz</code> (the telemetry, with aUEC removed
+          and names replaced as in the rest){#if preview.files.some((f) => f.name === "telemetry.protoset")},
             <code>telemetry.protoset</code> (the game's message definitions){/if}.
         </p>
         <p class="set-alert warn">
