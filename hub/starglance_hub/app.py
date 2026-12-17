@@ -36,6 +36,7 @@ import aiohttp
 from aiohttp import WSMsgType, web
 from starglance_shared import RELEASES_URL
 from starglance_shared.versions import CHANNELS, STABLE
+from starglance_shared.webfiles import page_file
 
 from . import MIN_AGENT_VERSION, __version__
 from . import reports as reports_mod
@@ -2367,8 +2368,8 @@ class Hub:
                 content_type="text/html",
                 text="<h1>Starglance hub</h1><p>The web UI isn't built.</p>",
             )
-        target = (self.web_dir / rel).resolve()
-        if rel and target.is_file() and self.web_dir.resolve() in target.parents:
+        target = page_file(self.web_dir, rel)
+        if target is not None:
             resp = web.FileResponse(target)
             if "/assets/" in f"/{rel}":
                 resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"

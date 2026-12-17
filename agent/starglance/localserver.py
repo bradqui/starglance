@@ -58,6 +58,7 @@ from urllib.parse import urlencode
 
 from aiohttp import WSMsgType, web
 from starglance_shared import Event, Snapshot
+from starglance_shared.webfiles import page_file
 
 from . import __version__, paths
 from .report import Reports
@@ -1005,11 +1006,8 @@ class LocalServer:
                 "<code>npm install && npm run build</code> in <code>web/</code>.</p>"
                 '<p>Live data: <a href="/api/state">/api/state</a></p>',
             )
-        rel = request.match_info["tail"]
-        target = (self.web_dir / rel).resolve()
-        if rel and target.is_file() and self.web_dir.resolve() in target.parents:
-            return web.FileResponse(target)
-        return web.FileResponse(index)  # SPA fallback
+        target = page_file(self.web_dir, request.match_info["tail"])
+        return web.FileResponse(target or index)  # SPA fallback
 
     # -- lifecycle
 
