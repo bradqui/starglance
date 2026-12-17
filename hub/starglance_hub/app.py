@@ -244,10 +244,12 @@ class Hub:
         )
         self.http: aiohttp.ClientSession | None = None
         self.auth = Auth(cfg, self.db, None)
+        self.auth.on_role_lost = self._role_lost
         self.web_dir = cfg.web_dir or default_web_dir()
         self.setup_url: str | None = None
         self._tasks: list[asyncio.Task] = []
         self._limits: dict[tuple[str, str], deque[float]] = defaultdict(deque)
+        self._cuts: set[asyncio.Future] = set()
         self._key_streams: dict[int, set[web.WebSocketResponse]] = {}
         """Integrations' open event streams, by API key: closed when the key is deleted."""
 
@@ -256,6 +258,7 @@ class Hub:
     async def startup(self, _app: web.Application) -> None:
         self.http = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15))
         self.auth = Auth(self.cfg, self.db, self.http)
+        self.auth.on_role_lost = self._role_lost
         self._tasks = [
             asyncio.create_task(self.fleet.run()),
             asyncio.create_task(self._housekeeping()),
@@ -357,16 +360,34 @@ class Hub:
         if self.http:
             await self.http.close()
 
+    def _role_lost(self, member_id: str) -> None:
+        """A re-check found the member's Discord role gone, whatever asked for it (the
+        clock below, their PC connecting, a page of theirs, a fleet view opening): their
+        PCs are dropped and every fleet view they have open closes (decision 236.6)."""
+
+        async def cut() -> None:
+            reason = "Your membership is suspended."
+            await self.fleet.drop_member(member_id, reason)
+            await self.fleet.close_member_views(member_id, reason)
+            self.fleet.refresh_wings()
+
+        task = asyncio.ensure_future(cut())
+        self._cuts.add(task)
+        task.add_done_callback(self._cuts.discard)
+
     async def _housekeeping(self) -> None:
-        """Every 15 min: Discord role re-check for connected members; hourly: prune."""
+        """Every 15 min: Discord role re-check for everyone connected, by a PC or by an
+        open fleet view (a view alone is as good a way to watch); hourly: prune."""
         rounds = 0
         while True:
             await asyncio.sleep(MEMBERSHIP_CHECK_S)
             rounds += 1
             self.close_idle_pickups()
-            for mid, live in list(self.fleet.members.items()):
+            watching = {v.member_id for v in self.fleet.viewers}
+            connected = {mid for mid, live in self.fleet.members.items() if live.connected}
+            for mid in sorted(connected | watching):
                 member = self.db.member(mid)
-                if member is None or not live.connected:
+                if member is None:
                     continue
                 member = await self.auth.recheck(member)
                 if not member.active:
@@ -1415,12 +1436,16 @@ class Hub:
 
     # -- ops (spec decision 36; the rules are in ops.py)
 
-    @staticmethod
-    def _op_call(fn, *args):
+    def _op_call(self, fn, member: Member, *args):
+        """One of the ops' rules, for this member, and its answer as they may see it: the
+        rules hand back the whole op, with every member's reasons and requests in it."""
         try:
-            return web.json_response(fn(*args))
+            result = fn(member, *args)
         except OpError as exc:
             raise _json_error(exc.status, str(exc)) from None
+        if isinstance(result, dict) and "signups" in result and "wings" in result:
+            result = self.ops.for_viewer(member, result)
+        return web.json_response(result)
 
     async def ops_list(self, request: web.Request) -> web.Response:
         member = await self._member(request)
@@ -2350,6 +2375,10 @@ class Hub:
         if _bearer(request):
             agent, member = self._agent_member(request)
             agent_id = agent.id
+            # A PC's key doesn't go by a session, so nothing has looked at the role yet.
+            member = await self.auth.recheck(member)
+            if not member.active:
+                raise _json_error(403, "membership suspended")
         else:
             member = await self._member(request)
             session = self.db.session_public_id(request.cookies.get(SESSION_COOKIE, ""))

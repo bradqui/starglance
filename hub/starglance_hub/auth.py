@@ -163,6 +163,9 @@ class Auth:
         self.cfg = cfg
         self.db = db
         self.client = Discord(cfg, http, self.discord_app) if http is not None else None
+        self.on_role_lost: Callable[[str], None] | None = None
+        """Told the member's id whenever a re-check finds the Discord role gone, wherever
+        the re-check came from: the hub then drops their PCs and closes their open views."""
 
     @property
     def discord(self) -> Discord | None:
@@ -270,6 +273,8 @@ class Auth:
             self.db.set_active(member.id, ok)
             if not ok:
                 self.db.end_member_sessions(member.id)
+                if self.on_role_lost is not None:
+                    self.on_role_lost(member.id)
         return self.db.member(member.id) or member
 
     # -- Discord sign-in (optional)
