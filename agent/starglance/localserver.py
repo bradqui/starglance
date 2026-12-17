@@ -698,6 +698,7 @@ class LocalServer:
                 b.get("guarded"),
                 b.get("full"),
                 b.get("name"),
+                b.get("noted"),
             ),
         )
 

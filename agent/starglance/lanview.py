@@ -17,8 +17,9 @@ for the cockpit, with a rate limit per device. Pause stops every device's Action
 Devices paired over plain HTTP watch only.
 
 Full control (spec decision 68): a device paired over the secure address may act as this
-PC once its **Full control** switch is on (off for every device until then): the cockpit's
-own routes reach it here (``FULL_ROUTES``: fleets and what you share, the game's telemetry
+PC once its **Full control** switch is on (off for every device until then). It includes
+Actions, guarded ones too (decision DECISION): switching it on switches both on, and they
+can't be switched off while it's on. The cockpit's own routes reach such a device here (``FULL_ROUTES``: fleets and what you share, the game's telemetry
 switch, wings, op sign-ups, crew, Actions as crew, Fleet settings' sign-in links, problem
 reports, update checks, editing the pages of Actions). Each needs HTTPS, the device's
 cookie, the page's own Origin and the switch, with a rate limit per device; each change
@@ -167,7 +168,15 @@ class Device:
     guarded: bool = False
     """Guarded actions too (eject, emergency exit...): a second switch."""
     full: bool = False
-    """Full control: may act as this PC (spec decision 68)."""
+    """Full control: may act as this PC (spec decision 68). It includes Actions and guarded
+    actions (decision DECISION): ``actions`` and ``guarded`` are on whenever this is."""
+    before_full: list[bool] | None = None
+    """Its Actions and guarded switches from before Full control was switched on: what they
+    go back to when it's switched off."""
+    full_ended: bool = False
+    """Full control was switched off for this device when it came to include Actions
+    (decision DECISION), because nobody had chosen those for it. The PC says so until Full
+    control is switched again or the note is put away."""
     model: str | None = None
     """What the browser says it is ("Pixel 9"; Chrome on Android, over HTTPS)."""
     label: str | None = None
@@ -204,7 +213,24 @@ class LanSettings:
 
 def _device(data: dict) -> Device:
     known = Device.__dataclass_fields__
-    return Device(**{k: v for k, v in data.items() if k in known})
+    device = Device(**{k: v for k, v in data.items() if k in known})
+    was = device.before_full
+    ok = isinstance(was, list) and len(was) == 2 and all(isinstance(v, bool) for v in was)
+    device.before_full = was if ok else None
+    return device
+
+
+def full_means_actions(devices: list[Device]) -> list[Device]:
+    """Full control includes Actions, guarded ones too (decision DECISION). A device that has
+    it without them had it switched on before it meant that (or by an older version since):
+    it loses Full control, rather than gain Actions nobody chose for it, and the PC says so.
+    Returns the devices that lost it."""
+    ended = []
+    for d in devices:
+        if d.full and not (d.secure and d.actions and d.guarded):
+            d.full, d.before_full, d.full_ended = False, None, True
+            ended.append(d)
+    return ended
 
 
 def load_settings() -> LanSettings:
@@ -324,6 +350,11 @@ class LanView:
         self.local = local
         self.announce = announce
         self.settings = load_settings()
+        ended = full_means_actions(self.settings.devices)
+        if ended:
+            save_settings(self.settings)
+            for d in ended:
+                log.info("Other devices: Full control now includes Actions; off for %s", d.name)
         self.code: _Code | None = None
         self.error: str | None = None
         self.port: int | None = None
@@ -537,6 +568,7 @@ class LanView:
             return
         if new.secure:  # over plain HTTP a device only watches, whatever the old one could do
             new.actions, new.guarded, new.full = old.actions, old.guarded, old.full
+            new.before_full = old.before_full
         new.label = new.label or old.label
         await self.forget(old.id)
         self.announce(f"Other devices: {new.name} ({new.id}) takes the place of {old.id}.")
@@ -903,15 +935,24 @@ class LanView:
         guarded: bool | None = None,
         full: bool | None = None,
         name: str | None = None,
+        noted: bool | None = None,
     ) -> None:
         """Switch a device's Actions (and guarded actions), or Full control, on or off. Its
         connection is cut, so its page reconnects with what it may do now. Or name it (an
-        empty name: back to what its browser says)."""
+        empty name: back to what its browser says), or put away the note that an update
+        switched its Full control off (``noted``).
+
+        Full control includes Actions and guarded actions (decision DECISION): switching it on
+        switches both on, switching it off puts them back as they were before, and while
+        it's on neither can be switched off by itself."""
         d = next((d for d in self.settings.devices if d.id == device_id), None)
         if d is None:
             raise ValueError("No such device.")
-        if name is not None:
-            d.label = _clean(name)
+        if name is not None or noted:
+            if name is not None:
+                d.label = _clean(name)
+            if noted:
+                d.full_ended = False
             save_settings(self.settings)
             if actions is None and guarded is None and full is None:
                 return
@@ -920,14 +961,28 @@ class LanView:
                 "This device was paired over plain HTTP: it can only watch. Pair it again "
                 "from the QR code (the secure address) to use Actions or Full control."
             )
+        stays_full = d.full if full is None else full
+        if stays_full and (actions is False or guarded is False):
+            raise ValueError(
+                "Full control includes Actions and guarded actions. Switch Full control "
+                "off first."
+            )
         if full is not None:
-            d.full = full
-        if actions is not None:
-            d.actions = actions
-            if not actions:
-                d.guarded = False
-        if guarded is not None:
-            d.guarded = guarded and d.actions
+            d.full_ended = False
+            if full and not d.full:
+                d.before_full = [d.actions, d.guarded]
+                d.full = d.actions = d.guarded = True
+            elif not full and d.full:
+                was_actions, was_guarded = d.before_full or [False, False]
+                d.full, d.before_full = False, None
+                d.actions, d.guarded = was_actions, was_actions and was_guarded
+        if not d.full:
+            if actions is not None:
+                d.actions = actions
+                if not actions:
+                    d.guarded = False
+            if guarded is not None:
+                d.guarded = guarded and d.actions
         save_settings(self.settings)
         if not d.actions:
             self._release(d.id)
@@ -997,6 +1052,7 @@ class LanView:
                     "actions": d.actions,
                     "guarded": d.guarded,
                     "full": d.full,
+                    "full_ended": d.full_ended,
                     "again": self._again(d),
                 }
                 for d in sorted(self.settings.devices, key=lambda d: -d.seen)
