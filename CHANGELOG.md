@@ -47,6 +47,10 @@ Prep needs both the hub and the app to be updated.
 - **A held action is let go as soon as the game isn't the window in front.** Before, it stayed down for up to 30 seconds, into whatever window you switched to.
 - **If you link a PC to a fleet again as a different member, Actions from its page is switched off for that fleet** until you switch it on again.
 
+### Cockpit
+
+- The radar on the waiting screen doesn't sweep backwards anymore.
+
 ### Fleet page
 
 - **Hide not in game** is next to **Hide offline** on the fleet's cards, so you can see only the players who are in the game.
