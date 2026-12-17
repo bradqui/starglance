@@ -2,34 +2,67 @@ name: Docs site
 
 # The docs and live demos on GitHub Pages (https://www.starglance.app/), from
 # site/ (VitePress) and the demo pages in web/ (docs/RELEASING.md, "Docs site"). On a pull
-# request or a push to main it's built to check it still works; it's published with each
-# Stable release (a v1.2.3 tag, never a beta's), so the guide never describes what players can't download yet, or by
-# hand (Run workflow, from main or a tag). The demo screenshots
+# request or a push to main it's built to check it still works. It's published after each
+# Stable release, from that release's commit, so the guide never describes what players
+# can't download yet: when the Release workflow has finished for a v1.2.3 tag (never a
+# beta's, a dry run's or a failed run's), which means a second person approved it. Pushing a
+# tag publishes nothing by itself. Or by hand, for a fix to the site between releases: Run
+# workflow, from main. The demo screenshots
 # and clips are taken fresh each time from the demos; the app ones are committed
 # (site/public/shots/app/, from npm run shots -- app on a PC).
 
 on:
   push:
     branches: [main]
-    tags: ["v*", "!v*-*"] # paths don't apply to tags: every Stable release publishes, no beta
     paths: [site/**, web/**, tools/demo_*.py, fixtures/**, agent/**, shared/**, hub/**, .github/workflows/pages.yml]
   pull_request:
     paths: [site/**, web/**, tools/demo_*.py, fixtures/**, .github/workflows/pages.yml]
+  workflow_run: # this file as it is on main, whatever the release's own copy says
+    workflows: [Release]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# A newer push replaces the check of an older one. A run that publishes is never cancelled,
+# and never by a Release run that has nothing to publish (a beta, a dry run).
 concurrency:
-  group: pages-${{ github.ref }}
-  cancel-in-progress: true
+  group: pages-${{ github.event_name }}-${{ github.event.workflow_run.id || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
 
 jobs:
   build:
+    # After a Release run: only one that a pushed Stable tag started and that succeeded.
+    if: >-
+      github.event_name != 'workflow_run' || (
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      startsWith(github.event.workflow_run.head_branch, 'v') &&
+      !contains(github.event.workflow_run.head_branch, '-'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # After a release, the release's own commit (empty otherwise: the usual one).
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: ${{ github.event_name == 'workflow_run' && 0 || 1 }}
+          persist-credentials: false
+      # Before anything from that commit runs. A run named Release can come from any tag or
+      # branch, with a workflow file of its own that asks nobody. Only a commit on main has
+      # main's reviewed Release workflow, whose success means the approval was given.
+      - name: The released commit is on main
+        if: github.event_name == 'workflow_run'
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          TAG: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          git fetch --quiet origin main
+          if ! git merge-base --is-ancestor "$SHA" FETCH_HEAD; then
+            echo "::error::$TAG ($SHA) isn't on main: the site isn't published from it."
+            exit 1
+          fi
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
@@ -61,7 +94,7 @@ jobs:
           path: site/.vitepress/dist
 
   deploy:
-    if: (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') && !contains(github.ref, '-beta.')
+    if: github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10

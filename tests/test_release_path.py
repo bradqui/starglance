@@ -76,3 +76,21 @@ def test_every_action_is_pinned_by_commit():
             if used.startswith("./"):
                 continue
             assert re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", used), (path.name, used)
+
+
+def test_the_docs_site_is_published_after_a_release_never_beside_it():
+    """Decision 241.1: pushing a tag takes one person, so it publishes nothing. The site goes
+    out when main's Release workflow has finished for a Stable tag, from a commit on main."""
+    pages = (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
+    head, body = pages.split("\njobs:\n", 1)
+    assert "tags:" not in lines(head)
+    assert "workflow_run:" in head and "workflows: [Release]" in head
+    build, deploy = (lines(job) for job in (jobs(pages)["build"], jobs(pages)["deploy"]))
+    for needed in ("conclusion == 'success'", "event == 'push'", "!contains("):
+        assert needed in build, needed
+    # The check that the commit is on main comes before anything of that commit's runs.
+    check = build.index("git merge-base --is-ancestor")
+    assert check < min(build.index(step) for step in ("setup-node", "uv sync", "npm ci"))
+    assert "refs/tags" not in deploy
+    assert "pages: write" in deploy and "pages: write" not in build
+
