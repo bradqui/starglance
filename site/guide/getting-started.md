@@ -15,7 +15,7 @@ Start with the link your org gave you, which is either an invite or the address 
 Download **starglance.exe** from the [latest release](https://github.com/bradqui/starglance/releases/latest). It doesn't matter where you save it, because Starglance installs itself in the next step.
 
 ::: info Windows may warn you the first time
-Starglance is code-signed, but Windows SmartScreen may still say it "protected your PC" the first time you run a new release, until enough people have run it. Choose **More info → Run anyway**. You won't see this when Starglance updates itself.
+Starglance is code-signed, but Windows SmartScreen may still say it "protected your PC" the first time you run a new release, until enough people have run it. Choose **More info** and read the publisher's name. It should say **PUBLISHER-NAME**, who signs every release. If it does, choose **Run anyway**. If it says **Unknown publisher** or any other name, stop there, because that file didn't come from this project. You won't see this when Starglance updates itself.
 
 If you'd like to check the file first, see [Checking a download](/guide/updates#checking-a-download). If **Smart App Control** blocks it completely, see [If Smart App Control blocks it](/guide/updates#if-smart-app-control-blocks-it).
 :::
