@@ -63,7 +63,9 @@
     const a0 = ((-90 + step * i - step / 2 + gap / 2) * Math.PI) / 180;
     const a1 = ((-90 + step * i + step / 2 - gap / 2) * Math.PI) / 180;
     const p = (a: number) => `${(CX + RX * Math.cos(a)).toFixed(1)} ${(CY + RY * Math.sin(a)).toFixed(1)}`;
-    return `M${p(a0)} A${RX} ${RY} 0 0 1 ${p(a1)}`;
+    // One face (a bubble) goes nearly all the way round: the long way, or SVG draws the gap.
+    const large = step - gap > 180 ? 1 : 0;
+    return `M${p(a0)} A${RX} ${RY} 0 ${large} 1 ${p(a1)}`;
   }
   const faces = $derived.by<{ tone: string; level: number | null }[]>(() => {
     const list = faceList(shields.faces);
