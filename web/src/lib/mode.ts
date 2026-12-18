@@ -1,6 +1,6 @@
 // A ship's master mode, as pages show it. NAV and SCM come as `master_mode`; stealth
 // (Star Citizen 5.0) comes apart, as `stealth`, because hubs and pages from before it know
-// only NAV and SCM and would turn a snapshot with a third value away (decision 252.1).
+// only NAV and SCM and would turn a snapshot with a third value away (decision 253.1).
 
 export type Mode = "NAV" | "SCM" | "STEALTH";
 

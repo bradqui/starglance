@@ -29,7 +29,7 @@ STATES = {
 }
 """What the stream states, and the events Game.log would raise for it. Once the stream has
 stated one this session, the stream raises its events and the log's are dropped
-(decision 252.1): the log's lines are the likelier to change."""
+(decision 253.1): the log's lines are the likelier to change."""
 
 GAME_STATES = {"front_end", "loading", "in_game"}
 QUANTUM_STATES = {"off", "idle", "aligning", "traveling", "cooldown"}
@@ -194,7 +194,7 @@ class Overlay:
 
     def _places(self, d: Direct) -> dict[str, str | None]:
         """System, planet or moon, and landing area from the hierarchy, over what the log
-        gave (decision 252.1). CIG's definitions give its order: outermost first, the
+        gave (decision 253.1). CIG's definitions give its order: outermost first, the
         system, the planet, the moon, then the local place, cut at the first place hidden
         from the star map. The first level is the system. Which of the rest is a body is
         told by the game's own files (a level named as they name the planet or moon its id
@@ -239,7 +239,7 @@ class Overlay:
         each objective with its state, the stream only the one you track and its top
         objective, so the log's stays where it has the same contract (by its title, as the
         HUD shows it; the stream's id is the contract's kind, not this one). Where the log
-        has nothing, as when its lines change, the stream's still shows (decision 252.1)."""
+        has nothing, as when its lines change, the stream's still shows (decision 253.1)."""
         if not d.tracking:
             self._contract = self._details = None
             return base

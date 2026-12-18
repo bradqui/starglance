@@ -206,17 +206,17 @@ Read from the 5.0 PTU builds' `StarCitizen.exe`, default profile and option text
 | Path | Type | In Starglance |
 |---|---|---|
 | `vehicle.state.health` | float | Hull, 0 to 1 (a reading above 1 makes it a percentage for that ship: the range hasn't been seen) |
-| `vehicle.state.shields.level`, `.faces[]` | float, repeated float | Shield level and faces, the same way. How many faces, and in what order, hasn't been seen: the Ship panel names them only when there are four |
-| `vehicle.state.master_mode.mode` | `VEHICLE_MASTER_MODE_{NAVIGATION, SCM, STEALTH}` | NAV or SCM as stated, over the quantum drive light. STEALTH: nothing uses it yet |
+| `vehicle.state.shields.level`, `.faces[]` | float, repeated float | Shield level and each face's, 0 to 1 (CIG: clamped; a face is relative to its maximum with every generator on). The faces come in the game's order, as many as the ship's layout has: one (a bubble), two (front, back) or four (**Front, Back, Left, Right**: not clockwise). Kept in that order on the wire; pages turn it round in `web/src/lib/shields.ts` |
+| `vehicle.state.master_mode.mode` | `VEHICLE_MASTER_MODE_{NAVIGATION, SCM, STEALTH}` | NAV or SCM as stated, over the quantum drive light. STEALTH is `ship.stealth` with `master_mode` null: hubs and pages from before it validate `master_mode` as NAV or SCM and would turn the snapshot away (decision 253.1) |
 | `vehicle.state.master_mode.spooled` | bool | Not read yet |
 | `vehicle.state.quantum_travel.state` | `QUANTUM_TRAVEL_STATE_{OFF, IDLE, ALIGNING, TRAVELING, COOLDOWN}` | In quantum travel when TRAVELING, over the frozen-instruments rule. With no route from Game.log: plotted (IDLE or ALIGNING with a destination), en route (TRAVELING) |
 | `vehicle.state.quantum_travel.destination` | `{id, display_name}` | The route's destination, by the name the game shows |
 | `vehicle.state.quantum_travel.spool_ratio`, `.calibration_ratio`, `.eta_seconds`, `.remaining_distance_m` | float, float, float, double | Not read yet |
-| `actor.state.location.armistice_zone`, `.jurisdiction` | bool, `{id, display_name}` | Armistice and jurisdiction, over Game.log's notices |
-| `actor.state.location.hierarchy[]` | repeated `{id, display_name}` | The star system when a level is named as one. Planet or moon and landing area only where Game.log gave none: which level is which hasn't been seen |
-| `actor.state.tracked_contract` | `revision`, `details`: `contract_id`, `title`, `giver_name`, `current_objective.text`, `objectives_completed`, `objectives_total`, `ends_at_unix_ms` | Listed (title and current objective) when Game.log has no active contract. Giver, progress and deadline: not read yet |
+| `actor.state.location.armistice_zone`, `.jurisdiction` | bool, `{id, display_name}` | Armistice and jurisdiction, over Game.log's notices. The game leaves `jurisdiction` out outside any jurisdiction: none then, whatever the log said. Their events come from the stream once it has said them (decision 253.1) |
+| `actor.state.location.hierarchy[]` | repeated `{id, display_name}` | Outermost first: the system, the planet, the moon, then the local place, cut at the first place hidden from the star map (CIG). The first level is the system; with the game's own names read, the last level the game's files name as a body is the planet or moon, and the last level after it the landing area, all over Game.log's. A place it doesn't name leaves the log's (decision 253.1) |
+| `actor.state.tracked_contract` | `revision`, `details`: `contract_id`, `title`, `giver_name`, `current_objective.text`, `objectives_completed`, `objectives_total`, `ends_at_unix_ms` | `details` come once per revision and are kept. Listed (title and current objective) unless Game.log lists a contract of the same title: the log has every contract and objective. `contract_id` is the contract's kind, the same each time it's taken. Giver, progress and deadline: not read yet |
 | `actor.state.player_name` | string | Your handle, over Game.log's login line. Removed wherever frames are kept |
-| `actor.state.operator_mode` | `ACTOR_OPERATOR_MODE_{INACTIVE, FLIGHT, COMBAT, TURRET, MISSILE, SCANNING, MINING, QUANTUM_NAVIGATION, REFUEL, SALVAGE}` | Not read yet |
+| `actor.state.operator_mode` | `ACTOR_OPERATOR_MODE_{INACTIVE, FLIGHT, COMBAT, TURRET, MISSILE, SCANNING, MINING, QUANTUM_NAVIGATION, REFUEL, SALVAGE}` | `status.operator`, while seated: lights the operator-mode buttons (`v_set_quantum_mode` and the rest) |
 | `actor.state.crime_stat` | uint32 | Not read yet |
 | `game.state` | `GAME_STATE_{FRONT_END, LOADING, IN_GAME}` | Anything but IN_GAME is not playing: no snapshot, and "load into the game" or "the game is loading" |
 | `game.menu_open`, `game.game_mode` | bool, string | Not read yet |

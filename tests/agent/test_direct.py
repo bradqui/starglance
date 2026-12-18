@@ -337,7 +337,7 @@ def test_the_stream_alone_gives_place_route_and_contract():
 
 
 def test_once_the_stream_states_a_place_the_logs_events_for_it_are_dropped():
-    """Its lines are the likelier to change (decision 252.1): the stream raises the event,
+    """Its lines are the likelier to change (decision 253.1): the stream raises the event,
     and the log's copy of it goes. What the stream doesn't state keeps the log's events."""
     ts = "<2026-11-23T18:45:17.407Z> "
 

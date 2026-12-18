@@ -233,7 +233,7 @@ class Pipeline:
 
     def _with_direct(self, snap: Snapshot, raw: dict, t: int) -> Snapshot:
         """What 5.0's stream says outright wins over what Game.log gave (``direct.py``;
-        decisions 88 and 252.1)."""
+        decisions 88 and 253.1)."""
         if not game50.on():
             return snap
         d = Direct.read(raw if isinstance(raw, dict) else {})
