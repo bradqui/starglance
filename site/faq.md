@@ -34,7 +34,7 @@ It's a false positive, which is common with Python programs packaged with PyInst
 
 ## Is it allowed? Can I get banned?
 
-Starglance only uses what the game offers on your own PC, which is the telemetry it sends once you switch it on, and its log file. It doesn't read the game's memory or touch Easy Anti-Cheat. The only thing it ever sends to the game is a key you bound yourself, when you use an [Actions](/guide/actions) button, and only while Star Citizen is the window in front ([Security](/security)). But CIG hasn't endorsed it, so using it is your call.
+Starglance only uses what the game offers on your own PC, which is the telemetry it sends once you switch it on, and its log file. It doesn't read the game's memory or touch Easy Anti-Cheat. It only sends the game an action when you use an [Actions](/guide/actions) button, as a key you bound yourself or, on Star Citizen 5.0, by the action's name, and only while Star Citizen is the window in front ([Security](/security)). On 5.0 it also sends the game its own passphrase. Starglance is independent and neither endorsed nor supported by Roberts Space Industries or Cloud Imperium Games, so using it is your call.
 
 ## Does it slow the game down?
 

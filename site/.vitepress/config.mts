@@ -197,7 +197,7 @@ export default defineConfig({
       "",
       `> ${description}`,
       "",
-      "Starglance is a fan-made Windows app for Star Citizen, free and MIT licensed. It reads the game's own local telemetry stream and its Game.log (never game memory) and shows your ship and character on a dashboard: on a second monitor, a tablet or a phone. Orgs can run their own hub (one Docker container) for a live fleet page and ops. It is not affiliated with Cloud Imperium Games.",
+      "Starglance is a fan-made Windows app for Star Citizen, free and MIT licensed. It reads the game's own local telemetry stream and its Game.log (never game memory) and shows your ship and character on a dashboard: on a second monitor, a tablet or a phone. Orgs can run their own hub (one Docker container) for a live fleet page and ops. It is independent and neither endorsed nor supported by Roberts Space Industries or Cloud Imperium Games.",
       "",
       `Download: ${repo}/releases/latest`,
       `Source: ${repo}`,
@@ -236,7 +236,7 @@ export default defineConfig({
       message:
         `If you have a question or a problem, ask on the <a href="${discord}" target="_blank" rel="noopener noreferrer">Starglance Discord</a>.<br>` +
         '<img class="community-badge" src="/made-by-the-community.png" alt="Made by the Community" width="72" height="72"><br>' +
-        "This is an unofficial Star Citizen fan site, not affiliated with the Cloud Imperium group of companies. All content on this site not authored by its host or users are property of their respective owners. Star Citizen is a trademark of Cloud Imperium Rights LLC. Starglance is MIT licensed.",
+        "This is an unofficial Star Citizen fan site, not affiliated with the Cloud Imperium group of companies. All content on this site not authored by its host or users are property of their respective owners. Star Citizen is a trademark of Cloud Imperium Rights LLC. Starglance is independent and neither endorsed nor supported by Roberts Space Industries or Cloud Imperium Games. Starglance is MIT licensed.",
     },
     outline: { level: [2, 3] },
   },
