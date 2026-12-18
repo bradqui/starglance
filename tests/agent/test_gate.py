@@ -1,19 +1,15 @@
-"""Star Citizen 5.0's new readings and action API wait behind one switch, off as shipped
-(spec decision 90). Off, a 5.0 game is read exactly as a 4.x game is; connecting to it is
-never behind the switch. test_direct.py and test_actions_api.py test the switch on.
+"""Star Citizen 5.0's new readings and action API are used wherever the game sends them,
+with no switch for the player (decision 251.1, in place of decision 90's). A 4.x game is
+read exactly as before; ``STARGLANCE_GAME50=0`` reads a 5.0 game as a 4.x one for a run.
+test_direct.py and test_actions_api.py test what 5.0 gives.
 """
 
-import asyncio
-import json
 from pathlib import Path
-from types import SimpleNamespace
 
-import aiohttp
 import pytest
 from google.protobuf import json_format
 from starglance import client, game50, installs
-from starglance.control import AgentControl
-from starglance.localserver import LocalServer
+from starglance.capturefile import read_frames
 from starglance.normalize import Normalizer
 from starglance.replay import PROTOSET_50
 from starglance.runtime import Pipeline
@@ -64,28 +60,17 @@ FULL = {
         }
     },
 }
-"""A 5.0 frame with everything the switch covers, each saying something the 4.x reading
-wouldn't."""
+"""A 5.0 frame with everything 5.0 adds, each saying something the 4.x reading wouldn't."""
 
 
-def test_it_is_off_as_shipped():
-    assert game50.DEFAULT is False and not game50.on() and not game50.forced()
+FIXTURES = Path(__file__).parents[2] / "fixtures"
 
 
-def test_off_a_50_frame_is_read_as_a_4x_one():
-    p = Pipeline()
-    p.on_frame(frame(**FULL), 1000)
-    s = p.latest
-    assert s.status.handle is None
-    assert s.ship.hull is None, "4.x has no hull"
-    assert s.ship.shields.faces is None
-    assert s.ship.master_mode == "NAV", "from the quantum drive light, not the stated SCM"
-    assert s.ship.flight.quantum is not True, "from the instruments, not the stated state"
-    assert s.location is None and s.missions is None, "no Game.log followed: nothing to show"
+def test_it_is_on_as_shipped():
+    assert game50.DEFAULT is True and game50.on() and not game50.forced()
 
 
-def test_on_the_same_frame_gives_what_50_states(monkeypatch):
-    monkeypatch.setenv(game50.ENV, "1")
+def test_a_50_frame_gives_what_50_states():
     p = Pipeline()
     p.on_frame(frame(**FULL), 1000)
     s = p.latest
@@ -101,94 +86,70 @@ def test_on_the_same_frame_gives_what_50_states(monkeypatch):
     assert [m.title for m in s.missions] == ["Deliver the crate"]
 
 
-def test_off_a_frame_means_in_game_whatever_the_game_says_about_menus():
+def test_a_run_can_read_a_50_frame_as_a_4x_one(monkeypatch):
+    monkeypatch.setenv(game50.ENV, "0")
+    assert not game50.on() and game50.forced()
+    p = Pipeline()
+    p.on_frame(frame(**FULL), 1000)
+    s = p.latest
+    assert s.status.handle is None
+    assert s.ship.hull is None, "4.x has no hull"
+    assert s.ship.shields.faces is None
+    assert s.ship.master_mode == "NAV", "from the quantum drive light, not the stated SCM"
+    assert s.ship.flight.quantum is not True, "from the instruments, not the stated state"
+    assert s.location is None and s.missions is None, "no Game.log followed: nothing to show"
+
     p = Pipeline()
     p.on_frame(frame(game={"state": "GAME_STATE_FRONT_END"}, actor={"state": {}}), 1)
     assert p.state.streaming and p.latest is not None, "as on 4.x: a frame is playing"
 
 
-def test_the_shield_level_stays_as_it_was_read_before_50():
-    """Released versions read ``shields.level`` as it comes, should the game send it.
-    Off leaves that alone; only on is the percentage rule applied."""
-    raw = {"vehicle": {"state": {"name": "X_1234567", "shields": {"level": 0.4}}}}
-    assert Normalizer().feed(raw, 1).ship.shields.level == 0.4
+def test_only_0_or_1_decides_a_run(monkeypatch):
+    monkeypatch.setenv(game50.ENV, "yes")
+    assert game50.on() and not game50.forced()
 
 
-def test_off_every_action_is_a_key_though_the_game_offers_its_api(tmp_path, monkeypatch):
-    monkeypatch.delenv(game50.ENV, raising=False)  # the rig's suite switches it on
+def test_at_the_menus_a_50_frame_is_not_playing():
+    p = Pipeline()
+    p.on_frame(frame(game={"state": "GAME_STATE_FRONT_END"}, actor={"state": {}}), 1)
+    assert not p.state.streaming and p.latest is None
+
+
+@pytest.mark.parametrize(
+    "name", sorted(f.name for f in FIXTURES.glob("*.jsonl.gz")), ids=lambda n: n.split(".")[0]
+)
+def test_every_4x_recording_reads_the_same_as_before(name, monkeypatch):
+    """A 4.x game sends none of what 5.0 adds, so on changes nothing for it."""
+    frames = list(read_frames(FIXTURES / name))
+
+    def read(env: str) -> list:
+        monkeypatch.setenv(game50.ENV, env)
+        p, out = Pipeline(), []
+        for t, raw in frames:
+            p.on_frame(raw, t)
+            out.append(None if p.latest is None else p.latest.model_dump())
+        return out
+
+    assert read("1") == read("0")
+
+
+def test_actions_go_through_the_game_unless_a_run_says_not(tmp_path, monkeypatch):
     r = Rig(tmp_path)
     try:
-        monkeypatch.delenv(game50.ENV, raising=False)
-        assert not game50.on()
-        result = r.tap("v_power_toggle")
+        assert r.tap("v_power_toggle").route == "api"
+        assert r.server.triggered == [("v_power_toggle", None)]
+
+        monkeypatch.setenv(game50.ENV, "0")
+        result = r.tap("v_atc_request")
         assert (result.status, result.route) == ("sent", "key")
-        assert r.server.triggered == [] and len(r.sender.calls) == 1
         cat = r.actions.catalog()
         assert not any(a["api"] for a in cat["actions"]) and cat["report"]["api"] == 0
         assert next(a for a in cat["actions"] if a["name"] == "v_flightready")["why"] == "stick"
-
-        game50.set_on(True)  # the player switches it on: the next press goes through the game
-        assert r.tap("v_power_toggle").route == "api"
-        assert r.server.triggered == [("v_power_toggle", None)]
-        game50.set_on(False)
-        assert r.tap("v_atc_request").route == "key"
     finally:
         r.close()
 
 
-def test_the_choice_is_kept_and_a_run_can_decide_it(tmp_path, monkeypatch):
-    assert not game50.on()
-    game50.set_on(True)
-    assert game50.on()
-    monkeypatch.setattr(game50, "_saved", None)  # the agent restarted
-    assert game50.on(), "read back from the data folder"
-    assert json.loads((tmp_path / "home" / game50.FILE).read_text()) == {"on": True}
+def test_there_is_no_switch_on_the_agent_tab():
+    from starglance import localserver
 
-    monkeypatch.setenv(game50.ENV, "0")
-    assert not game50.on() and game50.forced() and game50.saved()
-    monkeypatch.setenv(game50.ENV, "1")
-    game50.set_on(False)
-    assert game50.on() and not game50.saved()
-    monkeypatch.setenv(game50.ENV, "yes")  # not 0 or 1: ignored
-    assert not game50.on() and not game50.forced()
-
-    (tmp_path / "home" / game50.FILE).write_text("not json")
-    monkeypatch.setattr(game50, "_saved", None)
-    assert not game50.on(), "an unreadable file is the default"
-
-
-def test_the_agent_tab_switches_it_on_this_pc_only():
-    async def work():
-        pipeline = Pipeline()
-        server = LocalServer(pipeline, port=0, web_dir=Path("does-not-exist"))
-        server.control = AgentControl(
-            pipeline,
-            SimpleNamespace(control=None),
-            install=None,
-            uplink_wanted=False,
-            announce=lambda _s: None,
-        )
-        await server.start()
-        url = f"http://127.0.0.1:{server.port}"
-        try:
-            async with aiohttp.ClientSession(headers={"Origin": url}) as http:
-                async with http.get(f"{url}/api/agent/settings") as r:
-                    assert (await r.json())["game50"] == {"on": False, "forced": False}
-                async with http.post(f"{url}/api/agent/game50", json={"on": True}) as r:
-                    assert r.status == 200 and (await r.json())["game50"]["on"] is True
-            async with (
-                aiohttp.ClientSession(headers={"Origin": "http://evil.example.org"}) as http,
-                http.post(f"{url}/api/agent/game50", json={"on": False}) as r,
-            ):
-                assert r.status == 403
-        finally:
-            await server.stop()
-
-    asyncio.run(work())
-    assert game50.on()
-
-
-def test_a_paired_device_cannot_switch_it():
-    from starglance import lanview
-
-    assert "/api/agent/game50" not in {path for _m, path, _h, _n in lanview.FULL_ROUTES}
+    assert "/api/agent/game50" not in Path(localserver.__file__).read_text(encoding="utf-8")

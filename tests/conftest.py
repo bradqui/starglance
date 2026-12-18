@@ -12,12 +12,11 @@ def _a_folder_of_its_own(monkeypatch, tmp_path_factory):
 
 @pytest.fixture(autouse=True)
 def _game50_as_shipped(monkeypatch):
-    """Star Citizen 5.0's readings and action API are off unless a test switches them on
-    (decision 90), whatever this machine's environment or an earlier test left."""
+    """Star Citizen 5.0's readings and action API as shipped (on, decision 251.1), whatever
+    this machine's environment left."""
     from starglance import game50
 
     monkeypatch.delenv(game50.ENV, raising=False)
-    monkeypatch.setattr(game50, "_saved", None)
 
 
 def pytest_configure(config):
