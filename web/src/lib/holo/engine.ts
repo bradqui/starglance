@@ -20,6 +20,7 @@ import { SLOW_EVERY, beatOf } from "../beat";
 import { BUDGET, detailFor, driftFor, lean, leanReady, type LeanIn, type LeanOut } from "./lean";
 import type { LeanAnswer } from "./lean.worker";
 import { FY, getJSON, gunHolo, sizeOf, slugFor } from "./models";
+import { filled, ringArcs, shieldTone, type RingArc } from "../shields";
 
 export type HoloStyle = "holo" | "glass" | "screen" | "flat";
 export type GunState = "ready" | "notready" | "off";
@@ -51,8 +52,9 @@ export interface HoloShip {
   fitted?: { cls: string; state: GunState }[] | null;
   /** Where the hull is hit ("left-rear"), or the whole hull while the HIT light is lit. */
   hit?: string | null;
-  /** Each shield face 0..1; null when the game doesn't say (all four at full). */
-  shields?: Partial<Record<Face, number>> | null;
+  /** The shield faces as the game sends them (``lib/shields.ts``); null when it doesn't say
+   * (one ring at full). */
+  shields?: (number | null)[] | null;
   /** Shields down or unknown: the arcs are dim. */
   shieldsOff?: boolean;
 }
@@ -656,13 +658,37 @@ type ShaderMat = THREE.ShaderMaterial & { userData: { role: string; gun?: number
 type LineMat = THREE.LineBasicMaterial & { userData: { role: string; edge: boolean; gun?: number } };
 /** What one loaded ship owns in a view: its hold on the models and its materials. */
 type Bag = { lease: Lease; mats: (ShaderMat | LineMat)[] };
-type Arc = { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; v: number };
-type Ring = { fixed: THREE.ShaderMaterial; arcs: Record<Face, Arc> };
+/** One shield face's piece of the ring: its faint track (full strength), its bar and the
+ * bar's halo. */
+type Arc = {
+  bar: THREE.Mesh;
+  mat: THREE.MeshBasicMaterial;
+  glow: THREE.Mesh;
+  glowMat: THREE.MeshBasicMaterial;
+  track: THREE.Mesh;
+  trackMat: THREE.MeshBasicMaterial;
+  span: string;
+};
+type Ring = { fixed: THREE.ShaderMaterial; arcs: Arc[]; layout: string };
 
-// The shield ring's fixed parts (the ring, its 72 ticks, the four tracks under the arcs):
-// one geometry for every view, drawn in one go, each part's strength in its corners.
+function disposeArc(base: THREE.Group, arc: Arc) {
+  base.remove(arc.bar, arc.glow, arc.track);
+  for (const m of [arc.bar, arc.glow, arc.track]) m.geometry.dispose();
+  for (const m of [arc.mat, arc.glowMat, arc.trackMat]) m.dispose();
+}
+
+// The shield ring's fixed parts (the ring and its 72 ticks): one geometry for every view,
+// drawn in one go, each part's strength in its corners. The faces' tracks and bars are
+// each view's own, as many as the ship has faces.
 const RING_R = 1.2;
-const ARC_SPAN = (76 * Math.PI) / 180;
+/** How far a bar's halo reaches past it, inside and out. */
+const GLOW = 0.035;
+/** A piece of the ring from ``a`` to ``b``, degrees clockwise from the nose (-Z); ``out``
+ * widens it on both edges. */
+function arcGeo(a: number, b: number, out = 0): THREE.RingGeometry {
+  const len = Math.max(0.001, ((b - a) * Math.PI) / 180);
+  return new THREE.RingGeometry(RING_R - out, RING_R + 0.09 + out, Math.max(6, Math.round((b - a) / 3)), 1, ((90 - b) * Math.PI) / 180, len);
+}
 let ringFixed: THREE.BufferGeometry | null = null;
 function ringGeo(): THREE.BufferGeometry {
   if (ringFixed) return ringFixed;
@@ -687,7 +713,6 @@ function ringGeo(): THREE.BufferGeometry {
       o.rotation.z = a - Math.PI / 2;
     });
   }
-  for (const c of Object.values(FACES)) add(new THREE.RingGeometry(R, R + 0.09, 48, 1, (c * Math.PI) / 180 - ARC_SPAN / 2, ARC_SPAN), 0.06);
   ringFixed = mergeGeometries(parts);
   for (const g of parts) g.dispose();
   return ringFixed;
@@ -893,14 +918,11 @@ export class HoloView {
   // -- the shield ring
 
   /** Built once (the fixed parts in one piece, shared by every view); after that only what
-   * changed: where the floor is, the tints, and each arc (its length is its strength; low
-   * ones pulse in the warning colour). */
+   * changed: where the floor is, the tints, and the faces (``lib/shields.ts``: as many as the
+   * ship has, each bar as long as its level, coloured as a health meter; low ones pulse). */
   private updateBase() {
     if (this.opts.mini) return;
-    const R = RING_R;
     if (!this.ring) {
-      const basic = (op: number) =>
-        new THREE.MeshBasicMaterial({ transparent: true, opacity: op, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
       const fixed = new THREE.ShaderMaterial({
         uniforms: { uCol: { value: new THREE.Color() } },
         vertexShader: RING_VS,
@@ -911,36 +933,62 @@ export class HoloView {
         depthWrite: false,
       });
       this.base.add(new THREE.Mesh(ringGeo(), fixed));
-      const arcs = {} as Record<Face, Arc>;
-      for (const k of Object.keys(FACES) as Face[]) {
-        const mat = basic(0.85);
-        const mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat);
-        mesh.rotation.x = -Math.PI / 2;
-        this.base.add(mesh);
-        arcs[k] = { mesh, mat, v: -1 };
-      }
-      this.ring = { fixed, arcs };
+      this.ring = { fixed, arcs: [], layout: "" };
     }
     this.base.position.y = this.fit ? this.fit.floor : -0.4;
     (this.ring.fixed.uniforms.uCol.value as THREE.Color).set(this.colors.ring);
-    const sh = this.ship?.shields ?? null;
     const off = !!this.ship?.shieldsOff;
+    const pieces = ringArcs(this.ship?.shields);
+    const layout = pieces.map((p) => `${p.from}:${p.to}`).join(",");
+    if (layout !== this.ring.layout) this.layRing(pieces, layout);
     this.lowShield = [];
-    for (const [k, c] of Object.entries(FACES) as [Face, number][]) {
+    pieces.forEach((p, i) => {
+      const arc = this.ring!.arcs[i];
       // To half a percent: less than a pixel of arc.
-      const v = Math.round(Math.max(0, Math.min(1, sh?.[k] ?? 1)) * 200) / 200;
-      const arc = this.ring.arcs[k];
-      if (arc.v !== v) {
-        const len = ARC_SPAN * v;
-        arc.mesh.geometry.dispose();
-        arc.mesh.geometry = new THREE.RingGeometry(R, R + 0.09, 48, 1, (c * Math.PI) / 180 - len / 2, Math.max(0.001, len));
-        arc.v = v;
+      const [a, b] = filled({ ...p, level: p.level == null ? null : Math.round(p.level * 200) / 200 });
+      const span = `${a}:${b}`;
+      if (arc.span !== span) {
+        arc.bar.geometry.dispose();
+        arc.bar.geometry = arcGeo(a, b);
+        arc.glow.geometry.dispose();
+        arc.glow.geometry = arcGeo(a, b, GLOW);
+        arc.span = span;
       }
-      const low = !!sh && v < 0.5;
-      arc.mat.color.set(low ? this.colors.warn : this.colors.data);
-      arc.mat.opacity = off ? 0.18 : 0.85;
-      if (low && !off) this.lowShield.push(arc.mat);
-    }
+      const tone = shieldTone(p.level);
+      const col = tone === "bad" ? this.colors.hit : tone === "warn" ? this.colors.warn : this.colors.data;
+      arc.mat.color.set(col);
+      arc.mat.opacity = off ? 0.25 : 1;
+      arc.glowMat.color.set(col);
+      arc.glowMat.opacity = off ? 0 : 0.22;
+      arc.trackMat.color.set(this.colors.ring);
+      if ((tone === "bad" || tone === "warn") && !off) this.lowShield.push(arc.mat);
+    });
+  }
+
+  /** The faces' tracks and bars for a new layout of shields (another ship, or the first
+   * reading of this one's faces). */
+  private layRing(pieces: RingArc[], layout: string) {
+    const ring = this.ring!;
+    for (const arc of ring.arcs) disposeArc(this.base, arc);
+    const basic = (op: number, blending: THREE.Blending = THREE.AdditiveBlending) =>
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: op, side: THREE.DoubleSide, blending, depthWrite: false });
+    ring.arcs = pieces.map((p) => {
+      const trackMat = basic(0.08);
+      const track = new THREE.Mesh(arcGeo(p.from, p.to), trackMat);
+      // The bar in its own colour, solid (added light washes out on a light page), over a
+      // soft halo as the drawing's bars have.
+      const glowMat = basic(0.22, THREE.NormalBlending);
+      const glow = new THREE.Mesh(new THREE.BufferGeometry(), glowMat);
+      const mat = basic(1, THREE.NormalBlending);
+      const bar = new THREE.Mesh(new THREE.BufferGeometry(), mat);
+      track.rotation.x = glow.rotation.x = bar.rotation.x = -Math.PI / 2;
+      track.renderOrder = 1;
+      glow.renderOrder = 2;
+      bar.renderOrder = 3;
+      this.base.add(track, glow, bar);
+      return { bar, mat, glow, glowMat, track, trackMat, span: "" };
+    });
+    ring.layout = layout;
   }
 
   // -- fitting: the flight model sets the scale; the nose stays towards -Z
@@ -1315,7 +1363,7 @@ export class HoloView {
         this.fade = [];
       }
     }
-    for (const m of this.lowShield) m.opacity = 0.45 + 0.4 * (0.5 + 0.5 * Math.sin(t * 3));
+    for (const m of this.lowShield) m.opacity = 0.6 + 0.4 * (0.5 + 0.5 * Math.sin(t * 3));
     let cam: THREE.Camera;
     if (this.view === "top") {
       this.ortho.position.set(0, 20, 0);
@@ -1387,10 +1435,7 @@ export class HoloView {
     this.mats.clear();
     if (this.ring) {
       this.ring.fixed.dispose();
-      for (const arc of Object.values(this.ring.arcs)) {
-        arc.mat.dispose();
-        arc.mesh.geometry.dispose();
-      }
+      for (const arc of this.ring.arcs) disposeArc(this.base, arc);
       this.ring = null;
     }
     this.base.clear();

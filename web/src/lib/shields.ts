@@ -35,18 +35,45 @@ export function faceList(faces: Levels): { face: Face | "all"; level: number }[]
   return named.sort((a, b) => at(a.face) - at(b.face));
 }
 
-/** All four sides around the ship for the hologram's ring: a bubble is the same all round,
- *  and with front and back only, each side shows the weaker of the two. */
-export function ringLevels(faces: Levels): Record<Face, number> | null {
+/** One piece of the shield ring around the ship, in degrees clockwise from the nose. Both
+ *  the hologram and the drawing are made from these, so they show the same thing: as many
+ *  pieces as the ship has faces (four, front and back halves, or one ring for a bubble),
+ *  each a faint track for full strength and a bar as long as its level. */
+export interface RingArc {
+  face: Face | "all";
+  /** Where the track starts and ends (``to`` > ``from``; a whole ring is 0 to 360). */
+  from: number;
+  to: number;
+  /** 0 to 1; null when the game doesn't say (4.x: only whether shields are up). */
+  level: number | null;
+}
+
+/** The gap between two faces' tracks, in degrees. */
+const GAP = 14;
+
+export function ringArcs(faces: Levels): RingArc[] {
   const list = faceList(faces);
-  if (!list.length) return null;
-  const of = (f: Face | "all") => list.find((x) => x.face === f)?.level;
-  if (list.length === 1) {
-    const v = list[0].level;
-    return { front: v, right: v, rear: v, left: v };
+  if (list.length === 4) {
+    return list.map(({ face, level }, i) => ({ face, level, from: i * 90 - 45 + GAP / 2, to: i * 90 + 45 - GAP / 2 }));
   }
-  const front = of("front")!;
-  const rear = of("rear")!;
-  const side = Math.min(front, rear);
-  return { front, rear, right: of("right") ?? side, left: of("left") ?? side };
+  if (list.length === 2) {
+    return list.map(({ face, level }, i) => ({ face, level, from: i * 180 - 90 + GAP / 2, to: i * 180 + 90 - GAP / 2 }));
+  }
+  // A bubble, or no faces at all: one ring, which says nothing about faces it doesn't know.
+  return [{ face: "all", level: list[0]?.level ?? null, from: 0, to: 360 }];
+}
+
+/** The part of a track its bar covers. A face's bar shrinks to its middle, so it stays on its
+ *  side of the ship; a whole ring empties like a gauge, clockwise from the nose. */
+export function filled(arc: RingArc): [number, number] {
+  const v = arc.level == null ? 1 : Math.max(0, Math.min(1, arc.level));
+  const span = (arc.to - arc.from) * v;
+  if (arc.to - arc.from >= 360) return [arc.from, arc.from + span];
+  const mid = (arc.from + arc.to) / 2;
+  return [mid - span / 2, mid + span / 2];
+}
+
+/** A level's colour, as every health meter on the page: good, under half, under a quarter. */
+export function shieldTone(level: number | null): "good" | "warn" | "bad" | "unknown" {
+  return level == null ? "unknown" : level < 0.25 ? "bad" : level < 0.5 ? "warn" : "good";
 }
