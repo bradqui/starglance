@@ -48,6 +48,7 @@ from starglance_shared import (
     Session,
 )
 
+from .direct import UNNAMED
 from .normalize import model_name
 from .places import Names
 
@@ -385,7 +386,7 @@ def destination_name(raw: str, names: Names | None = None) -> str:
         words = words[: words.index("Beacon") + 1]
     words = [w for w in words if w.lower() not in ("objectcontainer", "loc")]
     if not words or not all(_READS.fullmatch(w) for w in words):
-        return "Point of interest"  # an internal id (st3, rckcrk, 2base): no guessing
+        return UNNAMED  # an internal id (st3, rckcrk, 2base): no guessing
     name = " ".join(words)
     return name[:1].upper() + name[1:]
 

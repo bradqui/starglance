@@ -104,6 +104,11 @@ class Status(_Model):
     """Your in-game handle (Game.log login line): how other members' ship channels name you."""
     operator: OperatorMode | None = None
     """The seat's operator mode, as the game states it (Star Citizen 5.0; only seated)."""
+    menu: bool | None = None
+    """A menu is open over the game (5.0): the game turns actions away until it closes."""
+    game_mode: str | None = None
+    """The game's own name for the mode it's in (5.0): ``SC_Default`` in the universe,
+    ``SC_Frontend`` at the menus; others (Arena Commander...) as the game names them."""
     log_only: bool = False
     """Made from Game.log alone, because the game isn't serving telemetry (decision 91):
     location, contracts, the session's counts, injuries and the ship you're aboard are
@@ -139,9 +144,21 @@ class Flight(_Model):
     g_safe: bool | None = None
     coupled: bool | None = None
     prox_assist: bool | None = None
+    esp: bool | None = None
+    """Enhanced stick precision (5.0)."""
+    night_vision: bool | None = None
+    """The game's light amplification (5.0)."""
     quantum: bool | None = None
     """In quantum travel. Inferred: the game freezes speed and G during a jump
     while the heading still moves (see the agent's normalizer)."""
+    qt_spool: float | None = None
+    """0–1: the quantum drive spooling up (5.0)."""
+    qt_calibration: float | None = None
+    """0–1: calibrated to the destination (5.0)."""
+    qt_eta: float | None = None
+    """Seconds left of this jump, whole seconds (5.0; only while traveling)."""
+    qt_remaining: float | None = None
+    """Metres left of this jump, to three figures (5.0; only while traveling)."""
 
 
 class Ship(_Model):
@@ -166,6 +183,11 @@ class Ship(_Model):
     """All 10 warning lights: pwr wpn thr shld cool qdrv radr prox hit misl."""
     gear: Deployment | None = None
     landed: bool | None = None
+    exterior_lights: bool | None = None
+    """The ship's headlights (5.0; 4.x sends a value that doesn't follow them)."""
+    doors_open: bool | None = None
+    """Any of the ship's doors open (5.0)."""
+    doors_locked: bool | None = None
     flight: Flight = Field(default_factory=Flight)
 
 
@@ -182,6 +204,8 @@ class Countermeasure(_Model):
 
 class Weapons(_Model):
     gimbals_locked: bool | None = None
+    group: int | None = None
+    """The weapon group in use, from 0 (5.0; the game's Guns Group 1 is 0)."""
     guns: list[Gun] = Field(default_factory=list)
     countermeasures: list[Countermeasure] = Field(default_factory=list)
 
@@ -307,6 +331,13 @@ class Mission(_Model):
     objectives: list[Objective] = Field(default_factory=list)
     """Every objective, in the order the game set them (hauling contracts have several)."""
     shared: bool = False
+    tracked: bool = False
+    """The one you track in the game (5.0): first in the list."""
+    giver: str | None = None
+    """Who gave it, e.g. "Bounty Hunters Guild" (5.0; the tracked one only)."""
+    objectives_done: int | None = None
+    objectives_total: int | None = None
+    """How many of its objectives are done, of how many (5.0; the tracked one only)."""
 
 
 class DoneContract(_Model):

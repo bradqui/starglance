@@ -1,7 +1,7 @@
 <script lang="ts">
   import { modeOf } from "../../lib/mode";
   import type { ShipCtx } from "../../lib/context";
-  import { niceMax, num, pct, speedIn } from "../../lib/format";
+  import { distance, duration, niceMax, num, pct, speedIn } from "../../lib/format";
   import AltTape from "../gauges/AltTape.svelte";
   import Dial from "../gauges/Dial.svelte";
   import HeadingTape from "../gauges/HeadingTape.svelte";
@@ -55,9 +55,24 @@
     !route
       ? ""
       : quantum
-        ? "Jumping"
+        ? f.qt_remaining != null
+          ? `${distance(f.qt_remaining)} left`
+          : "Jumping"
         : { plotted: "Plotted", en_route: "En route", arrived: "Arrived", blocked: "Obstructed" }[route.state],
   );
+  // 5.0 names a route only by the leg being flown: an unnamed one says so.
+  const routeName = $derived(route?.destination ?? (route?.state === "en_route" ? "Unnamed waypoint" : "Not named yet"));
+  const eta = $derived(quantum && f.qt_eta != null ? duration(f.qt_eta) : null);
+  // The quantum drive (5.0): spooling up (entering NAV, after each jump), calibrating to the
+  // destination before a jump, then the jump itself. Nothing while it sits ready.
+  const drive = $derived.by<{ text: string; p: number | null } | null>(() => {
+    if (quantum) return { text: eta ? `Jump ${eta}` : "Quantum", p: null };
+    const cal = f.qt_calibration ?? 0;
+    const spool = f.qt_spool ?? 0;
+    if (cal > 0 && cal < 1) return { text: `Calibrating ${pct(cal)}`, p: cal };
+    if (spool > 0 && spool < 1) return { text: `Spooling ${pct(spool)}`, p: spool };
+    return null;
+  });
 </script>
 
 {#if compass}
@@ -76,8 +91,8 @@
       value={quantum ? scale : f.speed == null ? null : f.speed * factor}
       max={scale}
       labels={steps}
-      display={quantum ? "QT" : sp.value}
-      unit={quantum ? "JUMP" : sp.unit.toUpperCase()}
+      display={quantum ? (eta ?? "QT") : sp.value}
+      unit={quantum ? (eta ? "ETA" : "JUMP") : sp.unit.toUpperCase()}
       mode={quantum ? "QUANTUM" : (mode ?? (ctx.ship.powered === false ? "OFF" : ""))}
       color="var(--{tone})"
       peak={quantum || !ctx.trends.peakSpeed ? null : ctx.trends.peakSpeed * factor}
@@ -141,7 +156,9 @@
 
 
   <div class="chips">
-    {#if quantum}<span class="chip nav pulse">Quantum</span>{/if}
+    {#if drive}
+      <span class="chip nav drive num" class:pulse={quantum} style:--p={drive.p ?? 1}>{drive.text}</span>
+    {/if}
     <span class="chip" class:on={f.coupled} class:warn={f.coupled === false}>
       {f.coupled === false ? "Decoupled" : "Coupled"}
     </span>
@@ -153,7 +170,7 @@
       <div class="route {route.state}" class:jumping={quantum}>
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8h4 M4 5.5 6.5 8 4 10.5 M8 8h6.5 M11.5 5l3 3-3 3" /></svg>
         <span class="label">Route</span>
-        <b>{route.destination ?? "Unknown"}</b>
+        <b class:unnamed={!route.destination}>{routeName}</b>
         <em>{routeState}</em>
       </div>
     {/if}
@@ -415,6 +432,20 @@
     text-transform: uppercase;
     color: var(--nav);
     flex: none;
+  }
+  .route b.unnamed {
+    color: var(--text-2);
+    font-weight: 500;
+  }
+  /* The drive's progress fills the chip from the left; room for its longest words. */
+  .drive {
+    min-width: 10.5em;
+    justify-content: center;
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--nav) 24%, transparent) calc(var(--p) * 100%),
+      transparent calc(var(--p) * 100%)
+    );
   }
   .route.jumping {
     animation: pulse 1.2s ease-in-out infinite;

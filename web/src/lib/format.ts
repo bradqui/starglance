@@ -62,7 +62,7 @@ const EVENT_TEXT: Record<string, (d: Record<string, unknown>) => string> = {
   mode_change: (d) => `${d.mode} mode`,
   quantum_start: () => "Quantum jump",
   quantum_end: () => "Dropped out of quantum",
-  quantum_route: (d) => `Route set: ${d.destination ?? "unknown"}`,
+  quantum_route: (d) => (d.destination ? `Route set: ${d.destination}` : "Route set"),
   quantum_arrived: (d) => (d.destination ? `Arrived at ${d.destination}` : "Arrived"),
   quantum_blocked: (d) => `Route obstructed${d.destination ? `: ${d.destination}` : ""}`,
   place_enter: (d) => `At ${d.name ?? "a landing area"}`,
@@ -245,6 +245,13 @@ export function duration(s: number): string {
   const m = Math.floor((t % 3600) / 60);
   const sec = String(t % 60).padStart(2, "0");
   return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+}
+
+/** A distance in space: "40.8 Gm", "95 Mm", "6.7 km", "150 m". */
+export function distance(m: number): string {
+  const [div, unit] = m >= 1e9 ? [1e9, "Gm"] : m >= 1e6 ? [1e6, "Mm"] : m >= 1e3 ? [1e3, "km"] : [1, "m"];
+  const v = m / div;
+  return `${v >= 100 || div === 1 ? Math.round(v) : v.toFixed(1)} ${unit}`;
 }
 
 /** Short relative time: "now", "12s", "4m", "1h". */

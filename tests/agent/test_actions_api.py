@@ -15,7 +15,7 @@ from starglance.schema import TelemetrySchema
 from .test_actions import FakeSender, defaults, game
 
 ROOT = Path(__file__).parents[2]
-MADE = ROOT / "fixtures" / "made" / "5.0-quantum-travel.jsonl.gz"
+MADE = ROOT / "fixtures" / "5.0" / "quantum-legs.jsonl.gz"
 OLD = ROOT / "fixtures" / "on-foot.jsonl.gz"
 WORD = "kestrel-7Q!made-up"
 

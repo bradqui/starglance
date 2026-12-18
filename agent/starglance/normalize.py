@@ -136,6 +136,20 @@ def _num(value: Any) -> float | None:
     return f
 
 
+def _round(value: Any, places: int) -> float | None:
+    """A reading that changes every frame, rounded so the deltas only carry real change."""
+    f = _num(value)
+    return None if f is None else round(f, places)
+
+
+def _sig(value: Any, figures: int) -> float | None:
+    """To so many significant figures (a distance in metres, from 150 m to 40 Gm)."""
+    f = _num(value)
+    if f is None or f == 0:
+        return f
+    return float(f"{f:.{figures}g}")
+
+
 def _int(value: Any) -> int | None:
     try:
         return int(value) if not isinstance(value, bool) else None
@@ -258,6 +272,7 @@ class Normalizer:
         """A quantum route is plotted (from Game.log); see the module docstring."""
         self._qt_reset()
         self._warned: set[str] = set()
+        self._five = False
 
     def feed(self, raw: dict, t: int) -> Snapshot:
         try:
@@ -270,7 +285,10 @@ class Normalizer:
 
     def _feed(self, raw: dict, t: int) -> Snapshot:
         self._check_shape(raw)
-        status = self._status(raw.get("actor") or {}, t)
+        # Readings only 5.0 gets right come from 5.0's frames only: 4.x sends some of the
+        # same fields (lights, doors, weapon groups) with values that don't follow the game.
+        self._five = game50.on() and isinstance(raw.get("game"), dict)
+        status = self._status(raw.get("actor") or {}, t, raw.get("game"))
         vehicle_state = _get(raw, "vehicle", "state")
         ship = self._ship(vehicle_state, t) if isinstance(vehicle_state, dict) else None
         if ship is None:
@@ -288,7 +306,7 @@ class Normalizer:
             uec=_int(_get(raw, "actor", "state", "uec_balance")),
         )
 
-    def _status(self, actor: dict, t: int) -> Status:
+    def _status(self, actor: dict, t: int, game: Any = None) -> Status:
         raw_loco = (
             _choice(
                 _enum(_get(actor, "state", "locomotion"), "ACTOR_LOCOMOTION_STATE_"), LOCOMOTIONS
@@ -316,6 +334,8 @@ class Normalizer:
             role=role,
             handle=direct.handle({"actor": actor}) if game50.on() else None,
             operator=direct.operator_mode(actor) if game50.on() and seat else None,  # type: ignore[arg-type]
+            menu=_bool(_get(game, "menu_open")) if self._five else None,
+            game_mode=(_get(game, "game_mode") or None) if self._five else None,
         )
 
     def _debounce_locomotion(self, value: str, t: int) -> str:
@@ -412,6 +432,10 @@ class Normalizer:
         health = vs.get("health")
         level = _get(vs, "shields", "level")
         faces = _get(vs, "shields", "faces")
+        doors = vs.get("doors") if self._five else None
+        open_state = _enum(_get(doors, "open_state"), "DOOR_OPEN_STATE_")
+        lock_state = _enum(_get(doors, "lock_state"), "DOOR_LOCK_STATE_")
+        qtt = _get(vs, "quantum_travel") if self._five else None
         shields_powered = power.get("shield_generators")
         if shields_powered is not None and power.get("shield_emitters") is not None:
             shields_powered = shields_powered and power["shield_emitters"]
@@ -437,6 +461,9 @@ class Normalizer:
                 _enum(fstate.get("gear"), "VEHICLE_COMPONENT_DEPLOYMENT_STATE_"), DEPLOYMENTS
             ),
             landed=_bool(fstate.get("is_landed")),
+            exterior_lights=_bool(vs.get("lights_enabled")) if self._five else None,
+            doors_open=None if open_state in (None, "unspecified") else open_state == "opened",
+            doors_locked=None if lock_state in (None, "unspecified") else lock_state == "locked",
             flight=Flight(
                 speed=speed,
                 alt=alt,
@@ -454,7 +481,16 @@ class Normalizer:
                 g_safe=_bool(_get(settings, "ifcs_g_safe", "active")),
                 coupled=_bool(_get(settings, "ifcs_coupled", "active")),
                 prox_assist=_bool(_get(settings, "ifcs_proximity_assist", "active")),
+                # The switch, not whether it's in effect (it isn't in quantum travel).
+                esp=_bool(_get(settings, "ifcs_esp", "enabled")) if self._five else None,
+                night_vision=(
+                    _bool(settings.get("flight_light_amplification")) if self._five else None
+                ),
                 quantum=quantum,
+                qt_spool=_round(_get(qtt, "spool_ratio"), 2),
+                qt_calibration=_round(_get(qtt, "calibration_ratio"), 2),
+                qt_eta=_round(_get(qtt, "eta_seconds"), 0) if quantum else None,
+                qt_remaining=_sig(_get(qtt, "remaining_distance_m"), 3) if quantum else None,
             ),
         )
 
@@ -559,6 +595,7 @@ class Normalizer:
         ]
         return Weapons(
             gimbals_locked=_bool(_get(w, "settings", "gimbals_locked")),
+            group=_int(w.get("preset_index")) if self._five else None,
             guns=guns,
             countermeasures=cms,
         )

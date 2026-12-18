@@ -48,9 +48,14 @@
   // rocker wider than it's tall lies across, down on the left.
   const compact = $derived(item.kind === "toggle" && w <= h);
   const across = $derived(item.kind === "rocker" && w > h);
-  // Why it can't be pressed, before you try: not in this game version, or no key bound.
+  // Star Citizen 5.0 says when a menu is open over the game, which turns actions away (and
+  // a key would go to the menu): greyed until it closes.
+  const menu = $derived(snap?.status?.menu === true);
+  // Why it can't be pressed, before you try: a menu open, not in this game version, or no
+  // key bound.
   const blocked = $derived.by(() => {
     if (!item.action) return "Pick an action";
+    if (menu) return "Menu open";
     if (!store.catalog) return null;
     if (!info) return "Not in this game version";
     if (!info.pressable)
@@ -90,6 +95,8 @@
     setTimeout(() => ripple?.n === n && (ripple = null), 650);
   }
   async function fire(action: string, phase: "tap" | "down" | "up" = "tap", half: Half = "") {
+    // Letting go always goes through: a held key is never left down.
+    if (menu && phase !== "up") return show("fail", "A menu is open in the game");
     if (phase !== "up") rippleAt(half);
     busy = phase !== "up";
     const r = await store.press(action, phase);

@@ -76,19 +76,29 @@ const RULES: [RegExp, Rule, [string, string]][] = [
     ["NAV", "SCM"],
   ],
   [
-    /^v_master_mode_set_stealth$/,
-    (s) => {
-      const mode = modeOf(s.ship);
-      return { on: mode == null ? null : mode === "STEALTH" };
-    },
-    ["Off", "Stealth"],
-  ],
-  [
     /^v_weapon_gimbals_state_/,
     (s) => ({ on: s.weapons?.gimbals_locked ?? null }),
     ["Gimbal", "Locked"],
   ],
   [/^v_(?:set|toggle)_(flight|guns|mining|scan|refuel|salvage|quantum)_mode$/, operator, ["Off", "On"]],
+  // Star Citizen 5.0 says these outright (4.x sends the lights and doors, but not as they are).
+  [/^v_lights(_on|_off)?$/, (s) => ({ on: s.ship?.exterior_lights ?? null }), ["Off", "On"]],
+  [/^v_(toggle|open|close)_all_doors$/, (s) => ({ on: s.ship?.doors_open ?? null }), ["Closed", "Open"]],
+  [
+    /^v_(toggle_all_doorlocks|lock_all_doors|unlock_all_doors)$/,
+    (s) => ({ on: s.ship?.doors_locked ?? null }),
+    ["Unlocked", "Locked"],
+  ],
+  [/^v_ifcs_toggle_esp$/, (s) => ({ on: s.ship?.flight?.esp ?? null }), ["Off", "On"]],
+  [/^v_light_amplification_(toggle|on|off)$/, (s) => ({ on: s.ship?.flight?.night_vision ?? null }), ["Off", "On"]],
+  [
+    /^v_weapon_preset_guns[0-3]$/,
+    (s, name) => {
+      const group = s.weapons?.group;
+      return { on: group == null ? null : group === Number(name.slice(-1)) };
+    },
+    ["Off", "On"],
+  ],
 ];
 
 /** Does this action have a state the page can show? */

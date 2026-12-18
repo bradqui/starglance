@@ -555,8 +555,9 @@
 {#snippet routeLine()}
   {#if route && route.state !== "arrived"}
     <p class="route" class:qt={quantum}>
-      <span>{quantum ? "Quantum to" : (ROUTE_STATE[route.state] ?? "Route")}</span>
-      <b>{route.destination ?? "?"}</b>
+      <!-- 5.0 names only the leg being flown: an unnamed one shows just the state. -->
+      <span>{quantum ? (route.destination ? "Quantum to" : "Quantum travel") : (ROUTE_STATE[route.state] ?? "Route")}</span>
+      {#if route.destination}<b>{route.destination}</b>{/if}
     </p>
   {:else if lastArrived}
     <p class="route last" title="Where their last quantum jump ended. They may not be there anymore.">

@@ -13,7 +13,7 @@ from starglance.replay import DEFAULT_PROTOSET, PROTOSET_50, ReplayServer
 from starglance.schema import TelemetrySchema
 
 ROOT = Path(__file__).parents[1]
-MADE = ROOT / "fixtures" / "made" / "5.0-quantum-travel.jsonl.gz"
+MADE = ROOT / "fixtures" / "5.0" / "quantum-legs.jsonl.gz"
 WORD = "kestrel-7Q!made-up"
 
 

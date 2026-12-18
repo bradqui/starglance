@@ -180,8 +180,8 @@ describe("a button's state from the telemetry", () => {
   it("unknown stays unknown", () => {
     expect(stateOf("v_power_toggle", snap({ powered: null }))?.on).toBeNull();
     expect(stateOf("v_power_toggle", null)?.on).toBeNull();
-    expect(stateOf("v_lights", snap({}))).toBeNull();
-    expect(hasState("v_lights")).toBe(false);
+    expect(stateOf("v_toggle_cabin_lights", snap({}))).toBeNull();
+    expect(hasState("v_toggle_cabin_lights")).toBe(false);
   });
   it("power, engines, gimbals, master mode", () => {
     expect(stateOf("v_power_toggle", snap({ powered: true }))?.on).toBe(true);
@@ -189,12 +189,28 @@ describe("a button's state from the telemetry", () => {
     expect(stateOf("v_weapon_gimbals_state_toggle", snap({}, { weapons: { gimbals_locked: true } }))?.on).toBe(true);
     expect(stateOf("v_master_mode_cycle", snap({ master_mode: "NAV" }))).toMatchObject({ on: false, off: "NAV" });
   });
-  it("stealth (5.0): its own button lights, NAV and SCM's don't say", () => {
+  it("stealth (5.0): NAV and SCM's buttons don't say, and there's no stealth button", () => {
     const stealth = snap({ master_mode: null, stealth: true });
-    expect(stateOf("v_master_mode_set_stealth", stealth)?.on).toBe(true);
     expect(stateOf("v_master_mode_cycle", stealth)?.on).toBeNull();
-    expect(stateOf("v_master_mode_set_stealth", snap({ master_mode: "SCM", stealth: false }))?.on).toBe(false);
-    expect(stateOf("v_master_mode_set_stealth", snap({ master_mode: null }))?.on).toBeNull();
+    expect(stateOf("v_master_mode_set_stealth", stealth)).toBeNull();
+  });
+
+  it("lights, doors, ESP and night vision (5.0) light as the game says", () => {
+    const s = snap({ exterior_lights: true, doors_open: false, doors_locked: true });
+    expect(stateOf("v_lights", s)?.on).toBe(true);
+    expect(stateOf("v_toggle_all_doors", s)).toMatchObject({ on: false, off: "Closed", onLabel: "Open" });
+    expect(stateOf("v_lock_all_doors", s)?.on).toBe(true);
+    expect(stateOf("v_lights", snap({}))?.on).toBeNull();
+    const f = snap({ flight: { esp: false, night_vision: true } });
+    expect(stateOf("v_ifcs_toggle_esp", f)?.on).toBe(false);
+    expect(stateOf("v_light_amplification_toggle", f)?.on).toBe(true);
+  });
+
+  it("the weapon group in use lights its button", () => {
+    const s = snap({}, { weapons: { group: 1 } });
+    expect(stateOf("v_weapon_preset_guns1", s)?.on).toBe(true);
+    expect(stateOf("v_weapon_preset_guns0", s)?.on).toBe(false);
+    expect(stateOf("v_weapon_preset_guns0", snap({}))?.on).toBeNull();
   });
   it("operator modes light by the seat's mode the game states (5.0)", () => {
     const seat = (operator: string | null, ship: object = {}) => snap(ship, { status: { operator } });

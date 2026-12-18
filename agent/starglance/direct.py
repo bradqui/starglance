@@ -31,6 +31,10 @@ STATES = {
 stated one this session, the stream raises its events and the log's are dropped
 (decision 253.1): the log's lines are the likelier to change."""
 
+UNNAMED = "Point of interest"
+"""Game.log's name for a place it gives only by an id or a number (``gamelog.place_name``):
+5.0's route lines give a number only, which tells the player nothing."""
+
 GAME_STATES = {"front_end", "loading", "in_game"}
 QUANTUM_STATES = {"off", "idle", "aligning", "traveling", "cooldown"}
 MASTER_MODES = {"navigation": "NAV", "scm": "SCM", "stealth": "STEALTH"}
@@ -145,12 +149,23 @@ class Overlay:
         self.names = names
         """Place names from the game's own files (``places.Names``), once read."""
         self._route: tuple[str, str, int] | None = None  # (destination, state, since)
+        self._leg: str | None = None  # the last named leg of the log's route
         self._contract: tuple[str, int] | None = None  # (id or title, since)
         self._details: dict | None = None  # the tracked contract's, as last sent
         self.stated: set[str] = set()
         """What the stream has stated this session (``STATES``' keys)."""
         self._said: dict[str, Any] = {}  # each one's value in the last frame that said it
         self._events: list[Event] = []
+
+    def name_event(self, event: Event) -> Event:
+        """A Game.log event about a destination given only as a number (``UNNAMED``), named
+        as the route is: an arrival by the last leg the stream named, else no name."""
+        if event.data.get("destination") != UNNAMED:
+            return event
+        data = {k: v for k, v in event.data.items() if k != "destination"}
+        if event.kind == "quantum_arrived" and self._leg:
+            data["destination"] = self._leg
+        return event.model_copy(update={"data": data})
 
     def take_events(self) -> list[Event]:
         """The events the stream's readings raised since the last call."""
@@ -181,65 +196,90 @@ class Overlay:
             # Outside any jurisdiction the game leaves it out: none, whatever the log said.
             update["jurisdiction"] = d.jurisdiction
             self._say("jurisdiction", d.jurisdiction, t)
-        places = self._places(d)
+        places = self._places(d, base)
         update.update(places)
         if "landing" in places:
             self._say("landing", places["landing"], t)
         route = self._route_of(base.route if base else None, d, t)
         if route is not None:
             update["route"] = route
+        arrived = base.last_arrived if base else None
+        if arrived is not None and arrived.destination == UNNAMED and self._leg:
+            update["last_arrived"] = arrived.model_copy(update={"destination": self._leg})
         if not update:
             return base
         return base.model_copy(update=update) if base else Location(**update)
 
-    def _places(self, d: Direct) -> dict[str, str | None]:
+    def _places(self, d: Direct, base: Location | None = None) -> dict[str, str | None]:
         """System, planet or moon, and landing area from the hierarchy, over what the log
-        gave (decision 253.1). CIG's definitions give its order: outermost first, the
-        system, the planet, the moon, then the local place, cut at the first place hidden
-        from the star map. The first level is the system. Which of the rest is a body is
-        told by the game's own files (a level named as they name the planet or moon its id
-        is at; a landing area's id starts with its body's, so an id alone can't tell), and
-        the last level after the body is where you are on or around it. Until those files
-        are read, only the system: the log's planet and landing area stay. A place the
-        hierarchy doesn't name (hidden from the star map) leaves the log's."""
+        gave (decision 253.1). The game sends it outermost first: the system, its star,
+        then the planet, a moon, and the local place, cut at the first place hidden from
+        the star map (5.0 PTU, 2026-12: ``Stanton System › Stanton › Crusader › Orison``).
+        The first level is the system, shown without " System"; a level named as the
+        system is its star, never a body. Which of the rest is a body is told by the
+        game's own files (a level named as they name the planet or moon its id is at; a
+        landing area's id starts with its body's, so an id alone can't tell), and the last
+        level after the body is where you are on or around it. Sent in every frame, so a
+        level it stops naming is gone (deep space: the system alone): the log's planet and
+        landing area don't linger. One exception: a landing area hidden from the star map
+        is cut from the hierarchy, so where it ends at the body the log's landing area on
+        the same body stays. Until the game's files are read, only the system."""
         if not d.places:
             return {}
-        found: dict[str, str | None] = {"system": d.places[0][1]}
+        system = re.sub(r"\s+System$", "", d.places[0][1]) or d.places[0][1]
+        found: dict[str, str | None] = {"system": system}
         if self.names is None:
             return found
-        rest = d.places[1:]
+        rest = [(pid, name) for pid, name in d.places[1:] if name != system]
         at = [i for i, (pid, name) in enumerate(rest) if pid and self.names.body(pid) == name]
-        if at:
-            found["body"] = rest[at[-1]][1]
-            after = rest[at[-1] + 1 :]
-        else:
-            after = rest
+        found["body"] = rest[at[-1]][1] if at else None
+        after = rest[at[-1] + 1 :] if at else rest
         if after:
             found["landing"] = after[-1][1]
+        elif not (base and base.landing and found["body"] and base.body == found["body"]):
+            found["landing"] = None
         return found
 
     def _route_of(self, base: Route | None, d: Direct, t: int) -> Route | None:
-        """The route with the destination as the game shows it. The log's route keeps its
+        """The route with the destination as the game shows it. 5.0's route lines give the
+        destination as a number only (``UNNAMED``), and the stream names only the leg
+        being flown, when it ends at a named place (an unnamed waypoint has none). So the
+        name shown is the leg's while it's flown, and the last named leg's once the log
+        says the route arrived: the last leg ends at the destination. Otherwise the route
+        has no name rather than "Point of interest". The log's route keeps its
         own state (it knows arrived and blocked); with no route from the log, one is made
-        from the drive's state."""
-        if not d.destination or d.quantum in (None, "off", "cooldown"):
+        from the drive's state while a named leg is flown."""
+        # The game names a leg only while the drive aligns to it and flies it.
+        flying = d.destination if d.quantum in ("aligning", "traveling") else None
+        if base is not None:
+            if base.state == "plotted":
+                self._leg = None  # a new route
+            elif flying:
+                self._leg = flying
+            # En route, the leg being flown (an unnamed waypoint has none); arrived, the
+            # last named leg, which ended at the destination.
+            name = {"en_route": flying, "arrived": self._leg}.get(base.state)
+            if name is None and base.destination == UNNAMED:
+                return base.model_copy(update={"destination": None})
+            if name is not None and name != base.destination:
+                return base.model_copy(update={"destination": name})
+            return None
+        if not flying:
             self._route = None
             return None
-        if base is not None:
-            if base.state in ("plotted", "en_route") and base.destination != d.destination:
-                return base.model_copy(update={"destination": d.destination})
-            return None
         state = "en_route" if d.quantum == "traveling" else "plotted"
-        if self._route is None or self._route[:2] != (d.destination, state):
-            self._route = (d.destination, state, t)
-        return Route(destination=d.destination, state=state, since=self._route[2])
+        if self._route is None or self._route[:2] != (flying, state):
+            self._route = (flying, state, t)
+        return Route(destination=flying, state=state, since=self._route[2])
 
     def missions(self, base: list[Mission] | None, d: Direct, t: int) -> list[Mission] | None:
-        """The tracked contract, unless Game.log lists it: the log has every contract and
-        each objective with its state, the stream only the one you track and its top
-        objective, so the log's stays where it has the same contract (by its title, as the
-        HUD shows it; the stream's id is the contract's kind, not this one). Where the log
-        has nothing, as when its lines change, the stream's still shows (decision 253.1)."""
+        """The tracked contract first, marked, with who gave it and how many of its
+        objectives are done. The log has every contract and each objective with its
+        state, the stream only the one you track; so where the log lists it (by its
+        title, as the HUD shows it: the stream's id is the contract's kind, not this one)
+        the log's is moved to the front and marked, else the stream's is added there, as
+        when the log's lines change (decision 253.1). The details come once per revision
+        and are kept; tracking ends when the frame no longer has ``tracked_contract``."""
         if not d.tracking:
             self._contract = self._details = None
             return base
@@ -248,21 +288,41 @@ class Overlay:
         details = self._details
         if details is None:  # tracked, and its details not sent yet
             return base
+        extra = {
+            "tracked": True,
+            "giver": _text(details.get("giver_name")),
+            "objectives_done": _count(details.get("objectives_completed")),
+            "objectives_total": _count(details.get("objectives_total")) or None,
+        }
         title = _same(_text(details.get("title")))
-        if any(m.state == "active" and _same(m.title) == title for m in base or []):
-            return base
+        objective = _text(_get(details, "current_objective", "text"))
+        rest = list(base or [])
+        for i, m in enumerate(rest):
+            if m.state != "active":
+                continue
+            # The log's entry by its title; one without (the log began after the contract
+            # was accepted: an objective alone) by the objective the game says is current.
+            if m.title is not None and _same(m.title) == title:
+                return [m.model_copy(update=extra), *rest[:i], *rest[i + 1 :]]
+            if m.title is None and objective and any(o.text == objective for o in m.objectives):
+                named = {**extra, "title": _text(details.get("title"))}
+                return [m.model_copy(update=named), *rest[:i], *rest[i + 1 :]]
         key = _text(details.get("contract_id")) or _text(details.get("title")) or ""
         if self._contract is None or self._contract[0] != key:
             self._contract = (key, t)
-        objective = _text(_get(details, "current_objective", "text"))
         tracked = Mission(
             id=_text(details.get("contract_id")),
             title=_text(details.get("title")),
             state="active",
             since=self._contract[1],
             objectives=[Objective(text=objective)] if objective else [],
+            **extra,
         )
-        return [tracked, *(base or [])]
+        return [tracked, *rest]
+
+
+def _count(value: Any) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
 
 
 def _same(title: str | None) -> str:

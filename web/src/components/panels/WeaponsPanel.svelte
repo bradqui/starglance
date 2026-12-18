@@ -45,6 +45,7 @@
       <span class="big num" class:warn={total > 0 && ready < total}>{ready}<small>/{total}</small></span>
       <span class="label">ready</span>
     </span>
+    {#if w.group != null}<span class="chip group">Group {w.group + 1}</span>{/if}
     <span class="chip" class:on={w.gimbals_locked} class:off={!w.gimbals_locked}>
       Gimbals {w.gimbals_locked ? "locked" : w.gimbals_locked === false ? "free" : "?"}
     </span>
@@ -76,6 +77,10 @@
     justify-content: space-between;
     align-items: center;
     gap: 6px 10px;
+  }
+  /* The weapon group (5.0) sits with the gimbals, at the right. */
+  .top .group {
+    margin-left: auto;
   }
   .count {
     display: flex;
