@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { chipOf } from "../../lib/mode";
   import {
     CATEGORIES,
     eventCategory,
@@ -167,7 +168,7 @@
     {#each shipCrews as crew (crew[0].ship!.id)}
       {@const s = crew[0].ship!}
       <button class="ship" onclick={() => onOpen(crew[0].id)}>
-        <span class="mode {s.quantum ? 'qt' : (s.master_mode ?? 'off').toLowerCase()}">{s.quantum ? "QT" : (s.master_mode ?? "—")}</span>
+        <span class="mode {s.quantum ? 'qt' : (chipOf(s)?.cls ?? 'off')}">{s.quantum ? "QT" : (chipOf(s)?.text ?? "—")}</span>
         <b>{s.model}</b>
         <small>{crew.map((m) => m.name).join(", ")}</small>
         {#if s.alarm}<span class="alarm {s.alarm}">!</span>{/if}

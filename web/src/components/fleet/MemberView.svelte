@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { modeOf } from "../../lib/mode";
   import { webUrl } from "../../lib/safe";
   import type { PanelCtx } from "../../lib/context";
   import { ago, placeText, ROLE_NAMES } from "../../lib/format";
@@ -135,7 +136,7 @@
     return footLine({ ...member, locomotion: snap?.status?.locomotion ?? member.locomotion }, nameOf);
   });
   const mode = $derived(
-    ship?.flight.quantum ? "QT" : ship?.powered === false ? null : (ship?.master_mode ?? null),
+    ship?.flight.quantum ? "QT" : ship?.powered === false ? null : modeOf(ship),
   );
 </script>
 

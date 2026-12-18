@@ -69,9 +69,26 @@ def test_a_stated_master_mode_wins_over_the_quantum_drive_light():
     assert n.feed(frame(vehicle=ship(**DARK, **nav)), 2).ship.master_mode == "NAV"
     assert n.feed(frame(vehicle=ship(**LIT)), 3).ship.master_mode == "NAV", "4.x: the light"
     stealth = {"master_mode": {"mode": "VEHICLE_MASTER_MODE_STEALTH"}}
-    assert n.feed(frame(vehicle=ship(**DARK, **stealth)), 4).ship.master_mode == "SCM", (
-        "a mode Starglance has no name for: the light decides"
+    s = n.feed(frame(vehicle=ship(**DARK, **stealth)), 4).ship
+    assert (s.master_mode, s.stealth) == (None, True), (
+        "stealth goes apart: hubs and pages before it know only NAV and SCM"
     )
+    assert n.feed(frame(vehicle=ship(**DARK, **scm)), 5).ship.stealth is False
+    assert n.feed(frame(vehicle=ship(**DARK)), 6).ship.stealth is None, "4.x: not said"
+
+
+def test_the_seats_operator_mode_is_read_while_seated():
+    n = Normalizer()
+    seated = {
+        "state": {
+            "seat_name": "Pilot_Seat_1",
+            "operator_mode": "ACTOR_OPERATOR_MODE_QUANTUM_NAVIGATION",
+        }
+    }
+    assert n.feed(frame(actor=seated), 1).status.operator == "quantum_navigation"
+    on_foot = {"state": {"operator_mode": "ACTOR_OPERATOR_MODE_FLIGHT"}}
+    assert n.feed(frame(actor=on_foot), 2).status.operator is None, "only seated"
+    assert n.feed(frame(actor={"state": {"seat_name": "Pilot_Seat_1"}}), 3).status.operator is None
 
 
 def test_a_stated_quantum_state_wins_over_frozen_instruments():
@@ -125,7 +142,7 @@ def test_armistice_and_jurisdiction_come_from_the_stream():
     assert Overlay().location(logged, Direct(), 1) is logged, "4.x: nothing to lay over it"
 
 
-def test_the_place_fills_what_the_log_left_empty():
+def test_the_place_comes_from_the_stream_over_the_log():
     d = here(
         hierarchy=[
             {"id": "Stanton", "display_name": "Stanton"},
@@ -140,19 +157,49 @@ def test_the_place_fills_what_the_log_left_empty():
     assert out.landing == "Shubin Mining Facility SCD-1", "the one level that is no body"
     logged = Location(system="Pyro", body="Cellin", landing="Gallete Family Farms")
     out = Overlay(names).location(logged, d, 1)
-    assert out.system == "Stanton", "named outright"
-    assert (out.body, out.landing) == ("Cellin", "Gallete Family Farms"), "the log's stay"
-    out = Overlay().location(None, d, 1)
-    assert (out.system, out.body) == ("Stanton", None), "the game's names not read yet"
+    assert (out.system, out.body) == ("Stanton", "Daymar"), "the stream's, over the log's"
+    assert out.landing == "Shubin Mining Facility SCD-1"
+    out = Overlay().location(logged, d, 1)
+    assert out.system == "Stanton", "the first level is the system, whatever its name"
+    assert (out.body, out.landing) == ("Cellin", "Gallete Family Farms"), (
+        "the game's names not read yet: which level is which is the log's"
+    )
 
-    two = here(
+    at_moon = here(
         hierarchy=[
-            {"id": "x1", "display_name": "Somewhere"},
+            {"id": "Castra", "display_name": "Castra"},
+            {"id": "OOC_Stanton_2_Crusader", "display_name": "Crusader"},
+            {"id": "OOC_Stanton_2b_Daymar", "display_name": "Daymar"},
+        ]
+    )
+    out = Overlay(names).location(logged, at_moon, 1)
+    assert (out.system, out.body) == ("Castra", "Daymar")
+    assert out.landing == "Gallete Family Farms", "a place the stream doesn't name: the log's"
+
+    station = here(
+        hierarchy=[
+            {"id": "Stanton", "display_name": "Stanton"},
             {"id": "x2", "display_name": "Somewhere Else"},
         ]
     )
-    out = Overlay(names).location(None, two, 1)
-    assert (out.body, out.landing) == (None, None), "two unknown levels: not guessed at"
+    out = Overlay(names).location(None, station, 1)
+    assert (out.body, out.landing) == (None, "Somewhere Else"), "no body: the place is the last"
+
+
+def test_the_streams_location_raises_its_own_events():
+    o = Overlay()
+    uee = {"id": "j", "display_name": "UEE"}
+    assert o.location(None, here(armistice_zone=True, jurisdiction=uee), 1).armistice is True
+    assert o.take_events() == [], "the first frame only says where things stand"
+    o.location(None, here(armistice_zone=False, jurisdiction=uee), 2)
+    assert [e.kind for e in o.take_events()] == ["armistice_leave"]
+    out = o.location(Location(jurisdiction="UEE"), here(armistice_zone=False), 3)
+    assert out.jurisdiction is None, "outside any jurisdiction the game leaves it out"
+    o.location(
+        None, here(armistice_zone=False, jurisdiction={"id": "h", "display_name": "Hurston"}), 4
+    )
+    assert [(e.kind, e.data) for e in o.take_events()] == [("jurisdiction", {"name": "Hurston"})]
+    assert o.stated == {"armistice", "jurisdiction"}
 
 
 def to(state: str, name: str | None = "Port Tressler") -> Direct:
@@ -199,7 +246,7 @@ def tracked(title: str = "Deliver the crate", cid: str = "c-1") -> Direct:
     )
 
 
-def test_the_tracked_contract_shows_when_the_log_has_none_active():
+def test_the_tracked_contract_shows_unless_the_log_lists_it():
     o = Overlay()
     done = Mission(title="Old one", state="complete", since=1)
     out = o.missions([done], tracked(), 100)
@@ -210,8 +257,24 @@ def test_the_tracked_contract_shows_when_the_log_has_none_active():
     assert o.missions(None, tracked("Another", "c-2"), 300)[0].since == 300
 
     active = [Mission(title="Deliver the crate [BP]", state="active", since=5)]
-    assert o.missions(active, tracked(), 400) is active, "never listed twice"
+    assert o.missions(active, tracked(), 400) is active, "the log's has every objective"
+    other = [Mission(title="Find the wreck", state="active", since=5)]
+    assert [m.title for m in o.missions(other, tracked(), 450)] == [
+        "Deliver the crate",
+        "Find the wreck",
+    ], "the log doesn't list the tracked one: both"
     assert o.missions(None, Direct(), 500) is None
+
+
+def test_the_tracked_contract_is_kept_between_the_frames_that_send_it():
+    """The game sends a contract's details once per revision and leaves them out after."""
+    o = Overlay()
+    assert [m.title for m in o.missions(None, tracked(), 1)] == ["Deliver the crate"]
+    same = Direct.read(frame(actor={"state": {"tracked_contract": {"revision": 1}}}))
+    assert same.tracking and same.contract is None
+    assert [m.title for m in o.missions(None, same, 2)] == ["Deliver the crate"]
+    assert o.missions(None, Direct.read(frame(actor={"state": {}})), 3) is None, "untracked"
+    assert o.missions(None, same, 4) is None, "tracked again: nothing until its details come"
 
 
 # ---------------------------------------------------------------- the pipeline
@@ -271,6 +334,31 @@ def test_the_stream_alone_gives_place_route_and_contract():
     assert (loc.system, loc.jurisdiction, loc.armistice) == ("Stanton", "UEE", True)
     assert loc.route == Route(destination="Port Tressler", state="plotted", since=1000)
     assert [m.title for m in p.latest.missions] == ["Deliver the crate"]
+
+
+def test_once_the_stream_states_a_place_the_logs_events_for_it_are_dropped():
+    """Its lines are the likelier to change (decision 252.1): the stream raises the event,
+    and the log's copy of it goes. What the stream doesn't state keeps the log's events."""
+    ts = "<2026-11-23T18:45:17.407Z> "
+
+    def note(text: str) -> str:
+        return (
+            f'{ts}[Notice] <UpdateNotificationItem> Notification "{text}" [7], Action: Next '
+            "[Team_CoreGameplayFeatures][Missions][Comms]"
+        )
+
+    p = Pipeline()
+    seen: list[str] = []
+    p.subscribe(lambda kind, payload: kind == "event" and seen.append(payload.kind))
+    p.on_log(note("Leaving Armistice Zone - Caution Advised: "), 1)
+    assert seen == ["armistice_leave"], "no stream yet: the log's event"
+    located = {"state": {"location": {"armistice_zone": False}}}
+    feed(p, 1000, game={"state": "GAME_STATE_IN_GAME"}, actor=located)
+    feed(p, 1050, actor={"state": {"location": {"armistice_zone": True}}})
+    p.on_log(note("Entering Armistice Zone - Combat Prohibited: "), 1060)
+    assert seen == ["armistice_leave", "game_start", "armistice_enter"], "one, the stream's"
+    p.on_log(note("Entered Monitored Space: "), 1070)
+    assert seen[-1] == "monitored_enter", "only the log says this: its event stays"
 
 
 # ---------------------------------------------------------------- the made recording

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { modeChip, modeOf } from "../lib/mode";
   import Logo from "./Logo.svelte";
   import { alertLights, chosen, defaultAlerts, type AlertPick } from "../lib/alerts";
   import { LIGHT_NAMES, placeText, ROLE_NAMES as ROLE } from "../lib/format";
@@ -172,8 +173,9 @@
       <span class="ship display">{ship.model}</span>
       {#if ship.flight.quantum}
         <span class="mode qt" title={loc?.route?.destination ? `Quantum to ${loc.route.destination}` : "Quantum travel"}>QT</span>
-      {:else if ship.master_mode}
-        <span class="mode {ship.master_mode.toLowerCase()}">{ship.master_mode}</span>
+      {:else if modeOf(ship)}
+        {@const chip = modeChip(modeOf(ship)!)}
+        <span class="mode {chip.cls}">{chip.text}</span>
       {:else if ship.powered === false}
         <span class="mode off" title="Powered down">Off</span>
       {/if}

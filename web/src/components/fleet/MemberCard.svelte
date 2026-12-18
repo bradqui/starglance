@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { chipOf, modeOf } from "../../lib/mode";
   import ShipHolo from "../ShipHolo.svelte";
   import { canDraw, modelsAllowed, modelsChoice } from "../../lib/holo/support.svelte";
   import {
@@ -24,6 +25,7 @@
   import { byPriority } from "../../lib/priority";
   import { keyedEvents } from "../../lib/keys";
   import { aboardText, footLine } from "./roster";
+  import { FACE_LABEL, faceList } from "../../lib/shields";
   import RankChip from "./RankChip.svelte";
   import WingTag from "./WingTag.svelte";
 
@@ -113,7 +115,7 @@
     niceMax(Math.max(s?.master_mode === "NAV" ? 1500 : 400, (s?.speed ?? 0) * 1.04) * (kmh ? 3.6 : 1), kmh ? 400 : 100),
   );
   const speedTone = $derived(quantum || s?.master_mode === "NAV" ? "nav" : "accent");
-  const modeWord = $derived(quantum ? "QUANTUM" : (s?.master_mode ?? (s?.powered === false ? "OFF" : "")));
+  const modeWord = $derived(quantum ? "QUANTUM" : (modeOf(s) ?? (s?.powered === false ? "OFF" : "")));
   const alt = $derived(altitude(s?.alt));
   // Vertical speed on the cockpit's log-ish scale (±500 m/s at the ends).
   const vsiFrac = $derived(
@@ -134,7 +136,7 @@
     if (!s) return null;
     if (s.quantum) return { text: "QT", cls: "qt" };
     if (s.powered === false) return { text: "OFF", cls: "off" };
-    return s.master_mode ? { text: s.master_mode, cls: s.master_mode.toLowerCase() } : null;
+    return chipOf(s);
   });
   // Shields: the faces' average, else the level the game sends.
   const shieldFaces = $derived((s?.shields.faces ?? []).filter((f): f is number => f != null));
@@ -156,7 +158,8 @@
           .slice(0, wide ? 4 : 3)
       : [],
   );
-  const FACE_NAMES = ["Front", "Right", "Back", "Left"];
+  // Each face where it is on the ship, clockwise from the nose (the game's order isn't).
+  const faceRow = $derived(faceList(s?.shields.faces));
   const POWER: [string, string][] = [
     ["engines", "Engines"],
     ["shield_generators", "Shields"],
@@ -425,10 +428,10 @@
         <p class="crew" data-p="4"><span class="label">Aboard</span> {crew.join(", ")}</p>
       {/if}
       {@render contractBox("5")}
-      {#if shieldFaces.length === 4}
-        <div class="faces" data-p="6" aria-label="Shields by face">
-          {#each s.shields.faces ?? [] as f, i (i)}
-            <span class="face {tone(f)}"><span class="label">{FACE_NAMES[i]}</span><i style:--v={f ?? 0}></i></span>
+      {#if faceRow.length >= 2}
+        <div class="faces" data-p="6" aria-label="Shields by face" style:--n={faceRow.length}>
+          {#each faceRow as f (f.face)}
+            <span class="face {tone(f.level)}"><span class="label">{FACE_LABEL[f.face]}</span><i style:--v={f.level}></i></span>
           {/each}
         </div>
       {/if}
@@ -1276,7 +1279,7 @@
   }
   .faces {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(var(--n, 4), 1fr);
     gap: 8px;
   }
   .face {

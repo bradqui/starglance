@@ -6,6 +6,7 @@
   import ShipChips from "../ShipChips.svelte";
   import ShipHolo from "../ShipHolo.svelte";
   import { ENGINES, GEAR, LIGHTS, LINES, OUTLINE } from "../../lib/holo/generic2d";
+  import { CLOCKWISE, faceList, ringLevels } from "../../lib/shields";
 
   // chips: false when the Ship panel shows power, engines and gear with the lights below.
   let { ctx, chips = true }: { ctx: ShipCtx; chips?: boolean } = $props();
@@ -23,10 +24,10 @@
       state: (!g.powered ? "off" : g.ready ? "ready" : "notready") as GunState,
     })),
   );
-  const faceNames: Face[] = ["front", "right", "rear", "left"];
-  const faceLevels = $derived<Partial<Record<Face, number>> | null>(
-    ctx.ship.shields.faces?.length === 4 ? Object.fromEntries(faceNames.map((f, i) => [f, ctx.ship.shields.faces![i]])) : null,
-  );
+  // Each face the game sends, put where it is on the ship (lib/shields.ts: the game's order
+  // isn't clockwise). The hologram's ring has four sides; labels only when there are four faces.
+  const faceLevels = $derived(ringLevels(ctx.ship.shields.faces));
+  const fourFaces = $derived(faceList(ctx.ship.shields.faces).length === 4);
   const labelEls = $state<Partial<Record<Face, HTMLElement>>>({});
 
   const ship = $derived(ctx.ship);
@@ -35,7 +36,7 @@
     ship.hull == null ? "unknown" : ship.hull < 0.25 ? "bad" : ship.hull < 0.5 ? "warn" : "good",
   );
   const shieldState = $derived(
-    shields.faces?.length ? "faces" : shields.powered === true ? "up" : shields.powered === false ? "down" : "unknown",
+    faceList(shields.faces).length ? "faces" : shields.powered === true ? "up" : shields.powered === false ? "down" : "unknown",
   );
   const shieldsNote = $derived(
     shields.powered === true ? "Up · level n/a" : shields.powered === false ? "Down" : "No data",
@@ -49,8 +50,9 @@
   const maskId = `ship-lines-${Math.random().toString(36).slice(2, 8)}`;
 
   // The shield ring: four faces (front, right, back, left) around an arrow for your ship,
-  // nose up. The game only says whether shields are powered, so the four light together;
-  // if it ever sends each face's level, each arc shows its own (as many as it sends).
+  // nose up. Up to 4.x the game only says whether shields are powered, so the four light
+  // together; from 5.0 each arc shows its face's level, as many as the ship has (one all
+  // round, front and back, or four), clockwise from the nose.
   const CX = 80;
   const CY = 82;
   const RX = 58;
@@ -63,11 +65,12 @@
     const p = (a: number) => `${(CX + RX * Math.cos(a)).toFixed(1)} ${(CY + RY * Math.sin(a)).toFixed(1)}`;
     return `M${p(a0)} A${RX} ${RY} 0 0 1 ${p(a1)}`;
   }
-  const faces = $derived<{ tone: string; level: number | null }[]>(
-    shields.faces?.length
-      ? shields.faces.map((v) => ({ tone: v < 0.25 ? "bad" : v < 0.5 ? "warn" : "good", level: v }))
-      : Array.from({ length: 4 }, () => ({ tone: shieldState, level: null })),
-  );
+  const faces = $derived.by<{ tone: string; level: number | null }[]>(() => {
+    const list = faceList(shields.faces);
+    return list.length
+      ? list.map(({ level: v }) => ({ tone: v < 0.25 ? "bad" : v < 0.5 ? "warn" : "good", level: v }))
+      : Array.from({ length: 4 }, () => ({ tone: shieldState, level: null }));
+  });
 </script>
 
 {#if holo}
@@ -84,7 +87,7 @@
       shields={faceLevels}
       shieldsOff={ship.shields.powered !== true}
       {view}
-      labels={faceLevels ? labelEls : null}
+      labels={fourFaces ? labelEls : null}
       onNote={(n) => (note = n)}
     />
     <div class="corner hull-box">
@@ -98,8 +101,8 @@
       </div>
       {#if chips}<ShipChips {ship} show={["power", "engines", "gear"]} column />{/if}
     </div>
-    {#if faceLevels}
-      {#each faceNames as f (f)}
+    {#if faceLevels && fourFaces}
+      {#each CLOCKWISE as f (f)}
         {@const v = faceLevels[f] ?? 0}
         <span class="face-label" class:low={v < 0.5} bind:this={labelEls[f]}><b class="num display">{Math.round(v * 100)}</b><small class="label">{f}</small></span>
       {/each}

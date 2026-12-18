@@ -291,6 +291,8 @@ def summarize(m: MemberLive, now: int, cfg: Config) -> dict:
             "model": ship.get("model"),
             "manufacturer": ship.get("manufacturer"),
             "master_mode": ship.get("master_mode"),
+            # Stealth (Star Citizen 5.0) apart from NAV and SCM: master_mode is None then.
+            "stealth": ship.get("stealth"),
             "powered": ship.get("powered"),
             "landed": ship.get("landed"),
             "gear": ship.get("gear"),

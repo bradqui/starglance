@@ -14,22 +14,31 @@ whether a contract's id is the log's) the stream only fills what the log left em
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from starglance_shared import Location, Mission, Objective, Route
+from starglance_shared import Event, Location, Mission, Objective, Route
 
 from .scrub import SCRUBBED
 
-SYSTEMS = frozenset({"Stanton", "Pyro", "Nyx"})
-"""Star systems by the name the game shows: a level of ``location.hierarchy`` with one of
-these names is the system."""
+STATES = {
+    "armistice": ("armistice_enter", "armistice_leave"),
+    "jurisdiction": ("jurisdiction",),
+    "landing": ("place_enter",),
+}
+"""What the stream states, and the events Game.log would raise for it. Once the stream has
+stated one this session, the stream raises its events and the log's are dropped
+(decision 252.1): the log's lines are the likelier to change."""
 
 GAME_STATES = {"front_end", "loading", "in_game"}
 QUANTUM_STATES = {"off", "idle", "aligning", "traveling", "cooldown"}
-MASTER_MODES = {"navigation": "NAV", "scm": "SCM"}
-"""5.0 also defines STEALTH, which nothing in the game uses yet: left to the inferred mode
-until it's seen."""
+MASTER_MODES = {"navigation": "NAV", "scm": "SCM", "stealth": "STEALTH"}
+"""As the snapshot names them; STEALTH goes out as ``Ship.stealth`` (``models.MasterMode``)."""
+OPERATOR_MODES = {
+    "inactive", "flight", "combat", "turret", "missile", "scanning", "mining",
+    "quantum_navigation", "refuel", "salvage",
+}  # fmt: skip
 
 
 def _get(d: Any, *path: str) -> Any:
@@ -61,7 +70,8 @@ def game_state(raw: dict) -> str | None:
 
 
 def master_mode(vehicle_state: dict) -> str | None:
-    """NAV or SCM as the game states it; None to fall back on the quantum drive light."""
+    """NAV, SCM or STEALTH as the game states it; None to fall back on the quantum drive
+    light."""
     name = _enum(_get(vehicle_state, "master_mode", "mode"), "VEHICLE_MASTER_MODE_", MASTER_MODES)
     return MASTER_MODES[name] if name else None
 
@@ -72,6 +82,12 @@ def quantum_state(vehicle_state: dict) -> str | None:
     )
 
 
+def operator_mode(actor: dict) -> str | None:
+    """The seat's operator mode (``flight``, ``combat``, ``quantum_navigation``...), only
+    while seated."""
+    return _enum(_get(actor, "state", "operator_mode"), "ACTOR_OPERATOR_MODE_", OPERATOR_MODES)
+
+
 def handle(raw: dict) -> str | None:
     return _text(_get(raw, "actor", "state", "player_name"))
 
@@ -80,20 +96,27 @@ def handle(raw: dict) -> str | None:
 class Direct:
     """One frame's direct readings, each None when the game didn't send it."""
 
+    located: bool = False
+    """The frame has ``actor.state.location``: what it says then is all there is (no
+    jurisdiction in it means none)."""
     armistice: bool | None = None
     jurisdiction: str | None = None
     places: list[tuple[str, str]] = field(default_factory=list)
     """``location.hierarchy`` as (id, name shown), in the game's order."""
     quantum: str | None = None
     destination: str | None = None
+    tracking: bool = False
+    """The player tracks a contract (``tracked_contract`` is in the frame)."""
     contract: dict | None = None
-    """The tracked contract's details."""
+    """The tracked contract's details, in this frame. The game sends them once per
+    revision and leaves them out after: ``Overlay`` keeps the last ones."""
 
     @classmethod
     def read(cls, raw: dict) -> Direct:
         loc = _get(raw, "actor", "state", "location")
         out = cls()
         if isinstance(loc, dict):
+            out.located = True
             zone = loc.get("armistice_zone")
             out.armistice = zone if isinstance(zone, bool) else None
             out.jurisdiction = _text(_get(loc, "jurisdiction", "display_name"))
@@ -105,7 +128,9 @@ class Direct:
         if isinstance(vs, dict):
             out.quantum = quantum_state(vs)
             out.destination = _text(_get(vs, "quantum_travel", "destination", "display_name"))
-        details = _get(raw, "actor", "state", "tracked_contract", "details")
+        tracked = _get(raw, "actor", "state", "tracked_contract")
+        out.tracking = isinstance(tracked, dict)
+        details = _get(tracked, "details")
         if isinstance(details, dict) and _text(details.get("title")):
             out.contract = details
         return out
@@ -121,14 +146,45 @@ class Overlay:
         """Place names from the game's own files (``places.Names``), once read."""
         self._route: tuple[str, str, int] | None = None  # (destination, state, since)
         self._contract: tuple[str, int] | None = None  # (id or title, since)
+        self._details: dict | None = None  # the tracked contract's, as last sent
+        self.stated: set[str] = set()
+        """What the stream has stated this session (``STATES``' keys)."""
+        self._said: dict[str, Any] = {}  # each one's value in the last frame that said it
+        self._events: list[Event] = []
+
+    def take_events(self) -> list[Event]:
+        """The events the stream's readings raised since the last call."""
+        out, self._events = self._events, []
+        return out
+
+    def _say(self, what: str, value: Any, t: int) -> None:
+        """The stream says ``what`` is ``value``: an event when that's a change. The first
+        one of a session only sets where things stand, as a log caught up on does."""
+        before = self._said.get(what, ...)
+        self._said[what] = value
+        self.stated.add(what)
+        if before is ... or before == value:
+            return
+        if what == "armistice":
+            self._events.append(Event(t=t, kind="armistice_enter" if value else "armistice_leave"))
+        elif what == "jurisdiction" and value:
+            self._events.append(Event(t=t, kind="jurisdiction", data={"name": value}))
+        elif what == "landing" and value:
+            self._events.append(Event(t=t, kind="place_enter", data={"name": value}))
 
     def location(self, base: Location | None, d: Direct, t: int) -> Location | None:
         update: dict[str, Any] = {}
         if d.armistice is not None:
             update["armistice"] = d.armistice
-        if d.jurisdiction:
+            self._say("armistice", d.armistice, t)
+        if d.located:
+            # Outside any jurisdiction the game leaves it out: none, whatever the log said.
             update["jurisdiction"] = d.jurisdiction
-        update.update(self._places(base, d))
+            self._say("jurisdiction", d.jurisdiction, t)
+        places = self._places(d)
+        update.update(places)
+        if "landing" in places:
+            self._say("landing", places["landing"], t)
         route = self._route_of(base.route if base else None, d, t)
         if route is not None:
             update["route"] = route
@@ -136,28 +192,30 @@ class Overlay:
             return base
         return base.model_copy(update=update) if base else Location(**update)
 
-    def _places(self, base: Location | None, d: Direct) -> dict[str, str]:
-        """System, planet or moon, and landing area from the hierarchy. The system is told
-        by its name. The other two only where the log gave none, since which level is
-        which hasn't been seen yet: a level named as the game's files name the planet or
-        moon its id is at is that body (the last such: a moon after its planet), and if
-        exactly one other level is left, that is the landing area. A landing area's id
-        starts with its body's, so an id alone can't tell the two apart."""
-        found: dict[str, str] = {}
-        body = None
-        rest = []
-        for place_id, name in d.places:
-            at = self.names.body(place_id) if self.names and place_id else None
-            if name in SYSTEMS:
-                found["system"] = name
-            elif at and at == name:
-                body = name
-            else:
-                rest.append(name)
-        if body and not (base and base.body):
-            found["body"] = body
-        if len(rest) == 1 and not (base and base.landing):
-            found["landing"] = rest[0]
+    def _places(self, d: Direct) -> dict[str, str | None]:
+        """System, planet or moon, and landing area from the hierarchy, over what the log
+        gave (decision 252.1). CIG's definitions give its order: outermost first, the
+        system, the planet, the moon, then the local place, cut at the first place hidden
+        from the star map. The first level is the system. Which of the rest is a body is
+        told by the game's own files (a level named as they name the planet or moon its id
+        is at; a landing area's id starts with its body's, so an id alone can't tell), and
+        the last level after the body is where you are on or around it. Until those files
+        are read, only the system: the log's planet and landing area stay. A place the
+        hierarchy doesn't name (hidden from the star map) leaves the log's."""
+        if not d.places:
+            return {}
+        found: dict[str, str | None] = {"system": d.places[0][1]}
+        if self.names is None:
+            return found
+        rest = d.places[1:]
+        at = [i for i, (pid, name) in enumerate(rest) if pid and self.names.body(pid) == name]
+        if at:
+            found["body"] = rest[at[-1]][1]
+            after = rest[at[-1] + 1 :]
+        else:
+            after = rest
+        if after:
+            found["landing"] = after[-1][1]
         return found
 
     def _route_of(self, base: Route | None, d: Direct, t: int) -> Route | None:
@@ -177,23 +235,36 @@ class Overlay:
         return Route(destination=d.destination, state=state, since=self._route[2])
 
     def missions(self, base: list[Mission] | None, d: Direct, t: int) -> list[Mission] | None:
-        """The tracked contract, when Game.log has no active contract to show: whether the
-        stream's contract id is the log's isn't known yet, and a contract listed twice
-        would be worse than one listed from the log alone."""
-        if d.contract is None:
-            self._contract = None
+        """The tracked contract, unless Game.log lists it: the log has every contract and
+        each objective with its state, the stream only the one you track and its top
+        objective, so the log's stays where it has the same contract (by its title, as the
+        HUD shows it; the stream's id is the contract's kind, not this one). Where the log
+        has nothing, as when its lines change, the stream's still shows (decision 252.1)."""
+        if not d.tracking:
+            self._contract = self._details = None
             return base
-        if any(m.state == "active" for m in base or []):
+        if d.contract is not None:
+            self._details = d.contract
+        details = self._details
+        if details is None:  # tracked, and its details not sent yet
             return base
-        key = _text(d.contract.get("contract_id")) or _text(d.contract.get("title")) or ""
+        title = _same(_text(details.get("title")))
+        if any(m.state == "active" and _same(m.title) == title for m in base or []):
+            return base
+        key = _text(details.get("contract_id")) or _text(details.get("title")) or ""
         if self._contract is None or self._contract[0] != key:
             self._contract = (key, t)
-        objective = _text(_get(d.contract, "current_objective", "text"))
+        objective = _text(_get(details, "current_objective", "text"))
         tracked = Mission(
-            id=_text(d.contract.get("contract_id")),
-            title=_text(d.contract.get("title")),
+            id=_text(details.get("contract_id")),
+            title=_text(details.get("title")),
             state="active",
             since=self._contract[1],
             objectives=[Objective(text=objective)] if objective else [],
         )
         return [tracked, *(base or [])]
+
+
+def _same(title: str | None) -> str:
+    """A contract's title to compare by: without the tags in brackets, any case."""
+    return re.sub(r"\s*\[[^\]]*\]", "", title or "").strip().casefold()

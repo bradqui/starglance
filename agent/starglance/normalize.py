@@ -315,6 +315,7 @@ class Normalizer:
             seat=seat,
             role=role,
             handle=direct.handle({"actor": actor}) if game50.on() else None,
+            operator=direct.operator_mode(actor) if game50.on() and seat else None,  # type: ignore[arg-type]
         )
 
     def _debounce_locomotion(self, value: str, t: int) -> str:
@@ -404,7 +405,9 @@ class Normalizer:
         if stated is not None:
             quantum = stated == "traveling"
         mode = self._infer_mode(lights.get("qdrv"), powered)
-        mode = (direct.master_mode(vs) if new else None) or mode
+        said = direct.master_mode(vs) if new else None
+        stealth = None if said is None else said == "STEALTH"
+        mode = None if stealth else (said or mode)
 
         health = vs.get("health")
         level = _get(vs, "shields", "level")
@@ -421,6 +424,7 @@ class Normalizer:
             type=_choice(_enum(vs.get("type"), "VEHICLE_TYPE_"), VEHICLE_TYPES) or "unknown",  # type: ignore[arg-type]
             hull=self._hull.read(health) if new or isinstance(health, dict) else None,
             master_mode=mode,  # type: ignore[arg-type]
+            stealth=stealth,
             powered=powered,
             shields=Shields(
                 powered=shields_powered,

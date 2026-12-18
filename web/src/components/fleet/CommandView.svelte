@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { modeOf } from "../../lib/mode";
   import { api } from "../../lib/api";
   import { checksFor, inOp, isReady, needsYou, onOp, opShard, opSoon, type Check, type Checks, type Fix } from "../../lib/command";
   import { eventText, since, LIGHT_NAMES } from "../../lib/format";
@@ -755,7 +756,7 @@
       {@render moveTo(p, wingId)}
     </div>
     <small class="doing">
-      {#if !r}no PC linked{:else if r.ship}{r.ship.model}{r.ship.master_mode ? ` · ${r.ship.master_mode}` : ""}{r.location?.landing ? ` · ${r.location.landing}` : ""}{:else if r.presence === "offline"}offline{:else if r.presence === "idle"}agent on · not in game{:else}{r.location?.aboard ? `aboard ${r.location.aboard.ship}` : "on foot"}{r.location?.landing ? ` · ${r.location.landing}` : ""}{/if}
+      {#if !r}no PC linked{:else if r.ship}{r.ship.model}{modeOf(r.ship) ? ` · ${modeOf(r.ship)}` : ""}{r.location?.landing ? ` · ${r.location.landing}` : ""}{:else if r.presence === "offline"}offline{:else if r.presence === "idle"}agent on · not in game{:else}{r.location?.aboard ? `aboard ${r.location.aboard.ship}` : "on foot"}{r.location?.landing ? ` · ${r.location.landing}` : ""}{/if}
       {#if s}<span class="asks"> · wants {shipText(s, op)}</span>{/if}
     </small>
     {#if c || op.ready_check_at || pt}

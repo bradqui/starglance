@@ -76,6 +76,12 @@ Level = Literal["off", "nominal", "minor", "minor_flashing", "major", "major_fla
 Locomotion = Literal["on_foot", "eva", "seated", "unknown"]
 SeatRole = Literal["pilot", "copilot", "gunner", "crew"]
 MasterMode = Literal["NAV", "SCM"]
+"""Stealth (Star Citizen 5.0) is ``Ship.stealth``, not a third value here: hubs and pages
+from before it validate this field and would turn the whole snapshot away."""
+OperatorMode = Literal[
+    "inactive", "flight", "combat", "turret", "missile", "scanning", "mining",
+    "quantum_navigation", "refuel", "salvage",
+]  # fmt: skip
 Deployment = Literal["retracted", "deploying", "deployed", "retracting"]
 
 
@@ -96,6 +102,8 @@ class Status(_Model):
     """From the seat name, falling back to the game's crew role (it calls co-pilots PILOT)."""
     handle: str | None = None
     """Your in-game handle (Game.log login line): how other members' ship channels name you."""
+    operator: OperatorMode | None = None
+    """The seat's operator mode, as the game states it (Star Citizen 5.0; only seated)."""
     log_only: bool = False
     """Made from Game.log alone, because the game isn't serving telemetry (decision 91):
     location, contracts, the session's counts, injuries and the ship you're aboard are
@@ -147,7 +155,10 @@ class Ship(_Model):
     hull: float | None = None
     """0–1. Not sent by the game yet (LIVE 2026-11)."""
     master_mode: MasterMode | None = None
-    """Inferred: NAV when the quantum drive light is on, SCM when it's off (and powered)."""
+    """NAV or SCM: as the game states it (5.0), else inferred, NAV when the quantum drive
+    light is on and SCM when it's off (and powered). None in stealth."""
+    stealth: bool | None = None
+    """In stealth master mode (5.0, as the game states it); None when the game doesn't say."""
     powered: bool | None = None
     shields: Shields = Field(default_factory=Shields)
     power: dict[str, bool] = Field(default_factory=dict)

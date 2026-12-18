@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { chipOf } from "../../lib/mode";
   import { ago, LIGHT_NAMES, placeName, ROLE_NAMES } from "../../lib/format";
   import type { MemberSummary, Op, Rank, Wing } from "../../lib/types";
   import RankChip from "./RankChip.svelte";
@@ -108,8 +109,7 @@
       return { text: "QT", cls: "qt", title: dest ? `Quantum to ${dest}` : "Quantum travel" };
     }
     if (s.powered === false) return { text: "OFF", cls: "off", title: "Powered down" };
-    if (s.master_mode) return { text: s.master_mode, cls: s.master_mode.toLowerCase() };
-    return null;
+    return chipOf(s);
   }
 </script>
 

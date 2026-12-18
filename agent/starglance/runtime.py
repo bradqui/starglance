@@ -20,7 +20,7 @@ import grpc
 from starglance_shared import Event, Snapshot, Status, Vitals
 
 from . import client, game50, gamebuild, gamepass, gameproc
-from .direct import Direct, Overlay, game_state
+from .direct import STATES, Direct, Overlay, game_state
 from .events import EventDeriver
 from .gameapi import Session
 from .gamelog import LogState, parse_line
@@ -194,6 +194,8 @@ class Pipeline:
         self._normalizer.route_active = self._log_active and self._log.route.active
         snap = self._with_log(self._normalizer.feed(raw, t), t)
         snap = self._with_direct(snap, raw, t)
+        for event in self._overlay.take_events():
+            self._emit(event)
         for event in self._deriver.feed(snap, raw_game_events(raw)):
             if event.kind in ("spawn", "respawn"):
                 self._log.respawned()
@@ -230,8 +232,8 @@ class Pipeline:
         return snap.model_copy(update=update)
 
     def _with_direct(self, snap: Snapshot, raw: dict, t: int) -> Snapshot:
-        """What 5.0's stream says outright wins over what Game.log gave (``direct.py``),
-        once 5.0's readings are switched on (``game50.py``)."""
+        """What 5.0's stream says outright wins over what Game.log gave (``direct.py``;
+        decisions 88 and 252.1)."""
         if not game50.on():
             return snap
         d = Direct.read(raw if isinstance(raw, dict) else {})
@@ -294,7 +296,13 @@ class Pipeline:
         events = self._log.on_log(ev, now_ms() if t is None else t, my_ship)
         if not quiet:
             for event in events:
-                self._emit(event)
+                if not self._stream_says(event.kind):
+                    self._emit(event)
+
+    def _stream_says(self, kind: str) -> bool:
+        """The stream raises this kind of event now: it has stated what the log's line is
+        about this session (``direct.STATES``), so the log's would be a second copy."""
+        return any(kind in kinds and what in self._overlay.stated for what, kinds in STATES.items())
 
     def on_new_log(self) -> None:
         """The game was relaunched (a new Game.log): session state starts over."""

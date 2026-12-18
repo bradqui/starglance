@@ -1,7 +1,8 @@
 // What a button can show about its action, from the telemetry: on or off, moving, and the
 // words either side of a toggle. Unknown stays unknown: a button never pretends.
 
-import type { Snapshot } from "../types";
+import { modeOf } from "../mode";
+import type { OperatorMode, Snapshot } from "../types";
 
 export interface ActionState {
   /** true: on (lit); false: off; null: not known now. */
@@ -15,9 +16,28 @@ export interface ActionState {
   onIcon?: string;
 }
 
-type Rule = (s: Snapshot) => Omit<ActionState, "off" | "onLabel"> & { off?: string; onLabel?: string };
+type Rule = (s: Snapshot, name: string) => Omit<ActionState, "off" | "onLabel"> & { off?: string; onLabel?: string };
 
 const power = (key: string): Rule => (s) => ({ on: s.ship?.power?.[key] ?? null });
+
+// The seat's operator modes, by the word each action uses. Star Citizen 5.0 says which mode
+// the seat is in; 4.x doesn't, and those buttons stay unknown.
+const OPERATOR: Record<string, OperatorMode> = {
+  flight: "flight",
+  guns: "combat",
+  mining: "mining",
+  scan: "scanning",
+  refuel: "refuel",
+  salvage: "salvage",
+  quantum: "quantum_navigation",
+};
+const operator: Rule = (s, name) => {
+  const word = /^v_(?:set|toggle)_(\w+)_mode$/.exec(name)?.[1] ?? "";
+  const mode = s.status?.operator ?? null;
+  // Without the game's word: in quantum travel you are in quantum mode, and otherwise unknown.
+  if (mode == null) return { on: word === "quantum" && s.ship?.flight?.quantum ? true : null };
+  return { on: mode === OPERATOR[word] };
+};
 
 const RULES: [RegExp, Rule, [string, string]][] = [
   [
@@ -48,16 +68,27 @@ const RULES: [RegExp, Rule, [string, string]][] = [
   [/^v_ifcs_(toggle_gforce_safety|gsafe_)/, (s) => ({ on: s.ship?.flight?.g_safe ?? null }), ["Off", "On"]],
   [/^v_ifcs_proximity_assist_/, (s) => ({ on: s.ship?.flight?.prox_assist ?? null }), ["Off", "On"]],
   [
-    /^v_master_mode_(cycle|set_nav|set_scm)/,
-    (s) => ({ on: s.ship?.master_mode == null ? null : s.ship.master_mode === "SCM" }),
+    /^v_master_mode_(cycle|set_nav|set_scm)$/,
+    (s) => {
+      const mode = modeOf(s.ship);
+      return { on: mode === "NAV" || mode === "SCM" ? mode === "SCM" : null };
+    },
     ["NAV", "SCM"],
+  ],
+  [
+    /^v_master_mode_set_stealth$/,
+    (s) => {
+      const mode = modeOf(s.ship);
+      return { on: mode == null ? null : mode === "STEALTH" };
+    },
+    ["Off", "Stealth"],
   ],
   [
     /^v_weapon_gimbals_state_/,
     (s) => ({ on: s.weapons?.gimbals_locked ?? null }),
     ["Gimbal", "Locked"],
   ],
-  [/^v_(toggle|set)_quantum_mode$/, (s) => ({ on: s.ship?.flight?.quantum ?? null }), ["Off", "QT"]],
+  [/^v_(?:set|toggle)_(flight|guns|mining|scan|refuel|salvage|quantum)_mode$/, operator, ["Off", "On"]],
 ];
 
 /** Does this action have a state the page can show? */
@@ -72,5 +103,5 @@ export function stateOf(name: string | null, snap: Snapshot | null): ActionState
   if (!rule) return null;
   const [, fn, [off, onLabel]] = rule;
   if (!snap) return { on: null, off, onLabel };
-  return { off, onLabel, ...fn(snap) };
+  return { off, onLabel, ...fn(snap, name) };
 }

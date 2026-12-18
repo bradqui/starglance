@@ -58,6 +58,7 @@ Everyone with a linked PC, as the fleet page's roster shows them, the fleet's wi
         "model": "M80",
         "manufacturer": "Origin Jumpworks",
         "master_mode": "SCM",       // SCM | NAV | null
+        "stealth": false,           // true in stealth master mode (Star Citizen 5.0; master_mode is null then), null when unknown
         "quantum": false,           // in quantum travel
         "powered": true,
         "landed": false,

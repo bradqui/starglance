@@ -12,10 +12,24 @@ export interface Status {
   role: SeatRole | null;
   /** In-game handle, from Game.log. */
   handle?: string | null;
+  /** The seat's operator mode, as Star Citizen 5.0 states it (only seated). */
+  operator?: OperatorMode | null;
   /** Made from Game.log alone, because the game isn't serving telemetry: the ship's
    * readings, weapons, vitals, seat and locomotion are unknown, not empty. */
   log_only?: boolean;
 }
+
+export type OperatorMode =
+  | "inactive"
+  | "flight"
+  | "combat"
+  | "turret"
+  | "missile"
+  | "scanning"
+  | "mining"
+  | "quantum_navigation"
+  | "refuel"
+  | "salvage";
 
 export interface Shields {
   powered: boolean | null;
@@ -52,6 +66,8 @@ export interface Ship {
   type: "spaceship" | "ground" | "gravlev" | "boat" | "unknown";
   hull: number | null;
   master_mode: "NAV" | "SCM" | null;
+  /** In stealth master mode (Star Citizen 5.0): master_mode is null then (lib/mode.ts). */
+  stealth?: boolean | null;
   powered: boolean | null;
   shields: Shields;
   power: Record<string, boolean>;
@@ -464,6 +480,8 @@ export interface MemberSummary extends Me {
     model: string;
     manufacturer: string | null;
     master_mode: "NAV" | "SCM" | null;
+    /** In stealth master mode (hub 1.6+, Star Citizen 5.0): master_mode is null then. */
+    stealth?: boolean | null;
     powered: boolean | null;
     landed: boolean | null;
     gear: Deployment | null;

@@ -189,6 +189,25 @@ describe("a button's state from the telemetry", () => {
     expect(stateOf("v_weapon_gimbals_state_toggle", snap({}, { weapons: { gimbals_locked: true } }))?.on).toBe(true);
     expect(stateOf("v_master_mode_cycle", snap({ master_mode: "NAV" }))).toMatchObject({ on: false, off: "NAV" });
   });
+  it("stealth (5.0): its own button lights, NAV and SCM's don't say", () => {
+    const stealth = snap({ master_mode: null, stealth: true });
+    expect(stateOf("v_master_mode_set_stealth", stealth)?.on).toBe(true);
+    expect(stateOf("v_master_mode_cycle", stealth)?.on).toBeNull();
+    expect(stateOf("v_master_mode_set_stealth", snap({ master_mode: "SCM", stealth: false }))?.on).toBe(false);
+    expect(stateOf("v_master_mode_set_stealth", snap({ master_mode: null }))?.on).toBeNull();
+  });
+  it("operator modes light by the seat's mode the game states (5.0)", () => {
+    const seat = (operator: string | null, ship: object = {}) => snap(ship, { status: { operator } });
+    expect(stateOf("v_set_quantum_mode", seat("quantum_navigation"))?.on).toBe(true);
+    expect(stateOf("v_set_quantum_mode", seat("flight"))?.on).toBe(false);
+    expect(stateOf("v_set_guns_mode", seat("combat"))?.on).toBe(true);
+    expect(stateOf("v_set_scan_mode", seat("scanning"))?.on).toBe(true);
+    expect(stateOf("v_set_flight_mode", seat("mining"))?.on).toBe(false);
+    // 4.x says no mode: in quantum travel you're in quantum mode; otherwise unknown.
+    expect(stateOf("v_set_quantum_mode", seat(null, { flight: { quantum: true } }))?.on).toBe(true);
+    expect(stateOf("v_set_quantum_mode", seat(null, { flight: { quantum: false } }))?.on).toBeNull();
+    expect(stateOf("v_set_mining_mode", seat(null))?.on).toBeNull();
+  });
 });
 
 

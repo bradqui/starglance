@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { modeOf } from "../../lib/mode";
   import type { ShipCtx } from "../../lib/context";
   import { niceMax, num, pct, speedIn } from "../../lib/format";
   import AltTape from "../gauges/AltTape.svelte";
@@ -18,7 +19,7 @@
   const scale = $derived(
     niceMax(Math.max(ctx.trends.peakSpeed, f.speed ?? 0) * factor * 1.04, kmh ? 400 : 100),
   );
-  const mode = $derived(ctx.ship.master_mode);
+  const mode = $derived(modeOf(ctx.ship));
 
   // The compass and the history live here when their own panels aren't on screen (the
   // built-in layouts since 0.10): the compass along the top, each history under its gauge.
