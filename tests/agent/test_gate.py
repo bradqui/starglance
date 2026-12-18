@@ -10,7 +10,6 @@ import pytest
 from google.protobuf import json_format
 from starglance import client, game50, installs
 from starglance.capturefile import read_frames
-from starglance.normalize import Normalizer
 from starglance.replay import PROTOSET_50
 from starglance.runtime import Pipeline
 from starglance.schema import TelemetrySchema
