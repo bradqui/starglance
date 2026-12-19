@@ -14,7 +14,7 @@
 {#if ctx.who}
   <p class="muted">Only your own cockpit shows this.</p>
 {:else if !p}
-  <p class="muted">Turn on <b>Game Telemetry Debug Info</b> in the game, under Options › Comms. It needs Star Citizen 5.0.</p>
+  <p class="muted">Turn on <b>Game Telemetry Debug Info</b> in the game's Options. It needs Star Citizen 5.0.</p>
 {:else}
   <div class="readouts">
     <Readout label="FPS" value={num(p.fps)} />

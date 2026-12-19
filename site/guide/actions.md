@@ -43,7 +43,7 @@ You can change them, delete them, or make your own. **Restore**, under *Ready-ma
 
 ## Buttons that show what's on
 
-When the game tells us whether something is on, its button shows you. Power, engines, shields, and weapons light up when they're on, and the gear switch sits at *Down* when the gear is down and turns amber while it moves. Decoupled, G-safe, proximity assist, master mode, and gimbals do the same. From Star Citizen 5.0, so do your seat's mode, headlights, doors and their locks, ESP, night vision, and the weapon group in use. Up to 4.x the game doesn't say whether lights and doors are on or open, so those buttons don't guess.
+When the game tells us whether something is on, its button shows you. Power, engines, shields, and weapons light up when they're on, and the gear switch sits at *Down* when the gear is down and turns amber while it moves. Decoupled, G-safe, proximity assist, master mode, and gimbals do the same, and so do VTOL, your ship's configuration, staggered fire, and the flight assists like the speed limiter, gravity and wind compensation, and stability. From Star Citizen 5.0, so do your seat's mode, headlights, doors and their locks, ESP, night vision, and the weapon group in use. Up to 4.x the game doesn't say whether lights and doors are on or open, so those buttons don't guess.
 
 On 5.0, while a menu is open in the game, your buttons are greyed and say *Menu open*: the game turns actions away until you close it. Letting go of a button you're holding still goes through.
 

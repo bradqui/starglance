@@ -36,7 +36,7 @@ Each fleet only gets what you share with it. Everything is on when you join, and
 | **Weapons** | Your guns and countermeasures |
 | **Vitals** | Your health, oxygen, food, water, and injuries |
 | **aUEC** | Your balance and what your contracts pay |
-| **Location** | Your system, planet or moon, landing area, zone, jurisdiction, server, quantum destination, and whose ship you're aboard |
+| **Location** | Your system, planet or moon, landing area, zone, jurisdiction, CrimeStat, server, quantum destination, and whose ship you're aboard |
 | **Contracts** | Your contracts and their objectives |
 | **Combat** | Your kills, lost ships, and counts for the session |
 

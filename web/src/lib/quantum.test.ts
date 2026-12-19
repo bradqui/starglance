@@ -14,11 +14,11 @@ describe("the quantum drive", () => {
       remaining: 4.08e10,
     });
     expect(driveFrom(flight({ quantum: true }))).toMatchObject({ text: "Quantum", eta: null });
-    expect(driveOfMember(ship({ quantum: true }))).toMatchObject({ text: "Quantum", word: "QUANTUM" });
+    expect(driveOfMember(ship({ quantum: true }))).toMatchObject({ text: "Quantum", reading: "QT", unit: "JUMP" });
   });
   it("calibrates after it spools, and says nothing while it sits ready", () => {
     expect(driveFrom(flight({ quantum: false, qt_spool: 0.7, qt_calibration: 0 }))?.text).toBe("Spooling 70%");
-    expect(driveFrom(flight({ quantum: false, qt_spool: 1, qt_calibration: 0.4 }))?.word).toBe("CAL 40%");
+    expect(driveFrom(flight({ quantum: false, qt_spool: 1, qt_calibration: 0.4 }))).toMatchObject({ reading: "40%", unit: "CAL" });
     expect(driveFrom(flight({ quantum: false, qt_spool: 1, qt_calibration: 0 }))).toBeNull();
     expect(driveOfMember(ship({ quantum: false, qt: { calibration: 0.4 } }))?.progress).toBe(0.4);
     expect(driveOfMember(null)).toBeNull();

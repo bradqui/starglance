@@ -117,11 +117,14 @@
   const speedMax = $derived(
     niceMax(Math.max(s?.master_mode === "NAV" ? 1500 : 400, (s?.speed ?? 0) * 1.04) * (kmh ? 3.6 : 1), kmh ? 400 : 100),
   );
-  // The quantum drive (lib/quantum.ts): the jump's time left takes the speed's place on the
-  // dial, and spooling or calibrating the mode's, so nothing on the card moves for them.
+  // The quantum drive (lib/quantum.ts) takes over the dial while it works: the jump's time
+  // left, or how far it has spooled or calibrated (about 5 s each) with the ring as its
+  // progress. The mode's word stays short: a small dial has no room for a longer one.
   const drive = $derived(driveOfMember(s));
   const speedTone = $derived(quantum || s?.master_mode === "NAV" ? "nav" : "accent");
-  const modeWord = $derived(drive ? drive.word : (modeOf(s) ?? (s?.powered === false ? "OFF" : "")));
+  const modeWord = $derived(quantum ? (drive?.eta ? "QT" : "NAV") : (modeOf(s) ?? (s?.powered === false ? "OFF" : "")));
+  // NAV switches the shields off by itself: not worth a red flag on everyone who travels.
+  const shieldsDown = $derived(s?.shields.powered === false && s.master_mode !== "NAV" && !quantum);
   const alt = $derived(altitude(s?.alt));
   // Vertical speed on the cockpit's log-ish scale (±500 m/s at the ends).
   const vsiFrac = $derived(
@@ -359,12 +362,12 @@
           <Dial
             compact={!lg}
             label="Speed"
-            value={quantum ? speedMax : s.speed == null ? null : s.speed * (kmh ? 3.6 : 1)}
+            value={quantum ? speedMax : drive?.progress != null ? drive.progress * speedMax : s.speed == null ? null : s.speed * (kmh ? 3.6 : 1)}
             max={speedMax}
             labels={4}
             format={lg ? (x) => (x >= 1000 ? `${+(x / 1000).toFixed(1)}k` : String(Math.round(x))) : () => ""}
-            display={quantum ? (drive?.eta ?? "QT") : spd.value}
-            unit={quantum ? (drive?.eta ? "ETA" : "JUMP") : spd.unit.toUpperCase()}
+            display={drive ? drive.reading : spd.value}
+            unit={drive ? drive.unit : spd.unit.toUpperCase()}
             mode={modeWord}
             color="var(--{speedTone})"
           />
@@ -576,10 +579,10 @@
 {/snippet}
 
 {#snippet flagRow()}
-  {#if s && (m.location?.crime_stat || s.shields.powered === false || v?.injury || s.lights.length)}
+  {#if s && (m.location?.crime_stat || shieldsDown || v?.injury || s.lights.length)}
     <div class="flags">
       {#if m.location?.crime_stat}<span class="flag bad">CrimeStat {m.location.crime_stat}</span>{/if}
-      {#if s.shields.powered === false}<span class="flag bad">Shields down</span>{/if}
+      {#if shieldsDown}<span class="flag bad">Shields down</span>{/if}
       {#if v?.injury}<span class="flag {v.injury === 'severe' ? 'bad' : 'warn'}">{v.injury} injury</span>{/if}
       {#each s.lights as l (l)}<span class="flag {s.alarm === 'major' ? 'bad' : 'warn'}">{LIGHT_NAMES[l] ?? l}</span>{/each}
     </div>

@@ -10,8 +10,9 @@ export interface Drive {
   phase: "jump" | "calibrating" | "spooling";
   /** "Jump 3:48", "Calibrating 40%", "Spooling 70%". */
   text: string;
-  /** The same for a small dial's one word: "QUANTUM", "CAL 40%", "SPOOL 70%". */
-  word: string;
+  /** For a dial: "3:48" over "ETA", "40%" over "CAL", "70%" over "SPOOL". */
+  reading: string;
+  unit: string;
   /** 0..1 while spooling or calibrating; null in a jump. */
   progress: number | null;
   /** "3:48": the time left of this jump, when the game says. */
@@ -26,11 +27,11 @@ function driveOf(
 ): Drive | null {
   if (quantum) {
     const eta = q.eta == null ? null : duration(q.eta);
-    return { phase: "jump", text: eta ? `Jump ${eta}` : "Quantum", word: "QUANTUM", progress: null, eta, remaining: q.remaining ?? null };
+    return { phase: "jump", text: eta ? `Jump ${eta}` : "Quantum", reading: eta ?? "QT", unit: eta ? "ETA" : "JUMP", progress: null, eta, remaining: q.remaining ?? null };
   }
   const part = (phase: "calibrating" | "spooling", v: number | null | undefined, name: string, short: string): Drive | null =>
     v != null && v > 0 && v < 1
-      ? { phase, text: `${name} ${pct(v)}`, word: `${short} ${pct(v)}`, progress: v, eta: null, remaining: null }
+      ? { phase, text: `${name} ${pct(v)}`, reading: pct(v), unit: short, progress: v, eta: null, remaining: null }
       : null;
   return part("calibrating", q.calibration, "Calibrating", "CAL") ?? part("spooling", q.spool, "Spooling", "SPOOL");
 }
