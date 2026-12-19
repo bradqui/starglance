@@ -22,6 +22,9 @@ under way, and the end is Game.log's own "arrived" (``quantum_arrived``), or
 from __future__ import annotations
 
 from starglance_shared import Event, Snapshot, expected_light
+from starglance_shared.shipid import is_made
+
+from .normalize import strip_entity_id
 
 WARNING_OFF_HOLD_MS = 5000
 WARNING_ON_HOLD_MS = 600
@@ -34,6 +37,14 @@ PASSTHROUGH = {
     "actor_dead": "dead",
     "actor_respawn": "respawn",
 }
+
+
+def _same(a: str, b: str | None) -> bool:
+    """The same ship as a moment ago. A made id (5.0, ``shipid.py``) changes once when the
+    log says whose ship it is: still the ship you're sitting in."""
+    if a == b:
+        return True
+    return is_made(a) and is_made(b) and strip_entity_id(a) == strip_entity_id(b or "")
 
 
 class EventDeriver:
@@ -66,12 +77,12 @@ class EventDeriver:
                 emit("seat_enter", seat=seat, role=st.role if st else None)
 
         # -- ships
-        if ship and ship.id != self.last_ship_id:
-            if self.last_ship_id is not None:
+        if ship:
+            if self.last_ship_id is not None and not _same(ship.id, self.last_ship_id):
                 emit("ship_change", ship=ship.id, model=ship.model, previous=self.last_ship_id)
             self.last_ship_id = ship.id
 
-        same_ship = ship is not None and pship is not None and ship.id == pship.id
+        same_ship = ship is not None and pship is not None and _same(ship.id, pship.id)
         if same_ship:
             assert ship and pship
             if ship.master_mode and pship.master_mode and ship.master_mode != pship.master_mode:

@@ -499,7 +499,7 @@ def test_a_route_is_named_by_its_legs_and_arrives_at_the_last():
     assert arrived == "Miner's Lament", "the last leg ended at the destination"
     assert max(etas) >= 200 and min(etas) <= 1, "the ETA counts down, in whole seconds"
     assert all(e == int(e) for e in etas)
-    assert esp == {True}, "ESP's switch, though the game says it isn't in effect in a jump"
+    assert esp == {False}, "ESP isn't in effect in a jump; enabled only means it can be toggled"
 
 
 def test_an_unnamed_leg_has_no_name_and_the_next_one_does():

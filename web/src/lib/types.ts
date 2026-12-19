@@ -58,7 +58,7 @@ export interface Flight {
   g_safe: boolean | null;
   coupled: boolean | null;
   prox_assist: boolean | null;
-  /** Enhanced stick precision's switch (5.0). */
+  /** Enhanced stick precision in effect (5.0). */
   esp?: boolean | null;
   /** The game's light amplification (5.0). */
   night_vision?: boolean | null;

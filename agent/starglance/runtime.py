@@ -12,18 +12,20 @@ import json
 import logging
 import threading
 import time
+import uuid
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import grpc
 from starglance_shared import Event, Snapshot, Status, Vitals
+from starglance_shared.shipid import has_entity, whole_id
 
 from . import client, game50, gamebuild, gamepass, gameproc
 from .direct import STATES, Direct, Overlay, game_state
 from .events import EventDeriver
 from .gameapi import Session
-from .gamelog import LogState, parse_line
+from .gamelog import LogState, parse_line, private
 from .installs import Install
 from .normalize import Normalizer, raw_game_events
 from .scrub import scrub_frame
@@ -113,6 +115,8 @@ class Pipeline:
         self._normalizer = Normalizer()
         self._deriver = EventDeriver()
         self._overlay = Overlay()
+        self._me = uuid.uuid4().hex
+        """Stands for you in a made ship id until your handle is known."""
         self._log = LogState()
         self._log_active = False
         self._listeners: list[Callable[[str, object], None]] = []
@@ -193,7 +197,7 @@ class Pipeline:
                 self._emit(Event(t=t, kind="game_start"))
         self._normalizer.route_active = self._log_active and self._log.route.active
         snap = self._with_log(self._normalizer.feed(raw, t), t)
-        snap = self._with_direct(snap, raw, t)
+        snap = self._with_ship_id(self._with_direct(snap, raw, t))
         for event in self._overlay.take_events():
             self._emit(event)
         for event in self._deriver.feed(snap, raw_game_events(raw)):
@@ -230,6 +234,23 @@ class Pipeline:
                 update={"injuries": list(self._log.injuries.values())}
             )
         return snap.model_copy(update=update)
+
+    def _with_ship_id(self, snap: Snapshot) -> Snapshot:
+        """5.0 doesn't say which ship you're in, only its model: told apart by whose it is
+        (``shipid.py``, decision 257.1)."""
+        ship = snap.ship
+        if ship is None or has_entity(ship.id):
+            return snap
+        loc = snap.location
+        made = whole_id(
+            ship.id,
+            ship.cls,
+            ship.model,
+            me=(snap.status.handle if snap.status else None) or self._me,
+            aboard=loc.aboard.model_dump() if loc and loc.aboard else None,
+            shard=loc.shard if loc else None,
+        )
+        return snap.model_copy(update={"ship": ship.model_copy(update={"id": made})})
 
     def _with_direct(self, snap: Snapshot, raw: dict, t: int) -> Snapshot:
         """What 5.0's stream says outright wins over what Game.log gave (``direct.py``;
@@ -289,11 +310,13 @@ class Pipeline:
         ev = parse_line(line)
         if ev is None:
             return
-        if not quiet:
+        if not quiet and not private(line):
             self._record({"log": line}, t)
         self._log_active = True
-        my_ship = self.latest.ship.id if self.latest and self.latest.ship else None
-        events = self._log.on_log(ev, now_ms() if t is None else t, my_ship)
+        ship = self.latest.ship if self.latest else None
+        events = self._log.on_log(
+            ev, now_ms() if t is None else t, ship.id if ship else None, ship.cls if ship else None
+        )
         if not quiet:
             for event in events:
                 if not self._stream_says(event.kind):

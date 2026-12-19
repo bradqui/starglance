@@ -57,6 +57,7 @@ from starglance_shared import (
     Vitals,
     Weapons,
 )
+from starglance_shared.shipid import has_entity
 
 from . import direct, game50
 
@@ -357,7 +358,9 @@ class Normalizer:
         class_name = vs.get("class_name") or (strip_entity_id(raw_name) if raw_name else None)
         if not class_name:
             return None
-        ship_id = raw_name or class_name
+        # 4.x names the ship with its entity id; 5.0 sends its display name, which every ship
+        # of the model has: the class then, and the pipeline tells whose (``shipid.py``).
+        ship_id = raw_name if has_entity(raw_name) else class_name
         if ship_id != self._vehicle_id:
             self._vehicle_id = ship_id
             self._vehicle_since = t
@@ -481,8 +484,8 @@ class Normalizer:
                 g_safe=_bool(_get(settings, "ifcs_g_safe", "active")),
                 coupled=_bool(_get(settings, "ifcs_coupled", "active")),
                 prox_assist=_bool(_get(settings, "ifcs_proximity_assist", "active")),
-                # The switch, not whether it's in effect (it isn't in quantum travel).
-                esp=_bool(_get(settings, "ifcs_esp", "enabled")) if self._five else None,
+                # CIG: enabled = the pilot can toggle it, active = it is in effect.
+                esp=_bool(_get(settings, "ifcs_esp", "active")) if self._five else None,
                 night_vision=(
                     _bool(settings.get("flight_light_amplification")) if self._five else None
                 ),

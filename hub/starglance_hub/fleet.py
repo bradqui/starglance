@@ -43,6 +43,7 @@ from starglance_shared import (
     fleet_alarm_lights,
     make_patch,
 )
+from starglance_shared.shipid import has_entity, ship_words, whole_id
 from starglance_shared.versions import newer
 
 from .config import Config
@@ -287,7 +288,7 @@ def summarize(m: MemberLive, now: int, cfg: Config) -> dict:
         alerts = _held_alerts(m, ship, s.get("t") or now)
         speed = flight.get("speed")
         out["ship"] = {
-            "id": ship.get("id"),
+            "id": _ship_id(m, s, ship),
             "model": ship.get("model"),
             "manufacturer": ship.get("manufacturer"),
             "master_mode": ship.get("master_mode"),
@@ -427,6 +428,23 @@ def summarize(m: MemberLive, now: int, cfg: Config) -> dict:
     return out
 
 
+def _ship_id(m: MemberLive, snap: dict, ship: dict) -> str | None:
+    """The ship's id. Agents up to 1.6.0 beta 1 send 5.0's display name there, the same for
+    every ship of the model: made here as newer agents make it (decision 257.1)."""
+    sid = ship.get("id")
+    if not isinstance(sid, str) or not sid or has_entity(sid):
+        return sid
+    loc = snap.get("location") or {}
+    return whole_id(
+        sid,
+        ship.get("class"),
+        ship.get("model"),
+        me=(snap.get("status") or {}).get("handle") or m.info["id"],
+        aboard=loc.get("aboard"),
+        shard=loc.get("shard"),
+    )
+
+
 def resolve_aboard(roster: dict[str, dict]) -> None:
     """Who owns the ship each member is aboard: a ship channel names its owner by
     in-game handle, so match handles first, then display names (they default to the
@@ -443,31 +461,16 @@ def resolve_aboard(roster: dict[str, dict]) -> None:
         owner_id = by_name.get(aboard["owner"].lower())
         aboard["owner_id"] = owner_id
         ship = roster[owner_id].get("ship") if owner_id else None
-        model = _words((ship or {}).get("model"))
-        same = bool(model) and model <= _words(aboard.get("ship"))
+        model = ship_words((ship or {}).get("model"))
+        same = bool(model) and model <= ship_words(aboard.get("ship"))
         aboard["ship_id"] = ship.get("id") if ship and same else None
-
-
-_ROMAN = {"i": "1", "ii": "2", "iii": "3", "iv": "4", "v": "5", "vi": "6"}
-
-
-def _words(name: str | None) -> set[str]:
-    """A ship name's words, so the class-derived model ("Hornet F7A Mk2") is found in the
-    channel's marketing name ("Anvil F7A Hornet Mk II"): Mk II -> mk2, lowercase."""
-    out: list[str] = []
-    for w in (name or "").lower().replace("-", " ").split():
-        if out and out[-1] == "mk" and (w in _ROMAN or w.isdigit()):
-            out[-1] = "mk" + _ROMAN.get(w, w)
-        else:
-            out.append(w)
-    return set(out)
 
 
 def same_ship(a: str, b: str) -> bool:
     """Two names for one ship: the model from the game's stream ("Hornet F7A Mk2", seated)
     and its comms channel's name from Game.log ("Anvil F7A Hornet Mk II", aboard), one's
     words all in the other's."""
-    wa, wb = _words(a), _words(b)
+    wa, wb = ship_words(a), ship_words(b)
     return bool(wa) and bool(wb) and (wa <= wb or wb <= wa)
 
 
@@ -491,7 +494,7 @@ def ships_flown(entries: list) -> list[tuple[str, int | None]]:
         if kept is None:
             out.append([name, minutes])
             continue
-        if len(_words(name)) > len(_words(kept[0])):
+        if len(ship_words(name)) > len(ship_words(kept[0])):
             kept[0] = name
         kept[1] = None if kept[1] is None or minutes is None else kept[1] + minutes
     longer = [k for k in out if k[1] is None or k[1] >= SHORT_STOP]

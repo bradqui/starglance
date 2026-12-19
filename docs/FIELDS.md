@@ -99,7 +99,7 @@ Capture: walking a station and hab, an Origin M80 flight (power cycle, takeoff, 
 - `locomotion` flickers between `EVA` and `ON_FOOT` around airlocks, so debounce it.
 
 **Vehicle identity**
-- `name` is `<class_name>_<entity id>` (e.g. `ORIG_m80_944712252115`), which is a good ship id.
+- `name` is `<class_name>_<entity id>` (e.g. `ORIG_m80_944712252115`), which is a good ship id. **5.0 sends the display name there instead** ("Anvil F8C Lightning") and no entity id anywhere: the id is then made from the class and whose ship it is (`starglance_shared/shipid.py`, decision 257.1).
 - `manufacturer` is always `""`. Derive it from the `class_name` prefix (`ORIG`, `RSI`, ...).
 - `type` was always `VEHICLE_TYPE_SPACESHIP`.
 
@@ -233,7 +233,7 @@ Read from the 5.0 PTU builds' `StarCitizen.exe`, default profile and option text
 |---|---|
 | `vehicle.state.lights_enabled` | `ship.exterior_lights`: the headlight buttons' state |
 | `vehicle.state.doors.open_state`, `.lock_state` | `ship.doors_open`, `ship.doors_locked`: the door buttons' state |
-| `vehicle.state.flight.settings.ifcs_esp.enabled` | `flight.esp`: the switch (`.active` reads false in quantum travel, when it isn't in effect) |
+| `vehicle.state.flight.settings.ifcs_esp.active` | `flight.esp`. In every `Availability`, `enabled` is "the pilot can toggle this setting" and `active` "it is currently in effect" (CIG); ESP reads inactive in quantum travel (decision 257.1) |
 | `vehicle.state.flight.settings.flight_light_amplification` | `flight.night_vision` |
 | `weapons.preset_index` | `weapons.group`, from 0 (the game's Guns Group 1): the Weapons panel and the group buttons |
 

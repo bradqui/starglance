@@ -209,7 +209,7 @@ class Recording:
             # Each file is a separate slice of play. The agent starts each one
             # fresh (see ReplaySource), so the event index does too.
             normalizer, deriver, logstate = Normalizer(), EventDeriver(), LogState()
-            ship_id = None
+            ship_id = ship_cls = None
             first = len(rec.positions)
             # Log lines (t, line) in this file, attached to the next frame at or after them.
             records = list(read_records(path))
@@ -228,7 +228,7 @@ class Recording:
                     quiet = line_t < frame_times[0]
                     rec.logs.setdefault(index, []).append((line, quiet))
                     if ev := parse_line(line):
-                        events = logstate.on_log(ev, ms, ship_id)
+                        events = logstate.on_log(ev, ms, ship_id, ship_cls)
                         if not quiet:
                             rec.markers.extend(Marker(pos, e.kind, e.data) for e in events)
                     li += 1
@@ -240,6 +240,7 @@ class Recording:
                 normalizer.route_active = logstate.route.active
                 snap = normalizer.feed(raw, int(pos * 1000))
                 ship_id = snap.ship.id if snap.ship else None
+                ship_cls = snap.ship.cls if snap.ship else None
                 for e in deriver.feed(snap, raw_game_events(raw)):
                     rec.markers.append(Marker(pos, e.kind, e.data))
             if len(rec.positions) > first:
