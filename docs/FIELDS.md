@@ -176,7 +176,7 @@ So the normalizer infers `flight.quantum` as: `thr` major, `qdrv` lit (NAV), and
 
 ## Star Citizen 5.0
 
-Read from the 5.0 PTU builds' `StarCitizen.exe`, default profile and option text (builds of 2026-11-25 to 2026-12-08); `tools/gamecheck.py` checks a new build against this, and `--watch` says when one serves. **No PTU build since 2026-11-25 has served telemetry**, so this is what 5.0 *defines*, not what it has been seen to send; spec decision 87 says how the agent is made ready for it.
+Read from the 5.0 PTU builds' `StarCitizen.exe`, default profile and option text (builds of 2026-11-25 to 2026-12-08), CIG's SDK for 5.0, and **the first capture: PTU 5.0.205.24958, 2026-12-18**, 36 minutes in an F8C Lightning around Crusader, about 20 frames a second without a gap (slices in `fixtures/5.0/`, spec decision 253.1). `tools/gamecheck.py` checks a new build against this, and `--watch` says when one serves.
 
 **Switching it on.** 5.0 gives telemetry a switch of its own, and the game's Options menu has it too.
 
@@ -206,26 +206,38 @@ Read from the 5.0 PTU builds' `StarCitizen.exe`, default profile and option text
 | Path | Type | In Starglance |
 |---|---|---|
 | `vehicle.state.health` | float | Hull, 0 to 1 (a reading above 1 makes it a percentage for that ship: the range hasn't been seen) |
-| `vehicle.state.shields.level`, `.faces[]` | float, repeated float | Shield level and faces, the same way. How many faces, and in what order, hasn't been seen: the Ship panel names them only when there are four |
-| `vehicle.state.master_mode.mode` | `VEHICLE_MASTER_MODE_{NAVIGATION, SCM, STEALTH}` | NAV or SCM as stated, over the quantum drive light. STEALTH: nothing uses it yet |
+| `vehicle.state.shields.level`, `.faces[]` | float, repeated float | Shield level and each face's, 0 to 1 (CIG: clamped; a face is relative to its maximum with every generator on). The faces come in the game's order, as many as the ship's layout has: one (a bubble), two (front, back) or four (**Front, Back, Left, Right**: not clockwise). Kept in that order on the wire; pages turn it round in `web/src/lib/shields.ts`. Seen: the F8C Lightning sends one face; in NAV the game powers the shield generators down and the level reads 0 |
+| `vehicle.state.master_mode.mode` | `VEHICLE_MASTER_MODE_{NAVIGATION, SCM, STEALTH}` | NAV or SCM as stated, over the quantum drive light. STEALTH is `ship.stealth` with `master_mode` null: hubs and pages from before it validate `master_mode` as NAV or SCM and would turn the snapshot away (decision 253.1). The PTU build of 2026-12-18 defines STEALTH but has no action to enter it |
 | `vehicle.state.master_mode.spooled` | bool | Not read yet |
-| `vehicle.state.quantum_travel.state` | `QUANTUM_TRAVEL_STATE_{OFF, IDLE, ALIGNING, TRAVELING, COOLDOWN}` | In quantum travel when TRAVELING, over the frozen-instruments rule. With no route from Game.log: plotted (IDLE or ALIGNING with a destination), en route (TRAVELING) |
-| `vehicle.state.quantum_travel.destination` | `{id, display_name}` | The route's destination, by the name the game shows |
-| `vehicle.state.quantum_travel.spool_ratio`, `.calibration_ratio`, `.eta_seconds`, `.remaining_distance_m` | float, float, float, double | Not read yet |
-| `actor.state.location.armistice_zone`, `.jurisdiction` | bool, `{id, display_name}` | Armistice and jurisdiction, over Game.log's notices |
-| `actor.state.location.hierarchy[]` | repeated `{id, display_name}` | The star system when a level is named as one. Planet or moon and landing area only where Game.log gave none: which level is which hasn't been seen |
-| `actor.state.tracked_contract` | `revision`, `details`: `contract_id`, `title`, `giver_name`, `current_objective.text`, `objectives_completed`, `objectives_total`, `ends_at_unix_ms` | Listed (title and current objective) when Game.log has no active contract. Giver, progress and deadline: not read yet |
+| `vehicle.state.quantum_travel.state` | `QUANTUM_TRAVEL_STATE_{OFF, IDLE, ALIGNING, TRAVELING, COOLDOWN}` | In quantum travel when TRAVELING, over the frozen-instruments rule. With no route from Game.log: plotted (ALIGNING with a destination), en route (TRAVELING) |
+| `vehicle.state.quantum_travel.destination` | `{id, display_name}` | **The leg being flown, not the route's end**: sent only while ALIGNING or TRAVELING, and only when the leg ends at a named place (an unnamed waypoint has none; a route to Miner's Lament flew Crusader, then Yela, then Miner's Lament). 5.0's route lines in Game.log give the destination as a number, so the route is named by the leg while it's flown and by the last named leg once the log says it arrived; otherwise it has no name (decision 253.1) |
+| `vehicle.state.quantum_travel.spool_ratio`, `.calibration_ratio` | float, float | `flight.qt_spool`, `flight.qt_calibration`, 0 to 1 (two places): the Flight panel's "Spooling" and "Calibrating". Seen: the spool rises from 0 to 1 in about 5 s on entering NAV and after each jump; the calibration in about 5 s before each jump, then ALIGNING and TRAVELING |
+| `vehicle.state.quantum_travel.eta_seconds`, `.remaining_distance_m` | float, double | `flight.qt_eta` (whole seconds) and `flight.qt_remaining` (metres, three figures), while TRAVELING only: the speed dial and the route chip during a jump |
+| `actor.state.location.armistice_zone`, `.jurisdiction` | bool, `{id, display_name}` | Armistice and jurisdiction, over Game.log's notices. The game leaves `jurisdiction` out outside any jurisdiction: none then, whatever the log said. Their events come from the stream once it has said them (decision 253.1) |
+| `actor.state.location.hierarchy[]` | repeated `{id, display_name}` | Outermost first, cut at the first place hidden from the star map (CIG). Seen: the system, **its star**, the planet, a moon, the local place (`Stanton System` (`StantonSolarSystem`) › `Stanton` (`StantonStar`) › `Crusader` (`Stanton2`) › `Orison`), and in deep space the system alone. The first level is the system, shown without " System"; a level named as the system is its star, never a body; with the game's own names read, the last level the game's files name as a body is the planet or moon, and the last level after it the landing area, all over Game.log's. A level it stops naming is gone, except a landing area the log has on the same body (hidden from the star map) (decision 253.1) |
+| `actor.state.tracked_contract` | `revision`, `details`: `contract_id`, `title`, `giver_name`, `current_objective.text`, `objectives_completed`, `objectives_total`, `ends_at_unix_ms` | Seen: `details` come once per revision (a new objective is a revision), and the whole of `tracked_contract` is gone when the contract ends or isn't tracked. The tracked contract is first in `missions`, marked `tracked`, with `giver` and `objectives_done` of `objectives_total`: Game.log's own entry where it lists one of the same title, or a loose objective that is the current one (it has every objective), moved to the front, else the stream's. `contract_id` is the contract's kind, the same each time it's taken. `ends_at_unix_ms`: not read yet |
 | `actor.state.player_name` | string | Your handle, over Game.log's login line. Removed wherever frames are kept |
-| `actor.state.operator_mode` | `ACTOR_OPERATOR_MODE_{INACTIVE, FLIGHT, COMBAT, TURRET, MISSILE, SCANNING, MINING, QUANTUM_NAVIGATION, REFUEL, SALVAGE}` | Not read yet |
-| `actor.state.crime_stat` | uint32 | Not read yet |
+| `actor.state.operator_mode` | `ACTOR_OPERATOR_MODE_{INACTIVE, FLIGHT, COMBAT, TURRET, MISSILE, SCANNING, MINING, QUANTUM_NAVIGATION, REFUEL, SALVAGE}` | `status.operator`, while seated: lights the operator-mode buttons (`v_set_quantum_mode` and the rest) |
+| `actor.state.crime_stat` | uint32 | Not read yet (0 all through the first capture) |
 | `game.state` | `GAME_STATE_{FRONT_END, LOADING, IN_GAME}` | Anything but IN_GAME is not playing: no snapshot, and "load into the game" or "the game is loading" |
-| `game.menu_open`, `game.game_mode` | bool, string | Not read yet |
+| `game.menu_open` | bool | `status.menu`: Actions are greyed and not sent while it's true (letting go of a held one still is) |
+| `game.game_mode` | string | `status.game_mode`. Seen: `SC_Default` in the universe, `SC_Frontend` at the menus, empty while loading. Any other (Arena Commander...) is named in the top bar |
 | `game.debug` | fps, frame and thread times, `gpu_ms`, `vram`, `network`, `server`, `universe_time_unix_ms`, `shard_id`, `shard_name` | Not read yet. Only sent with Game Telemetry Debug Info on |
 | `header.sequence`, `header.game_time_unix_ms` | uint64, int64 | Not read yet |
 
 **The action calls.** `ListTriggerableActions` returns each action an app may use (`action_name`, `category`, `holdable`): 191 in the build of 2026-12-08, in `fixtures/actions-5.0.json`. `TriggerGameAction(action_name, hold_ms?)` uses one and answers with a status: `OK`, `UNKNOWN_ACTION`, `MAP_INACTIVE`, `RATE_LIMITED`, `FAILED`, `HOLD_NOT_ALLOWED` or `FILTERED`, and a free-text `message`. Names are case-sensitive; five actions can be held (`foip_viewownplayer`, the speed limiter up and down, ping, scan). Starglance uses them for a tap of a listed action and keys for the rest (spec decision 89, `agent/starglance/gameapi.py`).
 
-"Not read yet" fields each need a place on the page and a sharing category: decided once a capture shows what the game fills in. Until there is a capture, `fixtures/made/` has a recording with 5.0's shape and made-up values (`tools/make_fixture_50.py`).
+**4.x's fields, read from 5.0's frames only.** 4.x sends these too, with values that don't follow the game; Starglance reads them only from a frame with 5.0's `game` section:
+
+| Path | In Starglance |
+|---|---|
+| `vehicle.state.lights_enabled` | `ship.exterior_lights`: the headlight buttons' state |
+| `vehicle.state.doors.open_state`, `.lock_state` | `ship.doors_open`, `ship.doors_locked`: the door buttons' state |
+| `vehicle.state.flight.settings.ifcs_esp.enabled` | `flight.esp`: the switch (`.active` reads false in quantum travel, when it isn't in effect) |
+| `vehicle.state.flight.settings.flight_light_amplification` | `flight.night_vision` |
+| `weapons.preset_index` | `weapons.group`, from 0 (the game's Guns Group 1): the Weapons panel and the group buttons |
+
+"Not read yet" fields each need a place on the page and a sharing category. `fixtures/5.0/` has slices of the first capture (fixtures/README.md).
 
 ## Direct or inferred
 

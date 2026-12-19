@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { modeChip, modeOf } from "../lib/mode";
   import Logo from "./Logo.svelte";
   import { alertLights, chosen, defaultAlerts, type AlertPick } from "../lib/alerts";
   import { LIGHT_NAMES, placeText, ROLE_NAMES as ROLE } from "../lib/format";
@@ -62,6 +63,13 @@
   );
   const ship = $derived(snapshot?.ship ?? null);
   const status = $derived(snapshot?.status ?? null);
+  // The game's mode (5.0), named only when it isn't the universe or the menus: Arena
+  // Commander and the like, so nobody takes a practice flight for the real thing.
+  const gameMode = $derived.by(() => {
+    const m = status?.game_mode;
+    if (!m || m === "SC_Default" || m === "SC_Frontend") return null;
+    return m.replace(/^[A-Z]{2,3}_/, "").replace(/_/g, " ").replace(/(?<=[a-z])(?=[A-Z])/g, " ");
+  });
   const loc = $derived(snapshot?.location ?? null);
   const place = $derived(
     placeText(loc, { locomotion: status?.locomotion, landed: ship?.landed, quantum: ship?.flight.quantum }),
@@ -172,13 +180,15 @@
       <span class="ship display">{ship.model}</span>
       {#if ship.flight.quantum}
         <span class="mode qt" title={loc?.route?.destination ? `Quantum to ${loc.route.destination}` : "Quantum travel"}>QT</span>
-      {:else if ship.master_mode}
-        <span class="mode {ship.master_mode.toLowerCase()}">{ship.master_mode}</span>
+      {:else if modeOf(ship)}
+        {@const chip = modeChip(modeOf(ship)!)}
+        <span class="mode {chip.cls}">{chip.text}</span>
       {:else if ship.powered === false}
         <span class="mode off" title="Powered down">Off</span>
       {/if}
       {#if !compact && !phone && ship.manufacturer}<span class="maker">{ship.manufacturer}</span>{/if}
       {#if status?.role}<span class="seat">{ROLE[status.role] ?? status.role}</span>{/if}
+      {#if gameMode}<span class="seat" title="The game's mode">{gameMode}</span>{/if}
     {:else if status?.locomotion === "seated"}
       <span class="ship">Boarding…</span>
     {:else if status?.log_only}

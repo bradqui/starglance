@@ -8,8 +8,8 @@ import pytest
 from starglance import scrub
 
 FIXTURES = sorted((Path(__file__).parents[1] / "fixtures").glob("*.jsonl.gz"))
-MADE = sorted((Path(__file__).parents[1] / "fixtures" / "made").glob("*.jsonl.gz"))
-"""Recordings made by a tool, not captured (fixtures/README.md): held to the same rules."""
+MADE = sorted((Path(__file__).parents[1] / "fixtures" / "5.0").glob("*.jsonl.gz"))
+"""Star Citizen 5.0's (fixtures/README.md): held to the same rules."""
 
 
 def records(path: Path):

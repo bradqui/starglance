@@ -206,7 +206,10 @@ def test_cards_get_shield_faces_power_guns_and_countermeasures():
     m.snapshot = {"ship": {"id": "s1", "model": "M80"}}
     ship = summarize(m, 1000, Config())["ship"]
     assert ship["shields"]["faces"] is None and ship["power"] is None and ship["guns"] is None
-    assert ship["countermeasures"] is None and ship["qt_fuel"] is None
+    assert ship["countermeasures"] is None and ship["qt_fuel"] is None and ship["stealth"] is None
+    m.snapshot = {"ship": {"id": "s1", "model": "M80", "master_mode": None, "stealth": True}}
+    ship = summarize(m, 1000, Config())["ship"]
+    assert (ship["master_mode"], ship["stealth"]) == (None, True), "5.0's stealth, passed on"
 
 
 def test_cards_get_outside_conditions_and_injuries_by_part():

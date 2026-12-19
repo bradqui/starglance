@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { chipOf } from "../../lib/mode";
   import ShipHolo from "../ShipHolo.svelte";
   import { canDraw, modelsChoice } from "../../lib/holo/support.svelte";
   // Everyone else in your fleet, one line each, for flying together: what they're in,
@@ -49,7 +50,7 @@
     if (!s) return null;
     if (s.quantum) return { text: "QT", cls: "qt" };
     if (s.powered === false) return { text: "OFF", cls: "off" };
-    return s.master_mode ? { text: s.master_mode, cls: s.master_mode.toLowerCase() } : null;
+    return chipOf(s);
   }
   const openFleet = () => (location.hash = "#fleet");
   const joinFleet = () => dispatchEvent(new CustomEvent("ft:settings", { detail: "agent" }));

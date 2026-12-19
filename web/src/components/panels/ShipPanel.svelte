@@ -6,6 +6,7 @@
   import ShipChips from "../ShipChips.svelte";
   import ShipHolo from "../ShipHolo.svelte";
   import { ENGINES, GEAR, LIGHTS, LINES, OUTLINE } from "../../lib/holo/generic2d";
+  import { FACE_LABEL, faceList, filled, ringArcs, shieldTone } from "../../lib/shields";
 
   // chips: false when the Ship panel shows power, engines and gear with the lights below.
   let { ctx, chips = true }: { ctx: ShipCtx; chips?: boolean } = $props();
@@ -23,11 +24,18 @@
       state: (!g.powered ? "off" : g.ready ? "ready" : "notready") as GunState,
     })),
   );
-  const faceNames: Face[] = ["front", "right", "rear", "left"];
-  const faceLevels = $derived<Partial<Record<Face, number>> | null>(
-    ctx.ship.shields.faces?.length === 4 ? Object.fromEntries(faceNames.map((f, i) => [f, ctx.ship.shields.faces![i]])) : null,
+  // Each face the game sends, put where it is on the ship (lib/shields.ts: the game's order
+  // isn't clockwise). The hologram and the drawing show the same ring: as many pieces as the
+  // ship has faces. A number beside each face; a bubble's is the Shields figure.
+  const labelled = $derived(
+    faceList(ctx.ship.shields.faces).filter((f): f is { face: Face; level: number } => f.face !== "all"),
   );
   const labelEls = $state<Partial<Record<Face, HTMLElement>>>({});
+  // The ring dims when the shields are off; when the game sends their levels but not their
+  // power, the levels say how they are.
+  const shieldsOff = $derived(
+    ctx.ship.shields.powered === false || (ctx.ship.shields.powered !== true && !faceList(ctx.ship.shields.faces).length),
+  );
 
   const ship = $derived(ctx.ship);
   const shields = $derived(ship.shields);
@@ -35,7 +43,7 @@
     ship.hull == null ? "unknown" : ship.hull < 0.25 ? "bad" : ship.hull < 0.5 ? "warn" : "good",
   );
   const shieldState = $derived(
-    shields.faces?.length ? "faces" : shields.powered === true ? "up" : shields.powered === false ? "down" : "unknown",
+    faceList(shields.faces).length ? "faces" : shields.powered === true ? "up" : shields.powered === false ? "down" : "unknown",
   );
   const shieldsNote = $derived(
     shields.powered === true ? "Up · level n/a" : shields.powered === false ? "Down" : "No data",
@@ -48,25 +56,38 @@
   const SHIP_SCALE = 0.84;
   const maskId = `ship-lines-${Math.random().toString(36).slice(2, 8)}`;
 
-  // The shield ring: four faces (front, right, back, left) around an arrow for your ship,
-  // nose up. The game only says whether shields are powered, so the four light together;
-  // if it ever sends each face's level, each arc shows its own (as many as it sends).
+  // The shield ring around your ship, nose up, as the hologram draws it (lib/shields.ts): a
+  // faint track for each face at full strength and a bar as long as its level, coloured as a
+  // health meter. Up to 4.x the game only says whether shields are up: one ring, lit or not.
   const CX = 80;
   const CY = 82;
   const RX = 58;
   const RY = 66;
-  function faceArc(i: number, n: number): string {
-    const step = 360 / n;
-    const gap = n <= 4 ? 10 : 8;
-    const a0 = ((-90 + step * i - step / 2 + gap / 2) * Math.PI) / 180;
-    const a1 = ((-90 + step * i + step / 2 - gap / 2) * Math.PI) / 180;
-    const p = (a: number) => `${(CX + RX * Math.cos(a)).toFixed(1)} ${(CY + RY * Math.sin(a)).toFixed(1)}`;
-    return `M${p(a0)} A${RX} ${RY} 0 0 1 ${p(a1)}`;
+  /** Where each face's number is pinned in the drawing: the outer edge of its arc's middle
+   *  (the number sits beyond it, a few pixels off, however big the drawing is). */
+  const LABEL_AT: Record<Face, [number, number]> = {
+    front: [CX, CY - RY - 2.5],
+    rear: [CX, CY + RY + 2.5],
+    right: [CX + RX + 2.5, CY],
+    left: [CX - RX - 2.5, CY],
+  };
+  /** An arc from ``a`` to ``b``, degrees clockwise from the nose. */
+  function arcPath(a: number, b: number): string {
+    const p = (deg: number) => {
+      const r = (deg * Math.PI) / 180;
+      return `${(CX + RX * Math.sin(r)).toFixed(1)} ${(CY - RY * Math.cos(r)).toFixed(1)}`;
+    };
+    if (b - a <= 0.01) return "";
+    // SVG can't draw a whole ring as one arc: two halves.
+    if (b - a >= 359.99) return `M${p(a)} A${RX} ${RY} 0 0 1 ${p(a + 180)} A${RX} ${RY} 0 0 1 ${p(a + 359.99)}`;
+    return `M${p(a)} A${RX} ${RY} 0 ${b - a > 180 ? 1 : 0} 1 ${p(b)}`;
   }
-  const faces = $derived<{ tone: string; level: number | null }[]>(
-    shields.faces?.length
-      ? shields.faces.map((v) => ({ tone: v < 0.25 ? "bad" : v < 0.5 ? "warn" : "good", level: v }))
-      : Array.from({ length: 4 }, () => ({ tone: shieldState, level: null })),
+  const arcs = $derived(
+    ringArcs(shields.faces).map((arc) => ({
+      track: arcPath(arc.from, arc.to),
+      bar: arcPath(...filled(arc)),
+      tone: arc.level == null ? shieldState : shieldTone(arc.level),
+    })),
   );
 </script>
 
@@ -81,10 +102,10 @@
       gear={ship.gear}
       {fitted}
       hit={LIT.has(ship.lights.hit ?? "off") ? "all" : null}
-      shields={faceLevels}
-      shieldsOff={ship.shields.powered !== true}
+      shields={ship.shields.faces ?? null}
+      shieldsOff={shieldsOff}
       {view}
-      labels={faceLevels ? labelEls : null}
+      labels={labelled.length ? labelEls : null}
       onNote={(n) => (note = n)}
     />
     <div class="corner hull-box">
@@ -98,17 +119,15 @@
       </div>
       {#if chips}<ShipChips {ship} show={["power", "engines", "gear"]} column />{/if}
     </div>
-    {#if faceLevels}
-      {#each faceNames as f (f)}
-        {@const v = faceLevels[f] ?? 0}
-        <span class="face-label" class:low={v < 0.5} bind:this={labelEls[f]}><b class="num display">{Math.round(v * 100)}</b><small class="label">{f}</small></span>
-      {/each}
-    {/if}
+    {#each labelled as f (f.face)}
+      <span class="face-label {shieldTone(f.level)}" bind:this={labelEls[f.face]}><b class="num display">{Math.round(f.level * 100)}</b><small class="label">{FACE_LABEL[f.face]}</small></span>
+    {/each}
     {#if note && !(modelsChoice(ctx.prefs) === "ask" && modelsAllowed.fleetyards)}<span class="note label">{note}</span>{/if}
   </div>
 {:else}
 <div class="shipview">
-  <svg class="diagram" viewBox="0 0 160 164" role="img" aria-label="Ship diagram: hull {ship.hull ?? 'unknown'}, shields {shieldState}">
+  <div class="diagram">
+  <svg viewBox="0 0 160 164" role="img" aria-label="Ship diagram: hull {ship.hull ?? 'unknown'}, shields {shieldState}">
     <defs>
       <radialGradient id="eng" cx="0.5" cy="0.5" r="0.5">
         <stop offset="0" stop-color="#fff" />
@@ -117,8 +136,9 @@
       </radialGradient>
     </defs>
 
-    {#each faces as f, i (i)}
-      <path class="face {f.tone}" d={faceArc(i, faces.length)} style:opacity={f.level == null ? null : 0.35 + f.level * 0.65} />
+    {#each arcs as a, i (i)}
+      <path class="track" d={a.track} />
+      {#if a.bar}<path class="face {a.tone}" class:off={shieldsOff} d={a.bar} />{/if}
     {/each}
 
     <!-- The generic ship from above (lib/holo/generic2d.ts, traced from the hologram's
@@ -146,6 +166,13 @@
       <circle class="nav tail" cx={LIGHTS.tail[0]} cy={LIGHTS.tail[1] + 1} r="1.3" />
     </g>
   </svg>
+  <!-- Each face's number just outside its arc, in the page's own text size (drawn in the
+       picture, it would shrink with it). -->
+  {#each labelled as f (f.face)}
+    {@const [x, y] = LABEL_AT[f.face]}
+    <span class="arc-num num {f.face} {shieldTone(f.level)}" class:off={shieldsOff} style:left="{(x / 160) * 100}%" style:top="{(y / 164) * 100}%">{Math.round(f.level * 100)}</span>
+  {/each}
+  </div>
 
   <div class="side">
     <Bar label="Hull" value={ship.hull} empty="No data from game" />
@@ -209,8 +236,11 @@
   .face-label small {
     font-size: 0.52rem;
   }
-  .face-label.low b {
+  .face-label.warn b {
     color: var(--warn);
+  }
+  .face-label.bad b {
+    color: var(--bad);
   }
   .note {
     position: absolute;
@@ -238,11 +268,54 @@
     }
   }
   .diagram {
+    position: relative;
     width: 100%;
     max-width: 150px;
-    max-height: 160px;
+    aspect-ratio: 160 / 164;
     justify-self: center;
+    container: diagram / inline-size;
+  }
+  /* Too small for a number beside each side's arc (the Grid layout on a small screen): the
+     Shields bar beside it still gives the overall figure. */
+  @container diagram (width < 115px) {
+    .arc-num {
+      display: none;
+    }
+  }
+  .diagram svg {
+    display: block;
+    width: 100%;
+    height: 100%;
     overflow: visible;
+  }
+  .arc-num {
+    position: absolute;
+    font-size: 11px;
+    line-height: 1;
+    color: var(--text);
+    text-shadow: 0 0 4px var(--bg);
+    pointer-events: none;
+  }
+  .arc-num.front {
+    transform: translate(-50%, calc(-100% - 3px));
+  }
+  .arc-num.rear {
+    transform: translate(-50%, 3px);
+  }
+  .arc-num.right {
+    transform: translate(4px, -50%);
+  }
+  .arc-num.left {
+    transform: translate(calc(-100% - 4px), -50%);
+  }
+  .arc-num.warn {
+    color: var(--warn);
+  }
+  .arc-num.bad {
+    color: var(--bad);
+  }
+  .arc-num.off {
+    color: var(--text-3);
   }
   .side {
     display: grid;
@@ -250,19 +323,29 @@
     min-width: 0;
   }
 
+  /* Each face's track (full strength) under its bar, as on the hologram's ring. */
+  .track {
+    fill: none;
+    stroke: color-mix(in srgb, var(--data) 16%, transparent);
+    stroke-width: 5;
+  }
   .face {
     fill: none;
     stroke-width: 5;
-    stroke-linecap: round;
     transition: stroke 0.3s;
   }
   .face.up,
   .face.good {
-    stroke: var(--accent);
-    filter: drop-shadow(0 0 var(--glow, 4px) color-mix(in srgb, var(--accent) 70%, transparent));
+    stroke: var(--data);
+    filter: drop-shadow(0 0 var(--glow, 4px) color-mix(in srgb, var(--data) 70%, transparent));
   }
   .face.warn {
     stroke: var(--warn);
+  }
+  /* Levels from the game while the generators are off: shown, dimmed, as on the hologram. */
+  .face.off:is(.good, .warn, .bad) {
+    opacity: 0.3;
+    filter: none;
   }
   .face.bad {
     stroke: var(--bad);

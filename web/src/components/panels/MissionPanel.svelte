@@ -31,10 +31,12 @@
   <div class="main {main.state}">
     <div class="head">
       <span class="badge">{STATE[main.state]}</span>
+      {#if main.tracked}<span class="badge tracked">Tracked</span>{/if}
       {#if main.shared}<span class="badge shared">Shared</span>{/if}
       {#each keyed(main.tags, (x) => x) as { e: tag, key } (key)}<span class="tag">{tag}</span>{/each}
     </div>
     <span class="title display">{main.title ?? "Objective"}</span>
+    {#if main.giver}<span class="giver">From {main.giver}</span>{/if}
     {#if main.objectives.length}
       <ul class="objectives">
         {#each main.objectives as o, i (o.id ?? i)}
@@ -48,9 +50,9 @@
           </li>
         {/each}
       </ul>
-      {#if count && count.total > 1}
-        <span class="count"><b class="num">{count.done}/{count.total}</b> objectives done</span>
-      {/if}
+    {/if}
+    {#if count && count.total > 1}
+      <span class="count"><b class="num">{count.done}/{count.total}</b> objectives done</span>
     {/if}
   </div>
   {#if others.length}
@@ -110,6 +112,15 @@
   }
   .badge.shared {
     background: var(--nav);
+  }
+  .badge.tracked {
+    color: var(--c);
+    background: none;
+    border: 1px solid var(--c);
+  }
+  .giver {
+    font-size: 0.74rem;
+    color: var(--text-2);
   }
   .tag {
     color: var(--text-2);

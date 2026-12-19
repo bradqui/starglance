@@ -35,7 +35,7 @@
   {#if place}<span class="place" title="Where you are, from the game's log">{place}</span>{/if}
   {#if route}
     <span class="kv" title="Your quantum route, from the game's log"
-      ><b>Route</b><span>{route.destination ?? "Unknown"} · {ROUTE[route.state] ?? route.state}</span></span
+      ><b>Route</b><span>{route.destination ?? "Not named"} · {ROUTE[route.state] ?? route.state}</span></span
     >
   {/if}
   {#if loc.armistice}<span class="z good" title="Weapons are disabled in this armistice zone">Armistice</span>{/if}

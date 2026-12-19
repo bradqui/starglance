@@ -41,7 +41,8 @@
     gear?: Deployment | null;
     fitted?: { cls: string; state: GunState }[] | null;
     hit?: string | null;
-    shields?: Partial<Record<Face, number>> | null;
+    /** The shield faces as the game sends them (``lib/shields.ts``). */
+    shields?: (number | null)[] | null;
     shieldsOff?: boolean;
     view?: "orbit" | "top";
     labels?: Partial<Record<Face, HTMLElement>> | null;

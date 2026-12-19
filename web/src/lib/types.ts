@@ -12,10 +12,28 @@ export interface Status {
   role: SeatRole | null;
   /** In-game handle, from Game.log. */
   handle?: string | null;
+  /** The seat's operator mode, as Star Citizen 5.0 states it (only seated). */
+  operator?: OperatorMode | null;
+  /** A menu is open over the game (5.0): it turns actions away until it closes. */
+  menu?: boolean | null;
+  /** The game's name for its mode (5.0): SC_Default in the universe, SC_Frontend at the menus. */
+  game_mode?: string | null;
   /** Made from Game.log alone, because the game isn't serving telemetry: the ship's
    * readings, weapons, vitals, seat and locomotion are unknown, not empty. */
   log_only?: boolean;
 }
+
+export type OperatorMode =
+  | "inactive"
+  | "flight"
+  | "combat"
+  | "turret"
+  | "missile"
+  | "scanning"
+  | "mining"
+  | "quantum_navigation"
+  | "refuel"
+  | "salvage";
 
 export interface Shields {
   powered: boolean | null;
@@ -40,8 +58,18 @@ export interface Flight {
   g_safe: boolean | null;
   coupled: boolean | null;
   prox_assist: boolean | null;
+  /** Enhanced stick precision's switch (5.0). */
+  esp?: boolean | null;
+  /** The game's light amplification (5.0). */
+  night_vision?: boolean | null;
   /** In quantum travel (inferred by the agent). */
   quantum: boolean | null;
+  /** 0–1: the quantum drive spooling up, and calibrated to the destination (5.0). */
+  qt_spool?: number | null;
+  qt_calibration?: number | null;
+  /** This jump's seconds and metres left (5.0; only while traveling). */
+  qt_eta?: number | null;
+  qt_remaining?: number | null;
 }
 
 export interface Ship {
@@ -52,12 +80,18 @@ export interface Ship {
   type: "spaceship" | "ground" | "gravlev" | "boat" | "unknown";
   hull: number | null;
   master_mode: "NAV" | "SCM" | null;
+  /** In stealth master mode (Star Citizen 5.0): master_mode is null then (lib/mode.ts). */
+  stealth?: boolean | null;
   powered: boolean | null;
   shields: Shields;
   power: Record<string, boolean>;
   lights: Partial<Record<LightKey, Level>>;
   gear: Deployment | null;
   landed: boolean | null;
+  /** Headlights, and the ship's doors (5.0). */
+  exterior_lights?: boolean | null;
+  doors_open?: boolean | null;
+  doors_locked?: boolean | null;
   flight: Flight;
 }
 
@@ -72,6 +106,8 @@ export interface Gun {
 
 export interface Weapons {
   gimbals_locked: boolean | null;
+  /** The weapon group in use, from 0 (5.0). */
+  group?: number | null;
   guns: Gun[];
   countermeasures: { type: "decoy" | "noise" | "unknown"; count: number }[];
 }
@@ -141,6 +177,11 @@ export interface Mission {
   /** In the order the game set them; the log doesn't report delivery progress. */
   objectives: Objective[];
   shared: boolean;
+  /** The one you track in the game (5.0), with who gave it and its objectives done of how many. */
+  tracked?: boolean;
+  giver?: string | null;
+  objectives_done?: number | null;
+  objectives_total?: number | null;
 }
 
 export interface Session {
@@ -464,6 +505,8 @@ export interface MemberSummary extends Me {
     model: string;
     manufacturer: string | null;
     master_mode: "NAV" | "SCM" | null;
+    /** In stealth master mode (hub 1.6+, Star Citizen 5.0): master_mode is null then. */
+    stealth?: boolean | null;
     powered: boolean | null;
     landed: boolean | null;
     gear: Deployment | null;

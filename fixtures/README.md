@@ -19,14 +19,18 @@ Slices of real telemetry captures, gzipped JSONL, aUEC scrubbed (and, from Star 
 
 Summarize any of them: `uv run python tools/summarize_capture.py fixtures/<file> --timeline`.
 
-## Made, not captured (`made/`)
+## Star Citizen 5.0 (`5.0/`)
 
-No Star Citizen 5.0 build has served telemetry yet, so there is no 5.0 capture. `made/5.0-quantum-travel.jsonl.gz` is the `quantum-travel` fixture with 5.0's fields added by `tools/make_fixture_50.py`: master mode, quantum state and the route's destination as the agent worked them out for the same frame, the place from the recording's Game.log lines, and plain made-up values for the rest (a full hull, shields that dip in the middle). Every frame is checked against 5.0's own definitions, so its shape is right; **its values say nothing about what the game sends.** It has no Game.log lines, so replaying it shows what the stream alone gives:
+Slices of the first 5.0 capture (PTU 5.0.205.24958, 2026-12-18, an F8C Lightning around Crusader; spec decision 253.2), cut with `tools/make_fixture.py ... --out-dir fixtures/5.0 --every 4`: one frame in four (the game sends 20 a second), always the frames sent once (a tracked contract's details, the game's events), Game.log lines scrubbed (the handle is TestPilot; no address, shard or player id). They are replayed with 5.0's definitions (`replay.protoset_for`), and aren't part of the default replay or the demos.
+
+| File | What happens |
+|---|---|
+| `orison-contracts` | In Orison: armistice in and out, two contracts accepted, tracking switched between them |
+| `ship-power-modes` | Into the F8C: shields charging from 0 (one face: a bubble), NAV, the drive spooling, scanning and quantum seat modes, headlights toggled, night vision |
+| `quantum-legs` | A route flown leg by leg: Crusader, Yela, then Miner's Lament, the ETA counting down |
+| `contract-complete` | The tracked contract's objectives counting up to done; tracking ends with it |
+| `unnamed-leg` | A leg to an unnamed waypoint, then HUR-L3 by name |
 
 ```
-uv run python -m starglance run --replay fixtures/made/5.0-quantum-travel.jsonl.gz --open
+uv run python -m starglance run --replay fixtures/5.0/quantum-legs.jsonl.gz --open
 ```
-
-(With `STARGLANCE_GAME50=0`, or `$env:STARGLANCE_GAME50 = "0"` first in PowerShell, it plays as a 4.10 recording would: spec decision 251.1.)
-
-It isn't part of the default replay or the demos. Replace it with a slice of a real capture when there is one.
