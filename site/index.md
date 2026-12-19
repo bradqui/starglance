@@ -50,7 +50,7 @@ features:
     linkText: Customizing
   - icon: 🔒
     title: Only what the game offers
-    details: Starglance reads the game's local telemetry and its Game.log, and it never touches the game's memory or Easy Anti-Cheat. The only thing it sends to the game is a key you bound, when you use an Actions button. You also choose what your fleet sees.
+    details: Starglance reads the game's local telemetry and its Game.log, and it never touches the game's memory or Easy Anti-Cheat. It only sends the game the actions you use, and on 5.0 the passphrase the game asks for. You also choose what your fleet sees.
     link: /security
     linkText: Security
   - icon: 🖥️
@@ -81,5 +81,5 @@ You can try [the cockpit view](https://www.starglance.app/demo/cockpit.html) and
 If you have a question, a problem, or an idea, come talk to us on the [Starglance Discord](https://discord.gg/FYBs8hhnZG). Other players and the developers are both there.
 
 ::: warning A fan-made tool
-Starglance is made by players and isn't affiliated with or endorsed by Cloud Imperium Games. The telemetry it relies on is an undocumented part of the game, so any patch could change it or take it away. [Know before you use it](/know-before) explains what that means for you.
+Starglance is made by players. It's independent and neither endorsed nor supported by Roberts Space Industries or Cloud Imperium Games. Any patch can change the telemetry it relies on or take it away. [Know before you use it](/know-before) explains what that means for you.
 :::
