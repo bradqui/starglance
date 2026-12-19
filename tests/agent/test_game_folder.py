@@ -61,7 +61,9 @@ def test_the_running_game_shows_where_it_is(tmp_path):
     assert len(used) == 1
 
 
-def test_a_second_copy_found_running_is_remembered_not_switched_to(tmp_path):
+def test_a_second_copy_found_running_is_remembered_and_read(tmp_path):
+    """The game in front is the one to read (decision 247.1), a copy in a folder Starglance
+    didn't know included."""
     first = game(tmp_path / "A" / "StarCitizen", "LIVE")
     other = game(tmp_path / "B" / "StarCitizen", "LIVE")
     said, used = [], []
@@ -70,7 +72,8 @@ def test_a_second_copy_found_running_is_remembered_not_switched_to(tmp_path):
     c.set_game_folder(str(first))
     c.install = used[-1]
     c.game_seen(other / "LIVE")
-    assert len(used) == 1 and installs.remembered_root() == other
+    assert [i.path for i in used] == [first / "LIVE", other / "LIVE"]
+    assert installs.remembered_root() == other
 
 
 def test_root_of_and_pick(tmp_path):
