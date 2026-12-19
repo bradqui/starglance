@@ -21,12 +21,12 @@ For that, switch on **Game Telemetry Actions** in the game's Options, under Comm
 
 ## Where they are
 
-- **The drawer** sits along one edge of the dashboard as a bar marked **Actions**. Click anywhere on the bar to open it, and choose **Hide** to fold it away. **Edit** opens your pages, **Crew** shows who you've given Actions to, and **⋯ More** lets you pick which edge it's on and how big it is. You can have two to four columns of buttons on the left or right, or one to three rows along the top or bottom. Your buttons keep their order and size but wrap to fit, and the drawer scrolls if they don't all fit. If there's room to spare, you can line them up wherever they're easiest to reach.
+- **The drawer** sits along one edge of the dashboard as a bar marked **Actions**. Click anywhere on the bar to open it, and choose **Hide** to fold it away. **Edit** opens your pages, and **⋯ More** lets you pick which edge it's on and how big it is. You can have two to four columns of buttons on the left or right, or one to three rows along the top or bottom. Your buttons keep their order and size but wrap to fit, and the drawer scrolls if they don't all fit. If there's room to spare, you can line them up wherever they're easiest to reach.
 - **A panel** works in the Grid layout. Add **Actions** under *Settings → Layout*.
 - **Its own window** stays on top of the game. Choose **⋯ More → Open in its own window**. In the app, clicking that window never takes the keyboard away from the game, so the key still gets there.
 - **The whole screen** is handy on a second monitor. Choose **⋯ More → Whole screen** in the drawer or the panel, and **◀ Cockpit** takes you back.
 
-You can also use your buttons from [a phone or tablet at home](/guide/other-devices#actions-on-a-phone-or-tablet), once you switch Actions on for that device. If you're away from home, your fleet's page has them too, but only if you switch on **Actions from its page** for that fleet under Settings → Agent. You can also let fleet members help as [crew](/fleet/fleet-page#anyone-s-dashboard).
+You can also use your buttons from [a phone or tablet at home](/guide/other-devices#actions-on-a-phone-or-tablet), once you switch Actions on for that device. If you're away from home, your fleet's page has them too, but only if you switch on **Actions from its page** for that fleet under Settings → Agent.
 
 ## The ready-made pages
 

@@ -1,5 +1,8 @@
 """Crew: fleet members using Actions on your ship (spec decision 65).
 
+**Off since decision 254.1** (``starglance_shared.CREW_ACTIONS``): no grant is made and
+none counts, so no other member can use an action here. The code stays to revisit.
+
 From the pilot seat, you grant other members of a fleet a role on your ship (Co-pilot,
 Engineer, Captain) or a list of actions of your choosing. Their page asks the hub, the hub
 asks this PC, and this PC checks the grant here: the hub can't grant anyone anything.
@@ -19,7 +22,11 @@ import time
 from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass
 
+from starglance_shared import CREW_ACTIONS
+
 from .actions import guarded
+
+OFF = "Crew Actions are switched off in this version of Starglance."
 
 ROLES = ("copilot", "engineer", "captain")
 ROLE_NAMES = {
@@ -119,6 +126,8 @@ class Crew:
         catalog: Iterable[dict],
         actions: Iterable[str] | None = None,
     ) -> Grant:
+        if not CREW_ACTIONS:
+            raise ValueError(OFF)
         if role not in (*ROLES, "custom"):
             raise ValueError("A role is copilot, engineer, captain or custom.")
         if not member:
@@ -160,7 +169,10 @@ class Crew:
         return bool(had)
 
     def may(self, hub: str, member: str, action: str) -> Grant | None:
-        """The grant that lets this member use this action here, if any."""
+        """The grant that lets this member use this action here, if any (none while crew
+        Actions are off)."""
+        if not CREW_ACTIONS:
+            return None
         g = self.grants.get(hub, {}).get(member)
         if g is not None and action in g.actions and crew_may(action):
             return g

@@ -25,7 +25,7 @@ It never reads the game's memory or touches Easy Anti-Cheat. It only sends the g
 - Your cockpit view only goes to this PC, and to devices you pair on your home network if you switch on *Show on other devices*.
 - Once you pair a device, the project's name service gets a random name for your PC, its address on your home network (like `192.168.1.20`), and a certificate request. The key for it stays on your PC. This is how your devices get an HTTPS page. You can switch it off under **Settings → Agent → Other devices → Secure connection**, and then it forgets your PC.
 - The hubs of the fleets you join get your display name and a name for your PC. That's your Windows computer name unless you change it when you join, and the hub forgets it when the PC leaves. After that, each hub only gets what you choose to share with it.
-- Each hub also gets the list of game actions with your key bindings, so it can show buttons to you and your crew. It only gets your own pages of buttons if you switch on **Actions from its page** for that fleet. The hub keeps both in memory while you're connected, and it doesn't show your pages to anybody else.
+- Each hub also gets the list of game actions with your key bindings, so it can show buttons to you. It only gets your own pages of buttons if you switch on **Actions from its page** for that fleet. The hub keeps both in memory while you're connected, and it doesn't show your pages to anybody else.
 - GitHub gets asked for the latest version every few hours. That doesn't include anything about you, and you can switch it off. Updates are downloaded from GitHub too.
 - A problem report only goes to the fleet you pick, and only when you click Send.
 

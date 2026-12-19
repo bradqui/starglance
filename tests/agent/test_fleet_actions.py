@@ -102,6 +102,7 @@ def test_a_hub_this_pc_isnt_in_and_another_fleets_switch(tmp_path, monkeypatch):
 def test_a_crew_grant_stands_by_itself(tmp_path, monkeypatch):
     """Granting crew is a choice made on this PC already; the fleet's switch is about the
     hub's word that an action is yours."""
+    monkeypatch.setattr("starglance.crew.CREW_ACTIONS", True)  # off as shipped: 254.1
     control, _server, stub = _control(tmp_path, monkeypatch)
     control.uplinks[HUB].status["state"] = "connected"
 

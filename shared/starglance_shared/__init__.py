@@ -1,6 +1,7 @@
 """Wire schema shared by the agent, the hub and integrations. Must run on Python 3.11."""
 
 from .models import (
+    CREW_ACTIONS,
     EVENT_CATEGORY,
     FLEET_ALARM_HOLD_MS,
     FLEET_ALARM_OFF_MS,
@@ -47,6 +48,7 @@ __all__ = [
     "version_tuple",
     "Aboard",
     "SCHEMA_VERSION",
+    "CREW_ACTIONS",
     "SHARE_CATEGORIES",
     "Countermeasure",
     "Delta",

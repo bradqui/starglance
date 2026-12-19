@@ -50,7 +50,6 @@ Here's who can use Actions:
 - The cockpit page on this PC can.
 - A phone or tablet can if you paired it over the secure address and switched Actions on for it ([below](#actions-from-a-phone-or-tablet)).
 - You can from a fleet's page, if you're signed in and you've switched this on for that fleet ([below](#actions-from-your-fleet-s-page)).
-- Fleet members you've made [crew](#crew) can, for ship systems only.
 
 Bots never can. **Pause other devices**, under Settings → Agent → Other devices and in the tray menu, stops Actions from everywhere except the cockpit on the PC. Devices can still watch.
 
@@ -136,17 +135,9 @@ Joining a fleet doesn't let its page use Actions on your PC. You have to switch 
 
 When it's on and you're signed in on that fleet's page, you can use Actions on your own PC while it's connected. The hub passes the request along, and **your PC decides**. It only accepts actions for its own member, checks that fleet's switches and Pause, and then applies every rule above. When it's off, your PC refuses, the page tells you where the switch is, and your pages of buttons aren't sent to that hub at all.
 
-Other members can't use Actions on your PC unless you make them crew, and bots never can, because both the hub and your PC refuse them. The hub does get the list of game actions with your key bindings, so it can show buttons to you and your crew. It keeps that and your pages in memory while your PC is connected, and it doesn't show your pages to anybody else.
+Other members and bots can't use Actions on your PC, because both the hub and your PC refuse them. The hub does get the list of game actions with your key bindings, so it can show buttons to you. It keeps that and your pages in memory while your PC is connected, and it doesn't show your pages to anybody else.
 
-### Crew
-
-From the pilot seat, you can give fleet members a role on your ship so they can use those Actions from their own fleet page. [The fleet page](/fleet/fleet-page#anyone-s-dashboard) explains how.
-
-- **Your PC keeps the grants and checks every action.** The hub only learns who has which role so their page can show the buttons. It can't grant anything, and your PC refuses any action without a grant.
-- **Crew only get ship systems.** Their actions are keys on your PC, as if you pressed them from your seat, so a role never includes anything guarded or personal, like eject, exit seat, respawn, push to talk, or your view.
-- **Grants don't last.** They're only kept in memory, and they end when you take them back, choose **Revoke all**, or close the game. If you leave your seat, Starglance asks whether to revoke them. The cockpit shows you who used what.
-
-**What it doesn't protect against:** Whoever runs your org's hub can see everything you share with that fleet, so keep that in mind when you choose what to share. A hub can't do anything on your PC unless you switched on **Actions from its page** for that fleet or made someone crew. Once you have, your PC trusts what the hub says about who a request comes from. Someone who gets into your hub account, or controls the hub's server, could use Actions on your PC or act as one of your crew while it's connected. They'd still be limited by the rules above, and they'd only get guarded actions if you switched those on too. Only switch this on for a hub you trust that much. **Pause other devices** stops it, and **Signed-in devices** on the hub's page lets you sign out any browser.
+**What it doesn't protect against:** Whoever runs your org's hub can see everything you share with that fleet, so keep that in mind when you choose what to share. A hub can't do anything on your PC unless you switched on **Actions from its page** for that fleet. Once you have, your PC trusts what the hub says about who a request comes from. Someone who gets into your hub account, or controls the hub's server, could use Actions on your PC while it's connected. They'd still be limited by the rules above, and they'd only get guarded actions if you switched those on too. Only switch this on for a hub you trust that much. **Pause other devices** stops it, and **Signed-in devices** on the hub's page lets you sign out any browser.
 
 ## Browsers and the hub
 

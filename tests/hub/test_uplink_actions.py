@@ -205,4 +205,4 @@ def test_the_apps_fleet_view_reaches_a_ship_through_its_hub(tmp_path, monkeypatc
     got, used, asked, other, me = asyncio.run(main())
     assert got["online"] and got["catalog"]["actions"] == [{"name": LANDING}]
     assert used["status"] == "sent" and asked == [(LANDING, me)]
-    assert other and "don't have Actions" in other
+    assert other and "switched off" in other  # crew Actions are off: decision 254.1

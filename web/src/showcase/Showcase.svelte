@@ -169,7 +169,7 @@
       <div class="node"><b>Everyone</b><span>Opens the fleet page in any browser, or uses a Discord bot</span></div>
     </div>
     <p class="small">
-      Your PC only connects out, so you don't have to open any ports. A hub can't do anything in your game unless you switch on Actions for it or make someone crew.
+      Your PC only connects out, so you don't have to open any ports. A hub can't do anything in your game unless you switch on Actions for it.
     </p>
   </section>
 

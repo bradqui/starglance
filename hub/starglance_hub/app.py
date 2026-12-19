@@ -35,7 +35,7 @@ from urllib.parse import urlencode, urlsplit
 
 import aiohttp
 from aiohttp import WSMsgType, web
-from starglance_shared import RELEASES_URL
+from starglance_shared import CREW_ACTIONS, RELEASES_URL
 from starglance_shared.versions import CHANNELS, STABLE
 from starglance_shared.webfiles import page_file
 
@@ -1699,6 +1699,9 @@ class Hub:
         agent_id = self.fleet.acting_agent(m) if m else None
         if member_id == me.id:
             return m, agent_id, None
+        if not CREW_ACTIONS:
+            # Off since decision 254.1, whatever an agent says it granted (older ones grant).
+            raise _json_error(403, "Actions on other members' ships are switched off.")
         crew = m.crew.get(agent_id, {}) if m is not None and agent_id is not None else {}
         grant = crew.get(me.id)
         if grant is None:
@@ -1729,6 +1732,8 @@ class Hub:
                 "role": g["role"],
                 "actions": list(g["actions"]),
             }
+        if not CREW_ACTIONS:
+            crew = {}  # decision 254.1: an older agent's grants are taken and kept by no one
         m = self.fleet.live(member)
         if agent.id not in m.sockets:
             raise _json_error(409, "this PC isn't connected")

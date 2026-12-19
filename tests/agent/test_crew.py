@@ -34,6 +34,13 @@ CATALOG = [
 HUB = "https://fleet.example.org"
 
 
+@pytest.fixture(autouse=True)
+def _crew_on(monkeypatch):
+    """Crew Actions are off as shipped (decision 254.1, ``test_crew_off.py``); these tests
+    keep the code they'd come back with working."""
+    monkeypatch.setattr("starglance.crew.CREW_ACTIONS", True)
+
+
 def test_roles_are_ship_systems_only():
     copilot = role_actions("copilot", CATALOG)
     engineer = role_actions("engineer", CATALOG)
