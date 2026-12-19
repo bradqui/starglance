@@ -37,7 +37,7 @@ Starglance never reads or writes the game's memory, and it never touches Easy An
 
 ## Actions: keys to the game
 
-[Actions](/guide/actions) are buttons that use your own key bindings. They're the only thing Starglance sends to the game, and they follow rules that no setting, device, or hub can loosen:
+[Actions](/guide/actions) are buttons that use your own key bindings or, on Star Citizen 5.0, the game's own way for apps to use an action. Apart from the passphrase the game asks for, they're the only thing Starglance sends to the game, and they follow rules that no setting, device, or hub can loosen:
 
 - **They only go to Star Citizen, and only while it's in front.** Starglance checks before every action that the window in front belongs to `StarCitizen.exe`. If it doesn't, nothing is sent and the button says why. Keys never go to another program.
 - **They only come from a fixed list.** A page asks for an action by the game's name for it, like "landing gear," and never for a key, so nothing else can be typed into the game. The list is the game's own labeled actions, without the ones on our **never list**. Those are self-destruct, firing guns or missiles, and steering, aiming, or walking, and you can't use them from anywhere.
@@ -54,7 +54,7 @@ Here's who can use Actions:
 
 Bots never can. **Pause other devices**, under Settings → Agent → Other devices and in the tray menu, stops Actions from everywhere except the cockpit on the PC. Devices can still watch.
 
-**What it doesn't protect against:** Actions use Windows' normal keyboard input, the same way Stream Deck profiles and voice tools do. Anyone who can use your PC can use them too, just like they could use your keyboard.
+**What it doesn't protect against:** Actions sent as keys use Windows' normal keyboard input, the same way Stream Deck profiles and voice tools do. Anyone who can use your PC can use them too, just like they could use your keyboard.
 
 ## The cockpit page on your PC
 

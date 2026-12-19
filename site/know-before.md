@@ -1,5 +1,5 @@
 ---
-description: "What to know before you use Starglance. It relies on undocumented Star Citizen telemetry and log lines that any patch can change, and the game doesn't send everything."
+description: "What to know before you use Starglance. It relies on Star Citizen telemetry and log lines that any patch can change, and the game doesn't send everything."
 ---
 
 # Know before you use it
@@ -8,7 +8,7 @@ Starglance is a fan-made tool built on data the game doesn't promise to keep. We
 
 ## The game can change under it
 
-- **The telemetry is an undocumented game feature.** It's off unless you switch it on, and CIG can change it, rename it, or leave it out of any build. If a build leaves it out, Starglance tells you the game isn't sending it and shows what the game's log can still give you, marked **Log only**, like where you are, your contracts, and what just happened. Starglance checks the telemetry's layout every time the game's exe changes, and it expects things to go missing. A patch should leave gaps instead of crashing it, but the gaps can last until we put out an update.
+- **The telemetry can change with any patch.** Up to 4.x it isn't documented. From Star Citizen 5.0 on, CIG documents it, but says there's no promise it stays the same from one release to the next. It's off unless you switch it on, and CIG can change it, rename it, or leave it out of any build. If a build leaves it out, Starglance tells you the game isn't sending it and shows what the game's log can still give you, marked **Log only**, like where you are, your contracts, and what just happened. Starglance checks the telemetry's layout every time the game's exe changes, and it expects things to go missing. A patch should leave gaps instead of crashing it, but the gaps can last until we put out an update.
 - **`Game.log` wasn't made for this either.** Your location, contracts, kills, losses, quantum routes, and who's aboard which ship all come from lines of text in that file, and CIG can reword them at any time. If they do, those parts go quiet until we teach Starglance the new wording.
 
 ## What the game doesn't send today
@@ -32,7 +32,7 @@ This is how it stands in Star Citizen LIVE as of November 2026:
 ## Other things to know
 
 - **Don't fly by it.** It's a second screen and not a replacement for the game's own HUD, and it can lag or be wrong.
-- **CIG hasn't approved it.** Starglance only uses what the game offers on your PC. It never touches the game's memory or Easy Anti-Cheat, and the only thing it sends to the game is a key you bound, when you use [Actions](/guide/actions). But CIG hasn't endorsed it, so using it is your call. The software comes as is, without a warranty (MIT license).
+- **CIG hasn't approved it.** Starglance only uses what the game offers on your PC. It never touches the game's memory or Easy Anti-Cheat, and the only things it sends to the game are the [Actions](/guide/actions) you use and, on 5.0, the game's own passphrase. Starglance is independent and neither endorsed nor supported by Roberts Space Industries or Cloud Imperium Games, so using it is your call. The software comes as is, without a warranty (MIT license).
 - **In a fleet, whoever runs your org's hub can see everything you share** ([Privacy](/privacy)). Everyone else only sees what you share while you're online.
 
 If you see it get something wrong, please [report it](/guide/problem-reports). A report with the minutes around it is the fastest way to get it fixed. If you're curious about what the game sends, field by field, it's all in [FIELDS.md](https://github.com/bradqui/starglance/blob/main/docs/FIELDS.md).
