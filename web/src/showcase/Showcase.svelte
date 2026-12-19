@@ -292,7 +292,7 @@
       <div>
         <h3>Next</h3>
         <ul>
-          <li>Star Citizen 5.0's new readings, like hull and shields, once we can check them against the real game</li>
+          <li>Checking Star Citizen 5.0's new readings, like hull and shields, against the live game</li>
           <li>Better themes, as we collect screenshots of each maker's screens</li>
           <li>More from the game as CIG adds it</li>
         </ul>

@@ -328,7 +328,7 @@ class Actions:
 
     def _by_game(self) -> dict[str, bool]:
         """The actions the running game lists for apps (empty: none, no such game, or 5.0's
-        additions are switched off: ``game50.py``)."""
+        additions are off for this run: ``game50.py``)."""
         if self.game is None or not game50.on():
             return {}
         try:
@@ -408,7 +408,10 @@ class Actions:
 
     async def _through_game(self, name: str, source: str) -> Result | None:
         """Use a listed action through the game's API, under the same rules as a key. None:
-        the game gave no answer (or no longer lists it), so the key is pressed instead."""
+        the game gave no answer, no longer lists it, or failed it, so the key is pressed
+        instead. The game lists its actions even while Game Telemetry Actions is off in its
+        Options (the default) and then doesn't do them (decision 251.1): the key works as it
+        did on 4.x."""
         result, _codes, _bd = self._check(name, api=True)
         if result is not None:
             result.route = "api"  # the route it was on when a rule turned it down
@@ -417,7 +420,7 @@ class Actions:
             return Result("too_fast", name, route="api")
         assert self.game is not None
         status = await asyncio.to_thread(self.game.trigger, name)
-        if status is None or status == "unknown_action":
+        if status in (None, "unknown_action", "failed"):
             self._recent[source].pop()  # not used: the key press that follows counts
             return None
         return Result(GAME_STATUS.get(status, "failed"), name, route="api")

@@ -23,8 +23,7 @@ WORD = "kestrel-7Q!made-up"
 @pytest.fixture(autouse=True)
 def _home(tmp_path, monkeypatch):
     monkeypatch.setenv("STARGLANCE_HOME", str(tmp_path / "home"))
-    # This suite is about the game's action API: switched on (decision 90).
-    monkeypatch.setenv("STARGLANCE_GAME50", "1")
+    # This suite is about the game's action API, on as shipped (decision 251.1).
 
 
 class Rig:
@@ -191,20 +190,29 @@ def test_each_answer_of_the_game_is_passed_on_and_no_key_is_pressed(rig):
 
     rig.server.filtered = {"v_toggle_landing_system"}
     assert rig.tap("v_toggle_landing_system").status == "filtered"
-    rig.server.failing = {"v_atc_request"}
-    assert rig.tap("v_atc_request").status == "failed"
 
     assert rig.sender.calls == [], "the game answered: the key is not pressed on top"
     assert rig.server.triggered == [("v_power_toggle", None)]
-    for status in ("map_inactive", "rate_limited", "filtered", "failed"):
+    for status in ("map_inactive", "rate_limited", "filtered"):
         assert actions.MESSAGES[status]
     assert [n["action"]["status"] for n in rig.notes] == [
         "map_inactive",
         "sent",
         "rate_limited",
         "filtered",
-        "failed",
     ]
+
+
+def test_an_action_the_game_fails_is_used_by_its_key(rig):
+    """The game lists its actions even while Game Telemetry Actions is off in its Options,
+    the default, and then doesn't do them (decision 251.1). The key works as on 4.x."""
+    rig.server.failing = {"v_atc_request"}
+    result = rig.tap("v_atc_request")
+    assert (result.status, result.route) == ("sent", "key") and len(rig.sender.calls) == 1
+    assert rig.notes[-1]["action"]["route"] == "key"
+
+    rig.server.failing = {"v_flightready"}  # one with no key says why, as before
+    assert rig.tap("v_flightready").status == "stick"
 
 
 def test_an_action_the_game_no_longer_knows_falls_back_to_its_key(rig):

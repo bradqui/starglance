@@ -15,9 +15,9 @@ Starglance presses **the key you've bound to that action in the game**, the same
 - If Star Citizen runs as administrator, Windows won't let Starglance press keys in it unless Starglance does too. The button will tell you if that's the problem.
 - Starglance never uses self-destruct, never fires guns or missiles, and never steers, aims, or walks for you. One press is one action, so there are no macros or sequences.
 
-Star Citizen 5.0 adds a way for apps to use about 190 actions directly, including ship systems, landing gear, doors, lights, and emotes, but never guns or steering. When your game offers it, tapping one of those goes through the game itself, so you don't need a key bound for it, and the picker shows **Through the game** where the key would be. Everything else still uses your keys, and so does any button you hold down. The same rules apply either way. Starglance won't use self-destruct, for example, even though the game would allow it.
+Star Citizen 5.0 adds a way for apps to use about 190 actions directly, including ship systems, landing gear, doors, lights, and emotes, but never guns or steering. On 5.0, tapping one of those goes through the game itself, so you don't need a key bound for it, and the picker shows **Through the game** where the key would be. Everything else still uses your keys, and so does any button you hold down. The same rules apply either way. Starglance won't use self-destruct, for example, even though the game would allow it.
 
-We haven't been able to check that against a real 5.0 game yet, so it's off for now and every button uses a key. The switch is **Star Citizen 5.0's new readings and actions**, under Settings → Agent → Game telemetry, and we'll turn it on for everyone in a later version.
+For that, switch on **Game Telemetry Actions** in the game's Options, under Comms, FOIP, VR & Head Tracking. It starts off, and while it's off Starglance uses your keys instead.
 
 ## Where they are
 
