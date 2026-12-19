@@ -24,7 +24,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from . import client, gameproc
@@ -44,6 +44,10 @@ FIND_EVERY_S = 15.0
 """How often to look through the process list while no handle is held and the log is
 fresh: for a handle, and failing that for whether the game's name is there at all."""
 
+BUSY_S = 60.0
+"""A log written to this lately is a game that may well be running: the agent doesn't leave
+it for another install's on the logs' word alone (``written_elsewhere``)."""
+
 _MARKERS = (
     "<Startup Settings>",
     "telemetry",
@@ -53,6 +57,40 @@ _MARKERS = (
     "GameTelemetryService",
 )
 """A line with none of these says nothing here (almost every line)."""
+
+
+def _written(install: Install) -> float | None:
+    try:
+        return install.game_log.stat().st_mtime
+    except OSError:
+        return None
+
+
+def written_elsewhere(
+    current: Install | None, found: Iterable[Install], now: float | None = None
+) -> Install | None:
+    """The install the game is being played from, when that isn't ``current``, by the one
+    thing that needs nothing of the game's process: which Game.log was written to last.
+
+    Only a running game writes its log, so the log written to most lately is the game
+    that is running, or was the last to close. Another install's counts when it is newer
+    than this one's and no older than a log may be and still be a running game's
+    (``client.QUIET_AFTER_S``), and this one's has been quiet for ``BUSY_S``: two games
+    open at once are never swapped back and forth. None: stay with ``current``."""
+    now = time.time() if now is None else now
+    mine = _written(current) if current is not None else None
+    if mine is not None and now - mine < BUSY_S:
+        return None
+    best: tuple[float, Install] | None = None
+    for other in found:
+        if current is not None and other.path == current.path:
+            continue
+        at = _written(other)
+        if at is None or now - at >= client.QUIET_AFTER_S or (mine is not None and at <= mine):
+            continue
+        if best is None or at > best[0]:
+            best = (at, other)
+    return best[1] if best else None
 
 
 class GameWatch:
@@ -193,6 +231,13 @@ class GameWatch:
             if found is not None:
                 found.close()
         return client.game_running(install.game_log, named)
+
+    def held(self) -> bool:
+        """The game being watched is known to be running, by its own process: a handle is
+        held and says so. False says nothing either way (no handle, or one that can't say)."""
+        with self._changed:
+            proc = self._proc
+        return proc is not None and bool(proc.alive())
 
     def facts(self) -> client.LogFacts:
         """What this session's log has said about telemetry (as ``client.log_facts`` reads

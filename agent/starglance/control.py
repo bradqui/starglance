@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -89,6 +90,13 @@ class AgentControl:
         self.install = install
         self.use_install: Callable[[Install], None] | None = None
         """serve(): read the game from another install while running (issue #166)."""
+        self.follows = True
+        """Read the game from whichever install it is running from (``follow``). Off when
+        the install was named on the command line (``--channel``, ``--game-port``)."""
+        self.game_held: Callable[[], bool] | None = None
+        """serve(): the game being read is known to be running, by its own process
+        (``GameWatch.held``)."""
+        self._known: tuple[float, list[Install]] = (float("-inf"), [])
         self.hub_override = (hub_override or "").rstrip("/") or None
         """`run --hub X`: send only to that fleet."""
         self.uplink_wanted = uplink_wanted
@@ -736,6 +744,17 @@ class AgentControl:
             self._offer_code = None
         self.pipeline._notify("offer", {"offer": offer})
 
+    KNOWN_FOR_S = 300.0
+    """How long the list of installs is kept between looks through the drives' folders
+    (``game_written_elsewhere`` asks every 20 seconds)."""
+
+    def _installs(self) -> list[Install]:
+        at, found = self._known
+        if time.monotonic() - at >= self.KNOWN_FOR_S:
+            found = installs.find_installs()
+            self._known = (time.monotonic(), found)
+        return found
+
     def _telemetry_to_switch_on(self) -> dict | None:
         """The install whose telemetry the confirm dialog offers to switch on, if it's off:
         the one in use, else the first found (LIVE before the others)."""
@@ -872,26 +891,54 @@ class AgentControl:
                 "Star Citizen isn't there. Choose the StarCitizen folder, the one with LIVE in it."
             )
         installs.remember_root(installs.root_of(found[0].path))
+        self._known = (float("-inf"), [])
         self._read_from(installs.pick(found, self.install.channel if self.install else None))
         return self.state()
 
     def game_seen(self, channel_dir: Path) -> None:
         """Star Citizen is running from ``channel_dir`` (its window in front): remember its
-        folder if Starglance didn't know it, and read the game from there if it had found
-        none (issue #166)."""
+        folder if Starglance didn't know it (issue #166), and read the game from there
+        (``follow``)."""
         try:
             here = channel_dir.resolve()
-            if any(i.path.resolve() == here for i in installs.find_installs()):
-                return
+            known = [i for i in installs.find_installs() if i.path.resolve() == here]
         except OSError:
             return
-        found = installs.installs_under(channel_dir)
-        if not found:
+        if not known:
+            known = installs.installs_under(channel_dir)
+            if not known:
+                return
+            installs.remember_root(installs.root_of(channel_dir))
+            self._known = (float("-inf"), [])
+            self.announce(f"Game: found Star Citizen at {installs.root_of(channel_dir)}.")
+        self.follow(known[0])
+
+    def game_written_elsewhere(self) -> None:
+        """Every 20 seconds, for when the window in front can't say (it isn't the game's,
+        or the game's anti-cheat won't let its file be read: decision 93): the install
+        whose Game.log is being written, if it isn't the one being read. Nothing of the
+        game's process is opened."""
+        from .gamewatch import written_elsewhere
+
+        if self.follows:
+            self.follow(written_elsewhere(self.install, self._installs()))
+
+    def follow(self, install: Install | None) -> None:
+        """The game is running from ``install``: read it from there. Never away from a
+        game that is known to be running (its telemetry is coming in, or its own process
+        says so): with two open at once, the one being read stays until it closes. And not
+        when the install was named on the command line."""
+        if install is None:
             return
-        installs.remember_root(installs.root_of(channel_dir))
-        self.announce(f"Game: found Star Citizen at {installs.root_of(channel_dir)}.")
-        if self.install is None:
-            self._read_from(found[0])
+        if self.install is not None:
+            if not self.follows or self.install.path == install.path:
+                return
+            state = self.pipeline.state
+            if state.connected or state.streaming:
+                return
+            if self.game_held is not None and self.game_held():
+                return
+        self._read_from(install)
 
     def _read_from(self, install: Install | None) -> None:
         if install is None or (self.install is not None and self.install.path == install.path):
@@ -900,6 +947,8 @@ class AgentControl:
             self.use_install(install)
         else:
             self.install = install
+        for uplink in self.uplinks.values():
+            uplink.channel = install.channel  # said in its next hello
         self.announce(f"Game: reading {install.channel} at {install.path}.")
 
     def set_telemetry(self, channel: str, on: bool) -> dict:
