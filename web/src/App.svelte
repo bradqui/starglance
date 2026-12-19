@@ -20,6 +20,7 @@
   import LinkOffer from "./components/LinkOffer.svelte";
   import DeviceActionNotice from "./components/actions/DeviceActionNotice.svelte";
   import CrewDialog from "./components/actions/CrewDialog.svelte";
+  import { CREW_ACTIONS } from "./lib/actions/crew";
   import CrewNotice from "./components/actions/CrewNotice.svelte";
   import LocalFleet from "./components/LocalFleet.svelte";
   import ReplayBar from "./components/ReplayBar.svelte";
@@ -87,7 +88,7 @@
   // Crew (spec decision 65): the dialog opens from the Actions tools on this PC.
   let crewOpen = $state(false);
   $effect(() => {
-    const open = () => (crewOpen = asPC() && !demo);
+    const open = () => (crewOpen = CREW_ACTIONS && asPC() && !demo);
     addEventListener("sg:crew", open);
     return () => removeEventListener("sg:crew", open);
   });

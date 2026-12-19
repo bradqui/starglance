@@ -74,19 +74,7 @@ Click a name to open that player's dashboard. It has the same panels as your own
 
 **Your own ship's Actions.** When you open your own dashboard while you're in the game, **Actions** shows your pages of [Actions](/guide/actions) and uses them on your PC through the hub. That's handy from a phone when you're away from home.
 
-You have to turn it on first on the PC, with **Actions from its page** in this fleet's card under **Settings → Agent**. **Guarded actions from its page** adds eject, exits, respawn, and the door locks. Both are off for every fleet until you turn them on, and only the PC can change them. Your PC checks every action against those switches, and **Pause other devices** on the PC stops them all. Before you turn it on, read [what you're trusting](/security#actions-from-your-fleet-s-page). Nobody else can use Actions on your ship unless you make them crew.
-
-**Crew.** In the cockpit, the **Crew** button in your Actions lists your fleet, starting with whoever is aboard your ship. You give each player a role:
-
-| Role | What they can use |
-|---|---|
-| **Co-pilot** | Flight systems, including landing gear, master mode, quantum drive, docking, lights, doors, scanning, and decoys |
-| **Engineer** | Power, shields, and coolers |
-| **Captain** | Every ship system |
-
-They'll see **You're crew on Rook's ship** on their fleet page, with pages of buttons laid out for their role that show your ship's state. They don't even have to be in the game, so somebody watching your stream can run your shields. The keys are pressed on *your* PC, as if you'd pressed them from your seat. That's why crew never get anything guarded or personal, like eject, exit seat, respawn, push to talk, or your view. The cockpit shows you who used what.
-
-A grant lasts until you set that player back to **Off**, choose **Revoke all** in the Crew window or the tray, or close the game. If you leave your seat, Starglance asks whether to revoke them, but you can keep them if you're planning a quick getaway.
+You have to turn it on first on the PC, with **Actions from its page** in this fleet's card under **Settings → Agent**. **Guarded actions from its page** adds eject, exits, respawn, and the door locks. Both are off for every fleet until you turn them on, and only the PC can change them. Your PC checks every action against those switches, and **Pause other devices** on the PC stops them all. Before you turn it on, read [what you're trusting](/security#actions-from-your-fleet-s-page). Nobody else can use Actions on your ship.
 
 ## Fleet alarms
 

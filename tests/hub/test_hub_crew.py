@@ -23,7 +23,9 @@ POWER = "v_power_toggle"
 GEAR = "v_toggle_landing_system"
 
 
-def test_a_crewmate_uses_what_the_pilot_granted(tmp_path):
+def test_a_crewmate_uses_what_the_pilot_granted(tmp_path, monkeypatch):
+    monkeypatch.setattr("starglance_hub.app.CREW_ACTIONS", True)  # off as shipped: 254.1
+
     async def main():
         async with running_hub(tmp_path) as (hub, _srv), browser() as rook, browser() as ace:
             url = hub.cfg.hub_url
@@ -100,3 +102,40 @@ def test_a_crewmate_uses_what_the_pilot_granted(tmp_path):
     assert out["sent"]["member"] != rook_id and out["sent"]["action"] == POWER
     assert out["used"] == "sent"
     assert out["crew_gone"] == [] and out["after"] == 403
+
+
+def test_crew_actions_are_off_whatever_an_agent_grants(tmp_path):
+    """Decision 254.1: older agents still grant crew; the hub keeps none of it and uses no
+    action on someone else's ship."""
+
+    async def main():
+        async with running_hub(tmp_path) as (hub, _srv), browser() as rook, browser() as ace:
+            url = hub.cfg.hub_url
+            await sign_in(rook, hub, "Rook")
+            token = await link_agent(hub, rook)
+            rook_id = (await (await rook.get(f"{url}/api/me")).json())["id"]
+            await sign_in(ace, hub, "Ace")
+            ace_id = (await (await ace.get(f"{url}/api/me")).json())["id"]
+            bearer = {"Authorization": f"Bearer {token}"}
+            out = {}
+            async with (
+                aiohttp.ClientSession() as http,
+                agent_socket(http, hub, token) as pc,
+                ace.ws_connect(ws_url(hub, "/ws/view"), headers={"Origin": hub.cfg.origin}) as view,
+            ):
+                await pc.send_json(ship_snapshot())
+                grant = {"member": ace_id, "name": "Ace", "role": "engineer", "actions": [POWER]}
+                r = await http.post(
+                    f"{url}/api/agent/crew", json={"grants": [grant]}, headers=bearer
+                )
+                out["told"] = r.status
+                out["crew"] = (await until(view, lambda d: d["type"] == "crew"))["ships"]
+                out["list"] = (await ace.get(f"{url}/api/members/{rook_id}/actions")).status
+                r = await post(ace, hub, f"/api/members/{rook_id}/action", {"action": POWER})
+                out["use"] = (r.status, (await r.json()).get("error"))
+            return out
+
+    out = asyncio.run(main())
+    assert out["told"] == 200, "an older agent isn't turned away for granting"
+    assert out["crew"] == [] and out["list"] == 403
+    assert out["use"][0] == 403 and "switched off" in out["use"][1]

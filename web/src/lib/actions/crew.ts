@@ -8,6 +8,10 @@ import { hasState } from "./state";
 
 export type CrewRole = "copilot" | "engineer" | "captain" | "custom";
 
+/** Crew Actions: off since decision 254.1, as in the agent and the hub
+ * (`starglance_shared.CREW_ACTIONS`). The Crew button and dialog stay hidden while it is. */
+export const CREW_ACTIONS = false;
+
 export const ROLE_NAMES: Record<CrewRole, string> = {
   copilot: "Co-pilot",
   engineer: "Engineer",

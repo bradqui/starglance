@@ -31,7 +31,6 @@ It only ever sends the game two things. One is the game's own passphrase, when i
 - The cockpit on this PC.
 - A phone or tablet you've switched Actions on for, with *Show on other devices*.
 - You, signed in on a fleet's page or in Starglance's Fleet view on another PC of yours. This only works for a fleet you've switched **Actions from its page** on for, under Settings → Agent, and it's off until you turn it on. The hub passes the request to this PC, which checks its own switch.
-- A fleet member you've made crew, for the actions you gave them and until you take them back or close the game.
 
 Bots and other members can't use them. **Pause other devices**, in Settings → Agent or the tray, stops all of these except the cockpit.
 
@@ -60,8 +59,7 @@ The service's code is in this repository, so anyone can run their own ([deploy/R
 - **When you join,** it gets your display name and a name for this PC, so you can tell your PCs apart. The join dialog fills in your Windows computer name, and you can change it before anything is sent (or with `--machine` on the command line). The hub keeps it while the PC is linked, and forgets it when the PC leaves or is unlinked, also on any problem report it holds from that PC.
 - **While the agent runs,** it gets what you choose to share with that fleet, in Agent settings or with `starglance share --hub <fleet>`. The categories are status (whether you're in the game, on foot or seated, your seat, and your in-game handle), ship, weapons, vitals, uec, location, mission, and combat. They're all on by default, and whatever you switch off never gets sent to that fleet.
 - **Each time the agent starts,** it sends the game's list of ship names once, so ops can offer every ship. That comes from the same game file as the place names, and it doesn't say anything about you or what you own.
-- **While your PC is connected,** the hub gets the list of game actions, with their names, labels, and the keys you've bound to them. It only gets your pages of buttons if you switched **Actions from its page** on for that fleet. This is so the fleet page can show you your buttons. The hub keeps all of it in memory only while your PC is connected. The hub shows your crew the actions you gave them, including their keys, and doesn't show any of it to other members.
-- **If you give fleet members a crew role,** it gets who has which role on your ship and the actions it covers, so their page can show those buttons. That's also in memory only while your PC is connected, and your PC checks every action itself.
+- **While your PC is connected,** the hub gets the list of game actions, with their names, labels, and the keys you've bound to them. It only gets your pages of buttons if you switched **Actions from its page** on for that fleet. This is so the fleet page can show you your buttons. The hub keeps all of it in memory only while your PC is connected. It doesn't show any of it to other members.
 
 **A problem report** is only sent when you click Send, under Report a problem → *Send to your fleet's admins*. The file goes to the hub of the fleet you pick, with this PC's key. Its admins see the whole file, which is a few minutes of your telemetry, Game.log, and Starglance's log, with names, IDs, and addresses taken out. It includes things you don't normally share with that fleet, like where you were and combat. You can read all of its text before you send it. The telemetry recording itself isn't shown, and has the same names taken out.
 

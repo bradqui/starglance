@@ -64,6 +64,11 @@ def device_label(user_agent: str) -> str | None:
 
 
 SHARE_CATEGORIES = ("status", "ship", "weapons", "vitals", "uec", "location", "mission", "combat")
+
+CREW_ACTIONS = False
+"""Fleet members using Actions on each other's ships (crew grants, decision 65): off since
+decision 254.1, in the agent (``crew.py``), the hub (``app.py``) and the page
+(``lib/actions/crew.ts``). Your own ship's Actions are untouched."""
 """What a member can share with the fleet. All on by default; each can be switched off.
 
 location: zone, jurisdiction, server, star system, planet or moon, landing area, quantum
