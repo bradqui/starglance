@@ -247,6 +247,11 @@ export function duration(s: number): string {
   return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
 }
 
+/** What's left until a time: "12:34", "1:02:03"; "Time's up" once it's past. */
+export function timeLeft(at: number, now: number): string {
+  return at <= now ? "Time's up" : duration((at - now) / 1000);
+}
+
 /** A distance in space: "40.8 Gm", "95 Mm", "6.7 km", "150 m". */
 export function distance(m: number): string {
   const [div, unit] = m >= 1e9 ? [1e9, "Gm"] : m >= 1e6 ? [1e6, "Mm"] : m >= 1e3 ? [1e3, "km"] : [1, "m"];

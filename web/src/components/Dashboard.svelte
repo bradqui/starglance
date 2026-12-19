@@ -10,6 +10,7 @@
   import DeckRail from "./DeckRail.svelte";
   import PanelFrame from "./PanelFrame.svelte";
   import EnvironmentPanel from "./panels/EnvironmentPanel.svelte";
+  import PerformancePanel from "./panels/PerformancePanel.svelte";
   import EventsPanel from "./panels/EventsPanel.svelte";
   import FlightPanel from "./panels/FlightPanel.svelte";
   import FuelPanel from "./panels/FuelPanel.svelte";
@@ -98,6 +99,7 @@
     weapons: WeaponsPanel,
     vitals: VitalsPanel,
     environment: EnvironmentPanel,
+    performance: PerformancePanel,
     mission: MissionPanel,
     events: EventsPanel,
     wingmates: WingmatesPanel,

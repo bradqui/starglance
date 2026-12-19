@@ -54,12 +54,21 @@ export interface Flight {
   qt_fuel: number | null;
   boost_reserve: number | null;
   boost_engaged: boolean | null;
+  /** Nearly out: it cuts out and won't start again until it refills (5.0). */
+  boost_critical?: boolean | null;
   cruise: boolean | null;
   g_safe: boolean | null;
   coupled: boolean | null;
   prox_assist: boolean | null;
   /** Enhanced stick precision in effect (5.0). */
   esp?: boolean | null;
+  /** Flight assists in effect (5.0). */
+  speed_limiter?: boolean | null;
+  gravity_comp?: boolean | null;
+  wind_comp?: boolean | null;
+  stability?: boolean | null;
+  command?: boolean | null;
+  ifcs_core?: boolean | null;
   /** The game's light amplification (5.0). */
   night_vision?: boolean | null;
   /** In quantum travel (inferred by the agent). */
@@ -92,6 +101,9 @@ export interface Ship {
   exterior_lights?: boolean | null;
   doors_open?: boolean | null;
   doors_locked?: boolean | null;
+  /** The VTOL thrusters and a shape-changing ship's other configuration (5.0); null without. */
+  vtol?: Deployment | null;
+  transform?: Deployment | null;
   flight: Flight;
 }
 
@@ -108,6 +120,8 @@ export interface Weapons {
   gimbals_locked: boolean | null;
   /** The weapon group in use, from 0 (5.0). */
   group?: number | null;
+  group_name?: string | null;
+  staggered?: boolean | null;
   guns: Gun[];
   countermeasures: { type: "decoy" | "noise" | "unknown"; count: number }[];
 }
@@ -136,6 +150,8 @@ export interface Route {
 export interface Location {
   armistice: boolean | null;
   jurisdiction: string | null;
+  /** Your CrimeStat here, 0 when none (5.0); null or missing: not known. */
+  crime_stat?: number | null;
   monitored: boolean | null;
   /** False while the local comm array is down. */
   comms: boolean | null;
@@ -182,6 +198,21 @@ export interface Mission {
   giver?: string | null;
   objectives_done?: number | null;
   objectives_total?: number | null;
+  /** ms since epoch it times out; null without a limit. */
+  ends_at?: number | null;
+}
+
+/** How the game runs (5.0, with Game Telemetry Debug Info on): this PC's own pages only. */
+export interface Performance {
+  fps: number | null;
+  main_ms: number | null;
+  gpu_ms: number | null;
+  /** MiB. */
+  vram_used: number | null;
+  vram_budget: number | null;
+  ping: number | null;
+  loss: number | null;
+  server_fps: number | null;
 }
 
 export interface Session {
@@ -221,6 +252,7 @@ export interface Snapshot {
   uec: number | null;
   /** From Game.log (absent when the agent can't read it). */
   location?: Location | null;
+  performance?: Performance | null;
   missions?: Mission[] | null;
   session?: Session | null;
 }
@@ -521,6 +553,9 @@ export interface MemberSummary extends Me {
     /** Quantum fuel, 0-1 (hub 1.4+). */
     qt_fuel?: number | null;
     quantum: boolean | null;
+    /** The quantum drive (hub 1.6+, Star Citizen 5.0): a jump's seconds and metres left, or
+     * its spool or calibration before one; null while it sits ready. */
+    qt?: { eta?: number | null; remaining?: number | null; spool?: number; calibration?: number } | null;
     speed: number | null;
     /** m; null in space. */
     alt: number | null;
@@ -562,7 +597,7 @@ export interface MemberSummary extends Me {
     /** Outside the suit (hub 1.5+): °C, breathable air, radiation. */
     environment?: { temperature: number | null; breathable: boolean | null; radiation: number | null } | null;
   } | null;
-  mission: { title: string | null; objective: string | null; objectives_done: number; objectives: number } | null;
+  mission: { title: string | null; objective: string | null; objectives_done: number; objectives: number; ends_at?: number | null } | null;
   session: Session | null;
 }
 

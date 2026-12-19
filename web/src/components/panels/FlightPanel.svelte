@@ -1,7 +1,8 @@
 <script lang="ts">
   import { modeOf } from "../../lib/mode";
+  import { driveFrom } from "../../lib/quantum";
   import type { ShipCtx } from "../../lib/context";
-  import { distance, duration, niceMax, num, pct, speedIn } from "../../lib/format";
+  import { distance, niceMax, num, speedIn } from "../../lib/format";
   import AltTape from "../gauges/AltTape.svelte";
   import Dial from "../gauges/Dial.svelte";
   import HeadingTape from "../gauges/HeadingTape.svelte";
@@ -62,17 +63,9 @@
   );
   // 5.0 names a route only by the leg being flown: an unnamed one says so.
   const routeName = $derived(route?.destination ?? (route?.state === "en_route" ? "Unnamed waypoint" : "Not named yet"));
-  const eta = $derived(quantum && f.qt_eta != null ? duration(f.qt_eta) : null);
-  // The quantum drive (5.0): spooling up (entering NAV, after each jump), calibrating to the
-  // destination before a jump, then the jump itself. Nothing while it sits ready.
-  const drive = $derived.by<{ text: string; p: number | null } | null>(() => {
-    if (quantum) return { text: eta ? `Jump ${eta}` : "Quantum", p: null };
-    const cal = f.qt_calibration ?? 0;
-    const spool = f.qt_spool ?? 0;
-    if (cal > 0 && cal < 1) return { text: `Calibrating ${pct(cal)}`, p: cal };
-    if (spool > 0 && spool < 1) return { text: `Spooling ${pct(spool)}`, p: spool };
-    return null;
-  });
+  // The quantum drive (lib/quantum.ts), which the fleet's cards show the same way.
+  const drive = $derived(driveFrom(f));
+  const eta = $derived(drive?.eta ?? null);
 </script>
 
 {#if compass}
@@ -157,7 +150,7 @@
 
   <div class="chips">
     {#if drive}
-      <span class="chip nav drive num" class:pulse={quantum} style:--p={drive.p ?? 1}>{drive.text}</span>
+      <span class="chip nav drive num" class:pulse={quantum} style:--p={drive.progress ?? 1}>{drive.text}</span>
     {/if}
     <span class="chip" class:on={f.coupled} class:warn={f.coupled === false}>
       {f.coupled === false ? "Decoupled" : "Coupled"}
@@ -165,7 +158,13 @@
     <span class="chip" class:on={f.g_safe} class:warn={f.g_safe === false}>G-safe</span>
     <span class="chip" class:on={f.cruise}>Cruise</span>
     <span class="chip" class:on={f.prox_assist}>Prox</span>
-    <span class="chip" class:warn={f.boost_engaged} class:pulse={f.boost_engaged}>Boost</span>
+    <span
+      class="chip"
+      class:warn={f.boost_engaged && !f.boost_critical}
+      class:bad={f.boost_critical}
+      class:pulse={f.boost_engaged || f.boost_critical}
+      title={f.boost_critical ? "Boost is nearly out. It cuts out and won't start again until it refills." : undefined}>Boost</span
+    >
   {#if route}
       <div class="route {route.state}" class:jumping={quantum}>
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8h4 M4 5.5 6.5 8 4 10.5 M8 8h6.5 M11.5 5l3 3-3 3" /></svg>

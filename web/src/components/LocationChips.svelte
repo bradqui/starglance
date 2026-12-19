@@ -9,6 +9,7 @@
     monitored: boolean | null;
     comms: boolean | null;
     jurisdiction: string | null;
+    crime_stat?: number | null;
     system: string | null;
     shard: string | null;
   }
@@ -39,6 +40,7 @@
     >
   {/if}
   {#if loc.armistice}<span class="z good" title="Weapons are disabled in this armistice zone">Armistice</span>{/if}
+  {#if loc.crime_stat}<span class="z bad" title="Wanted{loc.jurisdiction ? ` by ${loc.jurisdiction}` : ''}">CrimeStat {loc.crime_stat}</span>{/if}
   {#if loc.restricted}<span class="z bad" title="Restricted area">Restricted</span>{/if}
   {#if loc.private}<span class="z warn" title="Private property">Private</span>{/if}
   {#if loc.comms === false}

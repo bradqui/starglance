@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { PanelCtx } from "../../lib/context";
-  import { auec } from "../../lib/format";
+  import { auec, timeLeft } from "../../lib/format";
   import { keyed } from "../../lib/keys";
   import { currentObjective, objectiveCount } from "../../lib/missions";
 
@@ -51,8 +51,13 @@
         {/each}
       </ul>
     {/if}
-    {#if count && count.total > 1}
-      <span class="count"><b class="num">{count.done}/{count.total}</b> objectives done</span>
+    {#if (count && count.total > 1) || (main.ends_at && main.state === "active")}
+      <span class="count">
+        {#if count && count.total > 1}<span><b class="num">{count.done}/{count.total}</b> objectives done</span>{/if}
+        {#if main.ends_at && main.state === "active"}
+          <span class="left" class:soon={main.ends_at - ctx.now < 300_000}><b class="num">{timeLeft(main.ends_at, ctx.now)}</b> left</span>
+        {/if}
+      </span>
     {/if}
   </div>
   {#if others.length}
@@ -141,6 +146,14 @@
   .count {
     font-size: 0.7rem;
     color: var(--text-3);
+  }
+  .count {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+  }
+  .left.soon b {
+    color: var(--warn);
   }
   .count b {
     color: var(--text-2);

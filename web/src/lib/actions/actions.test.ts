@@ -206,6 +206,17 @@ describe("a button's state from the telemetry", () => {
     expect(stateOf("v_light_amplification_toggle", f)?.on).toBe(true);
   });
 
+  it("VTOL and the flight assists (5.0) light while they're in effect", () => {
+    expect(stateOf("v_vtol_toggle", snap({ vtol: "deploying" }))).toMatchObject({ on: true, moving: true });
+    expect(stateOf("v_vtol_toggle", snap({ vtol: null }))?.on).toBeNull();
+    expect(stateOf("v_transform_cycle", snap({ transform: "retracted" }))).toMatchObject({ on: false, off: "Folded" });
+    const f = snap({ flight: { speed_limiter: true, gravity_comp: false } });
+    expect(stateOf("v_ifcs_speed_limiter_toggle", f)?.on).toBe(true);
+    expect(stateOf("v_ifcs_gravity_compensation_toggle", f)?.on).toBe(false);
+    expect(stateOf("v_ifcs_stability_toggle", f)?.on).toBeNull();
+    expect(stateOf("v_ifcs_speed_limiter_up", f), "a step, not a switch").toBeNull();
+  });
+
   it("the weapon group in use lights its button", () => {
     const s = snap({}, { weapons: { group: 1 } });
     expect(stateOf("v_weapon_preset_guns1", s)?.on).toBe(true);

@@ -145,12 +145,22 @@ class Flight(_Model):
     """0–1. The game always sends 0 so far; None until a non-zero value is seen."""
     boost_reserve: float | None = None
     boost_engaged: bool | None = None
+    boost_critical: bool | None = None
+    """Boost is nearly out: it cuts out by itself and won't start again until it refills (5.0)."""
     cruise: bool | None = None
     g_safe: bool | None = None
     coupled: bool | None = None
     prox_assist: bool | None = None
     esp: bool | None = None
     """Enhanced stick precision in effect (5.0)."""
+    speed_limiter: bool | None = None
+    gravity_comp: bool | None = None
+    wind_comp: bool | None = None
+    stability: bool | None = None
+    command: bool | None = None
+    """Command behaviour: the control surfaces hold the ship's attitude (5.0, as the four
+    above and the one below; 4.x sends them too, unchecked)."""
+    ifcs_core: bool | None = None
     night_vision: bool | None = None
     """The game's light amplification (5.0)."""
     quantum: bool | None = None
@@ -194,6 +204,10 @@ class Ship(_Model):
     doors_open: bool | None = None
     """Any of the ship's doors open (5.0)."""
     doors_locked: bool | None = None
+    vtol: Deployment | None = None
+    """The VTOL thrusters' rotation; None on a ship without (5.0)."""
+    transform: Deployment | None = None
+    """A ship that changes shape: its other configuration (5.0)."""
     flight: Flight = Field(default_factory=Flight)
 
 
@@ -211,7 +225,12 @@ class Countermeasure(_Model):
 class Weapons(_Model):
     gimbals_locked: bool | None = None
     group: int | None = None
-    """The weapon group in use, from 0 (5.0; the game's Guns Group 1 is 0)."""
+    """The weapon group in use, from 0 (5.0; the game's Guns Group 1 is 0). The guns listed
+    are that group's."""
+    group_name: str | None = None
+    """Its name, when the game gives one (5.0; empty in the first capture)."""
+    staggered: bool | None = None
+    """The group's guns fire in turn, not together (5.0)."""
     guns: list[Gun] = Field(default_factory=list)
     countermeasures: list[Countermeasure] = Field(default_factory=list)
 
@@ -291,6 +310,8 @@ class Location(_Model):
 
     armistice: bool | None = None
     jurisdiction: str | None = None
+    crime_stat: int | None = None
+    """Your CrimeStat in this jurisdiction, 0 when none (5.0); None when the game doesn't say."""
     monitored: bool | None = None
     """In monitored space (crimes are reported)."""
     comms: bool | None = None
@@ -344,6 +365,8 @@ class Mission(_Model):
     objectives_done: int | None = None
     objectives_total: int | None = None
     """How many of its objectives are done, of how many (5.0; the tracked one only)."""
+    ends_at: int | None = None
+    """ms since epoch it times out; None without a limit (5.0; the tracked one only)."""
 
 
 class DoneContract(_Model):
@@ -377,6 +400,23 @@ class Session(_Model):
     "mission", since it names them."""
 
 
+class Performance(_Model):
+    """How the game runs (5.0, with Game Telemetry Debug Info on in its Options), about once a
+    second. For this PC's own pages only: ``apply_sharing`` never lets it go to a hub."""
+
+    fps: float | None = None
+    main_ms: float | None = None
+    """The game's main thread, per frame, without waiting for the graphics card."""
+    gpu_ms: float | None = None
+    vram_used: int | None = None
+    vram_budget: int | None = None
+    """MiB."""
+    ping: float | None = None
+    loss: float | None = None
+    """Packets lost, percent."""
+    server_fps: float | None = None
+
+
 class Snapshot(_Model):
     type: Literal["snapshot"] = "snapshot"
     v: int = SCHEMA_VERSION
@@ -388,6 +428,7 @@ class Snapshot(_Model):
     vitals: Vitals | None = None
     uec: int | None = None
     location: Location | None = None
+    performance: Performance | None = None
     missions: list[Mission] | None = None
     """Active contracts first, then ones that just ended."""
     session: Session | None = None
@@ -572,6 +613,7 @@ def apply_sharing(snapshot: Snapshot, share: set[str] | list[str]) -> Snapshot:
             "location": snapshot.location if "location" in share else None,
             "missions": snapshot.missions if "mission" in share else None,
             "session": _session_shared(snapshot.session, share),
+            "performance": None,  # this PC's own, whatever is shared
         }
     )
 

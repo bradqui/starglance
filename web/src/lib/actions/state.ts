@@ -18,6 +18,18 @@ export interface ActionState {
 
 type Rule = (s: Snapshot, name: string) => Omit<ActionState, "off" | "onLabel"> & { off?: string; onLabel?: string };
 
+/** A part that folds out and back, moving in between. */
+const folds =
+  (part: "vtol" | "transform"): Rule =>
+  (s) => {
+    const p = s.ship?.[part] ?? null;
+    return { on: p == null ? null : p === "deployed" || p === "deploying", moving: p === "deploying" || p === "retracting" };
+  };
+/** A flight assist, on when it's in effect. */
+const assist =
+  (key: "speed_limiter" | "gravity_comp" | "wind_comp" | "stability" | "command" | "ifcs_core" | "esp"): Rule =>
+  (s) => ({ on: s.ship?.flight?.[key] ?? null });
+
 const power = (key: string): Rule => (s) => ({ on: s.ship?.power?.[key] ?? null });
 
 // The seat's operator modes, by the word each action uses. Star Citizen 5.0 says which mode
@@ -89,7 +101,16 @@ const RULES: [RegExp, Rule, [string, string]][] = [
     (s) => ({ on: s.ship?.doors_locked ?? null }),
     ["Unlocked", "Locked"],
   ],
-  [/^v_ifcs_toggle_esp$/, (s) => ({ on: s.ship?.flight?.esp ?? null }), ["Off", "On"]],
+  [/^v_ifcs_toggle_esp$/, assist("esp"), ["Off", "On"]],
+  [/^v_vtol_(toggle|on|off)$/, folds("vtol"), ["Off", "VTOL"]],
+  [/^v_transform_(cycle|deploy|retract)$/, folds("transform"), ["Folded", "Open"]],
+  [/^v_ifcs_speed_limiter_(toggle|on|off)$/, assist("speed_limiter"), ["Off", "On"]],
+  [/^v_ifcs_gravity_compensation_(toggle|on|off)$/, assist("gravity_comp"), ["Off", "On"]],
+  [/^v_ifcs_wind_compensation_(toggle|on|off)$/, assist("wind_comp"), ["Off", "On"]],
+  [/^v_ifcs_stability_(toggle|on|off)$/, assist("stability"), ["Off", "On"]],
+  [/^v_ifcs_command_(toggle|on|off)$/, assist("command"), ["Off", "On"]],
+  [/^v_ifcs_core_(toggle|on|off)$/, assist("ifcs_core"), ["Off", "On"]],
+  [/^v_weapon_staggered_fire_(toggle|on|off)$/, (s) => ({ on: s.weapons?.staggered ?? null }), ["Off", "On"]],
   [/^v_light_amplification_(toggle|on|off)$/, (s) => ({ on: s.ship?.flight?.night_vision ?? null }), ["Off", "On"]],
   [
     /^v_weapon_preset_guns[0-3]$/,

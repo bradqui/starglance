@@ -50,6 +50,7 @@ from starglance_shared import (
     Environment,
     Flight,
     Gun,
+    Performance,
     Shields,
     Ship,
     Snapshot,
@@ -297,6 +298,9 @@ class Normalizer:
             self._vehicle_id = None
             self._master_mode = None
             self._qt_reset()
+        turret = _bool(_get(raw, "turret", "light_amplification")) if self._five else None
+        if ship is not None and turret is not None:
+            ship.flight.night_vision = turret  # at a turret, its own, not the cockpit's
         weapons = self._weapons(raw.get("weapons")) if ship is not None else None
         return Snapshot(
             t=t,
@@ -304,7 +308,22 @@ class Normalizer:
             ship=ship,
             weapons=weapons,
             vitals=self._vitals(raw.get("actor") or {}),
+            performance=self._performance(_get(raw, "game", "debug")),
             uec=_int(_get(raw, "actor", "state", "uec_balance")),
+        )
+
+    def _performance(self, d: Any) -> Performance | None:
+        if not self._five or not isinstance(d, dict):
+            return None
+        return Performance(
+            fps=_round(d.get("fps"), 0),
+            main_ms=_round(d.get("main_thread_ms"), 1),
+            gpu_ms=_round(d.get("gpu_ms"), 1),
+            vram_used=_int(_get(d, "vram", "used_mb")),
+            vram_budget=_int(_get(d, "vram", "budget_mb")),
+            ping=_round(_get(d, "network", "ping_ms"), 0),
+            loss=_round(_get(d, "network", "packet_loss_percent"), 1),
+            server_fps=_round(_get(d, "server", "fps"), 0),
         )
 
     def _status(self, actor: dict, t: int, game: Any = None) -> Status:
@@ -443,6 +462,18 @@ class Normalizer:
         if shields_powered is not None and power.get("shield_emitters") is not None:
             shields_powered = shields_powered and power["shield_emitters"]
 
+        def moved(part: str) -> Any:
+            """A part that folds out and back: how it stands, None on a ship without it."""
+            if not self._five:
+                return None
+            return _choice(
+                _enum(fstate.get(part), "VEHICLE_COMPONENT_DEPLOYMENT_STATE_"), DEPLOYMENTS
+            )
+
+        def assist(name: str) -> bool | None:
+            """CIG: enabled = the pilot can toggle it, active = it is in effect."""
+            return _bool(_get(settings, f"ifcs_{name}", "active")) if self._five else None
+
         return Ship(
             id=ship_id,
             cls=class_name,
@@ -467,6 +498,8 @@ class Normalizer:
             exterior_lights=_bool(vs.get("lights_enabled")) if self._five else None,
             doors_open=None if open_state in (None, "unspecified") else open_state == "opened",
             doors_locked=None if lock_state in (None, "unspecified") else lock_state == "locked",
+            vtol=moved("vtol"),
+            transform=moved("transformation"),
             flight=Flight(
                 speed=speed,
                 alt=alt,
@@ -480,12 +513,18 @@ class Normalizer:
                 qt_fuel=qt,
                 boost_reserve=_num(_get(inst, "boost", "reserves")),
                 boost_engaged=_bool(_get(inst, "boost", "engaged")),
+                boost_critical=(_bool(_get(inst, "boost", "critical")) if self._five else None),
                 cruise=_bool(_get(settings, "ifcs_cruise_mode", "active")),
                 g_safe=_bool(_get(settings, "ifcs_g_safe", "active")),
                 coupled=_bool(_get(settings, "ifcs_coupled", "active")),
                 prox_assist=_bool(_get(settings, "ifcs_proximity_assist", "active")),
-                # CIG: enabled = the pilot can toggle it, active = it is in effect.
-                esp=_bool(_get(settings, "ifcs_esp", "active")) if self._five else None,
+                esp=assist("esp"),
+                speed_limiter=assist("speed_limiter"),
+                gravity_comp=assist("gravity_compensation"),
+                wind_comp=assist("wind_compensation"),
+                stability=assist("stability"),
+                command=assist("command_behaviour"),
+                ifcs_core=assist("core"),
                 night_vision=(
                     _bool(settings.get("flight_light_amplification")) if self._five else None
                 ),
@@ -599,6 +638,8 @@ class Normalizer:
         return Weapons(
             gimbals_locked=_bool(_get(w, "settings", "gimbals_locked")),
             group=_int(w.get("preset_index")) if self._five else None,
+            group_name=(str(w.get("preset_name") or "").strip() or None) if self._five else None,
+            staggered=_bool(_get(w, "settings", "staggered_fire")) if self._five else None,
             guns=guns,
             countermeasures=cms,
         )

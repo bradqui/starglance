@@ -1,5 +1,6 @@
 <script lang="ts">
   import { chipOf, modeOf } from "../../lib/mode";
+  import { driveOfMember } from "../../lib/quantum";
   import ShipHolo from "../ShipHolo.svelte";
   import { canDraw, modelsAllowed, modelsChoice } from "../../lib/holo/support.svelte";
   import {
@@ -13,6 +14,8 @@
     placeName,
     ROLE_NAMES,
     speedIn,
+    distance,
+    timeLeft,
   } from "../../lib/format";
   import type { Prefs } from "../../lib/prefs.svelte";
   import { provideDesign, type DesignId } from "../../lib/designs";
@@ -114,8 +117,11 @@
   const speedMax = $derived(
     niceMax(Math.max(s?.master_mode === "NAV" ? 1500 : 400, (s?.speed ?? 0) * 1.04) * (kmh ? 3.6 : 1), kmh ? 400 : 100),
   );
+  // The quantum drive (lib/quantum.ts): the jump's time left takes the speed's place on the
+  // dial, and spooling or calibrating the mode's, so nothing on the card moves for them.
+  const drive = $derived(driveOfMember(s));
   const speedTone = $derived(quantum || s?.master_mode === "NAV" ? "nav" : "accent");
-  const modeWord = $derived(quantum ? "QUANTUM" : (modeOf(s) ?? (s?.powered === false ? "OFF" : "")));
+  const modeWord = $derived(drive ? drive.word : (modeOf(s) ?? (s?.powered === false ? "OFF" : "")));
   const alt = $derived(altitude(s?.alt));
   // Vertical speed on the cockpit's log-ish scale (±500 m/s at the ends).
   const vsiFrac = $derived(
@@ -357,8 +363,8 @@
             max={speedMax}
             labels={4}
             format={lg ? (x) => (x >= 1000 ? `${+(x / 1000).toFixed(1)}k` : String(Math.round(x))) : () => ""}
-            display={quantum ? "QT" : spd.value}
-            unit={quantum ? "JUMP" : spd.unit.toUpperCase()}
+            display={quantum ? (drive?.eta ?? "QT") : spd.value}
+            unit={quantum ? (drive?.eta ? "ETA" : "JUMP") : spd.unit.toUpperCase()}
             mode={modeWord}
             color="var(--{speedTone})"
           />
@@ -553,11 +559,12 @@
 </button>
 
 {#snippet routeLine()}
-  {#if route && route.state !== "arrived"}
+  {#if quantum || (route && route.state !== "arrived")}
     <p class="route" class:qt={quantum}>
       <!-- 5.0 names only the leg being flown: an unnamed one shows just the state. -->
-      <span>{quantum ? (route.destination ? "Quantum to" : "Quantum travel") : (ROUTE_STATE[route.state] ?? "Route")}</span>
-      {#if route.destination}<b>{route.destination}</b>{/if}
+      <span>{quantum ? (route?.destination ? "Quantum to" : "Quantum travel") : (ROUTE_STATE[route?.state ?? ""] ?? "Route")}</span>
+      {#if route?.destination}<b>{route.destination}</b>{/if}
+      {#if drive?.remaining != null}<small class="num">{distance(drive.remaining)} left</small>{/if}
     </p>
   {:else if lastArrived}
     <p class="route last" title="Where their last quantum jump ended. They may not be there anymore.">
@@ -569,8 +576,9 @@
 {/snippet}
 
 {#snippet flagRow()}
-  {#if s && (s.shields.powered === false || v?.injury || s.lights.length)}
+  {#if s && (m.location?.crime_stat || s.shields.powered === false || v?.injury || s.lights.length)}
     <div class="flags">
+      {#if m.location?.crime_stat}<span class="flag bad">CrimeStat {m.location.crime_stat}</span>{/if}
       {#if s.shields.powered === false}<span class="flag bad">Shields down</span>{/if}
       {#if v?.injury}<span class="flag {v.injury === 'severe' ? 'bad' : 'warn'}">{v.injury} injury</span>{/if}
       {#each s.lights as l (l)}<span class="flag {s.alarm === 'major' ? 'bad' : 'warn'}">{LIGHT_NAMES[l] ?? l}</span>{/each}
@@ -586,6 +594,7 @@
       >
       <b>{m.mission.title}</b>
       {#if m.mission.objective}<small>{m.mission.objective}</small>{/if}
+      {#if m.mission.ends_at}<small class="num">{timeLeft(m.mission.ends_at, now)} left</small>{/if}
     </div>
   {/if}
 {/snippet}
@@ -620,6 +629,7 @@
   {#if m.location}
     <span class="zones">
       {#if m.location.armistice}<span class="zone good">Armistice</span>{/if}
+      {#if !s && m.location.crime_stat}<span class="zone bad">CrimeStat {m.location.crime_stat}</span>{/if}
       {#if m.location.restricted}<span class="zone bad">Restricted</span>{/if}
       {#if m.location.comms === false}<span class="zone warn">Comms down</span>{/if}
       {#if m.location.jurisdiction}<span class="jur">{m.location.jurisdiction}</span>{/if}
