@@ -133,6 +133,15 @@ def test_landing_and_leaving_seat():
     assert snaps[-1].ship is None and snaps[-1].status.seat is None
 
 
+def test_amber_weapons_is_not_a_warning():
+    """WPN goes amber here with all four guns ready: less than full power, not a fault. The
+    light itself still says what the game's does."""
+    snaps, events = run("constellation-pilot-copilot-turret")
+    amber = [s for s in snaps if s.ship and s.ship.lights.get("wpn") == "minor"]
+    assert amber and any(s.ship.lights.get("wpn") == "nominal" for s in snaps if s.ship)
+    assert not any(e.data.get("light") == "wpn" for e in events)
+
+
 def test_combat_warnings_are_not_spammy():
     snaps, events = run("combat")
     hits = [e for e in events if e.data.get("light") == "hit"]

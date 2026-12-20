@@ -106,15 +106,29 @@ def test_fleet_alarm_is_held():
 def test_alert_lights():
     from starglance_shared import alert_lights
 
-    lights = {"hit": "minor", "radr": "major_flashing", "thr": "major", "wpn": "minor"}
+    lights = {"hit": "minor", "radr": "major_flashing", "thr": "major", "prox": "minor"}
     lights |= {"cool": "nominal", "qdrv": "off"}
     assert alert_lights(lights, "SCM") == {
         "hit": "major",
         "radr": "major",
         "thr": "major",
-        "wpn": "minor",
+        "prox": "minor",
     }
     assert "thr" not in alert_lights({"thr": "major"}, "NAV"), "the quantum drive's THR"
+
+
+def test_amber_weapons_is_a_power_setting():
+    """WPN is amber whenever the guns have less than full power, for a whole flight on many
+    ships: no alarm on a card or in a header. Red still is."""
+    from starglance_hub.fleet import _worst
+    from starglance_shared import alert_lights
+
+    for amber in ("minor", "minor_flashing"):
+        assert _worst({"wpn": amber}, "SCM") == (None, [])
+        assert alert_lights({"wpn": amber}, "SCM") == {}
+    assert _worst({"wpn": "minor", "thr": "minor"}, "SCM") == ("minor", ["thr"])
+    assert _worst({"wpn": "major"}, "SCM") == ("major", ["wpn"])
+    assert alert_lights({"wpn": "major"}, "SCM") == {"wpn": "major"}
 
 
 def test_alerts_are_held_like_alarms():

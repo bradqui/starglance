@@ -90,7 +90,7 @@ The nearby ones are smaller and gray.
 
 ## Alerts
 
-**Settings → Alerts** chooses which warning lights make the top bar flash *Warning* or *Caution*. On the fleet page, it does the same for your fleet. You can turn off any you don't care about.
+**Settings → Alerts** chooses which warning lights make the top bar flash *Warning* or *Caution*. On the fleet page, it does the same for your fleet. You can turn off any you don't care about. An amber **Weapons** light is never a caution, because it only means your guns have less than full power. You can still see it in the **Warnings** panel.
 
 If you want to start over, **Reset everything** at the bottom of **Display** puts every dashboard setting back to how it started.
 

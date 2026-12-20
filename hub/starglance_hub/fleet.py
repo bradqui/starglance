@@ -196,7 +196,9 @@ def enforce_sharing(state: dict, share: set[str]) -> dict:
 
 def _worst(lights: dict, master_mode: str | None = None) -> tuple[str | None, list[str]]:
     lit = {
-        k: v for k, v in lights.items() if isinstance(v, str) and not expected_light(k, master_mode)
+        k: v
+        for k, v in lights.items()
+        if isinstance(v, str) and not expected_light(k, v, master_mode)
     }
     major = [k for k, v in lit.items() if v.startswith("major")]
     if major:

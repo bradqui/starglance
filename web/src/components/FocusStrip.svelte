@@ -1,13 +1,13 @@
 <script lang="ts">
   // The Focus strip (Settings → Flight phases): one fixed band at the top of the dashboard
   // with the numbers that matter in this phase. It never moves; only its content changes.
+  import { alertLights } from "../lib/alerts";
   import type { PanelCtx } from "../lib/context";
   import { altitude, LIGHT_NAMES, pct, placeText, speedIn } from "../lib/format";
   import { PHASE_NAMES, type Phase } from "../lib/phase";
 
   let { ctx, phase }: { ctx: PanelCtx; phase: Phase } = $props();
 
-  const LIT = ["minor", "minor_flashing", "major", "major_flashing"];
   const items = $derived.by((): [string, string, string?][] => {
     const s = ctx.snap;
     const ship = s.ship;
@@ -48,9 +48,7 @@
           ["Hydrogen", pct(f?.h2_fuel ?? null)],
         ];
       case "combat": {
-        const lights = Object.entries(ship?.lights ?? {})
-          .filter(([, lv]) => LIT.includes(lv ?? ""))
-          .map(([k]) => LIGHT_NAMES[k] ?? k.toUpperCase());
+        const lights = Object.keys(alertLights(ship?.lights ?? {}, ship?.master_mode)).map((k) => LIGHT_NAMES[k] ?? k.toUpperCase());
         const w = s.weapons;
         const decoys = w?.countermeasures.find((c) => c.type.toLowerCase().includes("decoy"));
         return [
