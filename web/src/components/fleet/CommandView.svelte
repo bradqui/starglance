@@ -446,20 +446,22 @@
       <div class="acts">
         {#if onOpenOp}<button class="set-btn tap" onclick={() => onOpenOp(op.id)}>Details{mine || viewOnly ? "" : " and sign-up"}</button>{/if}
         <span class="grow"></span>
-        {#if yours && commandsIt && op.wings.length > 1}
-          <!-- Teams' picker, with the op's buttons rather than beside You (decision 260.1); on a
-               narrow row, a line of its own under them. -->
+        {#if yours && ((commandsIt && op.wings.length > 1) || prefs)}
+          <!-- Teams' picker and List | Cards (decisions 260.1, 262.1), with the op's buttons rather
+               than beside You; on a narrow row, a line of their own under them. -->
           <div class="viewrow">
-            <label class="teampick"
-              ><span class="label">Team</span>
-              <select class="set-select" value={String(yourTeam?.id ?? "")} onchange={(e) => (pickedTeam = Number(e.currentTarget.value))} aria-label="Which team">
-                {#each op.wings as w (w.id)}<option value={String(w.id)}>{w.name}</option>{/each}
-              </select></label
-            >
+            {#if commandsIt && op.wings.length > 1}
+              <label class="teampick"
+                ><span class="label">Team</span>
+                <select class="set-select" value={String(yourTeam?.id ?? "")} onchange={(e) => (pickedTeam = Number(e.currentTarget.value))} aria-label="Which team">
+                  {#each op.wings as w (w.id)}<option value={String(w.id)}>{w.name}</option>{/each}
+                </select></label
+              >
+            {/if}
+            {#if prefs}
+              <Seg label="Show your team as" options={[{ id: "list", label: "List" }, { id: "cards", label: "Cards" }]} bind:value={teamView} />
+            {/if}
           </div>
-        {/if}
-        {#if yours && prefs}
-          <Seg label="Show your team as" options={[{ id: "list", label: "List" }, { id: "cards", label: "Cards" }]} bind:value={teamView} />
         {/if}
         {#if mine && op.ready_check_at && !viewOnly}
           {#if isReady(op, mine)}
