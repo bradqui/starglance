@@ -283,12 +283,16 @@ function fleetyards() {
 // -- the real agent and hub
 
 function start(name, cmd, args, env = {}) {
-  const proc = spawn(cmd, args, { cwd: ROOT, env: { ...process.env, ...env }, shell: process.platform === "win32" });
+  // Elsewhere than Windows, a group of its own: `uv run` doesn't pass a stop on to its Python.
+  const proc = spawn(cmd, args, { cwd: ROOT, env: { ...process.env, ...env }, shell: process.platform === "win32", detached: process.platform !== "win32" });
   const log = fs.createWriteStream(path.join(os.tmpdir(), `sg-shots-${name}.log`));
   proc.stdout.pipe(log);
   proc.stderr.pipe(log);
   return proc;
 }
+/** Python code for `-c`: Windows' shell (on there) needs it in quotes and takes them off;
+ * elsewhere there's no shell, and quotes would make it one string that does nothing. */
+const py = (code) => (process.platform === "win32" ? `"${code}"` : code);
 function run(cmd, args, env = {}) {
   return new Promise((resolve, reject) => {
     const p = spawn(cmd, args, { cwd: ROOT, env: { ...process.env, ...env }, shell: process.platform === "win32", stdio: "inherit" });
@@ -322,7 +326,13 @@ async function connect(page, base, home, target = "") {
 function kill(proc) {
   if (!proc || proc.exitCode !== null) return;
   if (process.platform === "win32") spawn("taskkill", ["/pid", String(proc.pid), "/T", "/F"]);
-  else proc.kill("SIGTERM");
+  else {
+    try {
+      process.kill(-proc.pid, "SIGTERM");
+    } catch {
+      proc.kill("SIGTERM");
+    }
+  }
 }
 
 async function appShots(browser) {
@@ -376,9 +386,9 @@ async function appShots(browser) {
     const link =
       "import sys, starglance.fleetlink as f, starglance.control as c; f.machine_name = c.machine_name = lambda: 'Gaming PC'; " +
       "from starglance.__main__ import main; main(sys.argv[1:])";
-    await run("uv", ["run", "python", "-c", `"${link}"`, "link", invite, "--name", "Ace", "--path", path.join(tmp, "sc", "StarCitizen")], agentEnv);
+    await run("uv", ["run", "python", "-c", py(link), "link", invite, "--name", "Ace", "--path", path.join(tmp, "sc", "StarCitizen")], agentEnv);
     procs.push(
-      start("agent", "uv", ["run", "python", "-c", `"${link}"`, "run", "--path", path.join(tmp, "sc", "StarCitizen"),
+      start("agent", "uv", ["run", "python", "-c", py(link), "run", "--path", path.join(tmp, "sc", "StarCitizen"),
         "--channel", "LIVE", "--game-port", "2953", "--ui-port", "8760"], agentEnv),
     );
     await until(`${agentUrl}/api/mode`);
@@ -386,9 +396,9 @@ async function appShots(browser) {
     // checks to show: Mara in a ship, Pike on foot.
     for (const [i, name, recording] of [[1, "Mara", "cruise-nav-scm"], [2, "Pike", "on-foot"]]) {
       const env = { STARGLANCE_HOME: path.join(tmp, `agent-${name}`) };
-      await run("uv", ["run", "python", "-c", `"${link}"`, "link", invite, "--name", name, "--no-browser"], env);
+      await run("uv", ["run", "python", "-c", py(link), "link", invite, "--name", name, "--no-browser"], env);
       procs.push(
-        start(`agent-${name}`, "uv", ["run", "python", "-c", `"${link}"`, "run", "--replay",
+        start(`agent-${name}`, "uv", ["run", "python", "-c", py(link), "run", "--replay",
           path.join("fixtures", `${recording}.jsonl.gz`), "--uplink", "--ui-port", String(8770 + i)], env),
       );
     }
@@ -635,7 +645,9 @@ async function appShots(browser) {
     await ap.getByRole("tab", { name: /Overview/ }).click();
 
     // The invite page, as a new member sees it.
-    const guest = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    // As on Windows, whatever runs this: the setup steps are Windows' (SetupPC.svelte).
+    const windowsUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+    const guest = await browser.newContext({ viewport: { width: 1280, height: 800 }, userAgent: windowsUA });
     const gp = await guest.newPage();
     await gp.goto(invite);
     await sleep(2000);
@@ -653,7 +665,7 @@ async function appShots(browser) {
     // A PC that's new to the fleet (its own agent, no game yet), as a new member's is.
     const freshUrl = "http://127.0.0.1:8761";
     procs.push(
-      start("agent2", "uv", ["run", "python", "-c", `"${link}"`, "run", "--path", path.join(tmp, "sc", "StarCitizen"),
+      start("agent2", "uv", ["run", "python", "-c", py(link), "run", "--path", path.join(tmp, "sc", "StarCitizen"),
         "--channel", "LIVE", "--ui-port", "8761"], { STARGLANCE_HOME: path.join(tmp, "agent2") }),
     );
     await until(`${freshUrl}/api/mode`);

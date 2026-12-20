@@ -163,6 +163,12 @@
       /* storage unavailable: fine */
     }
   }
+  // The fleet's View list picked Compact (decision 261.1).
+  $effect(() => {
+    const on = () => !compact && toggleCompact();
+    addEventListener("sg:compact", on);
+    return () => removeEventListener("sg:compact", on);
+  });
 
   // -- effects
 
@@ -244,7 +250,29 @@
     return !!me && myOp(wing?.ops ?? [], me, now)?.state === "live";
   });
   const hold = new DeckHold();
-  const deckPin = $derived(forcedDeck ?? prefs.deckPin);
+  // A deck you pick in the Style list holds for this session only (decision 261.1): this
+  // tab or window, reloads included; a new one starts on Auto.
+  const PIN_KEY = "sg.deckPin";
+  let sessionPin = $state<Deck | null>(
+    (() => {
+      try {
+        const v = sessionStorage.getItem(PIN_KEY);
+        return isDeck(v) ? v : null;
+      } catch {
+        return null;
+      }
+    })(),
+  );
+  function pinDeck(d: Deck | null) {
+    sessionPin = d;
+    try {
+      if (d) sessionStorage.setItem(PIN_KEY, d);
+      else sessionStorage.removeItem(PIN_KEY);
+    } catch {
+      /* storage unavailable: it holds until the page goes */
+    }
+  }
+  const deckPin = $derived(forcedDeck ?? sessionPin);
   const deck = $derived<Deck>(deckPin ?? hold.next(autoDeck(phaseNow, inLiveOp), now));
   const spotlight = $derived(
     phase && (prefs.focus === "spot" || prefs.focus === "both") ? SPOTLIGHT[phase] : null,
@@ -331,6 +359,11 @@
     updater={live.updater}
     reports={live.reports}
     onToggleCompact={toggleCompact}
+    layout={layoutMode}
+    {deck}
+    {deckPin}
+    onLayout={(l) => (prefs.layout = l)}
+    onPin={pinDeck}
     onCustomize={() => (customizing ? (customizing = false) : openSettings("look"))}
     onFleet={() => showFleet(true)}
   />
@@ -369,8 +402,6 @@
         layout={compactNow ? prefs.compact : prefs.full}
         mode={shownMode}
         {deck}
-        {deckPin}
-        onPin={(d) => (prefs.deckPin = d)}
         editing={customizing}
         {spotlight}
         fillScreen={canFill() && !phoneOn}

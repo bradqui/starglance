@@ -4,7 +4,7 @@ description: "The fleet page shows everyone in your Star Citizen org live, with 
 
 # The fleet page
 
-The fleet page shows everyone in your fleet, live. You can open it at your hub's address in any browser, including the one on your phone. It's also inside Starglance, where **Cockpit | Fleet** in the top bar switches between your cockpit and your fleet.
+The fleet page shows everyone in your fleet, live. You can open it at your hub's address in any browser, including the one on your phone. It's also inside Starglance, where the **View** list in the top bar switches between your cockpit and your fleet.
 
 <Demo page="fleet">Open the fleet page, playing recorded flights</Demo>
 

@@ -14,7 +14,6 @@ describe("arrangements", () => {
     expect(g.every((r) => r.length === 12)).toBe(true);
     expect(g[0].slice(3, 9).every((c) => c === "flight")).toBe(true);
     expect(g[2].slice(3, 9).every((c) => c === "flight")).toBe(true);
-    expect(a.rail).toBe(false);
   });
 
   it("gives a missing panel's space to its neighbour", () => {
@@ -28,16 +27,19 @@ describe("arrangements", () => {
     expect(a.panels.sort()).toEqual(["environment", "events", "mission", "vitals", "wingmates"]);
   });
 
-  it("the deck: Flight and Ship on top, the rail and the deck's panels below", () => {
+  it("the deck: Flight and Ship on top, the deck's panels across the width below", () => {
     const combat = arrange("deck", { aboard: true, deck: "combat", has: all });
-    expect(combat.rail).toBe(true);
     expect(combat.panels).toEqual(expect.arrayContaining(["flight", "status", "weapons", "mission", "events"]));
+    expect(cells(combat.areas).every((r) => r.length === 12 && !r.includes("rail"))).toBe(true);
     expect(arrange("deck", { aboard: true, deck: "flight", has: all }).panels).toEqual(
       expect.arrayContaining(["fuel", "power", "events"]),
     );
-    // The rail never takes a missing panel's space.
-    const ops = arrange("deck", { aboard: true, deck: "ops", has: (id) => id !== "mission" });
-    expect(cells(ops.areas)[1].filter((c) => c === "rail").length).toBe(2);
+    // Ops: Contract 3, Activity 4, and the Op panel (the Wingmates slot) at the right end.
+    const ops = arrange("deck", { aboard: true, deck: "ops", has: all });
+    expect(cells(ops.areas)[1]).toEqual([...Array(3).fill("mission"), ...Array(4).fill("events"), ...Array(5).fill("wingmates")]);
+    // A missing panel's space goes to its neighbour.
+    const noContract = arrange("deck", { aboard: true, deck: "ops", has: (id) => id !== "mission" });
+    expect(cells(noContract.areas)[1].filter((c) => c === "events").length).toBe(7);
   });
 
   it("every area is a rectangle (or the grid won't draw it)", () => {
@@ -78,17 +80,18 @@ describe("the deck picks itself", () => {
 });
 
 describe("layout preferences", () => {
-  it("default to Center stage, unpinned", () => {
-    expect(defaultPrefs()).toMatchObject({ layout: "center", deckPin: null });
+  it("default to Center stage", () => {
+    expect(defaultPrefs()).toMatchObject({ layout: "center" });
   });
   it("keep the fleet page's roster open unless folded", () => {
     expect(defaultPrefs().rosterOpen).toBe(true);
     expect(parsePrefs({ rosterOpen: false }).rosterOpen).toBe(false);
     expect(parsePrefs({ rosterOpen: "no" }).rosterOpen).toBe(true);
   });
-  it("keep a saved layout and pin, and drop junk", () => {
-    expect(parsePrefs({ layout: "deck", deckPin: "combat" })).toMatchObject({ layout: "deck", deckPin: "combat" });
-    expect(parsePrefs({ layout: "tiles", deckPin: "lunch" })).toMatchObject({ layout: "center", deckPin: null });
+  it("keep a saved layout and drop junk; a deck pin is never kept (it holds for the session)", () => {
+    expect(parsePrefs({ layout: "deck", deckPin: "combat" })).toMatchObject({ layout: "deck" });
+    expect(parsePrefs({ layout: "deck", deckPin: "combat" })).not.toHaveProperty("deckPin");
+    expect(parsePrefs({ layout: "tiles" })).toMatchObject({ layout: "center" });
   });
 });
 
@@ -121,7 +124,6 @@ describe("Grid filling the screen", () => {
     expect(deck.areas).toHaveLength(1);
     expect(deck.rows).toBe("minmax(0, 1fr)");
     expect(deck.panels).toEqual(["mission", "events"]);
-    expect(deck.rail).toBe(true);
     // Center stage keeps both rows: Contract takes the first, Activity the second.
     const center = arrange("center", { aboard: false, deck: "foot", has: logOnly });
     expect(center.areas).toHaveLength(2);

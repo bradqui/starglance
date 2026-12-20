@@ -117,7 +117,11 @@
   {#if switcher}
     <ViewSwitch
       view="fleet"
-      onCockpit={onBack}
+      onPick={(v) => {
+        // Compact: back to the cockpit, in Compact (App listens).
+        if (v === "compact") dispatchEvent(new Event("sg:compact"));
+        onBack?.();
+      }}
       fleet={socket === "open" ? "connected" : "connecting"}
       fleetTitle="Your fleet"
     />

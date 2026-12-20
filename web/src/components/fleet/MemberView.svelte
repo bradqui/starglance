@@ -8,6 +8,7 @@
   import type { MemberSummary, Snapshot, TelemetryEvent } from "../../lib/types";
   import Dashboard from "../Dashboard.svelte";
   import LocationChips from "../LocationChips.svelte";
+  import StylePick from "../header/StylePick.svelte";
   import { footLine } from "./roster";
   import { provideDesign } from "../../lib/designs";
   import { applyTheme, forcedTheme, resolveLook } from "../../lib/themes";
@@ -169,6 +170,10 @@
         >{mode}{#if mode === "QT" && loc?.route?.destination}<small>{loc.route.destination}</small>{/if}</span
       >
     {/if}
+    {#if ctx && layoutMode === "deck"}
+      <!-- Their deck follows what they're doing; one you pick holds while you look. -->
+      <span class="deckpick"><StylePick {deck} pinned={pin} onPin={(d) => (pin = d)} align="right" /></span>
+    {/if}
   </header>
 
   {#if ctx}
@@ -177,8 +182,6 @@
       layout={prefs.full}
       mode={layoutMode}
       {deck}
-      deckPin={pin}
-      onPin={(d) => (pin = d)}
       fillScreen={filling}
     />
   {:else}
@@ -223,6 +226,12 @@
     font-size: 0.76rem;
   }
   .acts + .mode {
+    margin-left: 0;
+  }
+  .deckpick {
+    margin-left: auto;
+  }
+  .mode + .deckpick {
     margin-left: 0;
   }
   .actions-sheet {

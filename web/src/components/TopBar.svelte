@@ -11,6 +11,8 @@
   import LocationChips from "./LocationChips.svelte";
   import Conn from "./header/Conn.svelte";
   import ViewSwitch from "./header/ViewSwitch.svelte";
+  import StylePick from "./header/StylePick.svelte";
+  import type { Deck, LayoutMode } from "../lib/layouts";
   import type { AgentState, ReportsStatus, Snapshot, UpdaterStatus, UplinkStatus } from "../lib/types";
   import { versionName } from "../lib/version";
 
@@ -28,6 +30,11 @@
     onFleet,
     onToggleCompact,
     onCustomize,
+    layout,
+    deck = "flight",
+    deckPin = null,
+    onLayout,
+    onPin,
   }: {
     socket: "connecting" | "open" | "closed";
     agent: AgentState | null;
@@ -50,6 +57,13 @@
     onFleet?: () => void;
     onToggleCompact: () => void;
     onCustomize: () => void;
+    /** The Style pick list (decision 261.1): the layout, and the Context deck's deck. None:
+     * no Style list (Compact). */
+    layout?: LayoutMode;
+    deck?: Deck;
+    deckPin?: Deck | null;
+    onLayout?: (l: LayoutMode) => void;
+    onPin?: (d: Deck | null) => void;
   } = $props();
 
   // The connection, in a word (its details in the title).
@@ -161,14 +175,15 @@
 <header class="top topbar pywebview-drag-region {alarm ? `alarm-${alarm.level}` : ''}" class:compact class:phone>
   <div class="brand pywebview-drag-region">
     <Logo />
-    {#if !switcher && !compact && !phone}<span>Starglance</span>{/if}
   </div>
 
-  {#if switcher}
+  {#if !phone}
+    <!-- View (decision 261.1): one pick list in place of the switch and the Compact button. -->
     <ViewSwitch
-      view="cockpit"
+      view={compact ? "compact" : "cockpit"}
       icons={compact}
-      onFleet={() => (onFleet ? onFleet() : openOnHub())}
+      withFleet={switcher}
+      onPick={(v) => (v === "fleet" ? (onFleet ? onFleet() : openOnHub()) : onToggleCompact())}
       fleet={fleetState}
       {fleetTitle}
     />
@@ -265,12 +280,11 @@
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 14.5V2 M3.5 2.5h9l-2 3 2 3h-9" /></svg>
       </button>
     {/if}
-    <button
-      class="hd-btn compact-toggle"
-      aria-pressed={compact}
-      onclick={onToggleCompact}
-      title={compact ? "Back to the full view" : "Compact view: one narrow column"}>Compact</button
-    >
+    {#if layout && !compact && !phone && onPin}
+      <!-- Style (decision 261.1): the layout and the deck, with the settings, in place of the
+           deck's rail; just before Tip, so Tip, the connection and Settings stay put. -->
+      <StylePick {layout} {deck} pinned={deckPin} {onLayout} {onPin} align="right" />
+    {/if}
     <TipLink />
     <Conn state={connState} label={connLabel} title={agent?.message ?? ""} />
     <button class="hd-btn hd-icon" onclick={onCustomize} title="Settings: look, layout, alerts and the agent" aria-label="Settings">
@@ -501,12 +515,6 @@
   @container page (max-width: 640px) {
     .top {
       gap: 10px;
-    }
-    .brand span {
-      display: none;
-    }
-    .top:not(.compact) .compact-toggle {
-      display: none;
     }
     .what {
       display: none;
