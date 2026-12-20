@@ -970,6 +970,10 @@
     .acts > :global(.set-btn) {
       padding-inline: 8px;
     }
+  }
+  /* Your team's picker takes its own line under the buttons before they'd wrap: the
+     buttons need up to 560px (above), the picker about 240px more. Below 560px they fold. */
+  @container acts (max-width: 819px) {
     .viewrow {
       order: 1;
       flex-basis: 100%;
