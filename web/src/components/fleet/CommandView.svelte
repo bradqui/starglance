@@ -427,13 +427,16 @@
         {#if onOpenOp}<button class="set-btn tap" onclick={() => onOpenOp(op.id)}>Details{mine || viewOnly ? "" : " and sign-up"}</button>{/if}
         <span class="grow"></span>
         {#if yours && commandsIt && op.wings.length > 1}
-          <!-- Teams' picker, with the op's buttons rather than beside You (decision 260.1). -->
-          <label class="teampick"
-            ><span class="label">Team</span>
-            <select class="set-select" value={String(yourTeam?.id ?? "")} onchange={(e) => (pickedTeam = Number(e.currentTarget.value))} aria-label="Which team">
-              {#each op.wings as w (w.id)}<option value={String(w.id)}>{w.name}</option>{/each}
-            </select></label
-          >
+          <!-- Teams' picker, with the op's buttons rather than beside You (decision 260.1); on a
+               narrow row, a line of its own under them. -->
+          <div class="viewrow">
+            <label class="teampick"
+              ><span class="label">Team</span>
+              <select class="set-select" value={String(yourTeam?.id ?? "")} onchange={(e) => (pickedTeam = Number(e.currentTarget.value))} aria-label="Which team">
+                {#each op.wings as w (w.id)}<option value={String(w.id)}>{w.name}</option>{/each}
+              </select></label
+            >
+          </div>
         {/if}
         {#if mine && op.ready_check_at && !viewOnly}
           {#if isReady(op, mine)}
@@ -943,6 +946,12 @@
     flex: 1 1 0;
     min-width: 0;
     display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .viewrow {
+    display: flex;
     align-items: center;
     gap: 6px;
   }
@@ -958,6 +967,11 @@
     }
     .acts > :global(.set-btn) {
       padding-inline: 8px;
+    }
+    .viewrow {
+      order: 1;
+      flex-basis: 100%;
+      justify-content: flex-end;
     }
   }
   .held {
