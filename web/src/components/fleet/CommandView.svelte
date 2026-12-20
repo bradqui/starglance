@@ -449,7 +449,7 @@
         {#if yours && ((commandsIt && op.wings.length > 1) || prefs)}
           <!-- Teams' picker and List | Cards (decisions 260.1, 262.1), with the op's buttons rather
                than beside You; on a narrow row, a line of their own under them. -->
-          <div class="viewrow">
+          <div class="viewrow" class:slim={!(commandsIt && op.wings.length > 1)}>
             {#if commandsIt && op.wings.length > 1}
               <label class="teampick"
                 ><span class="label">Team</span>
@@ -1043,10 +1043,18 @@
       padding-inline: 8px;
     }
   }
-  /* Your team's picker takes its own line under the buttons before they'd wrap: the
-     buttons need up to 560px (above), the picker about 240px more. Below 560px they fold. */
+  /* Your team's picker and List | Cards take their own line under the buttons before
+     they'd wrap: the buttons need up to 560px (above), the picker and the switch about 240px
+     more, the switch alone (slim) about 100px. Below 560px the buttons fold. */
   @container acts (max-width: 819px) {
-    .viewrow {
+    .viewrow:not(.slim) {
+      order: 1;
+      flex-basis: 100%;
+      justify-content: flex-end;
+    }
+  }
+  @container acts (max-width: 679px) {
+    .viewrow.slim {
       order: 1;
       flex-basis: 100%;
       justify-content: flex-end;
