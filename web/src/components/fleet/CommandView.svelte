@@ -932,15 +932,17 @@
     background: var(--warn);
     border-color: var(--warn);
   }
+  /* The tabs keep to the top when the op's buttons take two lines, so they don't move. */
   .controls {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 6px 8px;
     flex-wrap: wrap;
   }
-  /* The op's buttons: one row that never wraps. With room, every one is in it; without,
-     the less used go under More (the widest themes need about 560px for the most there
-     can be) and the buttons take less padding. */
+  /* The op's buttons: one row. With room, every one is in it; without, the less used go
+     under More (the widest themes need about 560px for the most there can be) and the
+     buttons take less padding, and Your team's picker and List | Cards take a line of their
+     own under them. */
   .acts {
     container: acts / inline-size;
     flex: 1 1 0;
