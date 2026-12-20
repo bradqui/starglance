@@ -179,10 +179,10 @@ Use `fleet/Dialog.svelte` rather than building a pop-up:
 The cockpit's bar and the fleet page's bar have one shape (decisions 74 and PR.2), left to right:
 
 1. The logo.
-2. The **View** pick list (Cockpit, Compact, and Fleet where both views exist), and in the cockpit the **Style** pick list (the layout, and the Context deck's deck), never on a phone.
+2. The **View** pick list (Cockpit, Compact, and Fleet where both views exist), never on a phone.
 3. Who: your ship, or the fleet and its counts.
 4. A middle slot for what comes and goes: the location, or the master warning in its place while it's on.
-5. Notices and the view's own buttons, then **Tip**, the connection (`Conn`, a set width) and the Settings sliders. These last three never move, even when switching views.
+5. Notices and the view's own buttons (in the cockpit, last of them, the **Style** pick list: the layout and the Context deck's deck, never on a phone or in Compact), then **Tip**, the connection (`Conn`, a set width) and the Settings sliders. These last three never move, even when switching views.
 
 Buttons there are `hd-btn`. **Nothing that appears may push the rest of the bar aside.** Give it a slot of its own, with a set width or room to grow into.
 

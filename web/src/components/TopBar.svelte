@@ -178,21 +178,15 @@
   </div>
 
   {#if !phone}
-    <!-- View and Style (decision PR.2): one pick list each, in place of the switch, the
-         Compact button and the deck's rail. -->
-    <div class="picks">
-      <ViewSwitch
-        view={compact ? "compact" : "cockpit"}
-        icons={compact}
-        withFleet={switcher}
-        onPick={(v) => (v === "fleet" ? (onFleet ? onFleet() : openOnHub()) : onToggleCompact())}
-        fleet={fleetState}
-        {fleetTitle}
-      />
-      {#if layout && !compact && onPin}
-        <StylePick {layout} {deck} pinned={deckPin} {onLayout} {onPin} />
-      {/if}
-    </div>
+    <!-- View (decision PR.2): one pick list in place of the switch and the Compact button. -->
+    <ViewSwitch
+      view={compact ? "compact" : "cockpit"}
+      icons={compact}
+      withFleet={switcher}
+      onPick={(v) => (v === "fleet" ? (onFleet ? onFleet() : openOnHub()) : onToggleCompact())}
+      fleet={fleetState}
+      {fleetTitle}
+    />
   {/if}
 
   <!-- Who you are: the ship (its mode in a chip of its own width), maker and seat. -->
@@ -286,6 +280,11 @@
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 14.5V2 M3.5 2.5h9l-2 3 2 3h-9" /></svg>
       </button>
     {/if}
+    {#if layout && !compact && !phone && onPin}
+      <!-- Style (decision PR.2): the layout and the deck, with the settings, in place of the
+           deck's rail; just before Tip, so Tip, the connection and Settings stay put. -->
+      <StylePick {layout} {deck} pinned={deckPin} {onLayout} {onPin} align="right" />
+    {/if}
     <TipLink />
     <Conn state={connState} label={connLabel} title={agent?.message ?? ""} />
     <button class="hd-btn hd-icon" onclick={onCustomize} title="Settings: look, layout, alerts and the agent" aria-label="Settings">
@@ -300,11 +299,6 @@
 <style>
   /* The top bar (both views share its shape: FleetBar.svelte): logo, Cockpit | Fleet, who,
      a middle slot that takes what comes and goes, then the controls on the right. */
-  .picks {
-    display: flex;
-    flex: none;
-    gap: 6px;
-  }
   .top {
     display: flex;
     align-items: center;
