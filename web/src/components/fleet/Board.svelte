@@ -576,6 +576,7 @@
               {viewOnly}
               ranks={fleet.ranks}
               onOpenMember={open}
+              {prefs}
             />
           {:else if shownView === "hangar" && hangar.on}
             <HangarView {hangar} {rows} {now} />

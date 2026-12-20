@@ -9,7 +9,10 @@
   import { prepCrew, prepLines, prepTallies } from "../../lib/prep";
   import { autoRule, autoText, commandsOp, heldUntil, myInvite, opTime, opWhen, plansOps, shipText, slotPeople } from "../../lib/ops";
   import type { Account, FleetEvent, MemberSummary, Op, Rank, Wing } from "../../lib/types";
+  import type { Prefs } from "../../lib/prefs.svelte";
   import Ask from "../settings/Ask.svelte";
+  import Seg from "../settings/Seg.svelte";
+  import MemberCard from "./MemberCard.svelte";
   import Menu from "../settings/Menu.svelte";
   import AutoRulePicker from "./AutoRulePicker.svelte";
   import OpReportView from "./OpReport.svelte";
@@ -42,6 +45,7 @@
     viewOnly = false,
     ranks = [],
     onOpenMember,
+    prefs,
   }: {
     op: Op;
     /** Other live (or nearly) ops, to switch to. */
@@ -62,6 +66,8 @@
     viewOnly?: boolean;
     ranks?: Rank[];
     onOpenMember: (id: string) => void;
+    /** The page's preferences: units and the like on Your team's cards. */
+    prefs?: Prefs;
   } = $props();
 
   const soon = $derived(opSoon(op, now));
@@ -74,6 +80,20 @@
   let tab = $state<"yours" | "overview" | "readiness">(untrack(() => (onTheOp && soon ? "yours" : "overview")));
   const readiness = $derived(tab === "readiness" && soon);
   const yours = $derived(tab === "yours" && soon && onTheOp);
+  // Your team as the fleet's cards (decision PR.3): each person's card with a strip for the
+  // op under it. Kept per device; the list is the default.
+  const CARDS_KEY = "sg.teamView";
+  let teamView = $state<"list" | "cards">(untrack(() => (localStorage.getItem(CARDS_KEY) === "cards" ? "cards" : "list")));
+  $effect(() => localStorage.setItem(CARDS_KEY, teamView));
+  const asCards = $derived(yours && teamView === "cards" && !!prefs);
+  // Each card's events, newest first (only when cards show).
+  const eventsBy = $derived.by(() => {
+    const by = new Map<string, FleetEvent[]>();
+    if (!asCards) return by;
+    for (const e of events) by.set(e.member, [...(by.get(e.member) ?? []), e]);
+    for (const list of by.values()) list.sort((a, b) => b.t - a.t);
+    return by;
+  });
   const phaseSince = $derived(op.phases?.length ? op.phases[op.phases.length - 1].t : op.started_at);
   const wingName = (id: number | null) => wings.find((w) => w.id === id)?.name ?? "its wing";
   // Team objectives (decision 45): each team's queue; progress across teams.
@@ -594,6 +614,38 @@
                 {/if}
               </ol>
             {/if}
+            {#if asCards && prefs}
+              <div class="tcards">
+                {#each slots as s (s.id)}
+                  {#each people.filter((p) => p.slot === s.id) as p (p.member)}
+                    {@const r = roster[p.member]}
+                    <div class="tcard">
+                      <div class="tbox">
+                        {#if r}
+                          <MemberCard
+                            m={r}
+                            {prefs}
+                            {now}
+                            isMe={p.member === me.id}
+                            same={!!shard && r.location?.shard === shard && p.member !== me.id}
+                            onOpen={onOpenMember}
+                            nameOf={(id) => name(id) ?? undefined}
+                            rank={r.rank != null ? ranks.find((x) => x.id === r.rank) : undefined}
+                            events={eventsBy.get(p.member) ?? []}
+                          />
+                        {:else}
+                          <div class="nopc panel-frame"><b>{p.name}</b><small>No PC linked</small></div>
+                        {/if}
+                      </div>
+                      {@render strip(p, s)}
+                    </div>
+                  {/each}
+                  {#each Array(Math.max(0, s.count - people.filter((p) => p.slot === s.id).length)) as _, i (i)}
+                    <div class="tcard open-card"><small>{s.parent !== null ? "↳ " : ""}{s.role}</small><em>open</em></div>
+                  {/each}
+                {/each}
+              </div>
+            {:else}
             {#each slots as s (s.id)}
               {@const here = people.filter((p) => p.slot === s.id)}
               {#each here as p (p.member)}
@@ -603,6 +655,7 @@
                 <div class="open"><small>{s.parent !== null ? "↳ " : ""}{s.role}</small> <em>open</em></div>
               {/each}
             {/each}
+            {/if}
           </section>
         {/each}
         {#if yours}
@@ -808,6 +861,24 @@
       >{yes ? "READY" : "WAITING"}</span
     >
   {/if}
+{/snippet}
+
+<!-- A card's strip for the op (decision PR.3): the slot, the checks, prep and ready. -->
+{#snippet strip(p: Op["signups"][number], s: Op["slots"][number] | undefined)}
+  {@const c = checks.get(p.member)}
+  {@const pt = tallies.get(p.member)}
+  <div class="strip">
+    <small class="role">{s ? `${s.parent !== null ? "↳ " : ""}${s.role}` : "Reserve"}{#if p.answer === "maybe"} <em>maybe</em>{/if}</small>
+    <div class="cks">
+      {#each c ? LABELS : [] as [k, short, long] (k)}
+        {#if c?.[k] != null && c[k] !== "good"}
+          <span class="ck {c[k]}" title="{long}: {TITLE[c[k] as Check]}">{short}</span>
+        {/if}
+      {/each}
+      {#if pt}{@render prepChip(pt)}{/if}
+      {@render ready(p)}
+    </div>
+  </div>
 {/snippet}
 
 {#snippet person(p: Op["signups"][number], s: Op["slots"][number] | undefined, wingId: number | null)}
@@ -1212,6 +1283,51 @@
     padding: 2px 7px;
     font-size: 0.78rem;
     cursor: pointer;
+  }
+  .teamview {
+    align-self: start;
+  }
+  .tcards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 8px;
+    padding: 8px;
+  }
+  .tcard {
+    display: grid;
+    grid-template-rows: 230px auto;
+    min-width: 0;
+  }
+  .tbox {
+    min-height: 0;
+    display: grid;
+  }
+  .nopc {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 4px;
+    color: var(--muted);
+  }
+  .strip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding: 5px 2px 0;
+  }
+  .strip .role {
+    color: var(--muted);
+    margin-right: auto;
+  }
+  .open-card {
+    grid-template-rows: none;
+    align-content: center;
+    justify-items: center;
+    min-height: 230px;
+    border: 1px dashed var(--line);
+    border-radius: var(--radius);
+    color: var(--muted);
   }
   .you {
     display: grid;
