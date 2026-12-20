@@ -13,6 +13,7 @@
     dim = false,
     fit = false,
     children,
+    head,
     onSpan,
     onHide,
     onMove,
@@ -31,6 +32,8 @@
      * it, never scroll, and are drawn smaller when they still don't fit (lib/fit). */
     fit?: boolean;
     children: Snippet;
+    /** Something of the panel's own in its title bar, at the right (not while arranging). */
+    head?: Snippet;
     onSpan?: (s: Span) => void;
     onHide?: () => void;
     onMove?: (dir: -1 | 1) => void;
@@ -68,6 +71,8 @@
         </select>
         <button class="tool" onclick={() => onHide?.()} title="Hide" aria-label="Hide {title}">✕</button>
       </div>
+    {:else if head}
+      {@render head()}
     {/if}
   </header>
   <div class="body" class:fitted={fit}>

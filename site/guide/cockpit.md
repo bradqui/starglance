@@ -46,7 +46,7 @@ You can show, hide, resize, and move any of these, and [Customizing](/guide/cust
 | **Contract** | Your current contracts with every objective, checked off as you finish them, and what you've earned this session. The contract you track comes first, with who gave it, how many objectives are done, and the time left if it has a limit. |
 | **Activity** | What just happened, such as seats, takeoffs, quantum jumps, warnings, kills, and contracts, with counts for the session and your aUEC balance. The list shows the newest ones that fit, and **History** opens all of it. If the Contract panel is off, your current contract is pinned at the top. |
 | **Performance** | Your FPS, ping, packet loss, the server's FPS, how long your CPU and graphics card take for each frame, and the video memory in use. Switch on **Game Telemetry Debug Info** in the game's Options first. It's only in the Grid layout, where you add it yourself, and your fleet never sees it. |
-| **Wingmates** | Everyone in your fleet, with their ship, mode, speed, and altitude ([more about it](/fleet/fleet-page#wingmates)). |
+| **Wingmates** | Everyone in your fleet, with their ship, mode, speed, and altitude ([more about it](/fleet/fleet-page#wingmates)). While you're on a live op it becomes the **Op** panel, with what needs you on the op ([the Op panel](/fleet/ops#the-op-panel)). |
 | **Actions** | Your buttons for game actions like landing gear, power, and push to talk, which use your own key bindings ([Actions](/guide/actions)). You can also open them from the drawer on the edge of the dashboard in every layout. |
 
 When you're on foot, the view switches to your vitals, surroundings, contract, and activity.

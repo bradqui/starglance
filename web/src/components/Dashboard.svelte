@@ -24,6 +24,10 @@
   import WarningsPanel from "./panels/WarningsPanel.svelte";
   import WeaponsPanel from "./panels/WeaponsPanel.svelte";
   import WingmatesPanel from "./panels/WingmatesPanel.svelte";
+  import OpPanel from "./panels/OpPanel.svelte";
+  import { hasBrief } from "../lib/brief";
+  import { myOp } from "../lib/command";
+  import { openOpTab } from "../lib/optab";
   import ActionsPanel from "./panels/ActionsPanel.svelte";
 
   let {
@@ -62,6 +66,30 @@
   // or stand by, as ship panels do on foot.
   const logOnly = $derived(!!ctx.snap.status?.log_only);
   const hasWing = $derived(!!ctx.wing);
+  // On a live op, the Wingmates slot is the Op panel (decision PR.1): what needs you now.
+  const opMe = $derived(ctx.wing?.me?.id ?? null);
+  const liveOp = $derived.by(() => {
+    if (!opMe || !ctx.wing) return null;
+    const o = myOp(ctx.wing.ops, opMe, Date.now());
+    return hasBrief(o, opMe) ? o : null;
+  });
+  const commandsLive = $derived(!!liveOp && (liveOp.commander === opMe || liveOp.deputy === opMe));
+  const panelOf = (id: PanelId) => (id === "wingmates" && liveOp ? OpPanel : COMPONENTS[id]);
+  const titleOf = (id: PanelId) => (id === "wingmates" && liveOp ? "Op" : PANELS[id].title);
+  // Where the panels stack (a phone, a small window), the Op panel comes right after the
+  // dashboard's own readings, ahead of the contract, activity and the rest.
+  const DASH = new Set<PanelId>(["heading", "flight", "ship", "warnings", "status", "trends", "fuel", "power", "weapons", "vitals", "environment"]);
+  function opAfterDash<T>(list: T[], idOf: (x: T) => PanelId): T[] {
+    const at = list.findIndex((x) => idOf(x) === "wingmates");
+    if (at < 0) return list;
+    const rest = list.filter((_, i) => i !== at);
+    let last = -1;
+    rest.forEach((x, i) => {
+      if (DASH.has(idOf(x))) last = i;
+    });
+    if (last + 1 === at) return list;
+    return [...rest.slice(0, last + 1), list[at], ...rest.slice(last + 1)];
+  }
   let lastKey = "";
   let lastArr: ReturnType<typeof arrange> | null = null;
   const arrangement = $derived.by(() => {
@@ -78,6 +106,9 @@
     return lastArr;
   });
   const shownSet = $derived(arrangement ? new Set(arrangement.panels) : undefined);
+  const fixedPanels = $derived(
+    arrangement ? (liveOp && !(fillScreen && !ctx.compact) ? opAfterDash(arrangement.panels, (id) => id) : arrangement.panels) : [],
+  );
   // Every layout but Compact fills the screen: each panel gets a set box (lib/fit). A page
   // too small for that stacks the panels instead: one column, or two on a wide, short one.
   const filling = $derived(fillScreen && !ctx.compact);
@@ -123,6 +154,8 @@
     shown = next;
     return next;
   });
+
+  const stackedOrder = $derived(liveOp && !filling && !editing ? opAfterDash(visible, (s) => s.id) : visible);
 
   // No holes: a row that doesn't reach the edge (a panel hidden on foot, Wingmates with no
   // fleet) widens its last panel to fill it. Not while arranging, so spans stay as set.
@@ -216,6 +249,10 @@
   }
 </script>
 
+{#snippet opLink()}
+  <button class="set-btn small tap op-link" onclick={openOpTab} title="Open {commandsLive ? "the op's teams" : 'your team'} on the op's tab">{commandsLive ? "Teams" : "Your team"} ›</button>
+{/snippet}
+
 {#if arrangement}
   <div
     class="dash dash-grid fixed {mode}"
@@ -228,12 +265,12 @@
     {#if arrangement.rail}
       <div class="cell" style:grid-area={filling ? "rail" : null}><DeckRail {deck} pinned={deckPin} {onPin} /></div>
     {/if}
-    {#each arrangement.panels as id (id)}
-      {@const info = PANELS[id]}
-      {@const Panel = COMPONENTS[id]}
+    {#each fixedPanels as id (id)}
+      {@const Panel = panelOf(id)}
       <div class="cell" style:grid-area={filling ? id : null}>
         <PanelFrame
-          title={info.title}
+          title={titleOf(id)}
+          head={id === "wingmates" && liveOp ? opLink : undefined}
           span={12}
           editing={false}
           fit={filling}
@@ -258,9 +295,8 @@
   class:filling
   style:grid-template-rows={filling ? rowsTemplate : null}
 >
-  {#each visible as slot (slot.id)}
-    {@const info = PANELS[slot.id]}
-    {@const Panel = COMPONENTS[slot.id]}
+  {#each stackedOrder as slot (slot.id)}
+    {@const Panel = panelOf(slot.id)}
     <div
       class="cell s{fill.get(slot.id) ?? slot.span}"
       class:dragging={dragging === slot.id}
@@ -276,7 +312,8 @@
       role="listitem"
     >
       <PanelFrame
-        title={info.title}
+        title={titleOf(slot.id)}
+        head={slot.id === "wingmates" && liveOp && !editing ? opLink : undefined}
         span={slot.span}
         {editing}
         fit={filling}

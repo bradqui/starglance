@@ -69,7 +69,8 @@ function template(mode: Exclude<LayoutMode, "grid">, aboard: boolean, deck: Deck
     flight: [["fuel", 3], ["power", 3], ["events", 4]],
     combat: [["weapons", 3], ["mission", 3], ["events", 4]],
     foot: [["mission", 3], ["wingmates", 3], ["events", 4]],
-    ops: [["mission", 4], ["wingmates", 3], ["events", 3]],
+    // On a live op the Wingmates slot is the Op panel (decision PR.1): at the right end.
+    ops: [["mission", 3], ["events", 3], ["wingmates", 4]],
   };
   return {
     areas: [top, row(["rail", 2], ...below[deck])],
