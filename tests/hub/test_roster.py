@@ -280,3 +280,46 @@ def test_ships_of_one_model_are_told_apart_for_older_agents_too():
     newer = whole_id(cls, cls, "Lightning F8C", me="Rook", shard="s1")
     assert rook == newer == ship_id("m1", "Rook", "Rook", sid=newer)
     assert ship_id("m1", "Rook", None, sid="ORIG_m80_944712252115") == "ORIG_m80_944712252115"
+
+
+def test_cards_get_the_quantum_drive_crime_stat_and_a_contracts_clock():
+    """Star Citizen 5.0 (decision 258.1): a jump's time and distance left, the spool and the
+    calibration while they move, and nothing while the drive sits ready or on 4.x."""
+    from starglance_hub.config import Config
+    from starglance_hub.db import Member
+    from starglance_hub.fleet import MemberLive, summarize
+
+    m = MemberLive(Member("m1", "Ace", None, "member", 1, 0))
+    m.sockets[1] = object()
+    m.in_game, m.last_seen = True, 1000
+
+    def drive(**flight):
+        m.snapshot = {"ship": {"id": "ORIG_m80_944712252115", "flight": flight}}
+        return summarize(m, 1000, Config())["ship"]["qt"]
+
+    ready = {"quantum": False, "qt_spool": 1.0, "qt_calibration": 0.0}
+    assert drive(**ready) is None and drive(quantum=True) is None
+    assert drive(quantum=True, qt_eta=228.0, qt_remaining=4.08e10) == {
+        "eta": 228.0,
+        "remaining": 4.08e10,
+    }
+    assert drive(**{**ready, "qt_spool": 0.387}) == {"spool": 0.4}
+    assert drive(**{**ready, "qt_calibration": 0.63}) == {"calibration": 0.65}
+
+    m.snapshot = {
+        "location": {"crime_stat": 2},
+        "missions": [
+            {
+                "title": "Deliver",
+                "state": "active",
+                "objectives": [{"text": "Go", "state": "active"}],
+                "objectives_done": 1,
+                "objectives_total": 3,
+                "ends_at": 5000,
+            }
+        ],
+    }
+    row = summarize(m, 1000, Config())
+    assert row["location"]["crime_stat"] == 2
+    mission = row["mission"]
+    assert (mission["objectives_done"], mission["objectives"], mission["ends_at"]) == (1, 3, 5000)

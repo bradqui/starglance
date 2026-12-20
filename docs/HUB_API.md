@@ -60,6 +60,9 @@ Everyone with a linked PC, as the fleet page's roster shows them, the fleet's wi
         "master_mode": "SCM",       // SCM | NAV | null
         "stealth": false,           // true in stealth master mode (Star Citizen 5.0; master_mode is null then), null when unknown
         "quantum": false,           // in quantum travel
+        "qt": null,                 // the quantum drive (Star Citizen 5.0, hub 1.6+): {"eta": 228, "remaining": 40800000000}
+                                    //   in a jump (seconds and metres left of this leg), {"spool": 0.3} or
+                                    //   {"calibration": 0.5} while those rise (0-1, to 5 %), else null
         "powered": true,
         "landed": false,
         "gear": "retracted",
@@ -91,6 +94,7 @@ Everyone with a linked PC, as the fleet page's roster shows them, the fleet's wi
         "monitored": true,
         "comms": true,
         "jurisdiction": "Hurston Dynamics",
+        "crime_stat": 0,            // their CrimeStat there (Star Citizen 5.0, hub 1.6+); null when the game doesn't say
         "system": null,
         "shard": "pub_use1b_13165946_150",   // same shard = same server instance
         "route": {"destination": "Bounty Beacon", "state": "en_route"},
@@ -107,7 +111,9 @@ Everyone with a linked PC, as the fleet page's roster shows them, the fleet's wi
                  "injury": "minor", "injuries": 1,   // injury: the worst of minor | moderate | severe
                  "injured": [{"part": "Left arm", "severity": "minor"}],   // each injury, worst first (hub 1.5+)
                  "environment": {"temperature": 21, "breathable": true, "radiation": 0.0}},   // outside the suit, °C (hub 1.5+)
-      "mission": {"title": "Combat Gauntlet - Scenario #1", "objective": "Defeat Hostile Ships"},
+      "mission": {"title": "Combat Gauntlet - Scenario #1", "objective": "Defeat Hostile Ships",
+                  "objectives_done": 1, "objectives": 2,
+                  "ends_at": null},   // ms since epoch it times out (Star Citizen 5.0, hub 1.6+); null without a limit
       "session": {"kills": 3, "ships_lost": 0, "deaths": 0, "incaps": 0, "contracts": 1,
                   "failed": 0, "earned": 0, "quantum_trips": 2, "system_jumps": 0,
                   "done": [{"title": "Combat Gauntlet - Scenario #1", "shared": false}]}   // the contracts counted, latest last, up to 50; shared: someone in their group shared it, so count it once across the fleet (agent 1.5+)

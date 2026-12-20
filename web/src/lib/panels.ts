@@ -16,6 +16,7 @@ export const PANEL_IDS = [
   "events",
   "wingmates",
   "actions",
+  "performance",
 ] as const;
 export type PanelId = (typeof PANEL_IDS)[number];
 
@@ -77,6 +78,13 @@ export const PANELS: Record<PanelId, PanelInfo> = {
     blurb: "Your buttons for landing gear, power, push to talk, and more",
     ship: false,
     height: 1.2,
+  },
+  performance: {
+    title: "Performance",
+    blurb: "Your FPS, ping, and the server's FPS, with Game Telemetry Debug Info on in the game",
+    ship: false,
+    stream: true,
+    height: 0.8,
   },
 };
 

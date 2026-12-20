@@ -105,6 +105,7 @@ class Direct:
     jurisdiction in it means none)."""
     armistice: bool | None = None
     jurisdiction: str | None = None
+    crime_stat: int | None = None
     places: list[tuple[str, str]] = field(default_factory=list)
     """``location.hierarchy`` as (id, name shown), in the game's order."""
     quantum: str | None = None
@@ -124,6 +125,7 @@ class Direct:
             zone = loc.get("armistice_zone")
             out.armistice = zone if isinstance(zone, bool) else None
             out.jurisdiction = _text(_get(loc, "jurisdiction", "display_name"))
+            out.crime_stat = _count(_get(raw, "actor", "state", "crime_stat"))
             for level in loc.get("hierarchy") or []:
                 name = _text(_get(level, "display_name"))
                 if name:
@@ -196,6 +198,7 @@ class Overlay:
             # Outside any jurisdiction the game leaves it out: none, whatever the log said.
             update["jurisdiction"] = d.jurisdiction
             self._say("jurisdiction", d.jurisdiction, t)
+            update["crime_stat"] = d.crime_stat
         places = self._places(d, base)
         update.update(places)
         if "landing" in places:
@@ -293,6 +296,7 @@ class Overlay:
             "giver": _text(details.get("giver_name")),
             "objectives_done": _count(details.get("objectives_completed")),
             "objectives_total": _count(details.get("objectives_total")) or None,
+            "ends_at": _ms(details.get("ends_at_unix_ms")),
         }
         title = _same(_text(details.get("title")))
         objective = _text(_get(details, "current_objective", "text"))
@@ -319,6 +323,14 @@ class Overlay:
             **extra,
         )
         return [tracked, *rest]
+
+
+def _ms(value: Any) -> int | None:
+    """An int64, which the game's JSON form writes as a string."""
+    try:
+        return int(value) or None
+    except (TypeError, ValueError):
+        return None
 
 
 def _count(value: Any) -> int | None:

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { chipOf } from "../../lib/mode";
+  import { driveOfMember } from "../../lib/quantum";
   import ShipHolo from "../ShipHolo.svelte";
   import { canDraw, modelsChoice } from "../../lib/holo/support.svelte";
   // Everyone else in your fleet, one line each, for flying together: what they're in,
@@ -100,6 +101,7 @@
   <ul class="wing">
     {#each rows as m (m.id)}
       {@const md = mode(m)}
+      {@const jump = m.ship?.quantum ? driveOfMember(m.ship) : null}
       {@const sp = speedIn(m.ship?.speed, ctx.prefs.speedUnit)}
       {@const alt = altitude(m.ship?.alt)}
       {@const w = m.wing != null ? wingById.get(m.wing) : undefined}
@@ -118,7 +120,9 @@
           </span>
           {#if m.ship}
             <span class="mode {md?.cls ?? 'none'}">{md?.text ?? ""}</span>
-            <span class="num v">{m.ship.quantum ? "—" : sp.value}<small>{sp.unit}</small></span>
+            <span class="num v"
+              >{m.ship.quantum ? (jump?.eta ?? "—") : sp.value}<small>{jump?.eta ? "ETA" : sp.unit}</small></span
+            >
             <span class="num v">{alt.value}<small>{alt.unit}</small></span>
           {/if}
           {#if m.ship?.alarm}<span class="alarm {m.ship.alarm}" title="Warning lights">!</span>{/if}

@@ -9,7 +9,7 @@ description: "Fixes for common Starglance problems, like Waiting for Star Citize
 - **Check that the game's telemetry is on.** Under **Settings → Agent → Game telemetry**, the switch should be on for the channel you play, such as LIVE or PTU. If you just switched it on, restart the game, because it only reads that setting when it starts.
 - **Make sure you've loaded into the game.** Nothing comes through at the launcher or the main menu.
 - **If you have both LIVE and PTU,** Starglance reads the one the game is running from. When you start the other one, it moves over by itself within a minute or so.
-- **If it says this build of the game isn't serving it,** CIG has turned telemetry off in that build, as in the 5.0 PTU builds since late November 2026, and nothing on your PC can change that. Once you're in the universe, Starglance carries on with what the game's log gives it, marked **Log only**. You'll still see where you are, your quantum route, contracts, kills, losses, and injuries, your fleet will still see you in the game, and Actions work as usual. Your ship's instruments, weapons, and vitals need the telemetry, so those panels hide or wait in standby.
+- **If it says this build of the game isn't serving it,** CIG has turned telemetry off in that build, and nothing on your PC can change that. Once you're in the universe, Starglance carries on with what the game's log gives it, marked **Log only**. You'll still see where you are, your quantum route, contracts, kills, losses, and injuries, your fleet will still see you in the game, and Actions work as usual. Your ship's instruments, weapons, and vitals need the telemetry, so those panels hide or wait in standby.
 - **If it says the game asks for its telemetry passphrase,** Starglance couldn't find it by itself. Star Citizen 5.0 and later want one from every app. Copy it in the game under Options → **Game Telemetry Passphrase**, and paste it under **Settings → Agent → Game telemetry**.
 - **If you installed the game somewhere unusual,** use **Choose folder…** under **Settings → Agent → Game telemetry** and pick your `StarCitizen` folder, which is the one with `LIVE` in it. Starglance will remember it, and it also finds the folder by itself once the game is running in front. From a terminal, `starglance status --path "D:\Games\StarCitizen"` does the same thing.
 
@@ -19,11 +19,11 @@ Give it about 5 seconds. The game doesn't send any ship data until the animation
 
 ## Hull and shield percentages are missing
 
-The game doesn't send them today. [Know before you use it](/know-before#what-the-game-doesn-t-send-today) has more about what's missing.
+They come with Star Citizen 5.0. If your game is on 5.0 and you still don't see them, check that Starglance is up to date under **Settings → Agent**. Shields read 0% in NAV because the game switches them off there.
 
 ## It showed a quantum jump that didn't happen (or missed one)
 
-The game doesn't tell us when you're in quantum, so Starglance has to work it out, and it can be wrong. Please [report it](/guide/problem-reports) by marking the moment with the flag or your hotkey and sending the report.
+From Star Citizen 5.0 the game says when you're in quantum, so this shouldn't happen anymore. If it does, please [report it](/guide/problem-reports) by marking the moment with the flag or your hotkey and sending the report.
 
 ## Windows says it "protected your PC"
 

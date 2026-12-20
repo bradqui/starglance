@@ -1,5 +1,6 @@
 <script lang="ts">
   import { chipOf } from "../../lib/mode";
+  import { driveOfMember } from "../../lib/quantum";
   import { ago, LIGHT_NAMES, placeName, ROLE_NAMES } from "../../lib/format";
   import type { MemberSummary, Op, Rank, Wing } from "../../lib/types";
   import RankChip from "./RankChip.svelte";
@@ -87,7 +88,8 @@
     if (m.presence === "offline") return m.last_seen ? `Offline · ${ago(m.last_seen, now)}` : "Offline";
     if (m.presence === "stale") return "Connection lost";
     if (m.presence === "idle") return "Agent on · not in game";
-    const at = m.ship?.quantum ? null : placeName(m.location);
+    const jump = m.ship?.quantum ? driveOfMember(m.ship) : null;
+    const at = jump ? jump.eta && `${m.location?.route?.destination ?? "Jump"} in ${jump.eta}` : placeName(m.location);
     if (m.ship) {
       const role = m.role ? ROLE_NAMES[m.role] : null;
       const base = by === "ship" ? (role ?? "Aboard") : `${m.ship.model}${role ? ` · ${role}` : ""}`;

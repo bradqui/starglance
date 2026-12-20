@@ -308,6 +308,9 @@ def summarize(m: MemberLive, now: int, cfg: Config) -> dict:
             # Which ship systems are on (system -> bool), for the large cards.
             "power": dict(ship.get("power") or {}) or None,
             "quantum": flight.get("quantum"),
+            # The quantum drive (Star Citizen 5.0): a jump's time and distance left, and the
+            # spool and calibration before one. None while it sits ready, or on 4.x.
+            "qt": _drive(flight),
             "speed": _r(speed),
             # For flying together: where everyone is heading and how high. alt is None
             # in space; agl (height over the ground) only near a surface.
@@ -354,6 +357,7 @@ def summarize(m: MemberLive, now: int, cfg: Config) -> dict:
                 "monitored",
                 "comms",
                 "jurisdiction",
+                "crime_stat",
                 "system",
                 "shard",
                 "landing",
@@ -422,10 +426,30 @@ def summarize(m: MemberLive, now: int, cfg: Config) -> dict:
         out["mission"] = {
             "title": active.get("title"),
             "objective": (current or (objectives[-1] if objectives else {})).get("text"),
-            "objectives_done": sum(o.get("state") == "complete" for o in objectives),
-            "objectives": len(objectives),
+            # The game's own count where it gives one (5.0, the tracked contract): the log's
+            # list has only the objectives set so far.
+            "objectives_done": (
+                active.get("objectives_done") or 0
+                if active.get("objectives_total")
+                else sum(o.get("state") == "complete" for o in objectives)
+            ),
+            "objectives": active.get("objectives_total") or len(objectives),
+            "ends_at": active.get("ends_at"),
         }
     return out
+
+
+def _drive(flight: dict) -> dict | None:
+    """What the quantum drive is doing. Spool and calibration only while they move, to a few
+    percent: a drive that sits ready says nothing, and viewers hear of real changes."""
+    if flight.get("quantum"):
+        eta, left = flight.get("qt_eta"), flight.get("qt_remaining")
+        return None if eta is None and left is None else {"eta": eta, "remaining": left}
+    for key, name in (("qt_calibration", "calibration"), ("qt_spool", "spool")):
+        v = flight.get(key)
+        if isinstance(v, int | float) and 0 < v < 1:
+            return {name: round(round(v * 20) / 20, 2)}
+    return None
 
 
 def _ship_id(m: MemberLive, snap: dict, ship: dict) -> str | None:
