@@ -252,3 +252,31 @@ def test_contract_names_stay_home_without_missions():
     assert out["session"] == {"contracts": 1, "earned": 0, "done": []}
     kept = enforce_sharing({"session": {"done": [{"title": "X"}]}}, {"combat", "mission"})
     assert kept["session"]["done"] == [{"title": "X"}]
+
+
+def test_ships_of_one_model_are_told_apart_for_older_agents_too():
+    """1.5.0 sends 5.0's display name as the ship's id: one for every ship of the model.
+    The hub makes the id a newer agent makes, so a crew of both is still one crew."""
+    from starglance_hub.config import Config
+    from starglance_hub.db import Member
+    from starglance_hub.fleet import MemberLive, summarize
+    from starglance_shared.shipid import whole_id
+
+    def ship_id(mid: str, handle: str, owner: str | None, sid: str = "Anvil F8C Lightning") -> str:
+        m = MemberLive(Member(mid, handle, None, "member", 1, 0))
+        m.sockets[1] = object()
+        m.in_game, m.last_seen = True, 1000
+        aboard = {"ship": "Anvil F8C Lightning", "owner": owner, "since": 1} if owner else None
+        m.snapshot = {
+            "status": {"handle": handle},
+            "ship": {"id": sid, "class": "ANVL_Lightning_F8C", "model": "Lightning F8C"},
+            "location": {"aboard": aboard, "shard": "s1"},
+        }
+        return summarize(m, 1000, Config())["ship"]["id"]
+
+    rook, ace = ship_id("m1", "Rook", "Rook"), ship_id("m2", "Ace", "Ace")
+    assert rook != ace and ship_id("m3", "Kestrel", "Rook") == rook
+    cls = "ANVL_Lightning_F8C"
+    newer = whole_id(cls, cls, "Lightning F8C", me="Rook", shard="s1")
+    assert rook == newer == ship_id("m1", "Rook", "Rook", sid=newer)
+    assert ship_id("m1", "Rook", None, sid="ORIG_m80_944712252115") == "ORIG_m80_944712252115"

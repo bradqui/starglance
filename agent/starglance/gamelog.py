@@ -82,6 +82,10 @@ _HANDLE = re.compile(
     r"(?:<Legacy login response>.*?Handle|<CLoginSession>.*?Fully authenticated : handle)"
     r"\[([^\]]+)\]"
 )
+# Your own player id, from the login (5.0): what a destroyed ship's line calls its owner and
+# driver. The line has your account's id too, so it is read and never kept.
+_PLAYER_ID = re.compile(r"<AccountLoginCharacterStatus_Character>.*? geid (\d+)\b")
+_WHOSE = re.compile(r"\(owner player \[(\d+)\], driver \[(\d+)\]\)")
 _SHARD = re.compile(r"<Join PU>.*?shard\[([^\]]+)\]|<Update Shard Id> New Shard Id: ([\w-]+)")
 _END_MISSION = re.compile(r"<EndMission>.*?(?:MissionId\[([^\]]*)\].*?)?CompletionType\[(\w+)\]")
 _VEHICLE = re.compile(
@@ -109,6 +113,7 @@ _INTERESTING = (
     "Quantum Drive Arrived",
     "<Legacy login response>",
     "<CLoginSession>",
+    "<AccountLoginCharacterStatus_Character>",
     "<Join PU>",
     "<Update Shard Id>",
     "RequestFrontEnd] Started",
@@ -170,6 +175,7 @@ def parse_line(line: str) -> LogEvent | None:
         return LogEvent("end_mission", {"mission": _guid(m.group(1) or ""), "how": m.group(2)})
     if m := _VEHICLE.search(line):
         vid, cls, reason, before, after, killer = m.groups()
+        whose = _WHOSE.search(line)
         return LogEvent(
             "vehicle_destroyed",
             {
@@ -179,8 +185,12 @@ def parse_line(line: str) -> LogEvent | None:
                 "level": int(after),
                 "was": int(before),
                 "killer": killer,
+                "owner": whose.group(1) if whose else None,
+                "driver": whose.group(2) if whose else None,
             },
         )
+    if m := _PLAYER_ID.search(line):
+        return LogEvent("player_id", {"id": m.group(1)})
     if m := _ACTOR_DEATH.search(line):
         victim, killer, weapon, damage = m.groups()
         return LogEvent(
@@ -190,6 +200,12 @@ def parse_line(line: str) -> LogEvent | None:
     if m := _JUMP_DRIVE.search(line):
         return LogEvent("jump_drive", {"state": m.group(1), "system": m.group(2)})
     return None
+
+
+def private(line: str) -> bool:
+    """A line that is read and never kept, in a capture or the recent buffer: it names your
+    account."""
+    return bool(_PLAYER_ID.search(line))
 
 
 def line_ms(line: str) -> int | None:
@@ -505,6 +521,8 @@ class LogState:
 
     def __init__(self) -> None:
         self.handle: str | None = None
+        self.player_id: str | None = None
+        """Your own id in the game's log lines (5.0). Never leaves this object."""
         self.route = RouteTracker()
         self.names: Names | None = None
         """Place names from the game's own files (places.py), once they're read."""
@@ -556,7 +574,9 @@ class LogState:
 
     # -- feed
 
-    def on_log(self, ev: LogEvent, t: int, my_ship: str | None = None) -> list[Event]:
+    def on_log(
+        self, ev: LogEvent, t: int, my_ship: str | None = None, my_class: str | None = None
+    ) -> list[Event]:
         k, d = ev.kind, ev.data
 
         def event(kind: str, **data) -> list[Event]:
@@ -601,6 +621,9 @@ class LogState:
             return self.route.on_log(ev, t)
         if k == "handle":
             self.handle = d["handle"]
+            return []
+        if k == "player_id":
+            self.player_id = d["id"]
             return []
         if k in ("front_end", "quit"):
             self.in_universe = False
@@ -733,7 +756,14 @@ class LogState:
             # The game's id for the ship: the same in every fleet member's log, so the
             # fleet page shows one explosion once however many of them saw it.
             vid = vehicle_id(d["vehicle"])
-            if my_ship and d["vehicle"] == my_ship:
+            # Yours: the ship you're in by its id (4.x). 5.0 gives no id to compare, but the
+            # line says who drove it and whose it was: you at the controls, or your own ship
+            # of the model you're in (a parked one of yours isn't the one you're flying).
+            me = self.player_id
+            mine = bool(my_ship and d["vehicle"] == my_ship) or bool(
+                me and (d.get("driver") == me or (d.get("owner") == me and d["cls"] == my_class))
+            )
+            if mine:
                 self.session.ships_lost += 1
                 return event(
                     "ship_lost", ship=name, by=who(killer), reason=d["reason"], vehicle=vid

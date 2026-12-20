@@ -38,7 +38,7 @@ sys.path.insert(0, str(ROOT / "agent"))
 
 import grpc  # noqa: E402
 from starglance import client, gamepass, installs, protoset, scrub  # noqa: E402
-from starglance.gamelog import GameLogTail  # noqa: E402
+from starglance.gamelog import GameLogTail, private  # noqa: E402
 
 STATUS_EVERY = 10.0  # seconds between progress lines
 
@@ -183,10 +183,13 @@ def main() -> None:
     threading.Thread(target=read_notes, args=(rec,), daemon=True).start()
     tail = None
     if install is not None:
-        # Only lines from now on (quiet history is skipped).
-        tail = GameLogTail(
-            install.game_log, lambda line, quiet: None if quiet else rec.write({"log": line})
-        )
+
+        def keep(line: str, quiet: bool) -> None:
+            # Only lines from now on (history is quiet), and never the one with your account.
+            if not quiet and not private(line):
+                rec.write({"log": line})
+
+        tail = GameLogTail(install.game_log, keep)
         tail.start()
 
     try:

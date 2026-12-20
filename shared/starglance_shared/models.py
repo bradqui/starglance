@@ -150,7 +150,7 @@ class Flight(_Model):
     coupled: bool | None = None
     prox_assist: bool | None = None
     esp: bool | None = None
-    """Enhanced stick precision (5.0)."""
+    """Enhanced stick precision in effect (5.0)."""
     night_vision: bool | None = None
     """The game's light amplification (5.0)."""
     quantum: bool | None = None
@@ -168,7 +168,8 @@ class Flight(_Model):
 
 class Ship(_Model):
     id: str
-    """Unique per ship instance: ``<class>_<entity id>``."""
+    """Which ship, the same for everyone aboard: ``<class>_<entity id>``. 5.0 sends no entity
+    id, so the number is made from whose ship it is (``shipid.py``, decision 257.1)."""
     cls: str = Field(alias="class")
     model: str
     """Readable name, e.g. "Constellation Mk5 Centaurus"."""
