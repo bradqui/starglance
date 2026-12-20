@@ -204,7 +204,7 @@
       addEventListener("hashchange", onPop); // a pasted #op= link while the page is open
     }
     const timer = setInterval(() => (now = Date.now()), 1000);
-    // The cockpit's Op panel asked for the op's tab (decision PR.1).
+    // The cockpit's Op panel asked for the op's tab (decision 260.1).
     const toOpTab = () => {
       if (!takeOpTab()) return;
       if (fleet.focus) open(null);

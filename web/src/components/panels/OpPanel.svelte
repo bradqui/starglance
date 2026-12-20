@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The op brief (decision PR.1): while you're on a live op, the Wingmates slot shows only
+  // The op brief (decision 260.1): while you're on a live op, the Wingmates slot shows only
   // what needs you now (lib/brief.ts): the phase, your team and slot, the one thing to do,
   // your own worst check and the team's objective; a lead adds their team's problems, the
   // commander and the deputy the op's numbers, its problems and a line a team. Everything

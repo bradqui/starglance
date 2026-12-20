@@ -66,7 +66,7 @@
   // or stand by, as ship panels do on foot.
   const logOnly = $derived(!!ctx.snap.status?.log_only);
   const hasWing = $derived(!!ctx.wing);
-  // On a live op, the Wingmates slot is the Op panel (decision PR.1): what needs you now.
+  // On a live op, the Wingmates slot is the Op panel (decision 260.1): what needs you now.
   const opMe = $derived(ctx.wing?.me?.id ?? null);
   const liveOp = $derived.by(() => {
     if (!opMe || !ctx.wing) return null;

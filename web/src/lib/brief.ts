@@ -1,4 +1,4 @@
-// The op brief (decision PR.1): while you're on a live op, the cockpit's Op panel shows only
+// The op brief (decision 260.1): while you're on a live op, the cockpit's Op panel shows only
 // what needs you now, worked out here from the op and the live roster, as the op's tab does
 // (lib/command.ts). Everyone gets the phase, their team and slot, the one thing to do now,
 // their own worst check and the team's current objective; a team's lead adds their team's

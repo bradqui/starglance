@@ -1,4 +1,4 @@
-// The cockpit's Op panel opens the op's tab on Your team (decision PR.1): the panel asks,
+// The cockpit's Op panel opens the op's tab on Your team (decision 260.1): the panel asks,
 // and the fleet's board takes the request when it starts, or at once when it's showing.
 import { phone } from "./phone.svelte";
 

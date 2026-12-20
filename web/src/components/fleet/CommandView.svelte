@@ -65,7 +65,7 @@
   } = $props();
 
   const soon = $derived(opSoon(op, now));
-  // Your team (decision PR.1) comes first, and is where the tab opens for anyone on the op
+  // Your team (decision 260.1) comes first, and is where the tab opens for anyone on the op
   // while it's live or due within the hour: your own row and what's left for you, your team
   // (the commander and the deputy pick one) and a line for each other team.
   const onTheOp = $derived(
