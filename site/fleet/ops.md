@@ -74,7 +74,7 @@ Once you're in an op, the fleet page gets a tab with its name on it, like "Cargo
 
 It has three views:
 
-- **Your team** opens first while you're on the op, from an hour before it starts. It shows your own checks and what's left for you to do, your team with its objectives (the one it's on is marked **NOW**) and every check for its people, and a line for each of the other teams. The commander and the deputy see **Teams** instead, with a list to pick the team.
+- **Your team** opens first while you're on the op, from an hour before it starts. It shows your own checks and what's left for you to do, your team with its objectives (the one it's on is marked **NOW**) and every check for its people, and a line for each of the other teams. The commander and the deputy see **Teams** instead, with a list to pick the team. **List | Cards**, beside the op's buttons, shows the team as the fleet's [cards](/fleet/fleet-page#cards) instead, each with a strip for the op under it: the person's slot, any check that's off, their prep, and whether they're ready. Each device remembers which you chose. Moving people is done from the list.
 - **Overview** shows each team with who's in it, their slot, their ship, and anything that's wrong, like not being in the game or being in the wrong ship. The **Reserve** is next to the teams.
 - **Readiness** shows every check for everyone. It's there from an hour before the op until it ends.
 
