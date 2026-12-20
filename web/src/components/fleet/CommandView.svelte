@@ -458,6 +458,9 @@
             >
           </div>
         {/if}
+        {#if yours && prefs}
+          <Seg label="Show your team as" options={[{ id: "list", label: "List" }, { id: "cards", label: "Cards" }]} bind:value={teamView} />
+        {/if}
         {#if mine && op.ready_check_at && !viewOnly}
           {#if isReady(op, mine)}
             <button class="set-btn on tap" disabled={busy} onclick={() => call("ready", { ready: false })}>You're ready ✓</button>
@@ -1283,9 +1286,6 @@
     padding: 2px 7px;
     font-size: 0.78rem;
     cursor: pointer;
-  }
-  .teamview {
-    align-self: start;
   }
   .tcards {
     display: grid;
