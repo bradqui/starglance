@@ -10,7 +10,7 @@ You don't have to keep the cockpit view in Starglance's own window. You can put 
 
 Drag Starglance's window over to your second monitor. **Always on top** keeps it above the game, and **Hide the title bar** gives it the whole window. Both are in the tray menu and under **Settings → Agent → Window**. You can also open `http://127.0.0.1:8740` in a browser on that screen, once you've opened it there with **Open in browser** in the tray menu.
 
-**Compact**, in the top bar, is a single narrow column for a thin window beside the game or a small side screen. In a browser, you can go straight to it at `http://127.0.0.1:8740/?compact=1`. It has its own layouts, **Narrow** and **Narrow minimal**, and you can [customize](/guide/customize) them like any other.
+**Compact**, in the top bar's View list, is a single narrow column for a thin window beside the game or a small side screen. In a browser, you can go straight to it at `http://127.0.0.1:8740/?compact=1`. It has its own layouts, **Narrow** and **Narrow minimal**, and you can [customize](/guide/customize) them like any other.
 
 <img src="/shots/cockpit-compact.jpg" alt="The compact layout" style="max-width: 360px">
 

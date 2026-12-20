@@ -43,14 +43,14 @@ The Kruger and Gatac themes follow their screens in the game, and Argo follows i
 
 ## Layouts and panels
 
-**Settings → Layout** has three to choose from:
+**Settings → Layout** and the **Style** list in the top bar have three to choose from:
 
 - **Center stage** is the default. Flight is large in the middle, with your ship's systems on either side and Activity, Contract, and Wingmates underneath. It rearranges itself when you're on foot.
 - **Grid** lets you arrange the panels yourself:
   - Start from one of the **presets**, which are Pilot, Combat, Explorer, and Minimal.
   - Under **Panels**, choose which ones to show and how wide each one is.
   - To move a panel, drag it on the dashboard while Settings is open.
-- **Context deck** keeps Flight and Ship on top and switches the deck below them between **Flight**, **Combat**, **On foot**, and **Ops** to match what you're doing. Click a deck to keep it there, and click it again to let it switch.
+- **Context deck** keeps Flight and Ship on top and switches the deck below them between **Flight**, **Combat**, **On foot**, and **Ops** to match what you're doing. Pick a deck in the **Style** list to keep it there until you close the window, and **Auto** to let it switch again.
 
 Compact always uses its own version of Grid.
 

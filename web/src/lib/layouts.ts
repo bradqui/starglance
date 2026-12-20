@@ -1,7 +1,8 @@
 // The dashboard's layouts (spec decision 52): Center stage (the default: Flight large in the
 // middle, the ship's systems either side, the deck underneath), Grid (the panels you arrange
 // yourself, lib/panels.ts) and Context deck (Flight and Ship on top, and below them a deck
-// that switches by itself between Flight, Combat, On foot and Ops, with a pin).
+// that switches by itself between Flight, Combat, On foot and Ops, or holds the one you pick
+// in the top bar's Style list: decision PR.2).
 //
 // Center stage and the deck are fixed arrangements that fill the screen: grid-template-areas
 // on a 12-column grid. A panel that has nothing to show (Wingmates with no fleet, ship panels
@@ -23,7 +24,7 @@ export const DECKS: { id: Deck; name: string; blurb: string }[] = [
   { id: "flight", name: "Flight", blurb: "Fuel, power, activity" },
   { id: "combat", name: "Combat", blurb: "Guns, contract, activity" },
   { id: "foot", name: "On foot", blurb: "Vitals, contract, wing" },
-  { id: "ops", name: "Ops", blurb: "Contract, wing, activity" },
+  { id: "ops", name: "Ops", blurb: "Contract, activity, wing or op" },
 ];
 
 export function isLayout(v: unknown): v is LayoutMode {
@@ -39,7 +40,6 @@ export interface Arrangement {
   areas: string[];
   rows: string;
   panels: PanelId[];
-  rail: boolean;
 }
 
 const row = (...cells: [string, number][]) => cells.flatMap(([id, n]) => Array<string>(n).fill(id)).join(" ");
@@ -63,17 +63,18 @@ function template(mode: Exclude<LayoutMode, "grid">, aboard: boolean, deck: Deck
       rows: "minmax(0, 1.2fr) minmax(0, 0.85fr) minmax(0, 1fr) minmax(min(124px, 22%), 0.7fr)",
     };
   }
-  // The deck: a fixed top row, then the rail and the deck's panels.
+  // The deck: a fixed top row, then the deck's panels across the width (the rail's two
+  // columns went to them with decision PR.2).
   const top = aboard ? row(["flight", 8], ["status", 4]) : row(["vitals", 6], ["environment", 6]);
   const below: Record<Deck, [string, number][]> = {
-    flight: [["fuel", 3], ["power", 3], ["events", 4]],
-    combat: [["weapons", 3], ["mission", 3], ["events", 4]],
-    foot: [["mission", 3], ["wingmates", 3], ["events", 4]],
+    flight: [["fuel", 3], ["power", 3], ["events", 6]],
+    combat: [["weapons", 3], ["mission", 3], ["events", 6]],
+    foot: [["mission", 3], ["wingmates", 3], ["events", 6]],
     // On a live op the Wingmates slot is the Op panel (decision 260.1): at the right end.
-    ops: [["mission", 3], ["events", 3], ["wingmates", 4]],
+    ops: [["mission", 3], ["events", 4], ["wingmates", 5]],
   };
   return {
-    areas: [top, row(["rail", 2], ...below[deck])],
+    areas: [top, row(...below[deck])],
     rows: aboard ? "minmax(0, 1.35fr) minmax(0, 1fr)" : "minmax(0, 1fr) minmax(0, 1fr)",
   };
 }
@@ -88,13 +89,13 @@ export function arrange(
   opts: { aboard: boolean; deck: Deck; has: (id: PanelId) => boolean },
 ): Arrangement {
   const t = template(mode, opts.aboard, opts.deck);
-  const kept = t.areas.filter((line) => line.split(" ").some((id) => id === "rail" || opts.has(id as PanelId)));
+  const kept = t.areas.filter((line) => line.split(" ").some((id) => opts.has(id as PanelId)));
   const rows = kept.length === t.areas.length || !kept.length ? t.rows : kept.map(() => "minmax(0, 1fr)").join(" ");
   const areas = (kept.length ? kept : t.areas).map((line) => {
     const cells = line.split(" ");
     for (let i = 0; i < cells.length; i++) {
       const id = cells[i];
-      if (id === "rail" || opts.has(id as PanelId)) continue;
+      if (opts.has(id as PanelId)) continue;
       // The nearest kept neighbour: left first, then right.
       let j = i - 1;
       while (j >= 0 && cells[j] === id) j--;
@@ -102,13 +103,13 @@ export function arrange(
       while (k < cells.length && cells[k] === id) k++;
       const left = j >= 0 && cells[j] !== id ? cells[j] : null;
       const right = k < cells.length ? cells[k] : null;
-      const to = left && left !== "rail" ? left : (right ?? left);
+      const to = left ?? right;
       if (to) for (let m = 0; m < cells.length; m++) if (cells[m] === id) cells[m] = to;
     }
     return cells.join(" ");
   });
-  const panels = [...new Set(areas.flatMap((l) => l.split(" ")))].filter((id) => id !== "rail") as PanelId[];
-  return { areas, rows, panels, rail: areas.some((l) => l.includes("rail")) };
+  const panels = [...new Set(areas.flatMap((l) => l.split(" ")))] as PanelId[];
+  return { areas, rows, panels };
 }
 
 // -- the deck switching by itself

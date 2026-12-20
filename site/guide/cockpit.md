@@ -16,13 +16,14 @@ The cockpit view is your own dashboard. It shows what the game sends about your 
 
 Here's what's on it, from left to right:
 
-- **Cockpit | Fleet** shows up once you're in a fleet, and switches between this view and [the fleet page](/fleet/fleet-page). The dot next to *Fleet* is green when you're connected, amber while it's connecting, and red if the hub refused you.
+- **The View list** says which view you're in and switches between **Cockpit**, **Compact** (one narrow column), and, once you're in a fleet, **Fleet** ([the fleet page](/fleet/fleet-page)). The dot on it is your fleet link: green when you're connected, amber while it's connecting, and red if the hub refused you.
+- **The Style list** next to it picks the [layout](#layouts), and in the Context deck it also says which deck is up, like "Context deck · Ops *auto*." Use the arrow keys and Enter to pick from either list without the mouse.
 - **Your ship** comes next, with its **mode** (**NAV**, **SCM**, **QT** in quantum travel, or **OFF** when it's powered down), its maker, and your **seat**, such as Pilot, Co-pilot, or Turret. When you're out of your seat it says *On foot* or *EVA*, and it names the ship you're aboard if you're in someone else's.
 - **Where you are** is written out in words, like "Landed at Lorville" or "Flying at Daymar," followed by any armistice zone, your CrimeStat if you have one, the jurisdiction, whether the space is monitored, and the server you're on. The names come from the game itself, so they keep up with patches. When you're out in space or in the middle of a jump, there's no place to show.
 - **The master warning** takes over that spot whenever a warning light is on, so nothing else in the bar moves when it fires. It says *Warning* for the red lights and *Caution* for the amber ones, and it names them. An amber **Weapons** light doesn't count, because it only means your guns have less than full power.
 - **Update** appears when there's a [new version](/guide/updates), and **⚑ marked** appears once you've marked a moment.
 - **The flag** marks this moment for a [problem report](/guide/problem-reports).
-- **Compact** switches to the narrow layout. After it come **Tip**, **Live** (or **Replay** if you're watching a recording), and the **sliders** button, which opens Settings.
+- At the right end come **Tip**, **Live** (or **Replay** if you're watching a recording), and the **sliders** button, which opens Settings.
 
 ![A warning in the top bar](/shots/header-warning.jpg)
 
@@ -55,11 +56,11 @@ When you're on foot, the view switches to your vitals, surroundings, contract, a
 
 ## Layouts
 
-There are three layouts, and you can switch between them under **Settings → Layout**:
+There are three layouts, and you can switch between them in the **Style** list in the top bar or under **Settings → Layout**:
 
 - **Center stage** is the default. Flight sits large in the middle, with Ship and Power on the left, Weapons, Fuel, and Vitals on the right, and Activity, Contract, and Wingmates underneath. When you're on foot, it changes to Vitals, Environment, Contract, Activity, and Wingmates.
 - **Grid** is for arranging things yourself. Start from Pilot, Combat, Explorer, or Minimal, and then show, hide, resize, and drag the panels.
-- **Context deck** keeps Flight and Ship on top and switches the deck below them to match what you're doing. You get **Combat** when you're hit or under fire, **Ops** during a live op, **On foot** when you're out of the ship, and **Flight** the rest of the time. Click a deck to keep it there, and click it again to let it switch.
+- **Context deck** keeps Flight and Ship on top and switches the deck below them to match what you're doing. You get **Combat** when you're hit or under fire, **Ops** during a live op, **On foot** when you're out of the ship, and **Flight** the rest of the time. Pick a deck in the **Style** list to keep it there ("Ops *kept*"), and pick **Auto** to let it switch again. A deck you keep holds until you close the window.
 
 Every layout fills the window without scrolling. Lists show the newest items that fit, and a panel that's short on room draws its contents a little smaller. On a 1440p or 4K screen the whole dashboard grows to fill it, and you can change that under **Settings → Display → Size**. The panels only stack and scroll on a phone or a small tablet.
 
@@ -68,7 +69,7 @@ Every layout fills the window without scrolling. Lists show the newest items tha
   <figure><img src="/shots/cockpit-deck.jpg" alt="The Context deck in combat"><figcaption>Context deck in a fight</figcaption></figure>
 </div>
 
-**Compact**, in the top bar, switches to a single narrow column for a thin window or a side screen. It has its own layouts, called **Narrow** and **Narrow minimal**, and you can read more in [Second screens, tablets and phones](/guide/other-devices).
+**Compact**, in the top bar's View list, switches to a single narrow column for a thin window or a side screen. It has its own layouts, called **Narrow** and **Narrow minimal**, and you can read more in [Second screens, tablets and phones](/guide/other-devices).
 
 ## What it can't show
 

@@ -7,7 +7,6 @@
   import { eventPanel, eventTone } from "../lib/format";
   import { arrange, type Deck, type LayoutMode } from "../lib/layouts";
   import { gridRows, PANELS, standsBy, type Layout, type PanelId, type Span } from "../lib/panels";
-  import DeckRail from "./DeckRail.svelte";
   import PanelFrame from "./PanelFrame.svelte";
   import EnvironmentPanel from "./panels/EnvironmentPanel.svelte";
   import PerformancePanel from "./panels/PerformancePanel.svelte";
@@ -35,8 +34,6 @@
     layout,
     mode = "grid",
     deck = "flight",
-    deckPin = null,
-    onPin = () => {},
     editing = false,
     spotlight = null,
     fillScreen = false,
@@ -46,10 +43,8 @@
     layout: Layout;
     /** Center stage and the Context deck are fixed arrangements (lib/layouts). */
     mode?: LayoutMode;
-    /** The Context deck: the deck showing, the pinned one, and pinning. */
+    /** The Context deck: the deck showing (picked in the top bar's Style list). */
     deck?: Deck;
-    deckPin?: Deck | null;
-    onPin?: (d: Deck | null) => void;
     editing?: boolean;
     /** Spotlight: the panels that matter in this flight phase (the rest dim). */
     spotlight?: PanelId[] | null;
@@ -262,9 +257,6 @@
     style:grid-template-areas={filling ? arrangement.areas.map((a) => `"${a}"`).join(" ") : null}
     style:grid-template-rows={filling ? arrangement.rows : null}
   >
-    {#if arrangement.rail}
-      <div class="cell" style:grid-area={filling ? "rail" : null}><DeckRail {deck} pinned={deckPin} {onPin} /></div>
-    {/if}
     {#each fixedPanels as id (id)}
       {@const Panel = panelOf(id)}
       <div class="cell" style:grid-area={filling ? id : null}>

@@ -1,7 +1,7 @@
 import { defaultAlerts, loadAlerts, type Alerts } from "./alerts";
 import type { Destroyed } from "./format";
 import type { Focus } from "./phase";
-import { DEFAULT_LAYOUT, isDeck, isLayout, type Deck, type LayoutMode } from "./layouts";
+import { DEFAULT_LAYOUT, isLayout, type LayoutMode } from "./layouts";
 import { COMPACT_PRESETS, PRESETS, repairLayout, upgradeLayout, type Layout } from "./panels";
 import { readScale, type Scale } from "./scale";
 import { DEFAULT_DESIGN, isDesign, type DesignId } from "./designs";
@@ -53,8 +53,6 @@ export interface Prefs {
   scale: Scale;
   /** The full view's layout: Center stage, Grid (`full`) or Context deck (lib/layouts). */
   layout: LayoutMode;
-  /** The Context deck held on one deck, or null: it switches by itself. */
-  deckPin: Deck | null;
   /** Ship holograms (decision 53): ask first; real models from FleetYards; our generic
    * ship; or the drawn outline. */
   shipModels: ShipModels;
@@ -86,7 +84,6 @@ export function defaultPrefs(): Prefs {
     focus: "off",
     scale: "auto",
     layout: DEFAULT_LAYOUT,
-    deckPin: null,
     shipModels: "ask",
     full: structuredClone(PRESETS[0].layout),
     compact: structuredClone(COMPACT_PRESETS[0].layout),
@@ -132,7 +129,6 @@ export function parsePrefs(saved: unknown): Prefs {
     focus: ["spot", "strip", "both"].includes(raw.focus) ? raw.focus : "off",
     scale: readScale(raw.scale),
     layout: isLayout(raw.layout) ? raw.layout : d.layout,
-    deckPin: isDeck(raw.deckPin) ? raw.deckPin : null,
     shipModels: ["real", "generic", "outline"].includes(raw.shipModels) ? raw.shipModels : "ask",
     full: upgradeLayout(repairLayout(raw.full, d.full)),
     compact: upgradeLayout(repairLayout(raw.compact, d.compact)),

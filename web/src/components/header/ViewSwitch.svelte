@@ -1,114 +1,63 @@
+<script lang="ts" module>
+  export type ViewPick = "cockpit" | "compact" | "fleet";
+  /** Compact's icon: one narrow column. */
+  export const COMPACT_ICON = "M5.5 1.5h5v13h-5z M7 12.5h2";
+</script>
+
 <script lang="ts">
   import { ICONS } from "../PhoneNav.svelte";
-  // Cockpit | Fleet: the switch between your own dashboard and your fleet, in the same
-  // place and the same look in both views' top bars (just after the logo). Only where both
-  // views exist: the cockpit page of a PC in a fleet. The dot is the fleet link's state.
+  import PickList from "./PickList.svelte";
+  // The View pick list (decision PR.2, in place of decision 74's Cockpit | Fleet switch and
+  // the Compact button): Cockpit, Compact and, in a fleet, Fleet, in the same place in both
+  // views' top bars (just after the logo). Never on a phone, which has its own sections.
+  // The fleet link's dot stays on the button.
   let {
     view,
-    onCockpit,
-    onFleet,
+    onPick,
+    withFleet = true,
     fleet = "connected",
     fleetTitle = "Your fleet",
     icons = false,
   }: {
-    view: "cockpit" | "fleet";
-    onCockpit?: () => void;
-    onFleet?: () => void;
+    view: ViewPick;
+    onPick: (v: ViewPick) => void;
+    /** In a fleet: Fleet is in the list. */
+    withFleet?: boolean;
     /** The link to the fleet: green when connected, amber while connecting, red if refused. */
     fleet?: "connected" | "connecting" | "rejected";
     fleetTitle?: string;
-    /** Icons only (Compact's narrow column); the words are still read out. */
+    /** Icon only (Compact's narrow bar); the words are still read out. */
     icons?: boolean;
   } = $props();
+
+  const NAMES: Record<ViewPick, string> = { cockpit: "Cockpit", compact: "Compact", fleet: "Fleet" };
+  const ICON: Record<ViewPick, string> = { cockpit: ICONS.ship, compact: COMPACT_ICON, fleet: ICONS.fleet };
+  const groups = $derived([
+    {
+      options: [
+        { id: "cockpit", name: "Cockpit", sub: "Your ship's instruments", icon: ICONS.ship, on: view === "cockpit" },
+        { id: "compact", name: "Compact", sub: "One narrow column, beside the game", icon: COMPACT_ICON, on: view === "compact" },
+        ...(withFleet
+          ? [{ id: "fleet", name: "Fleet", sub: "Everyone in your fleet, and the op's tab", icon: ICONS.fleet, on: view === "fleet", dot: fleet }]
+          : []),
+      ],
+    },
+  ]);
 </script>
 
-<div class="views" class:icons role="group" aria-label="View">
-  <button
-    type="button"
-    class="tap"
-    class:on={view === "cockpit"}
-    aria-pressed={view === "cockpit"}
-    title={view === "cockpit" ? "Your cockpit view" : "Back to your cockpit view (Esc)"}
-    onclick={() => view !== "cockpit" && onCockpit?.()}
-  >
-    <svg viewBox="0 0 16 16" aria-hidden="true"><path d={ICONS.ship} /></svg><span>Cockpit</span>
-  </button>
-  <button
-    type="button"
-    class="tap"
-    class:on={view === "fleet"}
-    aria-pressed={view === "fleet"}
-    title={fleetTitle}
-    onclick={() => view !== "fleet" && onFleet?.()}
-  >
-    <svg viewBox="0 0 16 16" aria-hidden="true"><path d={ICONS.fleet} /></svg><span>Fleet</span><i class="link {fleet}" aria-hidden="true"></i>
-  </button>
-</div>
+<PickList
+  label="View"
+  icon={ICON[view]}
+  {icons}
+  title={view === "fleet" ? fleetTitle : "Pick a view"}
+  {groups}
+  footer={view === "fleet" ? "Esc comes back to the cockpit" : undefined}
+  onPick={(id) => id !== view && onPick(id as ViewPick)}
+>
+  {#snippet face()}{NAMES[view]}{#if withFleet}<i class="link {fleet}" aria-hidden="true"></i>{/if}{/snippet}
+</PickList>
 
 <style>
-  /* The settings kit's Seg (settings.css), at the top bar's height. */
-  .views {
-    display: inline-flex;
-    flex: none;
-    height: 26px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius-chip);
-    background: var(--bg-2);
-    overflow: hidden;
-  }
-  button {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    border: 0;
-    border-left: 1px solid var(--line);
-    background: none;
-    padding: 0 10px 0 8px;
-    font: inherit;
-    font-size: 0.76rem;
-    font-weight: 600;
-    color: var(--text-2);
-    white-space: nowrap;
-    cursor: pointer;
-    --tap-x: 0px;
-  }
-  button:first-child {
-    border-left: 0;
-  }
-  button.on {
-    background: color-mix(in srgb, var(--accent) 22%, var(--bg-2));
-    color: var(--text);
-    cursor: default;
-  }
-  @media (hover: hover) {
-    button:not(.on):hover {
-      color: var(--text);
-      background: color-mix(in srgb, var(--accent) 10%, var(--bg-2));
-    }
-  }
-  button:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
-  }
-  svg {
-    width: 13px;
-    height: 13px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.5;
-    stroke-linejoin: round;
-    stroke-linecap: round;
-  }
-  .icons button {
-    padding: 0 7px;
-  }
-  .icons span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
   .link {
     width: 6px;
     height: 6px;

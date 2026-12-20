@@ -11,6 +11,8 @@
   import LocationChips from "./LocationChips.svelte";
   import Conn from "./header/Conn.svelte";
   import ViewSwitch from "./header/ViewSwitch.svelte";
+  import StylePick from "./header/StylePick.svelte";
+  import type { Deck, LayoutMode } from "../lib/layouts";
   import type { AgentState, ReportsStatus, Snapshot, UpdaterStatus, UplinkStatus } from "../lib/types";
   import { versionName } from "../lib/version";
 
@@ -28,6 +30,11 @@
     onFleet,
     onToggleCompact,
     onCustomize,
+    layout,
+    deck = "flight",
+    deckPin = null,
+    onLayout,
+    onPin,
   }: {
     socket: "connecting" | "open" | "closed";
     agent: AgentState | null;
@@ -50,6 +57,13 @@
     onFleet?: () => void;
     onToggleCompact: () => void;
     onCustomize: () => void;
+    /** The Style pick list (decision PR.2): the layout, and the Context deck's deck. None:
+     * no Style list (Compact). */
+    layout?: LayoutMode;
+    deck?: Deck;
+    deckPin?: Deck | null;
+    onLayout?: (l: LayoutMode) => void;
+    onPin?: (d: Deck | null) => void;
   } = $props();
 
   // The connection, in a word (its details in the title).
@@ -161,17 +175,24 @@
 <header class="top topbar pywebview-drag-region {alarm ? `alarm-${alarm.level}` : ''}" class:compact class:phone>
   <div class="brand pywebview-drag-region">
     <Logo />
-    {#if !switcher && !compact && !phone}<span>Starglance</span>{/if}
   </div>
 
-  {#if switcher}
-    <ViewSwitch
-      view="cockpit"
-      icons={compact}
-      onFleet={() => (onFleet ? onFleet() : openOnHub())}
-      fleet={fleetState}
-      {fleetTitle}
-    />
+  {#if !phone}
+    <!-- View and Style (decision PR.2): one pick list each, in place of the switch, the
+         Compact button and the deck's rail. -->
+    <div class="picks">
+      <ViewSwitch
+        view={compact ? "compact" : "cockpit"}
+        icons={compact}
+        withFleet={switcher}
+        onPick={(v) => (v === "fleet" ? (onFleet ? onFleet() : openOnHub()) : onToggleCompact())}
+        fleet={fleetState}
+        {fleetTitle}
+      />
+      {#if layout && !compact && onPin}
+        <StylePick {layout} {deck} pinned={deckPin} {onLayout} {onPin} />
+      {/if}
+    </div>
   {/if}
 
   <!-- Who you are: the ship (its mode in a chip of its own width), maker and seat. -->
@@ -265,12 +286,6 @@
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 14.5V2 M3.5 2.5h9l-2 3 2 3h-9" /></svg>
       </button>
     {/if}
-    <button
-      class="hd-btn compact-toggle"
-      aria-pressed={compact}
-      onclick={onToggleCompact}
-      title={compact ? "Back to the full view" : "Compact view: one narrow column"}>Compact</button
-    >
     <TipLink />
     <Conn state={connState} label={connLabel} title={agent?.message ?? ""} />
     <button class="hd-btn hd-icon" onclick={onCustomize} title="Settings: look, layout, alerts and the agent" aria-label="Settings">
@@ -285,6 +300,11 @@
 <style>
   /* The top bar (both views share its shape: FleetBar.svelte): logo, Cockpit | Fleet, who,
      a middle slot that takes what comes and goes, then the controls on the right. */
+  .picks {
+    display: flex;
+    flex: none;
+    gap: 6px;
+  }
   .top {
     display: flex;
     align-items: center;
@@ -501,12 +521,6 @@
   @container page (max-width: 640px) {
     .top {
       gap: 10px;
-    }
-    .brand span {
-      display: none;
-    }
-    .top:not(.compact) .compact-toggle {
-      display: none;
     }
     .what {
       display: none;
