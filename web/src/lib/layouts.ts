@@ -2,7 +2,7 @@
 // middle, the ship's systems either side, the deck underneath), Grid (the panels you arrange
 // yourself, lib/panels.ts) and Context deck (Flight and Ship on top, and below them a deck
 // that switches by itself between Flight, Combat, On foot and Ops, or holds the one you pick
-// in the top bar's Style list: decision PR.2).
+// in the top bar's Style list: decision 261.1).
 //
 // Center stage and the deck are fixed arrangements that fill the screen: grid-template-areas
 // on a 12-column grid. A panel that has nothing to show (Wingmates with no fleet, ship panels
@@ -64,7 +64,7 @@ function template(mode: Exclude<LayoutMode, "grid">, aboard: boolean, deck: Deck
     };
   }
   // The deck: a fixed top row, then the deck's panels across the width (the rail's two
-  // columns went to them with decision PR.2).
+  // columns went to them with decision 261.1).
   const top = aboard ? row(["flight", 8], ["status", 4]) : row(["vitals", 6], ["environment", 6]);
   const below: Record<Deck, [string, number][]> = {
     flight: [["fuel", 3], ["power", 3], ["events", 6]],

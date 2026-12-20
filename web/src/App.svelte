@@ -163,7 +163,7 @@
       /* storage unavailable: fine */
     }
   }
-  // The fleet's View list picked Compact (decision PR.2).
+  // The fleet's View list picked Compact (decision 261.1).
   $effect(() => {
     const on = () => !compact && toggleCompact();
     addEventListener("sg:compact", on);
@@ -250,7 +250,7 @@
     return !!me && myOp(wing?.ops ?? [], me, now)?.state === "live";
   });
   const hold = new DeckHold();
-  // A deck you pick in the Style list holds for this session only (decision PR.2): this
+  // A deck you pick in the Style list holds for this session only (decision 261.1): this
   // tab or window, reloads included; a new one starts on Auto.
   const PIN_KEY = "sg.deckPin";
   let sessionPin = $state<Deck | null>(

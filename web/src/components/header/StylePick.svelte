@@ -1,7 +1,7 @@
 <script lang="ts">
   import { DECKS, LAYOUT_MODES, type Deck, type LayoutMode } from "../../lib/layouts";
   import PickList, { type PickGroup } from "./PickList.svelte";
-  // The Style pick list (decision PR.2): the layout, and in the Context deck which deck is up,
+  // The Style pick list (decision 261.1): the layout, and in the Context deck which deck is up,
   // in place of the deck's rail. "Context deck · Ops auto" while the deck changes by itself,
   // "Ops kept" once you've picked one (for this session). Without `layout` (a member's
   // dashboard on the fleet page, which is in your layout) it picks the deck only.

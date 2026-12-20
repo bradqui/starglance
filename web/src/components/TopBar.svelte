@@ -57,7 +57,7 @@
     onFleet?: () => void;
     onToggleCompact: () => void;
     onCustomize: () => void;
-    /** The Style pick list (decision PR.2): the layout, and the Context deck's deck. None:
+    /** The Style pick list (decision 261.1): the layout, and the Context deck's deck. None:
      * no Style list (Compact). */
     layout?: LayoutMode;
     deck?: Deck;
@@ -178,7 +178,7 @@
   </div>
 
   {#if !phone}
-    <!-- View (decision PR.2): one pick list in place of the switch and the Compact button. -->
+    <!-- View (decision 261.1): one pick list in place of the switch and the Compact button. -->
     <ViewSwitch
       view={compact ? "compact" : "cockpit"}
       icons={compact}
@@ -281,7 +281,7 @@
       </button>
     {/if}
     {#if layout && !compact && !phone && onPin}
-      <!-- Style (decision PR.2): the layout and the deck, with the settings, in place of the
+      <!-- Style (decision 261.1): the layout and the deck, with the settings, in place of the
            deck's rail; just before Tip, so Tip, the connection and Settings stay put. -->
       <StylePick {layout} {deck} pinned={deckPin} {onLayout} {onPin} align="right" />
     {/if}

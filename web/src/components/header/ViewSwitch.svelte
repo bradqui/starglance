@@ -7,7 +7,7 @@
 <script lang="ts">
   import { ICONS } from "../PhoneNav.svelte";
   import PickList from "./PickList.svelte";
-  // The View pick list (decision PR.2, in place of decision 74's Cockpit | Fleet switch and
+  // The View pick list (decision 261.1, in place of decision 74's Cockpit | Fleet switch and
   // the Compact button): Cockpit, Compact and, in a fleet, Fleet, in the same place in both
   // views' top bars (just after the logo). Never on a phone, which has its own sections.
   // The fleet link's dot stays on the button.

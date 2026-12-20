@@ -24,7 +24,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
 
-  // A pick list in a top bar (decision PR.2): a button that says what's picked, and under it
+  // A pick list in a top bar (decision 261.1): a button that says what's picked, and under it
   // a list to pick another. The View list (Cockpit, Compact, Fleet) and the Style list
   // (layout and deck) are made of it. Arrow keys move through the list, Enter or Space
   // picks, Esc or a click outside closes it; Esc does nothing else while it's open.
