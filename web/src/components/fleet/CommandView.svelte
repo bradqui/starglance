@@ -1,6 +1,8 @@
 <script lang="ts">
   import { modeOf } from "../../lib/mode";
   import { api } from "../../lib/api";
+  import { untrack } from "svelte";
+  import { brief as briefOf, goQuestion } from "../../lib/brief";
   import { checksFor, inOp, isReady, needsYou, onOp, opShard, opSoon, type Check, type Checks, type Fix } from "../../lib/command";
   import { eventText, since, LIGHT_NAMES } from "../../lib/format";
   import type { Hangar } from "../../lib/fleetyards";
@@ -63,8 +65,15 @@
   } = $props();
 
   const soon = $derived(opSoon(op, now));
-  let tab = $state<"overview" | "readiness">("overview");
+  // Your team (decision 260.1) comes first, and is where the tab opens for anyone on the op
+  // while it's live or due within the hour: your own row and what's left for you, your team
+  // (the commander and the deputy pick one) and a line for each other team.
+  const onTheOp = $derived(
+    commandsOp(op, me) || op.wings.some((w) => w.lead === me.id) || inOp(op).some((s) => s.member === me.id),
+  );
+  let tab = $state<"yours" | "overview" | "readiness">(untrack(() => (onTheOp && soon ? "yours" : "overview")));
   const readiness = $derived(tab === "readiness" && soon);
+  const yours = $derived(tab === "yours" && soon && onTheOp);
   const phaseSince = $derived(op.phases?.length ? op.phases[op.phases.length - 1].t : op.started_at);
   const wingName = (id: number | null) => wings.find((w) => w.id === id)?.name ?? "its wing";
   // Team objectives (decision 45): each team's queue; progress across teams.
@@ -113,6 +122,18 @@
   const name = (id: string | null) =>
     id ? (roster[id]?.name ?? op.signups.find((s) => s.member === id)?.name ?? op.names?.[id] ?? "?") : null;
 
+  const commandsIt = $derived(op.commander === me.id || op.deputy === me.id);
+  const ownTeam = $derived(
+    op.slots.find((x) => x.id === mine?.slot)?.wing ?? op.wings.find((w) => w.lead === me.id)?.id ?? null,
+  );
+  let pickedTeam = $state<number | null>(null);
+  const yourTeam = $derived(
+    op.wings.find((w) => w.id === (commandsIt ? (pickedTeam ?? ownTeam) : ownTeam)) ?? (commandsIt ? op.wings[0] : undefined),
+  );
+  const shownWings = $derived(yours ? (yourTeam ? [yourTeam] : []) : op.wings);
+  // Your own to-do (the brief's: a ready check, your worst check, prep left).
+  const myBrief = $derived(yours ? briefOf(op, me.id, roster, { hangar, now, acts: !viewOnly }) : null);
+
   const checks = $derived.by(() => {
     const out = new Map<string, Checks>();
     for (const s of people) {
@@ -140,17 +161,7 @@
     return runs || (t !== null && myTeams.has(t));
   };
   /** Go asks first when prep isn't finished, naming who and any can't not acknowledged. */
-  const goAsk = $derived.by(() => {
-    const left: string[] = [];
-    const cants: string[] = [];
-    for (const [id, t] of tallies) {
-      const n = t.of - t.done - t.cant.length;
-      if (n > 0) left.push(`${name(id)} (${n === t.of ? `${n}` : `${n} left`})`);
-      for (const l of t.unacked) cants.push(`${name(id)} can't: ${l.item.text}`);
-    }
-    if (!left.length && !cants.length) return null;
-    return `Go now? ${left.length ? `Prep isn't finished: ${left.join(", ")}.` : ""}${cants.length ? ` Not acknowledged: ${cants.join("; ")}.` : ""}`.trim();
-  });
+  const goAsk = $derived(goQuestion(tallies, name));
 
   // Needs you (decision 46): the commander and deputy see the whole op's, with fixes; a
   // team's lead sees their own team's.
@@ -390,6 +401,17 @@
     {/if}
     <div class="controls">
       <div class="view-tabs" role="tablist" aria-label="View">
+        {#if onTheOp}
+          <button
+            class="tap"
+            role="tab"
+            aria-selected={yours}
+            class:on={yours}
+            disabled={!soon}
+            title={soon ? undefined : "Opens an hour before the op"}
+            onclick={() => (tab = "yours")}>{commandsIt ? "Teams" : "Your team"}</button
+          >
+        {/if}
         <button class="tap" role="tab" aria-selected={tab === "overview"} class:on={tab === "overview"} onclick={() => (tab = "overview")}>Overview</button>
         <button
           class="tap"
@@ -404,6 +426,18 @@
       <div class="acts">
         {#if onOpenOp}<button class="set-btn tap" onclick={() => onOpenOp(op.id)}>Details{mine || viewOnly ? "" : " and sign-up"}</button>{/if}
         <span class="grow"></span>
+        {#if yours && commandsIt && op.wings.length > 1}
+          <!-- Teams' picker, with the op's buttons rather than beside You (decision 260.1); on a
+               narrow row, a line of its own under them. -->
+          <div class="viewrow">
+            <label class="teampick"
+              ><span class="label">Team</span>
+              <select class="set-select" value={String(yourTeam?.id ?? "")} onchange={(e) => (pickedTeam = Number(e.currentTarget.value))} aria-label="Which team">
+                {#each op.wings as w (w.id)}<option value={String(w.id)}>{w.name}</option>{/each}
+              </select></label
+            >
+          </div>
+        {/if}
         {#if mine && op.ready_check_at && !viewOnly}
           {#if isReady(op, mine)}
             <button class="set-btn on tap" disabled={busy} onclick={() => call("ready", { ready: false })}>You're ready ✓</button>
@@ -451,9 +485,22 @@
     {/if}
     {#if error}<p class="error">{error}</p>{/if}
 
-    <div class="grid">
+    {#if yours && mine}
+      <section class="you panel-frame" aria-label="You">
+        <span class="label panel-title">You</span>
+        {@render person(mine, op.slots.find((x) => x.id === mine.slot), ownTeam)}
+        <ul class="todo">
+          {#if myBrief?.now?.kind === "ready"}<li class="warn"><i>!</i><span>{myBrief.now.text}: answer it</span></li>{/if}
+          {#if myBrief?.check}<li class={myBrief.check.tone}><i>!</i><span>{myBrief.check.text.replace(/^You: (.)/, (_, c) => c.toUpperCase())}</span></li>{/if}
+          {#if myBrief?.prepLeft}<li class="warn"><i>○</i><span>Prep: {myBrief.prepLeft} item{myBrief.prepLeft === 1 ? "" : "s"} left</span></li>{/if}
+          {#if myBrief && !myBrief.check && !myBrief.prepLeft && myBrief.now?.kind !== "ready"}<li class="good"><i>✓</i><span>Nothing needs you</span></li>{/if}
+        </ul>
+      </section>
+    {/if}
+
+    <div class="grid" class:yours>
       <div class="wings">
-        {#each op.wings as w (w.id)}
+        {#each shownWings as w (w.id)}
           {@const slots = op.slots.filter((s) => s.wing === w.id)}
           {@const held = heldUntil(w, now)}
           <section
@@ -478,7 +525,8 @@
               {@const list = objectivesOf(w.id)}
               <ol class="objs">
                 {#each list as o, i (o.id)}
-                  <li class:done={!!o.done_at}>
+                  {@const cur = yours && !o.done_at && list.findIndex((x) => !x.done_at) === i}
+                  <li class:done={!!o.done_at} class:cur>
                     <!-- Ticked by the whole line, so a finger can (a label, not a span, when it ticks). -->
                     <svelte:element this={ticks(w.id) ? "label" : "span"} class="otick">
                     {#if ticks(w.id)}
@@ -494,7 +542,7 @@
                       <span class="onum">{o.done_at ? "✓" : i + 1}</span>
                     {/if}
                     <span class="obody">
-                      <span class="otext">{o.text}</span>
+                      <span class="otext">{o.text}{#if cur}<span class="nowtag">NOW</span>{/if}</span>
                       {#if o.note || o.done_at || o.auto}<small class="ometa"
                           >{[
                             o.note,
@@ -549,7 +597,7 @@
             {#each slots as s (s.id)}
               {@const here = people.filter((p) => p.slot === s.id)}
               {#each here as p (p.member)}
-                {#if readiness}{@render person(p, s, w.id)}{:else}{@render brief(p, s, w.id)}{/if}
+                {#if readiness || yours}{@render person(p, s, w.id)}{:else}{@render brief(p, s, w.id)}{/if}
               {/each}
               {#each Array(Math.max(0, s.count - here.length)) as _, i (i)}
                 <div class="open"><small>{s.parent !== null ? "↳ " : ""}{s.role}</small> <em>open</em></div>
@@ -557,7 +605,29 @@
             {/each}
           </section>
         {/each}
-        {#if loose.length || op.reserve !== false}
+        {#if yours}
+          {@const rest = op.wings.filter((w) => w.id !== yourTeam?.id)}
+          {#if rest.length}
+            <section class="rest panel-frame" aria-label="The rest of the op">
+              <span class="label panel-title">The rest of the op</span>
+              <ul>
+                {#each rest as w (w.id)}
+                  {@const q = objectivesOf(w.id)}
+                  {@const ppl = people.filter((p) => op.slots.find((x) => x.id === p.slot)?.wing === w.id)}
+                  {@const bad = ppl.some((p) => checks.get(p.member)?.game === "bad" || checks.get(p.member)?.ship === "bad")}
+                  <li>
+                    <WingTag wing={w} title={false} />
+                    <b>{w.name}</b>
+                    <span class="num">{q.length ? `${q.filter((o) => o.done_at).length}/${q.length}` : "–"}</span>
+                    <span class="cur">{q.find((o) => !o.done_at)?.text ?? (q.length ? "Done" : "No objectives")}</span>
+                    <span class="lead">{name(w.lead) ?? "no lead"}</span>
+                    <span class="dot {bad ? 'bad' : 'good'}" title={bad ? "Someone isn't in game or in their ship" : "Nothing wrong"}></span>
+                  </li>
+                {/each}
+              </ul>
+            </section>
+          {/if}
+        {:else if loose.length || op.reserve !== false}
           <section
             class="wing reserve"
             class:over={over === "reserve"}
@@ -575,7 +645,7 @@
             {/each}
           </section>
         {/if}
-        {#if runs && op.state !== "ended" && op.state !== "cancelled" && !readiness}
+        {#if runs && op.state !== "ended" && op.state !== "cancelled" && !readiness && !yours}
           <form
             class="addteam"
             onsubmit={async (e) => {
@@ -858,19 +928,27 @@
     background: var(--warn);
     border-color: var(--warn);
   }
+  /* The tabs keep to the top when the op's buttons take two lines, so they don't move. */
   .controls {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 6px 8px;
     flex-wrap: wrap;
   }
-  /* The op's buttons: one row that never wraps. With room, every one is in it; without,
-     the less used go under More (the widest themes need about 560px for the most there
-     can be) and the buttons take less padding. */
+  /* The op's buttons: one row. With room, every one is in it; without, the less used go
+     under More (the widest themes need about 560px for the most there can be) and the
+     buttons take less padding, and Your team's picker and List | Cards take a line of their
+     own under them. */
   .acts {
     container: acts / inline-size;
     flex: 1 1 0;
     min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .viewrow {
     display: flex;
     align-items: center;
     gap: 6px;
@@ -887,6 +965,15 @@
     }
     .acts > :global(.set-btn) {
       padding-inline: 8px;
+    }
+  }
+  /* Your team's picker takes its own line under the buttons before they'd wrap: the
+     buttons need up to 560px (above), the picker about 240px more. Below 560px they fold. */
+  @container acts (max-width: 819px) {
+    .viewrow {
+      order: 1;
+      flex-basis: 100%;
+      justify-content: flex-end;
     }
   }
   .held {
@@ -1125,6 +1212,111 @@
     padding: 2px 7px;
     font-size: 0.78rem;
     cursor: pointer;
+  }
+  .you {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 4px 18px;
+    padding: 10px 14px;
+  }
+  .you > .label {
+    grid-column: 1 / -1;
+  }
+  .you :global(.who) {
+    border: 0;
+    padding: 0;
+  }
+  .todo,
+  .rest ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 4px;
+    align-content: start;
+    font-size: 0.84rem;
+    color: var(--text-2);
+  }
+  .todo li {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .todo li > span {
+    flex: 1;
+  }
+  .todo li > i {
+    font-style: normal;
+    width: 12px;
+    text-align: center;
+    font-family: var(--mono);
+    font-weight: 800;
+  }
+  .todo li.bad > i,
+  .rest .dot.bad {
+    color: var(--bad);
+  }
+  .todo li.warn > i {
+    color: var(--warn);
+  }
+  .todo li.good > i,
+  .rest .dot.good {
+    color: var(--good);
+  }
+  .teampick {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .grid.yours .wings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rest {
+    padding: 10px 14px;
+  }
+  .rest ul {
+    margin-top: 6px;
+    gap: 6px;
+  }
+  .rest li {
+    display: grid;
+    grid-template-columns: auto 8em 3em minmax(0, 1fr) auto auto;
+    gap: 10px;
+    align-items: center;
+  }
+  .rest b {
+    color: var(--text);
+  }
+  .rest .cur {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .rest .lead {
+    margin-left: 0;
+  }
+  .rest .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .objs li.cur {
+    outline: 1px solid color-mix(in srgb, var(--w) 70%, transparent);
+    outline-offset: -1px;
+    background: color-mix(in srgb, var(--w) 10%, transparent);
+  }
+  .nowtag {
+    margin-left: 8px;
+    font-family: var(--mono);
+    font-size: 0.58rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: var(--bg);
+    background: var(--w);
+    border-radius: 3px;
+    padding: 1px 4px;
+    vertical-align: 1px;
   }
   .grid {
     display: grid;

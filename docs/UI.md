@@ -189,6 +189,7 @@ Buttons there are `hd-btn`. **Nothing that appears may push the rest of the bar 
 ## Panels and cards
 
 - **Panels** sit in a `PanelFrame` and adapt to their own size with `@container panel` queries, never to the window's. In the layouts that fill the screen each panel gets a set box (`ctx.fill`); short variants use container height queries, and `fit` (`lib/fit.ts`) draws what still doesn't fit a little smaller. A panel never scrolls.
+- **A slot that shows another panel for a while** keeps the slot's place in every layout and every saved Grid, so nobody has to add the new panel: the Wingmates slot is the **Op** panel while you're on a live op (`Dashboard.svelte`'s `panelOf`, `lib/brief.ts`). Its title says which it is, and where the panels stack it may move up to come right after the dashboard's own readings. A short box drops its parts in a set order by container height queries, keeping the one thing to do now. Something of the panel's own in its title bar (`PanelFrame`'s `head`) costs no height.
 - **Fleet cards** show what fits by importance: each piece has a `data-p` rank and `byPriority` (`lib/priority.ts`) leaves out the least important until the rest fit. New information goes in at the rank it deserves. Anything a card needs from the hub goes in `fleet.summarize` and [HUB_API.md](HUB_API.md).
 - **Instruments** (dials, rings, sparklines) draw per design through `useDesign()`; use the existing ones in `components/gauges/` rather than drawing a new kind.
 

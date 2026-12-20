@@ -72,9 +72,10 @@ The commander, the deputy, and the team leads can see who's online but not in th
 
 Once you're in an op, the fleet page gets a tab with its name on it, like "Cargo night." It shows your next op until one goes live, then the live one you're on, and then that op's report for two hours after it ends. If you're not in any op, the tab shows one that's live or due within the hour, so you can watch.
 
-It has two views:
+It has three views:
 
-- **Overview** opens first. It shows each team with who's in it, their slot, their ship, and anything that's wrong, like not being in the game or being in the wrong ship. The **Reserve** is next to the teams.
+- **Your team** opens first while you're on the op, from an hour before it starts. It shows your own checks and what's left for you to do, your team with its objectives (the one it's on is marked **NOW**) and every check for its people, and a line for each of the other teams. The commander and the deputy see **Teams** instead, with a list to pick the team.
+- **Overview** shows each team with who's in it, their slot, their ship, and anything that's wrong, like not being in the game or being in the wrong ship. The **Reserve** is next to the teams.
 - **Readiness** shows every check for everyone. It's there from an hour before the op until it ends.
 
 ![An op's tab, Overview](/shots/app/op-overview.jpg)
@@ -169,6 +170,19 @@ The people who plan ops can change one until it starts. After that they can use 
 The commander and the deputy can run all of this from Starglance while they're in the game, and everyone can answer their own prep there too. The same rules apply in both places.
 
 ![The op's tab in Starglance, for the commander](/shots/app/cockpit-command.jpg)
+
+### The Op panel
+
+While you're on a live op, the cockpit's Wingmates panel turns into the **Op** panel. It shows only what needs you now:
+
+- The op's phase and how long it's been in it, your team, your slot, and your lead.
+- The one thing to do now, like answering a ready check, with the button to do it.
+- Your own worst problem, like being on another server, and how much of your prep is left while the op forms.
+- Your team's current objective, with **Done** to tick it off.
+
+A team's lead also gets their team's **Needs you**, worst first, with one fix each and requests to join their team. The commander and the deputy get **Go** and **Ready check** while the op forms, the op's numbers, the two worst lines of **Needs you**, and a line for each team.
+
+**Your team** (or **Teams**) in its title bar, or anywhere else on the panel, opens the op's tab on **Your team**. Everything the panel doesn't have room for is there. In Center stage the Op panel is at the bottom right, and in the Context deck it's at the right end of **Ops**. On a phone, or wherever the panels stack, it comes right after your ship's panels and Vitals. On a short screen it keeps the one thing to do now and drops the rest first. Its buttons work on the PC and on devices with **Full control**.
 
 ## After the op: the report
 

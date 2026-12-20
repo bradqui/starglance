@@ -84,7 +84,7 @@ On a 1440p or 4K screen, the page grows to fill it just like the cockpit view do
 
 ## Wingmates
 
-The **Wingmates** panel puts your fleet in your own cockpit view. It shows everyone's ship, mode, speed, and altitude next to your own numbers, with your wing first. It's already in the Pilot and Combat presets, and you can add it to any Grid under **Settings → Layout**.
+The **Wingmates** panel puts your fleet in your own cockpit view. It shows everyone's ship, mode, speed, and altitude next to your own numbers, with your wing first. It's already in the Pilot and Combat presets, and you can add it to any Grid under **Settings → Layout**. While you're on a live op, it shows the [Op panel](/fleet/ops#the-op-panel) instead.
 
 ## On a phone
 

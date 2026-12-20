@@ -33,6 +33,7 @@
   import DockRail from "../DockRail.svelte";
   import { chosen } from "../../lib/alerts";
   import { keyed } from "../../lib/keys";
+  import { OP_TAB_EVENT, takeOpTab } from "../../lib/optab";
   import Group from "../settings/Group.svelte";
   import Row from "../settings/Row.svelte";
 
@@ -203,7 +204,18 @@
       addEventListener("hashchange", onPop); // a pasted #op= link while the page is open
     }
     const timer = setInterval(() => (now = Date.now()), 1000);
+    // The cockpit's Op panel asked for the op's tab (decision 260.1).
+    const toOpTab = () => {
+      if (!takeOpTab()) return;
+      if (fleet.focus) open(null);
+      setView("command");
+      opsPick = "op";
+      pickedOp = null;
+    };
+    toOpTab();
+    addEventListener(OP_TAB_EVENT, toOpTab);
     return () => {
+      removeEventListener(OP_TAB_EVENT, toOpTab);
       stop();
       removeEventListener("popstate", onPop);
       removeEventListener("hashchange", onPop);
