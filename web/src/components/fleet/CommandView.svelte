@@ -80,7 +80,7 @@
   let tab = $state<"yours" | "overview" | "readiness">(untrack(() => (onTheOp && soon ? "yours" : "overview")));
   const readiness = $derived(tab === "readiness" && soon);
   const yours = $derived(tab === "yours" && soon && onTheOp);
-  // Your team as the fleet's cards (decision PR.3): each person's card with a strip for the
+  // Your team as the fleet's cards (decision 262.1): each person's card with a strip for the
   // op under it. Kept per device; the list is the default.
   const CARDS_KEY = "sg.teamView";
   let teamView = $state<"list" | "cards">(untrack(() => (localStorage.getItem(CARDS_KEY) === "cards" ? "cards" : "list")));
@@ -863,7 +863,7 @@
   {/if}
 {/snippet}
 
-<!-- A card's strip for the op (decision PR.3): the slot, the checks, prep and ready. -->
+<!-- A card's strip for the op (decision 262.1): the slot, the checks, prep and ready. -->
 {#snippet strip(p: Op["signups"][number], s: Op["slots"][number] | undefined)}
   {@const c = checks.get(p.member)}
   {@const pt = tallies.get(p.member)}
