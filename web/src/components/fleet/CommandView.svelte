@@ -426,6 +426,15 @@
       <div class="acts">
         {#if onOpenOp}<button class="set-btn tap" onclick={() => onOpenOp(op.id)}>Details{mine || viewOnly ? "" : " and sign-up"}</button>{/if}
         <span class="grow"></span>
+        {#if yours && commandsIt && op.wings.length > 1}
+          <!-- Teams' picker, with the op's buttons rather than beside You (decision 260.1). -->
+          <label class="teampick"
+            ><span class="label">Team</span>
+            <select class="set-select" value={String(yourTeam?.id ?? "")} onchange={(e) => (pickedTeam = Number(e.currentTarget.value))} aria-label="Which team">
+              {#each op.wings as w (w.id)}<option value={String(w.id)}>{w.name}</option>{/each}
+            </select></label
+          >
+        {/if}
         {#if mine && op.ready_check_at && !viewOnly}
           {#if isReady(op, mine)}
             <button class="set-btn on tap" disabled={busy} onclick={() => call("ready", { ready: false })}>You're ready ✓</button>
@@ -486,14 +495,6 @@
               {#if myBrief && !myBrief.check && !myBrief.prepLeft && myBrief.now?.kind !== "ready"}<li class="good"><i>✓</i><span>Nothing needs you</span></li>{/if}
             </ul>
           </section>
-        {/if}
-        {#if commandsIt && op.wings.length > 1}
-          <label class="teampick"
-            ><span class="label">Team</span>
-            <select class="set-select" value={String(yourTeam?.id ?? "")} onchange={(e) => (pickedTeam = Number(e.currentTarget.value))} aria-label="Which team">
-              {#each op.wings as w (w.id)}<option value={String(w.id)}>{w.name}</option>{/each}
-            </select></label
-          >
         {/if}
       </div>
     {/if}
