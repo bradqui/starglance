@@ -80,7 +80,9 @@ Everyone with a linked PC, as the fleet page's roster shows them, the fleet's wi
         "heading": 274,             // degrees; null away from planets
         "g": 2.4,
         "h2_fuel": 0.91,            // 0-1, hydrogen
-        "alarm": "major",           // major | minor | null: the worst warning light
+        "alarm": "major",           // major | minor | null: the worst warning light (an amber
+                                    //   wpn is left out, here, in lights and in alerts: it
+                                    //   only means the guns have less than full power)
         "lights": ["hit"],          // which lights: pwr wpn thr shld cool qdrv radr prox hit misl
         "fleet_alarm": "major",     // major | null: what the fleet should hear (getting hit, a
         "fleet_lights": ["hit"],    //   radar warning); on 1 s before it counts, off 3 s to clear

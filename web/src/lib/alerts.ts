@@ -1,10 +1,17 @@
 /** Which warning lights go in the headers: your cockpit's top bar and the fleet header.
  * Each browser chooses (Customize → Header alerts): per light, as a warning (major) and as
  * a caution (minor), for each header. A light shows in a header only at a level ticked
- * for it there. The cards and dashboards always show every light, as the game does. */
+ * for it there. The Warnings panel always shows every light, as the game does. */
 
 /** The game's ten warning lights, in the order the Warnings panel shows them. */
 export const LIGHTS = ["hit", "radr", "misl", "prox", "shld", "thr", "wpn", "pwr", "cool", "qdrv"] as const;
+
+/** Lights that are never a caution: getting hit is always a warning, and WPN is amber for
+ * as long as the guns have less than full power, which is a setting, not a fault. */
+export const NO_CAUTION: Record<string, string> = {
+  hit: "Getting hit is always a warning",
+  wpn: "Amber only means your guns have less than full power",
+};
 
 export interface AlertPick {
   /** Lights shown as a warning when they're major. */
@@ -62,13 +69,14 @@ export function loadAlerts(raw: unknown, caution?: unknown): Alerts {
 }
 
 /** A ship's lit lights as alerts: light -> "major" | "minor". The hit light counts as major
- * whatever it shows; THR in NAV is the quantum drive, not a fault. (Python: alert_lights.) */
+ * whatever it shows; THR in NAV is the quantum drive and an amber WPN a power setting, not
+ * faults. (Python: alert_lights.) */
 export function alertLights(lights: Partial<Record<string, string | null>>, masterMode?: string | null) {
   const out: Record<string, "major" | "minor"> = {};
   for (const [light, value] of Object.entries(lights)) {
     if (typeof value !== "string" || (light === "thr" && masterMode === "NAV")) continue;
     if (value.startsWith("major") || (light === "hit" && value.startsWith("minor"))) out[light] = "major";
-    else if (value.startsWith("minor")) out[light] = "minor";
+    else if (value.startsWith("minor") && !(light in NO_CAUTION)) out[light] = "minor";
   }
   return out;
 }
@@ -81,5 +89,6 @@ export function chosen(lit: Record<string, "major" | "minor">, p: AlertPick): { 
       .filter(([k, l]) => l === level && allowed.includes(k))
       .map(([k]) => k)
       .sort(order);
-  return { warning: of("major", p.warning), caution: of("minor", p.caution) };
+  // An older hub still sends an amber WPN among a member's alerts.
+  return { warning: of("major", p.warning), caution: of("minor", p.caution.filter((l) => !(l in NO_CAUTION))) };
 }

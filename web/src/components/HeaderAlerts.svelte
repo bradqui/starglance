@@ -1,7 +1,7 @@
 <script lang="ts">
   // Customize → Header alerts: which warning lights go in your top bar and in the fleet
   // header, as warnings (major) and as cautions (minor). Saved in this browser.
-  import { defaultAlerts, LIGHTS, type AlertPick, type Alerts } from "../lib/alerts";
+  import { defaultAlerts, LIGHTS, NO_CAUTION, type AlertPick, type Alerts } from "../lib/alerts";
   import { LIGHT_NAMES } from "../lib/format";
   import Group from "./settings/Group.svelte";
   import Row from "./settings/Row.svelte";
@@ -52,7 +52,7 @@
 <Group title="Header alerts">
   {#snippet note()}
     Choose which warning lights show up in {self ? "your top bar and the fleet header" : "the fleet header"}. A <b>warning</b> is
-    major (red) and a <b>caution</b> is minor (amber). The fleet header waits until a light has been on for a second. Cards and dashboards always show every light.
+    major (red) and a <b>caution</b> is minor (amber). The fleet header waits until a light has been on for a second. The Warnings panel always shows every light.
   {/snippet}
   <div class="grid">
     <table>
@@ -80,8 +80,8 @@
           <tr>
             <th scope="row">{LIGHT_NAMES[light] ?? light}</th>
             {#each cols as c, i (i)}
-              {#if light === "hit" && c.level === "caution"}
-                <td class="na" title="Getting hit is always a warning">–</td>
+              {#if c.level === "caution" && NO_CAUTION[light]}
+                <td class="na" title={NO_CAUTION[light]}>–</td>
               {:else}
                 <td>
                   <input

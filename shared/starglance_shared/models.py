@@ -547,10 +547,14 @@ class Heartbeat(_Model):
     in_game: bool
 
 
-def expected_light(light: str, master_mode: str | None) -> bool:
+def expected_light(light: str, level: str | None, master_mode: str | None) -> bool:
     """A lit warning light that isn't a fault: in NAV the quantum drive locks the
-    thrusters (THR reads MAJOR through every jump). Alarms and warning events skip it;
-    the lights themselves still show what the game shows."""
+    thrusters (THR reads MAJOR through every jump), and WPN is amber for as long as the
+    guns have less than full power, which is how many ships fly all the time (red still
+    counts). Alarms and warning events skip these; the lights themselves still show what
+    the game shows."""
+    if light == "wpn":
+        return (level or "").startswith("minor")
     return light == "thr" and master_mode == "NAV"
 
 
@@ -584,11 +588,11 @@ def alert_lights(lights: dict, master_mode: str | None = None) -> dict[str, str]
     """Every lit warning light, as the headers' alerts: light -> "major" (a warning) or
     "minor" (a caution). Each viewer picks which go in its headers (the page's alert
     settings); the hub holds them like fleet alarms first (FLEET_ALARM_HOLD_MS/_OFF_MS).
-    The hit light counts as a warning whatever it shows; THR in NAV isn't a fault
-    (expected_light)."""
+    The hit light counts as a warning whatever it shows; THR in NAV and an amber WPN
+    aren't faults (expected_light)."""
     out: dict[str, str] = {}
     for light, value in lights.items():
-        if not isinstance(value, str) or expected_light(light, master_mode):
+        if not isinstance(value, str) or expected_light(light, value, master_mode):
             continue
         if value.startswith("major") or (light == "hit" and value.startswith("minor")):
             out[light] = "major"

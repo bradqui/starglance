@@ -8,8 +8,9 @@ Warning lights: a light that stays minor/major for ``WARNING_ON_HOLD_MS`` is
 ``warning_on`` (shields flash MAJOR for a moment every time they come up);
 ``warning_off`` only once it has stayed calm for ``WARNING_OFF_HOLD_MS``.
 Otherwise a ``hit`` light flashing through a fight would be dozens of events.
-The thruster light in NAV is the quantum drive locking the thrusters, not a
-fault (see ``expected_light``).
+The thruster light in NAV is the quantum drive locking the thrusters, and an
+amber weapons light is guns on less than full power: not faults (see
+``expected_light``).
 
 Quantum: one trip to a destination comes as several legs (the first ones can be
 a second long, with 10-15 s of realigning between them), and the telemetry
@@ -119,7 +120,7 @@ class EventDeriver:
             active = {
                 k
                 for k, lvl in ship.lights.items()
-                if lvl in ACTIVE_LEVELS and not expected_light(k, ship.master_mode)
+                if lvl in ACTIVE_LEVELS and not expected_light(k, lvl, ship.master_mode)
             }
             for light in list(self.lit_since):
                 if light not in active:
