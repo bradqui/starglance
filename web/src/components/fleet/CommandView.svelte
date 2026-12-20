@@ -485,21 +485,17 @@
     {/if}
     {#if error}<p class="error">{error}</p>{/if}
 
-    {#if yours}
-      <div class="yours-head">
-        {#if mine}
-          <section class="you panel-frame" aria-label="You">
-            <span class="label panel-title">You</span>
-            {@render person(mine, op.slots.find((x) => x.id === mine.slot), ownTeam)}
-            <ul class="todo">
-              {#if myBrief?.now?.kind === "ready"}<li class="warn"><i>!</i><span>{myBrief.now.text}: answer it</span></li>{/if}
-              {#if myBrief?.check}<li class={myBrief.check.tone}><i>!</i><span>{myBrief.check.text.replace(/^You: (.)/, (_, c) => c.toUpperCase())}</span></li>{/if}
-              {#if myBrief?.prepLeft}<li class="warn"><i>○</i><span>Prep: {myBrief.prepLeft} item{myBrief.prepLeft === 1 ? "" : "s"} left</span></li>{/if}
-              {#if myBrief && !myBrief.check && !myBrief.prepLeft && myBrief.now?.kind !== "ready"}<li class="good"><i>✓</i><span>Nothing needs you</span></li>{/if}
-            </ul>
-          </section>
-        {/if}
-      </div>
+    {#if yours && mine}
+      <section class="you panel-frame" aria-label="You">
+        <span class="label panel-title">You</span>
+        {@render person(mine, op.slots.find((x) => x.id === mine.slot), ownTeam)}
+        <ul class="todo">
+          {#if myBrief?.now?.kind === "ready"}<li class="warn"><i>!</i><span>{myBrief.now.text}: answer it</span></li>{/if}
+          {#if myBrief?.check}<li class={myBrief.check.tone}><i>!</i><span>{myBrief.check.text.replace(/^You: (.)/, (_, c) => c.toUpperCase())}</span></li>{/if}
+          {#if myBrief?.prepLeft}<li class="warn"><i>○</i><span>Prep: {myBrief.prepLeft} item{myBrief.prepLeft === 1 ? "" : "s"} left</span></li>{/if}
+          {#if myBrief && !myBrief.check && !myBrief.prepLeft && myBrief.now?.kind !== "ready"}<li class="good"><i>✓</i><span>Nothing needs you</span></li>{/if}
+        </ul>
+      </section>
     {/if}
 
     <div class="grid" class:yours>
@@ -1217,14 +1213,7 @@
     font-size: 0.78rem;
     cursor: pointer;
   }
-  .yours-head {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--gap);
-    flex-wrap: wrap;
-  }
   .you {
-    flex: 1 1 520px;
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 4px 18px;
