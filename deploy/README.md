@@ -138,22 +138,24 @@ You can make API keys for bots and scripts under **Admin → Integrations**. A k
 ### Updating
 
 ```bash
-cd starglance && git pull && cd deploy && docker compose pull && docker compose up -d
+cd starglance && git pull && sh deploy/update.sh
 ```
+
+`update.sh` asks the latest release which image is its own (the file `hub-image.txt` on the release's page names it by its digest), pulls exactly that one and starts it. A tag in a registry, like `latest`, can be moved to another image later; a digest can't, and a published release can't be changed. `docker compose pull && docker compose up -d` also works, and follows the tag.
 
 The database upgrades itself when the hub starts, and your members' PCs reconnect by themselves. The hub and Starglance are released together with the same version number. After you update the hub, members who are behind see an **Update** button, and anyone on a version the hub no longer supports is told to update. If you want to stay on one version, set `HUB_VERSION=1.2.4` in `.env`. If you've made your own changes, `docker compose up -d --build` builds from your checkout.
 
 **To update by itself,** put this in the server's crontab (`crontab -e`), with your own path. It looks for a new version every morning at 5:30 and only restarts the hub if there is one:
 
 ```
-30 5 * * * cd ~/starglance/deploy && docker compose pull -q && docker compose up -d
+30 5 * * * sh ~/starglance/deploy/update.sh
 ```
 
 Make a nightly backup too if you do this, and have it run first ([Your data](#your-data)).
 
-**To run betas,** set `HUB_VERSION=beta` in `.env` and update as above. You get new versions early, so some things may not work yet. `:beta` is always the newest release, so your hub moves to the Stable one when it comes out. Your members don't need to do anything, because each of them picks their own app's channel.
+**To run betas,** set `HUB_VERSION=beta` in `.env` and update with `docker compose pull && docker compose up -d` (`update.sh` is for Stable releases). You get new versions early, so some things may not work yet. `:beta` is always the newest release, so your hub moves to the Stable one when it comes out. Your members don't need to do anything, because each of them picks their own app's channel.
 
-**To pin one release's exact image,** take the line from the file `hub-image.txt` on that release's page (from 1.5.0 on) and put it in `docker-compose.yml` in place of the `image:` line's value. A tag like `latest` or `1.5.0` can be moved in a registry; that line names one image by its digest, the one that release was approved with.
+**To stay on one release's exact image,** take the line from the file `hub-image.txt` on that release's page (from 1.5.0 on) and put it in `docker-compose.yml` in place of the `image:` line's value. That line names one image by its digest, the one that release was approved with.
 
 Back up the hub's data before you switch. A beta can change the database, and an older hub won't open it after that. To go back, remove the line and wait until a Stable release is newer than your beta, or put the backup back and lose what changed since.
 
