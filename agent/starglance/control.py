@@ -21,7 +21,7 @@ from pathlib import Path
 import aiohttp
 from starglance_shared import SHARE_CATEGORIES
 
-from . import __version__, gamebuild, gamecfg, gamepass, installs, switch
+from . import BUILD, __version__, gamebuild, gamecfg, gamepass, installs, switch
 from .fleetlink import (
     Fleet,
     FleetSettings,
@@ -522,6 +522,7 @@ class AgentControl:
         found = installs.find_installs()
         return {
             "agent_version": __version__,
+            "agent_build": BUILD,  # a test build's name (decision 282.1), or ""
             "fleets": [
                 {
                     "hub": f.hub_url,

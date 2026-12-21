@@ -161,3 +161,15 @@ def test_uv_is_the_one_the_pinned_action_knows():
             assert "version: latest-known" in step, path.name
             assert "require-checksums: true" in step, path.name
     assert seen >= 4  # the release's two, the tests and the docs site
+
+
+def test_a_dry_run_names_its_test_build_by_its_branch_and_never_pastes_it():
+    """Decision 282.1: only a dry run has a name; it reaches the script by the environment."""
+    version = lines(jobs(RELEASE)["version"])
+    assert 'echo "build=$GITHUB_REF_NAME"' in version
+    dry = version.split('if [ "$DRY_RUN" = "true" ]; then', 1)[1].split("else", 1)[0]
+    assert "build=" in dry, "only a dry run is a test build"
+    agent = lines(jobs(RELEASE)["agent"])
+    assert "BUILD: ${{ needs.version.outputs.build }}" in agent
+    assert '--build "$BUILD"' in agent
+    assert "--build ${{" not in RELEASE, "a branch's name is never pasted into a script"
