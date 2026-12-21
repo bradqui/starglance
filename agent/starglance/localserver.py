@@ -710,10 +710,24 @@ class LocalServer:
             request, lambda b: self.control.set_auto_update(bool(b.get("on")))
         )
 
+    @staticmethod
+    def _from_device(request: web.Request) -> bool:
+        """Asked by a paired device with Full control (lanview's ``FULL_ROUTES``), not by this
+        PC's own page."""
+        from .lanview import DEVICE
+
+        return DEVICE in request
+
     async def _agent_update_check(self, request: web.Request) -> web.Response:
-        return await self._agent_call(
-            request, lambda b: self.control.set_check_updates(bool(b.get("on")))
-        )
+        def set_check(b: dict):
+            on = bool(b.get("on"))
+            if not on and self._from_device(request):
+                # A device can't install an update; it can't keep this PC from hearing of
+                # one either (decision 269.2).
+                raise ValueError("The update check can only be switched off at the PC.")
+            return self.control.set_check_updates(on)
+
+        return await self._agent_call(request, set_check)
 
     async def _agent_update_check_now(self, request: web.Request) -> web.Response:
         return await self._agent_call(request, lambda _b: self.control.check_updates_now())
@@ -726,7 +740,9 @@ class LocalServer:
             ),
         )
 
-    # Problem reports (docs/REPORTS.md): this PC only; the view for other devices has none.
+    # Problem reports (docs/REPORTS.md): this PC's page, and a paired device with Full control
+    # (lanview's ``FULL_ROUTES``, decision 68), which reads the same preview before it saves
+    # or sends one; a device without it can only mark a moment.
 
     async def _report_keep(self, request: web.Request) -> web.Response:
         return await self._agent_call(
@@ -767,8 +783,10 @@ class LocalServer:
         return await self._agent_call(request, part)
 
     async def _report_save(self, request: web.Request) -> web.Response:
+        # The folder is opened for whoever is at the PC, not when a device asked.
+        show = not self._from_device(request)
         return await self._agent_call(
-            request, lambda b: self.control._reports().save(str(b.get("id", "")))
+            request, lambda b: self.control._reports().save(str(b.get("id", "")), show=show)
         )
 
     async def _report_send(self, request: web.Request) -> web.Response:

@@ -360,13 +360,15 @@ class Reports:
         if mark:
             self.buffer.forget_mark(mark)
 
-    def save(self, draft_id: str) -> dict:
-        """For a GitHub issue: a copy in Downloads (the draft stays, to send it too)."""
+    def save(self, draft_id: str, *, show: bool = True) -> dict:
+        """For a GitHub issue: a copy in Downloads (the draft stays, to send it too).
+        ``show``: open the folder on this PC, for whoever asked at it."""
         d = self._the_draft(draft_id)
         dest = downloads_dir() / d.name
         shutil.copyfile(d.path, dest)
         self._reported(d)
-        show_in_folder(dest)
+        if show:
+            show_in_folder(dest)
         issue = {k: v for k, v in d.issue.items() if k != "mark"}
         return {
             "path": str(dest),

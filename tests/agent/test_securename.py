@@ -8,6 +8,7 @@ import json
 import socket
 import ssl
 from pathlib import Path
+from types import SimpleNamespace
 
 import aiohttp
 import pytest
@@ -377,8 +378,11 @@ class StubUpdater:
     async def check_now(self):
         return self.status()
 
+    def __init__(self):
+        self.checks = []
+
     def set_check(self, on):
-        pass
+        self.checks.append(on)
 
 
 def test_full_control_from_a_device_paired_over_https(tmp_path):
@@ -447,6 +451,20 @@ def test_full_control_from_a_device_paired_over_https(tmp_path):
                     for path in ("/api/agent/update/check-now", "/api/agent/update/check")
                 ]
                 await _settings(local, server, "lan/code", {"cancel": True})
+                # A device can switch the update check on, never off (decision 269.2); the
+                # PC's own page can do both.
+                out["check_off"] = await call("POST", "/api/agent/update/check", {"on": False})
+                await _settings(local, server, "update/check", {"on": False})
+                out["checks"] = list(server.control.updater.checks)
+                # A report saved from a device opens no folder on the PC.
+                saved = []
+                reports = SimpleNamespace(
+                    save=lambda i, show=True: saved.append(show) or {"lan": None}
+                )
+                server.control._reports = lambda: reports
+                await call("POST", "/api/agent/report/save", {"id": "x"})
+                await _settings(local, server, "report/save", {"id": "x"})
+                out["shown"] = saved
                 # A change: done, and the PC hears of it.
                 out["deck_on"] = await call("POST", "/api/actions/deck", {"deck": None})
                 out["no_origin"] = await call(
@@ -490,6 +508,9 @@ def test_full_control_from_a_device_paired_over_https(tmp_path):
     for status, answer in out["state_answers"]:
         assert status == 200 and answer["lan"] is None and answer["device"] is True, answer
         assert out["showing"] not in json.dumps(answer)
+    assert out["check_off"][0] == 400 and "at the PC" in out["check_off"][1]["error"]
+    assert out["checks"] == [True, False]  # the device's "on", then the PC's own "off"
+    assert out["shown"] == [False, True]
     assert out["deck_on"][0] == 200 and out["no_origin"][0] == 403
     assert out["never"] == [404] * 11, out["never"]
     assert "offer" in out["pc_hears"] and "offer" not in out["device_hears"], out
