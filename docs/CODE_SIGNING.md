@@ -23,7 +23,7 @@ Then the attestation, with the [GitHub CLI](https://cli.github.com), putting the
 gh attestation verify starglance.exe --repo bradqui/starglance --signer-workflow bradqui/starglance/.github/workflows/release.yml --source-ref refs/tags/v1.5.0
 ```
 
-It prints the workflow, tag and commit the file was built from, or fails if the file wasn't built by the Release workflow for that tag. Without the last two options it also passes for a file built by any other workflow in this repository, on any branch. Every attestation is also listed on the repository's [Attestations](https://github.com/bradqui/starglance/attestations) page.
+It prints the workflow, tag and commit the file was built from, or fails if the file wasn't built by the Release workflow for that tag. Without the last two options it also passes for a file built by any other workflow in this repository, on any branch. The workflow it names is the tagged commit's own copy, so the attestation says where a file was built, not that a second person approved it: the signature is the check that says that. Every attestation is also listed on the repository's [Attestations](https://github.com/bradqui/starglance/attestations) page.
 
 Without the CLI, compare the file's SHA-256 with the release's `SHA256SUMS.txt`, in PowerShell:
 
@@ -49,6 +49,7 @@ What GitHub enforces, for everyone, the owner included (nobody can bypass it):
 - `main` changes only through pull requests. Each needs the approval of someone other than its author and other than whoever pushed to it last, and a new push clears an approval.
 - The one job that can sign waits for the approval of someone other than whoever started the run.
 - A published release can't be changed, and its tag can't be moved or deleted.
+- Nobody can create a branch named like a release tag (`v*`), so a release's name only ever means its tag.
 
 What GitHub enforces for everyone but the owner:
 
