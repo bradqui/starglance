@@ -121,6 +121,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
       { text: "Security", link: "/security" },
       { text: "Privacy", link: "/privacy" },
       { text: "FAQ and troubleshooting", link: "/faq" },
+      { text: "What changed on the site", link: "/changelog" },
     ],
   },
 ];

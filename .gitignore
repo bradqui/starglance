@@ -48,3 +48,7 @@ site/.vitepress/dist/
 # Docs screenshots: the Pages workflow makes these; only the app ones are committed.
 site/public/shots/*
 !site/public/shots/app/
+
+# The notes a release publishes, written by the Release workflow for the page's build only
+# (web/release-notes.ts, decision 277.1)
+/release-notes.md

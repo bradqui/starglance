@@ -206,7 +206,8 @@ def stamp(root: Path, version: str) -> None:
 
 
 def beta_notes(repo: Repo, tag: str, previous: str | None, commit: str | None = None) -> str:
-    """What changed since the release before this beta, from the pull requests merged since."""
+    """What changed in the app and the hub since the release before this beta, from the pull
+    requests merged since (decision 277.1: the website's notes wait for Stable)."""
     pullreq = _load("_starglance_pullreq", ROOT / "tools" / "pullreq.py")
     end = commit or tagged(tag)
     span = f"{tagged(previous)}..{end}" if previous else end
@@ -214,7 +215,9 @@ def beta_notes(repo: Repo, tag: str, previous: str | None, commit: str | None = 
     found = pullreq.gather([pullreq._gh(n) for n in pullreq.numbers(log.splitlines())])
     for pull in found.missing:
         print(f"no Changelog section: #{pull.number} {pull.title}", file=sys.stderr)
-    return pullreq.render(found.groups) or "Nothing you'd notice: this beta is a rebuild."
+    # The website's notes wait for the Stable release: the site isn't published for a beta.
+    app, _site = pullreq.split_site(found.groups)
+    return pullreq.render(app) or "Nothing you'd notice: this beta is a rebuild."
 
 
 def _check(args: argparse.Namespace) -> int:
