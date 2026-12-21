@@ -1,6 +1,12 @@
 <script lang="ts">
   // Where someone is, in game terms: zone chips, then labelled system / jurisdiction / server.
+  // `bar`, the cockpit's top bar (decision 278.1): the place is never cut and carries the
+  // system, the zone chips are the only chips, the jurisdiction is a plain name, and when the
+  // bar has no room the system, then the jurisdiction, are left out whole (byPriority, as the
+  // fleet's cards do: the row wraps onto a line it doesn't show, and the least important
+  // leave until it doesn't). The server is there only where asked (the full bar's is in Live).
   import { shardLabel } from "../lib/format";
+  import { byPriority } from "../lib/priority";
 
   interface Where {
     armistice: boolean | null;
@@ -20,6 +26,7 @@
     sameServer = false,
     place = null,
     route = null,
+    bar = false,
   }: {
     loc: Where;
     server?: boolean;
@@ -27,11 +34,46 @@
     place?: string | null;
     /** The quantum route, where no Flight panel shows it (Game.log alone, decision 91). */
     route?: { destination: string | null; state: string } | null;
+    /** The cockpit's top bar (decision 278.1). */
+    bar?: boolean;
   } = $props();
   const ROUTE: Record<string, string> = { plotted: "plotted", en_route: "en route", arrived: "arrived", blocked: "obstructed" };
   const shard = $derived(shardLabel(loc.shard));
 </script>
 
+{#if bar}
+  <div class="where inbar" aria-label="Location" use:byPriority>
+    {#if place}<span class="place" title="Where you are, from the game's log">{place}</span>{/if}
+    {#if loc.system}
+      <span class="opt wsys" data-p="3" title="Star system">{place ? "· " : ""}{loc.system}</span>
+    {/if}
+    {#if route}
+      <span class="kv" title="Your quantum route, from the game's log"
+        ><b>Route</b><span>{route.destination ?? "Not named"} · {ROUTE[route.state] ?? route.state}</span></span
+      >
+    {/if}
+    {#if loc.armistice}<span class="z good" title="Weapons are disabled in this armistice zone">Armistice</span>{/if}
+    {#if loc.crime_stat}<span class="z bad" title="Wanted{loc.jurisdiction ? ` by ${loc.jurisdiction}` : ''}">CrimeStat {loc.crime_stat}</span>{/if}
+    {#if loc.restricted}<span class="z bad" title="Restricted area">Restricted</span>{/if}
+    {#if loc.private}<span class="z warn" title="Private property">Private</span>{/if}
+    {#if loc.comms === false}
+      <span class="z warn" title="The local comm array is down, so crimes aren't reported">Comms down</span>
+    {:else if loc.monitored === false}
+      <span class="z warn" title="Outside monitored space">Unmonitored</span>
+    {/if}
+    {#if loc.jurisdiction}
+      <span class="opt wjur" data-p="2" title="Jurisdiction: whose laws apply here"
+        ><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v11 M5 13.5h6 M3 4.5h10 M3 4.5 1.2 9h3.6Z M13 4.5 11.2 9h3.6Z" /></svg
+        >{loc.jurisdiction}</span
+      >
+    {/if}
+    {#if server && shard}
+      <span class="kv srv" class:same={sameServer} title="Server {loc.shard}{sameServer ? ' (same as yours)' : ''}"
+        ><b>Server</b><span class="mono">{shard}</span></span
+      >
+    {/if}
+  </div>
+{:else}
 <div class="where" aria-label="Location">
   {#if place}<span class="place" title="Where you are, from the game's log">{place}</span>{/if}
   {#if route}
@@ -58,6 +100,7 @@
     >
   {/if}
 </div>
+{/if}
 
 <style>
   .where {
@@ -68,6 +111,51 @@
     flex: 0 10 auto; /* in the top bar: gives way before the ship's name and the alarm */
     overflow: hidden;
     white-space: nowrap;
+  }
+  /* The top bar (278.1): one line that wraps onto a second it doesn't show, so byPriority
+     can tell when it's too full; the place and the zones are never cut, and what may go
+     (the system, then the jurisdiction) goes whole. A phone's line scrolls instead. */
+  :global(html:not(.phone)) .where.inbar {
+    flex-wrap: wrap;
+    align-content: flex-start;
+    height: 20px;
+  }
+  .inbar .place {
+    flex: none;
+    margin-right: 0;
+    line-height: 20px; /* the line's height, or the row never looks like it fits */
+  }
+  .inbar > :global(.p-off) {
+    display: none;
+  }
+  .opt {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 20px;
+    flex: none;
+    white-space: nowrap;
+    font-weight: 600;
+  }
+  .opt.wsys {
+    color: var(--text-3);
+    font-size: 0.8rem;
+    margin-right: 2px;
+  }
+  .opt.wjur {
+    color: var(--text-2);
+    font-size: 0.78rem;
+    margin-left: 2px;
+  }
+  .opt.wjur svg {
+    flex: none;
+    width: 13px;
+    height: 13px;
+    fill: none;
+    stroke: var(--text-3);
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
   .place {
     font-weight: 700;
@@ -159,7 +247,9 @@
   }
   @container page (max-width: 760px) {
     .sys,
-    .jur {
+    .jur,
+    .wsys,
+    .wjur {
       display: none;
     }
   }
