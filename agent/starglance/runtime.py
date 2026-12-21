@@ -117,6 +117,9 @@ class Pipeline:
         self._overlay = Overlay()
         self._me = uuid.uuid4().hex
         """Stands for you in a made ship id until your handle is known."""
+        self.handles: set[str] = set()
+        """Every name the game has called you this run, by the stream (5.0) or the log: a
+        problem report takes each of them out of its texts (report.py)."""
         self._log = LogState()
         self._log_active = False
         self._listeners: list[Callable[[str, object], None]] = []
@@ -205,6 +208,8 @@ class Pipeline:
                 self._log.respawned()
             self._emit(event)
         self.latest = snap
+        if snap.status is not None and snap.status.handle:
+            self.handles.add(snap.status.handle)
         self._sample(snap)
         self._notify("snapshot", snap)
 

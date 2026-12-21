@@ -455,7 +455,12 @@ class Reports:
             "schema_source": getattr(self.pipeline, "schema_source", None),
             "hubs": [f.hub_url for f in fleets],
             "fleet_names": [n for f in fleets for n in (f.org, f.label) if n],
-            "you": [f.member_name for f in fleets if f.member_name],
+            # Your name in each fleet, and every name the game has called you this run: the
+            # stream's too (5.0), which is there when the log's login line isn't read.
+            "you": [
+                *[f.member_name for f in fleets if f.member_name],
+                *sorted(getattr(self.pipeline, "handles", ())),
+            ],
             "pc_names": [_safe(pc_name), _safe(lambda: securename.load_state().name)],
             "secrets": _safe(lambda: gamepass.candidates(self.install)) if self.install else [],
             "settings": {
