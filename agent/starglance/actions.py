@@ -156,6 +156,16 @@ def guarded(name: str) -> bool:
     return bool(GUARDED.search(name))
 
 
+VOICE = re.compile(r"pushtotalk|voip", re.I)
+"""Your microphone. From a fleet's page these count as guarded (``guarded_from_hub``): the
+first switch trusts a hub with your ship's buttons, not with what your room sounds like."""
+
+
+def guarded_from_hub(name: str) -> bool:
+    """What a fleet's page needs that fleet's second switch for (spec decision 98)."""
+    return guarded(name) or bool(VOICE.search(name))
+
+
 def allowed(name: str) -> bool:
     return name not in NEVER_NAMES and not NEVER.search(name)
 
@@ -393,7 +403,7 @@ class Actions:
             return Result("too_fast", name, bd.keys)
         if phase == "down":
             await self._release(name, source)  # a second down replaces the first
-            ok = await asyncio.to_thread(self._locked, self.sender.down, codes)
+            ok = await asyncio.to_thread(self._if_front, self.sender.down, codes)
             if ok:
                 self._held[(source, name)] = (codes, self.clock())
                 asyncio.get_running_loop().call_later(
@@ -403,7 +413,9 @@ class Actions:
                     self._watching = asyncio.ensure_future(self._watch_held())
         else:
             taps, hold = keys_mod.plan(bd.mode, name)
-            ok = await asyncio.to_thread(self._locked, self.sender.tap, codes, taps, hold)
+            ok = await asyncio.to_thread(self._if_front, self.sender.tap, codes, taps, hold)
+        if ok is None:
+            return Result("not_in_front", name, bd.keys)
         return Result("sent" if ok else "blocked", name, bd.keys)
 
     async def _through_game(self, name: str, source: str) -> Result | None:
@@ -478,6 +490,17 @@ class Actions:
 
     def _locked(self, fn, *args):
         with self._lock:
+            return fn(*args)
+
+    def _if_front(self, fn, *args):
+        """Send a press, if the game is still the window in front now that it's this press's
+        turn. None: it isn't, and nothing was sent. The rules were checked when the press
+        was asked for, but presses wait for one another here (a slow one holds its key for
+        a second or more), and a key that goes down goes to whatever window is in front
+        then. Letting go never waits on this (``_locked``)."""
+        with self._lock:
+            if self.in_front() is None and not self.in_front_by_name():
+                return None
             return fn(*args)
 
     def _note(self, result: Result, phase: str, source: str) -> None:

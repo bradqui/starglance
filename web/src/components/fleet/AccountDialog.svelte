@@ -44,6 +44,7 @@
     invite: "joined with an invite",
     code: "signed in with a code",
     link: "opened from your PC",
+    device: "opened from a device paired with your PC, for a day",
     discord: "signed in with Discord",
     dev: "test sign-in",
   };
@@ -51,6 +52,7 @@
   let name = $state("");
   let saved = $state(false);
   let deviceCode = $state<{ code: string; until: number } | null>(null);
+  let deviceError = $state("");
   let now = $state(Date.now());
   const hub = location.origin;
 
@@ -125,8 +127,13 @@
     }
   }
   async function addDevice() {
-    const r = await api<{ code: string; expires_in: number }>("POST", "/api/me/device-code");
-    deviceCode = { code: r.code, until: Date.now() + r.expires_in * 1000 };
+    deviceError = "";
+    try {
+      const r = await api<{ code: string; expires_in: number }>("POST", "/api/me/device-code");
+      deviceCode = { code: r.code, until: Date.now() + r.expires_in * 1000 };
+    } catch (e) {
+      deviceError = (e as Error).message; // a page a paired device opened can't make one
+    }
   }
   async function disconnectDiscord() {
     await api("POST", "/api/me/discord/disconnect");
@@ -251,6 +258,7 @@
       {:else}
         <Row label="A one-time code" hint="Type it on the other device. It works once and lasts 10 minutes.">
           <button class="set-btn" onclick={addDevice}>Show a code</button>
+          {#snippet more()}{#if deviceError}<p class="set-alert" role="alert">{deviceError}</p>{/if}{/snippet}
         </Row>
       {/if}
     </Group>

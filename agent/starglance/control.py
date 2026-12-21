@@ -218,17 +218,25 @@ class AgentControl:
 
     async def actions_info(self, hub_url: str | None = None) -> dict | None:
         """This PC's Actions catalog and pages, for a hub: your buttons on the fleet page.
-        Your pages go only to a fleet whose page may use them (decision 98); the catalog
-        always, since a crew grant (decision 65) is shown from it."""
+        Both go only to a fleet whose page may use them (decision 98). A fleet whose switch
+        is off hears just that, with an empty catalog in the place every hub expects one
+        (decision 269.1): the list of actions with the keys you bound is of no use to a page
+        that can't use them. (While crew Actions were on, decision 65, a grant was shown
+        from the catalog, so it always went; they are off, decision 254.1.)"""
+        from starglance_shared import CREW_ACTIONS
+
         from .actions import load_deck
 
         actions = self._actions()
         if actions is None:
             return None
-        catalog = await asyncio.to_thread(actions.catalog)
         if hub_url is None:
-            return {"catalog": catalog, "deck": load_deck()}
+            return {"catalog": await asyncio.to_thread(actions.catalog), "deck": load_deck()}
         allowed, guarded = self.fleet_allows(hub_url)
+        if allowed or CREW_ACTIONS:
+            catalog = await asyncio.to_thread(actions.catalog)
+        else:
+            catalog = {"actions": []}
         return {
             "catalog": catalog,
             "deck": load_deck() if allowed else None,
@@ -272,7 +280,7 @@ class AgentControl:
         """An action a hub sends: from you, signed in on that fleet's page, if this PC lets
         that page use Actions (decision 98), or from crew you granted (decision 65). This
         PC decides, by its own rules (actions.py), as for the cockpit."""
-        from .actions import Result, guarded
+        from .actions import Result, guarded_from_hub
 
         actions = self._actions()
         name = str(msg.get("action") or "")[:128]
@@ -291,7 +299,7 @@ class AgentControl:
             allowed, guarded_too = self.fleet_allows(hub_url)
             if not allowed:
                 return actions.refuse("fleet_off", name, phase, source).as_dict()
-            if guarded(name) and not guarded_too:
+            if guarded_from_hub(name) and not guarded_too:
                 return actions.refuse("fleet_guarded", name, phase, source).as_dict()
         if self.actions_paused() and phase != "up":
             return actions.refuse("paused", name, phase, source).as_dict()
@@ -385,11 +393,11 @@ class AgentControl:
             return self.uplinks.get(hub_url.rstrip("/"))
         return next(iter(self.uplinks.values()), None)
 
-    async def login_link(self, hub_url: str | None = None) -> str:
+    async def login_link(self, hub_url: str | None = None, *, device: bool = False) -> str:
         uplink = self._uplink(hub_url)
         if uplink is None:
             raise LinkError("Not sending to that fleet.")
-        return await uplink.login_link()
+        return await uplink.login_link(device=device)
 
     async def wing(self, hub_url: str | None, action: str, wing: int | None) -> dict:
         """Join, leave or fly with a wing in that fleet, for this PC's member only."""
@@ -580,7 +588,9 @@ class AgentControl:
 
     # -- updates (selfupdate): told by the hubs or GitHub, only official releases
 
-    def update_now(self) -> dict:
+    async def update_now(self) -> dict:
+        from .selfupdate import UpdateError
+
         if self.updater is None:
             raise LinkError("Updates aren't available here.")
         if not self.updater.can:
@@ -590,7 +600,12 @@ class AgentControl:
             )
         if not self.updater.available:
             raise LinkError("You're up to date.")
-        self.updater.start()
+        try:
+            await self.updater.start_asked()
+        except UpdateError as exc:
+            raise LinkError(str(exc)) from exc
+        if not self.updater.available:
+            raise LinkError("You're up to date.")  # what a hub named isn't on GitHub
         return self.state()
 
     def set_auto_update(self, on: bool) -> dict:
@@ -761,7 +776,9 @@ class AgentControl:
         return None
 
     async def offer(self, url: str) -> dict:
-        """A link the browser handed the app. Nothing is linked until ``answer(True)``."""
+        """A link the browser handed the app. Nothing is linked until ``answer(True)``; the
+        hub the link names is asked whose link it is right away, before the person answers
+        (decision 236.2 left that as it is)."""
         self._offers += 1
         offer: dict = {"id": self._offers, "state": "checking", "machine": pc_name()}
         try:
@@ -878,6 +895,11 @@ class AgentControl:
         text = str(path or "").strip().strip('"')
         if not text:
             raise ValueError("Choose a folder.")
+        # Judged before the disk is asked anything, as a page's file is (webfiles.page_file):
+        # only asking whether \\host\share\... exists makes Windows connect to that host,
+        # and it may sign in there as this user. A mapped drive letter is fine.
+        if text[:2] in ("\\\\", "//", "\\/", "/\\"):
+            raise ValueError("Choose a folder on this PC or a mapped drive, not a network path.")
         found = installs.installs_under(Path(text).expanduser())
         if not found:
             raise ValueError(

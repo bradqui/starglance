@@ -33,7 +33,7 @@ from aiohttp import web
 from starglance_shared import device_label
 
 from .config import Config
-from .db import Database, Member, now_ms
+from .db import DEVICE_SESSION_DAYS, SESSION_DAYS, Database, Member, now_ms
 
 log = logging.getLogger(__name__)
 
@@ -164,6 +164,14 @@ def expires_at(token: dict) -> int:
     return now_ms() + int(token.get("expires_in", 604800)) * 1000
 
 
+FROM_DEVICE = (
+    "This page was opened from a phone or tablet paired with your PC, so it can't do this. "
+    "Do it in Starglance on your PC, or sign out here and sign in yourself."
+)
+"""What a session opened for a paired device is told when it asks for something that would
+outlast it: another PC's key, an API key, a sign-in code, a Discord account (decision 269.9)."""
+
+
 class Auth:
     def __init__(self, cfg: Config, db: Database, http: aiohttp.ClientSession | None) -> None:
         self.cfg = cfg
@@ -220,7 +228,7 @@ class Auth:
         resp.set_cookie(
             self.cookie,
             sid,
-            max_age=30 * 86400,
+            max_age=(DEVICE_SESSION_DAYS if how == "device" else SESSION_DAYS) * 86400,
             httponly=True,
             secure=self.cfg.secure,
             samesite="Lax",
@@ -236,6 +244,12 @@ class Auth:
         """This request's session id ("" if none): under the cookie's name here, else under
         its old one."""
         return request.cookies.get(self.cookie) or request.cookies.get(SESSION_COOKIE) or ""
+
+    def from_device(self, request: web.Request) -> bool:
+        """This request's session was opened by a link a paired device asked its PC for
+        (decision 269.9): it lasts a day, and may not make anything that would outlast it."""
+        sid = self.sid(request)
+        return bool(sid) and self.db.session_how(sid) == "device"
 
     def forget(self, resp: web.StreamResponse) -> None:
         """Take the session cookie off this browser, under either name."""
@@ -365,6 +379,8 @@ class Auth:
             me = await self.current(request)
             if me is None:
                 return page(401, "Not signed in", "Sign in first, then connect Discord.")
+            if self.from_device(request):
+                return page(403, "Not from here", FROM_DEVICE)
             if existing is not None and existing.id != me.id:
                 return page(
                     409, "Already connected", "That Discord account belongs to another member."

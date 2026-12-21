@@ -155,6 +155,12 @@ class Config:
                 "HUB_SECRET_KEY is shorter than 32 characters, so it isn't used: members' "
                 "Discord tokens are stored without encryption."
             )
+        elif self.secret_key and len(set(self.secret_key.strip())) < 8:
+            out.append(
+                "HUB_SECRET_KEY is the same few characters over and over, so it isn't used: "
+                "members' Discord tokens are stored without encryption. Make one with "
+                "`openssl rand -base64 32`."
+            )
         return out
 
 

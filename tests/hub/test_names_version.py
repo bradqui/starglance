@@ -12,7 +12,7 @@ from pathlib import Path
 from starglance_hub import app, names
 
 # The version, and a fingerprint of the code it stands for.
-PINNED = (3, "3e2f491c0484ba558483acc4fffaa45b9bab936bd22fc5823892b7e890ebf29b")
+PINNED = (4, "88a4e2d2dc3c28ab3c3cc84e812c61dc10d596de75cb1af8769f1a735b92756d")
 
 
 def fingerprint() -> str:

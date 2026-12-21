@@ -176,6 +176,74 @@ def test_constellation_seat_roles():
     assert not any(e.kind == "ship_change" for e in events), "same ship, different seats"
 
 
+def test_a_seat_named_for_nothing_waits_for_its_role():
+    """#266: the Prospector's only seat has no role in its name, and the game sends no crew
+    role for about 5 s in any seat. It was "crew" until then; now it's unknown, and its
+    seat_enter goes out once the role comes (LIVE 5.0.205, 2026-12-21)."""
+    norm, deriver = Normalizer(), EventDeriver()
+    snaps, events = [], []
+    for t, raw in read_frames(FIXTURES / "5.0" / "carrier-prospector-hornet.jsonl.gz"):
+        snaps.append(snap := norm.feed(raw, t))
+        events.extend(deriver.feed(snap, raw_game_events(raw)))
+    assert "crew" not in {s.status.role for s in snaps}
+    prospector = [s for s in snaps if s.status.seat == "MISC_Prospector_SCItem_Seat"]
+    assert prospector[0].status.role is None
+    first_known = next(s for s in prospector if s.status.role)
+    assert first_known.status.role == "pilot" and first_known.ship is not None
+    seats = [(e.kind, e.data["seat"], e.data["role"]) for e in events if e.kind.startswith("seat_")]
+    assert seats == [
+        ("seat_enter", "MISC_Prospector_SCItem_Seat", "pilot"),
+        ("seat_leave", "MISC_Prospector_SCItem_Seat", "pilot"),
+        ("seat_enter", "ANVL_Hornet_F7C_Mk2_Seat_Pilot", "pilot"),
+        ("seat_leave", "ANVL_Hornet_F7C_Mk2_Seat_Pilot", "pilot"),
+    ]
+    enter = next(e for e in events if e.kind == "seat_enter")
+    assert enter.t == first_known.t, "sent when the role came"
+    assert 4000 < enter.t - prospector[0].t < 6000
+    hornet = next(e for e in events if e.data.get("seat") == "ANVL_Hornet_F7C_Mk2_Seat_Pilot")
+    sat = next(s for s in snaps if s.status.seat == "ANVL_Hornet_F7C_Mk2_Seat_Pilot")
+    assert hornet.t == sat.t, "a seat named for its role is entered at once"
+
+
+def _seated(seat: str | None, crew: str | None = None) -> dict:
+    state = {
+        "locomotion": "ACTOR_LOCOMOTION_STATE_SEATED" if seat else "ACTOR_LOCOMOTION_STATE_ON_FOOT",
+        "seat_name": f"{seat}_1010540400554" if seat else "",
+        "crew_role": f"ACTOR_CREW_ROLE_{crew.upper()}" if crew else "ACTOR_CREW_ROLE_UNSPECIFIED",
+    }
+    return {"actor": {"state": state}}
+
+
+def _seat_events(frames) -> list[tuple[int, str, str, str | None]]:
+    norm, deriver = Normalizer(), EventDeriver()
+    out = []
+    for t, raw in frames:
+        out.extend(deriver.feed(norm.feed(raw, t)))
+    return [
+        (e.t, e.kind, e.data["seat"], e.data["role"]) for e in out if e.kind.startswith("seat_")
+    ]
+
+
+def test_a_role_that_never_comes_is_entered_unknown():
+    """A seat with no role in its name and none from the game is entered after 10 s, unknown."""
+    frames = [(0, _seated(None))] + [(t, _seated("Some_Seat")) for t in range(1000, 13000, 1000)]
+    frames.append((13000, _seated(None)))
+    assert _seat_events(frames) == [
+        (11000, "seat_enter", "Some_Seat", None),
+        (13000, "seat_leave", "Some_Seat", None),
+    ]
+
+
+def test_a_seat_left_before_its_role_sends_nothing():
+    """Sitting down for a moment: neither enter nor leave. A named seat is entered at once."""
+    frames = [(0, _seated(None)), (1000, _seated("Some_Seat")), (3000, _seated(None))]
+    frames += [(4000, _seated("Orig_m80_Seat_Pilot")), (5000, _seated(None))]
+    assert _seat_events(frames) == [
+        (4000, "seat_enter", "Orig_m80_Seat_Pilot", "pilot"),
+        (5000, "seat_leave", "Orig_m80_Seat_Pilot", "pilot"),
+    ]
+
+
 def test_ship_change_across_fixtures():
     norm, deriver = Normalizer(), EventDeriver()
     events = []
@@ -326,7 +394,8 @@ def test_one_big_drop_is_one_threshold_event():
         ("RSI_Constellation_Mk5_CoPilot_SeatDashboard", "pilot", "copilot"),
         ("RSI_Constellation_Mk5_Gunner_Right_SeatDashboard", "crew", "gunner"),
         ("Some_Bed", "crew", "crew"),
-        ("Some_Seat", None, "crew"),
+        ("Some_Seat", None, None),  # unknown until the game says (#266)
+        ("MISC_Prospector_SCItem_Seat", "pilot", "pilot"),
     ],
 )
 def test_seat_role(seat, crew, expected):

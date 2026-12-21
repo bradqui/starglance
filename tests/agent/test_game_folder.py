@@ -46,6 +46,19 @@ def test_choosing_a_folder_reads_the_game_from_there(tmp_path):
     assert len(used) == 1, "already reading it"
 
 
+@pytest.mark.parametrize(
+    "path",
+    [r"\\host\share\StarCitizen", "//host/share/StarCitizen", r'"\\host\share"', r"\\?\UNC\host\x"],
+)
+def test_a_network_path_is_refused_before_the_disk_is_asked(path, monkeypatch):
+    """Asking whether a file exists on \\\\host\\share makes Windows connect to that host."""
+    asked = []
+    monkeypatch.setattr(installs, "installs_under", lambda root: asked.append(root) or [])
+    with pytest.raises(ValueError, match="not a network path"):
+        control([]).set_game_folder(path)
+    assert not asked
+
+
 def test_the_running_game_shows_where_it_is(tmp_path):
     root = game(tmp_path / "Games" / "StarCitizen", "LIVE")
     said, used = [], []

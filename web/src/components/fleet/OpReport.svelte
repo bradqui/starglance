@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { wingVar } from "../../lib/safe";
   import Ask from "../settings/Ask.svelte";
   import { api, copy } from "../../lib/api";
   import { appWindow } from "../../lib/appwin.svelte";
@@ -89,7 +90,7 @@
   {#if report.wings?.length}
     <p class="brought">
       <span class="label">Wings</span>
-      {#each report.wings as w (w.id)}<span class="wtag" style:--w="var(--wing-{w.colour})">{w.tag}</span> {w.name} <small>{w.flew} flew</small>{" "}{/each}
+      {#each report.wings as w (w.id)}<span class="wtag" style:--w={wingVar(w.colour)}>{w.tag}</span> {w.name} <small>{w.flew} flew</small>{" "}{/each}
     </p>
   {/if}
   <div class="tiles">
@@ -112,7 +113,7 @@
     <tbody>
       {#each report.people as p (p.member)}
         <tr class:absent={!p.minutes}>
-          <td>{#if p.wing}<span class="wtag" style:--w="var(--wing-{p.colour})">{p.wing}</span>{/if}<b>{p.name}</b></td>
+          <td>{#if p.wing}<span class="wtag" style:--w={wingVar(p.colour)}>{p.wing}</span>{/if}<b>{p.name}</b></td>
           <td>{p.role ?? "—"}</td>
           <td>
             {#each shipsFlown(p) as s, i (s.ship)}{#if i}<span class="sep"> · </span>{/if}<span class="ship"

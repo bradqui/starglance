@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { webUrl } from "../../lib/safe";
+  import { webUrl, wingVar } from "../../lib/safe";
   import { untrack } from "svelte";
   import { api } from "../../lib/api";
   import { appWindow } from "../../lib/appwin.svelte";
@@ -421,7 +421,7 @@
         <button
           class="swatch"
           class:on={form.colour === c}
-          style:--w="var(--wing-{c})"
+          style:--w={wingVar(c)}
           role="radio"
           aria-checked={form.colour === c}
           aria-label={c}

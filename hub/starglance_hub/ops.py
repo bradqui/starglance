@@ -156,6 +156,10 @@ def contracts_done(completed: list[tuple[int, str, dict]]) -> list[dict]:
     return lines
 
 
+FORMER = "a former member"
+"""In place of a name, in a stored report, once its member deleted their account."""
+
+
 class OpError(Exception):
     """A request the rules refuse: ``status`` for the HTTP answer."""
 
@@ -210,12 +214,23 @@ class Ops:
             raise OpError(404, "no such op")
         return op
 
+    @staticmethod
+    def for_integration(op: dict) -> dict:
+        """The op as an integration key gets it (``/api/v1/ops``): whole, but for why someone
+        can't do a prep item. That is for the people decision 104 names, and a bot is none
+        of them: it posts where everyone reads (decision 269.7). That they can't, and
+        whether it was acknowledged, stay."""
+        return {
+            **op,
+            "prep_answers": [{**a, "reason": None} for a in op.get("prep_answers", [])],
+        }
+
     def for_viewer(self, member: Member, op: dict) -> dict:
         """The op as this member may see it. Requests to join, and invites someone said no
         to: only for those who answer them (whoever runs the op, that team's lead) and the
         person themselves. Why someone can't do a prep item (decision 104): theirs, and
         those who'd sort it out, which is the commander, the deputy and their team's lead,
-        not everyone who may plan. Integrations get the whole op.
+        not everyone who may plan. Integrations: ``for_integration``.
 
         Every answer the hub gives a member with an op in it goes through here (``Hub.
         _op_call``, the ops list, the fleet view): never hand out ``get()`` as it is."""
@@ -962,9 +977,20 @@ class Ops:
         self.on_change()
 
     def forget_member(self, member_id: str) -> None:
-        """A member deleted their account: their name and numbers leave the reports."""
+        """A member deleted their account: their name and numbers leave the reports, the
+        people list and wherever else the report wrote the name out (who commanded, and
+        the timeline's lines, which are text)."""
         for op_id, report in self.db.reports_naming(member_id):
+            gone = [p for p in report["people"] if p["member"] == member_id]
             report["people"] = [p for p in report["people"] if p["member"] != member_id]
+            for name in {p.get("name") for p in gone} - {None, "", "?"}:
+                named = re.compile(rf"(?<![\w-]){re.escape(name)}(?![\w-])")
+                for key in ("commander", "deputy"):
+                    if report.get(key) == name:
+                        report[key] = FORMER
+                for line in report.get("timeline") or []:
+                    if isinstance(line.get("text"), str):
+                        line["text"] = named.sub(FORMER, line["text"])
             self.db.save_op_report(op_id, report)
 
     def past(self, member: Member, before: int | None = None) -> list[dict]:

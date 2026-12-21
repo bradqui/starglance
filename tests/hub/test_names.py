@@ -46,8 +46,7 @@ def cfg(tmp_path: Path, **kw) -> Config:
         tsig=TsigKey("names-test", SECRET),
         cas=[CA("test", "https://ca.example/directory")],
         data_dir=tmp_path,
-        client_ip="peer",
-        **kw,
+        **{"client_ip": "peer", **kw},
     )
 
 
@@ -249,8 +248,10 @@ class FakeCA:
         self.issued: list[bytes] = []
         self.renew_at: int | None = None
         self.fail = False
+        self.asked = 0
 
     def issue(self, csr_pem: bytes, name: str = "") -> Issued:
+        self.asked += 1
         if self.fail:
             raise IssueError("test CA: down")
         self.issued.append(csr_pem)
@@ -438,10 +439,13 @@ async def _new_pc(http, url) -> dict:
         return await r.json()
 
 
-async def _ask(http, url, pc) -> tuple[int, str]:
-    """Ask for a certificate with a new key, as the app does; the status and the error."""
+async def _ask(http, url, pc, visitor: int | None = None) -> tuple[int, str]:
+    """Ask for a certificate with a new key, as the app does; the status and the error.
+    ``visitor``: from that visitor's address, as our proxy would say it (with
+    ``client_ip="forwarded"``)."""
     body = {"csr": make_csr(pc["name"])[0]}
-    async with http.post(f"{url}/v1/pcs/me/certificate", json=body, headers=_auth(pc)) as r:
+    headers = _auth(pc) | ({"X-Forwarded-For": f"198.51.100.{visitor}"} if visitor else {})
+    async with http.post(f"{url}/v1/pcs/me/certificate", json=body, headers=headers) as r:
         return r.status, (await r.json()).get("error", "")
 
 
@@ -512,20 +516,77 @@ def test_a_refusal_costs_nothing_but_a_wait(tmp_path):
 
 
 def test_cas_that_keep_refusing_are_left_alone(tmp_path):
-    """Their limits on failed checks are for our whole account."""
+    """Their limits on failed checks are for our whole account: after refusals to visitors
+    from many addresses, nobody's new certificate is asked for until the hour is over."""
 
     async def work(http, url, service, zone, ca, clock):
         pcs = [await _new_pc(http, url) for _ in range(12)]
         ca.fail = True
-        failed = [(await _ask(http, url, pc))[0] for pc in pcs[:11]]
+        failed = [(await _ask(http, url, pc, visitor=n))[0] for n, pc in enumerate(pcs[:11], 1)]
         ca.fail = False
         clock.t += 3600
-        return failed, (await _ask(http, url, pcs[11]))[0]
+        return failed, (await _ask(http, url, pcs[11], visitor=12))[0]
 
-    limits = {"register_per_hour": 50, "certs_per_address_per_day": 50}
+    limits = {"register_per_hour": 50, "certs_per_address_per_day": 50, "client_ip": "forwarded"}
     failed, later = asyncio.run(_service(tmp_path, work, **limits))
     assert failed == [502] * 10 + [503]
     assert later == 200
+
+
+def test_one_visitor_cant_hold_up_everyone(tmp_path):
+    """Decision 269.5. Anyone can register PCs, and a refusal costs its sender nothing: with
+    refusals counted one by one, ten PCs of one visitor's stopped every certificate for an
+    hour, renewals too. Now a visitor's refusals are one address's, however many PCs."""
+
+    async def work(http, url, service, zone, ca, clock):
+        theirs = [await _new_pc(http, url) for _ in range(12)]
+        someone, renewing = await _new_pc(http, url), await _new_pc(http, url)
+        got = (await _ask(http, url, renewing, visitor=7))[0]
+        service.store.update(renewing["id"], renew_at=clock.t)  # and now it's due
+        ca.fail = True
+        before = ca.asked
+        refused = [await _ask(http, url, pc, visitor=1) for pc in theirs]
+        reached = ca.asked - before
+        ca.fail = False
+        # Everyone else carries on, at once.
+        new = (await _ask(http, url, someone, visitor=2))[0]
+        renewal = (await _ask(http, url, renewing, visitor=7))[0]
+        return got, refused, reached, new, renewal
+
+    limits = {"register_per_hour": 50, "certs_per_address_per_day": 50, "client_ip": "forwarded"}
+    got, refused, reached, new, renewal = asyncio.run(_service(tmp_path, work, **limits))
+    assert got == 200
+    assert refused[0][0] == 502
+    assert [status for status, _ in refused[1:]] == [429] * 11 and "15 minutes" in refused[1][1]
+    assert reached == 1, "the CA heard from that visitor once"
+    assert (new, renewal) == (200, 200)
+
+
+def test_a_renewal_thats_due_gets_through_while_new_ones_wait(tmp_path):
+    """The module's promise: none of the limits can keep a PC that has a certificate from
+    renewing it. Only its own last refusal makes it wait."""
+
+    async def work(http, url, service, zone, ca, clock):
+        pcs = [await _new_pc(http, url) for _ in range(11)]
+        renewing = await _new_pc(http, url)
+        await _ask(http, url, renewing, visitor=50)
+        service.store.update(renewing["id"], renew_at=clock.t)
+        ca.fail = True
+        for n, pc in enumerate(pcs[:10], 1):
+            await _ask(http, url, pc, visitor=n)
+        waiting = (await _ask(http, url, pcs[10], visitor=11))[0]
+        ca_down = (await _ask(http, url, renewing, visitor=50))[0]  # the CA really is down
+        ca.fail = False
+        own_wait = await _ask(http, url, renewing, visitor=50)
+        clock.t += 900
+        return waiting, ca_down, own_wait, (await _ask(http, url, renewing, visitor=50))[0]
+
+    limits = {"register_per_hour": 50, "certs_per_address_per_day": 50, "client_ip": "forwarded"}
+    waiting, ca_down, own_wait, renewed = asyncio.run(_service(tmp_path, work, **limits))
+    assert waiting == 503, "new certificates wait out the hour"
+    assert ca_down == 502, "the renewal was tried all the same"
+    assert own_wait[0] == 429 and "15 minutes" in own_wait[1]
+    assert renewed == 200
 
 
 def test_a_pcs_address_changes_are_counted(tmp_path):
@@ -553,8 +614,13 @@ def test_a_pcs_address_changes_are_counted(tmp_path):
 
 def test_an_ipv6_visitor_is_their_whole_network():
     assert bucket("203.0.113.7") == "203.0.113.7"
-    assert bucket("2001:db8:1:2:aaaa::1") == bucket("2001:db8:1:2:bbbb::2") == "2001:db8:1:2::/64"
-    assert bucket("2001:db8:1:3::1") != bucket("2001:db8:1:2::1")
+    # A home connection commonly has a /56: 256 networks of /64, and one visitor.
+    assert (
+        bucket("2001:db8:1:200:aaaa::1")
+        == bucket("2001:db8:1:2ff:bbbb::2")
+        == "2001:db8:1:200::/56"
+    )
+    assert bucket("2001:db8:1:300::1") != bucket("2001:db8:1:200::1")
     assert bucket("not an address") == "not an address"
 
 
@@ -605,6 +671,29 @@ def test_a_ca_that_fails_says_so_and_dns_trouble_is_a_502(tmp_path):
         return dns_down, ca_down
 
     assert asyncio.run(_service(tmp_path, work)) == (502, 502)
+
+
+def test_a_request_a_ca_would_refuse_never_reaches_one():
+    """A refusal counts against our whole account with the CAs, so nothing is passed on that
+    one of them might refuse: the app's own kind of key, and the name and nothing else."""
+    name = f"abc.{ZONE}"
+    assert check_csr(make_csr(name)[0], name)[1]
+    for key in (
+        ec.generate_private_key(ec.SECP384R1()),
+        rsa.generate_private_key(65537, 2048),
+        rsa.generate_private_key(65537, 2049),  # a size the CAs turn away
+    ):
+        with pytest.raises(CsrError, match="P-256"):
+            check_csr(make_csr(name, key=key)[0], name)
+    more = (
+        x509.CertificateSigningRequestBuilder()
+        .subject_name(x509.Name([]))
+        .add_extension(x509.SubjectAlternativeName([x509.DNSName(name)]), critical=False)
+        .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+        .sign(ec.generate_private_key(ec.SECP256R1()), hashes.SHA256())
+    )
+    with pytest.raises(CsrError, match="nothing else"):
+        check_csr(more.public_bytes(serialization.Encoding.PEM).decode(), name)
 
 
 def test_home_addresses_only():

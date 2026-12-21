@@ -272,6 +272,27 @@ def test_a_report_needs_what_happened(home, monkeypatch):
         asyncio.run(reports.preview({"what": "x", "before": 30}))
 
 
+def test_the_cleaner_knows_every_name_the_game_called_you(home):
+    """The log's login line is one place your name comes from, and its wording has changed
+    before. On Star Citizen 5.0 the stream says it too: a report takes out both."""
+    from starglance.redact import Redactor
+    from starglance_shared import Snapshot, Status
+
+    pipeline = Pipeline()
+    reports = Reports(pipeline, live=False)
+    assert reports._context()["you"] == []
+    pipeline.latest = None
+    pipeline._notify = lambda *a: None
+    snap = Snapshot(t=1, status=Status(in_game=True, handle="Stream_Name"))
+    pipeline._normalizer.feed = lambda raw, t: snap
+    pipeline.on_frame({}, 1)
+    assert pipeline.handles == {"Stream_Name"}
+    ctx = reports._context()
+    assert ctx["handle"] is None and ctx["you"] == ["Stream_Name"]
+    red = Redactor(handle=ctx["handle"], you=ctx["you"])
+    assert red.text("<Some New Line> for Stream_Name here") == "<Some New Line> for <you> here"
+
+
 def test_a_replay_records_nothing(home):
     pipeline = Pipeline()
     reports = Reports(pipeline, live=False)
