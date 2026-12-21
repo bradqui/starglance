@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { webUrl } from "../../lib/safe";
+  import { avatarUrl } from "../../lib/safe";
   import Logo from "../Logo.svelte";
   import { chosen, defaultAlerts, type Alerts } from "../../lib/alerts";
   import { LIGHT_NAMES } from "../../lib/format";
@@ -158,7 +158,7 @@
   <div class="right">
     <div class="me">
       <button class="hd-btn tap" onclick={() => (menu = !menu)} aria-expanded={menu} aria-haspopup="menu" title="Your account">
-        {#if webUrl(me.avatar)}<img src={webUrl(me.avatar)} alt="" />{/if}<span class="nm">{me.name}</span>
+        {#if avatarUrl(me.avatar)}<img src={avatarUrl(me.avatar)} alt="" referrerpolicy="no-referrer" />{/if}<span class="nm">{me.name}</span>
         <svg class="caret" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5" /></svg>
       </button>
       {#if menu}

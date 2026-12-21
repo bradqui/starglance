@@ -28,8 +28,14 @@ const forced: Choice | null = (() => {
   return (CHOICES as readonly string[]).includes(v ?? "") ? (v as Choice) : null;
 })();
 
-/** The person's answer, or `?models=real|generic|outline` in the address (a preview, not
- * saved). */
+/** The person's answer, or `?models=generic|outline|ask` in the address (a preview, not
+ * saved). The address can only choose what contacts nobody: `?models=real` shows FleetYards'
+ * models only where the person already said yes to them, because any page can link here
+ * with an address of its choosing, and the question is theirs to answer. */
 export function modelsChoice(prefs: { shipModels: Choice }): Choice {
-  return forced ?? prefs.shipModels;
+  return choiceFor(forced, prefs.shipModels);
+}
+
+export function choiceFor(asked: Choice | null, answer: Choice): Choice {
+  return asked === null || asked === "real" ? answer : asked;
 }
