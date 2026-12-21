@@ -1,7 +1,7 @@
 // Tools (spaceport product/tools.md; spec decisions 271.1 and 271.2): your own records over
 // hours and days, kept on the PC. The agent sends their state in the live feed (`tools`
-// messages); changing them is the PC's (POST /api/tools/session, 127.0.0.1 only), so a paired
-// device reads them.
+// messages); changing them is the PC's (POST /api/tools/session), except that any paired
+// device may start and end a session (decision 271.4: the same route on its own server).
 
 export interface ToolSpan {
   value: string;
