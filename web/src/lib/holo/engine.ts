@@ -15,6 +15,7 @@ import * as THREE from "three";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { START, clampPitch, tidyAngle, type Angle } from "./angle";
 import { Keep, type Kept } from "./cache";
 import { SLOW_EVERY, beatOf } from "../beat";
 import { BUDGET, detailFor, driftFor, lean, leanReady, type LeanIn, type LeanOut } from "./lean";
@@ -73,6 +74,13 @@ export interface HoloOptions {
   realOnly?: boolean;
   /** Whether a ship is on show, each time that's settled. */
   onShown?: (shown: boolean) => void;
+  /** Turn by itself (the default), or stay at `angle` (issue 263). */
+  spin?: boolean;
+  /** Where it's seen from (none: the start). */
+  angle?: Angle | null;
+  /** The big view, held still: the angle it was dragged to, or none after a double-click
+   * put it back at the start. */
+  onAngle?: (angle: Angle | null) => void;
 }
 
 // ---------------------------------------------------------------- loading files
@@ -743,10 +751,13 @@ export class HoloView {
   private style: HoloStyle;
   private colors: HoloColors;
   private view: "orbit" | "top";
-  private yaw = 0.8;
-  private pitch = 0.42;
+  private yaw = START.yaw;
+  private pitch = START.pitch;
+  private spinning: boolean;
   private spin = reducedMotion() ? 0 : 0.18;
   private drag: { x: number; y: number } | null = null;
+  /** The last press, for telling a double-click or double-tap. */
+  private press = { t: 0, x: 0, y: 0 };
   private ship: HoloShip | null = null;
   private key = "";
   private token = 0;
@@ -774,6 +785,8 @@ export class HoloView {
     this.opts = opts;
     this.style = opts.style;
     this.view = opts.view ?? "orbit";
+    this.spinning = opts.spin ?? true;
+    if (opts.angle) ({ yaw: this.yaw, pitch: this.pitch } = opts.angle);
     this.colors = {
       hull: "#5fd4e8",
       weapon: "#e8f6ff",
@@ -799,16 +812,33 @@ export class HoloView {
     if (!opts.mini) {
       this.canvas.addEventListener("pointerdown", (e) => {
         if (this.view !== "orbit") return;
+        // Twice in the same spot, quickly: back to the start (a mouse's double-click and a
+        // finger's double-tap alike, which browsers don't all report as one).
+        const again = e.timeStamp - this.press.t < 350 && Math.hypot(e.clientX - this.press.x, e.clientY - this.press.y) < 24;
+        this.press = again ? { t: 0, x: 0, y: 0 } : { t: e.timeStamp, x: e.clientX, y: e.clientY };
+        if (again) {
+          this.drag = null;
+          ({ yaw: this.yaw, pitch: this.pitch } = START);
+          this.opts.onAngle?.(null);
+          return;
+        }
         this.drag = { x: e.clientX, y: e.clientY };
         this.canvas.setPointerCapture(e.pointerId);
       });
       this.canvas.addEventListener("pointermove", (e) => {
         if (!this.drag) return;
         this.yaw -= (e.clientX - this.drag.x) * 0.008;
-        this.pitch = Math.max(-0.15, Math.min(1.25, this.pitch + (e.clientY - this.drag.y) * 0.006));
+        this.pitch = clampPitch(this.pitch + (e.clientY - this.drag.y) * 0.006);
         this.drag = { x: e.clientX, y: e.clientY };
       });
-      this.canvas.addEventListener("pointerup", () => (this.drag = null));
+      const letGo = () => {
+        if (!this.drag) return;
+        this.drag = null;
+        // Held still, where it was left is the angle every still ship shows.
+        if (!this.spinning) this.opts.onAngle?.(tidyAngle({ yaw: this.yaw, pitch: this.pitch }));
+      };
+      this.canvas.addEventListener("pointerup", letGo);
+      this.canvas.addEventListener("pointercancel", letGo);
     }
     this.ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => this.resize()) : null;
     this.ro?.observe(host);
@@ -1308,6 +1338,17 @@ export class HoloView {
     if (this.ring) this.updateBase();
   }
 
+  /** Turn by itself, or stay where it's put. */
+  setSpin(on: boolean) {
+    this.spinning = on;
+  }
+
+  /** Seen from here (none: the start), unless it's being dragged. */
+  setAngle(a: Angle | null) {
+    if (this.drag) return;
+    ({ yaw: this.yaw, pitch: this.pitch } = a ?? START);
+  }
+
   setView(v: "orbit" | "top") {
     this.view = v;
     this.host.dataset.view = v;
@@ -1371,7 +1412,7 @@ export class HoloView {
       this.ortho.lookAt(0, 0, 0);
       cam = this.ortho;
     } else {
-      if (!this.drag) this.yaw += this.spin * (this.opts.mini ? Math.max(dt, 0.066) : since);
+      if (!this.drag && this.spinning) this.yaw += this.spin * (this.opts.mini ? Math.max(dt, 0.066) : since);
       // Fit the ring and the ship's height inside the frame, whatever its shape.
       const a = this.persp.aspect || 1;
       const vf = (this.persp.fov * Math.PI) / 360;
