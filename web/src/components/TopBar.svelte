@@ -219,7 +219,7 @@
   <!-- Where you are, against the right; a master warning or caution takes its place while
        it's on. One slot, so nothing else in the bar moves when either changes. -->
   <div class="mid" class:alarmed={!!alarm}>
-    {#if loc}<LocationChips {loc} {place} route={status?.log_only ? loc.route : null} />{/if}
+    {#if loc}<LocationChips {loc} {place} route={status?.log_only ? loc.route : null} bar server={compact || phone} />{/if}
     {#if alarm}
       <div class="alarm {alarm.level}" role="alert">
         <span class="tag">{alarm.level === "warning" ? "Warning" : "Caution"}</span>
