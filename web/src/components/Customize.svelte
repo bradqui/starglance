@@ -26,6 +26,7 @@
   import Row from "./settings/Row.svelte";
   import Seg from "./settings/Seg.svelte";
   import Toggle from "./settings/Toggle.svelte";
+  import WhatsNewRow from "./WhatsNewRow.svelte";
   import { touch } from "../lib/touch.svelte";
 
   let {
@@ -39,6 +40,7 @@
     tab: startTab = "look",
     selfAlerts = true,
     layouts = true,
+    onWhatsNew,
   }: {
     store: PrefsStore;
     compact: boolean;
@@ -54,6 +56,8 @@
     selfAlerts?: boolean;
     /** The layout choice (the cockpit view; the fleet page's member panes are always Grid). */
     layouts?: boolean;
+    /** Opens What's new (decision 274.1), shown under every tab. */
+    onWhatsNew?: () => void;
   } = $props();
   const zoom = $derived(pageZoom.value);
   let tab = $state<SettingsTab>("look");
@@ -363,6 +367,10 @@
       <HeaderAlerts alerts={prefs.alerts} self={selfAlerts} />
     {/if}
 
+    {#if onWhatsNew}
+      <div class="about"><Group><WhatsNewRow onOpen={onWhatsNew} /></Group></div>
+    {/if}
+
     <p class="fan">
       <img src="/made-by-the-community.png" alt="Made by the Community" width="48" height="48" />
       <span
@@ -438,6 +446,9 @@
     font-weight: 700;
     background: var(--accent);
     color: var(--bg);
+  }
+  .about {
+    margin-top: 18px;
   }
   .set-note.after {
     margin-top: 4px;

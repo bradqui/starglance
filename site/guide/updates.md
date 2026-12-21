@@ -17,6 +17,12 @@ Updates only ever come from the project's GitHub releases, at a fixed address. A
 
 If a new version doesn't start, the old one comes back by itself after about two minutes and tells you what happened.
 
+## What's new
+
+The first time Starglance opens after updating to a Stable release, it shows what changed in that version: the same notes as the release on GitHub. Close it and it won't open by itself again until the next release. To read it again, choose **What's new** at the bottom of **Settings**, or under **More** on a phone. It's there on a paired phone or tablet and on your fleet's page too, but it only opens by itself in the app on your PC.
+
+It shows the version you have. If you skipped some versions, **Every release, on GitHub** at the bottom of it has the notes for all of them. A beta has no notes in the app, so on a beta **What's new** takes you to that beta's release page on GitHub.
+
 ## Stable and Beta
 
 **Settings → Agent → Updates → Channel** picks which releases you get:
