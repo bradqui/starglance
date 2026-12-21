@@ -172,6 +172,14 @@ jobs:
         run: |
           uv sync --python 3.12 --locked --extra names
           uv run --locked --extra names pytest -q
+      # What's new in the page (decisions 274.1, 277.1): the notes the first job wrote, which
+      # the approver reads and the release publishes, a beta's included.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: whatsnew
+      - name: The notes, for the page's build
+        shell: bash
+        run: mv whatsnew.md release-notes.md
       - name: Web UI
         working-directory: web
         # Exactly what the lockfile says (it holds every platform's packages), and no
@@ -378,6 +386,12 @@ jobs:
           ref: ${{ needs.version.outputs.commit }} # the commit the first job checked, never a name
       - name: A beta's version, into this checkout
         run: python3 tools/release.py stamp ${{ needs.version.outputs.tag }}
+      # The hub's page carries the same notes as the app's (decision 277.1).
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: whatsnew
+      - name: The notes, for the page's build
+        run: mv whatsnew.md release-notes.md
       - id: name
         run: |
           image="ghcr.io/$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')/starglance-hub"

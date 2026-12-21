@@ -9,6 +9,10 @@ gathered from there when a release is made.
     uv run python tools/pullreq.py changelog           # at release: notes since the last Stable
     uv run python tools/pullreq.py changelog --write   # ... into CHANGELOG.md's Unreleased section
 
+Notes under "### The website" go to the site's own changelog (site/changelog.md) instead, so
+CHANGELOG.md, and with it the release, its announcement and the app's What's new, holds
+only what changed in the app and the hub (decision 277.1).
+
 `check` is what the Pull request workflow runs. Standard library only: CI runs it with the
 runner's own Python. `changelog` asks GitHub for each description through the `gh` CLI.
 """
@@ -27,6 +31,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = "docs/SPEC.md"
 CHANGELOG = "CHANGELOG.md"
+SITE_CHANGELOG = "site/changelog.md"
+WEBSITE = "The website"
+"""The heading a pull request writes the website's notes under: they go to SITE_CHANGELOG."""
 
 LAST_LISTED = 104
 """Decisions 1 to this one are the spec's numbered list; later ones carry their pull
@@ -95,6 +102,18 @@ def changelog_section(body: str | None) -> str | None:
     return None if found is None else "\n".join(found).strip("\n")
 
 
+def split_site(found: dict[str, list[str]]) -> tuple[dict[str, list[str]], list[str]]:
+    """Gathered notes -> (the app's and the hub's, the website's)."""
+    app: dict[str, list[str]] = {}
+    site: list[str] = []
+    for name, blocks in found.items():
+        if name.casefold() == WEBSITE.casefold():
+            site.extend(blocks)
+        else:
+            app[name] = blocks
+    return app, site
+
+
 def notes(section: str | None) -> str:
     """A section's notes, word for word; empty when it says there are none."""
     text = (section or "").strip()
@@ -130,6 +149,8 @@ def check(
     base_changelog: str,
     branch: str = "",
     author: str = "",
+    site_changelog: str = "",
+    base_site_changelog: str = "",
 ) -> list[str]:
     """What's wrong with a pull request's notes and numbers; empty when nothing is. `body` None
     skips the description (a run before the pull request exists)."""
@@ -154,6 +175,11 @@ def check(
         problems.append(
             f"{CHANGELOG} is changed here. Put the note in the description's Changelog section "
             "instead: the release's pull request gathers them (tools/pullreq.py changelog)."
+        )
+    if not release and base_site_changelog and not _same(site_changelog, base_site_changelog):
+        problems.append(
+            f"{SITE_CHANGELOG} is changed here. Put the note in the description's Changelog "
+            f'section, under "### {WEBSITE}": the release\'s pull request gathers them.'
         )
 
     now, before = decisions(spec), decisions(base_spec)
@@ -293,6 +319,12 @@ def _git(*args: str, cwd: Path = ROOT) -> str:
     return done.stdout
 
 
+def _read(path: str) -> str:
+    """A file in this checkout; empty if it isn't there."""
+    file = ROOT / path
+    return file.read_text(encoding="utf-8") if file.exists() else ""
+
+
 def _at(ref: str, path: str) -> str:
     """A file as it is at a commit; empty if it isn't there."""
     done = subprocess.run(
@@ -346,6 +378,8 @@ def _check(args: argparse.Namespace) -> int:
         base_spec=_at(base, SPEC),
         changelog=(ROOT / CHANGELOG).read_text(encoding="utf-8"),
         base_changelog=_at(base, CHANGELOG),
+        site_changelog=_read(SITE_CHANGELOG),
+        base_site_changelog=_at(base, SITE_CHANGELOG),
         branch=args.branch or _git("rev-parse", "--abbrev-ref", "HEAD").strip(),
         author=author,
     )
@@ -372,15 +406,19 @@ def _changelog(args: argparse.Namespace) -> int:
         print(f"  no Changelog section: #{pull.number} {pull.title}", file=say)
     for pull in found.quiet:
         print(f"  nothing to note:      #{pull.number} {pull.title}", file=say)
+    app, site = split_site(found.groups)
     if args.write:
-        path = ROOT / CHANGELOG
-        text = path.read_bytes().decode("utf-8")
-        path.write_bytes(merge_into(text, found.groups).encode("utf-8"))
-        print(f"Wrote {CHANGELOG}'s Unreleased section.", file=say)
+        for name, notes_here in ((CHANGELOG, app), (SITE_CHANGELOG, {"": site} if site else {})):
+            path = ROOT / name
+            text = path.read_bytes().decode("utf-8")
+            path.write_bytes(merge_into(text, notes_here).encode("utf-8"))
+            print(f"Wrote {name}'s Unreleased section.", file=say)
     else:
         if hasattr(sys.stdout, "reconfigure"):  # a Windows console's own code page
             sys.stdout.reconfigure(encoding="utf-8")
-        print(render(found.groups))
+        print(render(app))
+        if site:
+            print(f"\n---- {WEBSITE}, for {SITE_CHANGELOG}:\n\n{_join(site)}")
     return 0
 
 
