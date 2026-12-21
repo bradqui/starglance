@@ -26,6 +26,7 @@
   import Row from "./settings/Row.svelte";
   import Seg from "./settings/Seg.svelte";
   import Toggle from "./settings/Toggle.svelte";
+  import { touch } from "../lib/touch.svelte";
 
   let {
     store,
@@ -329,6 +330,21 @@
         <Row label="Ship models" hint={SHIP_MODELS.find((o) => o.id === shipModel)?.hint} stack>
           <Seg label="Ship models" options={SHIP_MODELS} value={shipModel} onchange={(v) => (prefs.shipModels = v)} fill />
         </Row>
+        <Toggle
+          label="Keep the ship still"
+          hint={prefs.still === "all"
+            ? "On while every ship is kept still."
+            : `The Ship panel's model stops turning. Drag it to the angle you want, or ${touch.on ? "double-tap" : "double-click"} it to start over.`}
+          checked={prefs.still !== "none"}
+          disabled={prefs.still === "all"}
+          onchange={(on) => (prefs.still = on ? "ship" : "none")}
+        />
+        <Toggle
+          label="Keep every ship still"
+          hint="Your wingmates' and the fleet's ships too, all at the Ship panel's angle."
+          checked={prefs.still === "all"}
+          onchange={(on) => (prefs.still = on ? "all" : "ship")}
+        />
         <Toggle label="Hide ship panels on foot" hint="Otherwise they stay on the page in standby." bind:checked={prefs.autoHide} />
       </Group>
 
