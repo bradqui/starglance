@@ -82,6 +82,7 @@ A beta that turns out bad is fixed by the next one (`v1.5.0-beta.2`), like any r
 4. **The run waits at the `agent` job for a second person.** That job is the only one that can sign, and it runs in the `release` environment, whose required reviewer is someone other than whoever started the run ([setup](#setting-up-azure-artifact-signing), step 9). The reviewer opens the run under **Actions** and chooses **Review deployments → Approve**: once per release. Before approving, look at what's being released:
 
    - **The tag** is the one you expect.
+   - **The commit being built is the tag's.** The run's page says it under the notes (**Built from commit**), and `git fetch --tags && git rev-parse v1.5.0^{commit}` says the same 40 characters. Every job builds that commit and not the name, because a name can be a branch's too (nobody can create a branch named `v*`: a ruleset refuses it).
    - **Its commit is on `main`** (or on the `stable/<x.y>` branch of an urgent fix): `git fetch && git branch -r --contains v1.5.0` names `origin/main`. The run's first job checks this too, but with the tagged commit's own copy of the workflow, so don't take its word alone.
    - **The workflow is `main`'s**: `git diff origin/main v1.5.0 -- .github packaging tools/release.py` shows nothing, or only what a pull request you know of changed.
    - **The notes** are what should go out. They're on the run's page, under **What's new in v1.5.0, as it will be published**, and the release and the Discord post use exactly that text. A beta's notes come from pull requests' descriptions, which can be edited after they merge, and this is the one place anyone reads them.
@@ -162,7 +163,7 @@ uv run --extra app --with pyinstaller==6.22.3 pyinstaller packaging/starglance.s
 dist\starglance.exe --help
 ```
 
-After a release, check it end to end: download `starglance.exe` and `SHA256SUMS.txt` from the release, then `sha256sum -c SHA256SUMS.txt` and `gh attestation verify starglance.exe --repo bradqui/starglance`.
+After a release, check it end to end: download `starglance.exe` and `SHA256SUMS.txt` from the release, then `sha256sum -c SHA256SUMS.txt` and `gh attestation verify starglance.exe --repo bradqui/starglance --signer-workflow bradqui/starglance/.github/workflows/release.yml --source-ref refs/tags/v1.5.0` (with the release's tag: without those two options it passes for a file built by any workflow here).
 
 ## Code signing
 

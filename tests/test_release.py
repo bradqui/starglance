@@ -79,6 +79,24 @@ def test_a_beta_is_a_tag_on_main(repo):
     assert not out.problems and out.previous == "v1.5.0-beta.1"
 
 
+def test_a_branch_named_like_the_tag_is_never_what_is_checked(repo):
+    """Decision 268.1: anyone who can push a branch can call it v1.5.0-beta.1. The tag is
+    asked for by its full name, and the commit that was checked is what's handed on."""
+    tag = repo.tag("v1.5.0-beta.1")
+    real = (repo.git("rev-parse", "HEAD") or "").strip()
+    repo("checkout", "-q", "-b", tag)
+    repo.commit("Not reviewed", app="something else")
+    repo("checkout", "-q", "main")
+    out = release.check(repo, tag)
+    assert not out.problems and out.commit == real and len(out.commit) == 40
+    assert release.check(repo, tag, "HEAD").commit == real  # a dry run: the commit it names
+    repo.commit("Merge pull request #231 from x/y", app="newer")
+    repo.tag("v1.5.0-beta.2")
+    assert release.check(repo, "v1.5.0-beta.2").previous == tag  # still the tag, not the branch
+    with pytest.raises(SystemExit, match="No tag v1.5.0-beta.9"):
+        release.check(repo, "v1.5.0-beta.9")
+
+
 def test_a_beta_off_main_or_out_of_order_is_refused(repo):
     repo.tag("v1.5.0-beta.2")
     repo.commit(app="newer")
