@@ -142,8 +142,10 @@
           <Row
             label="No session running"
             hint={offered
-              ? `You're ${activity.label.toLowerCase()} now.`
-              : `Start one when you begin. Nothing starts by itself.`}
+              ? `You're ${activity.label.toLowerCase()} now.${writes ? "" : " Start a session on the PC."}`
+              : writes
+                ? `Start one when you begin. Nothing starts by itself.`
+                : `Sessions start on the PC. Nothing starts by itself.`}
           >
             {#if writes}
               <button type="button" class="set-btn primary" disabled={busy} onclick={() => call({ action: "start", activity: tool.id })}
