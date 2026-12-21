@@ -35,7 +35,7 @@ from pathlib import Path
 
 from starglance_shared.versions import is_beta, version_name
 
-from . import DISCORD_URL, __version__, handover, localcall, paths
+from . import BUILD, DISCORD_URL, __version__, handover, localcall, paths
 
 log = logging.getLogger(__name__)
 
@@ -968,7 +968,7 @@ class App:
         return pystray.Icon(
             APP_NAME,
             draw_icon(64),
-            f"{APP_NAME} {version_name(__version__)}",
+            f"{APP_NAME} {version_name(__version__)}" + (f", test build {BUILD}" if BUILD else ""),
             menu=pystray.Menu(
                 item("Open Starglance", lambda: self.show(""), default=True),
                 item("Fleet", lambda: self.show("#fleet")),
@@ -1198,7 +1198,7 @@ def _after_update(port: int) -> None:
 
 def run_app(args) -> None:
     _log_to_file(getattr(args, "verbose", False))
-    log.info("Starglance %s starting", __version__)
+    log.info("Starglance %s%s starting", __version__, f" (test build {BUILD})" if BUILD else "")
     link = getattr(args, "open_link", None)
     if link is not None:
         # Windows starts us with a starglance:// link and nothing else: anything more (a

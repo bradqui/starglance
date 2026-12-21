@@ -114,6 +114,8 @@ The title and notes can still be edited. A release with something wrong in it, f
 
 To try a change to `release.yml` or to how the exe is built before it ships, run it from your branch with **dry run** ticked and a tag, or `gh workflow run release.yml --ref <branch> -f tag=v1.5.0-beta.1 -f dry_run=true`. It builds and tests the exe and the hub image from that branch (the tag only names the release it stands in for, and needn't exist; what `check` would refuse is a warning) and passes them between the jobs, but signs, pushes and publishes nothing. It still goes through the signing steps on unsigned files (which need signing, building the exe from the copies, listing what's inside), so only the signing itself is first tried by a real release.
 
+**A dry run is also a test build** of its branch, for trying a feature in the game before it's merged (decision 282.1). It's named after the branch: the run is *Test build feat/tools-mining*, and the app says *test build feat/tools-mining* in its tray icon's name, in Settings → Agent and in its log, and the exe's file description says it too. The version stays the tag's, so give the latest release (`-f tag=v1.6.0-beta.2`): the app's update check then works as it would, and the next real release updates over it. Download the exe from the run's **starglance-unsigned** artifact; it isn't signed, so Windows warns before starting it.
+
 ### If a release must be pulled
 
 A release that shouldn't be out there: a bad bug is fixed by the next patch, as above. This is for the other case, a release that wasn't ours (an account was taken over, something got signed that shouldn't have been) or one that harms the PCs it runs on. Releases are immutable, so nothing is edited in place. In this order:
