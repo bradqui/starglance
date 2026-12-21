@@ -56,6 +56,38 @@ def test_the_hub_image_waits_for_the_approval_and_says_its_digest():
     assert "out/hub-image.txt" in release.split("gh release create", 1)[1].split("\n", 2)[0]
 
 
+def test_every_job_builds_the_commit_that_was_checked_never_a_name():
+    """Decision NNN.1: given a bare name, the checkout step takes a branch called that before
+    it takes the tag, and anyone who can push can make a branch. So the first job takes the
+    tag by its full name and says which commit it checked, and every other job checks out
+    those 40 characters."""
+    all_jobs = jobs(RELEASE)
+    refs = {
+        name: re.findall(r"(?m)^\s+ref: (.+?)(?: #.*)?$", lines(job))
+        for name, job in all_jobs.items()
+    }
+    assert all(len(found) == 1 for found in refs.values()), refs
+    first = refs.pop("version")[0]
+    assert "format('refs/tags/{0}', inputs.tag)" in first and "github.ref }}" in first
+    assert "inputs.tag ||" not in first  # never the bare name
+    for name, (ref,) in refs.items():
+        assert ref == "${{ needs.version.outputs.commit }}", name
+    version = lines(all_jobs["version"])
+    assert "commit: ${{ steps.v.outputs.commit }}" in version
+    assert 'git rev-parse "$GITHUB_SHA^{commit}"' in version  # a pushed tag: the commit pushed
+    # The approver sees the commit beside the notes, and the job that signs looks again first.
+    assert "Built from commit" in version.split("GITHUB_STEP_SUMMARY")[0].split("whatsnew.md")[-1]
+    agent = lines(all_jobs["agent"])
+    assert agent.index('test "$(git rev-parse HEAD)" = "$COMMIT"') < agent.index("azure/login@")
+    # No other workflow checks out a release by its name either.
+    for path in WORKFLOWS:
+        assert "outputs.tag }}\n" not in "".join(
+            line.split("#")[0].rstrip() + "\n"
+            for line in path.read_text(encoding="utf-8").splitlines()
+            if line.lstrip().startswith("ref:")
+        ), path.name
+
+
 def test_the_notes_are_written_before_the_approval_and_published_as_read():
     """A beta's notes come from pull requests' descriptions, which can be edited after they
     merge. They're gathered once, in the first job, where the approver reads them; the job

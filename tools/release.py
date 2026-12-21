@@ -72,6 +72,9 @@ class Verdict:
     images: list[str] = field(default_factory=list)
     """The hub image's tags."""
     problems: list[str] = field(default_factory=list)
+    commit: str = ""
+    """The commit that was checked, all 40 characters: what every job builds, by this and
+    never by the tag's name (spec decision NNN.1)."""
 
 
 class Repo:
@@ -96,6 +99,12 @@ class Repo:
 
     def at(self, commit: str, path: str) -> str:
         return self.git("show", f"{commit}:{path}", ok=True) or ""
+
+
+def tagged(tag: str) -> str:
+    """A tag's commit, asked for by the tag's full name. A bare ``v1.5.0`` is whatever git
+    finds first under that name, and a branch can be called that (spec decision NNN.1)."""
+    return f"refs/tags/{tag}^{{commit}}"
 
 
 def said(text: str, path: str) -> str | None:
@@ -124,8 +133,11 @@ def check(repo: Repo, tag: str, commit: str | None = None) -> Verdict:
     version = V.from_tag(tag)
     if version is None:
         raise SystemExit(f"::error::Not a release tag: {tag} (v1.5.0, or v1.5.0-beta.2)")
-    at = commit or f"{tag}^{{commit}}"
-    out = Verdict(version, V.is_beta(version))
+    at = repo.git("rev-parse", "--verify", "--quiet", commit or tagged(tag), ok=True)
+    if not at or not at.strip():
+        raise SystemExit(f"::error::No tag {tag}." if commit is None else f"::error::No {commit}.")
+    at = at.strip()
+    out = Verdict(version, V.is_beta(version), commit=at)
     say = out.problems.append
 
     released = {t: V.from_tag(t) for t in repo.tags() if t != tag}
@@ -154,7 +166,7 @@ def check(repo: Repo, tag: str, commit: str | None = None) -> Verdict:
         mine = V.newest([b for b in betas if b.split("b")[0] == version])
         if mine:
             was = V.release_tag(mine)
-            changed = differs(repo, was, at)
+            changed = differs(repo, tagged(was), at)
             if changed:
                 say(
                     f"{tag} isn't what {was} was: {', '.join(changed[:8])}"
@@ -171,7 +183,7 @@ def check(repo: Repo, tag: str, commit: str | None = None) -> Verdict:
 
     # What came before it, among the tags it's built on.
     def built_on(t: str) -> bool:
-        return (out.beta or not V.is_beta(released[t])) and repo.on(f"{t}^{{commit}}", at)
+        return (out.beta or not V.is_beta(released[t])) and repo.on(tagged(t), at)
 
     before = V.newest([v for t, v in released.items() if built_on(t)])
     out.previous = V.release_tag(before) if before else None
@@ -196,7 +208,8 @@ def stamp(root: Path, version: str) -> None:
 def beta_notes(repo: Repo, tag: str, previous: str | None, commit: str | None = None) -> str:
     """What changed since the release before this beta, from the pull requests merged since."""
     pullreq = _load("_starglance_pullreq", ROOT / "tools" / "pullreq.py")
-    span = f"{previous}..{commit or tag}" if previous else commit or tag
+    end = commit or tagged(tag)
+    span = f"{tagged(previous)}..{end}" if previous else end
     log = repo.git("log", span, "--first-parent", "--reverse", "--format=%s") or ""
     found = pullreq.gather([pullreq._gh(n) for n in pullreq.numbers(log.splitlines())])
     for pull in found.missing:
@@ -215,6 +228,7 @@ def _check(args: argparse.Namespace) -> int:
     facts = {
         "version": out.version,
         "tag": args.tag,
+        "commit": out.commit,
         "beta": str(out.beta).lower(),
         "name": V.version_name(out.version),
         "previous": out.previous or "",

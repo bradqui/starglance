@@ -53,6 +53,7 @@ jobs:
     outputs:
       version: ${{ steps.v.outputs.version }}
       tag: ${{ steps.v.outputs.tag }}
+      commit: ${{ steps.v.outputs.commit }}
       beta: ${{ steps.v.outputs.beta }}
       name: ${{ steps.v.outputs.name }}
       previous: ${{ steps.v.outputs.previous }}
@@ -61,7 +62,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.dry_run && github.sha || inputs.tag || github.ref }}
+          # A tag by its full name, never its bare one: for a bare name the checkout step
+          # takes a branch called that before it takes the tag (spec decision NNN.1).
+          ref: ${{ inputs.dry_run && github.sha || (inputs.tag && format('refs/tags/{0}', inputs.tag)) || github.ref }}
           fetch-depth: 0 # main's history and every tag, to check this one against
       - id: v
         name: The tag must be one that may be released (tools/release.py)
@@ -74,6 +77,19 @@ jobs:
             python3 tools/release.py check "$TAG" --commit HEAD --dry-run
           else
             python3 tools/release.py check "$TAG"
+          fi
+      # Every other job builds this commit, by its 40 characters (spec decision NNN.1). A name
+      # could mean something else by the time they run, or already: a branch called v1.5.0.
+      - name: What's built is the commit that was checked
+        env:
+          COMMIT: ${{ steps.v.outputs.commit }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$COMMIT" || {
+            echo "::error::This checkout is $(git rev-parse HEAD), and $TAG was checked at $COMMIT."; exit 1; }
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            test "$(git rev-parse "$GITHUB_SHA^{commit}")" = "$COMMIT" || {
+              echo "::error::$TAG was pushed at $GITHUB_SHA, and is now at $COMMIT."; exit 1; }
           fi
       - id: p
         name: Not released already, and its notes are written
@@ -109,6 +125,8 @@ jobs:
             echo "## What's new in $TAG, as it will be published"
             echo
             cat whatsnew.md
+            echo
+            echo "Built from commit \`${{ steps.v.outputs.commit }}\`: \`git rev-parse $TAG^{commit}\` should say the same."
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -132,7 +150,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.dry_run && github.sha || needs.version.outputs.tag }}
+          ref: ${{ needs.version.outputs.commit }} # the commit the first job checked, never a name
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
@@ -187,7 +205,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.dry_run && github.sha || needs.version.outputs.tag }}
+          ref: ${{ needs.version.outputs.commit }} # the commit the first job checked, never a name
+      - name: This is the commit the first job checked
+        shell: bash
+        env:
+          COMMIT: ${{ needs.version.outputs.commit }}
+        run: test "$(git rev-parse HEAD)" = "$COMMIT"
       # This job can sign, so it runs only what ends up in the exe or packs it: the locked
       # Python packages of `--extra app` and PyInstaller (`--group build`), never npm, the
       # tests or the development tools (`--no-dev`). Those packages are inside the signed
@@ -351,7 +374,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.dry_run && github.sha || needs.version.outputs.tag }}
+          ref: ${{ needs.version.outputs.commit }} # the commit the first job checked, never a name
       - name: A beta's version, into this checkout
         run: python3 tools/release.py stamp ${{ needs.version.outputs.tag }}
       - id: name
@@ -393,7 +416,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.dry_run && github.sha || needs.version.outputs.tag }}
+          ref: ${{ needs.version.outputs.commit }} # the commit the first job checked, never a name
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: starglance
