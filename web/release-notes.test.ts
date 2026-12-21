@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { releaseNotes } from "./release-notes";
+import { notesFor, releaseNotes } from "./release-notes";
 import { blocks, changelogSection, packageVersion } from "./src/lib/whatsnew";
 
 const ROOT = resolve(__dirname, "..");
@@ -28,6 +28,15 @@ describe("the page's release notes", () => {
     const version = packageVersion(read("agent/starglance/__init__.py"));
     expect(notes.version).toBe(version);
     expect(notes.notes).toBe(changelogSection(read("CHANGELOG.md"), version!)?.notes ?? null);
+  });
+  it("are the notes a release publishes, when its build is handed them (a beta's too)", () => {
+    const log = "# Changelog\n\n## 1.6.0 (2026-12-30)\n\n- **Stable.** Words.\n\n## 1.5.0 (2026-12-17)\n\n- Old.\n";
+    const beta = "### Fixes\n\n- **A fix.** Words.\n";
+    expect(notesFor("1.6.0b2", log, beta)).toEqual({ version: "1.6.0b2", date: null, notes: beta.trim() });
+    expect(notesFor("1.6.0", log, "- **Stable.** Words.\n")).toEqual({ version: "1.6.0", date: "2026-12-30", notes: "- **Stable.** Words." });
+    expect(notesFor("1.6.0", log, null)).toEqual({ version: "1.6.0", date: "2026-12-30", notes: "- **Stable.** Words." });
+    expect(notesFor("1.6.0", log, "  \n")).toEqual({ version: "1.6.0", date: "2026-12-30", notes: "- **Stable.** Words." });
+    expect(notesFor("1.6.0b2", log, null)).toEqual({ version: "1.6.0b2", date: null, notes: null });
   });
   it("draw every heading of a real release", () => {
     const real = changelogSection(read("CHANGELOG.md"), "1.5.0")!;

@@ -1,5 +1,6 @@
-"""What's new after an update (decision 274.1): the app opens it by itself once per Stable
-release, never on a new install, a beta or after going back, and remembers it on the PC."""
+"""What's new after an update (decision 274.1): the app opens it by itself once per release,
+a beta's too (decision 277.1), never on a new install or after going back, and remembers it
+on the PC."""
 
 import asyncio
 import json
@@ -56,13 +57,30 @@ def test_it_opens_once_after_updating_and_remembers_on_the_pc(monkeypatch):
     assert saved["new_key"] == "from a newer version" and saved["seen"]["version"] == "1.0.0"
 
 
-def test_never_on_a_beta_a_development_build_or_going_back(monkeypatch):
+def test_never_on_a_development_build_or_going_back(monkeypatch):
     _ran_before(whats_new="1.6.0")
-    for version in ("1.7.0b1", "0.0.0+local", "1.5.0", "1.6.0"):
+    for version in ("0.0.0+local", "1.5.0", "1.6.0", "1.6.0b3"):
         monkeypatch.setattr(selfupdate, "__version__", version)
         assert _updater().status()["whats_new"] is False, version
     monkeypatch.setattr(selfupdate, "__version__", "1.7.0")
     assert _updater().status()["whats_new"] is True
+
+
+def test_on_a_beta_too_each_one_once(monkeypatch):
+    """Decision 277.1: a beta's build carries the notes it published, so it opens for each new
+    beta, and again for the Stable release they lead to (its notes cover them all)."""
+    _ran_before(whats_new="1.6.0")
+    for version, closed_before in (
+        ("1.7.0b1", "1.6.0"),
+        ("1.7.0b2", "1.7.0b1"),
+        ("1.7.0", "1.7.0b2"),
+    ):
+        monkeypatch.setattr(selfupdate, "__version__", version)
+        u = _updater()
+        assert u.status()["whats_new"] is True, version
+        assert u.whats_new_shown == closed_before
+        u.whats_new_closed()
+        assert _updater().status()["whats_new"] is False, version
 
 
 def test_a_saved_value_that_isnt_a_version_is_ignored(monkeypatch):

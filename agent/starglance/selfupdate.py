@@ -583,10 +583,11 @@ class Updater:
     # -- what's new (decision 274.1)
 
     def whats_new_due(self) -> bool:
-        """Whether the app opens What's new by itself: on a Stable release newer than the
-        last one it was shown for. Never on a beta (it has no section in CHANGELOG.md) or a
-        development build, and not after going back to an older release."""
-        if version_key(__version__) is None or is_beta(__version__):
+        """Whether the app opens What's new by itself: on a release newer than the last one
+        it was shown for, a beta too (decision 277.1: a beta's build carries the notes it
+        published). Never on a development build, and not after going back to an older
+        release."""
+        if version_key(__version__) is None:
             return False
         return self.whats_new_shown is None or newer(__version__, self.whats_new_shown)
 
