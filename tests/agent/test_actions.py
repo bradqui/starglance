@@ -684,3 +684,28 @@ def test_a_held_key_is_let_go_when_the_game_leaves_the_front(tmp_path, monkeypat
     still, after, held, watching = asyncio.run(main())
     assert still == ["down"] and after == ["down", "up"]
     assert held == {} and watching is None
+
+
+def test_a_press_that_waited_is_not_sent_once_the_game_left_the_front(tmp_path):
+    """The rules are checked when a press is asked for, and presses wait their turn. A key
+    goes to whatever window is in front when it goes down, so the window is looked at
+    again as the turn comes; letting go never waits on it."""
+    sender = FakeSender()
+    a = make(tmp_path, sender=sender)
+    d = a.install_dir
+    looks = iter([d, None, d, None, d, d])  # asked for, then its turn: tap, down, down
+    a.in_front = lambda: next(looks)
+    a.in_front_by_name = lambda: False
+
+    async def main():
+        tap = await a.press("v_toggle_all_doors")
+        down = await a.press("v_toggle_all_doors", "down")
+        held = await a.press("v_toggle_all_doors", "down")
+        a.in_front = lambda: None
+        return tap, down, held, await a.press("v_toggle_all_doors", "up")
+
+    tap, down, held, up = asyncio.run(main())
+    assert tap.status == down.status == "not_in_front"
+    assert held.status == "sent" and up.status == "sent"
+    assert [c[0] for c in sender.calls] == ["down", "up"]
+    a.release_all()

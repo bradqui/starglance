@@ -272,7 +272,7 @@ class AgentControl:
         """An action a hub sends: from you, signed in on that fleet's page, if this PC lets
         that page use Actions (decision 98), or from crew you granted (decision 65). This
         PC decides, by its own rules (actions.py), as for the cockpit."""
-        from .actions import Result, guarded
+        from .actions import Result, guarded_from_hub
 
         actions = self._actions()
         name = str(msg.get("action") or "")[:128]
@@ -291,7 +291,7 @@ class AgentControl:
             allowed, guarded_too = self.fleet_allows(hub_url)
             if not allowed:
                 return actions.refuse("fleet_off", name, phase, source).as_dict()
-            if guarded(name) and not guarded_too:
+            if guarded_from_hub(name) and not guarded_too:
                 return actions.refuse("fleet_guarded", name, phase, source).as_dict()
         if self.actions_paused() and phase != "up":
             return actions.refuse("paused", name, phase, source).as_dict()

@@ -80,6 +80,16 @@ def test_the_log_being_written_says_where_the_game_runs(tmp_path):
     assert written_elsewhere(None, [live, ptu], NOW) == ptu
 
 
+def test_a_log_dated_in_the_future_is_never_the_running_game(tmp_path):
+    """Its date would make it the newest for as long as it lies ahead."""
+    root = tmp_path / "StarCitizen"
+    live, ptu = game(root, "LIVE", written=3 * 3600), game(root, "PTU", written=-3600)
+    assert written_elsewhere(live, [live, ptu], NOW) is None
+    assert written_elsewhere(None, [live, ptu], NOW) is None
+    write(ptu, -5)  # two clocks' worth of slack is still a running game's
+    assert written_elsewhere(live, [live, ptu], NOW) == ptu
+
+
 def test_a_log_that_is_older_or_stale_is_no_reason_to_move(tmp_path):
     root = tmp_path / "StarCitizen"
     live, ptu = game(root, "LIVE", written=300), game(root, "PTU", written=400)

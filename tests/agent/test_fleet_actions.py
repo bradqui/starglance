@@ -82,6 +82,26 @@ def test_off_for_a_fleet_you_join_and_on_only_by_this_pcs_switch(tmp_path, monke
     assert control.uplinks[HUB].actions_dirty  # and the hub hears
 
 
+def test_your_microphone_needs_the_fleets_second_switch(tmp_path, monkeypatch):
+    """The first switch trusts a hub with the ship's buttons. Push to talk opens your
+    microphone, so from a fleet's page it counts as guarded."""
+    control, _server, _stub = _control(tmp_path, monkeypatch, actions=True)
+
+    async def main():
+        first = [
+            await control.hub_action(HUB, {"action": name, "phase": phase, **ME})
+            for name in ("pushtotalk_proximity", "v_voip_talk")
+            for phase in ("tap", "down")
+        ]
+        up = await control.hub_action(HUB, {"action": "pushtotalk_proximity", "phase": "up", **ME})
+        await control.set_fleet_actions(HUB, None, True)
+        return first, up, await control.hub_action(HUB, {"action": "pushtotalk_proximity", **ME})
+
+    first, up, with_second = asyncio.run(main())
+    assert [r["status"] for r in first] == ["fleet_guarded"] * 4
+    assert up["status"] == "sent" and with_second["status"] == "sent"
+
+
 def test_a_hub_this_pc_isnt_in_and_another_fleets_switch(tmp_path, monkeypatch):
     control, _server, _stub = _control(tmp_path, monkeypatch, actions=True)
     other = "https://other.example.org"
