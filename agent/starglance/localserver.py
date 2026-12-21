@@ -135,6 +135,8 @@ class _Client:
             if self.remote:  # the PC's own notice of an action a device used
                 return
             self.messages.append(json.dumps({"type": "device_action", **payload}))  # type: ignore[dict-item]
+        elif kind == "tools":  # read on paired devices too (decision 271.2)
+            self.messages.append(json.dumps({"type": "tools", **payload}))  # type: ignore[dict-item]
         self.wake.set()
 
     async def pump(self) -> None:
@@ -307,6 +309,8 @@ class LocalServer:
                 web.post("/api/actions/press", self._actions_press),
                 web.get("/api/actions/deck", self._actions_deck),
                 web.post("/api/actions/deck", self._actions_deck_save),
+                web.get("/api/tools", self._tools),
+                web.post("/api/tools/session", self._tools_session),
                 web.get("/{tail:.*}", self.static),
             ]
         )
@@ -327,6 +331,9 @@ class LocalServer:
         """The running agent's settings (control.AgentControl); None in tests."""
         self.actions = None
         """Pressing game actions (actions.Actions); this server only, never lanview."""
+        self.tools = None
+        """Your tool sessions (toolsessions.ToolSessions, decision 271.2). Paired devices
+        read them over the live feed; changing them is this server only (tools step 2)."""
         self._tasks: set[asyncio.Future] = set()
         """Background work started by a request (checking a link with its hub)."""
         self.uplinks: dict[str, dict] = {}
@@ -848,6 +855,45 @@ class LocalServer:
         self.pipeline._notify("actions_deck", deck)
         return web.json_response({"deck": deck})
 
+    async def _tools(self, _request: web.Request) -> web.Response:
+        if self.tools is None:
+            return web.json_response({"error": "Tools aren't running."}, status=503)
+        return web.json_response(self.tools.state())
+
+    async def _tools_session(self, request: web.Request) -> web.Response:
+        """Start, end, enter or delete a session (decision 271.2): the player's own."""
+        from .toolstore import ReadOnly
+
+        if self.tools is None:
+            return web.json_response({"error": "Tools aren't running."}, status=503)
+        try:
+            body = await request.json()
+        except ValueError:
+            body = None
+        if not isinstance(body, dict):
+            return web.json_response({"error": "Bad request."}, status=400)
+        action = body.get("action")
+        try:
+            if action == "start":
+                session = self.tools.start(str(body.get("activity") or ""))
+            elif action == "end":
+                session = self.tools.end()
+            elif action == "enter":
+                started, ended = body.get("started"), body.get("ended")
+                if not isinstance(started, int) or not isinstance(ended, int):
+                    raise ValueError("A session needs when it started and ended.")
+                session = self.tools.enter(str(body.get("activity") or ""), started, ended)
+            elif action == "delete":
+                self.tools.delete(str(body.get("id") or ""))
+                session = None
+            else:
+                return web.json_response({"error": "Bad request."}, status=400)
+        except ReadOnly as exc:
+            return web.json_response({"error": str(exc)}, status=409)
+        except ValueError as exc:
+            return web.json_response({"error": str(exc)}, status=400)
+        return web.json_response({"session": session, "tools": self.tools.state()})
+
     async def _api_mode(self, request: web.Request) -> web.Response:
         # ``session``: whether the asking page is connected (lanview's devices have their
         # own pairing, and their own answer).
@@ -961,6 +1007,8 @@ class LocalServer:
         )
         if self.pipeline.trend:
             await ws.send_str(json.dumps({"type": "trends", "samples": list(self.pipeline.trend)}))
+        if self.tools is not None:
+            await ws.send_str(json.dumps({"type": "tools", **self.tools.state()}))
         if self.pipeline.latest:
             await ws.send_str(_dump(self.pipeline.latest))
         unsubscribe = self.pipeline.subscribe(c.push)
