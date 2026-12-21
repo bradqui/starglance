@@ -8,6 +8,7 @@ import pytest
 from starglance.capturefile import read_frames
 from starglance.gamelog import (
     ARRIVED_SHOWN_MS,
+    MAX_HELD,
     GameLogTail,
     LineJoiner,
     LogState,
@@ -711,6 +712,101 @@ def test_aboard_ends_without_a_left_line(how):
     else:
         s.reset_session()
     assert s.aboard is None
+
+
+def _channel(s: LogState, verb: str, name: str, t: int):
+    line = (
+        f"You have joined channel '{name}'."
+        if verb == "join"
+        else f"You have left the channel '{name}'."
+    )
+    return s.on_log(parse_line(note(line)), t)
+
+
+def test_aboard_ships_inside_ships():
+    """A carrier and the ship in its hangar are both held: leaving the inner one logs no
+    join for the carrier, and taking the carrier's seat brings it back (#265)."""
+    s = LogState()
+    _channel(s, "join", "Anvil Liberator : Rook", 0)
+    # Walking into the Prospector in its hangar: you're aboard the Prospector.
+    _channel(s, "join", "MISC Prospector : Rook", 10)
+    assert s.aboard.ship == "MISC Prospector"
+    assert s.seated("Prospector", 20) == [], "seated in the ship you're aboard: no news"
+    # Back from mining: leaving the Prospector shows nothing by itself...
+    assert [e.kind for e in _channel(s, "left", "MISC Prospector : Rook", 30)] == ["disembarked"]
+    assert s.aboard is None
+    # ...and the Liberator's seat names the carrier, with its owner and since its join.
+    events = s.seated("Liberator", 40)
+    assert [(e.kind, e.data) for e in events] == [
+        ("boarded", {"ship": "Anvil Liberator", "owner": "Rook"})
+    ]
+    assert (s.aboard.ship, s.aboard.owner, s.aboard.since) == ("Anvil Liberator", "Rook", 0)
+    assert s.seated("Liberator", 50) == []
+
+
+def test_a_seat_wins_over_the_last_channel():
+    """Leaving isn't always logged: the seat says which held ship you're in."""
+    s = LogState()
+    _channel(s, "join", "Anvil Liberator : Rook", 0)
+    _channel(s, "join", "MISC Prospector : Rook", 10)  # its "left" never comes
+    assert [e.data["ship"] for e in s.seated("Liberator", 20)] == ["Anvil Liberator"]
+    # Two of one model held: the one joined last.
+    _channel(s, "join", "MISC Prospector : Ace", 30)
+    _channel(s, "join", "Anvil Liberator : Rook", 40)
+    assert s.seated("Prospector", 50)[0].data["owner"] == "Ace"
+
+
+def test_a_ship_left_long_ago_never_comes_back_by_itself():
+    """An M80 left in a hangar logs no "left". Leaving the next ship shows nothing rather
+    than the M80, and a seat in a ship whose channel you don't hold changes nothing."""
+    s = LogState()
+    _channel(s, "join", "Origin M80 : TestPilot", 0)
+    _channel(s, "join", "Drake Cutlass Black : Wing", 10)
+    _channel(s, "left", "Drake Cutlass Black : Wing", 20)
+    assert s.aboard is None
+    assert s.location(30, None) is None
+    assert s.seated("Cutlass Black", 40) == [] and s.aboard is None
+    assert s.seated(None, 50) == [] and s.seated("", 60) == []
+
+
+@pytest.mark.parametrize("how", ["server", "respawn", "new game"])
+def test_held_ships_end_with_aboard(how):
+    s = LogState()
+    s.on_log(parse_line(f"{TS}[Notice] <Update Shard Id> New Shard Id: pub_use1b_1_1."), 0)
+    _channel(s, "join", "Origin M80 : TestPilot", 1)
+    if how == "server":
+        s.on_log(parse_line(f"{TS}[Notice] <Update Shard Id> New Shard Id: pub_use1b_1_2."), 10)
+    elif how == "respawn":
+        s.respawned()
+    else:
+        s.reset_session()
+    assert s.seated("M80", 20) == [] and s.aboard is None
+
+
+def test_held_ships_are_bounded():
+    s = LogState()
+    for i in range(MAX_HELD + 3):
+        _channel(s, "join", f"Origin M{i}0 : TestPilot", i)
+    assert len(s._held) == MAX_HELD
+    assert s.seated("M00", 100) == [], "the oldest went"
+
+
+def test_pipeline_brings_back_the_ship_you_sit_in():
+    """The stream's seat goes through the pipeline: aboard, the event, and whose ship it is."""
+    p = Pipeline()
+    events = []
+    p.subscribe(lambda kind, payload: events.append(payload) if kind == "event" else None)
+    p.on_log(note("You have joined channel 'Origin M80 : Wing'."), t=10)
+    p.on_log(note("You have joined channel 'Anvil Arrow : TestPilot'."), t=20)
+    p.on_log(note("You have left the channel 'Anvil Arrow : TestPilot'."), t=30)
+    frames = read_frames(FIXTURES / "quantum-travel.jsonl.gz")
+    raw = next(raw for _, raw in frames if raw.get("vehicle"))
+    p.on_frame(raw, 40)
+    assert p.latest.ship.model == "M80"
+    assert p.latest.location.aboard.ship == "Origin M80"
+    assert p.latest.location.aboard.owner == "Wing"
+    boarded = [e for e in events if e.kind == "boarded"]
+    assert boarded[-1].data == {"ship": "Origin M80", "owner": "Wing"} and boarded[-1].t == 40
 
 
 def test_pipeline_adds_the_handle_and_aboard():

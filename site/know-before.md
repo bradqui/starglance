@@ -23,7 +23,7 @@ This is how it stands in Star Citizen 5.0, which came to LIVE in December 2026:
 
 ## What's inferred, and can be wrong
 
-- **Who's aboard a ship** comes from its comms channel. The game doesn't always log it when you leave one, so you can show as aboard a ship you've already left. Joining another channel, changing servers, dying, or starting a new game clears it up.
+- **Who's aboard a ship** comes from its comms channel. The game doesn't always log it when you leave one, so you can show as aboard a ship you've already left. Joining another channel, changing servers, dying, or starting a new game clears it up. With a ship parked inside another, such as a Prospector in a carrier's hangar, you show as aboard the inner ship while you're in it, and as aboard the carrier again once you sit in one of its seats.
 - **On foot and EVA** flicker around airlocks. Starglance smooths that out, so the change can show up a moment late.
 
 ## Other things to know
