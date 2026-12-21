@@ -80,7 +80,7 @@ def test_a_beta_is_a_tag_on_main(repo):
 
 
 def test_a_branch_named_like_the_tag_is_never_what_is_checked(repo):
-    """Decision NNN.1: anyone who can push a branch can call it v1.5.0-beta.1. The tag is
+    """Decision 268.1: anyone who can push a branch can call it v1.5.0-beta.1. The tag is
     asked for by its full name, and the commit that was checked is what's handed on."""
     tag = repo.tag("v1.5.0-beta.1")
     real = (repo.git("rev-parse", "HEAD") or "").strip()

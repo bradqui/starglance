@@ -20,7 +20,8 @@ name: Release
 #
 # Locks on the path from a tag to every player's PC: the tag must be on main (a Stable one may
 # be on its stable/<x.y> branch, protected as main is); a Stable release that had betas must
-# be what its last beta was; actions are
+# be what its last beta was; every job builds the commit the first one checked, by its 40
+# characters and never by the tag's name (spec decision 268.1); actions are
 # pinned by commit; installs follow the lockfiles (npm with install scripts off); a release
 # that already exists is never pushed over (image tags included); and the job that can sign
 # (`agent`, in the "release" environment, which waits for a second person's approval) runs
@@ -63,7 +64,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # A tag by its full name, never its bare one: for a bare name the checkout step
-          # takes a branch called that before it takes the tag (spec decision NNN.1).
+          # takes a branch called that before it takes the tag (spec decision 268.1).
           ref: ${{ inputs.dry_run && github.sha || (inputs.tag && format('refs/tags/{0}', inputs.tag)) || github.ref }}
           fetch-depth: 0 # main's history and every tag, to check this one against
       - id: v
@@ -78,7 +79,7 @@ jobs:
           else
             python3 tools/release.py check "$TAG"
           fi
-      # Every other job builds this commit, by its 40 characters (spec decision NNN.1). A name
+      # Every other job builds this commit, by its 40 characters (spec decision 268.1). A name
       # could mean something else by the time they run, or already: a branch called v1.5.0.
       - name: What's built is the commit that was checked
         env:

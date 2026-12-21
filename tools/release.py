@@ -74,7 +74,7 @@ class Verdict:
     problems: list[str] = field(default_factory=list)
     commit: str = ""
     """The commit that was checked, all 40 characters: what every job builds, by this and
-    never by the tag's name (spec decision NNN.1)."""
+    never by the tag's name (spec decision 268.1)."""
 
 
 class Repo:
@@ -103,7 +103,7 @@ class Repo:
 
 def tagged(tag: str) -> str:
     """A tag's commit, asked for by the tag's full name. A bare ``v1.5.0`` is whatever git
-    finds first under that name, and a branch can be called that (spec decision NNN.1)."""
+    finds first under that name, and a branch can be called that (spec decision 268.1)."""
     return f"refs/tags/{tag}^{{commit}}"
 
 

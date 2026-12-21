@@ -57,7 +57,7 @@ def test_the_hub_image_waits_for_the_approval_and_says_its_digest():
 
 
 def test_every_job_builds_the_commit_that_was_checked_never_a_name():
-    """Decision NNN.1: given a bare name, the checkout step takes a branch called that before
+    """Decision 268.1: given a bare name, the checkout step takes a branch called that before
     it takes the tag, and anyone who can push can make a branch. So the first job takes the
     tag by its full name and says which commit it checked, and every other job checks out
     those 40 characters."""
