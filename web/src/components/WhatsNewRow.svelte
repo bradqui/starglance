@@ -1,7 +1,7 @@
 <script lang="ts">
   // What's new in Settings and More (decision 274.1): it opens from here on every page, and by
-  // itself only in the app on the PC. A beta or a development build has no section in
-  // CHANGELOG.md, so here it's a link to that release's page on GitHub instead.
+  // itself only in the app on the PC. A release's build carries its notes, a beta's too
+  // (decision 277.1); a development build has none, so here it's a link to GitHub instead.
   import notes from "virtual:release-notes";
   import { releaseTag, versionName } from "../lib/version";
   import { RELEASES_URL } from "../lib/whatsnew";
