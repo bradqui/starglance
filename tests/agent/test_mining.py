@@ -1,0 +1,318 @@
+"""The Mining tool's ledger (decisions 272.1 to 272.3): ships and bags, Update contents and
+how it splits, Unload, rates and what a session mined."""
+
+import asyncio
+from pathlib import Path
+
+import aiohttp
+import pytest
+from starglance.localserver import LocalServer
+from starglance.runtime import Pipeline
+from starglance.toolstore import ToolStore
+
+from .test_tools import MIN, ORIGIN, T0, keeper, snap
+
+Q7 = {"what": "Quantanium", "quality": "700"}
+INERT = {"what": "Inert material", "kind": "inert"}
+
+
+def line(base: dict, amount: float) -> dict:
+    return {**base, "amount": amount}
+
+
+@pytest.fixture
+def rig():
+    """A Prospector with four MOLE bags attached, a Liberator with four empties stowed."""
+    tools, states, clock = keeper(ToolStore(None))
+    m = tools.mining
+    mole = m.bag_type_save("MOLE bag", 12)
+    m.ship_add("Prospector", "MISC Prospector", "mining", 4, mole)
+    m.ship_add("Liberator", "Liberator", "carrier", 0, None)  # as typed: matches "MISC Liberator"
+    ships = {s["name"]: s["id"] for s in m.state()["ships"]}
+    m.bags_add(mole, 4, ship=ships["Prospector"], how="attached")
+    m.bags_add(mole, 4, ship=ships["Liberator"], how="stowed")
+    return tools, m, ships, clock
+
+
+def bag(m, name):
+    return next(b for b in m.state()["bags"] if b["name"] == name)
+
+
+def amount(b, what="Quantanium", quality="700"):
+    return sum(x["amount"] for x in b["lines"] if x["what"] == what and x["quality"] == quality)
+
+
+def test_the_tables_are_there():
+    store = ToolStore(None)
+    names = {r[0] for r in store.db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    assert {"containers", "holdings", "records", "refs"} <= names
+
+
+def test_a_ship_update_is_split_by_capacity_and_mined(rig):
+    tools, m, ships, _ = rig
+    m.rate_set("Quantanium", 13000)
+    tools.feed(snap(T0, operator="mining"))
+    tools.start("mining")
+    res = m.update(ships["Prospector"], [line(Q7, 6.0), line(INERT, 2.0)])
+    for n in (1, 2, 3, 4):
+        b = bag(m, f"Bag {n}")
+        assert amount(b) == pytest.approx(1.5) and b["lines"][0]["basis"] == "assumed"
+        assert amount(b, "Inert material", None) == pytest.approx(0.5)
+    totals = m.state()["session"]
+    assert totals["ore"] == 6.0 and totals["inert"] == 2.0, "inert is never counted as mined"
+    assert totals["value"] == 78000 and totals["unrated"] == 0
+    assert "Mined: Quantanium 700–899 +6.00" in res["lines"][0]
+    assert "split across Bag 1, Bag 2, Bag 3 and Bag 4" in res["lines"][0]
+    # Only what changed is new: the same again mines nothing.
+    m.update(ships["Prospector"], [line(Q7, 6.0), line(INERT, 2.0)])
+    assert m.state()["session"]["ore"] == 6.0
+    m.update(ships["Prospector"], [line(Q7, 10.0), line(INERT, 2.0)])
+    assert m.state()["session"]["ore"] == 10.0
+    assert amount(bag(m, "Bag 2")) == pytest.approx(2.5)
+
+
+def test_no_session_means_already_had(rig):
+    _, m, ships, _ = rig
+    res = m.update(ships["Prospector"], [line(Q7, 4.0)])
+    assert m.state()["session"] is None
+    assert amount(bag(m, "Bag 1")) == pytest.approx(1.0)
+    assert "Already had" in res["lines"][0] and "no session running" in res["lines"][0]
+    assert m.store.db.execute("SELECT COUNT(*) FROM records").fetchone()[0] == 0
+
+
+def test_a_carrier_update_is_its_own_hold_and_never_mined(rig):
+    tools, m, ships, _ = rig
+    tools.feed(snap(T0))
+    tools.start("mining")
+    m.update(ships["Liberator"], [line(Q7, 9.0)])
+    lib = next(s for s in m.state()["ships"] if s["name"] == "Liberator")
+    assert lib["lines"][0]["amount"] == 9.0 and lib["fill"] == 9.0
+    assert m.state()["session"]["ore"] == 0
+
+
+def test_less_than_before_is_a_correction_never_below_zero(rig):
+    tools, m, ships, _ = rig
+    tools.feed(snap(T0))
+    m.update(ships["Prospector"], [line(Q7, 2.0)])  # already had 2 before the session
+    tools.start("mining")
+    m.update(ships["Prospector"], [line(Q7, 6.0)])  # mined 4
+    res = m.update(ships["Prospector"], [line(Q7, 1.0)])  # wrong before: only 1 aboard
+    assert m.state()["session"]["ore"] == 0, "the session's 4 comes off, and no further"
+    assert "Corrected" in res["lines"][0]
+    assert sum(amount(bag(m, f"Bag {n}")) for n in (1, 2, 3, 4)) == pytest.approx(1.0)
+
+
+def test_one_bag_entered_exactly_takes_from_its_mates_first(rig):
+    tools, m, ships, _ = rig
+    tools.feed(snap(T0))
+    tools.start("mining")
+    m.update(ships["Prospector"], [line(Q7, 8.0)])  # 2 each, assumed
+    b1 = bag(m, "Bag 1")
+    res = m.update(b1["id"], [line(Q7, 5.0)])  # the game's bag 1 had 5 of the 8
+    assert amount(bag(m, "Bag 1")) == pytest.approx(5.0)
+    assert bag(m, "Bag 1")["lines"][0]["basis"] == "entered"
+    assert sum(amount(bag(m, f"Bag {n}")) for n in (2, 3, 4)) == pytest.approx(3.0)
+    assert m.state()["session"]["ore"] == 8.0, "found among its mates: not mined twice"
+    assert any("split again" in x for x in res["lines"])
+    # Less than the split gave it: the rest goes back to the mates.
+    m.update(bag(m, "Bag 2")["id"], [line(Q7, 0.0)])
+    assert amount(bag(m, "Bag 2")) == 0
+    assert amount(bag(m, "Bag 3")) + amount(bag(m, "Bag 4")) == pytest.approx(3.0)
+    assert amount(bag(m, "Bag 1")) == pytest.approx(5.0), "an exact bag is never re-split"
+    assert m.state()["session"]["ore"] == 8.0
+
+
+def test_a_bag_entered_with_more_than_its_mates_had_mines_the_rest(rig):
+    tools, m, ships, _ = rig
+    tools.feed(snap(T0))
+    tools.start("mining")
+    m.update(ships["Prospector"], [line(Q7, 4.0)])  # 1 each
+    m.update(bag(m, "Bag 1")["id"], [line(Q7, 6.0)])  # 3 from the mates, 2 new
+    assert m.state()["session"]["ore"] == pytest.approx(6.0)
+    assert sum(amount(bag(m, f"Bag {n}")) for n in (2, 3, 4)) == pytest.approx(0)
+
+
+def test_unload_moves_full_bags_and_attaches_the_empties_picked(rig):
+    tools, m, ships, _ = rig
+    tools.feed(snap(T0))
+    tools.start("mining")
+    m.update(ships["Prospector"], [line(Q7, 40.0)])
+    empties = [bag(m, f"Bag {n}")["id"] for n in (5, 6, 7, 8)]
+    res = m.unload(ships["Prospector"], ships["Liberator"], empties)
+    state = m.state()
+    assert [b["name"] for b in state["bags"] if b["in"] == ships["Liberator"]] == [
+        "Bag 1",
+        "Bag 2",
+        "Bag 3",
+        "Bag 4",
+    ]
+    assert all(b["how"] == "stowed" for b in state["bags"] if b["in"] == ships["Liberator"])
+    assert [b["name"] for b in state["bags"] if b["how"] == "attached"] == [
+        "Bag 5",
+        "Bag 6",
+        "Bag 7",
+        "Bag 8",
+    ]
+    assert state["session"]["ore"] == 40.0, "moving is never mined"
+    assert "40.0 SCU" in res["lines"][0]
+    lib = next(s for s in state["ships"] if s["name"] == "Liberator")
+    assert lib["fill"] == 40.0
+    # The whole Prospector now reads only what's on its rack.
+    m.update(ships["Prospector"], [line(Q7, 4.0)])
+    assert state["session"]["ore"] + 4.0 == m.state()["session"]["ore"]
+    assert amount(bag(m, "Bag 5")) == pytest.approx(1.0)
+
+
+def test_racks_have_room_for_what_they_have(rig):
+    _, m, ships, _ = rig
+    mole = m.bag_types()[0]["id"]
+    with pytest.raises(ValueError, match="4 bag slots and 4 in use"):
+        m.bags_add(mole, 1, ship=ships["Prospector"], how="attached")
+    with pytest.raises(ValueError, match="bag slots"):
+        m.bags_move([bag(m, "Bag 5")["id"]], to=ships["Prospector"], how="attached")
+
+
+def test_only_empty_things_are_removed(rig):
+    _, m, ships, _ = rig
+    m.update(ships["Prospector"], [line(Q7, 4.0)])
+    with pytest.raises(ValueError, match="empty"):
+        m.bag_remove(bag(m, "Bag 1")["id"])
+    with pytest.raises(ValueError, match="empty"):
+        m.ship_remove(ships["Liberator"])  # its bags are still in it
+    m.bag_remove(bag(m, "Bag 5")["id"])
+    assert "Bag 5" not in [b["name"] for b in m.state()["bags"]]
+
+
+def test_bags_detached_and_left_at_a_station(rig):
+    tools, m, ships, _ = rig
+    tools.feed(snap(T0, ship="Prospector", place="HUR-L4"))
+    b5 = bag(m, "Bag 5")["id"]
+    m.bags_move([b5], to=None, how="transit")
+    b = bag(m, "Bag 5")
+    assert b["in"] is None and b["how"] == "transit"
+    m.bags_move([b5], to=None, how="station", place="ARC-L1")
+    assert bag(m, "Bag 5")["place"] == "ARC-L1"
+    m.bags_move([b5], to=ships["Liberator"], how="stowed")
+    assert bag(m, "Bag 5")["in"] == ships["Liberator"]
+
+
+def test_a_ship_you_left_keeps_where_you_left_it(rig):
+    tools, m, ships, clock = rig
+    clock.t = T0
+    tools.feed(snap(T0, ship="Prospector", place="Aaron Halo"))
+    pro = next(s for s in m.state()["ships"] if s["name"] == "Prospector")
+    assert pro["aboard"] and pro["place"] == "Aaron Halo"
+    clock.t = T0 + 5 * MIN
+    tools.feed(snap(T0 + 5 * MIN, ship="Liberator", place="Aaron Halo"))
+    state = m.state()
+    pro = next(s for s in state["ships"] if s["name"] == "Prospector")
+    lib = next(s for s in state["ships"] if s["name"] == "Liberator")
+    assert not pro["aboard"] and pro["last_known"] == T0, "the last frame aboard it"
+    assert lib["aboard"]
+
+
+def test_time_in_mining_mode_since_the_last_update(rig):
+    tools, m, ships, clock = rig
+    clock.t = T0
+    tools.feed(snap(T0, ship="Prospector"))
+    tools.start("mining")
+    for i in range(1, 10):
+        clock.t = T0 + i * MIN
+        tools.feed(snap(T0 + i * MIN, ship="Prospector", operator="mining" if i <= 6 else None))
+    pro = next(s for s in m.state()["ships"] if s["name"] == "Prospector")
+    assert pro["mined_since_ms"] == 6 * MIN  # mining mode from minute 1 until 7
+    m.update(ships["Prospector"], [line(Q7, 1.0)])
+    pro = next(s for s in m.state()["ships"] if s["name"] == "Prospector")
+    assert pro["mined_since_ms"] == 0
+    assert tools.session(tools.running)["mode_ms"] == 6 * MIN
+
+
+def test_history_keeps_what_each_session_mined(rig):
+    tools, m, ships, _ = rig
+    tools.feed(snap(T0))
+    tools.start("mining")
+    m.update(ships["Prospector"], [line(Q7, 3.0), line(INERT, 1.0)])
+    tools.end()
+    s = tools.state()["recent"][0]
+    assert s["totals"]["ore"] == 3.0 and s["totals"]["inert"] == 1.0
+    assert s["totals"]["unrated"] == 3.0, "no rate: no value, and said so"
+    tools.delete(s["id"])
+    assert m.store.db.execute("SELECT COUNT(*) FROM records").fetchone()[0] == 0
+    assert amount(bag(m, "Bag 1")) == pytest.approx(0.75), "what's aboard stays"
+
+
+def test_a_rate_is_kept_with_the_record():
+    tools, _, _ = keeper(ToolStore(None))
+    m = tools.mining
+    mole = m.bag_type_save("MOLE bag", 12)
+    m.ship_add("Prospector", "MISC Prospector", "mining", 1, mole)
+    ship = m.state()["ships"][0]["id"]
+    m.bags_add(mole, 1, ship=ship, how="attached")
+    tools.feed(snap(T0))
+    tools.start("mining")
+    m.rate_set("Quantanium", 100)
+    m.update(ship, [line(Q7, 2.0)])
+    m.rate_set("Quantanium", 200)  # a later price never rewrites history
+    m.update(ship, [line(Q7, 3.0)])
+    assert m.state()["session"]["value"] == 2 * 100 + 1 * 200
+    assert m.state()["bags"][0]["lines"][0]["basis"] == "entered", "one bag: nothing assumed"
+
+
+def test_bad_input_is_refused(rig):
+    _, m, ships, _ = rig
+    with pytest.raises(ValueError):
+        m.update(ships["Prospector"], [{"what": "Quantanium", "quality": "650", "amount": 1}])
+    with pytest.raises(ValueError):
+        m.update(ships["Prospector"], [{"what": "Quantanium", "amount": "lots"}])
+    with pytest.raises(ValueError):
+        m.ship_add("", "MISC Prospector", "mining", 4, None)
+    with pytest.raises(ValueError):
+        m.ship_add("Mole", "ARGO MOLE", "mining", 0, None)
+
+
+def test_the_route():
+    async def run():
+        pipeline = Pipeline()
+        server = LocalServer(pipeline, port=0, web_dir=Path("does-not-exist"))
+        tools, _, _ = keeper(ToolStore(None))
+        server.tools = tools
+        await server.start()
+        try:
+            base = f"http://127.0.0.1:{server.port}"
+            async with aiohttp.ClientSession() as http:
+                post = "/api/tools/mining"
+                r = await http.post(
+                    base + post,
+                    json={"action": "bag_type", "name": "MOLE bag", "capacity": 12},
+                    headers=ORIGIN(server),
+                )
+                assert r.status == 200
+                tid = (await r.json())["result"]["id"]
+                r = await http.post(
+                    base + post,
+                    json={
+                        "action": "ship_add",
+                        "name": "Prospector",
+                        "type": "MISC Prospector",
+                        "role": "mining",
+                        "rack": 4,
+                        "bag_type": tid,
+                    },
+                    headers=ORIGIN(server),
+                )
+                body = await r.json()
+                assert r.status == 200 and body["tools"]["mining"]["ships"][0]["rack"] == 4
+                r = await http.post(
+                    base + post, json={"action": "ship_remove", "id": "x"}, headers=ORIGIN(server)
+                )
+                assert r.status == 400 and "No such ship" in (await r.json())["error"]
+                r = await http.post(
+                    base + post,
+                    json={"action": "rate", "what": "Gold", "rate": "x"},
+                    headers=ORIGIN(server),
+                )
+                assert r.status == 400
+        finally:
+            await server.stop()
+
+    asyncio.run(run())
