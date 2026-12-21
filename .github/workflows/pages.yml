@@ -42,6 +42,9 @@ jobs:
       !contains(github.event.workflow_run.head_branch, '-'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read # a pull request's list of changed files, to know what to check
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -64,6 +67,34 @@ jobs:
             exit 1
           fi
           git checkout --quiet --detach "$SHA"
+      # A pull request checks what it can break (decision 276.1). The guide's text alone needs
+      # only the site built. Anything else this workflow watches gets the demos, the phones
+      # and the big screens. The screenshots and clips, which a check throws away, are taken
+      # only when what takes them changed; otherwise stand-ins let the site build. A push to
+      # main, a release, a run by hand, or a pull request whose list of files can't be had
+      # runs all of it, so a change that breaks the screenshots shows on main before release.
+      - name: What to check
+        id: what
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          demos=true shots=true
+          files="$RUNNER_TEMP/changed.txt"
+          if [ "$EVENT" = pull_request ] &&
+            gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate \
+              --jq '.[] | .filename, (.previous_filename // empty)' > "$files" && [ -s "$files" ]; then
+            if ! grep -qE '^(site/scripts/|site/package|web/demo/|web/src/lib/demo-|tools/demo_|\.github/workflows/pages\.yml)' "$files"; then
+              shots=false
+            fi
+            if ! grep -qvE '^site/' "$files" && ! grep -qE '^site/(scripts/|package)' "$files"; then
+              demos=false shots=false
+            fi
+          fi
+          echo "demos=$demos" >> "$GITHUB_OUTPUT"
+          echo "shots=$shots" >> "$GITHUB_OUTPUT"
+          echo "Demos, phones and big screens: $demos. Screenshots and clips: $shots."
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
@@ -73,25 +104,36 @@ jobs:
           require-checksums: true
           # A run that publishes (after a release, or started by hand) takes and leaves no cache.
           enable-cache: ${{ github.event_name != 'workflow_run' && github.event_name != 'workflow_dispatch' }}
-      - run: uv sync --python 3.12 --locked
+      - if: steps.what.outputs.demos == 'true'
+        run: uv sync --python 3.12 --locked
       - name: Install
+        env:
+          DEMOS: ${{ steps.what.outputs.demos }}
         run: |
-          npm ci --ignore-scripts --prefix web --no-audit --no-fund
+          if [ "$DEMOS" = true ]; then npm ci --ignore-scripts --prefix web --no-audit --no-fund; fi
           cd site
           npm ci --ignore-scripts --no-audit --no-fund
-          npx playwright install --with-deps chromium
+          if [ "$DEMOS" = true ]; then npx playwright install --with-deps chromium; fi
       - name: Demos
+        if: steps.what.outputs.demos == 'true'
         working-directory: site
         run: npm run demo
       - name: Phones (spec decision 67)
+        if: steps.what.outputs.demos == 'true'
         working-directory: site
         run: npm run phone
       - name: Big screens, big fleets (spec decision 81)
+        if: steps.what.outputs.demos == 'true'
         working-directory: site
         run: npm run screens
       - name: Screenshots and clips
+        if: steps.what.outputs.shots == 'true'
         working-directory: site
         run: npm run shots -- demo clips
+      - name: Stand-ins for the screenshots and clips (a check only)
+        if: steps.what.outputs.shots != 'true'
+        working-directory: site
+        run: node scripts/stand-ins.mjs
       - name: Site
         working-directory: site
         run: npm run build
