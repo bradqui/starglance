@@ -450,7 +450,12 @@ class LocalServer:
         if self.fleet_open is None:
             return web.json_response({"error": "not linked to a fleet"}, status=404)
         try:
-            url = await self.fleet_open(request.query.get("hub") or None)
+            # Which server took the request says whether a paired device asked (lanview's
+            # FULL_ROUTES), never anything the request carries: the hub then opens a session
+            # that lasts a day and can't link a PC or make keys (decision 269.9).
+            url = await self.fleet_open(
+                request.query.get("hub") or None, device=self._from_device(request)
+            )
         except Exception as exc:  # the hub is down, the token was revoked...
             return web.json_response({"error": str(exc)}, status=502)
         return web.json_response({"url": url})

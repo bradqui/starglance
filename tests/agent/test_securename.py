@@ -519,6 +519,23 @@ def test_full_control_from_a_device_paired_over_https(tmp_path):
                     for path in ("/api/agent/update/check-now", "/api/agent/update/check")
                 ]
                 await _settings(local, server, "lan/code", {"cancel": True})
+                # The fleet's page, opened for a device: the PC tells the hub a device
+                # asked (decision 269.9), by which of its servers took the request, never
+                # by anything the request says.
+                asked = []
+
+                async def fleet_open(hub, *, device=False):
+                    asked.append(device)
+                    return "https://fleet.example.org/auth/token/x"
+
+                server.fleet_open = fleet_open
+                await call("POST", "/api/fleet/open", {"device": False})
+                page = f"http://127.0.0.1:{server.port}"
+                async with local.post(
+                    f"{page}/api/fleet/open", json={"device": True}, headers={"Origin": page}
+                ) as r:
+                    assert r.status == 200
+                out["asked_by_device"] = asked
                 # A device can switch the update check on, never off (decision 269.2); the
                 # PC's own page can do both.
                 out["check_off"] = await call("POST", "/api/agent/update/check", {"on": False})
@@ -576,6 +593,7 @@ def test_full_control_from_a_device_paired_over_https(tmp_path):
     for status, answer in out["state_answers"]:
         assert status == 200 and answer["lan"] is None and answer["device"] is True, answer
         assert out["showing"] not in json.dumps(answer)
+    assert out["asked_by_device"] == [True, False]  # the tablet, then the PC's own page
     assert out["check_off"][0] == 400 and "at the PC" in out["check_off"][1]["error"]
     assert out["checks"] == [True, False]  # the device's "on", then the PC's own "off"
     assert out["shown"] == [False, True]

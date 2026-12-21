@@ -41,10 +41,11 @@ from starglance_shared.webfiles import page_file
 
 from . import MIN_AGENT_VERSION, __version__
 from . import reports as reports_mod
-from .auth import SNOWFLAKE, Auth, page, valid_next
+from .auth import FROM_DEVICE, SNOWFLAKE, Auth, page, valid_next
 from .config import Config
 from .db import (
     API_SCOPES,
+    DEVICE_LINK,
     OFFICER_CAN,
     OFFICER_CAN_DEFAULT,
     PAIR_CODE_TTL_S,
@@ -417,12 +418,26 @@ class Hub:
                     await self.fleet.drop_member(mid, "Your membership is suspended.")
                     await self.fleet.close_member_views(mid, "Your membership is suspended.")
                     self.fleet.refresh_wings()
+            await self.close_ended_views()
             if rounds % 4 == 0:
                 pruned = self.db.prune(
                     self.cfg.event_retention_days, self.cfg.report_retention_days
                 )
                 if pruned:
                     log.info("Pruned %d old events", pruned)
+
+    async def close_ended_views(self) -> None:
+        """A fleet view stays open as long as its page does: close the ones whose session
+        has run out since (a paired device's lasts a day, decision 269.9), so the page asks
+        to sign in again."""
+        live: dict[str, set[str]] = {}
+        for v in list(self.fleet.viewers):
+            if v.session is None:
+                continue  # a PC's relay: its key, not a session
+            if v.member_id not in live:
+                live[v.member_id] = {s["id"] for s in self.db.member_sessions(v.member_id)}
+            if v.session not in live[v.member_id]:
+                await self.fleet.close_viewers(v.member_id, v.session)
 
     def _limited(self, request: web.Request, bucket: str, per_minute: int) -> None:
         """Per-address limit on guessable things (codes, invites)."""
@@ -621,6 +636,12 @@ class Hub:
             raise _json_error(403, "admins only")
         return member
 
+    def _not_from_device(self, request: web.Request) -> None:
+        """Refuse what would outlast a session opened for a paired device (decision 269.9):
+        it is signed in for a day, by a link whoever held the device could have asked for."""
+        if self.auth.from_device(request):
+            raise _json_error(403, FROM_DEVICE)
+
     def officer_can(self) -> list[str]:
         """What officers may do, as the admin set it (Admin -> Settings)."""
         raw = self.db.setting("officer_can")
@@ -790,11 +811,15 @@ class Hub:
 
     async def signin_link(self, request: web.Request) -> web.StreamResponse:
         """The one-time link the member's agent opened."""
-        member = self.db.use_login_link(request.match_info["token"])
+        token = request.match_info["token"]
+        member = self.db.use_login_link(token)
         if member is None or not member.active:
             return page(410, "Link expired", "Open the fleet from your agent again.")
         resp = web.HTTPFound(valid_next(request.query.get("next", "/")))
-        self.auth.sign_in(resp, member, request, "link")
+        # A link a paired device asked the PC for (decision 269.9): a day, and limited.
+        self.auth.sign_in(
+            resp, member, request, "device" if token.startswith(DEVICE_LINK) else "link"
+        )
         raise resp
 
     async def logout(self, request: web.Request) -> web.Response:
@@ -886,6 +911,7 @@ class Hub:
     async def pc_link_new(self, request: web.Request) -> web.Response:
         """The page's "Link this PC" button: a one-time starglance:// link for the app."""
         member = await self._member(request)
+        self._not_from_device(request)
         if not member.active:
             raise _json_error(403, "Your membership is suspended.")
         secret = self.db.new_pc_link(member.id)
@@ -932,9 +958,18 @@ class Hub:
         )
 
     async def agent_login_link(self, request: web.Request) -> web.Response:
-        """The agent opens the fleet page already signed in (``starglance open``)."""
+        """The agent opens the fleet page already signed in (``starglance open``).
+        ``device: true``: a paired device with Full control asked the PC for it, which the
+        PC says and the device can't (decision 269.9). The session it opens lasts a day and
+        can't link a PC, make an API key or a sign-in code, or connect Discord. An agent
+        from before this says nothing, and gets the session it always did."""
         _agent, member = self._agent_member(request)
-        token = self.db.new_login_link(member.id)
+        body = None
+        if request.can_read_body:  # optional: older agents, and scripts, send none or {}
+            with contextlib.suppress(ValueError, UnicodeDecodeError):
+                body = await request.json()
+        device = isinstance(body, dict) and body.get("device") is True
+        token = self.db.new_login_link(member.id, device=device)
         return web.json_response({"url": f"{self.cfg.hub_url}/auth/token/{token}"})
 
     async def link_info(self, request: web.Request) -> web.Response:
@@ -957,6 +992,7 @@ class Hub:
 
     async def link_confirm(self, request: web.Request) -> web.Response:
         member = await self._member(request)
+        self._not_from_device(request)
         self._limited(request, "link-code", 10)
         self._codes_guarded(request)
         if not self.db.confirm_link_code(request.match_info["code"], member.id):
@@ -1003,6 +1039,7 @@ class Hub:
 
     async def device_code(self, request: web.Request) -> web.Response:
         member = await self._member(request)
+        self._not_from_device(request)  # a code signs another browser in for 30 days
         return web.json_response({"code": self.db.new_signin_code(member.id), "expires_in": 600})
 
     async def discord_disconnect(self, request: web.Request) -> web.Response:
@@ -2287,6 +2324,7 @@ class Hub:
 
     async def admin_key_new(self, request: web.Request) -> web.Response:
         admin = await self._admin(request)
+        self._not_from_device(request)
         body = await _body(request)
         scopes = [s for s in body.get("scopes") or ["read"] if s in API_SCOPES]
         key, secret = self.db.new_api_key(str(body.get("name", "")), scopes, admin.id)

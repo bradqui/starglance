@@ -522,12 +522,17 @@ async def link(
         raise LinkError("The code expired before it was confirmed. Run link again.")
 
 
-async def login_link(hub_url: str, token: str) -> str:
-    """A one-time address that opens the hub's page signed in as this PC's member."""
+async def login_link(hub_url: str, token: str, *, device: bool = False) -> str:
+    """A one-time address that opens the hub's page signed in as this PC's member.
+    ``device``: a paired device with Full control asked for it, not this PC's own page. The
+    hub is told, and the session that link opens lasts a day and can't link a PC or make
+    keys (decision 269.9). A hub from before this ignores it."""
     async with hub_session(
         timeout=aiohttp.ClientTimeout(total=15), headers={"Authorization": f"Bearer {token}"}
     ) as http:
-        status, body = await _post(http, f"{hub_url}/api/agent/login-link", {})
+        status, body = await _post(
+            http, f"{hub_url}/api/agent/login-link", {"device": True} if device else {}
+        )
     if status != 200 or "url" not in body:
         raise LinkError(body.get("error") or f"The hub refused ({status}).")
     return hub_address(hub_url, body["url"])

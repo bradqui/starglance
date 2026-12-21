@@ -393,11 +393,11 @@ class AgentControl:
             return self.uplinks.get(hub_url.rstrip("/"))
         return next(iter(self.uplinks.values()), None)
 
-    async def login_link(self, hub_url: str | None = None) -> str:
+    async def login_link(self, hub_url: str | None = None, *, device: bool = False) -> str:
         uplink = self._uplink(hub_url)
         if uplink is None:
             raise LinkError("Not sending to that fleet.")
-        return await uplink.login_link()
+        return await uplink.login_link(device=device)
 
     async def wing(self, hub_url: str | None, action: str, wing: int | None) -> dict:
         """Join, leave or fly with a wing in that fleet, for this PC's member only."""

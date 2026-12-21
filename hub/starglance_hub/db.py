@@ -357,6 +357,11 @@ MIGRATIONS: list[str] = [
 ]
 
 SESSION_DAYS = 30
+DEVICE_SESSION_DAYS = 1
+"""A session opened by a link that a paired device asked its PC for (decision 269.9)."""
+DEVICE_LINK = "d."
+"""How such a link's token starts. The whole token is what's hashed and kept, so the mark
+can't be taken off a link: without it, it's a token this hub never made."""
 SESSION_ID_LEN = 16
 PAIR_CODE_TTL_S = 600
 LOGIN_LINK_TTL_S = 120
@@ -805,14 +810,25 @@ class Database:
     # -- sessions (browser sign-in)
 
     def new_session(self, member_id: str, label: str | None = None, how: str | None = None) -> str:
+        """``how``: invite | code | link | discord | dev, or ``device``: opened by a link a
+        paired device asked its PC for, which lasts a day and can't do what would outlast
+        it (decision 269.9; ``session_how``)."""
         sid = secrets.token_urlsafe(32)
         t = now_ms()
+        days = DEVICE_SESSION_DAYS if how == "device" else SESSION_DAYS
         self.conn.execute(
             """INSERT INTO sessions (id_hash, member_id, created_at, expires_at, label, how,
                                      last_seen) VALUES (?, ?, ?, ?, ?, ?, ?)""",
-            (sha256(sid), member_id, t, t + SESSION_DAYS * 86_400_000, label, how, t),
+            (sha256(sid), member_id, t, t + days * 86_400_000, label, how, t),
         )
         return sid
+
+    def session_how(self, sid: str) -> str | None:
+        """How this session was signed in (None: no such session, or it didn't say)."""
+        row = self._one(
+            "SELECT how FROM sessions WHERE id_hash=? AND expires_at > ?", sha256(sid), now_ms()
+        )
+        return row["how"] if row else None
 
     def touch_session(self, sid: str) -> None:
         """Note the device was used (at most every 5 minutes: it's for "last active")."""
@@ -1109,8 +1125,9 @@ class Database:
         self.conn.execute("DELETE FROM pair_codes WHERE code=?", (row["code"],))
         return self.member(row["member_id"])
 
-    def new_login_link(self, member_id: str) -> str:
-        token = secrets.token_urlsafe(32)
+    def new_login_link(self, member_id: str, *, device: bool = False) -> str:
+        """``device``: a paired device asked the member's PC for it (``DEVICE_LINK``)."""
+        token = (DEVICE_LINK if device else "") + secrets.token_urlsafe(32)
         self.conn.execute("DELETE FROM login_links WHERE expires_at < ?", (now_ms(),))
         self.conn.execute(
             "INSERT INTO login_links VALUES (?, ?, ?)",
