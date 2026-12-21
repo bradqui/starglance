@@ -19,6 +19,8 @@ Star Citizen 5.0 adds a way for apps to use about 190 actions directly, includin
 
 For that, switch on **Game Telemetry Actions** in the game's Options, under Comms, FOIP, VR & Head Tracking. It starts off, and while it's off Starglance uses your keys instead.
 
+**Take a screenshot** is one more button, Starglance's own: the game's screenshot key, Print Screen, which isn't in its bindings. It goes only to Star Citizen in front, like every other key, and the game saves the picture in its `ScreenShots` folder as if you'd pressed the key yourself. Search for *screenshot* in the picker. From a fleet's page it needs that fleet's second switch, since it's a picture of your screen, not one of your ship's buttons.
+
 ## Where they are
 
 - **The drawer** sits along one edge of the dashboard as a bar marked **Actions**. Click anywhere on the bar to open it, and choose **Hide** to fold it away. **Edit** opens your pages, and **⋯ More** lets you pick which edge it's on and how big it is. You can have two to four columns of buttons on the left or right, or one to three rows along the top or bottom. Your buttons keep their order and size but wrap to fit, and the drawer scrolls if they don't all fit. If there's room to spare, you can line them up wherever they're easiest to reach.
