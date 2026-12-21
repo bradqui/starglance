@@ -296,7 +296,9 @@ class LastArrived(_Model):
 class Aboard(_Model):
     """The ship you're aboard, seated or not, from its comms channel: boarding a ship
     joins "<Manufacturer Model> : <owner handle>". Leaving isn't always logged, so this
-    also ends on another ship's channel, a server change, death or a new game."""
+    also ends on another ship's channel, a server change, death or a new game. With ships
+    inside ships (a carrier and the ship in its hangar), it's the channel joined last, or
+    the held one whose seat you're in (docs/FIELDS.md)."""
 
     ship: str
     """E.g. "RSI Constellation Taurus" (the game's name, not the class)."""

@@ -47,6 +47,7 @@ from starglance_shared import (
     Route,
     Session,
 )
+from starglance_shared.shipid import ship_words
 
 from .direct import UNNAMED
 from .normalize import model_name
@@ -64,6 +65,10 @@ class LogEvent:
     n: int | None = None
     """A shown notice's number: its queued twin (notice_ids) has the same one."""
 
+
+MAX_HELD = 8
+"""Ship channels kept as still held: more than any carrier, the ship in its hangar and the
+vehicle in that one; a forgotten "left" never piles up past it."""
 
 _TS = re.compile(r"^<\d{4}-\d\d-\d\dT[^>]*>\s?")
 _TS_AT = re.compile(r"^<(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?)Z>")
@@ -536,6 +541,10 @@ class LogState:
         """Joined a server and not back at the menus since: what "in game" means when
         there's no telemetry stream to say so (the Game.log-only mode, decision 91)."""
         self.aboard: Aboard | None = None
+        self._held: list[Aboard] = []
+        """Ship channels joined and not left, oldest first: a carrier and the ship in its
+        hangar are both held (#265). Only for telling which held ship a seat is in: "left" is
+        often never logged, so one held here may be long gone, and is never shown by itself."""
         self.last_arrived: LastArrived | None = None
         self._forget_place()
         self.missions: list[Mission] = []
@@ -635,21 +644,29 @@ class LogState:
             self.loc["shard"] = d["shard"]
             if changed and before is not None:
                 self.aboard = None  # moved to another server: the ship didn't come along
+                self._held.clear()
                 self.last_arrived = None
                 self._forget_place()
             return event("shard_join", shard=d["shard"]) if changed else []
 
         # -- the ship you're aboard
         if k == "channel_join":
-            a = self.aboard
-            if a and (a.ship, a.owner) == (d["ship"], d["owner"]):
+            key, a = (d["ship"], d["owner"]), self.aboard
+            self._held = [h for h in self._held if (h.ship, h.owner) != key]
+            if a and (a.ship, a.owner) == key:
+                self._held.append(a)
                 return []
             self.aboard = Aboard(ship=d["ship"], owner=d["owner"], since=t)
+            self._held.append(self.aboard)
+            del self._held[:-MAX_HELD]
             return event("boarded", ship=d["ship"], owner=d["owner"])
         if k == "channel_left":
-            a = self.aboard
-            if not a or (a.ship, a.owner) != (d["ship"], d["owner"]):
+            key, a = (d["ship"], d["owner"]), self.aboard
+            self._held = [h for h in self._held if (h.ship, h.owner) != key]
+            if not a or (a.ship, a.owner) != key:
                 return []
+            # Not the ship still held around it: that one may have been left long ago with
+            # nothing logged. Its seat brings it back (seated()).
             self.aboard = None
             return event("disembarked", ship=d["ship"], owner=d["owner"])
 
@@ -783,6 +800,7 @@ class LogState:
             if self.handle and d["victim"] == self.handle:
                 self.session.deaths += 1
                 self.aboard = None
+                self._held.clear()
                 return event("death", by=who(d["killer"]), damage=d["damage"])
             if self.handle and d["killer"] == self.handle:
                 self.session.kills += 1
@@ -853,6 +871,7 @@ class LogState:
     def respawned(self) -> None:
         self.injuries.clear()
         self.aboard = None
+        self._held.clear()
         self.last_arrived = None
         self._forget_place()
 
@@ -905,6 +924,24 @@ class LogState:
         if self.names and (name := self.names.body(raw)):
             return name
         return destination_name(raw) if raw.startswith("OOC_") else None
+
+    def seated(self, model: str | None, t: int) -> list[Event]:
+        """The ship telemetry says you're seated in (its model). When it's a ship whose
+        channel you still hold, that's the one you're aboard, whatever the log said last:
+        leaving the ship in a carrier's hangar logs no new join for the carrier, whose
+        channel you never left (#265). A seat in a ship whose channel you don't hold changes
+        nothing, since only a channel says whose ship it is."""
+        words = ship_words(model)
+        a = self.aboard
+        if not words or (a and words <= ship_words(a.ship)):
+            return []
+        for h in reversed(self._held):
+            if words <= ship_words(h.ship):
+                self._held.remove(h)
+                self._held.append(h)
+                self.aboard = h
+                return [Event(t=t, kind="boarded", data={"ship": h.ship, "owner": h.owner})]  # type: ignore[arg-type]
+        return []
 
     def balance(self, uec: int | None) -> None:
         """Your aUEC balance from telemetry: each rise counts as earned (spending doesn't

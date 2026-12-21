@@ -222,6 +222,8 @@ class Pipeline:
             return snap
         quantum = snap.ship.flight.quantum if snap.ship else None
         self._log.balance(snap.uec)
+        for event in self._log.seated(snap.ship.model if snap.ship else None, t):
+            self._emit(event)
         update: dict = {
             "location": self._log.location(t, quantum),
             "missions": self._log.mission_list(t),
