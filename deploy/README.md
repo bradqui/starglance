@@ -321,7 +321,7 @@ volumes:
 ```bash
 docker compose pull && docker compose up -d
 docker compose logs names     # Name service for home.example.net (DNS 127.0.0.1, CAs letsencrypt-staging) on 127.0.0.1:8200
-curl -s http://127.0.0.1:8200/health      # {"ok": true, "version": 1}
+curl -s http://127.0.0.1:8200/health      # {"ok": true, "version": 4}
 ```
 
 If a setting is missing or wrong, the service stops right away and the log tells you which one. If BIND is on another server, or you'd rather not use host networking, drop `network_mode`, add `NAMES_BIND=0.0.0.0` and `ports: ["127.0.0.1:8200:8200"]`, and set `NAMES_DNS_SERVER` to the DNS server's IP address as the container reaches it.
@@ -347,7 +347,7 @@ If a setting is missing or wrong, the service stops right away and the log tells
 
 ### 6. HTTPS in front, then test with a PC
 
-Proxy `names.example.org` to `127.0.0.1:8200` the same way you did for the hub, but without WebSockets. A certificate can take up to a minute, so let the proxy wait a few minutes for an answer (in nginx, that's `proxy_read_timeout 180s;`). `https://names.example.org/health` should answer `{"ok": true, "version": 1}`, which only tells you the service is up and which version it is.
+Proxy `names.example.org` to `127.0.0.1:8200` the same way you did for the hub, but without WebSockets. A certificate can take up to a minute, so let the proxy wait a few minutes for an answer (in nginx, that's `proxy_read_timeout 180s;`). `https://names.example.org/health` should answer `{"ok": true, "version": 4}`, which only tells you the service is up and which version it is.
 
 Then, on a PC with Starglance:
 
