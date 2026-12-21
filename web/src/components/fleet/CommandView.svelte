@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { wingVar } from "../../lib/safe";
   import { modeOf } from "../../lib/mode";
   import { api } from "../../lib/api";
   import { untrack } from "svelte";
@@ -531,7 +532,7 @@
           <section
             class="wing"
             class:over={over === w.id}
-            style:--w="var(--wing-{w.colour})"
+            style:--w={wingVar(w.colour)}
             role="group"
             aria-label={w.name}
             ondragover={(e) => {

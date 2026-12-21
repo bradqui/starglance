@@ -222,8 +222,9 @@ def link_command() -> str | None:
 
 
 def register_links() -> bool:
-    """Point starglance:// links at this exe (written again when it has moved). Nothing
-    happens on a click until the person confirms it in the app."""
+    """Point starglance:// links at this exe (written again when it has moved). A click
+    links nothing until the person confirms it in the app; before they answer, the app asks
+    the hub the link names whose link it is (``AgentControl.offer``), and nothing else."""
     command = link_command()
     if command is None:
         return False

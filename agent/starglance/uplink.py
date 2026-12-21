@@ -204,11 +204,12 @@ class Uplink:
 
         return await fleetyards(self.hub_url, self.token)
 
-    async def login_link(self) -> str:
-        """A one-time address that opens the fleet page signed in (the cockpit's Fleet chip)."""
+    async def login_link(self, *, device: bool = False) -> str:
+        """A one-time address that opens the fleet page signed in (the cockpit's Fleet chip).
+        ``device``: asked for by a paired device (``fleetlink.login_link``)."""
         from .fleetlink import login_link
 
-        return await login_link(self.hub_url, self.token)
+        return await login_link(self.hub_url, self.token, device=device)
 
     # -- lifecycle
 

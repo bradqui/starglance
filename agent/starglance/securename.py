@@ -176,6 +176,25 @@ def cert_valid_until(pem: bytes) -> int | None:
     return int(cert.not_valid_after_utc.timestamp())
 
 
+def cert_problem(chain: bytes, name: str, key_pem: bytes) -> str | None:
+    """Why this certificate isn't the one that was asked for, or None: it must name this PC
+    and nothing else, and be for the key that was just made. The name service checks the
+    same before it hands a certificate over; this PC doesn't take its word, because a
+    certificate that doesn't fit the key would replace one that worked."""
+    try:
+        cert = x509.load_pem_x509_certificate(chain)
+        names = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+        key = serialization.load_pem_private_key(key_pem, password=None)
+    except (ValueError, TypeError, x509.ExtensionNotFound):
+        return "The name service sent no certificate."
+    if names.get_values_for_type(x509.DNSName) != [name] or len(list(names)) != 1:
+        return "The name service sent a certificate that isn't for this PC's name."
+    spki = (serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+    if cert.public_key().public_bytes(*spki) != key.public_key().public_bytes(*spki):
+        return "The name service sent a certificate that isn't for this PC's key."
+    return None
+
+
 def _python_ssl_context() -> type[ssl.SSLContext]:
     """Python's own SSLContext. On Windows the agent checks servers' certificates with
     truststore, which puts its own class in ssl.SSLContext; that one is for clients only,
@@ -336,8 +355,11 @@ class SecureName:
         key_pem, csr = new_key_and_csr(s.name)
         got = await self._call(http, "POST", "/v1/pcs/me/certificate", body={"csr": csr})
         chain = str(got.get("certificate") or "").encode()
-        if cert_valid_until(chain) is None:
-            raise NameServiceError("The name service sent no certificate.")
+        # Checked before anything is replaced: the key and certificate in use stay until
+        # there is a pair that fits (decision 269.4).
+        problem = cert_problem(chain, s.name, key_pem)
+        if problem is not None:
+            raise NameServiceError(problem)
         _private(key_file(), key_pem)
         _private(cert_file(), chain)
         s.not_after = int(got.get("not_after") or cert_valid_until(chain) or 0)
