@@ -61,6 +61,9 @@
   const choice = $derived(modelsChoice(prefs));
   const real = $derived(choice === "real" && modelsAllowed.fleetyards);
   const asking = $derived(!mini && choice === "ask" && modelsAllowed.fleetyards);
+  // Held still (issue 263): the Ship panel's with either switch, the small ones with "every
+  // ship"; all at the angle the Ship panel's was last dragged to.
+  const still = $derived(prefs.still === "all" || (!mini && prefs.still === "ship"));
 
   let host: HTMLDivElement;
   let holo = $state<HoloView | null>(null);
@@ -105,7 +108,19 @@
     import("../lib/holo/engine")
       .then(({ HoloView }) => {
         if (gone) return;
-        holo = new HoloView(host, { style: STYLE[d], colors: colors(), mini, view, zoom, realOnly, onNote: (n) => onNote(n), onShown: (v) => onShown(v) });
+        holo = new HoloView(host, {
+          style: STYLE[d],
+          colors: colors(),
+          mini,
+          view,
+          zoom,
+          realOnly,
+          spin: !still,
+          angle: still ? prefs.angle : null,
+          onNote: (n) => onNote(n),
+          onShown: (v) => onShown(v),
+          onAngle: (a) => (prefs.angle = a),
+        });
         restyle();
         // A new theme or scheme on whatever this sits in: new tints.
         const themed = host.closest<HTMLElement>("[data-design]") ?? document.documentElement;
@@ -138,6 +153,11 @@
     restyle();
   });
   $effect(() => holo?.setView(view));
+  $effect(() => holo?.setSpin(!still));
+  // A turning one goes on from wherever it is when it's let turn again.
+  $effect(() => {
+    if (still) holo?.setAngle(prefs.angle);
+  });
   $effect(() => holo?.setLabels(labels));
 </script>
 

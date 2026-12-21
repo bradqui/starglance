@@ -36,6 +36,8 @@
   import { OP_TAB_EVENT, takeOpTab } from "../../lib/optab";
   import Group from "../settings/Group.svelte";
   import Row from "../settings/Row.svelte";
+  import WhatsNew from "../WhatsNew.svelte";
+  import WhatsNewRow from "../WhatsNewRow.svelte";
 
   let {
     mode,
@@ -121,7 +123,7 @@
   // ?account, ?admin or ?wings opens that dialog on load (links from docs, screenshots).
   const q = new URLSearchParams(location.search);
   let customizing = $state(!untrack(() => embedded) && q.has("customize"));
-  let dialog = $state<"account" | "admin" | "wings" | null>(
+  let dialog = $state<"account" | "admin" | "wings" | "whatsnew" | null>(
     untrack(() => embedded)
       ? null
       : q.has("admin") && untrack(() => me.role) === "admin"
@@ -470,6 +472,7 @@
               <Row label="Theme and layout" hint="How this page looks on this phone">
                 <button type="button" class="set-btn" onclick={() => (customizing = true)}>Open</button>
               </Row>
+              {#if !embedded}<WhatsNewRow onOpen={() => (dialog = "whatsnew")} />{/if}
             </Group>
             <Group>
               {#if !demo}
@@ -632,10 +635,12 @@
   {/if}
 
   {#if customizing}
-    <Customize {store} compact={false} selfAlerts={embedded} onClose={() => (customizing = false)} />
+    <Customize {store} compact={false} selfAlerts={embedded} onClose={() => (customizing = false)} onWhatsNew={embedded ? undefined : () => (dialog = "whatsnew")} />
   {/if}
 
-  {#if dialog === "account"}
+  {#if dialog === "whatsnew"}
+    <WhatsNew onClose={() => (dialog = null)} />
+  {:else if dialog === "account"}
     <AccountDialog {me} discord={mode.discord} fleetyards={!!mode.fleetyards} onClose={() => (dialog = null)} />
   {:else if dialog === "admin"}
     <AdminDialog {me} onClose={() => (dialog = null)} />

@@ -6,8 +6,11 @@ import { COMPACT_PRESETS, PRESETS, repairLayout, upgradeLayout, type Layout } fr
 import { readScale, type Scale } from "./scale";
 import { DEFAULT_DESIGN, isDesign, type DesignId } from "./designs";
 import { DEFAULT_THEME, THEME_BY_ID, type Scheme } from "./themes";
+import { readAngle, type Angle } from "./holo/angle";
 
 export type ShipModels = "ask" | "real" | "generic" | "outline";
+/** Which holograms stay still (issue 263): none (they turn), the Ship panel's, or every one. */
+export type Still = "none" | "ship" | "all";
 
 export type ActionsDock = "right" | "left" | "top" | "bottom";
 export const ACTIONS_DOCKS: ActionsDock[] = ["right", "left", "top", "bottom"];
@@ -56,6 +59,10 @@ export interface Prefs {
   /** Ship holograms (decision 53): ask first; real models from FleetYards; our generic
    * ship; or the drawn outline. */
   shipModels: ShipModels;
+  /** Which holograms stay still instead of turning. */
+  still: Still;
+  /** The angle the still ones show, set by dragging the Ship panel's (none: the start). */
+  angle: Angle | null;
   /** Grid's arrangement. */
   full: Layout;
   compact: Layout;
@@ -85,6 +92,8 @@ export function defaultPrefs(): Prefs {
     scale: "auto",
     layout: DEFAULT_LAYOUT,
     shipModels: "ask",
+    still: "none",
+    angle: null,
     full: structuredClone(PRESETS[0].layout),
     compact: structuredClone(COMPACT_PRESETS[0].layout),
   };
@@ -130,6 +139,8 @@ export function parsePrefs(saved: unknown): Prefs {
     scale: readScale(raw.scale),
     layout: isLayout(raw.layout) ? raw.layout : d.layout,
     shipModels: ["real", "generic", "outline"].includes(raw.shipModels) ? raw.shipModels : "ask",
+    still: ["ship", "all"].includes(raw.still) ? raw.still : "none",
+    angle: readAngle(raw.angle),
     full: upgradeLayout(repairLayout(raw.full, d.full)),
     compact: upgradeLayout(repairLayout(raw.compact, d.compact)),
   };

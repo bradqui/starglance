@@ -137,6 +137,16 @@ def save_channel(channel: str) -> None:
     _save(channel=channel)
 
 
+def load_whats_new() -> str | None:
+    """The last version whose What's new opened by itself and was closed (decision 274.1)."""
+    seen = _load().get("whats_new")
+    return seen if isinstance(seen, str) and version_key(seen) is not None else None
+
+
+def save_whats_new(version: str) -> None:
+    _save(whats_new=version)
+
+
 def version_from_redirect(location: str | None) -> str | None:
     """GitHub's "latest release" redirect -> its version:
     ``.../bradqui/starglance/releases/tag/v0.6.2`` -> ``0.6.2``. Anything else: None."""
@@ -462,6 +472,12 @@ class Updater:
         self.checking = False
         self.check_error: str | None = None
         self._check_lock = asyncio.Lock()
+        # What's new (decision 274.1): a PC with no updates.json yet is a new install, so its
+        # first version counts as shown. Every PC that has run before has the file: GitHub's
+        # first answer writes it, as does any update or setting here.
+        if not settings_file().exists() and version_key(__version__) is not None:
+            save_whats_new(__version__)
+        self.whats_new_shown = load_whats_new()
         self.tried = _load().get("installed")
         """The last version installed by updating: automatic mode never installs it twice
         (a release whose exe still says the old version would otherwise loop)."""
@@ -554,6 +570,7 @@ class Updater:
             "checking": self.checking,
             "check_error": self.check_error,
             "releases": RELEASES_URL,
+            "whats_new": self.whats_new_due(),
         }
 
     def _notify(self) -> None:
@@ -561,6 +578,24 @@ class Updater:
 
     def _set(self, state: str, *, progress: float | None = None, error: str | None = None) -> None:
         self.state, self.progress, self.error = state, progress, error
+        self._notify()
+
+    # -- what's new (decision 274.1)
+
+    def whats_new_due(self) -> bool:
+        """Whether the app opens What's new by itself: on a Stable release newer than the
+        last one it was shown for. Never on a beta (it has no section in CHANGELOG.md) or a
+        development build, and not after going back to an older release."""
+        if version_key(__version__) is None or is_beta(__version__):
+            return False
+        return self.whats_new_shown is None or newer(__version__, self.whats_new_shown)
+
+    def whats_new_closed(self) -> None:
+        """What's new was shown for this version and closed: it doesn't open by itself again."""
+        if version_key(__version__) is None:
+            return
+        self.whats_new_shown = __version__
+        save_whats_new(__version__)
         self._notify()
 
     # -- settings
