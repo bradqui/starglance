@@ -7,7 +7,7 @@
   import {
     bagNames,
     bagRows,
-    bandLabel,
+    qualityLabel,
     miningCall,
     scu,
     sumCap,
@@ -60,7 +60,8 @@
   let chosen = $state<string[]>([]);
   const full = $derived(attached.filter((b) => b.fill >= 0.0005));
   const empties = $derived(m.bags.filter((b) => b.in === carrier && b.how === "stowed" && b.fill < 0.0005));
-  const room = $derived(ship.rack - (attached.length - full.length));
+  // A ship a session added has no slots set (rack null): no limit until the player sets one.
+  const room = $derived(ship.rack == null ? Infinity : ship.rack - (attached.length - full.length));
   function openUnload() {
     carrier = carriers[0]?.id ?? "";
     suggest();
@@ -141,7 +142,7 @@
         {#if full.length}{bagNames(full)} ({scu(sumFill(full))} SCU) go to {m.ships.find((s) => s.id === carrier)?.name}, stowed.{:else}No full bags on the rack.{/if}
       </p>
       <div class="small">
-        Empties to put on the rack ({room} slot{room === 1 ? "" : "s"}):
+        Empties to put on the rack{#if Number.isFinite(room)} ({room} slot{room === 1 ? "" : "s"}){/if}:
         {#if empties.length}
           <span class="picks">
             {#each empties as b (b.id)}
@@ -152,7 +153,7 @@
           <span class="warn">none in that ship.</span>
         {/if}
         {#if chosen.length > room}<span class="warn"> More than the rack has room for.</span>{/if}
-        {#if empties.length && chosen.length < room}<span class="muted"> Fewer than the rack's {ship.rack}.</span>{/if}
+        {#if empties.length && Number.isFinite(room) && chosen.length < room}<span class="muted"> Fewer than the rack's {ship.rack}.</span>{/if}
       </div>
       <div class="acts">
         {#if stale}<button type="button" class="set-btn small" onclick={() => { unloading = false; onpick({ kind: "ship", id: ship.id }); }}>Update first</button>{/if}
@@ -188,11 +189,11 @@
       <div class="own">
         <span class="label">Own hold</span>
         {#each ship.lines as l (l.what + l.quality)}
-          <span class="small">{l.what}{l.kind === "inert" ? "" : ` ${bandLabel(l.quality)}`} <span class="num">{scu(l.amount)}</span></span>
+          <span class="small">{l.what}{#if l.kind !== "inert"} <span class="muted num">{qualityLabel(l.quality)}</span>{/if} · <span class="num">{scu(l.amount)}</span></span>
         {/each}
       </div>
     {:else if !bags.length}
-      <p class="muted small">Nothing aboard{ship.role === "mining" ? ", and no bags: + Bags puts them on the rack" : ""}.</p>
+      <p class="muted small">Nothing aboard{ship.role === "mining" ? ". No bags yet: what you mine counts in its own hold until + Bags puts them on the rack" : ""}.</p>
     {/if}
   </div>
 </article>

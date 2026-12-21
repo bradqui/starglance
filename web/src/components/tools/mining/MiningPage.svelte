@@ -9,7 +9,7 @@
     auec,
     bagNames,
     bagRows,
-    bandLabel,
+    bandOf,
     miningCall,
     scu,
     type MiningState,
@@ -34,7 +34,7 @@
   const matrix = $derived.by(() => {
     const ores = [...new Set(held.filter((l) => l.kind !== "inert").map((l) => l.what))].sort();
     const cell = (what: string, band: string) =>
-      held.filter((l) => l.what === what && l.kind !== "inert" && (l.quality ?? "na") === band).reduce((x, l) => x + l.amount, 0);
+      held.filter((l) => l.what === what && l.kind !== "inert" && bandOf(l.quality, m.bands) === band).reduce((x, l) => x + l.amount, 0);
     return ores.map((what) => ({ what, cells: BANDS.map((b) => cell(what, b)) }));
   });
   const shownBands = $derived(BANDS.filter((_, i) => matrix.some((r) => r.cells[i] > 0.0005)));
@@ -128,7 +128,7 @@
   function openBags(shipId?: string) {
     const ship = m.ships.find((s) => s.id === shipId);
     bagWhere = shipId ?? m.ships[0]?.id ?? "station";
-    const free = ship ? ship.rack - m.bags.filter((b) => b.in === ship.id && b.how === "attached").length : 0;
+    const free = !ship ? 0 : ship.rack == null ? (ship.role === "mining" ? 4 : 0) : ship.rack - m.bags.filter((b) => b.in === ship.id && b.how === "attached").length;
     bagHow = ship && free > 0 ? "attached" : "stowed";
     bagCount = ship && free > 0 ? free : 4;
     bagType = (ship?.bag_type && m.bag_types.some((t) => t.id === ship.bag_type) ? ship.bag_type : typeChoices[0]?.id) ?? "new";
@@ -243,7 +243,7 @@
       {#if matrix.length}
         <div class="mx">
           <table>
-            <thead><tr><th scope="col">Ore</th>{#each shownBands as b (b)}<th scope="col">{b === "na" ? "Not entered" : bandLabel(b)}</th>{/each}<th scope="col">Total</th></tr></thead>
+            <thead><tr><th scope="col">Ore</th>{#each shownBands as b (b)}<th scope="col">{b === "na" ? "Not entered" : (m.bands.find((x) => x.id === b)?.label ?? b)}</th>{/each}<th scope="col">Total</th></tr></thead>
             <tbody>
               {#each matrix as r (r.what)}
                 <tr>

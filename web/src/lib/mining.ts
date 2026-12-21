@@ -1,14 +1,14 @@
-// The Mining tool (spec decisions 272.1 to 272.3; spaceport product/tools/mining.md): your
+// The Mining tool (spec decisions 272.1 to 272.4; spaceport product/tools/mining.md): your
 // ships and bags, what's in them, and what each session mined. The agent keeps it
 // (toolmining.py) and sends it in the tools state; changes are the PC's
-// (POST /api/tools/mining, 127.0.0.1 only).
-
-export type Band = "lt500" | "500" | "700" | "900";
+// (POST /api/tools/mining, 127.0.0.1 only). Quality is the game's own number, kept as it was
+// entered; bands only group it for showing.
 
 export interface MLine {
   what: string;
   kind: "ore" | "inert" | string;
-  quality: Band | null;
+  /** The game's quality, 0 to 1000; null: not entered (and inert, which has none). */
+  quality: number | null;
   amount: number;
   basis?: "entered" | "assumed" | string;
 }
@@ -19,7 +19,8 @@ export interface MShip {
   /** The game's name for it: "MISC Prospector". */
   type: string;
   role: "mining" | "carrier";
-  rack: number;
+  /** Bag slots; null: not set yet (a ship a session added). */
+  rack: number | null;
   bag_type: string | null;
   place: string | null;
   last_known: number | null;
@@ -58,11 +59,12 @@ export interface MTotals {
   value: number;
   /** Ore with no rate: not in the value. */
   unrated: number;
-  lines: { what: string; quality: Band | null; amount: number; value: number | null }[];
+  lines: { what: string; quality: number | null; amount: number; value: number | null }[];
 }
 
 export interface MiningState {
-  bands: { id: Band; label: string }[];
+  /** How qualities are grouped to show them, each from its lowest quality. */
+  bands: { id: string; label: string; from: number }[];
   ores: string[];
   inert: string;
   bag_presets: { name: string; capacity: number }[];
@@ -87,17 +89,28 @@ export async function miningCall(body: Record<string, unknown>): Promise<{ resul
   return data;
 }
 
-export const BAND_LABEL: Record<string, string> = {
-  lt500: "<500",
-  "500": "500–699",
-  "700": "700–899",
-  "900": "900+",
-};
-export function bandLabel(q: string | null): string {
-  return q == null ? "Not entered" : (BAND_LABEL[q] ?? q);
+/** The band a quality is shown in, "na" for none entered. */
+export function bandOf(q: number | null, bands: MiningState["bands"]): string {
+  if (q == null) return "na";
+  let id = bands[0]?.id ?? "na";
+  for (const b of bands) if (q >= b.from) id = b.id;
+  return id;
 }
 
-export const lineKey = (l: { what: string; kind: string; quality: string | null }) => `${l.kind}|${l.what}|${l.quality ?? ""}`;
+/** "382", or "–" when no quality was entered. */
+export function qualityLabel(q: number | null): string {
+  return q == null ? "–" : String(q);
+}
+
+/** A typed quality: a whole number 0 to 1000, null for none, NaN when it isn't one. */
+export function parseQuality(s: string): number | null {
+  const t = s.trim();
+  if (!t) return null;
+  const n = Number(t);
+  return Number.isInteger(n) && n >= 0 && n <= 1000 ? n : NaN;
+}
+
+export const lineKey = (l: { what: string; kind: string; quality: number | null }) => `${l.kind}|${l.what}|${l.quality ?? ""}`;
 
 /** 12.3 (SCU to one place; two under 10). */
 export function scu(x: number): string {
@@ -125,7 +138,7 @@ export function addUp(lists: MLine[][]): MLine[] {
 
 export function lineOrder(a: MLine, b: MLine): number {
   if ((a.kind === "inert") !== (b.kind === "inert")) return a.kind === "inert" ? 1 : -1;
-  return a.what.localeCompare(b.what) || (a.quality ?? "~").localeCompare(b.quality ?? "~");
+  return a.what.localeCompare(b.what) || (a.quality ?? -1) - (b.quality ?? -1);
 }
 
 /** What a ship holds as a whole: its own hold and every bag in it (what the game's panel shows). */

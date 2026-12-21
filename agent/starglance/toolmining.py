@@ -1,5 +1,5 @@
 """Mining: your ships and bags, what's in them, and what a session mined (spec decisions
-272.1 to 272.3; spaceport ``product/tools/mining.md``).
+272.1 to 272.4; spaceport ``product/tools/mining.md``).
 
 The game says nothing about ore (no scan, extraction or cargo in the feed), so what's aboard
 is **entered**: the player copies the game's cargo panel into **Update contents**, and the
@@ -12,8 +12,9 @@ app works out the rest.
 - **Update contents of a ship** (the default): the whole ship as the game's panel shows it.
   What grew is split across the bags **attached** at the save in proportion to their
   capacity (*assumed*), and is **mined**: a Yield record (an Inert one for inert) in the
-  running session, valued at the player's rate. With no bag attached (a carrier), or no
-  session running, what grew is an existing holding in the ship's own hold, never mined.
+  running session, valued at the player's rate. With no bag attached, what grew goes in the
+  ship's own hold: mined too if it's a mining ship (its bags not added yet), never if it's a
+  carrier. With no session running, nothing is mined.
   What shrank is a **correction**: it comes off the session's Yield for that ore, never
   below zero, and out of the ship's containers.
 - **Update contents of one bag** (entered exactly): what it gained is first found among the
@@ -21,6 +22,10 @@ app works out the rest.
   What it lost goes back to its mates by capacity, or is a correction if it has none.
 - **Unload:** the ship's attached bags that hold anything go to the carrier, stowed; the
   empties the player picks go on the rack. Moving is never yield.
+- **Quality** is the game's own number (0 to 1000), kept as entered; the page groups it in
+  bands to show it.
+- **Starting a mining session** in a ship that isn't yours yet adds it, as a mining ship with
+  no bags: the game named it, so the player needn't.
 - **Rates:** one per ore, entered and remembered, at the player's own scope (References).
   A Yield's value is its amount at the rate when it's written, the rate kept with it.
 - Every change is an event in the store.
@@ -39,14 +44,15 @@ if TYPE_CHECKING:
 EPS = 0.0005
 """Amounts are SCU to three places; anything smaller is nothing."""
 
-BANDS: list[tuple[str, str]] = [
-    ("lt500", "<500"),
-    ("500", "500–699"),
-    ("700", "700–899"),
-    ("900", "900+"),
+BANDS: list[tuple[str, str, int]] = [
+    ("lt500", "<500", 0),
+    ("500", "500–699", 500),
+    ("700", "700–899", 700),
+    ("900", "900+", 900),
 ]
-"""Mining's default quality bands (mining.md, "Quality"). ``None`` is "not entered"."""
-BAND_IDS = {b for b, _ in BANDS}
+"""Mining's default quality bands (mining.md, "Quality"), each from its lowest quality: how
+the page groups qualities. What's kept is the quality itself; ``None`` is "not entered"."""
+QUALITY_MAX = 1000
 
 INERT = "Inert material"
 ORES: tuple[str, ...] = (
@@ -85,8 +91,8 @@ BAG_PRESETS: list[dict] = [
 
 HOWS = ("attached", "stowed", "station", "transit")
 
-Key = tuple[str, str, str | None]
-"""A line: (what, kind, quality band)."""
+Key = tuple[str, str, int | None]
+"""A line: (what, kind, quality), quality as the game shows it."""
 
 
 def band_of(quality: int) -> str:
@@ -348,19 +354,47 @@ class Mining:
             raise ValueError("A mining ship has bag slots.")
         if bag_type is not None:
             self._bag_type(bag_type)
+        self._insert_ship(name, type_, {"role": role, "rack": rack, "bag_type": bag_type})
+        return self._done([f"Added {name}."])
+
+    def _insert_ship(self, name: str, type_: str, details: dict, source: str = "entered") -> str:
         t = self._now()
         cid = uuid.uuid4().hex
-        details = {"role": role, "rack": rack}
-        if bag_type:
-            details["bag_type"] = bag_type
+        details = {k: v for k, v in details.items() if v is not None or k == "rack"}
         with self.store.write() as db:
             db.execute(
                 "INSERT INTO containers (id, kind, name, type, created, details) "
                 "VALUES (?, 'ship', ?, ?, ?, ?)",
                 (cid, name, type_, t, json.dumps(details)),
             )
-            self._event(db, "added", "container", cid, {"kind": "ship", "name": name}, t)
-        return self._done([f"Added {name}."])
+            self._event(
+                db, "added", "container", cid, {"kind": "ship", "name": name, "source": source}, t
+            )
+        return cid
+
+    def session_started(self, ship: str | None) -> None:
+        """A mining session started in ``ship`` (the game's name for it, ``"MISC Prospector"``):
+        if it isn't one of yours yet, it's added as a mining ship with no bags, so its own hold
+        counts until bags are added (decision 272.4). Never a carrier: you mine in it."""
+        if not ship or self.store.newer or self._ship_named(ship) is not None:
+            return
+        words = ship.split()
+        name = " ".join(words[1:]) if len(words) > 1 else ship  # the maker's name off the front
+        taken = {
+            r["name"].lower()
+            for r in self.db.execute(
+                "SELECT name FROM containers WHERE kind = 'ship' AND removed IS NULL"
+            )
+        }
+        if name.lower() in taken:
+            name = ship
+        self._insert_ship(name, ship, {"role": "mining", "rack": None}, source="seen")
+        self._done(
+            [
+                f"Added {name}, the ship you're in, as a mining ship. Until it has bags, what"
+                " you mine is in its own hold: + Bags when you use them."
+            ]
+        )
 
     def ship_remove(self, cid: str) -> dict:
         row = self._container(cid, "ship")
@@ -449,7 +483,10 @@ class Mining:
         return self._done([f"{label}: {count} × {kind['name']}, {where}."])
 
     def _room_on_rack(self, ship: sqlite3.Row, adding: int, leaving: int = 0) -> None:
-        rack = int(self._details(ship).get("rack") or 0)
+        rack = self._details(ship).get("rack", 0)
+        if rack is None:  # not set yet (a ship a session added): the player knows best
+            return
+        rack = int(rack)
         have = len(self._bags_in(ship["id"], "attached")) - leaving
         if have + adding > rack:
             raise ValueError(
@@ -593,8 +630,18 @@ class Mining:
             quality = ln.get("quality")
             if kind == "inert":
                 what, quality = INERT, None
-            elif quality is not None and quality not in BAND_IDS:
-                raise ValueError(f"Unknown quality band: {quality}")
+            elif quality is not None:
+                if isinstance(quality, bool) or not isinstance(quality, (int, float, str)):
+                    raise ValueError(f"{what or 'A line'}: quality is a number, 0 to 1000.")
+                try:
+                    q = float(quality)
+                except ValueError:
+                    raise ValueError(
+                        f"{what or 'A line'}: quality is a number, 0 to 1000."
+                    ) from None
+                if q != int(q) or not 0 <= q <= QUALITY_MAX:
+                    raise ValueError(f"{what or 'A line'}: quality is a number, 0 to 1000.")
+                quality = int(q)
             try:
                 amount = float(ln.get("amount"))  # type: ignore[arg-type]
             except (TypeError, ValueError):
@@ -622,12 +669,14 @@ class Mining:
         cids = [ship["id"]] + [b["id"] for b in attached + stowed]
         cur = self._amounts(cids)
         cap = sum(b["capacity"] or 0 for b in attached)
+        own_mined = self._details(ship).get("role") == "mining"
         mined: dict[Key, float] = {}
         existing: dict[Key, float] = {}
         corrected: dict[Key, float] = {}
         with self.store.write() as db:
             for key in sorted(
-                set(cur) | set(new), key=lambda k: (k[1] == "inert", k[0], k[2] or "")
+                set(cur) | set(new),
+                key=lambda k: (k[1] == "inert", k[0], -1 if k[2] is None else k[2]),
             ):
                 # The panel shows two places: compare at two, so a split's thousandths
                 # never turn into a sliver of "mined".
@@ -653,8 +702,23 @@ class Mining:
                         else:
                             existing[key] = d
                     else:
-                        self._add(db, ship["id"], key, d, basis="entered", t=t, session_id=None)
-                        existing[key] = d
+                        # No bag attached: the ship's own hold. A mining ship's is mined (its
+                        # bags aren't added yet); a carrier's never is.
+                        mines = sid is not None and own_mined
+                        self._add(
+                            db,
+                            ship["id"],
+                            key,
+                            d,
+                            basis="entered",
+                            t=t,
+                            session_id=sid if mines else None,
+                        )
+                        if mines:
+                            self._record(db, sid, key, d, t=t, details={"ship": ship["id"]})
+                            mined[key] = d
+                        else:
+                            existing[key] = d
                 else:
                     self._take(db, key, -d, attached, ship, stowed, t)
                     if sid:
@@ -834,8 +898,11 @@ class Mining:
     def _said(self, name, mined, existing, corrected, attached, sid) -> list[str]:
         def fmt(m: dict[Key, float]) -> str:
             return ", ".join(
-                f"{w}{'' if q is None or k == 'inert' else ' ' + dict(BANDS)[q]} {v:+.2f}"
-                for (w, k, q), v in sorted(m.items(), key=lambda x: (x[0][1] == "inert", x[0][0]))
+                f"{w}{'' if q is None or k == 'inert' else f' {q}'} {v:+.2f}"
+                for (w, k, q), v in sorted(
+                    m.items(),
+                    key=lambda x: (x[0][1] == "inert", x[0][0], -1 if x[0][2] is None else x[0][2]),
+                )
             )
 
         out = []
@@ -855,7 +922,7 @@ class Mining:
             why = (
                 "no session running"
                 if not sid
-                else "nothing is being filled"
+                else "a carrier's hold"
                 if not attached
                 else "it wasn't being filled"
             )
@@ -1020,7 +1087,7 @@ class Mining:
                     "name": r["name"],
                     "type": r["type"],
                     "role": d.get("role", "carrier"),
-                    "rack": d.get("rack", 0),
+                    "rack": d.get("rack", 0),  # None: not set yet (added by a session)
                     "bag_type": d.get("bag_type"),
                     "place": r["place"],
                     "last_known": r["last_known"],
@@ -1034,7 +1101,7 @@ class Mining:
             )
         sid = self._session()
         return {
-            "bands": [{"id": b, "label": label} for b, label in BANDS],
+            "bands": [{"id": b, "label": label, "from": low} for b, label, low in BANDS],
             "ores": list(ORES),
             "inert": INERT,
             "bag_presets": BAG_PRESETS,

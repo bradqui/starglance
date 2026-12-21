@@ -1,4 +1,4 @@
-"""The Mining tool's ledger (decisions 272.1 to 272.3): ships and bags, Update contents and
+"""The Mining tool's ledger (decisions 272.1 to 272.4): ships and bags, Update contents and
 how it splits, Unload, rates and what a session mined."""
 
 import asyncio
@@ -12,7 +12,7 @@ from starglance.toolstore import ToolStore
 
 from .test_tools import MIN, ORIGIN, T0, keeper, snap
 
-Q7 = {"what": "Quantanium", "quality": "700"}
+Q7 = {"what": "Quantanium", "quality": 720}
 INERT = {"what": "Inert material", "kind": "inert"}
 
 
@@ -38,7 +38,7 @@ def bag(m, name):
     return next(b for b in m.state()["bags"] if b["name"] == name)
 
 
-def amount(b, what="Quantanium", quality="700"):
+def amount(b, what="Quantanium", quality=720):
     return sum(x["amount"] for x in b["lines"] if x["what"] == what and x["quality"] == quality)
 
 
@@ -61,7 +61,7 @@ def test_a_ship_update_is_split_by_capacity_and_mined(rig):
     totals = m.state()["session"]
     assert totals["ore"] == 6.0 and totals["inert"] == 2.0, "inert is never counted as mined"
     assert totals["value"] == 78000 and totals["unrated"] == 0
-    assert "Mined: Quantanium 700–899 +6.00" in res["lines"][0]
+    assert "Mined: Quantanium 720 +6.00" in res["lines"][0]
     assert "split across Bag 1, Bag 2, Bag 3 and Bag 4" in res["lines"][0]
     # Only what changed is new: the same again mines nothing.
     m.update(ships["Prospector"], [line(Q7, 6.0), line(INERT, 2.0)])
@@ -261,7 +261,14 @@ def test_a_rate_is_kept_with_the_record():
 def test_bad_input_is_refused(rig):
     _, m, ships, _ = rig
     with pytest.raises(ValueError):
-        m.update(ships["Prospector"], [{"what": "Quantanium", "quality": "650", "amount": 1}])
+        m.update(ships["Prospector"], [{"what": "Quantanium", "quality": 1200, "amount": 1}])
+    with pytest.raises(ValueError):
+        m.update(
+            ships["Prospector"],
+            [{"what": "Quantanium", "quality": "high", "amount": 1}],
+        )
+    with pytest.raises(ValueError):
+        m.update(ships["Prospector"], [{"what": "Quantanium", "quality": 650.5, "amount": 1}])
     with pytest.raises(ValueError):
         m.update(ships["Prospector"], [{"what": "Quantanium", "amount": "lots"}])
     with pytest.raises(ValueError):
@@ -334,3 +341,74 @@ def test_thirds_never_leave_slivers():
     assert res["lines"] == ["Prospector: nothing changed."]
     assert sum(b["fill"] for b in m.state()["bags"]) == held
     assert m.store.db.execute("SELECT COUNT(*) FROM records").fetchone()[0] == 2
+
+
+def test_quality_is_kept_as_the_game_shows_it(rig):
+    """Two lines of one ore in one band stay two lines; the page groups them (272.1)."""
+    tools, m, ships, _ = rig
+    tools.feed(snap(T0, operator="mining"))
+    tools.start("mining")
+    bex = {"what": "Bexalite"}
+    m.update(
+        ships["Prospector"],
+        [
+            {**bex, "quality": 382, "amount": 0.69},
+            {**bex, "quality": 597, "amount": 0.13},
+            {**bex, "quality": 520, "amount": 0.4},
+        ],
+    )
+    st = m.state()
+    held = sorted({x["quality"] for b in st["bags"] for x in b["lines"]})
+    assert held == [382, 520, 597]
+    assert [b["from"] for b in st["bands"]] == [0, 500, 700, 900]
+    totals = st["session"]["lines"]
+    assert sorted(x["quality"] for x in totals) == [382, 520, 597]
+    assert "Bexalite 382 +0.69" in m.result["lines"][0]
+
+
+def test_a_mining_ship_without_bags_mines_into_its_own_hold():
+    tools, _, _ = keeper(ToolStore(None))
+    m = tools.mining
+    tools.feed(snap(T0, operator="mining"))
+    tools.start("mining")  # adds the Prospector (272.4), no bags yet
+    [ship] = m.state()["ships"]
+    res = m.update(ship["id"], [line(Q7, 2.0)])
+    assert res["lines"][0].startswith("Mined: Quantanium 720 +2.00")
+    assert m.state()["session"]["ore"] == pytest.approx(2.0)
+    assert m.state()["ships"][0]["fill"] == pytest.approx(2.0)
+
+
+def test_a_carriers_hold_is_never_mined(rig):
+    tools, m, ships, _ = rig
+    tools.feed(snap(T0, operator="mining"))
+    tools.start("mining")
+    res = m.update(ships["Liberator"], [line(Q7, 2.0)])
+    assert res["lines"] == ["Already had: Quantanium 720 +2.00 (a carrier's hold, so not mined)."]
+    assert m.state()["session"]["ore"] == 0
+
+
+def test_starting_a_mining_session_adds_the_ship_youre_in():
+    tools, _, clock = keeper(ToolStore(None))
+    m = tools.mining
+    tools.feed(snap(T0, operator="mining"))  # the game names it "MISC Prospector"
+    tools.start("mining")
+    [ship] = m.state()["ships"]
+    assert (ship["name"], ship["type"], ship["role"], ship["rack"]) == (
+        "Prospector",
+        "MISC Prospector",
+        "mining",
+        None,
+    )
+    assert "Added Prospector, the ship you're in" in m.result["lines"][0]
+    mole = m.bag_type_save("MOLE bag", 12)
+    m.bags_add(mole, 6, ship=ship["id"], how="attached")  # no slots set: not refused
+    tools.end()
+    clock.t = T0 + MIN
+    tools.feed(snap(T0 + MIN, operator="mining"))
+    tools.start("mining")
+    assert len(m.state()["ships"]) == 1, "a ship that's yours already isn't added again"
+    tools.end()
+    tools.feed(snap(T0 + 2 * MIN, operator="mining", ship="Liberator"))
+    tools.feed(snap(T0 + 2 * MIN, operator=None, ship="Liberator"))
+    tools.start("mining")  # started by hand, in a ship that's new: added too
+    assert [s["name"] for s in m.state()["ships"]] == ["Prospector", "Liberator"]

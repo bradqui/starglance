@@ -2,10 +2,13 @@
   // Update contents (decision 272.2; spaceport product/tools.md, "Entering"): copy what the
   // game's cargo panel shows, only what changed. It starts from what the app thinks is there,
   // marks changed lines, and sums the change by Save. A ship is updated as a whole (what's
-  // new is split across its attached bags); one bag is entered exactly.
+  // new is split across its attached bags); one bag is entered exactly. Each line is an ore at
+  // the quality the game shows (Bexalite 382), as it's kept: bands are only for showing.
   import {
-    bandLabel,
     bagNames,
+    bandOf,
+    parseQuality,
+    qualityLabel,
     lineKey,
     lineOrder,
     miningCall,
@@ -122,26 +125,42 @@
         ? `Entered exactly. What it gained comes from ${bagNames(mates)} first (they shared its splits); only the rest is new.`
         : "Entered exactly.";
     }
-    if (!attached.length) return "No bags attached: what's new goes in its own hold, as ore you already had, not mined.";
+    if (!attached.length)
+      return ship?.role === "mining"
+        ? running
+          ? "No bags attached: what's new goes in its own hold, and is mined."
+          : "No bags attached: what's new goes in its own hold. No session is running, so it isn't counted as mined."
+        : "A carrier: what's new goes in its own hold, as ore you already had, not mined.";
     const split = attached.length > 1 ? `split across ${bagNames(attached)} by capacity` : `into ${attached[0].name}`;
     return running
       ? `The whole ship, as the game's cargo panel shows it. What's new is ${split}, and mined.`
       : `The whole ship. What's new is ${split}. No session is running, so it isn't counted as mined.`;
   });
 
-  // + Add a line: an ore and band not listed.
+  // + Add a line: an ore at a quality not listed, as the panel shows it (name, quality, SCU).
   let adding = $state(false);
   let newWhat = $state("");
-  let newBand = $state<string>("500");
+  let newQuality = $state("");
+  let newAmount = $state("");
+  const newInert = $derived(newWhat.trim().toLowerCase() === m.inert.toLowerCase());
+  const newQ = $derived(newInert ? null : parseQuality(newQuality));
+  const newBad = $derived.by(() => {
+    if (!newWhat.trim()) return "";
+    if (Number.isNaN(newQ)) return "Quality is a whole number, 0 to 1000, as the panel shows it.";
+    const a = newAmount.trim();
+    if (a && !(Number.isFinite(parseFloat(a)) && parseFloat(a) >= 0)) return "SCU is a number.";
+    return "";
+  });
   function addLine() {
     const what = newWhat.trim();
-    if (!what) return;
-    const inert = what.toLowerCase() === m.inert.toLowerCase();
-    const l: MLine = inert
+    if (!what || newBad) return;
+    const known = [...m.ores, m.inert].find((o) => o.toLowerCase() === what.toLowerCase());
+    const l: MLine = newInert
       ? { what: m.inert, kind: "inert", quality: null, amount: 0 }
-      : { what, kind: "ore", quality: newBand === "" ? null : (newBand as MLine["quality"]), amount: 0 };
+      : { what: known ?? what, kind: "ore", quality: newQ as number | null, amount: 0 };
     if (!rows.some((r) => lineKey(r) === lineKey(l))) added = [...added, l];
-    newWhat = "";
+    if (newAmount.trim()) set(l, newAmount.trim()); // a line that's there already takes the amount
+    newWhat = newQuality = newAmount = "";
     adding = false;
   }
 
@@ -175,13 +194,15 @@
     {#each rows as l (lineKey(l))}
       <div class="ln" class:ch={changed(l)}>
         <span class="nm">{l.what}</span>
-        <span class="band" class:na={l.kind !== "inert" && l.quality == null}>{l.kind === "inert" ? "" : bandLabel(l.quality)}</span>
+        <span class="band num" class:na={l.kind !== "inert" && l.quality == null} title={l.kind === "inert" ? undefined : l.quality == null ? "No quality entered" : `Shown in ${m.bands.find((b) => b.id === bandOf(l.quality, m.bands))?.label ?? ""}`}
+          >{l.kind === "inert" ? "" : qualityLabel(l.quality)}</span
+        >
         <span class="step">
           {#if writes}<button type="button" class="sb" aria-label="Less {l.what}" onclick={() => step(l, -0.1)}>−</button>{/if}
           <input
             class="set-input num"
             inputmode="decimal"
-            aria-label="{l.what} {l.kind === 'inert' ? '' : bandLabel(l.quality)}, SCU"
+            aria-label="{l.what} {l.kind === 'inert' ? '' : `quality ${qualityLabel(l.quality)}`}, SCU"
             value={shown(l)}
             readonly={!writes}
             oninput={(e) => set(l, (e.currentTarget as HTMLInputElement).value)}
@@ -200,12 +221,18 @@
           {#each m.ores as o (o)}<option value={o}></option>{/each}
           <option value={m.inert}></option>
         </datalist>
-        <select class="set-select" aria-label="Quality" bind:value={newBand}>
-          {#each m.bands as b (b.id)}<option value={b.id}>{b.label}</option>{/each}
-          <option value="">Not entered</option>
-        </select>
+        <input
+          class="set-input num q"
+          inputmode="numeric"
+          placeholder={newInert ? "–" : "Quality"}
+          aria-label="Quality, 0 to 1000"
+          disabled={newInert}
+          bind:value={newQuality}
+        />
+        <input class="set-input num a" inputmode="decimal" placeholder="SCU" aria-label="SCU" bind:value={newAmount} onkeydown={(e) => e.key === "Enter" && addLine()} />
         <button type="button" class="set-btn" onclick={() => (adding = false)}>Cancel</button>
-        <button type="button" class="set-btn" disabled={!newWhat.trim()} onclick={addLine}>Add</button>
+        <button type="button" class="set-btn" disabled={!newWhat.trim() || !!newBad} onclick={addLine}>Add</button>
+        {#if newBad}<span class="warn small">{newBad}</span>{/if}
       </div>
     {:else}
       <button type="button" class="set-btn add" onclick={() => (adding = true)}>+ Add a line</button>
@@ -351,6 +378,11 @@
   }
   .adder .set-input {
     width: 12em;
+  }
+  .adder .set-input.q,
+  .adder .set-input.a {
+    width: 6.5em;
+    text-align: right;
   }
   .ed-foot {
     display: flex;

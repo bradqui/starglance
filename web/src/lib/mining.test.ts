@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addUp, auec, bagNames, bagRows, scu, type MBag } from "./mining";
+import { addUp, auec, bagNames, bagRows, bandOf, parseQuality, scu, type MBag } from "./mining";
 
 const bag = (n: number, fill: number, extra: Partial<MBag> = {}): MBag => ({
   id: `b${n}`,
@@ -13,7 +13,7 @@ const bag = (n: number, fill: number, extra: Partial<MBag> = {}): MBag => ({
   place: null,
   last_known: null,
   fill,
-  lines: fill ? [{ what: "Quantanium", kind: "ore", quality: "700", amount: fill, basis: "assumed" }] : [],
+  lines: fill ? [{ what: "Quantanium", kind: "ore", quality: 720, amount: fill, basis: "assumed" }] : [],
   mates: [],
   entered: null,
   ...extra,
@@ -40,9 +40,19 @@ describe("bagRows", () => {
 
 describe("numbers", () => {
   it("adds lines up by what and quality", () => {
-    const l = (what: string, q: "500" | "700" | null, amount: number) => ({ what, kind: "ore", quality: q, amount });
-    const sum = addUp([[l("Gold", "500", 1), l("Gold", "700", 2)], [l("Gold", "500", 0.5)]]);
-    expect(sum.map((x) => [x.quality, x.amount])).toEqual([["500", 1.5], ["700", 2]]);
+    const l = (what: string, q: number | null, amount: number) => ({ what, kind: "ore", quality: q, amount });
+    const sum = addUp([[l("Gold", 553, 1), l("Gold", 720, 2)], [l("Gold", 553, 0.5)]]);
+    expect(sum.map((x) => [x.quality, x.amount])).toEqual([[553, 1.5], [720, 2]]);
+  });
+  it("shows a quality in its band, and reads a typed one", () => {
+    const bands = [
+      { id: "lt500", label: "<500", from: 0 },
+      { id: "500", label: "500–699", from: 500 },
+      { id: "700", label: "700–899", from: 700 },
+      { id: "900", label: "900+", from: 900 },
+    ];
+    expect([382, 500, 597, 899, 1000, null].map((q) => bandOf(q, bands))).toEqual(["lt500", "500", "500", "700", "900", "na"]);
+    expect(["382", " 0 ", "", "1000", "1001", "5.5", "high"].map(parseQuality)).toEqual([382, 0, null, 1000, NaN, NaN, NaN]);
   });
   it("formats", () => {
     expect([scu(0.001), scu(4.567), scu(23.45)]).toEqual(["0", "4.57", "23.4"]);

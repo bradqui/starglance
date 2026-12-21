@@ -240,6 +240,8 @@ class ToolSessions:
                 self._span("ship", ship, t)
             if place:
                 self._span("place", place, t)
+            if activity == "mining":
+                self.mining.session_started(ship)  # your ship, added if it's new (272.4)
         self._changed()
         return self.session(sid)
 
