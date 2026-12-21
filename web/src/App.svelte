@@ -25,6 +25,9 @@
   import LocalFleet from "./components/LocalFleet.svelte";
   import ReplayBar from "./components/ReplayBar.svelte";
   import ReportProblem from "./components/ReportProblem.svelte";
+  import WhatsNew from "./components/WhatsNew.svelte";
+  import releaseNotes from "virtual:release-notes";
+  import { api } from "./lib/api";
   import ResizeEdges from "./components/ResizeEdges.svelte";
   import TopBar from "./components/TopBar.svelte";
   import ToolsView from "./components/tools/ToolsView.svelte";
@@ -176,6 +179,22 @@
   });
   // Report a problem (the header's mark chip, Settings -> Agent, the tray): this PC only.
   let reporting = $state(false);
+
+  // What's new (decision 274.1): by itself only here, on the PC (never a paired device, a
+  // replay or the demo), once per Stable release the agent hasn't shown, and not over another
+  // dialog or Settings; it waits for them. Closing it, however, tells the agent it was shown.
+  let whatsNew = $state(false);
+  let whatsNewOffered = false;
+  $effect(() => {
+    if (whatsNewOffered || !live.updater?.whats_new || !releaseNotes.notes) return;
+    if (view.remote || demo || live.replay || customizing || reporting || crewOpen || live.offer) return;
+    whatsNewOffered = true;
+    whatsNew = true;
+  });
+  function closeWhatsNew() {
+    whatsNew = false;
+    if (live.updater?.whats_new && !view.remote && !demo) api("POST", "/api/agent/update/whats-new", {}).catch(() => {});
+  }
   onMount(() => {
     const onReport = () => {
       if (!asPC() || demo) return;
@@ -394,6 +413,7 @@
     onSettings={() => openSettings("look")}
     onHangar={() => goSection("hangar")}
     onTools={() => goSection("tools")}
+    onWhatsNew={() => (whatsNew = true)}
   />
 {:else if toolsOpen}
   <main class="tools-main" class:phone={phoneOn}>
@@ -501,8 +521,12 @@
   <ReportProblem reports={live.reports} onClose={() => (reporting = false)} />
 {/if}
 
+{#if whatsNew}
+  <WhatsNew onClose={closeWhatsNew} />
+{/if}
+
 {#if customizing && (!fleetOpen || phoneOn)}
-  <Customize {store} compact={compactNow} agent={asPC() && !demo} uplinks={live.uplinks} updater={live.updater} gameReason={live.agent?.reason} tab={settingsTab} onClose={() => (customizing = false)} />
+  <Customize {store} compact={compactNow} agent={asPC() && !demo} uplinks={live.uplinks} updater={live.updater} gameReason={live.agent?.reason} tab={settingsTab} onClose={() => (customizing = false)} onWhatsNew={() => (whatsNew = true)} />
 {/if}
 
 <style>

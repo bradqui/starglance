@@ -11,6 +11,7 @@
   import Group from "./settings/Group.svelte";
   import Row from "./settings/Row.svelte";
   import Seg from "./settings/Seg.svelte";
+  import WhatsNewRow from "./WhatsNewRow.svelte";
 
   let {
     agent,
@@ -22,6 +23,7 @@
     onSettings,
     onHangar,
     onTools,
+    onWhatsNew,
   }: {
     agent: AgentState | null;
     socket: "connecting" | "open" | "closed";
@@ -33,6 +35,8 @@
     onHangar: () => void;
     /** Tools (decision 271.3): your own runs and records. */
     onTools?: () => void;
+    /** What's new (decision 274.1). */
+    onWhatsNew: () => void;
   } = $props();
 
   const canMark = $derived(!!reports?.available && reports.keep && !replay);
@@ -70,6 +74,7 @@
         <button type="button" class="set-btn" onclick={onTools}>Open</button>
       </Row>
     {/if}
+    <WhatsNewRow onOpen={onWhatsNew} />
     {#if inFleet}
       <Row label="Hangar" hint="Your fleet's ships, from FleetYards">
         <button type="button" class="set-btn" onclick={onHangar}>Open</button>

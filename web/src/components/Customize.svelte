@@ -26,6 +26,8 @@
   import Row from "./settings/Row.svelte";
   import Seg from "./settings/Seg.svelte";
   import Toggle from "./settings/Toggle.svelte";
+  import WhatsNewRow from "./WhatsNewRow.svelte";
+  import { touch } from "../lib/touch.svelte";
 
   let {
     store,
@@ -38,6 +40,7 @@
     tab: startTab = "look",
     selfAlerts = true,
     layouts = true,
+    onWhatsNew,
   }: {
     store: PrefsStore;
     compact: boolean;
@@ -53,6 +56,8 @@
     selfAlerts?: boolean;
     /** The layout choice (the cockpit view; the fleet page's member panes are always Grid). */
     layouts?: boolean;
+    /** Opens What's new (decision 274.1), shown under every tab. */
+    onWhatsNew?: () => void;
   } = $props();
   const zoom = $derived(pageZoom.value);
   let tab = $state<SettingsTab>("look");
@@ -329,6 +334,21 @@
         <Row label="Ship models" hint={SHIP_MODELS.find((o) => o.id === shipModel)?.hint} stack>
           <Seg label="Ship models" options={SHIP_MODELS} value={shipModel} onchange={(v) => (prefs.shipModels = v)} fill />
         </Row>
+        <Toggle
+          label="Disable cockpit 3D ship rotation"
+          hint={prefs.still === "all"
+            ? "On while all 3D ship rotation is disabled."
+            : `The Ship panel's model stops turning. Drag it to the angle you want, or ${touch.on ? "double-tap" : "double-click"} it to start over.`}
+          checked={prefs.still !== "none"}
+          disabled={prefs.still === "all"}
+          onchange={(on) => (prefs.still = on ? "ship" : "none")}
+        />
+        <Toggle
+          label="Disable all 3D ship rotation"
+          hint="Your wingmates' and the fleet's ships too, all at the Ship panel's angle."
+          checked={prefs.still === "all"}
+          onchange={(on) => (prefs.still = on ? "all" : "ship")}
+        />
         <Toggle label="Hide ship panels on foot" hint="Otherwise they stay on the page in standby." bind:checked={prefs.autoHide} />
       </Group>
 
@@ -345,6 +365,10 @@
       </Group>
     {:else if tab === "alerts"}
       <HeaderAlerts alerts={prefs.alerts} self={selfAlerts} />
+    {/if}
+
+    {#if onWhatsNew}
+      <div class="about"><Group><WhatsNewRow onOpen={onWhatsNew} /></Group></div>
     {/if}
 
     <p class="fan">
@@ -422,6 +446,9 @@
     font-weight: 700;
     background: var(--accent);
     color: var(--bg);
+  }
+  .about {
+    margin-top: 18px;
   }
   .set-note.after {
     margin-top: 4px;

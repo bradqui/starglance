@@ -8,6 +8,10 @@ WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 # Exactly what the lockfile says, and no package's install script runs.
 RUN npm ci --ignore-scripts --no-audit --no-fund
+# What's new (decision 274.1): the page carries its version's section of the changelog, read
+# from the agent's version line (a beta's is stamped there and in the hub's, alike).
+COPY CHANGELOG.md /CHANGELOG.md
+COPY agent/starglance/__init__.py /agent/starglance/__init__.py
 COPY web/ ./
 RUN npm run build
 
