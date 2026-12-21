@@ -707,6 +707,8 @@ export interface UpdaterStatus {
   checking: boolean;
   check_error: string | null;
   releases: string;
+  /** Open What's new by itself (decision 274.1): a Stable release this PC hasn't shown yet. */
+  whats_new?: boolean;
 }
 
 /** A "Link this PC" link from a hub's page, waiting in the app for the person's answer. */

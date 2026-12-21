@@ -626,6 +626,13 @@ class AgentControl:
         self.updater.set_check(on)
         return self.state()
 
+    def whats_new_closed(self) -> dict:
+        """The app's What's new was closed (decision 274.1). The PC's page only."""
+        if self.updater is None:
+            raise LinkError("Updates aren't available here.")
+        self.updater.whats_new_closed()
+        return self.state()
+
     async def set_update_channel(self, channel: str, *, now: bool = False) -> dict:
         """Stable or Beta. ``now``, on a beta: go back to the latest Stable release rather
         than wait for the next."""

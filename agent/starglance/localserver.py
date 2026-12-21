@@ -294,6 +294,7 @@ class LocalServer:
                 web.post("/api/agent/update/check", self._agent_update_check),
                 web.post("/api/agent/update/check-now", self._agent_update_check_now),
                 web.post("/api/agent/update/channel", self._agent_update_channel),
+                web.post("/api/agent/update/whats-new", self._agent_whats_new),
                 web.post("/api/agent/report/keep", self._report_keep),
                 web.post("/api/agent/report/hotkey", self._report_hotkey),
                 web.post("/api/agent/report/mark", self._report_mark),
@@ -748,6 +749,11 @@ class LocalServer:
                 str(b.get("channel")), now=bool(b.get("now"))
             ),
         )
+
+    async def _agent_whats_new(self, request: web.Request) -> web.Response:
+        # Only the PC's own page opens What's new by itself, so only it closes it (274.1):
+        # never in lanview's FULL_ROUTES.
+        return await self._agent_call(request, lambda _b: self.control.whats_new_closed())
 
     # Problem reports (docs/REPORTS.md): this PC's page, and a paired device with Full control
     # (lanview's ``FULL_ROUTES``, decision 68), which reads the same preview before it saves
