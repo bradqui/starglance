@@ -338,7 +338,8 @@ class LocalServer:
         """Pressing game actions (actions.Actions); this server only, never lanview."""
         self.tools = None
         """Your tool sessions (toolsessions.ToolSessions, decision 271.2). Paired devices
-        read them over the live feed; changing them is this server only (tools step 2)."""
+        read them over the live feed and may start and end one (lanview, decision 271.4);
+        every other change is this server only (tools step 2)."""
         self._tasks: set[asyncio.Future] = set()
         """Background work started by a request (checking a link with its hub)."""
         self.uplinks: dict[str, dict] = {}

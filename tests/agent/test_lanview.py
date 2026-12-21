@@ -677,3 +677,58 @@ def test_an_older_version_that_switched_full_control_on_is_caught_at_the_next_st
     assert loaded[0].before_full is None
     assert [d.id for d in lanview.full_means_actions(loaded)] == ["ab"]
     assert not loaded[0].full and not loaded[0].actions
+
+
+def test_a_paired_device_can_start_and_end_a_session_and_nothing_more():
+    """Decision 271.4: any paired device, plain HTTP included, starts and ends a tool session;
+    entering one afterwards and deleting one stay on the PC."""
+    from starglance.toolsessions import ToolSessions
+    from starglance.toolstore import ToolStore
+
+    async def work(server, lan):
+        notices = []
+        server.pipeline.subscribe(
+            lambda kind, payload: kind == "device_action" and notices.append(payload)
+        )
+        server.tools = ToolSessions(ToolStore(None))
+        local = aiohttp.ClientSession()
+        device = aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar(unsafe=True))
+        out = {}
+        try:
+            await _settings(local, server, "lan", {"on": True})
+            url = f"http://127.0.0.1:{lan.port}"
+            code = (await _settings(local, server, "lan/code", {}))["code"]["code"]
+            async with device.post(f"{url}/pair", data={"code": code}, allow_redirects=False):
+                pass
+            path, mine = f"{url}/api/tools/session", {"Origin": url}
+            start = {"action": "start", "activity": "mining"}
+            async with device.post(path, json=start) as r:
+                out["no_origin"] = r.status
+            evil = {"Origin": "http://evil.example"}
+            async with device.post(path, json=start, headers=evil) as r:
+                out["other_origin"] = r.status
+            async with device.post(path, json=start, headers=mine) as r:
+                out["started"] = (r.status, (await r.json())["tools"]["running"]["activity"])
+            async with device.post(path, json={"action": "end"}, headers=mine) as r:
+                out["ended"] = (r.status, (await r.json())["tools"]["running"])
+            sid = server.tools.state()["recent"][0]["id"]
+            enter = {"action": "enter", "activity": "mining", "started": 1, "ended": 2}
+            for body in (enter, {"action": "delete", "id": sid}):
+                async with device.post(path, json=body, headers=mine) as r:
+                    out.setdefault("pc_only", []).append(r.status)
+            lan.settings.paused = True
+            async with device.post(path, json=start, headers=mine) as r:
+                out["paused"] = r.status
+        finally:
+            await local.close()
+            await device.close()
+        out["notices"] = [n["text"] for n in notices]
+        out["kept"] = len(server.tools.state()["recent"])
+        return out
+
+    out = asyncio.run(_agent(work))
+    assert out["no_origin"] == 403 and out["other_origin"] == 403
+    assert out["started"] == (200, "mining") and out["ended"] == (200, None)
+    assert out["pc_only"] == [404, 404] and out["kept"] == 1, "nothing entered or deleted"
+    assert out["paused"] == 403
+    assert out["notices"] == ["started a session", "ended a session"]

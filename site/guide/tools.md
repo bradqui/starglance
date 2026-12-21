@@ -33,6 +33,6 @@ The game doesn't tell Starglance anything about ore, so you copy it from the gam
 
 ## Where they're kept
 
-Your sessions, ships, bags, what's in them and your rates are kept on your PC only, in `%LOCALAPPDATA%\Starglance\tools`, with a copy a day for a week. They're never in a problem report and never sent to your fleet. A phone or tablet paired with *Show on other devices* can see them; changes are made on the PC.
+Your sessions, ships, bags, what's in them and your rates are kept on your PC only, in `%LOCALAPPDATA%\Starglance\tools`, with a copy a day for a week. They're never in a problem report and never sent to your fleet. A phone or tablet paired with *Show on other devices* can see them and start or end a session; other changes are made on the PC.
 
 If you go back from a beta to an older version, Starglance shows records the newer one changed without changing them, until you update again.

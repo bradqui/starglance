@@ -78,9 +78,8 @@
   } = $props();
 
   // The quiet Start (decision 271.2): while the stream says you're doing an activity and no
-  // session runs. Never a prompt; gone when it's no longer true. Starting is the PC's alone,
-  // a device with Full control included (`/api/tools/session` isn't in lanview.FULL_ROUTES),
-  // so a device never shows it: there the call is refused, and a title never shows on a touch.
+  // session runs. Never a prompt; gone when it's no longer true. Any paired device may start
+  // one (decision 271.4). A refusal is said on the button itself: a title never shows on a touch.
   const offered = $derived(tools?.offer && !tools.running && !tools.newer ? tools.activities.find((a) => a.id === tools.offer) : null);
   let starting = $state(false);
   let startError = $state("");
@@ -265,14 +264,14 @@
   <!-- The same order in both views: notices and this view's own buttons, then Tip, the
        connection and settings, which never move. -->
   <div class="right">
-    {#if offered && !view.remote}
+    {#if offered}
       <button
         class="hd-btn note"
         class:busy={starting}
         disabled={starting}
         onclick={startSession}
         title={startError || `You're ${offered.label.toLowerCase()}. Start a session to keep its time, ships and places. Nothing starts by itself.`}
-        >Start a {offered.label.toLowerCase()} session</button
+        >{startError ? "Not started: try again" : `Start a ${offered.label.toLowerCase()} session`}</button
       >
     {/if}
     {#if update && view.remote}

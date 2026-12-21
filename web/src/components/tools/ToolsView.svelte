@@ -39,8 +39,10 @@
   const other = $derived(tools?.running && tools.running.activity !== tool.id ? tools.running : null);
   const history = $derived((tools?.recent ?? []).filter((s) => s.activity === tool.id));
   const offered = $derived(tools?.offer === tool.id && !tools?.running);
-  // Changing is the PC's (127.0.0.1 only): a paired device reads, Full control included.
+  // Changing is the PC's (127.0.0.1 only), Full control included, but starting and ending a
+  // session is any paired device's too (decision 271.4).
   const writes = $derived(!view.remote && !!tools && !tools.newer);
+  const startEnd = $derived(!!tools && !tools.newer);
 
   let busy = $state(false);
   let error = $state("");
@@ -124,7 +126,7 @@
       <Group title="Now">
         {#if running}
           <Row label="{activity.label} session" hint="Started {when(running.started, now)}">
-            {#if writes}
+            {#if startEnd}
               <button type="button" class="set-btn" disabled={busy} onclick={() => call({ action: "end" })}>End session</button>
             {/if}
             {#snippet more()}
@@ -142,12 +144,10 @@
           <Row
             label="No session running"
             hint={offered
-              ? `You're ${activity.label.toLowerCase()} now.${writes ? "" : " Start a session on the PC."}`
-              : writes
-                ? `Start one when you begin. Nothing starts by itself.`
-                : `Sessions start on the PC. Nothing starts by itself.`}
+              ? `You're ${activity.label.toLowerCase()} now.`
+              : `Start one when you begin. Nothing starts by itself.`}
           >
-            {#if writes}
+            {#if startEnd}
               <button type="button" class="set-btn primary" disabled={busy} onclick={() => call({ action: "start", activity: tool.id })}
                 >Start a session</button
               >
@@ -204,7 +204,7 @@
 
       <p class="foot">
         {tools.kept ? "Kept on this PC, with a copy a day. Nothing here goes to a fleet." : ""}
-        {view.remote ? "Changes are made on the PC." : ""}
+        {view.remote ? "Start and end sessions here; other changes are made on the PC." : ""}
       </p>
     </div>
   {/if}
