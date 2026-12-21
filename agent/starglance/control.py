@@ -769,7 +769,9 @@ class AgentControl:
         return None
 
     async def offer(self, url: str) -> dict:
-        """A link the browser handed the app. Nothing is linked until ``answer(True)``."""
+        """A link the browser handed the app. Nothing is linked until ``answer(True)``; the
+        hub the link names is asked whose link it is right away, before the person answers
+        (decision 236.2 left that as it is)."""
         self._offers += 1
         offer: dict = {"id": self._offers, "state": "checking", "machine": pc_name()}
         try:

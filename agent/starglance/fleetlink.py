@@ -334,8 +334,10 @@ def _local_host(host: str) -> bool:
 def parse_app_link(url: str) -> tuple[str, str]:
     """``starglance://link?hub=<hub address>&code=<secret>`` -> (hub URL, code).
 
-    Any website can open such a link, so this only checks its shape: the app shows the hub
-    and asks before anything is sent. Hubs must be https, except on this PC or the LAN."""
+    Any website can open such a link, so this only checks its shape. The app then asks the
+    hub it names whose link it is (``check_pc_link``: the code, to that address, once) and
+    shows the hub's address and its answer; nothing of this PC's is sent, and nothing is
+    linked, until the person says yes. Hubs must be https, except on this PC or the LAN."""
     parts = urlsplit(url.strip())
     if parts.scheme.lower() != APP_LINK_SCHEME or (parts.netloc or parts.path.strip("/")) != "link":
         raise LinkError("That isn't a Starglance link.")
