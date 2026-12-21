@@ -193,7 +193,7 @@ Useful kinds for alerts:
 | `jurisdiction` | `name` |
 | `boarded`, `disembarked` | `ship`, `owner` (in-game handle). Leaving isn't always logged by the game |
 | `armistice_enter` / `armistice_leave`, `restricted_enter` / `restricted_leave` | |
-| `game_start`, `game_exit`, `seat_enter`, `seat_leave`, `ship_change`, `takeoff`, `landed` | (seat events: `seat`, `role`) |
+| `game_start`, `game_exit`, `seat_enter`, `seat_leave`, `ship_change`, `takeoff`, `landed` | (seat events: `seat`, `role`: `pilot`, `copilot`, `gunner`, `crew`, or null when the game never said. `seat_enter` comes once the role is known, up to 10 s after sitting down; a seat left before then sends neither) |
 
 The full list is `EventKind` in `shared/starglance_shared/models.py`. A member's events only arrive if they share that category.
 

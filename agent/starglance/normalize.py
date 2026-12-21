@@ -228,6 +228,11 @@ def strip_entity_id(name: str) -> str:
 
 
 def seat_role(seat: str | None, crew_role: str | None) -> str | None:
+    """The seat's role: by its name first, else the game's crew role, else unknown (None).
+
+    The game sends no crew role for the first 5 to 7 s in any seat (it comes with the ship's
+    frame), so a seat whose name says nothing, such as the Prospector's only seat, is unknown
+    until then, never "crew" (issue #266)."""
     s = (seat or "").lower()
     if "copilot" in s or "co_pilot" in s:
         return "copilot"
@@ -237,7 +242,7 @@ def seat_role(seat: str | None, crew_role: str | None) -> str | None:
         return "gunner"
     if crew_role in ("pilot", "gunner", "crew"):
         return crew_role
-    return "crew" if seat else None
+    return None
 
 
 def model_name(class_name: str) -> str:
