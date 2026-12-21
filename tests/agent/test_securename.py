@@ -271,6 +271,74 @@ def test_https_with_windows_certificate_checks_on(tmp_path):
 # ------------------------------------------------------------------ Actions from devices
 
 
+def test_a_certificate_that_isnt_this_pcs_replaces_nothing(tmp_path):
+    """Decision 269.4: the PC checks what the name service hands it (this PC's name alone,
+    for the key just made) before the key and certificate in use are touched."""
+    from datetime import UTC, datetime, timedelta
+
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.x509.oid import NameOID
+
+    name = "abcdefghijkl.home.example.org"
+    ca = ec.generate_private_key(ec.SECP256R1())
+
+    def issue(csr_pem: str, names: list[str], key=None) -> str:
+        csr = x509.load_pem_x509_csr(csr_pem.encode())
+        now = datetime.now(UTC)
+        cert = (
+            x509.CertificateBuilder()
+            .subject_name(x509.Name([]))
+            .issuer_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Test CA")]))
+            .public_key(key or csr.public_key())
+            .serial_number(x509.random_serial_number())
+            .not_valid_before(now - timedelta(minutes=1))
+            .not_valid_after(now + timedelta(days=90))
+            .add_extension(
+                x509.SubjectAlternativeName([x509.DNSName(n) for n in names]), critical=True
+            )
+            .sign(ca, hashes.SHA256())
+        )
+        return cert.public_bytes(serialization.Encoding.PEM).decode()
+
+    key_pem, csr = securename.new_key_and_csr(name)
+    good = issue(csr, [name]).encode()
+    other = ec.generate_private_key(ec.SECP256R1()).public_key()
+    assert securename.cert_problem(good, name, key_pem) is None
+    assert "name" in securename.cert_problem(
+        issue(csr, ["x.home.example.org"]).encode(), name, key_pem
+    )
+    both = issue(csr, [name, "*.home.example.org"]).encode()
+    assert "name" in securename.cert_problem(both, name, key_pem)
+    assert "key" in securename.cert_problem(issue(csr, [name], other).encode(), name, key_pem)
+    assert "no certificate" in securename.cert_problem(b"", name, key_pem)
+
+    # A renewal that hands back the wrong one: what was in use stays, to the byte.
+    sn = securename.SecureName("https://names.example.org", address=lambda: HOME_IP, announce=str)
+    sn.state.id, sn.state.name = "abcdefghijkl", name
+    securename._private(securename.key_file(), b"the key in use")
+    securename._private(securename.cert_file(), b"the certificate in use")
+    answers = iter([issue(csr, [name], other), None])
+
+    async def call(http, method, path, body=None, auth=True):
+        handed = next(answers)
+        return {"certificate": handed or issue(body["csr"], [name])}
+
+    sn._call = call
+    with pytest.raises(securename.NameServiceError, match="this PC's key"):
+        asyncio.run(sn._certificate(None))
+    assert securename.key_file().read_bytes() == b"the key in use"
+    assert securename.cert_file().read_bytes() == b"the certificate in use"
+    asyncio.run(sn._certificate(None))  # and the right one is taken
+    assert (
+        securename.cert_problem(
+            securename.cert_file().read_bytes(), name, securename.key_file().read_bytes()
+        )
+        is None
+    )
+
+
 class StubActions:
     """The agent's Actions as far as lanview needs: what was used, refused and let go."""
 
