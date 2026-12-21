@@ -142,8 +142,14 @@ def log_facts(game_log: Path | None, now: float | None = None) -> LogFacts:
 def open_channel(host: str = DEFAULT_HOST, port: int = DEFAULT_PORT) -> grpc.Channel:
     if host not in ("127.0.0.1", "localhost", "::1"):
         raise ValueError("The game's telemetry server is local-only; refusing a remote host.")
+    # No proxy, whatever this PC's settings or environment name: the channel carries the
+    # game's passphrase (gamepass.py), which goes to the game on this PC and nowhere else.
     return grpc.insecure_channel(
-        f"{host}:{port}", options=[("grpc.max_receive_message_length", 16 * 1024 * 1024)]
+        f"{host}:{port}",
+        options=[
+            ("grpc.max_receive_message_length", 16 * 1024 * 1024),
+            ("grpc.enable_http_proxy", 0),
+        ],
     )
 
 

@@ -200,7 +200,7 @@ volumes:
 docker compose pull
 docker compose up -d
 docker compose logs names
-curl -s http://127.0.0.1:8200/health     # {"ok": true, "version": 1}
+curl -s http://127.0.0.1:8200/health     # {"ok": true, "version": 4}
 ```
 
 The log starts with `Name service for home.example.net (DNS 127.0.0.1, CAs letsencrypt-staging) on 127.0.0.1:8200`. If a setting is missing or wrong, the service stops right away and the log tells you which one.
@@ -257,7 +257,7 @@ server {
 
 :::
 
-`https://names.example.org/health` should answer `{"ok": true, "version": 1}`. That only tells you the service is up and which version it is. The next step tests DNS and the certificate authorities.
+`https://names.example.org/health` should answer `{"ok": true, "version": 4}`. That only tells you the service is up and which version it is. The next step tests DNS and the certificate authorities.
 
 ## 7. Test it with a PC, then go live
 

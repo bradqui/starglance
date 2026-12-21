@@ -8,6 +8,7 @@ import json
 import socket
 import ssl
 from pathlib import Path
+from types import SimpleNamespace
 
 import aiohttp
 import pytest
@@ -270,6 +271,74 @@ def test_https_with_windows_certificate_checks_on(tmp_path):
 # ------------------------------------------------------------------ Actions from devices
 
 
+def test_a_certificate_that_isnt_this_pcs_replaces_nothing(tmp_path):
+    """Decision 269.4: the PC checks what the name service hands it (this PC's name alone,
+    for the key just made) before the key and certificate in use are touched."""
+    from datetime import UTC, datetime, timedelta
+
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.x509.oid import NameOID
+
+    name = "abcdefghijkl.home.example.org"
+    ca = ec.generate_private_key(ec.SECP256R1())
+
+    def issue(csr_pem: str, names: list[str], key=None) -> str:
+        csr = x509.load_pem_x509_csr(csr_pem.encode())
+        now = datetime.now(UTC)
+        cert = (
+            x509.CertificateBuilder()
+            .subject_name(x509.Name([]))
+            .issuer_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Test CA")]))
+            .public_key(key or csr.public_key())
+            .serial_number(x509.random_serial_number())
+            .not_valid_before(now - timedelta(minutes=1))
+            .not_valid_after(now + timedelta(days=90))
+            .add_extension(
+                x509.SubjectAlternativeName([x509.DNSName(n) for n in names]), critical=True
+            )
+            .sign(ca, hashes.SHA256())
+        )
+        return cert.public_bytes(serialization.Encoding.PEM).decode()
+
+    key_pem, csr = securename.new_key_and_csr(name)
+    good = issue(csr, [name]).encode()
+    other = ec.generate_private_key(ec.SECP256R1()).public_key()
+    assert securename.cert_problem(good, name, key_pem) is None
+    assert "name" in securename.cert_problem(
+        issue(csr, ["x.home.example.org"]).encode(), name, key_pem
+    )
+    both = issue(csr, [name, "*.home.example.org"]).encode()
+    assert "name" in securename.cert_problem(both, name, key_pem)
+    assert "key" in securename.cert_problem(issue(csr, [name], other).encode(), name, key_pem)
+    assert "no certificate" in securename.cert_problem(b"", name, key_pem)
+
+    # A renewal that hands back the wrong one: what was in use stays, to the byte.
+    sn = securename.SecureName("https://names.example.org", address=lambda: HOME_IP, announce=str)
+    sn.state.id, sn.state.name = "abcdefghijkl", name
+    securename._private(securename.key_file(), b"the key in use")
+    securename._private(securename.cert_file(), b"the certificate in use")
+    answers = iter([issue(csr, [name], other), None])
+
+    async def call(http, method, path, body=None, auth=True):
+        handed = next(answers)
+        return {"certificate": handed or issue(body["csr"], [name])}
+
+    sn._call = call
+    with pytest.raises(securename.NameServiceError, match="this PC's key"):
+        asyncio.run(sn._certificate(None))
+    assert securename.key_file().read_bytes() == b"the key in use"
+    assert securename.cert_file().read_bytes() == b"the certificate in use"
+    asyncio.run(sn._certificate(None))  # and the right one is taken
+    assert (
+        securename.cert_problem(
+            securename.cert_file().read_bytes(), name, securename.key_file().read_bytes()
+        )
+        is None
+    )
+
+
 class StubActions:
     """The agent's Actions as far as lanview needs: what was used, refused and let go."""
 
@@ -377,8 +446,11 @@ class StubUpdater:
     async def check_now(self):
         return self.status()
 
+    def __init__(self):
+        self.checks = []
+
     def set_check(self, on):
-        pass
+        self.checks.append(on)
 
 
 def test_full_control_from_a_device_paired_over_https(tmp_path):
@@ -447,6 +519,37 @@ def test_full_control_from_a_device_paired_over_https(tmp_path):
                     for path in ("/api/agent/update/check-now", "/api/agent/update/check")
                 ]
                 await _settings(local, server, "lan/code", {"cancel": True})
+                # The fleet's page, opened for a device: the PC tells the hub a device
+                # asked (decision 269.9), by which of its servers took the request, never
+                # by anything the request says.
+                asked = []
+
+                async def fleet_open(hub, *, device=False):
+                    asked.append(device)
+                    return "https://fleet.example.org/auth/token/x"
+
+                server.fleet_open = fleet_open
+                await call("POST", "/api/fleet/open", {"device": False})
+                page = f"http://127.0.0.1:{server.port}"
+                async with local.post(
+                    f"{page}/api/fleet/open", json={"device": True}, headers={"Origin": page}
+                ) as r:
+                    assert r.status == 200
+                out["asked_by_device"] = asked
+                # A device can switch the update check on, never off (decision 269.2); the
+                # PC's own page can do both.
+                out["check_off"] = await call("POST", "/api/agent/update/check", {"on": False})
+                await _settings(local, server, "update/check", {"on": False})
+                out["checks"] = list(server.control.updater.checks)
+                # A report saved from a device opens no folder on the PC.
+                saved = []
+                reports = SimpleNamespace(
+                    save=lambda i, show=True: saved.append(show) or {"lan": None}
+                )
+                server.control._reports = lambda: reports
+                await call("POST", "/api/agent/report/save", {"id": "x"})
+                await _settings(local, server, "report/save", {"id": "x"})
+                out["shown"] = saved
                 # A change: done, and the PC hears of it.
                 out["deck_on"] = await call("POST", "/api/actions/deck", {"deck": None})
                 out["no_origin"] = await call(
@@ -490,6 +593,10 @@ def test_full_control_from_a_device_paired_over_https(tmp_path):
     for status, answer in out["state_answers"]:
         assert status == 200 and answer["lan"] is None and answer["device"] is True, answer
         assert out["showing"] not in json.dumps(answer)
+    assert out["asked_by_device"] == [True, False]  # the tablet, then the PC's own page
+    assert out["check_off"][0] == 400 and "at the PC" in out["check_off"][1]["error"]
+    assert out["checks"] == [True, False]  # the device's "on", then the PC's own "off"
+    assert out["shown"] == [False, True]
     assert out["deck_on"][0] == 200 and out["no_origin"][0] == 403
     assert out["never"] == [404] * 11, out["never"]
     assert "offer" in out["pc_hears"] and "offer" not in out["device_hears"], out

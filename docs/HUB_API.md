@@ -193,7 +193,7 @@ Useful kinds for alerts:
 | `jurisdiction` | `name` |
 | `boarded`, `disembarked` | `ship`, `owner` (in-game handle). Leaving isn't always logged by the game |
 | `armistice_enter` / `armistice_leave`, `restricted_enter` / `restricted_leave` | |
-| `game_start`, `game_exit`, `seat_enter`, `seat_leave`, `ship_change`, `takeoff`, `landed` | (seat events: `seat`, `role`) |
+| `game_start`, `game_exit`, `seat_enter`, `seat_leave`, `ship_change`, `takeoff`, `landed` | (seat events: `seat`, `role`: `pilot`, `copilot`, `gunner`, `crew`, or null when the game never said. `seat_enter` comes once the role is known, up to 10 s after sitting down; a seat left before then sends neither) |
 
 The full list is `EventKind` in `shared/starglance_shared/models.py`. A member's events only arrive if they share that category.
 
@@ -233,8 +233,10 @@ Posted, running and recently ended or cancelled ops (not drafts), each whole, pl
   // auto: the game can see it (decoys, fuel: at least value); the page reads it live.
   "prep": [{"id": 5, "wing": null, "slot": null, "text": "Armor on, helmet sealed", "auto": null},
            {"id": 6, "wing": 1, "slot": 4, "text": "Countermeasures full", "auto": {"kind": "decoys", "value": 40}}],
-  // Each person's own answer (none: not yet): done, or cant with why; ack_by: who acknowledged a cant.
-  "prep_answers": [{"item": 5, "member": "m_...", "state": "cant", "reason": "out of medpens",
+  // Each person's own answer (none: not yet): done or cant; ack_by: who acknowledged a cant.
+  // reason is always null here: why someone can't is for them, the commander, the deputy
+  // and their team's lead, on the fleet page.
+  "prep_answers": [{"item": 5, "member": "m_...", "state": "cant", "reason": null,
                     "at": 1795500050000, "ack_by": null, "ack_at": null}],
   "ready_check_at": 1795500090000, "ready_check_by": "m_...",   // the latest ready check, or null
   "summary": {"id": 7, "title": "Cargo night", "kind": "cargo", "state": "posted", "starts_at": 1795500000000,

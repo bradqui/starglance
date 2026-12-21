@@ -7,7 +7,8 @@ It serves the page, the live feed and the fleet view, and nothing else: no Agent
 settings, no telemetry switch, no fleet sign-in links, no replay controls. Anything a
 device sends is ignored except which fleet member it has open, as on the PC itself, and
 one action: Mark this moment (``POST /api/mark``), which only tells this PC to keep the
-minutes around now for a problem report. The report itself is made and sent on the PC.
+minutes around now for a problem report. The report itself is made and sent on the PC, or
+from a device with Full control (below).
 
 Actions (spec decision 63): a device paired over the secure address (HTTPS) may use
 Actions once they're switched on for it on the PC (off for every device until then), and

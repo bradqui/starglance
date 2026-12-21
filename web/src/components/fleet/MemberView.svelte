@@ -1,6 +1,6 @@
 <script lang="ts">
   import { modeOf } from "../../lib/mode";
-  import { webUrl } from "../../lib/safe";
+  import { avatarUrl } from "../../lib/safe";
   import type { PanelCtx } from "../../lib/context";
   import { ago, placeText, ROLE_NAMES } from "../../lib/format";
   import type { Prefs } from "../../lib/prefs.svelte";
@@ -147,7 +147,7 @@
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg>
       <span>Fleet</span>
     </button>
-    {#if webUrl(member.avatar)}<img src={webUrl(member.avatar)} alt="" />{/if}
+    {#if avatarUrl(member.avatar)}<img src={avatarUrl(member.avatar)} alt="" referrerpolicy="no-referrer" />{/if}
     <div class="who">
       <b class="display">{member.name}{#if isMe}<em>you</em>{/if}</b>
       <small class="p-{member.presence}">{where}</small>

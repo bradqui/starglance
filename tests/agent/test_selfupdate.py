@@ -753,6 +753,38 @@ def test_a_hub_naming_a_release_early_doesnt_use_up_its_day(tmp_path, monkeypatc
     assert 24 * H - 5000 < left <= 24 * H and u.started == []
 
 
+def test_the_update_button_asks_github_about_a_release_only_a_hub_named(tmp_path, monkeypatch):
+    """Decision 269.3: a hub can name any release. Before a click installs one GitHub hasn't
+    named this run, GitHub is asked: a made-up one is dropped, an older real one gives way
+    to the latest, and with no answer nothing is installed."""
+    latest = [__version__]
+    u = _auto(tmp_path, monkeypatch, latest=lambda: latest[0])
+    u.set_check(False)  # even with the regular check off
+
+    async def main():
+        out = []
+        _hub_says(u, NEW)
+        assert u.available == NEW and u.latest.asked == 0
+        out.append((await u.start_asked(), u.available, list(u.started)))  # GitHub: no such
+        latest[0] = "99.1.0"
+        _hub_says(u, NEW)
+        out.append((await u.start_asked(), u.available, list(u.started)))  # GitHub: a newer one
+        asked = u.latest.asked
+        out.append((await u.start_asked(), u.latest.asked - asked))  # GitHub's own: not asked
+        u.latest = _answers(TimeoutError())
+        u._github = None
+        _hub_says(u, "99.2.0")
+        with pytest.raises(selfupdate.UpdateError, match="GitHub"):
+            await u.start_asked()
+        return out
+
+    out = asyncio.run(main())
+    assert out[0] == (False, None, [])
+    assert out[1] == (True, "99.1.0", ["99.1.0"])
+    assert out[2] == (True, 0)
+    assert u.started == ["99.1.0", "99.1.0"]
+
+
 def test_a_hub_naming_a_made_up_release_doesnt_start_the_day_again(tmp_path, monkeypatch):
     _heard(NEW, 23.5)
     u = _auto(tmp_path, monkeypatch)

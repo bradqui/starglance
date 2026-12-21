@@ -612,7 +612,7 @@
         <Toggle
           label="Update automatically"
           hint={u.channel === "beta"
-            ? "Installs new versions and restarts by itself when Star Citizen isn't running."
+            ? "Installs new versions as soon as they're out, with no day's wait, and restarts by itself when Star Citizen isn't running."
             : "Installs new versions a day after they come out and restarts by itself when Star Citizen isn't running."}
           checked={u.auto}
           disabled={busy === "auto"}

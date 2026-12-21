@@ -48,6 +48,10 @@ BUSY_S = 60.0
 """A log written to this lately is a game that may well be running: the agent doesn't leave
 it for another install's on the logs' word alone (``written_elsewhere``)."""
 
+AHEAD_S = 120.0
+"""A log dated further ahead than this was not written by a running game (clocks agree on one
+PC): it would otherwise be the newest for as long as its date lies ahead."""
+
 _MARKERS = (
     "<Startup Settings>",
     "telemetry",
@@ -88,6 +92,8 @@ def written_elsewhere(
         at = _written(other)
         if at is None or now - at >= client.QUIET_AFTER_S or (mine is not None and at <= mine):
             continue
+        if at - now > AHEAD_S:
+            continue  # dated in the future: no running game wrote that, and it would always win
         if best is None or at > best[0]:
             best = (at, other)
     return best[1] if best else None

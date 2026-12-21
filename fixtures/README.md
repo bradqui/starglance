@@ -30,6 +30,7 @@ Slices of the first 5.0 capture (PTU 5.0.205.24958, 2026-12-18, an F8C Lightning
 | `quantum-legs` | A route flown leg by leg: Crusader, Yela, then Miner's Lament, the ETA counting down |
 | `contract-complete` | The tracked contract's objectives counting up to done; tracking ends with it |
 | `unnamed-leg` | A leg to an unnamed waypoint, then HUR-L3 by name |
+| `carrier-prospector-hornet` | LIVE 5.0.205.33738, 2026-12-21, from a problem report (every frame, its own Game.log lines; names made TestPilot and Wingmate): aboard a Liberator, into the Prospector in its hangar (its seat's role unknown for 4.8 s: #266), then an F7A beside it, then off the Liberator: the hangar's ships' channels left first, the carrier's 36 s later (#265) |
 
 ```
 uv run python -m starglance run --replay fixtures/5.0/quantum-legs.jsonl.gz --open

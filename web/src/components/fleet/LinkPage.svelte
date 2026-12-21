@@ -74,6 +74,7 @@
     <div class="intro">
       <h1>Link a PC</h1>
       <p>Type the code Starglance shows on the PC you're linking, after you run <code>starglance link</code> there.</p>
+      <p class="set-alert warn">Only type a code you see on your own PC. A code someone sent you would link their PC as you.</p>
     </div>
     <form class="set-page" onsubmit={check}>
       <Group>

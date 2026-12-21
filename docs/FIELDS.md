@@ -96,6 +96,8 @@ Capture: walking a station and hab, an Origin M80 flight (power cycle, takeoff, 
   - co-pilot seat: **also `PILOT`**;
   - gunner seat: `CREW`. `GUNNER` was never seen.
   The seat type is also in `seat_name`, e.g. `Orig_m80_Seat_Pilot_<id>`, `RSI_Constellation_Mk5_CoPilot_SeatDashboard_<id>`, `RSI_Constellation_Mk5_Gunner_Right_SeatDashboard_<id>`.
+  Not every seat's name says: the Prospector's only seat is `MISC_Prospector_SCItem_Seat_<id>`. On 5.0 LIVE (2026-12-21, #266) `crew_role` was `UNSPECIFIED` for 4.8 s there, 6.5 s in an F7A's pilot seat and 6.6 s in a Liberator's, then `PILOT` with the ship's first frame. So the role is the name's, else the game's, else **unknown** (`status.role` null, never a guess), and `seat_enter` waits for it: sent when it's known, or after 10 s unknown; a seat left before then sends neither enter nor leave (`events.ROLE_WAIT_MS`; `fixtures/5.0/carrier-prospector-hornet.jsonl.gz`).
+- **Furniture isn't a seat:** sitting at a Liberator's conference table left `locomotion` `ON_FOOT` with no `seat_name` for the whole 30 s.
 - `locomotion` flickers between `EVA` and `ON_FOOT` around airlocks, so debounce it.
 
 **Vehicle identity**

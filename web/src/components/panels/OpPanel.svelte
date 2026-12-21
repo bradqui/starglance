@@ -13,6 +13,7 @@
   import { since } from "../../lib/format";
   import { openOpTab } from "../../lib/optab";
   import { asPC } from "../../lib/remote.svelte";
+  import { wingVar } from "../../lib/safe";
   import { whileSeen } from "../../lib/seen";
   import Ask from "../settings/Ask.svelte";
 
@@ -79,7 +80,7 @@
     <div class="me">
       {#if b.role === "command"}<em>{b.op.commander === meId ? "COMMANDER" : "DEPUTY"}</em>{/if}
       {#if b.team}
-        <span class="tag" style:--w="var(--wing-{b.team.colour})">{b.team.tag}</span>
+        <span class="tag" style:--w={wingVar(b.team.colour)}>{b.team.tag}</span>
         <b>{b.team.name}</b>
         {#if b.slot}<span>· {b.slot}</span>{/if}
         {#if b.role === "lead"}<em>LEAD</em>{:else if b.team.leadName && b.team.lead !== meId}<span>· lead {b.team.leadName}</span>{/if}
@@ -132,11 +133,11 @@
 
     {#if b.objective && b.team}
       {@const o = b.objective}
-      <div class="sec obj-sec" style:--w="var(--wing-{b.team.colour})">
+      <div class="sec obj-sec" style:--w={wingVar(b.team.colour)}>
         <span class="label">{b.team.name} · objective<b class="num">{o.done}/{o.of}</b></span>
         <span class="bar"><i style:width="{(100 * o.done) / o.of}%"></i></span>
       </div>
-      <div class="obj" style:--w="var(--wing-{b.team.colour})">
+      <div class="obj" style:--w={wingVar(b.team.colour)}>
         <span class="n num">{o.n}</span>
         <span class="b"><b>{o.text}</b>{#if o.sub}<small>{o.sub}</small>{/if}</span>
         {#if o.tick}<button class="set-btn small tap" disabled={busy} onclick={() => call("objective", { id: o.id, done: true })}>Done</button>{/if}
@@ -148,7 +149,7 @@
       <ul class="teams">
         {#each b.teams as t (t.team.id)}
           <li>
-            <span class="tag" style:--w="var(--wing-{t.team.colour})">{t.team.tag}</span>
+            <span class="tag" style:--w={wingVar(t.team.colour)}>{t.team.tag}</span>
             <span class="num">{t.of ? `${t.done}/${t.of}` : "–"}</span>
             <span class="cur">{t.current ?? (t.of ? "Done" : "No objectives")}</span>
             <span class="dot {t.problem ?? 'good'}" title={t.problem ? "Something needs its lead" : "Nothing wrong"}></span>

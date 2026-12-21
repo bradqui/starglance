@@ -28,7 +28,7 @@ own, and the agent can be pointed at it or switched off. Run it with
 ``python -m starglance_hub.names`` (deploy/README.md, "Name service").
 """
 
-VERSION = 3
+VERSION = 4
 """The name service's own version, raised only when the service itself changes.
 
 It ships in every hub image, so each Starglance release is also a release of it; this
@@ -42,4 +42,8 @@ when the code changes without it.
   running name service to this one.
 - 3: limits on new certificates (a day for one address, an hour in all, kept across
   restarts), on a PC's address changes, and a wait after a CA refused. Renewals never wait.
+- 4: one visitor can't hold up everyone's certificates. A request a CA would refuse (any
+  key but P-256, anything but the name) never reaches one; refusals count by address, so
+  the wait for everyone takes many addresses; a renewal that's due waits only on that PC's
+  own refusal; an IPv6 visitor is counted as their /56.
 """

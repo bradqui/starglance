@@ -227,6 +227,13 @@ def test_join_with_an_invite_from_the_agent(tmp_path, monkeypatch):
             token = fleetlink.load_token(hub_url)
             url = await fleetlink.login_link(hub_url, token)
             assert "/auth/token/" in url
+            # Asked for by a paired device (decision 269.9): the PC says so, and the hub's
+            # link is marked for the day-long session.
+            from starglance_hub.db import DEVICE_LINK
+
+            marked = await fleetlink.login_link(hub_url, token, device=True)
+            assert marked.rsplit("/", 1)[1].startswith(DEVICE_LINK)
+            assert not url.rsplit("/", 1)[1].startswith(DEVICE_LINK)
             try:
                 await fleetlink.join(hub_url, code, "Again")
             except fleetlink.LinkError as exc:

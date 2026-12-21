@@ -164,14 +164,18 @@ def _origin_ok(request: web.Request, port: int) -> bool:
 
 @web.middleware
 async def nosniff(request: web.Request, handler):
-    """Every answer says a browser must take its content type as given (the hub's do too)."""
+    """Every answer says a browser must take its content type as given, and that no other
+    page may show this one inside a frame (the hub's say both too): nothing of Starglance's
+    frames the cockpit, and a page that did could put its own buttons over it."""
     try:
         resp = await handler(request)
     except web.HTTPException as exc:
         exc.headers.setdefault("X-Content-Type-Options", "nosniff")
+        exc.headers.setdefault("X-Frame-Options", "DENY")
         raise
     if not resp.prepared:
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("X-Frame-Options", "DENY")
     return resp
 
 
@@ -454,7 +458,12 @@ class LocalServer:
         if self.fleet_open is None:
             return web.json_response({"error": "not linked to a fleet"}, status=404)
         try:
-            url = await self.fleet_open(request.query.get("hub") or None)
+            # Which server took the request says whether a paired device asked (lanview's
+            # FULL_ROUTES), never anything the request carries: the hub then opens a session
+            # that lasts a day and can't link a PC or make keys (decision 269.9).
+            url = await self.fleet_open(
+                request.query.get("hub") or None, device=self._from_device(request)
+            )
         except Exception as exc:  # the hub is down, the token was revoked...
             return web.json_response({"error": str(exc)}, status=502)
         return web.json_response({"url": url})
@@ -718,10 +727,24 @@ class LocalServer:
             request, lambda b: self.control.set_auto_update(bool(b.get("on")))
         )
 
+    @staticmethod
+    def _from_device(request: web.Request) -> bool:
+        """Asked by a paired device with Full control (lanview's ``FULL_ROUTES``), not by this
+        PC's own page."""
+        from .lanview import DEVICE
+
+        return DEVICE in request
+
     async def _agent_update_check(self, request: web.Request) -> web.Response:
-        return await self._agent_call(
-            request, lambda b: self.control.set_check_updates(bool(b.get("on")))
-        )
+        def set_check(b: dict):
+            on = bool(b.get("on"))
+            if not on and self._from_device(request):
+                # A device can't install an update; it can't keep this PC from hearing of
+                # one either (decision 269.2).
+                raise ValueError("The update check can only be switched off at the PC.")
+            return self.control.set_check_updates(on)
+
+        return await self._agent_call(request, set_check)
 
     async def _agent_update_check_now(self, request: web.Request) -> web.Response:
         return await self._agent_call(request, lambda _b: self.control.check_updates_now())
@@ -734,7 +757,9 @@ class LocalServer:
             ),
         )
 
-    # Problem reports (docs/REPORTS.md): this PC only; the view for other devices has none.
+    # Problem reports (docs/REPORTS.md): this PC's page, and a paired device with Full control
+    # (lanview's ``FULL_ROUTES``, decision 68), which reads the same preview before it saves
+    # or sends one; a device without it can only mark a moment.
 
     async def _report_keep(self, request: web.Request) -> web.Response:
         return await self._agent_call(
@@ -775,8 +800,10 @@ class LocalServer:
         return await self._agent_call(request, part)
 
     async def _report_save(self, request: web.Request) -> web.Response:
+        # The folder is opened for whoever is at the PC, not when a device asked.
+        show = not self._from_device(request)
         return await self._agent_call(
-            request, lambda b: self.control._reports().save(str(b.get("id", "")))
+            request, lambda b: self.control._reports().save(str(b.get("id", "")), show=show)
         )
 
     async def _report_send(self, request: web.Request) -> web.Response:
