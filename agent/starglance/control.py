@@ -878,6 +878,11 @@ class AgentControl:
         text = str(path or "").strip().strip('"')
         if not text:
             raise ValueError("Choose a folder.")
+        # Judged before the disk is asked anything, as a page's file is (webfiles.page_file):
+        # only asking whether \\host\share\... exists makes Windows connect to that host,
+        # and it may sign in there as this user. A mapped drive letter is fine.
+        if text[:2] in ("\\\\", "//", "\\/", "/\\"):
+            raise ValueError("Choose a folder on this PC or a mapped drive, not a network path.")
         found = installs.installs_under(Path(text).expanduser())
         if not found:
             raise ValueError(
