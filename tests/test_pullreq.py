@@ -182,3 +182,36 @@ def test_notes_join_what_unreleased_already_holds():
         "- **Earlier.** Words.\r\n- **A fix.** Words.\r\n\r\n### New\r\n\r\n- **N.** W.\r\n",
     )
     assert "\n" not in out.replace("\r\n", "")
+
+
+def test_the_websites_notes_are_kept_apart():
+    """Decision 277.1: the website's notes go to the site's own changelog, so the release, its
+    announcement and the app's What's new say only what changed in the app and the hub."""
+    found = pullreq.gather(
+        [
+            Pull(1, "Cards", body(f"### Fleet page\n\n{NOTE}")),
+            Pull(2, "Guide", body("### The website\n\n- A new page about ops.")),
+            Pull(
+                3,
+                "Both",
+                body("### Fixes\n\n- **A fix.** Words.\n\n### the website\n\n- A fixed link."),
+            ),
+        ]
+    )
+    app, site = pullreq.split_site(found.groups)
+    assert pullreq.render(app) == f"### Fleet page\n\n{NOTE}\n\n### Fixes\n\n- **A fix.** Words."
+    assert site == ["- A new page about ops.", "- A fixed link."]
+    page = "# What changed on the site\n\nIntro.\n\n## 1.5.0 (2026-12-17)\n\n- Old.\n"
+    assert pullreq.merge_into(page, {"": site}) == page.replace(
+        "## 1.5.0", "## Unreleased\n\n- A new page about ops.\n- A fixed link.\n\n## 1.5.0"
+    )
+
+
+def test_only_a_release_writes_the_sites_changelog():
+    page = "# What changed on the site\n\n## 1.5.0 (2026-12-17)\n\n- Old.\n"
+    edited = page + "- New.\n"
+    assert any(
+        pullreq.SITE_CHANGELOG in p for p in check(site_changelog=edited, base_site_changelog=page)
+    )
+    assert not check(site_changelog=edited, base_site_changelog=page, branch="release/1.6.0")
+    assert not check(site_changelog=page, base_site_changelog="")  # the pull request that makes it

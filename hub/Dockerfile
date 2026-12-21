@@ -9,8 +9,10 @@ COPY web/package.json web/package-lock.json ./
 # Exactly what the lockfile says, and no package's install script runs.
 RUN npm ci --ignore-scripts --no-audit --no-fund
 # What's new (decision 274.1): the page carries its version's section of the changelog, read
-# from the agent's version line (a beta's is stamped there and in the hub's, alike).
-COPY CHANGELOG.md /CHANGELOG.md
+# from the agent's version line (a beta's is stamped there and in the hub's, alike), or the
+# notes the release publishes, which the Release workflow writes to release-notes.md
+# (decision 277.1; the [s] copies it only where it's there, so any other build works as before).
+COPY CHANGELOG.md release-note[s].md /
 COPY agent/starglance/__init__.py /agent/starglance/__init__.py
 COPY web/ ./
 RUN npm run build
