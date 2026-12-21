@@ -31,6 +31,9 @@ WARNING_OFF_HOLD_MS = 5000
 WARNING_ON_HOLD_MS = 600
 HULL_THRESHOLDS = (0.75, 0.50, 0.25)
 FUEL_THRESHOLDS = (0.25, 0.10)
+ROLE_WAIT_MS = 10_000
+"""How long ``seat_enter`` waits for the role of a seat whose name says nothing: the game
+sends it 5 to 7 s after you sit (issue #266), with the ship."""
 ACTIVE_LEVELS = {"minor", "minor_flashing", "major", "major_flashing"}
 PASSTHROUGH = {
     "actor_spawn": "spawn",
@@ -57,6 +60,10 @@ class EventDeriver:
         self.lit_since: dict[str, int] = {}
         self.trip = False
         """A quantum trip under way (Game.log route en route), between legs or in one."""
+        self.seat_waiting: tuple[str, int] | None = None
+        """A seat sat in whose role isn't known yet, and since when: its ``seat_enter`` waits."""
+        self.seat_entered: str | None = None
+        """The seat whose ``seat_enter`` went out: only it gets a ``seat_leave``."""
 
     def feed(self, snap: Snapshot, game_events: list[str] | None = None) -> list[Event]:
         out: list[Event] = []
@@ -69,13 +76,21 @@ class EventDeriver:
         st, pst = snap.status, prev.status if prev else None
         ship, pship = snap.ship, prev.ship if prev else None
 
-        # -- seats (from state). The first snapshot only sets the starting state.
+        # -- seats (from state). The first snapshot only sets the starting state. A seat's
+        # enter waits for its role (up to ROLE_WAIT_MS); one left before then sends neither.
         seat, pseat = st.seat if st else None, pst.seat if pst else None
-        if prev is not None and seat != pseat:
-            if pseat:
+        if prev is None:
+            self.seat_entered = seat
+        elif seat != pseat:
+            if pseat and self.seat_entered == pseat:
                 emit("seat_leave", seat=pseat, role=pst.role if pst else None)
-            if seat:
-                emit("seat_enter", seat=seat, role=st.role if st else None)
+            self.seat_entered = None
+            self.seat_waiting = (seat, t) if seat else None
+        if self.seat_waiting and seat == self.seat_waiting[0]:
+            role = st.role if st else None
+            if role or t - self.seat_waiting[1] >= ROLE_WAIT_MS:
+                emit("seat_enter", seat=seat, role=role)
+                self.seat_entered, self.seat_waiting = seat, None
 
         # -- ships
         if ship:
