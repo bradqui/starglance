@@ -4,6 +4,7 @@ commander's start and end, the clock, bots' events, and signing up from the app.
 from __future__ import annotations
 
 import asyncio
+import json
 
 import aiohttp
 from starglance_hub.db import now_ms
@@ -575,7 +576,12 @@ def test_after_action_reports(tmp_path):
             # A member who deletes their account leaves the report.
             async with send(rook, hub, "DELETE", "/api/me") as r:
                 assert r.status == 200
-            assert "Rook" not in {p["name"] for p in hub.db.op_report(op["id"])["people"]}
+            left = hub.db.op_report(op["id"])
+            assert "Rook" not in {p["name"] for p in left["people"]}
+            # Nor wherever else the report wrote the name out (the timeline is text).
+            assert "Rook" not in json.dumps(left)
+            assert left["timeline"][0]["text"] == "a former member destroyed Cutlass Black"
+            assert left["commander"] == "Ace" and len(left["timeline"]) == 4
             assert (await call(admin, hub, "DELETE", f"{base}/report"))[0] == 200
             assert hub.db.op_report(op["id"]) is None
 
@@ -1079,6 +1085,16 @@ def test_prep(tmp_path):
             assert (await seen(vale))[(qd, kid)]["state"] == "cant"
             assert (await seen(rook))[(qd, kid)]["reason"] is None  # leads Cargo, not Escort
             assert (grid, vid) not in await seen(vale)
+            # Nor an integration key (decision 269.7): a bot posts where everyone reads.
+            made = await call(
+                admin, hub, "POST", "/api/admin/keys", {"name": "Bot", "scopes": ["read"]}
+            )
+            bearer = {"Authorization": f"Bearer {made[1]['key']}"}
+            async with aiohttp.ClientSession(headers=bearer) as bot:
+                listed = await (await bot.get(f"{hub.cfg.hub_url}/api/v1/ops")).json()
+            told = next(o for o in listed if o["id"] == op["id"])["prep_answers"]
+            assert {a["reason"] for a in told} == {None}
+            assert next(a for a in told if a["item"] == qd)["state"] == "cant"
 
             # Acknowledged by the commander (or the deputy, or the team's lead), not others;
             # only a can't.

@@ -233,8 +233,10 @@ Posted, running and recently ended or cancelled ops (not drafts), each whole, pl
   // auto: the game can see it (decoys, fuel: at least value); the page reads it live.
   "prep": [{"id": 5, "wing": null, "slot": null, "text": "Armor on, helmet sealed", "auto": null},
            {"id": 6, "wing": 1, "slot": 4, "text": "Countermeasures full", "auto": {"kind": "decoys", "value": 40}}],
-  // Each person's own answer (none: not yet): done, or cant with why; ack_by: who acknowledged a cant.
-  "prep_answers": [{"item": 5, "member": "m_...", "state": "cant", "reason": "out of medpens",
+  // Each person's own answer (none: not yet): done or cant; ack_by: who acknowledged a cant.
+  // reason is always null here: why someone can't is for them, the commander, the deputy
+  // and their team's lead, on the fleet page.
+  "prep_answers": [{"item": 5, "member": "m_...", "state": "cant", "reason": null,
                     "at": 1795500050000, "ack_by": null, "ack_at": null}],
   "ready_check_at": 1795500090000, "ready_check_by": "m_...",   // the latest ready check, or null
   "summary": {"id": 7, "title": "Cargo night", "kind": "cargo", "state": "posted", "starts_at": 1795500000000,

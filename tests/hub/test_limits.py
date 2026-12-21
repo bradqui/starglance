@@ -144,3 +144,16 @@ def test_events_have_a_budget():
     assert hub_app.EVENT_BURST <= taken <= hub_app.EVENT_BURST + 2, (
         "a fight's worth, then one a second"
     )
+
+
+def test_the_event_budget_is_the_members_not_the_connections():
+    """Decision 269.6: connecting again, or from another of your PCs, starts no new budget."""
+    budgets = hub_app.Budgets(hub_app.EVENT_RATE, hub_app.EVENT_BURST)
+    first = sum(budgets.of("m_rook").take() for _ in range(500))
+    again = sum(budgets.of("m_rook").take() for _ in range(500))  # a new connection
+    theirs = sum(budgets.of("m_ace").take() for _ in range(500))
+    assert first >= hub_app.EVENT_BURST and again <= 2
+    assert theirs >= hub_app.EVENT_BURST, "someone else's is their own"
+    source = Path(hub_app.__file__).read_text(encoding="utf-8")
+    assert "events = self._events.of(member.id)" in source
+    assert "RateLimit(EVENT_RATE" not in source.replace("Budgets(EVENT_RATE", "")

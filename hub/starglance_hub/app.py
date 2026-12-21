@@ -105,7 +105,8 @@ MAX_VIEWS_PER_MEMBER = 12
 """Fleet pages (and PC relays) one member can have open at once."""
 AGENT_RATE = 40.0
 EVENT_RATE, EVENT_BURST = 1.0, 120
-"""Events from one PC: a lasting one a second, and a fight's worth at once. They're kept
+"""Events from one member, whichever of their PCs sends them and however often it connects
+(`Budgets`): a lasting one a second, and a fight's worth at once. They're kept
 for a month and go to every viewer, so they have a budget of their own inside AGENT_RATE."""
 MAX_PCS = 16
 """Linked PCs a member keeps. One more, and the one unseen longest is unlinked."""
@@ -134,6 +135,21 @@ class RateLimit:
             self.tokens -= 1
             return True
         return False
+
+
+class Budgets:
+    """One RateLimit for each of something (a member), kept from one connection to the next:
+    a budget that started full again with every connection would be as many budgets as its
+    owner cared to open connections, or link PCs (decision 269.6)."""
+
+    def __init__(self, rate: float, burst: int) -> None:
+        self.rate, self.burst = rate, burst
+        self._of: dict[str, RateLimit] = {}
+
+    def of(self, key: str) -> RateLimit:
+        if key not in self._of:
+            self._of[key] = RateLimit(self.rate, self.burst)
+        return self._of[key]
 
 
 def _proxied(peer: str) -> bool:
@@ -257,6 +273,7 @@ class Hub:
         self._limits: dict[tuple[str, str], deque[float]] = defaultdict(deque)
         self._cuts: set[asyncio.Future] = set()
         self._key_streams: dict[int, set[web.WebSocketResponse]] = {}
+        self._events = Budgets(EVENT_RATE, EVENT_BURST)  # by member, whichever PC sends
         """Integrations' open event streams, by API key: closed when the key is deleted."""
 
     # -- lifecycle
@@ -1994,11 +2011,12 @@ class Hub:
         )
 
     async def v1_ops(self, request: web.Request) -> web.Response:
-        """Posted, running and recently ended ops (not drafts), whole."""
+        """Posted, running and recently ended ops (not drafts), whole but for the reasons
+        people gave for a prep item they can't do (``Ops.for_integration``)."""
         self._api_key(request, "read")
         return web.json_response(
             [
-                {**op, "summary": self.ops.summary(op)}
+                {**self.ops.for_integration(op), "summary": self.ops.summary(op)}
                 for op in self.ops.current()
                 if op["state"] != "draft"
             ]
@@ -2367,7 +2385,7 @@ class Hub:
             }
         )
         limit = RateLimit(AGENT_RATE, AGENT_RATE * 2)
-        events = RateLimit(EVENT_RATE, EVENT_BURST)
+        events = self._events.of(member.id)  # the member's, not this connection's
         bad = 0
         try:
             async for msg in ws:

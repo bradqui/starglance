@@ -41,6 +41,9 @@ def test_sealing_and_opening():
     assert not Vault("short").on
     assert any("HUB_SECRET_KEY" in p for p in Config(secret_key="short").problems())
     assert not any("HUB_SECRET_KEY" in p for p in Config(secret_key=KEY).problems())
+    # Long enough but one character over and over: not used, and it says which is wrong.
+    repeated = [p for p in Config(secret_key="ab" * 20).problems() if "HUB_SECRET_KEY" in p]
+    assert len(repeated) == 1 and "over and over" in repeated[0] and not Vault("ab" * 20).on
 
 
 def _raw(hub) -> tuple[str | None, str | None]:
