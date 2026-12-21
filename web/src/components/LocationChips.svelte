@@ -1,10 +1,12 @@
 <script lang="ts">
   // Where someone is, in game terms: zone chips, then labelled system / jurisdiction / server.
-  // `bar`, the cockpit's top bar (decision PR_NUMBER.1): the place is never cut and carries the
-  // system, the zone chips are the only chips, the jurisdiction is a plain name, and as the
-  // bar narrows the system then the jurisdiction drop out whole (no fixed widths, nothing
-  // measured). The server is there only where asked (a phone's line; the bar's is in Live).
+  // `bar`, the cockpit's top bar (decision 278.1): the place is never cut and carries the
+  // system, the zone chips are the only chips, the jurisdiction is a plain name, and when the
+  // bar has no room the system, then the jurisdiction, are left out whole (byPriority, as the
+  // fleet's cards do: the row wraps onto a line it doesn't show, and the least important
+  // leave until it doesn't). The server is there only where asked (the full bar's is in Live).
   import { shardLabel } from "../lib/format";
+  import { byPriority } from "../lib/priority";
 
   interface Where {
     armistice: boolean | null;
@@ -32,7 +34,7 @@
     place?: string | null;
     /** The quantum route, where no Flight panel shows it (Game.log alone, decision 91). */
     route?: { destination: string | null; state: string } | null;
-    /** The cockpit's top bar (decision PR_NUMBER.1). */
+    /** The cockpit's top bar (decision 278.1). */
     bar?: boolean;
   } = $props();
   const ROUTE: Record<string, string> = { plotted: "plotted", en_route: "en route", arrived: "arrived", blocked: "obstructed" };
@@ -40,10 +42,10 @@
 </script>
 
 {#if bar}
-  <div class="where bar" aria-label="Location">
+  <div class="where inbar" aria-label="Location" use:byPriority>
     {#if place}<span class="place" title="Where you are, from the game's log">{place}</span>{/if}
     {#if loc.system}
-      <span class="drop sys"><span title="Star system">{place ? "· " : ""}{loc.system}</span></span>
+      <span class="opt wsys" data-p="3" title="Star system">{place ? "· " : ""}{loc.system}</span>
     {/if}
     {#if route}
       <span class="kv" title="Your quantum route, from the game's log"
@@ -60,11 +62,9 @@
       <span class="z warn" title="Outside monitored space">Unmonitored</span>
     {/if}
     {#if loc.jurisdiction}
-      <span class="drop jur"
-        ><span title="Jurisdiction: whose laws apply here"
-          ><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v11 M5 13.5h6 M3 4.5h10 M3 4.5 1.2 9h3.6Z M13 4.5 11.2 9h3.6Z" /></svg
-          >{loc.jurisdiction}</span
-        ></span
+      <span class="opt wjur" data-p="2" title="Jurisdiction: whose laws apply here"
+        ><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v11 M5 13.5h6 M3 4.5h10 M3 4.5 1.2 9h3.6Z M13 4.5 11.2 9h3.6Z" /></svg
+        >{loc.jurisdiction}</span
       >
     {/if}
     {#if server && shard}
@@ -112,53 +112,42 @@
     overflow: hidden;
     white-space: nowrap;
   }
-  /* The top bar (PR_NUMBER.1): the place and the zones are never cut; what may go, goes whole. */
-  .bar .place {
-    flex: none;
-    margin-right: 0;
-  }
-  /* A box that drops its item whole when there's no room: a zero-width first item, then the
-     item, which wraps onto a second line the box doesn't show. The system gives way first. */
-  .drop {
-    display: flex;
+  /* The top bar (278.1): one line that wraps onto a second it doesn't show, so byPriority
+     can tell when it's too full; the place and the zones are never cut, and what may go
+     (the system, then the jurisdiction) goes whole. A phone's line scrolls instead. */
+  :global(html:not(.phone)) .where.inbar {
     flex-wrap: wrap;
     align-content: flex-start;
     height: 20px;
-    overflow: hidden;
-    min-width: 0;
-    flex: 0 1 auto;
   }
-  .drop::before {
-    content: "";
-    width: 0;
-    height: 20px;
+  .inbar .place {
+    flex: none;
+    margin-right: 0;
+    line-height: 20px; /* the line's height, or the row never looks like it fits */
   }
-  .drop > span {
+  .inbar > :global(.p-off) {
+    display: none;
+  }
+  .opt {
     display: inline-flex;
     align-items: center;
     gap: 5px;
     height: 20px;
+    flex: none;
     white-space: nowrap;
     font-weight: 600;
   }
-  .drop.sys {
-    flex-shrink: 100;
-  }
-  /* A phone's location has a line of its own that scrolls sideways: nothing drops there. */
-  :global(html.phone) .drop {
-    flex: none;
-  }
-  .drop.sys > span {
+  .opt.wsys {
     color: var(--text-3);
     font-size: 0.8rem;
     margin-right: 2px;
   }
-  .drop.jur > span {
+  .opt.wjur {
     color: var(--text-2);
     font-size: 0.78rem;
     margin-left: 2px;
   }
-  .drop.jur svg {
+  .opt.wjur svg {
     flex: none;
     width: 13px;
     height: 13px;
@@ -258,7 +247,9 @@
   }
   @container page (max-width: 760px) {
     .sys,
-    .jur {
+    .jur,
+    .wsys,
+    .wjur {
       display: none;
     }
   }

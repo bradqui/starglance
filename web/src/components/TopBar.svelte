@@ -2,7 +2,7 @@
   import { modeChip, modeOf } from "../lib/mode";
   import Logo from "./Logo.svelte";
   import { alertLights, chosen, defaultAlerts, type AlertPick } from "../lib/alerts";
-  import { LIGHT_NAMES, placeText, ROLE_NAMES as ROLE } from "../lib/format";
+  import { LIGHT_NAMES, placeText, ROLE_NAMES as ROLE, shardLabel } from "../lib/format";
   import { openOnHub } from "../lib/hub";
   import { markNow, openReport } from "../lib/reports";
   import { asPC, view } from "../lib/remote.svelte";
@@ -219,7 +219,7 @@
   <!-- Where you are, against the right; a master warning or caution takes its place while
        it's on. One slot, so nothing else in the bar moves when either changes. -->
   <div class="mid" class:alarmed={!!alarm}>
-    {#if loc}<LocationChips {loc} {place} route={status?.log_only ? loc.route : null} bar server={compact || phone} />{/if}
+    {#if loc}<LocationChips {loc} {place} route={status?.log_only ? loc.route : null} bar server={phone} />{/if}
     {#if alarm}
       <div class="alarm {alarm.level}" role="alert">
         <span class="tag">{alarm.level === "warning" ? "Warning" : "Caution"}</span>
@@ -286,7 +286,9 @@
       <StylePick {layout} {deck} pinned={deckPin} {onLayout} {onPin} align="right" />
     {/if}
     <TipLink />
-    <Conn state={connState} label={connLabel} title={agent?.message ?? ""} />
+    <!-- The server is here, not in the location (decision 278.1). A phone's dot opens
+         nothing: its location line is the place for the server. -->
+    <Conn state={connState} label={connLabel} title={agent?.message ?? ""} details={phone ? undefined : connDetails} />
     <button class="hd-btn hd-icon" onclick={onCustomize} title="Settings: look, layout, alerts and the agent" aria-label="Settings">
       <svg viewBox="0 0 16 16" aria-hidden="true"
         ><path d="M2 4h7M13 4h1M2 12h1M7 12h7M11 2.5v3M5 10.5v3M2 8h3M9 8h5M7 6.5v3" /></svg
@@ -296,7 +298,61 @@
   </div>
 </header>
 
+{#snippet connDetails()}
+  {@const server = shardLabel(loc?.shard)}
+  <div class="cd-row">
+    <span class="cd-k">Game</span><span class="cd-v">{connLabel}</span>
+    {#if agent?.message}<span class="cd-h">{agent.message}</span>{/if}
+  </div>
+  <div class="cd-row">
+    <span class="cd-k">Server</span>
+    {#if server}
+      <span class="cd-v mono" title={loc?.shard ?? ""}>{server}</span>
+    {:else}
+      <span class="cd-v none">Not known yet</span>
+      <span class="cd-h">The game's log says which server, once you're in the universe.</span>
+    {/if}
+  </div>
+{/snippet}
+
 <style>
+  /* The Live indicator's panel (Conn's details, decision 278.1): a row a fact. */
+  .cd-row {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 2px 10px;
+    align-items: baseline;
+    padding: 8px 10px;
+  }
+  .cd-row + .cd-row {
+    border-top: 1px solid var(--line);
+  }
+  .cd-k {
+    font-size: 0.6rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-3);
+  }
+  .cd-v {
+    font-weight: 650;
+    color: var(--text);
+  }
+  .cd-v.mono {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+  }
+  .cd-v.none {
+    font-weight: 400;
+    color: var(--text-2);
+  }
+  .cd-h {
+    grid-column: 2;
+    font-size: 0.74rem;
+    line-height: 1.35;
+    color: var(--text-3);
+  }
+
   /* The top bar (both views share its shape: FleetBar.svelte): logo, Cockpit | Fleet, who,
      a middle slot that takes what comes and goes, then the controls on the right. */
   .top {
