@@ -33,7 +33,7 @@ If you never join a fleet or pair a device, the only thing the agent contacts is
 
 **Ship models.** If you say yes to these, the page loads each ship's 3D model from FleetYards, a community site. It only asks for the model, but FleetYards sees your IP address, like any website would. Until you say yes, the page draws a generic ship and doesn't contact anyone. You can change this under **Settings → Display → Ship models**.
 
-**What it keeps.** Starglance keeps its settings, your dashboard layout, and the last 30 minutes of game data for problem reports in `%LOCALAPPDATA%\Starglance`. The game data has your aUEC removed, and you can switch it off whenever you like. The key that links your PC to a hub is in Windows Credential Manager.
+**What it keeps.** Starglance keeps its settings, your dashboard layout, the last 30 minutes of game data for problem reports, and your tool records (sessions such as a mining run, with a copy a day for a week) in `%LOCALAPPDATA%\Starglance`. The game data has your aUEC removed, and you can switch it off whenever you like. Your tool records stay on your PC: they're never in a problem report and never sent to a hub. The key that links your PC to a hub is in Windows Credential Manager.
 
 ## On your org's hub
 
@@ -50,4 +50,4 @@ The site doesn't have analytics or cookies. The video on the home page only load
 - To stop sharing something, switch it off under **Settings → Agent → What you share**.
 - To leave a fleet, choose **Leave** or run `starglance unlink`.
 - To switch the game's telemetry off, go to **Settings → Agent** or run `starglance off`.
-- To remove Starglance, leave your fleets first so the PC is unlinked, and then choose **Uninstall** under Windows' **Settings → Apps**. That removes the app, its Start menu entry, *Start with Windows*, and its `starglance:` links. Your settings and fleet links stay in `%LOCALAPPDATA%\Starglance`, so delete that folder too if you want everything gone.
+- To remove Starglance, leave your fleets first so the PC is unlinked, and then choose **Uninstall** under Windows' **Settings → Apps**. That removes the app, its Start menu entry, *Start with Windows*, and its `starglance:` links. Your settings, fleet links and tool records stay in `%LOCALAPPDATA%\Starglance`, so delete that folder too if you want everything gone.
