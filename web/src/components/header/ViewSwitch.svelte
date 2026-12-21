@@ -1,7 +1,9 @@
 <script lang="ts" module>
-  export type ViewPick = "cockpit" | "compact" | "fleet";
+  export type ViewPick = "cockpit" | "compact" | "fleet" | "tools";
   /** Compact's icon: one narrow column. */
   export const COMPACT_ICON = "M5.5 1.5h5v13h-5z M7 12.5h2";
+  /** Tools' icon: a wrench. */
+  export const TOOLS_ICON = "M9.5 2.5a3 3 0 0 0 3.6 4L7 12.6a1.5 1.5 0 0 1-2.1-2.1L11 4.4a3 3 0 0 0-1.5-1.9z";
 </script>
 
 <script lang="ts">
@@ -10,7 +12,8 @@
   // The View pick list (decision 261.1, in place of decision 74's Cockpit | Fleet switch and
   // the Compact button): Cockpit, Compact and, in a fleet, Fleet, in the same place in both
   // views' top bars (just after the logo). Never on a phone, which has its own sections.
-  // The fleet link's dot stays on the button.
+  // The fleet link's dot stays on the button. Tools (decision 271.3): your own work over
+  // hours and days, in this page only (not the hub's).
   let {
     view,
     onPick,
@@ -18,6 +21,7 @@
     fleet = "connected",
     fleetTitle = "Your fleet",
     icons = false,
+    withTools = true,
   }: {
     view: ViewPick;
     onPick: (v: ViewPick) => void;
@@ -28,10 +32,12 @@
     fleetTitle?: string;
     /** Icon only (Compact's narrow bar); the words are still read out. */
     icons?: boolean;
+    /** Tools is in the list (the cockpit page, not the hub's). */
+    withTools?: boolean;
   } = $props();
 
-  const NAMES: Record<ViewPick, string> = { cockpit: "Cockpit", compact: "Compact", fleet: "Fleet" };
-  const ICON: Record<ViewPick, string> = { cockpit: ICONS.ship, compact: COMPACT_ICON, fleet: ICONS.fleet };
+  const NAMES: Record<ViewPick, string> = { cockpit: "Cockpit", compact: "Compact", fleet: "Fleet", tools: "Tools" };
+  const ICON: Record<ViewPick, string> = { cockpit: ICONS.ship, compact: COMPACT_ICON, fleet: ICONS.fleet, tools: TOOLS_ICON };
   const groups = $derived([
     {
       options: [
@@ -39,6 +45,9 @@
         { id: "compact", name: "Compact", sub: "One narrow column, beside the game", icon: COMPACT_ICON, on: view === "compact" },
         ...(withFleet
           ? [{ id: "fleet", name: "Fleet", sub: "Everyone in your fleet, and the op's tab", icon: ICONS.fleet, on: view === "fleet", dot: fleet }]
+          : []),
+        ...(withTools
+          ? [{ id: "tools", name: "Tools", sub: "Your runs and records, over days", icon: TOOLS_ICON, on: view === "tools" }]
           : []),
       ],
     },

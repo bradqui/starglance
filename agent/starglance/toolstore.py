@@ -85,11 +85,12 @@ class ToolStore:
         self.path = path
         self.newer = False
         """The file has migrations this version doesn't know: read-only."""
+        # Opened off the loop (a slow disk mustn't hold it up), then used on the loop only.
         if path is None:
-            self.db = sqlite3.connect(":memory:")
+            self.db = sqlite3.connect(":memory:", check_same_thread=False)
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
-            self.db = sqlite3.connect(path)
+            self.db = sqlite3.connect(path, check_same_thread=False)
             with contextlib.suppress(OSError):
                 winenv.only_this_account(path)
             self.db.execute("PRAGMA journal_mode=WAL")

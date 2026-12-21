@@ -21,6 +21,7 @@
     inFleet,
     onSettings,
     onHangar,
+    onTools,
   }: {
     agent: AgentState | null;
     socket: "connecting" | "open" | "closed";
@@ -30,6 +31,8 @@
     inFleet: boolean;
     onSettings: () => void;
     onHangar: () => void;
+    /** Tools (decision 271.3): your own runs and records. */
+    onTools?: () => void;
   } = $props();
 
   const canMark = $derived(!!reports?.available && reports.keep && !replay);
@@ -62,6 +65,11 @@
     <Row label="Settings" hint="Look, layout, display and alerts{!asPC() || demo ? '' : ', and the agent'}">
       <button type="button" class="set-btn" onclick={onSettings}>Open</button>
     </Row>
+    {#if onTools && !demo}
+      <Row label="Tools" hint="Your runs and records, over days">
+        <button type="button" class="set-btn" onclick={onTools}>Open</button>
+      </Row>
+    {/if}
     {#if inFleet}
       <Row label="Hangar" hint="Your fleet's ships, from FleetYards">
         <button type="button" class="set-btn" onclick={onHangar}>Open</button>

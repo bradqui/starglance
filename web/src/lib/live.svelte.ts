@@ -3,6 +3,7 @@ import { actionsStore } from "./actions/store.svelte";
 import { onNextBeat } from "./beat";
 import { checkPaired, view } from "./remote.svelte";
 import { whileSeen } from "./seen";
+import type { ToolsState } from "./tools.svelte";
 import type {
   AgentState,
   LinkOffer,
@@ -54,6 +55,8 @@ export class LiveConnection {
   deviceAction = $state.raw<{ device: string; action?: string; text?: string; at: number } | null>(null);
   /** Crew on this ship, per fleet (spec decision 65); null until the agent says. */
   crew = $state.raw<CrewState | null>(null);
+  /** Your tool records (decisions 271.1, 271.2); null until the agent says. */
+  tools = $state.raw<ToolsState | null>(null);
   /** You left your seat while crew still have Actions: offer to revoke them. */
   crewNotice = $state.raw<{ names: string[]; at: number } | null>(null);
 
@@ -213,6 +216,11 @@ export class LiveConnection {
       case "reports":
         this.reports = msg as unknown as ReportsStatus;
         break;
+      case "tools": {
+        const { type: _type, ...rest } = msg;
+        this.tools = rest as unknown as ToolsState;
+        break;
+      }
       case "offer":
         this.offer = (msg.offer as LinkOffer | null) ?? null;
         break;

@@ -118,7 +118,8 @@
     <ViewSwitch
       view="fleet"
       onPick={(v) => {
-        // Compact: back to the cockpit, in Compact (App listens).
+        // Compact: back to the cockpit, in Compact; Tools: the Tools view (App listens).
+        if (v === "tools") return void dispatchEvent(new Event("sg:tools"));
         if (v === "compact") dispatchEvent(new Event("sg:compact"));
         onBack?.();
       }}
