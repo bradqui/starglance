@@ -218,17 +218,25 @@ class AgentControl:
 
     async def actions_info(self, hub_url: str | None = None) -> dict | None:
         """This PC's Actions catalog and pages, for a hub: your buttons on the fleet page.
-        Your pages go only to a fleet whose page may use them (decision 98); the catalog
-        always, since a crew grant (decision 65) is shown from it."""
+        Both go only to a fleet whose page may use them (decision 98). A fleet whose switch
+        is off hears just that, with an empty catalog in the place every hub expects one
+        (decision 269.1): the list of actions with the keys you bound is of no use to a page
+        that can't use them. (While crew Actions were on, decision 65, a grant was shown
+        from the catalog, so it always went; they are off, decision 254.1.)"""
+        from starglance_shared import CREW_ACTIONS
+
         from .actions import load_deck
 
         actions = self._actions()
         if actions is None:
             return None
-        catalog = await asyncio.to_thread(actions.catalog)
         if hub_url is None:
-            return {"catalog": catalog, "deck": load_deck()}
+            return {"catalog": await asyncio.to_thread(actions.catalog), "deck": load_deck()}
         allowed, guarded = self.fleet_allows(hub_url)
+        if allowed or CREW_ACTIONS:
+            catalog = await asyncio.to_thread(actions.catalog)
+        else:
+            catalog = {"actions": []}
         return {
             "catalog": catalog,
             "deck": load_deck() if allowed else None,

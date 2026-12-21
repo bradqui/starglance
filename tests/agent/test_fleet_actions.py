@@ -165,12 +165,18 @@ def test_your_pages_go_only_to_a_fleet_whose_page_may_use_them(tmp_path, monkeyp
     async def main():
         off = await control.actions_info(HUB)
         await control.set_fleet_actions(HUB, True, True)
-        return off, await control.actions_info(HUB)
+        on = await control.actions_info(HUB)
+        await control.set_fleet_actions(HUB, False, None)
+        return off, on, await control.actions_info(HUB)
 
-    off, on = asyncio.run(main())
+    off, on, off_again = asyncio.run(main())
     assert off["allowed"] is False and off["guarded"] is False and off["deck"] is None
-    assert off["catalog"]["actions"]  # a crew grant is shown from the catalog
+    # Nothing of your keys for a page that can't use them (decision 269.1): an empty list,
+    # where every hub expects a list.
+    assert off["catalog"] == {"actions": []}
     assert on["allowed"] is True and on["guarded"] is True and on["deck"] is not None
+    assert [a["name"] for a in on["catalog"]["actions"]] == [GEAR]
+    assert off_again == off  # switched off again: the hub's copy is replaced by nothing
 
 
 def test_the_switch_is_this_pcs_page_only(tmp_path, monkeypatch):
