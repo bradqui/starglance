@@ -661,6 +661,22 @@ class Updater:
         self._begin(self.available)
         return True
 
+    async def start_asked(self) -> bool:
+        """The Update button. As ``start``, but where only a hub has named what's on offer
+        (GitHub hasn't this run, or names another), GitHub is asked first, whether or not
+        the regular check is on: the download comes from there anyway, and a hub's word
+        alone would let it choose which release this PC moves to (decision 269.3).
+        Raises UpdateError when GitHub can't be reached."""
+        if not self.can or not self.available or self.busy:
+            return False
+        if self.available != self._github:
+            await self.check_once()
+            if self.check_error is not None:
+                raise UpdateError(self.check_error)
+            if not self.available:
+                return False  # what the hub named isn't on GitHub
+        return self.start()
+
     def _begin(self, version: str) -> None:
         self._set("downloading", progress=0.0)  # at once: the page's button shows it
         self._task = asyncio.get_running_loop().create_task(self.update(version))

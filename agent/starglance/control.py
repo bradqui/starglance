@@ -588,7 +588,9 @@ class AgentControl:
 
     # -- updates (selfupdate): told by the hubs or GitHub, only official releases
 
-    def update_now(self) -> dict:
+    async def update_now(self) -> dict:
+        from .selfupdate import UpdateError
+
         if self.updater is None:
             raise LinkError("Updates aren't available here.")
         if not self.updater.can:
@@ -598,7 +600,12 @@ class AgentControl:
             )
         if not self.updater.available:
             raise LinkError("You're up to date.")
-        self.updater.start()
+        try:
+            await self.updater.start_asked()
+        except UpdateError as exc:
+            raise LinkError(str(exc)) from exc
+        if not self.updater.available:
+            raise LinkError("You're up to date.")  # what a hub named isn't on GitHub
         return self.state()
 
     def set_auto_update(self, on: bool) -> dict:
