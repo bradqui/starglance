@@ -331,16 +331,16 @@
           <Seg label="Ship models" options={SHIP_MODELS} value={shipModel} onchange={(v) => (prefs.shipModels = v)} fill />
         </Row>
         <Toggle
-          label="Keep the ship still"
+          label="Disable cockpit 3D ship rotation"
           hint={prefs.still === "all"
-            ? "On while every ship is kept still."
+            ? "On while all 3D ship rotation is disabled."
             : `The Ship panel's model stops turning. Drag it to the angle you want, or ${touch.on ? "double-tap" : "double-click"} it to start over.`}
           checked={prefs.still !== "none"}
           disabled={prefs.still === "all"}
           onchange={(on) => (prefs.still = on ? "ship" : "none")}
         />
         <Toggle
-          label="Keep every ship still"
+          label="Disable all 3D ship rotation"
           hint="Your wingmates' and the fleet's ships too, all at the Ship panel's angle."
           checked={prefs.still === "all"}
           onchange={(on) => (prefs.still = on ? "all" : "ship")}
