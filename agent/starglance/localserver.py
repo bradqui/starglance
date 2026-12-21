@@ -162,14 +162,18 @@ def _origin_ok(request: web.Request, port: int) -> bool:
 
 @web.middleware
 async def nosniff(request: web.Request, handler):
-    """Every answer says a browser must take its content type as given (the hub's do too)."""
+    """Every answer says a browser must take its content type as given, and that no other
+    page may show this one inside a frame (the hub's say both too): nothing of Starglance's
+    frames the cockpit, and a page that did could put its own buttons over it."""
     try:
         resp = await handler(request)
     except web.HTTPException as exc:
         exc.headers.setdefault("X-Content-Type-Options", "nosniff")
+        exc.headers.setdefault("X-Frame-Options", "DENY")
         raise
     if not resp.prepared:
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("X-Frame-Options", "DENY")
     return resp
 
 
