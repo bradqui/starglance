@@ -113,7 +113,7 @@ def test_one_bag_entered_exactly_takes_from_its_mates_first(rig):
     assert bag(m, "Bag 1")["lines"][0]["basis"] == "entered"
     assert sum(amount(bag(m, f"Bag {n}")) for n in (2, 3, 4)) == pytest.approx(3.0)
     assert m.state()["session"]["ore"] == 8.0, "found among its mates: not mined twice"
-    assert any("split again" in x for x in res["lines"])
+    assert any("bags that shared with" in x for x in res["lines"])
     # Less than the split gave it: the rest goes back to the mates.
     m.update(bag(m, "Bag 2")["id"], [line(Q7, 0.0)])
     assert amount(bag(m, "Bag 2")) == 0
@@ -316,3 +316,21 @@ def test_the_route():
             await server.stop()
 
     asyncio.run(run())
+
+
+def test_thirds_never_leave_slivers():
+    """Three bags share 10 SCU in thousandths; the same totals sent back change nothing."""
+    tools, _, _ = keeper(ToolStore(None))
+    m = tools.mining
+    mole = m.bag_type_save("MOLE bag", 12)
+    m.ship_add("Prospector", "MISC Prospector", "mining", 3, mole)
+    ship = m.state()["ships"][0]["id"]
+    m.bags_add(mole, 3, ship=ship, how="attached")
+    tools.feed(snap(T0))
+    tools.start("mining")
+    m.update(ship, [line(Q7, 10.0), line(INERT, 3.1)])
+    held = sum(b["fill"] for b in m.state()["bags"])
+    res = m.update(ship, [line(Q7, 10.0), line(INERT, 3.1)])
+    assert res["lines"] == ["Prospector: nothing changed."]
+    assert sum(b["fill"] for b in m.state()["bags"]) == held
+    assert m.store.db.execute("SELECT COUNT(*) FROM records").fetchone()[0] == 2

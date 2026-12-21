@@ -629,8 +629,10 @@ class Mining:
             for key in sorted(
                 set(cur) | set(new), key=lambda k: (k[1] == "inert", k[0], k[2] or "")
             ):
-                d = _r(new.get(key, 0.0) - cur.get(key, 0.0))
-                if abs(d) <= EPS:
+                # The panel shows two places: compare at two, so a split's thousandths
+                # never turn into a sliver of "mined".
+                d = round(new.get(key, 0.0) - round(cur.get(key, 0.0), 2), 2)
+                if abs(d) < 0.005:
                     continue
                 if d > 0:
                     if attached and cap > 0:
@@ -740,8 +742,8 @@ class Mining:
         resplit = False
         with self.store.write() as db:
             for key in set(cur) | set(new):
-                d = _r(new.get(key, 0.0) - cur.get(key, 0.0))
-                if abs(d) <= EPS:
+                d = round(new.get(key, 0.0) - round(cur.get(key, 0.0), 2), 2)
+                if abs(d) < 0.005:
                     continue
                 if d > 0:  # found among its mates first: it was split away from it
                     have = {m["id"]: self._held(db, m["id"], key) for m in mates}
@@ -821,9 +823,11 @@ class Mining:
                 t,
             )
         said = self._said(bag["name"], mined, existing, corrected, [], sid)
+        if resplit and not (mined or existing or corrected):
+            said = [f"{bag['name']} entered exactly: nothing new was mined."]
         if resplit:
             said.append(
-                f"The difference was split again among the bags that shared with {bag['name']}."
+                f"The difference came from or went back to the bags that shared with {bag['name']}."
             )
         return self._done(said)
 
