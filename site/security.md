@@ -91,7 +91,7 @@ The first time you pair a device, Starglance gets your PC a name from the [name 
 
 ### Full control
 
-A device with **Full control** can act as your PC. It can use every Action, guarded ones too, because switching Full control on switches those on for that device. It can change what you share, in either direction, switch off or leave a fleet, use the game's telemetry switch, manage wings and op sign-ups, give crew Actions and use Actions as crew, open Fleet settings with the hub's one-time sign-in link, make problem reports, check for updates, and edit your pages of Actions.
+A device with **Full control** can act as your PC. It can use every Action, guarded ones too, because switching Full control on switches those on for that device. It can change what you share, in either direction, switch off or leave a fleet, use the game's telemetry switch, manage wings and op sign-ups, open Fleet settings with the hub's one-time sign-in link, make problem reports, check for updates, and edit your pages of Actions.
 
 - It only works if you **paired the device over the secure address** and switched **Full control** on for it on the PC. It's off for every device until you do.
 - Every request has to come over HTTPS, with that device's cookie, from Starglance's own page, and with the switch on. The limit is 30 every 10 seconds.

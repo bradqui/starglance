@@ -71,8 +71,9 @@ jobs:
         with:
           version: latest-known # the uv this pinned commit has the checksum of, never the newest that day
           require-checksums: true
-          enable-cache: ${{ github.event_name != 'workflow_run' }} # a run that publishes takes and leaves no cache
-      - run: uv sync --python 3.12
+          # A run that publishes (after a release, or started by hand) takes and leaves no cache.
+          enable-cache: ${{ github.event_name != 'workflow_run' && github.event_name != 'workflow_dispatch' }}
+      - run: uv sync --python 3.12 --locked
       - name: Install
         run: |
           npm ci --ignore-scripts --prefix web --no-audit --no-fund

@@ -38,7 +38,7 @@ Bots and other members can't use them. **Pause other devices**, in Settings → 
 
 - Any paired device can watch, and can mark a moment for a problem report. That only tells this PC to keep those minutes.
 - A device you paired over the secure address can use your Actions once you switch them on for it.
-- With **Full control** switched on for it, that device can also do most of what this PC's page does, and Actions are switched on for it too. That includes changing what you share with your fleets, the telemetry switch, wings, ops, Fleet settings signed in as you, crew, and problem reports. It can't join a fleet, change a fleet's **Actions from its page** switches, change the list of devices, install updates, or control the window. This PC notes what it does.
+- With **Full control** switched on for it, that device can also do most of what this PC's page does, and Actions are switched on for it too. That includes changing what you share with your fleets, the telemetry switch, wings, ops, Fleet settings signed in as you, and problem reports. It can't join a fleet, change a fleet's **Actions from its page** switches, change the list of devices, install updates, or control the window. This PC notes what it does.
 - A device uses plain HTTP if you paired it before your PC had a secure name, or while it couldn't have one because **Secure connection** is off, the name service can't be reached, or your router refuses the name. Someone who can watch your network's traffic could then see what it shows. A device like that can only watch and mark a moment.
 
 Switching *Show on other devices* off closes both ports (8741, and 8742 for HTTPS).

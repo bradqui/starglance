@@ -109,6 +109,9 @@ def test_the_docs_site_is_published_after_a_release_never_beside_it():
     assert check < min(build.index(step) for step in ("setup-node", "uv sync", "npm ci"))
     assert "refs/tags" not in deploy
     assert "pages: write" in deploy and "pages: write" not in build
+    # A run that publishes, started by hand too, follows the lockfile and takes no cache.
+    assert "uv sync --python 3.12 --locked" in build
+    assert "github.event_name != 'workflow_run' && github.event_name != 'workflow_dispatch'" in build
 
 
 def test_uv_is_the_one_the_pinned_action_knows():
