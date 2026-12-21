@@ -327,7 +327,11 @@
         </div>
       {/if}
       {#if !m.ships.length && !addingShip}
-        <p class="muted small">Add the ships you mine with and the one you carry bags in. Each has its own hold; bags come after.</p>
+        <p class="muted small">
+          {writes
+            ? "Add the ships you mine with and the one you carry bags in. Each has its own hold; bags come after."
+            : "No ships yet. They're added on the PC."}
+        </p>
       {/if}
       <div class="ships">
         {#each m.ships as s (s.id)}
@@ -378,7 +382,8 @@
         {/if}
         <ContentsEditor {m} target={pick} {running} {writes} bind:dirty {blocked} />
       {/if}
-      <div class="result" aria-live="polite">
+      <!-- Its room is kept so nothing jumps; it's drawn only when it has something to say. -->
+      <div class="result" class:said={!!error || !!m.result} aria-live="polite">
         {#if error}
           <p class="warn">{error}</p>
         {:else if m.result}
@@ -600,11 +605,14 @@
   }
   .result {
     min-height: 1.6em;
-    border-left: 3px solid var(--good);
-    background: var(--bg-2);
+    border-left: 3px solid transparent;
     border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
     padding: 6px 10px;
     font-size: 0.84rem;
+  }
+  .result.said {
+    border-left-color: var(--good);
+    background: var(--bg-2);
   }
   .result p {
     margin: 0;
