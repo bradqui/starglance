@@ -547,6 +547,14 @@ class Mining:
                     {"from": b["in_id"], "from_how": b["how"], "to": in_id, "how": how},
                     t,
                 )
+                # Out of a ship: which one, for "In transit, from the Liberator" (289.1).
+                if in_id is None and b["in_id"]:
+                    came = self.db.execute(
+                        "SELECT name FROM containers WHERE id = ?", (b["in_id"],)
+                    ).fetchone()
+                    self._set_details(db, b["id"], came_from=came["name"] if came else None)
+                elif in_id is not None:
+                    self._set_details(db, b["id"], came_from=None)
         return self._done([f"{self._names(bags)} {said}. Moving is never mined."])
 
     def bag_remove(self, cid: str) -> dict:
@@ -1191,6 +1199,7 @@ class Mining:
                     "lines": mine,
                     "mates": d.get("mates", []),
                     "entered": d.get("entered"),
+                    "came_from": d.get("came_from"),
                 }
             )
         ships = []

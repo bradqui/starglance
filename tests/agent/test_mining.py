@@ -412,3 +412,13 @@ def test_starting_a_mining_session_adds_the_ship_youre_in():
     tools.feed(snap(T0 + 2 * MIN, operator=None, ship="Liberator"))
     tools.start("mining")  # started by hand, in a ship that's new: added too
     assert [s["name"] for s in m.state()["ships"]] == ["Prospector", "Liberator"]
+
+
+def test_a_bag_out_of_a_ship_says_which_ship_it_came_from(rig):
+    """Decision 289.1: In transit, from the Liberator; back in a ship, it's just in it."""
+    _, m, ships, _ = rig
+    b = bag(m, "Bag 5")
+    m.bags_move([b["id"]], to=None, how="transit")
+    assert bag(m, "Bag 5")["came_from"] == "Liberator"
+    m.bags_move([b["id"]], to=ships["Prospector"], how="stowed")
+    assert bag(m, "Bag 5")["came_from"] is None

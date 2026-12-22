@@ -12,6 +12,7 @@
     lineKey,
     lineOrder,
     miningCall,
+    oreColour,
     scu,
     shipLines,
     type MiningState,
@@ -19,6 +20,7 @@
     type ReadSuggestion,
   } from "../../../lib/mining";
   import { view } from "../../../lib/remote.svelte";
+  import { duration } from "../../../lib/tools.svelte";
 
   let {
     m,
@@ -27,7 +29,13 @@
     writes,
     dirty = $bindable(false),
     blocked = "",
+    slots = {},
+    onpick,
   }: {
+    /** Each ore's colour slot (decision 289.1). */
+    slots?: Record<string, number>;
+    /** Pick another ship or bag (the chips over the lines); absent: no chips. */
+    onpick?: (p: { kind: "ship" | "bag"; id: string }) => void;
     m: MiningState;
     target: { kind: "ship" | "bag"; id: string };
     /** A mining session runs: what's new is mined. */
@@ -43,6 +51,26 @@
   const name = $derived(ship?.name ?? bag?.name ?? "");
   const attached = $derived(ship ? m.bags.filter((b) => b.in === ship.id && b.how === "attached") : []);
   const base = $derived<MLine[]>(ship ? shipLines(m, ship) : (bag?.lines ?? []));
+
+  // What's being updated, as chips (decision 289.1): the whole ship, then each bag on its
+  // rack, entered exactly; for a bag out of a ship, just the bag.
+  const home = $derived(ship ?? (bag?.in ? m.ships.find((s) => s.id === bag.in) : undefined));
+  const scopes = $derived(
+    home
+      ? [
+          { kind: "ship" as const, id: home.id, label: `${home.name} · whole ship` },
+          ...m.bags.filter((b) => b.in === home.id && b.how === "attached").map((b) => ({ kind: "bag" as const, id: b.id, label: b.name })),
+        ]
+      : bag
+        ? [{ kind: "bag" as const, id: bag.id, label: bag.name }]
+        : [],
+  );
+  let clock = $state(Date.now());
+  $effect(() => {
+    const t = setInterval(() => (clock = Date.now()), 30000);
+    return () => clearInterval(t);
+  });
+  const saved = $derived(ship?.updated ?? bag?.entered ?? null);
 
   /** Typed amounts by line, and lines added here; reset when the target or its contents change. */
   let draft = $state<Record<string, string>>({});
@@ -287,8 +315,16 @@
 
 <div class="editor" aria-label="Update contents: {name}">
   <div class="ed-top">
-    <span class="label">Update contents · {name}</span>
-    {#if ship?.updated}<span class="muted small">Last updated {new Date(ship.updated).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}</span>{/if}
+    {#if onpick && scopes.length > 1}
+      <span class="scopes" role="group" aria-label="What to update">
+        {#each scopes as s (s.id)}
+          <button type="button" class="scope" class:on={s.kind === target.kind && s.id === target.id} aria-pressed={s.kind === target.kind && s.id === target.id} onclick={() => onpick({ kind: s.kind, id: s.id })}>{s.label}</button>
+        {/each}
+      </span>
+    {:else}
+      <span class="label">Update contents · {name}</span>
+    {/if}
+    {#if saved}<span class="muted small">last saved {clock - saved < 60000 ? "just now" : `${duration(clock - saved)} ago`}</span>{/if}
   </div>
   <p class="muted small">{note}</p>
   {#if readNote}
@@ -306,10 +342,10 @@
       <div class="ln" class:ch={changed(l)} class:unknown={unknown(l)}>
         {#if writes}
           <button type="button" class="nm nmb" title="Rename: another ore or quality" aria-expanded={renaming === lineKey(l)} onclick={() => (renaming === lineKey(l) ? (renaming = null) : startRename(l))}
-            >{l.what}</button
+            ><i class="sw" style:background={oreColour(l, slots)}></i>{l.what}</button
           >
         {:else}
-          <span class="nm">{l.what}</span>
+          <span class="nm"><i class="sw" style:background={oreColour(l, slots)}></i>{l.what}</span>
         {/if}
         <span class="band num" class:na={l.kind !== "inert" && l.quality == null} title={l.kind === "inert" ? undefined : l.quality == null ? "No quality entered" : `Shown in ${m.bands.find((b) => b.id === bandOf(l.quality, m.bands))?.label ?? ""}`}
           >{l.kind === "inert" ? "" : qualityLabel(l.quality)}</span
@@ -408,7 +444,41 @@
     justify-content: space-between;
     gap: 8px;
     flex-wrap: wrap;
-    align-items: baseline;
+    align-items: center;
+  }
+  .scopes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .scope {
+    border: 1px solid var(--line-2);
+    background: var(--panel-2);
+    color: var(--text-2);
+    border-radius: 999px;
+    padding: 2px 10px;
+    font: inherit;
+    font-size: 0.78rem;
+    cursor: pointer;
+  }
+  .scope.on {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  @media (pointer: coarse) {
+    .scope {
+      min-height: 44px;
+    }
+  }
+  .sw {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    margin-right: 7px;
+    flex: none;
   }
   .muted {
     color: var(--text-3);
@@ -440,10 +510,12 @@
   @container (max-width: 460px) {
     .ln {
       grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas: "nm dl" "band step";
+      grid-template-areas: "nm nm" "band step";
     }
     .nm {
       grid-area: nm;
+      white-space: normal; /* the whole first line is the name's, the change at its end */
+      padding-right: 4em;
     }
     .band {
       grid-area: band;
@@ -454,7 +526,8 @@
       grid-area: step;
     }
     .dl {
-      grid-area: dl;
+      grid-area: nm;
+      justify-self: end;
     }
   }
   .ln.ch {
@@ -512,6 +585,8 @@
     align-self: flex-start;
   }
   .nmb {
+    display: inline-flex;
+    align-items: center;
     background: none;
     border: 0;
     padding: 0;
@@ -547,6 +622,7 @@
   }
   .capture {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
   }
