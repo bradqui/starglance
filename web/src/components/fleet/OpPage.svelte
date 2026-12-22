@@ -116,7 +116,7 @@
   let error = $state("");
   /** Where the last thing tried was: signing up, or running the op (its buttons, moving
    * people), so the problem shows beside it. */
-  let errorAt = $state<"signup" | "op" | "prep">("op");
+  let errorAt = $state<"signup" | "slot" | "op" | "prep">("op");
   let busy = $state(false);
   async function run(fn: () => Promise<unknown>, at: "signup" | "op" | "prep" = "op") {
     error = "";
@@ -130,18 +130,34 @@
       busy = false;
     }
   }
+  /** Coming as reserve, chosen in so many words: no slot chosen yet isn't the same thing. */
+  let asReserve = $state(untrack(() => !!mine && mine.slot === null));
+  const slotValue = $derived(slot !== null ? String(slot) : asReserve ? "reserve" : "");
+  function chooseSlot(v: string) {
+    asReserve = v === "reserve";
+    slot = v === "" || v === "reserve" ? null : Number(v);
+    if (errorAt === "slot") error = "";
+  }
   function pick(id: number) {
     if (!canSign) return;
     slot = id;
+    asReserve = false;
+    if (errorAt === "slot") error = "";
     if (answer === "cant") answer = "going";
   }
-  const signUp = () =>
-    run(() => {
+  const signUp = () => {
+    if (answer !== "cant" && op.slots.length && slot === null && !asReserve) {
+      errorAt = "slot";
+      error = reserve ? "Choose a slot, here or in the plan, or come as reserve." : "Choose a slot, here or in the plan.";
+      return;
+    }
+    return run(() => {
       const body = { slot: answer === "cant" ? null : slot, answer, ship: ship || null, note: note || null };
       return signupAct
         ? signupAct({ action: "signup", op: op.id, ...body })
         : api("PUT", `/api/ops/${op.id}/signup`, body);
     }, "signup");
+  };
   const withdraw = () =>
     run(() => (signupAct ? signupAct({ action: "withdraw", op: op.id }) : api("DELETE", `/api/ops/${op.id}/signup`)), "signup");
   const act = (action: string) => run(() => calls.act(op.id, action));
@@ -319,7 +335,22 @@
         {#each op.slots.filter((s) => s.wing === w.id) as s (s.id)}
           {@const people = slotPeople(op, s)}
           <tr class="slot" class:picked={slot === s.id && canSign} class:pickable={canSign} onclick={() => pick(s.id)}>
-            <td class:crew={s.parent !== null}>{s.parent !== null ? "↳ " : ""}{s.role}{s.count > 1 ? ` ×${s.count}` : ""}</td>
+            <td class:crew={s.parent !== null}>
+              {#if canSign}
+                <!-- A real button, so the choice can be reached by keyboard and is announced; the row
+                     around it is a bigger target for a mouse or a finger (decision 286.1). -->
+                <button
+                  type="button"
+                  class="pick tap"
+                  aria-pressed={slot === s.id}
+                  onclick={(e) => (e.stopPropagation(), pick(s.id))}
+                  ><i class="radio" aria-hidden="true"></i><span>{s.parent !== null ? "↳ " : ""}{s.role}{s.count > 1 ? ` ×${s.count}` : ""}</span
+                  >{#if !people.open}<span class="sr-note"> (full: waitlist)</span>{/if}</button
+                >{#if slot === s.id}<span class="yourpick">Your pick</span>{/if}
+              {:else}
+                {s.parent !== null ? "↳ " : ""}{s.role}{s.count > 1 ? ` ×${s.count}` : ""}
+              {/if}
+            </td>
             <td class="ship">{shipText(s, op)}</td>
             <td class="who">
               {#each people.in as p (p.member)}
@@ -400,15 +431,30 @@
             {/snippet}
           </Row>
           {#if answer !== "cant" && op.slots.length}
-            <Row
-              label="Slot"
-              hint={chosen
-                ? `${chosen.role} (${shipText(chosen, op)})`
-                : reserve
-                  ? "Choose one in the list, or come as reserve."
-                  : "Choose one in the list."}
-            >
-              {#if chosen && reserve}<button class="set-btn tap" onclick={() => (slot = null)}>Reserve instead</button>{/if}
+            <Row label="Slot" hint={reserve ? "Choose one here or in the plan, or come as reserve." : "Choose one here or in the plan."} stack>
+              <select
+                class="set-select"
+                aria-label="Slot"
+                value={slotValue}
+                onchange={(e) => chooseSlot(e.currentTarget.value)}
+              >
+                <option value="" disabled>Choose a slot…</option>
+                {#if reserve}<option value="reserve">Reserve (no slot)</option>{/if}
+                {#each op.wings as w (w.id)}
+                  {@const ws = op.slots.filter((x) => x.wing === w.id)}
+                  {#if ws.length}
+                    <optgroup label={w.name}>
+                      {#each ws as x (x.id)}
+                        {@const room = slotPeople(op, x).open}
+                        <option value={String(x.id)}>{x.parent !== null ? "↳ " : ""}{x.role} · {shipText(x, op)} · {room ? `${room} open` : "full, waitlist"}</option>
+                      {/each}
+                    </optgroup>
+                  {/if}
+                {/each}
+              </select>
+              {#snippet more()}
+                {#if error && errorAt === "slot"}<p class="set-alert" role="alert">{error}</p>{/if}
+              {/snippet}
             </Row>
           {/if}
           {#if answer !== "cant"}
@@ -777,6 +823,66 @@
   }
   tr.pickable {
     cursor: pointer;
+  }
+  /* A slot you can choose: a radio mark and its name, one button. */
+  .pick {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+    /* 44 px to tap with its touch area (.tap), past the row's padding into the rows by it */
+    --tap: 14px;
+  }
+  .pick:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+    border-radius: var(--radius-sm);
+  }
+  .radio {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    border: 1.5px solid var(--text-3);
+    border-radius: 50%;
+    transform: translateY(2px);
+    transition: border-color 0.12s;
+  }
+  @media (hover: hover) {
+    tr.pickable:hover .radio {
+      border-color: var(--accent);
+    }
+  }
+  .pick[aria-pressed="true"] .radio {
+    border-color: var(--accent);
+    background: radial-gradient(circle, var(--accent) 0 3.5px, transparent 4px);
+  }
+  .pick[aria-pressed="true"] {
+    font-weight: 600;
+  }
+  .yourpick {
+    margin-left: 8px;
+    padding: 0 6px;
+    border-radius: var(--radius-chip);
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: 0.68rem;
+    font-weight: 800;
+    white-space: nowrap;
+    vertical-align: 1px;
+  }
+  .sr-note {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   @media (hover: hover) {
     tr.pickable:hover {

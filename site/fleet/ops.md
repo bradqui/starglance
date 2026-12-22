@@ -14,7 +14,7 @@ You'll find them on the **Ops** tab of the fleet page, both on your hub and in S
 
 Open an op from the list to see when and where it is, its notes, and its **teams**. Each team has **slots**, and each slot has a role, the ship it asks for, how many people it needs, and who's already in it.
 
-1. Click a slot that's still open, or come without one.
+1. Choose a slot: click its circle in the plan, or pick it from the **Slot** list beside it. If your org uses a reserve, you can choose **Reserve** there to come without one. A full slot puts you on its waitlist.
 2. Pick the ship you'll bring. You can search every ship in the game or type one in.
 3. Choose **Going**, **Maybe**, or **Can't**, and add a note if you like.
 4. Click **Sign up**.
