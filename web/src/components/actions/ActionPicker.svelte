@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dialog, fade } from "../../lib/motion";
   import { onMount } from "svelte";
   import { CONTEXTS, ICONS, iconFor, search, shortName, type CatalogAction, type Context } from "../../lib/actions/info";
   import { actionsStore as store } from "../../lib/actions/store.svelte";
@@ -43,13 +44,16 @@
     return "No key bound";
   }
   function keydown(e: KeyboardEvent) {
-    if (e.key === "Escape") onClose();
+    if (e.key === "Escape") {
+      e.stopPropagation(); // the editor under it stays open
+      onClose();
+    }
     if (e.key === "Enter" && shown[0]) onPick(shown[0].name);
   }
 </script>
 
-<div class="scrim" role="presentation" onclick={onClose}></div>
-<div class="picker panel-frame" role="dialog" aria-modal="true" aria-label={title} tabindex="-1" onkeydown={keydown}>
+<div class="scrim" transition:fade role="presentation" onclick={onClose}></div>
+<div class="picker panel-frame" transition:dialog role="dialog" aria-modal="true" aria-label={title} tabindex="-1" onkeydown={keydown}>
   <header>
     <h2 class="label">{title}</h2>
     <button type="button" class="close" aria-label="Close" onclick={onClose}>✕</button>

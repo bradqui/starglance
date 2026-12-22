@@ -34,9 +34,11 @@ export function releaseNotes(): Plugin {
     resolveId: (id) => (id === ID ? "\0" + ID : undefined),
     load(id) {
       if (id !== "\0" + ID) return;
-      for (const f of [VERSION_FILE, "CHANGELOG.md", PUBLISHED]) this.addWatchFile(resolve(ROOT, f));
+      // Watching a file that isn't there stops the dev server from serving the page at all.
+      const handed = existsSync(resolve(ROOT, PUBLISHED));
+      for (const f of [VERSION_FILE, "CHANGELOG.md", ...(handed ? [PUBLISHED] : [])]) this.addWatchFile(resolve(ROOT, f));
       const version = packageVersion(read(VERSION_FILE)) ?? "dev";
-      const published = existsSync(resolve(ROOT, PUBLISHED)) ? read(PUBLISHED) : null;
+      const published = handed ? read(PUBLISHED) : null;
       return `export default ${JSON.stringify(notesFor(version, read("CHANGELOG.md"), published))};`;
     },
   };

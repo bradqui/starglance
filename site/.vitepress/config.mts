@@ -88,6 +88,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
       { text: "Actions", link: "/guide/actions" },
       { text: "Tools", link: "/guide/tools" },
       { text: "Customizing", link: "/guide/customize" },
+      { text: "Your own layouts", link: "/guide/layouts" },
       { text: "Second screens, tablets and phones", link: "/guide/other-devices" },
       { text: "Replaying recordings", link: "/guide/replay" },
       { text: "Reporting a problem", link: "/guide/problem-reports" },

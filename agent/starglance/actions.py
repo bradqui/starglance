@@ -163,7 +163,34 @@ first switch trusts a hub with your ship's buttons, not with what your room soun
 
 def guarded_from_hub(name: str) -> bool:
     """What a fleet's page needs that fleet's second switch for (spec decision 98)."""
-    return guarded(name) or bool(VOICE.search(name))
+    return guarded(name) or bool(VOICE.search(name)) or name in OWN
+
+
+SCREENSHOT = "sg_screenshot"
+
+OWN: dict[str, bindings_mod.Action] = {
+    SCREENSHOT: bindings_mod.Action(
+        name=SCREENSHOT,
+        maps=["starglance"],
+        label="Take a screenshot",
+        description="The game's own screenshot: Print Screen, saved in the game's ScreenShots"
+        " folder like one you take yourself.",
+        category="Starglance",
+        keyboard="print",
+    ),
+}
+"""Actions of Starglance's own (decision 281.1): a key the game answers that isn't in its
+bindings, so not in the catalog it gives. Pressed by name like any other, under every rule
+(never list, the window in front, 10 a second, the recent buffer); the key is fixed, since the
+game can't rebind it. Hidden when the game's own bindings list one like it (``_game_has``).
+From a fleet's page they need the second switch (``guarded_from_hub``): a picture of your
+screen isn't one of your ship's buttons."""
+
+
+def _game_has(b: bindings_mod.Bindings, name: str) -> bool:
+    """The game lists an action like one of ours (a screenshot it can rebind): use its own."""
+    word = {SCREENSHOT: "screenshot"}[name]
+    return any(word in a.name.lower() and listed(a) for a in b.actions.values())
 
 
 def allowed(name: str) -> bool:
@@ -317,6 +344,27 @@ class Actions:
                     "maps": action.maps,
                 }
             )
+        for action in OWN.values():
+            if _game_has(b, action.name):
+                continue
+            counts["pressable"] += 1
+            out.append(
+                {
+                    "name": action.name,
+                    "label": action.label,
+                    "description": action.description,
+                    "category": action.category,
+                    "keys": action.keyboard,
+                    "source": "starglance",
+                    "pressable": True,
+                    "api": False,
+                    "why": None,
+                    "shared": False,
+                    "states": [],
+                    "mode": "press",
+                    "maps": action.maps,
+                }
+            )
         out.sort(key=lambda a: (a["category"].casefold(), a["label"].casefold()))
         return {
             "channel": game_dir.name if game_dir else None,
@@ -361,6 +409,14 @@ class Actions:
             status = "no_bindings" if self._front_unplaced else "not_in_front"
             return Result(status, name), None, None
         b = self.bindings(game_dir)
+        own = OWN.get(name)
+        if own is not None and (b is None or not _game_has(b, name)):
+            if api:
+                return Result("unknown", name), None, None  # the game's API never has ours
+            codes = keys_mod.parse(own.keyboard)
+            assert codes is not None
+            mode = bindings_mod.Mode()
+            return None, codes, bindings_mod.Binding(name, own.keyboard, "starglance", None, mode)
         if b is None:
             return Result("no_bindings", name), None, None
         action = b.actions.get(name)
@@ -546,10 +602,9 @@ def load_deck() -> dict | None:
     the ready-made ones (the page has those). Kept on this PC, so every window showing the
     cockpit has the same pages."""
     try:
-        data = json.loads(deck_file().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        return paths.read_json(deck_file())
+    except OSError:
         return None
-    return data if isinstance(data, dict) else None
 
 
 def save_deck(deck: object) -> dict | None:

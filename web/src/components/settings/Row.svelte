@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fold } from "../../lib/motion";
   import type { Snippet } from "svelte";
 
   // One setting (settings.css): its label and a short line on the left, its control on the
@@ -22,7 +23,7 @@
   } = $props();
 </script>
 
-<div class="set-row" class:stack class:off>
+<div class="set-row" transition:fold class:stack class:off>
   <div class="set-text">
     <span class="set-label">{label}</span>
     {#if hint}<span class="set-hint">{#if typeof hint === "string"}{hint}{:else}{@render hint()}{/if}</span>{/if}

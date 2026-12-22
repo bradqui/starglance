@@ -124,6 +124,10 @@ html[data-design="bold"] body {
     border-radius: 50%;
     background: var(--good);
   }
+  /* (a chip that draws a dot of its own already has one) */
+  .chip.on.on.on.on > .dot {
+    display: none;
+  }
   /* Warning lights: a soft tile with a lit bar along its top. */
   .annunciators .light.light.light {
     position: relative;
@@ -408,6 +412,10 @@ html.fx [data-design="holo"] .tank .fill {
     background: var(--plate);
     padding: 2px 6px;
     margin-left: -2px;
+  }
+  /* (no panel, no line to break) */
+  .panel-frame.undrawn .panel-title.panel-title.panel-title {
+    background: none;
   }
   .panel-frame .panel-title.panel-title.panel-title::before {
     display: none;
@@ -698,8 +706,8 @@ html.fx [data-design="holo"] .tank .fill {
 /* ---------------------------------------------------------------- Actions (decision 60)
    The buttons (components/actions/ActionItem.svelte), one look per design: Precision's
    keycaps, Glass's screens behind the dials' bezel, Instrument's panel hardware, Holo's
-   ring emitters, Bold's neon. The parts: .act (the item: .lit on, .off, .moving, .arming
-   and .armed, .open, .sent, .fail, .compact a toggle no wider than tall, .across a rocker
+   ring emitters, Bold's neon. The parts: .act (the item: .lit on, .off, .moving
+   (with .turning and .coasting for Holo's ring), .arming and .armed, .open, .sent, .fail, .compact a toggle no wider than tall, .across a rocker
    lying across), .act-face (the key you press; a rocker has two, .act-half .up and .down,
    each .pressed and .sent on its own), .act-key (what's on it), .act-leg (picture and name),
    .act-emit (the picture's holder), .act-state (the word for its state), .act-switch with
@@ -962,6 +970,12 @@ html.fx [data-design="holo"] .tank .fill {
   grid-template-rows: none;
   grid-template-columns: 1fr auto 1fr;
 }
+:where(.act-rocker.over) {
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
+}
+:where(.act-rocker.over .act-rocker-label) {
+  grid-area: 1 / 1 / auto / span 2;
+}
 :where(.act-rocker.across .act-half.down) {
   order: -1;
 }
@@ -1087,11 +1101,6 @@ html.fx [data-design="holo"] .tank .fill {
 @keyframes act-pulse {
   50% {
     opacity: 0.65;
-  }
-}
-@keyframes act-spin {
-  to {
-    transform: rotate(360deg);
   }
 }
 
@@ -1776,8 +1785,9 @@ html.fx [data-design="holo"] .tank .fill {
   }
 }
 
-/* -- Holo: ring emitters. A segmented ring around the picture that lights, glows and slowly
-   turns when on; a ring of light bursts out when pressed; hold to arm fills with scan lines. */
+/* -- Holo: ring emitters. A segmented ring around the picture that lights and glows when on,
+   and turns only while what it controls is on its way (the gear going down or up) or while a
+   guard is lifted, ready to fire; a ring of light bursts out when pressed; hold to arm fills with scan lines. */
 @scope ([data-design="holo"]) to ([data-design]) {
   .act {
     --stow: 3px;
@@ -1827,7 +1837,6 @@ html.fx [data-design="holo"] .tank .fill {
   }
   .act.lit .act-emit::before {
     background: repeating-conic-gradient(var(--act-c) 0 22deg, transparent 22deg 30deg);
-    animation: act-spin 9s linear infinite;
   }
   .act.lit .act-emit::after {
     border-color: var(--act-c);
@@ -1837,11 +1846,21 @@ html.fx [data-design="holo"] .tank .fill {
   }
   .act.moving .act-emit::before {
     background: repeating-conic-gradient(var(--warn) 0 22deg, transparent 22deg 30deg);
-    animation: act-spin 1.2s linear infinite;
+  }
+  /* Up to speed, round once in 1.2 s, and down again. One step is one segment (30 degrees),
+     so the ring looks the same at the end of each and can stop there (ActionItem). */
+  .act.turning .act-emit::before {
+    animation:
+      act-rev 0.6s cubic-bezier(0.32, 0, 0.67, 0),
+      act-turn 0.1s 0.6s linear infinite;
+  }
+  .act.coasting .act-emit::before {
+    animation: act-coast 0.6s var(--come);
   }
   .act.open .act-emit::before {
     background: repeating-conic-gradient(var(--bad) 0 22deg, transparent 22deg 30deg);
-    animation: act-spin 2s linear infinite;
+    /* Ready to fire: it stops the moment it's covered, with no coasting. */
+    animation: act-ready 2s linear infinite;
   }
   .act.lit .act-icon,
   .act.lit .act-label {
@@ -1939,6 +1958,26 @@ html.fx[data-design="holo"] .act.lit .act-label {
 html.fx [data-design="holo"] .act.lit .act-emit::before,
 html.fx[data-design="holo"] .act.lit .act-emit::before {
   filter: drop-shadow(0 0 4px var(--act-c));
+}
+@keyframes act-rev {
+  to {
+    transform: rotate(60deg);
+  }
+}
+@keyframes act-turn {
+  to {
+    transform: rotate(30deg);
+  }
+}
+@keyframes act-ready {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes act-coast {
+  to {
+    transform: rotate(60deg);
+  }
 }
 @keyframes act-hring {
   0% {

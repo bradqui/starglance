@@ -3,7 +3,7 @@
   // agent asked the hub whose it is, and here the person says yes or no. Nothing is linked
   // before Join. Any website can open such a link, so the hub's address is shown plainly.
   // Built from the settings kit (settings.css, docs/THEMES.md).
-  import { fly } from "svelte/transition";
+  import { dialog, fade } from "../lib/motion";
   import type { LinkOffer } from "../lib/types";
   import Group from "./settings/Group.svelte";
   import Row from "./settings/Row.svelte";
@@ -82,8 +82,8 @@
   }
 </script>
 
-<div class="scrim" role="presentation" onclick={close}></div>
-<div class="dialog panel-frame" role="dialog" aria-modal="true" aria-label="Join a fleet" transition:fly={{ y: 12, duration: 180 }}>
+<div class="scrim" transition:fade role="presentation" onclick={close}></div>
+<div class="dialog panel-frame" role="dialog" aria-modal="true" aria-label="Join a fleet" transition:dialog>
   <header><h2>{title}</h2></header>
 
   <div class="body set-page">
