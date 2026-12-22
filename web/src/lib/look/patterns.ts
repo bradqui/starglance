@@ -82,6 +82,23 @@ export const patternPeak = (p: Pattern, accent: string, panel = false): string =
   return patternKind(p.id).material ? withAlpha("#ffffff", alphaOf(c) * 0.8) : c;
 };
 
+/** Stars on a tile of `s` pixels: mostly faint ones, a few near enough to glow, some warmer
+ * and some cooler. */
+function sky(s: number, w: number, c: string): string {
+  const roll = dice(7);
+  const tint = ["#ffffff", "#ffffff", solidOf(c), "#ffe3c2", "#cfe0ff"];
+  let body = "";
+  for (let i = 0; i < 190; i++) {
+    const big = roll() ** 7;
+    const [r, x, y] = [w * (0.3 + 1.05 * big), roll() * s, roll() * s];
+    const at = `cx="${n(x)}" cy="${n(y)}"`;
+    body += `<circle ${at} r="${n(r)}" fill="${tint[Math.floor(roll() * tint.length)]}" opacity="${n(Math.min(1, 0.16 + 0.4 * roll() + big))}"/>`;
+    // (its glow: rings, each wider and laid over the last)
+    if (big > 0.45) for (const [wide, k] of [[1.7, 0.2], [2.6, 0.1], [3.8, 0.055], [5.2, 0.035], [7, 0.02]]) body += `<circle ${at} r="${n(r * wide)}" fill="currentColor" opacity="${k}"/>`;
+  }
+  return `${svg(s, s, body, c)} 0 0 / ${n(s)}px ${n(s)}px`;
+}
+
 let hills: ReturnType<typeof contourPaths> | null = null;
 
 /** The pattern as background layers, the first on top. `color` is what it's drawn in when it
@@ -152,25 +169,13 @@ export function patternLayers(p: Pattern, accent: string, panel = false): string
       const thick = (w * 1000) / s;
       return [`${svg(s, s, `<g fill="none" stroke="currentColor"><path d="${hills.fine}" stroke-width="${n(thick)}" opacity=".7"/><path d="${hills.heavy}" stroke-width="${n(thick * 1.7)}"/></g>`, c, 'viewBox="0 0 1000 1000"')} 0 0 / ${n(s)}px ${n(s)}px`];
     }
-    case "stars": {
-      // Mostly faint ones, a few near enough to glow, some warmer and some cooler.
-      const roll = dice(7);
-      const tint = ["#ffffff", "#ffffff", solidOf(c), "#ffe3c2", "#cfe0ff"];
-      let body = "";
-      for (let i = 0; i < 190; i++) {
-        const big = roll() ** 7;
-        const [r, x, y] = [w * (0.3 + 1.05 * big), roll() * s, roll() * s];
-        const at = `cx="${n(x)}" cy="${n(y)}"`;
-        body += `<circle ${at} r="${n(r)}" fill="${tint[Math.floor(roll() * tint.length)]}" opacity="${n(Math.min(1, 0.16 + 0.4 * roll() + big))}"/>`;
-        // (its glow: rings, each wider and laid over the last)
-        if (big > 0.45) for (const [wide, k] of [[1.7, 0.2], [2.6, 0.1], [3.8, 0.055], [5.2, 0.035], [7, 0.02]]) body += `<circle ${at} r="${n(r * wide)}" fill="currentColor" opacity="${k}"/>`;
-      }
-      return [`${svg(s, s, body, c)} 0 0 / ${n(s)}px ${n(s)}px`];
-    }
+    case "stars":
+      return [sky(s, w, c)];
     case "nebula": {
       const solid = solidOf(c);
       const url = gasPicture([1, 3, 5].map((i) => parseInt(solid.slice(i, i + 2), 16)) as [number, number, number], alphaOf(c), s);
-      return [url ? `url("${url}") 0 0 / 100% 100% no-repeat` : `radial-gradient(${c}, transparent)`];
+      // (with a few faint stars shining through it)
+      return [sky(520, 0.9, faded(0.9)), url ? `url("${url}") 0 0 / 100% 100% no-repeat` : `radial-gradient(${c}, transparent)`];
     }
     case "tunnel": {
       // Holo's: frames that shrink to the middle, with rails from every edge (Backdrop.svelte).

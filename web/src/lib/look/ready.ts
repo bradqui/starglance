@@ -83,8 +83,8 @@ export const READY: Ready[] = [
     chip: 10,
     detail: "none",
     dark: {
-      colors: { bg: "#070614", panel: "#1a153666", panel2: "#251d4d66", bg2: "#0f0c22", line: "#ffffff1f", line2: "#ffffff38", text: "#f2efff", text2: "#c0b8e6", text3: "#8c83b8", accent: "#5ff0ff", accent2: "#ff7ad9", data: "#6ef0ff", boost: "#ffb86b", nav: "#c79bff" },
-      page: { fill: { kind: "radial", stops: ["#2a1259", "#120b33", "#05040f"], x: 30, y: 25 }, pattern: { id: "stars", color: "#ffffffcc" } },
+      colors: { bg: "#070614", panel: "#1a153680", panel2: "#251d4d80", bg2: "#0f0c22", line: "#ffffff1f", line2: "#ffffff38", text: "#f2efff", text2: "#c0b8e6", text3: "#8c83b8", accent: "#5ff0ff", accent2: "#ff7ad9", data: "#6ef0ff", boost: "#ffb86b", nav: "#c79bff" },
+      page: { fill: { kind: "radial", stops: ["#2a1259", "#120b33", "#05040f"], x: 30, y: 25 }, pattern: { id: "nebula", color: "#9a5cff6b" } },
     },
     light: { colors: {} },
     shadows: { panel: { kind: "soft" }, text: { kind: "glow" } },
