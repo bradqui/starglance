@@ -266,6 +266,7 @@
       {/each}
     </div>
   {/if}
+  {#if touch.on}<small>You can also hold it for a moment, then drag it where you want it.</small>{/if}
 {/snippet}
 
 {#snippet row(i: Item & { in?: string })}
@@ -508,6 +509,13 @@
       min-height: 44px;
       align-items: center;
     }
+    /* Held to be dragged: not the start of selecting its text, nor of the browser's menu. */
+    .item,
+    .look {
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
     /* (clear of the search field, which stays at the top) */
     .entry {
       scroll-margin-top: 50px;
@@ -544,7 +552,8 @@
     line-height: 1.45;
     color: var(--text-2);
   }
-  .card > small {
+  .card > small,
+  .inline > small {
     font-size: 0.72rem;
     line-height: 1.4;
     color: var(--text-3);

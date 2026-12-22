@@ -15,8 +15,8 @@ Center stage, Grid, and the Context deck all show whole panels, and for a lot of
 That opens the editor. The parts you can add are on the left, sorted into sections, your layout is in the middle, and the settings for whatever you've selected are on the right. Everything you change is saved right away, so if you don't like something, use **Undo**.
 
 - **To see what a part does,** point at it in the list. A card shows you what it'll look like, says what it's for, and has a button for each way it can be drawn. On a touch screen, tap the part instead.
-- **To add a part,** click it, or drag it to the spot you want. On a touch screen, tap it and then tap **Add**.
-- **To move or resize it,** drag the part or one of its corners. You can also move it with the arrow keys, and holding Shift with an arrow resizes it. The buttons on the right do the same thing, which is a lot easier on a touch screen. **Fill the gap** stretches a part into whatever free space is around it.
+- **To add a part,** click it, or drag it to the spot you want. On a touch screen, tap it and then tap **Add**, or hold it for a moment until it lifts and drag it over.
+- **To move or resize it,** drag the part or one of its corners. You can also move it with the arrow keys, and holding Shift with an arrow resizes it. On a touch screen, tap the part first, and then drag it. The buttons on the right do the same thing, which helps when a part is really small. **Fill the gap** stretches a part into whatever free space is around it.
 - **To change what it looks like,** pick one of the pictures on the right. Your speed can be a dial, a number, or a trend line, and your heading can be a compass or a tape. You can also rename a part, hide its name, or turn off its border and background.
 - **To change the size of the words,** use **Text size**. **Auto** keeps them easy to read without filling the whole box, so if you want your location in huge letters, pick **Fill**. **Align** moves them to the left, the center, or the right.
 - **To keep parts together,** add a **Group** and place them on it. When you move the group, they go with it.

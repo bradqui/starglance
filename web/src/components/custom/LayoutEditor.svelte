@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ease } from "../../lib/motion";
+  import { ease, pop } from "../../lib/motion";
   import { onDestroy, untrack } from "svelte";
   import { ICONS, iconFor, shortName } from "../../lib/actions/info";
   import { asKind, withAction, type Half } from "../../lib/actions/pick";
@@ -9,6 +9,7 @@
     choices, cleanText, copyFor, framed, isText, MAX_LAYOUTS, named, NAME_LEN, resized, SCREEN_IDS, SCREENS, SCROLL_ROW, sizeOf, tooSmall, withBox, withCopy, without, withPart,
     type ActionPart, type Box, type CustomLayout, type LayoutPart, type NewPart, type ScreenId,
   } from "../../lib/custom/model";
+  import { grip } from "../../lib/custom/grip";
   import { sample, sampleEvents, SAMPLES, sampleTrends, type SampleId } from "../../lib/custom/sample";
   import { layoutStore } from "../../lib/custom/store.svelte";
   import { DECKS, type Deck } from "../../lib/layouts";
@@ -18,6 +19,8 @@
   import { READINGS } from "../../lib/parts/readings";
   import { phone } from "../../lib/phone.svelte";
   import type { Prefs } from "../../lib/prefs.svelte";
+  import { zoomOf } from "../../lib/scale";
+  import { touch } from "../../lib/touch.svelte";
   import { Trends } from "../../lib/trends.svelte";
   import ActionFields from "../actions/ActionFields.svelte";
   import Part from "../parts/Part.svelte";
@@ -232,6 +235,8 @@
     stop();
   }
   function stop() {
+    letGo();
+    carried = null;
     drag = null;
     ghost = null;
     trial = null;
@@ -241,24 +246,64 @@
   const at = (p: Box): Box => ({ x: p.x, y: p.y, w: p.w, h: p.h });
 
   // From the library, with a mouse: past a few pixels it's a drag, else the click adds it.
-  // (A finger scrolls the list, and a tap adds.)
+  // A finger scrolls the list, so it holds a part still until it lifts, then drags it.
+  const HOLD_MS = 350;
   let from: { x: number; y: number; part: NewPart } | null = null;
   let dragged = false;
   function press(e: PointerEvent, part: NewPart) {
     dragged = false;
-    if (e.pointerType === "touch" || e.button > 0) return;
-    from = { x: e.clientX, y: e.clientY, part };
+    letGo();
+    if (e.button > 0) return;
+    const at = { x: e.clientX, y: e.clientY };
+    if (e.pointerType !== "touch") {
+      from = { ...at, part };
+      return;
+    }
+    held = {
+      ...at,
+      timer: setTimeout(() => {
+        held = null;
+        lift(part);
+        carried = { ...at, z: board ? zoomOf(board) : 1, name: nameOf({ ...part, id: "", x: 0, y: 0, w: 1, h: 1 } as LayoutPart) };
+      }, HOLD_MS),
+    };
   }
+  function lift(part: NewPart) {
+    if (!kept) return;
+    const { size } = sizeOf(part);
+    drag = { how: "new", part, w: Math.min(size[0], kept.cols), h: Math.min(size[1], kept.rows) };
+  }
+  /** A finger on a part in the list, not lifted yet. */
+  let held: { x: number; y: number; timer: ReturnType<typeof setTimeout> } | null = null;
+  /** What a finger carries, named over it: there's nothing to see till it's on the layout. */
+  let carried = $state.raw<{ x: number; y: number; z: number; name: string } | null>(null);
+  function letGo() {
+    clearTimeout(held?.timer);
+    held = null;
+  }
+  // Once it's lifted, the finger moves it and no longer the list. (Not passive, and there
+  // before the touch begins: the browser asks this listener whether it may scroll.)
+  let list = $state<HTMLElement>();
+  $effect(() => {
+    const el = list;
+    if (!el) return;
+    const still = (e: TouchEvent) => drag && e.cancelable && e.preventDefault();
+    el.addEventListener("touchmove", still, { passive: false });
+    return () => el.removeEventListener("touchmove", still);
+  });
+  onDestroy(letGo);
   function onMove(e: PointerEvent) {
-    if (from && !drag && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 5 && kept) {
-      const { size } = sizeOf(from.part);
-      drag = { how: "new", part: from.part, w: Math.min(size[0], kept.cols), h: Math.min(size[1], kept.rows) };
+    if (held && Math.hypot(e.clientX - held.x, e.clientY - held.y) > 8) letGo();
+    if (from && !drag && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 5) {
+      lift(from.part);
       dragged = true;
     }
+    if (carried) carried = { ...carried, x: e.clientX, y: e.clientY };
     if (drag) track(e);
   }
   function onUp() {
     from = null;
+    letGo();
     if (drag) drop();
   }
 
@@ -477,7 +522,8 @@
 
     <div class="sides"><Seg label="Panel" fill options={[{ id: "add", label: "Add" }, { id: "edit", label: selected ? nameOf(selected) : "Layout" }]} bind:value={side} /></div>
 
-    <aside class="lib" class:behind={side !== "add"} aria-label="Add">
+    <!-- (Holding a finger down would otherwise open the browser's own menu.) -->
+    <aside class="lib" class:behind={side !== "add"} aria-label="Add" bind:this={list} oncontextmenu={(e) => (held || carried) && e.preventDefault()}>
       <Library ctx={drawn} busy={!!drag} onPress={press} onAdd={(part) => (dragged ? (dragged = false) : add(part))} />
     </aside>
 
@@ -540,12 +586,13 @@
                 role="presentation"
                 style:left="calc(var(--cw) * {left ? p.x : p.x + p.w})"
                 style:top="calc(var(--ch) * {top ? p.y : p.y + p.h})"
+                style={grip((p.w * (roomW + 8) * k) / kept.cols, (p.h * (roomH + 8) * k) / kept.rows, left, top)}
                 onpointerdown={(e) => grab(e, p, { left, top })}
               ></span>
             {/each}
           {/each}
           {#if !kept.parts.length && !drag}
-            <p class="empty">Pick a part from the list to add it. If you're using a mouse, you can drag it over here too.</p>
+            <p class="empty">{touch.on ? "Tap a part in the list to add it, or hold it for a moment and drag it over here." : "Click a part in the list to add it, or drag it over here."}</p>
           {/if}
         </div>
       </div>
@@ -695,6 +742,9 @@
     </aside>
 
     <p class="said" role="status">{layoutStore.error ?? said}</p>
+    {#if carried}
+      <div class="carried" style:left="{carried.x / carried.z}px" style:top="{carried.y / carried.z}px"><span transition:pop={{ from: "bottom" }}>{carried.name}</span></div>
+    {/if}
   </div>
 {/if}
 
@@ -928,10 +978,33 @@
     position: absolute;
     inset: -5px;
   }
+  /* (lib/custom/grip.ts: a small part's reach further out than in) */
   @media (pointer: coarse) {
-    .corner::after {
-      inset: -16px;
+    .corner {
+      margin: calc(-6px + var(--push-y)) 0 0 calc(-6px + var(--push-x));
     }
+    .corner::after {
+      inset: var(--reach);
+    }
+  }
+  /* Over the finger, clear of it. */
+  .carried {
+    position: fixed;
+    z-index: 6;
+    transform: translate(-50%, calc(-100% - 44px));
+    pointer-events: none;
+  }
+  .carried span {
+    display: block;
+    padding: 6px 12px;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-sm);
+    background: var(--panel-2);
+    color: var(--text);
+    font-size: 0.86rem;
+    font-weight: 600;
+    white-space: nowrap;
+    box-shadow: 0 8px 20px -6px color-mix(in srgb, var(--shadow) 80%, transparent);
   }
   .empty {
     position: absolute;
