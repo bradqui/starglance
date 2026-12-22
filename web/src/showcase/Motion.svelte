@@ -7,12 +7,13 @@
   import Ring from "../components/gauges/Ring.svelte";
   import Tank from "../components/gauges/Tank.svelte";
   import PanelFrame from "../components/PanelFrame.svelte";
+  import Radar from "../components/Radar.svelte";
   import Seg from "../components/settings/Seg.svelte";
   import Toggle from "../components/settings/Toggle.svelte";
   import type { DeckItem } from "../lib/actions/model";
   import { actionsStore } from "../lib/actions/store.svelte";
   import { DEFAULT_DESIGN, DESIGNS, provideDesign, type DesignId } from "../lib/designs";
-  import { calm, dialog, drawer, ease, fade, fold, LARGE, move, news, pop, QUICK, shift, USUAL } from "../lib/motion";
+  import { calm, dialog, drawer, ease, fade, fold, LARGE, move, news, pop, QUICK, shift, slides, USUAL } from "../lib/motion";
   import { applyTheme, forcedTheme, THEME_BY_ID, type Scheme } from "../lib/themes";
   import type { Snapshot } from "../lib/types";
 
@@ -142,7 +143,7 @@
     </section>
     <section>
       <h3>Drawer</h3>
-      <p>Slides in whole from the edge it's attached to. {LARGE} ms.</p>
+      <p>Slides in whole from the edge it's attached to, starting and stopping softly. {LARGE} ms.</p>
       <p class="where">Settings, and a phone's dialogs, which come up from the bottom</p>
       <button class="set-btn" onclick={() => flip("drawer")}>Play</button>
     </section>
@@ -151,6 +152,12 @@
       <p>The mark slides to the new pick, and its page rises in. {USUAL} ms.</p>
       <p class="where">Tabs, choices in Settings, changing view or layout</p>
       <Seg options={PAGES} bind:value={page} label="Page" />
+      <div class="view-tabs" use:slides={page} role="tablist" aria-label="View">
+        {#each PAGES as p (p.id)}<button role="tab" aria-selected={page === p.id} class:on={page === p.id} onclick={() => (page = p.id)}>{p.label}</button>{/each}
+      </div>
+      <div class="set-tabs" use:slides={page} role="tablist" aria-label="Section">
+        {#each PAGES as p (p.id)}<button role="tab" aria-selected={page === p.id} class:on={page === p.id} onclick={() => (page = p.id)}>{p.label}</button>{/each}
+      </div>
       <div class="stage">{#key page}<div class="box" in:ease>{page}</div>{/key}</div>
     </section>
     <section>
@@ -244,9 +251,9 @@
     <!-- Copies: each belongs to its component, named here. -->
     <section>
       <h3>Radar</h3>
-      <p>Sweeps while it looks for the game. 2.4 seconds a turn.</p>
+      <p>Sweeps while it looks for the game. The dot lights up as the arm reaches it, then fades out. 2.4 seconds a turn.</p>
       <p class="where">The cockpit before the game is found (App)</p>
-      <div class="radar"><span></span><i></i></div>
+      <Radar />
     </section>
     <section>
       <h3>Quantum glow</h3>
@@ -438,36 +445,6 @@
     height: 26px;
     border-radius: 50%;
     background: var(--tone);
-  }
-  .radar {
-    position: relative;
-    width: 110px;
-    height: 110px;
-    border-radius: 50%;
-    border: 1px solid var(--line-2);
-    background: radial-gradient(circle, transparent 54%, var(--line) 55%, transparent 56%);
-    overflow: hidden;
-  }
-  .radar span {
-    position: absolute;
-    inset: 0;
-    background: conic-gradient(from 0deg, transparent 75%, var(--accent-dim));
-    animation: spin 2.4s linear infinite;
-  }
-  .radar i {
-    position: absolute;
-    left: 66%;
-    top: 30%;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--accent);
-    animation: pulse 2.4s ease-in-out infinite;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
   }
   .engine {
     width: 40px;

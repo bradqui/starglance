@@ -28,6 +28,7 @@
       class:on={value === o.id}
       aria-checked={value === o.id}
       title={o.title}
+      data-label={o.label}
       {disabled}
       onclick={() => {
         value = o.id;

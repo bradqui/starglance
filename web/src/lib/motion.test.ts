@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { dialog, drawer, ease, fade, fold, pop, slides, LARGE, USUAL } from "./motion";
+import { dialog, drawer, ease, fade, fold, pop, slide, slides, LARGE, USUAL } from "./motion";
 
 // How things come and go (decision 283.6). Svelte's transitions run outside CSS, so the
 // page's own rule for reduced motion (app.css) doesn't reach them: each says so itself.
@@ -31,6 +31,13 @@ describe("motion", () => {
       expect(last(both, "out").duration!).toBeLessThan(d);
     }
   });
+  it("starts and stops a drawer softly, coming and going", () => {
+    page(false);
+    expect([slide(0), slide(1)]).toEqual([0, 1]);
+    expect(slide(0.05)).toBeLessThan(0.05);
+    expect(slide(0.95)).toBeGreaterThan(0.99);
+    for (const way of ["in", "out"]) expect((last(drawer(node, {}, { direction: "both" }), way) as { easing?: unknown }).easing).toBe(slide);
+  });
   it("brings a phone's dialog up from the bottom, as the sheet it is there", () => {
     page(false, true);
     expect(last(dialog(node)).css!(0, 1)).toBe("transform: translate(0%, 100%)");
@@ -40,7 +47,9 @@ describe("motion", () => {
     const at = (left: number) => ({ offsetLeft: left, offsetTop: 0, offsetWidth: 50, offsetHeight: 20, isConnected: true, animate: vi.fn() });
     const [a, b] = [at(0), at(50)];
     let on = a;
-    const s = slides({ querySelector: () => on } as unknown as HTMLElement);
+    const style = { setProperty: vi.fn() };
+    const s = slides({ querySelector: () => on, style } as unknown as HTMLElement);
+    expect(style.setProperty).toHaveBeenCalledWith("-webkit-tap-highlight-color", "transparent");
     s.update();
     await new Promise((r) => setTimeout(r));
     expect(a.animate).not.toHaveBeenCalled();

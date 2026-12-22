@@ -72,7 +72,9 @@
     text-overflow: ellipsis;
     cursor: pointer;
     --tap-x: 0px;
-    transition: color var(--quick);
+    transition:
+      color var(--quick),
+      background-color var(--quick);
   }
   button:first-child {
     border-left: 0;

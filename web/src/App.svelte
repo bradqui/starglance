@@ -32,6 +32,7 @@
   import { CREW_ACTIONS } from "./lib/actions/crew";
   import CrewNotice from "./components/actions/CrewNotice.svelte";
   import LocalFleet from "./components/LocalFleet.svelte";
+  import Radar from "./components/Radar.svelte";
   import ReplayBar from "./components/ReplayBar.svelte";
   import ReportProblem from "./components/ReportProblem.svelte";
   import WhatsNew from "./components/WhatsNew.svelte";
@@ -474,7 +475,7 @@
 
   {#if waiting || !ctx}
     <section class="waiting">
-      <div class="radar" aria-hidden="true"><span></span><i></i></div>
+      <Radar />
       {#if live.socket !== "open"}
         {#if view.remote}
           <h1>Can't reach the PC</h1>
@@ -671,40 +672,5 @@
     border-radius: 6px;
     padding: 1px 6px;
     font-size: 0.9em;
-  }
-  .radar {
-    width: 110px;
-    height: 110px;
-    border-radius: 50%;
-    border: 1px solid var(--line-2);
-    background:
-      radial-gradient(circle, transparent 54%, var(--line) 55%, transparent 56%),
-      radial-gradient(circle, transparent 26%, var(--line) 27%, transparent 28%),
-      linear-gradient(90deg, transparent 49.5%, var(--line) 50%, transparent 50.5%),
-      linear-gradient(0deg, transparent 49.5%, var(--line) 50%, transparent 50.5%);
-    position: relative;
-    overflow: hidden;
-  }
-  .radar span {
-    position: absolute;
-    inset: 0;
-    background: conic-gradient(from 0deg, transparent 75%, var(--accent-dim));
-    animation: spin 2.4s linear infinite;
-  }
-  .radar i {
-    position: absolute;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    left: 66%;
-    top: 30%;
-    background: var(--accent);
-    box-shadow: 0 0 10px var(--accent);
-    animation: pulse 2.4s ease-in-out infinite;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
   }
 </style>

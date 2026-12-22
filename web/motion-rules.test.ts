@@ -24,8 +24,8 @@ const OWN_TIME: Record<string, string> = {
 };
 /** What repeats in a way of its own: the file, and the animation. */
 const OWN_LOOP: Record<string, string> = {
-  "App.svelte spin": "the radar while it looks for the game",
-  "App.svelte pulse": "the radar's blip, in step with its sweep",
+  "components/Radar.svelte sweep": "the radar while it looks for the game",
+  "components/Radar.svelte blip": "the radar's dot, lit as the sweep reaches it",
   "components/panels/FlightPanel.svelte qt": "the dial's glow in quantum travel",
   "components/panels/ShipPanel.svelte flicker": "the engines",
   "components/ShipHolo.svelte hvbusy": "a ship's model loading",

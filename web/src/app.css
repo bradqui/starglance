@@ -407,14 +407,19 @@ html.phone {
   color: var(--text-3);
   white-space: nowrap;
   cursor: pointer;
-  transition: color var(--quick);
+  transition: background-color var(--quick);
 }
 .view-tabs > button:first-child {
   border-left: 0;
 }
+/* (The words change color once the mark is under them, and the last pick's at once as it
+   leaves. The tint of pointing at one goes under the mark as it comes.) */
 .view-tabs > button.on {
   z-index: 0;
   color: var(--on-accent);
+  transition:
+    color calc(var(--usual) / 4) calc(var(--usual) / 2),
+    background-color var(--usual);
 }
 /* (its color slides over from the last pick: lib/motion.ts, `slides`) */
 .view-tabs > button.on::before {
@@ -437,6 +442,9 @@ html.phone {
   .view-tabs > button:not(.on, :disabled):hover {
     color: var(--text);
     background: color-mix(in srgb, var(--accent) 10%, var(--bg-2));
+    transition:
+      color var(--quick),
+      background-color var(--quick);
   }
 }
 .view-tabs > button:focus-visible {

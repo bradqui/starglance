@@ -24,7 +24,7 @@ Starglance is an instrument panel. Its motion is quick, small, and exact, like g
 - **It travels a short way.** 6 to 10 px and 96 to 100% of its size is enough. Only a drawer or a sheet moves its whole length.
 - **It's over before you notice waiting.** What was clicked works at once, whatever is still moving. Never put work behind the end of a motion.
 - **Leaving is faster than arriving,** about two thirds of the time. Someone closing a thing is done with it.
-- **Stillness means all is well.** While you fly, the only things that move by themselves are readings that are changing and signals that mean something. Nothing loops for decoration. (The turning ship is a view, and the player can keep it still.)
+- **Stillness means all is well.** While you fly, the only things that move by themselves are readings that are changing and signals that mean something. Nothing loops for decoration. (The turning ship is a view, and the player can keep it still. The ring on Holo's lit buttons is [part of that design](#each-designs-own).)
 - **The game comes first.** The page sits beside Star Citizen, often in the corner of your eye. A movement there takes attention away from flying, so it has to be worth it.
 - **Motion never carries a meaning alone.** A color, a word, or an icon says the same thing, because some people have motion turned off.
 
@@ -40,10 +40,10 @@ Use the names, never a number of your own.
 
 | In a style | In code | For |
 |---|---|---|
-| `--come` | `COME` (`cubicOut`) | Anything arriving or changing size |
-| `--slide` | `SLIDE` | A mark going from one place to another |
+| `--come` | `COME` (`cubicOut`) | Anything appearing in its place or changing size |
+| `--slide` | `SLIDE` (`slide` for a transition) | What goes a long way, starting and stopping softly: a mark, a drawer, a phone's sheet |
 
-Leaving uses `cubicIn` at 0.65 of the time. The motions do that themselves with `transition:`.
+Leaving takes 0.65 of the time. What appeared in its place leaves with `cubicIn`, and a drawer goes back the way it came, with `--slide`. The motions do that themselves with `transition:`.
 
 They're kept in two places, `:root` in [app.css](../web/src/app.css) and the top of `motion.ts`. A test fails when they differ.
 
@@ -63,6 +63,7 @@ They're kept in two places, `:root` in [app.css](../web/src/app.css) and the top
 
 - Svelte plays a transition when its own `{#if}` changes. One that should also play when a block further out does needs `|global`. Nothing plays as the page loads.
 - **Don't animate a list by row when its rows change with every update** (a roster, a table of readings).
+- **Nothing gets ahead of the mark.** While it slides, words that need its color behind them change once it's there, and the tint from pointing at a button fades under it. A pick never changes a button's width, so words that turn bold have the room already. `slides` also turns off the browser's own box of color on a tap, which would cover the mark.
 - A drag follows the pointer exactly. Only what makes room for it moves by itself.
 
 ## Arrivals: something happened in the game
@@ -96,11 +97,12 @@ These are the only things that repeat. There are four, each with one meaning and
 - **Never faster than 0.8 seconds.** Three flashes a second can hurt people with photosensitive epilepsy, and these stay well under that. (The LED on an Actions button is small and blinks twice a second.)
 - **A signal ends when its reason does.** Don't leave one running to be noticed later. That's what the Activity panel is for.
 - Animate `opacity` (that's all `pulse` and `flash` do), so a signal costs next to nothing.
+- **Parts that tell one story keep one clock.** The radar's dot is brightest as the arm's edge reaches it and fades to nothing before the next pass. Two loops of the same length that aren't in step look broken.
 - A few instruments repeat in a way of their own: the engines' flicker, the quantum glow, the search radar, a ship loading. The test lists each with its reason.
 
 ## Each design's own
 
-The five designs share every motion above, with the same times. What differs is **how an Actions button answers a press**: Precision, Holo, Glass, Instrument, and Bold each have their own key travel, ring, or flare, in the `.act-*` rules of [designs.css](../web/src/designs.css). Those may have a little spring in them, since they stand for real switches. A press runs once and takes 0.6 seconds at most. A key may also show that what it controls is moving, in its design's own way (an LED that blinks, a ring that turns).
+The five designs share every motion above, with the same times. What differs is **how an Actions button answers a press**: Precision, Holo, Glass, Instrument, and Bold each have their own key travel, ring, or flare, in the `.act-*` rules of [designs.css](../web/src/designs.css). Those may have a little spring in them, since they stand for real switches. A press runs once and takes 0.6 seconds at most. A key may also show that what it controls is moving, in its design's own way (an LED that blinks, a ring that turns). Holo's ring also turns slowly, once in 9 seconds, for as long as what the button controls is on. It's the only loop that isn't a signal, so please don't add another.
 
 A theme changes colors and typefaces, never motion.
 

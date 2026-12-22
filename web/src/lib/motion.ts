@@ -15,10 +15,25 @@ import { zoomOf } from "./scale";
 export const QUICK = 130;
 export const USUAL = 200;
 export const LARGE = 260;
-/** How a style eases (cubicOut, as the functions here come in), and how a mark slides. In
- * app.css: --quick, --usual, --large, --come, --slide. */
+/** How something that appears in its place eases (cubicOut, as the functions here come in),
+ * and how something that goes from one place to another does: a mark, a drawer. In app.css:
+ * --quick, --usual, --large, --come, --slide. */
 export const COME = "cubic-bezier(0.33, 1, 0.68, 1)";
-export const SLIDE = "cubic-bezier(0.3, 0, 0.1, 1)";
+const SLIDES = [0.3, 0, 0.1, 1] as const;
+export const SLIDE = `cubic-bezier(${SLIDES.join(", ")})`;
+/** SLIDE for Svelte's transitions, which take a function: how far along at `t`. */
+export function slide(t: number): number {
+  if (t <= 0 || t >= 1) return t <= 0 ? 0 : 1;
+  const [x1, y1, x2, y2] = SLIDES;
+  const at = (a: number, b: number, s: number) => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3;
+  let [lo, hi] = [0, 1];
+  for (let i = 0; i < 20; i++) {
+    const mid = (lo + hi) / 2;
+    if (at(x1, x2, mid) < t) lo = mid;
+    else hi = mid;
+  }
+  return at(y1, y2, (lo + hi) / 2);
+}
 
 export const calm = (): boolean => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const ms = (d: number) => (calm() ? 0 : d);
@@ -31,7 +46,7 @@ const AWAY: Record<Edge, [number, number]> = { top: [0, -1], bottom: [0, 1], lef
 /** Comes at its own pace, and goes the way it came, faster. */
 type Both = TransitionConfig | (() => TransitionConfig);
 function bothWays(way: Way | undefined, duration: number, rest: TransitionConfig): Both {
-  const make = (out: boolean): TransitionConfig => ({ ...rest, duration: ms(out ? duration * 0.65 : duration), easing: out ? cubicIn : cubicOut });
+  const make = (out: boolean): TransitionConfig => ({ easing: out ? cubicIn : cubicOut, ...rest, duration: ms(out ? duration * 0.65 : duration) });
   // (Both ways: Svelte asks again as it comes and as it goes.)
   return way?.direction === "both" ? (((w: { direction: string }) => make(w.direction === "out")) as () => TransitionConfig) : make(way?.direction === "out");
 }
@@ -68,10 +83,11 @@ export function dialog(node: Element, _: unknown = undefined, way?: Way) {
   return pop(node, { from: "bottom", by: 10, scale: 0.97 }, way);
 }
 
-/** Slides in from an edge of the window, whole: the settings drawer, a phone's sheet. */
+/** Slides in from an edge of the window, whole: the settings drawer, a phone's sheet. It goes
+ * a long way, so it starts and stops softly, both ways. */
 export function drawer(_: Element, o: { from?: "right" | "left" | "bottom" | "top"; duration?: number } = {}, way?: Way): Both {
   const [x, y] = AWAY[o.from ?? "right"];
-  return bothWays(way, o.duration ?? LARGE, { css: (_t, u) => `transform: translate(${x * u * 100}%, ${y * u * 100}%)` });
+  return bothWays(way, o.duration ?? LARGE, { easing: slide, css: (_t, u) => `transform: translate(${x * u * 100}%, ${y * u * 100}%)` });
 }
 
 /** Opens downward to its own height, what's under it moving along: a section, a row's
@@ -87,10 +103,12 @@ export function fold(node: Element, o: { duration?: number } = {}, way?: Way): B
 }
 
 /** The mark of what's picked (a tab's line, a choice's color) slides from the last pick to
- * the new one: `use:slides={pick}` on the row. The mark is the `.on` button's ::before. */
+ * the new one: `use:slides={pick}` on the row. The mark is the `.on` button's ::before. The
+ * browser's own box of color over a tapped button goes: it would hide the mark on its way. */
 export function slides(node: HTMLElement, _pick?: unknown) {
   const lit = () => node.querySelector<HTMLElement>(":scope > .on");
   let was = lit();
+  node.style.setProperty("-webkit-tap-highlight-color", "transparent");
   return {
     update() {
       void tick().then(() => {

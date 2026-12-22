@@ -240,6 +240,15 @@ label.set-row {
   color: var(--text);
   font-weight: 600;
 }
+/* (Room for its words in bold, so picking one never changes a width.) */
+.set-seg button::after {
+  content: attr(data-label);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 600;
+}
 .set-seg button.on::before {
   content: "";
   position: absolute;

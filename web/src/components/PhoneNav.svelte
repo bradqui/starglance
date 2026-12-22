@@ -84,7 +84,6 @@
     color: var(--text-2);
     font: inherit;
     cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
   }
   button.on {
     color: var(--accent);
