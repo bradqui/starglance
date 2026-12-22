@@ -44,8 +44,9 @@ log = logging.getLogger(__name__)
 
 API = "https://api.uexcorp.uk/2.0/"
 SITE = "https://uexcorp.space"
-FORMAT = 1
-"""The shape of the files in ``finder/``: another one is fetched again, not guessed at."""
+FORMAT = 2
+"""The shape of the files in ``finder/``: another one is fetched again, not guessed at.
+2 keeps the game's own id of an item (decision 290.1)."""
 
 HOUR = 3600
 LISTS = {
@@ -167,6 +168,7 @@ def _vehicle(r: dict) -> dict:
         "maker": _text(r, "company_name"),
         "scu": _int(r.get("scu")),
         "ground": bool(r.get("is_ground_vehicle")),
+        "game": _text(r, "uuid"),
     }
 
 
@@ -182,6 +184,7 @@ def _price(id_key: str, price_key: str) -> Callable[[dict], dict | None]:
             "t": _int(r.get("date_modified")) or _int(r.get("date_added")),
             "name": _text(r, "item_name", "vehicle_name"),
             "cat": _int(r.get("id_category")),
+            "game": _text(r, "item_uuid"),
         }
 
     return trim
@@ -225,6 +228,8 @@ class Thing:
     category: str
     maker: str = ""
     note: str = ""
+    game: str = ""
+    """The game's own id, where UEX has it (86% of items)."""
     offers: list[tuple[int, int, int, str]] = field(default_factory=list)
     key: str = ""
     words: str = ""
@@ -244,7 +249,9 @@ class Catalog:
             thing = self.things.get(tid)
             if thing is None:
                 cat = cats.get(p["cat"]) or {"section": "Other", "name": "Other"}
-                thing = self.things[tid] = Thing(tid, p["name"], cat["section"], cat["name"])
+                thing = self.things[tid] = Thing(
+                    tid, p["name"], cat["section"], cat["name"], game=p["game"]
+                )
             thing.offers.append((p["at"], p["price"], p["t"], "buy"))
         vehicles = {v["id"]: v for v in lists.get("vehicles", [])}
         for name, way in (
@@ -266,11 +273,14 @@ class Catalog:
                         "Ground vehicles" if v and v["ground"] else "Ships",
                         v["maker"] if v else "",
                         f"{v['scu']} SCU of cargo" if v and v["scu"] else "",
+                        v["game"] if v else "",
                     )
                 thing.offers.append((p["at"], p["price"], p["t"], way))
         for t in self.things.values():
             t.key = t.name.casefold()
             t.words = f"{t.name} {t.category} {t.section} {t.maker}".casefold()
+        self._by_game = {t.game: t for t in self.things.values() if t.game}
+        self._by_name = {t.key: t for t in self.things.values()}
 
         # Where a place or a moon is, by the names the game shows.
         self._places: dict[str, set[tuple[str, str]]] = {}
@@ -334,6 +344,7 @@ class Catalog:
     def _offer(self, o: tuple[int, int, int, str], rings: dict[int, int] | None) -> dict:
         s = self.shops[o[0]]
         return {
+            "at": o[0],
             "shop": s["shop"],
             "place": s["place"],
             "planet": s["moon"] or s["planet"],
@@ -343,6 +354,66 @@ class Catalog:
             "t": o[2] * 1000,
             "way": o[3],
         }
+
+    def find(self, game: str, tid: str, name: str) -> Thing | None:
+        """Something kept elsewhere (a shopping list's line), by the game's id, then UEX's,
+        then its name."""
+        return self._by_game.get(game) or self.things.get(tid) or self._by_name.get(name.casefold())
+
+    def plan(
+        self,
+        wants: list[tuple[str, Thing, dict | None, int]],
+        where: Location | None = None,
+        *,
+        fewest: bool = False,
+    ) -> dict[str, dict]:
+        """Where to get each of ``wants`` (key, thing, the way picked or none, how many): the
+        shop picked, where there is one; else the cheapest, or with ``fewest`` the fewest
+        places to stop at. Nothing for one nobody sells that way."""
+        rings = self.rings(where)
+
+        def near(sid: int) -> int:
+            return rings[sid] if rings else 0
+
+        def spot(sid: int) -> tuple[str, str]:
+            return self.shops[sid]["place"], self.shops[sid]["system"]
+
+        chosen: dict[str, tuple[int, int, int, str]] = {}
+        open_: dict[str, tuple[list[tuple[int, int, int, str]], int]] = {}
+        for key, thing, how, n in wants:
+            way = (how or {}).get("t") or (
+                "buy" if any(o[3] == "buy" for o in thing.offers) else "rent"
+            )
+            offers = [o for o in thing.offers if o[3] == way]
+            if how and "at" in how:
+                offers = [o for o in offers if o[0] == how["at"]]
+                if offers:
+                    chosen[key] = offers[0]
+            elif offers and fewest:
+                open_[key] = (offers, n)
+            elif offers:
+                chosen[key] = min(offers, key=lambda o: (o[1], near(o[0])))
+        stops = {spot(o[0]) for o in chosen.values()}  # you go there anyway
+        while open_:
+            at: dict[tuple[str, str], dict[str, tuple[int, int, int, str]]] = {}
+            for key, (offers, _) in open_.items():
+                for o in offers:
+                    best = at.setdefault(spot(o[0]), {})
+                    if key not in best or o[1] < best[key][1]:
+                        best[key] = o
+
+            def cost(place: tuple[str, str], at=at) -> tuple:
+                found = at[place]
+                total = sum(o[1] * open_[k][1] for k, o in found.items())
+                ring = min(near(o[0]) for o in found.values())
+                return (place not in stops, -len(found), ring, total, place)
+
+            place = min(at, key=cost)
+            stops.add(place)
+            for key, o in at[place].items():
+                chosen[key] = o
+                del open_[key]
+        return {key: self._offer(o, rings) for key, o in chosen.items()}
 
     def search(
         self,

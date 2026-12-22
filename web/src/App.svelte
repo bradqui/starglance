@@ -419,7 +419,7 @@
     onWhatsNew={() => (whatsNew = true)}
   />
 {:else if toolsOpen}
-  <main class="tools-main" class:phone={phoneOn} class:replay={live.replay} class:frame={toolPick.id === "finder" && !phoneOn}>
+  <main class="tools-main" class:phone={phoneOn} class:replay={live.replay} class:frame={toolPick.id !== "mining" && !phoneOn}>
     {@render bar(true)}
     <ToolsView tools={live.tools} {now} {where} socket={live.socket} />
   </main>
@@ -559,7 +559,7 @@
     grid-template-rows: auto auto minmax(0, 1fr);
     align-content: stretch;
   }
-  /* A tool laid out as columns that scroll on their own (the Finder) fills the screen too. */
+  /* A tool laid out as columns that scroll on their own (the Finder, Shopping) fills the screen too. */
   main.frame {
     height: calc(100dvh / var(--z, 1) - var(--safe-top) - var(--safe-bottom));
     grid-template-rows: auto minmax(0, 1fr);

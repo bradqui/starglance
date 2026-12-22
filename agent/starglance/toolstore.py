@@ -135,6 +135,38 @@ MIGRATIONS: list[str] = [
         PRIMARY KEY (scope, tool, name, key)
     );
     """,
+    # 3 (decision 290.1): lists of needs, and what's claimed for each from the holdings.
+    """
+    CREATE TABLE needs_lists (
+        id TEXT PRIMARY KEY,
+        tool TEXT NOT NULL,
+        name TEXT NOT NULL,
+        state TEXT NOT NULL,
+        created INTEGER NOT NULL,
+        closed INTEGER,
+        details TEXT NOT NULL DEFAULT '{}'
+    );
+    CREATE TABLE needs (
+        id TEXT PRIMARY KEY,
+        list_id TEXT NOT NULL REFERENCES needs_lists(id) ON DELETE CASCADE,
+        what TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        amount REAL NOT NULL,
+        unit TEXT NOT NULL,
+        how TEXT,
+        created INTEGER NOT NULL,
+        details TEXT NOT NULL DEFAULT '{}'
+    );
+    CREATE INDEX needs_list ON needs(list_id);
+    CREATE TABLE claims (
+        need_id TEXT NOT NULL REFERENCES needs(id) ON DELETE CASCADE,
+        holding_id TEXT NOT NULL REFERENCES holdings(id) ON DELETE CASCADE,
+        amount REAL NOT NULL,
+        created INTEGER NOT NULL,
+        PRIMARY KEY (need_id, holding_id)
+    );
+    CREATE INDEX claims_holding ON claims(holding_id);
+    """,
 ]
 
 

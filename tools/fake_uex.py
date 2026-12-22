@@ -73,6 +73,8 @@ def data(now: float | None = None) -> dict[str, list[dict]]:
             "price_buy": price,
             "date_modified": now - days * DAY,
             "item_name": name,
+            # Some have no id of the game's, as on UEX.
+            "item_uuid": None if n % 5 == 0 else f"00000000-0000-4000-8000-{n:012d}",
         }
         for n, (name, cat, offers) in enumerate(goods, 1)
         for at, price, days in offers

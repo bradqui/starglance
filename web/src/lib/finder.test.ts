@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { age, groupOffers, price, toParams, whereabouts, type Offer } from "./finder.svelte";
 
 const offer = (o: Partial<Offer> = {}): Offer => ({
+  at: 1,
   shop: "Example Outfitters",
   place: "Lorville",
   planet: "Hurston",

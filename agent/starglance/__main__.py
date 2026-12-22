@@ -250,6 +250,7 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
         tool_store,
         notify=lambda state: pipeline._notify("tools", state),
         replay=playhead is not None,
+        shopping=lambda msg: pipeline._notify("shopping", msg),
     )
     pipeline.subscribe(tools.on_pipeline)
 

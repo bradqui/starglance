@@ -4,6 +4,7 @@ import { onNextBeat } from "./beat";
 import { checkPaired, view } from "./remote.svelte";
 import { whileSeen } from "./seen";
 import { finder, type FinderState } from "./finder.svelte";
+import { shopping } from "./shopping.svelte";
 import type { ToolsState } from "./tools.svelte";
 import type {
   AgentState,
@@ -216,6 +217,9 @@ export class LiveConnection {
         break;
       case "reports":
         this.reports = msg as unknown as ReportsStatus;
+        break;
+      case "shopping":
+        shopping.rev = Number(msg.rev) || 0;
         break;
       case "finder": {
         const { type: _type, ...rest } = msg;

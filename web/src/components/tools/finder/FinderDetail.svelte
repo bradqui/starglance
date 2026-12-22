@@ -3,12 +3,16 @@
   // first, each price with its age (decision 287.3).
   import { age, days, groupOffers, price, whereabouts, type FinderItem, type Offer, type Way } from "../../../lib/finder.svelte";
 
+  import { addToList } from "../../../lib/shopping.svelte";
+  import Amount from "../shopping/Amount.svelte";
+
   let {
     item,
     failed,
     now,
     oldDays,
     back,
+    adds,
     onclose,
   }: {
     item: FinderItem | null;
@@ -17,8 +21,17 @@
     oldDays: number;
     /** It has the page to itself: closing goes back to the results. */
     back: boolean;
+    /** It can be added to a list from here. */
+    adds: boolean;
     onclose: () => void;
   } = $props();
+
+  let amount = $state(1);
+  const itemId = $derived(item?.id);
+  $effect(() => {
+    void itemId;
+    amount = 1;
+  });
 
   const WAYS: { way: Way; title: string }[] = [
     { way: "buy", title: "Buy" },
@@ -45,6 +58,12 @@
     <h2 class="display">{item.name}</h2>
     {#if item.maker || item.note}<p class="sub">{[item.maker, item.note].filter(Boolean).join(" · ")}</p>{/if}
   </header>
+  {#if adds}
+    <div class="addbar">
+      <Amount label="How many" bind:value={amount} />
+      <button type="button" class="set-btn primary" onclick={() => addToList({ item: item.id, amount })}>Add, from any shop</button>
+    </div>
+  {/if}
   {#each WAYS as { way, title } (way)}
     {@const groups = groupOffers(item.offers, way)}
     {@const low = best(way)}
@@ -62,6 +81,7 @@
                   <span class="sub num" class:warn={days(o.t, now) > oldDays}>{age(o.t, now)}{days(o.t, now) > oldDays ? ", old" : ""}</span>
                 </span>
                 {#if low && low.price === o.price && item.offers.filter((x) => x.way === way).length > 1}<span class="chip on low">Lowest</span>{/if}
+                {#if adds}<button type="button" class="set-btn small add" aria-label="Add it from {o.shop}, {o.place}" onclick={() => addToList({ item: item.id, amount, way, shop: o.at })}>+ Add</button>{/if}
               </li>
             {/each}
           </ul>
@@ -135,6 +155,18 @@
   .low {
     grid-column: 1;
     justify-self: start;
+  }
+  .add {
+    grid-column: 2;
+    justify-self: end;
+  }
+  .addbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 10px 0;
+    border-block: 1px solid var(--line);
   }
   .sub,
   .foot {

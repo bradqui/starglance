@@ -1,15 +1,16 @@
 ---
-description: "Starglance's Tools view keeps your own records on your PC, such as mining runs and what each was worth, and finds where items and ships are sold, nearest to you first."
+description: "Starglance's Tools view keeps your mining runs and shopping lists on your PC, and finds where items and ships are sold, nearest to you first."
 ---
 
 # Tools
 
 **Tools** is a view of its own, beside Cockpit and Fleet: your own work over hours and days, with the game running or not. Pick it from the **View** list in the top bar, and the tool from the **Tool** list beside it. On a phone it's under **More**.
 
-There are two tools so far:
+There are three tools so far:
 
 - **Mining** keeps your mining sessions, your ships and mining bags, what's in them, and what each run mined. Refinery jobs come next.
 - **[Finder](#finder)** shows where items and ships are sold or rented, nearest to you first.
+- **[Shopping](#shopping)** keeps lists of what you want and shows which shops to visit.
 
 ## Sessions
 
@@ -47,8 +48,22 @@ The Finder answers "where can I buy this?" for ship parts, weapons, armor, other
 
 The prices are what players reported, so the shop in the game may charge something else or be out of stock. The Finder only lists what UEX says is sold or rented, and it doesn't show an item's size or stats yet.
 
+## Shopping
+
+Shopping keeps lists of the items and ships you want, and works out where to go for them.
+
+- **Add to a list from the Finder.** **+ Add** on a result adds one, from any shop. Click the result to choose how many, or to add it from a shop you pick. **Adding to** says which list it goes on, and if you have no list yet, the first one is made for you. Adding something that's already on the list adds to its amount.
+- **What** shows what you're getting and how much of it you have. **How** shows where to go: the places to stop at, nearest to you first, and what to buy at each. **Cheapest** picks the lowest price for each line. **Fewest stops** picks shops that have the most on your list together.
+- **Click a line** to change how many you want, pick a shop, or take it off the list. If you don't pick a shop, the plan does.
+- **Got it** records that you have something: how many, where they are, and what you paid if you want to keep track. Starglance doesn't notice purchases by itself yet, so you say when you've got something.
+- **More than you needed?** What's left over is still yours. The next list that wants the same thing offers it under **Yours already**.
+- **Undo** takes back the last change you made, until you make another one.
+- **Finish the list** when you're done. It moves to **Finished**, and you can open it again. Deleting a list doesn't delete what you got for it.
+
+Your lists stay readable if you switch the Finder off, but then there are no prices and no plan of where to go. How is a suggestion based on the prices players reported to UEX. It knows which places are in the same system as you, but not how long each trip takes.
+
 ## Where they're kept
 
-Your sessions, ships, bags, what's in them and your rates are kept on your PC only, in `%LOCALAPPDATA%\Starglance\tools`, with a copy a day for a week. They're never in a problem report and never sent to your fleet. A phone or tablet paired with *Show on other devices* can see them and start or end a session. With **Full control** switched on for it, it can also change Mining (ships, bags, Update contents, Read the screen, rates), as the PC does. Entering or deleting a session is done on the PC.
+Your sessions, ships, bags, what's in them, your rates and your shopping lists are kept on your PC only, in `%LOCALAPPDATA%\Starglance\tools`, with a copy a day for a week. They're never in a problem report and never sent to your fleet. A phone or tablet paired with *Show on other devices* can see them and start or end a session. With **Full control** switched on for it, it can also change your shopping lists and Mining (ships, bags, Update contents, Read the screen, rates), as the PC does. Entering or deleting a session is done on the PC.
 
 If you go back from a beta to an older version, Starglance shows records the newer one changed without changing them, until you update again.

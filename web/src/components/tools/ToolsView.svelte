@@ -23,6 +23,7 @@
   import Group from "../settings/Group.svelte";
   import Row from "../settings/Row.svelte";
   import FinderPage from "./finder/FinderPage.svelte";
+  import ShoppingPage from "./shopping/ShoppingPage.svelte";
   import MiningPage from "./mining/MiningPage.svelte";
 
   let {
@@ -127,6 +128,8 @@
 {/if}
 {#if tool.id === "finder"}
   <FinderPage {now} {where} {socket} />
+{:else if tool.id === "shopping"}
+  <ShoppingPage {now} {where} {socket} />
 {:else}
 <section class="tools" aria-label="{tool.name}: your records">
   {#if !tools}

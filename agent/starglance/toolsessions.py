@@ -26,6 +26,7 @@ from starglance_shared import Snapshot
 
 from .runtime import GameState, now_ms
 from .toolmining import Mining
+from .toolshopping import Shopping
 from .toolstore import ReadOnly, ToolStore
 
 log = logging.getLogger(__name__)
@@ -79,6 +80,7 @@ class ToolSessions:
         notify: Callable[[dict], None] = lambda state: None,
         clock: Callable[[], int] = now_ms,
         replay: bool = False,
+        shopping: Callable[[dict], None] = lambda msg: None,
     ) -> None:
         self.store = store
         self.notify = notify
@@ -108,6 +110,8 @@ class ToolSessions:
                 self._open[span["kind"]] = (span["rowid"], span["value"], span["start"])
         self.mining = Mining(self)
         """The Mining tool's ships, bags and what's in them (decision 272.2)."""
+        self.shopping = Shopping(store, clock=clock, notify=shopping)
+        """Your shopping lists (decision 290.1)."""
 
     # ------------------------------------------------------------ what the game says
 

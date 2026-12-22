@@ -25,6 +25,8 @@ export interface FinderState {
 }
 
 export interface Offer {
+  /** The shop's id in the lists. */
+  at: number;
   shop: string;
   place: string;
   planet: string;
@@ -82,6 +84,9 @@ export const UEX_URL = "https://uexcorp.space";
 export const finder = $state<{ state: FinderState | null }>({ state: null });
 
 /** What's being looked for. Kept while the page is open, whichever tool is picked. */
+/** The item whose prices are open. */
+export const picked = $state<{ id: string | null }>({ id: null });
+
 export const query = $state<FinderQuery>({ q: "", section: "", category: "", way: "", here: false, sort: "near" });
 
 export function toParams(q: FinderQuery, offset = 0): URLSearchParams {

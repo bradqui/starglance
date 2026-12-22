@@ -138,6 +138,8 @@ class _Client:
             if self.remote:  # the PC's own notice of an action a device used
                 return
             self.messages.append(json.dumps({"type": "device_action", **payload}))  # type: ignore[dict-item]
+        elif kind == "shopping":  # something changed: the pages showing it ask again
+            self.messages.append(json.dumps({"type": "shopping", **payload}))  # type: ignore[dict-item]
         elif kind == "finder":  # read on paired devices too (decision 287.2)
             self.messages.append(json.dumps({"type": "finder", **payload}))  # type: ignore[dict-item]
         elif kind == "tools":  # read on paired devices too (decision 271.2)
@@ -326,6 +328,8 @@ class LocalServer:
                 web.post("/api/finder", self._finder_set),
                 web.get("/api/finder/search", self._finder_search),
                 web.get("/api/finder/item", self._finder_item),
+                web.get("/api/shopping", self._shopping),
+                web.post("/api/shopping", self._shopping_change),
                 web.get("/{tail:.*}", self.static),
             ]
         )
@@ -963,6 +967,40 @@ class LocalServer:
         if item is None:
             return web.json_response({"error": "Nobody sells that now."}, status=404)
         return web.json_response(item)
+
+    async def _shopping(self, request: web.Request) -> web.Response:
+        """Your lists, and one of them whole with where to get each line (decision 290.1)."""
+        if self.tools is None:
+            return web.json_response({"error": "Tools aren't running."}, status=503)
+        ask = request.query
+        return web.json_response(
+            self.tools.shopping.state(
+                ask.get("list"),
+                catalog=self.finder.catalog if self.finder is not None else None,
+                where=self._where(),
+                fewest=ask.get("plan") == "fewest",
+            )
+        )
+
+    async def _shopping_change(self, request: web.Request) -> web.Response:
+        """A change to a list: the PC's, and a device's with Full control (decision 290.3)."""
+        from .toolstore import ReadOnly
+
+        if self.tools is None:
+            return web.json_response({"error": "Tools aren't running."}, status=503)
+        try:
+            body = await request.json()
+        except ValueError:
+            body = None
+        if not isinstance(body, dict):
+            return web.json_response({"error": "Bad request."}, status=400)
+        catalog = self.finder.catalog if self.finder is not None else None
+        try:
+            return web.json_response(self.tools.shopping.change(body, catalog))
+        except ReadOnly as exc:
+            return web.json_response({"error": str(exc)}, status=409)
+        except ValueError as exc:
+            return web.json_response({"error": str(exc)}, status=400)
 
     async def _tools(self, _request: web.Request) -> web.Response:
         if self.tools is None:
