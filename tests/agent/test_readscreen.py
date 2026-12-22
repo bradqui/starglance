@@ -82,6 +82,14 @@ def test_a_quality_one_digit_off_the_ships_is_kept_as_read_and_pointed_out():
     assert alone["notes"] == [], "nothing near it: no note"
 
 
+def test_a_line_kept_with_a_band_is_no_reason_to_fail():
+    """A test build's records from before exact qualities hold "lt500": not compared."""
+    panel = readscreen.parse(boxes("prospector-dark"), ORES, INERT)
+    old = {"what": "Bexalite", "kind": "ore", "quality": "lt500", "amount": 0.69}
+    out = readscreen.suggest(panel, [old])
+    assert out["complete"] and out["notes"] == []
+
+
 def test_what_couldnt_be_read_is_said_and_never_dropped():
     panel = readscreen.parse(boxes("prospector-liberator"), ORES, INERT)
     out = readscreen.suggest(panel, [BEX])

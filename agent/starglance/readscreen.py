@@ -226,12 +226,16 @@ def _one_digit_off(a: int, b: int) -> bool:
 
 def suggest(panel: Panel, have: list[dict]) -> dict:
     """What Update contents should start from, for a ship that holds ``have`` (its lines,
-    as the state gives them): the lines read, a quality one digit off one the ship has
-    taken as the ship's, and notes for the page. Nothing is saved."""
+    as the state gives them): the lines read, kept as read, and notes for the page (a
+    quality one digit off one the ship has, a name guessed, what couldn't be read). Nothing
+    is saved."""
     known: dict[str, set[int]] = {}
     for ln in have:
-        if ln.get("kind") != "inert" and ln.get("quality") is not None:
-            known.setdefault(ln["what"], set()).add(int(ln["quality"]))
+        q = ln.get("quality")
+        # Only a number is a quality to compare with (records from before decision 272.1
+        # kept bands, "lt500": nothing to compare, and never a reason to fail the read).
+        if ln.get("kind") != "inert" and isinstance(q, int) and not isinstance(q, bool):
+            known.setdefault(ln["what"], set()).add(q)
     notes: list[str] = []
     lines: dict[tuple[str, str, int | None], float] = {}
     unread = []
