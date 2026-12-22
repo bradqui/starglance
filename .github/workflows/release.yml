@@ -16,7 +16,9 @@ name: Release
 #     DISCORD_BETA_WEBHOOK)
 # Run it by hand with dry_run to try a change to this workflow or to the build: the branch
 # it's run from is built (the tag only names the release it stands in for, and needn't exist),
-# and nothing is signed, attested, pushed or published.
+# and nothing is signed, attested, pushed or published. A dry run is a test build named after
+# its branch (decision 282.1): the run, and the app's window and settings, say which; the
+# version stays the tag's, so the app's update check works as it would.
 #
 # Locks on the path from a tag to every player's PC: the tag must be on main (a Stable one may
 # be on its stable/<x.y> branch, protected as main is); a Stable release that had betas must
@@ -27,6 +29,8 @@ name: Release
 # (`agent`, in the "release" environment, which waits for a second person's approval) runs
 # no npm package, no test and no development tool: the `page` job does those with no rights
 # at all and hands over the built page as plain files (spec decision 103).
+
+run-name: ${{ inputs.dry_run && format('Test build {0}', github.ref_name) || format('Release {0}', inputs.tag || github.ref_name) }}
 
 on:
   push:
@@ -60,6 +64,7 @@ jobs:
       previous: ${{ steps.v.outputs.previous }}
       images: ${{ steps.v.outputs.images }}
       published: ${{ steps.p.outputs.published }}
+      build: ${{ steps.v.outputs.build }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -76,6 +81,7 @@ jobs:
           git fetch --quiet origin '+refs/heads/*:refs/remotes/origin/*'
           if [ "$DRY_RUN" = "true" ]; then
             python3 tools/release.py check "$TAG" --commit HEAD --dry-run
+            echo "build=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT" # a test build, by its branch (282.1)
           else
             python3 tools/release.py check "$TAG"
           fi
@@ -114,6 +120,7 @@ jobs:
       - name: What's new, for whoever approves this release to read
         env:
           TAG: ${{ inputs.tag || github.ref_name }}
+          BUILD: ${{ steps.v.outputs.build }}
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ "${{ steps.v.outputs.beta }}" = "true" ]; then
@@ -123,6 +130,7 @@ jobs:
               || [ "${{ inputs.dry_run }}" = "true" ]
           fi
           {
+            if [ -n "$BUILD" ]; then echo "# Test build $BUILD, as $TAG"; echo; fi
             echo "## What's new in $TAG, as it will be published"
             echo
             cat whatsnew.md
@@ -241,9 +249,14 @@ jobs:
         with:
           name: web-dist
           path: web/dist
-      # This repository's own script, standard library only, with the runner's Python.
-      - name: A beta's version, into this checkout
-        run: python tools/release.py stamp ${{ needs.version.outputs.tag }}
+      # This repository's own script, standard library only, with the runner's Python. A dry
+      # run's branch names the test build (decision 282.1); it comes in by the environment,
+      # never pasted into the script, and the script refuses a name that isn't a plain one.
+      - name: A beta's version, and a test build's name, into this checkout
+        shell: bash
+        env:
+          BUILD: ${{ needs.version.outputs.build }}
+        run: python tools/release.py stamp ${{ needs.version.outputs.tag }} --build "$BUILD"
       # Code signing (docs/CODE_SIGNING.md; packaging/presign.py says why it's done this
       # way). Smart App Control checks every program file the app loads, and the exe unpacks
       # its own at each start, so each is signed before it's packed, then the exe itself:
