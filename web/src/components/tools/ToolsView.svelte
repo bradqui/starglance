@@ -4,7 +4,7 @@
   // list in the top bar). For now each activity has its Now and its History of sessions
   // (decision 271.2); a tool's own page (Mining's bags and ore) comes with the tool.
   // The PC changes them; a paired device reads them.
-  import { view } from "../../lib/remote.svelte";
+  import { asPC, view } from "../../lib/remote.svelte";
   import {
     activeMs,
     duration,
@@ -43,6 +43,9 @@
   // session is any paired device's too (decision 271.4).
   const writes = $derived(!view.remote && !!tools && !tools.newer);
   const startEnd = $derived(!!tools && !tools.newer);
+  // A tool's own changes (Mining's ships, bags and contents): the PC's, and a device's with
+  // Full control, as for the rest of the cockpit (decision 280.2).
+  const toolWrites = $derived(asPC() && !!tools && !tools.newer);
 
   let busy = $state(false);
   let error = $state("");
@@ -158,7 +161,7 @@
       </Group>
 
       {#if tool.id === "mining" && tools.mining}
-        <MiningPage m={tools.mining} {now} running={running != null} {writes} />
+        <MiningPage m={tools.mining} {now} running={running != null} writes={toolWrites} />
       {/if}
 
       {#if writes}
@@ -204,7 +207,7 @@
 
       <p class="foot">
         {tools.kept ? "Kept on this PC, with a copy a day. Nothing here goes to a fleet." : ""}
-        {view.remote ? "Start and end sessions here; other changes are made on the PC." : ""}
+        {view.remote ? (view.full ? "Entering or deleting a session is done on the PC." : "Start and end sessions here; other changes are made on the PC, or from a device with Full control.") : ""}
       </p>
     </div>
   {/if}

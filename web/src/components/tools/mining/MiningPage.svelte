@@ -330,7 +330,7 @@
         <p class="muted small">
           {writes
             ? "Add the ships you mine with and the one you carry bags in. Each has its own hold; bags come after."
-            : "No ships yet. They're added on the PC."}
+            : "No ships yet. They're added on the PC, or from a device with Full control."}
         </p>
       {/if}
       <div class="ships">

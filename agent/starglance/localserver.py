@@ -969,7 +969,8 @@ class LocalServer:
 
     async def _tools_mining(self, request: web.Request) -> web.Response:
         """The Mining tool's changes (decision 272.2): ships and bags, Update contents,
-        Unload, rates. The PC's only, like sessions (tools step 2 opens it to devices)."""
+        Unload, rates, Read the screen. The PC's, and a device's with Full control
+        (``lanview.FULL_ROUTES``, decision 280.2)."""
         from .toolstore import ReadOnly
 
         if self.tools is None:

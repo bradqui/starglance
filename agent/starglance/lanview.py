@@ -24,8 +24,8 @@ Actions, guarded ones too (decision 236.1): switching it on switches both on, an
 can't be switched off while it's on. The cockpit's own routes reach such a device here
 (``FULL_ROUTES``: fleets and what you share, the game's telemetry
 switch, wings, op sign-ups, crew, Actions as crew, Fleet settings' sign-in links, problem
-reports, update checks, editing the pages of Actions). Each needs HTTPS, the device's
-cookie, the page's own Origin and the switch, with a rate limit per device; each change
+reports, update checks, editing the pages of Actions, your mining records). Each needs HTTPS,
+the device's cookie, the page's own Origin and the switch, with a rate limit per device; each change
 lights the cockpit's notice naming the device and is noted in the recent buffer. Never from
 a device, whatever its switches: Other devices itself (pairing, switches, Pause), installing
 an update, and the app's window. Pause stops Actions and every change from devices.
@@ -135,6 +135,8 @@ FULL_ROUTES: list[tuple[str, str, str, str | None]] = [
     ("POST", "/api/agent/report/send", "_report_send", "sent a problem report"),
     ("POST", "/api/agent/report/discard", "_report_discard", None),
     ("POST", "/api/actions/deck", "_actions_deck_save", "changed your pages of Actions"),
+    # Mining's changes (decision 280.2): ships, bags, Update contents, Read the screen, rates.
+    ("POST", "/api/tools/mining", "_tools_mining", "changed your mining records"),
 ]
 """What a device with Full control may use (spec decision 68). Not here, ever: Other
 devices (/api/agent/lan*), installing updates (/api/agent/update, update/auto), the app's

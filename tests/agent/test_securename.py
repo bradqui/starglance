@@ -637,3 +637,46 @@ def test_a_device_paired_over_plain_http_only_watches(tmp_path):
     secure, refused, error, used, stub = asyncio.run(_world(tmp_path, work))
     assert secure is False and refused == 400 and "plain HTTP" in error
     assert used == (403, "not_secure") and stub.used == []
+
+
+def test_full_control_changes_mining_as_the_pc_does(tmp_path):
+    """Decision 280.2: Mining's changes are among the PC's routes a device with Full control
+    uses, with their checks, and the PC hears of each; without it, a device reads."""
+    from starglance.toolsessions import ToolSessions
+    from starglance.toolstore import ToolStore
+
+    async def work(server, agent, lan, service, zone, ca, names_url):
+        server.tools = ToolSessions(ToolStore(None))
+        seen = []
+        server.pipeline._notify = lambda kind, payload: seen.append((kind, payload))
+        out = {}
+        async with aiohttp.ClientSession() as local:
+            await _settings(local, server, "lan", {"on": True})
+            code = (await _settings(local, server, "lan/code", {}))["code"]["code"]
+            url = await _ready(lan)
+            async with _phone(ca) as phone:
+                async with phone.post(f"{url}/pair", data={"code": code}, allow_redirects=False):
+                    pass
+                device = lan.settings.devices[0]
+                rate = {"action": "rate", "what": "Gold", "rate": 6000}
+
+                async def call(body, headers):
+                    async with phone.post(
+                        f"{url}/api/tools/mining", json=body, headers=headers
+                    ) as r:
+                        return r.status, await r.json()
+
+                out["off"] = await call(rate, {"Origin": url})
+                await _settings(local, server, "lan/device", {"id": device.id, "full": True})
+                out["no_origin"] = (await call(rate, {}))[0]
+                out["on"] = await call(rate, {"Origin": url})
+                lan.settings.paused = True
+                out["paused"] = (await call(rate, {"Origin": url}))[0]
+        return out, seen, server.tools.mining.rates()
+
+    out, seen, rates = asyncio.run(_world(tmp_path, work))
+    assert out["off"][0] == 403 and "Full control is off" in out["off"][1]["error"]
+    assert out["no_origin"] == 403 and out["paused"] == 403
+    assert out["on"][0] == 200 and rates == {"Gold": 6000.0}
+    notices = [p["text"] for kind, p in seen if kind == "device_action"]
+    assert notices == ["changed your mining records"]
