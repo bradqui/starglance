@@ -44,7 +44,7 @@ class Git(release.Repo):
 
     def version(self, v: str, *, oldest: str = "0.2.0") -> None:
         self.write(release.PROJECT, f'[project]\nname = "starglance"\nversion = "{v}"\n')
-        self.write(release.AGENT, f'"""Agent."""\n\n__version__ = "{v}"\n')
+        self.write(release.AGENT, f'"""Agent."""\n\n__version__ = "{v}"\n\nBUILD = ""\n')
         self.write(release.HUB, f'__version__ = "{v}"\n\nMIN_AGENT_VERSION = "{oldest}"\n')
         lock = LOCK.replace('"other"\nversion = "{v}"', '"other"\nversion = "3.0.0"')
         self.write(release.LOCK, lock.replace("{v}", v))
@@ -175,6 +175,24 @@ def test_the_build_gets_the_betas_version(repo):
         assert release.said((repo.root / path).read_text(encoding="utf-8"), path) == "1.5.0b2"
     assert (repo.root / release.PROJECT).read_bytes() == before
     assert 'MIN_AGENT_VERSION = "0.2.0"' in (repo.root / release.HUB).read_text(encoding="utf-8")
+
+
+def test_a_dry_run_is_a_test_build_named_after_its_branch(repo):
+    """Decision 282.1: the name goes in beside the version, which stays the release's."""
+    release.name_build(repo.root, "feat/tools-mining")
+    agent = (repo.root / release.AGENT).read_text(encoding="utf-8")
+    assert 'BUILD = "feat/tools-mining"' in agent and '__version__ = "1.4.5"' in agent
+    for bad in ('x"; import os', "", "-rf", "a b", "dots..ok" + "x" * 80, "new\nline"):
+        with pytest.raises(SystemExit):
+            release.name_build(repo.root, bad)
+
+
+def test_the_agent_says_no_test_build_from_source():
+    from starglance import BUILD
+
+    assert BUILD == "", "a test build's name is only ever stamped into a build"
+    text = (release.ROOT / release.AGENT).read_text(encoding="utf-8")
+    assert release._BUILD.search(text), "the line stamp --build writes"
 
 
 def test_this_repositorys_files_have_the_lines():

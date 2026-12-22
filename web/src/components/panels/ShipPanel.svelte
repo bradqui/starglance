@@ -120,9 +120,11 @@
       </div>
       {#if chips}<ShipChips {ship} show={["power", "engines", "gear"]} column />{/if}
     </div>
-    {#each labelled as f (f.face)}
-      <span class="face-label {shieldTone(f.level)}" bind:this={labelEls[f.face]}><b class="num display">{Math.round(f.level * 100)}</b><small class="label">{FACE_LABEL[f.face]}</small></span>
-    {/each}
+    <div class="face-labels">
+      {#each labelled as f (f.face)}
+        <span class="face-label {shieldTone(f.level)}" bind:this={labelEls[f.face]}><b class="num display">{Math.round(f.level * 100)}</b><small class="label">{FACE_LABEL[f.face]}</small></span>
+      {/each}
+    </div>
     {#if note && !(modelsChoice(ctx.prefs) === "ask" && modelsAllowed.fleetyards)}<span class="note label">{note}</span>{/if}
   </div>
 {:else}
@@ -194,6 +196,18 @@
     position: relative;
     height: 100%;
     min-height: 190px;
+  }
+  /* The hologram's labels move with the ship, so they're drawn in a layer the stage's size:
+     whatever pokes out is clipped, never counted as the panel overflowing (fit would draw the
+     panel smaller as the ship turns, issue #284). Only the labels: the corners' touch areas
+     reach past the stage. hidden for browsers without clip. */
+  .face-labels {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    overflow: hidden;
+    overflow: clip;
+    pointer-events: none;
   }
   .corner {
     position: absolute;
