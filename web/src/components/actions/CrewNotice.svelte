@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pop } from "../../lib/motion";
   // You left your seat while crew still have Actions on your ship (spec decision 65): say
   // so, and offer to take them back. Keeping them is fine (a quick getaway after ground
   // combat): it goes away on its own.
@@ -33,7 +34,7 @@
 </script>
 
 {#if shown}
-  <div class="notice" role="status" aria-live="polite">
+  <div transition:pop={{ from: "bottom", by: 14 }} class="notice" role="status" aria-live="polite">
     <span>You left your seat. <b>{who}</b> can still use Actions on your ship.</span>
     <button type="button" class="set-btn danger" disabled={busy} onclick={revoke}>Revoke all</button>
     <button type="button" class="set-btn" onclick={() => (shown = null)}>Keep</button>

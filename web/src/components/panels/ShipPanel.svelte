@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { slides } from "../../lib/motion";
   import type { ShipCtx } from "../../lib/context";
   import type { Face, GunState } from "../../lib/holo/engine";
   import { canDraw, modelsAllowed, modelsChoice } from "../../lib/holo/support.svelte";
@@ -92,7 +93,7 @@
 </script>
 
 {#if holo}
-  <div class="stage">
+  <div class="stage" class:own={ctx.own}>
     <ShipHolo
       cls={ship.class}
       name={ship.model}
@@ -113,19 +114,21 @@
       <span class="label shield-note">Shields · {shields.level != null ? `${Math.round(shields.level * 100)}%` : shieldsNote}</span>
     </div>
     <div class="corner chips-box">
-      <div class="view-tabs small" role="group" aria-label="Ship view">
+      <div class="view-tabs small" use:slides={view} role="group" aria-label="Ship view">
         <button type="button" class="tap" class:on={view === "orbit"} aria-pressed={view === "orbit"} onclick={() => (view = "orbit")}>3D</button>
         <button type="button" class="tap" class:on={view === "top"} aria-pressed={view === "top"} onclick={() => (view = "top")}>Top</button>
       </div>
       {#if chips}<ShipChips {ship} show={["power", "engines", "gear"]} column />{/if}
     </div>
-    {#each labelled as f (f.face)}
-      <span class="face-label {shieldTone(f.level)}" bind:this={labelEls[f.face]}><b class="num display">{Math.round(f.level * 100)}</b><small class="label">{FACE_LABEL[f.face]}</small></span>
-    {/each}
+    <div class="face-labels">
+      {#each labelled as f (f.face)}
+        <span class="face-label {shieldTone(f.level)}" bind:this={labelEls[f.face]}><b class="num display">{Math.round(f.level * 100)}</b><small class="label">{FACE_LABEL[f.face]}</small></span>
+      {/each}
+    </div>
     {#if note && !(modelsChoice(ctx.prefs) === "ask" && modelsAllowed.fleetyards)}<span class="note label">{note}</span>{/if}
   </div>
 {:else}
-<div class="shipview">
+<div class="shipview" class:own={ctx.own}>
   <div class="diagram">
   <svg viewBox="0 0 160 164" role="img" aria-label="Ship diagram: hull {ship.hull ?? 'unknown'}, shields {shieldState}">
     <defs>
@@ -194,6 +197,18 @@
     height: 100%;
     min-height: 190px;
   }
+  /* The hologram's labels move with the ship, so they're drawn in a layer the stage's size:
+     whatever pokes out is clipped, never counted as the panel overflowing (fit would draw the
+     panel smaller as the ship turns, issue #284). Only the labels: the corners' touch areas
+     reach past the stage. hidden for browsers without clip. */
+  .face-labels {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    overflow: hidden;
+    overflow: clip;
+    pointer-events: none;
+  }
   .corner {
     position: absolute;
     top: 0;
@@ -250,6 +265,12 @@
     font-size: 0.56rem;
     pointer-events: none;
   }
+  /* (a small box while the question about ship models is open: it needs that line's place) */
+  @container panel (max-height: 340px) {
+    .stage.own:has(:global(.ask)) .shield-note {
+      display: none;
+    }
+  }
   .shield-note {
     font-size: 0.56rem;
   }
@@ -259,11 +280,34 @@
     gap: 12px;
     align-items: center;
   }
+  /* Any size (a layout of your own): a box that isn't wide has the ship over its bars, as big
+     as there's room for. */
+  .shipview.own {
+    height: 100%;
+  }
+  .own .diagram {
+    max-width: none;
+    max-height: 100%;
+  }
+  @container panel (max-aspect-ratio: 6 / 5) {
+    .shipview.own {
+      grid-template: minmax(100px, 1fr) auto / minmax(0, 1fr);
+      justify-items: center;
+    }
+    .own .diagram {
+      width: auto;
+      height: min(100%, 90cqw);
+      max-width: none;
+    }
+    .own .side {
+      width: min(100%, 340px);
+    }
+  }
   @container panel (max-width: 270px) {
-    .shipview {
+    .shipview:not(.own) {
       grid-template-columns: minmax(0, 1fr);
     }
-    .diagram {
+    .shipview:not(.own) .diagram {
       max-width: 130px;
     }
   }
@@ -382,7 +426,7 @@
   .hull.bad path {
     fill: color-mix(in srgb, var(--bad) 28%, var(--panel));
     stroke: var(--bad);
-    animation: pulse 1s ease-in-out infinite;
+    animation: pulse var(--look) ease-in-out infinite;
   }
   /* The panel lines take the hull's colour, faintly. */
   .hull .lines {
@@ -416,7 +460,7 @@
   }
   .gear.moving circle {
     fill: var(--warn);
-    animation: pulse 0.7s ease-in-out infinite;
+    animation: pulse var(--look) ease-in-out infinite;
   }
   .engine {
     animation: flicker 0.18s steps(2) infinite;
@@ -430,7 +474,7 @@
     }
   }
   .pulse {
-    animation: pulse 0.9s ease-in-out infinite;
+    animation: pulse var(--look) ease-in-out infinite;
   }
   /* The phone layout (spec decision 67): 3D and Top a finger wide. */
   :global(html.phone) .view-tabs {

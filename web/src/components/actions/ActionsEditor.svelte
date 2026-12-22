@@ -1,13 +1,13 @@
 <script lang="ts">
+  import { dialog, slides } from "../../lib/motion";
   import { untrack } from "svelte";
   import { portal } from "../../lib/portal";
-  import { ICONS, defaultTreatment, iconFor, opposite, shortName, suggestedKind } from "../../lib/actions/info";
+  import { shortName } from "../../lib/actions/info";
   import {
     KINDS,
     MAX_COLS,
     MAX_ROWS,
     MAX_SPAN,
-    TREATMENTS,
     fits,
     freeSpot,
     newId,
@@ -16,14 +16,13 @@
     type ItemKind,
     type Treatment,
   } from "../../lib/actions/model";
-  import { hasState } from "../../lib/actions/state";
+  import { asKind, withAction, type Half } from "../../lib/actions/pick";
   import { actionsStore as store } from "../../lib/actions/store.svelte";
   import type { Snapshot } from "../../lib/types";
+  import ActionFields from "./ActionFields.svelte";
   import ActionItem from "./ActionItem.svelte";
-  import ActionPicker from "./ActionPicker.svelte";
   import Group from "../settings/Group.svelte";
   import Row from "../settings/Row.svelte";
-  import Seg from "../settings/Seg.svelte";
 
   // Editing your pages of Actions, full window: button types on the left to drag onto the
   // page, the page in the middle (drag to move, the corner to resize), the selected
@@ -38,7 +37,7 @@
   const page = $derived<DeckPage | null>(store.deck.pages.find((p) => p.id === pageId) ?? store.deck.pages[0] ?? null);
   let selectedId = $state<string | null>(null);
   const selected = $derived(page?.items.find((i) => i.id === selectedId) ?? null);
-  let picking = $state<null | "action" | "action2">(null);
+  let picking = $state<Half | null>(null);
   let asking = $state<null | "delete-page" | "restore">(null);
 
   const changed = () => store.changed();
@@ -118,21 +117,21 @@
     changed();
   }
   function setKind(kind: ItemKind) {
+    if (selected) become(asKind(selected, kind));
+  }
+  /** The selected button as something else, grown to that type's own size if there's room. */
+  function become(next: DeckItem) {
     if (!page || !selected) return;
-    const want = KINDS.find((k) => k.kind === kind)!;
-    selected.kind = kind;
-    const w = Math.max(selected.w, want.w);
-    const h = Math.max(selected.h, want.h);
-    if (fits(page, { ...selected, w, h }, selected.id)) {
-      selected.w = w;
-      selected.h = h;
+    const want = KINDS.find((k) => k.kind === next.kind)!;
+    if (next.kind !== selected.kind) {
+      const w = Math.max(next.w, want.w);
+      const h = Math.max(next.h, want.h);
+      if (fits(page, { ...next, w, h }, next.id)) next = { ...next, w, h };
     }
-    if (kind === "rocker") selected.action2 ??= selected.action ? (opposite(selected.action) ?? null) : null;
-    else delete selected.action2;
-    if (kind === "guarded") delete selected.treatment;
+    page.items[page.items.indexOf(selected)] = next;
     changed();
   }
-  function setTreatment(t: Treatment | "") {
+  function setTreatment(t: Treatment | null) {
     if (!selected) return;
     if (t) selected.treatment = t;
     else delete selected.treatment;
@@ -154,24 +153,8 @@
     selected.h = h;
     changed();
   }
-  function picked(name: string) {
-    if (!selected) return;
-    if (picking === "action2") {
-      selected.action2 = name;
-    } else {
-      selected.action = name;
-      if (selected.kind === "rocker") {
-        const other = opposite(name);
-        if (other && store.action(other)) selected.action2 = other;
-      } else if (selected.kind === "button" && !selected.label && page) {
-        // A freshly placed plain button becomes what suits the action (a toggle when the
-        // page can show its state, a guarded switch for what can't be undone).
-        const kind = suggestedKind(name, hasState(name));
-        if (kind !== "button") setKind(kind);
-      }
-    }
-    picking = null;
-    changed();
+  function picked(half: Half, name: string) {
+    if (selected) become(withAction(selected, half, name, (n) => !!store.action(n)));
   }
 
   // -- dragging on the page: move by the button, resize by its corner
@@ -234,27 +217,19 @@
     if (e.key === "Escape") close();
     if ((e.key === "Delete" || e.key === "Backspace") && selected && !(e.target instanceof HTMLInputElement)) remove();
   }
-  const selInfo = $derived(store.action(selected?.action));
-  const selInfo2 = $derived(store.action(selected?.action2));
-  /** What the chosen press does (or the suggested one). */
-  const pressHint = $derived.by(() => {
-    if (!selected) return "";
-    const id = selected.treatment ?? defaultTreatment(selected.action, selInfo?.mode);
-    return TREATMENTS.find((t) => t.id === id)?.blurb ?? "";
-  });
 </script>
 
 <svelte:window onkeydown={keydown} />
 
 <!-- Out of the drawer or panel it opens from, so it covers the window (lib/portal.ts). -->
 <div use:portal>
-<div class="editor" role="dialog" aria-modal="true" aria-label="Edit Actions">
+<div class="editor" transition:dialog|global role="dialog" aria-modal="true" aria-label="Edit Actions">
   <header class="topbar">
     <h2 class="title">Edit Actions</h2>
     <button type="button" class="set-btn primary" onclick={close}>Done</button>
   </header>
   <div class="tabs">
-    <div class="set-tabs pages" role="tablist" aria-label="Pages">
+    <div class="set-tabs pages" use:slides={page?.id} role="tablist" aria-label="Pages">
       {#each store.deck.pages as p (p.id)}
         <button type="button" role="tab" class:on={p.id === page?.id} aria-selected={p.id === page?.id} onclick={() => ((pageId = p.id), (selectedId = null))}>{p.name}</button>
       {/each}
@@ -360,58 +335,7 @@
     <aside class="inspector set-page">
       {#if selected}
         <Group title="Button" note="Select an empty spot on the page for the page's own settings.">
-          <Row label={selected.kind === "rocker" ? "Up" : "Action"} stack>
-            <button type="button" class="action" onclick={() => (picking = "action")}>
-              <svg viewBox="0 0 16 16" aria-hidden="true"><path d={ICONS[iconFor(selected.action)]} /></svg>
-              <span class="set-text">
-                <span class="set-label">{selected.action ? shortName(selected.action, selInfo?.label) : "Pick an action"}</span>
-                {#if selInfo}<span class="set-hint">{selInfo.label} · {selInfo.api ? "through the game" : selInfo.pressable ? selInfo.keys : "not bound to a key"}</span>{/if}
-              </span>
-              <span class="set-btn">Change</span>
-            </button>
-          </Row>
-          {#if selected.kind === "rocker"}
-            <Row label="Down" stack>
-              <button type="button" class="action" onclick={() => (picking = "action2")}>
-                <svg viewBox="0 0 16 16" aria-hidden="true"><path d={ICONS[iconFor(selected.action2 ?? null)]} /></svg>
-                <span class="set-text">
-                  <span class="set-label">{selected.action2 ? shortName(selected.action2, selInfo2?.label) : "Pick an action"}</span>
-                  {#if selInfo2}<span class="set-hint">{selInfo2.label} · {selInfo2.api ? "through the game" : selInfo2.pressable ? selInfo2.keys : "not bound to a key"}</span>{/if}
-                </span>
-                <span class="set-btn">Change</span>
-              </button>
-            </Row>
-          {/if}
-          <Row
-            label="Type"
-            hint={selected.kind === "toggle" && selected.action && !hasState(selected.action)
-              ? "The game doesn't say whether this is on, so the switch doesn't show a side."
-              : KINDS.find((k) => k.kind === selected.kind)?.blurb}
-            stack
-          >
-            <Seg
-              label="Type"
-              fill
-              value={selected.kind}
-              options={KINDS.map((k) => ({ id: k.kind, label: k.short, title: k.name }))}
-              onchange={(kind) => setKind(kind)}
-            />
-          </Row>
-          {#if selected.kind !== "guarded"}
-            <Row label="Behavior" hint={pressHint} stack>
-              <select class="set-select" value={selected.treatment ?? ""} onchange={(e) => setTreatment(e.currentTarget.value as Treatment | "")}>
-                <option value="">Suggested: {TREATMENTS.find((t) => t.id === defaultTreatment(selected.action, selInfo?.mode))?.name}</option>
-                {#each TREATMENTS as t (t.id)}
-                  <option value={t.id}>{t.name}</option>
-                {/each}
-              </select>
-            </Row>
-          {:else}
-            <Row label="Behavior" hint="Tap to lift the cover, then hold to use it. A quick tap puts the cover back, and it closes by itself after 6 seconds." />
-          {/if}
-          <Row label="Label" hint="Leave it empty to use the action's own name." stack>
-            <input class="set-input" value={selected.label ?? ""} placeholder={shortName(selected.action, selInfo?.label)} maxlength="40" oninput={(e) => setLabel(e.currentTarget.value)} />
-          </Row>
+          <ActionFields button={selected} bind:picking onAction={picked} onKind={setKind} onTreatment={setTreatment} onLabel={setLabel} />
           <Row label="Width" hint="How many grid cells across">
             <span class="stepper">
               <button type="button" class="set-btn" onclick={() => sizeBy(-1, 0)} aria-label="Narrower">−</button>
@@ -485,14 +409,6 @@
   </div>
 </div>
 
-{#if picking && selected}
-  <ActionPicker
-    current={picking === "action2" ? selected.action2 : selected.action}
-    title={picking === "action2" ? "Pick the down action" : selected.kind === "rocker" ? "Pick the up action" : "Pick an action"}
-    onPick={picked}
-    onClose={() => (picking = null)}
-  />
-{/if}
 </div>
 
 <style>
@@ -558,9 +474,6 @@
   .kind + .kind {
     border-top: 1px solid var(--line);
   }
-  .inspector .set-select {
-    width: 100%;
-  }
   .kind:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: -2px;
@@ -569,29 +482,6 @@
     .kind:hover {
       background: color-mix(in srgb, var(--accent) 8%, transparent);
     }
-  }
-  .action {
-    display: grid;
-    grid-template-columns: 22px minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-  .action svg {
-    width: 20px;
-    height: 20px;
-    fill: none;
-    stroke: var(--accent);
-    stroke-width: 1.5;
-    stroke-linecap: round;
-    stroke-linejoin: round;
   }
   .stepper {
     display: inline-flex;

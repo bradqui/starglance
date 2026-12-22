@@ -602,10 +602,9 @@ def load_deck() -> dict | None:
     the ready-made ones (the page has those). Kept on this PC, so every window showing the
     cockpit has the same pages."""
     try:
-        data = json.loads(deck_file().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        return paths.read_json(deck_file())
+    except OSError:
         return None
-    return data if isinstance(data, dict) else None
 
 
 def save_deck(deck: object) -> dict | None:

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { calm } from "../../lib/motion";
   import { onMount, untrack } from "svelte";
   import { Tween } from "svelte/motion";
   import { beat, onBeat } from "../../lib/beat.svelte";
@@ -85,7 +86,7 @@
   const arcLen = (r: number, a0: number, a1: number) => (Math.abs(a1 - a0) * Math.PI * r) / 180;
 
   // The value glides between readings (17 a second) instead of jumping.
-  const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const still = calm();
   const eased = Tween.of(() => value ?? zero ?? min, { duration: still ? 0 : 150 });
   // It moves on the page's beat (decision 79), with everything else that moves by itself,
   // so the browser shows a new frame only on the beat.

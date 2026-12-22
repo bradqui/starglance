@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ease, slides } from "../../lib/motion";
   import { catalogValues, type FyModel, type Hangar } from "../../lib/fleetyards";
   import FleetYardsMark from "../FleetYardsMark.svelte";
   import type { MemberSummary } from "../../lib/types";
@@ -148,7 +149,7 @@
   };
 </script>
 
-<div class="hangar">
+<div class="hangar" in:ease>
   <div class="head">
     <span class="label">Fleet hangar</span>
     <span class="from">from <FleetYardsMark size={18} /></span>
@@ -156,7 +157,7 @@
     <input type="search" bind:value={query} placeholder="Find a ship or an owner" aria-label="Find" />
   </div>
   <div class="tools">
-    <div class="view-tabs small" role="radiogroup" aria-label="Group by">
+    <div class="view-tabs small" use:slides={group} role="radiogroup" aria-label="Group by">
       {#each [["type", "Type"], ["owner", "Owner"], ["maker", "Maker"], ["size", "Size"], ["none", "A–Z"]] as [id, text] (id)}
         <button role="radio" aria-checked={group === id} class:on={group === id} onclick={() => (group = id as Group)}>{text}</button>
       {/each}

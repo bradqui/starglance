@@ -19,6 +19,7 @@
     type MLine,
     type ReadSuggestion,
   } from "../../../lib/mining";
+  import { fold } from "../../../lib/motion";
   import { view } from "../../../lib/remote.svelte";
   import { duration } from "../../../lib/tools.svelte";
 
@@ -318,7 +319,7 @@
     {#if onpick && scopes.length > 1}
       <span class="scopes" role="group" aria-label="What to update">
         {#each scopes as s (s.id)}
-          <button type="button" class="scope" class:on={s.kind === target.kind && s.id === target.id} aria-pressed={s.kind === target.kind && s.id === target.id} onclick={() => onpick({ kind: s.kind, id: s.id })}>{s.label}</button>
+          <button type="button" class="scope" data-label={s.label} class:on={s.kind === target.kind && s.id === target.id} aria-pressed={s.kind === target.kind && s.id === target.id} onclick={() => onpick({ kind: s.kind, id: s.id })}>{s.label}</button>
         {/each}
       </span>
     {:else}
@@ -328,7 +329,7 @@
   </div>
   <p class="muted small">{note}</p>
   {#if readNote}
-    <div class="readnote" class:partial={!readNote.complete} role="status">
+    <div class="readnote" transition:fold class:partial={!readNote.complete} role="status">
       <p>
         Read from the screenshot taken {new Date(readNote.taken).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}.
         {readNote.complete ? "Every line adds up to the panel's total." : "Not every line could be read."}
@@ -365,7 +366,7 @@
         <span class="dl num">{#if changed(l) && !Number.isNaN(value(l))}{delta(l) >= 0 ? "+" : "−"}{scu(Math.abs(delta(l)))}{/if}</span>
       </div>
       {#if renaming === lineKey(l)}
-        <div class="rename">
+        <div class="rename" transition:fold>
           <input class="set-input" list="sg-ores" placeholder={unknown(l) ? l.what : "Ore"} aria-label="Ore" bind:value={renWhat} />
           <input class="set-input num q" inputmode="numeric" placeholder={renInert ? "–" : "Quality"} aria-label="Quality, 0 to 1000, or empty" disabled={renInert} bind:value={renQuality} onkeydown={(e) => e.key === "Enter" && applyRename(l)} />
           <button type="button" class="set-btn" onclick={() => (renaming = null)}>Cancel</button>
@@ -381,7 +382,8 @@
       <option value={m.inert}></option>
     </datalist>
     {#if adding}
-      <div class="adder">
+      <!-- In only: the button it took the place of is back at once. -->
+      <div class="adder" in:fold>
         <input class="set-input" list="sg-ores" placeholder="Ore" aria-label="Ore" bind:value={newWhat} />
         <input
           class="set-input num q"
@@ -460,6 +462,28 @@
     font: inherit;
     font-size: 0.78rem;
     cursor: pointer;
+    transition:
+      color var(--quick),
+      background-color var(--quick),
+      border-color var(--quick),
+      transform var(--quick);
+  }
+  /* Room for the bold words, so a pick never moves the chips beside it. */
+  .scope::after {
+    content: attr(data-label);
+    display: block;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    font-weight: 600;
+  }
+  .scope:active {
+    transform: scale(0.96);
+  }
+  @media (hover: hover) {
+    .scope:hover {
+      border-color: var(--accent);
+    }
   }
   .scope.on {
     border-color: var(--accent);
@@ -505,6 +529,7 @@
     padding: 4px 6px;
     border-bottom: 1px solid var(--line);
     font-size: 0.86rem;
+    transition: background-color var(--quick);
   }
   /* Narrow: the name and change on one line, quality and stepper under them. */
   @container (max-width: 460px) {
@@ -567,6 +592,10 @@
     cursor: pointer;
     font: inherit;
     line-height: 1;
+    transition: transform var(--quick);
+  }
+  .sb:active {
+    transform: scale(0.96);
   }
   @media (pointer: coarse) {
     .sb,
