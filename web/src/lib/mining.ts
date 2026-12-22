@@ -74,11 +74,14 @@ export interface MiningState {
   bags: MBag[];
   session: MTotals | null;
   result: { t: number; lines: string[] } | null;
+  /** The screenshots Capture Cargo had the game take, still there (decision 280.3); never
+   * the player's own. Absent from an agent before them. */
+  captures?: { count: number; bytes: number; session: number; auto_delete: boolean };
   /** The game's name for the ship you're in now, to add it. */
   seen_ship: string | null;
 }
 
-/** What Read the screen made of the newest screenshot (decision 280.1): a suggestion for
+/** What Capture Cargo read in the game's screenshot (decision 280.1): a suggestion for
  * Update contents, never saved by itself. */
 export interface ReadSuggestion {
   lines: { what: string; kind: string; quality: number | null; amount: number }[];

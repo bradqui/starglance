@@ -18,6 +18,7 @@
     type MLine,
     type ReadSuggestion,
   } from "../../../lib/mining";
+  import { view } from "../../../lib/remote.svelte";
 
   let {
     m,
@@ -139,6 +140,52 @@
       : `The whole ship. What's new is ${split}. No session is running, so it isn't counted as mined.`;
   });
 
+  /** A typed name as the game spells it, when it's one of its ores or inert. */
+  function canonical(what: string): string {
+    const w = what.trim();
+    return [...m.ores, m.inert].find((o) => o.toLowerCase() === w.toLowerCase()) ?? w;
+  }
+  const unknown = (l: MLine) => l.kind !== "inert" && l.what.startsWith("Unknown ore");
+
+  // Renaming a line (an ore or quality Capture Cargo got wrong, or a typo): its amount
+  // moves to the line it becomes. A line that's new here is replaced; one the ship has goes
+  // to 0, so saving takes it off and puts the other on.
+  let renaming = $state<string | null>(null);
+  let renWhat = $state("");
+  let renQuality = $state("");
+  const renInert = $derived(canonical(renWhat) === m.inert);
+  const renQ = $derived(renInert ? null : parseQuality(renQuality));
+  const renBad = $derived(
+    !renWhat.trim() ? "Which ore?" : Number.isNaN(renQ) ? "Quality is a whole number, 0 to 1000, or empty." : "",
+  );
+  function startRename(l: MLine) {
+    renaming = lineKey(l);
+    renWhat = unknown(l) ? "" : l.what;
+    renQuality = l.quality == null ? "" : String(l.quality);
+  }
+  function applyRename(l: MLine) {
+    if (renBad) return;
+    const what = canonical(renWhat);
+    const to: MLine = renInert
+      ? { what: m.inert, kind: "inert", quality: null, amount: 0 }
+      : { what, kind: "ore", quality: renQ as number | null, amount: 0 };
+    const from = lineKey(l);
+    const toKey = lineKey(to);
+    if (toKey !== from) {
+      const moved = shown(l);
+      const next = { ...draft };
+      if (base.some((b) => lineKey(b) === from)) next[from] = "0";
+      else {
+        added = added.filter((a) => lineKey(a) !== from);
+        delete next[from];
+      }
+      if (!rows.some((r) => lineKey(r) === toKey) && !added.some((a) => lineKey(a) === toKey)) added = [...added, to];
+      next[toKey] = moved;
+      draft = next;
+    }
+    renaming = null;
+  }
+
   // + Add a line: an ore at a quality not listed, as the panel shows it (name, quality, SCU).
   let adding = $state(false);
   let newWhat = $state("");
@@ -156,26 +203,41 @@
   function addLine() {
     const what = newWhat.trim();
     if (!what || newBad) return;
-    const known = [...m.ores, m.inert].find((o) => o.toLowerCase() === what.toLowerCase());
     const l: MLine = newInert
       ? { what: m.inert, kind: "inert", quality: null, amount: 0 }
-      : { what: known ?? what, kind: "ore", quality: newQ as number | null, amount: 0 };
+      : { what: canonical(what), kind: "ore", quality: newQ as number | null, amount: 0 };
     if (!rows.some((r) => lineKey(r) === lineKey(l))) added = [...added, l];
     if (newAmount.trim()) set(l, newAmount.trim()); // a line that's there already takes the amount
     newWhat = newQuality = newAmount = "";
     adding = false;
   }
 
-  // Read the screen (decision 280.1): the newest screenshot's cargo panel, as unsaved changes
-  // here. A suggestion only: the player checks every line against the game and saves.
+  // Capture Cargo (decision 280.1): the game takes its own screenshot (Print Screen, pressed
+  // through Actions) and the agent reads its cargo panel, as unsaved changes here. A
+  // suggestion only: the player checks every line against the game and saves.
+  // A phone or tablet presses the game's key while the game is in front on the PC: one tap.
+  // On the PC itself, clicking puts Starglance in front, so the key can't go to the game: it
+  // reads the newest screenshot, or counts down while you switch back (decision 280.3).
+  const onPC = !view.remote;
+  const CAPTURE_HELP = onPC
+    ? "Reads the cargo list in a screenshot from the game, with OCR, to suggest updates to your cargo. You check them and save. Read last screenshot: press Print Screen in your mining ship's mining view first. Capture in 5 s: click it, switch back to the game, and the screenshot is taken when the countdown ends. No data leaves your PC. For best results, have a black background (empty space) behind the cargo list."
+    : "Uses the game's own screenshot to capture the cargo list shown in your mining ship's mining view, and reads it with OCR to suggest updates to your cargo. You check them and save. No data leaves your PC. For best results, have a black background (empty space) behind the cargo list.";
+  const COUNTDOWN_S = 5;
+  let countdown = $state(0);
   let reading = $state(false);
   let readNote = $state<{ taken: number; complete: boolean; notes: string[] } | null>(null);
-  async function readScreen() {
+  async function readScreen(how: "capture" | "read" | "countdown" = "capture") {
     if (!ship || reading) return;
     reading = true;
     error = "";
+    let tick: ReturnType<typeof setInterval> | undefined;
+    if (how === "countdown") {
+      countdown = COUNTDOWN_S;
+      tick = setInterval(() => (countdown = Math.max(0, countdown - 1)), 1000);
+    }
     try {
-      const r = (await miningCall({ action: "read", ship: ship.id })) as unknown as { suggestion: ReadSuggestion };
+      const body = how === "read" ? { action: "read", ship: ship.id } : { action: "capture", ship: ship.id, ...(how === "countdown" ? { delay: COUNTDOWN_S } : {}) };
+      const r = (await miningCall(body)) as unknown as { suggestion: ReadSuggestion };
       const s = r.suggestion;
       const keys = new Set<string>();
       const more: MLine[] = [];
@@ -197,6 +259,8 @@
     } catch (e) {
       error = (e as Error).message;
     } finally {
+      clearInterval(tick);
+      countdown = 0;
       reading = false;
     }
   }
@@ -239,8 +303,14 @@
   {/if}
   <div class="sheet" role="group" aria-label="Lines">
     {#each rows as l (lineKey(l))}
-      <div class="ln" class:ch={changed(l)}>
-        <span class="nm">{l.what}</span>
+      <div class="ln" class:ch={changed(l)} class:unknown={unknown(l)}>
+        {#if writes}
+          <button type="button" class="nm nmb" title="Rename: another ore or quality" aria-expanded={renaming === lineKey(l)} onclick={() => (renaming === lineKey(l) ? (renaming = null) : startRename(l))}
+            >{l.what}</button
+          >
+        {:else}
+          <span class="nm">{l.what}</span>
+        {/if}
         <span class="band num" class:na={l.kind !== "inert" && l.quality == null} title={l.kind === "inert" ? undefined : l.quality == null ? "No quality entered" : `Shown in ${m.bands.find((b) => b.id === bandOf(l.quality, m.bands))?.label ?? ""}`}
           >{l.kind === "inert" ? "" : qualityLabel(l.quality)}</span
         >
@@ -258,16 +328,25 @@
         </span>
         <span class="dl num">{#if changed(l) && !Number.isNaN(value(l))}{delta(l) >= 0 ? "+" : "−"}{scu(Math.abs(delta(l)))}{/if}</span>
       </div>
+      {#if renaming === lineKey(l)}
+        <div class="rename">
+          <input class="set-input" list="sg-ores" placeholder={unknown(l) ? l.what : "Ore"} aria-label="Ore" bind:value={renWhat} />
+          <input class="set-input num q" inputmode="numeric" placeholder={renInert ? "–" : "Quality"} aria-label="Quality, 0 to 1000, or empty" disabled={renInert} bind:value={renQuality} onkeydown={(e) => e.key === "Enter" && applyRename(l)} />
+          <button type="button" class="set-btn" onclick={() => (renaming = null)}>Cancel</button>
+          <button type="button" class="set-btn primary" disabled={!!renBad} onclick={() => applyRename(l)}>Rename</button>
+          {#if renBad && renWhat.trim()}<span class="warn small">{renBad}</span>{/if}
+        </div>
+      {/if}
     {/each}
   </div>
   {#if writes}
+    <datalist id="sg-ores">
+      {#each m.ores as o (o)}<option value={o}></option>{/each}
+      <option value={m.inert}></option>
+    </datalist>
     {#if adding}
       <div class="adder">
         <input class="set-input" list="sg-ores" placeholder="Ore" aria-label="Ore" bind:value={newWhat} />
-        <datalist id="sg-ores">
-          {#each m.ores as o (o)}<option value={o}></option>{/each}
-          <option value={m.inert}></option>
-        </datalist>
         <input
           class="set-input num q"
           inputmode="numeric"
@@ -285,14 +364,17 @@
       <span class="addrow">
         <button type="button" class="set-btn add" onclick={() => (adding = true)}>+ Add a line</button>
         {#if ship}
-          <button
-            type="button"
-            class="set-btn add"
-            disabled={reading}
-            onclick={readScreen}
-            title="Reads the cargo panel in your newest screenshot, from the last 10 minutes. Take one in the game with Print Screen or the Screenshot button."
-            >{reading ? "Reading…" : "Read the screen"}</button
-          >
+          <span class="capture">
+            {#if onPC}
+              <button type="button" class="set-btn add" disabled={reading} onclick={() => readScreen("read")}>Read last screenshot</button>
+              <button type="button" class="set-btn add" disabled={reading} onclick={() => readScreen("countdown")}
+                >{countdown > 0 ? `Switch to the game… ${countdown}` : reading ? "Capturing…" : `Capture in ${COUNTDOWN_S} s`}</button
+              >
+            {:else}
+              <button type="button" class="set-btn add" disabled={reading} onclick={() => readScreen("capture")}>{reading ? "Capturing…" : "Capture Cargo"}</button>
+            {/if}
+            <span class="help" role="note" title={CAPTURE_HELP} aria-label="How Capture Cargo works: {CAPTURE_HELP}">?</span>
+          </span>
         {/if}
       </span>
     {/if}
@@ -428,6 +510,62 @@
   }
   .add {
     align-self: flex-start;
+  }
+  .nmb {
+    background: none;
+    border: 0;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    text-decoration: underline dotted var(--text-3);
+    text-underline-offset: 3px;
+  }
+  @media (pointer: coarse) {
+    .nmb {
+      min-height: 44px;
+    }
+  }
+  .ln.unknown .nm {
+    color: var(--warn);
+  }
+  .rename {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    padding: 6px 8px 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .rename .set-input {
+    width: 12em;
+  }
+  .rename .set-input.q {
+    width: 6.5em;
+    text-align: right;
+  }
+  .capture {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .help {
+    display: inline-grid;
+    place-items: center;
+    width: 1.5em;
+    height: 1.5em;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    color: var(--text-2);
+    font-size: 0.8rem;
+    cursor: help;
+  }
+  @media (pointer: coarse) {
+    .help {
+      width: 44px;
+      height: 44px;
+    }
   }
   .addrow {
     display: flex;

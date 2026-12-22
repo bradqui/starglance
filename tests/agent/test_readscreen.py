@@ -24,8 +24,8 @@ from starglance.toolstore import ToolStore
 from .test_tools import ORIGIN, T0, keeper, snap
 
 HERE = Path(__file__).parent.parent.parent / "fixtures" / "readscreen"
-PANEL_AT = (1320, 905)
-"""Where the panel was in the 1920x1200 screenshots it was cut from."""
+PANEL_AT = {"prospector-extraction": (1120, 835)}
+"""Where each cut-out was in the 1920x1200 screenshot it came from (else 1320, 905)."""
 
 
 def boxes(name: str) -> list[Box]:
@@ -39,7 +39,7 @@ def screenshot(folder: Path, name: str, *, age_s: float = 0) -> Path:
 
     shot = Image.new("RGB", (1920, 1200))
     with Image.open(HERE / f"{name}-panel.png") as panel:
-        shot.paste(panel, PANEL_AT)
+        shot.paste(panel, PANEL_AT.get(name, (1320, 905)))
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"ScreenShot-{name}.jpg"
     shot.save(path, quality=95)
@@ -82,6 +82,26 @@ def test_a_quality_one_digit_off_the_ships_is_kept_as_read_and_pointed_out():
     assert alone["notes"] == [], "nothing near it: no note"
 
 
+def test_a_line_kept_with_a_band_is_no_reason_to_fail():
+    """A test build's records from before exact qualities hold "lt500": not compared."""
+    panel = readscreen.parse(boxes("prospector-dark"), ORES, INERT)
+    old = {"what": "Bexalite", "kind": "ore", "quality": "lt500", "amount": 0.69}
+    out = readscreen.suggest(panel, [old])
+    assert out["complete"] and out["notes"] == []
+
+
+def test_a_header_with_nothing_read_is_never_everything():
+    """Only CARGO read: nothing is complete, so no line the ship has goes to 0."""
+    head = Box(10, 10, 70, 26, "CARGO", 0.99)
+    panel = readscreen.parse([head], ORES, INERT)
+    out = readscreen.suggest(panel, [BEX])
+    assert not out["complete"] and out["lines"] == []
+    assert any("Couldn't read the panel's total" in n for n in out["notes"])
+    assert any("No cargo lines could be read" in n for n in out["notes"])
+    empty = readscreen.parse([head, Box(80, 10, 200, 26, "0.00/48.00SCU", 0.99)], ORES, INERT)
+    assert readscreen.suggest(empty, [])["complete"], "the panel says 0 aboard: it's empty"
+
+
 def test_what_couldnt_be_read_is_said_and_never_dropped():
     panel = readscreen.parse(boxes("prospector-liberator"), ORES, INERT)
     out = readscreen.suggest(panel, [BEX])
@@ -98,7 +118,64 @@ def test_a_name_guessed_from_a_few_letters_goes_by_the_ships_quality():
     q = Box(180, 40, 200, 56, "382", 0.99)
     out = readscreen.suggest(readscreen.parse([head, total, row, q], ORES, INERT), [BEX])
     assert out["lines"][0]["what"] == "Bexalite"
-    assert out["notes"][0].startswith("An ore at 382 read as")
+    assert (
+        out["notes"][0]
+        == '"Ite" at 382 is no ore the game has: taken as Bexalite, your ore at 382.'
+    )
+
+
+def test_a_name_that_maps_to_no_ore_is_an_unknown_ore_as_read():
+    """Only an ore the game has is named; several unknown ores are several lines, and a
+    quality only when one was read."""
+    head = Box(10, 10, 70, 26, "CARGO", 0.99)
+    total = Box(80, 10, 200, 26, "1.30/48.00SCU", 0.99)
+    rows = [
+        Box(0, 40, 160, 56, "0.69SCU JHEPH(RAW)", 0.9),
+        Box(180, 40, 200, 56, "382", 0.99),
+        Box(0, 60, 160, 76, "0.61SCU QXZWV(ORE)", 0.9),
+    ]
+    panel = readscreen.parse([head, total, *rows], ORES, INERT)
+    assert [(ln.what, ln.quality) for ln in panel.lines] == [
+        ("Unknown ore (read Jheph)", 382),
+        ("Unknown ore (read Qxzwv)", None),
+    ]
+    out = readscreen.suggest(panel, [])
+    assert [x["what"] for x in out["lines"]] == [
+        "Unknown ore (read Jheph)",
+        "Unknown ore (read Qxzwv)",
+    ]
+    assert out["complete"], "every SCU is read; the names are the player's to fix"
+    assert out["notes"] == [
+        '"Jheph" is no ore the game has: rename Unknown ore (read Jheph) before saving.',
+        '"Qxzwv" is no ore the game has: rename Unknown ore (read Qxzwv) before saving.',
+    ]
+
+
+SEVEN = [
+    ("Inert material", None, 2.21),
+    ("Bexalite", 302, 0.69),
+    ("Hephaestanite", 330, 0.58),
+    ("Silicon", 510, 0.57),
+    ("Gold", 553, 0.22),
+    ("Hephaestanite", 572, 0.19),
+    ("Bexalite", 597, 0.13),
+]
+
+
+def test_the_panels_header_is_the_one_with_its_total():
+    """In extraction mode the reticle has a CARGO label of its own in the same corner, and
+    the scan's results sit above the panel: the panel is the CARGO with a total beside it.
+    The game writes HEPH for Hephaestanite; the key hint beside a line stays out of it."""
+    panel = readscreen.parse(boxes("prospector-extraction"), ORES, INERT)
+    assert (panel.have, panel.capacity) == (4.72, 48.0)
+    assert [(ln.what, ln.quality, ln.amount) for ln in panel.lines] == SEVEN
+    assert all(ln.sure for ln in panel.lines)
+    out = readscreen.suggest(panel, [])
+    assert not out["complete"], "4.72 aboard, 4.59 read: the list goes on below"
+    assert out["notes"] == [
+        "0.13 SCU of the 4.72 aboard isn't in what was read: check the list, or scroll it in "
+        "the game and read again."
+    ]
 
 
 def test_no_cargo_header_is_no_panel():
@@ -152,6 +229,16 @@ def test_reading_a_real_panel(tmp_path):
     assert [ln.quality for ln in panel.lines[1:]] == [302, 553, 597, 584], "as the game says"
 
 
+def test_reading_a_real_panel_with_a_second_cargo_label(tmp_path):
+    pytest.importorskip("onnxruntime")
+    from starglance.ocr import Reader
+
+    path = screenshot(tmp_path, "prospector-extraction")
+    panel = readscreen.read(path, Reader(), ORES, INERT)
+    assert (panel.have, panel.capacity) == (4.72, 48.0)
+    assert [(ln.what, ln.quality, ln.amount) for ln in panel.lines] == SEVEN
+
+
 def test_the_route_suggests_and_saves_nothing(tmp_path):
     pytest.importorskip("onnxruntime")
     game = tmp_path / "LIVE"
@@ -190,3 +277,240 @@ def test_the_route_suggests_and_saves_nothing(tmp_path):
     assert s["have"] == 3.37 and len(s["lines"]) == 5 and s["taken"] > 0
     assert out["held"] == 0, "a suggestion: nothing is saved until the player saves"
     assert out["old"][0] == 404 and "last 10 minutes" in out["old"][1]["error"]
+
+
+def test_a_failure_while_reading_is_said_never_an_unexplained_500(tmp_path, monkeypatch):
+    pytest.importorskip("onnxruntime")
+    game = tmp_path / "LIVE"
+    screenshot(game / "screenshots", "prospector-dark")
+
+    def broken(*_a, **_k):
+        raise RuntimeError("the engine wouldn't load")
+
+    monkeypatch.setattr(readscreen, "read", broken)
+
+    async def main():
+        server = LocalServer(Pipeline(), port=0, web_dir=Path("does-not-exist"))
+        tools, _, _ = keeper(ToolStore(None))
+        server.tools = tools
+        server.actions = SimpleNamespace(last_dir=game, install_dir=None)
+        tools.feed(snap(T0, operator="mining"))
+        tools.start("mining")
+        ship = tools.mining.state()["ships"][0]["id"]
+        await server.start()
+        try:
+            async with (
+                aiohttp.ClientSession() as http,
+                http.post(
+                    f"http://127.0.0.1:{server.port}/api/tools/mining",
+                    json={"action": "read", "ship": ship},
+                    headers=ORIGIN(server),
+                ) as r,
+            ):
+                return r.status, await r.json()
+        finally:
+            await server.stop()
+
+    status, body = asyncio.run(main())
+    assert status == 500 and "RuntimeError" in body["error"] and "log" in body["error"]
+
+
+# ---------------------------------------------------------------- Capture Cargo
+
+
+class GameStub:
+    """Actions as Capture Cargo uses them: a press, and the game writing its screenshot a
+    moment later, or not at all."""
+
+    def __init__(self, game: Path, *, front=True, writes=True):
+        self.last_dir, self.install_dir = game, None
+        self.front, self.writes = front, writes
+        self.pressed: list[tuple[str, str]] = []
+
+    async def press(self, name, phase="tap", source="app"):
+        from starglance.actions import Result
+
+        self.pressed.append((name, source))
+        if not self.front:
+            return Result("not_in_front", name)
+        if self.writes:
+
+            async def later():
+                await asyncio.sleep(0.4)
+                screenshot(self.last_dir / "screenshots", "prospector-extraction")
+
+            asyncio.get_running_loop().create_task(later())
+        return Result("sent", name, "print")
+
+
+def capture(
+    tmp_path,
+    stub_args,
+    *,
+    before: str | None = None,
+    wait_s: float | None = None,
+    body: dict | None = None,
+    then=None,
+):
+    pytest.importorskip("onnxruntime")
+    game = tmp_path / "LIVE"
+    (game / "screenshots").mkdir(parents=True)
+    if before:
+        screenshot(game / "screenshots", before, age_s=120)
+
+    async def main():
+        from starglance import localserver
+
+        if wait_s is not None:
+            localserver.CAPTURE_WAIT_S = wait_s
+        server = LocalServer(Pipeline(), port=0, web_dir=Path("does-not-exist"))
+        tools, _, _ = keeper(ToolStore(None))
+        server.tools = tools
+        server.actions = stub = GameStub(game, **stub_args)
+        tools.feed(snap(T0, operator="mining"))
+        tools.start("mining")
+        ship = tools.mining.state()["ships"][0]["id"]
+        await server.start()
+        try:
+            async with (
+                aiohttp.ClientSession() as http,
+                http.post(
+                    f"http://127.0.0.1:{server.port}/api/tools/mining",
+                    json={"action": "capture", "ship": ship, **(body or {})},
+                    headers=ORIGIN(server),
+                ) as r,
+            ):
+                out = r.status, await r.json(), stub.pressed
+            if then is not None:
+                then(tools, game)
+            return out
+        finally:
+            await server.stop()
+
+    from starglance import localserver
+
+    keep = localserver.CAPTURE_WAIT_S
+    try:
+        return asyncio.run(main())
+    finally:
+        localserver.CAPTURE_WAIT_S = keep
+
+
+def test_capture_cargo_presses_the_games_screenshot_and_reads_it(tmp_path):
+    """The game's own Print Screen, through Actions, then the file it writes; not an older
+    one that was there before."""
+    status, body, pressed = capture(tmp_path, {}, before="prospector-dark")
+    assert status == 200 and pressed == [("sg_screenshot", "tools")]
+    s = body["suggestion"]
+    assert s["have"] == 4.72, "the new screenshot, not the older one beside it"
+    assert not any("newest one was read" in n for n in s["notes"])
+
+
+def test_capture_cargo_reads_the_newest_when_the_game_isnt_in_front(tmp_path):
+    """Clicked in the PC's own window: no key can go to the game, so the newest screenshot
+    of the last minutes is read, and the note says why."""
+    status, body, _ = capture(tmp_path, {"front": False}, before="prospector-dark")
+    assert status == 200 and body["suggestion"]["have"] == 3.37
+    assert body["suggestion"]["notes"][0] == (
+        "Star Citizen isn't the window in front. No screenshot was taken, so your newest one "
+        "was read."
+    )
+    status, body, _ = capture(tmp_path / "none", {"front": False})
+    assert status == 404 and "phone or tablet" in body["error"]
+
+
+def test_capture_cargo_says_when_the_game_wrote_nothing(tmp_path):
+    status, body, _ = capture(tmp_path, {"writes": False}, wait_s=0.8)
+    assert status == 504 and "Snipping Tool" in body["error"]
+
+
+# ---------------------------------------------------------------- Capture Cargo's own screenshots
+
+
+def test_capture_cargos_screenshots_are_kept_and_counted_and_only_they_deleted(tmp_path):
+    """Decision 280.3: the ones it had taken are remembered; the player's own never are."""
+    seen = {}
+
+    def then(tools, game):
+        m = tools.mining
+        seen["state"] = m.state()["captures"]
+        shots = sorted(p.name for p in (game / "screenshots").iterdir())
+        seen["before"] = shots
+        tools.end()
+        seen["ended"] = m.result["lines"][0]
+        seen["deleted"] = m.captures_delete()["lines"][0]
+        seen["after"] = sorted(p.name for p in (game / "screenshots").iterdir())
+        seen["state_after"] = m.state()["captures"]
+
+    status, _, _ = capture(tmp_path, {}, before="prospector-dark", then=then)
+    assert status == 200
+    assert seen["state"]["count"] == 1 and seen["state"]["session"] == 1
+    assert not seen["state"]["auto_delete"], "off by default"
+    assert seen["ended"].startswith("Capture Cargo took 1 screenshot this session")
+    assert seen["deleted"].startswith("Deleted 1 screenshot Capture Cargo took")
+    assert seen["after"] == ["ScreenShot-prospector-dark.jpg"], "the player's own stays"
+    assert seen["state_after"]["count"] == 0
+
+
+def test_a_screenshot_read_as_the_fallback_is_never_recorded(tmp_path):
+    seen = {}
+
+    def then(tools, game):
+        seen["count"] = tools.mining.state()["captures"]["count"]
+
+    status, _, _ = capture(tmp_path, {"front": False}, before="prospector-dark", then=then)
+    assert status == 200 and seen["count"] == 0
+
+
+def test_with_the_switch_on_each_capture_is_deleted_once_read(tmp_path):
+    """The switch is set before the capture, as the player would."""
+    seen = {}
+    from starglance import toolmining
+
+    real = toolmining.Mining.auto_delete
+    toolmining.Mining.auto_delete = property(lambda self: True)
+    try:
+
+        def then(tools, game):
+            seen["left"] = sorted(p.name for p in (game / "screenshots").iterdir())
+            seen["count"] = tools.mining.state()["captures"]["count"]
+
+        status, body, _ = capture(tmp_path, {}, then=then)
+    finally:
+        toolmining.Mining.auto_delete = real
+    assert status == 200
+    assert "The screenshot was deleted once it was read." in body["suggestion"]["notes"]
+    assert seen["left"] == [] and seen["count"] == 0
+
+
+def test_the_switch_is_kept(tmp_path):
+    tools, _, _ = keeper(ToolStore(None))
+    m = tools.mining
+    assert not m.auto_delete
+    m.auto_delete_set(True)
+    assert m.auto_delete and m.state()["captures"]["auto_delete"]
+
+
+def test_a_file_that_changed_is_never_deleted(tmp_path):
+    from starglance.toolmining import Mining
+
+    shots = tmp_path / "screenshots"
+    shots.mkdir()
+    f = shots / "a.jpg"
+    f.write_bytes(b"12345")
+    assert not Mining.delete_capture(f, 3), "not the file that was taken"
+    assert f.exists()
+    other = tmp_path / "a.jpg"
+    other.write_bytes(b"12345")
+    assert not Mining.delete_capture(other, 5), "only in a screenshots folder"
+    assert Mining.delete_capture(f, 5) and not f.exists()
+
+
+def test_capture_in_five_seconds_never_falls_back(tmp_path):
+    """The PC's countdown: if the game isn't in front when it ends, that's said, and no
+    older screenshot is read in its place."""
+    status, body, pressed = capture(
+        tmp_path, {"front": False}, before="prospector-dark", body={"delay": 0.2}
+    )
+    assert status == 409 and "before the countdown ends" in body["error"]
+    assert pressed == [("sg_screenshot", "tools")]

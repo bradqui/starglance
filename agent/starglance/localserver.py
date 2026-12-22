@@ -66,6 +66,9 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
+CAPTURE_WAIT_S = 6.0
+"""How long Capture Cargo waits for the game to write its screenshot (it takes about one)."""
+
 STOP_WITHIN_S = 2
 """Stopping, open pages get this long to finish (aiohttp waits a minute): after an update the
 new version can't start until this one lets go of the port."""
@@ -1000,11 +1003,17 @@ class LocalServer:
             return web.json_response({"error": str(exc)}, status=400)
         return web.json_response({"session": session, "tools": self.tools.state()})
 
-    async def _mining_read(self, ship_id: str) -> web.Response:
-        """Read the screen (decision 280.1): the newest screenshot of the last minutes, its
-        cargo panel read as a suggestion for Update contents of ``ship_id``. Nothing is
-        saved, and the picture is opened only to read its corner."""
+    async def _mining_read(self, ship_id: str, *, capture: bool, delay: float = 0) -> web.Response:
+        """Capture Cargo (decision 280.1): the game's own screenshot, taken by pressing its
+        key through Actions (``capture``) and read once it's written; or, when the key can't
+        go to the game (Star Citizen isn't the window in front, as when this PC's own window
+        was clicked), the newest screenshot of the last minutes. Its cargo panel is read as a
+        suggestion for Update contents of ``ship_id``: nothing is saved, and the picture is
+        opened only to read its corner. ``delay``: the PC's own Capture in 5 s (decision
+        280.3), time to switch to the game; then a key that can't go to the game is an error,
+        never another screenshot."""
         from . import ocr, readscreen
+        from .actions import SCREENSHOT
         from .toolmining import INERT, ORES
 
         assert self.tools is not None
@@ -1013,32 +1022,116 @@ class LocalServer:
         state = self.tools.mining.state()
         ship = next((s for s in state["ships"] if s["id"] == ship_id), None)
         if ship is None:
-            return web.json_response({"error": "Pick a ship to read the screen for."}, status=400)
+            return web.json_response({"error": "Pick a ship to capture cargo for."}, status=400)
+        have = list(ship["lines"]) + [
+            ln for b in state["bags"] if b["in"] == ship_id for ln in b["lines"]
+        ]
+        notes: list[str] = []
+        path = None
+        ours = False
+        why = "Starglance can't press keys here."
+        if capture and delay:
+            await asyncio.sleep(delay)
+        if capture and self.actions is not None:
+            since = time.time() - 1.0  # file times can trail the clock a little
+            pressed = await self.actions.press(SCREENSHOT, source="tools")
+            if pressed.ok:
+                game = self.actions.last_dir or self.actions.install_dir
+                path = await self._screenshot_since(game, since) if game else None
+                ours = path is not None
+                if path is None:
+                    return web.json_response(
+                        {
+                            "error": "Print Screen was pressed, but no screenshot appeared in "
+                            "the game's screenshots folder. Check that Print Screen takes one "
+                            "in the game (Windows can keep the key for its own Snipping Tool)."
+                        },
+                        status=504,
+                    )
+            else:
+                why = pressed.as_dict()["message"] or "The key couldn't go to the game."
+                if delay:
+                    return web.json_response(
+                        {
+                            "error": f"{why} Switch to the game before the countdown ends, "
+                            "with the cargo list showing."
+                        },
+                        status=409,
+                    )
         game = (self.actions.last_dir or self.actions.install_dir) if self.actions else None
         if game is None:
             return web.json_response(
                 {"error": "Starglance doesn't know where the game is installed yet."}, status=409
             )
-        have = list(ship["lines"]) + [
-            ln for b in state["bags"] if b["in"] == ship_id for ln in b["lines"]
-        ]
         if self._ocr is None:
             self._ocr = ocr.Reader()
         try:
-            path = readscreen.newest(readscreen.folder(Path(game)))
+            if path is None:
+                try:
+                    path = readscreen.newest(readscreen.folder(Path(game)))
+                except readscreen.NoScreenshot:
+                    if not capture:
+                        raise
+                    raise readscreen.NoScreenshot(
+                        f"{why} No screenshot could be taken, and there's none from the last "
+                        "10 minutes. Use Capture Cargo from your phone or tablet while you're "
+                        "in the game, or press Print Screen in the game first."
+                    ) from None
+                if capture:
+                    notes.append(f"{why} No screenshot was taken, so your newest one was read.")
             panel = await asyncio.to_thread(readscreen.read, path, self._ocr, ORES, INERT)
         except readscreen.NoScreenshot as exc:
             return web.json_response({"error": str(exc)}, status=404)
         except OSError:
-            log.exception("Read the screen: can't read the screenshot")
-            return web.json_response({"error": "Can't open the newest screenshot."}, status=500)
+            log.exception("Capture Cargo: can't read the screenshot")
+            return web.json_response({"error": "Can't open the screenshot."}, status=500)
+        except Exception as exc:  # the OCR engine, never an unexplained 500
+            log.exception("Capture Cargo failed")
+            return web.json_response(
+                {
+                    "error": f"Reading the screenshot failed ({type(exc).__name__}). "
+                    "Starglance's log has the details."
+                },
+                status=500,
+            )
         out = readscreen.suggest(panel, have)
-        out["taken"] = int(path.stat().st_mtime * 1000)
+        stat = path.stat()
+        out["taken"] = int(stat.st_mtime * 1000)
+        if ours:  # only a screenshot Capture Cargo had taken, never one of the player's
+            mining = self.tools.mining
+            if mining.auto_delete and mining.delete_capture(path, stat.st_size):
+                notes.append("The screenshot was deleted once it was read.")
+            else:
+                mining.capture_kept(path, stat.st_size, int(time.time() * 1000))
+                self.tools._changed()
+        out["notes"] = notes + out["notes"]
         return web.json_response({"suggestion": out})
+
+    async def _screenshot_since(self, game: Path, since: float) -> Path | None:
+        """The screenshot the game writes after a press, once it's whole (its size stopped
+        changing): up to CAPTURE_WAIT_S, looking four times a second."""
+        from . import readscreen
+
+        where = readscreen.folder(Path(game))
+        last: tuple[Path, int] | None = None
+        deadline = time.monotonic() + CAPTURE_WAIT_S
+        while time.monotonic() < deadline:
+            await asyncio.sleep(0.25)
+            found = await asyncio.to_thread(readscreen.made_since, where, since)
+            if found is None:
+                continue
+            try:
+                size = found.stat().st_size
+            except OSError:
+                continue
+            if size > 0 and last == (found, size):
+                return found
+            last = (found, size)
+        return None
 
     async def _tools_mining(self, request: web.Request) -> web.Response:
         """The Mining tool's changes (decision 272.2): ships and bags, Update contents,
-        Unload, rates, Read the screen. The PC's, and a device's with Full control
+        Unload, rates, Capture Cargo. The PC's, and a device's with Full control
         (``lanview.FULL_ROUTES``, decision 280.2)."""
         from .toolstore import ReadOnly
 
@@ -1067,8 +1160,11 @@ class LocalServer:
             return float(v)
 
         action = body.get("action")
-        if action == "read":
-            return await self._mining_read(text("ship"))
+        if action in ("capture", "read"):  # read: the newest screenshot, nothing pressed
+            wait = body.get("delay")
+            number = isinstance(wait, int | float) and not isinstance(wait, bool)
+            delay = float(wait) if number and 0 < wait <= 10 else 0.0
+            return await self._mining_read(text("ship"), capture=action == "capture", delay=delay)
         try:
             if action == "ship_add":
                 result = mining.ship_add(
@@ -1098,6 +1194,10 @@ class LocalServer:
                 )
             elif action == "bag_remove":
                 result = mining.bag_remove(text("id"))
+            elif action == "captures_delete":  # Capture Cargo's own screenshots (280.3)
+                result = mining.captures_delete()
+            elif action == "captures_auto":
+                result = mining.auto_delete_set(bool(body.get("on")))
             elif action == "unload":
                 result = mining.unload(text("ship"), text("carrier"), ids("attach"))
             elif action == "update":
