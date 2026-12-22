@@ -24,9 +24,10 @@ It's the short version. The details live in four other documents, and this guide
 |---|---|
 | Tokens, base classes (`.label`, `.display`, `.num`, `.chip`, `.panel`, `.tap`, `.hd-btn`) | [web/src/app.css](../web/src/app.css) |
 | The settings kit's classes (`.set-*`) | [web/src/settings.css](../web/src/settings.css) |
-| The settings kit's components: `Group`, `Row`, `Toggle`, `Seg` | [web/src/components/settings/](../web/src/components/settings/) |
+| The settings kit's components: `Group`, `Row`, `Toggle`, `Seg`, `Slider`, `Ask`, `Menu` | [web/src/components/settings/](../web/src/components/settings/) |
 | Each design's page-wide rules, and the makers' details | [web/src/designs.css](../web/src/designs.css) |
 | Themes and designs | [web/src/lib/themes.ts](../web/src/lib/themes.ts), [web/src/lib/designs.ts](../web/src/lib/designs.ts) |
+| The player's own themes | `lib/look/` (`model.ts` the shape, `build.ts` how it's drawn, `patterns.ts`, `fonts.ts`), `components/look/` |
 | Dialogs | [web/src/components/fleet/Dialog.svelte](../web/src/components/fleet/Dialog.svelte) |
 | Top bars | `TopBar.svelte` (cockpit), `fleet/FleetBar.svelte`, `header/ViewSwitch.svelte`, `header/Conn.svelte` |
 | Dashboard panels | `components/panels/`, framed by `PanelFrame.svelte`; registry in `lib/panels.ts`, layouts in `lib/layouts.ts` |
@@ -135,10 +136,12 @@ Which control:
 | Someone answering for themselves (Coming? Going / Maybe / Can't; an op's prep: Done / Not yet / Can't) | `Seg` with `fill`, one per question; a done item may fold to a line with Change (`PrepList.svelte`) | A tick box: there are more answers than yes and no |
 | One of a few (two to about five) | `Seg`; `fill` to take the row's width | A row of chips acting as choices, radio buttons |
 | One of many, or a long list | `<select class="set-select">` | A long `Seg` |
+| A number where about right is enough (corners, a shadow's softness) | `Slider`: its label, the number and a way back to the usual, over the track | A bare range input, a number box |
 | Text | `<input class="set-input">`; a field with its button on one line is `.set-inline` | Unstyled inputs |
 | Doing something that removes or can't be undone | `Ask` (asks beside the button) | `confirm()`, a second dialog |
 | More actions than fit, or ones used less | `Menu` (a ⋯ button and a list of `role="menuitem"` buttons; `danger` for one that removes) | A menu drawn by hand |
-| A picture of each choice (designs, layouts) | A `Group` with `bare` and a grid of cards with `role="radio"` (see Settings → Look) | |
+| A picture of each choice (designs, layouts, patterns, shadows) | A `Group` with `bare` and a grid of cards with `role="radio"` (see Settings → Look); small ones are `.set-picks` with `.set-pick` | |
+| A color | `look/ColorField.svelte`: a swatch and its hex on one line, which opens to the picker, the hex and, where it may be see-through, a slider | A bare color input |
 
 Words in forms:
 
@@ -193,9 +196,10 @@ Buttons there are `hd-btn`. **Nothing that appears may push the rest of the bar 
 - **Panels** sit in a `PanelFrame` and adapt to their own size with `@container panel` queries, never to the window's. In the layouts that fill the screen each panel gets a set box (`ctx.fill`); short variants use container height queries, and `fit` (`lib/fit.ts`) draws what still doesn't fit a little smaller. A panel never scrolls.
 - **A slot that shows another panel for a while** keeps the slot's place in every layout and every saved Grid, so nobody has to add the new panel: the Wingmates slot is the **Op** panel while you're on a live op (`Dashboard.svelte`'s `panelOf`, `lib/brief.ts`). Its title says which it is, and where the panels stack it may move up to come right after the dashboard's own readings. A short box drops its parts in a set order by container height queries, keeping the one thing to do now. Something of the panel's own in its title bar (`PanelFrame`'s `head`) costs no height.
 - **Fleet cards** show what fits by importance: each piece has a `data-p` rank and `byPriority` (`lib/priority.ts`) leaves out the least important until the rest fit. New information goes in at the rank it deserves. Anything a card needs from the hub goes in `fleet.summarize` and [HUB_API.md](HUB_API.md).
-- **Instruments** (dials, rings, sparklines) draw per design through `useDesign()`; use the existing ones in `components/gauges/` rather than drawing a new kind.
+- **Instruments** (dials, rings, sparklines) draw per design through `useGauges()`; use the existing ones in `components/gauges/` rather than drawing a new kind.
 - **Placeable parts** (decision 283.1) are a reading and a display, each in its registry. Their ids are saved in people's layouts: never rename or reuse one. A new one fills its box at its smallest size in every design: check it with `npm run parts` (`?least`).
 - **The player's own layouts** (decisions 283.2 to 283.4): `lib/custom/model.ts` (the shape, and every check on it), `lib/custom/store.svelte.ts` (kept by the agent), `components/custom/LayoutView.svelte` (draws one), `LayoutEditor.svelte` (makes one). `Placed.svelte` draws a part with the page's own components, never a copy, so a change to a panel, a gauge or an Actions button shows in layouts too. Whatever dragging does there, the steppers and the arrow keys do.
+- **The player's own themes** (decisions 302.1 to 302.3) can change any color, corner, border or shadow, so a component that writes its own instead of using a token or a hook class looks wrong in them. A new surface that should take the player's panel background and shadow uses `panel-frame`; a new round gauge puts `round-face` on its face; an instrument asks `useGauges()` for its design, not `useDesign()`, because gauges may have another than the panels. Look at `?theme=nebula`, `?theme=paper&scheme=light` and `?theme=carbon` after changing one.
 - **Any size** (decision 283.5): a part or a panel can be put in a box of nearly any shape. Words stay about the size words are read at, numbers and instruments grow up to a point, and panels of a set size grow up to 1.8 times (those that are mostly words, less). After changing one, look at it in every box: `npm run parts`, then `?sizes`. A new part also needs a sentence for the library (`lib/parts/about.ts`), saying what it shows as you'd tell a friend.
 
 ## Layout and screen sizes

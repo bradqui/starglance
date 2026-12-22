@@ -392,7 +392,7 @@
 {/snippet}
 
 {#if !embedded}<PageBack {theme} {scheme} design={pageDesign} effects={prefs.effects} />{/if}
-<div class="board" class:embedded bind:this={root}>
+<div class="board" class:embedded class:paged={!!theme.mine?.[scheme].page} bind:this={root}>
   <main class:detail={!!member} class:phone={phone.on} class="sec-{phoneSec}">
     <FleetBar
       alerts={prefs.alerts.fleet}
@@ -699,6 +699,11 @@
   aside {
     position: relative;
     min-height: 0;
+  }
+  /* A theme the player made has a page background of its own (PageBack, behind this). */
+  .board.paged,
+  .board.paged .main {
+    background: none;
   }
   .roster-slot {
     height: 100%;

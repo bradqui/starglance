@@ -199,7 +199,10 @@
 
     <aside class="side" aria-label="Theme">
       {#if prefs.matchShip}
-        <p class="set-note follow">Follow the ship is on, so you'll only see your theme when you're not in a ship. <button type="button" class="off" onclick={() => (prefs.matchShip = false)}>Turn it off</button></p>
+        <div class="follow">
+          <p class="set-note">Follow the ship is on, so you'll only see your theme when you're not in a ship.</p>
+          <button type="button" class="set-btn small" onclick={() => (prefs.matchShip = false)}>Turn it off</button>
+        </div>
       {/if}
       <div class="set-tabs" use:slides={tab} role="tablist" aria-label="What to change">
         {#each TABS as [tid, label] (tid)}
@@ -374,14 +377,20 @@
     padding-inline: 5px;
     letter-spacing: inherit;
   }
-  .off {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--accent);
-    font: inherit;
-    text-decoration: underline;
-    cursor: pointer;
+  @media (pointer: coarse) {
+    .side .set-tabs button {
+      min-width: 44px;
+      padding-inline: 2px;
+    }
+  }
+  .follow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .follow .set-btn {
+    flex: none;
+    margin-left: auto;
   }
   .controls {
     min-height: 0;
@@ -451,6 +460,9 @@
   }
   :global(html.phone) header .set-btn {
     padding-inline: 9px;
+  }
+  :global(html.phone) header .primary {
+    margin-left: auto;
   }
   /* A phone on its side: side by side again. */
   :global(html.phone.sideways) .which,
