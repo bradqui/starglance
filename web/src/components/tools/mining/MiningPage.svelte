@@ -22,7 +22,7 @@
     sumCap,
     type MiningState,
   } from "../../../lib/mining";
-  import { fold } from "../../../lib/motion";
+  import { dialog, fold } from "../../../lib/motion";
   import { duration } from "../../../lib/tools.svelte";
   import { phone } from "../../../lib/phone.svelte";
   import OreBar from "./OreBar.svelte";
@@ -532,7 +532,7 @@
       {/if}
       <div class="ships">
         {#each m.ships as s (s.id)}
-          <ShipCard {m} ship={s} {now} {pick} {writes} {slots} fold={onPhone} onpick={choose} onaddbags={(id) => openBags(id)} onresult={(e) => (error = e)} />
+          <ShipCard {m} ship={s} {now} {pick} {writes} {slots} folds={onPhone} onpick={choose} onaddbags={(id) => openBags(id)} onresult={(e) => (error = e)} />
         {/each}
       </div>
       {#each [{ title: "In transit", list: transit }, { title: "At a station", list: atStation }] as group (group.title)}
@@ -640,7 +640,7 @@
   {#if onPhone && sheetOpen && pick}
     <!-- A phone (decision 293.1): Update contents as a full-screen sheet, like every
          dialog on a phone; the footer, with Save, stays at the bottom. -->
-    <div class="psheet" role="dialog" aria-modal="true" aria-label="Update contents" use:portal>
+    <div class="psheet" role="dialog" aria-modal="true" aria-label="Update contents" transition:dialog use:portal>
       <div class="psheet-top">
         <button type="button" class="set-btn pclose" aria-label="Close" onclick={closeSheet}>×</button>
         <span class="label">Update contents</span>

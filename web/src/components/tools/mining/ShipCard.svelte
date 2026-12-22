@@ -33,10 +33,10 @@
     onaddbags,
     onresult,
     slots,
-    fold = false,
+    folds = false,
   }: {
     /** A phone (decision 293.1): the card is one row until it's tapped open. */
-    fold?: boolean;
+    folds?: boolean;
     m: MiningState;
     ship: MShip;
     /** Each ore's colour slot (decision 289.1). */
@@ -60,7 +60,7 @@
   let open = $state<Record<string, boolean>>({});
   // A folded card (a phone) opens with a tap.
   let expanded = $state(false);
-  const shut = $derived(fold && !expanded);
+  const shut = $derived(folds && !expanded);
   const allLines = $derived(addUp([ship.lines, ...bags.map((b) => b.lines)]));
 
   function where(): string {
@@ -143,8 +143,8 @@
 
 <article class="ship" class:on={onCard} class:here={ship.aboard} aria-label={ship.name}>
   <header class="band">
-    {#if fold}
-      <button type="button" class="name" aria-expanded={expanded} onclick={() => (expanded = !expanded)}><span class="caret" aria-hidden="true">{expanded ? "▾" : "▸"}</span>{ship.name}</button>
+    {#if folds}
+      <button type="button" class="name" aria-expanded={expanded} onclick={() => (expanded = !expanded)}><span class="caret" class:open={expanded} aria-hidden="true">▸</span>{ship.name}</button>
     {:else}
       <button type="button" class="name" onclick={() => onpick({ kind: "ship", id: ship.id })} aria-pressed={picked("ship", ship.id)}>{ship.name}</button>
     {/if}
@@ -154,13 +154,17 @@
     </span>
   </header>
   {#if shut}
-    <!-- Folded (a phone): what's aboard in one row; a tap opens the card. -->
+    <!-- Folded (a phone): what's aboard in one row; a tap opens the card. The one shape
+         folds away as the other opens, so what's under the card moves once. -->
+    <div class="short" transition:fold>
     <button type="button" class="foldrow" onclick={() => (expanded = true)}>
       <OreBar lines={allLines} capacity={ship.capacity || ship.fill} assumed={bags.some((b) => !b.entered && b.lines.some((l) => l.basis === "assumed"))} {slots} />
       <span class="num small muted">{bags.length ? `${bags.length} bag${bags.length === 1 ? "" : "s"}` : "no bags"}{ship.fill > 0.0005 ? ` · ${inertShare(allLines)}% inert` : ""}</span>
     </button>
     {#if stale}<p class="nudge small foldnudge">You've mined for {duration(ship.mined_since_ms)} since your last update.</p>{/if}
+    </div>
   {:else}
+  <div class="whole" transition:fold>
   <div class="meta">
     <span class="muted mtext" title={ship.type}>{meta}</span>
     {#if writes}
@@ -245,6 +249,7 @@
     {:else if !bags.length}
       <p class="muted small">Nothing aboard{ship.role === "mining" ? ". No bags yet: what you mine counts in its own hold until + Bags puts them on the rack" : ""}.</p>
     {/if}
+  </div>
   </div>
   {/if}
 </article>
@@ -446,6 +451,11 @@
       grid-column: 1 / -1;
       grid-row: 2;
     }
+  }
+  .whole {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
   }
   .foldrow {
     all: unset;
