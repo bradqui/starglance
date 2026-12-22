@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { calm, ease } from "../lib/motion";
   import { FILL_MIN_W, pageSize } from "../lib/fill.svelte";
   import { zoomOf } from "../lib/scale";
   import { cubicOut } from "svelte/easing";
@@ -145,7 +146,7 @@
     const z = zoomOf(node); // the rects are on-screen; the transform is in layout px
     const dx = (from.left - to.left) / z;
     const dy = (from.top - to.top) / z;
-    if (!dx && !dy) return { duration: 0 };
+    if ((!dx && !dy) || calm()) return { duration: 0 };
     return {
       duration: 220,
       easing: cubicOut,
@@ -209,6 +210,7 @@
 
 {#if arrangement}
   <div
+    in:ease|global
     class="dash dash-grid fixed {mode}"
     class:aboard
     class:stacked={!filling}
@@ -218,7 +220,7 @@
   >
     {#each fixedPanels as id (id)}
       {@const Panel = panelOf(id)}
-      <div class="cell" style:grid-area={filling ? id : null}>
+      <div class="cell" in:ease style:grid-area={filling ? id : null}>
         <PanelFrame
           title={titleOf(id)}
           head={id === "wingmates" && liveOp ? opLink : undefined}
@@ -240,6 +242,7 @@
   </div>
 {:else}
 <div
+  in:ease|global
   class="dash dash-grid"
   class:editing
   class:compact={ctx.compact}
@@ -252,6 +255,7 @@
       class="cell s{fill.get(slot.id) ?? slot.span}"
       class:dragging={dragging === slot.id}
       animate:slide
+      in:ease
       draggable={editing}
       ondragstart={(e) => {
         dragging = slot.id;

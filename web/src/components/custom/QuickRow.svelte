@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { slides } from "../../lib/motion";
   import { AUTO, type CustomLayout } from "../../lib/custom/model";
 
   // The player's layouts, one tap each (issue 249): in the top bar, or on a bar of its own
@@ -25,7 +26,7 @@
   const isAuto = $derived(auto && picked === AUTO);
 </script>
 
-<div class="quick" class:own role="radiogroup" aria-label="Layout">
+<div class="quick" class:own use:slides={isAuto || showing} role="radiogroup" aria-label="Layout">
   {#if auto}
     <button type="button" role="radio" class="tap" class:on={isAuto} aria-checked={isAuto} title="Shows the layout that matches what you're doing" onclick={() => onPick(AUTO)}>Auto</button>
   {/if}
@@ -54,6 +55,8 @@
     overflow: hidden;
   }
   button {
+    position: relative;
+    z-index: 1;
     height: 24px;
     max-width: 18ch;
     padding: 0 10px;
@@ -69,13 +72,23 @@
     text-overflow: ellipsis;
     cursor: pointer;
     --tap-x: 0px;
+    transition: color 0.15s;
   }
   button:first-child {
     border-left: 0;
   }
   button.on {
-    background: color-mix(in srgb, var(--accent) 22%, var(--bg-2));
+    z-index: 0;
     color: var(--text);
+  }
+  /* (slides over from the last pick: lib/motion.ts, `slides`) */
+  button.on::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 0 -1px;
+    z-index: -1;
+    transform-origin: 0 0;
+    background: color-mix(in srgb, var(--accent) 22%, var(--bg-2));
   }
   /* Auto's pick of the moment: marked, without the look of a pick of yours. */
   button.now {

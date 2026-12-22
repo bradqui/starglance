@@ -97,6 +97,8 @@ const MADE: Partial<Record<DisplayId, [w: number, h: number, most: number]>> = {
 export function enlarged(display: DisplayId, w: number, h: number, rem = 16): number {
   const made = MADE[display];
   if (!made || !w || !h) return 1;
+  // A strip a cell high is under the tape's own height: drawn a little smaller, never cut.
+  if (display === "heading-tape" && h < 44) return Math.max(0.75, Math.floor((h / 44) * 20) / 20);
   const z = clamp(Math.min(w / made[0], h / made[1]) / (rem / 16), 1, made[2]);
   return Math.round(z * 20) / 20;
 }

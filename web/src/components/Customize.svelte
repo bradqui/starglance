@@ -7,7 +7,7 @@
 </script>
 
 <script lang="ts">
-  import { fly } from "svelte/transition";
+  import { drawer, slides } from "../lib/motion";
   import { COMPACT_PRESETS, PANELS, PRESETS, SPANS, type Layout, type Span } from "../lib/panels";
   import type { PrefsStore } from "../lib/prefs.svelte";
   import { DESIGNS } from "../lib/designs";
@@ -142,7 +142,7 @@
 
 <svelte:window onkeydown={onKey} />
 
-<aside class="drawer" transition:fly={{ x: 420, duration: 220 }} aria-label="Settings">
+<aside class="drawer" transition:drawer aria-label="Settings">
   <div class="top">
     <header>
       <div>
@@ -153,7 +153,7 @@
       </div>
       <button class="done tap" onclick={onClose}>Done</button>
     </header>
-    <div class="set-tabs" role="tablist" aria-label="Settings">
+    <div class="set-tabs" use:slides={tab} role="tablist" aria-label="Settings">
       {#each TABS as [id, label] (id)}
         <button role="tab" aria-selected={tab === id} class:on={tab === id} onclick={() => (tab = id)}>{label}</button>
       {/each}

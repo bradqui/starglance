@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fade, USUAL } from "./lib/motion";
   import { onMount, untrack } from "svelte";
   import type { PanelCtx } from "./lib/context";
   import { FleetConnection } from "./lib/fleet.svelte";
@@ -437,7 +438,7 @@
     section={phoneOn ? (section === "ops" ? "ops" : section === "hangar" ? "hangar" : "roster") : undefined}
   />
 {:else}
-<main class:compact={compactNow} class:phone={phoneOn} class:replay={live.replay} class:custom={!!custom} class:fit={!waiting && !!ctx && (custom ? !custom.scroll : !compactNow && !phoneOn && canFill())}>
+<main in:fade={{ duration: USUAL }} class:compact={compactNow} class:phone={phoneOn} class:replay={live.replay} class:custom={!!custom} class:fit={!waiting && !!ctx && (custom ? !custom.scroll : !compactNow && !phoneOn && canFill())}>
   <TopBar
     socket={live.socket}
     agent={live.agent}

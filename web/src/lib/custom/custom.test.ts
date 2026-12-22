@@ -166,6 +166,12 @@ describe("reading a layout", () => {
     expect(Object.keys(theirs).sort()).toEqual(["cols", "id", "name", "parts", "rows", "screen"]);
     expect(Object.keys(theirs.parts[0]).sort()).toEqual(["display", "h", "id", "kind", "reading", "w", "x", "y"]);
   });
+  it("keeps a text's size and side, and only the ones there are", () => {
+    const at = (x: object) => parseLayout(raw([{ id: "a", kind: "reading", reading: "speed", display: "number", x: 0, y: 0, w: 5, h: 3, ...x }]))!.parts[0];
+    expect(at({ text: "fill", align: "right" })).toMatchObject({ text: "fill", align: "right" });
+    expect(at({ text: "9000px", align: "url(x)" })).not.toHaveProperty("text");
+    expect(at({ text: "9000px", align: "url(x)" })).not.toHaveProperty("align");
+  });
   it("takes nothing it can't name", () => {
     for (const junk of [null, 1, "x", [], {}, { parts: 3 }, { parts: {} }]) expect(parseLayout(junk)).toBeNull();
     const l = parseLayout(

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ease, move, pop, QUICK, USUAL } from "../../lib/motion";
   // One of the player's own layouts, drawn (issue 249): its parts on a grid of cells that
   // fills the box it's given. Laid out no smaller than a cell reads well at, and drawn
   // smaller as a whole when the box is (a layout made for a desktop on a laptop), as the
@@ -46,7 +47,7 @@
   });
 </script>
 
-<div class="room" class:scroll={layout.scroll} style:height={layout.scroll ? `${layout.rows * SCROLL_ROW}px` : null} bind:clientWidth={w} bind:clientHeight={h}>
+<div class="room" in:ease|global={{ duration: editing ? 0 : USUAL }} class:scroll={layout.scroll} style:height={layout.scroll ? `${layout.rows * SCROLL_ROW}px` : null} bind:clientWidth={w} bind:clientHeight={h}>
   {#if w && h}
     <div
       class="cells"
@@ -58,7 +59,14 @@
       style:grid-template-rows="repeat({layout.rows}, minmax(0, 1fr))"
     >
       {#each parts as p (p.id)}
-        <div class="placed" class:under={p.kind === "group"} data-part={p.id} style:grid-area="{p.y + 1} / {p.x + 1} / span {p.h} / span {p.w}">
+        <div
+          class="placed"
+          class:under={p.kind === "group"}
+          data-part={p.id}
+          style:grid-area="{p.y + 1} / {p.x + 1} / span {p.h} / span {p.w}"
+          animate:move={{ duration: editing ? QUICK : 0 }}
+          transition:pop={{ scale: 0.8, by: 0, duration: editing ? USUAL : 0 }}
+        >
           <Placed part={p} ctx={pctx} {off} {editing} />
         </div>
       {/each}

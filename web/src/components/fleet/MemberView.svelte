@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ease } from "../../lib/motion";
   import { modeOf } from "../../lib/mode";
   import { avatarUrl } from "../../lib/safe";
   import type { PanelCtx } from "../../lib/context";
@@ -145,7 +146,7 @@
   );
 </script>
 
-<div class="member" class:fill={filling && !!ctx} bind:this={el}>
+<div class="member" in:ease|global class:fill={filling && !!ctx} bind:this={el}>
   <header>
     <button class="back tap" onclick={onClose} title="Back to the fleet (Esc)">
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg>

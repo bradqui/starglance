@@ -6,6 +6,7 @@
 // These are for what a click opens and closes, and run once. What moves by itself while you
 // play keeps to the page's beat instead (lib/beat.ts, docs/PERFORMANCE.md).
 import { cubicIn, cubicOut } from "svelte/easing";
+import { tick } from "svelte";
 import { flip } from "svelte/animate";
 import type { TransitionConfig } from "svelte/transition";
 
@@ -22,9 +23,11 @@ export type Edge = "top" | "bottom" | "left" | "right" | "center";
 const ORIGIN: Record<Edge, string> = { top: "50% 0", bottom: "50% 100%", left: "0 50%", right: "100% 50%", center: "50% 50%" };
 const AWAY: Record<Edge, [number, number]> = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0], center: [0, 0] };
 
+type Popped = { from?: Edge; origin?: string; by?: number; scale?: number; duration?: number };
+
 /** Grows out of an edge: a menu under its button (`from: "top"`), a card, a dialog. It goes
  * the way it came, faster. */
-export function pop(node: Element, o: { from?: Edge; origin?: string; by?: number; scale?: number; duration?: number } = {}, way?: Way) {
+export function pop(node: Element, o: Popped = {}, way?: Way): TransitionConfig | (() => TransitionConfig) {
   const { from = "center", by = 6, scale = 0.96, duration = USUAL } = o;
   const s = getComputedStyle(node);
   const at = s.transform === "none" ? "" : s.transform;
@@ -36,13 +39,25 @@ export function pop(node: Element, o: { from?: Edge; origin?: string; by?: numbe
     // (Its own transform, a dialog's centering, stays.)
     css: (t, u) => `transform-origin: ${o.origin ?? ORIGIN[from]}; transform: ${at} translate(${x * by * u}px, ${y * by * u}px) scale(${scale + (1 - scale) * t}); opacity: ${whole * t}`,
   });
-  return way?.direction === "both" || !way ? make(false) : make(way.direction === "out");
+  // (Both ways: Svelte asks again as it comes and as it goes.)
+  return way?.direction === "both" ? (((w: { direction: string }) => make(w.direction === "out")) as () => TransitionConfig) : make(way?.direction === "out");
 }
 
 /** Only fades: the dimmed page behind a dialog, one page of settings giving way to the next. */
 export function fade(node: Element, o: { duration?: number; delay?: number } = {}): TransitionConfig {
   const whole = +getComputedStyle(node).opacity;
   return { duration: ms(o.duration ?? QUICK), delay: calm() ? 0 : o.delay, css: (t) => `opacity: ${whole * t}` };
+}
+
+/** Rises into place while it fades in: a page of settings, a layout, one of the fleet's
+ * views, a panel that has something to say again. What it takes the place of is just gone. */
+export const ease = (node: Element, o: { by?: number; duration?: number } = {}) =>
+  pop(node, { from: "bottom", by: o.by ?? 8, scale: 1, duration: o.duration }, { direction: "in" });
+
+/** A dialog: out of the middle of the window, or up from the bottom as a phone's sheet. */
+export function dialog(node: Element, _: unknown = undefined, way?: Way) {
+  if (document.documentElement.classList.contains("phone")) return drawer(node, { from: "bottom" });
+  return pop(node, { from: "bottom", by: 10, scale: 0.97 }, way);
 }
 
 /** Slides in from an edge of the window, whole: the settings drawer, a phone's sheet. */
@@ -62,6 +77,29 @@ export function fold(node: Element, o: { duration?: number } = {}): TransitionCo
     duration: ms(o.duration ?? USUAL),
     easing: cubicOut,
     css: (t) => `overflow: hidden; min-height: 0; opacity: ${whole * Math.min(1, t * 1.6)}; ${parts.map(([k, v]) => `${k}: ${v * t}px`).join("; ")}`,
+  };
+}
+
+/** The mark of what's picked (a tab's line, a choice's color) slides from the last pick to
+ * the new one: `use:slides={pick}` on the row. The mark is the `.on` button's ::before. */
+export function slides(node: HTMLElement, _pick?: unknown) {
+  const lit = () => node.querySelector<HTMLElement>(":scope > .on");
+  let was = lit();
+  return {
+    update() {
+      void tick().then(() => {
+        const from = was;
+        const to = (was = lit());
+        if (!from || !to || from === to || !from.isConnected || calm()) return;
+        const x = from.offsetLeft - to.offsetLeft;
+        const y = from.offsetTop - to.offsetTop;
+        const size = `scale(${from.offsetWidth / (to.offsetWidth || 1)}, ${from.offsetHeight / (to.offsetHeight || 1)})`;
+        to.animate(
+          [{ transform: `translate(${x}px, ${y}px) ${size}` }, { transform: "none" }],
+          { duration: USUAL, easing: "cubic-bezier(0.3, 0, 0.1, 1)", pseudoElement: "::before" },
+        );
+      });
+    },
   };
 }
 

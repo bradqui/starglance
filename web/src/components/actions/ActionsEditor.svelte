@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dialog, slides } from "../../lib/motion";
   import { untrack } from "svelte";
   import { portal } from "../../lib/portal";
   import { shortName } from "../../lib/actions/info";
@@ -222,13 +223,13 @@
 
 <!-- Out of the drawer or panel it opens from, so it covers the window (lib/portal.ts). -->
 <div use:portal>
-<div class="editor" role="dialog" aria-modal="true" aria-label="Edit Actions">
+<div class="editor" transition:dialog|global role="dialog" aria-modal="true" aria-label="Edit Actions">
   <header class="topbar">
     <h2 class="title">Edit Actions</h2>
     <button type="button" class="set-btn primary" onclick={close}>Done</button>
   </header>
   <div class="tabs">
-    <div class="set-tabs pages" role="tablist" aria-label="Pages">
+    <div class="set-tabs pages" use:slides={page?.id} role="tablist" aria-label="Pages">
       {#each store.deck.pages as p (p.id)}
         <button type="button" role="tab" class:on={p.id === page?.id} aria-selected={p.id === page?.id} onclick={() => ((pageId = p.id), (selectedId = null))}>{p.name}</button>
       {/each}

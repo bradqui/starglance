@@ -191,7 +191,8 @@ label.set-row {
   }
 }
 
-/* One of a few */
+/* One of a few. The picked one's color is a mark of its own, which slides from the last pick
+   (lib/motion.ts, `slides`), under every choice's words. */
 .set-seg {
   display: inline-flex;
   max-width: 100%;
@@ -206,6 +207,8 @@ label.set-row {
   width: 100%;
 }
 .set-seg button {
+  position: relative;
+  z-index: 1;
   flex: 0 1 auto;
   min-width: 0;
   border: 0;
@@ -217,6 +220,7 @@ label.set-row {
   color: var(--text-2);
   white-space: nowrap;
   cursor: pointer;
+  transition: color 0.15s;
 }
 /* Touch screens: each choice a finger's width too (spec decision 85). */
 @media (pointer: coarse) {
@@ -232,9 +236,22 @@ label.set-row {
   border-left: 0;
 }
 .set-seg button.on {
-  background: color-mix(in srgb, var(--accent) 22%, var(--bg-2));
+  z-index: 0;
   color: var(--text);
   font-weight: 600;
+}
+.set-seg button.on::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 -1px;
+  z-index: -1;
+  transform-origin: 0 0;
+  background: color-mix(in srgb, var(--accent) 22%, var(--bg-2));
+}
+@media (hover: hover) {
+  .set-seg button:not(.on, :disabled):hover {
+    color: var(--text);
+  }
 }
 .set-seg button:disabled {
   opacity: 0.5;
@@ -258,6 +275,15 @@ label.set-row {
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
+  transition:
+    color 0.15s,
+    background-color 0.15s,
+    border-color 0.15s,
+    transform 0.1s;
+}
+/* (gives a little under the finger) */
+.set-btn:not(:disabled):active {
+  transform: scale(0.96);
 }
 @media (hover: hover) {
   .set-btn:not(:disabled):hover {
@@ -300,6 +326,7 @@ label.set-row {
   color: var(--text);
   font: inherit;
   font-size: 0.82rem;
+  transition: border-color 0.15s;
 }
 .set-input {
   width: 100%;
@@ -423,6 +450,7 @@ label.set-row {
   color: var(--text);
   box-shadow: 0 10px 24px color-mix(in srgb, var(--shadow) 60%, transparent);
   --holo-fill: var(--bg);
+  animation: appear 0.15s ease-out;
 }
 .set-ask p {
   margin: 0 0 10px;
@@ -446,6 +474,7 @@ label.set-row {
   background: var(--bad-dim);
   color: var(--text);
   font-size: 0.82rem;
+  animation: appear 0.2s ease-out;
 }
 .set-alert.warn {
   border-color: var(--warn);
@@ -465,7 +494,8 @@ label.set-row {
   background: var(--warn);
 }
 
-/* Tabs along the top of a page of settings */
+/* Tabs along the top of a page of settings. The line under the picked one slides over from
+   the last (lib/motion.ts, `slides`). */
 .set-tabs {
   display: flex;
   gap: 2px;
@@ -474,6 +504,7 @@ label.set-row {
   scrollbar-width: none;
 }
 .set-tabs button {
+  position: relative;
   flex: 1 1 auto;
   margin-bottom: -1px;
   border: 0;
@@ -489,6 +520,7 @@ label.set-row {
   color: var(--text-3);
   white-space: nowrap;
   cursor: pointer;
+  transition: color 0.15s;
 }
 @media (hover: hover) {
   .set-tabs button:hover {
@@ -497,7 +529,14 @@ label.set-row {
 }
 .set-tabs button.on {
   color: var(--text);
-  border-bottom-color: var(--accent);
+}
+.set-tabs button.on::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 -2px;
+  height: 2px;
+  transform-origin: 0 0;
+  background: var(--accent);
 }
 .set-tabs button:focus-visible {
   outline: 2px solid var(--accent);

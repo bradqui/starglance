@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fade, pop } from "../lib/motion";
   import type { ComponentProps, Snippet } from "svelte";
   import { modeChip, modeOf } from "../lib/mode";
   import Logo from "./Logo.svelte";
@@ -229,7 +230,7 @@
   <div class="mid" class:alarmed={!!alarm}>
     {#if loc}<LocationChips {loc} {place} route={status?.log_only ? loc.route : null} bar server={phone} />{/if}
     {#if alarm}
-      <div class="alarm {alarm.level}" role="alert">
+      <div class="alarm {alarm.level}" in:fade role="alert">
         <span class="tag">{alarm.level === "warning" ? "Warning" : "Caution"}</span>
         <span class="what">{alarm.text}</span>
       </div>
@@ -243,6 +244,7 @@
       <!-- Another device: updating is the PC's business. -->
     {:else if update && updater?.can}
       <button
+        in:pop
         class="hd-btn note"
         class:busy={updating}
         disabled={!!updating}
@@ -254,6 +256,7 @@
       >
     {:else if update}
       <a
+        in:pop
         class="hd-btn note"
         href={update.url}
         target="_blank"
@@ -265,6 +268,7 @@
     {#if canMark}
       {#if marked && !asPC()}
         <span
+          in:pop
           class="hd-btn marked"
           class:fresh
           title="These moments are marked for a problem report and kept on the PC for a day. To report one, click this on the PC."
@@ -272,6 +276,7 @@
         >
       {:else if marked}
         <button
+          in:pop
           class="hd-btn marked"
           class:fresh
           onclick={openReport}

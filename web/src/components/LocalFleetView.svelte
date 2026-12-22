@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fade, USUAL } from "../lib/motion";
   // One fleet in the cockpit page: that hub's fleet board, fed by this PC's agent (it signs
   // in to the hub with the PC's link and relays the stream). Same board as the hub's page.
   import { onMount } from "svelte";
@@ -55,7 +56,7 @@
   });
 </script>
 
-<div class="local-fleet">
+<div class="local-fleet" in:fade|global={{ duration: USUAL }}>
   {#if me}
     <Board
       {mode}

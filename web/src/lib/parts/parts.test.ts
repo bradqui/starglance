@@ -3,6 +3,7 @@ import type { PanelCtx } from "../context";
 import { defaultPrefs } from "../prefs.svelte";
 import type { Trends } from "../trends.svelte";
 import type { Ship, Snapshot } from "../types";
+import { ABOUT } from "./about";
 import { DISPLAYS, displaysFor, isDisplay } from "./displays";
 import { nearest } from "./glide.svelte";
 import { GROUPS, isReading, levelLook, missing, READING_IDS, READINGS, type ReadingId } from "./readings";
@@ -34,6 +35,13 @@ describe("readings", () => {
       for (const d of displaysFor(id)) expect(isDisplay(d)).toBe(true);
     }
     expect(new Set(READING_IDS.map((id) => READINGS[id].name)).size).toBe(READING_IDS.length);
+  });
+  it("each says in the library what it is, in a sentence or two", () => {
+    for (const id of READING_IDS) {
+      expect(ABOUT[id], id).toMatch(/^[A-Z].*[.]$/);
+      expect(ABOUT[id].length, id).toBeLessThan(140);
+      expect(ABOUT[id], id).not.toMatch(/[\u2013\u2014]/);
+    }
   });
   it("read without an error, and without inventing anything, when the game says nothing", () => {
     // The game can leave out any field in any build (docs/FIELDS.md).

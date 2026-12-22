@@ -1,4 +1,5 @@
 <script lang="ts" generics="T extends string | number">
+  import { slides } from "../../lib/motion";
   // One of a few (settings.css): a row of buttons, the chosen one lit. `fill`: as wide as
   // its row, each button an equal share.
   let {
@@ -19,7 +20,7 @@
   } = $props();
 </script>
 
-<div class="set-seg" class:fill role="radiogroup" aria-label={label}>
+<div class="set-seg" class:fill use:slides={value} role="radiogroup" aria-label={label}>
   {#each options as o (o.id)}
     <button
       type="button"

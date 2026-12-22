@@ -1,7 +1,7 @@
 <script lang="ts">
   import { currentObjective, objectiveCount } from "../../lib/missions";
   import { onScreen } from "../../lib/context";
-  import { fly } from "svelte/transition";
+  import { pop } from "../../lib/motion";
   import type { PanelCtx } from "../../lib/context";
   import {
     auec,
@@ -126,7 +126,7 @@
 
   {#if latest && !merged}
     {#key latest}
-      <div class="latest {eventTone(latest.kind, latest.data)}" in:fly={{ y: -10, duration: 280 }}>
+      <div class="latest {eventTone(latest.kind, latest.data)}" in:pop={{ from: "top", by: 10, scale: 1, duration: 280 }}>
         <span class="big-icon"><EventIcon kind={latest.kind} size={20} /></span>
         <div class="what">
           <span class="text">{eventText(latest.kind, latest.data)}</span>
@@ -174,7 +174,7 @@
         <li
           class="c-{eventCategory(e.kind)} {eventTone(e.kind, e.data)}"
           class:nearby={e.kind === "vehicle_destroyed"}
-          in:fly={{ y: -6, duration: 220 }}
+          in:pop={{ from: "top", scale: 1, duration: 220 }}
         >
           <span class="icon"><EventIcon kind={e.kind} size={12} /></span>
           <span class="text">{eventText(e.kind, e.data)}</span>
@@ -215,6 +215,12 @@
   }
   .own .stat {
     flex-basis: 72px;
+  }
+  /* (five of them: three and two, never one left on a row of its own) */
+  @container panel (max-width: 390px) {
+    .own .stats:has(> :nth-child(5):last-child) .stat {
+      flex-basis: 30%;
+    }
   }
   .stat {
     container-type: inline-size; /* the wallet's label shortens when its tile is narrow */

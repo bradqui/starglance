@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ease } from "../lib/motion";
   // The phone layout's More section in the cockpit (spec decision 67): what the desktop's top
   // bar holds that isn't a section of its own. Settings, the Hangar, which fleet, marking a
   // moment and reporting a problem, the connection, help on Discord and the tip link.
@@ -61,7 +62,7 @@
   );
 </script>
 
-<main class="more">
+<main class="more" in:ease>
   <Group>
     <Row label="Settings" hint="Look, layout, display and alerts{!asPC() || demo ? '' : ', and the agent'}">
       <button type="button" class="set-btn" onclick={onSettings}>Open</button>

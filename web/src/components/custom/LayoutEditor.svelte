@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ease } from "../../lib/motion";
   import { onDestroy, untrack } from "svelte";
   import { ICONS, iconFor, shortName } from "../../lib/actions/info";
   import { asKind, withAction, type Half } from "../../lib/actions/pick";
@@ -118,14 +119,16 @@
   let doing = $state<SampleId | "live">(untrack(() => (ctx?.ship || (ctx && kept?.when === "foot") ? "live" : kept?.when === "combat" || kept?.when === "foot" ? kept.when : "flight")));
   const shows = $derived([...(ctx ? [{ id: "live" as const, label: "Now", title: "What the game says now" }] : []), ...SAMPLES]);
   const started = Date.now();
-  const drawn = $derived.by<PanelCtx>(() => {
-    if (doing === "live" && ctx) return ctx;
+  // (Made once per pick, not with each reading from the game: nothing in them changes.)
+  const madeUp = $derived.by(() => {
     const which = doing === "live" ? "flight" : doing;
     const snap = sample(which, started);
     const trends = new Trends();
     trends.seed(sampleTrends(which, started));
-    return { snap, ship: snap.ship, events: sampleEvents(started), trends, prefs, compact: false, now: started, wing: ctx?.wing ?? null };
+    return { snap, ship: snap.ship, events: sampleEvents(started), trends };
   });
+  const wing = $derived(ctx?.wing ?? null);
+  const drawn = $derived<PanelCtx>(doing === "live" && ctx ? ctx : { ...madeUp, prefs, compact: false, now: started, wing });
 
   // -- adding a part (Library.svelte is the list of them)
 
@@ -315,6 +318,23 @@
       ? (dw < 0 ? p.w <= least[0] : p.h <= least[1]) ? "You couldn't read it any smaller than that." : "The parts inside it need that room."
       : "There's no room for it in that direction.";
   }
+  /** As big as the free space around it lets it be. */
+  function grow() {
+    if (!kept || !selected) return;
+    let l = kept;
+    let b = at(selected);
+    for (let more = true; more; ) {
+      more = false;
+      for (const [x, y, w, h] of [[0, 0, 1, 0], [0, 0, 0, 1], [-1, 0, 1, 0], [0, -1, 0, 1]]) {
+        const next = { x: b.x + x, y: b.y + y, w: b.w + w, h: b.h + h };
+        if (next.x < 0 || next.y < 0 || next.x + next.w > kept.cols || next.y + next.h > kept.rows) continue;
+        const r = withBox(l, selected.id, next);
+        if (r) [l, b, more] = [r, next, true];
+      }
+    }
+    if (l === kept) said = "There's no free space around it.";
+    else commit(l);
+  }
   function remove() {
     if (!kept || !selected) return;
     commit(without(kept, selected.id));
@@ -428,7 +448,7 @@
 <svelte:window onkeydown={onKey} onpointermove={onMove} onpointerup={onUp} onpointercancel={stop} />
 
 {#if kept && shown}
-  <div class="editor" class:busy={!!drag} aria-label="Edit layout" role="region">
+  <div class="editor" in:ease|global class:busy={!!drag} aria-label="Edit layout" role="region">
     <header class="topbar pywebview-drag-region">
       <h1>Edit layout</h1>
       <select class="set-select which" aria-label="Layout" value={id} onchange={(e) => (e.currentTarget.value === "+" ? ((e.currentTarget.value = id), onNew()) : open(e.currentTarget.value))}>
@@ -436,7 +456,7 @@
         {#if layoutStore.room}<option value="+">New layout…</option>{/if}
       </select>
       <div class="show">
-        <span class="label">Show</span>
+        <span class="label">Preview</span>
         {#if phone.on}
           <select class="set-select" aria-label="What it's drawn with" bind:value={doing}>
             {#each shows as s (s.id)}<option value={s.id}>{s.label}</option>{/each}
@@ -492,6 +512,7 @@
               style:width="calc(var(--cw) * {p.w})"
               style:height="calc(var(--ch) * {p.h})"
               aria-label="{nameOf(p)}, {p.w} by {p.h}"
+              data-tag="{nameOf(p)} · {p.w} × {p.h}"
               aria-pressed={p.id === selectedId}
               onpointerdown={(e) => grab(e, p)}
               onclick={() => ((selectedId = p.id), (side = "edit"))}
@@ -596,6 +617,7 @@
           <Row label="From the top"><Stepper label="From the top" value={p.y} onStep={(n) => nudge(0, n)} /></Row>
           <Row label="Width"><Stepper label="Width" value={p.w} onStep={(n) => nudge(0, 0, n, 0)} /></Row>
           <Row label="Height"><Stepper label="Height" value={p.h} onStep={(n) => nudge(0, 0, 0, n)} /></Row>
+          <Row label="Fill the gap" hint="Grows it into the free space around it."><button type="button" class="set-btn" onclick={grow}>Fill</button></Row>
         </Group>
         <div class="set-inline">
           <button type="button" class="set-btn" onclick={duplicate}>Duplicate</button>
@@ -793,6 +815,18 @@
     cursor: grab;
     touch-action: none;
   }
+  /* What marks a part moves with it (LayoutView's animate:move takes as long). */
+  .slot,
+  .ghost,
+  .corner {
+    transition:
+      left 0.13s ease-out,
+      top 0.13s ease-out,
+      width 0.13s ease-out,
+      height 0.13s ease-out,
+      border-color 0.13s,
+      background-color 0.13s;
+  }
   /* A finger scrolls past the parts; the one it picked moves. */
   .slot:not(.on) {
     touch-action: pan-y;
@@ -810,6 +844,43 @@
     .slot:hover {
       border-color: var(--accent);
       background: color-mix(in srgb, var(--accent) 7%, transparent);
+    }
+  }
+  /* What it is and its size, over the picked one and the one under the mouse. */
+  .slot::before {
+    content: attr(data-tag);
+    position: absolute;
+    left: -1px;
+    bottom: calc(100% + 3px);
+    z-index: 1;
+    padding: 1px 6px;
+    border-radius: 3px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: 0.68rem;
+    font-weight: 600;
+    line-height: 1.5;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.13s;
+  }
+  .slot.on::before {
+    left: 8px;
+    opacity: 1;
+  }
+  .slot.on {
+    z-index: 2;
+  }
+  @media (hover: hover) {
+    .editor:not(.busy) .slot:hover::before {
+      opacity: 1;
+    }
+    .editor:not(.busy) .slot:hover {
+      z-index: 2;
+    }
+    .editor:not(.busy) .slot.group:hover {
+      z-index: 0;
     }
   }
   .slot.small {
@@ -888,6 +959,9 @@
     font-size: 0.74rem;
     cursor: pointer;
     min-width: 0;
+    transition:
+      border-color 0.15s,
+      background-color 0.15s;
   }
   .look.on {
     border-color: var(--accent);

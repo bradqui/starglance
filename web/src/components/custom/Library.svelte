@@ -158,7 +158,7 @@
     else {
       as = null;
       shown = i;
-      setTimeout(() => el.closest(".entry")?.scrollIntoView({ block: "nearest", behavior: "smooth" }), USUAL + 40);
+      setTimeout(() => el.closest(".entry")?.scrollIntoView({ block: shares ? "nearest" : "start", behavior: "smooth" }), USUAL + 40);
     }
   }
   function add(i: Item) {
@@ -212,12 +212,15 @@
       layout: { id: `look-${shown.key}-${as ?? ""}`, name: "", screen: "desktop", cols: w, rows: h, parts },
       w: w * CELL,
       h: h * CELL,
-      scale: Math.min(1.15, 264 / (w * CELL), 150 / (h * CELL)),
+      scale: Math.min(1.15, 264 / (w * CELL), (touch.on && !shares ? 112 : 150) / (h * CELL)),
     };
   });
   // It's there to show what it looks like, so what the game isn't saying right now is drawn
   // with made-up readings, and a whole panel always is.
   const made = Date.now();
+  const events = sampleEvents(made);
+  const flight = sample("flight", made);
+  const onFoot = sample("foot", made);
   const drawn = $derived.by<PanelCtx>(() => {
     const p = shown?.part;
     const r = p?.kind === "reading" ? READINGS[p.reading] : null;
@@ -226,12 +229,13 @@
     const lacks = r ? look && !["faces", "lights"].includes(r.kind) && look.value == null && (look.tone === "muted" || look.text === "—" || !!missing(r, ctx)) : p?.kind !== "action" && p?.kind !== "note";
     const bare = r && ["faces", "lights"].includes(r.kind) && (!ctx.ship || (r.kind === "faces" && !ctx.ship.shields.faces));
     if (!lacks && !bare) return ctx;
-    const snap = sample(foot ? "foot" : "flight", made);
-    return { ...ctx, snap, ship: snap.ship, events: sampleEvents(made), now: made };
+    const snap = foot ? onFoot : flight;
+    return { ...ctx, snap, ship: snap.ship, events, now: made };
   });
 </script>
 
 {#snippet about(i: Item)}
+  {#if touch.on}<p>{i.about}</p>{/if}
   {#if picture}
     <div class="pic">
       {#key picture.layout.id}
@@ -241,7 +245,7 @@
       {/key}
     </div>
   {/if}
-  <p>{i.about}</p>
+  {#if !touch.on}<p>{i.about}</p>{/if}
   {#if looks.length > 1}
     <div class="looks" role="group" aria-label={touch.on ? "How it's drawn" : "Add it as"}>
       {#each looks as d (d)}
@@ -261,12 +265,13 @@
       {/each}
     </div>
   {/if}
-  {#if touch.on}<button type="button" class="set-btn primary" onclick={() => add(i)}>Add it</button>{/if}
 {/snippet}
 
 {#snippet row(i: Item & { in?: string })}
   {@const reads = now(i)}
-  <div class="entry" class:open={touch.on && shown?.key === i.key}>
+  {@const opened = touch.on && shown?.key === i.key}
+  <div class="entry" class:open={opened}>
+    <div class="line">
     <button
       type="button"
       class="item"
@@ -282,9 +287,11 @@
       onclick={(e) => tap(i, e.currentTarget as HTMLElement)}
     >
       <span>{i.name}</span>
-      {#if i.in}<small>{i.in}</small>{:else if reads}<small class="num">{reads}</small>{/if}
+      {#if opened}{:else if i.in}<small>{i.in}</small>{:else if reads}<small class="num">{reads}</small>{/if}
     </button>
-    {#if touch.on && shown?.key === i.key}<div class="inline" transition:fold>{@render about(i)}</div>{/if}
+    {#if opened}<button type="button" class="set-btn primary" aria-label="Add {i.name}" in:pop={{ from: "right" }} onclick={() => add(i)}>Add</button>{/if}
+    </div>
+    {#if opened}<div class="inline" transition:fold>{@render about(i)}</div>{/if}
   </div>
 {/snippet}
 
@@ -435,8 +442,16 @@
     background: var(--panel);
     transition: border-color 0.15s;
   }
-  .entry:has(> .item.on) {
+  .entry:has(.item.on) {
     border-color: var(--accent);
+  }
+  .line {
+    display: flex;
+    align-items: center;
+  }
+  .line > .set-btn {
+    flex: none;
+    margin: 4px;
   }
   .item {
     display: flex;
@@ -467,7 +482,7 @@
     font-size: 0.7rem;
     color: var(--text-3);
   }
-  .item.on {
+  .entry:not(.open) .item.on {
     background: var(--accent-dim);
   }
   @media (hover: hover) {
@@ -491,6 +506,13 @@
     .item {
       min-height: 44px;
       align-items: center;
+    }
+    /* (clear of the search field, which stays at the top) */
+    .entry {
+      scroll-margin-top: 50px;
+    }
+    .lib:not(.shares) .pic {
+      height: 124px;
     }
   }
 
@@ -529,7 +551,7 @@
   .inline {
     display: grid;
     gap: 9px;
-    padding: 2px 10px 10px;
+    padding: 6px 10px 10px;
   }
   .pic {
     position: relative;

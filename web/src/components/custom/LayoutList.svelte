@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fold, move } from "../../lib/motion";
   import { AUTO, canSwitch, choices, MAX_LAYOUTS, screenOf, SCREENS, type CustomLayout } from "../../lib/custom/model";
   import { layoutStore } from "../../lib/custom/store.svelte";
   import type { Prefs, QuickRow } from "../../lib/prefs.svelte";
@@ -64,7 +65,7 @@
         <span class="do"><button type="button" class="set-btn small" aria-pressed={picked === AUTO} disabled={picked === AUTO} onclick={() => (prefs.custom = AUTO)}>{picked === AUTO ? "Picked" : "Show"}</button></span>
       </div>
     {/if}
-    {#each here as l (l.id)}{@render item(l, true)}{/each}
+    {#each here as l (l.id)}<div animate:move transition:fold>{@render item(l, true)}</div>{/each}
   </div>
   {#if !here.length}
     <p class="set-note">
@@ -79,7 +80,7 @@
   {/if}
   {#if others.length}
     <span class="set-title sub">For other screens</span>
-    <div class="list">{#each others as l (l.id)}{@render item(l, false)}{/each}</div>
+    <div class="list">{#each others as l (l.id)}<div animate:move transition:fold>{@render item(l, false)}</div>{/each}</div>
   {/if}
   {#if canEdit}
     <div class="set-inline"><button type="button" class="set-btn" disabled={!layoutStore.room} onclick={() => edit(null)}>New layout</button></div>
@@ -112,6 +113,9 @@
     border: 1px solid var(--line);
     border-radius: var(--radius-sm);
     background: var(--bg-2);
+    transition:
+      border-color 0.15s,
+      background-color 0.15s;
   }
   .item.on {
     border-color: var(--accent);

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { slides } from "../lib/motion";
   // Report a problem (docs/REPORTS.md): pick the moment (a mark, an event, or now), say
   // what happened, read the report as it will be sent, save it to Downloads and open a
   // pre-filled GitHub issue to drop it into. The agent builds and cleans it; nothing is
@@ -230,7 +231,7 @@
             : ""}.
         {/snippet}
         <div class="set-card viewer">
-          <div class="set-tabs" role="tablist" aria-label="Files in the report">
+          <div class="set-tabs" use:slides={shown} role="tablist" aria-label="Files in the report">
             {#each Object.keys(preview.texts) as name (name)}
               <button role="tab" class:on={shown === name} aria-selected={shown === name} onclick={() => (shown = name)}
                 >{name} <small>{kb(preview.files.find((f) => f.name === name)?.size ?? 0)}</small></button
