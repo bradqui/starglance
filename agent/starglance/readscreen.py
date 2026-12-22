@@ -122,9 +122,20 @@ def _quality(s: str) -> int | None:
 
 def find_panel(boxes: list[Box]) -> tuple[Box, list[list[Box]]] | None:
     """The CARGO header and the rows of boxes under it, each row left to right."""
-    head = next((b for b in boxes if re.match(r"\s*CARG", b.text, re.I)), None)
-    if head is None:
+    heads = [b for b in boxes if re.match(r"\s*CARG", b.text, re.I)]
+    if not heads:
         return None
+
+    def has_total(h: Box) -> bool:
+        return any(
+            b is not h and abs(b.cy - h.cy) < max(h.height, 8) and b.x0 > h.x0
+            and _HEADER.search(b.text)
+            for b in boxes
+        )  # fmt: skip
+
+    # The panel's header has its total beside it ("CARGO 4.72 / 48.00 SCU"): not the mining
+    # reticle's own CARGO gauge label, which can sit in the same corner.
+    head = next((h for h in heads if has_total(h)), heads[-1])
     row_h = max(head.height, 8)
     left = head.x0 - 2 * row_h
     # The panel ends where its header's total does ("3.37 / 48.00 SCU"), and so does the
@@ -133,8 +144,15 @@ def find_panel(boxes: list[Box]) -> tuple[Box, list[list[Box]]] | None:
         b for b in boxes if b is not head and abs(b.cy - head.cy) < row_h and _HEADER.search(b.text)
     ]
     right = (max(b.x1 for b in total) if total else head.x1 + 10 * row_h) + 0.5 * row_h
+    # A line's boxes start and end inside the panel: the key hints beside it are wider and
+    # start at its edge.
     under = [
-        b for b in boxes if b.cy > head.cy + 0.6 * row_h and left <= b.x0 <= right and b is not head
+        b
+        for b in boxes
+        if b.cy > head.cy + 0.6 * row_h
+        and left <= b.x0 <= right
+        and b.x1 <= right + row_h
+        and b is not head
     ]
     rows: list[list[Box]] = []
     for b in sorted(under, key=lambda b: b.cy):
@@ -186,13 +204,18 @@ def parse(boxes: list[Box], ores: tuple[str, ...], inert: str) -> Panel | None:
             panel.lines.append(Line(inert, "inert", None, amount, None, text))
             continue
         squeezed = name.replace(" ", "")
-        hit = difflib.get_close_matches(squeezed, list(names), n=1, cutoff=0.6)
+        # The game shortens long names (HEPH for Hephaestanite): the one ore it starts.
+        starts = [n for n in names if len(squeezed) >= 3 and n.startswith(squeezed)]
+        if len(starts) == 1 and squeezed not in names:
+            hit, sure = starts, True
+        else:
+            hit = difflib.get_close_matches(squeezed, list(names), n=1, cutoff=0.6)
+            sure = (
+                bool(hit)
+                and len(squeezed) >= 4
+                and difflib.SequenceMatcher(None, squeezed, hit[0]).ratio() >= 0.8
+            )
         what = names[hit[0]] if hit else (name.title() or "?")
-        sure = (
-            bool(hit)
-            and len(squeezed) >= 4
-            and (difflib.SequenceMatcher(None, squeezed, hit[0]).ratio() >= 0.8)
-        )
         panel.lines.append(Line(what, "ore", quality, amount, form, text, sure))
     return panel
 

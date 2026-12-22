@@ -24,8 +24,8 @@ from starglance.toolstore import ToolStore
 from .test_tools import ORIGIN, T0, keeper, snap
 
 HERE = Path(__file__).parent.parent.parent / "fixtures" / "readscreen"
-PANEL_AT = (1320, 905)
-"""Where the panel was in the 1920x1200 screenshots it was cut from."""
+PANEL_AT = {"prospector-extraction": (1120, 835)}
+"""Where each cut-out was in the 1920x1200 screenshot it came from (else 1320, 905)."""
 
 
 def boxes(name: str) -> list[Box]:
@@ -39,7 +39,7 @@ def screenshot(folder: Path, name: str, *, age_s: float = 0) -> Path:
 
     shot = Image.new("RGB", (1920, 1200))
     with Image.open(HERE / f"{name}-panel.png") as panel:
-        shot.paste(panel, PANEL_AT)
+        shot.paste(panel, PANEL_AT.get(name, (1320, 905)))
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"ScreenShot-{name}.jpg"
     shot.save(path, quality=95)
@@ -121,6 +121,33 @@ def test_a_name_guessed_from_a_few_letters_goes_by_the_ships_quality():
     assert out["notes"][0].startswith("An ore at 382 read as")
 
 
+SEVEN = [
+    ("Inert material", None, 2.21),
+    ("Bexalite", 302, 0.69),
+    ("Hephaestanite", 330, 0.58),
+    ("Silicon", 510, 0.57),
+    ("Gold", 553, 0.22),
+    ("Hephaestanite", 572, 0.19),
+    ("Bexalite", 597, 0.13),
+]
+
+
+def test_the_panels_header_is_the_one_with_its_total():
+    """In extraction mode the reticle has a CARGO label of its own in the same corner, and
+    the scan's results sit above the panel: the panel is the CARGO with a total beside it.
+    The game writes HEPH for Hephaestanite; the key hint beside a line stays out of it."""
+    panel = readscreen.parse(boxes("prospector-extraction"), ORES, INERT)
+    assert (panel.have, panel.capacity) == (4.72, 48.0)
+    assert [(ln.what, ln.quality, ln.amount) for ln in panel.lines] == SEVEN
+    assert all(ln.sure for ln in panel.lines)
+    out = readscreen.suggest(panel, [])
+    assert not out["complete"], "4.72 aboard, 4.59 read: the list goes on below"
+    assert out["notes"] == [
+        "0.13 SCU of the 4.72 aboard isn't in what was read: check the list, or scroll it in "
+        "the game and read again."
+    ]
+
+
 def test_no_cargo_header_is_no_panel():
     assert readscreen.parse([Box(0, 0, 50, 10, "LOCK", 0.9)], ORES, INERT) is None
 
@@ -170,6 +197,16 @@ def test_reading_a_real_panel(tmp_path):
         ("Borase", 0.11),
     ]
     assert [ln.quality for ln in panel.lines[1:]] == [302, 553, 597, 584], "as the game says"
+
+
+def test_reading_a_real_panel_with_a_second_cargo_label(tmp_path):
+    pytest.importorskip("onnxruntime")
+    from starglance.ocr import Reader
+
+    path = screenshot(tmp_path, "prospector-extraction")
+    panel = readscreen.read(path, Reader(), ORES, INERT)
+    assert (panel.have, panel.capacity) == (4.72, 48.0)
+    assert [(ln.what, ln.quality, ln.amount) for ln in panel.lines] == SEVEN
 
 
 def test_the_route_suggests_and_saves_nothing(tmp_path):
