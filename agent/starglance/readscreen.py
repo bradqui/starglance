@@ -270,7 +270,25 @@ def suggest(panel: Panel, have: list[dict]) -> dict:
         )
         notes.append(f"Couldn't read the SCU of {names}: type it in.")
     missing = panel.missing
-    complete = not unread and missing <= 0.01 * max(1, len(panel.lines))
+    # Complete only when the header's total was read and the lines make it up: then a line
+    # the panel no longer shows can go to 0. Without the total nothing can be checked, and
+    # nothing read is never "everything" (unless the panel says 0 aboard).
+    complete = (
+        panel.have is not None
+        and not unread
+        and missing <= 0.01 * max(1, len(panel.lines))
+        and (bool(panel.lines) or panel.have == 0)
+    )
+    if panel.have is None:
+        notes.append(
+            "Couldn't read the panel's total (CARGO … SCU), so nothing could be checked: "
+            "check every line against the game."
+        )
+    if not panel.lines and panel.have != 0:
+        notes.append(
+            "No cargo lines could be read. Take another screenshot with the list clearly in "
+            "view (a dark background reads best), or type the lines in."
+        )
     if not complete and missing > 0:
         notes.append(
             f"{missing:.2f} SCU of the {panel.have:.2f} aboard isn't in what was read: "

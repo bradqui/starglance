@@ -90,6 +90,18 @@ def test_a_line_kept_with_a_band_is_no_reason_to_fail():
     assert out["complete"] and out["notes"] == []
 
 
+def test_a_header_with_nothing_read_is_never_everything():
+    """Only CARGO read: nothing is complete, so no line the ship has goes to 0."""
+    head = Box(10, 10, 70, 26, "CARGO", 0.99)
+    panel = readscreen.parse([head], ORES, INERT)
+    out = readscreen.suggest(panel, [BEX])
+    assert not out["complete"] and out["lines"] == []
+    assert any("Couldn't read the panel's total" in n for n in out["notes"])
+    assert any("No cargo lines could be read" in n for n in out["notes"])
+    empty = readscreen.parse([head, Box(80, 10, 200, 26, "0.00/48.00SCU", 0.99)], ORES, INERT)
+    assert readscreen.suggest(empty, [])["complete"], "the panel says 0 aboard: it's empty"
+
+
 def test_what_couldnt_be_read_is_said_and_never_dropped():
     panel = readscreen.parse(boxes("prospector-liberator"), ORES, INERT)
     out = readscreen.suggest(panel, [BEX])
