@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dialog, fade, fold } from "../../lib/motion";
   import type { Snippet } from "svelte";
 
   let {
@@ -53,14 +54,14 @@
     {#if footer}<footer class="foot">{@render footer()}</footer>{/if}
   </section>
 {:else}
-  <div class="scrim" onclick={close} role="presentation"></div>
-  <div class="dialog panel-frame" class:wide class:footed={!!footer} class:leaving role="dialog" aria-modal="true" aria-label={title}>
+  <div class="scrim" transition:fade|global onclick={close} role="presentation"></div>
+  <div class="dialog panel-frame" transition:dialog|global class:wide class:footed={!!footer} class:leaving role="dialog" aria-modal="true" aria-label={title}>
     <header>
       <h2>{title}</h2>
       <button class="x tap" style:--tap-x="10px" onclick={close} aria-label="Close">×</button>
     </header>
     {#if leaving}
-      <div class="unsaved set-alert warn" role="alertdialog" aria-label="Your changes aren't saved">
+      <div class="unsaved set-alert warn" transition:fold role="alertdialog" aria-label="Your changes aren't saved">
         <span>Your changes aren't saved.</span>
         <button type="button" class="set-btn danger" onclick={onClose}>Discard them</button>
         <button type="button" class="set-btn" bind:this={keepBtn} onclick={() => (leaving = false)}>Keep editing</button>

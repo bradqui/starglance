@@ -25,6 +25,7 @@
 </script>
 
 <script lang="ts">
+  import { slides } from "../lib/motion";
   // The phone layout's sections (spec decision 67): a bar along the bottom of the screen,
   // or a rail down the left edge with the phone on its side. Each is a whole screen.
   import { phone } from "../lib/phone.svelte";
@@ -32,7 +33,7 @@
   let { sections, active, onPick }: { sections: PhoneSection[]; active: string; onPick: (id: string) => void } = $props();
 </script>
 
-<nav class="phone-nav topbar" class:side={phone.sideways} aria-label="Sections">
+<nav class="phone-nav topbar" class:side={phone.sideways} use:slides={active} aria-label="Sections">
   {#each sections as s (s.id)}
     <button
       type="button"
@@ -69,6 +70,7 @@
     backdrop-filter: blur(10px);
   }
   button {
+    position: relative;
     flex: 1 1 0;
     max-width: 96px;
     min-height: 50px;
@@ -83,10 +85,17 @@
     color: var(--text-2);
     font: inherit;
     cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
   }
   button.on {
     color: var(--accent);
+  }
+  /* (slides over from the last section: lib/motion.ts, `slides`) */
+  button.on::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform-origin: 0 0;
+    border-radius: inherit;
     background: color-mix(in srgb, var(--accent) 12%, transparent);
   }
   button:focus-visible {

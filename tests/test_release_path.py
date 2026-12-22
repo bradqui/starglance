@@ -148,6 +148,40 @@ def test_the_docs_site_is_published_after_a_release_never_beside_it():
     )
 
 
+def test_a_site_published_by_hand_is_a_releases_own_or_mains():
+    """Decision 291.1: a release's site can be published by its tag, once the release is out
+    and only from a commit on main, and tried first without publishing."""
+    pages = (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
+    build, deploy = (lines(job) for job in (jobs(pages)["build"], jobs(pages)["deploy"]))
+    assert "github.event_name == 'workflow_dispatch' && !inputs.check_only" in deploy
+    # Finding a release's commit needs all of history, after a release and by hand.
+    assert "(github.event_name == 'workflow_run' || inputs.release) && '0' || '1'" in build, (
+        "fetch-depth"
+    )
+    step = build.split("name: The released commit is on main", 1)[1].split("\n      - ", 1)[0]
+    assert "if: github.event_name == 'workflow_run' || inputs.release\n" in step
+    for needed in (".draft or .prerelease", "refs/tags/$TAG^{commit}", "origin/main"):
+        assert needed in step, needed
+    # What someone typed reaches the script through the environment, never pasted into it.
+    assert "${{" not in step.split("run: |", 1)[1]
+
+
+EMPTY = re.compile(r"&&\s*(?:-?0(?:\.0+)?|''|false|null)\s*(?:\|\||\))")
+
+
+def test_no_expression_picks_a_value_that_counts_as_false():
+    """``a && b || c`` is how a workflow says "if a then b, else c", and it says c whenever b
+    is 0, '', false or null. The docs site asked for ``&& 0 || 1``, always got 1, and wasn't
+    published for 1.6.0."""
+    assert EMPTY.search("${{ github.event_name == 'workflow_run' && 0 || 1 }}")
+    assert EMPTY.search("${{ (a && '') || b }}")
+    assert not EMPTY.search("${{ a && '0' || '1' }}")
+    assert not EMPTY.search("${{ a != '' && 'release' || '' }}")
+    for path in WORKFLOWS:
+        for expression in re.findall(r"\$\{\{.*?\}\}", lines(path.read_text(encoding="utf-8"))):
+            assert not EMPTY.search(expression), (path.name, expression)
+
+
 def test_uv_is_the_one_the_pinned_action_knows():
     """setup-uv installs the newest uv of the day unless it's told otherwise. With
     ``latest-known`` it takes the newest one whose checksum came with the action, which is
@@ -161,3 +195,15 @@ def test_uv_is_the_one_the_pinned_action_knows():
             assert "version: latest-known" in step, path.name
             assert "require-checksums: true" in step, path.name
     assert seen >= 4  # the release's two, the tests and the docs site
+
+
+def test_a_dry_run_names_its_test_build_by_its_branch_and_never_pastes_it():
+    """Decision 282.1: only a dry run has a name; it reaches the script by the environment."""
+    version = lines(jobs(RELEASE)["version"])
+    assert 'echo "build=$GITHUB_REF_NAME"' in version
+    dry = version.split('if [ "$DRY_RUN" = "true" ]; then', 1)[1].split("else", 1)[0]
+    assert "build=" in dry, "only a dry run is a test build"
+    agent = lines(jobs(RELEASE)["agent"])
+    assert "BUILD: ${{ needs.version.outputs.build }}" in agent
+    assert '--build "$BUILD"' in agent
+    assert "--build ${{" not in RELEASE, "a branch's name is never pasted into a script"

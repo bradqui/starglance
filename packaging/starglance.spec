@@ -27,7 +27,7 @@ from PyInstaller.utils.win32.versioninfo import (
 ROOT = Path(SPECPATH).parent
 sys.path[:0] = [str(ROOT / "agent"), str(ROOT / "shared"), SPECPATH]
 import presign  # noqa: E402
-from starglance import __version__  # noqa: E402
+from starglance import BUILD, __version__  # noqa: E402
 
 WEB = ROOT / "web" / "dist"
 if not (WEB / "index.html").exists():
@@ -55,7 +55,12 @@ version_info = VSVersionInfo(
                     "040904B0",
                     [
                         StringStruct("CompanyName", "Starglance contributors"),
-                        StringStruct("FileDescription", "Starglance agent"),
+                        # A test build says so (decision 282.1); ProductVersion stays the
+                        # release's, which the build checks and install.py reads.
+                        StringStruct(
+                            "FileDescription",
+                            f"Starglance agent, test build {BUILD}" if BUILD else "Starglance agent",
+                        ),
                         StringStruct("FileVersion", __version__),
                         StringStruct("InternalName", "starglance"),
                         StringStruct("LegalCopyright", "MIT License"),

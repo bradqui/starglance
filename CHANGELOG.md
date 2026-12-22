@@ -4,6 +4,85 @@ What changed in each release of Starglance: the app (`starglance.exe`) and the h
 
 Each release's notes on GitHub, and its announcement, come from its section here (see [docs/RELEASING.md](docs/RELEASING.md)).
 
+## 1.6.0 (2026-12-22)
+
+Starglance now reads Star Citizen 5.0's own telemetry, with no switch to turn on. This release has security fixes too, so update soon if you haven't, and update your hub along with the app.
+
+A few things work differently in this version:
+
+- **Fleet members can no longer use Actions on each other's ships.** You can still use Actions on your own ship from the cockpit, your phone, and your fleet's page.
+- **The top bar has two lists:** **View** (Cockpit, Compact or Fleet) and **Style** (the layout, and in the Context deck which deck is up). They replace the Cockpit | Fleet switch, the Compact button and the deck buttons down the side, which gives the panels more room.
+- **A fleet's page can't use push to talk or VoIP on your PC** unless you also switched **Guarded actions from its page** on for that fleet.
+
+### Star Citizen 5.0
+
+- Starglance shows your hull, shields, master mode, quantum travel and location straight from the game, with no switch to turn on. Actions use the game's own way for apps where it offers one, once you switch on **Game Telemetry Actions** in the game's Options. Until then they use your keys.
+- The shield ring around your ship shows its real shields: four sides, a front and a back half, or one ring for a bubble. Each is a bar that shortens and turns amber, then red, as it weakens, with its number beside it. The 3D and the flat view now look the same, and the 3D bars are brighter.
+- The quantum drive shows as it spools up and calibrates, and during a jump the speed dial counts down the time left while the route shows the distance.
+- Fleet cards count down a quantum jump, with where it ends and the distance left, and show the drive as it spools up and calibrates. The roster and Wingmates show the time left too.
+- A quantum route shows the place you're flying to by name instead of "Point of interest", and the planet no longer shows as the star.
+- The contract you track is the one shown first and stays on screen, with who gave it and how many of its objectives are done. A contract with a time limit counts down.
+- Your CrimeStat shows with your location and on your fleet card.
+- Stealth mode shows as STL, and the buttons for your seat's modes (flight, guns, quantum, scanning and the rest) light up for the one you're in.
+- The buttons for headlights, doors, ESP, night vision and weapon groups show whether they're on, the Weapons panel shows the group you're using, and your Actions buttons are greyed while a menu is open in the game.
+- The buttons for VTOL, changing your ship's configuration, the speed limiter, gravity and wind compensation, stability, command behavior, IFCS core, and staggered fire show whether they're on. Boost turns red when it's about to cut out.
+- A new Performance panel for the Grid layout shows your FPS, ping, the server's FPS, and more, if you turn on Game Telemetry Debug Info in the game's options. It stays on your PC and never goes to a fleet.
+- Where you are comes from the game's telemetry first, so it keeps working if the game's log changes.
+- Fleet members flying the same model of ship no longer show as one crew, and losing your own ship counts again.
+
+### Ops
+
+- While you're on a live op, the cockpit's Wingmates panel becomes the **Op** panel: what the op needs from you right now, your team's current objective, and for leads and commanders their team's or the op's problems. Mark yourself ready, answer a ready check, give the Go or tick off an objective right from it.
+- An op's page opens on **Your team**: your own to-do list, your team and its objectives, and a line for every other team. Commanders see **Teams**, with a picker.
+- On an op's **Your team** tab, choose **Cards** to see your team as the fleet's cards, with each person's slot, checks, prep and ready under their card. Each device remembers your choice.
+
+### Cockpit
+
+- **Starglance follows the game to PTU and back.** With more than one install of Star Citizen, such as LIVE and PTU, Starglance read only one of them, so starting the game from the other left it waiting. It now reads whichever one the game is running from and moves over by itself within a minute or so of you starting the other.
+- **The top bar fits where you are.** The place you're at is never cut off and shows its star system beside it. The jurisdiction is a plain name, and on a narrow window the system and then the jurisdiction make room rather than everything getting cut off.
+- **The server is under Live.** Click **Live** in the top bar to see your game's connection and which server you're on.
+- **Ship holograms can stay still.** Under **Settings → Display**, **Disable cockpit 3D ship rotation** stops the Ship panel's hologram at the angle you drag it to, and **Disable all 3D ship rotation** does the same for your wingmates' and the fleet's ships. Double-click or double-tap the hologram to put it back.
+- The amber weapons light no longer sets off a caution in the top bar, on fleet cards, or in the roster. It only means your guns have less than full power, and on many ships it's on for the whole flight. You can still see it with your ship's other warning lights, and a red one still warns you.
+- A deck you keep in the Context deck now holds until you close the window, so it doesn't carry over to your next session.
+- Settings now says plainly that Starglance is independent and neither endorsed nor supported by Roberts Space Industries or Cloud Imperium Games.
+
+### Fleet page
+
+- Fleet cards no longer show a red "Shields down" while someone is in NAV, where the game switches shields off by itself.
+- When you fly a ship parked in a carrier's hangar and come back to the carrier, you show as aboard the carrier again once you sit in one of its seats, instead of as aboard no ship.
+- Sitting in a seat whose role the game is slow to name (the Prospector's) no longer shows you as crew for the first few seconds. Your seat shows once the game says what it is.
+
+### Updates
+
+- **See what's new after you update.** The first time Starglance opens on a new version, it shows what changed in that version. Open it again from **Settings** any time, and find every release on GitHub from there.
+- **Betas show what's new too.** After updating to a beta, Starglance shows what changed since the beta before, the same notes as its release page and its announcement.
+- **Update** asks GitHub before it installs a version that only your fleet's hub has told Starglance about.
+- On Beta, **Update automatically** now says that it installs new versions as soon as they're out.
+
+### Phones and tablets
+
+- The fleet's page a paired device opens with Full control now stays signed in for a day, not 30, and it can't link a PC, show a sign-in code, connect Discord, or make an API key. Do those on your PC. A page a device opened before this update stays signed in until you sign it out under **Your account → Signed-in devices**.
+- A device with Full control can switch **Check for new versions** on but not off.
+
+### Security and privacy
+
+- A release is now built from the exact commit that was checked and approved. Before, a branch given the same name as a release tag could have been built in its place. No release was affected.
+- A fleet whose **Actions from its page** switch is off no longer gets your list of actions and the keys you bound. It gets them when you switch it on.
+- An action that waited behind others isn't sent if you've switched away from the game by its turn.
+- **Choose folder** doesn't accept a network path (`\\server\share`). A mapped drive letter works.
+- A problem report's cleaner now takes your name out even where only Star Citizen 5.0's telemetry said it.
+- Member pictures load from Discord only, and wing colors from a hub can only be the ones Starglance knows.
+- The privacy page now says that the game's "Awarded … aUEC" lines stay in a problem report, and that a fleet member's picture is loaded from Discord.
+
+### For hub admins
+
+- **Updating a hub:** `sh deploy/update.sh` updates to the latest release's own image, named by its digest in the release. The guide's nightly example uses it too. `docker compose pull` still works and follows the tag.
+- **If you run your own name service,** update it: one visitor could stop certificates for everyone for an hour at a time. `/health` says version 4.
+- Integration keys no longer get the reason someone gave for a prep item they can't do (`reason` is always `null` in `/api/v1/ops`).
+- When a member deletes their account, their name also leaves the text of past after-action reports.
+- One member's PCs share one budget for events, however many are linked.
+- The hub says so at start when `HUB_SECRET_KEY` is one character repeated.
+
 ## 1.5.0 (2026-12-17)
 
 **Please update soon, because this release has security fixes. Update your hub too.** If you run your own, get the new `docker-compose.yml` with `git pull` first.

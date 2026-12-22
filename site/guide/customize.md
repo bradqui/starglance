@@ -1,5 +1,5 @@
 ---
-description: "How to customize the Starglance dashboard with five designs, a theme for each ship maker, three layouts, units, alerts, and Follow the ship."
+description: "How to customize the Starglance dashboard with five designs, a theme for each ship maker, four kinds of layout, units, alerts, and Follow the ship."
 ---
 
 # Customizing
@@ -43,7 +43,7 @@ The Kruger and Gatac themes follow their screens in the game, and Argo follows i
 
 ## Layouts and panels
 
-**Settings → Layout** and the **Style** list in the top bar have three to choose from:
+**Settings → Layout** and the **Style** list in the top bar have four to choose from:
 
 - **Center stage** is the default. Flight is large in the middle, with your ship's systems on either side and Activity, Contract, and Wingmates underneath. It rearranges itself when you're on foot.
 - **Grid** lets you arrange the panels yourself:
@@ -51,12 +51,13 @@ The Kruger and Gatac themes follow their screens in the game, and Argo follows i
   - Under **Panels**, choose which ones to show and how wide each one is.
   - To move a panel, drag it on the dashboard while Settings is open.
 - **Context deck** keeps Flight and Ship on top and switches the deck below them between **Flight**, **Combat**, **On foot**, and **Ops** to match what you're doing. Pick a deck in the **Style** list to keep it there until you close the window, and **Auto** to let it switch again.
+- **Custom** shows a layout you made yourself. You decide which gauges, panels, and Actions buttons are on it and where they go, and [Your own layouts](/guide/layouts) explains how to make one.
 
 Compact always uses its own version of Grid.
 
 ## Following the flight
 
-With **Settings → Layout → Follow the flight**, the dashboard can point out what matters while you're landing, cruising, in quantum, in combat, or on foot. The panels never move, so you always know where to look.
+With **Settings → Layout → Follow the flight**, the dashboard can point out what matters while you're landing, cruising, in quantum, in combat, or on foot. The panels never move, so you always know where to look. It also never dims the layouts you made yourself.
 
 - **Spotlight** lights up the panels that matter and dims the rest. In combat that's Ship, Weapons, and Power, and when you're landing it's Flight, Ship, and Fuel.
 - **Focus strip** adds a slim band at the top with the numbers you need. When you're landing, it shows your height, climb rate, and gear. In combat, it shows your shields, warnings, guns, and decoys.
@@ -104,7 +105,7 @@ You can add these to the address, which is handy for a shortcut or an overlay ap
 |---|---|
 | `?compact=1` | Opens the compact layout |
 | `?theme=DRAK` | Uses that theme and its design without saving them (`SL` for Starlight, `SG` for Deep Space, `AEGS`, `ANVL`, `ORIG`, `RSI`, `CRUS`, `DRAK`, `MISC`, `CNOU`, `ARGO`, `MRAI`, `KRIG`, `ESPR`, `AOPOA`, `GAMA`, `BANU`, `GRIN`, `TMBL`) |
-| `?layout=deck` | Uses that layout without saving it (`center`, `grid`, `deck`), and `&deck=combat` keeps the deck on one |
+| `?layout=deck` | Uses that layout without saving it (`center`, `grid`, `deck`, `custom`), and `&deck=combat` keeps the deck on one |
 | `?design=holo` | Uses that design without saving it (`precision`, `holo`, `glass`, `instrument`, `bold`) |
 | `?scheme=light` | Uses light or dark without saving it |
 | `?customize` | Opens Settings, and `?customize=layout` opens it on that tab (`look`, `layout`, `display`, `alerts`, `agent`) |

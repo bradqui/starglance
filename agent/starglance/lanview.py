@@ -135,6 +135,7 @@ FULL_ROUTES: list[tuple[str, str, str, str | None]] = [
     ("POST", "/api/agent/report/send", "_report_send", "sent a problem report"),
     ("POST", "/api/agent/report/discard", "_report_discard", None),
     ("POST", "/api/actions/deck", "_actions_deck_save", "changed your pages of Actions"),
+    ("POST", "/api/layouts", "_layouts_save", "changed your layouts"),
 ]
 """What a device with Full control may use (spec decision 68). Not here, ever: Other
 devices (/api/agent/lan*), installing updates (/api/agent/update, update/auto), the app's
@@ -396,6 +397,8 @@ class LanView:
                 # Seeing is free: the fleet's ships (the Hangar) and ship names.
                 web.get("/api/fleetyards", local._fleetyards),
                 web.get("/api/ships", local._ships),
+                # Your own layouts, to show one here (decision 283.2). Changing them: below.
+                web.get("/api/layouts", local._layouts),
                 # Full control (spec decision 68): the cockpit's own routes, guarded.
                 *[
                     web.route(method, path, self._full(getattr(local, handler), what))

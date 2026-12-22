@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pop, QUICK } from "../../lib/motion";
   import type { Snippet } from "svelte";
 
   // More actions in a list that opens under a button (settings.css .set-menu): what doesn't
@@ -35,6 +36,6 @@
     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h.01 M8 8h.01 M12.5 8h.01" /></svg>
   </button>
   {#if open}
-    <div class="set-menu" role="menu" aria-label={label}>{@render children(close)}</div>
+    <div class="set-menu" transition:pop={{ from: "top", origin: "100% 0", duration: QUICK }} role="menu" aria-label={label}>{@render children(close)}</div>
   {/if}
 </div>

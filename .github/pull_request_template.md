@@ -19,5 +19,6 @@
 - [ ] All five designs, dark and light
 - [ ] Desktop sizes in every layout (no scrollbar, nothing cut off) and phone sizes
 - [ ] Nothing jumps while readings change
+- [ ] What moves follows docs/MOTION.md
 - [ ] `npm run check` and `npm test` in `web/`
 - [ ] Screenshots below

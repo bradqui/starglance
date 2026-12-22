@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { slides } from "../../lib/motion";
   import { onMount, untrack } from "svelte";
   import type { DemoFleet } from "../../lib/demo-fleet.svelte";
   import { FleetConnection } from "../../lib/fleet.svelte";
@@ -379,7 +380,7 @@
 
 <!-- On a phone, the roster's section: the roster or everyone's cards (issue #153). -->
 {#snippet rosterTabs()}
-  <div class="view-tabs views" role="tablist" aria-label="Fleet">
+  <div class="view-tabs views" use:slides={phoneSec} role="tablist" aria-label="Fleet">
     {#each [["roster", "Roster"], ["cards", "Cards"]] as const as [id, label] (id)}
       <button class="tap" role="tab" aria-selected={phoneSec === id} class:on={phoneSec === id} onclick={() => (phoneSec === "ops" && onSection ? (onSection("roster"), pickRoster(id)) : pickRoster(id))}>{label}</button>
     {/each}
@@ -531,7 +532,7 @@
           {#if phone.on}
             {#if phoneSec === "cards" || (phoneSec === "ops" && onSection && phone.on)}{@render rosterTabs()}{/if}
             {#if phoneSec === "ops" && tabOp}
-              <div class="view-tabs views" role="tablist" aria-label="Ops">
+              <div class="view-tabs views" use:slides={shownView} role="tablist" aria-label="Ops">
                 <button class="tap optab" role="tab" aria-selected={shownView === "command"} class:on={shownView === "command"} onclick={() => (opsPick = "op")}
                   ><span class="optitle">{tabOp.title}</span>{#if tabOp.state === "live"}<span class="live-dot" title="Live"></span>{/if}</button
                 >
@@ -539,7 +540,7 @@
               </div>
             {/if}
           {:else}
-          <div class="view-tabs views" role="tablist" aria-label="Fleet view">
+          <div class="view-tabs views" use:slides={view} role="tablist" aria-label="Fleet view">
             <button class="tap" role="tab" aria-selected={view === "overview"} class:on={view === "overview"} onclick={() => setView("overview")}
               >Overview</button
             >

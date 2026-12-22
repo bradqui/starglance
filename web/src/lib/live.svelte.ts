@@ -1,5 +1,6 @@
 import { flushSync } from "svelte";
 import { actionsStore } from "./actions/store.svelte";
+import { layoutStore } from "./custom/store.svelte";
 import { onNextBeat } from "./beat";
 import { checkPaired, view } from "./remote.svelte";
 import { whileSeen } from "./seen";
@@ -226,6 +227,9 @@ export class LiveConnection {
         break;
       case "actions_deck":
         actionsStore.fromAgent(msg.deck);
+        break;
+      case "layouts":
+        layoutStore.fromAgent(msg.layouts);
         break;
       case "crew":
         this.crew = msg as unknown as CrewState;
