@@ -33,6 +33,8 @@ If you never join a fleet or pair a device, the only thing the agent contacts is
 
 **Ship models.** If you say yes to these, the page loads each ship's 3D model from FleetYards, a community site. It only asks for the model, but FleetYards sees your IP address, like any website would. Until you say yes, the page draws a generic ship and doesn't contact anyone. You can change this under **Settings → Display → Ship models**.
 
+**Discord pictures.** If a member connected Discord, the fleet page loads their picture straight from Discord. It only asks for the picture, but Discord sees your IP address, like any website would.
+
 **What it keeps.** Starglance keeps its settings, your dashboard layout, and the last 30 minutes of game data for problem reports in `%LOCALAPPDATA%\Starglance`. The game data has your aUEC removed, and you can switch it off whenever you like. The key that links your PC to a hub is in Windows Credential Manager.
 
 ## On your org's hub

@@ -78,6 +78,8 @@ If you never join a fleet or pair a device, the update check is the only thing t
 
 Starglance doesn't store any models. Your browser caches the files, and the page keeps a list of which game ship is which FleetYards model for a week. Until you say yes, the page draws its own generic ship and doesn't contact anyone. The live demos on the docs site ask you the same question.
 
+**Discord pictures** are shown for members who connected Discord: yours in the fleet page's top bar, and a member's when you open them. The page loads each picture straight from Discord (`cdn.discordapp.com`), not from the hub. That page can be your org's fleet page, the Fleet view in the app's window, or a browser on *Show on other devices*. The request only names the picture and doesn't say which page asked for it, but Discord sees your IP address, like any website would. A member's picture is never loaded from anywhere else.
+
 **The app's window** is Microsoft Edge WebView2, which is part of Windows. Like Edge, it may contact Microsoft for its own updates and safety checks. Starglance doesn't send it anything about you.
 
 ### What it stores on your PC
