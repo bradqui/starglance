@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { fly } from "svelte/transition";
+  import { pop, QUICK } from "../lib/motion";
   import { duration, eventText, eventTone } from "../lib/format";
   import type { LiveConnection } from "../lib/live.svelte";
   import type { ReplayMarker } from "../lib/types";
@@ -178,7 +178,7 @@
           Events <b class="num">{markers.length}</b>
         </button>
         {#if listOpen}
-          <div class="list" transition:fly={{ y: 8, duration: 160 }}>
+          <div class="list" transition:pop={{ from: "bottom", duration: QUICK }}>
             {#each grouped as g, gi (gi)}
               <div class="group">
                 <button class="gtitle" onclick={() => { seek(g.chapter.start); listOpen = false; }}>

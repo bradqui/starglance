@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fade } from "../../lib/motion";
   import { onMount } from "svelte";
   import { ROLE_NAMES, type CrewRole } from "../../lib/actions/crew";
   import type { CrewGrant, CrewState } from "../../lib/live.svelte";
@@ -118,7 +119,7 @@
 
 <svelte:window onkeydown={keydown} />
 
-<div class="sheet" role="dialog" aria-modal="true" aria-label="Crew">
+<div class="sheet" transition:fade role="dialog" aria-modal="true" aria-label="Crew">
   <div class="box set-page">
     <header>
       <h2 class="title">Crew</h2>

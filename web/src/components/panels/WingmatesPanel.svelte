@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ease } from "../../lib/motion";
   import { chipOf } from "../../lib/mode";
   import { driveOfMember } from "../../lib/quantum";
   import ShipHolo from "../ShipHolo.svelte";
@@ -105,7 +106,7 @@
       {@const sp = speedIn(m.ship?.speed, ctx.prefs.speedUnit)}
       {@const alt = altitude(m.ship?.alt)}
       {@const w = m.wing != null ? wingById.get(m.wing) : undefined}
-      <li use:row={m.id}>
+      <li use:row={m.id} in:ease>
         <button onclick={openFleet} title="Open the fleet" class:holo={showHolo}>
           {#if showHolo}
             <span class="mini" aria-hidden="true">

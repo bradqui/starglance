@@ -1,7 +1,8 @@
 export const DASH = "—";
 
 export function num(v: number | null | undefined, digits = 0): string {
-  return v == null || !Number.isFinite(v) ? DASH : v.toFixed(digits);
+  // (A little under zero rounds to "-0".)
+  return v == null || !Number.isFinite(v) ? DASH : v.toFixed(digits).replace(/^-(0(\.0*)?)$/, "$1");
 }
 
 export function pct(v: number | null | undefined): string {

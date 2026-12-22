@@ -18,6 +18,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { START, clampPitch, tidyAngle, type Angle } from "./angle";
 import { Keep, type Kept } from "./cache";
 import { SLOW_EVERY, beatOf } from "../beat";
+import { calm } from "../motion";
 import { BUDGET, detailFor, driftFor, lean, leanReady, type LeanIn, type LeanOut } from "./lean";
 import type { LeanAnswer } from "./lean.worker";
 import { FY, getJSON, gunHolo, sizeOf, slugFor } from "./models";
@@ -657,7 +658,6 @@ function loop(now: number) {
 // ---------------------------------------------------------------- a view
 
 const FACES: Record<Face, number> = { front: 90, right: 0, rear: 270, left: 180 };
-const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 type Root = THREE.Object3D;
 type Fit = { k: number; c: THREE.Vector3; half: THREE.Vector3; floor: number };
@@ -754,7 +754,7 @@ export class HoloView {
   private yaw = START.yaw;
   private pitch = START.pitch;
   private spinning: boolean;
-  private spin = reducedMotion() ? 0 : 0.18;
+  private spin = calm() ? 0 : 0.18;
   private drag: { x: number; y: number } | null = null;
   /** The last press, for telling a double-click or double-tap. */
   private press = { t: 0, x: 0, y: 0 };

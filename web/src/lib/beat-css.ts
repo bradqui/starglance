@@ -4,6 +4,7 @@
 // starts on a beat, lasts a whole number of beats and moves once a beat, so it is the same
 // motion seen 30 times a second, in step with the needles and the ships.
 import { BEATS, BEAT_MS } from "./beat";
+import { calm } from "./motion";
 
 const done = new WeakSet<Animation>();
 
@@ -42,7 +43,7 @@ function started(e: Event): void {
  * do at 60 beats a second (the screen's own rate). */
 export function beatCss(): void {
   if (BEATS >= 60 || typeof document === "undefined" || typeof document.getAnimations !== "function") return;
-  if (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (calm()) return;
   document.addEventListener("animationstart", started, true);
   document.addEventListener("transitionrun", started, true);
   for (const a of document.getAnimations()) onBeat(a);

@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { modeOf } from "../../lib/mode";
   import { driveFrom } from "../../lib/quantum";
   import type { ShipCtx } from "../../lib/context";
-  import { distance, niceMax, num, speedIn } from "../../lib/format";
+  import { climbDial, gDial, speedDial } from "../../lib/dials";
+  import { distance, num } from "../../lib/format";
   import AltTape from "../gauges/AltTape.svelte";
   import Dial from "../gauges/Dial.svelte";
   import HeadingTape from "../gauges/HeadingTape.svelte";
@@ -16,11 +16,10 @@
   const quantum = $derived(f.quantum === true);
   const kmh = $derived(ctx.prefs.speedUnit === "kmh");
   const factor = $derived(kmh ? 3.6 : 1);
-  const sp = $derived(speedIn(f.speed, ctx.prefs.speedUnit));
-  const scale = $derived(
-    niceMax(Math.max(ctx.trends.peakSpeed, f.speed ?? 0) * factor * 1.04, kmh ? 400 : 100),
-  );
-  const mode = $derived(modeOf(ctx.ship));
+  // What the dials point at (lib/dials.ts), which the placeable parts draw too.
+  const sp = $derived(speedDial(ctx.ship, ctx.trends.peakSpeed, ctx.prefs.speedUnit));
+  const climb = $derived(climbDial(f));
+  const g = $derived(gDial(f));
 
   // The compass and the history live here when their own panels aren't on screen (the
   // built-in layouts since 0.10): the compass along the top, each history under its gauge.
@@ -28,27 +27,6 @@
   // Not in Compact: a narrow column has no room for three strips (add Trends there).
   const history = $derived(!ctx.compact && !onScreen(ctx, "trends"));
   const fmtAlt = (v: number) => (Math.abs(v) >= 10_000 ? `${(v / 1000).toFixed(1)}k` : Math.round(v).toLocaleString());
-
-  // Vertical speed as a bar either side of zero, on a log-ish scale (±500 m/s at the ends).
-  const vsiFrac = $derived(
-    f.vsi == null ? 0 : Math.sign(f.vsi) * Math.min(1, Math.log10(1 + Math.abs(f.vsi)) / Math.log10(501)),
-  );
-  // G: 0 to 12 (red from 9), in fours of a wider round scale if someone pulls more.
-  const gScale = $derived(Math.max(12, Math.ceil(Math.max(f.g_max ?? 0, f.g ?? 0) / 12) * 12));
-  const gTone = $derived(f.g == null ? "" : f.g > 9 ? "bad" : f.g > 5 ? "warn" : "");
-  // Labelled steps on the speed scale: as many (3 to 6) as give round numbers.
-  const steps = $derived.by(() => {
-    for (const n of [4, 3, 5, 6]) {
-      const s = scale / n;
-      const m = s / 10 ** Math.floor(Math.log10(s));
-      if ([1, 2, 2.5, 5].some((x) => Math.abs(m - x) < 1e-9)) return n;
-    }
-    return 4;
-  });
-  const tone = $derived(quantum ? "nav" : f.boost_engaged ? "warn" : mode === "NAV" ? "nav" : "accent");
-  const climb = $derived(
-    f.vsi == null || quantum ? "" : Math.abs(f.vsi) < 0.5 ? "Level" : f.vsi > 0 ? "Climbing" : "Descending",
-  );
 
   // Quantum route from Game.log, if the agent has one.
   const route = $derived(ctx.snap.location?.route ?? null);
@@ -65,7 +43,6 @@
   const routeName = $derived(route?.destination ?? (route?.state === "en_route" ? "Unnamed waypoint" : "Not named yet"));
   // The quantum drive (lib/quantum.ts), which the fleet's cards show the same way.
   const drive = $derived(driveFrom(f));
-  const eta = $derived(drive?.eta ?? null);
 </script>
 
 {#if compass}
@@ -81,16 +58,16 @@
   <div class="dial">
     <Dial
       label="Speed"
-      value={quantum ? scale : f.speed == null ? null : f.speed * factor}
-      max={scale}
-      labels={steps}
-      display={quantum ? (eta ?? "QT") : sp.value}
-      unit={quantum ? (eta ? "ETA" : "JUMP") : sp.unit.toUpperCase()}
-      mode={quantum ? "QUANTUM" : (mode ?? (ctx.ship.powered === false ? "OFF" : ""))}
-      color="var(--{tone})"
-      peak={quantum || !ctx.trends.peakSpeed ? null : ctx.trends.peakSpeed * factor}
-      boost={f.boost_reserve}
-      format={(v) => (v >= 1000 ? `${+(v / 1000).toFixed(1)}k` : String(Math.round(v)))}
+      value={sp.value}
+      max={sp.max}
+      labels={sp.labels}
+      display={sp.display}
+      unit={sp.unit}
+      mode={sp.mode}
+      color="var(--{sp.tone})"
+      peak={sp.peak}
+      boost={sp.boost}
+      format={sp.tick}
     />
   </div>
   <div class="tape"><AltTape alt={f.alt} agl={f.radar_alt} /></div>
@@ -98,32 +75,32 @@
     <span class="label">Vert speed</span>
     <Dial
       label="Vertical speed"
-      value={quantum ? null : vsiFrac}
-      min={-1}
-      max={1}
-      zero={0}
-      labels={2}
-      format={(v) => (v === 0 ? "0" : v > 0 ? "500" : "−500")}
-      display={quantum ? "—" : num(f.vsi, 0)}
-      unit="m/s"
-      sub={climb}
-      color={f.vsi != null && f.vsi < -20 ? "var(--warn)" : "var(--data)"}
+      value={climb.value}
+      min={climb.min}
+      max={climb.max}
+      zero={climb.zero}
+      labels={climb.labels}
+      format={climb.tick}
+      display={climb.display}
+      unit={climb.unit}
+      sub={climb.sub}
+      color="var(--{climb.tone})"
     />
   </div>
   <div class="g gcell">
     <span class="label">G-force</span>
     <Dial
       label="G-force"
-      value={f.g ?? null}
-      max={gScale}
-      labels={4}
-      format={(v) => String(Math.round(v))}
-      display={num(f.g, 1)}
-      unit="g"
-      sub={f.g_max ? `Peak ${num(f.g_max, 1)}` : ""}
-      peak={f.g_max || null}
-      alarm={9}
-      color={gTone === "bad" ? "var(--bad)" : gTone === "warn" ? "var(--warn)" : "var(--good)"}
+      value={g.value}
+      max={g.max}
+      labels={g.labels}
+      format={g.tick}
+      display={g.display}
+      unit={g.unit}
+      sub={g.sub}
+      peak={g.peak}
+      alarm={g.alarm}
+      color="var(--{g.tone})"
     />
   </div>
   {#if history}
@@ -184,7 +161,7 @@
 
 <style>
   .compass {
-    margin: -2px 0 6px;
+    margin: 0 0 4px;
   }
   /* Speed dial, altitude tape, climb and G in a row; their history under them. */
   .flight {
@@ -447,7 +424,7 @@
     );
   }
   .route.jumping {
-    animation: pulse 1.2s ease-in-out infinite;
+    animation: pulse var(--going) ease-in-out infinite;
   }
   .route.arrived {
     border-left-color: var(--good);
@@ -462,6 +439,6 @@
     color: var(--warn);
   }
   .pulse {
-    animation: pulse 0.9s ease-in-out infinite;
+    animation: pulse var(--look) ease-in-out infinite;
   }
 </style>
