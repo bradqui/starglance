@@ -135,7 +135,7 @@ FULL_ROUTES: list[tuple[str, str, str, str | None]] = [
     ("POST", "/api/agent/report/send", "_report_send", "sent a problem report"),
     ("POST", "/api/agent/report/discard", "_report_discard", None),
     ("POST", "/api/actions/deck", "_actions_deck_save", "changed your pages of Actions"),
-    # Mining's changes (decision 280.2): ships, bags, Update contents, Read the screen, rates.
+    # Mining's changes (decision 280.2): ships, bags, Update contents, Capture Cargo, rates.
     ("POST", "/api/tools/mining", "_tools_mining", "changed your mining records"),
 ]
 """What a device with Full control may use (spec decision 68). Not here, ever: Other

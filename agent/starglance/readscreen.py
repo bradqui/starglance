@@ -67,6 +67,20 @@ def newest(where: Path, now: float | None = None, recent_s: float = RECENT_S) ->
     )
 
 
+def made_since(where: Path, since: float) -> Path | None:
+    """The newest screenshot in ``where`` made at or after ``since`` (a capture's own), or
+    None yet. Only names and times are looked at."""
+    try:
+        shots = [
+            p
+            for p in where.iterdir()
+            if p.suffix.lower() in SUFFIXES and p.is_file() and p.stat().st_mtime >= since
+        ]
+    except OSError:
+        return None
+    return max(shots, key=lambda p: p.stat().st_mtime) if shots else None
+
+
 # ---------------------------------------------------------------- what the panel says
 
 

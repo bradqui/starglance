@@ -146,7 +146,7 @@
   }
   const unknown = (l: MLine) => l.kind !== "inert" && l.what.startsWith("Unknown ore");
 
-  // Renaming a line (an ore or quality Read the screen got wrong, or a typo): its amount
+  // Renaming a line (an ore or quality Capture Cargo got wrong, or a typo): its amount
   // moves to the line it becomes. A line that's new here is replaced; one the ship has goes
   // to 0, so saving takes it off and puts the other on.
   let renaming = $state<string | null>(null);
@@ -211,8 +211,11 @@
     adding = false;
   }
 
-  // Read the screen (decision 280.1): the newest screenshot's cargo panel, as unsaved changes
-  // here. A suggestion only: the player checks every line against the game and saves.
+  // Capture Cargo (decision 280.1): the game takes its own screenshot (Print Screen, pressed
+  // through Actions) and the agent reads its cargo panel, as unsaved changes here. A
+  // suggestion only: the player checks every line against the game and saves.
+  const CAPTURE_HELP =
+    "Uses the game's own screenshot to capture the cargo list shown in your mining ship's mining view, and reads it with OCR to suggest updates to your cargo. You check them and save. No data leaves your PC. For best results, have a black background (empty space) behind the cargo list.";
   let reading = $state(false);
   let readNote = $state<{ taken: number; complete: boolean; notes: string[] } | null>(null);
   async function readScreen() {
@@ -220,7 +223,7 @@
     reading = true;
     error = "";
     try {
-      const r = (await miningCall({ action: "read", ship: ship.id })) as unknown as { suggestion: ReadSuggestion };
+      const r = (await miningCall({ action: "capture", ship: ship.id })) as unknown as { suggestion: ReadSuggestion };
       const s = r.suggestion;
       const keys = new Set<string>();
       const more: MLine[] = [];
@@ -345,14 +348,10 @@
       <span class="addrow">
         <button type="button" class="set-btn add" onclick={() => (adding = true)}>+ Add a line</button>
         {#if ship}
-          <button
-            type="button"
-            class="set-btn add"
-            disabled={reading}
-            onclick={readScreen}
-            title="Reads the cargo panel in your newest screenshot, from the last 10 minutes. Take one in the game with Print Screen or the Screenshot button."
-            >{reading ? "Reading…" : "Read the screen"}</button
-          >
+          <span class="capture">
+            <button type="button" class="set-btn add" disabled={reading} onclick={readScreen}>{reading ? "Capturing…" : "Capture Cargo"}</button>
+            <span class="help" role="note" title={CAPTURE_HELP} aria-label="How Capture Cargo works: {CAPTURE_HELP}">?</span>
+          </span>
         {/if}
       </span>
     {/if}
@@ -522,6 +521,28 @@
   .rename .set-input.q {
     width: 6.5em;
     text-align: right;
+  }
+  .capture {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .help {
+    display: inline-grid;
+    place-items: center;
+    width: 1.5em;
+    height: 1.5em;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    color: var(--text-2);
+    font-size: 0.8rem;
+    cursor: help;
+  }
+  @media (pointer: coarse) {
+    .help {
+      width: 44px;
+      height: 44px;
+    }
   }
   .addrow {
     display: flex;

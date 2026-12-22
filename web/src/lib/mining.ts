@@ -78,7 +78,7 @@ export interface MiningState {
   seen_ship: string | null;
 }
 
-/** What Read the screen made of the newest screenshot (decision 280.1): a suggestion for
+/** What Capture Cargo read in the game's screenshot (decision 280.1): a suggestion for
  * Update contents, never saved by itself. */
 export interface ReadSuggestion {
   lines: { what: string; kind: string; quality: number | null; amount: number }[];

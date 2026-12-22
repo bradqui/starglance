@@ -313,3 +313,101 @@ def test_a_failure_while_reading_is_said_never_an_unexplained_500(tmp_path, monk
 
     status, body = asyncio.run(main())
     assert status == 500 and "RuntimeError" in body["error"] and "log" in body["error"]
+
+
+# ---------------------------------------------------------------- Capture Cargo
+
+
+class GameStub:
+    """Actions as Capture Cargo uses them: a press, and the game writing its screenshot a
+    moment later, or not at all."""
+
+    def __init__(self, game: Path, *, front=True, writes=True):
+        self.last_dir, self.install_dir = game, None
+        self.front, self.writes = front, writes
+        self.pressed: list[tuple[str, str]] = []
+
+    async def press(self, name, phase="tap", source="app"):
+        from starglance.actions import Result
+
+        self.pressed.append((name, source))
+        if not self.front:
+            return Result("not_in_front", name)
+        if self.writes:
+
+            async def later():
+                await asyncio.sleep(0.4)
+                screenshot(self.last_dir / "screenshots", "prospector-extraction")
+
+            asyncio.get_running_loop().create_task(later())
+        return Result("sent", name, "print")
+
+
+def capture(tmp_path, stub_args, *, before: str | None = None, wait_s: float | None = None):
+    pytest.importorskip("onnxruntime")
+    game = tmp_path / "LIVE"
+    (game / "screenshots").mkdir(parents=True)
+    if before:
+        screenshot(game / "screenshots", before, age_s=120)
+
+    async def main():
+        from starglance import localserver
+
+        if wait_s is not None:
+            localserver.CAPTURE_WAIT_S = wait_s
+        server = LocalServer(Pipeline(), port=0, web_dir=Path("does-not-exist"))
+        tools, _, _ = keeper(ToolStore(None))
+        server.tools = tools
+        server.actions = stub = GameStub(game, **stub_args)
+        tools.feed(snap(T0, operator="mining"))
+        tools.start("mining")
+        ship = tools.mining.state()["ships"][0]["id"]
+        await server.start()
+        try:
+            async with (
+                aiohttp.ClientSession() as http,
+                http.post(
+                    f"http://127.0.0.1:{server.port}/api/tools/mining",
+                    json={"action": "capture", "ship": ship},
+                    headers=ORIGIN(server),
+                ) as r,
+            ):
+                return r.status, await r.json(), stub.pressed
+        finally:
+            await server.stop()
+
+    from starglance import localserver
+
+    keep = localserver.CAPTURE_WAIT_S
+    try:
+        return asyncio.run(main())
+    finally:
+        localserver.CAPTURE_WAIT_S = keep
+
+
+def test_capture_cargo_presses_the_games_screenshot_and_reads_it(tmp_path):
+    """The game's own Print Screen, through Actions, then the file it writes; not an older
+    one that was there before."""
+    status, body, pressed = capture(tmp_path, {}, before="prospector-dark")
+    assert status == 200 and pressed == [("sg_screenshot", "tools")]
+    s = body["suggestion"]
+    assert s["have"] == 4.72, "the new screenshot, not the older one beside it"
+    assert not any("newest one was read" in n for n in s["notes"])
+
+
+def test_capture_cargo_reads_the_newest_when_the_game_isnt_in_front(tmp_path):
+    """Clicked in the PC's own window: no key can go to the game, so the newest screenshot
+    of the last minutes is read, and the note says why."""
+    status, body, _ = capture(tmp_path, {"front": False}, before="prospector-dark")
+    assert status == 200 and body["suggestion"]["have"] == 3.37
+    assert body["suggestion"]["notes"][0] == (
+        "Star Citizen isn't the window in front. No screenshot was taken, so your newest one "
+        "was read."
+    )
+    status, body, _ = capture(tmp_path / "none", {"front": False})
+    assert status == 404 and "phone or tablet" in body["error"]
+
+
+def test_capture_cargo_says_when_the_game_wrote_nothing(tmp_path):
+    status, body, _ = capture(tmp_path, {"writes": False}, wait_s=0.8)
+    assert status == 504 and "Snipping Tool" in body["error"]
