@@ -413,6 +413,10 @@ html.fx [data-design="holo"] .tank .fill {
     padding: 2px 6px;
     margin-left: -2px;
   }
+  /* (no panel, no line to break) */
+  .panel-frame.undrawn .panel-title.panel-title.panel-title {
+    background: none;
+  }
   .panel-frame .panel-title.panel-title.panel-title::before {
     display: none;
   }

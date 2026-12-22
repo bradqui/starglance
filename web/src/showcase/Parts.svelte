@@ -22,7 +22,7 @@
   //   ?as=recorded: only what was recorded; ?as=foot: out of the ship; ?cell=40: pixels a cell;
   //   &least: at the smallest size each is offered at;
   //   &sizes: each display at every sort of size, in the frame a layout gives it (&only=words, &only=events),
-  //   and with that frame off (&bare)
+  //   with its border and background off (&bare) or its name off (&unnamed)
   const q = new URLSearchParams(location.search);
   const forced = forcedTheme();
   const design = forced.design ?? DEFAULT_DESIGN;
@@ -122,7 +122,7 @@
         <div class="wall">
           {#each sizesFor(t.part) as [w, h] (`${w}x${h}`)}
             <div class="try" title="{w} by {h}" style:width="calc(var(--cell) * {w} - var(--gap))" style:height="calc(var(--cell) * {h} - var(--gap))">
-              <Placed part={{ ...t.part, ...(q.has("bare") ? { frame: false } : {}), id: "x", x: 0, y: 0, w, h } as LayoutPart} {ctx} />
+              <Placed part={{ ...t.part, ...(q.has("bare") ? { frame: false } : {}), ...(q.has("unnamed") ? { unnamed: true } : {}), id: "x", x: 0, y: 0, w, h } as LayoutPart} {ctx} />
             </div>
           {/each}
         </div>

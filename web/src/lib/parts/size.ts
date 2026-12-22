@@ -1,6 +1,6 @@
 // How big a part's text and instrument are drawn in the box they're given (decision 283.5).
-// A bigger box gives a bigger reading, but not in step: words stay the size words are read
-// at and take more lines instead, a number grows up to the size of a dial's, and an
+// A bigger box gives a bigger reading, but not in step: words grow a little, up to a
+// heading's size, and take more lines instead, a number grows up to the size of a dial's, and an
 // instrument drawn for a set number of pixels (a bar, a lamp, a tape) is drawn larger as a
 // whole up to a point. Worked out from the box and the text's own width, so only when one
 // of those changes, never per reading (docs/PERFORMANCE.md, rule 7).
@@ -67,14 +67,15 @@ export function setWords({ w, h, ems, word = 0, rem = 16, size }: TextBox): Set 
   const whole = word ? (w * 0.99) / word : Infinity;
   const want =
     size === "fill" ? h
-    : clamp(0.88 + (0.05 * h) / rem, 0.9, 1.75) * rem * (size === "small" ? 0.8 : size === "large" ? 1.6 : 1);
+    : clamp(0.9 + (0.2 * h) / rem, 1, 1.85) * rem * (size === "small" ? 0.8 : size === "large" ? 1.6 : 1);
   let best: Set = { px: 0, unit: 0, lines: 1 };
   for (let lines = 1; lines <= 8; lines++) {
     const tall = h / (LINE * lines);
     if (lines > 1 && tall < least) break;
     // (Lines break at words, so each is a little short of full.)
     const px = Math.min(want, tall, whole, (lines === 1 ? 0.99 : lines * 0.82) * (w / e));
-    if (px > best.px * 1.02) best = { px, unit: 0, lines };
+    // Another line only where it makes them a good deal larger.
+    if (px > best.px * (best.px < rem ? 1.02 : 1.3)) best = { px, unit: 0, lines };
   }
   if (best.px >= least) return best;
   // Too long however it's set: the size stays readable and the end is left out.

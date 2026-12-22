@@ -6,7 +6,7 @@
   import { actionsStore } from "../../lib/actions/store.svelte";
   import type { PanelCtx } from "../../lib/context";
   import {
-    choices, cleanText, copyFor, framed, isText, MAX_LAYOUTS, NAME_LEN, resized, SCREEN_IDS, SCREENS, SCROLL_ROW, sizeOf, tooSmall, withBox, withCopy, without, withPart,
+    choices, cleanText, copyFor, framed, isText, MAX_LAYOUTS, named, NAME_LEN, resized, SCREEN_IDS, SCREENS, SCROLL_ROW, sizeOf, tooSmall, withBox, withCopy, without, withPart,
     type ActionPart, type Box, type CustomLayout, type LayoutPart, type NewPart, type ScreenId,
   } from "../../lib/custom/model";
   import { sample, sampleEvents, SAMPLES, sampleTrends, type SampleId } from "../../lib/custom/sample";
@@ -593,14 +593,14 @@
                 oninput={(e) => setTitle(e.currentTarget.value)}
               />
             </Row>
-            {#if p.kind === "reading"}
+            {#if p.kind === "reading" || p.kind === "panel"}
               <Toggle
                 label="Show its name"
-                checked={!p.unnamed}
+                checked={named(p)}
                 onchange={(on) =>
                   change((q) => {
                     const { unnamed: _, ...rest } = q as typeof p;
-                    return on ? rest : { ...rest, unnamed: true };
+                    return on && rest.kind === "reading" ? rest : { ...rest, unnamed: !on };
                   })}
               />
             {/if}
@@ -612,7 +612,7 @@
                 <Seg label="Align" options={SIDES} value={p.align ?? (p.kind === "reading" && p.display !== "words" ? "center" : "left")} onchange={(v) => change((q) => set(q, "align", v))} />
               </Row>
             {/if}
-            <Toggle label="Border and background" hint={p.kind === "panel" ? "Also puts its name at the top, so there's a little less room inside." : undefined} checked={framed(p)} onchange={(on) => change((q) => ({ ...q, frame: on }))} />
+            <Toggle label="Border and background" checked={framed(p)} onchange={(on) => change((q) => ({ ...q, frame: on }))} />
           {/if}
         </Group>
         <Group title="Place and size" note="Drag it around, or move it with the arrow keys. Hold Shift with an arrow to resize it.">

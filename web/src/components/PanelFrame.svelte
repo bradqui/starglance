@@ -11,6 +11,7 @@
     pulse = null,
     bare = false,
     plain = false,
+    named = true,
     drawn = true,
     lit = false,
     dim = false,
@@ -34,7 +35,10 @@
     /** A custom layout's part: no title bar (the part writes its own name) and little
      * padding, its contents filling the box. */
     plain?: boolean;
-    /** False: only the box its contents fit, nothing drawn around them (in a group's panel). */
+    /** False: no title bar (a custom layout's panel with its name off). */
+    named?: boolean;
+    /** False: no border or background. Everything inside stays exactly where it was, so the
+     * contents are the same with them on or off. */
     drawn?: boolean;
     /** Spotlight (Settings → Flight phases): this panel matters now, or doesn't. */
     lit?: boolean;
@@ -64,8 +68,8 @@
   });
 </script>
 
-<section class={["frame", drawn ? "panel-frame" : "undrawn"]} class:bare class:plain class:editing class:lit class:dim bind:this={el} aria-label={title}>
-  {#if !plain}<header class="panel-head">
+<section class={["frame", "panel-frame", !drawn && "undrawn"]} class:bare class:plain class:editing class:lit class:dim bind:this={el} aria-label={title}>
+  {#if !plain && named}<header class="panel-head">
     <span class="label panel-title">{title}</span>
     {#if editing}
       <div class="tools">
@@ -159,14 +163,18 @@
   .plain {
     padding: 5px 8px;
   }
+  /* (over every design's and maker's own frame, which say it with more weight) */
   .undrawn {
-    padding: 0;
-    border: 0;
-    background: none;
+    border-color: transparent !important;
+    background: none !important;
+    box-shadow: none !important;
+    outline-color: transparent !important;
+    backdrop-filter: none !important;
+    will-change: auto !important;
   }
   .undrawn::before,
   .undrawn::after {
-    display: none;
+    display: none !important;
   }
   .plain .body {
     container-type: normal;

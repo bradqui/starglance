@@ -4,15 +4,22 @@ import { drawnFor, enlarged, LINE, ROLL, setNumber, setWords } from "./size";
 // How big text and instruments are drawn in any box (decision 283.5).
 describe("words", () => {
   const place = { ems: 9, word: 4.5 };
-  it("stay the size words are read at, however big the box", () => {
-    expect(setWords({ w: 600, h: 400, ...place }).px).toBeLessThanOrEqual(1.75 * 16);
-    expect(setWords({ w: 300, h: 26, ...place }).px).toBeGreaterThanOrEqual(0.9 * 16);
+  it("fill most of a low box, and stop at a heading's size in a big one", () => {
+    expect(setWords({ w: 600, h: 400, ...place }).px).toBeLessThanOrEqual(1.85 * 16);
+    expect(setWords({ w: 300, h: 26, ...place }).px).toBeGreaterThanOrEqual(1.1 * 16);
+    // Two rows of a desktop layout, its name over it: neither lost in it nor filling it.
+    const px = setWords({ w: 400, h: 32, ...place }).px;
+    expect(px * LINE).toBeGreaterThan(32 * 0.7);
+    expect(px * LINE).toBeLessThan(32 * 0.9);
   });
   it("take more lines before they get too small, and never break a word", () => {
     const s = setWords({ w: 90, h: 120, ems: 14, word: 4 });
     expect(s.lines).toBeGreaterThan(1);
     expect(s.px * 4).toBeLessThanOrEqual(90);
     expect(s.px * s.lines * LINE).toBeLessThanOrEqual(121);
+  });
+  it("stay on one line when a second would make them only a little larger", () => {
+    expect(setWords({ w: 296, h: 82, ems: 11, word: 3.4 }).lines).toBe(1);
   });
   it("follow the player's own choice", () => {
     const at = (size?: "small" | "large" | "fill") => setWords({ w: 500, h: 160, ...place, size }).px;

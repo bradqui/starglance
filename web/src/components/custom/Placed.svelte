@@ -5,7 +5,7 @@
   // PanelFrame, so every design and theme draws a custom layout as it draws the rest.
   import { liveOpFor } from "../../lib/brief";
   import type { PanelCtx } from "../../lib/context";
-  import { framed, type LayoutPart } from "../../lib/custom/model";
+  import { framed, named, type LayoutPart } from "../../lib/custom/model";
   import { GROWN } from "../../lib/fit";
   import { PANELS, standsBy, type PanelId } from "../../lib/panels";
   import { drawnFor } from "../../lib/parts/size";
@@ -68,7 +68,7 @@
 {#snippet line()}<Figure label="Text" text={title} words plain size={part.text} align={part.align} />{/snippet}
 {#snippet inside()}
   {#if part.kind === "reading"}
-    <Part {ctx} reading={part.reading} display={part.display} title={part.title} named={!part.unnamed} size={part.text} align={part.align} />
+    <Part {ctx} reading={part.reading} display={part.display} title={part.title} named={named(part)} size={part.text} align={part.align} />
   {:else if why}
     <p class="standby">{why}</p>
   {:else if Panel}
@@ -98,12 +98,10 @@
   {:else if title}
     <span class="label heading">{title}</span>
   {/if}
-{:else if frame}
-  <PanelFrame {title} span={12} plain={part.kind === "reading"} bare={part.kind === "panel" && part.panel === "heading"} fit={part.kind === "panel"} {most} {needs} middle={most > 1 && part.kind === "panel" && part.panel !== "mission"}>
-    {@render inside()}
-  </PanelFrame>
 {:else if part.kind === "panel"}
-  <PanelFrame {title} span={12} plain drawn={false} fit {most} {needs} middle={most > 1 && part.kind === "panel" && part.panel !== "mission"}>{@render inside()}</PanelFrame>
+  <PanelFrame {title} span={12} named={named(part)} drawn={frame} bare={part.panel === "heading"} fit {most} {needs} middle={most > 1 && part.panel !== "mission"}>{@render inside()}</PanelFrame>
+{:else if frame}
+  <PanelFrame {title} span={12} plain>{@render inside()}</PanelFrame>
 {:else}
   {@render inside()}
 {/if}

@@ -66,8 +66,8 @@ interface PartBase extends Box {
   in?: string;
   /** The player's own name for it; a button's label. */
   title?: string;
-  /** Without the panel drawn around it, or with one inside a group. Unset: a panel of its
-   * own, unless it's in a group. */
+  /** Without a border and background, or with them inside a group. Unset: with them, unless
+   * it's in a group. On a whole panel its contents stay where they are either way. */
   frame?: boolean;
   /** Its text's size and side, where it has any to set. */
   text?: TextSize;
@@ -86,6 +86,8 @@ export interface ReadingPart extends PartBase {
 export interface PanelPart extends PartBase {
   kind: "panel";
   panel: PanelId;
+  /** Without its title bar, or with one inside a group. Unset: with it, unless in a group. */
+  unnamed?: boolean;
 }
 /** One Actions button (spec decision 60), by the game's name for the action, never a key. */
 export interface ActionPart extends PartBase {
@@ -179,8 +181,11 @@ const PANEL_SIZE: Partial<Record<PanelId, { size: [number, number]; least: [numb
 /** Is it text, whose size and side the player can set? */
 export const isText = (p: NewPart): boolean => p.kind === "note" || (p.kind === "reading" && (p.display === "number" || p.display === "words" || p.display === "counter"));
 
-/** Has the panel drawn around it? */
+/** Has a border and background? */
 export const framed = (p: LayoutPart): boolean => p.kind !== "action" && (p.frame ?? (p.kind === "group" || (p.kind !== "note" && !p.in)));
+
+/** Shows its name? (A whole panel's is its title bar.) */
+export const named = (p: ReadingPart | PanelPart): boolean => !(p.unnamed ?? (p.kind === "panel" && !!p.in));
 
 // -- placing: parts snap to cells and never overlap; one wholly inside a group belongs to it
 
@@ -216,6 +221,7 @@ const put = <P extends LayoutPart>(p: P, b: Box, group: string | undefined): P =
   else delete next.in;
   // Into a group or out of one: back to what suits it there.
   if (p.in !== group && p.kind !== "group") delete next.frame;
+  if (p.in !== group && next.kind === "panel") delete next.unnamed;
   return next;
 };
 
@@ -232,6 +238,7 @@ export function withPart(l: CustomLayout, part: NewPart, at?: { x: number; y: nu
     if (b && ok) {
       const p = put({ ...part, ...b, id: newId() } as LayoutPart, b, ok.in);
       if (part.frame !== undefined) p.frame = part.frame;
+      if (part.kind === "panel" && p.kind === "panel" && part.unnamed !== undefined) p.unnamed = part.unnamed;
       return { layout: { ...l, parts: [...l.parts, p] }, id: p.id };
     }
     if (w === least[0] && h === least[1]) break;
@@ -415,7 +422,9 @@ function partOf(raw: Record<string, unknown>): NewPart | null {
       return { ...base, kind: "reading", reading, display: suits.includes(display) ? display : suits[0], ...(raw.unnamed === true ? { unnamed: true } : {}) };
     }
     case "panel":
-      return PANEL_IDS.includes(raw.panel as PanelId) ? { ...base, kind: "panel", panel: raw.panel as PanelId } : null;
+      return PANEL_IDS.includes(raw.panel as PanelId)
+        ? { ...base, kind: "panel", panel: raw.panel as PanelId, ...(typeof raw.unnamed === "boolean" ? { unnamed: raw.unnamed } : {}) }
+        : null;
     case "action": {
       const button = KINDS.find((k) => k.kind === raw.button)?.kind;
       if (!button) return null;

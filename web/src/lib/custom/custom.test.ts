@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  autoLayout, blank, canSwitch, choices, cleanText, copyFor, framed, freeSpot, MAX_LAYOUTS, MAX_PARTS, NAME_LEN, needsFleet, parseLayout, parseLayouts, placeAt, resized,
-  screenOf, SCREEN_IDS, SCREENS, shownLayout, tooSmall, withBox, withCopy, without, withPart, type CustomLayout, type LayoutPart, type NewPart, type ScreenId,
+  autoLayout, blank, canSwitch, choices, cleanText, copyFor, framed, freeSpot, MAX_LAYOUTS, MAX_PARTS, named, NAME_LEN, needsFleet, parseLayout, parseLayouts, placeAt, resized,
+  screenOf, SCREEN_IDS, SCREENS, shownLayout, tooSmall, withBox, withCopy, without, withPart, type CustomLayout, type LayoutPart, type NewPart, type PanelPart, type ScreenId,
 } from "./model";
 import { starter, starterRows, STARTERS } from "./starters";
 
@@ -54,6 +54,20 @@ describe("placing", () => {
     const out = withBox(l, s, { x: 20, y: 0, w: 5, h: 3 })!;
     expect(part(out, s).in).toBeUndefined();
     expect(framed(part(out, s))).toBe(true);
+  });
+  it("shows a whole panel's name and its border separately, and neither in a group", () => {
+    let [l, g] = add(blank("X", "desktop"), group, 0, 0);
+    let a: string;
+    [l, a] = add(l, { kind: "panel", panel: "vitals" }, 20, 0);
+    const alone = part(l, a) as PanelPart;
+    expect([framed(alone), named(alone)]).toEqual([true, true]);
+    expect([framed({ ...alone, frame: false }), named({ ...alone, frame: false })]).toEqual([false, true]);
+    expect([framed({ ...alone, unnamed: true }), named({ ...alone, unnamed: true })]).toEqual([true, false]);
+    const inside = { ...alone, in: g };
+    expect([framed(inside), named(inside)]).toEqual([false, false]);
+    expect(named({ ...inside, unnamed: false })).toBe(true);
+    // Both choices are kept in the file, off or on.
+    for (const unnamed of [true, false]) expect(parseLayout({ ...l, parts: [{ ...alone, unnamed, frame: unnamed }] })!.parts[0]).toMatchObject({ unnamed, frame: unnamed });
   });
   it("won't cut a part off when the grid gets smaller", () => {
     const [l] = add(blank("X", "desktop"), speed, 40, 20);
