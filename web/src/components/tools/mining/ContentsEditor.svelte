@@ -17,6 +17,7 @@
     type MiningState,
     type MLine,
   } from "../../../lib/mining";
+  import { fold } from "../../../lib/motion";
 
   let {
     m,
@@ -215,7 +216,8 @@
   </div>
   {#if writes}
     {#if adding}
-      <div class="adder">
+      <!-- In only: the button it took the place of is back at once. -->
+      <div class="adder" in:fold>
         <input class="set-input" list="sg-ores" placeholder="Ore" aria-label="Ore" bind:value={newWhat} />
         <datalist id="sg-ores">
           {#each m.ores as o (o)}<option value={o}></option>{/each}
@@ -294,6 +296,7 @@
     padding: 4px 6px;
     border-bottom: 1px solid var(--line);
     font-size: 0.86rem;
+    transition: background-color var(--quick);
   }
   /* Narrow: the name and change on one line, quality and stepper under them. */
   @container (max-width: 460px) {
@@ -353,6 +356,10 @@
     cursor: pointer;
     font: inherit;
     line-height: 1;
+    transition: transform var(--quick);
+  }
+  .sb:active {
+    transform: scale(0.96);
   }
   @media (pointer: coarse) {
     .sb,

@@ -14,6 +14,7 @@
     scu,
     type MiningState,
   } from "../../../lib/mining";
+  import { fold } from "../../../lib/motion";
   import Ask from "../../settings/Ask.svelte";
   import Seg from "../../settings/Seg.svelte";
   import ContentsEditor from "./ContentsEditor.svelte";
@@ -273,7 +274,7 @@
         {/if}
       </div>
       {#if addingShip}
-        <div class="form">
+        <div class="form" transition:fold>
           <label class="set-field">The game's name for it<input class="set-input" bind:value={shipType} placeholder="MISC Prospector" /></label>
           <label class="set-field">Your name for it<input class="set-input" bind:value={shipName} placeholder="Prospector" /></label>
           <div class="set-field">For<Seg options={[{ id: "mining", label: "Mining" }, { id: "carrier", label: "Carrying bags" }]} bind:value={shipRole} label="What it's for" /></div>
@@ -295,7 +296,7 @@
         </div>
       {/if}
       {#if addingBags}
-        <div class="form">
+        <div class="form" transition:fold>
           <label class="set-field">
             Type
             <select class="set-select" bind:value={bagType}>
@@ -384,11 +385,13 @@
       {/if}
       <!-- Its room is kept so nothing jumps; it's drawn only when it has something to say. -->
       <div class="result" class:said={!!error || !!m.result} aria-live="polite">
-        {#if error}
-          <p class="warn">{error}</p>
-        {:else if m.result}
-          {#each m.result.lines as l, i (i)}<p>{l}</p>{/each}
-        {/if}
+        {#key error || m.result?.lines.join("\n")}
+          {#if error}
+            <p class="warn">{error}</p>
+          {:else if m.result}
+            {#each m.result.lines as l, i (i)}<p>{l}</p>{/each}
+          {/if}
+        {/key}
       </div>
     </section>
   </div>
@@ -585,6 +588,12 @@
     border-radius: var(--radius-sm);
     cursor: pointer;
     font-size: 0.82rem;
+    transition: background-color var(--quick);
+  }
+  @media (hover: hover) {
+    .looseb:hover {
+      background: var(--bg-2);
+    }
   }
   .looseb.on {
     background: var(--accent-dim);
@@ -616,6 +625,7 @@
   }
   .result p {
     margin: 0;
+    animation: appear var(--quick) var(--come);
   }
   .rates {
     display: grid;
