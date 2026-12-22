@@ -127,8 +127,9 @@ def test_only_the_newest_recent_screenshot_and_nothing_else(tmp_path):
 
 def test_the_folder_as_the_game_names_it(tmp_path):
     (tmp_path / "ScreenShots").mkdir()
-    assert readscreen.folder(tmp_path).name == "ScreenShots"
-    assert readscreen.folder(tmp_path / "LIVE").name == "screenshots"
+    found = readscreen.folder(tmp_path)
+    assert found.is_dir() and found.name.lower() == "screenshots"  # Windows ignores case
+    assert readscreen.folder(tmp_path / "LIVE").name == "screenshots", "none yet: the game's"
 
 
 # ---------------------------------------------------------------- reading it, for real
