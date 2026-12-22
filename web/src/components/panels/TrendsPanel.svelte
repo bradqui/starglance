@@ -8,7 +8,7 @@
   const fmtAlt = (v: number) => (Math.abs(v) >= 10_000 ? `${(v / 1000).toFixed(1)}k` : Math.round(v).toLocaleString());
   // Where it can be any size (a layout of your own), the three charts share the height.
   let h = $state(0);
-  const each = $derived(ctx.own && h ? Math.max(24, Math.floor((h - 12) / 3) - 20) : null);
+  const each = $derived(ctx.own && h ? Math.max(10, Math.floor((h - 12) / 3) - 20) : null);
 </script>
 
 <div class="trends" class:own={ctx.own} bind:clientHeight={h}>

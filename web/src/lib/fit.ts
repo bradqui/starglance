@@ -53,8 +53,11 @@ export function fitScale(inner: HTMLElement, most = 1): number {
 }
 
 /** Svelte action: keep `node` (the scaled wrapper) fitting its parent as either changes.
- * `most`: how much larger it may be drawn where there's room. */
-export function fit(node: HTMLElement, most: number = 1) {
+ * `most`: how much larger it may be drawn where there's room. `needs`: how wide its contents
+ * want to be at their own size, for a panel of short words, which touch before they'd
+ * overflow: it grows no further than its width has room for. */
+export function fit(node: HTMLElement, room: { most?: number; needs?: number } = {}) {
+  let { most = 1, needs = 0 } = room;
   let queued = 0;
   let last = 0;
   let box = "";
@@ -70,7 +73,7 @@ export function fit(node: HTMLElement, most: number = 1) {
       if (now === box && s > 1 && !over()) return;
       box = now;
     }
-    fitScale(node, most);
+    fitScale(node, needs ? Math.max(1, Math.min(most, (node.parentElement?.clientWidth ?? 0) / needs)) : most);
   };
   const queue = () => {
     if (!queued) queued = requestAnimationFrame(run);
@@ -96,8 +99,9 @@ export function fit(node: HTMLElement, most: number = 1) {
     if (over() || (s < 1 && performance.now() - last > 4000)) queue();
   }, 1000);
   return {
-    update(v: number = 1) {
-      most = v;
+    update(to: { most?: number; needs?: number } = {}) {
+      if ((to.most ?? 1) === most && (to.needs ?? 0) === needs) return;
+      ({ most = 1, needs = 0 } = to);
       box = "";
       queue();
     },

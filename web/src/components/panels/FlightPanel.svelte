@@ -161,7 +161,7 @@
 
 <style>
   .compass {
-    margin: -2px 0 6px;
+    margin: 0 0 4px;
   }
   /* Speed dial, altitude tape, climb and G in a row; their history under them. */
   .flight {

@@ -93,7 +93,7 @@
 </script>
 
 {#if holo}
-  <div class="stage">
+  <div class="stage" class:own={ctx.own}>
     <ShipHolo
       cls={ship.class}
       name={ship.model}
@@ -250,6 +250,12 @@
     z-index: 2;
     font-size: 0.56rem;
     pointer-events: none;
+  }
+  /* (a small box while the question about ship models is open: it needs that line's place) */
+  @container panel (max-height: 340px) {
+    .stage.own:has(:global(.ask)) .shield-note {
+      display: none;
+    }
   }
   .shield-note {
     font-size: 0.56rem;

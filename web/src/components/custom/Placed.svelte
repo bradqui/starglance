@@ -37,7 +37,11 @@
   // Panels of a set size are drawn larger in a bigger box. The rest fill theirs already:
   // Flight's dials, the ship, a list with room for more rows.
   const GROW: PanelId[] = ["power", "weapons", "vitals", "environment", "mission", "performance", "warnings", "status"];
+  // Some are rows of short words that touch before they'd overflow, so those grow no
+  // further than their width has room for: how wide each needs to be at its own size.
+  const NEEDS: Partial<Record<PanelId, number>> = { warnings: 250, status: 250, vitals: 260, power: 270 };
   const most = $derived(part.kind === "panel" && !isOp && GROW.includes(part.panel) ? GROWN : 1);
+  const needs = $derived(part.kind === "panel" ? NEEDS[part.panel] : undefined);
   const own = $derived<PanelCtx>(part.kind === "panel" ? { ...ctx, own: true } : ctx);
   // A button is drawn for about 105 by 80 pixels, and larger as a whole in a bigger box.
   let bw = $state(0);
@@ -86,11 +90,11 @@
     <span class="label heading">{title}</span>
   {/if}
 {:else if frame}
-  <PanelFrame {title} span={12} plain={part.kind === "reading"} bare={part.kind === "panel" && part.panel === "heading"} fit={part.kind === "panel"} {most}>
+  <PanelFrame {title} span={12} plain={part.kind === "reading"} bare={part.kind === "panel" && part.panel === "heading"} fit={part.kind === "panel"} {most} {needs} middle={most > 1 && part.kind === "panel" && part.panel !== "mission"}>
     {@render inside()}
   </PanelFrame>
 {:else if part.kind === "panel"}
-  <PanelFrame {title} span={12} plain drawn={false} fit {most}>{@render inside()}</PanelFrame>
+  <PanelFrame {title} span={12} plain drawn={false} fit {most} {needs} middle={most > 1 && part.kind === "panel" && part.panel !== "mission"}>{@render inside()}</PanelFrame>
 {:else}
   {@render inside()}
 {/if}

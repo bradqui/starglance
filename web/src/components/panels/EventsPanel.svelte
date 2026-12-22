@@ -222,6 +222,13 @@
       flex-basis: 30%;
     }
   }
+  /* (a finger's size however small the panel is drawn: --fit-s, lib/fit.ts) */
+  @media (pointer: coarse) {
+    .own .hist-tile {
+      min-height: calc(44px / var(--fit-s, 1));
+      align-content: center;
+    }
+  }
   .stat {
     container-type: inline-size; /* the wallet's label shortens when its tile is narrow */
     flex: 1;
@@ -550,6 +557,10 @@
     grid-template-rows: auto minmax(0, 1fr);
     align-content: stretch;
   }
+  /* (no filters above it: the list has all of it, so its last row only fades when it's cut) */
+  .activity.fill .right:not(:has(.filters)) {
+    grid-template-rows: minmax(0, 1fr);
+  }
   .activity.fill ol,
   .activity.fill .right ol {
     max-height: none;
@@ -562,6 +573,27 @@
   .activity.fill.cols:has(.right) {
     grid-template-rows: minmax(0, 1fr);
     align-items: stretch;
+  }
+  /* Any size: whole rows only (one that doesn't fit wraps to a column that's out of sight),
+     and no list at all where there isn't room for one. */
+  .activity.fill.own .right ol {
+    display: flex;
+    flex-flow: column wrap;
+    -webkit-mask: none;
+    mask: none;
+  }
+  .own li {
+    flex: none;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .activity.fill.own .right:not(:has(.filters)) {
+    container: events / size;
+  }
+  @container events (max-height: 18px) {
+    .own .right li {
+      display: none;
+    }
   }
   /* Touch screens: the filter chips get a finger-sized touch area (as .tap does). */
   @media (pointer: coarse) {

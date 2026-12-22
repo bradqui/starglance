@@ -15,6 +15,8 @@
     dim = false,
     fit = false,
     most = 1,
+    needs = 0,
+    middle = false,
     children,
     head,
     onSpan,
@@ -41,6 +43,10 @@
     fit?: boolean;
     /** ...and drawn up to this much larger where there's room to spare. */
     most?: number;
+    /** ...but no further than this width has room for (lib/fit). */
+    needs?: number;
+    /** Contents of a set size sit in the middle of a box taller than they need. */
+    middle?: boolean;
     children?: Snippet;
     /** Something of the panel's own in its title bar, at the right (not while arranging). */
     head?: Snippet;
@@ -87,7 +93,7 @@
   </header>{/if}
   <div class="body" class:fitted={fit}>
     {#if fit}
-      <div class="fit" use:fitBox={most}>{@render children?.()}</div>
+      <div class="fit" class:middle use:fitBox={{ most, needs }}>{@render children?.()}</div>
     {:else}
       {@render children?.()}
     {/if}
@@ -207,6 +213,9 @@
     transform-origin: 0 0;
     display: flex;
     flex-direction: column;
+  }
+  .fit.middle {
+    justify-content: safe center;
   }
   .editing {
     border-style: dashed;

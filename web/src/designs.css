@@ -124,6 +124,10 @@ html[data-design="bold"] body {
     border-radius: 50%;
     background: var(--good);
   }
+  /* (a chip that draws a dot of its own already has one) */
+  .chip.on.on.on.on > .dot {
+    display: none;
+  }
   /* Warning lights: a soft tile with a lit bar along its top. */
   .annunciators .light.light.light {
     position: relative;
