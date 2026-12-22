@@ -10,7 +10,8 @@
     type ActionPart, type Box, type CustomLayout, type LayoutPart, type NewPart, type ScreenId,
   } from "../../lib/custom/model";
   import { grip } from "../../lib/custom/grip";
-  import { sample, sampleEvents, SAMPLES, sampleTrends, type SampleId } from "../../lib/custom/sample";
+  import { madeUp } from "../../lib/custom/preview";
+  import { SAMPLES, type SampleId } from "../../lib/custom/sample";
   import { layoutStore } from "../../lib/custom/store.svelte";
   import { DECKS, type Deck } from "../../lib/layouts";
   import { PANELS } from "../../lib/panels";
@@ -21,7 +22,7 @@
   import type { Prefs } from "../../lib/prefs.svelte";
   import { zoomOf } from "../../lib/scale";
   import { touch } from "../../lib/touch.svelte";
-  import { Trends } from "../../lib/trends.svelte";
+  import { Undo } from "../../lib/undo.svelte";
   import ActionFields from "../actions/ActionFields.svelte";
   import Part from "../parts/Part.svelte";
   import Ask from "../settings/Ask.svelte";
@@ -78,41 +79,16 @@
 
   // -- changes, and taking them back
 
-  const UNDO = 100;
-  let undo = $state.raw<CustomLayout[]>([]);
-  let redo = $state.raw<CustomLayout[]>([]);
-  let lastKey = "";
-  let lastAt = 0;
+  const steps = new Undo<CustomLayout>(() => kept, (l) => layoutStore.put(l));
   /** Keep a change. With `key`, changes of one kind right after another (typing a name,
    * holding an arrow) are one step back. */
   function commit(next: CustomLayout | null | undefined, key = ""): boolean {
-    if (!next || !kept || next === kept) return false;
-    const now = Date.now();
-    if (!key || key !== lastKey || now - lastAt > 1000) undo = [...undo.slice(1 - UNDO), kept];
-    lastKey = key;
-    lastAt = now;
-    redo = [];
+    if (!steps.commit(next, key)) return false;
     said = "";
-    layoutStore.put(next);
     return true;
   }
-  function back(from: "undo" | "redo") {
-    const list = from === "undo" ? undo : redo;
-    const to = list.at(-1);
-    if (!to || !kept) return;
-    if (from === "undo") {
-      undo = list.slice(0, -1);
-      redo = [...redo, kept];
-    } else {
-      redo = list.slice(0, -1);
-      undo = [...undo, kept];
-    }
-    lastKey = "";
-    layoutStore.put(to);
-  }
   function open(next: string) {
-    undo = [];
-    redo = [];
+    steps.clear();
     selectedId = null;
     said = "";
     onOpen(next);
@@ -124,15 +100,9 @@
   const shows = $derived([...(ctx ? [{ id: "live" as const, label: "Now", title: "What the game says now" }] : []), ...SAMPLES]);
   const started = Date.now();
   // (Made once per pick, not with each reading from the game: nothing in them changes.)
-  const madeUp = $derived.by(() => {
-    const which = doing === "live" ? "flight" : doing;
-    const snap = sample(which, started);
-    const trends = new Trends();
-    trends.seed(sampleTrends(which, started));
-    return { snap, ship: snap.ship, events: sampleEvents(started), trends };
-  });
+  const made = $derived(madeUp(doing === "live" ? "flight" : doing, started));
   const wing = $derived(ctx?.wing ?? null);
-  const drawn = $derived<PanelCtx>(doing === "live" && ctx ? ctx : { ...madeUp, prefs, compact: false, now: started, wing });
+  const drawn = $derived<PanelCtx>(doing === "live" && ctx ? ctx : { ...made, prefs, compact: false, now: started, wing });
 
   // The pictures of each way to draw a part read once a second: there can be a dozen and more,
   // and they're there to show how it looks.
@@ -479,8 +449,8 @@
     const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement;
     if ((e.ctrlKey || e.metaKey) && !typing) {
       const key = e.key.toLowerCase();
-      if (key === "z") back(e.shiftKey ? "redo" : "undo");
-      else if (key === "y") back("redo");
+      if (key === "z") (e.shiftKey ? steps.redo() : steps.undo());
+      else if (key === "y") steps.redo();
       else if (key === "d" && selected) duplicate();
       else return;
       return e.preventDefault();
@@ -527,8 +497,8 @@
         {/if}
       </div>
       <span class="gap"></span>
-      <button type="button" class="set-btn" disabled={!undo.length} onclick={() => back("undo")} title="Undo (Ctrl+Z)">Undo</button>
-      <button type="button" class="set-btn" disabled={!redo.length} onclick={() => back("redo")} title="Redo (Ctrl+Shift+Z)">Redo</button>
+      <button type="button" class="set-btn" disabled={!steps.canUndo} onclick={() => steps.undo()} title="Undo (Ctrl+Z)">Undo</button>
+      <button type="button" class="set-btn" disabled={!steps.canRedo} onclick={() => steps.redo()} title="Redo (Ctrl+Shift+Z)">Redo</button>
       <button type="button" class="set-btn primary" onclick={onClose}>Done</button>
       <WindowButtons />
     </header>

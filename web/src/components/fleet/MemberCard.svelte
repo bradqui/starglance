@@ -19,7 +19,7 @@
   } from "../../lib/format";
   import type { Prefs } from "../../lib/prefs.svelte";
   import { provideDesign, type DesignId } from "../../lib/designs";
-  import { applyTheme, forcedTheme, resolveLook, type Scheme, type Theme } from "../../lib/themes";
+  import { applyTheme, forcedTheme, gaugesOf, resolveLook, type Scheme, type Theme } from "../../lib/themes";
   import type { FleetEvent, MemberSummary, Rank, Wing } from "../../lib/types";
   import EventIcon from "../EventIcon.svelte";
   import Dial from "../gauges/Dial.svelte";
@@ -82,7 +82,7 @@
     const own = resolveLook(prefs, shipId);
     return { theme: forced.theme ?? own.theme, design: forced.design ?? own.design };
   });
-  provideDesign(() => look.design);
+  provideDesign(() => look.design, () => gaugesOf(look.theme, look.design));
 
   type Look = { theme: Theme; design: DesignId; scheme: Scheme };
   function themed(node: HTMLElement, p: Look) {

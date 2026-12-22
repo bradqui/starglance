@@ -57,7 +57,7 @@ from aiohttp import WSMsgType, web
 from starglance_shared import Event, Snapshot
 from starglance_shared.webfiles import page_file
 
-from . import __version__, localcall, paths, winenv
+from . import __version__, kept, localcall, paths, winenv
 from .report import Reports
 from .runtime import Pipeline
 
@@ -127,8 +127,8 @@ class _Client:
             if self.remote and not (self.deck or self.full):  # a device without Actions
                 return
             self.messages.append(json.dumps({"type": "actions_deck", "deck": payload}))
-        elif kind == "layouts":  # your own layouts: every page that shows the cockpit
-            self.messages.append(json.dumps({"type": "layouts", "layouts": payload}))
+        elif kind in ("layouts", "themes"):  # your own: every page that shows the cockpit
+            self.messages.append(json.dumps({"type": kind, kind: payload}))
         elif kind in ("crew", "crew_notice"):
             if self.remote and not self.full:  # crew is decided on this PC (decision 65)
                 return
@@ -316,6 +316,8 @@ class LocalServer:
                 web.post("/api/actions/deck", self._actions_deck_save),
                 web.get("/api/layouts", self._layouts),
                 web.post("/api/layouts", self._layouts_save),
+                web.get("/api/themes", self._themes),
+                web.post("/api/themes", self._themes_save),
                 web.get("/{tail:.*}", self.static),
             ]
         )
@@ -885,24 +887,34 @@ class LocalServer:
         self.pipeline._notify("actions_deck", deck)
         return web.json_response({"deck": deck})
 
-    async def _layouts(self, _request: web.Request) -> web.Response:
-        from . import layouts
+    # Your own layouts (decision 283.2) and themes, as the page has them.
 
-        try:
-            return web.json_response({"layouts": await asyncio.to_thread(layouts.load)})
-        except OSError:  # not "none": the page would save over them
-            return web.json_response({"error": "Your layouts can't be read right now."}, status=503)
+    async def _layouts(self, _request: web.Request) -> web.Response:
+        return await self._kept_read(kept.layouts)
 
     async def _layouts_save(self, request: web.Request) -> web.Response:
-        """Your own layouts, as the page has them now (decision 283.2)."""
-        from . import layouts
+        return await self._kept_save(kept.layouts, request)
 
+    async def _themes(self, _request: web.Request) -> web.Response:
+        return await self._kept_read(kept.themes)
+
+    async def _themes_save(self, request: web.Request) -> web.Response:
+        return await self._kept_save(kept.themes, request)
+
+    async def _kept_read(self, what: kept.Kept) -> web.Response:
+        try:
+            return web.json_response({what.key: await asyncio.to_thread(what.load)})
+        except OSError:  # not "none": the page would save over them
+            error = f"Your {what.key} can't be read right now."
+            return web.json_response({"error": error}, status=503)
+
+    async def _kept_save(self, what: kept.Kept, request: web.Request) -> web.Response:
         try:
             body = await request.json()
-            saved = layouts.save(body.get("layouts") if isinstance(body, dict) else None)
-        except (ValueError, layouts.LayoutError) as exc:
+            saved = what.save(body.get(what.key) if isinstance(body, dict) else None)
+        except (ValueError, kept.KeptError) as exc:
             return web.json_response({"error": str(exc)}, status=400)
-        self.pipeline._notify("layouts", saved)
+        self.pipeline._notify(what.key, saved)
         return web.json_response({"ok": True})
 
     async def _api_mode(self, request: web.Request) -> web.Response:

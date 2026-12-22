@@ -9,12 +9,14 @@
   import { asPC, view } from "./lib/remote.svelte";
   import { PrefsStore } from "./lib/prefs.svelte";
   import { provideDesign } from "./lib/designs";
-  import { applyTheme, forcedTheme, resolveLook } from "./lib/themes";
+  import { applyTheme, forcedTheme, gaugesOf, resolveLook } from "./lib/themes";
   import { Trends } from "./lib/trends.svelte";
-  import Backdrop from "./components/Backdrop.svelte";
+  import PageBack from "./components/PageBack.svelte";
   import Customize, { settingsTab as settingsTabOf, type SettingsTab } from "./components/Customize.svelte";
   import Dashboard from "./components/Dashboard.svelte";
   import LayoutEditor from "./components/custom/LayoutEditor.svelte";
+  import NewTheme from "./components/look/NewTheme.svelte";
+  import ThemeEditor from "./components/look/ThemeEditor.svelte";
   import LayoutView from "./components/custom/LayoutView.svelte";
   import NewLayout from "./components/custom/NewLayout.svelte";
   import QuickRow from "./components/custom/QuickRow.svelte";
@@ -22,6 +24,7 @@
   import { fitsBar } from "./lib/custom/quick";
   import { starter, STARTERS } from "./lib/custom/starters";
   import { layoutStore } from "./lib/custom/store.svelte";
+  import { themeStore } from "./lib/look/store.svelte";
   import FocusStrip from "./components/FocusStrip.svelte";
   import { COMBAT_HOLD_MS, inCombat, phaseOf, SPOTLIGHT } from "./lib/phase";
   import { autoDeck, DeckHold, isDeck, isLayout, type Deck, type FixedLayout } from "./lib/layouts";
@@ -226,10 +229,11 @@
   const look = $derived(resolveLook(prefs, live.snapshot?.ship?.class));
   const theme = $derived(forced.theme ?? look.theme);
   const design = $derived(forced.design ?? look.design);
-  provideDesign(() => design);
+  const scheme = $derived(forced.scheme ?? prefs.scheme);
+  provideDesign(() => design, () => gaugesOf(theme, design));
   $effect(() => {
     const root = document.documentElement;
-    applyTheme(root, theme, forced.scheme ?? prefs.scheme, design);
+    applyTheme(root, theme, scheme, design);
     root.classList.toggle("fx", prefs.effects);
   });
 
@@ -251,11 +255,13 @@
   onMount(() => {
     if (!demo) return;
     void layoutStore.load(true);
+    void themeStore.load(true);
     for (const s of STARTERS) layoutStore.put({ ...starter(s.id, screen), id: s.id });
   });
   $effect(() => {
-    if (!demo && live.socket === "open") untrack(() => void layoutStore.load());
+    if (!demo && live.socket === "open") untrack(() => (void layoutStore.load(), void themeStore.load()));
   });
+  $effect(() => themeStore.wear(prefs.theme));
   const screen = $derived(screenOf(pageSize().w, pageSize().h, phoneOn));
   const mine = $derived(choices(layoutStore.all, screen));
   const mayAuto = $derived(canSwitch(mine));
@@ -284,8 +290,29 @@
       making = true;
     };
     addEventListener("sg:layout", onEdit);
-    return () => removeEventListener("sg:layout", onEdit);
+    addEventListener("sg:theme", onTheme);
+    return () => {
+      removeEventListener("sg:layout", onEdit);
+      removeEventListener("sg:theme", onTheme);
+    };
   });
+  // The player's own themes (issue 252), the same way. Editing one puts it on.
+  const canTheme = $derived((asPC() || demo) && themeStore.loaded);
+  let themeEditing = $state<string | null>(null);
+  let themeMaking = $state(false);
+  function editTheme(id: string) {
+    customizing = false;
+    themeMaking = false;
+    themeEditing = id;
+    prefs.theme = id;
+  }
+  function onTheme(e: Event) {
+    if (!canTheme) return;
+    const id = (e as CustomEvent<string | null>).detail;
+    if (id) return editTheme(id);
+    customizing = false;
+    themeMaking = true;
+  }
   // A phone shows the panels in one column, in Grid's order (spec decision 67), or a layout
   // made for a phone. Center stage while none of them is made for this screen.
   const shownMode = $derived.by<"grid" | FixedLayout | "custom">(() => {
@@ -412,7 +439,7 @@
 </script>
 
 <ResizeEdges />
-{#if design === "holo" && prefs.effects}<Backdrop />{/if}
+<PageBack {theme} {scheme} {design} effects={prefs.effects} />
 
 {#snippet quickRow(own: boolean)}
   <QuickRow list={quick} auto={mayAuto} picked={shownMode === "custom" ? customPick : ""} showing={custom?.id ?? null} {own} onPick={pickLayout} />
@@ -421,6 +448,8 @@
 
 {#if editing}
   <LayoutEditor id={editing} ctx={waiting ? null : ctx} {prefs} off={noActions} onOpen={edit} onNew={() => (making = true)} onClose={() => (editing = null)} />
+{:else if themeEditing}
+  <ThemeEditor id={themeEditing} ctx={waiting ? null : ctx} {prefs} off={noActions} onOpen={editTheme} onNew={() => (themeMaking = true)} onClose={() => (themeEditing = null)} />
 {:else if phoneOn && section === "more"}
   <CockpitMore
     agent={live.agent}
@@ -546,11 +575,11 @@
 
 {/if}
 
-{#if phoneOn && !editing}
+{#if phoneOn && !editing && !themeEditing}
   <PhoneNav {sections} active={section === "hangar" ? "more" : section} onPick={goSection} />
 {/if}
 
-{#if live.replay && !fleetOpen && !editing && (demo || !view.remote)}
+{#if live.replay && !fleetOpen && !editing && !themeEditing && (demo || !view.remote)}
   <ReplayBar {live} />
 {/if}
 
@@ -574,12 +603,22 @@
   <WhatsNew onClose={closeWhatsNew} />
 {/if}
 
+{#if themeMaking}
+  <NewTheme
+    {prefs}
+    onMake={(t, side) => {
+      prefs.scheme = side;
+      editTheme(t.id);
+    }}
+    onClose={() => (themeMaking = false)}
+  />
+{/if}
 {#if making}
   <NewLayout {screen} fleet={inFleet} onMake={(l) => edit(l.id)} onClose={() => (making = false)} />
 {/if}
 
 {#if customizing && (!fleetOpen || phoneOn)}
-  <Customize {store} compact={compactNow} agent={asPC() && !demo} editLayouts={canEdit} uplinks={live.uplinks} updater={live.updater} gameReason={live.agent?.reason} tab={settingsTab} at={settingsAt} onClose={() => (customizing = false)} onWhatsNew={() => (whatsNew = true)} />
+  <Customize {store} compact={compactNow} agent={asPC() && !demo} editLayouts={canEdit} editThemes={canTheme} uplinks={live.uplinks} updater={live.updater} gameReason={live.agent?.reason} tab={settingsTab} at={settingsAt} onClose={() => (customizing = false)} onWhatsNew={() => (whatsNew = true)} />
 {/if}
 
 <style>
