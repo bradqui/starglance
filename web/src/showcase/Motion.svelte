@@ -94,7 +94,7 @@
   const KEYS: { name: string; item: DeckItem; w: number; h: number }[] = [
     { name: "Tap", item: item("button", "v_transit_request", { label: "Request landing", treatment: "tap" }), w: 120, h: 96 },
     { name: "Hold to arm", item: item("button", "v_power_toggle", { label: "Power", treatment: "arm" }), w: 120, h: 96 },
-    { name: "Shows its state, and blinks while it moves", item: item("button", "v_toggle_landing_system", { label: "Landing gear", treatment: "tap" }), w: 120, h: 96 },
+    { name: "Shows its state, and when it's moving", item: item("button", "v_toggle_landing_system", { label: "Landing gear", treatment: "tap" }), w: 120, h: 96 },
     { name: "Toggle switch", item: item("toggle", "v_lights", { label: "Lights" }), w: 220, h: 96 },
     { name: "Rocker", item: item("rocker", "v_shield_raise_level_forward", { label: "Shields", action2: "v_shield_raise_level_back" }), w: 96, h: 170 },
     { name: "Guarded switch: lift the cover, then hold", item: item("guarded", "v_eject", { label: "Eject" }), w: 120, h: 120 },

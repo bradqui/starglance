@@ -24,7 +24,7 @@ Starglance is an instrument panel. Its motion is quick, small, and exact, like g
 - **It travels a short way.** 6 to 10 px and 96 to 100% of its size is enough. Only a drawer or a sheet moves its whole length.
 - **It's over before you notice waiting.** What was clicked works at once, whatever is still moving. Never put work behind the end of a motion.
 - **Leaving is faster than arriving,** about two thirds of the time. Someone closing a thing is done with it.
-- **Stillness means all is well.** While you fly, the only things that move by themselves are readings that are changing and signals that mean something. Nothing loops for decoration. (The turning ship is a view, and the player can keep it still. The ring on Holo's lit buttons is [part of that design](#each-designs-own).)
+- **Stillness means all is well.** While you fly, the only things that move by themselves are readings that are changing and signals that mean something. Nothing loops for decoration. (The turning ship is a view, and the player can keep it still.)
 - **The game comes first.** The page sits beside Star Citizen, often in the corner of your eye. A movement there takes attention away from flying, so it has to be worth it.
 - **Motion never carries a meaning alone.** A color, a word, or an icon says the same thing, because some people have motion turned off.
 
@@ -102,7 +102,7 @@ These are the only things that repeat. There are four, each with one meaning and
 
 ## Each design's own
 
-The five designs share every motion above, with the same times. What differs is **how an Actions button answers a press**: Precision, Holo, Glass, Instrument, and Bold each have their own key travel, ring, or flare, in the `.act-*` rules of [designs.css](../web/src/designs.css). Those may have a little spring in them, since they stand for real switches. A press runs once and takes 0.6 seconds at most. A key may also show that what it controls is moving, in its design's own way (an LED that blinks, a ring that turns). Holo's ring also turns slowly, once in 9 seconds, for as long as what the button controls is on. It's the only loop that isn't a signal, so please don't add another.
+The five designs share every motion above, with the same times. What differs is **how an Actions button answers a press**: Precision, Holo, Glass, Instrument, and Bold each have their own key travel, ring, or flare, in the `.act-*` rules of [designs.css](../web/src/designs.css). Those may have a little spring in them, since they stand for real switches. A press runs once and takes 0.6 seconds at most. A key may also show that what it controls is moving, in its design's own way (an LED that blinks, a ring that turns), and only for as long as it's moving. Holo's ring is the one to copy: it's still when the gear is up or down, picks up speed when the gear starts to move, and coasts to a stop when it locks.
 
 A theme changes colors and typefaces, never motion.
 

@@ -75,6 +75,12 @@ describe("motion's language (docs/MOTION.md)", () => {
     expect(other, "a loop is a signal: --alive, --going, --look or --alarm").toEqual([]);
   });
 
+  it("keeps an Actions button still unless what it controls is moving", () => {
+    const loops = [...files.find((f) => f.file === "designs.css")!.text.matchAll(/([^{}]+)\{[^{}]*\binfinite\b[^{}]*\}/g)].map((m) => m[1].trim());
+    expect(loops.length).toBeGreaterThan(4);
+    expect(loops.filter((s) => !/\.act\.(moving|turning)\b/.test(s))).toEqual([]);
+  });
+
   it("never flashes faster than is safe", () => {
     for (const name of ["alive", "going", "look", "alarm"]) expect(parseFloat(css.match(new RegExp(`--${name}:\\s*([\\d.]+)s`))![1])).toBeGreaterThanOrEqual(0.8);
   });

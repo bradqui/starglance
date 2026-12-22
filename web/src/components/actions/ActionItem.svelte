@@ -52,6 +52,17 @@
   // Moving (the gear on its way) is neither on nor off.
   const on = $derived(st?.moving ? null : (st?.on ?? null));
   const word = $derived(st == null || st.on == null ? "" : st.moving ? "Moving" : st.on ? st.onLabel : st.off);
+  // Holo's ring turns while what the button controls is on its way, then coasts to a stop. It
+  // may only start to coast where its segments line up again (the end of a step), so it never
+  // jumps. The other designs draw nothing for these.
+  let ring = $state<"" | "turning" | "coasting">("");
+  $effect(() => {
+    if (st?.moving) ring = "turning";
+  });
+  function ringStep(e: AnimationEvent) {
+    if (e.animationName === "act-coast") ring = "";
+    else if (/^act-(rev|turn)$/.test(e.animationName) && !st?.moving) ring = "coasting";
+  }
   // A toggle no wider than it's tall stacks (its words give way to the current one); a
   // rocker wider than it's tall lies across, down on the left.
   const compact = $derived(item.kind === "toggle" && (w <= h || (alone && w < 110 && h > 56)));
@@ -269,6 +280,8 @@
   class:lit={on === true || held}
   class:off={on === false}
   class:moving={!!st?.moving}
+  class:turning={ring === "turning"}
+  class:coasting={ring === "coasting"}
   class:sent={flash === "sent" && !flashHalf}
   class:fail={flash === "fail"}
   class:busy
@@ -282,6 +295,8 @@
   style:grid-row={alone ? null : span ? `span ${h}` : `${item.y + 1} / span ${h}`}
   style:--arm="{guarded ? GUARD_MS : ARM_MS}ms"
   {title}
+  onanimationiteration={ringStep}
+  onanimationend={ringStep}
 >
   <span class="act-glow" aria-hidden="true"></span>
   {#if item.kind === "rocker"}
