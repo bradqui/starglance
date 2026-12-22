@@ -102,7 +102,7 @@ These are the only things that repeat. There are four, each with one meaning and
 
 ## Each design's own
 
-The five designs share every motion above, with the same times. What differs is **how an Actions button answers a press**: Precision, Holo, Glass, Instrument, and Bold each have their own key travel, ring, or flare, in the `.act-*` rules of [designs.css](../web/src/designs.css). Those may have a little spring in them, since they stand for real switches. A press runs once and takes 0.6 seconds at most. A key may also show that what it controls is moving, in its design's own way (an LED that blinks, a ring that turns), and only for as long as it's moving. Holo's ring is the one to copy: it's still when the gear is up or down, picks up speed when the gear starts to move, and coasts to a stop when it locks.
+The five designs share every motion above, with the same times. What differs is **how an Actions button answers a press**: Precision, Holo, Glass, Instrument, and Bold each have their own key travel, ring, or flare, in the `.act-*` rules of [designs.css](../web/src/designs.css). Those may have a little spring in them, since they stand for real switches. A press runs once and takes 0.6 seconds at most. A key may also show that what it controls is moving, in its design's own way (an LED that blinks, a ring that turns), and only for as long as it's moving. Holo's ring is the one to copy: it's still when the gear is up or down, picks up speed when the gear starts to move, and coasts to a stop when it locks. It also turns, in red, while a guarded switch's cover is lifted, because that means it's ready to fire, and it stops the moment the cover closes.
 
 A theme changes colors and typefaces, never motion.
 

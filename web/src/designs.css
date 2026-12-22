@@ -1782,7 +1782,8 @@ html.fx [data-design="holo"] .tank .fill {
 }
 
 /* -- Holo: ring emitters. A segmented ring around the picture that lights and glows when on,
-   and turns only while what it controls is on its way (the gear going down or up); a ring of light bursts out when pressed; hold to arm fills with scan lines. */
+   and turns only while what it controls is on its way (the gear going down or up) or while a
+   guard is lifted, ready to fire; a ring of light bursts out when pressed; hold to arm fills with scan lines. */
 @scope ([data-design="holo"]) to ([data-design]) {
   .act {
     --stow: 3px;
@@ -1854,6 +1855,8 @@ html.fx [data-design="holo"] .tank .fill {
   }
   .act.open .act-emit::before {
     background: repeating-conic-gradient(var(--bad) 0 22deg, transparent 22deg 30deg);
+    /* Ready to fire: it stops the moment it's covered, with no coasting. */
+    animation: act-ready 2s linear infinite;
   }
   .act.lit .act-icon,
   .act.lit .act-label {
@@ -1960,6 +1963,11 @@ html.fx[data-design="holo"] .act.lit .act-emit::before {
 @keyframes act-turn {
   to {
     transform: rotate(30deg);
+  }
+}
+@keyframes act-ready {
+  to {
+    transform: rotate(360deg);
   }
 }
 @keyframes act-coast {
