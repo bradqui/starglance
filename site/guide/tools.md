@@ -1,12 +1,15 @@
 ---
-description: "Starglance's Tools view keeps your own records over hours and days on your PC: mining runs, your ships and mining bags, what's in them and what each run was worth."
+description: "Starglance's Tools view keeps your own records on your PC, such as mining runs and what each was worth, and finds where items and ships are sold, nearest to you first."
 ---
 
 # Tools
 
 **Tools** is a view of its own, beside Cockpit and Fleet: your own work over hours and days, with the game running or not. Pick it from the **View** list in the top bar, and the tool from the **Tool** list beside it. On a phone it's under **More**.
 
-The first tool is **Mining**: your mining sessions, your ships and mining bags, what's in them, and what each run mined. Refinery jobs come next.
+There are two tools so far:
+
+- **Mining** keeps your mining sessions, your ships and mining bags, what's in them, and what each run mined. Refinery jobs come next.
+- **[Finder](#finder)** shows where items and ships are sold or rented, nearest to you first.
 
 ## Sessions
 
@@ -31,6 +34,18 @@ The game doesn't tell Starglance anything about ore, so you copy it from the gam
 - **Inert** fills bags like ore but has no value and never counts as mined.
 - **Your rates:** a price per SCU for each ore, which Starglance remembers. What you mine is valued at the rate you had then, so changing a rate later never changes an old run. History shows what each session mined, its value and aUEC per hour of time in the game.
 - Ore that was already aboard when no session was running, or that's put in a carrier by hand, is ore you had, not ore you mined.
+
+## Finder
+
+The Finder answers "where can I buy this?" for ship parts, weapons, armor, other items, and ships. It's off until you switch it on, because it needs price lists from [UEX](https://uexcorp.space), a community site where players report prices.
+
+- **Search** by name, or browse by section. You can narrow it to what you can buy, what you can rent, or what's sold where you are.
+- **Nearest first.** While the game is running, Starglance knows where you are, so shops where you are come first, then the ones around the same planet, then the same system, then everywhere else. When it doesn't know, the lowest price comes first.
+- **Click a result** to see every shop that sells it, with each price and how long ago a player reported it. Prices older than 60 days are marked as old, because patches change them. Press Esc or click it again to close it.
+- **It's all searched on your PC.** Starglance downloads the whole lists, so UEX never sees what you look for or where you are. It downloads them again only while you have the Finder open and the prices are more than 12 hours old. If UEX can't be reached, the last copy stays.
+- **On a phone or tablet** paired with *Show on other devices*, you can search the lists your PC has. Switching the Finder on or off is done on the PC. Switching it off deletes the lists.
+
+The prices are what players reported, so the shop in the game may charge something else or be out of stock. The Finder only lists what UEX says is sold or rented, and it doesn't show an item's size or stats yet.
 
 ## Where they're kept
 

@@ -135,6 +135,8 @@ class _Client:
             if self.remote:  # the PC's own notice of an action a device used
                 return
             self.messages.append(json.dumps({"type": "device_action", **payload}))  # type: ignore[dict-item]
+        elif kind == "finder":  # read on paired devices too (decision 287.2)
+            self.messages.append(json.dumps({"type": "finder", **payload}))  # type: ignore[dict-item]
         elif kind == "tools":  # read on paired devices too (decision 271.2)
             self.messages.append(json.dumps({"type": "tools", **payload}))  # type: ignore[dict-item]
         self.wake.set()
@@ -317,6 +319,10 @@ class LocalServer:
                 web.get("/api/tools", self._tools),
                 web.post("/api/tools/session", self._tools_session),
                 web.post("/api/tools/mining", self._tools_mining),
+                web.get("/api/finder", self._finder),
+                web.post("/api/finder", self._finder_set),
+                web.get("/api/finder/search", self._finder_search),
+                web.get("/api/finder/item", self._finder_item),
                 web.get("/{tail:.*}", self.static),
             ]
         )
@@ -337,6 +343,9 @@ class LocalServer:
         """The running agent's settings (control.AgentControl); None in tests."""
         self.actions = None
         """Pressing game actions (actions.Actions); this server only, never lanview."""
+        self.finder = None
+        """The Finder's lists (finder.Finder, decision 287.1). Paired devices search them;
+        only this server switches it on or off (decision 287.2)."""
         self._ocr = None
         """Read the screen's OCR (ocr.Reader), loaded on its first use."""
         self.tools = None
@@ -891,6 +900,66 @@ class LocalServer:
             return web.json_response({"error": str(exc)}, status=400)
         self.pipeline._notify("actions_deck", deck)
         return web.json_response({"deck": deck})
+
+    async def _finder(self, _request: web.Request) -> web.Response:
+        """The Finder's state. A page asks when the Finder opens, so this is also when a
+        list that's due is fetched (decision 287.1)."""
+        if self.finder is None:
+            return web.json_response({"error": "The Finder isn't running."}, status=503)
+        self.finder.touch()
+        return web.json_response(self.finder.state())
+
+    async def _finder_set(self, request: web.Request) -> web.Response:
+        """Switch the Finder on or off: whom this PC contacts, so never from a device."""
+        if self.finder is None:
+            return web.json_response({"error": "The Finder isn't running."}, status=503)
+        try:
+            body = await request.json()
+        except ValueError:
+            body = None
+        on = body.get("on") if isinstance(body, dict) else None
+        if not isinstance(on, bool):
+            return web.json_response({"error": "Bad request."}, status=400)
+        try:
+            await self.finder.set_on(on)
+        except OSError:
+            return web.json_response({"error": "That can't be saved on this PC."}, status=500)
+        return web.json_response(self.finder.state())
+
+    def _where(self):
+        latest = self.pipeline.latest
+        return latest.location if latest is not None else None
+
+    async def _finder_search(self, request: web.Request) -> web.Response:
+        if self.finder is None or self.finder.catalog is None:
+            return web.json_response({"error": "The Finder has no lists yet."}, status=409)
+        ask = request.query
+
+        def number(name: str, default: int) -> int:
+            v = ask.get(name, "")
+            return int(v) if v.isdecimal() and len(v) < 7 else default
+
+        return web.json_response(
+            self.finder.catalog.search(
+                self._where(),
+                q=ask.get("q", "")[:80],
+                section=ask.get("section", ""),
+                category=ask.get("category", ""),
+                way=ask.get("way", ""),
+                here=ask.get("here") == "1",
+                sort=ask.get("sort", "near"),
+                offset=number("offset", 0),
+                limit=number("limit", 40),
+            )
+        )
+
+    async def _finder_item(self, request: web.Request) -> web.Response:
+        if self.finder is None or self.finder.catalog is None:
+            return web.json_response({"error": "The Finder has no lists yet."}, status=409)
+        item = self.finder.catalog.item(request.query.get("id", ""), self._where())
+        if item is None:
+            return web.json_response({"error": "Nobody sells that now."}, status=404)
+        return web.json_response(item)
 
     async def _tools(self, _request: web.Request) -> web.Response:
         if self.tools is None:

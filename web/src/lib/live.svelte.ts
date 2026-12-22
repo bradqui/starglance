@@ -3,6 +3,7 @@ import { actionsStore } from "./actions/store.svelte";
 import { onNextBeat } from "./beat";
 import { checkPaired, view } from "./remote.svelte";
 import { whileSeen } from "./seen";
+import { finder, type FinderState } from "./finder.svelte";
 import type { ToolsState } from "./tools.svelte";
 import type {
   AgentState,
@@ -216,6 +217,11 @@ export class LiveConnection {
       case "reports":
         this.reports = msg as unknown as ReportsStatus;
         break;
+      case "finder": {
+        const { type: _type, ...rest } = msg;
+        finder.state = rest as unknown as FinderState;
+        break;
+      }
       case "tools": {
         const { type: _type, ...rest } = msg;
         this.tools = rest as unknown as ToolsState;

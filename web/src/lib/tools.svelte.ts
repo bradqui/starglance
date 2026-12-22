@@ -47,8 +47,8 @@ export interface ToolsState {
   mining?: MiningState;
 }
 
-/** The tools in the Tool pick list: the activities, then the standing tools (none yet). */
-export type ToolId = "mining";
+/** The tools in the Tool pick list: the activities, then the standing tools. */
+export type ToolId = "mining" | "finder";
 export const TOOLS: { id: ToolId; name: string; sub: string; icon: string }[] = [
   {
     id: "mining",
@@ -56,6 +56,12 @@ export const TOOLS: { id: ToolId; name: string; sub: string; icon: string }[] = 
     sub: "Your mining runs",
     // A pickaxe: the handle and the head.
     icon: "M3 13.5 10 6.5 M6.5 3.5c3 -1 5.5 -0.5 7 2 M9 4.5l2.5 2.5",
+  },
+  {
+    id: "finder",
+    name: "Finder",
+    sub: "Where items and ships are sold",
+    icon: "M7 2.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 0 0 0 -9 M10.5 10.5l3 3",
   },
 ];
 

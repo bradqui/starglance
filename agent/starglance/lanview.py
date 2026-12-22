@@ -398,6 +398,10 @@ class LanView:
                 # Seeing is free: the fleet's ships (the Hangar) and ship names.
                 web.get("/api/fleetyards", local._fleetyards),
                 web.get("/api/ships", local._ships),
+                # So is searching the PC's price lists (decision 287.2); the switch is the PC's.
+                web.get("/api/finder", local._finder),
+                web.get("/api/finder/search", local._finder_search),
+                web.get("/api/finder/item", local._finder_item),
                 # Full control (spec decision 68): the cockpit's own routes, guarded.
                 *[
                     web.route(method, path, self._full(getattr(local, handler), what))

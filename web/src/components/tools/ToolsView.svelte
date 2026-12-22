@@ -4,10 +4,12 @@
   // list in the top bar). For now each activity has its Now and its History of sessions
   // (decision 271.2); a tool's own page (Mining's bags and ore) comes with the tool.
   // The PC changes them; a paired device reads them.
+  import { phone } from "../../lib/phone.svelte";
   import { asPC, view } from "../../lib/remote.svelte";
   import {
     activeMs,
     duration,
+    pickTool,
     sessionCall,
     spanNames,
     toolPick,
@@ -20,15 +22,19 @@
   import Ask from "../settings/Ask.svelte";
   import Group from "../settings/Group.svelte";
   import Row from "../settings/Row.svelte";
+  import FinderPage from "./finder/FinderPage.svelte";
   import MiningPage from "./mining/MiningPage.svelte";
 
   let {
     tools,
     now,
+    where = "",
     socket,
   }: {
     tools: ToolsState | null;
     now: number;
+    /** Where the player is, for the Finder's nearest first. */
+    where?: string;
     socket: "connecting" | "open" | "closed";
   } = $props();
 
@@ -111,6 +117,17 @@
   }
 </script>
 
+{#if phone.on}
+  <!-- A phone's top bar has no room for the Tool list. -->
+  <div class="view-tabs pick" role="tablist" aria-label="Tool">
+    {#each TOOLS as t (t.id)}
+      <button type="button" role="tab" class:on={t.id === tool.id} aria-selected={t.id === tool.id} onclick={() => pickTool(t.id)}>{t.name}</button>
+    {/each}
+  </div>
+{/if}
+{#if tool.id === "finder"}
+  <FinderPage {now} {where} {socket} />
+{:else}
 <section class="tools" aria-label="{tool.name}: your records">
   {#if !tools}
     <p class="wait">{socket === "open" ? "Waiting for the agent…" : view.remote ? "Can't reach the PC." : "Can't reach the agent."}</p>
@@ -212,6 +229,7 @@
     </div>
   {/if}
 </section>
+{/if}
 
 <style>
   .tools {

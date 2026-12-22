@@ -30,6 +30,7 @@
   import { api } from "./lib/api";
   import ResizeEdges from "./components/ResizeEdges.svelte";
   import TopBar from "./components/TopBar.svelte";
+  import { toolPick } from "./lib/tools.svelte";
   import ToolsView from "./components/tools/ToolsView.svelte";
   import type { ViewPick } from "./components/header/ViewSwitch.svelte";
   import ActionsDrawer from "./components/actions/ActionsDrawer.svelte";
@@ -87,6 +88,8 @@
   const fleetOpen = $derived(hash === "#fleet" || (phoneOn && (section === "ops" || section === "hangar")));
   // Tools (#tools, decision 271.3): your own work over hours and days. Not in the pop-out.
   const toolsOpen = $derived(hash === "#tools" && !popout && !demo);
+  // Where you are, as one text that changes only when you get somewhere else (the Finder).
+  const where = $derived([live.snapshot?.location?.landing, live.snapshot?.location?.body, live.snapshot?.location?.system].join("|"));
   // Actions on their own (#actions): a whole screen, or the pop-out window (?popout).
   // On the PC, and on a device the PC lets use them (spec decision 63).
   const actionsPage = $derived(hash === "#actions");
@@ -416,9 +419,9 @@
     onWhatsNew={() => (whatsNew = true)}
   />
 {:else if toolsOpen}
-  <main class="tools-main" class:phone={phoneOn}>
+  <main class="tools-main" class:phone={phoneOn} class:replay={live.replay} class:frame={toolPick.id === "finder" && !phoneOn}>
     {@render bar(true)}
-    <ToolsView tools={live.tools} {now} socket={live.socket} />
+    <ToolsView tools={live.tools} {now} {where} socket={live.socket} />
   </main>
 {:else if actionsPage && canAct}
   <ActionsPage snap={live.snapshot} {popout} replay={live.replay && !popout} onBack={leaveActions} />
@@ -555,6 +558,11 @@
     height: calc(100dvh / var(--z, 1) - var(--safe-top) - var(--safe-bottom));
     grid-template-rows: auto auto minmax(0, 1fr);
     align-content: stretch;
+  }
+  /* A tool laid out as columns that scroll on their own (the Finder) fills the screen too. */
+  main.frame {
+    height: calc(100dvh / var(--z, 1) - var(--safe-top) - var(--safe-bottom));
+    grid-template-rows: auto minmax(0, 1fr);
   }
   main.fit:not(:has(:global(.focus-strip))) {
     grid-template-rows: auto minmax(0, 1fr);
