@@ -1,7 +1,7 @@
 <script lang="ts">
   import { currentObjective, objectiveCount } from "../../lib/missions";
   import { onScreen } from "../../lib/context";
-  import { pop } from "../../lib/motion";
+  import { LARGE, pop } from "../../lib/motion";
   import type { PanelCtx } from "../../lib/context";
   import {
     auec,
@@ -126,7 +126,7 @@
 
   {#if latest && !merged}
     {#key latest}
-      <div class="latest {eventTone(latest.kind, latest.data)}" in:pop={{ from: "top", by: 10, scale: 1, duration: 280 }}>
+      <div class="latest {eventTone(latest.kind, latest.data)}" in:pop={{ from: "top", by: 10, scale: 1, duration: LARGE }}>
         <span class="big-icon"><EventIcon kind={latest.kind} size={20} /></span>
         <div class="what">
           <span class="text">{eventText(latest.kind, latest.data)}</span>
@@ -174,7 +174,7 @@
         <li
           class="c-{eventCategory(e.kind)} {eventTone(e.kind, e.data)}"
           class:nearby={e.kind === "vehicle_destroyed"}
-          in:pop={{ from: "top", scale: 1, duration: 220 }}
+          in:pop={{ from: "top", scale: 1 }}
         >
           <span class="icon"><EventIcon kind={e.kind} size={12} /></span>
           <span class="text">{eventText(e.kind, e.data)}</span>

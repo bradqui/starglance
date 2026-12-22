@@ -401,7 +401,7 @@
     background: color-mix(in srgb, var(--nav) 14%, transparent);
   }
   .mode.qt {
-    animation: pulse 1.2s ease-in-out infinite;
+    animation: pulse var(--going) ease-in-out infinite;
   }
   .mode.off {
     color: var(--text-3);
@@ -420,7 +420,7 @@
     color: var(--on-bad);
     background: var(--bad);
     border-color: var(--bad);
-    animation: flash 0.8s steps(1) infinite;
+    animation: flash var(--alarm) steps(1) infinite;
   }
   .meters {
     display: grid;

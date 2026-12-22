@@ -1,8 +1,6 @@
 <script lang="ts">
-  import { calm, ease } from "../lib/motion";
+  import { ease, shift } from "../lib/motion";
   import { FILL_MIN_W, pageSize } from "../lib/fill.svelte";
-  import { zoomOf } from "../lib/scale";
-  import { cubicOut } from "svelte/easing";
   import type { PanelCtx } from "../lib/context";
   import { eventPanel, eventTone } from "../lib/format";
   import { arrange, type Deck, type FixedLayout } from "../lib/layouts";
@@ -141,19 +139,6 @@
       .join(" "),
   );
 
-  /** Slide panels to their new places; no scaling (it stretches the text mid-move). */
-  function slide(node: Element, { from, to }: { from: DOMRect; to: DOMRect }) {
-    const z = zoomOf(node); // the rects are on-screen; the transform is in layout px
-    const dx = (from.left - to.left) / z;
-    const dy = (from.top - to.top) / z;
-    if ((!dx && !dy) || calm()) return { duration: 0 };
-    return {
-      duration: 220,
-      easing: cubicOut,
-      css: (_t: number, u: number) => `transform: translate(${u * dx}px, ${u * dy}px)`,
-    };
-  }
-
   // Flash the panel an event is about.
   let pulses = $state<Partial<Record<PanelId, { n: number; tone: string }>>>({});
   let lastEvent: unknown = null;
@@ -254,7 +239,7 @@
     <div
       class="cell s{fill.get(slot.id) ?? slot.span}"
       class:dragging={dragging === slot.id}
-      animate:slide
+      animate:shift
       in:ease
       draggable={editing}
       ondragstart={(e) => {

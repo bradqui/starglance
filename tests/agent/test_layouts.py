@@ -34,6 +34,26 @@ def test_a_broken_file_is_no_layouts(home):
     for text in ("", "{", "[]", '{"layouts": 3}'):
         layouts.layouts_file().write_text(text)
         assert layouts.load() == []
+        assert (home / "layouts.unreadable.json").read_text() == text, "kept, to be looked at"
+        layouts.save([ONE])
+        assert (home / "layouts.unreadable.json").read_text() == text
+
+
+def test_a_file_that_cant_be_read_just_now_is_not_empty(home, monkeypatch):
+    """Held open by another program: saving would lose what's in it."""
+    layouts.save([ONE])
+    was = layouts.layouts_file().read_text()
+
+    def held(*_a, **_k):
+        raise PermissionError
+
+    with monkeypatch.context() as m:
+        m.setattr(type(home), "read_text", held)
+        with pytest.raises(OSError):
+            layouts.load()
+        with pytest.raises(layouts.LayoutError):
+            layouts.save([])
+    assert layouts.layouts_file().read_text() == was
 
 
 def test_only_so_many_and_so_big(home):

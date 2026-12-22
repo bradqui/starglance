@@ -114,8 +114,8 @@
     border-radius: var(--radius-sm);
     background: var(--bg-2);
     transition:
-      border-color 0.15s,
-      background-color 0.15s;
+      border-color var(--quick),
+      background-color var(--quick);
   }
   .item.on {
     border-color: var(--accent);

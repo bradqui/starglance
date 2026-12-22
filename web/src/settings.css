@@ -127,8 +127,8 @@ label.set-row {
   background: var(--bg-2);
   cursor: pointer;
   transition:
-    background 0.15s,
-    border-color 0.15s;
+    background var(--quick),
+    border-color var(--quick);
 }
 .set-switch::after {
   content: "";
@@ -140,8 +140,8 @@ label.set-row {
   border-radius: max(1px, calc(var(--radius-chip) - 2px));
   background: var(--text-3);
   transition:
-    transform 0.15s,
-    background 0.15s;
+    transform var(--quick),
+    background var(--quick);
 }
 .set-switch:checked {
   background: var(--accent);
@@ -220,7 +220,7 @@ label.set-row {
   color: var(--text-2);
   white-space: nowrap;
   cursor: pointer;
-  transition: color 0.15s;
+  transition: color var(--quick);
 }
 /* Touch screens: each choice a finger's width too (spec decision 85). */
 @media (pointer: coarse) {
@@ -276,10 +276,10 @@ label.set-row {
   text-decoration: none;
   cursor: pointer;
   transition:
-    color 0.15s,
-    background-color 0.15s,
-    border-color 0.15s,
-    transform 0.1s;
+    color var(--quick),
+    background-color var(--quick),
+    border-color var(--quick),
+    transform var(--quick);
 }
 /* (gives a little under the finger) */
 .set-btn:not(:disabled):active {
@@ -326,7 +326,7 @@ label.set-row {
   color: var(--text);
   font: inherit;
   font-size: 0.82rem;
-  transition: border-color 0.15s;
+  transition: border-color var(--quick);
 }
 .set-input {
   width: 100%;
@@ -450,7 +450,7 @@ label.set-row {
   color: var(--text);
   box-shadow: 0 10px 24px color-mix(in srgb, var(--shadow) 60%, transparent);
   --holo-fill: var(--bg);
-  animation: appear 0.15s ease-out;
+  animation: appear var(--quick) var(--come);
 }
 .set-ask p {
   margin: 0 0 10px;
@@ -474,7 +474,7 @@ label.set-row {
   background: var(--bad-dim);
   color: var(--text);
   font-size: 0.82rem;
-  animation: appear 0.2s ease-out;
+  animation: appear var(--quick) var(--come);
 }
 .set-alert.warn {
   border-color: var(--warn);
@@ -520,7 +520,7 @@ label.set-row {
   color: var(--text-3);
   white-space: nowrap;
   cursor: pointer;
-  transition: color 0.15s;
+  transition: color var(--quick);
 }
 @media (hover: hover) {
   .set-tabs button:hover {

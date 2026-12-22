@@ -82,7 +82,7 @@
   }
   .live .dot {
     box-shadow: 0 0 10px var(--good);
-    animation: pulse 1.6s ease-in-out infinite;
+    animation: pulse var(--alive) ease-in-out infinite;
   }
   .open {
     display: inline-flex;

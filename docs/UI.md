@@ -2,9 +2,10 @@
 
 This is the guide for anyone changing what Starglance's pages look like or how they behave: the cockpit (the app's window and `http://127.0.0.1:8740`), *Show on other devices* on a phone or tablet, the hub's fleet page and Fleet settings. Read it before your first change to `web/`, and use the checklist at the end before you open a pull request.
 
-It's the short version. The details live in three other documents, and this guide links to them rather than repeating them:
+It's the short version. The details live in four other documents, and this guide links to them rather than repeating them:
 
 - [THEMES.md](THEMES.md): designs, themes, every token, the hook classes, the settings kit's rules.
+- [MOTION.md](MOTION.md): what moves, how, and why.
 - [PERFORMANCE.md](PERFORMANCE.md): what a page costs beside the game, the rules that keep it cheap, how to measure.
 - [SPEC.md](SPEC.md): the numbered decisions, with the reasons. The ones about the interface are 52–56 (designs, layouts, no scrolling, the hub's pages), 67 (phones), 72–76 (cards and top bars), 77–82 (performance) and 85 (touch screens). Code comments cite them as "spec decision N".
 
@@ -33,7 +34,7 @@ It's the short version. The details live in three other documents, and this guid
 | Fleet cards | `fleet/Cards.svelte`, `fleet/MemberCard.svelte`, `lib/priority.ts` |
 | Phones | `lib/phone.svelte.ts`, `PhoneNav.svelte` |
 | Fitting and zoom | `lib/fill.svelte.ts`, `lib/fit.ts`, `lib/scale.ts` (`zoomOf`) |
-| What moves | `lib/beat.ts`, `lib/beat.svelte.ts`, `lib/beat-css.ts`, `lib/glow.svelte.ts`, `lib/seen.ts` |
+| What moves | `lib/motion.ts`, `lib/beat.ts`, `lib/beat.svelte.ts`, `lib/beat-css.ts`, `lib/glow.svelte.ts`, `lib/seen.ts` |
 
 The page is Svelte 5 with TypeScript. `web/src/lib/types.ts` mirrors the Python models, so a change to one is a change to both.
 
@@ -222,23 +223,13 @@ Live readings change many times a second. They must never change the size or pos
 
 ## Motion
 
-What someone opens, closes, picks or moves is animated, so they can see where it came from (decision 283.6). Use the motions in `lib/motion.ts` rather than writing one:
+What moves, how fast, and what each motion means is one language, written down in [MOTION.md](MOTION.md) (decision 283.7). `npm run motion` in `web/` shows all of it, with slow motion. In short:
 
-| For | Use |
-|---|---|
-| A menu or a small card | `transition:pop={{ from: "top" }}`: grows out of what opened it |
-| A dialog | `transition:dialog`, and `transition:fade` on the dimmed page behind it; on a phone it comes up as a sheet by itself |
-| The settings drawer, a panel at an edge of the window | `transition:drawer={{ from: "right" }}` |
-| A section, a row's details, a notice above the page | `transition:fold`: opens to its own height, what's under it moves along |
-| Another tab, view or layout in the place of the last | `in:ease`. What it replaces is just gone: two at once would jump |
-| The mark on a tab row or a `Seg` | `use:slides={pick}` on the row; the mark is the `.on` button's `::before` |
-| Things moving to new places in a list or on a grid | `animate:move`, on a keyed `{#each}` |
-
-- **Short.** 130 ms for something small, 200 for most, 260 for the largest. Going is faster than coming.
-- **Once, because of something.** A click, or something that comes and goes. Never a loop, and never a reading: those keep to the beat (below). A list whose rows change with every update isn't animated by row.
-- **It never makes anybody wait.** What was clicked works at once.
-- **Less motion** (`prefers-reduced-motion`) turns every one of them off. The functions in `motion.ts` check it; one you write with `el.animate` has to ask `calm()`.
-- Svelte plays a transition when its own `{#if}` changes. One that should also play when a block further out does needs `|global`, and nothing plays as the page loads.
+- **Something moves only for one of four reasons:** somebody used the page, something happened in the game, a reading is changing, or a signal says something is under way or wrong.
+- **Use the motions in `lib/motion.ts`** (`pop`, `dialog`, `drawer`, `fold`, `ease`, `slides`, `move`) and the named times (`--quick`, `--usual`, `--large`). Don't write your own.
+- **It never makes anybody wait,** and leaving is faster than arriving.
+- **Only signals repeat** (`--alive`, `--going`, `--look`, `--alarm`), and only an alarm flashes.
+- **Reduced motion** turns all of it off. Scripted motion asks `calm()`.
 
 ## What moves by itself
 

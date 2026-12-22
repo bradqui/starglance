@@ -888,7 +888,10 @@ class LocalServer:
     async def _layouts(self, _request: web.Request) -> web.Response:
         from . import layouts
 
-        return web.json_response({"layouts": await asyncio.to_thread(layouts.load)})
+        try:
+            return web.json_response({"layouts": await asyncio.to_thread(layouts.load)})
+        except OSError:  # not "none": the page would save over them
+            return web.json_response({"error": "Your layouts can't be read right now."}, status=503)
 
     async def _layouts_save(self, request: web.Request) -> web.Response:
         """Your own layouts, as the page has them now (decision 283.2)."""

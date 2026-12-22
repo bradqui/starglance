@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { fit as fitBox } from "../lib/fit";
+  import { news } from "../lib/motion";
   import { SPANS, type Span } from "../lib/panels";
 
   let {
@@ -59,14 +60,7 @@
 
   $effect(() => {
     if (!pulse || !el) return;
-    const color = getComputedStyle(el).getPropertyValue(`--${pulse.tone === "info" ? "accent" : pulse.tone}`).trim() || "#f0b45c";
-    el.animate(
-      [
-        { boxShadow: `0 0 0 1px ${color}, 0 0 28px ${color}66`, borderColor: color },
-        { boxShadow: "0 0 0 0 transparent", borderColor: "var(--line)" },
-      ],
-      { duration: 1400, easing: "ease-out" },
-    );
+    news(el, pulse.tone);
   });
 </script>
 
@@ -114,9 +108,9 @@
   }
   .frame {
     transition:
-      opacity 0.35s ease,
-      border-color 0.35s ease,
-      box-shadow 0.35s ease;
+      opacity var(--large) var(--come),
+      border-color var(--large) var(--come),
+      box-shadow var(--large) var(--come);
   }
   .frame.dim {
     opacity: 0.5;

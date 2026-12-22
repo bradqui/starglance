@@ -103,9 +103,9 @@
     background: var(--bg-2);
     color: var(--text-3);
     transition:
-      background 0.15s,
-      color 0.15s,
-      border-color 0.15s;
+      background var(--quick),
+      color var(--quick),
+      border-color var(--quick);
   }
   @container panel (max-width: 330px) {
     .name {
@@ -151,6 +151,6 @@
   }
   .minor_flashing,
   .major_flashing {
-    animation: flash 0.6s steps(1) infinite;
+    animation: flash var(--alarm) steps(1) infinite;
   }
 </style>

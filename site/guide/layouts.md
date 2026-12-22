@@ -36,4 +36,6 @@ Every layout is made for one kind of screen, which can be a desktop, an ultrawid
 
 Your layouts are kept on your PC, so every window and paired device has them, but each device remembers which one it's showing. You can change them on your PC, or on a device with [Full control](/guide/other-devices).
 
+They're in a file called `layouts.json`, in `%LOCALAPPDATA%\Starglance`, and your Actions pages are next to it in `actions.json`. Updating or uninstalling Starglance leaves both alone, but reinstalling Windows won't, so if you've put some time into your layouts I'd keep a copy of those two files somewhere else. To put them back, close Starglance, copy them into the same folder, and start it again.
+
 Phones are a little different, because they only show layouts that were made for a phone. Until you make one, yours keeps its usual list of panels.

@@ -34,6 +34,20 @@
   --wing-amber: #ffc640;
   --wing-green: #4fdc94;
 
+  /* How long what you do takes to show, and how it eases (docs/MOTION.md): the same values
+     as lib/motion.ts, for a style that changes by a CSS transition. */
+  --quick: 0.13s;
+  --usual: 0.2s;
+  --large: 0.26s;
+  --come: cubic-bezier(0.33, 1, 0.68, 1);
+  --slide: cubic-bezier(0.3, 0, 0.1, 1);
+  /* ...and how fast a signal repeats: something is alive, is under way, wants a look, or is
+     an alarm (the only one that flashes). */
+  --alive: 1.6s;
+  --going: 1.2s;
+  --look: 0.8s;
+  --alarm: 0.8s;
+
   --stripe: var(--accent);
   --stripe-2: var(--bg);
   --shadow: rgb(0 0 0 / 0.5);
@@ -167,7 +181,7 @@ body {
   font-size: 0.82rem;
   line-height: 1.35;
   box-shadow: 0 10px 24px color-mix(in srgb, var(--shadow) 60%, transparent);
-  animation: appear 0.15s ease-out;
+  animation: appear var(--quick) var(--come);
 }
 
 /* iPhone Safari zooms the page into any text field under 16px when it's tapped, and leaves
@@ -318,7 +332,7 @@ html .display.display {
   }
 }
 
-/* Something that shows up because of what you did (docs/UI.md, "Motion"): a question, an
+/* Something that shows up because of what you did (docs/MOTION.md): a question, an
    error, the words behind a chip. */
 @keyframes appear {
   from {
@@ -393,7 +407,7 @@ html.phone {
   color: var(--text-3);
   white-space: nowrap;
   cursor: pointer;
-  transition: color 0.15s;
+  transition: color var(--quick);
 }
 .view-tabs > button:first-child {
   border-left: 0;
@@ -489,10 +503,10 @@ html.phone .view-tabs:not(.small) > button {
   text-decoration: none;
   cursor: pointer;
   transition:
-    color 0.15s,
-    background-color 0.15s,
-    border-color 0.15s,
-    transform 0.1s;
+    color var(--quick),
+    background-color var(--quick),
+    border-color var(--quick),
+    transform var(--quick);
 }
 .hd-btn:not(:disabled):active {
   transform: scale(0.96);

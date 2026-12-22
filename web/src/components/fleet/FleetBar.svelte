@@ -237,7 +237,7 @@
   .top.alarm-bad {
     --frame-edge: var(--bad);
     border-color: var(--bad);
-    animation: alarm 1s steps(1) infinite;
+    animation: alarm var(--alarm) steps(1) infinite;
   }
   @keyframes alarm {
     50% {
@@ -333,7 +333,7 @@
   .tag.bad {
     background: var(--bad);
     color: var(--on-bad);
-    animation: flash 0.8s steps(1) infinite;
+    animation: flash var(--alarm) steps(1) infinite;
   }
   .tag.warn {
     background: var(--warn);

@@ -424,7 +424,7 @@
     );
   }
   .route.jumping {
-    animation: pulse 1.2s ease-in-out infinite;
+    animation: pulse var(--going) ease-in-out infinite;
   }
   .route.arrived {
     border-left-color: var(--good);
@@ -439,6 +439,6 @@
     color: var(--warn);
   }
   .pulse {
-    animation: pulse 0.9s ease-in-out infinite;
+    animation: pulse var(--look) ease-in-out infinite;
   }
 </style>

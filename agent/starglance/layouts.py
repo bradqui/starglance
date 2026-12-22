@@ -24,16 +24,13 @@ def layouts_file() -> Path:
 
 
 def _read() -> dict:
-    try:
-        data = json.loads(layouts_file().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
+    return paths.read_json(layouts_file(), lambda d: isinstance(d.get("layouts", []), list)) or {}
 
 
 def load() -> list:
-    got = _read().get("layouts")
-    return got if isinstance(got, list) else []
+    """OSError when the file can't be read just now: an answer of "none" would have the page
+    save over it."""
+    return _read().get("layouts", [])
 
 
 def save(layouts: object) -> list:
@@ -48,7 +45,11 @@ def save(layouts: object) -> list:
             raise LayoutError("A layout is an object with a list of parts.")
         if len(one["parts"]) > MAX_PARTS:
             raise LayoutError(f"A layout can have {MAX_PARTS} parts at most.")
-    text = json.dumps({**_read(), "layouts": layouts}, separators=(",", ":"))
+    try:
+        kept = _read()
+    except OSError as exc:
+        raise LayoutError("Your layouts' file can't be read right now. Try again.") from exc
+    text = json.dumps({**kept, "layouts": layouts}, separators=(",", ":"))
     if len(text) > MAX_BYTES:
         raise LayoutError("Together they're bigger than Starglance can keep.")
     f = layouts_file()

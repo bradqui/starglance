@@ -464,7 +464,7 @@
   .mode.qt {
     color: var(--nav);
     background: color-mix(in srgb, var(--nav) 16%, transparent);
-    animation: pulse 1.2s ease-in-out infinite;
+    animation: pulse var(--going) ease-in-out infinite;
   }
   .mode.off {
     color: var(--text-3);
@@ -512,7 +512,7 @@
     cursor: pointer;
   }
   .marked.fresh {
-    animation: pulse 0.8s ease-in-out 3;
+    animation: pulse var(--look) ease-in-out 3;
     background: color-mix(in srgb, var(--warn) 18%, transparent);
   }
   .alarm {
@@ -552,7 +552,7 @@
   .alarm.warning .tag {
     background: var(--bad);
     color: var(--on-bad);
-    animation: flash 0.8s steps(1) infinite;
+    animation: flash var(--alarm) steps(1) infinite;
   }
   .top.alarm-caution {
     --frame-edge: var(--warn);
@@ -562,7 +562,7 @@
   .top.alarm-warning {
     --frame-edge: var(--bad);
     border-color: var(--bad);
-    animation: alarm 1s steps(1) infinite;
+    animation: alarm var(--alarm) steps(1) infinite;
   }
   @keyframes alarm {
     50% {

@@ -376,7 +376,7 @@
     flex: 0 0 var(--row);
     max-height: max-content;
     overflow: hidden;
-    transition: flex-grow 0.24s cubic-bezier(0.3, 0.7, 0.3, 1);
+    transition: flex-grow var(--usual) var(--come);
   }
   .shares section.open {
     flex-grow: 1;
@@ -401,7 +401,7 @@
     font-family: inherit;
     text-align: left;
     cursor: pointer;
-    transition: color 0.15s;
+    transition: color var(--quick);
   }
   .open > .head {
     color: var(--text);
@@ -414,7 +414,7 @@
     stroke-width: 1.8;
     stroke-linecap: round;
     stroke-linejoin: round;
-    transition: transform 0.2s;
+    transition: transform var(--usual);
   }
   .open > .head svg {
     transform: rotate(90deg);
@@ -441,7 +441,7 @@
     border: 1px solid var(--line);
     border-radius: var(--radius-sm);
     background: var(--panel);
-    transition: border-color 0.15s;
+    transition: border-color var(--quick);
   }
   .entry:has(.item.on) {
     border-color: var(--accent);
@@ -469,7 +469,7 @@
     font-size: 0.8rem;
     text-align: left;
     cursor: grab;
-    transition: background-color 0.15s;
+    transition: background-color var(--quick);
   }
   .item > span {
     flex: none;
@@ -582,9 +582,9 @@
     font-size: 0.74rem;
     cursor: pointer;
     transition:
-      background-color 0.15s,
-      border-color 0.15s,
-      color 0.15s;
+      background-color var(--quick),
+      border-color var(--quick),
+      color var(--quick);
   }
   .look.on {
     border-color: var(--accent);

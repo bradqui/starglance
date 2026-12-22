@@ -1,7 +1,6 @@
-// How things come, go and move when someone uses the page (decision 283.6; docs/UI.md,
-// "Motion"). A few motions, the same everywhere: a list or a card grows out of what opened
-// it, a section slides open, a page of settings eases in. Short, so nobody waits for one,
-// and none where the person's device asks for less motion.
+// How things come, go and move when someone uses the page (decision 283.6). The
+// design, and which one is for what: docs/MOTION.md; `npm run motion` shows them all. A few
+// motions, the same everywhere, short, and none where the person's device asks for less.
 //
 // These are for what a click opens and closes, and run once. What moves by itself while you
 // play keeps to the page's beat instead (lib/beat.ts, docs/PERFORMANCE.md).
@@ -9,11 +8,17 @@ import { cubicIn, cubicOut } from "svelte/easing";
 import { tick } from "svelte";
 import { flip } from "svelte/animate";
 import type { TransitionConfig } from "svelte/transition";
+import { BEATS, BEAT_MS } from "./beat";
+import { zoomOf } from "./scale";
 
 /** In milliseconds: something small (a menu), most things, something large (a drawer). */
 export const QUICK = 130;
 export const USUAL = 200;
 export const LARGE = 260;
+/** How a style eases (cubicOut, as the functions here come in), and how a mark slides. In
+ * app.css: --quick, --usual, --large, --come, --slide. */
+export const COME = "cubic-bezier(0.33, 1, 0.68, 1)";
+export const SLIDE = "cubic-bezier(0.3, 0, 0.1, 1)";
 
 export const calm = (): boolean => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const ms = (d: number) => (calm() ? 0 : d);
@@ -23,24 +28,27 @@ export type Edge = "top" | "bottom" | "left" | "right" | "center";
 const ORIGIN: Record<Edge, string> = { top: "50% 0", bottom: "50% 100%", left: "0 50%", right: "100% 50%", center: "50% 50%" };
 const AWAY: Record<Edge, [number, number]> = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0], center: [0, 0] };
 
+/** Comes at its own pace, and goes the way it came, faster. */
+type Both = TransitionConfig | (() => TransitionConfig);
+function bothWays(way: Way | undefined, duration: number, rest: TransitionConfig): Both {
+  const make = (out: boolean): TransitionConfig => ({ ...rest, duration: ms(out ? duration * 0.65 : duration), easing: out ? cubicIn : cubicOut });
+  // (Both ways: Svelte asks again as it comes and as it goes.)
+  return way?.direction === "both" ? (((w: { direction: string }) => make(w.direction === "out")) as () => TransitionConfig) : make(way?.direction === "out");
+}
+
 type Popped = { from?: Edge; origin?: string; by?: number; scale?: number; duration?: number };
 
-/** Grows out of an edge: a menu under its button (`from: "top"`), a card, a dialog. It goes
- * the way it came, faster. */
-export function pop(node: Element, o: Popped = {}, way?: Way): TransitionConfig | (() => TransitionConfig) {
+/** Grows out of an edge: a menu under its button (`from: "top"`), a card, a dialog. */
+export function pop(node: Element, o: Popped = {}, way?: Way): Both {
   const { from = "center", by = 6, scale = 0.96, duration = USUAL } = o;
   const s = getComputedStyle(node);
   const at = s.transform === "none" ? "" : s.transform;
   const whole = +s.opacity;
   const [x, y] = AWAY[from];
-  const make = (out: boolean): TransitionConfig => ({
-    duration: ms(out ? duration * 0.65 : duration),
-    easing: out ? cubicIn : cubicOut,
+  return bothWays(way, duration, {
     // (Its own transform, a dialog's centering, stays.)
     css: (t, u) => `transform-origin: ${o.origin ?? ORIGIN[from]}; transform: ${at} translate(${x * by * u}px, ${y * by * u}px) scale(${scale + (1 - scale) * t}); opacity: ${whole * t}`,
   });
-  // (Both ways: Svelte asks again as it comes and as it goes.)
-  return way?.direction === "both" ? (((w: { direction: string }) => make(w.direction === "out")) as () => TransitionConfig) : make(way?.direction === "out");
 }
 
 /** Only fades: the dimmed page behind a dialog, one page of settings giving way to the next. */
@@ -56,28 +64,26 @@ export const ease = (node: Element, o: { by?: number; duration?: number } = {}) 
 
 /** A dialog: out of the middle of the window, or up from the bottom as a phone's sheet. */
 export function dialog(node: Element, _: unknown = undefined, way?: Way) {
-  if (document.documentElement.classList.contains("phone")) return drawer(node, { from: "bottom" });
+  if (document.documentElement.classList.contains("phone")) return drawer(node, { from: "bottom" }, way);
   return pop(node, { from: "bottom", by: 10, scale: 0.97 }, way);
 }
 
 /** Slides in from an edge of the window, whole: the settings drawer, a phone's sheet. */
-export function drawer(_: Element, o: { from?: "right" | "left" | "bottom" | "top"; duration?: number } = {}): TransitionConfig {
+export function drawer(_: Element, o: { from?: "right" | "left" | "bottom" | "top"; duration?: number } = {}, way?: Way): Both {
   const [x, y] = AWAY[o.from ?? "right"];
-  return { duration: ms(o.duration ?? LARGE), easing: cubicOut, css: (_t, u) => `transform: translate(${x * u * 100}%, ${y * u * 100}%)` };
+  return bothWays(way, o.duration ?? LARGE, { css: (_t, u) => `transform: translate(${x * u * 100}%, ${y * u * 100}%)` });
 }
 
 /** Opens downward to its own height, what's under it moving along: a section, a row's
  * details, a notice above the page. */
-export function fold(node: Element, o: { duration?: number } = {}): TransitionConfig {
+export function fold(node: Element, o: { duration?: number } = {}, way?: Way): Both {
   const s = getComputedStyle(node);
   const px = (v: string) => parseFloat(v) || 0;
   const whole = +s.opacity;
   const parts = (["height", "paddingTop", "paddingBottom", "marginTop", "marginBottom", "borderTopWidth", "borderBottomWidth"] as const).map((k) => [k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`), px(s[k])] as const);
-  return {
-    duration: ms(o.duration ?? USUAL),
-    easing: cubicOut,
+  return bothWays(way, o.duration ?? USUAL, {
     css: (t) => `overflow: hidden; min-height: 0; opacity: ${whole * Math.min(1, t * 1.6)}; ${parts.map(([k, v]) => `${k}: ${v * t}px`).join("; ")}`,
-  };
+  });
 }
 
 /** The mark of what's picked (a tab's line, a choice's color) slides from the last pick to
@@ -96,7 +102,7 @@ export function slides(node: HTMLElement, _pick?: unknown) {
         const size = `scale(${from.offsetWidth / (to.offsetWidth || 1)}, ${from.offsetHeight / (to.offsetHeight || 1)})`;
         to.animate(
           [{ transform: `translate(${x}px, ${y}px) ${size}` }, { transform: "none" }],
-          { duration: USUAL, easing: "cubic-bezier(0.3, 0, 0.1, 1)", pseudoElement: "::before" },
+          { duration: USUAL, easing: SLIDE, pseudoElement: "::before" },
         );
       });
     },
@@ -105,3 +111,28 @@ export function slides(node: HTMLElement, _pick?: unknown) {
 
 /** Things in a list or on a grid moving to their new places. */
 export const move = (node: Element, d: { from: DOMRect; to: DOMRect }, o: { duration?: number } = {}) => flip(node, d, { duration: ms(o.duration ?? USUAL), easing: cubicOut });
+
+/** The dashboard's panels moving to theirs: only the place, never the size, which would
+ * stretch their text on the way. */
+export function shift(node: Element, { from, to }: { from: DOMRect; to: DOMRect }): TransitionConfig {
+  const z = zoomOf(node); // the rects are on-screen; the transform is in layout px
+  const x = (from.left - to.left) / z;
+  const y = (from.top - to.top) / z;
+  if (!x && !y) return { duration: 0 };
+  return { duration: ms(USUAL), easing: cubicOut, css: (_t, u) => `transform: translate(${u * x}px, ${u * y}px)` };
+}
+
+/** Something happened to what this panel shows: its frame lights up in the event's color and
+ * fades. The game does this, not a click, so it's drawn on the beat (lib/beat.ts). */
+export function news(node: HTMLElement, tone: string): void {
+  if (calm()) return;
+  const color = getComputedStyle(node).getPropertyValue(`--${tone === "info" ? "accent" : tone}`).trim() || "#f0b45c";
+  const duration = 1400;
+  node.animate(
+    [
+      { boxShadow: `0 0 0 1px ${color}, 0 0 28px ${color}66`, borderColor: color, easing: "ease-out" },
+      { boxShadow: "0 0 0 0 transparent", borderColor: "var(--line)" },
+    ],
+    { duration, easing: BEATS >= 60 ? "linear" : `steps(${Math.round(duration / BEAT_MS)}, end)` },
+  );
+}

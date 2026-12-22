@@ -823,12 +823,12 @@
   .ghost,
   .corner {
     transition:
-      left 0.13s ease-out,
-      top 0.13s ease-out,
-      width 0.13s ease-out,
-      height 0.13s ease-out,
-      border-color 0.13s,
-      background-color 0.13s;
+      left var(--quick) var(--come),
+      top var(--quick) var(--come),
+      width var(--quick) var(--come),
+      height var(--quick) var(--come),
+      border-color var(--quick),
+      background-color var(--quick);
   }
   /* A finger scrolls past the parts; the one it picked moves. */
   .slot:not(.on) {
@@ -866,7 +866,7 @@
     white-space: nowrap;
     pointer-events: none;
     opacity: 0;
-    transition: opacity 0.13s;
+    transition: opacity var(--quick);
   }
   .slot.on::before {
     left: 8px;
@@ -963,8 +963,8 @@
     cursor: pointer;
     min-width: 0;
     transition:
-      border-color 0.15s,
-      background-color 0.15s;
+      border-color var(--quick),
+      background-color var(--quick);
   }
   .look.on {
     border-color: var(--accent);

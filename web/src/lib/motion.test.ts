@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { dialog, drawer, ease, fade, fold, pop, slides, USUAL } from "./motion";
+import { dialog, drawer, ease, fade, fold, pop, slides, LARGE, USUAL } from "./motion";
 
 // How things come and go (decision 283.6). Svelte's transitions run outside CSS, so the
 // page's own rule for reduced motion (app.css) doesn't reach them: each says so itself.
@@ -21,14 +21,15 @@ describe("motion", () => {
   it("ends where the thing really is", () => {
     page(false);
     expect(last(pop(node, { from: "top" })).css!(1, 0)).toMatch(/translate\(0px, 0px\) scale\(1\); opacity: 1$/);
-    expect(fold(node).css!(1, 0)).toMatch(/height: 40px; padding-top: 4px/);
-    expect(drawer(node).css!(1, 0)).toBe("transform: translate(0%, 0%)");
+    expect(last(fold(node)).css!(1, 0)).toMatch(/height: 40px; padding-top: 4px/);
+    expect(last(drawer(node)).css!(1, 0)).toBe("transform: translate(0%, 0%)");
   });
   it("goes faster than it comes", () => {
     page(false);
-    const both = pop(node, {}, { direction: "both" });
-    expect(last(both, "in").duration).toBe(USUAL);
-    expect(last(both, "out").duration!).toBeLessThan(USUAL);
+    for (const [both, d] of [[pop(node, {}, { direction: "both" }), USUAL], [fold(node, {}, { direction: "both" }), USUAL], [drawer(node, {}, { direction: "both" }), LARGE]] as const) {
+      expect(last(both, "in").duration).toBe(d);
+      expect(last(both, "out").duration!).toBeLessThan(d);
+    }
   });
   it("brings a phone's dialog up from the bottom, as the sheet it is there", () => {
     page(false, true);

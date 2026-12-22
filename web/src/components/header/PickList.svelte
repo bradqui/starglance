@@ -164,7 +164,7 @@
     white-space: nowrap;
     cursor: pointer;
     --tap-x: 0px;
-    transition: background-color 0.15s;
+    transition: background-color var(--quick);
   }
   .pick.open {
     background: color-mix(in srgb, var(--accent) 22%, var(--bg-2));
@@ -220,7 +220,7 @@
     width: 11px;
     height: 11px;
     opacity: 0.8;
-    transition: transform 0.15s;
+    transition: transform var(--quick);
   }
   .open .caret {
     transform: rotate(180deg);

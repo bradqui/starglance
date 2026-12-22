@@ -88,7 +88,7 @@
     background: #ffffff88;
   }
   .active .fill {
-    animation: pulse 0.8s ease-in-out infinite;
+    animation: pulse var(--look) ease-in-out infinite;
   }
   .mark {
     position: absolute;

@@ -412,7 +412,7 @@
   .hull.bad path {
     fill: color-mix(in srgb, var(--bad) 28%, var(--panel));
     stroke: var(--bad);
-    animation: pulse 1s ease-in-out infinite;
+    animation: pulse var(--look) ease-in-out infinite;
   }
   /* The panel lines take the hull's colour, faintly. */
   .hull .lines {
@@ -446,7 +446,7 @@
   }
   .gear.moving circle {
     fill: var(--warn);
-    animation: pulse 0.7s ease-in-out infinite;
+    animation: pulse var(--look) ease-in-out infinite;
   }
   .engine {
     animation: flicker 0.18s steps(2) infinite;
@@ -460,7 +460,7 @@
     }
   }
   .pulse {
-    animation: pulse 0.9s ease-in-out infinite;
+    animation: pulse var(--look) ease-in-out infinite;
   }
   /* The phone layout (spec decision 67): 3D and Top a finger wide. */
   :global(html.phone) .view-tabs {
