@@ -127,6 +127,8 @@
     font-size: 21px;
     font-weight: var(--display-weight, 600);
     font-variant-numeric: tabular-nums;
+    /* (Some themes space their large text out, past the window's edges.) */
+    --display-spacing: 0;
     fill: var(--text);
   }
   /* (A word, in the widest of the designs' typefaces, still inside the window.) */
