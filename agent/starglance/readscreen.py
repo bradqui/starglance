@@ -29,6 +29,9 @@ from .ocr import Box, Reader
 RECENT_S = 10 * 60
 """How old a screenshot may be to read: one taken for this, not last week's."""
 SUFFIXES = (".jpg", ".jpeg", ".png")
+UNKNOWN = "Unknown ore"
+"""A line whose name maps to none of the game's ores: "Unknown ore (read Jheph)", for the
+player to rename before saving. Several can be on one panel; each is its own line."""
 CORNER = (0.55, 0.6)
 """The part of the screen that's read: right of 55% across and below 60% down."""
 
@@ -79,7 +82,9 @@ class Line:
     read_as: str = ""
     """The row as read, for the page to show beside a line it isn't sure of."""
     sure: bool = True
-    """The name matched an ore well; False when it was a guess from a few letters."""
+    """The name maps to one of the game's ores; False: an unknown ore, as read."""
+    name_read: str = ""
+    """The name's letters as read ("JHEPH")."""
 
 
 @dataclass
@@ -215,8 +220,12 @@ def parse(boxes: list[Box], ores: tuple[str, ...], inert: str) -> Panel | None:
                 and len(squeezed) >= 4
                 and difflib.SequenceMatcher(None, squeezed, hit[0]).ratio() >= 0.8
             )
-        what = names[hit[0]] if hit else (name.title() or "?")
-        panel.lines.append(Line(what, "ore", quality, amount, form, text, sure))
+        # Only an ore the game has: anything else is an unknown ore, named as it was read.
+        if sure and hit:
+            what = names[hit[0]]
+        else:
+            what = f"{UNKNOWN} (read {name.title()})" if name else UNKNOWN
+        panel.lines.append(Line(what, "ore", quality, amount, form, text, sure, name))
     return panel
 
 
@@ -265,13 +274,17 @@ def suggest(panel: Panel, have: list[dict]) -> dict:
     for ln in panel.lines:
         q = ln.quality
         if ln.kind == "ore" and not ln.sure:
-            # A name guessed from a few letters: the ship's one ore at this quality, if any.
+            # A name that maps to no ore: the ship's one ore at this quality, if there is
+            # one; else an unknown ore, for the player to rename.
             same = [w for w, qs in known.items() if q is not None and q in qs]
+            read = ln.name_read.title() or "?"
             if len(same) == 1:
-                notes.append(f'An ore at {q} read as "{ln.read_as}": taken as {same[0]}.')
+                notes.append(
+                    f'"{read}" at {q} is no ore the game has: taken as {same[0]}, your ore at {q}.'
+                )
                 ln.what = same[0]
             else:
-                notes.append(f'Check the ore of the line read as "{ln.read_as}".')
+                notes.append(f'"{read}" is no ore the game has: rename {ln.what} before saving.')
         if ln.kind == "ore" and q is not None and q not in known.get(ln.what, set()):
             # Kept as read: in the first screenshots the read was the right one (302) and the
             # line the player had (382) wasn't. The player looks and decides.

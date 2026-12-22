@@ -139,6 +139,52 @@
       : `The whole ship. What's new is ${split}. No session is running, so it isn't counted as mined.`;
   });
 
+  /** A typed name as the game spells it, when it's one of its ores or inert. */
+  function canonical(what: string): string {
+    const w = what.trim();
+    return [...m.ores, m.inert].find((o) => o.toLowerCase() === w.toLowerCase()) ?? w;
+  }
+  const unknown = (l: MLine) => l.kind !== "inert" && l.what.startsWith("Unknown ore");
+
+  // Renaming a line (an ore or quality Read the screen got wrong, or a typo): its amount
+  // moves to the line it becomes. A line that's new here is replaced; one the ship has goes
+  // to 0, so saving takes it off and puts the other on.
+  let renaming = $state<string | null>(null);
+  let renWhat = $state("");
+  let renQuality = $state("");
+  const renInert = $derived(canonical(renWhat) === m.inert);
+  const renQ = $derived(renInert ? null : parseQuality(renQuality));
+  const renBad = $derived(
+    !renWhat.trim() ? "Which ore?" : Number.isNaN(renQ) ? "Quality is a whole number, 0 to 1000, or empty." : "",
+  );
+  function startRename(l: MLine) {
+    renaming = lineKey(l);
+    renWhat = unknown(l) ? "" : l.what;
+    renQuality = l.quality == null ? "" : String(l.quality);
+  }
+  function applyRename(l: MLine) {
+    if (renBad) return;
+    const what = canonical(renWhat);
+    const to: MLine = renInert
+      ? { what: m.inert, kind: "inert", quality: null, amount: 0 }
+      : { what, kind: "ore", quality: renQ as number | null, amount: 0 };
+    const from = lineKey(l);
+    const toKey = lineKey(to);
+    if (toKey !== from) {
+      const moved = shown(l);
+      const next = { ...draft };
+      if (base.some((b) => lineKey(b) === from)) next[from] = "0";
+      else {
+        added = added.filter((a) => lineKey(a) !== from);
+        delete next[from];
+      }
+      if (!rows.some((r) => lineKey(r) === toKey) && !added.some((a) => lineKey(a) === toKey)) added = [...added, to];
+      next[toKey] = moved;
+      draft = next;
+    }
+    renaming = null;
+  }
+
   // + Add a line: an ore at a quality not listed, as the panel shows it (name, quality, SCU).
   let adding = $state(false);
   let newWhat = $state("");
@@ -156,10 +202,9 @@
   function addLine() {
     const what = newWhat.trim();
     if (!what || newBad) return;
-    const known = [...m.ores, m.inert].find((o) => o.toLowerCase() === what.toLowerCase());
     const l: MLine = newInert
       ? { what: m.inert, kind: "inert", quality: null, amount: 0 }
-      : { what: known ?? what, kind: "ore", quality: newQ as number | null, amount: 0 };
+      : { what: canonical(what), kind: "ore", quality: newQ as number | null, amount: 0 };
     if (!rows.some((r) => lineKey(r) === lineKey(l))) added = [...added, l];
     if (newAmount.trim()) set(l, newAmount.trim()); // a line that's there already takes the amount
     newWhat = newQuality = newAmount = "";
@@ -239,8 +284,14 @@
   {/if}
   <div class="sheet" role="group" aria-label="Lines">
     {#each rows as l (lineKey(l))}
-      <div class="ln" class:ch={changed(l)}>
-        <span class="nm">{l.what}</span>
+      <div class="ln" class:ch={changed(l)} class:unknown={unknown(l)}>
+        {#if writes}
+          <button type="button" class="nm nmb" title="Rename: another ore or quality" aria-expanded={renaming === lineKey(l)} onclick={() => (renaming === lineKey(l) ? (renaming = null) : startRename(l))}
+            >{l.what}</button
+          >
+        {:else}
+          <span class="nm">{l.what}</span>
+        {/if}
         <span class="band num" class:na={l.kind !== "inert" && l.quality == null} title={l.kind === "inert" ? undefined : l.quality == null ? "No quality entered" : `Shown in ${m.bands.find((b) => b.id === bandOf(l.quality, m.bands))?.label ?? ""}`}
           >{l.kind === "inert" ? "" : qualityLabel(l.quality)}</span
         >
@@ -258,16 +309,25 @@
         </span>
         <span class="dl num">{#if changed(l) && !Number.isNaN(value(l))}{delta(l) >= 0 ? "+" : "−"}{scu(Math.abs(delta(l)))}{/if}</span>
       </div>
+      {#if renaming === lineKey(l)}
+        <div class="rename">
+          <input class="set-input" list="sg-ores" placeholder={unknown(l) ? l.what : "Ore"} aria-label="Ore" bind:value={renWhat} />
+          <input class="set-input num q" inputmode="numeric" placeholder={renInert ? "–" : "Quality"} aria-label="Quality, 0 to 1000, or empty" disabled={renInert} bind:value={renQuality} onkeydown={(e) => e.key === "Enter" && applyRename(l)} />
+          <button type="button" class="set-btn" onclick={() => (renaming = null)}>Cancel</button>
+          <button type="button" class="set-btn primary" disabled={!!renBad} onclick={() => applyRename(l)}>Rename</button>
+          {#if renBad && renWhat.trim()}<span class="warn small">{renBad}</span>{/if}
+        </div>
+      {/if}
     {/each}
   </div>
   {#if writes}
+    <datalist id="sg-ores">
+      {#each m.ores as o (o)}<option value={o}></option>{/each}
+      <option value={m.inert}></option>
+    </datalist>
     {#if adding}
       <div class="adder">
         <input class="set-input" list="sg-ores" placeholder="Ore" aria-label="Ore" bind:value={newWhat} />
-        <datalist id="sg-ores">
-          {#each m.ores as o (o)}<option value={o}></option>{/each}
-          <option value={m.inert}></option>
-        </datalist>
         <input
           class="set-input num q"
           inputmode="numeric"
@@ -428,6 +488,40 @@
   }
   .add {
     align-self: flex-start;
+  }
+  .nmb {
+    background: none;
+    border: 0;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    text-decoration: underline dotted var(--text-3);
+    text-underline-offset: 3px;
+  }
+  @media (pointer: coarse) {
+    .nmb {
+      min-height: 44px;
+    }
+  }
+  .ln.unknown .nm {
+    color: var(--warn);
+  }
+  .rename {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    padding: 6px 8px 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .rename .set-input {
+    width: 12em;
+  }
+  .rename .set-input.q {
+    width: 6.5em;
+    text-align: right;
   }
   .addrow {
     display: flex;

@@ -118,7 +118,37 @@ def test_a_name_guessed_from_a_few_letters_goes_by_the_ships_quality():
     q = Box(180, 40, 200, 56, "382", 0.99)
     out = readscreen.suggest(readscreen.parse([head, total, row, q], ORES, INERT), [BEX])
     assert out["lines"][0]["what"] == "Bexalite"
-    assert out["notes"][0].startswith("An ore at 382 read as")
+    assert (
+        out["notes"][0]
+        == '"Ite" at 382 is no ore the game has: taken as Bexalite, your ore at 382.'
+    )
+
+
+def test_a_name_that_maps_to_no_ore_is_an_unknown_ore_as_read():
+    """Only an ore the game has is named; several unknown ores are several lines, and a
+    quality only when one was read."""
+    head = Box(10, 10, 70, 26, "CARGO", 0.99)
+    total = Box(80, 10, 200, 26, "1.30/48.00SCU", 0.99)
+    rows = [
+        Box(0, 40, 160, 56, "0.69SCU JHEPH(RAW)", 0.9),
+        Box(180, 40, 200, 56, "382", 0.99),
+        Box(0, 60, 160, 76, "0.61SCU QXZWV(ORE)", 0.9),
+    ]
+    panel = readscreen.parse([head, total, *rows], ORES, INERT)
+    assert [(ln.what, ln.quality) for ln in panel.lines] == [
+        ("Unknown ore (read Jheph)", 382),
+        ("Unknown ore (read Qxzwv)", None),
+    ]
+    out = readscreen.suggest(panel, [])
+    assert [x["what"] for x in out["lines"]] == [
+        "Unknown ore (read Jheph)",
+        "Unknown ore (read Qxzwv)",
+    ]
+    assert out["complete"], "every SCU is read; the names are the player's to fix"
+    assert out["notes"] == [
+        '"Jheph" is no ore the game has: rename Unknown ore (read Jheph) before saving.',
+        '"Qxzwv" is no ore the game has: rename Unknown ore (read Qxzwv) before saving.',
+    ]
 
 
 SEVEN = [
