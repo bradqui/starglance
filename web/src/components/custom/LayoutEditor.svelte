@@ -323,11 +323,14 @@
     if (!kept || !selected) return;
     let l = kept;
     let b = at(selected);
+    // (Never up over the name of the group it's in.)
+    const group = kept.parts.find((p) => p.id === selected.in);
+    const top = group?.title && b.y > group.y ? group.y + 1 : 0;
     for (let more = true; more; ) {
       more = false;
       for (const [x, y, w, h] of [[0, 0, 1, 0], [0, 0, 0, 1], [-1, 0, 1, 0], [0, -1, 0, 1]]) {
         const next = { x: b.x + x, y: b.y + y, w: b.w + w, h: b.h + h };
-        if (next.x < 0 || next.y < 0 || next.x + next.w > kept.cols || next.y + next.h > kept.rows) continue;
+        if (next.x < 0 || next.y < top || next.x + next.w > kept.cols || next.y + next.h > kept.rows) continue;
         const r = withBox(l, selected.id, next);
         if (r) [l, b, more] = [r, next, true];
       }

@@ -195,6 +195,7 @@ Buttons there are `hd-btn`. **Nothing that appears may push the rest of the bar 
 - **Instruments** (dials, rings, sparklines) draw per design through `useDesign()`; use the existing ones in `components/gauges/` rather than drawing a new kind.
 - **Placeable parts** (decision 283.1) are a reading and a display, each in its registry. Their ids are saved in people's layouts: never rename or reuse one. A new one fills its box at its smallest size in every design: check it with `npm run parts` (`?least`).
 - **The player's own layouts** (decisions 283.2 to 283.4): `lib/custom/model.ts` (the shape, and every check on it), `lib/custom/store.svelte.ts` (kept by the agent), `components/custom/LayoutView.svelte` (draws one), `LayoutEditor.svelte` (makes one). `Placed.svelte` draws a part with the page's own components, never a copy, so a change to a panel, a gauge or an Actions button shows in layouts too. Whatever dragging does there, the steppers and the arrow keys do.
+- **Any size** (decision 283.5): a part or a panel can be put in a box of nearly any shape. Words stay about the size words are read at, numbers and instruments grow up to a point, and panels of a set size grow up to 1.8 times. After changing one, look at it in every box: `npm run parts`, then `?sizes`. A new part also needs a sentence for the library (`lib/parts/about.ts`), saying what it shows as you'd tell a friend.
 
 ## Layout and screen sizes
 
@@ -219,7 +220,27 @@ Live readings change many times a second. They must never change the size or pos
 - What comes and goes has a slot of its own, sized for it, rather than being inserted between things that are already there.
 - Something drawn to fit its box (a canvas, a trace) watches only its own box with a `ResizeObserver`, never the text beside it.
 
-## Motion and drawing cost
+## Motion
+
+What someone opens, closes, picks or moves is animated, so they can see where it came from (decision 283.6). Use the motions in `lib/motion.ts` rather than writing one:
+
+| For | Use |
+|---|---|
+| A menu or a small card | `transition:pop={{ from: "top" }}`: grows out of what opened it |
+| A dialog | `transition:dialog`, and `transition:fade` on the dimmed page behind it; on a phone it comes up as a sheet by itself |
+| The settings drawer, a panel at an edge of the window | `transition:drawer={{ from: "right" }}` |
+| A section, a row's details, a notice above the page | `transition:fold`: opens to its own height, what's under it moves along |
+| Another tab, view or layout in the place of the last | `in:ease`. What it replaces is just gone: two at once would jump |
+| The mark on a tab row or a `Seg` | `use:slides={pick}` on the row; the mark is the `.on` button's `::before` |
+| Things moving to new places in a list or on a grid | `animate:move`, on a keyed `{#each}` |
+
+- **Short.** 130 ms for something small, 200 for most, 260 for the largest. Going is faster than coming.
+- **Once, because of something.** A click, or something that comes and goes. Never a loop, and never a reading: those keep to the beat (below). A list whose rows change with every update isn't animated by row.
+- **It never makes anybody wait.** What was clicked works at once.
+- **Less motion** (`prefers-reduced-motion`) turns every one of them off. The functions in `motion.ts` check it; one you write with `el.animate` has to ask `calm()`.
+- Svelte plays a transition when its own `{#if}` changes. One that should also play when a block further out does needs `|global`, and nothing plays as the page loads.
+
+## What moves by itself
 
 The short version of [PERFORMANCE.md](PERFORMANCE.md):
 
