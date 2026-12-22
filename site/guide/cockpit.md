@@ -56,11 +56,12 @@ When you're on foot, the view switches to your vitals, surroundings, contract, a
 
 ## Layouts
 
-There are three layouts, and you can switch between them in the **Style** list in the top bar or under **Settings → Layout**:
+There are four kinds of layout, and you can switch between them in the **Style** list in the top bar or under **Settings → Layout**:
 
 - **Center stage** is the default. Flight sits large in the middle, with Ship and Power on the left, Weapons, Fuel, and Vitals on the right, and Activity, Contract, and Wingmates underneath. When you're on foot, it changes to Vitals, Environment, Contract, Activity, and Wingmates.
 - **Grid** is for arranging things yourself. Start from Pilot, Combat, Explorer, or Minimal, and then show, hide, resize, and drag the panels.
 - **Context deck** keeps Flight and Ship on top and switches the deck below them to match what you're doing. You get **Combat** when you're hit or under fire, **Ops** during a live op, **On foot** when you're out of the ship, and **Flight** the rest of the time. Pick a deck in the **Style** list to keep it there ("Ops *kept*"), and pick **Auto** to let it switch again. A deck you keep holds until you close the window.
+- **Custom** shows a layout you made yourself, with your gauges, panels, and Actions buttons wherever you put them. [Your own layouts](/guide/layouts) covers how to make one.
 
 Every layout fills the window without scrolling. Lists show the newest items that fit, and a panel that's short on room draws its contents a little smaller. On a 1440p or 4K screen the whole dashboard grows to fill it, and you can change that under **Settings → Display → Size**. The panels only stack and scroll on a phone or a small tablet.
 

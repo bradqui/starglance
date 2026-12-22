@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ComponentProps, Snippet } from "svelte";
   import { modeChip, modeOf } from "../lib/mode";
   import Logo from "./Logo.svelte";
   import { alertLights, chosen, defaultAlerts, type AlertPick } from "../lib/alerts";
@@ -35,6 +36,8 @@
     deckPin = null,
     onLayout,
     onPin,
+    mine,
+    quick,
   }: {
     socket: "connecting" | "open" | "closed";
     agent: AgentState | null;
@@ -64,6 +67,10 @@
     deckPin?: Deck | null;
     onLayout?: (l: LayoutMode) => void;
     onPin?: (d: Deck | null) => void;
+    /** The player's own layouts, for the Style list (issue 249). */
+    mine?: ComponentProps<typeof StylePick>["mine"];
+    /** Those layouts, one tap each, where the bar has the room for them. */
+    quick?: Snippet;
   } = $props();
 
   // The connection, in a word (its details in the title).
@@ -187,6 +194,7 @@
       fleet={fleetState}
       {fleetTitle}
     />
+    {@render quick?.()}
   {/if}
 
   <!-- Who you are: the ship (its mode in a chip of its own width), maker and seat. -->
@@ -283,7 +291,7 @@
     {#if layout && !compact && !phone && onPin}
       <!-- Style (decision 261.1): the layout and the deck, with the settings, in place of the
            deck's rail; just before Tip, so Tip, the connection and Settings stay put. -->
-      <StylePick {layout} {deck} pinned={deckPin} {onLayout} {onPin} align="right" />
+      <StylePick {layout} {deck} pinned={deckPin} {onLayout} {onPin} {mine} align="right" />
     {/if}
     <TipLink />
     <!-- The server is here, not in the location (decision 278.1). A phone's dot opens

@@ -15,6 +15,8 @@
     editing = false,
     selected = false,
     span = null,
+    alone = false,
+    off = null,
   }: {
     item: DeckItem;
     snap: Snapshot | null;
@@ -22,6 +24,11 @@
     selected?: boolean;
     /** Placed by the grid's own flow at this size (a docked drawer), not at its x and y. */
     span?: { w: number; h: number } | null;
+    /** In a box of its own that it fills (a custom layout). */
+    alone?: boolean;
+    /** Why no button works here (Actions are off for this device, the demo): it's greyed, a
+     * tap says why, and nothing is sent. */
+    off?: string | null;
   } = $props();
   const w = $derived(span?.w ?? item.w);
   const h = $derived(span?.h ?? item.h);
@@ -54,6 +61,7 @@
   // Why it can't be pressed, before you try: a menu open, not in this game version, or no
   // key bound.
   const blocked = $derived.by(() => {
+    if (off) return off;
     if (!item.action) return "Pick an action";
     if (menu) return "Menu open";
     if (!store.catalog) return null;
@@ -151,6 +159,7 @@
 
   function begin(action: string | null | undefined, half: Half = "") {
     if (editing || !action) return;
+    if (off) return show("fail", off);
     pressed = half || "face";
     if (guarded) {
       if (!open) {
@@ -263,8 +272,8 @@
   class:blocked={!!blocked}
   class:editing
   class:selected
-  style:grid-column={span ? `span ${w}` : `${item.x + 1} / span ${w}`}
-  style:grid-row={span ? `span ${h}` : `${item.y + 1} / span ${h}`}
+  style:grid-column={alone ? null : span ? `span ${w}` : `${item.x + 1} / span ${w}`}
+  style:grid-row={alone ? null : span ? `span ${h}` : `${item.y + 1} / span ${h}`}
   style:--arm="{guarded ? GUARD_MS : ARM_MS}ms"
   {title}
 >
@@ -360,5 +369,5 @@
   {/if}
 
   {#if message}<span class="act-msg">{message}</span>{/if}
-  {#if blocked && !editing && !message}<span class="act-tag">{blocked}</span>{/if}
+  {#if blocked && !off && !editing && !message}<span class="act-tag">{blocked}</span>{/if}
 </div>

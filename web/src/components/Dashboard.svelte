@@ -1,33 +1,16 @@
 <script lang="ts">
   import { FILL_MIN_W, pageSize } from "../lib/fill.svelte";
   import { zoomOf } from "../lib/scale";
-  import type { Component } from "svelte";
   import { cubicOut } from "svelte/easing";
   import type { PanelCtx } from "../lib/context";
   import { eventPanel, eventTone } from "../lib/format";
-  import { arrange, type Deck, type LayoutMode } from "../lib/layouts";
+  import { arrange, type Deck, type FixedLayout } from "../lib/layouts";
   import { gridRows, PANELS, standsBy, type Layout, type PanelId, type Span } from "../lib/panels";
   import PanelFrame from "./PanelFrame.svelte";
-  import EnvironmentPanel from "./panels/EnvironmentPanel.svelte";
-  import PerformancePanel from "./panels/PerformancePanel.svelte";
-  import EventsPanel from "./panels/EventsPanel.svelte";
-  import FlightPanel from "./panels/FlightPanel.svelte";
-  import FuelPanel from "./panels/FuelPanel.svelte";
-  import HeadingPanel from "./panels/HeadingPanel.svelte";
-  import MissionPanel from "./panels/MissionPanel.svelte";
-  import PowerPanel from "./panels/PowerPanel.svelte";
-  import ShipPanel from "./panels/ShipPanel.svelte";
-  import ShipStatusPanel from "./panels/ShipStatusPanel.svelte";
-  import TrendsPanel from "./panels/TrendsPanel.svelte";
-  import VitalsPanel from "./panels/VitalsPanel.svelte";
-  import WarningsPanel from "./panels/WarningsPanel.svelte";
-  import WeaponsPanel from "./panels/WeaponsPanel.svelte";
-  import WingmatesPanel from "./panels/WingmatesPanel.svelte";
   import OpPanel from "./panels/OpPanel.svelte";
-  import { hasBrief } from "../lib/brief";
-  import { myOp } from "../lib/command";
+  import { PANEL_VIEWS } from "./panels/views";
+  import { liveOpFor } from "../lib/brief";
   import { openOpTab } from "../lib/optab";
-  import ActionsPanel from "./panels/ActionsPanel.svelte";
 
   let {
     ctx,
@@ -42,7 +25,7 @@
     /** Grid's arrangement. */
     layout: Layout;
     /** Center stage and the Context deck are fixed arrangements (lib/layouts). */
-    mode?: LayoutMode;
+    mode?: "grid" | FixedLayout;
     /** The Context deck: the deck showing (picked in the top bar's Style list). */
     deck?: Deck;
     editing?: boolean;
@@ -63,13 +46,9 @@
   const hasWing = $derived(!!ctx.wing);
   // On a live op, the Wingmates slot is the Op panel (decision 260.1): what needs you now.
   const opMe = $derived(ctx.wing?.me?.id ?? null);
-  const liveOp = $derived.by(() => {
-    if (!opMe || !ctx.wing) return null;
-    const o = myOp(ctx.wing.ops, opMe, Date.now());
-    return hasBrief(o, opMe) ? o : null;
-  });
+  const liveOp = $derived(liveOpFor(ctx.wing));
   const commandsLive = $derived(!!liveOp && (liveOp.commander === opMe || liveOp.deputy === opMe));
-  const panelOf = (id: PanelId) => (id === "wingmates" && liveOp ? OpPanel : COMPONENTS[id]);
+  const panelOf = (id: PanelId) => (id === "wingmates" && liveOp ? OpPanel : PANEL_VIEWS[id]);
   const titleOf = (id: PanelId) => (id === "wingmates" && liveOp ? "Op" : PANELS[id].title);
   // Where the panels stack (a phone, a small window), the Op panel comes right after the
   // dashboard's own readings, ahead of the contract, activity and the rest.
@@ -92,7 +71,7 @@
     const key = `${mode}|${aboard}|${deck}|${hasWing}|${logOnly}`;
     if (key === lastKey && lastArr) return lastArr;
     lastKey = key;
-    lastArr = arrange(mode as "center" | "deck", {
+    lastArr = arrange(mode as FixedLayout, {
       aboard,
       deck,
       has: (id) =>
@@ -111,26 +90,6 @@
   const pctx = $derived(
     arrangement ? { ...ctx, shown: shownSet, fill: filling } : filling ? { ...ctx, fill: true } : ctx,
   );
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const COMPONENTS: Record<PanelId, Component<{ ctx: any }>> = {
-    heading: HeadingPanel,
-    flight: FlightPanel,
-    ship: ShipPanel,
-    warnings: WarningsPanel,
-    status: ShipStatusPanel,
-    trends: TrendsPanel,
-    fuel: FuelPanel,
-    power: PowerPanel,
-    weapons: WeaponsPanel,
-    vitals: VitalsPanel,
-    environment: EnvironmentPanel,
-    performance: PerformancePanel,
-    mission: MissionPanel,
-    events: EventsPanel,
-    wingmates: WingmatesPanel,
-    actions: ActionsPanel,
-  };
 
   // The same array until the set of panels really changes. A new one every frame (ctx.ship
   // is a new object each snapshot) made Svelte re-measure and restart the slide animation

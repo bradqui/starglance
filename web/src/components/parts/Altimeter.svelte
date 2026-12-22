@@ -48,7 +48,7 @@
   </svg>
   <svg viewBox="0 0 240 240" class="own" aria-hidden="true">
     <rect x="76" y="134" width="88" height="27" rx="4" class="window" class:inst />
-    <text x="120" y="154.5" class="now display" class:inst>{shown.value}<tspan class="u" dx="4">{shown.unit}</tspan></text>
+    <text x="120" y={alt == null ? 153.5 : 154.5} class="now display" class:inst class:space={alt == null}>{shown.value}<tspan class="u" dx="4">{shown.unit}</tspan></text>
   </svg>
 </div>
 
@@ -128,6 +128,10 @@
     font-weight: var(--display-weight, 600);
     font-variant-numeric: tabular-nums;
     fill: var(--text);
+  }
+  /* (A word, in the widest of the designs' typefaces, still inside the window.) */
+  .now.space {
+    font-size: 17px;
   }
   .u {
     font: 500 11px var(--mono);

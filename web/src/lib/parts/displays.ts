@@ -29,6 +29,7 @@ const DISPLAYS_ = {
   "heart-trace": { name: "Heart monitor", size: [9, 4], least: [5, 2] },
   "face-bars": { name: "Bar for each face", size: [8, 5], least: [5, 4] },
   "lamp-grid": { name: "Lamp grid", size: [12, 4], least: [8, 3] },
+  "clock-face": { name: "Clock face", size: [6, 6], least: [4, 4] },
 } satisfies Record<string, Display>;
 
 export type DisplayId = keyof typeof DISPLAYS_;
@@ -45,6 +46,7 @@ const FOR: Record<Kind, DisplayId[]> = {
   count: ["number", "counter"],
   figure: ["number"],
   time: ["number"],
+  clock: ["number", "clock-face"],
   state: ["lamp", "words"],
   text: ["words"],
   faces: ["face-bars"],

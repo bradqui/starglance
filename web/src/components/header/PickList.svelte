@@ -225,6 +225,8 @@
     z-index: 30;
     width: 300px;
     max-width: calc(100vw / var(--z, 1) - 24px);
+    max-height: calc(100dvh / var(--z, 1) - 80px);
+    overflow-y: auto;
     padding: 6px;
     border: 1px solid var(--line-2);
     border-radius: var(--radius);

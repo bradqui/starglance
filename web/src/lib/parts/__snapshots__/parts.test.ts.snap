@@ -73,6 +73,8 @@ exports[`readings > keep their ids 1`] = `
   "cpu-time",
   "gpu-time",
   "video-memory",
+  "clock",
+  "clock-utc",
 ]
 `;
 
@@ -95,5 +97,6 @@ exports[`readings > keep their ids 2`] = `
   "heart-trace",
   "face-bars",
   "lamp-grid",
+  "clock-face",
 ]
 `;

@@ -9,6 +9,8 @@
     editing = false,
     pulse = null,
     bare = false,
+    plain = false,
+    drawn = true,
     lit = false,
     dim = false,
     fit = false,
@@ -25,13 +27,18 @@
     pulse?: { n: number; tone: string } | null;
     /** Less padding (the heading strip). */
     bare?: boolean;
+    /** A custom layout's part: no title bar (the part writes its own name) and little
+     * padding, its contents filling the box. */
+    plain?: boolean;
+    /** False: only the box its contents fit, nothing drawn around them (in a group's panel). */
+    drawn?: boolean;
     /** Spotlight (Settings → Flight phases): this panel matters now, or doesn't. */
     lit?: boolean;
     dim?: boolean;
     /** The panel has a set size (the layouts that fill the screen): its contents lay out to
      * it, never scroll, and are drawn smaller when they still don't fit (lib/fit). */
     fit?: boolean;
-    children: Snippet;
+    children?: Snippet;
     /** Something of the panel's own in its title bar, at the right (not while arranging). */
     head?: Snippet;
     onSpan?: (s: Span) => void;
@@ -54,8 +61,8 @@
   });
 </script>
 
-<section class="frame panel-frame" class:bare class:editing class:lit class:dim bind:this={el} aria-label={title}>
-  <header class="panel-head">
+<section class={["frame", drawn ? "panel-frame" : "undrawn"]} class:bare class:plain class:editing class:lit class:dim bind:this={el} aria-label={title}>
+  {#if !plain}<header class="panel-head">
     <span class="label panel-title">{title}</span>
     {#if editing}
       <div class="tools">
@@ -74,12 +81,12 @@
     {:else if head}
       {@render head()}
     {/if}
-  </header>
+  </header>{/if}
   <div class="body" class:fitted={fit}>
     {#if fit}
-      <div class="fit" use:fitBox>{@render children()}</div>
+      <div class="fit" use:fitBox>{@render children?.()}</div>
     {:else}
-      {@render children()}
+      {@render children?.()}
     {/if}
   </div>
 </section>
@@ -145,6 +152,22 @@
   }
   .bare header {
     display: none;
+  }
+  .plain {
+    padding: 5px 8px;
+  }
+  .undrawn {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .undrawn::before,
+  .undrawn::after {
+    display: none;
+  }
+  .plain .body {
+    container-type: normal;
+    min-height: 0;
   }
   .bare.editing header {
     display: flex;

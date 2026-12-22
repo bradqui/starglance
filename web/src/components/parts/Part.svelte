@@ -5,7 +5,8 @@
   // theme as the panels do.
   import type { PanelCtx } from "../../lib/context";
   import type { DisplayId } from "../../lib/parts/displays";
-  import { missing, READINGS, speedUnit, type ReadingId } from "../../lib/parts/readings";
+  import { DASH } from "../../lib/format";
+  import { missing, NO_SHIP, READINGS, speedUnit, type ReadingId } from "../../lib/parts/readings";
   import { FACE_LABEL, faceList, shieldTone } from "../../lib/shields";
   import Annunciators from "../Annunciators.svelte";
   import Bar from "../Bar.svelte";
@@ -17,6 +18,7 @@
   import Sparkline from "../gauges/Sparkline.svelte";
   import Tank from "../gauges/Tank.svelte";
   import Altimeter from "./Altimeter.svelte";
+  import ClockFace from "./ClockFace.svelte";
   import Compass from "./Compass.svelte";
   import Figure from "./Figure.svelte";
 
@@ -57,7 +59,8 @@
   {#if named && (why || !OWN.includes(display))}<span class="label name">{name}</span>{/if}
   <div class="box" bind:clientHeight={high}>
     {#if why}
-      <p class="why">{why}</p>
+      <!-- (A page of ship readings would say it once each.) -->
+      <p class="why" title={why}>{why === NO_SHIP ? DASH : why}</p>
     {:else if display === "number" || display === "words"}
       <Figure label={name} text={look.text} unit={look.unit} tone={look.tone} longest={r.kind === "text" ? "" : r.longest} />
     {:else if display === "counter"}
@@ -94,7 +97,7 @@
     {:else if display === "tank"}
       <div class="tankbox" class:bare={!named}><Tank label={named ? name : ""} value={look.value} {tone} note={look.text} /></div>
     {:else if display === "lamp"}
-      <Annunciators items={[{ key: reading, code: named ? name : look.text, name: named ? look.text : "", level: look.level ?? "off" }]} />
+      <Annunciators items={[{ key: reading, code: named ? name : look.text, name: named && look.text !== name ? look.text : "", level: look.level ?? "off" }]} />
     {:else if display === "lamp-grid"}
       <Annunciators lights={ctx.ship?.lights ?? {}} />
     {:else if display === "trend" && history}
@@ -112,9 +115,11 @@
     {:else if display === "altitude-tape"}
       <div class="tapebox"><AltTape alt={f?.alt ?? null} agl={f?.radar_alt ?? null} /></div>
     {:else if display === "heading-tape"}
-      <HeadingTape heading={look.value} compact={high < 46} note={look.sub} />
+      <HeadingTape heading={look.value} compact={high < 46} note={high < 46 ? undefined : look.sub} />
     {:else if display === "compass" || display === "compass-needle"}
       <div class="square"><Compass heading={look.value} needle={display === "compass-needle"} note={look.sub} /></div>
+    {:else if display === "clock-face"}
+      <div class="square"><ClockFace seconds={look.value ?? 0} label={look.text} note={look.sub} /></div>
     {:else if display === "heart-trace"}
       <div class="heart">
         <HeartTrace bpm={look.value} />
@@ -233,5 +238,21 @@
   }
   [data-display="lamp"] {
     --tile-h: 100%;
+  }
+  /* The warning lights share their box out, two rows or however many, and leave out the
+     small names where a row has no room for them. */
+  [data-display="lamp-grid"] :global(.annunciators) {
+    height: 100%;
+    grid-auto-rows: minmax(0, 1fr);
+  }
+  [data-display="lamp-grid"] :global(.annunciators .light) {
+    padding-block: 0;
+    align-content: center;
+    overflow: hidden;
+  }
+  @container (max-height: 104px) {
+    [data-display="lamp-grid"] :global(.annunciators .name) {
+      display: none;
+    }
   }
 </style>

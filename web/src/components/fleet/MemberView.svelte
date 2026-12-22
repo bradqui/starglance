@@ -67,7 +67,11 @@
   let pin = $state<Deck | null>(null);
   // `?layout=deck` in the address previews a layout, as in the cockpit.
   const previewLayout = new URLSearchParams(location.search).get("layout");
-  const layoutMode = $derived<LayoutMode>(isLayout(previewLayout) ? previewLayout : prefs.layout);
+  // (Your own custom layouts are for your own cockpit: they'd put your buttons on their ship.)
+  const layoutMode = $derived.by<Exclude<LayoutMode, "custom">>(() => {
+    const l = isLayout(previewLayout) ? previewLayout : prefs.layout;
+    return l === "custom" ? "center" : l;
+  });
   const deck = $derived<Deck>(pin ?? hold.next(autoDeck(phaseOf(snap, combatUntil, now), inLiveOp), now));
   // The roster takes 320 px: below this the page is a phone's, and the member stacks.
   const filling = $derived(canFill() && pageSize().w > 1100);

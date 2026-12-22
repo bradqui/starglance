@@ -21,6 +21,7 @@
   import { SCALES } from "../lib/scale";
   import { awake, wakeSupport } from "../lib/wakelock.svelte";
   import AgentSettings from "./AgentSettings.svelte";
+  import LayoutList from "./custom/LayoutList.svelte";
   import HeaderAlerts from "./HeaderAlerts.svelte";
   import Group from "./settings/Group.svelte";
   import Row from "./settings/Row.svelte";
@@ -40,6 +41,7 @@
     tab: startTab = "look",
     selfAlerts = true,
     layouts = true,
+    editLayouts = false,
     onWhatsNew,
   }: {
     store: PrefsStore;
@@ -56,6 +58,8 @@
     selfAlerts?: boolean;
     /** The layout choice (the cockpit view; the fleet page's member panes are always Grid). */
     layouts?: boolean;
+    /** The player's own layouts can be changed here (the PC, or a device with Full control). */
+    editLayouts?: boolean;
     /** Opens What's new (decision 274.1), shown under every tab. */
     onWhatsNew?: () => void;
   } = $props();
@@ -243,12 +247,16 @@
             {:else if prefs.layout === "deck"}
               <b>{mode?.name}</b> switches the deck under Flight and Ship to match what you're doing, whether that's combat, a live op,
               being on foot, or just flying. Click a deck to keep it there, and click it again to let it switch.
+            {:else if prefs.layout === "custom"}
+              <b>{mode?.name}</b> shows a layout you made yourself. You decide which gauges, panels, and Actions buttons are on it, where
+              they go, how big they are, and what they look like.
             {:else}
               <b>{mode?.name}</b> lets you arrange the panels yourself. Start with a preset, then change it below or drag panels on the
               page.
             {/if}
           </p>
         </Group>
+        {#if prefs.layout === "custom"}<LayoutList {prefs} canEdit={editLayouts} />{/if}
       {/if}
 
       {#if gridEditing}
@@ -296,7 +304,11 @@
       {/if}
 
       <Group title="Flight phases">
-        <Row label="Follow the flight" hint={FOCUS.find((f) => f.id === prefs.focus)?.hint} stack>
+        <Row
+          label="Follow the flight"
+          hint="{FOCUS.find((f) => f.id === prefs.focus)?.hint}{layouts && prefs.layout === 'custom' && (prefs.focus === 'spot' || prefs.focus === 'both') ? ' It never dims the layouts you made yourself.' : ''}"
+          stack
+        >
           <Seg label="Follow the flight" options={FOCUS} bind:value={prefs.focus} fill />
         </Row>
       </Group>
@@ -552,7 +564,7 @@
   }
   .modes {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 6px;
   }
   .mode {
@@ -586,6 +598,11 @@
     grid-template-columns: 0.6fr 1fr 1fr 1fr;
     grid-template-rows: 1.3fr 1fr;
     grid-template-areas: "a a a b" "c d e e";
+  }
+  .mini.custom {
+    grid-template-columns: 1.4fr 0.8fr 0.6fr 1.2fr;
+    grid-template-rows: 1fr 1.4fr;
+    grid-template-areas: "a b b e" "a c d e";
   }
   .mini i:nth-child(1) {
     grid-area: a;

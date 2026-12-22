@@ -43,7 +43,10 @@
     return "No key bound";
   }
   function keydown(e: KeyboardEvent) {
-    if (e.key === "Escape") onClose();
+    if (e.key === "Escape") {
+      e.stopPropagation(); // the editor under it stays open
+      onClose();
+    }
     if (e.key === "Enter" && shown[0]) onPick(shown[0].name);
   }
 </script>

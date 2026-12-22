@@ -127,6 +127,8 @@ class _Client:
             if self.remote and not (self.deck or self.full):  # a device without Actions
                 return
             self.messages.append(json.dumps({"type": "actions_deck", "deck": payload}))
+        elif kind == "layouts":  # your own layouts: every page that shows the cockpit
+            self.messages.append(json.dumps({"type": "layouts", "layouts": payload}))
         elif kind in ("crew", "crew_notice"):
             if self.remote and not self.full:  # crew is decided on this PC (decision 65)
                 return
@@ -312,6 +314,8 @@ class LocalServer:
                 web.post("/api/actions/press", self._actions_press),
                 web.get("/api/actions/deck", self._actions_deck),
                 web.post("/api/actions/deck", self._actions_deck_save),
+                web.get("/api/layouts", self._layouts),
+                web.post("/api/layouts", self._layouts_save),
                 web.get("/{tail:.*}", self.static),
             ]
         )
@@ -880,6 +884,23 @@ class LocalServer:
             return web.json_response({"error": str(exc)}, status=400)
         self.pipeline._notify("actions_deck", deck)
         return web.json_response({"deck": deck})
+
+    async def _layouts(self, _request: web.Request) -> web.Response:
+        from . import layouts
+
+        return web.json_response({"layouts": await asyncio.to_thread(layouts.load)})
+
+    async def _layouts_save(self, request: web.Request) -> web.Response:
+        """Your own layouts, as the page has them now (decision 283.2)."""
+        from . import layouts
+
+        try:
+            body = await request.json()
+            saved = layouts.save(body.get("layouts") if isinstance(body, dict) else None)
+        except (ValueError, layouts.LayoutError) as exc:
+            return web.json_response({"error": str(exc)}, status=400)
+        self.pipeline._notify("layouts", saved)
+        return web.json_response({"ok": True})
 
     async def _api_mode(self, request: web.Request) -> web.Response:
         # ``session``: whether the asking page is connected (lanview's devices have their

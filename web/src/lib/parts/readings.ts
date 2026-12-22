@@ -36,12 +36,13 @@ export type Kind =
   | "count" // a whole number: guns ready, kills
   | "figure" // a number with no natural scale: pressure, atmosphere
   | "time" // counting down
+  | "clock" // the time of day
   | "state" // on, off or a warning: gear, armistice
   | "text"
   | "faces" // the shield faces
   | "lights"; // the ten warning lights
 
-export type GroupId = "flight" | "ship" | "weapons" | "foot" | "place" | "contracts" | "fleet" | "performance";
+export type GroupId = "flight" | "ship" | "weapons" | "foot" | "place" | "contracts" | "fleet" | "performance" | "clock";
 export const GROUPS: { id: GroupId; name: string }[] = [
   { id: "flight", name: "Flight" },
   { id: "ship", name: "Ship" },
@@ -51,6 +52,7 @@ export const GROUPS: { id: GroupId; name: string }[] = [
   { id: "contracts", name: "Contracts & session" },
   { id: "fleet", name: "Fleet" },
   { id: "performance", name: "Performance" },
+  { id: "clock", name: "Clock" },
 ];
 
 /** A lamp: dark, lit because the thing is on, or a warning light's levels. */
@@ -143,6 +145,14 @@ function state(on: boolean | null | undefined, yes: string, no: string, lit: Lam
   return { value: on == null ? null : Number(on), text: on == null ? DASH : on ? yes : no, level, tone: toneOf(level) };
 }
 export const toneOf = (l: Lamp): Tone => (l === "off" ? "muted" : l === "lit" || l === "nominal" ? "good" : l.startsWith("major") ? "bad" : "warn");
+
+/** "20:45" or "8:45 PM", as this device writes it. */
+const CLOCKS = [undefined, "UTC"].map((timeZone) => new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", timeZone }));
+function timeOfDay(now: number, zone?: "UTC"): Look {
+  const d = new Date(now);
+  const s = zone ? [d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds()] : [d.getHours(), d.getMinutes(), d.getSeconds()];
+  return { value: s[0] * 3600 + s[1] * 60 + s[2], text: CLOCKS[zone ? 1 : 0].format(d) };
+}
 
 const MOVING: Record<string, string> = { deployed: "Down", deploying: "Lowering", retracted: "Up", retracting: "Raising" };
 
@@ -408,6 +418,10 @@ const READINGS_ = {
       return used != null && used > 0.95 ? { ...l, tone: "warn" } : l;
     },
   },
+
+  // -- Clock: this device's time, in its own 12 or 24 hours. `value`: seconds into the day.
+  clock: { name: "Time", group: "clock", kind: "clock", longest: "12:59 PM", read: (ctx) => timeOfDay(ctx.now) },
+  "clock-utc": { name: "Time, UTC", group: "clock", kind: "clock", longest: "12:59 PM", read: (ctx) => ({ ...timeOfDay(ctx.now, "UTC"), sub: "UTC" }) },
 } satisfies Record<string, Reading>;
 
 export type ReadingId = keyof typeof READINGS_;
@@ -415,10 +429,12 @@ export const READINGS: Record<ReadingId, Reading> = READINGS_;
 export const READING_IDS = Object.keys(READINGS_) as ReadingId[];
 export const isReading = (id: unknown): id is ReadingId => typeof id === "string" && Object.hasOwn(READINGS_, id);
 
+export const NO_SHIP = "Not in a ship";
+
 /** Why a reading has nothing to show right now, as a person would say it; null when it does. */
 export function missing(r: Reading, ctx: PanelCtx): string | null {
   if (r.needs && ctx.snap.status?.log_only) return "No telemetry";
-  if (r.needs === "ship" && !ctx.ship) return "Not in a ship";
+  if (r.needs === "ship" && !ctx.ship) return NO_SHIP;
   if (r.group === "fleet" && !ctx.wing) return "Not in a fleet";
   if (r.group === "performance" && !ctx.snap.performance) return ctx.who ? "Only on their own PC" : "Not sent by the game";
   return null;

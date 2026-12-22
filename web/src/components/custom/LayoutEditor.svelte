@@ -1,0 +1,1077 @@
+<script lang="ts">
+  import { onDestroy, untrack } from "svelte";
+  import { ICONS, iconFor, shortName } from "../../lib/actions/info";
+  import { asKind, withAction, type Half } from "../../lib/actions/pick";
+  import { actionsStore } from "../../lib/actions/store.svelte";
+  import type { PanelCtx } from "../../lib/context";
+  import {
+    choices, cleanText, copyFor, framed, MAX_LAYOUTS, NAME_LEN, resized, SCREEN_IDS, SCREENS, SCROLL_ROW, sizeOf, tooSmall, withBox, withCopy, without, withPart,
+    type ActionPart, type Box, type CustomLayout, type LayoutPart, type NewPart, type ScreenId,
+  } from "../../lib/custom/model";
+  import { sample, sampleEvents, SAMPLES, sampleTrends, type SampleId } from "../../lib/custom/sample";
+  import { layoutStore } from "../../lib/custom/store.svelte";
+  import { DECKS, type Deck } from "../../lib/layouts";
+  import { PANEL_IDS, PANELS } from "../../lib/panels";
+  import { DISPLAYS, displaysFor, type DisplayId } from "../../lib/parts/displays";
+  import { GROUPS, READING_IDS, READINGS } from "../../lib/parts/readings";
+  import { phone } from "../../lib/phone.svelte";
+  import type { Prefs } from "../../lib/prefs.svelte";
+  import { Trends } from "../../lib/trends.svelte";
+  import ActionFields from "../actions/ActionFields.svelte";
+  import Part from "../parts/Part.svelte";
+  import Ask from "../settings/Ask.svelte";
+  import Group from "../settings/Group.svelte";
+  import Row from "../settings/Row.svelte";
+  import Seg from "../settings/Seg.svelte";
+  import Toggle from "../settings/Toggle.svelte";
+  import WindowButtons from "../WindowButtons.svelte";
+  import LayoutView from "./LayoutView.svelte";
+  import Stepper from "./Stepper.svelte";
+
+  // Making a layout part by part (issue 249), in the whole window: what can be added on the
+  // left, the layout on the screen it's for in the middle, the selected part's settings (or
+  // the layout's) on the right. Every change is kept at once; Undo takes it back. Everything
+  // dragging does, the buttons and the arrow keys do too.
+  let {
+    id,
+    ctx,
+    prefs,
+    off = null,
+    onOpen,
+    onNew,
+    onClose,
+  }: {
+    id: string;
+    /** What's live now; null with no game. */
+    ctx: PanelCtx | null;
+    prefs: Prefs;
+    /** Why Actions buttons don't work here. */
+    off?: string | null;
+    /** Another layout, to edit instead. */
+    onOpen: (id: string) => void;
+    onNew: () => void;
+    onClose: () => void;
+  } = $props();
+
+  const kept = $derived(layoutStore.get(id));
+  // Deleted in another window: nothing to edit.
+  $effect(() => {
+    if (!kept) onClose();
+  });
+  onDestroy(() => void layoutStore.flush());
+  $effect(() => {
+    untrack(() => !off && !actionsStore.catalog && void actionsStore.load());
+  });
+
+  let selectedId = $state<string | null>(null);
+  const selected = $derived(kept?.parts.find((p) => p.id === selectedId) ?? null);
+  let picking = $state<Half | null>(null);
+  const FULL = `You already have ${MAX_LAYOUTS} layouts, which is the most Starglance keeps, so delete one first.`;
+  let said = $state(""); // why the last thing asked for couldn't be done
+
+  // -- changes, and taking them back
+
+  const UNDO = 100;
+  let undo = $state.raw<CustomLayout[]>([]);
+  let redo = $state.raw<CustomLayout[]>([]);
+  let lastKey = "";
+  let lastAt = 0;
+  /** Keep a change. With `key`, changes of one kind right after another (typing a name,
+   * holding an arrow) are one step back. */
+  function commit(next: CustomLayout | null | undefined, key = ""): boolean {
+    if (!next || !kept || next === kept) return false;
+    const now = Date.now();
+    if (!key || key !== lastKey || now - lastAt > 1000) undo = [...undo.slice(1 - UNDO), kept];
+    lastKey = key;
+    lastAt = now;
+    redo = [];
+    said = "";
+    layoutStore.put(next);
+    return true;
+  }
+  function back(from: "undo" | "redo") {
+    const list = from === "undo" ? undo : redo;
+    const to = list.at(-1);
+    if (!to || !kept) return;
+    if (from === "undo") {
+      undo = list.slice(0, -1);
+      redo = [...redo, kept];
+    } else {
+      redo = list.slice(0, -1);
+      undo = [...undo, kept];
+    }
+    lastKey = "";
+    layoutStore.put(to);
+  }
+  function open(next: string) {
+    undo = [];
+    redo = [];
+    selectedId = null;
+    said = "";
+    onOpen(next);
+  }
+
+  // -- what it's drawn with: the game now, or made-up readings
+
+  let doing = $state<SampleId | "live">(untrack(() => (ctx?.ship || (ctx && kept?.when === "foot") ? "live" : kept?.when === "combat" || kept?.when === "foot" ? kept.when : "flight")));
+  const shows = $derived([...(ctx ? [{ id: "live" as const, label: "Now", title: "What the game says now" }] : []), ...SAMPLES]);
+  const started = Date.now();
+  const drawn = $derived.by<PanelCtx>(() => {
+    if (doing === "live" && ctx) return ctx;
+    const which = doing === "live" ? "flight" : doing;
+    const snap = sample(which, started);
+    const trends = new Trends();
+    trends.seed(sampleTrends(which, started));
+    return { snap, ship: snap.ship, events: sampleEvents(started), trends, prefs, compact: false, now: started, wing: ctx?.wing ?? null };
+  });
+
+  // -- the library
+
+  interface Item {
+    key: string;
+    name: string;
+    hint?: string;
+    icon?: string;
+    part: NewPart;
+  }
+  const LIB: { title: string; items: Item[] }[] = [
+    {
+      title: "Building blocks",
+      items: [
+        { key: "group", name: "Group", hint: "A panel that holds other parts, and they move when it does", part: { kind: "group", title: "Group" } },
+        { key: "note", name: "Text", hint: "A line you write yourself", part: { kind: "note", title: "Text" } },
+        { key: "action", name: "Actions button", hint: "Landing gear, lights, push to talk, and more", part: { kind: "action", button: "button", action: null } },
+      ],
+    },
+    ...GROUPS.map((g) => ({
+      title: g.name,
+      items: READING_IDS.filter((r) => READINGS[r].group === g.id).map((r) => ({
+        key: `r:${r}`,
+        name: READINGS[r].name,
+        part: { kind: "reading", reading: r, display: displaysFor(r)[0] } as NewPart,
+      })),
+    })),
+    {
+      title: "Whole panels",
+      items: PANEL_IDS.filter((p) => p !== "heading" && p !== "actions").map((p) => ({ key: `p:${p}`, name: PANELS[p].title, hint: PANELS[p].blurb, part: { kind: "panel", panel: p } as NewPart })),
+    },
+  ];
+  let query = $state("");
+  let open_ = $state<Record<string, boolean>>({ "Building blocks": true, Flight: true });
+  const found = $derived.by(() => {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return LIB;
+    return LIB.map((g) => ({
+      ...g,
+      items: g.items.filter((i) => words.every((w) => `${i.name} ${i.hint ?? ""} ${g.title}`.toLowerCase().includes(w))),
+    })).filter((g) => g.items.length);
+  });
+
+  function add(part: NewPart, at?: { x: number; y: number }) {
+    if (!kept) return;
+    const r = withPart(kept, part, at);
+    if (!r) {
+      said = at ? "It doesn't fit there, so try a bigger spot." : "There's no room for it, so make another part smaller or add some rows or columns.";
+      return;
+    }
+    commit(r.layout);
+    selectedId = r.id;
+    side = "edit";
+    if (part.kind === "action") picking = "action";
+  }
+
+  // -- the screen in the middle
+
+  const screen = $derived(SCREENS[kept?.screen ?? "desktop"]);
+  const pad = $derived(screen.phone ? 8 : 16);
+  /** The room a layout gets there, under the top bar and over a phone's sections. */
+  const roomW = $derived(screen.w - 2 * pad);
+  const roomH = $derived(kept?.scroll ? kept.rows * SCROLL_ROW : screen.h - screen.bar - screen.nav - 12);
+  const wholeH = $derived(screen.bar + roomH + 12 + screen.nav);
+  let stageW = $state(0);
+  let stageH = $state(0);
+  // (a scrolling one is as wide as fits, and the stage scrolls)
+  const k = $derived(Math.max(0.1, Math.min(1.25, (stageW - 24) / screen.w, (stageH - 24) / (kept?.scroll ? screen.h : wholeH))));
+
+  // -- dragging: a part, one of its corners, or something new from the library
+
+  type Drag =
+    | { how: "move"; id: string; dx: number; dy: number }
+    | { how: "size"; id: string; left: boolean; top: boolean }
+    | { how: "new"; part: NewPart; w: number; h: number };
+  let drag = $state.raw<Drag | null>(null);
+  let ghost = $state.raw<Box | null>(null);
+  let fits = $state(false);
+  let board = $state<HTMLElement>();
+  /** The layout as it would be if it were dropped now. */
+  let trial = $state.raw<CustomLayout | null>(null);
+  const shown = $derived(trial ?? kept);
+
+  function cellAt(e: PointerEvent): { x: number; y: number } | null {
+    if (!board || !kept) return null;
+    const r = board.getBoundingClientRect();
+    return { x: ((e.clientX - r.left) / r.width) * kept.cols, y: ((e.clientY - r.top) / r.height) * kept.rows };
+  }
+  function grab(e: PointerEvent, p: LayoutPart, corner?: { left: boolean; top: boolean }) {
+    if (e.button > 0) return;
+    e.stopPropagation();
+    selectedId = p.id;
+    side = "edit";
+    // A finger scrolls the page unless it's on the part already picked.
+    const c = cellAt(e);
+    if (!c) return;
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).focus({ preventScroll: true });
+    drag = corner ? { how: "size", id: p.id, ...corner } : { how: "move", id: p.id, dx: c.x - p.x, dy: c.y - p.y };
+  }
+  function track(e: PointerEvent) {
+    if (!drag || !kept) return;
+    const c = cellAt(e);
+    if (!c) return;
+    if (drag.how === "new") {
+      const over = c.x >= 0 && c.y >= 0 && c.x < kept.cols && c.y < kept.rows;
+      const { w, h } = drag;
+      const b = { x: clamp(Math.round(c.x - w / 2), 0, kept.cols - w), y: clamp(Math.round(c.y - Math.min(1, h / 2)), 0, kept.rows - h), w, h };
+      ghost = over ? b : null;
+      fits = over && !!withPart(kept, drag.part, b);
+      return;
+    }
+    const part = kept.parts.find((p) => p.id === (drag as { id: string }).id);
+    if (!part) return stop();
+    let b: Box;
+    if (drag.how === "move") {
+      b = { ...at(part), x: clamp(Math.round(c.x - drag.dx), 0, kept.cols - part.w), y: clamp(Math.round(c.y - drag.dy), 0, kept.rows - part.h) };
+    } else {
+      const { least } = sizeOf(part);
+      const minW = Math.min(least[0], part.w);
+      const minH = Math.min(least[1], part.h);
+      const right = part.x + part.w;
+      const bottom = part.y + part.h;
+      const x = drag.left ? clamp(Math.round(c.x), 0, right - minW) : part.x;
+      const y = drag.top ? clamp(Math.round(c.y), 0, bottom - minH) : part.y;
+      b = { x, y, w: drag.left ? right - x : clamp(Math.round(c.x) - x, minW, kept.cols - x), h: drag.top ? bottom - y : clamp(Math.round(c.y) - y, minH, kept.rows - y) };
+    }
+    if (ghost && same(ghost, b)) return;
+    ghost = b;
+    const next = same(b, part) ? kept : withBox(kept, part.id, b);
+    fits = !!next;
+    if (next) trial = next;
+  }
+  function drop() {
+    if (drag && ghost && kept) {
+      if (drag.how === "new") {
+        if (fits) add(drag.part, ghost);
+        else said = "It doesn't fit there, so try a bigger spot.";
+      } else if (fits && trial && trial !== kept) commit(trial);
+    }
+    stop();
+  }
+  function stop() {
+    drag = null;
+    ghost = null;
+    trial = null;
+  }
+  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+  const same = (a: Box, b: Box) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
+  const at = (p: Box): Box => ({ x: p.x, y: p.y, w: p.w, h: p.h });
+
+  // From the library, with a mouse: past a few pixels it's a drag, else the click adds it.
+  // (A finger scrolls the list, and a tap adds.)
+  let from: { x: number; y: number; part: NewPart } | null = null;
+  let dragged = false;
+  function press(e: PointerEvent, part: NewPart) {
+    dragged = false;
+    if (e.pointerType === "touch" || e.button > 0) return;
+    from = { x: e.clientX, y: e.clientY, part };
+  }
+  function onMove(e: PointerEvent) {
+    if (from && !drag && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 5 && kept) {
+      const { size } = sizeOf(from.part);
+      drag = { how: "new", part: from.part, w: Math.min(size[0], kept.cols), h: Math.min(size[1], kept.rows) };
+      dragged = true;
+    }
+    if (drag) track(e);
+  }
+  function onUp() {
+    from = null;
+    if (drag) drop();
+  }
+
+  // -- the selected part
+
+  function change(patch: (p: LayoutPart) => LayoutPart, key = "") {
+    if (!kept || !selected) return;
+    const sid = selected.id;
+    commit({ ...kept, parts: kept.parts.map((p) => (p.id === sid ? patch(p) : p)) }, key);
+  }
+  function setTitle(v: string) {
+    const t = cleanText(v);
+    change((p) => {
+      const { title: _, ...rest } = p;
+      return (t ? { ...rest, title: t } : rest) as LayoutPart;
+    }, "title");
+  }
+  /** Another way to draw it: at least the size that needs, where there's room. */
+  function setDisplay(display: DisplayId) {
+    if (!kept || selected?.kind !== "reading") return;
+    const next = { ...selected, display };
+    const { least } = sizeOf(next);
+    const w = Math.max(selected.w, least[0]);
+    const h = Math.max(selected.h, least[1]);
+    const base = { ...kept, parts: kept.parts.map((p) => (p.id === next.id ? next : p)) };
+    for (const [x, y] of [[selected.x, selected.y], [selected.x + selected.w - w, selected.y], [selected.x, selected.y + selected.h - h], [selected.x + selected.w - w, selected.y + selected.h - h]]) {
+      const r = withBox(base, next.id, { x, y, w, h });
+      if (r) return void commit(r);
+    }
+    said = `${DISPLAYS[display].name} needs at least ${least[0]} by ${least[1]} cells, so make some room around it first.`;
+  }
+  /** Move or resize by whole cells; moving skips over what's in the way. */
+  function nudge(dx: number, dy: number, dw = 0, dh = 0) {
+    if (!kept || !selected) return;
+    const p = selected;
+    for (let n = 1; n <= (dw || dh ? 1 : Math.max(kept.cols, kept.rows)); n++) {
+      const b = { x: p.x + dx * n, y: p.y + dy * n, w: p.w + dw, h: p.h + dh };
+      if (b.x < 0 || b.y < 0 || b.x + b.w > kept.cols || b.y + b.h > kept.rows) break;
+      const r = withBox(kept, p.id, b);
+      if (r) return void commit(r, `${dw || dh ? "size" : "move"}${p.id}`);
+    }
+    const { least } = sizeOf(p);
+    said = dw < 0 || dh < 0
+      ? (dw < 0 ? p.w <= least[0] : p.h <= least[1]) ? "You couldn't read it any smaller than that." : "The parts inside it need that room."
+      : "There's no room for it in that direction.";
+  }
+  function remove() {
+    if (!kept || !selected) return;
+    commit(without(kept, selected.id));
+    selectedId = null;
+  }
+  function duplicate() {
+    if (!kept || !selected) return;
+    const r = withCopy(kept, selected.id);
+    if (!r) return void (said = "There isn't room for another one this size.");
+    commit(r.layout);
+    selectedId = r.id;
+  }
+  const asButton = (p: ActionPart) => ({ kind: p.button, action: p.action, action2: p.action2, label: p.title, treatment: p.treatment });
+  function setButton(b: ReturnType<typeof asButton>) {
+    change((p) => {
+      if (p.kind !== "action") return p;
+      const { action2: _a, treatment: _t, title: _l, ...rest } = p;
+      return { ...rest, button: b.kind, action: b.action, ...(b.action2 !== undefined ? { action2: b.action2 } : {}), ...(b.treatment ? { treatment: b.treatment } : {}), ...(b.label ? { title: b.label } : {}) };
+    });
+  }
+
+  /** What a part is called in the editor. */
+  function nameOf(p: LayoutPart): string {
+    switch (p.kind) {
+      case "reading":
+        return p.title || READINGS[p.reading].name;
+      case "panel":
+        return p.title || PANELS[p.panel].title;
+      case "action":
+        return p.title || (p.action ? shortName(p.action, actionsStore.action(p.action)?.label) : "Actions button");
+      case "group":
+        return p.title || "Group";
+      case "note":
+        return p.title || "Text";
+    }
+  }
+
+  // -- the layout itself
+
+  const peers = $derived(kept ? choices(layoutStore.all, kept.screen) : []);
+  function setGrid(cols: number, rows: number) {
+    if (!kept) return;
+    const r = resized(kept, cols, rows);
+    if (!commit(r, "grid")) said = cols < kept.cols || rows < kept.rows ? "There's a part in the way, so move that first." : "That's the most a layout can have.";
+  }
+  function setWhen(when: Deck | null) {
+    if (!kept) return;
+    const { when: _, ...rest } = kept;
+    commit(when ? { ...rest, when } : rest);
+  }
+  const clash = $derived(kept?.when ? peers.find((l) => l.id !== kept.id && l.when === kept.when) : null);
+  const small = $derived(kept ? tooSmall(kept) : []);
+  let copyPick = $state<ScreenId | null>(null);
+  const others = $derived(SCREEN_IDS.filter((s) => s !== kept?.screen));
+  const copyTo = $derived(copyPick && others.includes(copyPick) ? copyPick : kept?.screen === "desktop" ? "tablet" : others[0]);
+  function copyOver() {
+    if (!kept) return;
+    if (!layoutStore.room) return void (said = FULL);
+    const { layout, left } = copyFor(kept, copyTo);
+    // The same name, so the two are one layout on two screens; unless that's taken.
+    const l = { ...layout, name: layoutStore.freeName(kept.name, copyTo) };
+    layoutStore.put(l);
+    open(l.id);
+    if (left) said = `${left === 1 ? "One part" : `${left} parts`} didn't fit on this screen, so ${left === 1 ? "it was" : "they were"} left out.`;
+  }
+  function another() {
+    if (!kept) return;
+    const l = layoutStore.duplicate(kept.id);
+    if (l) open(l.id);
+    else said = FULL;
+  }
+  function deleteLayout() {
+    layoutStore.remove(id);
+    onClose();
+  }
+
+  // -- keys
+
+  function onKey(e: KeyboardEvent) {
+    if (picking || document.querySelector('[role="dialog"][aria-modal="true"], [role="alertdialog"]')) return;
+    const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement;
+    if ((e.ctrlKey || e.metaKey) && !typing) {
+      const key = e.key.toLowerCase();
+      if (key === "z") back(e.shiftKey ? "redo" : "undo");
+      else if (key === "y") back("redo");
+      else if (key === "d" && selected) duplicate();
+      else return;
+      return e.preventDefault();
+    }
+    if (e.key === "Escape") {
+      if (drag) stop();
+      else if (typing) (e.target as HTMLElement).blur();
+      else if (selectedId) selectedId = null;
+      return;
+    }
+    // Arrows and Delete are the part's when it (or nothing) has the focus, not a control's.
+    if (typing || !selected || !(e.target === document.body || (e.target as HTMLElement).closest?.(".board"))) return;
+    const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (dir) {
+      if (e.shiftKey) nudge(0, 0, dir[0], dir[1]);
+      else nudge(dir[0], dir[1]);
+    } else if (e.key === "Delete" || e.key === "Backspace") remove();
+    else return;
+    e.preventDefault();
+  }
+
+  /** On a narrow window the two sides share one place, under the screen. */
+  let side = $state<"add" | "edit">("add");
+</script>
+
+<svelte:window onkeydown={onKey} onpointermove={onMove} onpointerup={onUp} onpointercancel={stop} />
+
+{#if kept && shown}
+  <div class="editor" class:busy={!!drag} aria-label="Edit layout" role="region">
+    <header class="topbar pywebview-drag-region">
+      <h1>Edit layout</h1>
+      <select class="set-select which" aria-label="Layout" value={id} onchange={(e) => (e.currentTarget.value === "+" ? ((e.currentTarget.value = id), onNew()) : open(e.currentTarget.value))}>
+        {#each layoutStore.all as l (l.id)}<option value={l.id}>{l.name} ({SCREENS[l.screen].name})</option>{/each}
+        {#if layoutStore.room}<option value="+">New layout…</option>{/if}
+      </select>
+      <div class="show">
+        <span class="label">Show</span>
+        {#if phone.on}
+          <select class="set-select" aria-label="What it's drawn with" bind:value={doing}>
+            {#each shows as s (s.id)}<option value={s.id}>{s.label}</option>{/each}
+          </select>
+        {:else}
+          <Seg label="What it's drawn with" options={shows} bind:value={doing} />
+        {/if}
+      </div>
+      <span class="gap"></span>
+      <button type="button" class="set-btn" disabled={!undo.length} onclick={() => back("undo")} title="Undo (Ctrl+Z)">Undo</button>
+      <button type="button" class="set-btn" disabled={!redo.length} onclick={() => back("redo")} title="Redo (Ctrl+Shift+Z)">Redo</button>
+      <button type="button" class="set-btn primary" onclick={onClose}>Done</button>
+      <WindowButtons />
+    </header>
+
+    <div class="sides"><Seg label="Panel" fill options={[{ id: "add", label: "Add" }, { id: "edit", label: selected ? nameOf(selected) : "Layout" }]} bind:value={side} /></div>
+
+    <aside class="lib set-page" class:behind={side !== "add"} aria-label="Add">
+      <input class="set-input" type="search" placeholder="Search parts" aria-label="Search parts" bind:value={query} />
+      {#each found as g (g.title)}
+        <details open={!!query || !!open_[g.title]} ontoggle={(e) => !query && (open_[g.title] = e.currentTarget.open)}>
+          <summary class="set-title">{g.title}</summary>
+          <div class="items">
+            {#each g.items as i (i.key)}
+              <button
+                type="button"
+                class="item"
+                title={i.hint}
+                onpointerdown={(e) => press(e, i.part)}
+                onclick={() => (dragged ? (dragged = false) : add(i.part))}
+              >
+                {i.name}{#if g.title === "Building blocks"}<small>{i.hint}</small>{/if}
+              </button>
+            {/each}
+          </div>
+        </details>
+      {:else}
+        <p class="set-note">Nothing matches “{query}”.</p>
+      {/each}
+    </aside>
+
+    <section class="stage" class:tall={kept.scroll} bind:clientWidth={stageW} bind:clientHeight={stageH}>
+      <!-- The screen it's for, at its own size, drawn to fit. -->
+      <div class="device" style:width="{screen.w * k}px" style:height="{wholeH * k}px">
+        <div class="glass" style:width="{screen.w}px" style:height="{wholeH}px" style:transform="scale({k})">
+          <div class="stub" style:height="{screen.bar - 16}px" style:margin="8px {pad}px"><span>Top bar</span></div>
+          <div class="room" style:width="{roomW}px" style:height="{roomH}px" style:margin-inline="{pad}px">
+            <LayoutView layout={shown} ctx={drawn} off="Edit" editing />
+          </div>
+          {#if screen.nav}<div class="stub nav" style:height="{screen.nav}px"><span>Sections</span></div>{/if}
+        </div>
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (Esc does the same) -->
+        <div
+          class="board"
+          bind:this={board}
+          style:left="{(pad - 4) * k}px"
+          style:top="{(screen.bar - 4) * k}px"
+          style:width="{(roomW + 8) * k}px"
+          style:height="{(roomH + 8) * k}px"
+          style:--cw="{100 / kept.cols}%"
+          style:--ch="{100 / kept.rows}%"
+          style:--cell="{((roomW + 8) * k) / kept.cols}px {((roomH + 8) * k) / kept.rows}px"
+          onpointerdown={(e) => e.target === e.currentTarget && (selectedId = null)}
+        >
+          {#each shown.parts as p (p.id)}
+            <button
+              type="button"
+              class="slot {p.kind}"
+              class:on={p.id === selectedId}
+              class:small={small.some((s) => s.id === p.id)}
+              style:left="calc(var(--cw) * {p.x})"
+              style:top="calc(var(--ch) * {p.y})"
+              style:width="calc(var(--cw) * {p.w})"
+              style:height="calc(var(--ch) * {p.h})"
+              aria-label="{nameOf(p)}, {p.w} by {p.h}"
+              aria-pressed={p.id === selectedId}
+              onpointerdown={(e) => grab(e, p)}
+              onclick={() => ((selectedId = p.id), (side = "edit"))}
+              ondblclick={() => p.kind === "action" && (picking = "action")}
+            ></button>
+          {/each}
+          {#if ghost && (!fits || drag?.how === "new")}
+            <div
+              class="ghost"
+              class:bad={!fits}
+              style:left="calc(var(--cw) * {ghost.x})"
+              style:top="calc(var(--ch) * {ghost.y})"
+              style:width="calc(var(--cw) * {ghost.w})"
+              style:height="calc(var(--ch) * {ghost.h})"
+            ></div>
+          {/if}
+          {#each shown.parts.filter((p) => p.id === selectedId) as p (p.id)}
+            {#each [[true, true], [false, true], [true, false], [false, false]] as [left, top] (`${left}${top}`)}
+              <span
+                class="corner"
+                class:flip={left !== top}
+                role="presentation"
+                style:left="calc(var(--cw) * {left ? p.x : p.x + p.w})"
+                style:top="calc(var(--ch) * {top ? p.y : p.y + p.h})"
+                onpointerdown={(e) => grab(e, p, { left, top })}
+              ></span>
+            {/each}
+          {/each}
+          {#if !kept.parts.length && !drag}
+            <p class="empty">Pick a part from the list to add it. If you're using a mouse, you can drag it over here too.</p>
+          {/if}
+        </div>
+      </div>
+    </section>
+
+    <aside class="inspector set-page" class:behind={side !== "edit"} aria-label={selected ? nameOf(selected) : "Layout"}>
+      {#if selected}
+        {@const p = selected}
+        {#if p.kind === "reading"}
+          <Group title={READINGS[p.reading].name} bare>
+            <div class="displays" role="radiogroup" aria-label="How it's drawn">
+              {#each displaysFor(p.reading) as d (d)}
+                {@const [dw, dh] = DISPLAYS[d].size}
+                {@const s = Math.min(118 / (dw * 32), 72 / (dh * 32))}
+                <button type="button" class="look" class:on={p.display === d} role="radio" aria-checked={p.display === d} onclick={() => setDisplay(d)}>
+                  <span class="pic">
+                    <span class="live" style:width="{dw * 32}px" style:height="{dh * 32}px" style:transform="translate(-50%, -50%) scale({s})">
+                      <Part ctx={drawn} reading={p.reading} display={d} />
+                    </span>
+                  </span>
+                  <span>{DISPLAYS[d].name}</span>
+                </button>
+              {/each}
+            </div>
+          </Group>
+        {/if}
+        <Group title={p.kind === "reading" ? undefined : p.kind === "action" ? "Actions button" : p.kind === "panel" ? PANELS[p.panel].title : p.kind === "group" ? "Group" : "Text"}>
+          {#if p.kind === "action"}
+            <ActionFields
+              button={asButton(p)}
+              bind:picking
+              onAction={(half, name) => setButton(withAction(asButton(p), half, name, (n) => !!actionsStore.action(n)))}
+              onKind={(kind) => setButton(asKind(asButton(p), kind))}
+              onTreatment={(t) => setButton({ ...asButton(p), treatment: t ?? undefined })}
+              onLabel={setTitle}
+            />
+          {:else}
+            <Row label={p.kind === "note" ? "Text" : "Name"} hint={p.kind === "reading" || p.kind === "panel" ? "Leave this empty to use its usual name." : undefined} stack>
+              <input
+                class="set-input"
+                aria-label={p.kind === "note" ? "Text" : "Name"}
+                maxlength={NAME_LEN}
+                value={p.title ?? ""}
+                placeholder={p.kind === "reading" ? READINGS[p.reading].name : p.kind === "panel" ? PANELS[p.panel].title : ""}
+                oninput={(e) => setTitle(e.currentTarget.value)}
+              />
+            </Row>
+            {#if p.kind === "reading"}
+              <Toggle
+                label="Show its name"
+                checked={!p.unnamed}
+                onchange={(on) =>
+                  change((q) => {
+                    const { unnamed: _, ...rest } = q as typeof p;
+                    return on ? rest : { ...rest, unnamed: true };
+                  })}
+              />
+            {/if}
+            <Toggle label="Panel around it" checked={framed(p)} onchange={(on) => change((q) => ({ ...q, frame: on }))} />
+          {/if}
+        </Group>
+        <Group title="Place and size" note="Drag it around, or move it with the arrow keys. Hold Shift with an arrow to resize it.">
+          <Row label="From the left"><Stepper label="From the left" value={p.x} onStep={(n) => nudge(n, 0)} /></Row>
+          <Row label="From the top"><Stepper label="From the top" value={p.y} onStep={(n) => nudge(0, n)} /></Row>
+          <Row label="Width"><Stepper label="Width" value={p.w} onStep={(n) => nudge(0, 0, n, 0)} /></Row>
+          <Row label="Height"><Stepper label="Height" value={p.h} onStep={(n) => nudge(0, 0, 0, n)} /></Row>
+        </Group>
+        <div class="set-inline">
+          <button type="button" class="set-btn" onclick={duplicate}>Duplicate</button>
+          <Ask
+            label="Delete"
+            class="set-btn danger"
+            danger
+            question={p.kind === "group" && kept.parts.some((q) => q.in === p.id) ? "Delete the group and everything in it?" : null}
+            onyes={remove}
+          />
+        </div>
+      {:else}
+        <Group title="Layout" note="Select a part to change its settings.">
+          <Row label="Name" stack>
+            <input class="set-input" aria-label="Name" maxlength={NAME_LEN} value={kept.name} onchange={(e) => commit({ ...kept, name: cleanText(e.currentTarget.value) || kept.name })} />
+          </Row>
+          <Row label="Columns" hint="More columns let you place parts more precisely."><Stepper label="Columns" value={kept.cols} onStep={(n) => setGrid(kept.cols + n, kept.rows)} /></Row>
+          <Row label="Rows"><Stepper label="Rows" value={kept.rows} onStep={(n) => setGrid(kept.cols, kept.rows + n)} /></Row>
+          {#if screen.phone}
+            <Toggle
+              label="Let it scroll"
+              hint="The rows keep their height, so the layout can be longer than the screen."
+              checked={!!kept.scroll}
+              onchange={(on) => {
+                const { scroll: _, ...rest } = kept;
+                commit(on ? { ...rest, scroll: true } : rest);
+              }}
+            />
+          {/if}
+        </Group>
+        <Group title="Switching">
+          <Toggle
+            label="Show in the quick row"
+            hint="Gives it a button in the top bar, or just under it."
+            checked={!kept.hidden}
+            onchange={(on) => {
+              const { hidden: _, ...rest } = kept;
+              commit(on ? rest : { ...rest, hidden: true });
+            }}
+          />
+          <Row
+            label="Show it automatically"
+            hint={clash ? `${clash.name} is set to this too, so you'll get whichever one is higher in your list.` : "When you've picked Auto, this layout comes up whenever you're doing this."}
+            stack
+          >
+            <select class="set-select" aria-label="Show it automatically" value={kept.when ?? ""} onchange={(e) => setWhen((e.currentTarget.value || null) as Deck | null)}>
+              <option value="">Never</option>
+              {#each DECKS as d (d.id)}<option value={d.id}>{{ flight: "While you're flying", combat: "In combat", foot: "When you're on foot", ops: "During a live op" }[d.id]}</option>{/each}
+            </select>
+          </Row>
+        </Group>
+        <Group title="Other screens">
+          <Row label="Copy for" hint="Makes a copy that fits another screen. Each device shows the one that was made for its own screen." stack>
+            <span class="set-inline">
+              <select class="set-select" aria-label="Copy for" value={copyTo} onchange={(e) => (copyPick = e.currentTarget.value as ScreenId)}>
+                {#each others as s (s)}<option value={s}>{SCREENS[s].name}</option>{/each}
+              </select>
+              <button type="button" class="set-btn" onclick={copyOver}>Copy</button>
+            </span>
+          </Row>
+        </Group>
+        <div class="set-inline">
+          <button type="button" class="set-btn" onclick={another}>Duplicate layout</button>
+          <Ask label="Delete layout" class="set-btn danger" danger question="Delete {kept.name}?" yes="Delete it" onyes={deleteLayout} />
+        </div>
+      {/if}
+      {#if small.length}
+        <p class="set-alert warn">
+          {small.length === 1 ? "One button is" : `${small.length} buttons are`} smaller than a fingertip on this screen{small.length <= 3 ? ` (${small.map(nameOf).join(", ")})` : ""}, so make {small.length === 1 ? "it" : "them"} bigger or you'll probably miss.
+        </p>
+      {/if}
+    </aside>
+
+    <p class="said" role="status">{layoutStore.error ?? said}</p>
+  </div>
+{/if}
+
+<style>
+  .editor {
+    position: fixed;
+    inset: 0;
+    z-index: 26; /* over a phone's sections, under every dialog */
+    display: grid;
+    grid-template: auto minmax(0, 1fr) auto / 236px minmax(0, 1fr) 304px;
+    grid-template-areas: "top top top" "lib stage side" "lib said side";
+    gap: 10px 12px;
+    padding: calc(10px + var(--safe-top)) calc(12px + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(12px + var(--safe-left));
+    background: var(--bg);
+  }
+  .editor.busy {
+    cursor: grabbing;
+    user-select: none;
+  }
+  header {
+    grid-area: top;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px 6px 12px;
+    border: var(--border-w) solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel);
+  }
+  h1 {
+    margin: 0 4px 0 0;
+    font-size: 1.05rem;
+  }
+  .which {
+    max-width: 240px;
+  }
+  .show {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: 6px;
+  }
+  .gap {
+    flex: 1;
+  }
+  .sides {
+    grid-area: sides;
+    display: none;
+  }
+  .lib,
+  .inspector {
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-gutter: stable;
+    gap: 12px;
+  }
+  .lib {
+    grid-area: lib;
+    gap: 8px;
+  }
+  .inspector {
+    grid-area: side;
+    gap: 14px;
+  }
+  .lib > .set-input {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+  summary {
+    padding: 5px 2px;
+    cursor: pointer;
+  }
+  summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  .items {
+    display: grid;
+    gap: 3px;
+    padding: 2px 0 4px;
+  }
+  .item {
+    display: grid;
+    gap: 1px;
+    padding: 5px 9px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--panel);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.8rem;
+    text-align: left;
+    cursor: grab;
+  }
+  .item small {
+    font-size: 0.72rem;
+    line-height: 1.35;
+    color: var(--text-3);
+  }
+  @media (hover: hover) {
+    .item:hover {
+      border-color: var(--accent);
+    }
+  }
+  .item:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
+  }
+  .stage {
+    grid-area: stage;
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    border: 1px dashed var(--line-2);
+    border-radius: var(--radius);
+  }
+  .stage.tall {
+    place-items: start center;
+    padding: 12px 0;
+    overflow-y: auto;
+  }
+  /* The screen: laid out at its own size and drawn smaller, with the board of parts to take
+     hold of over it at the size it's drawn (so the handles stay a handle's size). */
+  .device {
+    position: relative;
+    border: 1px solid var(--line-2);
+    border-radius: 6px;
+    background: var(--bg);
+    overflow: visible;
+  }
+  .glass {
+    transform-origin: 0 0;
+    overflow: hidden;
+  }
+  .stub {
+    display: grid;
+    place-items: center;
+    border: 1px dashed var(--line-2);
+    border-radius: var(--radius);
+    color: var(--text-3);
+    font-size: 0.86rem;
+  }
+  .stub.nav {
+    margin-top: 12px;
+    border-width: 1px 0 0;
+    border-radius: 0;
+  }
+  .board {
+    position: absolute;
+  }
+  /* The cells, for as long as something is being placed. */
+  .busy .board {
+    background-image:
+      linear-gradient(90deg, color-mix(in srgb, var(--line-2) 60%, transparent) 1px, transparent 1px),
+      linear-gradient(color-mix(in srgb, var(--line-2) 60%, transparent) 1px, transparent 1px);
+    background-size: var(--cell);
+  }
+  .slot {
+    position: absolute;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: none;
+    cursor: grab;
+    touch-action: none;
+  }
+  /* A finger scrolls past the parts; the one it picked moves. */
+  .slot:not(.on) {
+    touch-action: pan-y;
+  }
+  .busy .slot {
+    cursor: grabbing;
+  }
+  .slot.group {
+    z-index: 0;
+  }
+  .slot:not(.group) {
+    z-index: 1;
+  }
+  @media (hover: hover) {
+    .slot:hover {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 7%, transparent);
+    }
+  }
+  .slot.small {
+    border: 1px dashed var(--warn);
+  }
+  .slot.on {
+    border: 2px solid var(--accent);
+  }
+  .slot:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  .ghost {
+    position: absolute;
+    z-index: 3;
+    border: 2px solid var(--accent);
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    pointer-events: none;
+  }
+  .ghost.bad {
+    border-color: var(--bad);
+    background: color-mix(in srgb, var(--bad) 18%, transparent);
+  }
+  .corner {
+    position: absolute;
+    z-index: 4;
+    width: 12px;
+    height: 12px;
+    margin: -6px;
+    border: 2px solid var(--bg);
+    border-radius: 3px;
+    background: var(--accent);
+    cursor: nwse-resize;
+    touch-action: none;
+  }
+  .corner.flip {
+    cursor: nesw-resize;
+  }
+  .corner::after {
+    content: "";
+    position: absolute;
+    inset: -5px;
+  }
+  @media (pointer: coarse) {
+    .corner::after {
+      inset: -16px;
+    }
+  }
+  .empty {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    padding: 12px;
+    text-align: center;
+    color: var(--text-2);
+    pointer-events: none;
+  }
+  .displays {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .look {
+    display: grid;
+    gap: 4px;
+    justify-items: center;
+    padding: 5px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-sm);
+    background: var(--panel);
+    color: var(--text-2);
+    font: inherit;
+    font-size: 0.74rem;
+    cursor: pointer;
+    min-width: 0;
+  }
+  .look.on {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+    color: var(--text);
+  }
+  .look:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  .pic {
+    position: relative;
+    width: 100%;
+    height: 76px;
+    overflow: hidden;
+  }
+  .live {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    pointer-events: none;
+  }
+  .inspector .set-select {
+    flex: 1;
+    width: 100%;
+  }
+  .said {
+    grid-area: said;
+    min-height: 1.4em;
+    margin: 0;
+    text-align: center;
+    font-size: 0.82rem;
+    color: var(--warn);
+  }
+  /* A narrow window, a tablet held upright, a phone: the screen on top, and under it one of
+     the two sides at a time. */
+  @container page (max-width: 1000px) {
+    .editor {
+      grid-template: auto minmax(0, 1.15fr) auto auto minmax(0, 1fr) / minmax(0, 1fr);
+      grid-template-areas: "top" "stage" "said" "sides" "side";
+      gap: 8px;
+    }
+    .sides {
+      display: block;
+    }
+    .lib,
+    .inspector {
+      grid-area: side;
+    }
+    .behind {
+      display: none;
+    }
+    .items {
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    }
+    .displays {
+      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    }
+  }
+  :global(html.phone) .editor h1,
+  :global(html.phone) .show .label,
+  :global(html.phone) .gap {
+    display: none;
+  }
+  :global(html.phone) .which {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+  :global(html.phone) .show {
+    flex: 1 1 0;
+    min-width: 0;
+    margin: 0;
+  }
+  :global(html.phone) .show select {
+    width: 100%;
+  }
+  :global(html.phone) .editor {
+    grid-template-rows: auto minmax(0, 1.8fr) auto auto minmax(0, 1fr);
+  }
+  :global(html.phone) .said:empty {
+    display: none;
+  }
+  /* A phone on its side: side by side again, one side at a time. */
+  :global(html.phone.sideways) .which {
+    flex: 1.6 1 0;
+  }
+  :global(html.phone.sideways) .editor {
+    grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1.3fr) minmax(0, 1fr);
+    grid-template-areas: "top top" "stage sides" "stage side" "stage said";
+  }
+  @media (pointer: coarse) {
+    summary,
+    .item {
+      min-height: 44px;
+      align-content: center;
+      box-sizing: border-box;
+    }
+    summary {
+      line-height: 34px;
+    }
+  }
+</style>

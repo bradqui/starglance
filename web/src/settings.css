@@ -64,6 +64,12 @@
 label.set-row {
   cursor: pointer;
 }
+@media (pointer: coarse) {
+  label.set-row {
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+}
 .set-row.off {
   opacity: 0.55;
 }
