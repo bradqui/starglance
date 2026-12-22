@@ -11,9 +11,9 @@ the player's handle never reach the OCR. In that corner the panel is found by it
 header, and its lines are read as the game shows them: ``0.69 SCU BEXALITE (RAW) 382``.
 
 What comes out is a **suggestion** for Update contents, never saved here: at this size an
-8 can look like a 0 to anyone, and a busy background hides digits. So a quality one digit off
-a line the ship has is taken as the ship's, lines that don't add up to the header's total
-say so, and the player checks and saves.
+8 and a 0 are a few pixels apart, and a busy background hides digits. So a quality one digit
+off a line the ship has is pointed out (never changed: either could be the right one), lines
+that don't add up to the header's total say so, and the player checks and saves.
 """
 
 from __future__ import annotations
@@ -246,10 +246,15 @@ def suggest(panel: Panel, have: list[dict]) -> dict:
             else:
                 notes.append(f'Check the ore of the line read as "{ln.read_as}".')
         if ln.kind == "ore" and q is not None and q not in known.get(ln.what, set()):
-            near = [k for k in known.get(ln.what, set()) if _one_digit_off(q, k)]
-            if len(near) == 1:
-                notes.append(f"{ln.what} read as {q}: taken as {near[0]}, the quality you have.")
-                q = near[0]
+            # Kept as read: in the first screenshots the read was the right one (302) and the
+            # line the player had (382) wasn't. The player looks and decides.
+            near = sorted(k for k in known.get(ln.what, set()) if _one_digit_off(q, k))
+            if near:
+                had = " or ".join(str(k) for k in near)
+                notes.append(
+                    f"{ln.what} read as {q}, and you have {ln.what} {had}: "
+                    "check which the game shows."
+                )
         if ln.amount is None:
             unread.append(ln)
             continue

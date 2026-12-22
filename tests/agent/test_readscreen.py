@@ -61,7 +61,7 @@ def test_the_panel_is_found_by_its_header_and_read_line_by_line():
     got = [(ln.what, ln.kind, ln.quality, ln.amount, ln.form) for ln in panel.lines]
     assert got == [
         ("Inert material", "inert", None, 2.21, None),
-        ("Bexalite", "ore", 302, 0.69, "Raw"),  # it's 382: at this size the 8 reads as 0
+        ("Bexalite", "ore", 302, 0.69, "Raw"),  # right: the game says 302
         ("Gold", "ore", 553, 0.22, "Ore"),
         ("Bexalite", "ore", 597, 0.13, "Raw"),
         ("Borase", "ore", 584, 0.11, "Ore"),
@@ -69,15 +69,17 @@ def test_the_panel_is_found_by_its_header_and_read_line_by_line():
     assert panel.missing == 0.01, "the panel's own rounding"
 
 
-def test_a_quality_one_digit_off_the_ships_is_taken_as_the_ships():
+def test_a_quality_one_digit_off_the_ships_is_kept_as_read_and_pointed_out():
+    """The game says 302, the ship had 382 (an earlier misread): the read is kept."""
     panel = readscreen.parse(boxes("prospector-dark"), ORES, INERT)
     out = readscreen.suggest(panel, [BEX])
-    assert {"what": "Bexalite", "kind": "ore", "quality": 382, "amount": 0.69} in out["lines"]
+    assert {"what": "Bexalite", "kind": "ore", "quality": 302, "amount": 0.69} in out["lines"]
     assert out["complete"] and out["unread"] == []
-    assert out["notes"] == ["Bexalite read as 302: taken as 382, the quality you have."]
+    assert out["notes"] == [
+        "Bexalite read as 302, and you have Bexalite 382: check which the game shows."
+    ]
     alone = readscreen.suggest(readscreen.parse(boxes("prospector-dark"), ORES, INERT), [])
-    assert {"what": "Bexalite", "kind": "ore", "quality": 302, "amount": 0.69} in alone["lines"]
-    assert alone["notes"] == [], "nothing to go by: as read, for the player to check"
+    assert alone["notes"] == [], "nothing near it: no note"
 
 
 def test_what_couldnt_be_read_is_said_and_never_dropped():
@@ -146,7 +148,7 @@ def test_reading_a_real_panel(tmp_path):
         ("Bexalite", 0.13),
         ("Borase", 0.11),
     ]
-    assert [ln.quality for ln in panel.lines[1:]] in ([302, 553, 597, 584], [382, 553, 597, 584])
+    assert [ln.quality for ln in panel.lines[1:]] == [302, 553, 597, 584], "as the game says"
 
 
 def test_the_route_suggests_and_saves_nothing(tmp_path):
