@@ -31,7 +31,16 @@
     blocked = "",
     slots = {},
     onpick,
+    sheet = false,
+    capture = false,
+    onsaved,
   }: {
+    /** In a phone's full-screen sheet (decision 293.1): the footer, with Save, pinned. */
+    sheet?: boolean;
+    /** Capture Cargo as soon as it opens (the Now card's button on a phone). */
+    capture?: boolean;
+    /** A save went through (the sheet closes). */
+    onsaved?: () => void;
     /** Each ore's colour slot (decision 289.1). */
     slots?: Record<string, number>;
     /** Pick another ship or bag (the chips over the lines); absent: no chips. */
@@ -293,6 +302,15 @@
     }
   }
 
+  // Opened by the Now card's Capture Cargo (a phone): capture straight away, once.
+  let captured = false;
+  $effect(() => {
+    if (capture && !captured && ship) {
+      captured = true;
+      readScreen(onPC ? "read" : "capture");
+    }
+  });
+
   let busy = $state(false);
   let error = $state("");
   async function save() {
@@ -305,6 +323,7 @@
         .filter((l) => l.amount > 0);
       await miningCall({ action: "update", target: target.id, lines });
       // The new state arrives in the live feed and resets the draft.
+      onsaved?.();
     } catch (e) {
       error = (e as Error).message;
     } finally {
@@ -313,7 +332,7 @@
   }
 </script>
 
-<div class="editor" aria-label="Update contents: {name}">
+<div class="editor" class:sheet aria-label="Update contents: {name}">
   <div class="ed-top">
     {#if onpick && scopes.length > 1}
       <span class="scopes" role="group" aria-label="What to update">
@@ -674,6 +693,19 @@
   .adder .set-input.a {
     width: 6.5em;
     text-align: right;
+  }
+  /* A phone's sheet (decision 293.1): one column of lines, whatever the width (beside 44 px
+     controls two would cut the names), and what changed and Save at the bottom of the screen. */
+  .editor.sheet .sheet {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* A phone's sheet (decision 293.1): what changed and Save stay at the bottom of the screen. */
+  .editor.sheet .ed-foot {
+    position: sticky;
+    bottom: 0;
+    background: var(--bg);
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+    z-index: 1;
   }
   .ed-foot {
     display: flex;

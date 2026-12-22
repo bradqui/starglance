@@ -29,6 +29,7 @@ The game doesn't tell Starglance anything about ore, so you copy it from the gam
 - **One bag exactly:** pick a bag to enter just that one. What it gained is first taken from the bags that shared with it, so nothing is counted twice.
 - **Unload** a mining ship into your carrier: its full bags go into the carrier, and you pick the empties that go back on the rack. Moving ore never counts as mining it. If you've been in mining mode since your last update, the ship's card reminds you to update first.
 - **Inert** fills bags like ore but has no value and never counts as mined.
+- **On a phone:** the top of Mining is the ship you're in: how full it is, a bar of what's in it, and big **Update contents** and **Capture Cargo** buttons. Update contents opens over the whole screen, with Save at the bottom. Your ships fold to one row each; tap one to open it. The ore table is further down.
 - **Colours:** each ore you hold has a colour of its own, the same in the ore table, in Update contents and in every bag's bar, so you can see what's in each bag at a glance. An ore keeps its colour while you hold it. Hover over or tap a bar to see what's in it.
 - **Your rates:** a price per SCU for each ore, which Starglance remembers. What you mine is valued at the rate you had then, so changing a rate later never changes an old run. History shows what each session mined, its value and aUEC per hour of time in the game.
 - Ore that was already aboard when no session was running, or that's put in a carrier by hand, is ore you had, not ore you mined.
