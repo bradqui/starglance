@@ -147,7 +147,8 @@
     const beside = r.right + 10 + w < innerWidth;
     const left = beside ? r.right + 10 : Math.max(8, Math.min(r.left, innerWidth - w - 8));
     const mid = r.top + r.height / 2;
-    const top = beside ? Math.max(8, Math.min(mid - h / 2, innerHeight - h - 8)) : r.top - h - 6 > 8 ? r.top - h - 6 : r.bottom + 6;
+    const over = list?.getBoundingClientRect().top ?? 8; // (clear of the bar above the list)
+    const top = beside ? Math.max(8, Math.min(Math.max(mid - h / 2, over), innerHeight - h - 8)) : r.top - h - 6 > 8 ? r.top - h - 6 : r.bottom + 6;
     place = { left: left / z, top: top / z, origin: beside ? `-10px ${(mid - top) / z}px` : `${r.width / 2 / z}px ${top < r.top ? "100%" : "0"}` };
   });
 

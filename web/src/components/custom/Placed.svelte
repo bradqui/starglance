@@ -34,14 +34,23 @@
   const isOp = $derived(part.kind === "panel" && part.panel === "wingmates" && !!liveOpFor(ctx.wing));
   const Panel = $derived(part.kind === "panel" ? (isOp ? OpPanel : PANEL_VIEWS[part.panel]) : null);
   const title = $derived(part.title || (part.kind === "panel" ? (isOp ? "Op" : PANELS[part.panel].title) : ""));
-  // Panels of a set size are drawn larger in a bigger box. The rest fill theirs already:
-  // Flight's dials, the ship, a list with room for more rows.
-  const GROW: PanelId[] = ["power", "weapons", "vitals", "environment", "mission", "performance", "warnings", "status"];
-  // Some are rows of short words that touch before they'd overflow, so those grow no
-  // further than their width has room for: how wide each needs to be at its own size.
-  const NEEDS: Partial<Record<PanelId, number>> = { warnings: 250, status: 250, vitals: 260, power: 270 };
-  const most = $derived(part.kind === "panel" && !isOp && GROW.includes(part.panel) ? GROWN : 1);
-  const needs = $derived(part.kind === "panel" ? NEEDS[part.panel] : undefined);
+  // Panels of a set size are drawn larger in a bigger box: instruments up to GROWN, words
+  // less, since bigger letters don't say more. The rest fill theirs already: Flight's dials,
+  // the ship, a list with room for more rows. Some are rows of short words that touch before
+  // they'd overflow, so those grow no further than their width has room for (`needs`).
+  const GROW: Partial<Record<PanelId, { most: number; needs?: number }>> = {
+    power: { most: GROWN, needs: 270 },
+    vitals: { most: GROWN, needs: 260 },
+    warnings: { most: GROWN, needs: 250 },
+    status: { most: GROWN, needs: 250 },
+    weapons: { most: 1.5 },
+    environment: { most: 1.5 },
+    performance: { most: 1.5 },
+    mission: { most: 1.2 },
+  };
+  const grows = $derived(part.kind === "panel" && !isOp ? GROW[part.panel] : undefined);
+  const most = $derived(grows?.most ?? 1);
+  const needs = $derived(grows?.needs);
   const own = $derived<PanelCtx>(part.kind === "panel" ? { ...ctx, own: true } : ctx);
   // A button is drawn for about 105 by 80 pixels, and larger as a whole in a bigger box.
   let bw = $state(0);
