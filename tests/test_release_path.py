@@ -149,7 +149,7 @@ def test_the_docs_site_is_published_after_a_release_never_beside_it():
 
 
 def test_a_site_published_by_hand_is_a_releases_own_or_mains():
-    """Decision PR.1: a release's site can be published by its tag, once the release is out
+    """Decision 291.1: a release's site can be published by its tag, once the release is out
     and only from a commit on main, and tried first without publishing."""
     pages = (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
     build, deploy = (lines(job) for job in (jobs(pages)["build"], jobs(pages)["deploy"]))

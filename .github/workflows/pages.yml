@@ -66,7 +66,7 @@ jobs:
       # named Release can come from any tag or branch, with a workflow file of its own that
       # asks nobody. Only a commit on main has main's reviewed Release workflow, whose
       # success means the approval was given, and only reviewed code is built here. By hand
-      # it's the same, and the release must be out: published, and not a beta.
+      # it's the same, and the release must be out: published, and not a beta (decision 291.1).
       - name: The released commit is on main, and is what's built
         if: github.event_name == 'workflow_run' || inputs.release
         env:
