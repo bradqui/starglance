@@ -65,8 +65,9 @@
   // #hangar and #more).
   let hash = $state(location.hash);
   const popout = new URLSearchParams(location.search).has("popout");
-  // The phone layout (spec decision 67): sections in a bar along the bottom, each a whole
-  // screen: Ship, Actions, Fleet and Ops (in a fleet), More. Not the pop-out window.
+  // The phone layout (spec decisions 67 and 292.1): sections in a bar along the bottom, each
+  // a whole screen: Ship, Actions, Tools, Fleet (in a fleet: its Roster and Ops), More. Not
+  // the pop-out window.
   const phoneOn = $derived(phone.on && !popout);
   const inFleet = $derived(Object.keys(live.uplinks).length > 0);
   type Section = "ship" | "actions" | "fleet" | "ops" | "hangar" | "more" | "tools";
@@ -87,6 +88,8 @@
   const fleetOpen = $derived(hash === "#fleet" || (phoneOn && (section === "ops" || section === "hangar")));
   // Tools (#tools, decision 271.3): your own work over hours and days. Not in the pop-out.
   const toolsOpen = $derived(hash === "#tools" && !popout && !demo);
+  /** This agent keeps tool records (an older one has none): Tools in the phone's bar. */
+  const hasTools = $derived(!demo && !!live.tools);
   // Actions on their own (#actions): a whole screen, or the pop-out window (?popout).
   // On the PC, and on a device the PC lets use them (spec decision 63).
   const actionsPage = $derived(hash === "#actions");
@@ -360,12 +363,10 @@
   const sections = $derived<PhoneSection[]>([
     { id: "ship", label: "Ship", icon: ICONS.ship },
     ...(canAct ? [{ id: "actions", label: "Actions", icon: ICONS.actions }] : []),
-    ...(inFleet
-      ? [
-          { id: "fleet", label: "Fleet", icon: ICONS.fleet },
-          { id: "ops", label: "Ops", icon: ICONS.ops },
-        ]
-      : []),
+    // Tools: a section of its own (decision 292.1), where the agent keeps tool records.
+    ...(hasTools ? [{ id: "tools", label: "Tools", icon: ICONS.tools }] : []),
+    // Ops is under Fleet, beside its Roster (decision 292.1), to make room for Tools.
+    ...(inFleet ? [{ id: "fleet", label: "Fleet", icon: ICONS.fleet }] : []),
     { id: "more", label: "More", icon: ICONS.more },
   ]);
   const ctx = $derived<PanelCtx | null>(
@@ -412,7 +413,7 @@
     {inFleet}
     onSettings={() => openSettings("look")}
     onHangar={() => goSection("hangar")}
-    onTools={() => goSection("tools")}
+    onTools={hasTools ? undefined : () => goSection("tools")}
     onWhatsNew={() => (whatsNew = true)}
   />
 {:else if toolsOpen}
@@ -427,6 +428,7 @@
     {store}
     onBack={phoneOn ? undefined : () => showFleet(false)}
     section={phoneOn ? (section === "ops" ? "ops" : section === "hangar" ? "hangar" : "roster") : undefined}
+    onSection={phoneOn ? (s) => goSection(s === "ops" ? "ops" : "fleet") : undefined}
   />
 {:else}
 <main class:compact={compactNow} class:phone={phoneOn} class:replay={live.replay} class:fit={!compactNow && !phoneOn && canFill() && !waiting && !!ctx}>
@@ -498,7 +500,7 @@
 {/if}
 
 {#if phoneOn}
-  <PhoneNav {sections} active={section === "hangar" || section === "tools" ? "more" : section} onPick={goSection} />
+  <PhoneNav {sections} active={section === "hangar" || (section === "tools" && !hasTools) ? "more" : section === "ops" ? "fleet" : section} onPick={goSection} />
 {/if}
 
 {#if live.replay && !fleetOpen && (demo || !view.remote)}
