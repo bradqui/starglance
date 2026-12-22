@@ -1,8 +1,16 @@
 <script lang="ts">
   import { LIGHT_KEYS, type Level, type LightKey } from "../lib/types";
 
-  let { lights, compact = false }: { lights: Partial<Record<LightKey, Level>>; compact?: boolean } =
-    $props();
+  let {
+    lights = {},
+    items,
+    compact = false,
+  }: {
+    lights?: Partial<Record<LightKey, Level>>;
+    /** Lamps of the caller's own instead of the ship's ten (a part's: gear, armistice). */
+    items?: { key: string; code: string; name: string; level: Level | "lit" }[];
+    compact?: boolean;
+  } = $props();
 
   const NAMES: Record<LightKey, string> = {
     pwr: "Power",
@@ -16,14 +24,16 @@
     hit: "Hit",
     misl: "Missile",
   };
+  const shown = $derived(
+    items ?? LIGHT_KEYS.map((key) => ({ key, code: key.toUpperCase(), name: NAMES[key], level: lights[key] ?? ("off" as Level) })),
+  );
 </script>
 
-<div class="grid annunciators" class:compact role="list" aria-label="Warning lights">
-  {#each LIGHT_KEYS as key (key)}
-    {@const level = lights[key] ?? "off"}
-    <div class="light {level}" role="listitem" title="{NAMES[key]}: {level.replace('_', ' ')}">
-      <span class="code">{key.toUpperCase()}</span>
-      {#if !compact}<span class="name">{NAMES[key]}</span>{/if}
+<div class="grid annunciators" class:compact class:own={!!items} role="list" aria-label={items ? undefined : "Warning lights"}>
+  {#each shown as { key, code, name, level } (key)}
+    <div class="light {level === 'lit' ? 'minor lit' : level}" role="listitem" title={items ? (name ? `${code}: ${name}` : code) : `${name}: ${level.replace("_", " ")}`}>
+      <span class="code">{code}</span>
+      {#if !compact && name}<span class="name">{name}</span>{/if}
     </div>
   {/each}
 </div>
@@ -33,6 +43,42 @@
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 4px;
+  }
+  .own {
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    height: 100%;
+  }
+  /* On, and nothing wrong: a lit tile as the design draws one, in green. */
+  .lit {
+    --warn: var(--good);
+  }
+  .own .light {
+    align-content: center;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .own .light > span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* A part's lamp says what it is even while dark, where a design leaves the ship's ten
+     warning lights nearly blank (over the designs' own rules, hence the weight). */
+  .own.own.own.own .light.off > span.code {
+    color: var(--text-2);
+  }
+  .own.own.own.own .light.off > span.name {
+    color: var(--text-3);
+    opacity: 1;
+  }
+  /* A part one cell high: what it says, without its name. */
+  @container (max-height: 36px) {
+    .own .light {
+      padding: 0 2px;
+    }
+    .own .name {
+      display: none;
+    }
   }
   .light {
     display: grid;

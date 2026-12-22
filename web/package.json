@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
-    "build:showcase": "vite build --config vite.showcase.config.ts"
+    "build:showcase": "vite build --config vite.showcase.config.ts",
+    "parts": "vite --config vite.parts.config.ts --open /parts.html"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
