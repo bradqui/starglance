@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 import contextlib
+import json
+import logging
 import os
 import shutil
 import sys
+from collections.abc import Callable
 from pathlib import Path
+
+log = logging.getLogger(__name__)
 
 APP_DIR_NAME = "Starglance"
 OLD_APP_DIR_NAME = "FleetTelemetry"
@@ -47,6 +52,26 @@ def cfg_state_file() -> Path:
 
 def settings_file() -> Path:
     return data_dir() / "settings.json"
+
+
+def read_json(path: Path, whole: Callable[[dict], bool] = lambda _data: True) -> dict | None:
+    """What the player made, from a file here; None when there's no file yet. One that's
+    damaged is put aside as ``<name>.unreadable.json`` rather than left for the next save to
+    write over. ``whole``: is this what the file should hold? Raises OSError when it's there
+    but can't be read or put aside just now (held open by another program): it may be fine,
+    so nobody should take it for empty."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(data, dict) and whole(data):
+            return data
+    except FileNotFoundError:
+        return None
+    except ValueError:  # not JSON, or not even text
+        pass
+    aside = path.with_suffix(".unreadable.json")
+    path.replace(aside)
+    log.warning("%s is damaged: kept as %s, starting a new one", path.name, aside.name)
+    return None
 
 
 def web_dist_dir() -> Path:

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fade, USUAL } from "./lib/motion";
   import { onMount, untrack } from "svelte";
   import type { PanelCtx } from "./lib/context";
   import { FleetConnection } from "./lib/fleet.svelte";
@@ -13,9 +14,17 @@
   import Backdrop from "./components/Backdrop.svelte";
   import Customize, { settingsTab as settingsTabOf, type SettingsTab } from "./components/Customize.svelte";
   import Dashboard from "./components/Dashboard.svelte";
+  import LayoutEditor from "./components/custom/LayoutEditor.svelte";
+  import LayoutView from "./components/custom/LayoutView.svelte";
+  import NewLayout from "./components/custom/NewLayout.svelte";
+  import QuickRow from "./components/custom/QuickRow.svelte";
+  import { AUTO, canSwitch, choices, needsFleet, screenOf, shownLayout, type CustomLayout } from "./lib/custom/model";
+  import { fitsBar } from "./lib/custom/quick";
+  import { starter, STARTERS } from "./lib/custom/starters";
+  import { layoutStore } from "./lib/custom/store.svelte";
   import FocusStrip from "./components/FocusStrip.svelte";
   import { COMBAT_HOLD_MS, inCombat, phaseOf, SPOTLIGHT } from "./lib/phase";
-  import { autoDeck, DeckHold, isDeck, isLayout, type Deck } from "./lib/layouts";
+  import { autoDeck, DeckHold, isDeck, isLayout, type Deck, type FixedLayout } from "./lib/layouts";
   import { myOp } from "./lib/command";
   import LinkOffer from "./components/LinkOffer.svelte";
   import DeviceActionNotice from "./components/actions/DeviceActionNotice.svelte";
@@ -23,6 +32,7 @@
   import { CREW_ACTIONS } from "./lib/actions/crew";
   import CrewNotice from "./components/actions/CrewNotice.svelte";
   import LocalFleet from "./components/LocalFleet.svelte";
+  import Radar from "./components/Radar.svelte";
   import ReplayBar from "./components/ReplayBar.svelte";
   import ReportProblem from "./components/ReportProblem.svelte";
   import WhatsNew from "./components/WhatsNew.svelte";
@@ -34,7 +44,7 @@
   import ActionsPage from "./components/actions/ActionsPage.svelte";
   import CockpitMore from "./components/CockpitMore.svelte";
   import PhoneNav, { ICONS, type PhoneSection } from "./components/PhoneNav.svelte";
-  import { canFill } from "./lib/fill.svelte";
+  import { canFill, pageSize } from "./lib/fill.svelte";
   import { usePageZoom } from "./lib/pagezoom.svelte";
   import { keepAwake } from "./lib/wakelock.svelte";
   import { phone } from "./lib/phone.svelte";
@@ -136,7 +146,10 @@
   // the Agent tab with a "ft:settings" event.
   // (?customize=layout opens on that tab.)
   let settingsTab = $state<SettingsTab>(settingsTabOf(new URLSearchParams(location.search).get("customize")));
-  function openSettings(tab: SettingsTab) {
+  /** Where in the tab to open: your own layouts, from the Style list (a new object each time). */
+  let settingsAt = $state.raw<{ to: "layouts" } | null>(null);
+  function openSettings(tab: SettingsTab, at: typeof settingsAt = null) {
+    settingsAt = at;
     if (fleetOpen && !phoneOn) showFleet(false);
     settingsTab = tab === "agent" && (!asPC() || demo) ? "look" : tab; // Agent settings: the PC (or Full control)
     customizing = true;
@@ -229,15 +242,65 @@
   const q = new URLSearchParams(location.search);
   const forcedLayout = isLayout(q.get("layout")) ? (q.get("layout") as typeof prefs.layout) : null;
   const forcedDeck = isDeck(q.get("deck")) ? (q.get("deck") as Deck) : null;
+  // (?layout=custom&custom=<id>: one of the player's own.)
+  const forcedCustom = q.get("custom");
   const layoutMode = $derived(forcedLayout ?? prefs.layout);
-  // (The fixed layouts always have room for it, and the Context deck needs the ops.)
-  // A phone shows the panels in one column, in Grid's order (spec decision 67).
-  const shownMode = $derived(phoneOn ? "grid" : layoutMode);
-  const fixedLayout = $derived(!compactNow && shownMode !== "grid");
+  // The player's own layouts (issue 249), kept by the agent; the demo has the ready-made ones,
+  // by their own names (?custom=combat).
+  // Asked for each time the agent answers again: another device may have changed them.
+  onMount(() => {
+    if (!demo) return;
+    void layoutStore.load(true);
+    for (const s of STARTERS) layoutStore.put({ ...starter(s.id, screen), id: s.id });
+  });
+  $effect(() => {
+    if (!demo && live.socket === "open") untrack(() => void layoutStore.load());
+  });
+  const screen = $derived(screenOf(pageSize().w, pageSize().h, phoneOn));
+  const mine = $derived(choices(layoutStore.all, screen));
+  const mayAuto = $derived(canSwitch(mine));
+  const customPick = $derived(forcedCustom ?? prefs.custom);
+  // Changing them: here, or on a device that may act as the PC, once the PC's are known.
+  const canEdit = $derived((asPC() || demo) && layoutStore.loaded);
+  /** The one being edited, and whether a new one is being made. */
+  let editing = $state<string | null>(null);
+  let making = $state(false);
+  function pickLayout(id: string) {
+    prefs.layout = "custom";
+    prefs.custom = id;
+  }
+  function edit(id: string) {
+    customizing = false;
+    making = false;
+    editing = id;
+    pickLayout(id);
+  }
+  onMount(() => {
+    const onEdit = (e: Event) => {
+      if (!canEdit) return;
+      const id = (e as CustomEvent<string | null>).detail;
+      if (id) return edit(id);
+      customizing = false;
+      making = true;
+    };
+    addEventListener("sg:layout", onEdit);
+    return () => removeEventListener("sg:layout", onEdit);
+  });
+  // A phone shows the panels in one column, in Grid's order (spec decision 67), or a layout
+  // made for a phone. Center stage while none of them is made for this screen.
+  const shownMode = $derived.by<"grid" | FixedLayout | "custom">(() => {
+    if (layoutMode === "custom" && mine.length && !compactNow) return "custom";
+    return phoneOn ? "grid" : layoutMode === "custom" ? "center" : layoutMode;
+  });
+  const fixedLayout = $derived(!compactNow && (shownMode === "center" || shownMode === "deck"));
+  // Which of yours: the one picked, or the one for what you're doing. (The fleet's stream is
+  // open for one that shows it, and to know that an op is live.)
+  const custom = $derived.by<CustomLayout | null>(() => (shownMode === "custom" ? shownLayout(layoutStore.all, customPick, screen, deck) : null));
+  const customFleet = $derived(!!custom && (needsFleet(custom) || (customPick === AUTO && mine.some((l) => l.when === "ops"))));
   const wingShown = $derived(
     !fleetOpen &&
       Object.keys(live.uplinks).length > 0 &&
-      (fixedLayout || (compactNow ? prefs.compact : prefs.full).some((s) => s.id === "wingmates" && !s.hidden)),
+      (fixedLayout || customFleet || !!editing || (shownMode === "grid" && (compactNow ? prefs.compact : prefs.full).some((s) => s.id === "wingmates" && !s.hidden))),
   );
   let wing = $state<FleetConnection | null>(null);
   $effect(() => {
@@ -337,6 +400,12 @@
       : []),
     { id: "more", label: "More", icon: ICONS.more },
   ]);
+  // The quick row (decision 283.3): in the top bar if there's room for the names, else under it.
+  const quick = $derived(mine.filter((l) => !l.hidden));
+  const quickOn = $derived(shownMode === "custom" && prefs.quickRow !== "off" && quick.length + (mayAuto ? 1 : 0) > 1);
+  const quickIn = $derived(quickOn && !phoneOn && prefs.quickRow === "bar" && fitsBar([...(mayAuto ? ["Auto"] : []), ...quick.map((l) => l.name)], pageSize().w));
+  // Why a layout's Actions buttons don't work here.
+  const noActions = $derived(demo ? "Not in the demo" : canAct ? null : "Off on this device");
   const ctx = $derived<PanelCtx | null>(
     snap ? { snap, ship, events: live.events, trends, prefs, compact: compactNow, now, wing } : null,
   );
@@ -345,7 +414,14 @@
 <ResizeEdges />
 {#if design === "holo" && prefs.effects}<Backdrop />{/if}
 
-{#if phoneOn && section === "more"}
+{#snippet quickRow(own: boolean)}
+  <QuickRow list={quick} auto={mayAuto} picked={shownMode === "custom" ? customPick : ""} showing={custom?.id ?? null} {own} onPick={pickLayout} />
+{/snippet}
+{#snippet quickBar()}{@render quickRow(false)}{/snippet}
+
+{#if editing}
+  <LayoutEditor id={editing} ctx={waiting ? null : ctx} {prefs} off={noActions} onOpen={edit} onNew={() => (making = true)} onClose={() => (editing = null)} />
+{:else if phoneOn && section === "more"}
   <CockpitMore
     agent={live.agent}
     socket={live.socket}
@@ -366,7 +442,7 @@
     section={phoneOn ? (section === "ops" ? "ops" : section === "hangar" ? "hangar" : "roster") : undefined}
   />
 {:else}
-<main class:compact={compactNow} class:phone={phoneOn} class:replay={live.replay} class:fit={!compactNow && !phoneOn && canFill() && !waiting && !!ctx}>
+<main in:fade={{ duration: USUAL }} class:compact={compactNow} class:phone={phoneOn} class:replay={live.replay} class:custom={!!custom} class:fit={!waiting && !!ctx && (custom ? !custom.scroll : !compactNow && !phoneOn && canFill())}>
   <TopBar
     socket={live.socket}
     agent={live.agent}
@@ -384,13 +460,26 @@
     {deckPin}
     onLayout={(l) => (prefs.layout = l)}
     onPin={pinDeck}
+    mine={{
+      list: mine,
+      auto: mayAuto,
+      picked: customPick,
+      showing: custom,
+      onPick: pickLayout,
+      onEdit: canEdit && custom ? () => edit(custom.id) : undefined,
+      onNew: canEdit && layoutStore.room ? () => (making = true) : undefined,
+      onManage: canEdit && layoutStore.all.length ? () => openSettings("layout", { to: "layouts" }) : undefined,
+    }}
+    quick={quickIn ? quickBar : undefined}
     onCustomize={() => (customizing ? (customizing = false) : openSettings("look"))}
     onFleet={() => showFleet(true)}
   />
 
+  {#if quickOn && !quickIn}{@render quickRow(true)}{/if}
+
   {#if waiting || !ctx}
     <section class="waiting">
-      <div class="radar" aria-hidden="true"><span></span><i></i></div>
+      <Radar />
       {#if live.socket !== "open"}
         {#if view.remote}
           <h1>Can't reach the PC</h1>
@@ -417,15 +506,19 @@
       </p>
     {:else if strip && phase && !customizing}<FocusStrip {ctx} {phase} />{/if}
     <div class="dash-row dock-{prefs.actionsDock}" class:with-actions={drawer} class:open={drawer && prefs.actionsOpen}>
-      <Dashboard
-        {ctx}
-        layout={compactNow ? prefs.compact : prefs.full}
-        mode={shownMode}
-        {deck}
-        editing={customizing}
-        {spotlight}
-        fillScreen={canFill() && !phoneOn}
-      />
+      {#if custom}
+        {#key custom.id}<LayoutView layout={custom} {ctx} off={noActions} />{/key}
+      {:else}
+        <Dashboard
+          {ctx}
+          layout={compactNow ? prefs.compact : prefs.full}
+          mode={shownMode === "custom" ? "center" : shownMode}
+          {deck}
+          editing={customizing}
+          {spotlight}
+          fillScreen={canFill() && !phoneOn}
+        />
+      {/if}
       {#if drawer}
         <ActionsDrawer
           snap={snap}
@@ -453,11 +546,11 @@
 
 {/if}
 
-{#if phoneOn}
+{#if phoneOn && !editing}
   <PhoneNav {sections} active={section === "hangar" ? "more" : section} onPick={goSection} />
 {/if}
 
-{#if live.replay && !fleetOpen && (demo || !view.remote)}
+{#if live.replay && !fleetOpen && !editing && (demo || !view.remote)}
   <ReplayBar {live} />
 {/if}
 
@@ -481,8 +574,12 @@
   <WhatsNew onClose={closeWhatsNew} />
 {/if}
 
+{#if making}
+  <NewLayout {screen} fleet={inFleet} onMake={(l) => edit(l.id)} onClose={() => (making = false)} />
+{/if}
+
 {#if customizing && (!fleetOpen || phoneOn)}
-  <Customize {store} compact={compactNow} agent={asPC() && !demo} uplinks={live.uplinks} updater={live.updater} gameReason={live.agent?.reason} tab={settingsTab} onClose={() => (customizing = false)} onWhatsNew={() => (whatsNew = true)} />
+  <Customize {store} compact={compactNow} agent={asPC() && !demo} editLayouts={canEdit} uplinks={live.uplinks} updater={live.updater} gameReason={live.agent?.reason} tab={settingsTab} at={settingsAt} onClose={() => (customizing = false)} onWhatsNew={() => (whatsNew = true)} />
 {/if}
 
 <style>
@@ -508,12 +605,16 @@
     line-height: 1.4;
   }
   main.fit {
-    height: calc(100dvh / var(--z, 1) - var(--safe-top) - var(--safe-bottom));
-    grid-template-rows: auto auto minmax(0, 1fr);
-    align-content: stretch;
+    height: calc(100dvh / var(--z, 1) - var(--safe-top) - var(--safe-bottom) - var(--phone-nav-h, 0px));
+    display: flex;
+    flex-direction: column;
   }
-  main.fit:not(:has(:global(.focus-strip))) {
-    grid-template-rows: auto minmax(0, 1fr);
+  main.fit > .dash-row {
+    flex: 1;
+  }
+  /* The player's own layout: all the width there is, an ultrawide's too. */
+  main.custom {
+    max-width: none;
   }
   /* The dashboard and, docked to one of its edges, the Actions drawer (folded to a rail, or
      open: as wide or tall as its columns or rows of buttons). */
@@ -575,40 +676,5 @@
     border-radius: 6px;
     padding: 1px 6px;
     font-size: 0.9em;
-  }
-  .radar {
-    width: 110px;
-    height: 110px;
-    border-radius: 50%;
-    border: 1px solid var(--line-2);
-    background:
-      radial-gradient(circle, transparent 54%, var(--line) 55%, transparent 56%),
-      radial-gradient(circle, transparent 26%, var(--line) 27%, transparent 28%),
-      linear-gradient(90deg, transparent 49.5%, var(--line) 50%, transparent 50.5%),
-      linear-gradient(0deg, transparent 49.5%, var(--line) 50%, transparent 50.5%);
-    position: relative;
-    overflow: hidden;
-  }
-  .radar span {
-    position: absolute;
-    inset: 0;
-    background: conic-gradient(from 0deg, transparent 75%, var(--accent-dim));
-    animation: spin 2.4s linear infinite;
-  }
-  .radar i {
-    position: absolute;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    left: 66%;
-    top: 30%;
-    background: var(--accent);
-    box-shadow: 0 0 10px var(--accent);
-    animation: pulse 2.4s ease-in-out infinite;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
   }
 </style>

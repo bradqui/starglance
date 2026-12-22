@@ -87,6 +87,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
       { text: "The cockpit view", link: "/guide/cockpit" },
       { text: "Actions", link: "/guide/actions" },
       { text: "Customizing", link: "/guide/customize" },
+      { text: "Your own layouts", link: "/guide/layouts" },
       { text: "Second screens, tablets and phones", link: "/guide/other-devices" },
       { text: "Replaying recordings", link: "/guide/replay" },
       { text: "Reporting a problem", link: "/guide/problem-reports" },

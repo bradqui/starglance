@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pop, QUICK } from "../../lib/motion";
   import { avatarUrl } from "../../lib/safe";
   import Logo from "../Logo.svelte";
   import { chosen, defaultAlerts, type Alerts } from "../../lib/alerts";
@@ -162,7 +163,7 @@
         <svg class="caret" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5" /></svg>
       </button>
       {#if menu}
-        <div class="menu" role="menu">
+        <div class="menu" transition:pop={{ from: "top", duration: QUICK }} role="menu">
           {#if !demo}<button role="menuitem" onclick={() => ((menu = false), onAccount())}>Your account</button>{/if}
           {#if onHub}
             <button role="menuitem" onclick={() => ((menu = false), onHub())}>Open on the hub</button>
@@ -236,7 +237,7 @@
   .top.alarm-bad {
     --frame-edge: var(--bad);
     border-color: var(--bad);
-    animation: alarm 1s steps(1) infinite;
+    animation: alarm var(--alarm) steps(1) infinite;
   }
   @keyframes alarm {
     50% {
@@ -332,7 +333,7 @@
   .tag.bad {
     background: var(--bad);
     color: var(--on-bad);
-    animation: flash 0.8s steps(1) infinite;
+    animation: flash var(--alarm) steps(1) infinite;
   }
   .tag.warn {
     background: var(--warn);

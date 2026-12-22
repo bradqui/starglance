@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { fade, pop } from "../lib/motion";
+  import type { ComponentProps, Snippet } from "svelte";
   import { modeChip, modeOf } from "../lib/mode";
   import Logo from "./Logo.svelte";
   import { alertLights, chosen, defaultAlerts, type AlertPick } from "../lib/alerts";
@@ -35,6 +37,8 @@
     deckPin = null,
     onLayout,
     onPin,
+    mine,
+    quick,
   }: {
     socket: "connecting" | "open" | "closed";
     agent: AgentState | null;
@@ -64,6 +68,10 @@
     deckPin?: Deck | null;
     onLayout?: (l: LayoutMode) => void;
     onPin?: (d: Deck | null) => void;
+    /** The player's own layouts, for the Style list (issue 249). */
+    mine?: ComponentProps<typeof StylePick>["mine"];
+    /** Those layouts, one tap each, where the bar has the room for them. */
+    quick?: Snippet;
   } = $props();
 
   // The connection, in a word (its details in the title).
@@ -187,6 +195,7 @@
       fleet={fleetState}
       {fleetTitle}
     />
+    {@render quick?.()}
   {/if}
 
   <!-- Who you are: the ship (its mode in a chip of its own width), maker and seat. -->
@@ -221,7 +230,7 @@
   <div class="mid" class:alarmed={!!alarm}>
     {#if loc}<LocationChips {loc} {place} route={status?.log_only ? loc.route : null} bar server={phone} />{/if}
     {#if alarm}
-      <div class="alarm {alarm.level}" role="alert">
+      <div class="alarm {alarm.level}" in:fade role="alert">
         <span class="tag">{alarm.level === "warning" ? "Warning" : "Caution"}</span>
         <span class="what">{alarm.text}</span>
       </div>
@@ -235,6 +244,7 @@
       <!-- Another device: updating is the PC's business. -->
     {:else if update && updater?.can}
       <button
+        in:pop
         class="hd-btn note"
         class:busy={updating}
         disabled={!!updating}
@@ -246,6 +256,7 @@
       >
     {:else if update}
       <a
+        in:pop
         class="hd-btn note"
         href={update.url}
         target="_blank"
@@ -257,6 +268,7 @@
     {#if canMark}
       {#if marked && !asPC()}
         <span
+          in:pop
           class="hd-btn marked"
           class:fresh
           title="These moments are marked for a problem report and kept on the PC for a day. To report one, click this on the PC."
@@ -264,6 +276,7 @@
         >
       {:else if marked}
         <button
+          in:pop
           class="hd-btn marked"
           class:fresh
           onclick={openReport}
@@ -283,7 +296,7 @@
     {#if layout && !compact && !phone && onPin}
       <!-- Style (decision 261.1): the layout and the deck, with the settings, in place of the
            deck's rail; just before Tip, so Tip, the connection and Settings stay put. -->
-      <StylePick {layout} {deck} pinned={deckPin} {onLayout} {onPin} align="right" />
+      <StylePick {layout} {deck} pinned={deckPin} {onLayout} {onPin} {mine} align="right" />
     {/if}
     <TipLink />
     <!-- The server is here, not in the location (decision 278.1). A phone's dot opens
@@ -451,7 +464,7 @@
   .mode.qt {
     color: var(--nav);
     background: color-mix(in srgb, var(--nav) 16%, transparent);
-    animation: pulse 1.2s ease-in-out infinite;
+    animation: pulse var(--going) ease-in-out infinite;
   }
   .mode.off {
     color: var(--text-3);
@@ -499,7 +512,7 @@
     cursor: pointer;
   }
   .marked.fresh {
-    animation: pulse 0.8s ease-in-out 3;
+    animation: pulse var(--look) ease-in-out 3;
     background: color-mix(in srgb, var(--warn) 18%, transparent);
   }
   .alarm {
@@ -539,7 +552,7 @@
   .alarm.warning .tag {
     background: var(--bad);
     color: var(--on-bad);
-    animation: flash 0.8s steps(1) infinite;
+    animation: flash var(--alarm) steps(1) infinite;
   }
   .top.alarm-caution {
     --frame-edge: var(--warn);
@@ -549,7 +562,7 @@
   .top.alarm-warning {
     --frame-edge: var(--bad);
     border-color: var(--bad);
-    animation: alarm 1s steps(1) infinite;
+    animation: alarm var(--alarm) steps(1) infinite;
   }
   @keyframes alarm {
     50% {

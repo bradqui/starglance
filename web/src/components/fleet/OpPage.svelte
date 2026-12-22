@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ease } from "../../lib/motion";
   import { onMount, untrack } from "svelte";
   import { api } from "../../lib/api";
   import { opCalls } from "../../lib/opcalls";
@@ -247,7 +248,7 @@
 
 <!-- One root: the board's page area sizes its first view row by content. The op's own header
      always comes first; an ended op's report follows it, with the plan folded under that. -->
-<div class="oppage">
+<div class="oppage" in:ease|global>
 <section class="head panel-frame">
   <header>
     <button class="back tap" onclick={onBack}>‹ Ops</button>
@@ -710,7 +711,7 @@
   .fold summary::before {
     content: "▸";
     color: var(--text-3);
-    transition: transform 0.15s;
+    transition: transform var(--quick);
   }
   .fold[open] summary::before {
     transform: rotate(90deg);
@@ -851,7 +852,7 @@
     border: 1.5px solid var(--text-3);
     border-radius: 50%;
     transform: translateY(2px);
-    transition: border-color 0.12s;
+    transition: border-color var(--quick);
   }
   @media (hover: hover) {
     tr.pickable:hover .radio {
@@ -945,7 +946,7 @@
   @media (hover: hover) {
     .move {
       opacity: 0.4;
-      transition: opacity 0.12s;
+      transition: opacity var(--quick);
     }
     tr.slot:hover .move,
     .move:focus-visible {

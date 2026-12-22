@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ease } from "../../lib/motion";
   import type { PanelCtx } from "../../lib/context";
   import { auec, timeLeft } from "../../lib/format";
   import { keyed } from "../../lib/keys";
@@ -63,7 +64,7 @@
   {#if others.length}
     <ul class="others">
       {#each others as m, i (i)}
-        <li class={m.state}><span class="dot"></span>{m.title ?? currentObjective(m)?.text}<em>{STATE[m.state]}</em></li>
+        <li class={m.state} in:ease><span class="dot"></span>{m.title ?? currentObjective(m)?.text}<em>{STATE[m.state]}</em></li>
       {/each}
     </ul>
   {/if}

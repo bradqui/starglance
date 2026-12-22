@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { slides } from "../../lib/motion";
   import FleetYardsMark from "../FleetYardsMark.svelte";
   import { onMount, untrack } from "svelte";
   import { api, copy } from "../../lib/api";
@@ -568,7 +569,7 @@
   {unsaved}
   footer={tab === "ranks" ? ranksFoot : tab === "settings" && settings ? settingsFoot : undefined}
 >
-  <div class="set-tabs tabs" role="tablist" aria-label="Admin">
+  <div class="set-tabs tabs" use:slides={tab} role="tablist" aria-label="Admin">
     {#each TABS as [id, label] (id)}
       <button role="tab" aria-selected={tab === id} class:on={tab === id} onclick={() => (tab = id)}
         >{label}{#if id === "reports" && newReports}<span class="count">{newReports}</span>{/if}</button
@@ -788,7 +789,7 @@
                 {#if r.expected}<p class="said"><b>Expected:</b> {r.expected}</p>{/if}
                 {#if r.part}<p class="said"><b>Where:</b> {r.part}</p>{/if}
                 {#if texts}
-                  <div class="set-tabs files" role="tablist" aria-label="Files in the report">
+                  <div class="set-tabs files" use:slides={shown} role="tablist" aria-label="Files in the report">
                     {#each Object.keys(texts) as name (name)}
                       <button role="tab" aria-selected={shown === name} class:on={shown === name} onclick={() => (shown = name)}>{name}</button>
                     {/each}

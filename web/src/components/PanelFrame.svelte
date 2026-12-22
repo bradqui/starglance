@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { fit as fitBox } from "../lib/fit";
+  import { news } from "../lib/motion";
   import { SPANS, type Span } from "../lib/panels";
 
   let {
@@ -9,9 +10,15 @@
     editing = false,
     pulse = null,
     bare = false,
+    plain = false,
+    named = true,
+    drawn = true,
     lit = false,
     dim = false,
     fit = false,
+    most = 1,
+    needs = 0,
+    middle = false,
     children,
     head,
     onSpan,
@@ -25,13 +32,27 @@
     pulse?: { n: number; tone: string } | null;
     /** Less padding (the heading strip). */
     bare?: boolean;
+    /** A custom layout's part: no title bar (the part writes its own name) and little
+     * padding, its contents filling the box. */
+    plain?: boolean;
+    /** False: no title bar (a custom layout's panel with its name off). */
+    named?: boolean;
+    /** False: no border or background. Everything inside stays exactly where it was, so the
+     * contents are the same with them on or off. */
+    drawn?: boolean;
     /** Spotlight (Settings → Flight phases): this panel matters now, or doesn't. */
     lit?: boolean;
     dim?: boolean;
     /** The panel has a set size (the layouts that fill the screen): its contents lay out to
      * it, never scroll, and are drawn smaller when they still don't fit (lib/fit). */
     fit?: boolean;
-    children: Snippet;
+    /** ...and drawn up to this much larger where there's room to spare. */
+    most?: number;
+    /** ...but no further than this width has room for (lib/fit). */
+    needs?: number;
+    /** Contents of a set size sit in the middle of a box taller than they need. */
+    middle?: boolean;
+    children?: Snippet;
     /** Something of the panel's own in its title bar, at the right (not while arranging). */
     head?: Snippet;
     onSpan?: (s: Span) => void;
@@ -43,19 +64,12 @@
 
   $effect(() => {
     if (!pulse || !el) return;
-    const color = getComputedStyle(el).getPropertyValue(`--${pulse.tone === "info" ? "accent" : pulse.tone}`).trim() || "#f0b45c";
-    el.animate(
-      [
-        { boxShadow: `0 0 0 1px ${color}, 0 0 28px ${color}66`, borderColor: color },
-        { boxShadow: "0 0 0 0 transparent", borderColor: "var(--line)" },
-      ],
-      { duration: 1400, easing: "ease-out" },
-    );
+    news(el, pulse.tone);
   });
 </script>
 
-<section class="frame panel-frame" class:bare class:editing class:lit class:dim bind:this={el} aria-label={title}>
-  <header class="panel-head">
+<section class={["frame", "panel-frame", !drawn && "undrawn"]} class:bare class:plain class:editing class:lit class:dim bind:this={el} aria-label={title}>
+  {#if !plain && named}<header class="panel-head">
     <span class="label panel-title">{title}</span>
     {#if editing}
       <div class="tools">
@@ -74,12 +88,12 @@
     {:else if head}
       {@render head()}
     {/if}
-  </header>
+  </header>{/if}
   <div class="body" class:fitted={fit}>
     {#if fit}
-      <div class="fit" use:fitBox>{@render children()}</div>
+      <div class="fit" class:middle use:fitBox={{ most, needs }}>{@render children?.()}</div>
     {:else}
-      {@render children()}
+      {@render children?.()}
     {/if}
   </div>
 </section>
@@ -98,9 +112,9 @@
   }
   .frame {
     transition:
-      opacity 0.35s ease,
-      border-color 0.35s ease,
-      box-shadow 0.35s ease;
+      opacity var(--large) var(--come),
+      border-color var(--large) var(--come),
+      box-shadow var(--large) var(--come);
   }
   .frame.dim {
     opacity: 0.5;
@@ -146,6 +160,26 @@
   .bare header {
     display: none;
   }
+  .plain {
+    padding: 5px 8px;
+  }
+  /* (over every design's and maker's own frame, which say it with more weight) */
+  .undrawn {
+    border-color: transparent !important;
+    background: none !important;
+    box-shadow: none !important;
+    outline-color: transparent !important;
+    backdrop-filter: none !important;
+    will-change: auto !important;
+  }
+  .undrawn::before,
+  .undrawn::after {
+    display: none !important;
+  }
+  .plain .body {
+    container-type: normal;
+    min-height: 0;
+  }
   .bare.editing header {
     display: flex;
     padding-top: 6px;
@@ -181,6 +215,9 @@
     transform-origin: 0 0;
     display: flex;
     flex-direction: column;
+  }
+  .fit.middle {
+    justify-content: safe center;
   }
   .editing {
     border-style: dashed;

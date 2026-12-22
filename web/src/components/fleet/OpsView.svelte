@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ease } from "../../lib/motion";
   import { onMount } from "svelte";
   import { api } from "../../lib/api";
   import { lengthText, myInvite, mySignup, opTime, opWhen, openPlaces, placesTotal, plansOps, slotPeople, sortOps, STATE_NAMES, ANSWER_NAMES } from "../../lib/ops";
@@ -105,7 +106,7 @@
     onEdit={() => plan(open)}
   />
 {:else}
-  <div class="ops">
+  <div class="ops" in:ease|global>
     <LiveNow ops={liveOps} {rows} {me} {now} {hangar} act={signupAct} {viewOnly} onOpen={(id) => (onOpenLive ? onOpenLive(id) : onOpenOp(id))} />
     <div class="head">
       <span class="label">Upcoming ops</span>
