@@ -274,6 +274,7 @@
   <div class="right">
     {#if offered}
       <button
+        in:pop
         class="hd-btn note"
         class:busy={starting}
         disabled={starting}

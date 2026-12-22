@@ -4,6 +4,8 @@
   // list in the top bar). For now each activity has its Now and its History of sessions
   // (decision 271.2); a tool's own page (Mining's bags and ore) comes with the tool.
   // The PC changes them; a paired device reads them.
+  // Built from the settings kit, so it moves as the kit does (docs/MOTION.md): rows fold open,
+  // and another tool's page, keyed by the tool, rises into the last one's place.
   import { view } from "../../lib/remote.svelte";
   import {
     activeMs,
@@ -102,6 +104,7 @@
   {#if !tools}
     <p class="wait">{socket === "open" ? "Waiting for the agent…" : view.remote ? "Can't reach the PC." : "Can't reach the agent."}</p>
   {:else}
+    {#key tool.id}
     <div class="set-page">
       {#if tools.newer}
         <p class="set-alert warn">
@@ -193,6 +196,7 @@
         {view.remote ? "Start and end sessions here; other changes are made on the PC." : ""}
       </p>
     </div>
+    {/key}
   {/if}
 </section>
 
