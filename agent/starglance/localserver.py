@@ -934,13 +934,15 @@ class LocalServer:
             return web.json_response({"error": str(exc)}, status=400)
         return web.json_response({"session": session, "tools": self.tools.state()})
 
-    async def _mining_read(self, ship_id: str, *, capture: bool) -> web.Response:
+    async def _mining_read(self, ship_id: str, *, capture: bool, delay: float = 0) -> web.Response:
         """Capture Cargo (decision 280.1): the game's own screenshot, taken by pressing its
         key through Actions (``capture``) and read once it's written; or, when the key can't
         go to the game (Star Citizen isn't the window in front, as when this PC's own window
         was clicked), the newest screenshot of the last minutes. Its cargo panel is read as a
         suggestion for Update contents of ``ship_id``: nothing is saved, and the picture is
-        opened only to read its corner."""
+        opened only to read its corner. ``delay``: the PC's own Capture in 5 s (decision
+        280.3), time to switch to the game; then a key that can't go to the game is an error,
+        never another screenshot."""
         from . import ocr, readscreen
         from .actions import SCREENSHOT
         from .toolmining import INERT, ORES
@@ -957,13 +959,17 @@ class LocalServer:
         ]
         notes: list[str] = []
         path = None
+        ours = False
         why = "Starglance can't press keys here."
+        if capture and delay:
+            await asyncio.sleep(delay)
         if capture and self.actions is not None:
             since = time.time() - 1.0  # file times can trail the clock a little
             pressed = await self.actions.press(SCREENSHOT, source="tools")
             if pressed.ok:
                 game = self.actions.last_dir or self.actions.install_dir
                 path = await self._screenshot_since(game, since) if game else None
+                ours = path is not None
                 if path is None:
                     return web.json_response(
                         {
@@ -975,6 +981,14 @@ class LocalServer:
                     )
             else:
                 why = pressed.as_dict()["message"] or "The key couldn't go to the game."
+                if delay:
+                    return web.json_response(
+                        {
+                            "error": f"{why} Switch to the game before the countdown ends, "
+                            "with the cargo list showing."
+                        },
+                        status=409,
+                    )
         game = (self.actions.last_dir or self.actions.install_dir) if self.actions else None
         if game is None:
             return web.json_response(
@@ -1012,8 +1026,16 @@ class LocalServer:
                 status=500,
             )
         out = readscreen.suggest(panel, have)
+        stat = path.stat()
+        out["taken"] = int(stat.st_mtime * 1000)
+        if ours:  # only a screenshot Capture Cargo had taken, never one of the player's
+            mining = self.tools.mining
+            if mining.auto_delete and mining.delete_capture(path, stat.st_size):
+                notes.append("The screenshot was deleted once it was read.")
+            else:
+                mining.capture_kept(path, stat.st_size, int(time.time() * 1000))
+                self.tools._changed()
         out["notes"] = notes + out["notes"]
-        out["taken"] = int(path.stat().st_mtime * 1000)
         return web.json_response({"suggestion": out})
 
     async def _screenshot_since(self, game: Path, since: float) -> Path | None:
@@ -1070,7 +1092,10 @@ class LocalServer:
 
         action = body.get("action")
         if action in ("capture", "read"):  # read: the newest screenshot, nothing pressed
-            return await self._mining_read(text("ship"), capture=action == "capture")
+            wait = body.get("delay")
+            number = isinstance(wait, int | float) and not isinstance(wait, bool)
+            delay = float(wait) if number and 0 < wait <= 10 else 0.0
+            return await self._mining_read(text("ship"), capture=action == "capture", delay=delay)
         try:
             if action == "ship_add":
                 result = mining.ship_add(
@@ -1100,6 +1125,10 @@ class LocalServer:
                 )
             elif action == "bag_remove":
                 result = mining.bag_remove(text("id"))
+            elif action == "captures_delete":  # Capture Cargo's own screenshots (280.3)
+                result = mining.captures_delete()
+            elif action == "captures_auto":
+                result = mining.auto_delete_set(bool(body.get("on")))
             elif action == "unload":
                 result = mining.unload(text("ship"), text("carrier"), ids("attach"))
             elif action == "update":

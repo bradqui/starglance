@@ -343,7 +343,15 @@ class GameStub:
         return Result("sent", name, "print")
 
 
-def capture(tmp_path, stub_args, *, before: str | None = None, wait_s: float | None = None):
+def capture(
+    tmp_path,
+    stub_args,
+    *,
+    before: str | None = None,
+    wait_s: float | None = None,
+    body: dict | None = None,
+    then=None,
+):
     pytest.importorskip("onnxruntime")
     game = tmp_path / "LIVE"
     (game / "screenshots").mkdir(parents=True)
@@ -368,11 +376,14 @@ def capture(tmp_path, stub_args, *, before: str | None = None, wait_s: float | N
                 aiohttp.ClientSession() as http,
                 http.post(
                     f"http://127.0.0.1:{server.port}/api/tools/mining",
-                    json={"action": "capture", "ship": ship},
+                    json={"action": "capture", "ship": ship, **(body or {})},
                     headers=ORIGIN(server),
                 ) as r,
             ):
-                return r.status, await r.json(), stub.pressed
+                out = r.status, await r.json(), stub.pressed
+            if then is not None:
+                then(tools, game)
+            return out
         finally:
             await server.stop()
 
@@ -411,3 +422,95 @@ def test_capture_cargo_reads_the_newest_when_the_game_isnt_in_front(tmp_path):
 def test_capture_cargo_says_when_the_game_wrote_nothing(tmp_path):
     status, body, _ = capture(tmp_path, {"writes": False}, wait_s=0.8)
     assert status == 504 and "Snipping Tool" in body["error"]
+
+
+# ---------------------------------------------------------------- Capture Cargo's own screenshots
+
+
+def test_capture_cargos_screenshots_are_kept_and_counted_and_only_they_deleted(tmp_path):
+    """Decision 280.3: the ones it had taken are remembered; the player's own never are."""
+    seen = {}
+
+    def then(tools, game):
+        m = tools.mining
+        seen["state"] = m.state()["captures"]
+        shots = sorted(p.name for p in (game / "screenshots").iterdir())
+        seen["before"] = shots
+        tools.end()
+        seen["ended"] = m.result["lines"][0]
+        seen["deleted"] = m.captures_delete()["lines"][0]
+        seen["after"] = sorted(p.name for p in (game / "screenshots").iterdir())
+        seen["state_after"] = m.state()["captures"]
+
+    status, _, _ = capture(tmp_path, {}, before="prospector-dark", then=then)
+    assert status == 200
+    assert seen["state"]["count"] == 1 and seen["state"]["session"] == 1
+    assert not seen["state"]["auto_delete"], "off by default"
+    assert seen["ended"].startswith("Capture Cargo took 1 screenshot this session")
+    assert seen["deleted"].startswith("Deleted 1 screenshot Capture Cargo took")
+    assert seen["after"] == ["ScreenShot-prospector-dark.jpg"], "the player's own stays"
+    assert seen["state_after"]["count"] == 0
+
+
+def test_a_screenshot_read_as_the_fallback_is_never_recorded(tmp_path):
+    seen = {}
+
+    def then(tools, game):
+        seen["count"] = tools.mining.state()["captures"]["count"]
+
+    status, _, _ = capture(tmp_path, {"front": False}, before="prospector-dark", then=then)
+    assert status == 200 and seen["count"] == 0
+
+
+def test_with_the_switch_on_each_capture_is_deleted_once_read(tmp_path):
+    """The switch is set before the capture, as the player would."""
+    seen = {}
+    from starglance import toolmining
+
+    real = toolmining.Mining.auto_delete
+    toolmining.Mining.auto_delete = property(lambda self: True)
+    try:
+
+        def then(tools, game):
+            seen["left"] = sorted(p.name for p in (game / "screenshots").iterdir())
+            seen["count"] = tools.mining.state()["captures"]["count"]
+
+        status, body, _ = capture(tmp_path, {}, then=then)
+    finally:
+        toolmining.Mining.auto_delete = real
+    assert status == 200
+    assert "The screenshot was deleted once it was read." in body["suggestion"]["notes"]
+    assert seen["left"] == [] and seen["count"] == 0
+
+
+def test_the_switch_is_kept(tmp_path):
+    tools, _, _ = keeper(ToolStore(None))
+    m = tools.mining
+    assert not m.auto_delete
+    m.auto_delete_set(True)
+    assert m.auto_delete and m.state()["captures"]["auto_delete"]
+
+
+def test_a_file_that_changed_is_never_deleted(tmp_path):
+    from starglance.toolmining import Mining
+
+    shots = tmp_path / "screenshots"
+    shots.mkdir()
+    f = shots / "a.jpg"
+    f.write_bytes(b"12345")
+    assert not Mining.delete_capture(f, 3), "not the file that was taken"
+    assert f.exists()
+    other = tmp_path / "a.jpg"
+    other.write_bytes(b"12345")
+    assert not Mining.delete_capture(other, 5), "only in a screenshots folder"
+    assert Mining.delete_capture(f, 5) and not f.exists()
+
+
+def test_capture_in_five_seconds_never_falls_back(tmp_path):
+    """The PC's countdown: if the game isn't in front when it ends, that's said, and no
+    older screenshot is read in its place."""
+    status, body, pressed = capture(
+        tmp_path, {"front": False}, before="prospector-dark", body={"delay": 0.2}
+    )
+    assert status == 409 and "before the countdown ends" in body["error"]
+    assert pressed == [("sg_screenshot", "tools")]

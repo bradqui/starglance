@@ -264,6 +264,7 @@ class ToolSessions:
                 data={"how": how},
             )
         self.running, self.end_offer = None, False
+        self.mining.session_ended(sid)  # Capture Cargo's screenshots, said quietly (280.3)
         self._changed()
         return self.session(sid)
 

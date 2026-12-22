@@ -36,6 +36,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import uuid
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -933,6 +934,126 @@ class Mining:
             out.append(f"{name}: nothing changed.")
         return out
 
+    # ------------------------------------------------------------ Capture Cargo's screenshots
+
+    def capture_kept(self, path: Path, size: int, t: int) -> None:
+        """A screenshot Capture Cargo had the game take (decision 280.3): remembered, so it
+        can be deleted later, and only ever it. One the player took is never recorded."""
+        if self.store.newer:
+            return
+        value = {"size": size, "t": t, "session": self._session()}
+        with self.store.write() as db:
+            db.execute(
+                "INSERT OR REPLACE INTO refs (scope, tool, name, key, value, updated) "
+                "VALUES ('mine', 'mining', 'capture', ?, ?, ?)",
+                (str(path), json.dumps(value), t),
+            )
+
+    def _captures(self) -> list[tuple[Path, dict]]:
+        rows = self.db.execute(
+            "SELECT key, value FROM refs WHERE scope = 'mine' AND tool = 'mining' "
+            "AND name = 'capture' ORDER BY updated"
+        ).fetchall()
+        return [(Path(r["key"]), json.loads(r["value"])) for r in rows]
+
+    @property
+    def auto_delete(self) -> bool:
+        """Delete each screenshot Capture Cargo takes once it's read (off by default)."""
+        row = self.db.execute(
+            "SELECT value FROM refs WHERE scope = 'mine' AND tool = 'mining' "
+            "AND name = 'setting' AND key = 'delete_captures'"
+        ).fetchone()
+        return bool(row and row["value"] == "1")
+
+    def auto_delete_set(self, on: bool) -> dict:
+        with self.store.write() as db:
+            db.execute(
+                "INSERT OR REPLACE INTO refs (scope, tool, name, key, value, updated) "
+                "VALUES ('mine', 'mining', 'setting', 'delete_captures', ?, ?)",
+                ("1" if on else "0", self._now()),
+            )
+        return self._done(
+            [
+                "Each screenshot Capture Cargo takes is deleted once it's read."
+                if on
+                else "Screenshots Capture Cargo takes are kept until you delete them."
+            ]
+        )
+
+    @staticmethod
+    def delete_capture(path: Path, size: int | None) -> bool:
+        """Delete one of Capture Cargo's screenshots: only from a screenshots folder, and
+        only while it's the file that was taken (its size unchanged). True when it's gone."""
+        if path.parent.name.lower() != "screenshots":
+            return False
+        try:
+            if size is not None and path.stat().st_size != size:
+                return False  # not the file we took any more: leave it
+            path.unlink()
+        except FileNotFoundError:
+            return True
+        except OSError:
+            return False
+        return True
+
+    def captures_delete(self) -> dict:
+        """Delete every screenshot Capture Cargo took that's still there."""
+        gone = kept = 0
+        freed = 0
+        done: list[str] = []
+        for path, v in self._captures():
+            size = v.get("size")
+            there = path.exists()
+            if not there or self.delete_capture(path, size):
+                done.append(str(path))
+                if there:
+                    gone += 1
+                    freed += size or 0
+            else:
+                kept += 1
+        if done:
+            with self.store.write() as db:
+                db.executemany(
+                    "DELETE FROM refs WHERE scope = 'mine' AND tool = 'mining' "
+                    "AND name = 'capture' AND key = ?",
+                    [(k,) for k in done],
+                )
+        lines = [
+            f"Deleted {gone} screenshot{'' if gone == 1 else 's'} Capture Cargo took"
+            f" ({freed / 1_048_576:.1f} MB)."
+            if gone
+            else "No screenshots of Capture Cargo's to delete."
+        ]
+        if kept:
+            lines.append(
+                f"{kept} couldn't be deleted (changed, or Windows refused): left as they are."
+            )
+        return self._done(lines)
+
+    def captures_state(self) -> dict:
+        items = [(p, v) for p, v in self._captures() if p.exists()]
+        sid = self._session()
+        return {
+            "count": len(items),
+            "bytes": sum(v.get("size") or 0 for _, v in items),
+            "session": sum(1 for _, v in items if sid and v.get("session") == sid),
+            "auto_delete": self.auto_delete,
+        }
+
+    def session_ended(self, sid: str) -> None:
+        """At a session's end, say how many of Capture Cargo's screenshots it left, quietly:
+        a line, and the Screenshots card's button, never a question."""
+        items = [(p, v) for p, v in self._captures() if v.get("session") == sid and p.exists()]
+        if items:
+            n = len(items)
+            mb = sum(v.get("size") or 0 for _, v in items) / 1_048_576
+            self._done(
+                [
+                    f"Capture Cargo took {n} screenshot{'' if n == 1 else 's'} this session "
+                    f"({mb:.1f} MB): delete them under Screenshots."
+                ]
+            )
+
     # ------------------------------------------------------------ rates
 
     def rate_set(self, what: str, rate: float | None) -> dict:
@@ -1111,5 +1232,6 @@ class Mining:
             "bags": bags,
             "session": self.totals(sid) if sid else None,
             "result": self.result,
+            "captures": self.captures_state(),
             "seen_ship": self.sessions._seen[0] if self.sessions.in_game() else None,
         }

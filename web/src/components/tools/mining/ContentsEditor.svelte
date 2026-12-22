@@ -18,6 +18,7 @@
     type MLine,
     type ReadSuggestion,
   } from "../../../lib/mining";
+  import { view } from "../../../lib/remote.svelte";
 
   let {
     m,
@@ -214,16 +215,29 @@
   // Capture Cargo (decision 280.1): the game takes its own screenshot (Print Screen, pressed
   // through Actions) and the agent reads its cargo panel, as unsaved changes here. A
   // suggestion only: the player checks every line against the game and saves.
-  const CAPTURE_HELP =
-    "Uses the game's own screenshot to capture the cargo list shown in your mining ship's mining view, and reads it with OCR to suggest updates to your cargo. You check them and save. No data leaves your PC. For best results, have a black background (empty space) behind the cargo list.";
+  // A phone or tablet presses the game's key while the game is in front on the PC: one tap.
+  // On the PC itself, clicking puts Starglance in front, so the key can't go to the game: it
+  // reads the newest screenshot, or counts down while you switch back (decision 280.3).
+  const onPC = !view.remote;
+  const CAPTURE_HELP = onPC
+    ? "Reads the cargo list in a screenshot from the game, with OCR, to suggest updates to your cargo. You check them and save. Read last screenshot: press Print Screen in your mining ship's mining view first. Capture in 5 s: click it, switch back to the game, and the screenshot is taken when the countdown ends. No data leaves your PC. For best results, have a black background (empty space) behind the cargo list."
+    : "Uses the game's own screenshot to capture the cargo list shown in your mining ship's mining view, and reads it with OCR to suggest updates to your cargo. You check them and save. No data leaves your PC. For best results, have a black background (empty space) behind the cargo list.";
+  const COUNTDOWN_S = 5;
+  let countdown = $state(0);
   let reading = $state(false);
   let readNote = $state<{ taken: number; complete: boolean; notes: string[] } | null>(null);
-  async function readScreen() {
+  async function readScreen(how: "capture" | "read" | "countdown" = "capture") {
     if (!ship || reading) return;
     reading = true;
     error = "";
+    let tick: ReturnType<typeof setInterval> | undefined;
+    if (how === "countdown") {
+      countdown = COUNTDOWN_S;
+      tick = setInterval(() => (countdown = Math.max(0, countdown - 1)), 1000);
+    }
     try {
-      const r = (await miningCall({ action: "capture", ship: ship.id })) as unknown as { suggestion: ReadSuggestion };
+      const body = how === "read" ? { action: "read", ship: ship.id } : { action: "capture", ship: ship.id, ...(how === "countdown" ? { delay: COUNTDOWN_S } : {}) };
+      const r = (await miningCall(body)) as unknown as { suggestion: ReadSuggestion };
       const s = r.suggestion;
       const keys = new Set<string>();
       const more: MLine[] = [];
@@ -245,6 +259,8 @@
     } catch (e) {
       error = (e as Error).message;
     } finally {
+      clearInterval(tick);
+      countdown = 0;
       reading = false;
     }
   }
@@ -349,7 +365,14 @@
         <button type="button" class="set-btn add" onclick={() => (adding = true)}>+ Add a line</button>
         {#if ship}
           <span class="capture">
-            <button type="button" class="set-btn add" disabled={reading} onclick={readScreen}>{reading ? "Capturing…" : "Capture Cargo"}</button>
+            {#if onPC}
+              <button type="button" class="set-btn add" disabled={reading} onclick={() => readScreen("read")}>Read last screenshot</button>
+              <button type="button" class="set-btn add" disabled={reading} onclick={() => readScreen("countdown")}
+                >{countdown > 0 ? `Switch to the game… ${countdown}` : reading ? "Capturing…" : `Capture in ${COUNTDOWN_S} s`}</button
+              >
+            {:else}
+              <button type="button" class="set-btn add" disabled={reading} onclick={() => readScreen("capture")}>{reading ? "Capturing…" : "Capture Cargo"}</button>
+            {/if}
             <span class="help" role="note" title={CAPTURE_HELP} aria-label="How Capture Cargo works: {CAPTURE_HELP}">?</span>
           </span>
         {/if}

@@ -74,6 +74,9 @@ export interface MiningState {
   bags: MBag[];
   session: MTotals | null;
   result: { t: number; lines: string[] } | null;
+  /** The screenshots Capture Cargo had the game take, still there (decision 280.3); never
+   * the player's own. Absent from an agent before them. */
+  captures?: { count: number; bytes: number; session: number; auto_delete: boolean };
   /** The game's name for the ship you're in now, to add it. */
   seen_ship: string | null;
 }
