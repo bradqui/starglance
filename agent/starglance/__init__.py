@@ -1,6 +1,6 @@
 """Starglance Windows agent."""
 
-__version__ = "1.5.0"
+__version__ = "1.6.0"
 
 BUILD = ""
 """A test build's name: the branch a dry run of the Release workflow built (decision 282.1),

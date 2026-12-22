@@ -49,7 +49,7 @@
   );
 </script>
 
-<div class="tanks" class:fill={ctx.fill}>
+<div class="tanks" class:fill={ctx.fill} class:own={ctx.own}>
   <Tank label="Hydrogen" value={f.h2_fuel} note={ctx.ship.power.engines === false ? "Engines off" : "No data"} />
   <Tank label="Quantum" value={f.qt_fuel} note="Not sent" />
   <Tank label="Boost" value={f.boost_reserve} tone="accent" active={f.boost_engaged === true} note="No data" />
@@ -83,6 +83,13 @@
     height: 100%;
     max-height: 180px;
     align-self: end;
+  }
+  /* A layout of your own can make it any size: the tanks go on growing with it. */
+  .tanks.own :global(.tank) {
+    --tank-w: clamp(28px, 13cqw, 90px);
+  }
+  .tanks.own :global(.tank .glass) {
+    max-height: none;
   }
   .tanks.fill :global(.tank .label) {
     min-height: min-content;
@@ -154,6 +161,12 @@
       margin-top: 3px;
       font-size: 0.7rem;
       line-height: 1.2;
+    }
+  }
+  @container panel (max-height: 140px) and (max-width: 300px) {
+    .tanks.own :global(.tank.tank) {
+      grid-template-columns: 4.1rem minmax(0, 1fr) 2.8rem;
+      column-gap: 8px;
     }
   }
   /* Very short (Center stage on a 768 px laptop screen): the rows close up. */

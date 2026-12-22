@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fold } from "../../lib/motion";
   import type { Snippet } from "svelte";
 
   // An on/off setting (settings.css): the whole row is the switch's label, and the switch
@@ -21,7 +22,7 @@
   } = $props();
 </script>
 
-<div class="set-toggle">
+<div class="set-toggle" transition:fold>
   <label class="set-row" class:off={disabled}>
     <span class="set-text">
       <span class="set-label">{label}</span>

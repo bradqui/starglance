@@ -527,6 +527,9 @@ def test_your_pages_are_kept_on_the_pc():
     deck = {"pages": [{"id": "p1", "name": "Mine", "items": [{"id": "a", "action": "v_lights"}]}]}
     assert actions.save_deck(deck) == deck and actions.load_deck() == deck
     assert actions.save_deck(None) is None and actions.load_deck() is None
+    actions.deck_file().write_text('{"pages": [')
+    assert actions.load_deck() is None, "damaged: the ready-made pages"
+    assert actions.deck_file().with_suffix(".unreadable.json").read_text() == '{"pages": ['
     for bad in ({"pages": "x"}, [], {"pages": [{"items": "x"}]}, {"pages": [{}] * 41}):
         with pytest.raises(actions.DeckError):
             actions.save_deck(bad)

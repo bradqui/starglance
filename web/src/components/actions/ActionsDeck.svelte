@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pop, QUICK } from "../../lib/motion";
   import { onMount, type Snippet } from "svelte";
   import { CREW_ACTIONS } from "../../lib/actions/crew";
   import type { DeckItem } from "../../lib/actions/model";
@@ -147,7 +148,7 @@
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h.01 M8 8h.01 M12.5 8h.01" /></svg>
           </button>
           {#if moreOpen}
-            <div class="menu" class:up={edge === "bottom"} class:left={edge === "left"} role="menu" aria-label="More">
+            <div class="menu" class:up={edge === "bottom"} class:left={edge === "left"} transition:pop={{ from: edge === "bottom" ? "bottom" : "top", duration: QUICK }} role="menu" aria-label="More">
               {#if onWhole}
                 <button type="button" role="menuitem" class="item" onclick={() => ((moreOpen = false), onWhole?.())}>
                   <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6V2.5H6 M10 2.5h3.5V6 M13.5 10v3.5H10 M6 13.5H2.5V10" /></svg>

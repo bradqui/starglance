@@ -18,6 +18,7 @@
     type MLine,
     type ReadSuggestion,
   } from "../../../lib/mining";
+  import { fold } from "../../../lib/motion";
   import { view } from "../../../lib/remote.svelte";
 
   let {
@@ -292,7 +293,7 @@
   </div>
   <p class="muted small">{note}</p>
   {#if readNote}
-    <div class="readnote" class:partial={!readNote.complete} role="status">
+    <div class="readnote" transition:fold class:partial={!readNote.complete} role="status">
       <p>
         Read from the screenshot taken {new Date(readNote.taken).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}.
         {readNote.complete ? "Every line adds up to the panel's total." : "Not every line could be read."}
@@ -329,7 +330,7 @@
         <span class="dl num">{#if changed(l) && !Number.isNaN(value(l))}{delta(l) >= 0 ? "+" : "−"}{scu(Math.abs(delta(l)))}{/if}</span>
       </div>
       {#if renaming === lineKey(l)}
-        <div class="rename">
+        <div class="rename" transition:fold>
           <input class="set-input" list="sg-ores" placeholder={unknown(l) ? l.what : "Ore"} aria-label="Ore" bind:value={renWhat} />
           <input class="set-input num q" inputmode="numeric" placeholder={renInert ? "–" : "Quality"} aria-label="Quality, 0 to 1000, or empty" disabled={renInert} bind:value={renQuality} onkeydown={(e) => e.key === "Enter" && applyRename(l)} />
           <button type="button" class="set-btn" onclick={() => (renaming = null)}>Cancel</button>
@@ -345,7 +346,8 @@
       <option value={m.inert}></option>
     </datalist>
     {#if adding}
-      <div class="adder">
+      <!-- In only: the button it took the place of is back at once. -->
+      <div class="adder" in:fold>
         <input class="set-input" list="sg-ores" placeholder="Ore" aria-label="Ore" bind:value={newWhat} />
         <input
           class="set-input num q"
@@ -435,6 +437,7 @@
     padding: 4px 6px;
     border-bottom: 1px solid var(--line);
     font-size: 0.86rem;
+    transition: background-color var(--quick);
   }
   /* Narrow: the name and change on one line, quality and stepper under them. */
   @container (max-width: 460px) {
@@ -494,6 +497,10 @@
     cursor: pointer;
     font: inherit;
     line-height: 1;
+    transition: transform var(--quick);
+  }
+  .sb:active {
+    transform: scale(0.96);
   }
   @media (pointer: coarse) {
     .sb,

@@ -16,6 +16,7 @@
     type MiningState,
     type MShip,
   } from "../../../lib/mining";
+  import { fold } from "../../../lib/motion";
   import Ask from "../../settings/Ask.svelte";
 
   let {
@@ -128,7 +129,7 @@
     </div>
   {/if}
   {#if unloading}
-    <div class="unload">
+    <div class="unload" transition:fold>
       {#if stale}
         <p class="warn small">You've mined for {duration(ship.mined_since_ms)} since your last update: update first, so the bags move with what's in them.</p>
       {/if}
@@ -169,7 +170,7 @@
       {:else}
         {@const key = r.key}
         <button type="button" class="bag grp" aria-expanded={!!open[key]} onclick={() => (open = { ...open, [key]: !open[key] })}>
-          <span class="bn"><span class="caret" aria-hidden="true">{open[key] ? "▾" : "▸"}</span>{#if r.kind === "empty"}{r.bags.length} × {r.bags[0].type_name}{:else}{bagNames(r.bags)} <b class="count">×{r.bags.length}</b>{/if}</span>
+          <span class="bn"><span class="caret" class:open={open[key]} aria-hidden="true">▸</span>{#if r.kind === "empty"}{r.bags.length} × {r.bags[0].type_name}{:else}{bagNames(r.bags)} <b class="count">×{r.bags.length}</b>{/if}</span>
           {#if r.kind === "empty"}
             <span class="muted small">empty, {r.bags[0].how}</span>
             <span></span>
@@ -179,7 +180,7 @@
           {/if}
         </button>
         {#if open[key]}
-          <div class="items">
+          <div class="items" transition:fold>
             {#each r.bags as b (b.id)}{@render bagButton(b)}{/each}
           </div>
         {/if}
@@ -206,6 +207,9 @@
     overflow: hidden;
     display: flex;
     flex-direction: column;
+    transition:
+      border-color var(--quick),
+      box-shadow var(--quick);
   }
   .ship.on {
     border-color: var(--accent);
@@ -321,6 +325,7 @@
     border-radius: var(--radius-sm);
     cursor: pointer;
     font-size: 0.82rem;
+    transition: background-color var(--quick);
   }
   @media (hover: hover) {
     .bag:hover {
@@ -345,6 +350,11 @@
     display: inline-block;
     width: 1em;
     color: var(--text-3);
+    text-align: center;
+    transition: transform var(--quick);
+  }
+  .caret.open {
+    transform: rotate(90deg);
   }
   .count {
     color: var(--accent);

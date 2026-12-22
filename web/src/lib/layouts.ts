@@ -2,7 +2,8 @@
 // middle, the ship's systems either side, the deck underneath), Grid (the panels you arrange
 // yourself, lib/panels.ts) and Context deck (Flight and Ship on top, and below them a deck
 // that switches by itself between Flight, Combat, On foot and Ops, or holds the one you pick
-// in the top bar's Style list: decision 261.1).
+// in the top bar's Style list: decision 261.1). Custom shows one of the player's own layouts
+// (lib/custom), which has nothing to do with the arrangements here.
 //
 // Center stage and the deck are fixed arrangements that fill the screen: grid-template-areas
 // on a 12-column grid. A panel that has nothing to show (Wingmates with no fleet, ship panels
@@ -11,11 +12,14 @@
 import type { PanelId } from "./panels";
 import type { Phase } from "./phase";
 
-export type LayoutMode = "center" | "grid" | "deck";
+export type LayoutMode = "center" | "grid" | "deck" | "custom";
+/** The ones that are fixed arrangements. */
+export type FixedLayout = "center" | "deck";
 export const LAYOUT_MODES: { id: LayoutMode; name: string; blurb: string }[] = [
   { id: "center", name: "Center stage", blurb: "Puts Flight large in the middle" },
   { id: "grid", name: "Grid", blurb: "Lets you arrange your own panels" },
   { id: "deck", name: "Context deck", blurb: "Changes with what you're doing" },
+  { id: "custom", name: "Custom", blurb: "Shows a layout you made yourself" },
 ];
 export const DEFAULT_LAYOUT: LayoutMode = "center";
 
@@ -28,7 +32,7 @@ export const DECKS: { id: Deck; name: string; blurb: string }[] = [
 ];
 
 export function isLayout(v: unknown): v is LayoutMode {
-  return v === "center" || v === "grid" || v === "deck";
+  return v === "center" || v === "grid" || v === "deck" || v === "custom";
 }
 export function isDeck(v: unknown): v is Deck {
   return v === "flight" || v === "combat" || v === "foot" || v === "ops";
@@ -45,7 +49,7 @@ export interface Arrangement {
 const row = (...cells: [string, number][]) => cells.flatMap(([id, n]) => Array<string>(n).fill(id)).join(" ");
 
 /** The templates, before anything is taken out. */
-function template(mode: Exclude<LayoutMode, "grid">, aboard: boolean, deck: Deck): { areas: string[]; rows: string } {
+function template(mode: FixedLayout, aboard: boolean, deck: Deck): { areas: string[]; rows: string } {
   if (mode === "center") {
     if (!aboard)
       return {
@@ -85,7 +89,7 @@ function template(mode: Exclude<LayoutMode, "grid">, aboard: boolean, deck: Deck
  * the start of a row). A row with nothing left to show goes, and the rows that stay share
  * the height (the deck's top row with only Game.log to go on: decision 91). */
 export function arrange(
-  mode: Exclude<LayoutMode, "grid">,
+  mode: FixedLayout,
   opts: { aboard: boolean; deck: Deck; has: (id: PanelId) => boolean },
 ): Arrangement {
   const t = template(mode, opts.aboard, opts.deck);

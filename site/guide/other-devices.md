@@ -76,7 +76,7 @@ This weakens a protection Chrome gives you. Pages from an address on this list g
 
 ### On a phone
 
-On a phone, the cockpit has a bar along the bottom, or down the left side when you turn the phone sideways. **Ship** has your panels, **Actions** has your buttons, **Fleet** and **Ops** show up when you're in a fleet, and **More** has the settings, the Hangar, and the flag for marking a moment. A tablet gets the same layouts as the PC.
+On a phone, the cockpit has a bar along the bottom, or down the left side when you turn the phone sideways. **Ship** has your panels, **Actions** has your buttons, **Fleet** and **Ops** show up when you're in a fleet, and **More** has the settings, the Hangar, and the flag for marking a moment. A tablet gets the same layouts as the PC. If you'd rather have something different on it, you can [make a layout](/guide/layouts) just for your phone or tablet.
 
 ### Actions on a phone or tablet
 

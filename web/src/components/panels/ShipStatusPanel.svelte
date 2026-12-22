@@ -8,7 +8,7 @@
   let { ctx }: { ctx: ShipCtx } = $props();
 </script>
 
-<div class="status" class:fill={ctx.fill}>
+<div class="status" class:fill={ctx.fill} class:own={ctx.own}>
   <ShipPanel {ctx} chips={false} />
   <div class="lights"><WarningsPanel {ctx} status /></div>
 </div>
@@ -35,6 +35,13 @@
   }
   .status.fill .lights {
     --tile-h: 56px;
+  }
+  /* (at any size, the drawn ship and its bars keep the height they need) */
+  .status.own {
+    grid-template-rows: 1fr auto;
+  }
+  .status.own :global(.stage) {
+    min-height: 110px;
   }
   /* A short panel: lower lights, so the hologram keeps some room. */
   @container panel (max-height: 380px) {
