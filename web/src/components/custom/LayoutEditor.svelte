@@ -5,15 +5,16 @@
   import { actionsStore } from "../../lib/actions/store.svelte";
   import type { PanelCtx } from "../../lib/context";
   import {
-    choices, cleanText, copyFor, framed, MAX_LAYOUTS, NAME_LEN, resized, SCREEN_IDS, SCREENS, SCROLL_ROW, sizeOf, tooSmall, withBox, withCopy, without, withPart,
+    choices, cleanText, copyFor, framed, isText, MAX_LAYOUTS, NAME_LEN, resized, SCREEN_IDS, SCREENS, SCROLL_ROW, sizeOf, tooSmall, withBox, withCopy, without, withPart,
     type ActionPart, type Box, type CustomLayout, type LayoutPart, type NewPart, type ScreenId,
   } from "../../lib/custom/model";
   import { sample, sampleEvents, SAMPLES, sampleTrends, type SampleId } from "../../lib/custom/sample";
   import { layoutStore } from "../../lib/custom/store.svelte";
   import { DECKS, type Deck } from "../../lib/layouts";
-  import { PANEL_IDS, PANELS } from "../../lib/panels";
+  import { PANELS } from "../../lib/panels";
   import { DISPLAYS, displaysFor, type DisplayId } from "../../lib/parts/displays";
-  import { GROUPS, READING_IDS, READINGS } from "../../lib/parts/readings";
+  import { ALIGNS } from "../../lib/parts/size";
+  import { READINGS } from "../../lib/parts/readings";
   import { phone } from "../../lib/phone.svelte";
   import type { Prefs } from "../../lib/prefs.svelte";
   import { Trends } from "../../lib/trends.svelte";
@@ -26,6 +27,7 @@
   import Toggle from "../settings/Toggle.svelte";
   import WindowButtons from "../WindowButtons.svelte";
   import LayoutView from "./LayoutView.svelte";
+  import Library from "./Library.svelte";
   import Stepper from "./Stepper.svelte";
 
   // Making a layout part by part (issue 249), in the whole window: what can be added on the
@@ -125,47 +127,7 @@
     return { snap, ship: snap.ship, events: sampleEvents(started), trends, prefs, compact: false, now: started, wing: ctx?.wing ?? null };
   });
 
-  // -- the library
-
-  interface Item {
-    key: string;
-    name: string;
-    hint?: string;
-    icon?: string;
-    part: NewPart;
-  }
-  const LIB: { title: string; items: Item[] }[] = [
-    {
-      title: "Building blocks",
-      items: [
-        { key: "group", name: "Group", hint: "A panel that holds other parts, and they move when it does", part: { kind: "group", title: "Group" } },
-        { key: "note", name: "Text", hint: "A line you write yourself", part: { kind: "note", title: "Text" } },
-        { key: "action", name: "Actions button", hint: "Landing gear, lights, push to talk, and more", part: { kind: "action", button: "button", action: null } },
-      ],
-    },
-    ...GROUPS.map((g) => ({
-      title: g.name,
-      items: READING_IDS.filter((r) => READINGS[r].group === g.id).map((r) => ({
-        key: `r:${r}`,
-        name: READINGS[r].name,
-        part: { kind: "reading", reading: r, display: displaysFor(r)[0] } as NewPart,
-      })),
-    })),
-    {
-      title: "Whole panels",
-      items: PANEL_IDS.filter((p) => p !== "heading" && p !== "actions").map((p) => ({ key: `p:${p}`, name: PANELS[p].title, hint: PANELS[p].blurb, part: { kind: "panel", panel: p } as NewPart })),
-    },
-  ];
-  let query = $state("");
-  let open_ = $state<Record<string, boolean>>({ "Building blocks": true, Flight: true });
-  const found = $derived.by(() => {
-    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-    if (!words.length) return LIB;
-    return LIB.map((g) => ({
-      ...g,
-      items: g.items.filter((i) => words.every((w) => `${i.name} ${i.hint ?? ""} ${g.title}`.toLowerCase().includes(w))),
-    })).filter((g) => g.items.length);
-  });
+  // -- adding a part (Library.svelte is the list of them)
 
   function add(part: NewPart, at?: { x: number; y: number }) {
     if (!kept) return;
@@ -303,6 +265,19 @@
     if (!kept || !selected) return;
     const sid = selected.id;
     commit({ ...kept, parts: kept.parts.map((p) => (p.id === sid ? patch(p) : p)) }, key);
+  }
+  const SIZES = [
+    { id: "auto" as const, label: "Auto", title: "Picks a size that suits the box" },
+    { id: "small" as const, label: "Small" },
+    { id: "large" as const, label: "Large" },
+    { id: "fill" as const, label: "Fill", title: "As big as the box allows" },
+  ];
+  const SIDES = ALIGNS.map((id) => ({ id, label: { left: "Left", center: "Center", right: "Right" }[id] }));
+  /** Set one of its choices, or leave it to the box again. */
+  function set<K extends "text" | "align">(p: LayoutPart, key: K, v: LayoutPart[K]): LayoutPart {
+    const next = { ...p, [key]: v };
+    if (v === undefined) delete next[key];
+    return next;
   }
   function setTitle(v: string) {
     const t = cleanText(v);
@@ -479,28 +454,8 @@
 
     <div class="sides"><Seg label="Panel" fill options={[{ id: "add", label: "Add" }, { id: "edit", label: selected ? nameOf(selected) : "Layout" }]} bind:value={side} /></div>
 
-    <aside class="lib set-page" class:behind={side !== "add"} aria-label="Add">
-      <input class="set-input" type="search" placeholder="Search parts" aria-label="Search parts" bind:value={query} />
-      {#each found as g (g.title)}
-        <details open={!!query || !!open_[g.title]} ontoggle={(e) => !query && (open_[g.title] = e.currentTarget.open)}>
-          <summary class="set-title">{g.title}</summary>
-          <div class="items">
-            {#each g.items as i (i.key)}
-              <button
-                type="button"
-                class="item"
-                title={i.hint}
-                onpointerdown={(e) => press(e, i.part)}
-                onclick={() => (dragged ? (dragged = false) : add(i.part))}
-              >
-                {i.name}{#if g.title === "Building blocks"}<small>{i.hint}</small>{/if}
-              </button>
-            {/each}
-          </div>
-        </details>
-      {:else}
-        <p class="set-note">Nothing matches “{query}”.</p>
-      {/each}
+    <aside class="lib" class:behind={side !== "add"} aria-label="Add">
+      <Library ctx={drawn} busy={!!drag} onPress={press} onAdd={(part) => (dragged ? (dragged = false) : add(part))} />
     </aside>
 
     <section class="stage" class:tall={kept.scroll} bind:clientWidth={stageW} bind:clientHeight={stageH}>
@@ -625,6 +580,14 @@
                   })}
               />
             {/if}
+            {#if isText(p)}
+              <Row label="Text size" stack>
+                <Seg label="Text size" fill options={SIZES} value={p.text ?? "auto"} onchange={(v) => change((q) => set(q, "text", v === "auto" ? undefined : v))} />
+              </Row>
+              <Row label="Align">
+                <Seg label="Align" options={SIDES} value={p.align ?? (p.kind === "reading" && p.display !== "words" ? "center" : "left")} onchange={(v) => change((q) => set(q, "align", v))} />
+              </Row>
+            {/if}
             <Toggle label="Panel around it" checked={framed(p)} onchange={(on) => change((q) => ({ ...q, frame: on }))} />
           {/if}
         </Group>
@@ -716,7 +679,7 @@
     inset: 0;
     z-index: 26; /* over a phone's sections, under every dialog */
     display: grid;
-    grid-template: auto minmax(0, 1fr) auto / 236px minmax(0, 1fr) 304px;
+    grid-template: auto minmax(0, 1fr) auto / 248px minmax(0, 1fr) 304px;
     grid-template-areas: "top top top" "lib stage side" "lib said side";
     gap: 10px 12px;
     padding: calc(10px + var(--safe-top)) calc(12px + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(12px + var(--safe-left));
@@ -757,66 +720,18 @@
     grid-area: sides;
     display: none;
   }
-  .lib,
+  .lib {
+    grid-area: lib;
+    min-width: 0;
+    min-height: 0;
+  }
   .inspector {
+    grid-area: side;
     min-height: 0;
     overflow-y: auto;
     scrollbar-width: thin;
     scrollbar-gutter: stable;
-    gap: 12px;
-  }
-  .lib {
-    grid-area: lib;
-    gap: 8px;
-  }
-  .inspector {
-    grid-area: side;
     gap: 14px;
-  }
-  .lib > .set-input {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-  }
-  summary {
-    padding: 5px 2px;
-    cursor: pointer;
-  }
-  summary:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
-  }
-  .items {
-    display: grid;
-    gap: 3px;
-    padding: 2px 0 4px;
-  }
-  .item {
-    display: grid;
-    gap: 1px;
-    padding: 5px 9px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background: var(--panel);
-    color: var(--text);
-    font: inherit;
-    font-size: 0.8rem;
-    text-align: left;
-    cursor: grab;
-  }
-  .item small {
-    font-size: 0.72rem;
-    line-height: 1.35;
-    color: var(--text-3);
-  }
-  @media (hover: hover) {
-    .item:hover {
-      border-color: var(--accent);
-    }
-  }
-  .item:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: -1px;
   }
   .stage {
     grid-area: stage;
@@ -1025,9 +940,6 @@
     .behind {
       display: none;
     }
-    .items {
-      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    }
     .displays {
       grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
     }
@@ -1062,16 +974,5 @@
   :global(html.phone.sideways) .editor {
     grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1.3fr) minmax(0, 1fr);
     grid-template-areas: "top top" "stage sides" "stage side" "stage said";
-  }
-  @media (pointer: coarse) {
-    summary,
-    .item {
-      min-height: 44px;
-      align-content: center;
-      box-sizing: border-box;
-    }
-    summary {
-      line-height: 34px;
-    }
   }
 </style>
