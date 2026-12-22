@@ -21,7 +21,8 @@
   //   ?at=430 seconds in, &pause; ?design=holo&theme=DRAK&scheme=light; ?group=flight;
   //   ?as=recorded: only what was recorded; ?as=foot: out of the ship; ?cell=40: pixels a cell;
   //   &least: at the smallest size each is offered at;
-  //   &sizes: each display at every sort of size, in the frame a layout gives it (&only=words)
+  //   &sizes: each display at every sort of size, in the frame a layout gives it (&only=words, &only=events),
+  //   and with that frame off (&bare)
   const q = new URLSearchParams(location.search);
   const forced = forcedTheme();
   const design = forced.design ?? DEFAULT_DESIGN;
@@ -48,7 +49,7 @@
     { name: "Text, in a panel", part: { ...NOTE, frame: true } as NewPart },
     ...PANEL_IDS.filter((p) => p !== "heading" && p !== "actions").map((panel) => ({ name: PANELS[panel].title, part: { kind: "panel", panel } as NewPart })),
     ...KINDS.map((k) => ({ name: `Actions: ${k.kind}`, part: { kind: "action", button: k.kind, action: "v_toggle_landing_system", action2: "v_lights", title: "Landing gear" } as NewPart })),
-  ].filter((t) => !only || only.includes(t.part.kind === "reading" ? t.part.display : t.part.kind));
+  ].filter((t) => !only || only.includes(t.part.kind === "reading" ? t.part.display : t.part.kind) || (t.part.kind === "panel" && only.includes(t.part.panel)));
   const sizesFor = (p: NewPart) => (p.kind === "panel" ? [...new Set([sizeOf(p).least, sizeOf(p).size, [7, 5], [9, 9], [16, 5], [16, 12]].map((x) => x.join(" ")))].map((x) => x.split(" ").map(Number) as [number, number]) : TRY).filter(([w, h]) => w >= sizeOf(p).least[0] && h >= sizeOf(p).least[1]);
   let live = $state.raw<DemoLive | null>(null);
   let now = $state(Date.now());
@@ -121,7 +122,7 @@
         <div class="wall">
           {#each sizesFor(t.part) as [w, h] (`${w}x${h}`)}
             <div class="try" title="{w} by {h}" style:width="calc(var(--cell) * {w} - var(--gap))" style:height="calc(var(--cell) * {h} - var(--gap))">
-              <Placed part={{ ...t.part, id: "x", x: 0, y: 0, w, h } as LayoutPart} {ctx} />
+              <Placed part={{ ...t.part, ...(q.has("bare") ? { frame: false } : {}), id: "x", x: 0, y: 0, w, h } as LayoutPart} {ctx} />
             </div>
           {/each}
         </div>
