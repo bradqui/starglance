@@ -27,8 +27,8 @@ const DISPLAYS_ = {
   compass: { name: "Compass", size: [7, 7], least: [5, 5] },
   "compass-needle": { name: "Compass with a needle", size: [7, 7], least: [5, 5] },
   "heart-trace": { name: "Heart monitor", size: [9, 4], least: [5, 2] },
-  "face-bars": { name: "Bar for each face", size: [8, 5], least: [5, 4] },
-  "lamp-grid": { name: "Lamp grid", size: [12, 4], least: [8, 3] },
+  "face-bars": { name: "Bar for each face", size: [8, 5], least: [4, 3] },
+  "lamp-grid": { name: "Lamp grid", size: [12, 4], least: [6, 2] },
   "clock-face": { name: "Clock face", size: [6, 6], least: [4, 4] },
 } satisfies Record<string, Display>;
 

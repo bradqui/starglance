@@ -1,11 +1,16 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
+  import Placed from "../components/custom/Placed.svelte";
   import Part from "../components/parts/Part.svelte";
   import type { PanelCtx } from "../lib/context";
   import { DemoLive, type DemoCockpitData } from "../lib/demo-live.svelte";
   import { DEFAULT_DESIGN, provideDesign } from "../lib/designs";
-  import { DISPLAYS, displaysFor } from "../lib/parts/displays";
-  import { GROUPS, READING_IDS, READINGS } from "../lib/parts/readings";
+  import type { LayoutPart, NewPart } from "../lib/custom/model";
+  import { sizeOf } from "../lib/custom/model";
+  import { DISPLAYS, displaysFor, type DisplayId } from "../lib/parts/displays";
+  import { GROUPS, READING_IDS, READINGS, type ReadingId } from "../lib/parts/readings";
+  import { KINDS } from "../lib/actions/model";
+  import { PANEL_IDS, PANELS } from "../lib/panels";
   import { defaultPrefs } from "../lib/prefs.svelte";
   import { applyTheme, forcedTheme, THEME_BY_ID } from "../lib/themes";
   import { Trends } from "../lib/trends.svelte";
@@ -15,7 +20,8 @@
   // recorded session with what the recordings lack filled in (made up: samples()).
   //   ?at=430 seconds in, &pause; ?design=holo&theme=DRAK&scheme=light; ?group=flight;
   //   ?as=recorded: only what was recorded; ?as=foot: out of the ship; ?cell=40: pixels a cell;
-  //   &least: at the smallest size each is offered at
+  //   &least: at the smallest size each is offered at;
+  //   &sizes: each display at every sort of size, in the frame a layout gives it (&only=words)
   const q = new URLSearchParams(location.search);
   const forced = forcedTheme();
   const design = forced.design ?? DEFAULT_DESIGN;
@@ -26,6 +32,24 @@
   const size = q.has("least") ? "least" : "size";
   const as = q.get("as") ?? "samples";
   const groups = GROUPS.filter((g) => !q.has("group") || q.get("group") === g.id);
+  /** What stands for each display in &sizes: the words, where they vary, in more than one. */
+  const EACH: [ReadingId, DisplayId][] = [
+    ["speed", "number"], ["climb", "number"], ["earned", "number"], ["clock", "number"], ["place", "words"], ["route", "words"], ["contract", "words"], ["mode", "words"], ["altitude", "counter"],
+    ["speed", "dial"], ["hull", "dial"], ["hydrogen", "ring"], ["hydrogen", "bar"], ["hydrogen", "tank"], ["landed", "lamp"], ["gear", "lamp"], ["air", "lamp"],
+    ["speed", "trend"], ["altitude", "altimeter"], ["altitude", "altitude-tape"], ["heading", "heading-tape"], ["heading", "compass"], ["heading", "compass-needle"],
+    ["heart", "heart-trace"], ["shield-faces", "face-bars"], ["lights", "lamp-grid"], ["clock-utc", "clock-face"],
+  ];
+  const TRY: [number, number][] = [[3, 1], [5, 1], [8, 1], [14, 1], [2, 2], [3, 2], [5, 2], [8, 2], [14, 2], [3, 3], [5, 3], [8, 3], [14, 3], [2, 4], [4, 4], [8, 4], [14, 4], [2, 6], [3, 6], [6, 6], [12, 6], [3, 10], [8, 10], [14, 10]];
+  const NOTE: NewPart = { kind: "note", title: "Mining run, stay off comms" };
+  const only = q.get("only")?.split(",");
+  const tries: { name: string; part: NewPart }[] = [
+    ...EACH.map(([reading, display]) => ({ name: `${READINGS[reading].name}: ${DISPLAYS[display].name}`, part: { kind: "reading", reading, display } as NewPart })),
+    { name: "Text", part: NOTE },
+    { name: "Text, in a panel", part: { ...NOTE, frame: true } as NewPart },
+    ...PANEL_IDS.filter((p) => p !== "heading" && p !== "actions").map((panel) => ({ name: PANELS[panel].title, part: { kind: "panel", panel } as NewPart })),
+    ...KINDS.map((k) => ({ name: `Actions: ${k.kind}`, part: { kind: "action", button: k.kind, action: "v_toggle_landing_system", action2: "v_lights", title: "Landing gear" } as NewPart })),
+  ].filter((t) => !only || only.includes(t.part.kind === "reading" ? t.part.display : t.part.kind));
+  const sizesFor = (p: NewPart) => (p.kind === "panel" ? [...new Set([sizeOf(p).least, sizeOf(p).size, [7, 5], [9, 9], [16, 5], [16, 12]].map((x) => x.join(" ")))].map((x) => x.split(" ").map(Number) as [number, number]) : TRY).filter(([w, h]) => w >= sizeOf(p).least[0] && h >= sizeOf(p).least[1]);
   let live = $state.raw<DemoLive | null>(null);
   let now = $state(Date.now());
 
@@ -81,7 +105,7 @@
     const raw = live?.snapshot;
     if (!raw) return null;
     const snap = samples(raw);
-    return { snap, ship: snap.ship, events: live!.events, trends, prefs, compact: false, now };
+    return { snap, ship: snap.ship, events: live!.events, trends, prefs, compact: false, now, fill: true, shown: new Set() };
   });
   $effect(() => {
     const snap = ctx?.snap ?? null;
@@ -91,7 +115,18 @@
 
 {#if ctx}
   <main style:--cell="{cell}px">
-    {#each groups as g (g.id)}
+    {#if q.has("sizes")}
+      {#each tries as t (t.name)}
+        <h2 class="label">{t.name}</h2>
+        <div class="wall">
+          {#each sizesFor(t.part) as [w, h] (`${w}x${h}`)}
+            <div class="try" title="{w} by {h}" style:width="calc(var(--cell) * {w} - var(--gap))" style:height="calc(var(--cell) * {h} - var(--gap))">
+              <Placed part={{ ...t.part, id: "x", x: 0, y: 0, w, h } as LayoutPart} {ctx} />
+            </div>
+          {/each}
+        </div>
+      {/each}
+    {:else}{#each groups as g (g.id)}
       <h2 class="label">{g.name}</h2>
       <div class="wall">
         {#each READING_IDS.filter((id) => READINGS[id].group === g.id) as id (id)}
@@ -108,7 +143,7 @@
           {/each}
         {/each}
       </div>
-    {/each}
+    {/each}{/if}
   </main>
 {:else}
   <p class="label">Loading the recording…</p>
@@ -126,6 +161,11 @@
     flex-wrap: wrap;
     gap: 8px;
     align-items: flex-start;
+  }
+  .try {
+    flex: none;
+    min-width: 0;
+    overflow: hidden;
   }
   section {
     padding: 6px 8px;

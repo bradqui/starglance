@@ -14,6 +14,7 @@
     lit = false,
     dim = false,
     fit = false,
+    most = 1,
     children,
     head,
     onSpan,
@@ -38,6 +39,8 @@
     /** The panel has a set size (the layouts that fill the screen): its contents lay out to
      * it, never scroll, and are drawn smaller when they still don't fit (lib/fit). */
     fit?: boolean;
+    /** ...and drawn up to this much larger where there's room to spare. */
+    most?: number;
     children?: Snippet;
     /** Something of the panel's own in its title bar, at the right (not while arranging). */
     head?: Snippet;
@@ -84,7 +87,7 @@
   </header>{/if}
   <div class="body" class:fitted={fit}>
     {#if fit}
-      <div class="fit" use:fitBox>{@render children?.()}</div>
+      <div class="fit" use:fitBox={most}>{@render children?.()}</div>
     {:else}
       {@render children?.()}
     {/if}

@@ -5,11 +5,13 @@
     lights = {},
     items,
     compact = false,
+    columns = 5,
   }: {
     lights?: Partial<Record<LightKey, Level>>;
     /** Lamps of the caller's own instead of the ship's ten (a part's: gear, armistice). */
     items?: { key: string; code: string; name: string; level: Level | "lit" }[];
     compact?: boolean;
+    columns?: number;
   } = $props();
 
   const NAMES: Record<LightKey, string> = {
@@ -29,7 +31,7 @@
   );
 </script>
 
-<div class="grid annunciators" class:compact class:own={!!items} role="list" aria-label={items ? undefined : "Warning lights"}>
+<div class="grid annunciators" class:compact class:own={!!items} style:--cols={columns === 5 ? null : columns} role="list" aria-label={items ? undefined : "Warning lights"}>
   {#each shown as { key, code, name, level } (key)}
     <div class="light {level === 'lit' ? 'minor lit' : level}" role="listitem" title={items ? (name ? `${code}: ${name}` : code) : `${name}: ${level.replace("_", " ")}`}>
       <span class="code">{code}</span>
@@ -41,7 +43,7 @@
 <style>
   .grid {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr));
     gap: 4px;
   }
   .own {
@@ -71,13 +73,23 @@
     color: var(--text-3);
     opacity: 1;
   }
-  /* A part one cell high: what it says, without its name. */
+  .own.own.own.own .light > span.name {
+    font-size: 0.64rem;
+  }
+  /* A part one cell high: its name and what it says side by side. The name gives way. */
   @container (max-height: 36px) {
     .own .light {
-      padding: 0 2px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.6em;
+      padding: 0 5px;
     }
-    .own .name {
-      display: none;
+    .own .light > .code {
+      min-width: 0;
+    }
+    .own .light > .name {
+      flex: none;
     }
   }
   .light {

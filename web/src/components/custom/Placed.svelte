@@ -6,11 +6,14 @@
   import { liveOpFor } from "../../lib/brief";
   import type { PanelCtx } from "../../lib/context";
   import { framed, type LayoutPart } from "../../lib/custom/model";
-  import { PANELS, standsBy } from "../../lib/panels";
+  import { GROWN } from "../../lib/fit";
+  import { PANELS, standsBy, type PanelId } from "../../lib/panels";
+  import { drawnFor } from "../../lib/parts/size";
   import ActionItem from "../actions/ActionItem.svelte";
   import PanelFrame from "../PanelFrame.svelte";
   import OpPanel from "../panels/OpPanel.svelte";
   import { PANEL_VIEWS } from "../panels/views";
+  import Figure from "../parts/Figure.svelte";
   import Part from "../parts/Part.svelte";
 
   let {
@@ -31,6 +34,15 @@
   const isOp = $derived(part.kind === "panel" && part.panel === "wingmates" && !!liveOpFor(ctx.wing));
   const Panel = $derived(part.kind === "panel" ? (isOp ? OpPanel : PANEL_VIEWS[part.panel]) : null);
   const title = $derived(part.title || (part.kind === "panel" ? (isOp ? "Op" : PANELS[part.panel].title) : ""));
+  // Panels of a set size are drawn larger in a bigger box. The rest fill theirs already:
+  // Flight's dials, the ship, a list with room for more rows.
+  const GROW: PanelId[] = ["power", "weapons", "vitals", "environment", "mission", "performance", "warnings", "status"];
+  const most = $derived(part.kind === "panel" && !isOp && GROW.includes(part.panel) ? GROWN : 1);
+  const own = $derived<PanelCtx>(part.kind === "panel" ? { ...ctx, own: true } : ctx);
+  // A button is drawn for about 105 by 80 pixels, and larger as a whole in a bigger box.
+  let bw = $state(0);
+  let bh = $state(0);
+  const zoom = $derived(drawnFor(bw, bh, 105, 80, 2));
   const logOnly = $derived(!!ctx.snap.status?.log_only);
   const why = $derived.by(() => {
     if (part.kind !== "panel") return null;
@@ -40,31 +52,32 @@
   });
 </script>
 
+{#snippet line()}<Figure label="Text" text={title} words plain size={part.text} align={part.align} />{/snippet}
 {#snippet inside()}
   {#if part.kind === "reading"}
-    <Part {ctx} reading={part.reading} display={part.display} title={part.title} named={!part.unnamed} />
+    <Part {ctx} reading={part.reading} display={part.display} title={part.title} named={!part.unnamed} size={part.text} align={part.align} />
   {:else if why}
     <p class="standby">{why}</p>
   {:else if Panel}
-    <Panel {ctx} />
+    <Panel ctx={own} />
   {/if}
 {/snippet}
 
 {#if part.kind === "action"}
-  <div class="button" class:editing>
-    <ActionItem
+  <div class="button" class:editing bind:clientWidth={bw} bind:clientHeight={bh}>
+    <div class="key" style:zoom={zoom === 1 ? null : zoom}><ActionItem
       item={{ id: part.id, kind: part.button, x: 0, y: 0, w: part.w, h: part.h, action: part.action, action2: part.action2, label: part.title, icon: part.icon, treatment: part.treatment }}
       snap={ctx.snap}
       {editing}
       {off}
-      alone
-    />
+      room={{ w: bw / zoom, h: bh / zoom }}
+    /></div>
   </div>
 {:else if part.kind === "note"}
   {#if frame}
-    <PanelFrame title={title || "Text"} span={12} plain><span class="note">{title}</span></PanelFrame>
+    <PanelFrame title={title || "Text"} span={12} plain>{@render line()}</PanelFrame>
   {:else}
-    <span class="note">{title}</span>
+    {@render line()}
   {/if}
 {:else if part.kind === "group"}
   {#if frame}
@@ -73,31 +86,50 @@
     <span class="label heading">{title}</span>
   {/if}
 {:else if frame}
-  <PanelFrame {title} span={12} plain={part.kind === "reading"} bare={part.kind === "panel" && part.panel === "heading"} fit={part.kind === "panel"}>
+  <PanelFrame {title} span={12} plain={part.kind === "reading"} bare={part.kind === "panel" && part.panel === "heading"} fit={part.kind === "panel"} {most}>
     {@render inside()}
   </PanelFrame>
 {:else if part.kind === "panel"}
-  <PanelFrame {title} span={12} plain drawn={false} fit>{@render inside()}</PanelFrame>
+  <PanelFrame {title} span={12} plain drawn={false} fit {most}>{@render inside()}</PanelFrame>
 {:else}
   {@render inside()}
 {/if}
 
 <style>
   .button {
-    display: grid;
-    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     height: 100%;
   }
-  .note {
-    display: flex;
-    align-items: center;
-    height: 100%;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    color: var(--text-2);
-    font-size: 0.86rem;
-    font-weight: 600;
+  .button,
+  .key {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    min-width: 0;
+    min-height: 0;
+  }
+  /* Any shape of box: a name keeps the tails of its letters, takes a second line where the
+     switch is stacked, and on a two-way button is as wide as it needs. */
+  .key :global(.act-label) {
+    line-height: 1.24;
+  }
+  .key :global(.act.compact .act-label.act-label) {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    text-wrap: balance;
+  }
+  .key :global(.act-rocker .act-rocker-label.act-rocker-label) {
+    width: max-content;
+    max-width: 96%;
+    letter-spacing: 0.06em;
+  }
+  .key :global(.act-rocker.across:not(.over) .act-rocker-label.act-rocker-label) {
+    max-width: 60cqw;
+  }
+  .key :global(.act-rocker.over.over.over) {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .key :global(.act-rocker.over .act-rocker-label.act-rocker-label) {
+    position: static;
+    transform: none;
   }
   .heading {
     display: block;

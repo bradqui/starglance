@@ -15,7 +15,7 @@
     editing = false,
     selected = false,
     span = null,
-    alone = false,
+    room = null,
     off = null,
   }: {
     item: DeckItem;
@@ -24,14 +24,15 @@
     selected?: boolean;
     /** Placed by the grid's own flow at this size (a docked drawer), not at its x and y. */
     span?: { w: number; h: number } | null;
-    /** In a box of its own that it fills (a custom layout). */
-    alone?: boolean;
+    /** In a box of its own that it fills (a custom layout), of this many pixels. */
+    room?: { w: number; h: number } | null;
     /** Why no button works here (Actions are off for this device, the demo): it's greyed, a
      * tap says why, and nothing is sent. */
     off?: string | null;
   } = $props();
-  const w = $derived(span?.w ?? item.w);
-  const h = $derived(span?.h ?? item.h);
+  const alone = $derived(!!room);
+  const w = $derived(room?.w ?? span?.w ?? item.w);
+  const h = $derived(room?.h ?? span?.h ?? item.h);
 
   /** Hold to arm, and holding a lifted guard: how long before it fires. */
   const ARM_MS = 600;
@@ -53,8 +54,10 @@
   const word = $derived(st == null || st.on == null ? "" : st.moving ? "Moving" : st.on ? st.onLabel : st.off);
   // A toggle no wider than it's tall stacks (its words give way to the current one); a
   // rocker wider than it's tall lies across, down on the left.
-  const compact = $derived(item.kind === "toggle" && w <= h);
+  const compact = $derived(item.kind === "toggle" && (w <= h || (alone && w < 110 && h > 56)));
   const across = $derived(item.kind === "rocker" && w > h);
+  // Lying across a narrow box, its name goes over the two halves instead of between them.
+  const over = $derived(across && alone && w < 190 && h > 44);
   // Star Citizen 5.0 says when a menu is open over the game, which turns actions away (and
   // a key would go to the menu): greyed until it closes.
   const menu = $derived(snap?.status?.menu === true);
@@ -218,7 +221,9 @@
       // not a live pointer (a synthetic event): pressing works without the capture
     }
     const r = el.getBoundingClientRect();
-    point = { x: e.clientX - r.left, y: e.clientY - r.top };
+    // (In the button's own pixels: a custom layout draws it larger.)
+    const z = alone ? r.width / (el.offsetWidth || r.width) : 1;
+    point = { x: (e.clientX - r.left) / z, y: (e.clientY - r.top) / z };
     begin(action, half);
   }
   function keydown(e: KeyboardEvent, action: string | null | undefined, half: Half = "") {
@@ -260,6 +265,7 @@
   class="act act-{item.kind}"
   class:compact
   class:across
+  class:over
   class:lit={on === true || held}
   class:off={on === false}
   class:moving={!!st?.moving}

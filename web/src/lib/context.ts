@@ -23,6 +23,8 @@ export interface PanelCtx {
   shown?: ReadonlySet<PanelId>;
   /** A fixed layout: the panel's box has a set height, so instruments fill it. */
   fill?: boolean;
+  /** In a layout the player made, where a panel can be any size (components/custom/Placed). */
+  own?: boolean;
 }
 
 /** Is this panel on screen? Panels take over a job when its own panel isn't: Flight draws

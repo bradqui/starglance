@@ -82,6 +82,8 @@ export interface Reading {
   kind: Kind;
   /** What it can't be read without: a ship, or the game's telemetry (not its log alone). */
   needs?: "ship" | "stream";
+  /** Its words say what it is by themselves ("Landed", "Flying"). */
+  speaks?: true;
   /** The longest it usually reads: displays keep this much room, so nothing resizes. */
   longest: string;
   read: (ctx: PanelCtx) => Look;
@@ -205,10 +207,10 @@ const READINGS_ = {
   atmosphere: ofShip({ name: "Atmosphere", group: "flight", kind: "figure", longest: "0.00" }, (_, f) =>
     f.atmo_density != null && f.atmo_density < 0.005 ? { value: 0, text: "Vacuum" } : figure(f.atmo_density, 2, "kg/m³"),
   ),
-  coupled: ofShip({ name: "Coupled", group: "flight", kind: "state", longest: "Decoupled" }, (_, f) => state(f.coupled, "Coupled", "Decoupled", "lit", "minor")),
+  coupled: ofShip({ name: "Coupled flight", group: "flight", kind: "state", speaks: true, longest: "Decoupled" }, (_, f) => state(f.coupled, "Coupled", "Decoupled", "lit", "minor")),
   gsafe: ofShip({ name: "G-safe", group: "flight", kind: "state", longest: "Off" }, (_, f) => state(f.g_safe, "On", "Off", "lit", "minor")),
   cruise: ofShip({ name: "Cruise", group: "flight", kind: "state", longest: "Off" }, (_, f) => state(f.cruise, "On", "Off")),
-  landed: ofShip({ name: "Landed", group: "flight", kind: "state", longest: "Landed" }, (s) => state(s.landed, "Landed", "Flying")),
+  landed: ofShip({ name: "Landed or flying", group: "flight", kind: "state", speaks: true, longest: "Landed" }, (s) => state(s.landed, "Landed", "Flying")),
 
   // -- Ship
   ship: ofShip({ name: "Ship", group: "ship", kind: "text", longest: "Constellation Andromeda" }, (s) => words(s.model)),
@@ -300,7 +302,7 @@ const READINGS_ = {
     longest: "Everus Harbor · en route",
     read: (ctx) => {
       const r = loc(ctx)?.route;
-      return r ? words(`${r.destination ?? "Not named yet"} · ${ROUTE[r.state]}`, r.state === "blocked" ? "bad" : "nav") : words("No route", "muted");
+      return r ? words(`${r.destination ?? "Not named yet"}\u00a0· ${ROUTE[r.state]}`, r.state === "blocked" ? "bad" : "nav") : words("No route", "muted");
     },
   },
   server: { name: "Server", group: "place", kind: "text", longest: "use1b · 150", read: (ctx) => words(shardLabel(loc(ctx)?.shard)) },

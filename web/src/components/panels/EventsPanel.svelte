@@ -90,7 +90,7 @@
   const pinnedCount = $derived(pinned ? objectiveCount(pinned) : null);
 </script>
 
-<div class="activity" class:fill={ctx.fill} class:tight class:cols bind:clientWidth={w} bind:clientHeight={h}>
+<div class="activity" class:fill={ctx.fill} class:own={ctx.own} class:tight class:cols bind:clientWidth={w} bind:clientHeight={h}>
   <div class="left">
   {#if pinned}
     <div class="pinned {pinned.state}" title={pinned.title ?? "Contract"}>
@@ -208,6 +208,13 @@
   .stats {
     display: flex;
     gap: 3px;
+  }
+  /* Any size (a layout of your own): the counts take a second row before they run together. */
+  .own .stats {
+    flex-wrap: wrap;
+  }
+  .own .stat {
+    flex-basis: 72px;
   }
   .stat {
     container-type: inline-size; /* the wallet's label shortens when its tile is narrow */

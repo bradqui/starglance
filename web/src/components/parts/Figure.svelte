@@ -1,15 +1,22 @@
 <script lang="ts">
-  // A number or a few words as big as their box allows. How wide they are is read from a
-  // hidden copy at a set size, which holds the longest this reading usually is, not the
-  // digits of the moment: the browser says when its width changes (another typeface, a
-  // longer reading), so nothing is measured per update (docs/PERFORMANCE.md, rule 7) and
-  // the size stays the same while the digits change.
+  // A number, or a few words, at the size its box and the player's choice give it
+  // (lib/parts/size.ts). How wide the text is is read from a hidden copy at a set size,
+  // which holds the longest this reading usually is, not the digits of the moment: the
+  // browser says when its width changes (another typeface, a longer reading), so nothing is
+  // measured per update (docs/PERFORMANCE.md, rule 7) and the size stays the same while the
+  // digits change.
+  import { remNow, setNumber, setWords, type Align, type TextSize } from "../../lib/parts/size";
+
   let {
     text,
     unit = "",
     tone = "",
     longest = "",
     rolling = false,
+    words = false,
+    plain = false,
+    size,
+    align,
     label,
   }: {
     text: string;
@@ -20,6 +27,12 @@
     longest?: string;
     /** A window for each character, as a mechanical counter's. */
     rolling?: boolean;
+    /** Words: a size to read, over as many lines as they need. */
+    words?: boolean;
+    /** The page's own typeface instead of the display one (a line the player wrote). */
+    plain?: boolean;
+    size?: TextSize;
+    align?: Align;
     label: string;
   } = $props();
 
@@ -29,40 +42,84 @@
   // The unit is measured by itself: beside a small number it stops shrinking (still
   // readable on a phone) and the number gives it the room.
   let unitWide = $state(0);
-  const beside = $derived(unit ? unitWide : 0);
+  /** The longest word, which no line can be narrower than. */
+  let wordWide = $state(0);
+  const parts = $derived(words ? text.split(/[ -]+/) : []);
+  let w = $state(0);
+  let h = $state(0);
+  const set = $derived.by(() => {
+    if (!w || !h || !wide) return null;
+    const box = { w, h, ems: wide / 100, unit: unit ? unitWide / 100 : 0, rem: remNow(), size, word: wordWide / 100 };
+    return words ? setWords(box) : setNumber({ ...box, rolling });
+  });
 </script>
 
-{#snippet words(t: string)}{#if rolling}{#each t.padStart(longest.length, "\u00a0") as c, i (i)}<i>{c}</i>{/each}{:else}{t}{/if}{/snippet}
+{#snippet letters(t: string)}{#if rolling}{#each t.padStart(longest.length, "\u00a0") as c, i (i)}<i>{c}</i>{/each}{:else}{t}{/if}{/snippet}
 
-<div class="figure {tone}" class:rolling style:--ems={Math.max(120 - 0.42 * beside, wide) / 100} style:--unit={beside / 100} role="img" aria-label="{label}: {text} {unit}">
-  <span class="v display num probe" aria-hidden="true" bind:offsetWidth={wide}><span>{@render words(asRoom(text))}</span>{#if longest}<span>{@render words(asRoom(longest))}</span>{/if}</span>
-  {#if unit}<span class="v display num probe" aria-hidden="true" bind:offsetWidth={unitWide}><small>{unit}</small></span>{/if}
-  <span class="v display num" aria-hidden="true">{@render words(text)}{#if unit}<small>{unit}</small>{/if}</span>
+<div
+  class="figure {tone}"
+  class:rolling
+  class:words
+  class:plain
+  style:--at={align}
+  bind:clientWidth={w}
+  bind:clientHeight={h}
+  role="img"
+  aria-label="{label}: {text} {unit}"
+>
+  <span class="v num probe" class:display={!plain} aria-hidden="true" bind:offsetWidth={wide}><span>{@render letters(asRoom(text))}</span>{#if longest}<span>{@render letters(asRoom(longest))}</span>{/if}</span>
+  {#if parts.length > 1}<span class="v num probe" class:display={!plain} aria-hidden="true" bind:offsetWidth={wordWide}>{#each parts as p, i (i)}<span>{p}</span>{/each}</span>{/if}
+  {#if unit}<span class="v num probe" class:display={!plain} aria-hidden="true" bind:offsetWidth={unitWide}><small>{unit}</small></span>{/if}
+  {#if set}
+    <span class="v num" class:display={!plain} class:many={set.lines > 1} style:font-size="{set.px.toFixed(1)}px" style:--lines={set.lines} style:--unit="{set.unit.toFixed(1)}px" aria-hidden="true" title={words ? text : undefined}
+      >{@render letters(text)}{#if unit}<small>{unit}</small>{/if}</span
+    >
+  {/if}
 </div>
 
 <style>
   .figure {
     position: relative;
     display: grid;
-    place-items: center;
+    align-items: center;
+    /* Beside its name on one row it ends the row (Part.svelte); else where the player says. */
+    justify-items: var(--row, var(--at, center));
     width: 100%;
     height: 100%;
     min-height: 0;
     overflow: hidden;
-    container-type: size;
     --c: var(--text);
-    --least: 0.62rem;
+  }
+  .words {
+    justify-items: var(--row, var(--at, left));
+    text-align: var(--row, var(--at, left));
+  }
+  /* In a tall box words start near its top, under their name, wherever it ends. */
+  .words:not(.plain) {
+    align-items: var(--row-v, start);
+    padding-top: clamp(0px, 50cqh - 1.1em, 0.55rem);
+    box-sizing: border-box;
   }
   .v {
-    --fits: min(99cqw / (var(--ems) + 0.42 * var(--unit)), (99cqw - var(--least) * var(--unit)) / var(--ems));
-    font-size: max(0.7rem, min(var(--fits), 82cqh));
-    line-height: 1.15;
+    line-height: 1.2;
     font-weight: var(--display-weight, 600);
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     color: var(--c);
+  }
+  .v.many {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--lines);
+    line-clamp: var(--lines);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  .plain .v {
+    font-weight: 600;
   }
   .v.probe {
     display: grid;
@@ -75,7 +132,7 @@
   small {
     margin-left: 0.25em;
     font-family: var(--mono);
-    font-size: max(0.42em, var(--least));
+    font-size: var(--unit);
     font-weight: 500;
     /* (Else it takes the number's, which the unit's own measure can't know.) */
     letter-spacing: 0;
@@ -84,8 +141,8 @@
   .probe small {
     font-size: 100px;
   }
-  .rolling .v:not(.probe) {
-    font-size: min(var(--fits), 66cqh);
+  .rolling .v {
+    line-height: 1.5;
   }
   i {
     display: inline-block;

@@ -10,6 +10,7 @@ import type { Deck } from "../layouts";
 import { KINDS, TREATMENTS, type ItemKind, type Treatment } from "../actions/model";
 import { PANEL_IDS, type PanelId } from "../panels";
 import { DISPLAYS, displaysFor, isDisplay, type DisplayId } from "../parts/displays";
+import { ALIGNS, TEXT_SIZES, type Align, type TextSize } from "../parts/size";
 import { isReading, READINGS, type ReadingId } from "../parts/readings";
 
 // -- the screens a layout is made for
@@ -68,6 +69,9 @@ interface PartBase extends Box {
   /** Without the panel drawn around it, or with one inside a group. Unset: a panel of its
    * own, unless it's in a group. */
   frame?: boolean;
+  /** Its text's size and side, where it has any to set. */
+  text?: TextSize;
+  align?: Align;
 }
 
 /** One reading in one display (lib/parts). */
@@ -171,6 +175,9 @@ const PANEL_SIZE: Partial<Record<PanelId, { size: [number, number]; least: [numb
   events: { size: [14, 9], least: [7, 4] },
   wingmates: { size: [14, 9], least: [7, 5] },
 };
+
+/** Is it text, whose size and side the player can set? */
+export const isText = (p: NewPart): boolean => p.kind === "note" || (p.kind === "reading" && (p.display === "number" || p.display === "words" || p.display === "counter"));
 
 /** Has the panel drawn around it? */
 export const framed = (p: LayoutPart): boolean => p.kind !== "action" && (p.frame ?? (p.kind === "group" || (p.kind !== "note" && !p.in)));
@@ -387,15 +394,19 @@ function extras(raw: Record<string, unknown>, known: string[]): Record<string, u
   for (const [k, v] of Object.entries(raw)) if (!known.includes(k) && !UNSAFE.has(k) && JSON.stringify(v)?.length <= MAX_OTHER) out[k] = v;
   return out;
 }
-const PART_KEYS = ["id", "kind", "x", "y", "w", "h", "in", "title", "frame", "reading", "display", "unnamed", "panel", "button", "action", "action2", "icon", "treatment"];
+const PART_KEYS = ["id", "kind", "x", "y", "w", "h", "in", "title", "frame", "reading", "display", "unnamed", "text", "align", "panel", "button", "action", "action2", "icon", "treatment"];
 const LAYOUT_KEYS = ["id", "name", "screen", "cols", "rows", "scroll", "hidden", "when", "parts", "other"];
 
 /** What a part is, rebuilt from the lists; null for one this version doesn't know. */
 function partOf(raw: Record<string, unknown>): NewPart | null {
-  const base: { title?: string; frame?: boolean } = {};
+  const base: { title?: string; frame?: boolean; text?: TextSize; align?: Align } = {};
   const title = cleanText(raw.title);
   if (title) base.title = title;
   if (typeof raw.frame === "boolean") base.frame = raw.frame;
+  const text = TEXT_SIZES.find((t) => t === raw.text);
+  if (text) base.text = text;
+  const align = ALIGNS.find((a) => a === raw.align);
+  if (align) base.align = align;
   switch (raw.kind) {
     case "reading": {
       const { reading, display } = raw;

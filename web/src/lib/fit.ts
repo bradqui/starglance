@@ -8,15 +8,31 @@
 // that the rest is cut off, not scrolled).
 
 const MIN = 0.55;
+/** In a layout the player made, a panel in a box larger than its contents need is drawn
+ * larger, up to this. */
+export const GROWN = 1.8;
 
 /** The scale that makes `inner` fit: the largest to within 2%, from no scaling down. The
  * contents rewrap as the room changes (Power's grid gains a column), so it searches. */
-export function fitScale(inner: HTMLElement): number {
+export function fitScale(inner: HTMLElement, most = 1): number {
   const fits = (s: number) => {
     inner.style.setProperty("--fit-s", String(s));
     return inner.scrollHeight <= inner.clientHeight + 1 && inner.scrollWidth <= inner.clientWidth + 1;
   };
-  if (fits(1)) return 1;
+  if (fits(1)) {
+    if (most <= 1) return 1;
+    // Room to spare: the largest that fits, within 5%.
+    let lo = 1;
+    let hi = most;
+    if (fits(most)) return most;
+    while (hi - lo > 0.05) {
+      const mid = Math.round(((lo + hi) / 2) * 100) / 100;
+      if (fits(mid)) lo = mid;
+      else hi = mid;
+    }
+    inner.style.setProperty("--fit-s", String(lo));
+    return lo;
+  }
   let hi = 1; // too big
   let lo = MIN; // the floor, fitting or not
   // A first guess from how far over it is, then halving the gap.
@@ -36,16 +52,25 @@ export function fitScale(inner: HTMLElement): number {
   return lo;
 }
 
-/** Svelte action: keep `node` (the scaled wrapper) fitting its parent as either changes. */
-export function fit(node: HTMLElement, on: boolean = true) {
-  let enabled = on;
+/** Svelte action: keep `node` (the scaled wrapper) fitting its parent as either changes.
+ * `most`: how much larger it may be drawn where there's room. */
+export function fit(node: HTMLElement, most: number = 1) {
   let queued = 0;
   let last = 0;
+  let box = "";
+  const over = () => node.scrollHeight > node.clientHeight + 1 || node.scrollWidth > node.clientWidth + 1;
   const run = () => {
     queued = 0;
-    if (!enabled) return;
-    fitScale(node);
     last = performance.now();
+    if (most > 1) {
+      // One that's grown keeps its size while its box does and its contents still fit, so a
+      // longer reading or one more row doesn't resize the rest (docs/UI.md, "nothing jumps").
+      const now = `${node.parentElement?.clientWidth}x${node.parentElement?.clientHeight}`;
+      const s = Number(node.style.getPropertyValue("--fit-s") || 1);
+      if (now === box && s > 1 && !over()) return;
+      box = now;
+    }
+    fitScale(node, most);
   };
   const queue = () => {
     if (!queued) queued = requestAnimationFrame(run);
@@ -67,16 +92,14 @@ export function fit(node: HTMLElement, on: boolean = true) {
   // A backstop for growth deep inside a child that doesn't change the child's own box:
   // cheap when nothing's over, and a scaled panel tries to grow back now and then.
   const timer = setInterval(() => {
-    if (!enabled) return;
     const s = Number(node.style.getPropertyValue("--fit-s") || 1);
-    const over = node.scrollHeight > node.clientHeight + 1 || node.scrollWidth > node.clientWidth + 1;
-    if (over || (s < 1 && performance.now() - last > 4000)) queue();
+    if (over() || (s < 1 && performance.now() - last > 4000)) queue();
   }, 1000);
   return {
-    update(v: boolean = true) {
-      enabled = v;
-      if (!v) node.style.removeProperty("--fit-s");
-      else queue();
+    update(v: number = 1) {
+      most = v;
+      box = "";
+      queue();
     },
     destroy() {
       ro.disconnect();

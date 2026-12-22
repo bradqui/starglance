@@ -962,6 +962,12 @@ html.fx [data-design="holo"] .tank .fill {
   grid-template-rows: none;
   grid-template-columns: 1fr auto 1fr;
 }
+:where(.act-rocker.over) {
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
+}
+:where(.act-rocker.over .act-rocker-label) {
+  grid-area: 1 / 1 / auto / span 2;
+}
 :where(.act-rocker.across .act-half.down) {
   order: -1;
 }
