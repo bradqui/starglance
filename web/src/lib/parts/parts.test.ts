@@ -4,9 +4,10 @@ import { defaultPrefs } from "../prefs.svelte";
 import type { Trends } from "../trends.svelte";
 import type { Ship, Snapshot } from "../types";
 import { ABOUT } from "./about";
-import { DISPLAYS, displaysFor, isDisplay } from "./displays";
+import { sample, SAMPLES } from "../custom/sample";
+import { DISPLAYS, displaysFor, GAUGES, INNER_IDS, isDisplay } from "./displays";
 import { nearest } from "./glide.svelte";
-import { GROUPS, isReading, levelLook, missing, READING_IDS, READINGS, type ReadingId } from "./readings";
+import { along01, gaugeOf, GROUPS, isReading, levelLook, missing, READING_IDS, READINGS, type ReadingId } from "./readings";
 
 const NOW = 1_800_000_000_000;
 const SHIP = {
@@ -60,6 +61,28 @@ describe("readings", () => {
         if (l.level) expect(l.level, `${id}: unknown is dark`).toBe("off");
       }
     }
+  });
+  it("whatever is drawn along a scale has one, with the reading on it", () => {
+    const along = ["bar", "lights", "steps", "chevrons", "slider", "middle", "tape", "orb", "honeycomb", "dots", "thermometer", "arrow", "ground"];
+    for (const id of READING_IDS) {
+      if (!displaysFor(id).some((d) => d in GAUGES || along.includes(d))) continue;
+      for (const s of SAMPLES) {
+        const v = sample(s.id, NOW);
+        const l = READINGS[id].read({ ...ctx(), snap: v, ship: v.ship });
+        const g = gaugeOf(READINGS[id].kind, l);
+        if (!g) {
+          expect(l.value, `${id}, ${s.id}: a value and no scale`).toBeNull();
+          continue;
+        }
+        expect(g.max > (g.min ?? 0) && Number.isFinite(g.max) && g.labels > 0, id).toBe(true);
+        const at = along01(g);
+        expect(at == null || (at >= 0 && at <= 1), id).toBe(true);
+        for (const n of [g.min ?? 0, g.max]) expect(g.tick(n), id).not.toMatch(/undefined|NaN/);
+      }
+    }
+  });
+  it("what goes inside a gauge is a level", () => {
+    for (const id of INNER_IDS) expect(READINGS[id].kind, id).toBe("level");
   });
   it("say why there's nothing to show", () => {
     expect(missing(READINGS.speed, ctx())).toBe("Not in a ship");

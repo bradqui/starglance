@@ -9,7 +9,8 @@
 import type { Deck } from "../layouts";
 import { KINDS, TREATMENTS, type ItemKind, type Treatment } from "../actions/model";
 import { PANEL_IDS, type PanelId } from "../panels";
-import { DISPLAYS, displaysFor, isDisplay, type DisplayId } from "../parts/displays";
+import { DISPLAYS, displaysFor, INNER_IDS, isDisplay, type DisplayId, type InnerId } from "../parts/displays";
+import { COLORS, parsePieces, type Color, type Pieces } from "../parts/gauge";
 import { ALIGNS, TEXT_SIZES, type Align, type TextSize } from "../parts/size";
 import { isReading, READINGS, type ReadingId } from "../parts/readings";
 
@@ -81,6 +82,12 @@ export interface ReadingPart extends PartBase {
   display: DisplayId;
   /** Its name isn't shown. */
   unnamed?: boolean;
+  /** A round gauge's: the pieces the player picked over the design's own. */
+  pieces?: Pieces;
+  /** Its color while nothing's wrong. Unset: the reading's own. */
+  color?: Color;
+  /** A second reading, small inside a round gauge. Unset: its usual one, if it has one. */
+  inner?: InnerId | "none";
 }
 /** One of the dashboard's own panels, whole. */
 export interface PanelPart extends PartBase {
@@ -401,7 +408,7 @@ function extras(raw: Record<string, unknown>, known: string[]): Record<string, u
   for (const [k, v] of Object.entries(raw)) if (!known.includes(k) && !UNSAFE.has(k) && JSON.stringify(v)?.length <= MAX_OTHER) out[k] = v;
   return out;
 }
-const PART_KEYS = ["id", "kind", "x", "y", "w", "h", "in", "title", "frame", "reading", "display", "unnamed", "text", "align", "panel", "button", "action", "action2", "icon", "treatment"];
+const PART_KEYS = ["id", "kind", "x", "y", "w", "h", "in", "title", "frame", "reading", "display", "unnamed", "text", "align", "panel", "button", "action", "action2", "icon", "treatment", "pieces", "color", "inner"];
 const LAYOUT_KEYS = ["id", "name", "screen", "cols", "rows", "scroll", "hidden", "when", "parts", "other"];
 
 /** What a part is, rebuilt from the lists; null for one this version doesn't know. */
@@ -419,7 +426,16 @@ function partOf(raw: Record<string, unknown>): NewPart | null {
       const { reading, display } = raw;
       if (!isReading(reading) || !isDisplay(display)) return null;
       const suits = displaysFor(reading);
-      return { ...base, kind: "reading", reading, display: suits.includes(display) ? display : suits[0], ...(raw.unnamed === true ? { unnamed: true } : {}) };
+      const p: Omit<ReadingPart, keyof Box | "id" | "in"> = { ...base, kind: "reading", reading, display: suits.includes(display) ? display : suits[0] };
+      if (raw.unnamed === true) p.unnamed = true;
+      // (Kept whatever it's drawn as, so trying another display loses nothing.)
+      const pieces = parsePieces(raw.pieces);
+      if (pieces) p.pieces = pieces;
+      const color = COLORS.find((c) => c === raw.color);
+      if (color) p.color = color;
+      const inner = (["none", ...INNER_IDS] as const).find((i) => i === raw.inner);
+      if (inner) p.inner = inner;
+      return p;
     }
     case "panel":
       return PANEL_IDS.includes(raw.panel as PanelId)

@@ -17,12 +17,21 @@ That opens the editor. The parts you can add are on the left, sorted into sectio
 - **To see what a part does,** point at it in the list. A card shows you what it'll look like, says what it's for, and has a button for each way it can be drawn. On a touch screen, tap the part instead.
 - **To add a part,** click it, or drag it to the spot you want. On a touch screen, tap it and then tap **Add**, or hold it for a moment until it lifts and drag it over.
 - **To move or resize it,** drag the part or one of its corners. You can also move it with the arrow keys, and holding Shift with an arrow resizes it. On a touch screen, tap the part first, and then drag it. The buttons on the right do the same thing, which helps when a part is really small. **Fill the gap** stretches a part into whatever free space is around it.
-- **To change what it looks like,** pick one of the pictures on the right. Your speed can be a dial, a number, or a trend line, and your heading can be a compass or a tape. You can also rename a part, hide its name, or turn off its border and background.
+- **To change what it looks like,** pick one of the pictures on the right. There are a lot of them. Your speed alone can be a dial, an arc, a row of lights, a digital readout, or a trend line, and your fuel can be a tank, an orb, or a honeycomb. You can also rename a part, hide its name, or turn off its border and background.
+- **To change its color,** pick one under **Color**. The colors come from your theme, so they change with it. A reading still turns amber or red when something needs your attention, whatever color you picked.
 - **To change the size of the words,** use **Text size**. **Auto** keeps them easy to read without filling the whole box, so if you want your location in huge letters, pick **Fill**. **Align** moves them to the left, the center, or the right.
 - **To keep parts together,** add a **Group** and place them on it. When you move the group, they go with it.
 - **To add a button,** add an **Actions button** and choose what it does, the same way you would on your [Actions](/guide/actions) pages. It follows the same rules too, so on a phone or tablet it only works after you've [allowed Actions](/guide/other-devices#actions-on-a-phone-or-tablet) on that device.
 
 You don't need the game running for any of this. **Preview**, at the top, fills your layout with made-up readings for flying, combat, or being on foot, so you can see what it'll actually look like.
+
+### Mix and match a gauge
+
+Dials, arcs, and rings are put together from pieces, and each piece can come from any of the designs. So if you like Holo's outer but you'd rather have a needle, or you like Glass but want the ring that fills up the way Holo's does, you can have that.
+
+Select the gauge and look under **Mix and match**. You can change the **Outer**, the **Ring** and how wide it is, the **Pointer**, the **Marks**, and where the **Number** goes. Every choice is a picture of your own gauge, so you can see what you're getting before you pick it. Whatever you leave on **Auto** follows the design you're using, and **Reset** puts everything back to Auto.
+
+A full dial or a ring also has room for a second reading. Pick one under **Inside it**, like your hull inside your shields.
 
 ## Switch between them
 

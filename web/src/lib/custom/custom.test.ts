@@ -186,6 +186,16 @@ describe("reading a layout", () => {
     expect(at({ text: "9000px", align: "url(x)" })).not.toHaveProperty("text");
     expect(at({ text: "9000px", align: "url(x)" })).not.toHaveProperty("align");
   });
+  it("keeps a gauge's pieces, color, and what's inside it, and only the ones there are", () => {
+    const at = (x: object) => parseLayout(raw([speedAt(0, 0, x)]), false)!.parts[0];
+    const look = { pieces: { outer: "holo", pointer: "line" }, color: "nav", inner: "hull" };
+    expect(at(look)).toMatchObject(look);
+    // Drawn as something else for now, it's still there to go back to.
+    expect(at({ ...look, display: "bar", h: 2 })).toMatchObject(look);
+    expect(at({ inner: "none" })).toMatchObject({ inner: "none" });
+    const bad = at({ pieces: { outer: "url(x)", ring: 3, more: { a: 1 } }, color: "red;background:url(x)", inner: "constructor" });
+    for (const k of ["pieces", "color", "inner"]) expect(bad).not.toHaveProperty(k);
+  });
   it("takes nothing it can't name", () => {
     for (const junk of [null, 1, "x", [], {}, { parts: 3 }, { parts: {} }]) expect(parseLayout(junk)).toBeNull();
     const l = parseLayout(

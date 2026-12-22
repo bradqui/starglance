@@ -30,7 +30,7 @@ It's the short version. The details live in four other documents, and this guide
 | Dialogs | [web/src/components/fleet/Dialog.svelte](../web/src/components/fleet/Dialog.svelte) |
 | Top bars | `TopBar.svelte` (cockpit), `fleet/FleetBar.svelte`, `header/ViewSwitch.svelte`, `header/Conn.svelte` |
 | Dashboard panels | `components/panels/`, framed by `PanelFrame.svelte`; registry in `lib/panels.ts`, layouts in `lib/layouts.ts` |
-| Placeable parts (custom layouts) | `lib/parts/readings.ts` (what), `lib/parts/displays.ts` (how), drawn by `components/parts/Part.svelte`; `npm run parts` shows them all |
+| Placeable parts (custom layouts) | `lib/parts/readings.ts` (what), `lib/parts/displays.ts` (how), `lib/parts/gauge.ts` (a round gauge's pieces), drawn by `components/parts/Part.svelte`; `npm run parts` shows them all |
 | Fleet cards | `fleet/Cards.svelte`, `fleet/MemberCard.svelte`, `lib/priority.ts` |
 | Phones | `lib/phone.svelte.ts`, `PhoneNav.svelte` |
 | Fitting and zoom | `lib/fill.svelte.ts`, `lib/fit.ts`, `lib/scale.ts` (`zoomOf`) |

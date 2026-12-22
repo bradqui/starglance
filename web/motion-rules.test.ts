@@ -19,6 +19,7 @@ const OWN_TIME: Record<string, string> = {
   "components/Bar.svelte": "a reading: the bar gliding to its level",
   "components/gauges/Ring.svelte": "a reading",
   "components/gauges/Tank.svelte": "a reading",
+  "components/parts/Orb.svelte": "a reading: the level rising and falling",
   "components/panels/ShipPanel.svelte": "a reading: the drawing's faces taking their color",
   "components/ShipHolo.svelte": "the loading bar, as the model comes in",
 };

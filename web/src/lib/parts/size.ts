@@ -92,11 +92,29 @@ const MADE: Partial<Record<DisplayId, [w: number, h: number, most: number]>> = {
   trend: [340, 120, 1.7],
   "altitude-tape": [62, 210, 2],
   "heading-tape": [380, 48, 2],
+  lights: [230, 58, 1.8],
+  steps: [200, 90, 1.8],
+  chevrons: [250, 60, 1.8],
+  slider: [250, 86, 1.8],
+  middle: [250, 80, 1.8],
+  tape: [84, 210, 1.8],
+  honeycomb: [250, 110, 1.6],
+  dots: [170, 180, 1.6],
+  thermometer: [90, 210, 1.8],
+  arrow: [230, 100, 1.8],
+  ground: [110, 220, 1.8],
+  light: [190, 30, 2],
+  "trend-bars": [280, 100, 1.7],
+};
+/** The same for one that stands up in a tall box. */
+const STANDS: Partial<Record<DisplayId, [w: number, h: number, most: number]>> = {
+  lights: [70, 200, 1.8],
+  slider: [90, 210, 1.8],
 };
 
 /** How much larger than usual an instrument is drawn in this box. */
 export function enlarged(display: DisplayId, w: number, h: number, rem = 16): number {
-  const made = MADE[display];
+  const made = (h > w * 1.15 && STANDS[display]) || MADE[display];
   if (!made || !w || !h) return 1;
   // A strip a cell high is under the tape's own height: drawn a little smaller, never cut.
   if (display === "heading-tape" && h < 44) return Math.max(0.75, Math.floor((h / 44) * 20) / 20);

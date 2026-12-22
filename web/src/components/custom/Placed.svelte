@@ -68,7 +68,7 @@
 {#snippet line()}<Figure label="Text" text={title} words plain size={part.text} align={part.align} />{/snippet}
 {#snippet inside()}
   {#if part.kind === "reading"}
-    <Part {ctx} reading={part.reading} display={part.display} title={part.title} named={named(part)} size={part.text} align={part.align} />
+    <Part {ctx} reading={part.reading} display={part.display} title={part.title} named={named(part)} size={part.text} align={part.align} pieces={part.pieces} color={part.color} inner={part.inner} />
   {:else if why}
     <p class="standby">{why}</p>
   {:else if Panel}

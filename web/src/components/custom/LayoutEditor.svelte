@@ -30,6 +30,7 @@
   import Seg from "../settings/Seg.svelte";
   import Toggle from "../settings/Toggle.svelte";
   import WindowButtons from "../WindowButtons.svelte";
+  import GaugeFields from "./GaugeFields.svelte";
   import LayoutView from "./LayoutView.svelte";
   import Library from "./Library.svelte";
   import Stepper from "./Stepper.svelte";
@@ -132,6 +133,18 @@
   });
   const wing = $derived(ctx?.wing ?? null);
   const drawn = $derived<PanelCtx>(doing === "live" && ctx ? ctx : { ...madeUp, prefs, compact: false, now: started, wing });
+
+  // The pictures of each way to draw a part read once a second: there can be a dozen and more,
+  // and they're there to show how it looks.
+  let slow = $state.raw<PanelCtx>(untrack(() => drawn));
+  let slowAt = 0;
+  let slowOf: string | null = null;
+  $effect(() => {
+    const next = drawn;
+    const at = performance.now();
+    if (doing === slowOf && at - slowAt < 1000) return;
+    [slow, slowAt, slowOf] = [next, at, doing];
+  });
 
   // -- adding a part (Library.svelte is the list of them)
 
@@ -606,11 +619,11 @@
             <div class="displays" role="radiogroup" aria-label="How it's drawn">
               {#each displaysFor(p.reading) as d (d)}
                 {@const [dw, dh] = DISPLAYS[d].size}
-                {@const s = Math.min(118 / (dw * 32), 72 / (dh * 32))}
+                {@const s = Math.min(80 / (dw * 32), 58 / (dh * 32))}
                 <button type="button" class="look" class:on={p.display === d} role="radio" aria-checked={p.display === d} onclick={() => setDisplay(d)}>
-                  <span class="pic">
+                  <span class="pic" aria-hidden="true">
                     <span class="live" style:width="{dw * 32}px" style:height="{dh * 32}px" style:transform="translate(-50%, -50%) scale({s})">
-                      <Part ctx={drawn} reading={p.reading} display={d} />
+                      <Part ctx={slow} reading={p.reading} display={d} named={false} pieces={p.pieces} color={p.color} inner={p.inner} />
                     </span>
                   </span>
                   <span>{DISPLAYS[d].name}</span>
@@ -618,6 +631,18 @@
               {/each}
             </div>
           </Group>
+          <!-- (Another part starts with everything closed.) -->
+          {#key p.id}
+            <GaugeFields
+              part={p}
+              ctx={slow}
+              onchange={(look) =>
+                change((q) => {
+                  const { pieces: _p, color: _c, inner: _i, ...rest } = q as typeof p;
+                  return { ...rest, ...look };
+                })}
+            />
+          {/key}
         {/if}
         <Group title={p.kind === "reading" ? undefined : p.kind === "action" ? "Actions button" : p.kind === "panel" ? PANELS[p.panel].title : p.kind === "group" ? "Group" : "Text"}>
           {#if p.kind === "action"}
@@ -1019,20 +1044,22 @@
   }
   .displays {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 6px;
   }
   .look {
     display: grid;
     gap: 4px;
     justify-items: center;
-    padding: 5px;
+    align-content: start;
+    padding: 4px;
     border: 1px solid var(--line-2);
     border-radius: var(--radius-sm);
     background: var(--panel);
     color: var(--text-2);
     font: inherit;
-    font-size: 0.74rem;
+    font-size: 0.7rem;
+    line-height: 1.25;
     cursor: pointer;
     min-width: 0;
     transition:
@@ -1051,7 +1078,7 @@
   .pic {
     position: relative;
     width: 100%;
-    height: 76px;
+    height: 60px;
     overflow: hidden;
   }
   .live {
@@ -1091,7 +1118,7 @@
       display: none;
     }
     .displays {
-      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
     }
   }
   :global(html.phone) .editor h1,

@@ -40,6 +40,11 @@
     ["speed", "trend"], ["altitude", "altimeter"], ["altitude", "altitude-tape"], ["heading", "heading-tape"], ["heading", "compass"], ["heading", "compass-needle"],
     ["heart", "heart-trace"], ["shield-faces", "face-bars"], ["lights", "lamp-grid"], ["clock-utc", "clock-face"],
   ];
+  // (And every other display, on the first reading that has it.)
+  for (const d of Object.keys(DISPLAYS) as DisplayId[]) {
+    const id = EACH.some(([, x]) => x === d) ? undefined : READING_IDS.find((r) => displaysFor(r).includes(d));
+    if (id) EACH.push([id, d]);
+  }
   const TRY: [number, number][] = [[3, 1], [5, 1], [8, 1], [14, 1], [2, 2], [3, 2], [5, 2], [8, 2], [14, 2], [3, 3], [5, 3], [8, 3], [14, 3], [2, 4], [4, 4], [8, 4], [14, 4], [2, 6], [3, 6], [6, 6], [12, 6], [3, 10], [8, 10], [14, 10]];
   const NOTE: NewPart = { kind: "note", title: "Mining run, stay off comms" };
   const only = q.get("only")?.split(",");

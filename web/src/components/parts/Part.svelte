@@ -4,24 +4,38 @@
   // are the panels' own wherever there is one, so a part follows the page's design and
   // theme as the panels do.
   import type { PanelCtx } from "../../lib/context";
-  import type { DisplayId } from "../../lib/parts/displays";
+  import { GAUGES, INNER, innerFor, piecesFor, type DisplayId, type InnerId } from "../../lib/parts/displays";
+  import type { Color, Pieces } from "../../lib/parts/gauge";
   import { enlarged, remNow, type Align, type TextSize } from "../../lib/parts/size";
   import { DASH } from "../../lib/format";
-  import { missing, NO_SHIP, READINGS, speedUnit, type ReadingId } from "../../lib/parts/readings";
+  import { along01, gaugeOf, missing, NO_SHIP, READINGS, speedUnit, type ReadingId } from "../../lib/parts/readings";
   import { FACE_LABEL, faceList, shieldTone } from "../../lib/shields";
   import Annunciators from "../Annunciators.svelte";
   import Bar from "../Bar.svelte";
   import AltTape from "../gauges/AltTape.svelte";
   import Dial from "../gauges/Dial.svelte";
+  import Gauge from "../gauges/Gauge.svelte";
   import HeadingTape from "../gauges/HeadingTape.svelte";
   import HeartTrace from "../gauges/HeartTrace.svelte";
-  import Ring from "../gauges/Ring.svelte";
   import Sparkline from "../gauges/Sparkline.svelte";
   import Tank from "../gauges/Tank.svelte";
   import Altimeter from "./Altimeter.svelte";
+  import Badge from "./Badge.svelte";
+  import Bars from "./Bars.svelte";
+  import Cells from "./Cells.svelte";
   import ClockFace from "./ClockFace.svelte";
   import Compass from "./Compass.svelte";
+  import CompassArc from "./CompassArc.svelte";
+  import Digits from "./Digits.svelte";
+  import FaceRing from "./FaceRing.svelte";
   import Figure from "./Figure.svelte";
+  import Flaps from "./Flaps.svelte";
+  import Letters from "./Letters.svelte";
+  import Orb from "./Orb.svelte";
+  import Rise from "./Rise.svelte";
+  import Slide from "./Slide.svelte";
+  import StateLook from "./StateLook.svelte";
+  import Tape from "./Tape.svelte";
 
   let {
     ctx,
@@ -31,6 +45,9 @@
     named = true,
     size,
     align,
+    pieces,
+    color: picked,
+    inner,
   }: {
     ctx: PanelCtx;
     reading: ReadingId;
@@ -42,6 +59,10 @@
     /** The player's own choices for its text. */
     size?: TextSize;
     align?: Align;
+    /** And for a gauge: its pieces, its color, and what's inside it. */
+    pieces?: Pieces;
+    color?: Color;
+    inner?: InnerId | "none";
   } = $props();
 
   const r = $derived(READINGS[reading]);
@@ -49,15 +70,44 @@
   const why = $derived(missing(r, ctx));
   const look = $derived(r.read(ctx));
   const f = $derived(ctx.ship?.flight ?? null);
-  const color = $derived(look.tone && look.tone !== "muted" ? `var(--${look.tone})` : "var(--accent)");
+  /** Its scale, for whatever is drawn along one. */
+  const d = $derived(gaugeOf(r.kind, look));
+  // The player's color stands for "all's well": a warning's amber and red still show.
+  const own = $derived(look.tone === "warn" || look.tone === "bad" ? undefined : picked);
+  const color = $derived(own ? `var(--${own})` : look.tone && look.tone !== "muted" ? `var(--${look.tone})` : `var(--${d?.tone ?? "accent"})`);
+  /** The same for words, which are plain when they've nothing to say. */
+  const ink = $derived(own || (look.tone && look.tone !== "muted") ? color : look.tone ? "var(--text-3)" : "var(--text)");
+  const scale = $derived(d ?? { value: null, max: 1, labels: 4, tick: String, display: look.text, unit: "", tone: "accent" as const });
+  const level = $derived(along01(scale));
+  const alarm = $derived(scale.alarm == null ? null : along01(scale, scale.alarm));
+  const said = $derived(look.unit ? `${look.text} ${look.unit}` : look.text);
+  const label = $derived(named ? name : "");
+  const shape = $derived(GAUGES[display]);
+  const within = $derived(inner ?? innerFor(reading, display));
+  const second = $derived.by(() => {
+    if (!within || within === "none" || !shape) return null;
+    const l = READINGS[within].read(ctx);
+    return { value: l.value, name: INNER[within], color: l.tone === "warn" || l.tone === "bad" ? `var(--${l.tone})` : within === "boost" ? "var(--boost)" : "var(--data)" };
+  });
+  /** A dial nobody has changed is the panels' own. */
+  const usual = $derived(shape === "dial" && !pieces && !picked && inner === undefined);
+  /** A tape's numbers: about sixteen to its scale, at a round step. */
+  const step = $derived.by(() => {
+    const s = scale.max / 16;
+    const m = 10 ** Math.floor(Math.log10(s));
+    return Math.max(1, ([1, 2, 5, 10].find((x) => x * m >= s * 0.75) ?? 10) * m);
+  });
   // The instruments' own tones: the ones a level has.
   const tone = $derived(
-    look.tone === "good" || look.tone === "warn" || look.tone === "bad" || look.tone === "accent" ? look.tone : "muted",
+    look.tone === "good" || look.tone === "warn" || look.tone === "bad" || look.tone === "muted" ? look.tone : "accent",
   );
   const history = $derived(r.history);
   const historyUnit = $derived(reading === "speed" ? speedUnit(ctx) : reading === "altitude" ? "m" : "g");
   // These write the name themselves, in their own place.
-  const OWN: DisplayId[] = ["bar", "ring", "tank", "trend", "lamp", "lamp-grid"];
+  const OWN: DisplayId[] = [
+    "bar", "tank", "trend", "trend-bars", "lamp", "lamp-grid", "light", "block",
+    "lights", "steps", "chevrons", "honeycomb", "dots", "slider", "middle", "thermometer", "ground",
+  ];
   // The room it has. An instrument made for a set number of pixels is drawn larger as a whole
   // in a bigger box (`zoom`), and lays itself out in what that leaves.
   let boxW = $state(0);
@@ -86,37 +136,76 @@
       <Figure label={name} text={look.text} unit={look.unit} tone={look.tone} longest={r.longest} {size} {align} />
     {:else if display === "counter"}
       <Figure label={name} text={look.text.replaceAll(",", "")} unit={look.unit} tone={look.tone} longest={r.longest.replaceAll(",", "")} rolling {size} {align} />
-    {:else if display === "dial"}
+    {:else if usual}
       <div class="square">
-        {#if look.dial}
-          {@const d = look.dial}
-          <Dial
-            label={name}
-            value={d.value}
-            min={d.min}
-            max={d.max}
-            zero={d.zero ?? null}
-            labels={d.labels}
-            format={d.tick}
-            display={d.display}
-            unit={d.unit}
-            mode={d.mode}
-            sub={d.sub}
-            peak={d.peak ?? null}
-            alarm={d.alarm ?? null}
-            boost={d.boost ?? null}
-            color="var(--{d.tone})"
-          />
-        {:else}
-          <Dial label={name} value={look.value == null ? null : look.value * 100} max={100} labels={4} display={look.text.replace("%", "")} unit={look.value == null ? "" : "%"} {color} />
-        {/if}
+        <Dial
+          label={name}
+          value={scale.value}
+          min={scale.min}
+          max={scale.max}
+          zero={scale.zero ?? null}
+          labels={scale.labels}
+          format={scale.tick}
+          display={scale.display}
+          unit={scale.unit}
+          mode={scale.mode}
+          sub={scale.sub}
+          peak={scale.peak ?? null}
+          alarm={scale.alarm ?? null}
+          boost={scale.boost ?? null}
+          {color}
+        />
       </div>
-    {:else if display === "ring"}
-      <div class="ringbox"><Ring label={name} value={look.value} {tone} text={look.text} bare={!named} size={named ? "min(100cqw, 100cqh - 1.1rem)" : "min(100cqw, 100cqh)"} /></div>
+    {:else if shape}
+      <div class="round"><Gauge label={name} look={scale} {shape} pieces={piecesFor(reading, pieces)} {color} inner={second} /></div>
     {:else if display === "bar"}
-      <Bar label={named ? name : ""} value={look.value} {tone} text={look.text} empty={look.text} />
+      <Bar {label} value={level} {tone} text={said} empty={look.text} />
+    {:else if display === "lights" || display === "steps" || display === "chevrons" || display === "honeycomb" || display === "dots"}
+      <Cells kind={display === "lights" ? "leds" : display} label={name} name={label} value={level} {alarm} text={said} {color} />
+    {:else if display === "pips" || display === "stars"}
+      <Cells kind={display} label={name} value={look.value} total={look.of ?? 0} color={own || look.tone ? color : "var(--accent)"} />
+    {:else if display === "slider" || display === "middle" || display === "thermometer" || display === "ground"}
+      <Slide
+        kind={display === "slider" ? "slide" : display}
+        label={name}
+        name={label}
+        value={scale.value}
+        min={scale.min}
+        max={display === "ground" ? 1000 : scale.max}
+        zero={scale.zero ?? null}
+        labels={scale.labels}
+        tick={scale.tick}
+        alarm={scale.alarm ?? null}
+        text={said}
+        {color}
+      />
+    {:else if display === "tape"}
+      <Tape label={name} value={scale.value} {step} text={look.text} unit={look.unit} {color} />
+    {:else if display === "orb"}
+      <Orb label={name} value={level} text={look.text} {color} />
+    {:else if display === "arrow"}
+      <Rise label={name} value={scale.value} text={look.text} unit={look.unit ?? ""} sub={look.sub} {color} />
+    {:else if display === "digital"}
+      {#if /\d/.test(look.text) || look.text === DASH}
+        <Digits label={name} text={look.text} unit={look.unit} longest={r.longest} color={look.tone === "muted" && !own ? "var(--text-3)" : color} />
+      {:else}
+        <Figure label={name} text={look.text} tone={look.tone} words align="center" />
+      {/if}
+    {:else if display === "flip-board"}
+      <Flaps label={name} text={look.text} longest={r.longest} words={r.kind === "text"} color={ink} />
+    {:else if display === "badge"}
+      <Badge label={name} text={look.text} color={look.tone === "muted" ? "var(--text-3)" : color} />
+    {:else if display === "light" || display === "block"}
+      <StateLook kind={display === "light" ? "led" : "block"} label={name} name={named && !speaks ? name : ""} text={look.text} level={look.level ?? "off"} />
+    {:else if display === "compass-wide"}
+      <CompassArc heading={look.value} />
+    {:else if display === "letters"}
+      <Letters heading={look.value} {color} />
+    {:else if display === "face-ring" || display === "face-numbers"}
+      {@const faces = faceList(ctx.ship?.shields.faces)}
+      {#if faces.length}<FaceRing {faces} arcs={display === "face-ring"} />{:else}<p class="why">Not sent by the game</p>{/if}
     {:else if display === "tank"}
-      <div class="tankbox" class:lying><Tank label={named ? name : ""} value={look.value} {tone} note={look.text} /></div>
+      <div class="tankbox" class:lying><Tank {label} value={look.value} {tone} note={look.text} /></div>
     {:else if display === "lamp"}
       <Annunciators items={[{ key: reading, code: named && !speaks ? name : look.text, name: named && !speaks && look.text !== name ? look.text : "", level: look.level ?? "off" }]} />
     {:else if display === "lamp-grid"}
@@ -125,12 +214,14 @@
       <Sparkline
         samples={ctx.trends.samples}
         pick={(s) => history.pick(s, ctx)}
-        label={named ? name : ""}
+        {label}
         format={history.format}
         unit={historyUnit}
         zero={history.zero ?? true}
         height={Math.max(24, Math.floor(high - 22))}
       />
+    {:else if display === "trend-bars" && history}
+      <Bars label={name} name={label} samples={ctx.trends.samples} pick={(s) => history.pick(s, ctx)} zero={history.zero ?? true} text={said} {color} />
     {:else if display === "altimeter"}
       <div class="square"><Altimeter alt={f?.alt ?? null} /></div>
     {:else if display === "altitude-tape"}
@@ -197,10 +288,10 @@
   /* A round instrument in a wide box has room for its name in the corner, and takes the
      height that leaves. */
   @container part (min-aspect-ratio: 1.8) and (min-height: 60px) {
-    .in:has(> .name + .box .square) {
+    .in:has(> .name + .box :is(.square, .round)) {
       grid-template-rows: minmax(0, 1fr);
     }
-    .in:has(.square) > .name {
+    .in:has(:is(.square, .round)) > .name {
       position: absolute;
       max-width: 34%;
     }
@@ -239,6 +330,11 @@
     height: min(100cqw, 100cqh);
     margin: auto;
   }
+  .round {
+    display: grid;
+    width: 100%;
+    height: 100cqh;
+  }
   /* The tape is drawn for about 60 px (gauges/AltTape.svelte). */
   .tapebox {
     width: min(100%, 62px);
@@ -266,10 +362,10 @@
   }
   .box :global(.bar .val) {
     flex: none;
+    white-space: nowrap;
   }
   .box :global(.bar .label),
-  .tankbox :global(.label),
-  .box :global(.ring .label) {
+  .tankbox :global(.label) {
     max-width: 100cqw;
     overflow: hidden;
     white-space: nowrap;
@@ -324,6 +420,19 @@
       margin-left: -6px;
     }
   }
+  /* Short and narrow, the reading comes first, then the name; the track takes what's left. */
+  @container (max-height: 31px) and (max-width: 170px) {
+    [data-display="bar"] :global(.bar.bar:not(:has(.label:empty))) {
+      grid-template-columns: fit-content(50%) minmax(12px, 1fr) auto;
+      gap: 5px;
+    }
+    [data-display="bar"] :global(.bar .label.label) {
+      letter-spacing: 0;
+    }
+    [data-display="bar"] :global(.bar .val.val) {
+      font-size: 0.8rem;
+    }
+  }
 
   /* -- a tank: as tall as its box; in a wide one it lies on its side, under its name */
   .tankbox {
@@ -338,15 +447,13 @@
     height: 100%;
   }
   /* In a narrow box a long name takes two lines, closed up a little. */
-  .tankbox:not(.lying) :global(.label),
-  .ringbox :global(.ring > .label) {
+  .tankbox:not(.lying) :global(.label) {
     white-space: normal;
     text-wrap: balance;
     line-height: 1.15;
   }
   @container (max-width: 100px) {
-    .tankbox :global(.label),
-    .ringbox :global(.ring > .label) {
+    .tankbox :global(.label) {
       letter-spacing: 0.03em;
     }
   }
@@ -398,22 +505,6 @@
     left: calc(var(--m) * 100%);
     width: 1px;
     height: 8px;
-  }
-
-  /* -- a ring in a wide box: its name beside it, so it takes the whole height */
-  @container (min-aspect-ratio: 2) {
-    [data-display="ring"] :global(.ring:has(> .label)) {
-      --size: 100cqh !important;
-      grid-template-columns: 100cqh fit-content(calc(100% - 100cqh - 12px));
-      align-items: center;
-      justify-content: center;
-      gap: 12px;
-    }
-    [data-display="ring"] :global(.ring > .label) {
-      font-size: clamp(0.62rem, 8cqh, 0.8rem);
-      text-align: left;
-      white-space: normal;
-    }
   }
 
   /* -- a heart monitor: its number at the end of the trace, or under it in a tall box */

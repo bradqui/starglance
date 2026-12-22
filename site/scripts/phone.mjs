@@ -40,7 +40,7 @@ const SIZES = {
 const TABLETS = new Set(["820x1180", "1180x820"]);
 
 // Your own layouts (spec decision 283.4): the list in Settings, a new one, and its editor with
-// a part selected.
+// a gauge selected.
 async function pickCustom(page) {
   await page.locator(".drawer").getByRole("radio", { name: "Custom" }).click();
 }
@@ -51,7 +51,9 @@ async function newLayout(page) {
 async function editPart(page) {
   await newLayout(page);
   await page.getByRole("button", { name: "Make it" }).click();
-  await page.locator(".board .slot").first().click();
+  await page.locator('.board .slot[aria-label^="Speed"]').first().click();
+  // The pieces of its gauge, one of them open (spec decision 283.8).
+  await page.locator(".inspector .head", { hasText: "Pointer" }).click();
 }
 
 // What to load, and the part of the page that is the app (the fleet demo sits in a write-up).

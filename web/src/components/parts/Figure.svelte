@@ -45,8 +45,10 @@
   /** The longest word, which no line can be narrower than. */
   let wordWide = $state(0);
   const parts = $derived(words ? text.split(/[ -]+/) : []);
-  let w = $state(0);
-  let h = $state(0);
+  // (The room inside the padding words have in a tall box, or their last line is cut off.)
+  let room = $state<DOMRectReadOnly>();
+  const w = $derived(Math.round(room?.width ?? 0));
+  const h = $derived(Math.round(room?.height ?? 0));
   const set = $derived.by(() => {
     if (!w || !h || !wide) return null;
     const box = { w, h, ems: wide / 100, unit: unit ? unitWide / 100 : 0, rem: remNow(), size, word: wordWide / 100 };
@@ -62,8 +64,7 @@
   class:words
   class:plain
   style:--at={align}
-  bind:clientWidth={w}
-  bind:clientHeight={h}
+  bind:contentRect={room}
   role="img"
   aria-label="{label}: {text} {unit}"
 >
