@@ -21,6 +21,7 @@
   import { SCALES } from "../lib/scale";
   import { awake, wakeSupport } from "../lib/wakelock.svelte";
   import AgentSettings from "./AgentSettings.svelte";
+  import { layoutStore } from "../lib/custom/store.svelte";
   import LayoutList from "./custom/LayoutList.svelte";
   import HeaderAlerts from "./HeaderAlerts.svelte";
   import Group from "./settings/Group.svelte";
@@ -39,6 +40,7 @@
     updater = null,
     gameReason = null,
     tab: startTab = "look",
+    at = null,
     selfAlerts = true,
     layouts = true,
     editLayouts = false,
@@ -54,6 +56,8 @@
     /** Why the agent has no telemetry, if it knows (`AgentState.reason`). */
     gameReason?: string | null;
     tab?: SettingsTab | "dashboard";
+    /** Opens at the player's own layouts, in Layout. */
+    at?: { to: "layouts" } | null;
     /** Header alerts: your top bar's columns too (the cockpit view, not the hub's page). */
     selfAlerts?: boolean;
     /** The layout choice (the cockpit view; the fleet page's member panes are always Grid). */
@@ -66,8 +70,15 @@
   const zoom = $derived(pageZoom.value);
   let tab = $state<SettingsTab>("look");
   $effect.pre(() => {
-    const t = settingsTab(startTab);
+    const t = at ? "layout" : settingsTab(startTab);
     tab = t === "agent" && !agent ? "look" : t;
+  });
+  let yours = $state<HTMLElement>();
+  let went: typeof at = null; // once each time it's asked for, not on every visit to the tab
+  $effect(() => {
+    if (!at || at === went || !yours) return;
+    went = at;
+    yours.scrollIntoView({ block: "start" });
   });
   const TABS = $derived<[SettingsTab, string][]>([
     ["look", "Look"],
@@ -256,7 +267,9 @@
             {/if}
           </p>
         </Group>
-        {#if prefs.layout === "custom"}<LayoutList {prefs} canEdit={editLayouts} />{/if}
+        {#if prefs.layout === "custom" || layoutStore.all.length}
+          <div class="yours" bind:this={yours}><LayoutList {prefs} canEdit={editLayouts} /></div>
+        {/if}
       {/if}
 
       {#if gridEditing}
@@ -424,6 +437,11 @@
     gap: 12px;
     padding: calc(16px + var(--safe-top)) calc(18px + var(--safe-right)) 0 18px;
     background: color-mix(in srgb, var(--bg) 97%, transparent);
+  }
+  .yours {
+    display: grid;
+    gap: 20px;
+    scroll-margin-top: calc(118px + var(--safe-top)); /* clear of .top */
   }
   .body {
     padding: 18px calc(18px + var(--safe-right)) calc(28px + var(--safe-bottom)) 18px;

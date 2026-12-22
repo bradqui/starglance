@@ -32,6 +32,22 @@ describe("the player's layouts", () => {
     expect(JSON.parse(posts[0]).layouts.map((l: { name: string }) => l.name)).toEqual(["Flight", "Renamed"]);
   });
 
+  it("can be renamed, and never end up without a name", async () => {
+    const s = new LayoutStore();
+    await s.load();
+    const { id, name } = s.all[0];
+    s.rename(id, "   ");
+    s.rename(id, name);
+    await vi.runAllTimersAsync();
+    expect(posts).toHaveLength(0);
+    s.rename(id, "  Mining   runs ");
+    expect(s.get(id)?.name).toBe("Mining runs");
+    s.rename(id, "x".repeat(200));
+    expect(s.get(id)?.name).toHaveLength(40);
+    await vi.runAllTimersAsync();
+    expect(posts).toHaveLength(1);
+  });
+
   it("aren't sent while the PC's own aren't known", async () => {
     const s = new LayoutStore();
     answer = () => Promise.reject(new Error("no agent"));

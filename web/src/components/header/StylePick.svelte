@@ -33,6 +33,8 @@
       onPick: (id: string) => void;
       onEdit?: () => void;
       onNew?: () => void;
+      /** Settings, at the list of them. */
+      onManage?: () => void;
     };
   } = $props();
 
@@ -44,6 +46,7 @@
   };
   const EDIT = "M10.5 3l2.5 2.5L6 12.5l-3 .5.5-3z M9 4.5L11.5 7";
   const NEW = "M8 3v10 M3 8h10";
+  const MANAGE = "M2.5 4.5h2 M7 4.5h6.5 M2.5 8h2 M7 8h6.5 M2.5 11.5h2 M7 11.5h6.5";
   const AUTO_ICON = "M8 2.5a5.5 5.5 0 1 0 5.5 5.5 M13.5 2.5v3h-3";
   const showsDeck = $derived(!layout || layout === "deck");
   const deckName = $derived(DECKS.find((d) => d.id === deck)?.name ?? deck);
@@ -73,6 +76,7 @@
           })),
           ...(mine.onEdit && here && mine.showing ? [{ id: "do:edit", name: `Edit ${mine.showing.name}`, sub: "Move, resize, add, and remove its parts", icon: EDIT, on: false }] : []),
           ...(mine.onNew ? [{ id: "do:new", name: "New layout", sub: "Start from a ready-made one or an empty screen", icon: NEW, on: false }] : []),
+          ...(mine.onManage ? [{ id: "do:manage", name: "Manage layouts", sub: "Rename, reorder, copy, or delete them", icon: MANAGE, on: false }] : []),
         ],
       });
     }
@@ -101,6 +105,7 @@
     else if (kind === "mine") mine?.onPick(v);
     else if (id === "do:edit") mine?.onEdit?.();
     else if (id === "do:new") mine?.onNew?.();
+    else if (id === "do:manage") mine?.onManage?.();
     else onPin(v === "auto" ? null : (v as Deck));
   }
 </script>

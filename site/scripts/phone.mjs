@@ -56,6 +56,15 @@ async function editPart(page) {
   await page.locator(".inspector .head", { hasText: "Pointer" }).click();
 }
 
+async function renameLayout(page) {
+  await newLayout(page);
+  await page.getByRole("button", { name: "Make it" }).click();
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.evaluate(() => dispatchEvent(new CustomEvent("ft:settings", { detail: "layout" })));
+  await page.getByRole("button", { name: /^More for/ }).first().click();
+  await page.getByRole("menuitem", { name: "Rename" }).click();
+}
+
 // What to load, and the part of the page that is the app (the fleet demo sits in a write-up).
 const SURFACES = [
   { name: "cockpit", url: "/demo/cockpit.html?badge=0&live", wait: ".dash", root: "body" },
@@ -65,6 +74,7 @@ const SURFACES = [
   { name: "custom-settings", url: "/demo/cockpit.html?badge=0&live&layout=custom&customize=layout", wait: ".drawer", root: ".drawer", act: pickCustom },
   { name: "custom-new", url: "/demo/cockpit.html?badge=0&live&layout=custom", wait: ".quick", root: '[role="dialog"]', act: newLayout },
   { name: "custom-editor", url: "/demo/cockpit.html?badge=0&live&layout=custom", wait: ".quick", root: ".editor", act: editPart },
+  { name: "custom-rename", url: "/demo/cockpit.html?badge=0&live&layout=custom", wait: ".quick", root: ".drawer", act: renameLayout },
   { name: "fleet", url: "/demo/", wait: "#demo > .frame .board", root: "#demo > .frame" },
   { name: "fleet-member", url: "/demo/#ace", wait: "#demo > .frame .board", root: "#demo > .frame" },
 ];

@@ -146,7 +146,10 @@
   // the Agent tab with a "ft:settings" event.
   // (?customize=layout opens on that tab.)
   let settingsTab = $state<SettingsTab>(settingsTabOf(new URLSearchParams(location.search).get("customize")));
-  function openSettings(tab: SettingsTab) {
+  /** Where in the tab to open: your own layouts, from the Style list (a new object each time). */
+  let settingsAt = $state.raw<{ to: "layouts" } | null>(null);
+  function openSettings(tab: SettingsTab, at: typeof settingsAt = null) {
+    settingsAt = at;
     if (fleetOpen && !phoneOn) showFleet(false);
     settingsTab = tab === "agent" && (!asPC() || demo) ? "look" : tab; // Agent settings: the PC (or Full control)
     customizing = true;
@@ -465,6 +468,7 @@
       onPick: pickLayout,
       onEdit: canEdit && custom ? () => edit(custom.id) : undefined,
       onNew: canEdit && layoutStore.room ? () => (making = true) : undefined,
+      onManage: canEdit && layoutStore.all.length ? () => openSettings("layout", { to: "layouts" }) : undefined,
     }}
     quick={quickIn ? quickBar : undefined}
     onCustomize={() => (customizing ? (customizing = false) : openSettings("look"))}
@@ -575,7 +579,7 @@
 {/if}
 
 {#if customizing && (!fleetOpen || phoneOn)}
-  <Customize {store} compact={compactNow} agent={asPC() && !demo} editLayouts={canEdit} uplinks={live.uplinks} updater={live.updater} gameReason={live.agent?.reason} tab={settingsTab} onClose={() => (customizing = false)} onWhatsNew={() => (whatsNew = true)} />
+  <Customize {store} compact={compactNow} agent={asPC() && !demo} editLayouts={canEdit} uplinks={live.uplinks} updater={live.updater} gameReason={live.agent?.reason} tab={settingsTab} at={settingsAt} onClose={() => (customizing = false)} onWhatsNew={() => (whatsNew = true)} />
 {/if}
 
 <style>

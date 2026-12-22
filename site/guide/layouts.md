@@ -39,6 +39,12 @@ All of your layouts are in the **Style** list. Once you have two or more for a s
 
 Layouts can also switch on their own. In the editor, set **Show it automatically** to flying, combat, on foot, or a live op, and then pick **Auto** in the quick row. If you want to stay on one layout, just pick it by name.
 
+## Rename, copy, or delete them
+
+Pick **Manage layouts** in the **Style** list. That opens **Settings → Layout** right at **Your layouts**, which has all of them, including the ones you made for other screens. Click **⋯** next to one to **Rename** it, **Duplicate** it, move it up or down, or **Delete** it.
+
+The order matters a little, because it's also the order of the buttons in the quick row. Starglance asks before it deletes a layout, but you can't get it back afterward, so make sure it's the right one.
+
 ## Tablets, phones, and other screens
 
 Every layout is made for one kind of screen, which can be a desktop, an ultrawide, or a tablet or phone held either way. The editor shows it at that size, so you can make your phone's layout while you're sitting at your PC. If you already have a layout you like, **Copy for** makes a version of it for another screen and finds a new place for each part. You'll probably want to move a few things around afterward.

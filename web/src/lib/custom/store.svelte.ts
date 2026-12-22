@@ -1,7 +1,7 @@
 // The player's own layouts, kept by the agent on the PC, so every window and paired device
 // has the same ones. Changed on the PC, or on a device with Full control. Without an agent
 // (the demo) they last until the page closes.
-import { copyFor, MAX_LAYOUTS, parseLayouts, type CustomLayout } from "./model";
+import { cleanText, copyFor, MAX_LAYOUTS, parseLayouts, type CustomLayout } from "./model";
 
 const SAVE_DELAY_MS = 400;
 
@@ -55,6 +55,13 @@ export class LayoutStore {
   put(l: CustomLayout): void {
     this.all = this.all.some((x) => x.id === l.id) ? this.all.map((x) => (x.id === l.id ? l : x)) : [...this.all, l].slice(0, MAX_LAYOUTS);
     this.#changed();
+  }
+
+  /** Another name for it; an empty one keeps the name it has. */
+  rename(id: string, name: string): void {
+    const l = this.get(id);
+    const clean = cleanText(name);
+    if (l && clean && clean !== l.name) this.put({ ...l, name: clean });
   }
 
   remove(id: string): void {
