@@ -80,7 +80,7 @@ A theme the player made (spec decisions 302.1 to 302.3) starts from a built-in o
 - **Costly shadows** (glows, wide soft ones) are in the `html.fx` rules; without Effects a plain one takes their place (`--my-…-plain`).
 - **Nothing in a theme moves,** and none can change how something moves ([MOTION.md](MOTION.md)).
 - `?theme=blueprint`, `nightwatch`, `carbon`, `nebula`, `phosphor` or `paper` previews a ready-made one. Check a new surface or instrument in two or three of them.
-- **Carbon, brushed metal and metal plate are materials:** white where the light falls and black in the shade, over whatever color is behind them. A pattern color only tints them, and how solid it is sets how strong they are. On a panel they're much quieter (`quiet` in `patterns.ts`), because there's text over them. Judge a texture at its real size, on a panel with small text, dark and light, and at 2560×1440, where the page is zoomed.
+- **Carbon, brushed metal and metal plate are materials:** white where the light falls and black in the shade, over whatever color is behind them. A pattern color only tints them, and how solid it is sets how strong they are. On a panel they're quieter (`quiet` in `patterns.ts`), because there's text over them, and carbon's full strength is set where it stops looking like carbon (`most`), so every setting is one you might want. Judge a texture at its real size, on a panel with small text, dark and light, and at 2560×1440, where the page is zoomed.
 - **A texture is made once and repeats without a seam** (`textures.test.ts`), and nothing in it is random, so it's the same picture every time.
 - **Ids are saved:** never rename or reuse one of a pattern, typeface, detail, shadow or color.
 

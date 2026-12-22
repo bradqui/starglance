@@ -73,8 +73,8 @@ export function carbonLit(tow: number): Lit {
     const name = up ? i + 8 * mod(j + k, 8) : 64 + j + 8 * mod(i - k + 2, 8);
     const fiber = at(Math.floor(across * fibers), name, 3) - 0.5;
     const bundle = at(name, 5, 9) - 0.5;
-    const lit = (up ? 0.86 : 0.24) * arch * facing * round;
-    return clamp(lit * (1 + 0.3 * bundle + 0.4 * fiber) - 0.5 * (1 - arch * round) - (up ? 0.12 : 0.26) + 0.1 * fiber, -1, 1);
+    const lit = (up ? 0.78 : 0.42) * arch * facing * round;
+    return clamp(lit * (1 + 0.25 * bundle + 0.3 * fiber) - 0.42 * (1 - arch * round) - (up ? 0.1 : 0.2) + 0.08 * fiber, -1, 1);
   };
 }
 
@@ -209,12 +209,13 @@ function canvas(w: number, h: number, paint: (px: Uint8ClampedArray, w: number, 
 
 const kept = new Map<string, string>();
 /** A lit surface as a picture that repeats every `size` pixels: white where it's lit, black
- * where it's in shade, as strong as `k` (in twentieths, so there are only so many to keep).
+ * where it's in shade, as strong as `k` (in steps, smaller ones where it's faint, so there are only so many to keep).
  * Empty where nothing can be drawn (the tests). */
 export function litTile(name: string, size: number, k: number, lit: (px: number) => Lit, most = 512): string {
   const sharp = typeof devicePixelRatio === "number" && devicePixelRatio * (parseFloat(document.documentElement.style.getPropertyValue("--z")) || 1) > 1.1 ? 2 : 1;
   const px = Math.min(most, Math.round(size * sharp));
-  const force = Math.max(1, Math.round(k * 20)) / 20;
+  const steps = k < 0.4 ? 50 : 20;
+  const force = Math.max(1, Math.round(k * steps)) / steps;
   const key = `${name} ${px} ${force}`;
   let url = kept.get(key);
   if (url === undefined) {
@@ -224,7 +225,7 @@ export function litTile(name: string, size: number, k: number, lit: (px: number)
         for (let x = 0; x < px; x++, o += 4) {
           const v = f(x + 0.5, y + 0.5) * force;
           d[o] = d[o + 1] = d[o + 2] = v > 0 ? 255 : 0;
-          d[o + 3] = Math.abs(v) < 0.1 ? Math.round(Math.abs(v) * 255) : Math.round((Math.abs(v) * 255) / 4) * 4;
+          d[o + 3] = force < 0.4 || Math.abs(v) < 0.1 ? Math.round(Math.abs(v) * 255) : Math.round((Math.abs(v) * 255) / 4) * 4;
         }
     });
     url = "";

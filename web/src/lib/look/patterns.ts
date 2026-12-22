@@ -32,6 +32,8 @@ interface PatternKind {
   faint: number;
   /** The same on a panel, where there's text over it (unset: no different). */
   quiet?: number;
+  /** How strong it is at its strongest, where all of it would be more than anyone wants. */
+  most?: number;
   /** Its size only shows behind a page: a panel has no use for the setting. */
   one?: boolean;
   /** Too big, or drawn to the page's shape: not for a panel. */
@@ -46,7 +48,7 @@ export const PATTERNS = {
   scan: { name: "Scan lines", size: [4, 2, 24], weight: [1, 0.5, 12], angle: 0, faint: 0.12 },
   brushed: { name: "Brushed metal", size: [20, 10, 60], angle: 0, turn: 45, material: true, faint: 0.5, quiet: 0.18 },
   plate: { name: "Metal plate", size: [100, 50, 200], material: true, faint: 0.5, quiet: 0.24, one: true },
-  carbon: { name: "Carbon weave", size: [6, 4, 24], material: true, faint: 0.36, quiet: 0.1 },
+  carbon: { name: "Carbon weave", size: [6, 4, 24], material: true, most: 0.32, faint: 0.5, quiet: 0.32 },
   contours: { name: "Contour lines", size: [560, 200, 1200], weight: [1, 0.5, 4], faint: 0.2 },
   stars: { name: "Stars", size: [520, 200, 1000], weight: [1.2, 0.5, 4], faint: 0.8, page: true },
   nebula: { name: "Nebula", size: [100, 40, 200], faint: 0.5, page: true },
@@ -82,7 +84,7 @@ export const patternInk = (id: PatternId, accent: string, panel = false): string
 /** The lightest it gets anywhere, to see whether text can be read over it. */
 export const patternPeak = (p: Pattern, accent: string, panel = false): string => {
   const c = p.color ?? patternInk(p.id, accent, panel);
-  return patternKind(p.id).material ? withAlpha("#ffffff", alphaOf(c) * 0.8) : c;
+  return patternKind(p.id).material ? withAlpha("#ffffff", alphaOf(c) * (patternKind(p.id).most ?? 1) * 0.8) : c;
 };
 
 /** Stars on a tile of `s` pixels: mostly faint ones, a few near enough to glow, some warmer
@@ -205,9 +207,10 @@ export function patternLayers(p: Pattern, accent: string, panel = false): string
     case "carbon": {
       // The cloth, a gloss over it, and its color.
       const tile = Math.round(s * 8);
-      const url = litTile("carbon", tile, Math.min(1, alphaOf(c) * 1.15), (px) => carbonLit(px / 8));
-      const gloss = (v: number) => withAlpha("#ffffff", v * alphaOf(c));
-      return [`linear-gradient(118deg, ${gloss(0.17)}, ${gloss(0.03)} 34%, transparent 52%, ${gloss(0.02)} 70%, ${gloss(0.1)})`, ...(url ? [`url("${url}") 0 0 / ${tile}px ${tile}px`] : []), `linear-gradient(${faded(0.1)} 0 0)`];
+      const strong = alphaOf(c) * k.most!;
+      const url = litTile("carbon", tile, strong, (px) => carbonLit(px / 8));
+      const gloss = (v: number) => withAlpha("#ffffff", v * strong);
+      return [`linear-gradient(118deg, ${gloss(0.17)}, ${gloss(0.03)} 34%, transparent 52%, ${gloss(0.02)} 70%, ${gloss(0.1)})`, ...(url ? [`url("${url}") 0 0 / ${tile}px ${tile}px`] : []), `linear-gradient(${faded(0.05)} 0 0)`];
     }
     case "contours": {
       hills ??= contourPaths();

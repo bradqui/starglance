@@ -58,7 +58,7 @@
   const picture = (id: PatternId) => {
     const k = patternKind(id);
     // (a material's own white shows on a dark tile and its shade on a light one)
-    if (k.material) return patternLayers({ id, size: id === "carbon" ? 5 : id === "plate" ? 50 : 12, color: "#ffffffb3" }, accent).join(", ");
+    if (k.material) return patternLayers({ id, size: id === "carbon" ? 5 : id === "plate" ? 50 : 12, color: id === "carbon" ? "#ffffff" : "#ffffffb3" }, accent).join(", ");
     const small = { size: id === "nebula" ? undefined : id === "tunnel" ? 160 : id === "stars" ? k.size[1] : Math.max(k.size[1], Math.min(16, k.size[0])) , weight: id === "tunnel" ? 4 : undefined };
     return patternLayers({ id, color: withAlpha(solidOf(accent), Math.min(1, k.faint * 3.2)), ...small }, accent).join(", ");
   };

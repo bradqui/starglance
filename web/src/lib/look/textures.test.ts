@@ -34,6 +34,10 @@ describe("the textures", () => {
     for (let i = 0; i < 4000; i++) expect(Math.abs(f((i * 7) % 128, Math.floor(i / 31)))).toBeLessThan(0.07);
   });
 
+  it("never make carbon stark, however strong it's set", () => {
+    expect(alphaOf(patternPeak({ id: "carbon", color: "#ffffff" }, "#5fd4e8"))).toBeLessThan(0.3);
+  });
+
   it("draw the same hills every time, inside their tile", () => {
     const a = contourPaths();
     expect(contourPaths()).toEqual(a);
@@ -45,7 +49,7 @@ describe("the textures", () => {
   it("are quieter on a panel, where there's text over them", () => {
     for (const id of PATTERN_IDS) {
       const [page, panel] = [false, true].map((on) => alphaOf(patternInk(id, "#5fd4e8", on)));
-      if (patternKind(id).material) expect(panel).toBeLessThan(page / 2);
+      if (patternKind(id).material) expect(panel).toBeLessThan(page * 0.7);
       else expect(panel).toBe(page);
       expect(alphaOf(patternPeak({ id }, "#5fd4e8", true))).toBeLessThanOrEqual(panel);
     }
