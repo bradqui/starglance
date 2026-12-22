@@ -14,6 +14,7 @@ export type Still = "none" | "ship" | "all";
 
 export type ActionsDock = "right" | "left" | "top" | "bottom";
 export const ACTIONS_DOCKS: ActionsDock[] = ["right", "left", "top", "bottom"];
+export type QuickRow = "bar" | "below" | "off";
 export type ActionsAlign = "start" | "center" | "end";
 const span = (v: unknown, lo: number, hi: number, d: number) =>
   typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi ? v : d;
@@ -56,6 +57,12 @@ export interface Prefs {
   scale: Scale;
   /** The full view's layout: Center stage, Grid (`full`) or Context deck (lib/layouts). */
   layout: LayoutMode;
+  /** With `layout` Custom: which of the player's own layouts (lib/custom), or "auto" for the
+   * one that suits what they're doing. */
+  custom: string;
+  /** Those layouts, one tap each: in the top bar (under it when there's no room), always
+   * under it, or not at all. */
+  quickRow: QuickRow;
   /** Ship holograms (decision 53): ask first; real models from FleetYards; our generic
    * ship; or the drawn outline. */
   shipModels: ShipModels;
@@ -91,6 +98,8 @@ export function defaultPrefs(): Prefs {
     focus: "off",
     scale: "auto",
     layout: DEFAULT_LAYOUT,
+    custom: "auto",
+    quickRow: "bar",
     shipModels: "ask",
     still: "none",
     angle: null,
@@ -138,6 +147,8 @@ export function parsePrefs(saved: unknown): Prefs {
     focus: ["spot", "strip", "both"].includes(raw.focus) ? raw.focus : "off",
     scale: readScale(raw.scale),
     layout: isLayout(raw.layout) ? raw.layout : d.layout,
+    custom: typeof raw.custom === "string" && raw.custom.length <= 40 ? raw.custom : d.custom,
+    quickRow: ["below", "off"].includes(raw.quickRow) ? raw.quickRow : d.quickRow,
     shipModels: ["real", "generic", "outline"].includes(raw.shipModels) ? raw.shipModels : "ask",
     still: ["ship", "all"].includes(raw.still) ? raw.still : "none",
     angle: readAngle(raw.angle),

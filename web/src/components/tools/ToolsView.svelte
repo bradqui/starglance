@@ -4,6 +4,8 @@
   // list in the top bar). For now each activity has its Now and its History of sessions
   // (decision 271.2); a tool's own page (Mining's bags and ore) comes with the tool.
   // The PC changes them; a paired device reads them.
+  // Built from the settings kit, so it moves as the kit does (docs/MOTION.md): rows fold open,
+  // and another tool's page, keyed by the tool, rises into the last one's place.
   import { phone } from "../../lib/phone.svelte";
   import { asPC, view } from "../../lib/remote.svelte";
   import {
@@ -141,6 +143,7 @@
   {#if !tools}
     <p class="wait">{socket === "open" ? "Waiting for the agent…" : view.remote ? "Can't reach the PC." : "Can't reach the agent."}</p>
   {:else}
+    {#key tool.id}
     <div class="set-page">
       {#if phone.on && TOOLS.length > 1}
         <!-- A phone has no pick lists (decision 261.1): the tools as a row, the one picked
@@ -263,6 +266,7 @@
         {view.remote ? (view.full ? "Entering or deleting a session is done on the PC." : "Start and end sessions here; other changes are made on the PC, or from a device with Full control.") : ""}
       </p>
     </div>
+    {/key}
   {/if}
 </section>
 

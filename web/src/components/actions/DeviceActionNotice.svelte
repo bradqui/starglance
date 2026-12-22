@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pop } from "../../lib/motion";
   import { ICONS, iconFor, shortName } from "../../lib/actions/info";
   import { actionsStore } from "../../lib/actions/store.svelte";
 
@@ -32,7 +33,7 @@
 </script>
 
 {#if shown}
-  <div class="notice chip" role="status" aria-live="polite">
+  <div transition:pop={{ from: "bottom", by: 14 }} class="notice chip" role="status" aria-live="polite">
     <span class="dot"></span>
     <span class="text">
       <span class="who">{shown.device} {shown.did}</span>

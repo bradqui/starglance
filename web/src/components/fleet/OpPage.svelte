@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ease } from "../../lib/motion";
   import { onMount, untrack } from "svelte";
   import { api } from "../../lib/api";
   import { opCalls } from "../../lib/opcalls";
@@ -190,7 +191,7 @@
 </script>
 
 <!-- One root: the board's page area sizes its first view row by content. -->
-<div class="oppage">
+<div class="oppage" in:ease|global>
 {#if op.report}
   <OpReportView {op} report={op.report} canDelete={plansOps(me, officerCan) && onHub} />
 {/if}

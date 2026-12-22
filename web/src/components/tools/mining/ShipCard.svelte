@@ -19,6 +19,7 @@
     type MiningState,
     type MShip,
   } from "../../../lib/mining";
+  import { fold } from "../../../lib/motion";
   import Ask from "../../settings/Ask.svelte";
   import OreBar from "./OreBar.svelte";
 
@@ -177,7 +178,7 @@
     {#if stale}<span class="nudge">You've mined for {duration(ship.mined_since_ms)} since your last update.</span>{/if}
   </div>
   {#if unloading}
-    <div class="unload">
+    <div class="unload" transition:fold>
       {#if stale}
         <p class="warn small">You've mined for {duration(ship.mined_since_ms)} since your last update: update first, so the bags move with what's in them.</p>
       {/if}
@@ -220,15 +221,15 @@
         {@const lines = addUp(r.bags.map((b) => b.lines))}
         <button type="button" class="bag grp" class:emptyrow={r.kind === "empty"} aria-expanded={!!open[key]} onclick={() => (open = { ...open, [key]: !open[key] })}>
           {#if r.kind === "empty"}
-            <span class="bn muted"><span class="caret" aria-hidden="true">{open[key] ? "▾" : "▸"}</span>{r.bags.length} empty {r.bags[0].type_name}s ({bagNames(r.bags)}){r.bags[0].how === "attached" ? ", on the rack" : ""}</span>
+            <span class="bn muted"><span class="caret" class:open={open[key]} aria-hidden="true">▸</span>{r.bags.length} empty {r.bags[0].type_name}s ({bagNames(r.bags)}){r.bags[0].how === "attached" ? ", on the rack" : ""}</span>
           {:else}
-            <span class="bn"><span class="caret" aria-hidden="true">{open[key] ? "▾" : "▸"}</span>{bagNames(r.bags)} <b class="count">×{r.bags.length}</b></span>
+            <span class="bn"><span class="caret" class:open={open[key]} aria-hidden="true">▸</span>{bagNames(r.bags)} <b class="count">×{r.bags.length}</b></span>
             <OreBar {lines} capacity={sumCap(r.bags)} assumed {slots} />
             <span class="num bf">{scu(sumFill(r.bags))} / {scu(sumCap(r.bags))} · {short(r.bags[0])} · {inertShare(lines)}% inert</span>
           {/if}
         </button>
         {#if open[key]}
-          <div class="items">
+          <div class="items" transition:fold>
             {#each r.bags as b (b.id)}{@render bagButton(b)}{/each}
           </div>
         {/if}
@@ -257,6 +258,9 @@
     overflow: hidden;
     display: flex;
     flex-direction: column;
+    transition:
+      border-color var(--quick),
+      box-shadow var(--quick);
   }
   .ship.on {
     border-color: var(--accent);
@@ -391,6 +395,7 @@
     border-radius: var(--radius-sm);
     cursor: pointer;
     font-size: 0.82rem;
+    transition: background-color var(--quick);
   }
   @media (hover: hover) {
     .bag:hover {
@@ -415,6 +420,11 @@
     display: inline-block;
     width: 1em;
     color: var(--text-3);
+    text-align: center;
+    transition: transform var(--quick);
+  }
+  .caret.open {
+    transform: rotate(90deg);
   }
   .count {
     color: var(--accent);

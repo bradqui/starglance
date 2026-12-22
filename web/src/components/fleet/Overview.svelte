@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ease, pop } from "../../lib/motion";
   import { chipOf } from "../../lib/mode";
   import {
     CATEGORIES,
@@ -134,7 +135,7 @@
   const shipCrews = $derived(crews(rows).filter((c) => c[0].ship).sort((a, b) => b.length - a.length));
 </script>
 
-<div class="overview">
+<div class="overview" in:ease>
   <section class="tiles">
     {#each tiles as t (t.label)}
       <div class="tile stat {t.tone}">
@@ -194,7 +195,7 @@
     </div>
     <ol>
       {#each keyedEvents(feed) as { e, key } (key)}
-        <li class="{eventTone(e.kind, e.data)} cat-{eventCategory(e.kind)}" class:nearby={e.kind === "vehicle_destroyed"}>
+        <li in:pop={{ from: "top", scale: 1 }} class="{eventTone(e.kind, e.data)} cat-{eventCategory(e.kind)}" class:nearby={e.kind === "vehicle_destroyed"}>
           <span class="icon"><EventIcon kind={e.kind} size={13} /></span>
           <button class="name tap" style:--tap="14px" onclick={() => onOpen(e.member)}>{roster[e.member]?.name ?? "Someone"}</button>
           <span class="text">{eventText(e.kind, e.data)}</span>

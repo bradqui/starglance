@@ -4,7 +4,7 @@
 // their own worst check and the team's current objective; a team's lead adds their team's
 // problems; the commander and the deputy get the op's numbers, its problems and a line a team
 // instead. Nothing here is new data: it's the op's tab, made small.
-import { checksFor, inOp, isReady, needsYou, opShard, type Checks, type Fix } from "./command";
+import { checksFor, inOp, isReady, myOp, needsYou, opShard, type Checks, type Fix } from "./command";
 import type { Hangar } from "./fleetyards";
 import { autoText } from "./ops";
 import { prepCrew, prepLines, prepTallies, type PrepTally } from "./prep";
@@ -111,6 +111,15 @@ export function hasBrief(op: Op | undefined, me: string): op is Op {
     op.state === "live" &&
     (op.commander === me || op.deputy === me || op.wings.some((w) => w.lead === me) || inOp(op).some((s) => s.member === me))
   );
+}
+
+/** The live op with a brief for you, from the fleet as the page has it: what the Wingmates
+ * panel's place shows while there is one (decision 260.1). */
+export function liveOpFor(wing: { me: { id: string } | null; ops: Op[] } | null | undefined): Op | null {
+  const me = wing?.me?.id;
+  if (!me) return null;
+  const o = myOp(wing.ops, me, Date.now());
+  return hasBrief(o, me) ? o : null;
 }
 
 /** The brief for you on this op, or null when it isn't live or you aren't on it. */

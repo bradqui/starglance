@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fade, USUAL } from "../../lib/motion";
   import { phone } from "../../lib/phone.svelte";
   import type { Snapshot } from "../../lib/types";
   import ActionsDeck from "./ActionsDeck.svelte";
@@ -32,7 +33,7 @@
 
 <svelte:window bind:innerWidth={w} />
 
-<main class="page" class:popout class:replay class:section>
+<main class="page" in:fade={{ duration: USUAL }} class:popout class:replay class:section>
   {#if !popout && !section}
     <header>
       <button type="button" class="back" onclick={onBack}>◀ {back}</button>

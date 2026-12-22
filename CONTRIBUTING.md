@@ -21,7 +21,7 @@ cd web && npm install && npm run check && npm run build
 
 - Everything runs without the game: `uv run python -m starglance run --replay --open` plays real recordings.
 - Read [docs/SPEC.md](docs/SPEC.md) first, especially its numbered decisions. A change that goes against one should say why, and add a new decision. A new decision takes its pull request's number (`231.1`, `231.2`), so open the pull request as a draft before writing it.
-- Changing the page (`web/`)? Read [docs/UI.md](docs/UI.md) first: how the interface is built (tokens, buttons, settings pages, tabs, dialogs, phones), and the checklist to go through before a pull request.
+- Changing the page (`web/`)? Read [docs/UI.md](docs/UI.md) first: how the interface is built (tokens, buttons, settings pages, tabs, dialogs, phones), and the checklist to go through before a pull request. Anything that moves follows [docs/MOTION.md](docs/MOTION.md), and `npm run motion` in `web/` shows every motion there is.
 - Treat every field from the game as optional: CIG can change the stream in any patch. A behaviour change in the normalizer comes with a test against a recording.
 - New recordings must be scrubbed of aUEC and player names before they're committed (`tests/test_fixtures.py` checks). Test names are made up (Rook, Ace, Kestrel...).
 - Keep the repo generic: nothing about a particular org, server or person.
