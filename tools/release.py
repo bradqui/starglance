@@ -55,6 +55,9 @@ _LINE = {
     PROJECT: re.compile(r'^(version = ")([^"]*)(")', re.M),
     LOCK: re.compile(r'(^name = "starglance"\r?\nversion = ")([^"]*)(")', re.M),
 }
+_BUILD = re.compile(r'^(BUILD = ")([^"]*)(")', re.M)
+BUILD_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,79}$")
+"""A test build's name (decision 282.1): a branch's, as git allows them, in a quoted line."""
 _MIN_AGENT = re.compile(r'^MIN_AGENT_VERSION = "([^"]*)"', re.M)
 
 NOT_SHIPPED = ("docs/", "site/", "tests/")
@@ -171,7 +174,8 @@ def check(repo: Repo, tag: str, commit: str | None = None) -> Verdict:
                 say(
                     f"{tag} isn't what {was} was: {', '.join(changed[:8])}"
                     f"{' and more' if len(changed) > 8 else ''} changed since. Cut another beta "
-                    f"and let people try it, or release from {was} on a {line} branch."
+                    f"and let people try it, or release what {was} was (docs/RELEASING.md, "
+                    '"When main has moved past the beta").'
                 )
 
     oldest = _MIN_AGENT.search(repo.at(at, HUB))
@@ -203,6 +207,18 @@ def stamp(root: Path, version: str) -> None:
         if n != 1:
             raise SystemExit(f"::error::{path} has no version line")
         file.write_bytes(new.encode("utf-8"))
+
+
+def name_build(root: Path, build: str) -> None:
+    """A test build's name into the agent (decision 282.1): a dry run's, its branch."""
+    if not BUILD_NAME.fullmatch(build):
+        raise SystemExit(f"::error::Not a name for a test build: {build!r}")
+    file = root / AGENT
+    text = file.read_bytes().decode("utf-8")
+    new, n = _BUILD.subn(rf"\g<1>{build}\g<3>", text, count=1)
+    if n != 1:
+        raise SystemExit(f"::error::{AGENT} has no BUILD line")
+    file.write_bytes(new.encode("utf-8"))
 
 
 def beta_notes(repo: Repo, tag: str, previous: str | None, commit: str | None = None) -> str:
@@ -249,6 +265,9 @@ def _stamp(args: argparse.Namespace) -> int:
     version = V.from_tag(args.tag)
     if version is None:
         raise SystemExit(f"::error::Not a release tag: {args.tag}")
+    if args.build:
+        name_build(ROOT, args.build)
+        print(f"A test build: {args.build}.")
     if not V.is_beta(version):
         print(f"{args.tag} is a Stable release: its files say so themselves.")
         return 0
@@ -278,6 +297,8 @@ def main(argv: list[str] | None = None) -> int:
             one.add_argument("--commit", help="what would be tagged, if the tag isn't there yet")
         if name == "check":
             one.add_argument("--dry-run", action="store_true", help="say the problems, pass anyway")
+        if name == "stamp":
+            one.add_argument("--build", default="", help="a dry run's name: its branch (282.1)")
         one.set_defaults(run=run)
     args = parser.parse_args(argv)
     return args.run(args)

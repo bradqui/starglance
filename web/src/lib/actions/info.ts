@@ -11,7 +11,8 @@ export interface CatalogAction {
   description: string;
   category: string;
   keys: string | null;
-  source: "you" | "default" | "none";
+  /** Whose binding: yours, the game's default, none, or Starglance's own fixed key (decision 281.1). */
+  source: "you" | "default" | "none" | "starglance";
   pressable: boolean;
   /** The running game lists it for apps (Star Citizen 5.0): a tap goes through the game's
    * own action call, and needs no key. */
@@ -56,6 +57,7 @@ const SHORT: Record<string, string> = {
   v_view_cycle_fwd: "Camera",
   thirdperson: "3rd person",
   free_thirdperson_camera: "Free look",
+  sg_screenshot: "Screenshot", // Starglance's own: the game's Print Screen (decision 281.1)
   foip_pushtotalk: "Talk",
   foip_pushtotalk_proximity: "Talk nearby",
   v_starmap: "Map",
@@ -143,6 +145,7 @@ export const ICONS: Record<string, string> = {
   noise: "M2 8h1.5l1.5-4 2 8 2-10 2 8 1.5-2H14",
   talk: "M6 2.5h4v6.5H6z M3.5 7.5a4.5 4.5 0 0 0 9 0 M8 12v2.5",
   camera: "M1.5 4.5h9v7h-9z M10.5 7l4-2v6l-4-2",
+  screenshot: "M1.5 5V1.5H5 M11 1.5h3.5V5 M14.5 11v3.5H11 M5 14.5H1.5V11 M8 5.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5z",
   map: "M1.5 3.5 5.5 2l5 1.5 4-1.5v10.5l-4 1.5-5-1.5-4 1.5z M5.5 2v10.5 M10.5 3.5V14",
   mobi: "M4.5 1.5h7v13h-7z M7 12.5h2",
   chat: "M2 3h12v8H7l-3 3v-3H2z",
@@ -173,6 +176,7 @@ export const ICONS: Record<string, string> = {
 };
 
 const ICON_RULES: [RegExp, string][] = [
+  [/screenshot/, "screenshot"],
   [/landing_system|_gear/, "gear"],
   [/flightready/, "ready"],
   [/atc_|docking_request/, "atc"],
@@ -323,6 +327,10 @@ const SYNONYMS: Record<string, string[]> = {
   door: ["doors"],
   hatch: ["doors"],
   camera: ["view", "camera"],
+  screenshot: ["screenshot"],
+  picture: ["screenshot"],
+  print: ["screenshot"],
+  capture: ["screenshot"],
   view: ["camera", "view"],
   start: ["flight / systems ready", "power"],
   startup: ["flight / systems ready"],

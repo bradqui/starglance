@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ease } from "../../lib/motion";
   import { untrack } from "svelte";
   import { phone } from "../../lib/phone.svelte";
   import { touch } from "../../lib/touch.svelte";
@@ -280,7 +281,7 @@
   }
 </script>
 
-<div class="cardsview">
+<div class="cardsview" in:ease>
 <div class="tools">
   <span class="label">{custom ? "Your order" : "A to Z"}</span>
   <span class="hint">{touch.on ? "Arrange to move cards" : "Drag a card to move it"}</span>

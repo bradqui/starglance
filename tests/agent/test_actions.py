@@ -363,9 +363,10 @@ def test_catalog_and_bindings_report(tmp_path):
     assert names["v_shields_toggle"]["why"] == "mouse"
     assert names["v_toggle_landing_system"]["states"] == ["retracted", "deployed"]
     assert names["v_atc_request"]["shared"] and names["v_power_toggle"]["shared"]
+    assert names["sg_screenshot"]["keys"] == "print", "Starglance's own (decision 281.1)"
     assert cat["report"] == {
-        "total": 9,
-        "pressable": 6,
+        "total": 10,
+        "pressable": 7,
         "stick": 2,
         "mouse": 1,
         "none": 0,
@@ -512,7 +513,7 @@ def test_the_cockpit_page_presses_and_nothing_else_can(tmp_path):
         return out
 
     out = asyncio.run(go())
-    assert out["catalog"] == 9
+    assert out["catalog"] == 10
     assert out["no_origin"] == 403 and out["other_site"] == 403 and out["bad"] == 400
     assert out["pressed"]["ok"] is True and out["pressed"]["status"] == "sent"
     assert len(sender.calls) == 1
@@ -526,6 +527,9 @@ def test_your_pages_are_kept_on_the_pc():
     deck = {"pages": [{"id": "p1", "name": "Mine", "items": [{"id": "a", "action": "v_lights"}]}]}
     assert actions.save_deck(deck) == deck and actions.load_deck() == deck
     assert actions.save_deck(None) is None and actions.load_deck() is None
+    actions.deck_file().write_text('{"pages": [')
+    assert actions.load_deck() is None, "damaged: the ready-made pages"
+    assert actions.deck_file().with_suffix(".unreadable.json").read_text() == '{"pages": ['
     for bad in ({"pages": "x"}, [], {"pages": [{"items": "x"}]}, {"pages": [{}] * 41}):
         with pytest.raises(actions.DeckError):
             actions.save_deck(bad)
@@ -709,3 +713,37 @@ def test_a_press_that_waited_is_not_sent_once_the_game_left_the_front(tmp_path):
     assert held.status == "sent" and up.status == "sent"
     assert [c[0] for c in sender.calls] == ["down", "up"]
     a.release_all()
+
+
+# ---------------------------------------------------------------- Starglance's own (281.1)
+
+
+def test_the_screenshot_is_the_games_print_screen_under_every_rule(tmp_path):
+    sender, noted = FakeSender(), []
+    a = make(tmp_path, sender=sender, record=noted.append)
+    r = asyncio.run(a.press(actions.SCREENSHOT))
+    assert r.ok and r.route == "key" and r.keys == "print"
+    assert sender.calls == [("tap", [keys.EXT | 0x37], 1, keys.TAP_MS)]
+    assert noted[0]["action"]["name"] == "sg_screenshot"
+    away = FakeSender()
+    r = asyncio.run(make(tmp_path, front=False, sender=away).press(actions.SCREENSHOT))
+    assert r.status == "not_in_front" and away.calls == [], "only into the game, in front"
+    r = asyncio.run(a.press(actions.SCREENSHOT, "down"))
+    assert r.ok, "held like any other key, and let go as any other"
+    assert asyncio.run(a.press(actions.SCREENSHOT, "up")).ok
+
+
+def test_the_screenshot_steps_aside_for_one_the_game_lists(tmp_path):
+    a = make(tmp_path)
+    b = a.bindings(a.install_dir)
+    b.actions["ui_take_screenshot"] = bindings.Action(
+        name="ui_take_screenshot", maps=["default"], label="Screenshot", keyboard="f11"
+    )
+    names = [x["name"] for x in a.catalog()["actions"]]
+    assert "ui_take_screenshot" in names and "sg_screenshot" not in names
+    assert asyncio.run(a.press(actions.SCREENSHOT)).status == "unknown"
+
+
+def test_the_screenshot_needs_a_fleets_second_switch():
+    assert actions.guarded_from_hub(actions.SCREENSHOT)
+    assert not actions.guarded(actions.SCREENSHOT), "your own devices: Actions alone"

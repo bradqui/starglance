@@ -81,6 +81,8 @@
   }
   interface State {
     agent_version: string;
+    /** A test build's name, its branch (decision 282.1); "" or absent in a release. */
+    agent_build?: string;
     fleets: Fleet[];
     can_send: boolean;
     joining: string | null;
@@ -527,6 +529,7 @@
     >
       <Row label="Starglance {versionName(u.current)}">
         {#snippet hint()}
+          {#if info?.agent_build}<b class="new">A test build: {info.agent_build}.</b>{/if}
           {#if u.available}<b class="new">{versionName(u.available)} is out.</b>
             {#if u.auto && u.can && u.waits_until && u.waits_until > Date.now()}It installs by itself after {checkedAt(u.waits_until)}.{/if}
           {:else if u.check_error}<span class="warn">{u.check_error}</span>
@@ -705,7 +708,9 @@
     </Row>
   </Group>
 
-  <p class="set-note">Agent {versionName(info.agent_version)}. These settings are saved on this PC.</p>
+  <p class="set-note">
+    Agent {versionName(info.agent_version)}{#if info.agent_build}, test build <b>{info.agent_build}</b>{/if}. These settings are saved on this PC.
+  </p>
 {/if}
 </div>
 

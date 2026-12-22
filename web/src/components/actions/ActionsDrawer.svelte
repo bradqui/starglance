@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pop } from "../../lib/motion";
   import { popOutActions } from "../../lib/appwin.svelte";
   import type { ActionsAlign, ActionsDock } from "../../lib/prefs.svelte";
   import type { Snapshot } from "../../lib/types";
@@ -68,7 +69,7 @@
 </script>
 
 {#if open}
-  <aside class="drawer panel-frame dock-{dock}" class:side style:--n={n} aria-label="Actions">
+  <aside in:pop={{ from: dock, by: 18, scale: 1 }} class="drawer panel-frame dock-{dock}" class:side style:--n={n} aria-label="Actions">
     <ActionsDeck
       {snap}
       fill={fill && side}

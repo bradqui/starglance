@@ -1,0 +1,48 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a gauge's pieces > keep their names 1`] = `
+{
+  "marks": [
+    "none",
+    "dots",
+    "lines",
+    "numbers",
+    "full",
+  ],
+  "number": [
+    "middle",
+    "low",
+    "window",
+    "none",
+  ],
+  "outer": [
+    "precision",
+    "holo",
+    "glass",
+    "instrument",
+    "none",
+  ],
+  "pointer": [
+    "none",
+    "dot",
+    "knob",
+    "marker",
+    "short",
+    "line",
+    "blade",
+    "pointer",
+  ],
+  "ring": [
+    "precision",
+    "holo",
+    "glass",
+    "instrument",
+    "bold",
+    "none",
+  ],
+  "width": [
+    "thin",
+    "wide",
+  ],
+}
+`;

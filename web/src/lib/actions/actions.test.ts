@@ -136,12 +136,14 @@ describe("what the page knows about actions", () => {
     a("foip_pushtotalk", "VOIP Push To Talk", ["player_input_optical_tracking"]),
     a("toggle_flashlight", "Flashlight (Toggle)", ["player"], false),
     a("v_atc_request", "Request Landing", ["spaceship_movement"]),
+    a("sg_screenshot", "Take a screenshot", ["starglance"]),
   ];
   it("searches in your words", () => {
     expect(search(all, "gear")[0].name).toBe("v_toggle_landing_system");
     expect(search(all, "flares")[0].name).toBe("v_weapon_countermeasure_decoy_launch");
     expect(search(all, "talk")[0].name).toBe("foip_pushtotalk");
     for (const w of ["atc", "takeoff", "dock", "tower"]) expect(search(all, w)[0].name).toBe("v_atc_request");
+    for (const w of ["screenshot", "picture", "print screen"]) expect(search(all, w)[0].name).toBe("sg_screenshot");
     expect(search(all, "nothing like this")).toEqual([]);
     expect(search(all, "", "foot").map((x) => x.name)).toEqual(["toggle_flashlight"]);
   });
@@ -155,6 +157,7 @@ describe("what the page knows about actions", () => {
     expect(shortName("v_something_new", "Thing Doer (Toggle)")).toBe("Thing Doer");
     expect(iconFor("v_toggle_landing_system")).toBe("gear");
     expect(iconFor("v_mystery")).toBe("dot");
+    expect([shortName("sg_screenshot"), iconFor("sg_screenshot")]).toEqual(["Screenshot", "screenshot"]);
   });
   it("how a press feels by default", () => {
     expect(defaultTreatment("v_eject")).toBe("arm");
