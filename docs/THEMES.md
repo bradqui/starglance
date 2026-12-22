@@ -69,6 +69,7 @@ A theme the player made (spec decisions 302.1 to 302.3) starts from a built-in o
 | `lib/look/model.ts` | The shape. `parseTheme` rebuilds one from values it knows wherever one is read: hex colors, ids from the registries, numbers in range |
 | `lib/look/build.ts` | `buildTheme` makes a normal `Theme` of it, with `mine`: what only the player's have (`--my-panel`, `--my-panel-shadow`…). `notesFor` says what's hard to see |
 | `lib/look/patterns.ts`, `fonts.ts` | The patterns (drawn by us, from numbers) and the bundled typefaces, by id |
+| `lib/look/textures.ts` | The pictures some patterns are made of: carbon cloth, brushed metal, a nebula, a map's contour lines |
 | `lib/look/store.svelte.ts` | The player's, kept by the agent (`lib/kept.svelte.ts`, as their layouts) |
 | `lib/look/ready.ts` | The ready-made ones to start from |
 | the end of `designs.css` | The rules that use the `--my-…` properties, `@scope`d by `data-mine` (which of them this theme sets) and stopped by the next one, so a member's card in its maker's theme is untouched |
@@ -79,6 +80,8 @@ A theme the player made (spec decisions 302.1 to 302.3) starts from a built-in o
 - **Costly shadows** (glows, wide soft ones) are in the `html.fx` rules; without Effects a plain one takes their place (`--my-…-plain`).
 - **Nothing in a theme moves,** and none can change how something moves ([MOTION.md](MOTION.md)).
 - `?theme=blueprint`, `nightwatch`, `carbon`, `nebula`, `phosphor` or `paper` previews a ready-made one. Check a new surface or instrument in two or three of them.
+- **Carbon and brushed metal are materials:** white where the light falls and black in the shade, over whatever color is behind them. A pattern color only tints them, and how solid it is sets how strong they are. On a panel they're much quieter (`quiet` in `patterns.ts`), because there's text over them. Judge a texture at its real size, on a panel with small text, dark and light, and at 2560×1440, where the page is zoomed.
+- **A texture is made once and repeats without a seam** (`textures.test.ts`), and nothing in it is random, so it's the same picture every time.
 - **Ids are saved:** never rename or reuse one of a pattern, typeface, detail, shadow or color.
 
 ## Settings, forms and dialogs: the settings kit

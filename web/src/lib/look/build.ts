@@ -10,7 +10,7 @@ import { DEFAULT_THEME, inkOn, loadFonts, palette, shapeOf, THEME_BY_ID, type Mi
 import { alphaOf, apart, contrast, luminance, over, shifted, solidOf, withAlpha } from "./color";
 import { fontOf, loadFont } from "./fonts";
 import { COLOR_KEYS, SHADOWS, SHADOW_ONS, sideFor, type Back, type ColorKey, type CustomTheme, type Fill, type Shadow, type ShadowOn } from "./model";
-import { FADES, grainLayer, patternLayers } from "./patterns";
+import { FADES, grainLayer, patternLayers, patternPeak } from "./patterns";
 
 export type Colors = Record<ColorKey, string>;
 
@@ -148,7 +148,7 @@ function wornOf(t: CustomTheme, scheme: Scheme): Worn {
   if (picked || back) {
     marks.push("panel");
     const under = back?.fill ? fillCss(back.fill, c.panel) : designFill(t.design, c, picked);
-    vars["--my-panel"] = [...(back?.pattern ? patternLayers(back.pattern, solidOf(c.accent)) : []), under].join(", ");
+    vars["--my-panel"] = [...(back?.pattern ? patternLayers(back.pattern, solidOf(c.accent), true) : []), under].join(", ");
     // (what an instrument panel's title sits on)
     if (picked) vars["--plate"] = over(c.panel, c.bg);
   }
@@ -261,6 +261,9 @@ function look(c: Colors, side: { page?: Back; panel?: Back }): (Note & { by: num
   const worst = (x: string) => Math.min(...panels.map((p) => contrast(over(x, p), p)));
   check("text", worst(c.text), 4.5, "Text is hard to read on your panels.");
   check("text2", worst(c.text2), 4, "Quieter text is hard to read on your panels.");
+  // A pattern's lightest and its plain ground, whichever the text is harder to see on.
+  const drawn = side.panel?.pattern && patternPeak(side.panel.pattern, solidOf(c.accent), true);
+  if (drawn && worst(c.text2) >= 4) check("text2~pattern", Math.min(...panels.map((p) => contrast(over(c.text2, over(drawn, p)), over(drawn, p)))), 3.6, "Your panels' pattern makes small text hard to read. A fainter pattern color helps.");
   for (const [k, name] of [["warn", "Caution"], ["bad", "Alarm"]] as const) {
     check(k, worst(c[k]), 2.6, `${name} is hard to see on your panels.`);
     check(`${k}~accent`, apart(c[k], c.accent), 45, `${name} looks a lot like your accent, so you could miss a warning.`);

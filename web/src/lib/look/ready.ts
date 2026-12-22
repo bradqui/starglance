@@ -63,8 +63,8 @@ export const READY: Ready[] = [
     detail: "none",
     dark: {
       colors: { bg: "#0c0d0f", panel: "#17191d", panel2: "#1d2025", line: "#2b2f36", accent: "#ff6a13", accent2: "#d9dde3", data: "#43c8ff", boost: "#ffa057", warn: "#ffd23d", bad: "#ff3148" },
-      page: { fill: { kind: "linear", stops: ["#16181c", "#08090a"], angle: 180 }, edges: 35 },
-      panel: { fill: { kind: "linear", stops: ["#1f2227", "#121417"], angle: 165 }, pattern: { id: "carbon", color: "#ffffff0d", size: 8 } },
+      page: { fill: { kind: "linear", stops: ["#16181c", "#08090a"], angle: 180 }, pattern: { id: "carbon" }, edges: 35 },
+      panel: { fill: { kind: "linear", stops: ["#1f2227", "#121417"], angle: 165 }, pattern: { id: "carbon" } },
     },
     light: { colors: {} },
     light_from: 330,
@@ -125,7 +125,7 @@ export const READY: Ready[] = [
     dark: { colors: {}, page: { pattern: { id: "contours" } } },
     light: {
       colors: { bg: "#e9dfc8", panel: "#fbf6ea", panel2: "#fffaf0", bg2: "#e0d4b9", line: "#e2d6b8", line2: "#b39d69", text: "#2a2013", text2: "#5d4c33", text3: "#8c7a5c", accent: "#9a3b1f", accent2: "#2f6b5e", data: "#2f6b5e", boost: "#8a5a00", warn: "#a65b00", bad: "#c01f2e" },
-      page: { fill: { kind: "flat" }, pattern: { id: "contours", color: "#8a6a3a4d", size: 460, weight: 1.2 }, edges: 15 },
+      page: { fill: { kind: "flat" }, pattern: { id: "contours", color: "#8a6a3a4d", size: 620, weight: 1.2 }, edges: 15 },
     },
     shadows: { panel: { kind: "hard", color: "#5d4c3340", distance: 4 } },
   },

@@ -2,10 +2,11 @@
 // few numbers, as CSS background layers. A pattern's id is kept in themes: never rename or
 // reuse one.
 import { alphaOf, solidOf, withAlpha } from "./color";
+import { brushedLit, carbonLit, contourPaths, dice, gasPicture, litTile } from "./textures";
 
 export interface Pattern {
   id: PatternId;
-  /** Unset: the theme's accent, faint. */
+  /** Unset: the theme's accent, faint, or for a material its own (`patternInk`). */
   color?: string;
   /** How far apart it repeats, in pixels. */
   size?: number;
@@ -23,23 +24,29 @@ interface PatternKind {
   size: [number, number, number];
   weight?: [number, number, number];
   angle?: number;
+  /** How far its direction turns at a time (5 degrees). */
+  turn?: number;
+  /** Lit and shaded rather than drawn in a color: a color only tints it. */
+  material?: boolean;
   /** How strong it is in a color nobody picked. */
   faint: number;
+  /** The same on a panel, where there's text over it (unset: no different). */
+  quiet?: number;
   /** Too big, or drawn to the page's shape: not for a panel. */
   page?: boolean;
 }
 
 export const PATTERNS = {
-  grid: { name: "Grid", size: [40, 8, 160], weight: [1, 0.5, 6], angle: 0, faint: 0.12 },
+  grid: { name: "Grid", size: [24, 8, 120], weight: [1, 0.5, 6], angle: 0, faint: 0.2 },
   dots: { name: "Dots", size: [22, 6, 120], weight: [1.5, 0.5, 12], faint: 0.22 },
-  hexagons: { name: "Hexagons", size: [44, 14, 200], weight: [1, 0.5, 6], faint: 0.14 },
-  lines: { name: "Diagonal lines", size: [14, 4, 120], weight: [1, 0.5, 40], angle: 45, faint: 0.12 },
-  scan: { name: "Scan lines", size: [4, 2, 24], weight: [1, 0.5, 12], angle: 0, faint: 0.1 },
-  brushed: { name: "Brushed metal", size: [18, 6, 60], angle: 0, faint: 0.1 },
-  carbon: { name: "Carbon weave", size: [10, 6, 40], faint: 0.16 },
-  contours: { name: "Contour lines", size: [420, 160, 900], weight: [1, 0.5, 4], faint: 0.16 },
-  stars: { name: "Stars", size: [520, 200, 1000], weight: [1.2, 0.5, 4], faint: 0.7, page: true },
-  nebula: { name: "Nebula", size: [100, 40, 200], faint: 0.22, page: true },
+  hexagons: { name: "Hexagons", size: [44, 14, 200], weight: [1, 0.5, 6], faint: 0.18 },
+  lines: { name: "Diagonal lines", size: [14, 4, 120], weight: [1, 0.5, 40], angle: 45, faint: 0.14 },
+  scan: { name: "Scan lines", size: [4, 2, 24], weight: [1, 0.5, 12], angle: 0, faint: 0.12 },
+  brushed: { name: "Brushed metal", size: [20, 10, 60], angle: 0, turn: 45, material: true, faint: 0.5, quiet: 0.18 },
+  carbon: { name: "Carbon weave", size: [6, 4, 24], material: true, faint: 0.36, quiet: 0.1 },
+  contours: { name: "Contour lines", size: [560, 200, 1200], weight: [1, 0.5, 4], faint: 0.2 },
+  stars: { name: "Stars", size: [520, 200, 1000], weight: [1.2, 0.5, 4], faint: 0.8, page: true },
+  nebula: { name: "Nebula", size: [100, 40, 200], faint: 0.5, page: true },
   tunnel: { name: "Tunnel", size: [72, 40, 200], weight: [1, 0.5, 4], faint: 0.2, page: true },
 } satisfies Record<string, PatternKind>;
 export type PatternId = keyof typeof PATTERNS;
@@ -64,73 +71,106 @@ const svg = (w: number, h: number, body: string, color: string, extra = "") =>
     `<svg xmlns="http://www.w3.org/2000/svg" width="${n(w)}" height="${n(h)}" ${extra}><g color="${solidOf(color)}" opacity="${n(alphaOf(color))}">${body}</g></svg>`,
   )}")`;
 
-/** The same "random" numbers every time, so a theme's stars stay where they are. */
-function dice(seed: number): () => number {
-  let s = seed;
-  return () => {
-    s = (s * 48271) % 2147483647;
-    return s / 2147483647;
-  };
-}
+/** What a pattern is drawn in when nobody picked a color. */
+export const patternInk = (id: PatternId, accent: string, panel = false): string => {
+  const k = patternKind(id);
+  return withAlpha(k.material ? "#ffffff" : accent, panel ? (k.quiet ?? k.faint) : k.faint);
+};
+/** The lightest it gets anywhere, to see whether text can be read over it. */
+export const patternPeak = (p: Pattern, accent: string, panel = false): string => {
+  const c = p.color ?? patternInk(p.id, accent, panel);
+  return patternKind(p.id).material ? withAlpha("#ffffff", alphaOf(c) * 0.8) : c;
+};
+
+let hills: ReturnType<typeof contourPaths> | null = null;
 
 /** The pattern as background layers, the first on top. `color` is what it's drawn in when it
  * has none of its own (the accent). */
-export function patternLayers(p: Pattern, accent: string): string[] {
+export function patternLayers(p: Pattern, accent: string, panel = false): string[] {
   const k = patternKind(p.id);
-  const c = p.color ?? withAlpha(accent, k.faint);
+  const c = p.color ?? patternInk(p.id, accent, panel);
+  const faded = (f: number, ink = c) => withAlpha(solidOf(ink), alphaOf(ink) * f);
   const s = p.size ?? k.size[0];
   const w = p.weight ?? k.weight?.[0] ?? 1;
   const a = p.angle ?? k.angle ?? 0;
-  const run = (deg: number, thick = w, every = s, ink = c) => `repeating-linear-gradient(${n(deg)}deg, ${ink} 0 ${n(Math.min(thick, every))}px, transparent ${n(Math.min(thick, every))}px ${n(every)}px)`;
+  // Lines, with soft edges where they run at a slant (hard ones are jagged there).
+  const run = (deg: number, thick = w, every = s, ink = c) => {
+    const t = Math.min(thick, every);
+    const soft = deg % 90 && every - t > 1.2 ? 0.6 : 0;
+    return soft
+      ? `repeating-linear-gradient(${n(deg)}deg, transparent 0, ${ink} ${soft}px ${n(t + soft / 2)}px, transparent ${n(t + soft * 1.5)}px ${n(every)}px)`
+      : `repeating-linear-gradient(${n(deg)}deg, ${ink} 0 ${n(t)}px, transparent ${n(t)}px ${n(every)}px)`;
+  };
   switch (p.id) {
     case "grid":
-      return [run(a), run(a + 90)];
+      // Drafting paper: every fifth line is stronger.
+      return [run(a, w, s * 5), run(a + 90, w, s * 5), run(a, w, s, faded(0.45)), run(a + 90, w, s, faded(0.45))];
     case "lines":
-    case "scan":
       return [run(a)];
+    case "scan":
+      // A lit line that fades into the dark before the next.
+      return [`repeating-linear-gradient(${n(a)}deg, ${c} 0 ${n(Math.min(w, s))}px, ${faded(0.35)} ${n(Math.min(w, s))}px, transparent ${n(Math.min(s, w * 2.5))}px ${n(s)}px)`];
     case "dots":
       return [`radial-gradient(circle at 50% 50%, ${c} ${n(w)}px, transparent ${n(w + 0.6)}px) 0 0 / ${n(s)}px ${n(s)}px`];
     case "brushed": {
-      const thin = (f: number) => withAlpha(solidOf(c), alphaOf(c) * f);
-      return [run(a, 1, s * 0.23, thin(0.5)), run(a, 1.5, s * 0.61, thin(0.8)), run(a, 1, s, c), run(a, 3, s * 2.7, thin(0.6))];
+      // The scratches, soft bands of light across them, and a light grey (or the color) under it.
+      const tile = Math.round(s * 19);
+      const way = Math.round(a / 45);
+      const url = litTile(`brushed ${way}`, tile, alphaOf(c), (px) => brushedLit(px, way));
+      const light = (v: number) => (v > 0 ? withAlpha("#ffffff", v * alphaOf(c)) : withAlpha("#000000", -v * alphaOf(c)));
+      const bands = [0.1, 0.34, -0.12, 0.05, 0.26, -0.2, -0.05, 0.3, 0.04].map((v, i) => `${light(v)} ${[0, 14, 31, 42, 55, 71, 79, 91, 100][i]}%`);
+      return [...(url ? [`url("${url}") 0 0 / ${tile}px ${tile}px`] : []), `linear-gradient(${n(way * 45 + 90)}deg, ${bands.join(", ")})`, `linear-gradient(${faded(0.2)} 0 0)`];
     }
     case "hexagons": {
-      // One tile of a honeycomb: a hexagon s across and the lines to the next.
+      // A honeycomb, a few of its cells filled in. The tile is four cells across, four down.
       const r = s / Math.sqrt(3);
-      const h = r * 3;
-      const d = `M${n(s / 2)} 0V${n(r / 2)}L${n(s)} ${n(r)}V${n(r * 2)}L${n(s / 2)} ${n(r * 2.5)}V${n(h)}M${n(s / 2)} ${n(r / 2)}L0 ${n(r)}V${n(r * 2)}L${n(s / 2)} ${n(r * 2.5)}`;
-      return [`${svg(s, h, `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${n(w)}"/>`, c)} 0 0 / ${n(s)}px ${n(h)}px`];
+      const [W, H] = [s * 4, r * 6];
+      const hex = (x: number, y: number) => `M${n(x)} ${n(y - r)}l${n(s / 2)} ${n(r / 2)}v${n(r)}l${n(-s / 2)} ${n(r / 2)}l${n(-s / 2)} ${n(-r / 2)}v${n(-r)}z`;
+      const roll = dice(23);
+      let cells = "";
+      let d = "";
+      for (let j = 0; j < 4; j++)
+        for (let i = 0; i < 4; i++) {
+          const [x, y] = [(i + (j % 2) / 2) * s, j * r * 1.5];
+          const lit = roll() ** 3 * 0.55;
+          const spots = [0, W].flatMap((dx) => [0, H].map((dy) => hex(x + dx, y + dy))).join("");
+          if (lit > 0.04) cells += `<path d="${spots}" fill="currentColor" opacity="${n(lit)}"/>`;
+          // (three of its sides: its neighbors draw the others)
+          for (const dx of [0, W]) for (const dy of [0, H]) d += `M${n(x + dx - s / 2)} ${n(y + dy + r / 2)}v${n(-r)}l${n(s / 2)} ${n(-r / 2)}l${n(s / 2)} ${n(r / 2)}`;
+        }
+      return [`${svg(W, H, `${cells}<path d="${d}" fill="none" stroke="currentColor" stroke-width="${n(w)}"/>`, c)} 0 0 / ${n(W)}px ${n(H)}px`];
     }
     case "carbon": {
-      const q = s / 2;
-      const cell = (x: number, y: number, o: number) => `<rect x="${n(x)}" y="${n(y)}" width="${n(q)}" height="${n(q)}" fill="currentColor" opacity="${o}"/>`;
-      return [`${svg(s, s, cell(0, 0, 1) + cell(q, q, 1) + cell(q, 0, 0.35) + `<path d="M0 ${n(q)}H${n(q)}M${n(q)} 0H${n(s)}" stroke="currentColor" stroke-width="0.6"/>`, c)} 0 0 / ${n(s)}px ${n(s)}px`];
+      // The cloth, a gloss over it, and its color.
+      const tile = Math.round(s * 8);
+      const url = litTile("carbon", tile, Math.min(1, alphaOf(c) * 1.15), (px) => carbonLit(px / 8));
+      const gloss = (v: number) => withAlpha("#ffffff", v * alphaOf(c));
+      return [`linear-gradient(118deg, ${gloss(0.17)}, ${gloss(0.03)} 34%, transparent 52%, ${gloss(0.02)} 70%, ${gloss(0.1)})`, ...(url ? [`url("${url}") 0 0 / ${tile}px ${tile}px`] : []), `linear-gradient(${faded(0.1)} 0 0)`];
     }
     case "contours": {
-      // Lines that wander, and meet themselves where the tile repeats, both ways.
-      const T = 100;
-      const N = 9;
-      let d = "";
-      for (let i = 0; i < N; i++) {
-        const v = (i / N) * Math.PI * 2;
-        for (let x = 0; x <= T; x += 2.5) {
-          const u = (x / T) * Math.PI * 2;
-          const y = (i / N) * T + 9 * Math.sin(u + 1.7 * Math.sin(v)) + 5 * Math.sin(2 * u + v) + 3 * Math.cos(3 * u - 2 * v);
-          d += `${x ? "L" : "M"}${n(x)} ${n(y)}`;
-        }
-      }
-      const at = (dy: number) => `<path d="${d}" transform="translate(0 ${dy})"/>`;
-      return [`${svg(s, s, `<g fill="none" stroke="currentColor" stroke-width="${n((w * T) / s)}">${at(-T)}${at(0)}${at(T)}</g>`, c, `viewBox="0 0 ${T} ${T}"`)} 0 0 / ${n(s)}px ${n(s)}px`];
+      hills ??= contourPaths();
+      const thick = (w * 1000) / s;
+      return [`${svg(s, s, `<g fill="none" stroke="currentColor"><path d="${hills.fine}" stroke-width="${n(thick)}" opacity=".7"/><path d="${hills.heavy}" stroke-width="${n(thick * 1.7)}"/></g>`, c, 'viewBox="0 0 1000 1000"')} 0 0 / ${n(s)}px ${n(s)}px`];
     }
     case "stars": {
+      // Mostly faint ones, a few near enough to glow, some warmer and some cooler.
       const roll = dice(7);
+      const tint = ["#ffffff", "#ffffff", solidOf(c), "#ffe3c2", "#cfe0ff"];
       let body = "";
-      for (let i = 0; i < 90; i++) body += `<circle cx="${n(roll() * s)}" cy="${n(roll() * s)}" r="${n(w * (0.35 + roll() ** 4))}" fill="currentColor" opacity="${n(0.25 + 0.75 * roll())}"/>`;
+      for (let i = 0; i < 190; i++) {
+        const big = roll() ** 7;
+        const [r, x, y] = [w * (0.3 + 1.05 * big), roll() * s, roll() * s];
+        const at = `cx="${n(x)}" cy="${n(y)}"`;
+        body += `<circle ${at} r="${n(r)}" fill="${tint[Math.floor(roll() * tint.length)]}" opacity="${n(Math.min(1, 0.16 + 0.4 * roll() + big))}"/>`;
+        // (its glow: rings, each wider and laid over the last)
+        if (big > 0.45) for (const [wide, k] of [[1.7, 0.2], [2.6, 0.1], [3.8, 0.055], [5.2, 0.035], [7, 0.02]]) body += `<circle ${at} r="${n(r * wide)}" fill="currentColor" opacity="${k}"/>`;
+      }
       return [`${svg(s, s, body, c)} 0 0 / ${n(s)}px ${n(s)}px`];
     }
     case "nebula": {
-      const cloud = (x: number, y: number, rx: number, ry: number, f: number) => `radial-gradient(ellipse ${n((rx * s) / 100)}% ${n((ry * s) / 100)}% at ${x}% ${y}%, ${withAlpha(solidOf(c), alphaOf(c) * f)}, transparent 100%)`;
-      return [cloud(18, 22, 42, 38, 1), cloud(78, 70, 48, 44, 0.85), cloud(60, 18, 30, 26, 0.5), cloud(30, 88, 36, 24, 0.55)];
+      const solid = solidOf(c);
+      const url = gasPicture([1, 3, 5].map((i) => parseInt(solid.slice(i, i + 2), 16)) as [number, number, number], alphaOf(c), s);
+      return [url ? `url("${url}") 0 0 / 100% 100% no-repeat` : `radial-gradient(${c}, transparent)`];
     }
     case "tunnel": {
       // Holo's: frames that shrink to the middle, with rails from every edge (Backdrop.svelte).
