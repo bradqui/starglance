@@ -19,7 +19,7 @@ Anything you don't touch stays the way it was in the theme you started from. You
 ## What you can change
 
 - **Colors** has every color on the page. Click one to pick it or type in a hex code. Panels and lines also have a slider for **How solid it is**, so you can see the background through them.
-- **Page** is what's behind everything. You can use a plain color or blend up to four of them, and put a pattern on top, like carbon weave, brushed metal, stars, or a nebula. **Darker edges** and **Grain** are there too, and a little of either goes a long way.
+- **Page** is what's behind everything. You can use a plain color or blend up to four of them, and put a pattern on top, like carbon weave, brushed metal, stars, or a nebula. If you want your cockpit to look like a real one, try **Metal plate** on both the page and your panels. **Darker edges** and **Grain** are there too, and a little of either goes a long way.
 - **Panels** has the panels' style, background, corners, border, and shadow. **Detail** adds a touch from one of the ship makers, like Drake's hazard stripes.
 - **Gauges** can have a different style than your panels, so you can have Glass panels with Holo gauges. The shadows for gauges and Actions buttons are here as well.
 - **Text** has the typefaces and the small labels, and you can give the big numbers a shadow or a glow.

@@ -1,5 +1,5 @@
 // The pictures some patterns (patterns.ts) are made of, worked out here from numbers: a woven
-// carbon cloth and brushed metal, lit pixel by pixel, a cloud of gas, and a hill's contour
+// carbon cloth, brushed and satin metal, lit pixel by pixel, a cloud of gas, and a hill's contour
 // lines. Each repeats without a seam. Nothing is loaded and nothing here is random: the same
 // numbers always make the same picture.
 
@@ -98,6 +98,12 @@ export function brushedLit(tile: number, way: number): Lit {
     for (const { n, l, k, seed } of kinds) v += k * (noise(a * l + at(mod(Math.floor(b * n), n), 1, seed) * l, b * n, l, n, 20 + seed) - 0.5);
     return clamp(v * 1.9, -1, 1);
   };
+}
+
+/** Smooth satin metal on a tile this many pixels a side: a grain so fine and faint that you
+ * see it as a soft finish and not as a texture. It also keeps the shine from showing steps. */
+export function satinLit(tile: number): Lit {
+  return (x, y) => 0.075 * (at(mod(Math.floor(x), tile), mod(Math.floor(y), tile), 50) - 0.5) + 0.05 * (noise(x / 2, y / 2, tile / 2, tile / 2, 51) - 0.5);
 }
 
 /** The contour lines of a made-up hill country, on a tile of 1000: smooth, never crossing,
@@ -218,7 +224,7 @@ export function litTile(name: string, size: number, k: number, lit: (px: number)
         for (let x = 0; x < px; x++, o += 4) {
           const v = f(x + 0.5, y + 0.5) * force;
           d[o] = d[o + 1] = d[o + 2] = v > 0 ? 255 : 0;
-          d[o + 3] = Math.round((Math.abs(v) * 255) / 4) * 4;
+          d[o + 3] = Math.abs(v) < 0.1 ? Math.round(Math.abs(v) * 255) : Math.round((Math.abs(v) * 255) / 4) * 4;
         }
     });
     url = "";
@@ -227,6 +233,30 @@ export function litTile(name: string, size: number, k: number, lit: (px: number)
       url = URL.createObjectURL(new Blob([Uint8Array.from(raw, (ch) => ch.charCodeAt(0))], { type: "image/png" }));
     }
     kept.set(key, url);
+  }
+  return url;
+}
+
+/** Light that isn't quite even over a smooth surface: big soft patches, some a little lighter
+ * and some a little darker. A small picture that's drawn as big as what
+ * it's on, so it never repeats. */
+export function patches(k: number): string {
+  const [W, H] = [160, 100];
+  const force = Math.max(1, Math.round(k * 20)) / 20;
+  const key = `patches ${force}`;
+  let url = kept.get(key);
+  if (url === undefined) {
+    const c = canvas(W, H, (d) => {
+      for (let y = 0, o = 0; y < H; y++)
+        for (let x = 0; x < W; x++, o += 4) {
+          const [u, v] = [(x / W) * 3.2, (y / H) * 2];
+          const bend = cloud(u, v, 64, 64, 61, 3);
+          const t = cloud(u + 1.6 * bend, v + 1.2 * bend, 64, 64, 71, 2) - 0.5;
+          d[o] = d[o + 1] = d[o + 2] = t > 0 ? 255 : 0;
+          d[o + 3] = 255 * clamp(Math.abs(t) * 0.35) * force;
+        }
+    });
+    kept.set(key, (url = c?.toDataURL("image/png") ?? ""));
   }
   return url;
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { patternInk, patternPeak, PATTERN_IDS, patternKind } from "./patterns";
 import { alphaOf } from "./color";
-import { brushedLit, carbonLit, cloud, contourPaths, type Lit } from "./textures";
+import { brushedLit, carbonLit, cloud, contourPaths, satinLit, type Lit } from "./textures";
 
 /** The most a surface differs from itself one tile further on, either way. */
 function seam(f: Lit, tile: number): number {
@@ -15,6 +15,7 @@ describe("the textures", () => {
   it("repeat without a seam", () => {
     for (const tow of [4, 6, 12]) expect(seam(carbonLit(tow), tow * 8)).toBeLessThan(1e-6);
     for (const way of [0, 1, 2, 3]) expect(seam(brushedLit(190, way), 190)).toBeLessThan(1e-3);
+    expect(seam(satinLit(128), 128)).toBeLessThan(1e-6);
     expect(cloud(0.3, 0.7, 8, 8, 5)).toBeCloseTo(cloud(8.3, 8.7, 8, 8, 5), 6);
   });
 
@@ -26,6 +27,11 @@ describe("the textures", () => {
       expect(Math.max(...all)).toBeGreaterThan(0.2);
       expect(Math.min(...all)).toBeLessThan(-0.2);
     }
+  });
+
+  it("keep satin metal smooth", () => {
+    const f = satinLit(128);
+    for (let i = 0; i < 4000; i++) expect(Math.abs(f((i * 7) % 128, Math.floor(i / 31)))).toBeLessThan(0.07);
   });
 
   it("draw the same hills every time, inside their tile", () => {

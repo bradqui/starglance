@@ -47,6 +47,7 @@ exports[`a player's theme > keeps the ids saved in themes 2`] = `
   "lines",
   "scan",
   "brushed",
+  "plate",
   "carbon",
   "contours",
   "stars",

@@ -2,7 +2,7 @@
 // few numbers, as CSS background layers. A pattern's id is kept in themes: never rename or
 // reuse one.
 import { alphaOf, solidOf, withAlpha } from "./color";
-import { brushedLit, carbonLit, contourPaths, dice, gasPicture, litTile } from "./textures";
+import { brushedLit, carbonLit, contourPaths, dice, gasPicture, litTile, patches, satinLit } from "./textures";
 
 export interface Pattern {
   id: PatternId;
@@ -32,6 +32,8 @@ interface PatternKind {
   faint: number;
   /** The same on a panel, where there's text over it (unset: no different). */
   quiet?: number;
+  /** Its size only shows behind a page: a panel has no use for the setting. */
+  one?: boolean;
   /** Too big, or drawn to the page's shape: not for a panel. */
   page?: boolean;
 }
@@ -43,6 +45,7 @@ export const PATTERNS = {
   lines: { name: "Diagonal lines", size: [14, 4, 120], weight: [1, 0.5, 40], angle: 45, faint: 0.14 },
   scan: { name: "Scan lines", size: [4, 2, 24], weight: [1, 0.5, 12], angle: 0, faint: 0.12 },
   brushed: { name: "Brushed metal", size: [20, 10, 60], angle: 0, turn: 45, material: true, faint: 0.5, quiet: 0.18 },
+  plate: { name: "Metal plate", size: [100, 50, 200], material: true, faint: 0.5, quiet: 0.24, one: true },
   carbon: { name: "Carbon weave", size: [6, 4, 24], material: true, faint: 0.36, quiet: 0.1 },
   contours: { name: "Contour lines", size: [560, 200, 1200], weight: [1, 0.5, 4], faint: 0.2 },
   stars: { name: "Stars", size: [520, 200, 1000], weight: [1.2, 0.5, 4], faint: 0.8, page: true },
@@ -99,6 +102,30 @@ function sky(s: number, w: number, c: string): string {
   return `${svg(s, s, body, c)} 0 0 / ${n(s)}px ${n(s)}px`;
 }
 
+/** Plates of slightly different shades that meet at a dark seam, with light along its far edge. */
+function seams(k: number, strong: number): string {
+  const [W, H] = [760, 560];
+  let shades = "";
+  let dark = "";
+  let lit = "";
+  // Two rows, the second one's seams halfway along the first's: where each plate starts, how
+  // wide it is, and its shade.
+  for (const [y, h, plates] of [
+    [0, 320, [[0, 460, 0.13], [460, 300, -0.16]]],
+    [320, 240, [[230, 380, -0.05], [610, 380, 0.08]]],
+  ] as [number, number, number[][]][]) {
+    dark += `M0 ${y + 0.75}H${W}`;
+    lit += `M0 ${y + 2}H${W}`;
+    for (const [x, wide, shade] of plates) {
+      dark += `M${x + 0.75} ${y}v${h}`;
+      lit += `M${x + 2} ${y + 2}v${h - 2}`;
+      // (one that runs off the tile comes back in on the other side)
+      for (const from of x + wide > W ? [x, x - W] : [x]) shades += `<rect x="${from}" y="${y}" width="${wide}" height="${h}" fill="${shade > 0 ? "#fff" : "#000"}" opacity="${Math.abs(shade)}"/>`;
+    }
+  }
+  return `${svg(W * k, H * k, `${shades}<g fill="none"><path d="${lit}" stroke="#fff" opacity=".5"/><path d="${dark}" stroke="#000" stroke-width="1.6"/></g>`, withAlpha("#ffffff", Math.min(1, strong * 1.5)), `viewBox="0 0 ${W} ${H}"`)} 0 0 / ${n(W * k)}px ${n(H * k)}px`;
+}
+
 let hills: ReturnType<typeof contourPaths> | null = null;
 
 /** The pattern as background layers, the first on top. `color` is what it's drawn in when it
@@ -137,6 +164,24 @@ export function patternLayers(p: Pattern, accent: string, panel = false): string
       const light = (v: number) => (v > 0 ? withAlpha("#ffffff", v * alphaOf(c)) : withAlpha("#000000", -v * alphaOf(c)));
       const bands = [0.1, 0.34, -0.12, 0.05, 0.26, -0.2, -0.05, 0.3, 0.04].map((v, i) => `${light(v)} ${[0, 14, 31, 42, 55, 71, 79, 91, 100][i]}%`);
       return [...(url ? [`url("${url}") 0 0 / ${tile}px ${tile}px`] : []), `linear-gradient(${n(way * 45 + 90)}deg, ${bands.join(", ")})`, `linear-gradient(${faded(0.2)} 0 0)`];
+    }
+    case "plate": {
+      // From the top: seams (behind a page) or a beveled edge (a panel is a plate
+      // of its own), its fine finish, uneven light, the shine across it, and its color.
+      const k = s / 100;
+      const tile = 128;
+      const strong = alphaOf(c);
+      const light = (v: number) => (v > 0 ? withAlpha("#ffffff", Math.min(1, v * strong)) : withAlpha("#000000", Math.min(1, -v * strong)));
+      const url = litTile("satin", tile, strong, satinLit);
+      const worn = patches(strong);
+      const edge = (v: number, at: string) => `linear-gradient(${light(v)} 0 0) ${at} no-repeat`;
+      return [
+        ...(panel ? [edge(0.7, "0 0 / 100% 1px"), edge(0.35, "0 0 / 1px 100%"), edge(-1.5, "0 100% / 100% 1px"), edge(-0.9, "100% 0 / 1px 100%")] : [seams(k, strong)]),
+        ...(url ? [`url("${url}") 0 0 / ${tile}px ${tile}px`] : []),
+        ...(worn ? [`url("${worn}") 0 0 / 100% 100% no-repeat`] : []),
+        `linear-gradient(162deg, ${light(0.5)}, ${light(0.2)} 16%, ${light(0.06)} 30%, ${light(0.34)} 44%, ${light(0.38)} 48%, ${light(0.08)} 63%, ${light(-0.25)} 80%, ${light(-0.5)})`,
+        `linear-gradient(${faded(0.16)} 0 0)`,
+      ];
     }
     case "hexagons": {
       // A honeycomb, a few of its cells filled in. The tile is four cells across, four down.
