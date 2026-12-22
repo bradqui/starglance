@@ -29,6 +29,7 @@ It's the short version. The details live in three other documents, and this guid
 | Dialogs | [web/src/components/fleet/Dialog.svelte](../web/src/components/fleet/Dialog.svelte) |
 | Top bars | `TopBar.svelte` (cockpit), `fleet/FleetBar.svelte`, `header/ViewSwitch.svelte`, `header/Conn.svelte` |
 | Dashboard panels | `components/panels/`, framed by `PanelFrame.svelte`; registry in `lib/panels.ts`, layouts in `lib/layouts.ts` |
+| Placeable parts (custom layouts) | `lib/parts/readings.ts` (what), `lib/parts/displays.ts` (how), drawn by `components/parts/Part.svelte`; `npm run parts` shows them all |
 | Fleet cards | `fleet/Cards.svelte`, `fleet/MemberCard.svelte`, `lib/priority.ts` |
 | Phones | `lib/phone.svelte.ts`, `PhoneNav.svelte` |
 | Fitting and zoom | `lib/fill.svelte.ts`, `lib/fit.ts`, `lib/scale.ts` (`zoomOf`) |
@@ -192,6 +193,7 @@ Buttons there are `hd-btn`. **Nothing that appears may push the rest of the bar 
 - **A slot that shows another panel for a while** keeps the slot's place in every layout and every saved Grid, so nobody has to add the new panel: the Wingmates slot is the **Op** panel while you're on a live op (`Dashboard.svelte`'s `panelOf`, `lib/brief.ts`). Its title says which it is, and where the panels stack it may move up to come right after the dashboard's own readings. A short box drops its parts in a set order by container height queries, keeping the one thing to do now. Something of the panel's own in its title bar (`PanelFrame`'s `head`) costs no height.
 - **Fleet cards** show what fits by importance: each piece has a `data-p` rank and `byPriority` (`lib/priority.ts`) leaves out the least important until the rest fit. New information goes in at the rank it deserves. Anything a card needs from the hub goes in `fleet.summarize` and [HUB_API.md](HUB_API.md).
 - **Instruments** (dials, rings, sparklines) draw per design through `useDesign()`; use the existing ones in `components/gauges/` rather than drawing a new kind.
+- **Placeable parts** (decision 283.1) are a reading and a display, each in its registry. Their ids are saved in people's layouts: never rename or reuse one. A new one fills its box at its smallest size in every design: check it with `npm run parts` (`?least`).
 
 ## Layout and screen sizes
 
