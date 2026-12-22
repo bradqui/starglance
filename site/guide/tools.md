@@ -4,7 +4,7 @@ description: "Starglance's Tools view keeps your own records over hours and days
 
 # Tools
 
-**Tools** is a view of its own, beside Cockpit and Fleet: your own work over hours and days, with the game running or not. Pick it from the **View** list in the top bar, and the tool from the **Tool** list beside it. On a phone it's under **More**.
+**Tools** is a view of its own, beside Cockpit and Fleet: your own work over hours and days, with the game running or not. Pick it from the **View** list in the top bar, and the tool from the **Tool** list beside it. On a phone it's **Tools** in the bar along the bottom, and with more than one tool they're a row at the top. To make room, a fleet's **Ops** is inside **Fleet**, beside its roster and cards.
 
 The first tool is **Mining**. For now it keeps your mining sessions; what's in your bags and your refinery jobs come next.
 

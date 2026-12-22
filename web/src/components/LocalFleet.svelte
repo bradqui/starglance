@@ -9,9 +9,16 @@
     store,
     onBack,
     section,
-  }: { store: PrefsStore; onBack?: () => void; section?: "roster" | "ops" | "hangar" } = $props();
+    onSection,
+  }: {
+    store: PrefsStore;
+    onBack?: () => void;
+    section?: "roster" | "ops" | "hangar";
+    /** On a phone, Fleet's Roster and Ops are one section (decision 292.1): pick between them. */
+    onSection?: (s: "roster" | "ops") => void;
+  } = $props();
 </script>
 
 {#key fleetPick.hub}
-  <LocalFleetView {store} {onBack} {section} hub={fleetPick.hub} />
+  <LocalFleetView {store} {onBack} {section} {onSection} hub={fleetPick.hub} />
 {/key}

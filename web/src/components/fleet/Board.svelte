@@ -58,6 +58,7 @@
     opAction,
     hangarUrl,
     section,
+    onSection,
   }: {
     mode: HubMode;
     me: Account;
@@ -90,6 +91,9 @@
     hangarUrl?: string;
     /** In the cockpit's phone layout: which of its sections this is (spec decision 67). */
     section?: "roster" | "ops" | "hangar";
+    /** The cockpit's phone layout has Ops inside Fleet (decision 292.1): the roster's tabs
+     * gain Ops, and pick it here. */
+    onSection?: (s: "roster" | "ops") => void;
   } = $props();
 
   // Overview (totals, ships, activity) or Cards (everyone's numbers), remembered per browser.
@@ -377,8 +381,12 @@
 {#snippet rosterTabs()}
   <div class="view-tabs views" role="tablist" aria-label="Fleet">
     {#each [["roster", "Roster"], ["cards", "Cards"]] as const as [id, label] (id)}
-      <button class="tap" role="tab" aria-selected={phoneSec === id} class:on={phoneSec === id} onclick={() => pickRoster(id)}>{label}</button>
+      <button class="tap" role="tab" aria-selected={phoneSec === id} class:on={phoneSec === id} onclick={() => (phoneSec === "ops" && onSection ? (onSection("roster"), pickRoster(id)) : pickRoster(id))}>{label}</button>
     {/each}
+    {#if onSection}
+      <!-- The cockpit on a phone: Ops is part of Fleet (decision 292.1). -->
+      <button class="tap" role="tab" aria-selected={phoneSec === "ops"} class:on={phoneSec === "ops"} onclick={() => onSection("ops")}>Ops</button>
+    {/if}
   </div>
 {/snippet}
 
@@ -521,7 +529,7 @@
             </div>
           {/if}
           {#if phone.on}
-            {#if phoneSec === "cards"}{@render rosterTabs()}{/if}
+            {#if phoneSec === "cards" || (phoneSec === "ops" && onSection && phone.on)}{@render rosterTabs()}{/if}
             {#if phoneSec === "ops" && tabOp}
               <div class="view-tabs views" role="tablist" aria-label="Ops">
                 <button class="tap optab" role="tab" aria-selected={shownView === "command"} class:on={shownView === "command"} onclick={() => (opsPick = "op")}
