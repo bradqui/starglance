@@ -35,7 +35,7 @@
   import WingTag from "./WingTag.svelte";
   import { wingVar } from "../../lib/safe";
 
-  // One op (decision 105: its header and facts first, an ended op's report under them): when and
+  // One op (decision 286.1: its header and facts first, an ended op's report under them): when and
   // where, its wings and slots with who's in each, signing up (pick a slot,
   // the ship you'll bring, Going / Maybe / Can't), your prep (decision 104), and the
   // commander's Start and End.
@@ -202,7 +202,7 @@
   };
   type Fact = { label: string; value: string; sub?: string; tone?: string; wide?: boolean };
   // With a report, the report's own line says when it ran, for how long and who commanded,
-  // so the header keeps only what the report doesn't (decision 105).
+  // so the header keeps only what the report doesn't (decision 286.1).
   const facts = $derived.by(() => {
     const when: Fact =
       op.started_at && op.state !== "posted" && op.state !== "draft"
