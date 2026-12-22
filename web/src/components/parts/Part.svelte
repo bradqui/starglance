@@ -101,6 +101,9 @@
   const tone = $derived(
     look.tone === "good" || look.tone === "warn" || look.tone === "bad" || look.tone === "muted" ? look.tone : "accent",
   );
+  // A bar and a tank take tones, not colors: any other color is their accent, inside them.
+  const barTone = $derived(own ? "accent" : tone);
+  const paint = $derived(barTone === "accent" && color !== "var(--accent)" ? color : null);
   const history = $derived(r.history);
   const historyUnit = $derived(reading === "speed" ? speedUnit(ctx) : reading === "altitude" ? "m" : "g");
   // These write the name themselves, in their own place.
@@ -131,11 +134,11 @@
       <!-- (A page of ship readings would say it once each.) -->
       <p class="why" title={why}>{why === NO_SHIP ? DASH : why}</p>
     {:else if display === "words"}
-      <Figure label={name} text={look.text} tone={look.tone} words {size} {align} />
+      <Figure label={name} text={look.text} tone={own ?? look.tone} words {size} {align} />
     {:else if display === "number"}
-      <Figure label={name} text={look.text} unit={look.unit} tone={look.tone} longest={r.longest} {size} {align} />
+      <Figure label={name} text={look.text} unit={look.unit} tone={own ?? look.tone} longest={r.longest} {size} {align} />
     {:else if display === "counter"}
-      <Figure label={name} text={look.text.replaceAll(",", "")} unit={look.unit} tone={look.tone} longest={r.longest.replaceAll(",", "")} rolling {size} {align} />
+      <Figure label={name} text={look.text.replaceAll(",", "")} unit={look.unit} tone={own ?? look.tone} longest={r.longest.replaceAll(",", "")} rolling {size} {align} />
     {:else if usual}
       <div class="square">
         <Dial
@@ -159,7 +162,7 @@
     {:else if shape}
       <div class="round"><Gauge label={name} look={scale} {shape} pieces={piecesFor(reading, pieces)} {color} inner={second} /></div>
     {:else if display === "bar"}
-      <Bar {label} value={level} {tone} text={said} empty={look.text} />
+      <div class="painted" style:--accent={paint}><Bar {label} value={level} tone={barTone} text={said} empty={look.text} /></div>
     {:else if display === "lights" || display === "steps" || display === "chevrons" || display === "honeycomb" || display === "dots"}
       <Cells kind={display === "lights" ? "leds" : display} label={name} name={label} value={level} {alarm} text={said} {color} />
     {:else if display === "pips" || display === "stars"}
@@ -205,13 +208,13 @@
       {@const faces = faceList(ctx.ship?.shields.faces)}
       {#if faces.length}<FaceRing {faces} arcs={display === "face-ring"} />{:else}<p class="why">Not sent by the game</p>{/if}
     {:else if display === "tank"}
-      <div class="tankbox" class:lying><Tank {label} value={look.value} {tone} note={look.text} /></div>
+      <div class="tankbox" class:lying style:--accent={paint}><Tank {label} value={look.value} tone={barTone} note={look.text} /></div>
     {:else if display === "lamp"}
       <Annunciators items={[{ key: reading, code: named && !speaks ? name : look.text, name: named && !speaks && look.text !== name ? look.text : "", level: look.level ?? "off" }]} />
     {:else if display === "lamp-grid"}
       <Annunciators lights={ctx.ship?.lights ?? {}} {columns} compact={!roomy} />
     {:else if display === "trend" && history}
-      <Sparkline
+      <div class="painted" style:--accent={own && own !== "accent" ? color : null}><Sparkline
         samples={ctx.trends.samples}
         pick={(s) => history.pick(s, ctx)}
         {label}
@@ -219,7 +222,7 @@
         unit={historyUnit}
         zero={history.zero ?? true}
         height={Math.max(24, Math.floor(high - 22))}
-      />
+      /></div>
     {:else if display === "trend-bars" && history}
       <Bars label={name} name={label} samples={ctx.trends.samples} pick={(s) => history.pick(s, ctx)} zero={history.zero ?? true} text={said} {color} />
     {:else if display === "altimeter"}
@@ -370,6 +373,9 @@
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+  }
+  .painted {
+    display: contents;
   }
   .faces {
     display: grid;

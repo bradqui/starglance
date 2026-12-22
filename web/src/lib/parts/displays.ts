@@ -96,7 +96,7 @@ export const GAUGES: Partial<Record<DisplayId, Shape>> = { dial: "dial", arc: "a
 export const piecesFor = (id: ReadingId, own: Pieces = {}): Pieces => (READINGS[id].kind === "time" ? { marks: "lines", ...own } : own);
 
 /** The ones the player can color. The rest say something with their colors, or have none. */
-const COLORED: DisplayId[] = ["dial", "arc", "half-dial", "quarter-dial", "ring", "lights", "steps", "chevrons", "slider", "middle", "tape", "orb", "honeycomb", "dots", "thermometer", "digital", "flip-board", "badge", "pips", "stars", "arrow", "ground", "letters", "trend-bars"];
+const COLORED: DisplayId[] = ["number", "words", "counter", "trend", "bar", "tank", "dial", "arc", "half-dial", "quarter-dial", "ring", "lights", "steps", "chevrons", "slider", "middle", "tape", "orb", "honeycomb", "dots", "thermometer", "digital", "flip-board", "badge", "pips", "stars", "arrow", "ground", "letters", "trend-bars"];
 export const colored = (d: DisplayId): boolean => COLORED.includes(d);
 
 /** What fits small inside a round gauge, and the word it has room for there. */

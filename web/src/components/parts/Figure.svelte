@@ -175,6 +175,9 @@
   .nav {
     --c: var(--nav);
   }
+  .boost {
+    --c: var(--boost);
+  }
   .muted {
     --c: var(--text-3);
   }
