@@ -190,3 +190,39 @@ def test_the_route_suggests_and_saves_nothing(tmp_path):
     assert s["have"] == 3.37 and len(s["lines"]) == 5 and s["taken"] > 0
     assert out["held"] == 0, "a suggestion: nothing is saved until the player saves"
     assert out["old"][0] == 404 and "last 10 minutes" in out["old"][1]["error"]
+
+
+def test_a_failure_while_reading_is_said_never_an_unexplained_500(tmp_path, monkeypatch):
+    pytest.importorskip("onnxruntime")
+    game = tmp_path / "LIVE"
+    screenshot(game / "screenshots", "prospector-dark")
+
+    def broken(*_a, **_k):
+        raise RuntimeError("the engine wouldn't load")
+
+    monkeypatch.setattr(readscreen, "read", broken)
+
+    async def main():
+        server = LocalServer(Pipeline(), port=0, web_dir=Path("does-not-exist"))
+        tools, _, _ = keeper(ToolStore(None))
+        server.tools = tools
+        server.actions = SimpleNamespace(last_dir=game, install_dir=None)
+        tools.feed(snap(T0, operator="mining"))
+        tools.start("mining")
+        ship = tools.mining.state()["ships"][0]["id"]
+        await server.start()
+        try:
+            async with (
+                aiohttp.ClientSession() as http,
+                http.post(
+                    f"http://127.0.0.1:{server.port}/api/tools/mining",
+                    json={"action": "read", "ship": ship},
+                    headers=ORIGIN(server),
+                ) as r,
+            ):
+                return r.status, await r.json()
+        finally:
+            await server.stop()
+
+    status, body = asyncio.run(main())
+    assert status == 500 and "RuntimeError" in body["error"] and "log" in body["error"]

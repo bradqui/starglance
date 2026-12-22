@@ -963,6 +963,15 @@ class LocalServer:
         except OSError:
             log.exception("Read the screen: can't read the screenshot")
             return web.json_response({"error": "Can't open the newest screenshot."}, status=500)
+        except Exception as exc:  # the OCR engine, never an unexplained 500
+            log.exception("Read the screen failed")
+            return web.json_response(
+                {
+                    "error": f"Reading the screenshot failed ({type(exc).__name__}). "
+                    "Starglance's log has the details."
+                },
+                status=500,
+            )
         out = readscreen.suggest(panel, have)
         out["taken"] = int(path.stat().st_mtime * 1000)
         return web.json_response({"suggestion": out})
