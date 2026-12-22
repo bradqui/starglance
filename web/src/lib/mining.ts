@@ -78,6 +78,21 @@ export interface MiningState {
   seen_ship: string | null;
 }
 
+/** What Read the screen made of the newest screenshot (decision 280.1): a suggestion for
+ * Update contents, never saved by itself. */
+export interface ReadSuggestion {
+  lines: { what: string; kind: string; quality: number | null; amount: number }[];
+  /** Lines whose SCU couldn't be read: shown for the player to type in. */
+  unread: { what: string; kind: string; quality: number | null }[];
+  /** Every line was read and they add up to the panel's total. */
+  complete: boolean;
+  have: number | null;
+  capacity: number | null;
+  notes: string[];
+  /** When the screenshot was taken (ms). */
+  taken: number;
+}
+
 export async function miningCall(body: Record<string, unknown>): Promise<{ result: unknown }> {
   const r = await fetch("/api/tools/mining", {
     method: "POST",

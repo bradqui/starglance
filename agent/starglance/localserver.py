@@ -337,6 +337,8 @@ class LocalServer:
         """The running agent's settings (control.AgentControl); None in tests."""
         self.actions = None
         """Pressing game actions (actions.Actions); this server only, never lanview."""
+        self._ocr = None
+        """Read the screen's OCR (ocr.Reader), loaded on its first use."""
         self.tools = None
         """Your tool sessions (toolsessions.ToolSessions, decision 271.2). Paired devices
         read them over the live feed and may start and end one (lanview, decision 271.4);
@@ -929,6 +931,42 @@ class LocalServer:
             return web.json_response({"error": str(exc)}, status=400)
         return web.json_response({"session": session, "tools": self.tools.state()})
 
+    async def _mining_read(self, ship_id: str) -> web.Response:
+        """Read the screen (decision 280.1): the newest screenshot of the last minutes, its
+        cargo panel read as a suggestion for Update contents of ``ship_id``. Nothing is
+        saved, and the picture is opened only to read its corner."""
+        from . import ocr, readscreen
+        from .toolmining import INERT, ORES
+
+        assert self.tools is not None
+        if not ocr.available():
+            return web.json_response({"error": "This build can't read the screen."}, status=501)
+        state = self.tools.mining.state()
+        ship = next((s for s in state["ships"] if s["id"] == ship_id), None)
+        if ship is None:
+            return web.json_response({"error": "Pick a ship to read the screen for."}, status=400)
+        game = (self.actions.last_dir or self.actions.install_dir) if self.actions else None
+        if game is None:
+            return web.json_response(
+                {"error": "Starglance doesn't know where the game is installed yet."}, status=409
+            )
+        have = list(ship["lines"]) + [
+            ln for b in state["bags"] if b["in"] == ship_id for ln in b["lines"]
+        ]
+        if self._ocr is None:
+            self._ocr = ocr.Reader()
+        try:
+            path = readscreen.newest(readscreen.folder(Path(game)))
+            panel = await asyncio.to_thread(readscreen.read, path, self._ocr, ORES, INERT)
+        except readscreen.NoScreenshot as exc:
+            return web.json_response({"error": str(exc)}, status=404)
+        except OSError:
+            log.exception("Read the screen: can't read the screenshot")
+            return web.json_response({"error": "Can't open the newest screenshot."}, status=500)
+        out = readscreen.suggest(panel, have)
+        out["taken"] = int(path.stat().st_mtime * 1000)
+        return web.json_response({"suggestion": out})
+
     async def _tools_mining(self, request: web.Request) -> web.Response:
         """The Mining tool's changes (decision 272.2): ships and bags, Update contents,
         Unload, rates. The PC's only, like sessions (tools step 2 opens it to devices)."""
@@ -959,6 +997,8 @@ class LocalServer:
             return float(v)
 
         action = body.get("action")
+        if action == "read":
+            return await self._mining_read(text("ship"))
         try:
             if action == "ship_add":
                 result = mining.ship_add(

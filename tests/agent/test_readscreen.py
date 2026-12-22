@@ -1,0 +1,189 @@
+"""Read the screen (decision 280.1): the cargo panel in the game's own screenshot, read as a
+suggestion for Update contents.
+
+The fixtures are the cargo panel alone, cut from two real screenshots (a Prospector at
+1920x1200, once on a dark background and once with a ship's hull behind it), and what OCR read
+in those screenshots' corners. Nothing else of the screenshots is in the repository."""
+
+import asyncio
+import json
+import os
+import time
+from pathlib import Path
+from types import SimpleNamespace
+
+import aiohttp
+import pytest
+from starglance import readscreen
+from starglance.localserver import LocalServer
+from starglance.ocr import Box
+from starglance.runtime import Pipeline
+from starglance.toolmining import INERT, ORES
+from starglance.toolstore import ToolStore
+
+from .test_tools import ORIGIN, T0, keeper, snap
+
+HERE = Path(__file__).parent.parent.parent / "fixtures" / "readscreen"
+PANEL_AT = (1320, 905)
+"""Where the panel was in the 1920x1200 screenshots it was cut from."""
+
+
+def boxes(name: str) -> list[Box]:
+    data = json.loads((HERE / f"{name}.boxes.json").read_text(encoding="utf-8"))
+    return [Box(*b) for b in data["boxes"]]
+
+
+def screenshot(folder: Path, name: str, *, age_s: float = 0) -> Path:
+    """A 1920x1200 screenshot that's black but for the real panel, where it was."""
+    from PIL import Image
+
+    shot = Image.new("RGB", (1920, 1200))
+    with Image.open(HERE / f"{name}-panel.png") as panel:
+        shot.paste(panel, PANEL_AT)
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"ScreenShot-{name}.jpg"
+    shot.save(path, quality=95)
+    t = time.time() - age_s
+    os.utime(path, (t, t))
+    return path
+
+
+BEX = {"what": "Bexalite", "kind": "ore", "quality": 382, "amount": 0.69}
+
+
+# ---------------------------------------------------------------- what the panel says
+
+
+def test_the_panel_is_found_by_its_header_and_read_line_by_line():
+    panel = readscreen.parse(boxes("prospector-dark"), ORES, INERT)
+    assert panel is not None
+    assert (panel.have, panel.capacity) == (3.37, 48.0)
+    got = [(ln.what, ln.kind, ln.quality, ln.amount, ln.form) for ln in panel.lines]
+    assert got == [
+        ("Inert material", "inert", None, 2.21, None),
+        ("Bexalite", "ore", 302, 0.69, "Raw"),  # it's 382: at this size the 8 reads as 0
+        ("Gold", "ore", 553, 0.22, "Ore"),
+        ("Bexalite", "ore", 597, 0.13, "Raw"),
+        ("Borase", "ore", 584, 0.11, "Ore"),
+    ], "the key hints beside the panel are left out"
+    assert panel.missing == 0.01, "the panel's own rounding"
+
+
+def test_a_quality_one_digit_off_the_ships_is_taken_as_the_ships():
+    panel = readscreen.parse(boxes("prospector-dark"), ORES, INERT)
+    out = readscreen.suggest(panel, [BEX])
+    assert {"what": "Bexalite", "kind": "ore", "quality": 382, "amount": 0.69} in out["lines"]
+    assert out["complete"] and out["unread"] == []
+    assert out["notes"] == ["Bexalite read as 302: taken as 382, the quality you have."]
+    alone = readscreen.suggest(readscreen.parse(boxes("prospector-dark"), ORES, INERT), [])
+    assert {"what": "Bexalite", "kind": "ore", "quality": 302, "amount": 0.69} in alone["lines"]
+    assert alone["notes"] == [], "nothing to go by: as read, for the player to check"
+
+
+def test_what_couldnt_be_read_is_said_and_never_dropped():
+    panel = readscreen.parse(boxes("prospector-liberator"), ORES, INERT)
+    out = readscreen.suggest(panel, [BEX])
+    assert not out["complete"]
+    assert {(u["what"], u["quality"]) for u in out["unread"]} >= {("Borase", 584)}
+    assert any("isn't in what was read" in n for n in out["notes"])
+    assert any("Couldn't read the SCU" in n for n in out["notes"])
+
+
+def test_a_name_guessed_from_a_few_letters_goes_by_the_ships_quality():
+    head = Box(10, 10, 70, 26, "CARGO", 0.99)
+    total = Box(80, 10, 200, 26, "3.37/48.00SCU", 0.99)
+    row = Box(0, 40, 160, 56, "0.69SCU ITE(RAW)", 0.9)
+    q = Box(180, 40, 200, 56, "382", 0.99)
+    out = readscreen.suggest(readscreen.parse([head, total, row, q], ORES, INERT), [BEX])
+    assert out["lines"][0]["what"] == "Bexalite"
+    assert out["notes"][0].startswith("An ore at 382 read as")
+
+
+def test_no_cargo_header_is_no_panel():
+    assert readscreen.parse([Box(0, 0, 50, 10, "LOCK", 0.9)], ORES, INERT) is None
+
+
+# ---------------------------------------------------------------- which screenshot
+
+
+def test_only_the_newest_recent_screenshot_and_nothing_else(tmp_path):
+    shots = tmp_path / "screenshots"
+    shots.mkdir()
+    (shots / "notes.txt").write_text("not a picture")
+    old, new = shots / "a.jpg", shots / "b.jpg"
+    for p, age in ((old, 120), (new, 30)):
+        p.write_bytes(b"")
+        os.utime(p, (time.time() - age, time.time() - age))
+    assert readscreen.newest(shots) == new
+    os.utime(new, (time.time() - 3600, time.time() - 3600))
+    os.utime(old, (time.time() - 3600, time.time() - 3600))
+    with pytest.raises(readscreen.NoScreenshot, match="last 10 minutes"):
+        readscreen.newest(shots)
+    with pytest.raises(readscreen.NoScreenshot):
+        readscreen.newest(tmp_path / "nowhere")
+
+
+def test_the_folder_as_the_game_names_it(tmp_path):
+    (tmp_path / "ScreenShots").mkdir()
+    assert readscreen.folder(tmp_path).name == "ScreenShots"
+    assert readscreen.folder(tmp_path / "LIVE").name == "screenshots"
+
+
+# ---------------------------------------------------------------- reading it, for real
+
+
+def test_reading_a_real_panel(tmp_path):
+    pytest.importorskip("onnxruntime")
+    from starglance.ocr import Reader
+
+    path = screenshot(tmp_path, "prospector-dark")
+    panel = readscreen.read(path, Reader(), ORES, INERT)
+    assert (panel.have, panel.capacity) == (3.37, 48.0)
+    assert [(ln.what, ln.amount) for ln in panel.lines] == [
+        ("Inert material", 2.21),
+        ("Bexalite", 0.69),
+        ("Gold", 0.22),
+        ("Bexalite", 0.13),
+        ("Borase", 0.11),
+    ]
+    assert [ln.quality for ln in panel.lines[1:]] in ([302, 553, 597, 584], [382, 553, 597, 584])
+
+
+def test_the_route_suggests_and_saves_nothing(tmp_path):
+    pytest.importorskip("onnxruntime")
+    game = tmp_path / "LIVE"
+    screenshot(game / "screenshots", "prospector-dark")
+
+    async def main():
+        pipeline = Pipeline()
+        server = LocalServer(pipeline, port=0, web_dir=Path("does-not-exist"))
+        tools, _, _ = keeper(ToolStore(None))
+        server.tools = tools
+        server.actions = SimpleNamespace(last_dir=game, install_dir=None)
+        tools.feed(snap(T0, operator="mining"))
+        tools.start("mining")  # adds the Prospector (decision 272.4)
+        ship = tools.mining.state()["ships"][0]["id"]
+        await server.start()
+        url = f"http://127.0.0.1:{server.port}/api/tools/mining"
+        out = {}
+        try:
+            async with aiohttp.ClientSession() as http:
+                body = {"action": "read", "ship": ship}
+                async with http.post(url, json=body, headers=ORIGIN(server)) as r:
+                    out["read"] = (r.status, await r.json())
+                for p in (game / "screenshots").iterdir():
+                    os.utime(p, (time.time() - 3600, time.time() - 3600))
+                async with http.post(url, json=body, headers=ORIGIN(server)) as r:
+                    out["old"] = (r.status, await r.json())
+        finally:
+            await server.stop()
+        out["held"] = tools.mining.state()["ships"][0]["fill"]
+        return out
+
+    out = asyncio.run(main())
+    status, body = out["read"]
+    assert status == 200
+    s = body["suggestion"]
+    assert s["have"] == 3.37 and len(s["lines"]) == 5 and s["taken"] > 0
+    assert out["held"] == 0, "a suggestion: nothing is saved until the player saves"
+    assert out["old"][0] == 404 and "last 10 minutes" in out["old"][1]["error"]

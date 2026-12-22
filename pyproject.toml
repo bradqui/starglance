@@ -36,6 +36,15 @@ app = [
     "pillow>=10.4 ; sys_platform == 'win32'",
     "pystray>=0.19 ; sys_platform == 'win32'",
     "pywebview>=5.3 ; sys_platform == 'win32'",
+    # Read the screen (decision 280.1): its OCR models run by onnxruntime.
+    "onnxruntime>=1.20 ; sys_platform == 'win32'",
+    "numpy>=2 ; sys_platform == 'win32'",
+]
+# The same OCR on any platform, for the tests that read real screenshots.
+ocr = [
+    "onnxruntime>=1.20",
+    "numpy>=2",
+    "pillow>=10.4",
 ]
 # The name service (python -m starglance_hub.names, spec decision 62): in the hub image.
 names = [

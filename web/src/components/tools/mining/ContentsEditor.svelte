@@ -16,6 +16,7 @@
     shipLines,
     type MiningState,
     type MLine,
+    type ReadSuggestion,
   } from "../../../lib/mining";
 
   let {
@@ -56,6 +57,7 @@
   function reset() {
     draft = {};
     added = [];
+    readNote = null;
   }
 
   const inertLine: MLine = $derived({ what: m.inert, kind: "inert", quality: null, amount: 0 });
@@ -164,6 +166,41 @@
     adding = false;
   }
 
+  // Read the screen (decision 280.1): the newest screenshot's cargo panel, as unsaved changes
+  // here. A suggestion only: the player checks every line against the game and saves.
+  let reading = $state(false);
+  let readNote = $state<{ taken: number; complete: boolean; notes: string[] } | null>(null);
+  async function readScreen() {
+    if (!ship || reading) return;
+    reading = true;
+    error = "";
+    try {
+      const r = (await miningCall({ action: "read", ship: ship.id })) as unknown as { suggestion: ReadSuggestion };
+      const s = r.suggestion;
+      const keys = new Set<string>();
+      const more: MLine[] = [];
+      const next: Record<string, string> = {};
+      const place = (l: MLine, amount: string) => {
+        const k = lineKey(l);
+        keys.add(k);
+        if (!rows.some((x) => lineKey(x) === k) && !more.some((x) => lineKey(x) === k)) more.push(l);
+        next[k] = amount;
+      };
+      for (const l of s.lines) place({ what: l.what, kind: l.kind, quality: l.quality, amount: 0 }, String(l.amount));
+      for (const l of s.unread) place({ what: l.what, kind: l.kind, quality: l.quality, amount: 0 }, "");
+      // Everything was read and adds up: what the panel no longer shows is gone. Otherwise
+      // lines that weren't read keep what they had.
+      if (s.complete) for (const l of rows) if (!keys.has(lineKey(l))) next[lineKey(l)] = "0";
+      added = [...added, ...more];
+      draft = next;
+      readNote = { taken: s.taken, complete: s.complete, notes: s.notes };
+    } catch (e) {
+      error = (e as Error).message;
+    } finally {
+      reading = false;
+    }
+  }
+
   let busy = $state(false);
   let error = $state("");
   async function save() {
@@ -190,6 +227,16 @@
     {#if ship?.updated}<span class="muted small">Last updated {new Date(ship.updated).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}</span>{/if}
   </div>
   <p class="muted small">{note}</p>
+  {#if readNote}
+    <div class="readnote" class:partial={!readNote.complete} role="status">
+      <p>
+        Read from the screenshot taken {new Date(readNote.taken).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}.
+        {readNote.complete ? "Every line adds up to the panel's total." : "Not every line could be read."}
+        Check each line against the game, then save.
+      </p>
+      {#each readNote.notes as n, i (i)}<p class="small">{n}</p>{/each}
+    </div>
+  {/if}
   <div class="sheet" role="group" aria-label="Lines">
     {#each rows as l (lineKey(l))}
       <div class="ln" class:ch={changed(l)}>
@@ -235,7 +282,19 @@
         {#if newBad}<span class="warn small">{newBad}</span>{/if}
       </div>
     {:else}
-      <button type="button" class="set-btn add" onclick={() => (adding = true)}>+ Add a line</button>
+      <span class="addrow">
+        <button type="button" class="set-btn add" onclick={() => (adding = true)}>+ Add a line</button>
+        {#if ship}
+          <button
+            type="button"
+            class="set-btn add"
+            disabled={reading}
+            onclick={readScreen}
+            title="Reads the cargo panel in your newest screenshot, from the last 10 minutes. Take one in the game with Print Screen or the Screenshot button."
+            >{reading ? "Reading…" : "Read the screen"}</button
+          >
+        {/if}
+      </span>
     {/if}
     <div class="ed-foot">
       <span class="foot">
@@ -369,6 +428,24 @@
   }
   .add {
     align-self: flex-start;
+  }
+  .addrow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .readnote {
+    border-left: 3px solid var(--good);
+    background: var(--bg-2);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    padding: 6px 10px;
+    font-size: 0.84rem;
+  }
+  .readnote.partial {
+    border-left-color: var(--warn);
+  }
+  .readnote p {
+    margin: 0;
   }
   .adder {
     display: flex;
