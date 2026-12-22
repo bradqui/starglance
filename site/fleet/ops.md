@@ -186,7 +186,7 @@ A team's lead also gets their team's **Needs you**, worst first, with one fix ea
 
 ## After the op: the report
 
-When the commander ends an op, its page gets an **after-action report**. It shows who flew and for how long, which ships they were in, kills, ships lost, contracts finished, quantum trips, aUEC earned for those who share it, and a timeline. The hub checks every minute during the op to see who's in the game and what they're in. If you park a fighter in a carrier, that counts as time aboard the carrier.
+When the commander ends an op, its page gets an **after-action report**, right under the op's title. The plan, with its teams and slots, folds away under the report: open **The plan** to see it. It shows who flew and for how long, which ships they were in, kills, ships lost, contracts finished, quantum trips, aUEC earned for those who share it, and a timeline. The hub checks every minute during the op to see who's in the game and what they're in. If you park a fighter in a carrier, that counts as time aboard the carrier.
 
 ![An op's after-action report](/shots/app/op-report.jpg)
 

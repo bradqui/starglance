@@ -14,6 +14,8 @@
     commandsOp,
     heldUntil,
     myInvite,
+    openPlaces,
+    placesTotal,
     plansOps,
     runsOp,
     shipText,
@@ -31,8 +33,10 @@
   import PrepList from "./PrepList.svelte";
   import { prepCrew, prepLines } from "../../lib/prep";
   import WingTag from "./WingTag.svelte";
+  import { wingVar } from "../../lib/safe";
 
-  // One op: when and where, its wings and slots with who's in each, signing up (pick a slot,
+  // One op (decision 105: its header and facts first, an ended op's report under them): when and
+  // where, its wings and slots with who's in each, signing up (pick a slot,
   // the ship you'll bring, Going / Maybe / Can't), your prep (decision 104), and the
   // commander's Start and End.
   let {
@@ -81,7 +85,7 @@
     if (open && runs) m.push({ label: "End", ask: `End ${op.title} now?`, run: () => act("end") });
     if (canTake && runs) m.push({ label: "Take command", ask: takeAsk, run: takeCommand });
     if (open && plans && runs) m.push({ label: "Cancel op", ask: `Cancel ${op.title}? Everyone sees it's off.`, run: () => act("cancel") });
-    if (plans && runs) m.push({ label: "Delete", danger: true, ask: `Delete ${op.title}? This deletes its sign-ups too.`, run: remove });
+    if (plans && runs) m.push({ label: "Delete op", danger: true, ask: `Delete ${op.title}? This deletes its sign-ups too.`, run: remove });
     return m;
   });
   /** Signing up from here: open, and not a view-only device. */
@@ -187,114 +191,185 @@
   const loose = $derived(op.signups.filter((s) => s.slot === null && s.answer !== "cant"));
   const cant = $derived(op.signups.filter((s) => s.answer === "cant"));
   const waiting = $derived(op.signups.filter((s) => s.waitlist));
+
+  // The op at a glance: the facts under its title, and how full it and each team are.
+  const total = $derived(placesTotal(op));
+  const free = $derived(openPlaces(op));
+  const teamFill = (wingId: number) => {
+    const slots = op.slots.filter((s) => s.wing === wingId);
+    const of = slots.reduce((n, s) => n + s.count, 0);
+    return { of, in: of - slots.reduce((n, s) => n + slotPeople(op, s).open, 0) };
+  };
+  type Fact = { label: string; value: string; sub?: string; tone?: string; wide?: boolean };
+  // With a report, the report's own line says when it ran, for how long and who commanded,
+  // so the header keeps only what the report doesn't (decision 105).
+  const facts = $derived.by(() => {
+    const when: Fact =
+      op.started_at && op.state !== "posted" && op.state !== "draft"
+        ? { label: op.state === "live" ? "Started" : "Ran from", value: opTime(op.started_at), sub: opWhen(op, now), wide: true }
+        : { label: "Starts", value: opTime(op.starts_at), sub: `${opWhen(op, now)}, your time`, wide: true };
+    const filled: Fact | null = total
+      ? {
+          label: "Filled",
+          value: `${total - free}/${total}`,
+          sub: [free ? `${free} open` : "full", waiting.length ? `${waiting.length} waiting` : null].filter(Boolean).join(" · "),
+          tone: free ? "" : "good",
+        }
+      : null;
+    const where: (Fact | null)[] = [
+      op.meeting ? { label: "Meet at", value: op.meeting } : null,
+      op.region ? { label: "Region", value: op.region } : null,
+      { label: "Who's invited", value: audience },
+    ];
+    const all = op.report ? where : [when, { label: "Length", value: lengthText(op.length_min) }, ...where, filled];
+    return all.filter((f): f is Fact => f !== null);
+  });
+  const clock = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  /** Ended with a report: the report leads and the plan folds away under it. */
+  const reported = $derived(!!op.report);
 </script>
 
-<!-- One root: the board's page area sizes its first view row by content. -->
+<!-- One root: the board's page area sizes its first view row by content. The op's own header
+     always comes first; an ended op's report follows it, with the plan folded under that. -->
 <div class="oppage">
-{#if op.report}
-  <OpReportView {op} report={op.report} canDelete={plansOps(me, officerCan) && onHub} />
-{/if}
-<div class="op">
-  <section class="plan panel-frame">
-    <header>
-      <button class="back tap" onclick={onBack}>‹ Ops</button>
-      <span class="kind">{op.kind}</span>
-      <h2 class="display">{op.title}</h2>
-      {#if op.state !== "posted"}<span class="state {op.state}">{STATE_NAMES[op.state]}</span>{/if}
-      {#if op.commander || op.deputy}<span class="cmdr"
-          >{#if op.commander}Commander <b>{nameOf(op.commander)}</b>{/if}{#if op.commander && op.deputy}{" · "}{/if}{#if op.deputy}Deputy <b>{nameOf(op.deputy)}</b>{/if}</span
-        >{/if}
-    </header>
-    <p class="meta">
-      {opTime(op.starts_at)} <small>your time</small> · {opWhen(op, now)} · {lengthText(op.length_min)}{op.meeting
-        ? ` · ${op.meeting}`
-        : ""}{op.region ? ` · ${op.region}` : ""} · {audience}
-    </p>
-    {#if op.notes}<p class="notes">{op.notes}</p>{/if}
-    {#if runs || plans}
-      <div class="controls">
-        {#if op.state === "draft" && plans}<button class="set-btn primary tap" disabled={busy} onclick={() => act("post")}>Post it</button>{/if}
-        {#if op.state === "posted" && runs}<button class="set-btn primary tap" disabled={busy} onclick={() => act("start")}>Start the op</button>{/if}
-        {#if runs && op.state !== "ended" && op.state !== "cancelled"}<button class="set-btn tap" onclick={onEdit}>Change</button>{/if}
-        {#if canTake && !runs}<Ask class="set-btn tap" label="Take command" question={takeAsk} disabled={busy} onyes={takeCommand} />{/if}
-        {#each more as m (m.label)}
-          <Ask class={["set-btn inline", m.danger && "danger"].filter(Boolean).join(" ")} label={m.label} question={m.ask} danger={m.danger} disabled={busy} onyes={m.run} />
-        {/each}
-        {#if more.length}
-          <span class="more">
-            <Menu label="More for this op">
-              {#snippet children(close)}
-                {#each more as m (m.label)}
-                  <Ask role="menuitem" class={m.danger ? "danger" : ""} label={m.label} question={m.ask} danger={m.danger} disabled={busy} onyes={() => (close(), m.run())} />
-                {/each}
-              {/snippet}
-            </Menu>
-          </span>
-        {/if}
+<section class="head panel-frame">
+  <header>
+    <button class="back tap" onclick={onBack}>‹ Ops</button>
+    <span class="kind">{op.kind}</span>
+    <h2 class="display">{op.title}</h2>
+    {#if op.state !== "posted"}<span class="state {op.state}">{STATE_NAMES[op.state]}</span>{/if}
+    {#if op.commander || op.deputy}<span class="cmdr"
+        >{#if op.commander}Commander <b>{nameOf(op.commander)}</b>{/if}{#if op.commander && op.deputy}{" · "}{/if}{#if op.deputy}Deputy <b>{nameOf(op.deputy)}</b>{/if}</span
+      >{/if}
+  </header>
+  <dl class="facts">
+    {#each facts as f (f.label)}
+      <div class="fact stat {f.tone ?? ''}" class:wide={f.wide}>
+        <dt class="label">{f.label}</dt>
+        <dd>{f.value}</dd>
+        {#if f.sub}<dd class="sub">{f.sub}</dd>{/if}
       </div>
-      {#if plans && !runs}<p class="muted">This op is live, so only the commander and the deputy can change it. Take command if you need to.</p>{/if}
-    {/if}
-    {#if error && errorAt === "op"}<p class="set-alert op-error" role="alert">{error}</p>{/if}
+    {/each}
+  </dl>
+  {#if runs || plans}
+    <div class="controls">
+      {#if op.state === "draft" && plans}<button class="set-btn primary tap" disabled={busy} onclick={() => act("post")}>Post it</button>{/if}
+      {#if op.state === "posted" && runs}<button class="set-btn primary tap" disabled={busy} onclick={() => act("start")}>Start the op</button>{/if}
+      {#if runs && op.state !== "ended" && op.state !== "cancelled"}<button class="set-btn tap" onclick={onEdit}>Change</button>{/if}
+      {#if canTake && !runs}<Ask class="set-btn tap" label="Take command" question={takeAsk} disabled={busy} onyes={takeCommand} />{/if}
+      {#each more as m (m.label)}
+        <Ask class={["set-btn inline", m.danger && "danger"].filter(Boolean).join(" ")} label={m.label} question={m.ask} danger={m.danger} disabled={busy} onyes={m.run} />
+      {/each}
+      {#if more.length}
+        <span class="more">
+          <Menu label="More for this op">
+            {#snippet children(close)}
+              {#each more as m (m.label)}
+                <Ask role="menuitem" class={m.danger ? "danger" : ""} label={m.label} question={m.ask} danger={m.danger} disabled={busy} onyes={() => (close(), m.run())} />
+              {/each}
+            {/snippet}
+          </Menu>
+        </span>
+      {/if}
+    </div>
+    {#if plans && !runs}<p class="muted">This op is live, so only the commander and the deputy can change it. Take command if you need to.</p>{/if}
+  {/if}
+  {#if error && errorAt === "op"}<p class="set-alert op-error" role="alert">{error}</p>{/if}
+</section>
 
-    <table>
-      <thead><tr><th>Slot</th><th>Ship</th><th>Who</th></tr></thead>
-      {#each op.wings as w (w.id)}
-        <tbody>
-          <tr class="wing">
-            <td colspan="3">
+{#snippet plan()}
+  {#if op.notes}
+    <div class="brief">
+      <span class="label">Briefing</span>
+      <p>{op.notes}</p>
+    </div>
+  {/if}
+  <table>
+    <thead><tr><th>Slot</th><th>Ship</th><th>Who</th></tr></thead>
+    {#each op.wings as w (w.id)}
+      {@const fill = teamFill(w.id)}
+      {@const objs = (op.objectives ?? []).filter((o) => o.wing === w.id)}
+      <tbody class="team" style:--w={wingVar(w.colour)}>
+        <tr class="wing">
+          <td colspan="3">
+            <div class="wing-head">
               <WingTag wing={w} title={false} />
               <b>{w.name}</b>
               <small>{w.lead ? `led by ${nameOf(w.lead) ?? "?"}` : "no lead yet"}</small>
               {#if heldUntil(w, now)}<small class="held">· {wingName(w.standing)} only until {opTime(heldUntil(w, now)!)}</small>{/if}
+              {#if fill.of}<small class="fill" class:full={fill.in >= fill.of}>{fill.in}/{fill.of} filled</small>{/if}
+            </div>
+          </td>
+        </tr>
+        {#if objs.length}
+          <tr class="objrow">
+            <td colspan="3">
+              <ul class="objlist" aria-label="{w.name}'s objectives">
+                {#each objs as o (o.id)}
+                  <li class:done={!!o.done_at}>
+                    <i class="mark" role="img" aria-label={o.done_at ? "Done" : "To do"}>{o.done_at ? "✓" : ""}</i>
+                    <span class="otext">{o.text}</span>
+                    {#if o.done_at}<time>{clock(o.done_at)}</time>{/if}
+                  </li>
+                {/each}
+              </ul>
             </td>
           </tr>
-          {#if op.objectives?.some((o) => o.wing === w.id)}
-            <tr class="objrow">
-              <td colspan="3">
-                <ol class="objlist">
-                  {#each op.objectives.filter((o) => o.wing === w.id) as o (o.id)}<li class:done={!!o.done_at}>{o.text}</li>{/each}
-                </ol>
-              </td>
-            </tr>
-          {/if}
-          {#each op.slots.filter((s) => s.wing === w.id) as s (s.id)}
-            {@const people = slotPeople(op, s)}
-            <tr class="slot" class:picked={slot === s.id && canSign} class:pickable={canSign} onclick={() => pick(s.id)}>
-              <td class:crew={s.parent !== null}>{s.parent !== null ? "↳ " : ""}{s.role}{s.count > 1 ? ` ×${s.count}` : ""}</td>
-              <td class="ship">{shipText(s, op)}</td>
-              <td class="who">
-                {#each people.in as p (p.member)}
-                  <span class="person {p.answer}" title={p.note ?? undefined}>
-                    <b>{p.name}</b>{#if p.ship}<small> · {p.ship}</small>{/if}
-                    {#if p.answer === "maybe"}<em>maybe</em>{/if}
-                    {#if canMove(w.id)}
-                      <select
-                        class="set-select move"
-                        value=""
-                        aria-label="Move {p.name}"
-                        onclick={(e) => e.stopPropagation()}
-                        onchange={(e) => move(p.member, e.currentTarget.value)}
-                      >
-                        <option value="" disabled>Move…</option>
-                        {#each op.slots as t (t.id)}<option value={String(t.id)}>{t.role}</option>{/each}
-                      </select>
-                    {/if}
-                  </span>
-                {/each}
-                {#if people.open}<span class="openspot">{people.open} open</span>{/if}
-                {#if people.waiting.length}<small class="wait">+{people.waiting.length} waiting</small>{/if}
-              </td>
-            </tr>
-          {/each}
-        </tbody>
-      {/each}
-    </table>
-    {#if !op.slots.length}<p class="muted">This op doesn't have slots, so just say whether you're coming.</p>{/if}
+        {/if}
+        {#each op.slots.filter((s) => s.wing === w.id) as s (s.id)}
+          {@const people = slotPeople(op, s)}
+          <tr class="slot" class:picked={slot === s.id && canSign} class:pickable={canSign} onclick={() => pick(s.id)}>
+            <td class:crew={s.parent !== null}>{s.parent !== null ? "↳ " : ""}{s.role}{s.count > 1 ? ` ×${s.count}` : ""}</td>
+            <td class="ship">{shipText(s, op)}</td>
+            <td class="who">
+              {#each people.in as p (p.member)}
+                <span class="person {p.answer}" title={p.note ?? undefined}>
+                  <i class="seat taken" aria-hidden="true"></i><b>{p.name}</b>{#if p.ship}<small> · {p.ship}</small>{/if}
+                  {#if p.answer === "maybe"}<em>maybe</em>{/if}
+                  {#if canMove(w.id)}
+                    <select
+                      class="set-select move"
+                      value=""
+                      aria-label="Move {p.name}"
+                      onclick={(e) => e.stopPropagation()}
+                      onchange={(e) => move(p.member, e.currentTarget.value)}
+                    >
+                      <option value="" disabled>Move…</option>
+                      {#each op.slots as t (t.id)}<option value={String(t.id)}>{t.role}</option>{/each}
+                    </select>
+                  {/if}
+                </span>
+              {/each}
+              {#if people.open}<span class="openspot"
+                  >{#each { length: Math.min(people.open, 6) } as _, i (i)}<i class="seat" aria-hidden="true"></i>{/each}{people.open} open</span
+                >{/if}
+              {#if people.waiting.length}<small class="wait">+{people.waiting.length} waiting</small>{/if}
+            </td>
+          </tr>
+        {/each}
+      </tbody>
+    {/each}
+  </table>
+  {#if !op.slots.length}<p class="muted">This op doesn't have slots, so just say whether you're coming.</p>{/if}
+  {#if loose.length || waiting.length || cant.length}
     <p class="lists">
       {#if loose.length}<span><b>Reserve:</b> {loose.map((s) => s.name).join(", ")}</span>{/if}
       {#if waiting.length}<span><b>Waitlist:</b> {waiting.map((s) => s.name).join(", ")}</span>{/if}
       {#if cant.length}<span><b>Can't make it:</b> {cant.map((s) => s.name).join(", ")}</span>{/if}
     </p>
+  {/if}
+{/snippet}
+
+{#if reported}
+  <OpReportView {op} report={op.report!} canDelete={plansOps(me, officerCan) && onHub} />
+  <details class="plan fold panel-frame">
+    <summary><span class="label panel-title">The plan</span><small>{op.wings.length} {op.wings.length === 1 ? "team" : "teams"} · {total} {total === 1 ? "place" : "places"}</small></summary>
+    {@render plan()}
+  </details>
+{:else}
+<div class="op">
+  <section class="plan panel-frame">
+    {@render plan()}
   </section>
 
   <aside class="signup panel-frame">
@@ -411,12 +486,19 @@
     </div>
   </aside>
 </div>
+{/if}
 </div>
+
 
 <style>
   .oppage {
     display: grid;
+    gap: var(--gap);
     align-content: start;
+  }
+  /* The report keeps its own margin for the Command view; here the page's gap spaces it. */
+  .oppage > :global(.aar) {
+    margin-bottom: 0;
   }
   .op {
     display: grid;
@@ -424,6 +506,7 @@
     gap: var(--gap);
     align-items: start;
   }
+  .head,
   .plan,
   .signup {
     padding: 12px 14px;
@@ -435,12 +518,13 @@
   header {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 6px 10px;
     flex-wrap: wrap;
   }
   h2 {
     margin: 0;
-    font-size: 1.3rem;
+    font-size: 1.5rem;
+    line-height: 1.15;
   }
   .back {
     border: 0;
@@ -464,7 +548,10 @@
     text-transform: uppercase;
   }
   .state {
-    font-size: 0.7rem;
+    padding: 0 6px;
+    border: 1px solid currentColor;
+    border-radius: var(--radius-chip);
+    font-size: 0.66rem;
     font-weight: 800;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -473,26 +560,48 @@
   .state.live {
     color: var(--good);
   }
+  .state.cancelled {
+    color: var(--bad);
+  }
   .cmdr {
     margin-left: auto;
     color: var(--text-2);
     font-size: 0.85rem;
   }
-  .meta {
-    margin: 6px 0 4px;
-    color: var(--text-2);
-    font-size: 0.85rem;
+  /* The facts under the title: the report's tiles, sized to their words. */
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 10px 0 0;
   }
-  .meta small {
+  .fact {
+    flex: 1 1 110px;
+    display: grid;
+    align-content: start;
+    gap: 2px;
+    min-width: 0;
+    padding: 7px 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--bg-2);
+  }
+  .fact.wide {
+    flex: 2 1 210px;
+  }
+  .fact dd {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .fact dd.sub {
+    font-size: 0.75rem;
+    font-weight: 400;
     color: var(--text-3);
   }
-  .notes {
-    white-space: pre-line;
-    margin: 4px 0 8px;
-    padding-left: 8px;
-    border-left: 2px solid var(--line-2);
-    color: var(--text-2);
-    font-size: 0.85rem;
+  .fact.good dd:not(.sub) {
+    color: var(--good);
   }
   /* The op's buttons: one row that never wraps. With room, every one is in it; without,
      the less used go under More (the widest themes need about 600px for the most there can
@@ -502,7 +611,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    margin: 8px 0;
+    margin: 10px 0 0;
   }
   .controls .more {
     display: none;
@@ -518,10 +627,59 @@
       padding-inline: 8px;
     }
   }
+  .controls > :global(.set-btn.danger),
+  .controls .more :global(.set-menu-box) {
+    margin-left: auto;
+  }
+  .op-error {
+    margin: 8px 0 0;
+  }
+  .brief {
+    display: grid;
+    gap: 4px;
+    margin: 0 0 6px;
+    padding: 8px 10px;
+    border-left: 2px solid var(--accent);
+    background: color-mix(in srgb, var(--accent) 5%, transparent);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  }
+  .brief p {
+    margin: 0;
+    white-space: pre-line;
+    color: var(--text-2);
+    font-size: 0.86rem;
+  }
+  /* An ended op's plan, folded under its report. */
+  .fold summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    list-style: none;
+    min-height: 24px;
+  }
+  .fold summary::-webkit-details-marker {
+    display: none;
+  }
+  .fold summary::before {
+    content: "▸";
+    color: var(--text-3);
+    transition: transform 0.15s;
+  }
+  .fold[open] summary::before {
+    transform: rotate(90deg);
+  }
+  .fold summary small {
+    color: var(--text-3);
+    font-size: 0.8rem;
+  }
+  .fold[open] summary {
+    margin-bottom: 8px;
+  }
   table {
     width: 100%;
     border-collapse: collapse;
-    margin-top: 8px;
+    margin-top: 4px;
     font-size: 0.86rem;
   }
   th {
@@ -539,14 +697,82 @@
     border-bottom: 1px solid var(--line);
     vertical-align: top;
   }
+  /* Each team: its colour down the left edge, its header a band. */
+  tbody.team td:first-child {
+    box-shadow: inset 3px 0 0 var(--w);
+    padding-left: 12px;
+  }
   tr.wing td {
-    padding-top: 12px;
+    padding-top: 14px;
     border-bottom: 0;
   }
-  tr.wing b {
-    margin: 0 6px 0 4px;
+  .wing-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
   }
-  tr.wing small {
+  .wing-head b {
+    font-size: 0.95rem;
+  }
+  .wing-head small {
+    color: var(--text-3);
+  }
+  .wing-head .fill {
+    margin-left: auto;
+    font-family: var(--mono);
+  }
+  .wing-head .fill.full {
+    color: var(--good);
+  }
+  small.held {
+    color: var(--warn);
+  }
+  tr.objrow td {
+    padding-top: 2px;
+    border-bottom: 0;
+  }
+  /* A team's objectives: one a line, a box to tick, done ones dimmed with when. */
+  .objlist {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 3px;
+    font-size: 0.84rem;
+    color: var(--text-2);
+  }
+  .objlist li {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .mark {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    width: 13px;
+    height: 13px;
+    border: 1.5px solid var(--line-2);
+    border-radius: 3px;
+    font-style: normal;
+    font-size: 0.62rem;
+    font-weight: 800;
+    line-height: 1;
+    transform: translateY(2px);
+  }
+  .objlist li.done .mark {
+    border-color: var(--good);
+    background: var(--good);
+    color: var(--bg);
+  }
+  .objlist li.done .otext {
+    color: var(--text-3);
+  }
+  .objlist time {
+    margin-left: auto;
+    font-family: var(--mono);
+    font-size: 0.72rem;
     color: var(--text-3);
   }
   tr.pickable {
@@ -561,7 +787,7 @@
     background: color-mix(in srgb, var(--accent) 12%, transparent);
   }
   td.crew {
-    padding-left: 18px;
+    padding-left: 24px !important;
   }
   .ship {
     color: var(--text-2);
@@ -569,24 +795,56 @@
   .who {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px 10px;
+    gap: 4px 12px;
     align-items: center;
+  }
+  .person {
+    display: inline-flex;
+    align-items: center;
+    gap: 0 4px;
   }
   .person small {
     color: var(--text-3);
   }
   .person em {
-    margin-left: 4px;
     color: var(--warn);
     font-style: normal;
     font-size: 0.75rem;
   }
-  /* a small select (settings.css .set-select) beside a name */
+  /* A place: filled (Going, Maybe) or open. */
+  .seat {
+    flex: none;
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 2px;
+    border: 1.5px solid var(--text-3);
+    border-radius: 50%;
+  }
+  .seat.taken {
+    border-color: var(--good);
+    background: var(--good);
+  }
+  .person.maybe .seat.taken {
+    border-color: var(--warn);
+    background: transparent;
+  }
+  /* a small select (settings.css .set-select) beside a name, quiet until its row is in use */
   .move {
-    margin-left: 4px;
+    margin-left: 2px;
     font-size: 0.72rem;
     padding: 0 2px;
     color: var(--text-2);
+  }
+  @media (hover: hover) {
+    .move {
+      opacity: 0.4;
+      transition: opacity 0.12s;
+    }
+    tr.slot:hover .move,
+    .move:focus-visible {
+      opacity: 1;
+    }
   }
   @media (pointer: coarse) {
     .move {
@@ -594,8 +852,13 @@
     }
   }
   .openspot {
+    display: inline-flex;
+    align-items: center;
     color: var(--text-3);
-    font-style: italic;
+    font-size: 0.8rem;
+  }
+  .openspot .seat:last-of-type {
+    margin-right: 6px;
   }
   .wait {
     color: var(--warn);
@@ -603,38 +866,15 @@
   .lists {
     display: grid;
     gap: 2px;
-    margin: 8px 0 0;
+    margin: 10px 0 0;
     color: var(--text-2);
     font-size: 0.82rem;
-  }
-  .controls > :global(.set-btn.danger),
-  .controls .more :global(.set-menu-box) {
-    margin-left: auto;
-  }
-  .op-error {
-    margin-bottom: 8px;
   }
   /* Sign up and Withdraw, under the sign-up's rows */
   .acts {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-  }
-  .objlist {
-    margin: 0;
-    padding-left: 1.6em;
-    font-size: 0.82rem;
-    color: var(--text-2);
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2px 18px;
-  }
-  .objlist li.done {
-    text-decoration: line-through;
-    color: var(--text-3);
-  }
-  small.held {
-    color: var(--warn);
   }
   .muted {
     color: var(--text-3);
@@ -662,27 +902,29 @@
     thead {
       display: none;
     }
+    tbody.team {
+      box-shadow: inset 3px 0 0 var(--w);
+    }
+    tbody.team td:first-child {
+      box-shadow: none;
+    }
     tr.slot {
       display: flex;
       flex-wrap: wrap;
       align-items: baseline;
       gap: 2px 8px;
-      padding: 6px;
+      padding: 6px 6px 6px 12px;
       border-bottom: 1px solid var(--line);
     }
     tr.slot td {
-      padding: 0;
+      padding: 0 !important;
       border: 0;
     }
-    td.crew {
-      padding-left: 0;
+    tr.slot td.crew {
+      padding-left: 12px !important;
     }
     tr.slot td.who {
       flex: 1 1 100%;
-    }
-    .objlist {
-      display: grid;
-      gap: 2px;
     }
   }
 </style>
