@@ -363,6 +363,8 @@ class LocalServer:
         self._ocr = None
         """Read the screen's OCR (ocr.Reader), loaded on its first use."""
         self.tools = None
+        self.tools_problem: str | None = None
+        """Why your tool records can't be opened (``toolstore.CantOpen``), in plain words."""
         """Your tool sessions (toolsessions.ToolSessions, decision 271.2). Paired devices
         read them over the live feed and may start and end one (lanview, decision 271.4);
         every other change is this server only (tools step 2)."""
@@ -944,17 +946,32 @@ class LocalServer:
         self.pipeline._notify("actions_deck", deck)
         return web.json_response({"deck": deck})
 
+    def tools_state(self) -> dict | None:
+        """The tools' part of the live feed: their state, or why there's none (``problem``).
+        Records that can't be read never take the rest of the cockpit with them."""
+        if self.tools is None:
+            return {"problem": self.tools_problem} if self.tools_problem else None
+        try:
+            return self.tools.state()
+        except Exception:
+            log.exception("Tools: the records can't be shown")
+            return {"problem": "Your tool records can't be shown right now. They're safe."}
+
+    def _no_tools(self) -> web.Response:
+        error = self.tools_problem or "Tools aren't running."
+        return web.json_response({"error": error}, status=503)
+
     async def _tools(self, _request: web.Request) -> web.Response:
         if self.tools is None:
-            return web.json_response({"error": "Tools aren't running."}, status=503)
-        return web.json_response(self.tools.state())
+            return self._no_tools()
+        return web.json_response(self.tools_state())
 
     async def _tools_session(self, request: web.Request) -> web.Response:
         """Start, end, enter or delete a session (decision 271.2): the player's own."""
-        from .toolstore import ReadOnly
+        from .toolstore import NotNow, ReadOnly
 
         if self.tools is None:
-            return web.json_response({"error": "Tools aren't running."}, status=503)
+            return self._no_tools()
         try:
             body = await request.json()
         except ValueError:
@@ -977,7 +994,7 @@ class LocalServer:
                 session = None
             else:
                 return web.json_response({"error": "Bad request."}, status=400)
-        except ReadOnly as exc:
+        except (NotNow, ReadOnly) as exc:
             return web.json_response({"error": str(exc)}, status=409)
         except ValueError as exc:
             return web.json_response({"error": str(exc)}, status=400)
@@ -995,6 +1012,7 @@ class LocalServer:
         from . import ocr, readscreen
         from .actions import SCREENSHOT
         from .toolmining import INERT, ORES
+        from .toolstore import NotNow
 
         assert self.tools is not None
         if not ocr.available():
@@ -1082,7 +1100,8 @@ class LocalServer:
             if mining.auto_delete and mining.delete_capture(path, stat.st_size):
                 notes.append("The screenshot was deleted once it was read.")
             else:
-                mining.capture_kept(path, stat.st_size, int(time.time() * 1000))
+                with contextlib.suppress(NotNow):  # what was read matters more
+                    mining.capture_kept(path, stat.st_size, int(time.time() * 1000))
                 self.tools._changed()
         out["notes"] = notes + out["notes"]
         return web.json_response({"suggestion": out})
@@ -1113,10 +1132,10 @@ class LocalServer:
         """The Mining tool's changes (decision 272.2): ships and bags, Update contents,
         Unload, rates, Capture Cargo. The PC's, and a device's with Full control
         (``lanview.FULL_ROUTES``, decision 280.2)."""
-        from .toolstore import ReadOnly
+        from .toolstore import NotNow, ReadOnly
 
         if self.tools is None:
-            return web.json_response({"error": "Tools aren't running."}, status=503)
+            return self._no_tools()
         try:
             body = await request.json()
         except ValueError:
@@ -1197,7 +1216,7 @@ class LocalServer:
                 result = mining.rate_set(text("what"), None if rate is None else number("rate"))
             else:
                 return web.json_response({"error": "Bad request."}, status=400)
-        except ReadOnly as exc:
+        except (NotNow, ReadOnly) as exc:
             return web.json_response({"error": str(exc)}, status=409)
         except ValueError as exc:
             return web.json_response({"error": str(exc)}, status=400)
@@ -1346,8 +1365,9 @@ class LocalServer:
         )
         if self.pipeline.trend:
             await ws.send_str(json.dumps({"type": "trends", "samples": list(self.pipeline.trend)}))
-        if self.tools is not None:
-            await ws.send_str(json.dumps({"type": "tools", **self.tools.state()}))
+        tools = self.tools_state()
+        if tools is not None:
+            await ws.send_str(json.dumps({"type": "tools", **tools}))
         if self.pipeline.latest:
             await ws.send_str(_dump(self.pipeline.latest))
         unsubscribe = self.pipeline.subscribe(c.push)

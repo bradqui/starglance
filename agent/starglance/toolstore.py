@@ -4,11 +4,18 @@
   A replay, or no folder, keeps them in memory, so nothing it does is kept.
 - **Changes to the file's shape are numbered** (``MIGRATIONS``, like the hub's): once one is
   in a release it's never edited; a new one is added. ``PRAGMA user_version`` says how many ran.
+- **A change is all or nothing** (decision PR.1): the file is copied first, then changed in
+  one step and checked (``_change``), and kept as it was when anything is wrong. Every
+  change has a name beside its number (``changes`` in the file), so a file another branch's
+  build changed is recognised (``other``) and left alone.
+- **A file that can't be opened now is never replaced:** ``CantOpen`` says why, the rest of
+  the app carries on, and the page says the records are safe. Only a file SQLite itself
+  calls damaged is set aside.
 - **A file a newer Starglance changed** (more migrations than this one knows: a Beta, then
   Stable again) is opened read-only. Its records are shown and never written, and
   ``newer`` says why, so nothing is lost and updating fixes it.
 - **A copy a day:** ``backups/tools-<date>.db`` beside it (``VACUUM INTO``: whole and
-  consistent), the last ``KEEP_BACKUPS`` kept.
+  consistent), made again when a session ends, the last ``KEEP_BACKUPS`` kept.
 - **It stays on this PC:** never in a problem report or the recent buffer, and nothing in it
   goes to a hub until a tool's own sharing says so (tools step 3a, a decision of its own).
 
@@ -27,16 +34,36 @@ import time
 from collections.abc import Iterator
 from datetime import date
 from pathlib import Path
+from typing import Literal, NamedTuple
 
 from . import paths, winenv
 
 log = logging.getLogger(__name__)
 
 KEEP_BACKUPS = 7
+OPEN_WAIT_S = 3.0
+"""How long opening waits for another program to let go of the file (off the loop)."""
+BUSY_WAIT_MS = 200
+"""How long a write waits: writes are on the loop that reads the game."""
+REST_S = 5.0
+"""After a write couldn't be made, what's written by itself leaves the file alone this long."""
 
-MIGRATIONS: list[str] = [
+
+class Change(NamedTuple):
+    """One numbered change to the file's shape (its number is its place in ``MIGRATIONS``)."""
+
+    name: str
+    """Never used again for another change: it tells one branch's change 3 from another's."""
+    sql: str
+    shrinks: tuple[str, ...] = ()
+    """Tables it's meant to take rows from, or drop. Losing a row of any other undoes it."""
+
+
+MIGRATIONS: list[Change] = [
     # 1 (decision 271.1): sessions, their spans, and the events of every change.
-    """
+    Change(
+        "sessions",
+        """
     CREATE TABLE sessions (
         id TEXT PRIMARY KEY,
         activity TEXT NOT NULL,
@@ -66,10 +93,13 @@ MIGRATIONS: list[str] = [
         data TEXT NOT NULL DEFAULT '{}'
     );
     CREATE INDEX events_subject ON events(subject, subject_id);
-    """,
+        """,
+    ),
     # 2 (decision 272.1): the holdings ledger's containers and holdings, sessions' records,
     # and references (a rate, a bag type) at the player's own scope.
-    """
+    Change(
+        "holdings",
+        """
     CREATE TABLE containers (
         id TEXT PRIMARY KEY,
         kind TEXT NOT NULL,
@@ -134,16 +164,83 @@ MIGRATIONS: list[str] = [
         updated INTEGER NOT NULL,
         PRIMARY KEY (scope, tool, name, key)
     );
-    """,
+        """,
+    ),
 ]
+
+
+UNNAMED = 2
+"""The changes made before they had names in the file: one at this number or under it that
+says no names is ours, and gets them."""
 
 
 class ReadOnly(RuntimeError):
     """The file was changed by a newer Starglance: its records are shown, never written."""
 
 
+class NotNow(RuntimeError):
+    """A change couldn't be written: another program has the file, or the disk is full.
+    Nothing was changed, and trying again may work."""
+
+
+Why = Literal["busy", "room", "failed", "other"]
+WHY: dict[str, str] = {
+    "busy": "Another program is using your tool records, so they can't be opened yet. "
+    "They're safe. Starglance tries again by itself.",
+    "room": "There isn't enough room on the disk to update your tool records for this "
+    "version. They're safe. Free some space, and Starglance tries again by itself.",
+    "failed": "Your tool records couldn't be updated for this version of Starglance. "
+    "They're safe, as they were before. The rest of Starglance works as usual.",
+    "other": "Your tool records were changed by a test build of Starglance, in a way this "
+    "version doesn't know. They're safe, and nothing was changed.",
+}
+NOT_NOW = {
+    "busy": "Another program is using your tool records just now. Try again in a moment.",
+    "room": "The disk is full, so that wasn't saved. Free some space and try again.",
+}
+
+
+class CantOpen(RuntimeError):
+    """The records can't be opened, and the file is as it was. ``retry``: trying again
+    later may work."""
+
+    def __init__(self, why: Why) -> None:
+        super().__init__(WHY[why])
+        self.why = why
+        self.retry = why in ("busy", "room")
+
+
+def _why(exc: sqlite3.Error) -> str | None:
+    """What SQLite says went wrong, as far as it matters here."""
+    code = getattr(exc, "sqlite_errorcode", None)
+    return {
+        sqlite3.SQLITE_BUSY: "busy",
+        sqlite3.SQLITE_LOCKED: "busy",
+        sqlite3.SQLITE_FULL: "room",
+        sqlite3.SQLITE_CORRUPT: "damaged",
+        sqlite3.SQLITE_NOTADB: "damaged",
+    }.get(code & 0xFF if isinstance(code, int) else None)
+
+
 def store_path() -> Path:
     return paths.data_dir() / "tools" / "tools.db"
+
+
+def _set_aside(path: Path) -> Path:
+    """Move a damaged file, and what SQLite keeps beside it, out of the way: under a name
+    nothing has, so it never takes the place of one set aside before."""
+    stamp = time.strftime("%Y-%m-%d-%H%M%S")
+    n = 1
+    while True:
+        to = path.with_name(f"tools-unreadable-{stamp}{f'-{n}' if n > 1 else ''}.db")
+        if not to.exists():
+            break
+        n += 1
+    path.rename(to)
+    for end in ("-wal", "-shm"):
+        with contextlib.suppress(OSError):
+            path.with_name(path.name + end).rename(to.with_name(to.name + end))
+    return to
 
 
 class ToolStore:
@@ -152,69 +249,186 @@ class ToolStore:
     def __init__(self, path: Path | None = None) -> None:
         self.path = path
         self.newer = False
-        """The file has migrations this version doesn't know: read-only."""
+        """The file has changes this version doesn't know: read-only."""
+        self.set_aside: str | None = None
+        """The damaged file this one took the place of, by name."""
+        self._rest_until = 0.0
         # Opened off the loop (a slow disk mustn't hold it up), then used on the loop only.
         if path is None:
             self.db = sqlite3.connect(":memory:", check_same_thread=False)
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
-            self.db = sqlite3.connect(path, check_same_thread=False)
+            self.db = sqlite3.connect(path, check_same_thread=False, timeout=OPEN_WAIT_S)
             with contextlib.suppress(OSError):
                 winenv.only_this_account(path)
         try:
             if path is not None:
                 self.db.execute("PRAGMA journal_mode=WAL")
             self.db.row_factory = sqlite3.Row
-            self.db.execute("PRAGMA foreign_keys=ON")
             self._migrate()
-        except sqlite3.DatabaseError:
+            self.db.execute("PRAGMA foreign_keys=ON")
+            self.db.execute(f"PRAGMA busy_timeout={BUSY_WAIT_MS}")
+        except BaseException:
             self.db.close()  # Windows keeps an open file from being set aside
             raise
 
     @classmethod
     def open(cls, *, in_memory: bool = False) -> ToolStore:
-        """The player's file, or one in memory (a replay: nothing it does is kept). A file
-        that can't be opened is set aside rather than lost, and a new one started."""
+        """The player's file, or one in memory (a replay: nothing it does is kept).
+        ``CantOpen`` when it can't be opened as it is, with the file untouched. Only a file
+        SQLite calls damaged is set aside, never deleted, and a new one started."""
         if in_memory:
             return cls(None)
         path = store_path()
         try:
-            return cls(path)
-        except sqlite3.DatabaseError:
-            log.exception("Tool records: %s can't be read; set aside, starting a new one", path)
-            with contextlib.suppress(OSError):
-                path.replace(path.with_name(f"tools-unreadable-{int(time.time())}.db"))
-            return cls(path)
+            try:
+                return cls(path)
+            except sqlite3.DatabaseError as exc:
+                if _why(exc) != "damaged":
+                    raise
+                log.exception("Tool records: %s is damaged; set aside, starting a new one", path)
+                aside = _set_aside(path)
+                store = cls(path)
+                store.set_aside = aside.name
+                return store
+        except (sqlite3.Error, OSError) as exc:
+            why = _why(exc) if isinstance(exc, sqlite3.Error) else None
+            told = log.warning if why in NOT_NOW else log.exception
+            told("Tool records: %s can't be opened (%s); left as it is", path, exc)
+            raise CantOpen(
+                "busy" if why == "busy" else "room" if why == "room" else "failed"
+            ) from exc
 
     @property
     def version(self) -> int:
         return int(self.db.execute("PRAGMA user_version").fetchone()[0])
 
+    # ------------------------------------------------------------ changes to its shape
+
+    def _tables(self) -> dict[str, int]:
+        """Every table and how many rows it has."""
+        names = [
+            r[0]
+            for r in self.db.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+            )
+        ]
+        return {n: self.db.execute(f'SELECT COUNT(*) FROM "{n}"').fetchone()[0] for n in names}
+
     def _migrate(self) -> None:
-        have = self.version
-        if have > len(MIGRATIONS):
+        have, known = self.version, len(MIGRATIONS)
+        named = self.db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'changes'"
+        ).fetchone()
+        names = dict(self.db.execute("SELECT n, name FROM changes").fetchall()) if named else {}
+        ours = all(names.get(n) == MIGRATIONS[n - 1].name for n in range(1, min(have, known) + 1))
+        if not ours and (named or UNNAMED < have <= known):
+            log.warning("Tool records: another build made change %d; left as it is", have)
+            raise CantOpen("other")
+        if have > known:
             self.newer = True
             log.warning(
                 "Tool records were changed by a newer Starglance (%d > %d): read-only",
                 have,
-                len(MIGRATIONS),
+                known,
             )
             return
-        for n in range(have, len(MIGRATIONS)):
-            with self.db:
-                self.db.executescript(
-                    f"BEGIN; {MIGRATIONS[n]}; PRAGMA user_version = {n + 1}; COMMIT;"
+        if have < known and have and self.path is not None:
+            self._copy(self.path.parent / "backups" / f"before-change-{have + 1}.db")
+        for n in range(have + 1, known + 1):
+            self._change(n, MIGRATIONS[n - 1])
+        if have and not named and have == known:
+            self._name_them()
+
+    def _name_them(self) -> None:
+        """A file from before changes had names (``UNNAMED``): the same, with their names."""
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            self._note_names(self.version)
+
+    def _note_names(self, upto: int) -> None:
+        self.db.execute(
+            "CREATE TABLE IF NOT EXISTS changes (n INTEGER PRIMARY KEY, name TEXT NOT NULL)"
+        )
+        self.db.executemany(
+            "INSERT OR IGNORE INTO changes (n, name) VALUES (?, ?)",
+            [(n, MIGRATIONS[n - 1].name) for n in range(1, upto + 1)],
+        )
+
+    def _change(self, n: int, change: Change) -> None:
+        """One change, all or nothing. Foreign keys are off while it runs: with them on,
+        dropping a table to rebuild it first deletes its rows, and every row that points at
+        them, and leaves nothing broken to find. So the rows are counted too."""
+        self.db.execute("PRAGMA foreign_keys=OFF")
+        try:
+            before = self._tables()
+            loose = len(self.db.execute("PRAGMA foreign_key_check").fetchall())
+            self.db.executescript(f"BEGIN IMMEDIATE; {change.sql};")
+            self._note_names(n)
+            after = self._tables()
+            lost = {
+                t: (rows, after.get(t, 0))
+                for t, rows in before.items()
+                if after.get(t, 0) < rows and t not in change.shrinks
+            }
+            broken = len(self.db.execute("PRAGMA foreign_key_check").fetchall())
+            if lost or broken > loose:
+                log.error(
+                    "Tool records: change %d (%s) would lose rows %s or break %d links; undone",
+                    n,
+                    change.name,
+                    lost,
+                    broken - loose,
                 )
+                raise CantOpen("failed")
+            self.db.execute(f"PRAGMA user_version = {n}")
+            self.db.execute("COMMIT")
+        except BaseException:
+            if self.db.in_transaction:
+                self.db.execute("ROLLBACK")
+            raise
+
+    def _copy(self, target: Path) -> None:
+        """The whole file as it is now, at ``target``: made beside it first, so an older copy
+        is replaced only by a whole one."""
+        target.parent.mkdir(parents=True, exist_ok=True)
+        making = target.with_suffix(".making")
+        making.unlink(missing_ok=True)
+        try:
+            self.db.execute("VACUUM INTO ?", (str(making),))
+            with contextlib.suppress(OSError):
+                winenv.only_this_account(making)
+            making.replace(target)
+        finally:
+            with contextlib.suppress(OSError):
+                making.unlink(missing_ok=True)
+
+    # ------------------------------------------------------------ changes to its records
 
     @contextlib.contextmanager
-    def write(self) -> Iterator[sqlite3.Connection]:
-        """One change, all or nothing. Refused on a newer file (``ReadOnly``)."""
+    def write(self, *, watching: bool = False) -> Iterator[sqlite3.Connection]:
+        """One change, all or nothing. Refused on a newer file (``ReadOnly``), and when it
+        can't be made now (``NotNow``). ``watching``: written by itself as the game goes on,
+        many times a second, so after a refusal it waits ``REST_S`` before asking again."""
         if self.newer:
             raise ReadOnly(
                 "These records were changed by a newer Starglance: update to change them."
             )
-        with self.db:
-            yield self.db
+        if watching and time.monotonic() < self._rest_until:
+            raise NotNow(NOT_NOW["busy"])
+        try:
+            if not self.db.in_transaction:
+                self.db.execute("BEGIN IMMEDIATE")
+            with self.db:
+                yield self.db
+        except sqlite3.OperationalError as exc:
+            if self.db.in_transaction:  # a full disk can refuse the commit itself
+                self.db.rollback()
+            why = _why(exc)
+            if why not in NOT_NOW:
+                raise
+            self._rest_until = time.monotonic() + REST_S
+            raise NotNow(NOT_NOW[why]) from exc
 
     def event(
         self,
@@ -234,22 +448,20 @@ class ToolStore:
             (t, subject, subject_id, kind, source, json.dumps(data or {})),
         )
 
-    def backup_if_due(self, today: date | None = None) -> Path | None:
-        """Today's copy, once a day, and only the last ``KEEP_BACKUPS`` kept."""
+    def backup_if_due(self, today: date | None = None, *, again: bool = False) -> Path | None:
+        """Today's copy, once a day (``again``: today's made anew, as when a session ends),
+        and only the last ``KEEP_BACKUPS`` kept."""
         if self.path is None:
             return None
         folder = self.path.parent / "backups"
         target = folder / f"tools-{(today or date.today()).isoformat()}.db"
-        if target.exists():
+        if target.exists() and not again:
             return None
-        folder.mkdir(parents=True, exist_ok=True)
         try:
-            self.db.execute("VACUUM INTO ?", (str(target),))
-        except sqlite3.Error:
+            self._copy(target)
+        except (sqlite3.Error, OSError):
             log.exception("Tool records: today's copy failed")
             return None
-        with contextlib.suppress(OSError):
-            winenv.only_this_account(target)
         for old in sorted(folder.glob("tools-*.db"))[:-KEEP_BACKUPS]:
             with contextlib.suppress(OSError):
                 old.unlink()

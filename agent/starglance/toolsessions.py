@@ -16,17 +16,23 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import json
 import logging
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from starglance_shared import Snapshot
 
 from .runtime import GameState, now_ms
 from .toolmining import Mining
-from .toolstore import ReadOnly, ToolStore
+from .toolstore import CantOpen, NotNow, ReadOnly, ToolStore
+
+if TYPE_CHECKING:
+    from .localserver import LocalServer
 
 log = logging.getLogger(__name__)
 
@@ -161,8 +167,7 @@ class ToolSessions:
         if op and op == self._operator():
             changed |= self._span("mode", op, snap.t)
         elif "mode" in self._open:
-            self._close("mode", snap.t)
-            changed = True
+            changed |= self._close("mode", snap.t)
         if changed:
             self._changed()
 
@@ -204,7 +209,8 @@ class ToolSessions:
             elif "active" not in self._open:
                 last = self._last_active_end()
                 if now - last > IDLE_END_MS:
-                    self.end(how="idle", t=last)
+                    with contextlib.suppress(NotNow):  # the next tick asks again
+                        self.end(how="idle", t=last)
         if not self.replay and not self.store.newer:
             self.store.backup_if_due()
 
@@ -241,7 +247,8 @@ class ToolSessions:
             if place:
                 self._span("place", place, t)
             if activity == "mining":
-                self.mining.session_started(ship)  # your ship, added if it's new (272.4)
+                with contextlib.suppress(NotNow):  # the session runs all the same
+                    self.mining.session_started(ship)  # yours, added if it's new (272.4)
         self._changed()
         return self.session(sid)
 
@@ -250,21 +257,30 @@ class ToolSessions:
         if sid is None:
             return None
         t = self._now() if t is None else t
-        with self.store.write() as db:
-            for kind in list(self._open):
-                self._close(kind, t, db=db)
-            db.execute("UPDATE sessions SET ended = ?, ended_how = ? WHERE id = ?", (t, how, sid))
-            self.store.event(
-                db,
-                t=t,
-                subject="session",
-                subject_id=sid,
-                kind="ended",
-                source="entered" if how == "player" else "assumed",
-                data={"how": how},
-            )
+        opened = dict(self._open)
+        try:
+            with self.store.write() as db:
+                for kind in list(self._open):
+                    self._close(kind, t, db=db)
+                db.execute(
+                    "UPDATE sessions SET ended = ?, ended_how = ? WHERE id = ?", (t, how, sid)
+                )
+                self.store.event(
+                    db,
+                    t=t,
+                    subject="session",
+                    subject_id=sid,
+                    kind="ended",
+                    source="entered" if how == "player" else "assumed",
+                    data={"how": how},
+                )
+        except NotNow:
+            self._open = opened  # nothing was written: it's still running
+            raise
         self.running, self.end_offer = None, False
         self.mining.session_ended(sid)  # Capture Cargo's screenshots, said quietly (280.3)
+        if not self.replay:
+            self.store.backup_if_due(again=True)  # the day's copy has the session too
         self._changed()
         return self.session(sid)
 
@@ -329,6 +345,7 @@ class ToolSessions:
         return {
             "newer": self.store.newer,
             "kept": self.store.path is not None,
+            "set_aside": self.store.set_aside,
             "activities": [{"id": a.id, "label": a.label} for a in ACTIVITIES.values()],
             "offer": self.offer,
             "end_offer": self.end_offer,
@@ -390,29 +407,36 @@ class ToolSessions:
         current = self._open.get(kind)
         if current is not None and current[1] == value:
             return False
-        with self.store.write() as db:
-            if current is not None:
-                self._close(kind, t, db=db)
-            cur = db.execute(
-                "INSERT INTO session_spans (session_id, kind, value, start) VALUES (?,?,?,?)",
-                (self.running, kind, value, t),
-            )
-            self._open[kind] = (int(cur.lastrowid or 0), value, t)
-            self.store.event(
-                db,
-                t=t,
-                subject="session",
-                subject_id=self.running or "",
-                kind=f"{kind}_start",
-                source="seen",
-                data={"value": value} if value else {},
-            )
+        opened = dict(self._open)
+        try:
+            with self.store.write(watching=True) as db:
+                if current is not None:
+                    self._close(kind, t, db=db)
+                cur = db.execute(
+                    "INSERT INTO session_spans (session_id, kind, value, start) VALUES (?,?,?,?)",
+                    (self.running, kind, value, t),
+                )
+                self._open[kind] = (int(cur.lastrowid or 0), value, t)
+                self.store.event(
+                    db,
+                    t=t,
+                    subject="session",
+                    subject_id=self.running or "",
+                    kind=f"{kind}_start",
+                    source="seen",
+                    data={"value": value} if value else {},
+                )
+        except NotNow:  # the next frame asks again
+            self._open = opened
+            return False
         return True
 
-    def _close(self, kind: str, t: int, *, db=None) -> None:
+    def _close(self, kind: str, t: int, *, db=None) -> bool:
+        """End an open span at ``t``. False: there was none, or it can't be written now (it
+        stays open, and the next frame or tick asks again)."""
         current = self._open.pop(kind, None)
         if current is None:
-            return
+            return False
         rowid, value, start = current
         end = max(t, start)
 
@@ -432,10 +456,14 @@ class ToolSessions:
             if db is not None:
                 write(db)
             else:
-                with self.store.write() as d:
+                with self.store.write(watching=True) as d:
                     write(d)
         except ReadOnly:
             pass
+        except NotNow:
+            self._open[kind] = current
+            return False
+        return True
 
     def _close_all(self, t: int) -> None:
         if self.running is None:
@@ -468,3 +496,29 @@ class ToolSessions:
             self.notify(self.state())
         except Exception:
             log.exception("Tool sessions: telling the page failed")
+
+
+async def open_tools(server: LocalServer, *, in_memory: bool = False) -> bool:
+    """Open the records and give them to ``server`` and its pipeline, or tell its pages why
+    not. True: they couldn't be opened now, and trying again later may work."""
+    pipeline = server.pipeline
+    try:
+        try:
+            store = await asyncio.to_thread(ToolStore.open, in_memory=in_memory)
+            tools = ToolSessions(
+                store, notify=lambda state: pipeline._notify("tools", state), replay=in_memory
+            )
+        except CantOpen:
+            raise
+        except Exception as exc:
+            log.exception("Tool records: opening failed")
+            raise CantOpen("failed") from exc
+    except CantOpen as exc:
+        if server.tools_problem != str(exc):
+            server.tools_problem = str(exc)
+            pipeline._notify("tools", {"problem": str(exc)})
+        return exc.retry
+    server.tools, server.tools_problem = tools, None
+    pipeline.subscribe(tools.on_pipeline)
+    tools._changed()
+    return False
