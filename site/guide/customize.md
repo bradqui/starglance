@@ -29,6 +29,7 @@ Under **Settings → Look**, the **design** is how the dashboard is drawn, and t
 
 - **Theme** has two of our own and one for each of seventeen ship makers. Ours are **Starlight**, which is the default, and **Deep Space**. The makers' themes have their colors, their typefaces, and details you'd recognize, like Drake's hazard stripes or Argo's orange band.
 - **Scheme** is dark or light, and every design has both.
+- **Your themes** are the ones you made yourself, with your own colors, backgrounds, gauges, and typefaces. [Your own themes](/guide/themes) explains how to make one.
 
 <div class="shots">
   <figure><img src="/shots/design-holo.jpg" alt="Holo design"><figcaption>Holo</figcaption></figure>

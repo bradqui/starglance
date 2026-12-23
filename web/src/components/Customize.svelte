@@ -23,6 +23,8 @@
   import AgentSettings from "./AgentSettings.svelte";
   import { layoutStore } from "../lib/custom/store.svelte";
   import LayoutList from "./custom/LayoutList.svelte";
+  import { themeStore } from "../lib/look/store.svelte";
+  import ThemeList from "./look/ThemeList.svelte";
   import HeaderAlerts from "./HeaderAlerts.svelte";
   import Group from "./settings/Group.svelte";
   import Row from "./settings/Row.svelte";
@@ -44,6 +46,7 @@
     selfAlerts = true,
     layouts = true,
     editLayouts = false,
+    editThemes = false,
     onWhatsNew,
   }: {
     store: PrefsStore;
@@ -64,6 +67,8 @@
     layouts?: boolean;
     /** The player's own layouts can be changed here (the PC, or a device with Full control). */
     editLayouts?: boolean;
+    /** And their themes. */
+    editThemes?: boolean;
     /** Opens What's new (decision 274.1), shown under every tab. */
     onWhatsNew?: () => void;
   } = $props();
@@ -89,6 +94,8 @@
   ]);
 
   const prefs = $derived(store.value);
+  /** The one being worn, when the player made it. */
+  const yourTheme = $derived(themeStore.get(prefs.theme));
   const wake = wakeSupport();
   const FOCUS: { id: Focus; label: string; hint: string }[] = [
     { id: "off", label: "Off", hint: "Panels look the same no matter what you're doing." },
@@ -183,15 +190,17 @@
         />
       </Group>
 
-      <Group title="Design" note={prefs.matchShip ? "You get this one when you're not in a ship." : undefined} bare>
+      {#if editThemes || themeStore.all.length}<ThemeList {prefs} canEdit={editThemes} />{/if}
+
+      <Group title="Design" note={yourTheme ? `${yourTheme.name} has its own style, so this is for the themes below.` : prefs.matchShip ? "You get this one when you're not in a ship." : undefined} bare>
         <div class="designs" role="radiogroup" aria-label="Design">
           {#each DESIGNS as d (d.id)}
             <button
               class="design"
-              class:on={prefs.design === d.id}
+              class:on={!yourTheme && prefs.design === d.id}
               onclick={() => (prefs.design = d.id)}
               role="radio"
-              aria-checked={prefs.design === d.id}
+              aria-checked={!yourTheme && prefs.design === d.id}
               title={d.blurb}
             >
               <span class="pv" aria-hidden="true"><DesignPreview design={d.id} /></span>
@@ -201,7 +210,7 @@
         </div>
       </Group>
 
-      <Group title="Theme" bare>
+      <Group title={themeStore.all.length ? "Built-in themes" : "Theme"} bare>
         <div class="themes" role="radiogroup" aria-label="Theme">
           {#each THEMES as t (t.id)}
             {@const p = palette(t, prefs.scheme)}

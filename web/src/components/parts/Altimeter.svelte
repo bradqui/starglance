@@ -3,14 +3,14 @@
   // hundreds of meters), the short one once every ten, and the window says it in full. In
   // layers, as the dials are (gauges/Dial.svelte, spec decision 79): the face with its
   // numbers, then the hands, then what lies over them.
-  import { useDesign } from "../../lib/designs";
+  import { useGauges } from "../../lib/designs";
   import { altitude } from "../../lib/format";
   import { glide } from "../../lib/parts/glide.svelte";
   import DialFace from "./DialFace.svelte";
 
   let { alt }: { alt: number | null } = $props();
 
-  const design = useDesign();
+  const design = useGauges();
   const inst = $derived(design() === "instrument");
   const shown = $derived(altitude(alt));
   const at = glide(() => alt ?? 0);
@@ -21,7 +21,7 @@
   };
 </script>
 
-<div class="round" role="img" aria-label={alt == null ? "Altitude: in space" : `Altitude ${shown.value} ${shown.unit}`}>
+<div class="round round-face" role="img" aria-label={alt == null ? "Altitude: in space" : `Altitude ${shown.value} ${shown.unit}`}>
   <DialFace>
     {#each ticks as i (i)}
       {@const major = i % 5 === 0}

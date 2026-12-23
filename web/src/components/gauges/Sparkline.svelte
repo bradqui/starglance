@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { useDesign } from "../../lib/designs";
+  import { useGauges } from "../../lib/designs";
   import { WINDOW_S, type Sample } from "../../lib/trends.svelte";
 
   // One series over the trend window, with a hover crosshair and readout.
@@ -91,7 +91,7 @@
   }
 
   // The design: Instrument draws on a gridded screen, Holo marks every third reading.
-  const design = useDesign();
+  const design = useGauges();
   const d = $derived(design());
   const points = $derived(
     d !== "holo"

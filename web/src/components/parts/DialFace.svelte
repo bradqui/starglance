@@ -3,10 +3,10 @@
   // black face of Instrument, Glass's dial under glass, Holo's projected rim, a plain disc.
   // What it holds (ticks, numbers) is drawn on it, on the face's own layer.
   import type { Snippet } from "svelte";
-  import { useDesign } from "../../lib/designs";
+  import { useGauges } from "../../lib/designs";
 
   let { children }: { children: Snippet } = $props();
-  const design = useDesign();
+  const design = useGauges();
   const d = $derived(design());
 </script>
 

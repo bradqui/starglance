@@ -6,6 +6,7 @@ import { COMPACT_PRESETS, PRESETS, repairLayout, upgradeLayout, type Layout } fr
 import { readScale, type Scale } from "./scale";
 import { DEFAULT_DESIGN, isDesign, type DesignId } from "./designs";
 import { DEFAULT_THEME, THEME_BY_ID, type Scheme } from "./themes";
+import { isThemeId } from "./look/id";
 import { readAngle, type Angle } from "./holo/angle";
 
 export type ShipModels = "ask" | "real" | "generic" | "outline";
@@ -22,7 +23,8 @@ const span = (v: unknown, lo: number, hi: number, d: number) =>
 export interface Prefs {
   /** Dark or light. */
   scheme: Scheme;
-  /** Your theme: when you're not in a ship, or always with Follow the ship off. */
+  /** Your theme: when you're not in a ship, or always with Follow the ship off. One you made
+   * (lib/look) is `t-…`, and has a design of its own. */
   theme: string;
   /** Your design (designs.ts), likewise. */
   design: DesignId;
@@ -127,7 +129,7 @@ export function parsePrefs(saved: unknown): Prefs {
     // Saved before designs existed, Deep Space was simply the default: those move to
     // Starlight once. A chosen maker theme stays.
     theme:
-      typeof raw.theme === "string" && raw.theme in THEME_BY_ID && !(raw.theme === "SG" && !("design" in raw))
+      typeof raw.theme === "string" && (Object.hasOwn(THEME_BY_ID, raw.theme) || isThemeId(raw.theme)) && !(raw.theme === "SG" && !("design" in raw))
         ? raw.theme
         : d.theme,
     design: isDesign(raw.design) ? raw.design : d.design,
