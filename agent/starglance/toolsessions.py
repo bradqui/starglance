@@ -1,0 +1,470 @@
+"""Activity sessions: a mining run and the like (spec decision 271.2; spaceport
+``product/tools.md``, "Sessions").
+
+- **The app never starts one, and never asks.** While the stream says you're doing an
+  activity (``status.operator``: mining) and none runs, there's an **offer**, which the page
+  shows as a quiet Start button; it goes when that's no longer true. The player starts it.
+- **One runs at a time.** Its **active time** is what the game was running for while it
+  ran (spans of frames arriving), so gaps (a crash, dinner) don't count. Its **ships** and
+  **places** are spans too: one session may use several.
+- **Ending:** by the player; quitting the game offers it (``end_offer``); a session with
+  nothing active for ``IDLE_END_MS`` ends by itself, at the end of its last active span.
+- **Entered afterwards** ("I forgot to start one"): approximate times, its active time the
+  whole of it, marked assumed.
+- Every change is an event in the store (``toolstore``), with how it's known.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import uuid
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from starglance_shared import Snapshot
+
+from .runtime import GameState, now_ms
+from .toolmining import Mining
+from .toolstore import ReadOnly, ToolStore
+
+log = logging.getLogger(__name__)
+
+IDLE_END_MS = 4 * 3600 * 1000
+"""A session with nothing active for this long ends by itself (forgotten)."""
+QUIET_MS = 60 * 1000
+"""No frames for this long: the active span closes where the frames stopped."""
+RECENT_SESSIONS = 20
+
+
+@dataclass(frozen=True)
+class Activity:
+    id: str
+    label: str
+    operator: str | None = None
+    """``status.operator`` while doing it: when it's set and no session runs, Start is offered."""
+
+
+ACTIVITIES: dict[str, Activity] = {
+    a.id: a for a in (Activity("mining", "Mining", operator="mining"),)
+}
+"""The activities tools register. One for now: Mining (tools step 1b fills in its page)."""
+
+
+def _ship_of(snap: Snapshot) -> str | None:
+    aboard = snap.location.aboard if snap.location else None
+    if aboard is not None:
+        return aboard.ship
+    if snap.ship is not None:
+        return (
+            f"{snap.ship.manufacturer} {snap.ship.model}"
+            if snap.ship.manufacturer
+            else snap.ship.model
+        )
+    return None
+
+
+def _place_of(snap: Snapshot) -> str | None:
+    loc = snap.location
+    return (loc.landing or loc.body) if loc else None
+
+
+class ToolSessions:
+    """Fed by the pipeline (``on_pipeline``) and a tick; asked by the local server."""
+
+    def __init__(
+        self,
+        store: ToolStore,
+        *,
+        notify: Callable[[dict], None] = lambda state: None,
+        clock: Callable[[], int] = now_ms,
+        replay: bool = False,
+    ) -> None:
+        self.store = store
+        self.notify = notify
+        self.clock = clock
+        self.replay = replay
+        """A replay's times are the recording's: nothing ends by itself."""
+        self.offer: str | None = None
+        self.end_offer = False
+        self.handle: str | None = None
+        self._last_t: int | None = None
+        """The last frame's time while in the game."""
+        self._seen: tuple[str | None, str | None] = (None, None)
+        """The ship and place the last frame in the game named."""
+        self._open: dict[str, tuple[int, str | None, int]] = {}
+        """Open spans of the running session: kind -> (rowid, value, start)."""
+        self.running: str | None = None
+        row = self.store.db.execute(
+            "SELECT id FROM sessions WHERE ended IS NULL ORDER BY started DESC LIMIT 1"
+        ).fetchone()
+        if row is not None:
+            self.running = row["id"]
+            for span in self.store.db.execute(
+                "SELECT rowid, kind, value, start FROM session_spans "
+                'WHERE session_id = ? AND "end" IS NULL',
+                (self.running,),
+            ):
+                self._open[span["kind"]] = (span["rowid"], span["value"], span["start"])
+        self.mining = Mining(self)
+        """The Mining tool's ships, bags and what's in them (decision 272.2)."""
+
+    # ------------------------------------------------------------ what the game says
+
+    def on_pipeline(self, kind: str, payload: object) -> None:
+        if kind == "snapshot":
+            self.feed(payload)  # type: ignore[arg-type]
+        elif kind == "event" and getattr(payload, "kind", None) == "game_exit":
+            self._game_left(payload.t)  # type: ignore[attr-defined]
+        elif kind == "state" and isinstance(payload, GameState):
+            if not payload.streaming and not payload.log_only and self._last_t is not None:
+                self._close("active", self._last_t)
+                self._close("mode", self._last_t)
+                self.mining.seen(None, None, self._last_t)
+        elif kind == "reset":  # a replay jumped: what was open ends where it was
+            if self._last_t is not None:
+                self._close_all(self._last_t)
+            self._last_t = None
+            self._set_offer(None)
+
+    def feed(self, snap: Snapshot) -> None:
+        st = snap.status
+        in_game = st is not None and st.in_game
+        if st is not None and st.handle:
+            self.handle = st.handle
+        activity = None
+        if in_game and st is not None and st.operator:
+            activity = next((a.id for a in ACTIVITIES.values() if a.operator == st.operator), None)
+        self._set_offer(activity if self.running is None else None)
+        if not in_game:
+            if self._last_t is not None:
+                self.mining.seen(None, None, self._last_t)
+            return
+        self._last_t = snap.t
+        self._seen = (_ship_of(snap), _place_of(snap))
+        self.mining.seen(*self._seen, snap.t)
+        if self.running is None or self.store.newer:
+            return
+        changed = False
+        if "active" not in self._open:
+            changed |= self._span("active", None, snap.t)
+            if self.end_offer:
+                self.end_offer = False
+                changed = True
+        ship, place = self._seen
+        if ship:
+            changed |= self._span("ship", ship, snap.t)
+        if place:
+            changed |= self._span("place", place, snap.t)
+        # Time in the activity's mode (mining mode): for the nudge to update, and history.
+        op = st.operator if st is not None else None
+        if op and op == self._operator():
+            changed |= self._span("mode", op, snap.t)
+        elif "mode" in self._open:
+            self._close("mode", snap.t)
+            changed = True
+        if changed:
+            self._changed()
+
+    def _operator(self) -> str | None:
+        row = self.store.db.execute(
+            "SELECT activity FROM sessions WHERE id = ?", (self.running,)
+        ).fetchone()
+        activity = ACTIVITIES.get(row["activity"]) if row is not None else None
+        return activity.operator if activity else None
+
+    def in_game(self) -> bool:
+        """Frames are coming now (a replay's always are)."""
+        return self._last_t is not None and (self.replay or self.clock() - self._last_t < QUIET_MS)
+
+    def _game_left(self, t: int) -> None:
+        self.mining.seen(None, None, self._last_t or t)
+        if self.running is None:
+            return
+        self._close("active", self._last_t or t)
+        self._close("mode", self._last_t or t)
+        if not self.end_offer:
+            self.end_offer = True
+            self._changed()
+
+    def tick(self, now: int | None = None) -> None:
+        """Every half minute or so: close the active span where frames stopped, end a
+        forgotten session, and make today's copy of the file."""
+        now = self.clock() if now is None else now
+        if self.running is not None and not self.replay and not self.store.newer:
+            if (
+                "active" in self._open
+                and self._last_t is not None
+                and now - self._last_t > QUIET_MS
+            ):
+                self._close("active", self._last_t)
+                self._close("mode", self._last_t)
+                self.mining.seen(None, None, self._last_t)
+                self._changed()
+            elif "active" not in self._open:
+                last = self._last_active_end()
+                if now - last > IDLE_END_MS:
+                    self.end(how="idle", t=last)
+        if not self.replay and not self.store.newer:
+            self.store.backup_if_due()
+
+    # ------------------------------------------------------------ what the player does
+
+    def start(self, activity: str) -> dict:
+        if activity not in ACTIVITIES:
+            raise ValueError(f"Unknown activity: {activity}")
+        if self.running is not None:
+            raise ValueError("A session is already running: end it first.")
+        t = self._now()
+        sid = uuid.uuid4().hex
+        with self.store.write() as db:
+            db.execute(
+                "INSERT INTO sessions (id, activity, whose, started, source) VALUES (?,?,?,?,?)",
+                (sid, activity, self.handle, t, "live"),
+            )
+            self.store.event(
+                db,
+                t=t,
+                subject="session",
+                subject_id=sid,
+                kind="started",
+                source="entered",
+                data={"activity": activity},
+            )
+        self.running, self.end_offer = sid, False
+        self._set_offer(None, quiet=True)
+        if self._last_t is not None and (self.replay or self.clock() - self._last_t < QUIET_MS):
+            self._span("active", None, t)  # in the game now: active from the start, in
+            ship, place = self._seen  # the ship and at the place the last frame named
+            if ship:
+                self._span("ship", ship, t)
+            if place:
+                self._span("place", place, t)
+            if activity == "mining":
+                self.mining.session_started(ship)  # your ship, added if it's new (272.4)
+        self._changed()
+        return self.session(sid)
+
+    def end(self, *, how: str = "player", t: int | None = None) -> dict | None:
+        sid = self.running
+        if sid is None:
+            return None
+        t = self._now() if t is None else t
+        with self.store.write() as db:
+            for kind in list(self._open):
+                self._close(kind, t, db=db)
+            db.execute("UPDATE sessions SET ended = ?, ended_how = ? WHERE id = ?", (t, how, sid))
+            self.store.event(
+                db,
+                t=t,
+                subject="session",
+                subject_id=sid,
+                kind="ended",
+                source="entered" if how == "player" else "assumed",
+                data={"how": how},
+            )
+        self.running, self.end_offer = None, False
+        self.mining.session_ended(sid)  # Capture Cargo's screenshots, said quietly (280.3)
+        self._changed()
+        return self.session(sid)
+
+    def enter(self, activity: str, started: int, ended: int) -> dict:
+        """A session entered afterwards: its times are approximate, and all of it active."""
+        if activity not in ACTIVITIES:
+            raise ValueError(f"Unknown activity: {activity}")
+        if not 0 < started < ended <= self.clock() + 60_000:
+            raise ValueError("A session ends after it starts, and not in the future.")
+        sid = uuid.uuid4().hex
+        with self.store.write() as db:
+            db.execute(
+                "INSERT INTO sessions (id, activity, whose, started, ended, ended_how, source) "
+                "VALUES (?,?,?,?,?,?,?)",
+                (sid, activity, self.handle, started, ended, "player", "entered"),
+            )
+            db.execute(
+                'INSERT INTO session_spans (session_id, kind, value, start, "end") '
+                "VALUES (?, 'active', NULL, ?, ?)",
+                (sid, started, ended),
+            )
+            self.store.event(
+                db,
+                t=self.clock(),
+                subject="session",
+                subject_id=sid,
+                kind="entered",
+                source="entered",
+                data={"activity": activity, "started": started, "ended": ended},
+            )
+        self._changed()
+        return self.session(sid)
+
+    def delete(self, sid: str) -> None:
+        """A session started by mistake, or entered wrong. The events stay (history)."""
+        with self.store.write() as db:
+            if db.execute("DELETE FROM sessions WHERE id = ?", (sid,)).rowcount == 0:
+                raise ValueError("No such session.")
+            self.store.event(
+                db,
+                t=self.clock(),
+                subject="session",
+                subject_id=sid,
+                kind="deleted",
+                source="entered",
+            )
+        if sid == self.running:
+            self.running, self.end_offer = None, False
+            self._open.clear()
+        self._changed()
+
+    # ------------------------------------------------------------ what the page gets
+
+    def state(self) -> dict:
+        recent = [
+            self.session(r["id"])
+            for r in self.store.db.execute(
+                "SELECT id FROM sessions WHERE ended IS NOT NULL ORDER BY started DESC LIMIT ?",
+                (RECENT_SESSIONS,),
+            )
+        ]
+        return {
+            "newer": self.store.newer,
+            "kept": self.store.path is not None,
+            "activities": [{"id": a.id, "label": a.label} for a in ACTIVITIES.values()],
+            "offer": self.offer,
+            "end_offer": self.end_offer,
+            "running": self.session(self.running) if self.running else None,
+            "recent": recent,
+            "mining": self.mining.state(),
+        }
+
+    def session(self, sid: str) -> dict:
+        row = self.store.db.execute("SELECT * FROM sessions WHERE id = ?", (sid,)).fetchone()
+        spans = self.store.db.execute(
+            'SELECT kind, value, start, "end" FROM session_spans WHERE session_id = ? '
+            "ORDER BY start",
+            (sid,),
+        ).fetchall()
+        active_ms, active_since, mode_ms = 0, None, 0
+        out: dict[str, list] = {"ship": [], "place": []}
+        for s in spans:
+            if s["kind"] == "mode":
+                mode_ms += (s["end"] if s["end"] is not None else self._now()) - s["start"]
+            elif s["kind"] == "active":
+                if s["end"] is None:
+                    active_since = s["start"]
+                else:
+                    active_ms += s["end"] - s["start"]
+            elif s["kind"] in out:
+                out[s["kind"]].append({"value": s["value"], "start": s["start"], "end": s["end"]})
+        activity = ACTIVITIES.get(row["activity"])
+        return {
+            "id": row["id"],
+            "activity": row["activity"],
+            "label": activity.label if activity else row["activity"].title(),
+            "whose": row["whose"],
+            "started": row["started"],
+            "ended": row["ended"],
+            "ended_how": row["ended_how"],
+            "source": row["source"],
+            "active_ms": active_ms,
+            "active_since": active_since,
+            "ships": out["ship"],
+            "places": out["place"],
+            "mode_ms": mode_ms,
+            "totals": self.mining.totals(sid) if row["activity"] == "mining" else None,
+            "details": json.loads(row["details"] or "{}"),
+        }
+
+    # ------------------------------------------------------------ spans
+
+    def _now(self) -> int:
+        """The last frame's time while frames are coming (a replay's are the recording's),
+        else the clock."""
+        if self._last_t is not None and (self.replay or self.clock() - self._last_t < QUIET_MS):
+            return self._last_t
+        return self.clock()
+
+    def _span(self, kind: str, value: str | None, t: int) -> bool:
+        """Open a span of ``kind`` with ``value`` at ``t``, closing a different one. True
+        when something changed."""
+        current = self._open.get(kind)
+        if current is not None and current[1] == value:
+            return False
+        with self.store.write() as db:
+            if current is not None:
+                self._close(kind, t, db=db)
+            cur = db.execute(
+                "INSERT INTO session_spans (session_id, kind, value, start) VALUES (?,?,?,?)",
+                (self.running, kind, value, t),
+            )
+            self._open[kind] = (int(cur.lastrowid or 0), value, t)
+            self.store.event(
+                db,
+                t=t,
+                subject="session",
+                subject_id=self.running or "",
+                kind=f"{kind}_start",
+                source="seen",
+                data={"value": value} if value else {},
+            )
+        return True
+
+    def _close(self, kind: str, t: int, *, db=None) -> None:
+        current = self._open.pop(kind, None)
+        if current is None:
+            return
+        rowid, value, start = current
+        end = max(t, start)
+
+        def write(db) -> None:
+            db.execute('UPDATE session_spans SET "end" = ? WHERE rowid = ?', (end, rowid))
+            self.store.event(
+                db,
+                t=end,
+                subject="session",
+                subject_id=self.running or "",
+                kind=f"{kind}_end",
+                source="seen",
+                data={"value": value} if value else {},
+            )
+
+        try:
+            if db is not None:
+                write(db)
+            else:
+                with self.store.write() as d:
+                    write(d)
+        except ReadOnly:
+            pass
+
+    def _close_all(self, t: int) -> None:
+        if self.running is None:
+            return
+        for kind in list(self._open):
+            self._close(kind, t)
+        self._changed()
+
+    def _last_active_end(self) -> int:
+        row = self.store.db.execute(
+            'SELECT MAX(COALESCE(s."end", s.start)) AS last FROM session_spans s '
+            "WHERE s.session_id = ? AND s.kind = 'active'",
+            (self.running,),
+        ).fetchone()
+        if row is not None and row["last"] is not None:
+            return int(row["last"])
+        started = self.store.db.execute(
+            "SELECT started FROM sessions WHERE id = ?", (self.running,)
+        ).fetchone()
+        return int(started["started"]) if started else self.clock()
+
+    def _set_offer(self, activity: str | None, *, quiet: bool = False) -> None:
+        if activity != self.offer:
+            self.offer = activity
+            if not quiet:
+                self._changed()
+
+    def _changed(self) -> None:
+        try:
+            self.notify(self.state())
+        except Exception:
+            log.exception("Tool sessions: telling the page failed")

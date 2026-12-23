@@ -67,6 +67,7 @@
     opAction,
     hangarUrl,
     section,
+    onSection,
   }: {
     mode: HubMode;
     me: Account;
@@ -99,6 +100,9 @@
     hangarUrl?: string;
     /** In the cockpit's phone layout: which of its sections this is (spec decision 67). */
     section?: "roster" | "ops" | "hangar";
+    /** The cockpit's phone layout has Ops inside Fleet (decision 292.1): the roster's tabs
+     * gain Ops, and pick it here. */
+    onSection?: (s: "roster" | "ops") => void;
   } = $props();
 
   // Overview (totals, ships, activity) or Cards (everyone's numbers), remembered per browser.
@@ -407,10 +411,17 @@
 
 <!-- On a phone, the roster's section: the roster or everyone's cards (issue #153). -->
 {#snippet rosterTabs()}
+  {#snippet pickTab(id: typeof rosterPick, label: string)}
+    <button class="tap" role="tab" aria-selected={phoneSec === id} class:on={phoneSec === id} onclick={() => { if (phoneSec === "ops") onSection?.("roster"); pickRoster(id); }}>{label}</button>
+  {/snippet}
   <div class="view-tabs views" use:slides={phoneSec} role="tablist" aria-label="Fleet">
-    {#each [["roster", "Roster"], ["cards", "Cards"], ...(toSave ? [["looks", "Looks"]] : [])] as [PhoneSec & typeof rosterPick, string][] as [id, label] (id)}
-      <button class="tap" role="tab" aria-selected={phoneSec === id} class:on={phoneSec === id} onclick={() => pickRoster(id)}>{label}</button>
-    {/each}
+    {@render pickTab("roster", "Roster")}
+    {@render pickTab("cards", "Cards")}
+    {#if onSection}
+      <!-- The cockpit on a phone: Ops is part of Fleet (decision 292.1). -->
+      <button class="tap" role="tab" aria-selected={phoneSec === "ops"} class:on={phoneSec === "ops"} onclick={() => onSection("ops")}>Ops</button>
+    {/if}
+    {#if toSave}{@render pickTab("looks", "Looks")}{/if}
   </div>
 {/snippet}
 
@@ -558,7 +569,7 @@
             </div>
           {/if}
           {#if phone.on}
-            {#if phoneSec === "cards" || phoneSec === "looks"}{@render rosterTabs()}{/if}
+            {#if phoneSec === "cards" || phoneSec === "looks" || (phoneSec === "ops" && onSection)}{@render rosterTabs()}{/if}
             {#if phoneSec === "ops" && tabOp}
               <div class="view-tabs views" use:slides={shownView} role="tablist" aria-label="Ops">
                 <button class="tap optab" role="tab" aria-selected={shownView === "command"} class:on={shownView === "command"} onclick={() => (opsPick = "op")}

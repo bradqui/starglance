@@ -349,7 +349,7 @@ def _later(command: str) -> str:
 def uninstall(*, running: Callable[[], bool], question: Callable[[str], bool] = ask) -> str:
     """Settings -> Apps -> Starglance -> Uninstall (``starglance.exe uninstall``): remove
     the app, its Start menu entry, Start with Windows, starglance: links and its
-    installed-apps entry. Settings and fleet links stay in the data folder."""
+    installed-apps entry. Settings, fleet links and tool records stay in the data folder."""
     if sys.platform != "win32" or not getattr(sys, "frozen", False):
         return "Only the Windows app installs itself; there's nothing to uninstall."
     from . import paths
@@ -363,9 +363,9 @@ def uninstall(*, running: Callable[[], bool], question: Callable[[str], bool] = 
     data = paths.data_dir()
     if not question(
         "Remove Starglance from this PC?\n\n"
-        f"Your settings and fleet links stay in {data}, so installing it again picks up "
-        "where you left off. To remove them too, leave your fleets first (Settings -> "
-        "Agent) and then delete that folder."
+        f"Your settings, fleet links and tool records stay in {data}, so installing it "
+        "again picks up where you left off. To remove them too, leave your fleets first "
+        "(Settings -> Agent) and then delete that folder."
     ):
         return "Not removed."
     import winreg

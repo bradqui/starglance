@@ -85,7 +85,12 @@ draw_icon(256).save(ICON, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64
 a = Analysis(
     [str(ROOT / "packaging" / "entry.py")],
     pathex=[str(ROOT / "agent"), str(ROOT / "shared")],
-    datas=[(str(WEB), "web"), (str(ICON), ".")],
+    # Read the screen's two OCR models (decision 280.1): data, not programs.
+    datas=[
+        (str(WEB), "web"),
+        (str(ICON), "."),
+        (str(ROOT / "agent" / "starglance" / "ocrmodels"), "starglance/ocrmodels"),
+    ],
     hiddenimports=[
         "keyring.backends.Windows",
         "win32ctypes.core",
@@ -94,6 +99,8 @@ a = Analysis(
         "webview.platforms.winforms",
         "truststore",
         "zstandard",
+        "onnxruntime",  # Read the screen (decision 280.1): imported when first used
+        "numpy",
     ],
     excludes=["tkinter", "starglance_hub"],
 )

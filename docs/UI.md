@@ -164,7 +164,7 @@ Six kinds, each for one job. Pick by the job, and copy the existing one rather t
 | Grouping a list, or a view's angle, inside a panel | `view-tabs small`, `role="radiogroup"` with `role="radio"` buttons (or `aria-pressed`), each `tap` | The same row, smaller; on a touch screen as tall as the buttons beside it, each at least 44 px wide, still one line | The roster's and the hangar's *Group by*, the Ship panel's 3D \| Top |
 | Which view, and the layout | `header/ViewSwitch.svelte` (View: Cockpit, Compact, Fleet) and `header/StylePick.svelte` (Style: layout, your own layouts and deck), both made of `header/PickList.svelte` | A pick list at the top bar's height: the pick on the button, a list under it; arrow keys, Enter, Esc | Top bars, a member's dashboard |
 | Filtering a list | Small chip filters | Chips, several may be on | Activity's filters (`panels/EventsPanel.svelte`) |
-| Getting around on a phone | `PhoneNav.svelte` sections | A bar along the bottom, or a rail on the left when sideways | Ship, Actions, Fleet, Ops, More |
+| Getting around on a phone | `PhoneNav.svelte` sections | A bar along the bottom, or a rail on the left when sideways | Ship, Actions, Tools, Fleet (its Roster, Cards and Ops as tabs), More |
 
 `set-tabs` and `view-tabs` follow the theme's label case. Every tab row needs an `aria-label` saying what it switches between.
 
@@ -187,7 +187,7 @@ The cockpit's bar and the fleet page's bar have one shape (decisions 74, 261.1 a
 2. The **View** pick list (Cockpit, Compact, and Fleet where both views exist), never on a phone.
 3. Who: your ship, or the fleet and its counts.
 4. A middle slot for what comes and goes: the location, or the master warning in its place while it's on.
-5. Notices (**Update**), then the view's own button: in the cockpit the **Style** pick list (the layout and the Context deck's deck, never on a phone or in Compact), on the fleet page your account.
+5. Notices (**Start a mining session**, **Update**), then the view's own button: in the cockpit the **Style** pick list (the layout and the Context deck's deck, never on a phone or in Compact), on the fleet page your account.
 6. A gap, then the app's own: **Tip**, in the cockpit **⚑ marked** and the flag, the Settings sliders, and the connection (`Conn`) at the end.
 
 Buttons there are `hd-btn`. **Nothing that appears may push the rest of the bar aside.** Give it a slot of its own, with a set width or room to grow into. A new notice goes first in 5, where it moves only the location.

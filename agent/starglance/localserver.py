@@ -67,6 +67,9 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
+CAPTURE_WAIT_S = 6.0
+"""How long Capture Cargo waits for the game to write its screenshot (it takes about one)."""
+
 STOP_WITHIN_S = 2
 """Stopping, open pages get this long to finish (aiohttp waits a minute): after an update the
 new version can't start until this one lets go of the port."""
@@ -138,6 +141,8 @@ class _Client:
             if self.remote:  # the PC's own notice of an action a device used
                 return
             self.messages.append(json.dumps({"type": "device_action", **payload}))  # type: ignore[dict-item]
+        elif kind == "tools":  # read on paired devices too (decision 271.2)
+            self.messages.append(json.dumps({"type": "tools", **payload}))  # type: ignore[dict-item]
         self.wake.set()
 
     async def pump(self) -> None:
@@ -328,6 +333,9 @@ class LocalServer:
                 web.post("/api/actions/press", self._actions_press),
                 web.get("/api/actions/deck", self._actions_deck),
                 web.post("/api/actions/deck", self._actions_deck_save),
+                web.get("/api/tools", self._tools),
+                web.post("/api/tools/session", self._tools_session),
+                web.post("/api/tools/mining", self._tools_mining),
                 web.get("/api/layouts", self._layouts),
                 web.post("/api/layouts", self._layouts_save),
                 web.get("/api/themes", self._themes),
@@ -352,6 +360,12 @@ class LocalServer:
         """The running agent's settings (control.AgentControl); None in tests."""
         self.actions = None
         """Pressing game actions (actions.Actions); this server only, never lanview."""
+        self._ocr = None
+        """Read the screen's OCR (ocr.Reader), loaded on its first use."""
+        self.tools = None
+        """Your tool sessions (toolsessions.ToolSessions, decision 271.2). Paired devices
+        read them over the live feed and may start and end one (lanview, decision 271.4);
+        every other change is this server only (tools step 2)."""
         self._tasks: set[asyncio.Future] = set()
         """Background work started by a request (checking a link with its hub)."""
         self.uplinks: dict[str, dict] = {}
@@ -930,6 +944,258 @@ class LocalServer:
         self.pipeline._notify("actions_deck", deck)
         return web.json_response({"deck": deck})
 
+    async def _tools(self, _request: web.Request) -> web.Response:
+        if self.tools is None:
+            return web.json_response({"error": "Tools aren't running."}, status=503)
+        return web.json_response(self.tools.state())
+
+    async def _tools_session(self, request: web.Request) -> web.Response:
+        """Start, end, enter or delete a session (decision 271.2): the player's own."""
+        from .toolstore import ReadOnly
+
+        if self.tools is None:
+            return web.json_response({"error": "Tools aren't running."}, status=503)
+        try:
+            body = await request.json()
+        except ValueError:
+            body = None
+        if not isinstance(body, dict):
+            return web.json_response({"error": "Bad request."}, status=400)
+        action = body.get("action")
+        try:
+            if action == "start":
+                session = self.tools.start(str(body.get("activity") or ""))
+            elif action == "end":
+                session = self.tools.end()
+            elif action == "enter":
+                started, ended = body.get("started"), body.get("ended")
+                if not isinstance(started, int) or not isinstance(ended, int):
+                    raise ValueError("A session needs when it started and ended.")
+                session = self.tools.enter(str(body.get("activity") or ""), started, ended)
+            elif action == "delete":
+                self.tools.delete(str(body.get("id") or ""))
+                session = None
+            else:
+                return web.json_response({"error": "Bad request."}, status=400)
+        except ReadOnly as exc:
+            return web.json_response({"error": str(exc)}, status=409)
+        except ValueError as exc:
+            return web.json_response({"error": str(exc)}, status=400)
+        return web.json_response({"session": session, "tools": self.tools.state()})
+
+    async def _mining_read(self, ship_id: str, *, capture: bool, delay: float = 0) -> web.Response:
+        """Capture Cargo (decision 280.1): the game's own screenshot, taken by pressing its
+        key through Actions (``capture``) and read once it's written; or, when the key can't
+        go to the game (Star Citizen isn't the window in front, as when this PC's own window
+        was clicked), the newest screenshot of the last minutes. Its cargo panel is read as a
+        suggestion for Update contents of ``ship_id``: nothing is saved, and the picture is
+        opened only to read its corner. ``delay``: the PC's own Capture in 5 s (decision
+        280.3), time to switch to the game; then a key that can't go to the game is an error,
+        never another screenshot."""
+        from . import ocr, readscreen
+        from .actions import SCREENSHOT
+        from .toolmining import INERT, ORES
+
+        assert self.tools is not None
+        if not ocr.available():
+            return web.json_response({"error": "This build can't read the screen."}, status=501)
+        state = self.tools.mining.state()
+        ship = next((s for s in state["ships"] if s["id"] == ship_id), None)
+        if ship is None:
+            return web.json_response({"error": "Pick a ship to capture cargo for."}, status=400)
+        have = list(ship["lines"]) + [
+            ln for b in state["bags"] if b["in"] == ship_id for ln in b["lines"]
+        ]
+        notes: list[str] = []
+        path = None
+        ours = False
+        why = "Starglance can't press keys here."
+        if capture and delay:
+            await asyncio.sleep(delay)
+        if capture and self.actions is not None:
+            since = time.time() - 1.0  # file times can trail the clock a little
+            pressed = await self.actions.press(SCREENSHOT, source="tools")
+            if pressed.ok:
+                game = self.actions.last_dir or self.actions.install_dir
+                path = await self._screenshot_since(game, since) if game else None
+                ours = path is not None
+                if path is None:
+                    return web.json_response(
+                        {
+                            "error": "Print Screen was pressed, but no screenshot appeared in "
+                            "the game's screenshots folder. Check that Print Screen takes one "
+                            "in the game (Windows can keep the key for its own Snipping Tool)."
+                        },
+                        status=504,
+                    )
+            else:
+                why = pressed.as_dict()["message"] or "The key couldn't go to the game."
+                if delay:
+                    return web.json_response(
+                        {
+                            "error": f"{why} Switch to the game before the countdown ends, "
+                            "with the cargo list showing."
+                        },
+                        status=409,
+                    )
+        game = (self.actions.last_dir or self.actions.install_dir) if self.actions else None
+        if game is None:
+            return web.json_response(
+                {"error": "Starglance doesn't know where the game is installed yet."}, status=409
+            )
+        if self._ocr is None:
+            self._ocr = ocr.Reader()
+        try:
+            if path is None:
+                try:
+                    path = readscreen.newest(readscreen.folder(Path(game)))
+                except readscreen.NoScreenshot:
+                    if not capture:
+                        raise
+                    raise readscreen.NoScreenshot(
+                        f"{why} No screenshot could be taken, and there's none from the last "
+                        "10 minutes. Use Capture Cargo from your phone or tablet while you're "
+                        "in the game, or press Print Screen in the game first."
+                    ) from None
+                if capture:
+                    notes.append(f"{why} No screenshot was taken, so your newest one was read.")
+            panel = await asyncio.to_thread(readscreen.read, path, self._ocr, ORES, INERT)
+        except readscreen.NoScreenshot as exc:
+            return web.json_response({"error": str(exc)}, status=404)
+        except OSError:
+            log.exception("Capture Cargo: can't read the screenshot")
+            return web.json_response({"error": "Can't open the screenshot."}, status=500)
+        except Exception as exc:  # the OCR engine, never an unexplained 500
+            log.exception("Capture Cargo failed")
+            return web.json_response(
+                {
+                    "error": f"Reading the screenshot failed ({type(exc).__name__}). "
+                    "Starglance's log has the details."
+                },
+                status=500,
+            )
+        out = readscreen.suggest(panel, have)
+        stat = path.stat()
+        out["taken"] = int(stat.st_mtime * 1000)
+        if ours:  # only a screenshot Capture Cargo had taken, never one of the player's
+            mining = self.tools.mining
+            if mining.auto_delete and mining.delete_capture(path, stat.st_size):
+                notes.append("The screenshot was deleted once it was read.")
+            else:
+                mining.capture_kept(path, stat.st_size, int(time.time() * 1000))
+                self.tools._changed()
+        out["notes"] = notes + out["notes"]
+        return web.json_response({"suggestion": out})
+
+    async def _screenshot_since(self, game: Path, since: float) -> Path | None:
+        """The screenshot the game writes after a press, once it's whole (its size stopped
+        changing): up to CAPTURE_WAIT_S, looking four times a second."""
+        from . import readscreen
+
+        where = readscreen.folder(Path(game))
+        last: tuple[Path, int] | None = None
+        deadline = time.monotonic() + CAPTURE_WAIT_S
+        while time.monotonic() < deadline:
+            await asyncio.sleep(0.25)
+            found = await asyncio.to_thread(readscreen.made_since, where, since)
+            if found is None:
+                continue
+            try:
+                size = found.stat().st_size
+            except OSError:
+                continue
+            if size > 0 and last == (found, size):
+                return found
+            last = (found, size)
+        return None
+
+    async def _tools_mining(self, request: web.Request) -> web.Response:
+        """The Mining tool's changes (decision 272.2): ships and bags, Update contents,
+        Unload, rates, Capture Cargo. The PC's, and a device's with Full control
+        (``lanview.FULL_ROUTES``, decision 280.2)."""
+        from .toolstore import ReadOnly
+
+        if self.tools is None:
+            return web.json_response({"error": "Tools aren't running."}, status=503)
+        try:
+            body = await request.json()
+        except ValueError:
+            body = None
+        if not isinstance(body, dict):
+            return web.json_response({"error": "Bad request."}, status=400)
+        mining = self.tools.mining
+
+        def text(name: str) -> str:
+            v = body.get(name)
+            return v if isinstance(v, str) else ""
+
+        def ids(name: str) -> list[str]:
+            v = body.get(name)
+            return [x for x in v if isinstance(x, str)] if isinstance(v, list) else []
+
+        def number(name: str) -> float:
+            v = body.get(name)
+            if isinstance(v, bool) or not isinstance(v, int | float):
+                raise ValueError(f"{name}: a number.")
+            return float(v)
+
+        action = body.get("action")
+        if action in ("capture", "read"):  # read: the newest screenshot, nothing pressed
+            wait = body.get("delay")
+            number = isinstance(wait, int | float) and not isinstance(wait, bool)
+            delay = float(wait) if number and 0 < wait <= 10 else 0.0
+            return await self._mining_read(text("ship"), capture=action == "capture", delay=delay)
+        try:
+            if action == "ship_add":
+                result = mining.ship_add(
+                    text("name"),
+                    text("type"),
+                    text("role"),
+                    int(number("rack")),
+                    text("bag_type") or None,
+                )
+            elif action == "ship_remove":
+                result = mining.ship_remove(text("id"))
+            elif action == "bag_type":
+                tid = mining.bag_type_save(text("name"), number("capacity"), text("id") or None)
+                result = {"id": tid}
+                self.tools._changed()
+            elif action == "bags_add":
+                result = mining.bags_add(
+                    text("type"),
+                    int(number("count")),
+                    ship=text("ship") or None,
+                    how=text("how") or "stowed",
+                    place=text("place") or None,
+                )
+            elif action == "bags_move":
+                result = mining.bags_move(
+                    ids("ids"), to=text("to") or None, how=text("how"), place=text("place") or None
+                )
+            elif action == "bag_remove":
+                result = mining.bag_remove(text("id"))
+            elif action == "captures_delete":  # Capture Cargo's own screenshots (280.3)
+                result = mining.captures_delete()
+            elif action == "captures_auto":
+                result = mining.auto_delete_set(bool(body.get("on")))
+            elif action == "unload":
+                result = mining.unload(text("ship"), text("carrier"), ids("attach"))
+            elif action == "update":
+                lines = body.get("lines")
+                if not isinstance(lines, list):
+                    raise ValueError("Bad request.")
+                result = mining.update(text("target"), lines)
+            elif action == "rate":
+                rate = body.get("rate")
+                result = mining.rate_set(text("what"), None if rate is None else number("rate"))
+            else:
+                return web.json_response({"error": "Bad request."}, status=400)
+        except ReadOnly as exc:
+            return web.json_response({"error": str(exc)}, status=409)
+        except ValueError as exc:
+            return web.json_response({"error": str(exc)}, status=400)
+        return web.json_response({"result": result, "tools": self.tools.state()})
+
     # Your own layouts (decision 283.2) and themes, as the page has them.
 
     async def _layouts(self, _request: web.Request) -> web.Response:
@@ -1073,6 +1339,8 @@ class LocalServer:
         )
         if self.pipeline.trend:
             await ws.send_str(json.dumps({"type": "trends", "samples": list(self.pipeline.trend)}))
+        if self.tools is not None:
+            await ws.send_str(json.dumps({"type": "tools", **self.tools.state()}))
         if self.pipeline.latest:
             await ws.send_str(_dump(self.pipeline.latest))
         unsubscribe = self.pipeline.subscribe(c.push)

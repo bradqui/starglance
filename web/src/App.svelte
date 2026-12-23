@@ -47,6 +47,8 @@
   import { api } from "./lib/api";
   import ResizeEdges from "./components/ResizeEdges.svelte";
   import TopBar from "./components/TopBar.svelte";
+  import ToolsView from "./components/tools/ToolsView.svelte";
+  import type { ViewPick } from "./components/header/ViewSwitch.svelte";
   import ActionsDrawer from "./components/actions/ActionsDrawer.svelte";
   import ActionsPage from "./components/actions/ActionsPage.svelte";
   import CockpitMore from "./components/CockpitMore.svelte";
@@ -80,14 +82,15 @@
   // #hangar and #more).
   let hash = $state(location.hash);
   const popout = new URLSearchParams(location.search).has("popout");
-  // The phone layout (spec decision 67): sections in a bar along the bottom, each a whole
-  // screen: Ship, Actions, Fleet and Ops (in a fleet), More. Not the pop-out window.
+  // The phone layout (spec decisions 67 and 292.1): sections in a bar along the bottom, each
+  // a whole screen: Ship, Actions, Tools, Fleet (in a fleet: its Roster and Ops), More. Not
+  // the pop-out window.
   const phoneOn = $derived(phone.on && !popout);
   const inFleet = $derived(Object.keys(live.uplinks).length > 0);
-  type Section = "ship" | "actions" | "fleet" | "ops" | "hangar" | "more";
+  type Section = "ship" | "actions" | "fleet" | "ops" | "hangar" | "more" | "tools";
   const section = $derived.by<Section>(() => {
     const h = hash.slice(1);
-    if (h === "actions" || h === "fleet" || h === "more") return h;
+    if (h === "actions" || h === "fleet" || h === "more" || h === "tools") return h;
     if ((h === "ops" || h === "hangar") && inFleet) return h;
     return "ship";
   });
@@ -100,6 +103,10 @@
   }
   // The fleet, in this page (#fleet): the agent relays the hub's fleet stream.
   const fleetOpen = $derived(hash === "#fleet" || (phoneOn && (section === "ops" || section === "hangar")));
+  // Tools (#tools, decision 271.3): your own work over hours and days. Not in the pop-out.
+  const toolsOpen = $derived(hash === "#tools" && !popout && !demo);
+  /** This agent keeps tool records (an older one has none): Tools in the phone's bar. */
+  const hasTools = $derived(!demo && !!live.tools);
   // Actions on their own (#actions): a whole screen, or the pop-out window (?popout).
   // On the PC, and on a device the PC lets use them (spec decision 63).
   const actionsPage = $derived(hash === "#actions");
@@ -119,6 +126,33 @@
       hash = location.hash;
     }
   }
+  /** The View pick list (decision 261.1, and Tools: 271.3), from any view's top bar. */
+  function goView(v: ViewPick) {
+    if (v === "fleet") {
+      if (toolsOpen) {
+        history.replaceState(null, "", "#fleet");
+        hash = location.hash;
+      } else showFleet(true);
+      return;
+    }
+    if (v === "tools") {
+      if (fleetOpen || toolsOpen) history.replaceState(null, "", "#tools");
+      else history.pushState(null, "", "#tools");
+      hash = location.hash;
+      customizing = false;
+      return;
+    }
+    if (toolsOpen) {
+      history.replaceState(null, "", location.pathname + location.search);
+      hash = location.hash;
+    }
+    if ((v === "compact") !== compact) toggleCompact();
+  }
+  onMount(() => {
+    const tools = () => goView("tools"); // the fleet view's View list picked Tools
+    addEventListener("sg:tools", tools);
+    return () => removeEventListener("sg:tools", tools);
+  });
   let pushed = false; // we added the #fleet entry, so Back returns to the cockpit
   function showFleet(on: boolean) {
     if (on === fleetOpen) return;
@@ -435,12 +469,10 @@
   const sections = $derived<PhoneSection[]>([
     { id: "ship", label: "Ship", icon: ICONS.ship },
     ...(canAct ? [{ id: "actions", label: "Actions", icon: ICONS.actions }] : []),
-    ...(inFleet
-      ? [
-          { id: "fleet", label: "Fleet", icon: ICONS.fleet },
-          { id: "ops", label: "Ops", icon: ICONS.ops },
-        ]
-      : []),
+    // Tools: a section of its own (decision 292.1), where the agent keeps tool records.
+    ...(hasTools ? [{ id: "tools", label: "Tools", icon: ICONS.tools }] : []),
+    // Ops is under Fleet, beside its Roster (decision 292.1), to make room for Tools.
+    ...(inFleet ? [{ id: "fleet", label: "Fleet", icon: ICONS.fleet }] : []),
     { id: "more", label: "More", icon: ICONS.more },
   ]);
   // The quick row (decision 283.3): in the top bar if there's room for the names, else under it.
@@ -454,45 +486,17 @@
   );
 </script>
 
-<ResizeEdges />
-<PageBack {theme} {scheme} {design} effects={prefs.effects} />
-
 {#snippet quickRow(own: boolean)}
   <QuickRow list={quick} auto={mayAuto} picked={shownMode === "custom" ? customPick : ""} showing={custom?.id ?? null} {own} onPick={pickLayout} />
 {/snippet}
 {#snippet quickBar()}{@render quickRow(false)}{/snippet}
 
-{#if editing}
-  <LayoutEditor id={editing} ctx={waiting ? null : ctx} {prefs} off={noActions} onOpen={edit} onNew={() => (making = true)} onClose={() => (editing = null)} />
-{:else if themeEditing}
-  <ThemeEditor id={themeEditing} ctx={waiting ? null : ctx} {prefs} off={noActions} onOpen={editTheme} onNew={() => (themeMaking = true)} onClose={() => (themeEditing = null)} />
-{:else if phoneOn && section === "more"}
-  <CockpitMore
-    agent={live.agent}
-    socket={live.socket}
-    reports={live.reports}
-    replay={live.replay}
-    {demo}
-    {inFleet}
-    onSettings={() => openSettings("look")}
-    onHangar={() => goSection("hangar")}
-    onWhatsNew={() => (whatsNew = true)}
-  />
-{:else if actionsPage && canAct}
-  <ActionsPage snap={live.snapshot} {popout} replay={live.replay && !popout} onBack={leaveActions} />
-{:else if fleetOpen}
-  <LocalFleet
-    {store}
-    onBack={phoneOn ? undefined : () => showFleet(false)}
-    section={phoneOn ? (section === "ops" ? "ops" : section === "hangar" ? "hangar" : "roster") : undefined}
-  />
-{:else}
-<main in:fade={{ duration: USUAL }} class:compact={compactNow} class:phone={phoneOn} class:replay={live.replay} class:custom={!!custom} class:fit={!waiting && !!ctx && (custom ? !custom.scroll : !compactNow && !phoneOn && canFill())}>
+{#snippet bar(toolsView: boolean)}
   <TopBar
     socket={live.socket}
     agent={live.agent}
     snapshot={snap}
-    compact={compactNow}
+    compact={compactNow && !toolsView}
     phone={phoneOn}
     replay={live.replay}
     alerts={prefs.alerts.self}
@@ -515,10 +519,52 @@
       onNew: canEdit && layoutStore.room ? () => (making = true) : undefined,
       onManage: canEdit && layoutStore.all.length ? () => openSettings("layout", { to: "layouts" }) : undefined,
     }}
-    quick={quickIn ? quickBar : undefined}
+    quick={quickIn && !toolsView ? quickBar : undefined}
     onCustomize={() => (customizing ? (customizing = false) : openSettings("look"))}
     onFleet={() => showFleet(true)}
+    tools={demo ? null : live.tools}
+    {toolsView}
+    onView={demo ? undefined : goView}
   />
+{/snippet}
+
+<ResizeEdges />
+<PageBack {theme} {scheme} {design} effects={prefs.effects} />
+
+{#if editing}
+  <LayoutEditor id={editing} ctx={waiting ? null : ctx} {prefs} off={noActions} onOpen={edit} onNew={() => (making = true)} onClose={() => (editing = null)} />
+{:else if themeEditing}
+  <ThemeEditor id={themeEditing} ctx={waiting ? null : ctx} {prefs} off={noActions} onOpen={editTheme} onNew={() => (themeMaking = true)} onClose={() => (themeEditing = null)} />
+{:else if phoneOn && section === "more"}
+  <CockpitMore
+    agent={live.agent}
+    socket={live.socket}
+    reports={live.reports}
+    replay={live.replay}
+    {demo}
+    {inFleet}
+    onSettings={() => openSettings("look")}
+    onHangar={() => goSection("hangar")}
+    onTools={hasTools ? undefined : () => goSection("tools")}
+    onWhatsNew={() => (whatsNew = true)}
+  />
+{:else if toolsOpen}
+  <main in:fade={{ duration: USUAL }} class="tools-main" class:phone={phoneOn}>
+    {@render bar(true)}
+    <ToolsView tools={live.tools} {now} socket={live.socket} />
+  </main>
+{:else if actionsPage && canAct}
+  <ActionsPage snap={live.snapshot} {popout} replay={live.replay && !popout} onBack={leaveActions} />
+{:else if fleetOpen}
+  <LocalFleet
+    {store}
+    onBack={phoneOn ? undefined : () => showFleet(false)}
+    section={phoneOn ? (section === "ops" ? "ops" : section === "hangar" ? "hangar" : "roster") : undefined}
+    onSection={phoneOn ? (s) => goSection(s === "ops" ? "ops" : "fleet") : undefined}
+  />
+{:else}
+<main in:fade={{ duration: USUAL }} class:compact={compactNow} class:phone={phoneOn} class:replay={live.replay} class:custom={!!custom} class:fit={!waiting && !!ctx && (custom ? !custom.scroll : !compactNow && !phoneOn && canFill())}>
+  {@render bar(false)}
 
   {#if quickOn && !quickIn}{@render quickRow(true)}{/if}
 
@@ -592,7 +638,7 @@
 {/if}
 
 {#if phoneOn && !editing && !themeEditing}
-  <PhoneNav {sections} active={section === "hangar" ? "more" : section} onPick={goSection} />
+  <PhoneNav {sections} active={section === "hangar" || (section === "tools" && !hasTools) ? "more" : section === "ops" ? "fleet" : section} onPick={goSection} />
 {/if}
 
 {#if live.replay && !fleetOpen && !editing && !themeEditing && (demo || !view.remote)}

@@ -23,6 +23,7 @@
     inFleet,
     onSettings,
     onHangar,
+    onTools,
     onWhatsNew,
   }: {
     agent: AgentState | null;
@@ -33,6 +34,8 @@
     inFleet: boolean;
     onSettings: () => void;
     onHangar: () => void;
+    /** Tools (decision 271.3): your own runs and records. */
+    onTools?: () => void;
     /** What's new (decision 274.1). */
     onWhatsNew: () => void;
   } = $props();
@@ -67,6 +70,11 @@
     <Row label="Settings" hint="Look, layout, display and alerts{!asPC() || demo ? '' : ', and the agent'}">
       <button type="button" class="set-btn" onclick={onSettings}>Open</button>
     </Row>
+    {#if onTools && !demo}
+      <Row label="Tools" hint="Your runs and records, over days">
+        <button type="button" class="set-btn" onclick={onTools}>Open</button>
+      </Row>
+    {/if}
     <WhatsNewRow onOpen={onWhatsNew} />
     {#if inFleet}
       <Row label="Hangar" hint="Your fleet's ships, from FleetYards">

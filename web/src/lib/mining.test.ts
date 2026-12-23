@@ -1,0 +1,88 @@
+import { describe, expect, it } from "vitest";
+import { addUp, assignSlots, auec, bagNames, bagRows, bandOf, inertShare, oreColour, parseQuality, scu, segments, type MBag } from "./mining";
+
+const bag = (n: number, fill: number, extra: Partial<MBag> = {}): MBag => ({
+  id: `b${n}`,
+  name: `Bag ${n}`,
+  n,
+  type: "mole",
+  type_name: "MOLE bag",
+  capacity: 12,
+  in: "s1",
+  how: "attached",
+  place: null,
+  last_known: null,
+  fill,
+  lines: fill ? [{ what: "Quantanium", kind: "ore", quality: 720, amount: fill, basis: "assumed" }] : [],
+  mates: [],
+  entered: null,
+  ...extra,
+});
+
+describe("bagRows", () => {
+  it("shows bags sharing an assumed split as one row, empties folded by type", () => {
+    const mates = (n: number) => [1, 2, 3].filter((x) => x !== n).map((x) => `b${x}`);
+    const rows = bagRows([
+      bag(1, 3, { mates: mates(1) }),
+      bag(2, 3, { mates: mates(2) }),
+      bag(3, 3, { mates: mates(3) }),
+      bag(4, 0, { how: "stowed" }),
+      bag(5, 0, { how: "stowed" }),
+    ]);
+    expect(rows.map((r) => r.kind)).toEqual(["group", "empty"]);
+    expect(rows[0].kind === "group" && bagNames(rows[0].bags)).toBe("Bags 1–3");
+  });
+  it("puts a bag entered exactly on its own", () => {
+    const rows = bagRows([bag(1, 3, { mates: ["b2"], entered: 1 }), bag(2, 3, { mates: ["b1"] })]);
+    expect(rows.map((r) => r.kind)).toEqual(["one", "one"]);
+  });
+});
+
+describe("numbers", () => {
+  it("adds lines up by what and quality", () => {
+    const l = (what: string, q: number | null, amount: number) => ({ what, kind: "ore", quality: q, amount });
+    const sum = addUp([[l("Gold", 553, 1), l("Gold", 720, 2)], [l("Gold", 553, 0.5)]]);
+    expect(sum.map((x) => [x.quality, x.amount])).toEqual([[553, 1.5], [720, 2]]);
+  });
+  it("shows a quality in its band, and reads a typed one", () => {
+    const bands = [
+      { id: "lt500", label: "<500", from: 0 },
+      { id: "500", label: "500–699", from: 500 },
+      { id: "700", label: "700–899", from: 700 },
+      { id: "900", label: "900+", from: 900 },
+    ];
+    expect([382, 500, 597, 899, 1000, null].map((q) => bandOf(q, bands))).toEqual(["lt500", "500", "500", "700", "900", "na"]);
+    expect(["382", " 0 ", "", "1000", "1001", "5.5", "high"].map(parseQuality)).toEqual([382, 0, null, 1000, NaN, NaN, NaN]);
+  });
+  it("formats", () => {
+    expect([scu(0.001), scu(4.567), scu(23.45)]).toEqual(["0", "4.57", "23.4"]);
+    expect([auec(940), auec(160_400), auec(1_240_000)]).toEqual(["940", "160k", "1.24M"]);
+    expect(bagNames([bag(3, 0), bag(5, 0), bag(8, 0)])).toBe("Bags 3, 5 and 8");
+  });
+});
+
+describe("ore colours (decision 289.1)", () => {
+  it("keep each ore's slot, give new ones free slots, and fold past eight into other", () => {
+    let s = assignSlots(["Quantanium", "Laranite"], {});
+    expect(s).toEqual({ Laranite: 1, Quantanium: 2 });
+    s = assignSlots(["Quantanium", "Laranite", "Agricium"], s);
+    expect([s.Laranite, s.Quantanium, s.Agricium]).toEqual([1, 2, 3]); // a new ore never repaints the others
+    s = assignSlots(["Agricium", "Bexalite"], s);
+    expect(s.Agricium).toBe(3);
+    expect(s.Bexalite).toBe(4); // a slot no ore has had, before one that's free again
+    const nine = ["A", "B", "C", "D", "E", "F", "G", "H", "I"];
+    const n = assignSlots(nine, {});
+    expect(Object.keys(n)).toHaveLength(8);
+    expect(oreColour({ what: "I", kind: "ore" }, n)).toBe("var(--ore-other)");
+    expect(oreColour({ what: "Inert material", kind: "inert" }, n)).toBe("var(--text-3)");
+  });
+  it("split a bar by what's in it", () => {
+    const lines = [
+      { what: "Gold", kind: "ore", quality: 553, amount: 3 },
+      { what: "Inert material", kind: "inert", quality: null, amount: 3 },
+    ];
+    const seg = segments(lines, 12, { Gold: 1 });
+    expect(seg.map((x) => [x.pct, x.colour])).toEqual([[25, "var(--ore-1)"], [25, "var(--text-3)"]]);
+    expect(inertShare(lines)).toBe(50);
+  });
+});
