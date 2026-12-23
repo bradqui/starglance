@@ -348,7 +348,7 @@
     if (ok) moving = false;
   }
 
-  /** The picked bag is gone (decision NNN.1): the panel goes back to its ship, or closes. */
+  /** The picked bag is gone (decision 308.1): the panel goes back to its ship, or closes. */
   async function removeBag(b: { id: string; in: string | null }) {
     const was = chosen;
     dirty = false;

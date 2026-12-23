@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Taking bags and ships off your list (decision NNN.1): bags that went missing, a ship that
+  // Taking bags and ships off your list (decision 308.1): bags that went missing, a ship that
   // was destroyed and will be claimed again, or one that's gone or was swapped for another.
   // It says exactly what goes before anything does, so its last button is the question.
   import { bagNames, miningCall, scu, sumFill, type MBag, type MiningState, type MShip } from "../../../lib/mining";

@@ -8,7 +8,7 @@ app works out the rest.
 - **Containers:** ships, each with its own hold, and mining bags, numbered by the app. A bag
   is **attached** (on a ship's rack, being filled), **stowed** (in a ship, not filled), at a
   **station**, or in **transit** (detached, between your own ships). Ships and bags are
-  added and removed by the player, full or empty (decision NNN.1): what was in them is
+  added and removed by the player, full or empty (decision 308.1): what was in them is
   **lost** (kept as *gone*, and a Loss in the running session), never taken off what was mined.
 - **Update contents of a ship** (the default): the whole ship as the game's panel shows it.
   What grew is split across the bags **attached** at the save in proportion to their
@@ -402,7 +402,7 @@ class Mining:
         )
 
     def _lose(self, db: sqlite3.Connection, cids: list[str], t: int, **details) -> float:
-        """What these hold is lost (decision NNN.1): kept as *gone*, no longer aboard. In a
+        """What these hold is lost (decision 308.1): kept as *gone*, no longer aboard. In a
         mining session it's a Loss there (ore; inert has no value to lose), beside what was
         mined and never off it. Returns the SCU lost, inert and all."""
         sid = self._session()
@@ -429,7 +429,7 @@ class Mining:
         return f" {amount:.2f} SCU in it is lost; what you mined still counts." if amount else ""
 
     def ship_lost(self, cid: str) -> dict:
-        """The ship was destroyed and you'll claim it again (decision NNN.1): its bags and
+        """The ship was destroyed and you'll claim it again (decision 308.1): its bags and
         everything in them are lost, and the ship stays, empty."""
         row = self._container(cid, "ship")
         bags = [b["id"] for b in self._bags_in(cid)]
@@ -454,7 +454,7 @@ class Mining:
         self, cid: str, aboard: str = "", *, to: str | None = None, place: str | None = None
     ) -> dict:
         """Take a ship off your list. With anything aboard, ``aboard`` says what became of it
-        (decision NNN.1): ``lost`` with the ship; ``ship``, moved to your ship ``to`` (its
+        (decision 308.1): ``lost`` with the ship; ``ship``, moved to your ship ``to`` (its
         attached bags on a mining ship's rack while there's room, the rest stowed); or
         ``station``, its bags left at ``place`` (its own hold's ore can't be: that's lost)."""
         row = self._container(cid, "ship")
@@ -701,7 +701,7 @@ class Mining:
 
     def bags_remove(self, ids: list[str]) -> dict:
         """Take bags off your list, wherever they are: gone missing, lost or not used any
-        more. What's in them is lost with them (decision NNN.1)."""
+        more. What's in them is lost with them (decision 308.1)."""
         ids = list(dict.fromkeys(ids))
         if not ids:
             raise ValueError("Pick a bag.")

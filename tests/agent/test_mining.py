@@ -173,7 +173,7 @@ def test_racks_have_room_for_what_they_have(rig):
 
 
 def test_bags_are_removed_with_what_is_in_them(rig):
-    """Lost isn't un-mined (NNN.1): the session keeps what it mined, and says what was lost."""
+    """Lost isn't un-mined (308.1): the session keeps what it mined, and says what was lost."""
     tools, m, ships, _ = rig
     m.rate_set("Quantanium", 1000)
     tools.feed(snap(T0, operator="mining"))
