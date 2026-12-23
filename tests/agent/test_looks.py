@@ -3,10 +3,14 @@ nothing until they've answered, only what the answer allows, and never one kept 
 
 from __future__ import annotations
 
+import asyncio
 import json
 
+import aiohttp
 import pytest
 from starglance import fleetlink, kept, lanview, looks
+
+from .test_lanview import _agent
 
 SIDES = {"dark": {}, "light": {}}
 
@@ -76,3 +80,31 @@ def test_the_answer_is_kept_and_goes_with_the_member(monkeypatch):
 def test_only_this_pc_decides():
     paths = {path for _, path, *_ in lanview.FULL_ROUTES}
     assert not paths & {"/api/agent/looks", "/api/looks/showing", "/api/fleet/looks"}
+
+
+def test_a_browser_doesnt_speak_over_the_app():
+    """The cockpit page says what it shows; a browser's first word only counts where nothing
+    was known, so opening one doesn't change what the fleet sees."""
+
+    async def work(server, _lan):
+        page = f"http://127.0.0.1:{server.port}"
+        heard = []
+        server.pipeline.subscribe(lambda kind, _data: heard.append(kind))
+        async with aiohttp.ClientSession(headers={"Origin": page}) as http:
+
+            async def say(what, first=False):
+                url = f"{page}/api/looks/showing{'?first=1' if first else ''}"
+                async with http.post(url, json=what) as r:
+                    return r.status
+
+            assert await say({"theme": "ORIG"}, first=True) == 200
+            assert looks.load_showing()["theme"] == "t-1" and "showing" not in heard
+            assert await say({"theme": "ORIG"}) == 200
+            assert looks.load_showing() == {"theme": "ORIG"} and heard.count("showing") == 1
+            assert await say({"theme": "ORIG"}) == 200 and heard.count("showing") == 1
+            assert await say(["x"]) == 400
+            looks._file().unlink()
+            assert await say({"theme": "DRAK"}, first=True) == 200
+            assert looks.load_showing() == {"theme": "DRAK"}
+
+    asyncio.run(_agent(work))

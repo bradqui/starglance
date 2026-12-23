@@ -42,7 +42,7 @@
   // for the ship's real hologram (theirs, or the one they're aboard), never the generic one;
   // without one, this session's tally. With "match the ship" on, it wears its ship's look.
   //
-  // A member who lets the fleet see how they made theirs (decision 307.1) has their theme on
+  // A member who lets the fleet see how they made theirs (decision 307.2) has their theme on
   // it, and their own instruments in the places of the card's: the readings, where they are
   // and what goes first stay the card's, so every card still reads the same way.
   let {

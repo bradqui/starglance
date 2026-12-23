@@ -254,7 +254,7 @@
   const scheme = $derived(forced.scheme ?? prefs.scheme);
   const pageDesign = $derived(forced.design ?? own.design);
   provideDesign(() => pageDesign, () => gaugesOf(theme, pageDesign));
-  // Your own layouts and themes on the hub's page (decision 307.1): what your PC gave it.
+  // Your own layouts and themes on the hub's page (decision 307.2): what your PC gave it.
   const onHubPage = untrack(() => !embedded) && !demo;
   if (onHubPage) usePcLook(fleet, store);
   // Your own card has your own instruments whoever else sees them: from the PC here in the

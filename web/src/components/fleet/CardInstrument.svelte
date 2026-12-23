@@ -1,5 +1,5 @@
 <script lang="ts">
-  // One of a member's own instruments on their card (decision 307.1), in the place of the
+  // One of a member's own instruments on their card (decision 307.2), in the place of the
   // card's: lib/parts draws it, as their cockpit does, smaller as a whole where the place is
   // under the size it reads well at (`fitOn`). One that shows how much without saying it has
   // the number over it.

@@ -54,7 +54,7 @@
   // who owns a fitting ship, and which of your ships fit a slot.
   let hangar = $state<Hangar>({ on: false });
 
-  // Your own look, as on the fleet page (decision 307.1): what your PC gave this hub, or what
+  // Your own look, as on the fleet page (decision 307.2): what your PC gave this hub, or what
   // you picked in this browser.
   const store = new PrefsStore();
   usePcLook(fleet, store);

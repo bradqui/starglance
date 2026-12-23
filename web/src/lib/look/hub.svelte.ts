@@ -1,4 +1,4 @@
-// Your own look on the hub's page (decision 307.1): the layouts and themes your PC gave this
+// Your own look on the hub's page (decision 307.2): the layouts and themes your PC gave this
 // fleet's hub, only to look at (they're changed on the PC), and, with "Match your PC" on, the
 // ones your cockpit is wearing. The cockpit's own page never does any of this: it has the PC.
 import { untrack } from "svelte";

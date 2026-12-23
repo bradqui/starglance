@@ -31,7 +31,7 @@ export interface Prefs {
   /** Follow the ship: wear the theme and design of the maker of the ship you're in. */
   matchShip: boolean;
   /** On a hub's page: wear what your cockpit on the PC does, where your PC shares it with
-   * that fleet (decision 307.1). Picking something here instead switches it off. */
+   * that fleet (decision 307.2). Picking something here instead switches it off. */
   likePc: boolean;
   /** Members' own looks on their cards, and theirs (or yours) on the one you open. */
   theirCards: boolean;

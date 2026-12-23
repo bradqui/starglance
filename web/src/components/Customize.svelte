@@ -73,7 +73,7 @@
     editThemes?: boolean;
     /** There's a fleet, so its cards are here too. */
     fleet?: boolean;
-    /** The hub's page, which can match the look on your PC (decision 307.1). */
+    /** The hub's page, which can match the look on your PC (decision 307.2). */
     likePc?: boolean;
     /** Opens What's new (decision 274.1), shown under every tab. */
     onWhatsNew?: () => void;

@@ -80,7 +80,8 @@ EXPORT_README = """Starglance hub data for "{org}", downloaded {day} from {url} 
 hub.sqlite3 is everything the hub keeps: members and their accounts, linked PCs, signed-in
 browsers, invites, API keys and sign-in codes (every token and key as a hash only; a
 sign-in or linking code still waiting to be typed, ten minutes old at most, as it is),
-the org's settings, the event history and problem reports. Live telemetry isn't stored.
+the org's settings, the event history, problem reports, and the layouts and themes members
+gave the fleet. Live telemetry isn't stored.
 Open it with any SQLite tool. Discord credentials are left out: the org's Discord client
 secret and members' Discord sign-in tokens.
 

@@ -1,4 +1,4 @@
-// Members' own looks in the fleet's views (decision 307.1). A member's PC says what their
+// Members' own looks in the fleet's views (decision 307.2). A member's PC says what their
 // cockpit is showing (`showingOf`); the hub hands everybody the part a card needs: the theme
 // they wear, and which instrument they have for each reading a card shows. The card keeps its
 // own readings, places and order, and draws them with those.

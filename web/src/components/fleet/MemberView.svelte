@@ -83,7 +83,7 @@
   let taking = $state(false);
 
   // Their dashboard, filling the space beside the roster as your own does (decision 56): the
-  // way they see it, where they let the fleet (decision 307.1), or in your own layout and
+  // way they see it, where they let the fleet (decision 307.2), or in your own layout and
   // theme. The deck follows what they're doing; one you pick here holds only while you look.
   const hasTheirs = $derived(!isMe && (!!theirs?.theme || !!page));
   const asTheirs = $derived(hasTheirs && prefs.theirView);

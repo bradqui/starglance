@@ -43,7 +43,7 @@ export class FleetConnection {
   /** The member open in the detail view, and their full state. */
   focus = $state<string | null>(null);
   focusSnap = $state.raw<Snapshot | null>(null);
-  /** Members' own looks, for their cards, by member (hub 1.7+, decision 307.1), */
+  /** Members' own looks, for their cards, by member (an older hub sends none; decision 307.1), */
   looks = $state.raw<Record<string, CardLook>>({});
   /** the open one's own layouts, */
   focusLook = $state.raw<PageLook | null>(null);
