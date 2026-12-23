@@ -1,13 +1,13 @@
 <script lang="ts">
   // The four shield faces round the ship, each where it is (issue 249): an arc that fills
   // from its middle, or just the numbers.
-  import { useDesign } from "../../lib/designs";
+  import { useGauges } from "../../lib/designs";
   import { FACE_LABEL, shieldTone } from "../../lib/shields";
   import type { faceList } from "../../lib/shields";
   import { pct } from "../../lib/format";
   import DialFace from "./DialFace.svelte";
   let { faces, arcs = true }: { faces: ReturnType<typeof faceList>; arcs?: boolean } = $props();
-  const design = useDesign();
+  const design = useGauges();
   const d = $derived(design());
   const MID = { front: -90, right: 0, rear: 90, left: 180, all: -90 };
   const P = (r: number, a: number) => { const t = (a * Math.PI) / 180; return `${(120 + r * Math.cos(t)).toFixed(1)} ${(120 + r * Math.sin(t)).toFixed(1)}`; };
@@ -17,7 +17,7 @@
   const col = (v: number) => { const t = shieldTone(v); return t === "unknown" ? "var(--text-3)" : `var(--${t})`; };
 </script>
 
-<div class="round" role="img" aria-label="Shields: {faces.map((f) => `${FACE_LABEL[f.face]} ${pct(f.level)}`).join(', ')}">
+<div class="round round-face" role="img" aria-label="Shields: {faces.map((f) => `${FACE_LABEL[f.face]} ${pct(f.level)}`).join(', ')}">
   {#if inst}<DialFace>{#snippet children()}{/snippet}</DialFace>{/if}
   <svg viewBox="0 0 240 240" aria-hidden="true">
     <path d="M120 94L137 142L120 133L103 142Z" class="ship" class:inst />
