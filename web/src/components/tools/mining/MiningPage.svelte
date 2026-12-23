@@ -244,6 +244,7 @@
   $effect(() => {
     if (!dirty) blocked = "";
   });
+  const pickedShip = $derived(pick?.kind === "ship" ? m.ships.find((s) => s.id === pick.id) : undefined);
   const pickedBag = $derived(pick?.kind === "bag" ? m.bags.find((b) => b.id === pick.id) : undefined);
 
   // ---------------------------------------------------------------- actions
@@ -415,6 +416,7 @@
         <div class="ptop" bind:offsetHeight={topH}>
           <div class="pwhat">
           <span class="label">{pickedBag ? `${pickedBag.name} · ${pickedBag.type_name}, ${scu(pickedBag.capacity)} SCU` : `${writes ? "Update contents" : "Contents"} · ${m.ships.find((s) => s.id === pick.id)?.name ?? ""}`}</span>
+          {#if pickedShip?.updated}<span class="muted small">last saved {now - pickedShip.updated < 60000 ? "just now" : `${duration(now - pickedShip.updated)} ago`}</span>{/if}
           {#if pickedBag && writes}
             {#if moving}
               <select class="set-select" aria-label="Move to" bind:value={moveTo}>
