@@ -120,10 +120,10 @@
                 >{s.ship}{#if s.minutes}<small class="mins">&nbsp;{lengthText(s.minutes)}</small>{/if}</span
               >{:else}—{/each}
           </td>
-          <td class="num">{p.minutes ? lengthText(p.minutes) : "didn't fly"}</td>
-          <td class="num">{p.kills}</td>
-          <td class="num" class:bad={p.lost > 0}>{p.lost}</td>
-          <td class="num">{p.earned != null ? auec(p.earned) : p.minutes ? "not shared" : "—"}</td>
+          <td class="num" data-l="Flew">{p.minutes ? lengthText(p.minutes) : "didn't fly"}</td>
+          <td class="num" data-l="Kills">{p.kills}</td>
+          <td class="num" data-l="Lost" class:bad={p.lost > 0}>{p.lost}</td>
+          <td class="num" data-l="aUEC">{p.earned != null ? auec(p.earned) : p.minutes ? "not shared" : "—"}</td>
         </tr>
       {/each}
     </tbody>
@@ -140,6 +140,7 @@
 
 <style>
   .aar {
+    container: aar / inline-size;
     display: grid;
     gap: 10px;
     padding: 12px 14px;
@@ -332,6 +333,39 @@
   @container page (max-width: 900px) {
     .tiles {
       grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  /* Narrow (a phone): seven columns don't fit, so each person is a block of their own: who,
+     slot and ships on a line, then the numbers, each with its name. */
+  @container aar (max-width: 560px) {
+    table,
+    tbody,
+    td {
+      display: block;
+    }
+    thead {
+      display: none;
+    }
+    tr {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 2px 10px;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    td {
+      padding: 0;
+      border: 0;
+    }
+    td:first-child {
+      flex: 1 1 100%;
+    }
+    td.num[data-l]::before {
+      content: attr(data-l) " ";
+      font-family: var(--font);
+      font-size: 0.7rem;
+      color: var(--text-3);
     }
   }
 </style>

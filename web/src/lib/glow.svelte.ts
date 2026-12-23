@@ -23,7 +23,7 @@ export interface GlowSpec {
 // its own (a member's card): a glow takes its colour again when either changes.
 const look = $state({ v: 0 });
 let watched = false;
-const LOOK = { attributes: true, attributeFilter: ["style", "class", "data-theme", "data-scheme", "data-design"] };
+const LOOK = { attributes: true, attributeFilter: ["style", "class", "data-theme", "data-scheme", "data-design", "data-look"] };
 function watchLook(): void {
   if (watched || typeof MutationObserver !== "function") return;
   watched = true;

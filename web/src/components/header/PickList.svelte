@@ -22,6 +22,7 @@
 </script>
 
 <script lang="ts">
+  import { pop, QUICK } from "../../lib/motion";
   import type { Snippet } from "svelte";
 
   // A pick list in a top bar (decision 261.1): a button that says what's picked, and under it
@@ -121,7 +122,7 @@
   </button>
   {#if open}
     <!-- svelte-ignore a11y_interactive_supports_focus (the options take the focus) -->
-    <div class="menu {align}" role="listbox" aria-label={label} bind:this={list} onkeydown={onListKey}>
+    <div class="menu {align}" transition:pop={{ from: "top", origin: `${align} top`, duration: QUICK }} role="listbox" aria-label={label} bind:this={list} onkeydown={onListKey}>
       {#each groups as g, gi (gi)}
         {#if gi > 0}<div class="sep" role="separator"></div>{/if}
         {#if g.title}<div class="mh label">{g.title}</div>{/if}
@@ -163,6 +164,7 @@
     white-space: nowrap;
     cursor: pointer;
     --tap-x: 0px;
+    transition: background-color var(--quick);
   }
   .pick.open {
     background: color-mix(in srgb, var(--accent) 22%, var(--bg-2));
@@ -218,6 +220,10 @@
     width: 11px;
     height: 11px;
     opacity: 0.8;
+    transition: transform var(--quick);
+  }
+  .open .caret {
+    transform: rotate(180deg);
   }
   .menu {
     position: absolute;
@@ -225,6 +231,8 @@
     z-index: 30;
     width: 300px;
     max-width: calc(100vw / var(--z, 1) - 24px);
+    max-height: calc(100dvh / var(--z, 1) - 80px);
+    overflow-y: auto;
     padding: 6px;
     border: 1px solid var(--line-2);
     border-radius: var(--radius);

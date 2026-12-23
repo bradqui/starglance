@@ -51,11 +51,16 @@ export interface MBag {
   lines: MLine[];
   mates: string[];
   entered: number | null;
+  /** The ship it left, while it's out of one (in transit or at a station). */
+  came_from?: string | null;
 }
 
 export interface MTotals {
   ore: number;
   inert: number;
+  /** Ore lost in the session (decision 308.1), beside what was mined and never off it.
+   * Absent from an agent before it. */
+  lost?: number;
   value: number;
   /** Ore with no rate: not in the value. */
   unrated: number;
@@ -207,4 +212,88 @@ export function sumFill(bags: MBag[]): number {
 }
 export function sumCap(bags: MBag[]): number {
   return bags.reduce((x, b) => x + (b.capacity ?? 0), 0);
+}
+
+// ---------------------------------------------------------------- ore colours (decision 289.1)
+
+export const ORE_SLOTS = 8;
+const COLOUR_KEY = "sg.mining.ore-colours";
+
+/** The slot each ore was given, as this browser remembers them. */
+export function loadSlots(): Record<string, number> {
+  try {
+    const v = JSON.parse(localStorage.getItem(COLOUR_KEY) ?? "{}");
+    return v && typeof v === "object" ? v : {};
+  } catch {
+    return {};
+  }
+}
+export function saveSlots(slots: Record<string, number>): void {
+  try {
+    localStorage.setItem(COLOUR_KEY, JSON.stringify(slots));
+  } catch {
+    /* storage unavailable: colours last for this page */
+  }
+}
+
+/** Each ore held keeps the slot it had (a colour follows its ore, never its rank); a new one
+ * takes the first slot no ore has had, else one whose ore isn't held now. Past eight held at
+ * once, the rest are "other". Returns the slots to remember. */
+export function assignSlots(held: string[], saved: Record<string, number>): Record<string, number> {
+  const out: Record<string, number> = { ...saved };
+  const ores = [...new Set(held)].sort((a, b) => a.localeCompare(b));
+  const taken = new Map<number, string>();
+  for (const ore of ores) {
+    const s = out[ore];
+    if (s >= 1 && s <= ORE_SLOTS && !taken.has(s)) taken.set(s, ore);
+  }
+  const free = () => {
+    const slots = Array.from({ length: ORE_SLOTS }, (_, i) => i + 1).filter((s) => !taken.has(s));
+    return slots.find((s) => !Object.values(out).includes(s)) ?? slots[0];
+  };
+  for (const ore of ores) {
+    if (taken.get(out[ore]) === ore) continue;
+    const s = free();
+    if (s === undefined) {
+      delete out[ore];
+      continue;
+    }
+    for (const [o, v] of Object.entries(out)) if (v === s && !ores.includes(o)) delete out[o];
+    out[ore] = s;
+    taken.set(s, ore);
+  }
+  return out;
+}
+
+/** An ore's colour, a token: its slot's, "other" past eight or for an unknown ore, and
+ * inert in the quiet ink (it has no value). */
+export function oreColour(l: { what: string; kind: string }, slots: Record<string, number>): string {
+  if (l.kind === "inert") return "var(--text-3)";
+  const s = slots[l.what];
+  return s ? `var(--ore-${s})` : "var(--ore-other)";
+}
+
+/** A bar's segments: each line's share of `capacity`, in the page's line order. */
+export function segments(
+  lines: MLine[],
+  capacity: number,
+  slots: Record<string, number>,
+): { key: string; pct: number; colour: string; label: string }[] {
+  const cap = capacity > 0 ? capacity : lines.reduce((x, l) => x + l.amount, 0) || 1;
+  return [...lines]
+    .sort(lineOrder)
+    .filter((l) => l.amount > 0.0005)
+    .map((l) => ({
+      key: lineKey(l),
+      pct: Math.min(100, (l.amount / cap) * 100),
+      colour: oreColour(l, slots),
+      label: `${l.what}${l.kind === "inert" || l.quality == null ? "" : ` ${l.quality}`} ${scu(l.amount)}`,
+    }));
+}
+
+/** The share of inert in some lines, as a whole percent. */
+export function inertShare(lines: MLine[]): number {
+  const total = lines.reduce((x, l) => x + l.amount, 0);
+  const inert = lines.filter((l) => l.kind === "inert").reduce((x, l) => x + l.amount, 0);
+  return total > 0 ? Math.round((inert / total) * 100) : 0;
 }

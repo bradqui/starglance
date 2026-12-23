@@ -19,7 +19,7 @@
   } from "../../lib/format";
   import type { Prefs } from "../../lib/prefs.svelte";
   import { provideDesign, type DesignId } from "../../lib/designs";
-  import { applyTheme, forcedTheme, resolveLook, type Scheme, type Theme } from "../../lib/themes";
+  import { applyTheme, forcedTheme, gaugesOf, resolveLook, type Scheme, type Theme } from "../../lib/themes";
   import type { FleetEvent, MemberSummary, Rank, Wing } from "../../lib/types";
   import EventIcon from "../EventIcon.svelte";
   import Dial from "../gauges/Dial.svelte";
@@ -82,7 +82,7 @@
     const own = resolveLook(prefs, shipId);
     return { theme: forced.theme ?? own.theme, design: forced.design ?? own.design };
   });
-  provideDesign(() => look.design);
+  provideDesign(() => look.design, () => gaugesOf(look.theme, look.design));
 
   type Look = { theme: Theme; design: DesignId; scheme: Scheme };
   function themed(node: HTMLElement, p: Look) {
@@ -785,7 +785,7 @@
     background: color-mix(in srgb, var(--nav) 14%, transparent);
   }
   .mode.qt {
-    animation: pulse 1.2s ease-in-out infinite;
+    animation: pulse var(--going) ease-in-out infinite;
   }
   .mode.off {
     color: var(--text-3);
@@ -811,7 +811,7 @@
     color: var(--on-bad);
     background: var(--bad);
     border-color: var(--bad);
-    animation: flash 0.8s steps(1) infinite;
+    animation: flash var(--alarm) steps(1) infinite;
   }
 
   /* ---- the top: who and where, and in a large card the corner ---- */

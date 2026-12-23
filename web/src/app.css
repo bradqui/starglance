@@ -25,6 +25,16 @@
   --bad-dim: #ff4d5e2b;
   --nav: #a78bfa;
   --scm: #f0b45c;
+  /* Mining's ore colours (decision 289.1; themes.ts ORE sets them per scheme) */
+  --ore-1: #338ced;
+  --ore-2: #e76624;
+  --ore-3: #00a888;
+  --ore-4: #d28e05;
+  --ore-5: #e24d8b;
+  --ore-6: #0aac23;
+  --ore-7: #9887ef;
+  --ore-8: #eb6263;
+  --ore-other: #8a8798;
   /* wing colours (lib/themes.ts WING) */
   --wing-cyan: #46d3ff;
   --wing-blue: #7aa2ff;
@@ -33,6 +43,20 @@
   --wing-orange: #ff8f45;
   --wing-amber: #ffc640;
   --wing-green: #4fdc94;
+
+  /* How long what you do takes to show, and how it eases (docs/MOTION.md): the same values
+     as lib/motion.ts, for a style that changes by a CSS transition. */
+  --quick: 0.13s;
+  --usual: 0.2s;
+  --large: 0.26s;
+  --come: cubic-bezier(0.33, 1, 0.68, 1);
+  --slide: cubic-bezier(0.3, 0, 0.1, 1);
+  /* ...and how fast a signal repeats: something is alive, is under way, wants a look, or is
+     an alarm (the only one that flashes). */
+  --alive: 1.6s;
+  --going: 1.2s;
+  --look: 0.8s;
+  --alarm: 0.8s;
 
   --stripe: var(--accent);
   --stripe-2: var(--bg);
@@ -167,6 +191,7 @@ body {
   font-size: 0.82rem;
   line-height: 1.35;
   box-shadow: 0 10px 24px color-mix(in srgb, var(--shadow) 60%, transparent);
+  animation: appear var(--quick) var(--come);
 }
 
 /* iPhone Safari zooms the page into any text field under 16px when it's tapped, and leaves
@@ -317,8 +342,19 @@ html .display.display {
   }
 }
 
+/* Something that shows up because of what you did (docs/MOTION.md): a question, an
+   error, the words behind a chip. */
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  ::before,
+  ::after {
     animation: none !important;
     transition: none !important;
   }
@@ -362,6 +398,8 @@ html.phone {
   overflow: hidden;
 }
 .view-tabs > button {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -379,13 +417,32 @@ html.phone {
   color: var(--text-3);
   white-space: nowrap;
   cursor: pointer;
+  transition: background-color var(--quick);
 }
 .view-tabs > button:first-child {
   border-left: 0;
 }
+/* (The words change color once the mark is under them, and the last pick's at once as it
+   leaves. The tint of pointing at one goes under the mark as it comes.) */
 .view-tabs > button.on {
-  background: var(--accent);
+  z-index: 0;
   color: var(--on-accent);
+  transition:
+    color calc(var(--usual) / 4) calc(var(--usual) / 2),
+    background-color var(--usual);
+}
+/* (its color slides over from the last pick: lib/motion.ts, `slides`) */
+.view-tabs > button.on::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform-origin: 0 0;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.view-tabs > button.on:not(:first-child)::before {
+  left: -1px;
 }
 .view-tabs > button:disabled {
   opacity: 0.45;
@@ -395,6 +452,9 @@ html.phone {
   .view-tabs > button:not(.on, :disabled):hover {
     color: var(--text);
     background: color-mix(in srgb, var(--accent) 10%, var(--bg-2));
+    transition:
+      color var(--quick),
+      background-color var(--quick);
   }
 }
 .view-tabs > button:focus-visible {
@@ -460,6 +520,14 @@ html.phone .view-tabs:not(.small) > button {
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
+  transition:
+    color var(--quick),
+    background-color var(--quick),
+    border-color var(--quick),
+    transform var(--quick);
+}
+.hd-btn:not(:disabled):active {
+  transform: scale(0.96);
 }
 .hd-btn.hd-icon {
   width: 30px;

@@ -13,7 +13,7 @@ const line = (what: string, place: string, ring: number | null, extra: Partial<L
   how: null,
   got: [],
   have: [],
-  offer: { at: 1, shop, place, planet: "", system: "Stanton", ring, price, t: 0, way: "buy" },
+  offer: { at: 1, shop, place, planet: "", system: "Stanton", ring, price, t: 0, way: "buy", source: "uex", old: false, before: false },
   ...extra,
 });
 

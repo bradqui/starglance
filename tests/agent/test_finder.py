@@ -3,17 +3,20 @@ Every shop and price here is made up (tools/fake_uex.py)."""
 
 import asyncio
 import json
+import re
 import sys
 from pathlib import Path
 
 import aiohttp
 import pytest
 from aiohttp import web
-from starglance import finder, lanview
-from starglance.finder import ELSEWHERE, HERE, LISTS, NEAR, SYSTEM, BadList, Catalog, Finder
+from starglance import lanview, publiclists
 from starglance.localserver import LocalServer
+from starglance.publiclists import PublicLists
 from starglance.runtime import Pipeline
-from starglance_shared import Location, Snapshot
+from starglance_shared import Location, Snapshot, prices, uex
+from starglance_shared.prices import ELSEWHERE, HERE, NEAR, SYSTEM, Catalog
+from starglance_shared.uex import LISTS, BadList
 
 sys.path.insert(0, str(Path(__file__).parents[2] / "tools"))
 import fake_uex  # noqa: E402
@@ -21,14 +24,14 @@ import fake_uex  # noqa: E402
 NOW = 1_797_900_000
 
 
-def lists() -> dict[str, list[dict]]:
+def trimmed() -> dict[str, list[dict]]:
     raw = fake_uex.data(NOW)
-    return {n: finder.trim(n, json.dumps({"data": raw[n]}).encode()) for n in LISTS}
+    return {n: uex.trim(n, json.dumps({"data": raw[n]}).encode()) for n in LISTS}
 
 
 @pytest.fixture(scope="module")
 def catalog() -> Catalog:
-    return Catalog(lists())
+    return uex.catalog(trimmed(), clock=lambda: NOW)
 
 
 AREA18 = Location(landing="Area18", body="ArcCorp", system="Stanton")
@@ -45,7 +48,7 @@ def test_only_whats_sold_now_is_kept(catalog):
     assert "Only In The Gone Shop" not in {t.name for t in catalog.things.values()}
     assert 9 not in catalog.shops
     sections = {s["name"]: s for s in catalog.sections()}
-    assert next(iter(sections)) == finder.SHIPS, "ships first"
+    assert next(iter(sections)) == prices.SHIPS, "ships first"
     assert "Contracts" not in sections
     assert {c["name"] for c in sections["Systems"]["categories"]} == {
         "Shield Generators",
@@ -65,15 +68,15 @@ def test_only_whats_sold_now_is_kept(catalog):
     ],
 )
 def test_a_shop_is_named_without_its_place(name, places, shop):
-    assert finder.shop_name(name, *places) == shop
+    assert uex.shop_name(name, *places) == shop
 
 
 def test_a_place_goes_by_the_name_players_see():
     row = {"id": 1, "name": "Test Bench - GrimHEX", "displayname": "Grim HEX"}
     row |= {"space_station_name": "Green Imperial Housing Exchange", "star_system_name": "Stanton"}
-    shop = finder._terminal(row)
+    shop = uex._terminal(row)
     assert (shop["shop"], shop["place"]) == ("Test Bench", "Grim HEX")
-    catalog = Catalog({"terminals": [shop]})
+    catalog = Catalog([shop], [])
     for name in ("Grim HEX", "Green Imperial Housing Exchange"):
         assert catalog.rings(Location(landing=name))[1] == HERE
 
@@ -85,14 +88,70 @@ def test_a_place_goes_by_the_name_players_see():
 def test_an_answer_that_isnt_the_list_is_refused(raw):
     for name in LISTS:
         with pytest.raises(BadList):
-            finder.trim(name, raw)
+            uex.trim(name, raw)
 
 
 def test_odd_prices_are_left_out():
     good = {"id_item": 1, "id_terminal": 1, "price_buy": 5, "item_name": "A", "date_modified": 1}
     rows = [good, *({**good, "price_buy": p} for p in (0, -3, None, "9", True, 1e999))]
     raw = json.dumps({"data": rows}).encode()
-    assert len(finder.trim("items_prices_all", raw)) == 1
+    assert len(uex.trim("items_prices_all", raw)) == 1
+
+
+def test_an_item_goes_by_the_games_own_id():
+    """UEX's numbers may change; the game's log and other sources know the game's."""
+    lists = trimmed()
+    things = uex.catalog(lists).things
+    names = {t.name: t.id for t in things.values()}
+    assert names["Bastion Shield Generator"] == "00000000-0000-0000-0000-000000000001"
+    assert names["Shield Yourself Cola"] == "uex-i7", "UEX has no game id for it"
+    assert names["Example Heron"].startswith("0000") and names["Example Dune Mole"] == "uex-v2"
+
+    # One game id on two items is a mistake in one of them: neither goes by it.
+    for p in lists["items_prices_all"]:
+        if p["id"] == 2:
+            p["game"] = "00000000-0000-0000-0000-000000000001"
+    things = uex.catalog(lists).things
+    assert {"uex-i1", "uex-i2"} <= set(things)
+    assert len(things["uex-i1"].offers) == 3
+
+
+def test_every_price_says_who_said_so_and_how_far_to_trust_it(catalog):
+    """UEX's own days until a price is old, and the day the live version came out."""
+    assert catalog.patch == ("9.1", NOW - 10 * 86400), "9.1.1 mends 9.1; 9.10 is another"
+
+    def offers(q: str) -> list[tuple]:
+        tid = catalog.search(q=q)["rows"][0]["id"]
+        return [(o["way"], o["price"], o["old"], o["before"]) for o in catalog.item(tid)["offers"]]
+
+    assert offers("bastion shield") == [
+        ("buy", 21000, True, True),
+        ("buy", 23500, False, False),
+        ("buy", 24000, False, False),
+    ]
+    assert ("rent", 34_000, False, True) in offers("heron")
+    row = catalog.search(q="heron")["rows"][0]
+    assert row["near"]["source"] == "uex"
+    later = uex.catalog(trimmed(), clock=lambda: NOW + 40 * 86400)
+    heron = later.item(row["id"])["offers"]
+    assert {o["way"]: o["old"] for o in heron} == {"buy": False, "rent": True}
+
+
+@pytest.mark.parametrize("live", ["", "Hangar Module", "7.0.0"])
+def test_with_no_known_patch_day_nothing_is_marked(live):
+    lists = trimmed()
+    lists["data_parameters"][0]["live"] = live
+    assert uex.catalog(lists).patch is None
+    assert not any(r["near"]["before"] for r in uex.catalog(lists).search(limit=100)["rows"])
+
+
+def test_the_hub_can_share_the_search():
+    """Searching and UEX's shapes touch neither the network nor files (decision 287.4)."""
+    for module in (prices, uex):
+        text = Path(module.__file__).read_text(encoding="utf-8")
+        assert not re.search(
+            r"^\s*(import|from) (aiohttp|asyncio|os|pathlib|starglance\b)", text, re.M
+        )
 
 
 # ---------------------------------------------------------------- nearest first
@@ -149,7 +208,7 @@ def test_sold_here_ways_and_sections(catalog):
     assert {r["near"]["ring"] for r in here["rows"]} == {HERE}
     assert catalog.search(None, here=True)["total"] == 0, "nowhere known: nothing is here"
     assert names(catalog.search(way="rent")) == ["Example Heron"]
-    assert names(catalog.search(section=finder.SHIPS, category="Ground vehicles")) == [
+    assert names(catalog.search(section=prices.SHIPS, category="Ground vehicles")) == [
         "Example Dune Mole"
     ]
 
@@ -165,7 +224,7 @@ def test_pages_of_results_never_overlap(catalog):
     rest = catalog.search(sort="name", limit=40, offset=40)
     assert first["total"] == len(first["rows"]) + len(rest["rows"])
     assert not {r["id"] for r in first["rows"]} & {r["id"] for r in rest["rows"]}
-    assert len(catalog.search(limit=10_000)["rows"]) <= finder.MAX_ROWS
+    assert len(catalog.search(limit=10_000)["rows"]) <= prices.MAX_ROWS
 
 
 def test_an_item_lists_every_price_nearest_first(catalog):
@@ -173,7 +232,7 @@ def test_an_item_lists_every_price_nearest_first(catalog):
     item = catalog.item(tid, AREA18)
     assert [o["ring"] for o in item["offers"]] == [HERE, SYSTEM, ELSEWHERE]
     assert item["offers"][0]["t"] == (NOW - 3 * 86400) * 1000
-    assert catalog.item("i999999") is None
+    assert catalog.item("uex-i999999") is None
 
 
 # ---------------------------------------------------------------- downloading
@@ -217,7 +276,7 @@ def home(tmp_path, monkeypatch):
     return tmp_path
 
 
-async def settled(f: Finder) -> None:
+async def settled(f: PublicLists) -> None:
     for _ in range(500):
         if f._task is None:
             return
@@ -227,40 +286,69 @@ async def settled(f: Finder) -> None:
 
 def test_nothing_is_asked_until_the_player_says_yes():
     async def work():
-        async with Uex() as uex:
-            f = Finder(api=uex.url)
+        async with Uex() as site:
+            f = PublicLists(api=site.url)
             await f.start()
-            f.touch()
+            f.touch("finder")
             await asyncio.sleep(0.05)
-            assert uex.asked == [] and f.state()["on"] is False
+            assert site.asked == [] and f.state()["uex"]["on"] is False
 
     asyncio.run(work())
 
 
 def test_on_downloads_once_and_a_restart_uses_the_copy():
     async def work():
-        async with Uex() as uex:
+        async with Uex() as site:
             states: list[dict] = []
-            f = Finder(states.append, api=uex.url, clock=lambda: NOW)
-            await f.set_on(True)
+            f = PublicLists(states.append, api=site.url, clock=lambda: NOW)
+            await f.set_on(True, "finder")
             await settled(f)
-            assert sorted(uex.asked) == sorted(LISTS), "each list once"
-            assert all(a.startswith("Starglance/") for a in uex.agents)
-            assert states[0]["fetching"] and states[-1]["ready"] and not states[-1]["fetching"]
-            assert f.state()["fetched"] == NOW * 1000
+            assert sorted(site.asked) == sorted(LISTS), "each list once"
+            assert all(a.startswith("Starglance/") for a in site.agents)
+            assert (
+                states[0]["uex"]["fetching"]
+                and states[-1]["ready"]
+                and not states[-1]["uex"]["fetching"]
+            )
+            assert f.state()["uex"]["fetched"] == NOW * 1000
 
-            uex.asked.clear()
-            again = Finder(api=uex.url, clock=lambda: NOW + 3600)
+            site.asked.clear()
+            again = PublicLists(api=site.url, clock=lambda: NOW + 3600)
             await again.start()
-            again.touch()
-            assert again.catalog is not None and again._task is None and uex.asked == []
+            again.touch("finder")
+            assert again.catalog is not None and again._task is None and site.asked == []
 
-            later = Finder(api=uex.url, clock=lambda: NOW + 13 * 3600)
+            later = PublicLists(api=site.url, clock=lambda: NOW + 13 * 3600)
             await later.start()
-            assert uex.asked == [], "starting asks nothing"
-            later.touch()
+            assert site.asked == [], "starting asks nothing"
+            later.touch("finder")
             await settled(later)
-            assert sorted(uex.asked) == [n for n in sorted(LISTS) if "prices" in n]
+            assert sorted(site.asked) == [n for n in sorted(LISTS) if "prices" in n]
+
+    asyncio.run(work())
+
+
+def test_a_site_thats_down_keeps_the_last_good_copy():
+    async def work():
+        async with Uex() as site:
+            now = [NOW]
+            f = PublicLists(api=site.url, clock=lambda: now[0])
+            await f.set_on(True, "finder")
+            await settled(f)
+            site.instead, now[0] = lambda n: web.Response(status=500), NOW + 25 * 3600
+            site.asked.clear()
+            f.touch("finder")
+            await settled(f)
+            assert len(site.asked) == 1, "it stops at the first failure"
+            assert f.state()["uex"]["error"] and f.state()["ready"]
+            assert f.catalog.search(q="bastion")["total"] == 2
+            f.touch("finder")
+            assert f._task is None, "and leaves UEX alone for a while"
+
+            site.instead, now[0] = None, now[0] + publiclists.RETRY_S + 1
+            f.touch("finder")
+            await settled(f)
+            assert f.state()["uex"]["error"] is None
 
     asyncio.run(work())
 
@@ -268,50 +356,81 @@ def test_on_downloads_once_and_a_restart_uses_the_copy():
 @pytest.mark.parametrize(
     "bad",
     [
-        lambda n: web.Response(status=500),
-        lambda n: web.json_response({"data": []}),
-        lambda n: web.Response(text="<html>"),
-        lambda n: web.HTTPFound("http://127.0.0.1:1/elsewhere"),
+        lambda: web.json_response({"data": []}),
+        lambda: web.Response(text="<html>"),
+        lambda: web.Response(status=404),
+        lambda: web.HTTPFound("http://127.0.0.1:1/elsewhere"),
     ],
 )
-def test_a_bad_answer_keeps_the_last_good_copy(bad):
-    async def work():
-        async with Uex() as uex:
-            now = [NOW]
-            f = Finder(api=uex.url, clock=lambda: now[0])
-            await f.set_on(True)
-            await settled(f)
-            uex.instead, now[0] = bad, NOW + 25 * 3600
-            uex.asked.clear()
-            f.touch()
-            await settled(f)
-            assert len(uex.asked) == 1, "it stops at the first failure"
-            assert f.state()["error"] and f.state()["ready"]
-            assert f.catalog.search(q="bastion")["total"] == 2
-            f.touch()
-            assert f._task is None, "and leaves UEX alone for a while"
+def test_a_list_that_cant_be_read_is_asked_for_less_and_less(bad):
+    """Only a new Starglance may understand it, and the other lists are still fetched."""
 
-            uex.instead, now[0] = None, now[0] + finder.RETRY_S + 1
-            f.touch()
+    async def work():
+        async with Uex() as site:
+            now = [NOW]
+            f = PublicLists(api=site.url, clock=lambda: now[0])
+            await f.set_on(True, "finder")
             await settled(f)
-            assert f.state()["error"] is None
+            site.instead = lambda n: bad() if n == "terminals" else None
+            now[0] = NOW + 25 * 3600
+            for wait in (*publiclists.UNREAD_S, publiclists.UNREAD_S[-1]):
+                site.asked.clear()
+                f.touch("finder")
+                await settled(f)
+                assert site.asked.count("terminals") == 1
+                assert f.state()["uex"]["error"] and f.catalog.search(q="bastion")["total"] == 2
+                now[0] += wait - 1
+                f.touch("finder")
+                await settled(f)
+                assert site.asked.count("terminals") == 1, "not before its time"
+                assert f.state()["uex"]["error"], "still said while the others are updated"
+                now[0] += 1
+            site.instead = None
+            f.touch("finder")
+            await settled(f)
+            assert f.state()["uex"]["error"] is None and f._unread == {}
+
+    asyncio.run(work())
+
+
+def test_prices_dont_need_the_lists_about_their_age():
+    async def work():
+        async with Uex() as site:
+            site.instead = lambda n: web.Response(text="?") if n in uex.AGES else None
+            f = PublicLists(api=site.url, clock=lambda: NOW)
+            await f.set_on(True, "finder")
+            await settled(f)
+            state = f.state()
+            assert state["ready"] and state["uex"]["error"] is None
+            assert state["patch"] is None and state["old_days"] == prices.OLD_DAYS
+
+    asyncio.run(work())
+
+
+def test_a_tool_gets_only_the_lists_it_needs():
+    async def work():
+        async with Uex() as site:
+            f = PublicLists(api=site.url, clock=lambda: NOW)
+            await f.set_on(True)
+            f.touch("nothing we have")
+            assert f._task is None and site.asked == []
 
     asyncio.run(work())
 
 
 def test_asked_to_wait_it_waits_as_long():
     async def work():
-        async with Uex() as uex:
+        async with Uex() as site:
             now = [NOW]
-            uex.instead = lambda n: web.Response(status=429, headers={"Retry-After": "7200"})
-            f = Finder(api=uex.url, clock=lambda: now[0])
-            await f.set_on(True)
+            site.instead = lambda n: web.Response(status=429, headers={"Retry-After": "7200"})
+            f = PublicLists(api=site.url, clock=lambda: now[0])
+            await f.set_on(True, "finder")
             await settled(f)
             now[0] += 7000
-            f.touch()
-            assert f._task is None and len(uex.asked) == 1
+            f.touch("finder")
+            assert f._task is None and len(site.asked) == 1
             now[0] += 300
-            f.touch()
+            f.touch("finder")
             assert f._task is not None
             await f.stop()
 
@@ -320,36 +439,36 @@ def test_asked_to_wait_it_waits_as_long():
 
 def test_off_deletes_what_was_downloaded(home):
     async def work():
-        async with Uex() as uex:
-            finder.settings_file().write_text('{"later": 5}', encoding="utf-8")
-            f = Finder(api=uex.url, clock=lambda: NOW)
-            await f.set_on(True)
+        async with Uex() as site:
+            publiclists.settings_file().write_text('{"later": 5}', encoding="utf-8")
+            f = PublicLists(api=site.url, clock=lambda: NOW)
+            await f.set_on(True, "finder")
             await settled(f)
-            assert len(list((home / "finder").iterdir())) == len(LISTS)
+            assert len(list((home / "public-lists" / "uex").iterdir())) == len(LISTS)
             await f.set_on(False)
-            assert list((home / "finder").iterdir()) == []
+            assert list((home / "public-lists" / "uex").iterdir()) == []
             assert f.state()["ready"] is False and f.state()["sections"] == []
             f._keep("terminals", NOW, [{"id": 1}])  # one that was just being saved
-            assert list((home / "finder").iterdir()) == []
-        saved = json.loads(finder.settings_file().read_text(encoding="utf-8"))
-        assert saved == {"later": 5, "on": False}
+            assert list((home / "public-lists" / "uex").iterdir()) == []
+        saved = json.loads(publiclists.settings_file().read_text(encoding="utf-8"))
+        assert saved == {"later": 5, "uex": False}
 
     asyncio.run(work())
 
 
 def test_a_damaged_copy_never_stops_the_agent(home):
     async def work():
-        finder.save_on(True)
+        publiclists.save_on(True)
         for name in LISTS:
-            finder._write(home / "finder" / f"{name}.json.gz", NOW, [{"id": 1}])
-        (home / "finder" / "vehicles.json.gz").write_bytes(b"not gzip")
-        f = Finder(clock=lambda: NOW)
+            publiclists._write(home / "public-lists" / "uex" / f"{name}.json.gz", NOW, [{"id": 1}])
+        (home / "public-lists" / "uex" / "vehicles.json.gz").write_bytes(b"not gzip")
+        f = PublicLists(clock=lambda: NOW)
         await f.start()
         assert f.on and f.catalog is None
-        finder._write(home / "finder" / "vehicles.json.gz", NOW, [{"id": 1}])
-        f = Finder(clock=lambda: NOW)
+        publiclists._write(home / "public-lists" / "uex" / "vehicles.json.gz", NOW, [{"id": 1}])
+        f = PublicLists(clock=lambda: NOW)
         await f.start()
-        assert f.catalog is None and set(f._due()) == set(LISTS)
+        assert f.catalog is None and set(f._due("finder")) == set(LISTS)
 
     asyncio.run(work())
 
@@ -359,24 +478,28 @@ def test_a_damaged_copy_never_stops_the_agent(home):
 
 def test_the_pc_searches_from_where_you_are():
     async def work():
-        async with Uex() as uex, aiohttp.ClientSession() as http:
+        async with Uex() as site, aiohttp.ClientSession() as http:
             pipeline = Pipeline()
             server = LocalServer(pipeline, port=0, web_dir=Path("does-not-exist"))
             await server.start()
             base = f"http://127.0.0.1:{server.port}"
             origin = {"Origin": base}
             try:
-                async with http.get(f"{base}/api/finder") as r:
+                async with http.get(f"{base}/api/lists?for=finder") as r:
                     assert r.status == 503
-                server.finder = Finder(api=uex.url, clock=lambda: NOW)
+                server.lists = PublicLists(api=site.url, clock=lambda: NOW)
                 async with http.get(f"{base}/api/finder/search") as r:
                     assert r.status == 409
-                for bad in ({}, {"on": "yes"}, []):
-                    async with http.post(f"{base}/api/finder", json=bad, headers=origin) as r:
+                for bad in ({}, {"uex": "yes"}, []):
+                    async with http.post(f"{base}/api/lists", json=bad, headers=origin) as r:
                         assert r.status == 400
-                async with http.post(f"{base}/api/finder", json={"on": True}, headers=origin) as r:
-                    assert (await r.json())["fetching"] is True
-                await settled(server.finder)
+                async with http.post(
+                    f"{base}/api/lists?for=finder",
+                    json={"uex": True, "for": "finder"},
+                    headers=origin,
+                ) as r:
+                    assert (await r.json())["uex"]["fetching"] is True
+                await settled(server.lists)
                 pipeline.latest = Snapshot(t=1, location=AREA18)
                 ask = {"q": "bastion shield", "offset": "x", "limit": "-1"}
                 async with http.get(f"{base}/api/finder/search", params=ask) as r:
@@ -395,12 +518,12 @@ def test_the_pc_searches_from_where_you_are():
 def test_a_device_searches_and_never_switches():
     """The switch decides whom this PC contacts, so Full control doesn't include it."""
     paths = {path for _, path, _, _ in lanview.FULL_ROUTES}
-    assert not any(p.startswith("/api/finder") for p in paths)
+    assert not any(p.startswith("/api/lists") for p in paths)
     lan = lanview.LanView(LocalServer(Pipeline(), port=0, web_dir=Path("does-not-exist")))
     routes = {
         (r.method, r.resource.canonical) for r in lan.app.router.routes() if r.resource is not None
     }
-    assert {("GET", "/api/finder"), ("GET", "/api/finder/search"), ("GET", "/api/finder/item")} <= (
+    assert {("GET", "/api/lists"), ("GET", "/api/finder/search"), ("GET", "/api/finder/item")} <= (
         routes
     )
-    assert ("POST", "/api/finder") not in routes
+    assert ("POST", "/api/lists") not in routes

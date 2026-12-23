@@ -6,6 +6,7 @@ import { COMPACT_PRESETS, PRESETS, repairLayout, upgradeLayout, type Layout } fr
 import { readScale, type Scale } from "./scale";
 import { DEFAULT_DESIGN, isDesign, type DesignId } from "./designs";
 import { DEFAULT_THEME, THEME_BY_ID, type Scheme } from "./themes";
+import { isThemeId } from "./look/id";
 import { readAngle, type Angle } from "./holo/angle";
 
 export type ShipModels = "ask" | "real" | "generic" | "outline";
@@ -14,6 +15,7 @@ export type Still = "none" | "ship" | "all";
 
 export type ActionsDock = "right" | "left" | "top" | "bottom";
 export const ACTIONS_DOCKS: ActionsDock[] = ["right", "left", "top", "bottom"];
+export type QuickRow = "bar" | "below" | "off";
 export type ActionsAlign = "start" | "center" | "end";
 const span = (v: unknown, lo: number, hi: number, d: number) =>
   typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi ? v : d;
@@ -21,7 +23,8 @@ const span = (v: unknown, lo: number, hi: number, d: number) =>
 export interface Prefs {
   /** Dark or light. */
   scheme: Scheme;
-  /** Your theme: when you're not in a ship, or always with Follow the ship off. */
+  /** Your theme: when you're not in a ship, or always with Follow the ship off. One you made
+   * (lib/look) is `t-…`, and has a design of its own. */
   theme: string;
   /** Your design (designs.ts), likewise. */
   design: DesignId;
@@ -56,6 +59,12 @@ export interface Prefs {
   scale: Scale;
   /** The full view's layout: Center stage, Grid (`full`) or Context deck (lib/layouts). */
   layout: LayoutMode;
+  /** With `layout` Custom: which of the player's own layouts (lib/custom), or "auto" for the
+   * one that suits what they're doing. */
+  custom: string;
+  /** Those layouts, one tap each: in the top bar (under it when there's no room), always
+   * under it, or not at all. */
+  quickRow: QuickRow;
   /** Ship holograms (decision 53): ask first; real models from FleetYards; our generic
    * ship; or the drawn outline. */
   shipModels: ShipModels;
@@ -91,6 +100,8 @@ export function defaultPrefs(): Prefs {
     focus: "off",
     scale: "auto",
     layout: DEFAULT_LAYOUT,
+    custom: "auto",
+    quickRow: "bar",
     shipModels: "ask",
     still: "none",
     angle: null,
@@ -118,7 +129,7 @@ export function parsePrefs(saved: unknown): Prefs {
     // Saved before designs existed, Deep Space was simply the default: those move to
     // Starlight once. A chosen maker theme stays.
     theme:
-      typeof raw.theme === "string" && raw.theme in THEME_BY_ID && !(raw.theme === "SG" && !("design" in raw))
+      typeof raw.theme === "string" && (Object.hasOwn(THEME_BY_ID, raw.theme) || isThemeId(raw.theme)) && !(raw.theme === "SG" && !("design" in raw))
         ? raw.theme
         : d.theme,
     design: isDesign(raw.design) ? raw.design : d.design,
@@ -138,6 +149,8 @@ export function parsePrefs(saved: unknown): Prefs {
     focus: ["spot", "strip", "both"].includes(raw.focus) ? raw.focus : "off",
     scale: readScale(raw.scale),
     layout: isLayout(raw.layout) ? raw.layout : d.layout,
+    custom: typeof raw.custom === "string" && raw.custom.length <= 40 ? raw.custom : d.custom,
+    quickRow: ["below", "off"].includes(raw.quickRow) ? raw.quickRow : d.quickRow,
     shipModels: ["real", "generic", "outline"].includes(raw.shipModels) ? raw.shipModels : "ask",
     still: ["ship", "all"].includes(raw.still) ? raw.still : "none",
     angle: readAngle(raw.angle),

@@ -57,7 +57,7 @@ from aiohttp import WSMsgType, web
 from starglance_shared import Event, Snapshot
 from starglance_shared.webfiles import page_file
 
-from . import __version__, localcall, paths, winenv
+from . import __version__, kept, localcall, paths, winenv
 from .report import Reports
 from .runtime import Pipeline
 
@@ -130,6 +130,8 @@ class _Client:
             if self.remote and not (self.deck or self.full):  # a device without Actions
                 return
             self.messages.append(json.dumps({"type": "actions_deck", "deck": payload}))
+        elif kind in ("layouts", "themes"):  # your own: every page that shows the cockpit
+            self.messages.append(json.dumps({"type": kind, kind: payload}))
         elif kind in ("crew", "crew_notice"):
             if self.remote and not self.full:  # crew is decided on this PC (decision 65)
                 return
@@ -140,8 +142,8 @@ class _Client:
             self.messages.append(json.dumps({"type": "device_action", **payload}))  # type: ignore[dict-item]
         elif kind == "shopping":  # something changed: the pages showing it ask again
             self.messages.append(json.dumps({"type": "shopping", **payload}))  # type: ignore[dict-item]
-        elif kind == "finder":  # read on paired devices too (decision 287.2)
-            self.messages.append(json.dumps({"type": "finder", **payload}))  # type: ignore[dict-item]
+        elif kind == "lists":  # read on paired devices too (decision 287.2)
+            self.messages.append(json.dumps({"type": "lists", **payload}))  # type: ignore[dict-item]
         elif kind == "tools":  # read on paired devices too (decision 271.2)
             self.messages.append(json.dumps({"type": "tools", **payload}))  # type: ignore[dict-item]
         self.wake.set()
@@ -169,21 +171,67 @@ def _origin_ok(request: web.Request, port: int) -> bool:
     return origin in {f"http://{h}:{port}" for h in LOCAL_HOSTS}
 
 
-@web.middleware
-async def nosniff(request: web.Request, handler):
-    """Every answer says a browser must take its content type as given, and that no other
-    page may show this one inside a frame (the hub's say both too): nothing of Starglance's
-    frames the cockpit, and a page that did could put its own buttons over it."""
-    try:
-        resp = await handler(request)
-    except web.HTTPException as exc:
-        exc.headers.setdefault("X-Content-Type-Options", "nosniff")
-        exc.headers.setdefault("X-Frame-Options", "DENY")
-        raise
-    if not resp.prepared:
-        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
-        resp.headers.setdefault("X-Frame-Options", "DENY")
-    return resp
+MODELS = "https://api.fleetyards.net https://storage.fltyrd.net"
+"""Where the page gets real ship models, once the player says yes (PRIVACY.md)."""
+PICTURES = "https://cdn.discordapp.com"
+"""Members' pictures in the Fleet view (web/src/lib/safe.ts ``avatarUrl``)."""
+
+
+def page_policy(request: web.Request, *, window: bool = False) -> str:
+    """What the page may load and run, for the browser to hold it to (decision 304.3): its own
+    files, and the two places above. Layouts and themes can come from other players, and are
+    rebuilt value by value before they're used; should one ever get markup onto the page
+    anyway, a script in it doesn't run and an address in it isn't fetched.
+
+    ``window``: this PC's own page, which the app's window shows too. pywebview joins the page
+    to the app with ``eval`` and ``new Function``, so those stay allowed there (nothing of
+    the page's own uses them); other devices have no such window. Styles in the page are
+    allowed: Svelte sets sizes and places that way."""
+    host = request.host or ""
+    # (Safari before 16 doesn't count a WebSocket to this same address as 'self'.)
+    ws = f" ws://{host} wss://{host}" if re.fullmatch(r"[\w.\-\[\]:]+", host) else ""
+    more = "'unsafe-eval'" if window else "'wasm-unsafe-eval'"
+    return "; ".join(
+        [
+            "default-src 'self'",
+            f"script-src 'self' {more}",
+            "style-src 'self' 'unsafe-inline'",
+            f"img-src 'self' data: blob: {PICTURES}",
+            "font-src 'self' data:",
+            f"connect-src 'self' blob: data: {MODELS}{ws}",
+            "worker-src 'self' blob:",
+            "object-src 'none'",
+            "frame-src 'none'",
+            "base-uri 'none'",
+            "form-action 'self'",
+            "frame-ancestors 'none'",
+        ]
+    )
+
+
+def careful(*, window: bool = False):
+    """Every answer says a browser must take its content type as given, that no other page may
+    show this one inside a frame (the hub's say both too): nothing of Starglance's frames the
+    cockpit, and a page that did could put its own buttons over it; and what the page may load
+    (``page_policy``)."""
+
+    def put(request: web.Request, headers) -> None:
+        headers.setdefault("X-Content-Type-Options", "nosniff")
+        headers.setdefault("X-Frame-Options", "DENY")
+        headers.setdefault("Content-Security-Policy", page_policy(request, window=window))
+
+    @web.middleware
+    async def middleware(request: web.Request, handler):
+        try:
+            resp = await handler(request)
+        except web.HTTPException as exc:
+            put(request, exc.headers)
+            raise
+        if not resp.prepared:
+            put(request, resp.headers)
+        return resp
+
+    return middleware
 
 
 SECRET_HEADER = "X-Starglance-Secret"
@@ -262,7 +310,7 @@ class LocalServer:
         self._proofs: dict[str, float] = {}
         """Numbers used once in proved requests lately (``localcall``): none works twice."""
         self.web_dir = web_dir or paths.web_dist_dir()
-        self.app = web.Application(middlewares=[nosniff, self._guard])
+        self.app = web.Application(middlewares=[careful(window=True), self._guard])
         self.app.add_routes(
             [
                 web.get("/ws", self._ws),
@@ -324,12 +372,16 @@ class LocalServer:
                 web.get("/api/tools", self._tools),
                 web.post("/api/tools/session", self._tools_session),
                 web.post("/api/tools/mining", self._tools_mining),
-                web.get("/api/finder", self._finder),
-                web.post("/api/finder", self._finder_set),
+                web.get("/api/lists", self._lists),
+                web.post("/api/lists", self._lists_set),
                 web.get("/api/finder/search", self._finder_search),
                 web.get("/api/finder/item", self._finder_item),
                 web.get("/api/shopping", self._shopping),
                 web.post("/api/shopping", self._shopping_change),
+                web.get("/api/layouts", self._layouts),
+                web.post("/api/layouts", self._layouts_save),
+                web.get("/api/themes", self._themes),
+                web.post("/api/themes", self._themes_save),
                 web.get("/{tail:.*}", self.static),
             ]
         )
@@ -350,9 +402,9 @@ class LocalServer:
         """The running agent's settings (control.AgentControl); None in tests."""
         self.actions = None
         """Pressing game actions (actions.Actions); this server only, never lanview."""
-        self.finder = None
-        """The Finder's lists (finder.Finder, decision 287.1). Paired devices search them;
-        only this server switches it on or off (decision 287.2)."""
+        self.lists = None
+        """Public price lists (publiclists.PublicLists, decisions 287.1 and 287.4). Paired
+        devices search them; only this server switches them on or off (decision 287.2)."""
         self._ocr = None
         """Read the screen's OCR (ocr.Reader), loaded on its first use."""
         self.tools = None
@@ -893,9 +945,13 @@ class LocalServer:
         return web.json_response(result.as_dict())
 
     async def _actions_deck(self, _request: web.Request) -> web.Response:
-        from .actions import load_deck
+        from .actions import read_deck
 
-        return web.json_response({"deck": load_deck()})
+        try:
+            return web.json_response({"deck": await asyncio.to_thread(read_deck)})
+        except OSError:  # not "none": a backup would leave them out and not say so
+            error = "Your Actions pages can't be read right now."
+            return web.json_response({"error": error}, status=503)
 
     async def _actions_deck_save(self, request: web.Request) -> web.Response:
         from .actions import DeckError, save_deck
@@ -908,38 +964,38 @@ class LocalServer:
         self.pipeline._notify("actions_deck", deck)
         return web.json_response({"deck": deck})
 
-    async def _finder(self, _request: web.Request) -> web.Response:
-        """The Finder's state. A page asks when the Finder opens, so this is also when a
-        list that's due is fetched (decision 287.1)."""
-        if self.finder is None:
-            return web.json_response({"error": "The Finder isn't running."}, status=503)
-        self.finder.touch()
-        return web.json_response(self.finder.state())
+    async def _lists(self, request: web.Request) -> web.Response:
+        """The public lists' state. A page asks when a tool that reads them opens (``for``),
+        so this is also when a list that tool needs and is due is fetched (decision 287.1)."""
+        if self.lists is None:
+            return web.json_response({"error": "Public lists aren't running."}, status=503)
+        self.lists.touch(request.query.get("for", ""))
+        return web.json_response(self.lists.state())
 
-    async def _finder_set(self, request: web.Request) -> web.Response:
-        """Switch the Finder on or off: whom this PC contacts, so never from a device."""
-        if self.finder is None:
-            return web.json_response({"error": "The Finder isn't running."}, status=503)
+    async def _lists_set(self, request: web.Request) -> web.Response:
+        """Switch a source on or off: whom this PC contacts, so never from a device."""
+        if self.lists is None:
+            return web.json_response({"error": "Public lists aren't running."}, status=503)
         try:
             body = await request.json()
         except ValueError:
             body = None
-        on = body.get("on") if isinstance(body, dict) else None
+        on = body.get("uex") if isinstance(body, dict) else None
         if not isinstance(on, bool):
             return web.json_response({"error": "Bad request."}, status=400)
         try:
-            await self.finder.set_on(on)
+            await self.lists.set_on(on, str(body.get("for") or ""))
         except OSError:
             return web.json_response({"error": "That can't be saved on this PC."}, status=500)
-        return web.json_response(self.finder.state())
+        return web.json_response(self.lists.state())
 
     def _where(self):
         latest = self.pipeline.latest
         return latest.location if latest is not None else None
 
     async def _finder_search(self, request: web.Request) -> web.Response:
-        if self.finder is None or self.finder.catalog is None:
-            return web.json_response({"error": "The Finder has no lists yet."}, status=409)
+        if self.lists is None or self.lists.catalog is None:
+            return web.json_response({"error": "There are no price lists yet."}, status=409)
         ask = request.query
 
         def number(name: str, default: int) -> int:
@@ -947,7 +1003,7 @@ class LocalServer:
             return int(v) if v.isdecimal() and len(v) < 7 else default
 
         return web.json_response(
-            self.finder.catalog.search(
+            self.lists.catalog.search(
                 self._where(),
                 q=ask.get("q", "")[:80],
                 section=ask.get("section", ""),
@@ -961,9 +1017,9 @@ class LocalServer:
         )
 
     async def _finder_item(self, request: web.Request) -> web.Response:
-        if self.finder is None or self.finder.catalog is None:
-            return web.json_response({"error": "The Finder has no lists yet."}, status=409)
-        item = self.finder.catalog.item(request.query.get("id", ""), self._where())
+        if self.lists is None or self.lists.catalog is None:
+            return web.json_response({"error": "There are no price lists yet."}, status=409)
+        item = self.lists.catalog.item(request.query.get("id", ""), self._where())
         if item is None:
             return web.json_response({"error": "Nobody sells that now."}, status=404)
         return web.json_response(item)
@@ -976,7 +1032,7 @@ class LocalServer:
         return web.json_response(
             self.tools.shopping.state(
                 ask.get("list"),
-                catalog=self.finder.catalog if self.finder is not None else None,
+                catalog=self.lists.catalog if self.lists is not None else None,
                 where=self._where(),
                 fewest=ask.get("plan") == "fewest",
             )
@@ -994,7 +1050,7 @@ class LocalServer:
             body = None
         if not isinstance(body, dict):
             return web.json_response({"error": "Bad request."}, status=400)
-        catalog = self.finder.catalog if self.finder is not None else None
+        catalog = self.lists.catalog if self.lists is not None else None
         try:
             return web.json_response(self.tools.shopping.change(body, catalog))
         except ReadOnly as exc:
@@ -1213,7 +1269,14 @@ class LocalServer:
                     text("bag_type") or None,
                 )
             elif action == "ship_remove":
-                result = mining.ship_remove(text("id"))
+                result = mining.ship_remove(
+                    text("id"),
+                    text("aboard"),
+                    to=text("to") or None,
+                    place=text("place") or None,
+                )
+            elif action == "ship_lost":
+                result = mining.ship_lost(text("id"))
             elif action == "bag_type":
                 tid = mining.bag_type_save(text("name"), number("capacity"), text("id") or None)
                 result = {"id": tid}
@@ -1230,8 +1293,8 @@ class LocalServer:
                 result = mining.bags_move(
                     ids("ids"), to=text("to") or None, how=text("how"), place=text("place") or None
                 )
-            elif action == "bag_remove":
-                result = mining.bag_remove(text("id"))
+            elif action == "bags_remove":
+                result = mining.bags_remove(ids("ids"))
             elif action == "captures_delete":  # Capture Cargo's own screenshots (280.3)
                 result = mining.captures_delete()
             elif action == "captures_auto":
@@ -1253,6 +1316,36 @@ class LocalServer:
         except ValueError as exc:
             return web.json_response({"error": str(exc)}, status=400)
         return web.json_response({"result": result, "tools": self.tools.state()})
+
+    # Your own layouts (decision 283.2) and themes, as the page has them.
+
+    async def _layouts(self, _request: web.Request) -> web.Response:
+        return await self._kept_read(kept.layouts)
+
+    async def _layouts_save(self, request: web.Request) -> web.Response:
+        return await self._kept_save(kept.layouts, request)
+
+    async def _themes(self, _request: web.Request) -> web.Response:
+        return await self._kept_read(kept.themes)
+
+    async def _themes_save(self, request: web.Request) -> web.Response:
+        return await self._kept_save(kept.themes, request)
+
+    async def _kept_read(self, what: kept.Kept) -> web.Response:
+        try:
+            return web.json_response({what.key: await asyncio.to_thread(what.load)})
+        except OSError:  # not "none": the page would save over them
+            error = f"Your {what.key} can't be read right now."
+            return web.json_response({"error": error}, status=503)
+
+    async def _kept_save(self, what: kept.Kept, request: web.Request) -> web.Response:
+        try:
+            body = await request.json()
+            saved = what.save(body.get(what.key) if isinstance(body, dict) else None)
+        except (ValueError, kept.KeptError) as exc:
+            return web.json_response({"error": str(exc)}, status=400)
+        self.pipeline._notify(what.key, saved)
+        return web.json_response({"ok": True})
 
     async def _api_mode(self, request: web.Request) -> web.Response:
         # ``session``: whether the asking page is connected (lanview's devices have their

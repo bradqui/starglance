@@ -174,7 +174,8 @@ def check(repo: Repo, tag: str, commit: str | None = None) -> Verdict:
                 say(
                     f"{tag} isn't what {was} was: {', '.join(changed[:8])}"
                     f"{' and more' if len(changed) > 8 else ''} changed since. Cut another beta "
-                    f"and let people try it, or release from {was} on a {line} branch."
+                    f"and let people try it, or release what {was} was (docs/RELEASING.md, "
+                    '"When main has moved past the beta").'
                 )
 
     oldest = _MIN_AGENT.search(repo.at(at, HUB))

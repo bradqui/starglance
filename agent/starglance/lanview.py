@@ -54,6 +54,7 @@ on private networks.
 from __future__ import annotations
 
 import asyncio
+import base64
 import contextlib
 import hashlib
 import hmac
@@ -139,6 +140,8 @@ FULL_ROUTES: list[tuple[str, str, str, str | None]] = [
     # Mining's changes (decision 280.2): ships, bags, Update contents, Capture Cargo, rates.
     ("POST", "/api/tools/mining", "_tools_mining", "changed your mining records"),
     ("POST", "/api/shopping", "_shopping_change", "changed your shopping lists"),
+    ("POST", "/api/layouts", "_layouts_save", "changed your layouts"),
+    ("POST", "/api/themes", "_themes_save", "changed your themes"),
 ]
 """What a device with Full control may use (spec decision 68). Not here, ever: Other
 devices (/api/agent/lan*), installing updates (/api/agent/update, update/auto), the app's
@@ -381,9 +384,9 @@ class LanView:
         self._sockets: dict[str, set[web.WebSocketResponse]] = {}
         self._calls: dict[str, list[float]] = {}
         self._saved = 0
-        from .localserver import nosniff
+        from .localserver import careful
 
-        self.app = web.Application(middlewares=[nosniff, self._guard])
+        self.app = web.Application(middlewares=[careful(), self._guard])
         self.app.add_routes(
             [
                 web.get("/pair", self._pair_page),
@@ -401,10 +404,13 @@ class LanView:
                 web.get("/api/fleetyards", local._fleetyards),
                 web.get("/api/ships", local._ships),
                 # So is searching the PC's price lists (decision 287.2); the switch is the PC's.
-                web.get("/api/finder", local._finder),
+                web.get("/api/lists", local._lists),
                 web.get("/api/finder/search", local._finder_search),
                 web.get("/api/finder/item", local._finder_item),
                 web.get("/api/shopping", local._shopping),
+                # Your own layouts (decision 283.2) and themes, to show here. Changing them: below.
+                web.get("/api/layouts", local._layouts),
+                web.get("/api/themes", local._themes),
                 # Full control (spec decision 68): the cockpit's own routes, guarded.
                 *[
                     web.route(method, path, self._full(getattr(local, handler), what))
@@ -1229,6 +1235,22 @@ document.addEventListener("visibilitychange", () => {{ if (document.hidden) stop
 """
 
 
+def _script_hash(page: str) -> str:
+    """The pairing page's one script is written into it, so its policy names it by its hash.
+    (Not by a number made for each answer: after a wrong code the page writes the new answer
+    into itself, and still has the policy it was opened with.)"""
+    script = page.split("<script>", 1)[1].split("</script>", 1)[0]
+    return base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
+
+
+_PAGE_SCRIPT = _script_hash(_PAGE.format(error="", code=""))
+_PAGE_POLICY = (
+    f"default-src 'self'; script-src 'self' 'sha256-{_PAGE_SCRIPT}'; "
+    "style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; "
+    "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+)
+
+
 def _page(*, code: str = "", error: str = "", status: int = 200) -> web.Response:
     err = f'<p class="error" role="alert">{escape(error)}</p>' if error else ""
     code = "".join(ch for ch in code if ch.isdigit())[:6]
@@ -1236,5 +1258,10 @@ def _page(*, code: str = "", error: str = "", status: int = 200) -> web.Response
         status=status,
         content_type="text/html",
         text=_PAGE.format(error=err, code=escape(code)),
-        headers={"Cache-Control": "no-store", "X-Frame-Options": "DENY", **ASK_MODEL},
+        headers={
+            "Cache-Control": "no-store",
+            "X-Frame-Options": "DENY",
+            "Content-Security-Policy": _PAGE_POLICY,
+            **ASK_MODEL,
+        },
     )

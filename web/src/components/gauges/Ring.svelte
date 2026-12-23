@@ -1,13 +1,31 @@
 <script lang="ts">
-  import { useDesign } from "../../lib/designs";
+  import { useGauges } from "../../lib/designs";
   import { pct } from "../../lib/format";
 
   // A small donut for a 0-1 level, coloured by level, drawn the design's way: Holo and
   // Instrument light segments (Instrument on a black face), the others a smooth arc.
-  let { value, label, size = 58 }: { value: number | null; label: string; size?: number } = $props();
+  let {
+    value,
+    label,
+    size = 58,
+    tone,
+    text,
+    bare = false,
+  }: {
+    value: number | null;
+    label: string;
+    /** In pixels, or a CSS length (a part's ring fills its box). */
+    size?: number | string;
+    /** Its colour, when the level alone doesn't say (fuel is low later than health). */
+    tone?: "accent" | "good" | "warn" | "bad" | "muted";
+    /** Shown instead of the percentage. */
+    text?: string;
+    /** Without its label under it. */
+    bare?: boolean;
+  } = $props();
   const level = $derived(value == null ? null : Math.max(0, Math.min(1, value)));
-  const color = $derived(level == null ? "muted" : level < 0.25 ? "bad" : level < 0.5 ? "warn" : "good");
-  const design = useDesign();
+  const color = $derived(tone ?? (level == null ? "muted" : level < 0.25 ? "bad" : level < 0.5 ? "warn" : "good"));
+  const design = useGauges();
   const d = $derived(design());
   const segmented = $derived(d === "holo" || d === "instrument");
   // Segments: each lit one drawn on its own, so the gaps stay where they are.
@@ -36,14 +54,14 @@
 
 <div
   class="ring {color}"
-  style:--size="{size}px"
+  style:--size={typeof size === "number" ? `${size}px` : size}
   role="meter"
   aria-label={label}
   aria-valuenow={level ?? undefined}
   aria-valuemin={0}
   aria-valuemax={1}
 >
-  <div class="dial">
+  <div class="dial round-face">
     {#if segs}
       <svg viewBox="0 0 64 64" aria-hidden="true" class="segs {d}">
         {#if d === "instrument"}
@@ -70,9 +88,9 @@
         <circle class="fill" cx="32" cy="32" r="26" pathLength="100" stroke-dasharray="{(level ?? 0) * 100} 100" />
       </svg>
     {/if}
-    <span class="v num">{level == null ? "—" : pct(level)}</span>
+    <span class="v num">{text ?? (level == null ? "—" : pct(level))}</span>
   </div>
-  <span class="label">{label}</span>
+  {#if !bare}<span class="label">{label}</span>{/if}
 </div>
 
 <style>
@@ -88,6 +106,9 @@
   }
   .bad {
     --c: var(--bad);
+  }
+  .accent {
+    --c: var(--accent);
   }
   .muted {
     --c: var(--line-2);

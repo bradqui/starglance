@@ -24,6 +24,7 @@ icon still works.
 from __future__ import annotations
 
 import asyncio
+import base64
 import contextlib
 import json
 import logging
@@ -348,6 +349,32 @@ def no_activate(window) -> bool:
         return False
 
 
+SHARED_EXT = ".starglance"
+SHARED_MAX = 2_000_000
+"""As the page's reader has them (web/src/lib/share/file.ts)."""
+
+
+def shared_name(name: object) -> str:
+    """What the save dialog suggests: a file's name, never a path."""
+    text = "".join(c for c in str(name or "") if c.isprintable() and c not in '<>:"/\\|?*')
+    stem = text.removesuffix(SHARED_EXT).strip(" .")[:80]
+    return (stem or "Starglance") + SHARED_EXT
+
+
+def shared_file(data: object) -> bytes:
+    """The bytes the page made, checked for being its kind of file: compressed, or the plain
+    text of one."""
+    try:
+        content = base64.b64decode(str(data), validate=True)
+    except ValueError:
+        content = b""
+    if not content.startswith((b"\x1f\x8b", b'{"starglance":')):
+        raise ValueError("That isn't a Starglance file.")
+    if len(content) > SHARED_MAX:
+        raise ValueError("It's too big for one file.")
+    return content
+
+
 class Api:
     """What the page may ask of the app (window.pywebview.api): its window, and links."""
 
@@ -391,6 +418,39 @@ class Api:
 
         chosen = a.window.create_file_dialog(webview.FOLDER_DIALOG)
         return str(chosen[0]) if chosen else None
+
+    def save_file(self, name: str, data: str) -> dict:
+        """A layout, a theme or a backup (decision 304.1), saved where the player says in
+        Windows' own dialog. Only that: always our extension, never larger than a page could
+        read again, and nothing is written without the dialog."""
+        a = self._app
+        if a is None or a.window is None:
+            return {"error": "The app's window isn't open."}
+        try:
+            content = shared_file(data)
+        except ValueError as exc:
+            return {"error": str(exc)}
+        import webview
+
+        from .report import downloads_dir
+
+        chosen = a.window.create_file_dialog(
+            webview.SAVE_DIALOG,
+            directory=str(downloads_dir()),
+            save_filename=shared_name(name),
+            file_types=(f"Starglance file (*{SHARED_EXT})",),
+        )
+        if not chosen:
+            return {}
+        path = Path(chosen if isinstance(chosen, str) else chosen[0])
+        if path.suffix.lower() != SHARED_EXT:
+            path = path.with_name(path.name + SHARED_EXT)
+        try:
+            path.write_bytes(content)
+        except OSError as exc:
+            log.warning("Can't save a shared file: %s", exc.strerror)
+            return {"error": "Windows wouldn't save it there. Try another folder."}
+        return {"name": path.name}
 
     def state(self) -> dict:
         a = self._app

@@ -1,7 +1,8 @@
 <script lang="ts">
   // Shopping's page (decision 290.2), in the Finder's frame: your lists, the list as What
   // (what you're getting) or How (where to go), and the picked line.
-  import { age, finder, openFinder, price, RINGS, UEX_URL, whereabouts } from "../../../lib/finder.svelte";
+  import { age, price, RINGS, trust, whereabouts } from "../../../lib/finder.svelte";
+  import { lists as prices, openLists, UEX_URL } from "../../../lib/lists.svelte";
   import { phone } from "../../../lib/phone.svelte";
   import { asPC, view } from "../../../lib/remote.svelte";
   import { changeShopping, loadShopping, planFor, shopping, stopCost, stops, workOn, type Line, type Plan } from "../../../lib/shopping.svelte";
@@ -13,16 +14,27 @@
   import LineDetail from "./LineDetail.svelte";
   import Said from "./Said.svelte";
 
-  let { now, where, socket }: { now: number; where: string; socket: "connecting" | "open" | "closed" } = $props();
+  let {
+    now,
+    where,
+    framed = false,
+    socket,
+  }: {
+    now: number;
+    where: string;
+    /** The view fills the screen, and each part scrolls on its own (decision 293.4). */
+    framed?: boolean;
+    socket: "connecting" | "open" | "closed";
+  } = $props();
 
   let failed = $state("");
   $effect(() => {
-    if (socket === "open") openFinder().catch(() => {}); // the prices may be due
+    if (socket === "open") openLists("shopping").catch(() => {}); // the prices may be due
   });
   // Again when something changed, here or on another device, when the prices are new, and
   // when you're somewhere else.
   $effect(() => {
-    void [shopping.rev, shopping.list, shopping.plan, where, finder.state?.fetched, finder.state?.ready];
+    void [shopping.rev, shopping.list, shopping.plan, where, prices.state?.uex.fetched, prices.state?.ready];
     if (socket !== "open") return;
     loadShopping().then(
       () => (failed = ""),
@@ -125,7 +137,7 @@
   </button>
 {/snippet}
 
-<div class="shop" class:single class:page={!phone.on} bind:clientWidth={width}>
+<div class="shop" class:single class:page={framed} bind:clientWidth={width}>
   {#if !s}
     <p class="wait">{failed || (socket === "open" ? "Waiting for the agent…" : view.remote ? "Can't reach the PC." : "Can't reach the agent.")}</p>
   {:else}
@@ -210,7 +222,7 @@
               </p>
               {#if !s.priced}
                 <p class="note">
-                  {finder.state?.on ? "The price lists aren't here yet, so there's no plan of where to go." : "Switch on the Finder to add to your lists and see where to go."}
+                  {prices.state?.uex.on ? "The price lists aren't here yet, so there's no plan of where to go." : "Switch on UEX's price lists in the Finder to add to your lists and see where to go."}
                   <button type="button" class="set-btn small" onclick={() => pickTool("finder")}>Open the Finder</button>
                 </p>
               {:else if tab === "how" && toGet.length}
@@ -267,7 +279,7 @@
                     {#each at.lines as l (l.id)}
                       <div class="go">
                         <button type="button" class="link" onclick={() => (line = l.id)}>{l.what}</button>
-                        <span class="note num">{l.left} × {price(l.offer!.price)}{l.offer!.way === "rent" ? " a day" : ""} · {age(l.offer!.t, now)}</span>
+                        <span class="note num">{l.left} × {price(l.offer!.price)}{l.offer!.way === "rent" ? " a day" : ""} · <span class:late={l.offer!.old}>{trust(l.offer!, prices.state?.patch, now)}</span></span>
                         {#if edits}
                           <button type="button" class="set-btn small" disabled={shopping.busy} title="You got {l.left === 1 ? 'it' : `all ${l.left}`} here" onclick={() => changeShopping({ action: "got", need: l.id, amount: l.left, place: stop.place })}>Got it</button>
                         {/if}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { age, groupOffers, price, toParams, whereabouts, type Offer } from "./finder.svelte";
+import { age, groupOffers, price, toParams, trust, whereabouts, type Offer } from "./finder.svelte";
 
 const offer = (o: Partial<Offer> = {}): Offer => ({
   at: 1,
@@ -11,11 +11,20 @@ const offer = (o: Partial<Offer> = {}): Offer => ({
   price: 100,
   t: 0,
   way: "buy",
+  source: "uex",
+  old: false,
+  before: false,
   ...o,
 });
 const DAY = 86400000;
 
 describe("the Finder's words", () => {
+  it("says how far to trust a price", () => {
+    const now = 70 * DAY;
+    expect(trust(offer({ t: now - 3 * DAY }), "5.0", now)).toBe("3 d");
+    expect(trust(offer({ old: true, before: true }), "5.0", now)).toBe("2 mo, old, before 5.0");
+    expect(trust(offer({ before: true }), null, now)).toBe("2 mo");
+  });
   it("says how old a price is", () => {
     const now = 1000 * DAY;
     const said = [0, 0.9, 1, 59, 60, 400, 800].map((d) => age(now - d * DAY, now));

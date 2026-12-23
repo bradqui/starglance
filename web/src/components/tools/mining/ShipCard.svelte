@@ -1,12 +1,15 @@
 <script lang="ts">
-  // One ship in By ship and bag (decision 272.3; spaceport product/tools.md, "A tool's
-  // page"): a header band with its name, role and fill; where it was last known; its
-  // actions; then its bags (those sharing an assumed split as one row ×N, empties folded by
-  // type) and its own hold.
+  // One ship in By ship and bag (decisions 272.3 and 289.1; spaceport product/tools.md, "A
+  // tool's page"): a header band with its name, role and fill; its slots, loadout and where
+  // it was last known, with its actions; then its bags (those sharing an assumed split as one
+  // row ×N, empties folded by type), each bar split by ore colour, and its own hold.
   import { duration, when } from "../../../lib/tools.svelte";
   import {
+    addUp,
     bagNames,
     bagRows,
+    inertShare,
+    oreColour,
     qualityLabel,
     miningCall,
     scu,
@@ -16,7 +19,9 @@
     type MiningState,
     type MShip,
   } from "../../../lib/mining";
-  import Ask from "../../settings/Ask.svelte";
+  import { fold } from "../../../lib/motion";
+  import OreBar from "./OreBar.svelte";
+  import RemoveForm from "./RemoveForm.svelte";
 
   let {
     m,
@@ -27,13 +32,26 @@
     onpick,
     onaddbags,
     onresult,
+    slots,
+    dirty = false,
+    folds = false,
+    sheet = false,
   }: {
+    /** Update contents has changes not saved. */
+    dirty?: boolean;
+    /** A phone (decision 293.1): the card is one row until it's tapped open. */
+    folds?: boolean;
     m: MiningState;
     ship: MShip;
+    /** Each ore's colour slot (decision 289.1). */
+    slots: Record<string, number>;
     now: number;
+    /** What Update contents is open on, if it is. */
     pick: { kind: "ship" | "bag"; id: string } | null;
     writes: boolean;
     onpick: (p: { kind: "ship" | "bag"; id: string }) => void;
+    /** Update contents isn't on the page (a phone, a small window): a button opens it. */
+    sheet?: boolean;
     onaddbags: (shipId: string) => void;
     onresult: (error: string) => void;
   } = $props();
@@ -44,9 +62,12 @@
   const picked = (kind: "ship" | "bag", id: string) => pick?.kind === kind && pick.id === id;
   const onCard = $derived(picked("ship", ship.id) || (pick?.kind === "bag" && bags.some((b) => b.id === pick.id)));
   const carriers = $derived(m.ships.filter((s) => s.id !== ship.id && s.role === "carrier"));
-  const empty = $derived(ship.fill < 0.0005 && bags.length === 0);
 
   let open = $state<Record<string, boolean>>({});
+  // A folded card (a phone) opens with a tap.
+  let expanded = $state(false);
+  const shut = $derived(folds && !expanded);
+  const allLines = $derived(addUp([ship.lines, ...bags.map((b) => b.lines)]));
 
   function where(): string {
     if (ship.aboard) return ship.place ? `Here · ${ship.place}` : "Here";
@@ -56,6 +77,7 @@
 
   // Unload: the full bags go to a carrier; the empties picked go on the rack.
   let unloading = $state(false);
+  let removing = $state(false);
   let carrier = $state("");
   let chosen = $state<string[]>([]);
   const full = $derived(attached.filter((b) => b.fill >= 0.0005));
@@ -65,6 +87,7 @@
   function openUnload() {
     carrier = carriers[0]?.id ?? "";
     suggest();
+    removing = false;
     unloading = true;
   }
   function suggest() {
@@ -92,43 +115,92 @@
   async function unload() {
     if (await call({ action: "unload", ship: ship.id, carrier, attach: chosen })) unloading = false;
   }
+  /** Anywhere but its own buttons and forms. A group of bags opens, and picks the ship too
+   * unless one of its bags is picked already. */
+  function pickCard(e: MouseEvent) {
+    const t = e.target as Element;
+    if (t.closest(".acts, .unload, .rm, .bag:not(.grp), .name")) return;
+    if (t.closest(".grp") ? !onCard : !picked("ship", ship.id)) onpick({ kind: "ship", id: ship.id });
+  }
   const stale = $derived(ship.mined_since_ms >= 60000);
+
+  // The line under the name (decision 289.1): slots and loadout for a mining ship, what's
+  // stowed for a carrier, then where it is.
+  const loadout = $derived.by(() => {
+    const types = new Map<string, number>();
+    for (const b of attached) types.set(b.type_name, (types.get(b.type_name) ?? 0) + 1);
+    return [...types].map(([t, n]) => `${n} × ${t}`).join(", ");
+  });
+  const meta = $derived.by(() => {
+    const parts: string[] = [];
+    if (ship.role === "mining") {
+      parts.push(ship.rack == null ? `${attached.length} bag${attached.length === 1 ? "" : "s"} on the rack · slots not set` : `${attached.length} of ${ship.rack} bag slots in use`);
+      if (loadout) parts.push(`loadout ${loadout}`);
+      if (stowed.length) parts.push(`${stowed.length} stowed`);
+    } else if (stowed.length || attached.length) {
+      parts.push(`${stowed.length + attached.length} bag${stowed.length + attached.length === 1 ? "" : "s"} stowed`);
+    }
+    parts.push(where());
+    return parts.join(" · ");
+  });
+  const unloadTo = $derived(carriers.length === 1 ? `Unload to ${carriers[0].name}` : "Unload…");
+  const short = (b: MBag) => b.type_name.replace(/\s*bag$/i, "");
 </script>
+
 
 {#snippet bagButton(b: MBag)}
   <button type="button" class="bag" class:on={picked("bag", b.id)} onclick={() => onpick({ kind: "bag", id: b.id })} aria-pressed={picked("bag", b.id)}>
     <span class="bn">{b.name}</span>
-    <span class="bar" class:assumed={!b.entered && b.lines.some((l) => l.basis === "assumed")}><i style:width="{Math.min(100, (b.fill / (b.capacity || 1)) * 100)}%"></i></span>
-    <span class="num bf">{scu(b.fill)} / {scu(b.capacity)}</span>
+    <OreBar lines={b.lines} capacity={b.capacity} assumed={!b.entered && b.lines.some((l) => l.basis === "assumed")} {slots} />
+    <span class="num bf">{scu(b.fill)} / {scu(b.capacity)} · {short(b)}{#if b.fill > 0.0005} · {inertShare(b.lines)}% inert{/if}</span>
   </button>
 {/snippet}
 
-<article class="ship" class:on={onCard} class:here={ship.aboard} aria-label={ship.name}>
+<!-- A click anywhere on the card picks it (decision 293.2). For the keyboard that's its name. -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+<article class="ship" class:on={onCard} class:here={ship.aboard} class:picks={!sheet} aria-label={ship.name} onclick={sheet ? undefined : pickCard}>
   <header class="band">
-    <button type="button" class="name" onclick={() => onpick({ kind: "ship", id: ship.id })} aria-pressed={picked("ship", ship.id)}>{ship.name}</button>
+    {#if folds}
+      <button type="button" class="name" aria-expanded={expanded} onclick={() => (expanded = !expanded)}><span class="caret" class:open={expanded} aria-hidden="true">▸</span>{ship.name}</button>
+    {:else}
+      <button type="button" class="name" onclick={() => onpick({ kind: "ship", id: ship.id })} aria-pressed={picked("ship", ship.id)}>{ship.name}</button>
+    {/if}
     <span class="type">{ship.role === "mining" ? "Mining" : "Carrier"}</span>
     <span class="fill num">
-      {scu(ship.fill)}{#if ship.role === "mining" && ship.capacity}<span class="of"> / {scu(ship.capacity)} SCU</span>{:else}<span class="of"> SCU</span>{/if}
+      {scu(ship.fill)}{#if ship.role === "mining" && ship.capacity}<span class="of"> / {scu(ship.capacity)} SCU</span>{:else}<span class="of"> SCU aboard</span>{/if}
     </span>
   </header>
+  {#if shut}
+    <!-- Folded (a phone): what's aboard in one row; a tap opens the card. The one shape
+         folds away as the other opens, so what's under the card moves once. -->
+    <div class="short" transition:fold>
+    <button type="button" class="foldrow" onclick={() => (expanded = true)}>
+      <OreBar lines={allLines} capacity={ship.capacity || ship.fill} assumed={bags.some((b) => !b.entered && b.lines.some((l) => l.basis === "assumed"))} {slots} />
+      <span class="num small muted">{bags.length ? `${bags.length} bag${bags.length === 1 ? "" : "s"}` : "no bags"}{ship.fill > 0.0005 ? ` · ${inertShare(allLines)}% inert` : ""}</span>
+    </button>
+    {#if stale}<p class="nudge small foldnudge">You've mined for {duration(ship.mined_since_ms)} since your last update.</p>{/if}
+    </div>
+  {:else}
+  <div class="whole" transition:fold>
   <div class="meta">
-    <span class="muted">{[where(), ship.type, [attached.length ? `${attached.length} attached` : "", stowed.length ? `${stowed.length} stowed` : ""].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}</span>
+    <span class="muted mtext" title={ship.type}>{meta}</span>
+    {#if writes}
+      <span class="acts">
+        {#if sheet}<button type="button" class="set-btn small" class:primary={stale} onclick={() => onpick({ kind: "ship", id: ship.id })}>Update contents</button>{/if}
+        {#if ship.role === "mining" && carriers.length}
+          <button type="button" class="set-btn small" disabled={busy} onclick={openUnload}>{unloadTo}</button>
+        {/if}
+        <button type="button" class="set-btn small" onclick={() => onaddbags(ship.id)}>+ Bags</button>
+        <button type="button" class="set-btn small" aria-expanded={removing} onclick={() => ((unloading = false), (removing = !removing))}>Remove…</button>
+      </span>
+    {/if}
     {#if stale}<span class="nudge">You've mined for {duration(ship.mined_since_ms)} since your last update.</span>{/if}
   </div>
-  {#if writes}
-    <div class="acts">
-      <button type="button" class="set-btn small" class:primary={stale} onclick={() => onpick({ kind: "ship", id: ship.id })}>Update contents</button>
-      {#if ship.role === "mining" && carriers.length}
-        <button type="button" class="set-btn small" disabled={busy} onclick={openUnload}>Unload…</button>
-      {/if}
-      <button type="button" class="set-btn small" onclick={() => onaddbags(ship.id)}>+ Bags</button>
-      {#if empty}
-        <Ask class="set-btn small danger" label="Remove" question="Remove {ship.name}?" yes="Remove it" no="Keep it" danger onyes={() => call({ action: "ship_remove", id: ship.id })} />
-      {/if}
-    </div>
+  {#if removing}
+    <div class="rm"><RemoveForm {m} {ship} {bags} {dirty} onclose={() => (removing = false)} {onresult} /></div>
   {/if}
   {#if unloading}
-    <div class="unload">
+    <div class="unload" transition:fold>
       {#if stale}
         <p class="warn small">You've mined for {duration(ship.mined_since_ms)} since your last update: update first, so the bags move with what's in them.</p>
       {/if}
@@ -162,24 +234,24 @@
       </div>
     </div>
   {/if}
-  <div class="body">
+  <div class="body" class:cols={ship.role === "carrier"}>
     {#each bagRows(bags) as r (r.kind === "one" ? r.bag.id : r.key)}
       {#if r.kind === "one"}
         {@render bagButton(r.bag)}
       {:else}
         {@const key = r.key}
-        <button type="button" class="bag grp" aria-expanded={!!open[key]} onclick={() => (open = { ...open, [key]: !open[key] })}>
-          <span class="bn"><span class="caret" aria-hidden="true">{open[key] ? "▾" : "▸"}</span>{#if r.kind === "empty"}{r.bags.length} × {r.bags[0].type_name}{:else}{bagNames(r.bags)} <b class="count">×{r.bags.length}</b>{/if}</span>
+        {@const lines = addUp(r.bags.map((b) => b.lines))}
+        <button type="button" class="bag grp" class:emptyrow={r.kind === "empty"} aria-expanded={!!open[key]} onclick={() => (open = { ...open, [key]: !open[key] })}>
           {#if r.kind === "empty"}
-            <span class="muted small">empty, {r.bags[0].how}</span>
-            <span></span>
+            <span class="bn muted"><span class="caret" class:open={open[key]} aria-hidden="true">▸</span>{r.bags.length} empty {r.bags[0].type_name}s ({bagNames(r.bags)}){r.bags[0].how === "attached" ? ", on the rack" : ""}</span>
           {:else}
-            <span class="bar assumed"><i style:width="{Math.min(100, (sumFill(r.bags) / (sumCap(r.bags) || 1)) * 100)}%"></i></span>
-            <span class="num bf">{scu(sumFill(r.bags))} / {scu(sumCap(r.bags))}</span>
+            <span class="bn"><span class="caret" class:open={open[key]} aria-hidden="true">▸</span>{bagNames(r.bags)} <b class="count">×{r.bags.length}</b></span>
+            <OreBar {lines} capacity={sumCap(r.bags)} assumed {slots} />
+            <span class="num bf">{scu(sumFill(r.bags))} / {scu(sumCap(r.bags))} · {short(r.bags[0])} · {inertShare(lines)}% inert</span>
           {/if}
         </button>
         {#if open[key]}
-          <div class="items">
+          <div class="items" transition:fold>
             {#each r.bags as b (b.id)}{@render bagButton(b)}{/each}
           </div>
         {/if}
@@ -189,23 +261,37 @@
       <div class="own">
         <span class="label">Own hold</span>
         {#each ship.lines as l (l.what + l.quality)}
-          <span class="small">{l.what}{#if l.kind !== "inert"} <span class="muted num">{qualityLabel(l.quality)}</span>{/if} · <span class="num">{scu(l.amount)}</span></span>
+          <span class="small"><i class="sw" style:background={oreColour(l, slots)}></i>{l.what}{#if l.kind !== "inert"} <span class="muted num">{qualityLabel(l.quality)}</span>{/if} · <span class="num">{scu(l.amount)}</span></span>
         {/each}
       </div>
     {:else if !bags.length}
-      <p class="muted small">Nothing aboard{ship.role === "mining" ? ". No bags yet: what you mine counts in its own hold until + Bags puts them on the rack" : ""}.</p>
+      <p class="muted small">Nothing aboard.</p>
     {/if}
   </div>
+  </div>
+  {/if}
 </article>
 
 <style>
   .ship {
+    container-type: inline-size; /* the carrier's two columns of bags measure the card */
     border: 1px solid var(--line-2);
     border-radius: var(--radius);
     background: var(--panel-2);
     overflow: hidden;
     display: flex;
     flex-direction: column;
+    transition:
+      border-color var(--quick),
+      box-shadow var(--quick);
+  }
+  .ship.picks {
+    cursor: pointer;
+  }
+  @media (hover: hover) {
+    .ship.picks:hover:not(.on) {
+      border-color: var(--text-3);
+    }
   }
   .ship.on {
     border-color: var(--accent);
@@ -258,10 +344,18 @@
   }
   .meta {
     display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: 6px 12px 0;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 10px;
+    padding: 6px 12px 2px;
     font-size: 0.8rem;
+  }
+  .mtext {
+    min-width: 0;
+  }
+  .meta .nudge {
+    flex-basis: 100%;
   }
   .nudge {
     color: var(--warn);
@@ -280,7 +374,11 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    padding: 6px 12px 2px;
+  }
+  /* On the right on every card, beside the line about the ship or under it. */
+  .meta .acts {
+    margin-left: auto;
+    justify-content: flex-end;
   }
   .unload {
     margin: 6px 12px;
@@ -290,6 +388,9 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
+  }
+  .rm {
+    padding: 0 12px;
   }
   .unload .acts {
     padding: 0;
@@ -307,20 +408,33 @@
   }
   .body {
     padding: 4px 8px 8px;
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 18px;
+  }
+  /* A carrier's bags: two columns with room for them (an opened group spans both). */
+  @container (min-width: 760px) {
+    .body.cols {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .body .items,
+  .body .own,
+  .body > p {
+    grid-column: 1 / -1;
   }
   .bag {
     all: unset;
     box-sizing: border-box;
     display: grid;
-    grid-template-columns: minmax(7em, 12em) minmax(40px, 1fr) 7.6em;
+    grid-template-columns: minmax(5.5em, 9em) minmax(40px, 1fr) auto;
     gap: 10px;
     align-items: center;
     padding: 4px 6px;
     border-radius: var(--radius-sm);
     cursor: pointer;
     font-size: 0.82rem;
+    transition: background-color var(--quick);
   }
   @media (hover: hover) {
     .bag:hover {
@@ -345,31 +459,61 @@
     display: inline-block;
     width: 1em;
     color: var(--text-3);
+    text-align: center;
+    transition: transform var(--quick);
+  }
+  .caret.open {
+    transform: rotate(90deg);
   }
   .count {
     color: var(--accent);
     font-size: 0.78rem;
   }
-  .bar {
-    position: relative;
-    height: 9px;
-    border-radius: 3px;
-    background: var(--bg-2);
-    border: 1px solid var(--line);
-    overflow: hidden;
+  /* A narrow card (a phone): the name and figures on one line, the bar under them. */
+  @container (max-width: 520px) {
+    .bag {
+      grid-template-columns: auto minmax(0, 1fr);
+      row-gap: 4px;
+    }
+    .bag .bn {
+      overflow: visible;
+    }
+    .bag .bf {
+      white-space: normal;
+    }
+    .bag > :global(.bar) {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
   }
-  .bar i {
-    display: block;
-    height: 100%;
-    background: var(--accent);
+  .whole {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
   }
-  /* Split by capacity, assumed: hatched. */
-  .bar.assumed::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: repeating-linear-gradient(135deg, transparent 0 3px, var(--panel-2) 3px 5px);
-    opacity: 0.7;
+  .foldrow {
+    all: unset;
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: minmax(40px, 1fr) auto;
+    gap: 10px;
+    align-items: center;
+    padding: 8px 12px 10px;
+    cursor: pointer;
+    min-height: 44px;
+  }
+  .foldnudge {
+    padding: 0 12px 8px;
+  }
+  .grp.emptyrow {
+    grid-template-columns: 1fr;
+  }
+  .sw {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    margin-right: 6px;
   }
   .bf {
     text-align: right;

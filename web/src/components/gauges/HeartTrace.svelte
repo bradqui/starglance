@@ -6,6 +6,7 @@
   // stretch keeps the colour of its rate when it was written. A small canvas drawn on the
   // page's beat (spec decision 79); its size changes only with its box, never with a reading.
   // With reduced motion: the last few seconds, held, written again on each reading.
+  import { calm } from "../../lib/motion";
   import { onMount, untrack } from "svelte";
   import { beat, onBeat } from "../../lib/beat.svelte";
   import { HeartSignal, SWEEP_S, heartTone } from "../../lib/heart";
@@ -13,7 +14,7 @@
   let { bpm }: { bpm: number | null } = $props();
 
   const signal = new HeartSignal();
-  const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const still = calm();
   let box = $state<HTMLElement>();
   let canvas = $state<HTMLCanvasElement>();
   const size = $state({ w: 0, h: 0 });

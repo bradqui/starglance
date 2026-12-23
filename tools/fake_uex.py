@@ -1,4 +1,4 @@
-"""A stand-in for UEX with made-up shops, items and prices, for the Finder (decision 287.1).
+"""A stand-in for UEX with made-up shops, items and prices, for the public lists (decision 287.1).
 
     uv run python tools/fake_uex.py                        # on 127.0.0.1:8790
     STARGLANCE_UEX_API=http://127.0.0.1:8790/2.0/ uv run python -m starglance run --replay --open
@@ -10,13 +10,14 @@ recordings; the shops, what they sell and every price are invented. No UEX data 
 from __future__ import annotations
 
 import time
+import uuid
 
 from aiohttp import web
 
 DAY = 86400
 
 
-def data(now: float | None = None) -> dict[str, list[dict]]:
+def data(now: float | None = None) -> dict[str, list[dict] | dict]:
     now = int(now or time.time())
     categories = [
         {"id": 1, "type": "item", "section": "Systems", "name": "Shield Generators"},
@@ -73,8 +74,8 @@ def data(now: float | None = None) -> dict[str, list[dict]]:
             "price_buy": price,
             "date_modified": now - days * DAY,
             "item_name": name,
-            # Some have no id of the game's, as on UEX.
-            "item_uuid": None if n % 5 == 0 else f"00000000-0000-4000-8000-{n:012d}",
+            # As with UEX, some have no id of the game's.
+            "item_uuid": "" if n % 7 == 0 else str(uuid.UUID(int=n)),
         }
         for n, (name, cat, offers) in enumerate(goods, 1)
         for at, price, days in offers
@@ -83,7 +84,7 @@ def data(now: float | None = None) -> dict[str, list[dict]]:
         {"id": 1, "name": "Heron", "name_full": "Example Heron", "company_name": "Example Yards"},
         {"id": 2, "name": "Mole", "name_full": "Example Dune Mole", "company_name": "Test Motors"},
     ]
-    vehicles[0].update(scu=46, is_ground_vehicle=0)
+    vehicles[0].update(uuid=str(uuid.UUID(int=1001)), scu=46, is_ground_vehicle=0)
     vehicles[1].update(scu=0, is_ground_vehicle=1)
     sale = [(1, 1, 2_600_000, 4), (1, 4, 2_550_000, 6), (2, 4, 310_000, 8)]
     rent = [(1, 3, 34_000, 12)]
@@ -99,6 +100,19 @@ def data(now: float | None = None) -> dict[str, list[dict]]:
         "vehicles_rentals_prices_all": [
             {"id_vehicle": v, "id_terminal": t, "price_rent": p, "date_modified": now - d * DAY}
             for v, t, p, d in rent
+        ],
+        "data_parameters": {
+            "global": {"game_version": "9.1.1", "game_version_ptu": None},
+            "commodity": {"ttl": 15},
+            "item": {"ttl": 60},
+            "vehicle_rent": {"ttl": 45},
+            "vehicle_buy": {"ttl": 50},
+        },
+        "game_versions_all": [
+            {"id": n, "game_version": v, "date_added": now - d * DAY}
+            for n, (v, d) in enumerate(
+                [("Patch 1", 900), ("9.0.0", 80), ("9.1.0", 10), ("9.1.1", 2), ("9.10.0", 1)], 1
+            )
         ],
     }
 

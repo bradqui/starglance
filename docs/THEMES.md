@@ -10,6 +10,7 @@ Settings (Settings → Look, saved per browser):
 - **Design**: Precision (the default), Holo, Glass, Instrument or Bold.
 - **Theme**: **Starglance Starlight** (the default: warm midnight, amber, ice cyan), **Starglance Deep Space** (ink blue, ice cyan, amber) or any of the 17 maker themes.
 - **Scheme**: dark or light. Every design has both.
+- **Your themes**: the player's own (below), each with its own design and gauges.
 
 On the fleet page your design and theme draw the page; with Follow the ship, each member's card and their open dashboard wear their ship's maker, design included.
 
@@ -58,6 +59,30 @@ Typefaces are bundled (Fontsource packages, latin subset only) and loaded per th
 **Surfaces take the design through hook classes**, the cockpit's and the hub's alike: `panel-frame` on a panel (with `panel-title` on its title: the mark before it, Holo's `//`, Instrument's legend breaking the demarcation line, which is drawn only round a panel with a title), `topbar` on a page's top bar, `stat` on a number tile, `chip` on a chip. A new surface uses these rather than drawing its own background and border, or it stays in Precision's look whatever the design.
 
 Rules for new or changed UI: no literal colours (use tokens, or `color-mix()` of tokens; a colour only a design needs becomes a design token), corners from the three radius tokens, small labels with the `.label` class, ship names and big numbers with `.display`. Check a new panel in all five designs, dark and light (`?design=`, `?scheme=`).
+
+## The player's own themes
+
+A theme the player made (spec decisions 302.1 to 302.3) starts from a built-in one and says only what's different: colors for each scheme, the page's and the panels' backgrounds, the design for panels and the one for gauges, typefaces, labels, corners, borders, a maker detail and shadows. It's a list of values, never styles.
+
+| Where | What |
+|---|---|
+| `lib/look/model.ts` | The shape. `parseTheme` rebuilds one from values it knows wherever one is read: hex colors, ids from the registries, numbers in range |
+| `lib/look/build.ts` | `buildTheme` makes a normal `Theme` of it, with `mine`: what only the player's have (`--my-panel`, `--my-panel-shadow`…). `notesFor` says what's hard to see |
+| `lib/look/patterns.ts`, `fonts.ts` | The patterns (drawn by us, from numbers) and the bundled typefaces, by id |
+| `lib/look/textures.ts` | The pictures some patterns are made of: carbon cloth, brushed and satin metal, a nebula, a map's contour lines |
+| `lib/look/store.svelte.ts` | The player's, kept by the agent (`lib/kept.svelte.ts`, as their layouts) |
+| `lib/look/ready.ts` | The ready-made ones to start from |
+| the end of `designs.css` | The rules that use the `--my-…` properties, `@scope`d by `data-mine` (which of them this theme sets) and stopped by the next one, so a member's card in its maker's theme is untouched |
+| `components/PageBack.svelte` | The page's background |
+| `components/look/` | The editor, its preview page and its controls |
+
+- **`--panel` and the other tokens are always solid** in the player's themes, worked out as they look over the page, so Settings, menus and dialogs can be read whatever the panels do. Only `--my-panel` is see-through, and only panels, tiles and the desktop's top bar use it. Text, the accent and status colors are moved toward white or black when they'd disappear on those.
+- **Costly shadows** (glows, wide soft ones) are in the `html.fx` rules; without Effects a plain one takes their place (`--my-…-plain`).
+- **Nothing in a theme moves,** and none can change how something moves ([MOTION.md](MOTION.md)).
+- `?theme=blueprint`, `nightwatch`, `carbon`, `nebula`, `phosphor` or `paper` previews a ready-made one. Check a new surface or instrument in two or three of them.
+- **Carbon, brushed metal and metal plate are materials:** white where the light falls and black in the shade, over whatever color is behind them. A pattern color only tints them, and how solid it is sets how strong they are. On a panel they're quieter (`quiet` in `patterns.ts`), because there's text over them, and carbon's full strength is set where it stops looking like carbon (`most`), so every setting is one you might want. Judge a texture at its real size, on a panel with small text, dark and light, and at 2560×1440, where the page is zoomed.
+- **A texture is made once and repeats without a seam** (`textures.test.ts`), and nothing in it is random, so it's the same picture every time.
+- **Ids are saved:** never rename or reuse one of a pattern, typeface, detail, shadow or color.
 
 ## Settings, forms and dialogs: the settings kit
 

@@ -1,9 +1,11 @@
 import { flushSync } from "svelte";
 import { actionsStore } from "./actions/store.svelte";
+import { layoutStore } from "./custom/store.svelte";
+import { themeStore } from "./look/store.svelte";
 import { onNextBeat } from "./beat";
 import { checkPaired, view } from "./remote.svelte";
 import { whileSeen } from "./seen";
-import { finder, type FinderState } from "./finder.svelte";
+import { lists, type ListsState } from "./lists.svelte";
 import { shopping } from "./shopping.svelte";
 import type { ToolsState } from "./tools.svelte";
 import type {
@@ -221,9 +223,9 @@ export class LiveConnection {
       case "shopping":
         shopping.rev = Number(msg.rev) || 0;
         break;
-      case "finder": {
+      case "lists": {
         const { type: _type, ...rest } = msg;
-        finder.state = rest as unknown as FinderState;
+        lists.state = rest as unknown as ListsState;
         break;
       }
       case "tools": {
@@ -236,6 +238,12 @@ export class LiveConnection {
         break;
       case "actions_deck":
         actionsStore.fromAgent(msg.deck);
+        break;
+      case "layouts":
+        layoutStore.fromAgent(msg.layouts);
+        break;
+      case "themes":
+        themeStore.fromAgent(msg.themes);
         break;
       case "crew":
         this.crew = msg as unknown as CrewState;

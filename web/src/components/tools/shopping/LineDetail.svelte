@@ -2,7 +2,8 @@
   // One line of a list: how many, what you got for it, and where to get it (decision
   // 290.2). Every change applies at once; the result line has Undo.
   import { untrack } from "svelte";
-  import { age, finderItem, groupOffers, picked, price, whereabouts, type FinderItem, type Way } from "../../../lib/finder.svelte";
+  import { age, finderItem, groupOffers, picked, price, trust, whereabouts, type FinderItem, type Way } from "../../../lib/finder.svelte";
+  import { lists } from "../../../lib/lists.svelte";
   import { changeShopping, shopping, type Line } from "../../../lib/shopping.svelte";
   import { pickTool } from "../../../lib/tools.svelte";
   import Amount from "./Amount.svelte";
@@ -145,7 +146,7 @@
             {@const on = line.how?.t === way && line.how.at === o.at}
             <button type="button" class="way" aria-pressed={on} disabled={!writes} onclick={() => !on && changeShopping({ action: "way", need: line.id, way, shop: o.at })}>
               <span class="at"><b>{o.shop}</b><span class="sub">{whereabouts(o, true)}</span></span>
-              <span class="cost"><span class="price num">{price(o.price)}</span><span class="sub num">{age(o.t, now)}</span></span>
+              <span class="cost"><span class="price num">{price(o.price)}</span><span class="sub num" class:late={o.old}>{trust(o, lists.state?.patch, now)}</span></span>
             </button>
           {/each}
         {/each}

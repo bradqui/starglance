@@ -1,0 +1,340 @@
+"""What's sold where, whoever said so: the catalog the Finder and the other tools search
+(spec decisions 287.1 and 287.4).
+
+Plain rows in, answers out. Nothing here downloads, keeps or logs anything, so the agent and
+the hub can share it and give the same answers. A source (``uex.py`` is the first) turns
+what it publishes into ``Thing``s with ``Price``s, each saying which source it came from.
+Must run on Python 3.11.
+"""
+
+from __future__ import annotations
+
+import re
+import time
+from collections import Counter
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
+from typing import NamedTuple
+
+from .models import Location
+
+DAY = 86400
+OLD_DAYS = 60
+"""A price older than this is marked old, where its source doesn't say another number."""
+MAX_ROWS = 100
+
+SHIPS = "Ships and vehicles"
+HERE, NEAR, SYSTEM, ELSEWHERE = range(4)
+_GAME_ID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+
+
+def norm(name: str | None) -> str:
+    return re.sub(r"[^a-z0-9]", "", (name or "").casefold())
+
+
+def bare(name: str) -> str:
+    """A gateway without its system: "Pyro Gateway (Stanton)" is "Pyro Gateway" in the game."""
+    return re.sub(r"\s*\([^)]*\)\s*$", "", name)
+
+
+def games_own(tid: str) -> bool:
+    """The game's id for something, not a source's number for it."""
+    return _GAME_ID.fullmatch(tid) is not None
+
+
+def same(a: tuple[str, str], b: tuple[str, str]) -> bool:
+    """One item, by (id, name): by the game's id where both have it, else by name. A source's
+    number may change, so it never says two things are one (decision 290.4)."""
+    if games_own(a[0]) and games_own(b[0]):
+        return a[0] == b[0]
+    return a[1].casefold() == b[1].casefold()
+
+
+class Price(NamedTuple):
+    """One price at one shop: ``way`` is "buy" or "rent", ``t`` when it was reported."""
+
+    at: int
+    price: int
+    t: int
+    way: str
+    source: str
+
+
+class Patch(NamedTuple):
+    """The version that's live, as players say it ("5.0"), and when it came out."""
+
+    version: str
+    t: int
+
+
+@dataclass
+class Thing:
+    """An item or a ship, and every price for it. ``id`` is the game's own id for it, so
+    that every source and the game's log mean the same thing by it; a source's own number,
+    with the source's name in front, only where the game's isn't known."""
+
+    id: str
+    name: str
+    section: str
+    category: str
+    maker: str = ""
+    note: str = ""
+    offers: list[Price] = field(default_factory=list)
+    key: str = ""
+    words: str = ""
+
+
+class Catalog:
+    """Everything sold or rented, ready to search. Made anew when a list changes.
+    ``old_days``: days until a price counts as old, for "item", and for ships "buy" and
+    "rent"."""
+
+    def __init__(
+        self,
+        shops: list[dict],
+        things: Iterable[Thing],
+        *,
+        old_days: dict[str, int] | None = None,
+        patch: Patch | None = None,
+        clock: Callable[[], float] = time.time,
+    ) -> None:
+        self.shops = {s["id"]: s for s in shops}
+        self.things = {t.id: t for t in things if t.offers}
+        self.old_days = old_days or {}
+        self.patch = patch
+        self._clock = clock
+        for t in self.things.values():
+            t.key = t.name.casefold()
+            t.words = f"{t.name} {t.category} {t.section} {t.maker}".casefold()
+        self._by_name = {t.key: t for t in self.things.values()}
+
+        # Where a place or a moon is, by the names the game shows.
+        self._places: dict[str, set[tuple[str, str]]] = {}
+        self._planet_of: dict[str, tuple[str, str]] = {}
+        for s in self.shops.values():
+            for name in (s["place"], s["shown"]):
+                if name:
+                    at = (norm(s["system"]), norm(s["planet"]))
+                    self._places.setdefault(norm(bare(name)), set()).add(at)
+            for name in (s["moon"], s["planet"]):
+                if name:
+                    self._planet_of[norm(name)] = (norm(s["system"]), norm(s["planet"]))
+        self._rings: tuple[tuple, dict[int, int]] | None = None
+
+    def sections(self) -> list[dict]:
+        """UEX's own sections and categories, ships first, with how many are in each."""
+        count = Counter((t.section, t.category) for t in self.things.values())
+        out: dict[str, list[dict]] = {}
+        for (section, category), n in sorted(count.items()):
+            out.setdefault(section, []).append({"name": category, "n": n})
+        return [
+            {"name": s, "n": sum(c["n"] for c in cats), "categories": cats}
+            for s, cats in sorted(out.items(), key=lambda x: (x[0] != SHIPS, x[0]))
+        ]
+
+    def rings(self, where: Location | None) -> dict[int, int] | None:
+        """How near each shop is: here, around the same planet, in the same system or
+        elsewhere. None when the game hasn't said where you are, in names the lists know."""
+        if where is None:
+            return None
+        system = norm(where.system)
+        key = (where.landing, where.body, system)
+        if self._rings is not None and self._rings[0] == key:
+            return self._rings[1] or None
+        landing = norm(bare(where.landing or ""))
+        spots = {s for s in self._places.get(landing, set()) if not system or s[0] in ("", system)}
+        planet = ""
+        if len({s[0] for s in spots}) == 1:
+            system = next(iter(spots))[0]
+            planets = {s[1] for s in spots}
+            planet = planets.pop() if len(planets) == 1 else ""
+        else:  # not a place they know, or a name two systems share: never a guess
+            landing = ""
+        body = self._planet_of.get(norm(where.body))
+        if body and system in ("", body[0]):
+            system, planet = body[0], planet or body[1]
+        out: dict[int, int] = {}
+        if system:
+            for sid, s in self.shops.items():
+                if norm(s["system"]) != system:
+                    out[sid] = ELSEWHERE
+                elif landing and landing in (norm(bare(s["place"])), norm(bare(s["shown"]))):
+                    out[sid] = HERE
+                elif planet and norm(s["planet"]) == planet:
+                    out[sid] = NEAR
+                else:
+                    out[sid] = SYSTEM
+        self._rings = (key, out)
+        return out or None
+
+    def _offer(self, thing: Thing, o: Price, rings: dict[int, int] | None) -> dict:
+        s = self.shops[o.at]
+        days = self.old_days.get("item" if thing.section != SHIPS else o.way, OLD_DAYS)
+        return {
+            "at": o.at,
+            "shop": s["shop"],
+            "place": s["place"],
+            "planet": s["moon"] or s["planet"],
+            "system": s["system"],
+            "ring": rings[o.at] if rings else None,
+            "price": o.price,
+            "t": o.t * 1000,
+            "way": o.way,
+            "source": o.source,
+            "old": self._clock() - o.t > days * DAY,
+            "before": self.patch is not None and o.t < self.patch.t,
+        }
+
+    def find(self, tid: str, name: str) -> Thing | None:
+        """Something kept elsewhere (a shopping list's line): by the game's id, else by name.
+        A source's own number only picks between two of one name."""
+        thing = self.things.get(tid)
+        if thing is not None and same((tid, name), (thing.id, thing.name)):
+            return thing
+        named = self._by_name.get(name.casefold())
+        return named if named and same((tid, name), (named.id, named.name)) else None
+
+    def plan(
+        self,
+        wants: list[tuple[str, Thing, dict | None, int]],
+        where: Location | None = None,
+        *,
+        fewest: bool = False,
+    ) -> dict[str, dict]:
+        """Where to get each of ``wants`` (key, thing, the way picked or none, how many): the
+        shop picked, where there is one; else the cheapest, or with ``fewest`` the fewest
+        places to stop at. Nothing for one nobody sells that way."""
+        rings = self.rings(where)
+
+        def near(sid: int) -> int:
+            return rings[sid] if rings else 0
+
+        def spot(sid: int) -> tuple[str, str]:
+            return self.shops[sid]["place"], self.shops[sid]["system"]
+
+        chosen: dict[str, Price] = {}
+        open_: dict[str, tuple[list[Price], int]] = {}
+        for key, thing, how, n in wants:
+            way = (how or {}).get("t") or (
+                "buy" if any(o.way == "buy" for o in thing.offers) else "rent"
+            )
+            offers = [o for o in thing.offers if o.way == way]
+            if how and "at" in how:
+                offers = [o for o in offers if o.at == how["at"]]
+                if offers:
+                    chosen[key] = offers[0]
+            elif offers and fewest:
+                open_[key] = (offers, n)
+            elif offers:
+                chosen[key] = min(offers, key=lambda o: (o.price, near(o.at)))
+        stops = {spot(o.at) for o in chosen.values()}  # you go there anyway
+        while open_:
+            at: dict[tuple[str, str], dict[str, Price]] = {}
+            for key, (offers, _) in open_.items():
+                for o in offers:
+                    best = at.setdefault(spot(o.at), {})
+                    if key not in best or o.price < best[key].price:
+                        best[key] = o
+
+            def cost(place: tuple[str, str], at=at) -> tuple:
+                found = at[place]
+                total = sum(o.price * open_[k][1] for k, o in found.items())
+                ring = min(near(o.at) for o in found.values())
+                return (place not in stops, -len(found), ring, total, place)
+
+            place = min(at, key=cost)
+            stops.add(place)
+            for key, o in at[place].items():
+                chosen[key] = o
+                del open_[key]
+        of = {key: thing for key, thing, _, _ in wants}
+        return {key: self._offer(of[key], o, rings) for key, o in chosen.items()}
+
+    def search(
+        self,
+        where: Location | None = None,
+        *,
+        q: str = "",
+        section: str = "",
+        category: str = "",
+        way: str = "",
+        here: bool = False,
+        sort: str = "near",
+        offset: int = 0,
+        limit: int = 40,
+    ) -> dict:
+        """A page of results: each with its nearest price, its lowest, and how many shops."""
+        rings = self.rings(where)
+        words = q.casefold().split()[:8]
+        found = []
+        for t in self.things.values():
+            if (section and t.section != section) or (category and t.category != category):
+                continue
+            if words and not all(w in t.words for w in words):
+                continue
+            offers = [o for o in t.offers if not way or o.way == way]
+            if here:
+                offers = [o for o in offers if rings and rings[o.at] == HERE]
+            if not offers:
+                continue
+            # A ship's rent and its price aren't compared: buying is the price it's known by.
+            bought = [o for o in offers if o.way == "buy"] or offers
+            low = min(bought, key=lambda o: o.price)
+            near = min(bought, key=lambda o: (rings[o.at], o.price)) if rings else low
+            rank = 0
+            if words:
+                phrase = " ".join(words)
+                rank = (
+                    0
+                    if t.key.startswith(phrase)
+                    else 1
+                    if phrase in t.key
+                    else 2
+                    if all(w in t.key for w in words)
+                    else 3
+                )
+            found.append((rank, t, near, low, offers))
+        if sort == "name":
+            found.sort(key=lambda f: (f[0], f[1].key))
+        elif sort == "price" or rings is None:
+            found.sort(key=lambda f: (f[0], f[3].price, f[1].key))
+        else:
+            found.sort(key=lambda f: (f[0], rings[f[2].at], f[2].price, f[1].key))
+        limit = max(1, min(limit, MAX_ROWS))
+        offset = max(0, offset)
+        return {
+            "total": len(found),
+            "located": rings is not None,
+            "rows": [
+                {
+                    "id": t.id,
+                    "name": t.name,
+                    "category": t.category,
+                    "maker": t.maker,
+                    "ways": sorted({o.way for o in offers}),
+                    "shops": len({o.at for o in offers}),
+                    "near": self._offer(t, near, rings),
+                    "low": low.price,
+                }
+                for _, t, near, low, offers in found[offset : offset + limit]
+            ],
+        }
+
+    def item(self, tid: str, where: Location | None = None) -> dict | None:
+        """One item or ship with every price, nearest first, then cheapest."""
+        t = self.things.get(tid)
+        if t is None:
+            return None
+        rings = self.rings(where)
+        offers = [self._offer(t, o, rings) for o in t.offers]
+        offers.sort(key=lambda o: (o["ring"] or 0, o["price"], o["place"]))
+        return {
+            "id": t.id,
+            "name": t.name,
+            "section": t.section,
+            "category": t.category,
+            "maker": t.maker,
+            "note": t.note,
+            "located": rings is not None,
+            "offers": offers,
+        }

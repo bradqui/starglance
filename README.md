@@ -64,7 +64,7 @@ Because `starglance.exe` is a windowed app, the prompt in PowerShell or cmd can 
 
 **Your fleet:** **Fleet** in the top bar shows your whole fleet in the same window, and the **Wingmates** panel keeps everyone's ship, mode, speed, and altitude next to your own dashboard. **Open on the hub**, or `starglance open`, opens the hub's fleet page in your browser, signed in.
 
-**Your privacy:** You choose what you share under Settings → Agent, or with `starglance share --off vitals uec`. Whatever you switch off never gets sent to that fleet, and whoever runs your org's hub can see what's left. Besides the game and your hubs, the agent only contacts GitHub to check for updates and, once you pair a phone or tablet, the optional name service. If you switch on the Finder, it also downloads public price lists from UEX. If you say yes to real ship models, the page loads those from FleetYards. You can switch all of those off, and [PRIVACY.md](PRIVACY.md) has the details. `starglance unlink` stops sending, and **Your account** on the hub's fleet page lets you unlink PCs or delete your account and history.
+**Your privacy:** You choose what you share under Settings → Agent, or with `starglance share --off vitals uec`. Whatever you switch off never gets sent to that fleet, and whoever runs your org's hub can see what's left. Besides the game and your hubs, the agent only contacts GitHub to check for updates and, once you pair a phone or tablet, the optional name service. If you switch on UEX's public price lists (for the Finder), it also downloads those. If you say yes to real ship models, the page loads those from FleetYards. You can switch all of those off, and [PRIVACY.md](PRIVACY.md) has the details. `starglance unlink` stops sending, and **Your account** on the hub's fleet page lets you unlink PCs or delete your account and history.
 
 **On your phone, away from home:** On the hub's fleet page, open **Your account → Sign in on another device** to get a short code. Open the hub's address on the phone, choose **I have a code**, and type it. The code works once and lasts 10 minutes. If you lose a phone, you can sign it out under **Signed-in devices** on the same page.
 
@@ -99,7 +99,7 @@ uv run python -m starglance run --replay captures/x.jsonl  # or your own capture
 
 The timeline at the bottom has every event on it, like seat changes, takeoffs, landings, warnings, kills, and contracts. You can click a marker, pick one from **Events**, or use ← and → to jump to the previous or next one. Space plays and pauses, Shift+← and Shift+→ move 10 seconds, and `,` and `.` step one frame while it's paused. `--speed 4` starts it faster.
 
-The sliders button at the top right opens Settings, where you can pick from five designs, nineteen themes, and three layouts, choose which panels to show, and change the units. [Customizing](https://www.starglance.app/guide/customize) in the guide covers all of it, and [docs/THEMES.md](docs/THEMES.md) explains how the designs and themes work. **Compact**, or `?compact=1`, gives you one narrow column for a thin window beside the game or a side screen.
+The sliders button at the top right opens Settings, where you can pick from five designs, nineteen themes, and three ready-made layouts, build layouts and themes of your own, choose which panels to show, and change the units. [Customizing](https://www.starglance.app/guide/customize) in the guide covers all of it, and [docs/THEMES.md](docs/THEMES.md) explains how the designs and themes work. **Compact**, or `?compact=1`, gives you one narrow column for a thin window beside the game or a side screen.
 
 ## Know before you use it
 
@@ -189,7 +189,7 @@ web/       the page: cockpit view and fleet page (Svelte 5)
 shared/    the wire schema (Pydantic) and merge patches
 tools/     capture, summarize_capture, make_fixture, gamecheck, replay, logscan, demo_fleet
 fixtures/  scrubbed slices of real captures (gzipped JSONL)
-docs/      field reference, hub API, themes, design spec
+docs/      field reference, hub API, shared files, themes, design spec
 ```
 
 ## License

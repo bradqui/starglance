@@ -1,0 +1,113 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a player's theme > keeps the ids saved in themes 1`] = `
+[
+  "chakra",
+  "archivo",
+  "barlow",
+  "barlow-semi",
+  "barlow-condensed",
+  "cinzel",
+  "comfortaa",
+  "exo",
+  "plex",
+  "jost",
+  "jura",
+  "kanit",
+  "manrope",
+  "michroma",
+  "oxanium",
+  "philosopher",
+  "quicksand",
+  "red-hat",
+  "saira",
+  "saira-condensed",
+  "stencil",
+  "sora",
+  "teko",
+  "titillium",
+  "zen",
+  "plex-mono",
+  "jetbrains",
+  "red-hat-mono",
+  "roboto-mono",
+  "fira",
+  "azeret",
+  "share-tech",
+  "space-mono",
+  "courier",
+]
+`;
+
+exports[`a player's theme > keeps the ids saved in themes 2`] = `
+[
+  "grid",
+  "dots",
+  "hexagons",
+  "lines",
+  "scan",
+  "brushed",
+  "plate",
+  "carbon",
+  "contours",
+  "stars",
+  "nebula",
+  "tunnel",
+]
+`;
+
+exports[`a player's theme > keeps the ids saved in themes 3`] = `
+[
+  "hazard",
+  "band",
+  "mark",
+  "circle",
+  "diamond",
+  "glyph",
+  "pill",
+  "speed",
+  "rule",
+  "ruled",
+  "hairline",
+  "stripe",
+  "stitch",
+  "rivets",
+  "hex",
+  "glow",
+]
+`;
+
+exports[`a player's theme > keeps the ids saved in themes 4`] = `
+[
+  "none",
+  "soft",
+  "raised",
+  "recessed",
+  "hard",
+  "glow",
+]
+`;
+
+exports[`a player's theme > keeps the ids saved in themes 5`] = `
+[
+  "bg",
+  "panel",
+  "panel2",
+  "bg2",
+  "line",
+  "line2",
+  "text",
+  "text2",
+  "text3",
+  "accent",
+  "accent2",
+  "data",
+  "boost",
+  "nav",
+  "stripe",
+  "stripe2",
+  "good",
+  "warn",
+  "bad",
+]
+`;

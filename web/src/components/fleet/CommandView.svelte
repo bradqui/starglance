@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ease, slides } from "../../lib/motion";
   import { wingVar } from "../../lib/safe";
   import { modeOf } from "../../lib/mode";
   import { api } from "../../lib/api";
@@ -368,7 +369,7 @@
 </script>
 
 {#if op.state === "ended" && op.report}
-  <div class="command">
+  <div class="command" in:ease|global>
     <header class="bar">
       <span class="kind">{op.kind}</span>
       <b class="title display">{op.title}</b>
@@ -379,7 +380,7 @@
     <OpReportView {op} report={op.report} canDelete={false} />
   </div>
 {:else}
-  <div class="command">
+  <div class="command" in:ease|global>
     <header class="bar">
       {#if others.length && onPick}
         <select class="set-select" value={String(op.id)} onchange={(e) => onPick(Number(e.currentTarget.value))} aria-label="Which op">
@@ -421,7 +422,7 @@
       </div>
     {/if}
     <div class="controls">
-      <div class="view-tabs" role="tablist" aria-label="View">
+      <div class="view-tabs" use:slides={tab} role="tablist" aria-label="View">
         {#if onTheOp}
           <button
             class="tap"

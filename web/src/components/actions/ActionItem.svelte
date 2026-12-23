@@ -15,6 +15,8 @@
     editing = false,
     selected = false,
     span = null,
+    room = null,
+    off = null,
   }: {
     item: DeckItem;
     snap: Snapshot | null;
@@ -22,9 +24,15 @@
     selected?: boolean;
     /** Placed by the grid's own flow at this size (a docked drawer), not at its x and y. */
     span?: { w: number; h: number } | null;
+    /** In a box of its own that it fills (a custom layout), of this many pixels. */
+    room?: { w: number; h: number } | null;
+    /** Why no button works here (Actions are off for this device, the demo): it's greyed, a
+     * tap says why, and nothing is sent. */
+    off?: string | null;
   } = $props();
-  const w = $derived(span?.w ?? item.w);
-  const h = $derived(span?.h ?? item.h);
+  const alone = $derived(!!room);
+  const w = $derived(room?.w ?? span?.w ?? item.w);
+  const h = $derived(room?.h ?? span?.h ?? item.h);
 
   /** Hold to arm, and holding a lifted guard: how long before it fires. */
   const ARM_MS = 600;
@@ -44,16 +52,30 @@
   // Moving (the gear on its way) is neither on nor off.
   const on = $derived(st?.moving ? null : (st?.on ?? null));
   const word = $derived(st == null || st.on == null ? "" : st.moving ? "Moving" : st.on ? st.onLabel : st.off);
+  // Holo's ring turns while what the button controls is on its way, then coasts to a stop. It
+  // may only start to coast where its segments line up again (the end of a step), so it never
+  // jumps. The other designs draw nothing for these.
+  let ring = $state<"" | "turning" | "coasting">("");
+  $effect(() => {
+    if (st?.moving) ring = "turning";
+  });
+  function ringStep(e: AnimationEvent) {
+    if (e.animationName === "act-coast") ring = "";
+    else if (/^act-(rev|turn)$/.test(e.animationName) && !st?.moving) ring = "coasting";
+  }
   // A toggle no wider than it's tall stacks (its words give way to the current one); a
   // rocker wider than it's tall lies across, down on the left.
-  const compact = $derived(item.kind === "toggle" && w <= h);
+  const compact = $derived(item.kind === "toggle" && (w <= h || (alone && w < 110 && h > 56)));
   const across = $derived(item.kind === "rocker" && w > h);
+  // Lying across a narrow box, its name goes over the two halves instead of between them.
+  const over = $derived(across && alone && w < 190 && h > 44);
   // Star Citizen 5.0 says when a menu is open over the game, which turns actions away (and
   // a key would go to the menu): greyed until it closes.
   const menu = $derived(snap?.status?.menu === true);
   // Why it can't be pressed, before you try: a menu open, not in this game version, or no
   // key bound.
   const blocked = $derived.by(() => {
+    if (off) return off;
     if (!item.action) return "Pick an action";
     if (menu) return "Menu open";
     if (!store.catalog) return null;
@@ -151,6 +173,7 @@
 
   function begin(action: string | null | undefined, half: Half = "") {
     if (editing || !action) return;
+    if (off) return show("fail", off);
     pressed = half || "face";
     if (guarded) {
       if (!open) {
@@ -209,7 +232,9 @@
       // not a live pointer (a synthetic event): pressing works without the capture
     }
     const r = el.getBoundingClientRect();
-    point = { x: e.clientX - r.left, y: e.clientY - r.top };
+    // (In the button's own pixels: a custom layout draws it larger.)
+    const z = alone ? r.width / (el.offsetWidth || r.width) : 1;
+    point = { x: (e.clientX - r.left) / z, y: (e.clientY - r.top) / z };
     begin(action, half);
   }
   function keydown(e: KeyboardEvent, action: string | null | undefined, half: Half = "") {
@@ -251,9 +276,12 @@
   class="act act-{item.kind}"
   class:compact
   class:across
+  class:over
   class:lit={on === true || held}
   class:off={on === false}
   class:moving={!!st?.moving}
+  class:turning={ring === "turning"}
+  class:coasting={ring === "coasting"}
   class:sent={flash === "sent" && !flashHalf}
   class:fail={flash === "fail"}
   class:busy
@@ -263,10 +291,12 @@
   class:blocked={!!blocked}
   class:editing
   class:selected
-  style:grid-column={span ? `span ${w}` : `${item.x + 1} / span ${w}`}
-  style:grid-row={span ? `span ${h}` : `${item.y + 1} / span ${h}`}
+  style:grid-column={alone ? null : span ? `span ${w}` : `${item.x + 1} / span ${w}`}
+  style:grid-row={alone ? null : span ? `span ${h}` : `${item.y + 1} / span ${h}`}
   style:--arm="{guarded ? GUARD_MS : ARM_MS}ms"
   {title}
+  onanimationiteration={ringStep}
+  onanimationend={ringStep}
 >
   <span class="act-glow" aria-hidden="true"></span>
   {#if item.kind === "rocker"}
@@ -360,5 +390,5 @@
   {/if}
 
   {#if message}<span class="act-msg">{message}</span>{/if}
-  {#if blocked && !editing && !message}<span class="act-tag">{blocked}</span>{/if}
+  {#if blocked && !off && !editing && !message}<span class="act-tag">{blocked}</span>{/if}
 </div>

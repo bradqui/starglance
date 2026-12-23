@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ease, slides } from "../../lib/motion";
   import { chipOf } from "../../lib/mode";
   import { driveOfMember } from "../../lib/quantum";
   import { ago, LIGHT_NAMES, placeName, ROLE_NAMES } from "../../lib/format";
@@ -121,7 +122,7 @@
       <span class="label panel-title">Roster</span>
       {#if onHide}<DockHide edge="left" what="the roster" {onHide} />{/if}
     </div>
-    <div class="view-tabs small seg" role="radiogroup" aria-label="Group by">
+    <div class="view-tabs small seg" use:slides={by} role="radiogroup" aria-label="Group by">
       {#each choices as [id, text] (id)}
         <button class="tap" role="radio" aria-checked={by === id} class:on={by === id} onclick={() => pick(id)}>{text}</button>
       {/each}
@@ -143,7 +144,7 @@
           {@const wing = by !== "wing" && m.wing != null ? wingById.get(m.wing) : undefined}
           {@const lead = by === "wing" && g.wing?.lead === m.id}
           {@const rank = by !== "rank" && m.rank != null ? rankById.get(m.rank) : undefined}
-          <button class="row {m.presence}" class:open={focus === m.id} onclick={() => onOpen(m.id)}>
+          <button in:ease class="row {m.presence}" class:open={focus === m.id} onclick={() => onOpen(m.id)}>
             <span class="pres" title={m.presence}></span>
             <span class="who">
               <b
@@ -400,7 +401,7 @@
     background: color-mix(in srgb, var(--nav) 14%, transparent);
   }
   .mode.qt {
-    animation: pulse 1.2s ease-in-out infinite;
+    animation: pulse var(--going) ease-in-out infinite;
   }
   .mode.off {
     color: var(--text-3);
@@ -419,7 +420,7 @@
     color: var(--on-bad);
     background: var(--bad);
     border-color: var(--bad);
-    animation: flash 0.8s steps(1) infinite;
+    animation: flash var(--alarm) steps(1) infinite;
   }
   .meters {
     display: grid;

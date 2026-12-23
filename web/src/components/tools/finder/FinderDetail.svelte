@@ -1,8 +1,7 @@
 <script lang="ts">
   // One item or ship: every shop that sells it, then every place that rents it, nearest
   // first, each price with its age (decision 287.3).
-  import { age, days, groupOffers, price, whereabouts, type FinderItem, type Offer, type Way } from "../../../lib/finder.svelte";
-
+  import { groupOffers, price, trust, whereabouts, type FinderItem, type Offer, type Way } from "../../../lib/finder.svelte";
   import { addToList } from "../../../lib/shopping.svelte";
   import Amount from "../shopping/Amount.svelte";
 
@@ -10,7 +9,7 @@
     item,
     failed,
     now,
-    oldDays,
+    patch,
     back,
     adds,
     onclose,
@@ -18,7 +17,8 @@
     item: FinderItem | null;
     failed: string;
     now: number;
-    oldDays: number;
+    /** The live version ("5.0"). */
+    patch: string | null;
     /** It has the page to itself: closing goes back to the results. */
     back: boolean;
     /** It can be added to a list from here. */
@@ -78,7 +78,7 @@
                 <span class="at"><b>{o.shop}</b><span class="sub">{whereabouts(o, true)}</span></span>
                 <span class="cost">
                   <span class="price num">{price(o.price)}</span>
-                  <span class="sub num" class:warn={days(o.t, now) > oldDays}>{age(o.t, now)}{days(o.t, now) > oldDays ? ", old" : ""}</span>
+                  <span class="sub num" class:warn={o.old}>{trust(o, patch, now)}</span>
                 </span>
                 {#if low && low.price === o.price && item.offers.filter((x) => x.way === way).length > 1}<span class="chip on low">Lowest</span>{/if}
                 {#if adds}<button type="button" class="set-btn small add" aria-label="Add it from {o.shop}, {o.place}" onclick={() => addToList({ item: item.id, amount, way, shop: o.at })}>+ Add</button>{/if}
@@ -89,7 +89,7 @@
       </section>
     {/if}
   {/each}
-  <p class="foot">Prices are in aUEC, with when a player last reported them. The shop in the game may differ.</p>
+  <p class="foot">Prices are in aUEC, with when a player last reported them. The shop in the game may differ{patch && item.offers.some((o) => o.before) ? `, most of all where the price is from before ${patch}` : ""}.</p>
 {:else}
   <p class="foot">Looking it up…</p>
 {/if}

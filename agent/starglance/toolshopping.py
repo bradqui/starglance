@@ -8,8 +8,8 @@ spaceport ``product/tools.md``, "Needs").
   it" records what the player got as a holding (entered by hand) and claims it. A claim may
   take part of a holding, and never changes the holding itself.
 - **Lines stand on their own.** Each keeps the item's name, the game's own id for it where
-  UEX gives one, and the shop picked by name, so lists read the same with the Finder's price
-  lists gone; only the plan (which shop, what it costs) needs them (``finder.Catalog.plan``).
+  UEX gives one, and the shop picked by name, so lists read the same with the public price
+  lists gone; only the plan (which shop, what it costs) needs them (``prices.Catalog.plan``).
 - **Changes apply at once, and the last one can be undone** (until the next, or a restart).
 - Kept in the tool records (``toolstore``), on this PC only.
 """
@@ -21,14 +21,11 @@ import sqlite3
 import uuid
 from collections import defaultdict
 from collections.abc import Callable
-from typing import TYPE_CHECKING
 
 from starglance_shared import Location
+from starglance_shared.prices import SHIPS, Catalog, same
 
 from .toolstore import ToolStore
-
-if TYPE_CHECKING:
-    from .finder import Catalog
 
 MAX_AMOUNT = 9999
 MAX_LISTS = 200
@@ -46,17 +43,9 @@ _TABLES = {
 """What Undo puts back, parents before what refers to them."""
 
 
-def _ids(details: str) -> tuple[str, str]:
-    d = json.loads(details)
-    return d.get("game") or "", d.get("uex") or ""
-
-
-def same(a: tuple[str, str, str], b: tuple[str, str, str]) -> bool:
-    """One item, by the game's id where both have it, else UEX's, else the name."""
-    for x, y in zip(a[:2], b[:2], strict=True):
-        if x and y:
-            return x == y
-    return a[2].casefold() == b[2].casefold()
+def _me(row: sqlite3.Row) -> tuple[str, str]:
+    """What a line or a holding is, for ``same``: its id and its name."""
+    return json.loads(row["details"]).get("id") or "", row["what"]
 
 
 class Shopping:
@@ -249,8 +238,8 @@ class Shopping:
         if shop is None:
             return {"t": way}
         if catalog is None or thing is None:
-            raise ValueError("Picking a shop needs the Finder's price lists.")
-        if not any(o[0] == shop and o[3] == way for o in thing.offers):
+            raise ValueError("Picking a shop needs the price lists.")
+        if not any(o.at == shop and o.way == way for o in thing.offers):
             raise ValueError("That shop doesn't list it any more.")
         s = catalog.shops[shop]
         keep = {k: s[k] for k in ("shop", "place", "planet", "moon", "system")}
@@ -269,9 +258,9 @@ class Shopping:
             if row["state"] != "open":
                 raise ValueError(f"{row['name']} is finished. Open it again to add to it.")
             lid, list_name = row["id"], row["name"]
-        me = (thing.game, thing.id, thing.name)
+        me = (thing.id, thing.name)
         lines = db.execute("SELECT * FROM needs WHERE list_id = ?", (lid,)).fetchall()
-        line = next((n for n in lines if same((*_ids(n["details"]), n["what"]), me)), None)
+        line = next((n for n in lines if same(_me(n), me)), None)
         if line is not None:
             total = int(line["amount"]) + amount
             if total > MAX_AMOUNT:
@@ -285,9 +274,7 @@ class Shopping:
             if len(lines) >= MAX_LINES:
                 raise ValueError(f"{MAX_LINES} lines is the most for a list.")
             nid = uuid.uuid4().hex
-            details = {"uex": thing.id, "section": thing.section, "category": thing.category}
-            if thing.game:
-                details["game"] = thing.game
+            details = {"id": thing.id, "section": thing.section, "category": thing.category}
             db.execute(
                 "INSERT INTO needs (id, list_id, what, kind, amount, unit, how, created, details)"
                 " VALUES (?,?,?,?,?,?,?,?,?)",
@@ -295,7 +282,7 @@ class Shopping:
                     nid,
                     lid,
                     thing.name,
-                    "ship" if thing.id.startswith("v") else "item",
+                    "ship" if thing.section == SHIPS else "item",
                     amount,
                     "count",
                     json.dumps(how) if how else None,
@@ -354,10 +341,7 @@ class Shopping:
         ):
             raise ValueError("What you paid for each: a whole number, or nothing.")
         place = self._text(body, "place", 80) or None
-        game, uex = _ids(need["details"])
-        details = {"uex": uex, "tool": "shopping"}
-        if game:
-            details["game"] = game
+        details = {"id": _me(need)[0], "tool": "shopping"}
         if price is not None:
             details["price"] = price
         hid = uuid.uuid4().hex
@@ -394,8 +378,7 @@ class Shopping:
         """Something you already have, counted for a line."""
         need, h = self._need(body), self._holding(body)
         n = min(self._free(h), int(need["amount"]) - self._met(need["id"]))
-        mine = (*_ids(need["details"]), need["what"])
-        if n <= 0 or not same(mine, (*_ids(h["details"]), h["what"])):
+        if n <= 0 or not same(_me(need), _me(h)):
             raise ValueError("That can't be counted for this line.")
         self._claim(db, need["id"], h["id"], n, t)
         said = f"{need['what']}: {n} you already had counted."
@@ -421,8 +404,7 @@ class Shopping:
     def _thing(need: sqlite3.Row, catalog: Catalog | None):
         if catalog is None:
             return None
-        game, uex = _ids(need["details"])
-        return catalog.find(game, uex, need["what"])
+        return catalog.find(*_me(need))
 
     def lists(self) -> list[dict]:
         """Every list, the open ones first, then the last finished."""
@@ -509,7 +491,7 @@ class Shopping:
             how = json.loads(n["how"]) if n["how"] else None
             met = sum(g["n"] for g in got[n["id"]])
             left = max(0, int(n["amount"]) - met)
-            mine = (*_ids(n["details"]), n["what"])
+            mine = _me(n)
             d = json.loads(n["details"])
             lines.append(
                 {
@@ -526,7 +508,7 @@ class Shopping:
                     "have": [
                         {"id": h["id"], "n": free, "place": h["place"], "t": h["last_known"]}
                         for h, free in spare
-                        if same(mine, (*_ids(h["details"]), h["what"]))
+                        if same(mine, _me(h))
                     ],
                     "offer": None,
                 }

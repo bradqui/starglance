@@ -5,18 +5,20 @@ import asyncio
 import json
 import sqlite3
 import sys
+import uuid
 from pathlib import Path
 
 import aiohttp
 import pytest
-from starglance import finder, lanview, toolstore
-from starglance.finder import Catalog, Finder
+from starglance import lanview, toolstore
 from starglance.localserver import LocalServer
+from starglance.publiclists import PublicLists
 from starglance.runtime import Pipeline
 from starglance.toolsessions import ToolSessions
-from starglance.toolshopping import FIRST_LIST, Shopping, same
+from starglance.toolshopping import FIRST_LIST, Shopping
 from starglance.toolstore import MIGRATIONS, ReadOnly, ToolStore
-from starglance_shared import Location
+from starglance_shared import Location, uex
+from starglance_shared.prices import Catalog, same
 
 sys.path.insert(0, str(Path(__file__).parents[2] / "tools"))
 import fake_uex  # noqa: E402
@@ -28,7 +30,7 @@ AREA18 = Location(landing="Area18", body="ArcCorp", system="Stanton")
 @pytest.fixture(scope="module")
 def cat() -> Catalog:
     raw = fake_uex.data(NOW)
-    return Catalog({n: finder.trim(n, json.dumps({"data": raw[n]}).encode()) for n in finder.LISTS})
+    return uex.catalog({n: uex.trim(n, json.dumps({"data": raw[n]}).encode()) for n in uex.LISTS})
 
 
 class Shop:
@@ -99,7 +101,7 @@ def test_what_cant_be_done_says_why(shop):
     for wrong, why in [
         (lambda: shop.add(SHIELD, 1, lid), "the most"),
         (lambda: shop.add(COLA, 1, lid, way="buy", shop=3), "doesn't list it"),
-        (lambda: shop.do("add", list=lid, item="i999", amount=1), "doesn't list that"),
+        (lambda: shop.do("add", list=lid, item="uex-i999", amount=1), "doesn't list that"),
         (lambda: shop.do("amount", need="gone", amount=1), "gone"),
         (lambda: shop.do("list_add", name="  "), "a name"),
         (lambda: shop.do("nonsense"), "Bad request"),
@@ -216,8 +218,8 @@ def test_every_change_can_be_undone(shop):
         ("list_rename", {"list": lid, "name": "Else"}),
         ("list_done", {"list": lid, "done": True}),
         ("list_remove", {"list": lid}),
-        ("add", {"list": lid, "item": "i2", "amount": 1}),
-        ("add", {"list": lid, "item": "i1", "amount": 1, "way": "buy", "shop": 1}),
+        ("add", {"list": lid, "item": str(uuid.UUID(int=2)), "amount": 1}),
+        ("add", {"list": lid, "item": str(uuid.UUID(int=1)), "amount": 1, "way": "buy", "shop": 1}),
         ("amount", {"need": need, "amount": 9}),
         ("way", {"need": need}),
         ("remove", {"need": need}),
@@ -291,14 +293,19 @@ def test_lists_read_the_same_with_the_price_lists_gone(shop):
     assert shop.view(lid)["lists"][0]["met"] == 1
 
 
-def test_an_item_is_known_by_the_games_id_first(cat):
-    by_name = {t.name: t for t in cat.things.values()}
-    assert by_name[SHIELD].game and not by_name["Kestrel's Beak Repeater"].game
-    assert cat.find(by_name[SHIELD].game, "i999", "Renamed since").name == SHIELD
-    assert cat.find("", "", SHIELD.upper()).name == SHIELD
-    assert cat.find("gone", "i999", "Nothing") is None
-    assert same(("a", "i1", "X"), ("a", "i2", "Y")) and not same(("a", "i1", "X"), ("b", "i1", "X"))
-    assert same(("", "i1", "X"), ("b", "i1", "Y")) and same(("a", "", "x"), ("", "i1", "X"))
+def test_an_item_is_known_by_the_games_id_else_by_name(cat):
+    """UEX's numbers may change, so one never says that two things are the same."""
+    a, b = (str(uuid.UUID(int=n)) for n in (1, 999))
+    assert cat.find(a, "Renamed since").name == SHIELD
+    assert cat.find("", SHIELD.upper()).name == SHIELD
+    assert cat.find("uex-i999", "Nothing") is None
+    assert cat.find(b, SHIELD) is None, "another item of the game's with that name"
+    cola = cat.find("uex-i999", "Shield Yourself Cola")
+    assert cola.id == "uex-i7", "its number changed"
+    assert cat.find("uex-i7", "Another Drink") is None, "its number went to another item"
+
+    assert same((a, "X"), (a, "Y")) and not same((a, "X"), (b, "X"))
+    assert same(("uex-i1", "X"), (b, "x")) and not same(("uex-i1", "X"), ("uex-i1", "Y"))
 
 
 # ---------------------------------------------------------------- the file
@@ -365,11 +372,16 @@ def test_the_pc_changes_lists_over_http(tmp_path, monkeypatch, cat):
                 server.tools = ToolSessions(ToolStore(None))
                 status, out = await post({"action": "list_add", "name": "Outfit"})
                 assert status == 200 and out["said"] == "Outfit is ready to fill."
-                item = {"action": "add", "list": out["list"], "item": "i1", "amount": 1}
+                item = {
+                    "action": "add",
+                    "list": out["list"],
+                    "item": str(uuid.UUID(int=1)),
+                    "amount": 1,
+                }
                 status, said = await post(item)
                 assert status == 400 and "Finder" in said["error"], "no price lists yet"
-                server.finder = Finder()
-                server.finder.catalog = cat
+                server.lists = PublicLists()
+                server.lists.catalog = cat
                 assert (await post(item))[0] == 200
                 assert (await post([]))[0] == 400
                 async with http.get(f"{base}/api/shopping", params={"plan": "fewest"}) as r:

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ease } from "../../lib/motion";
   import { modeOf } from "../../lib/mode";
   import { avatarUrl } from "../../lib/safe";
   import type { PanelCtx } from "../../lib/context";
@@ -11,7 +12,7 @@
   import StylePick from "../header/StylePick.svelte";
   import { footLine } from "./roster";
   import { provideDesign } from "../../lib/designs";
-  import { applyTheme, forcedTheme, resolveLook } from "../../lib/themes";
+  import { applyTheme, forcedTheme, gaugesOf, resolveLook } from "../../lib/themes";
   import { canFill, pageSize } from "../../lib/fill.svelte";
   import { autoDeck, DeckHold, isLayout, type Deck, type LayoutMode } from "../../lib/layouts";
   import { COMBAT_HOLD_MS, inCombat, phaseOf } from "../../lib/phase";
@@ -67,7 +68,11 @@
   let pin = $state<Deck | null>(null);
   // `?layout=deck` in the address previews a layout, as in the cockpit.
   const previewLayout = new URLSearchParams(location.search).get("layout");
-  const layoutMode = $derived<LayoutMode>(isLayout(previewLayout) ? previewLayout : prefs.layout);
+  // (Your own custom layouts are for your own cockpit: they'd put your buttons on their ship.)
+  const layoutMode = $derived.by<Exclude<LayoutMode, "custom">>(() => {
+    const l = isLayout(previewLayout) ? previewLayout : prefs.layout;
+    return l === "custom" ? "center" : l;
+  });
   const deck = $derived<Deck>(pin ?? hold.next(autoDeck(phaseOf(snap, combatUntil, now), inLiveOp), now));
   // The roster takes 320 px: below this the page is a phone's, and the member stacks.
   const filling = $derived(canFill() && pageSize().w > 1100);
@@ -84,7 +89,7 @@
     const own = resolveLook(prefs, shipClass);
     return { theme: forced.theme ?? own.theme, design: forced.design ?? own.design };
   });
-  provideDesign(() => pane.design);
+  provideDesign(() => pane.design, () => gaugesOf(pane.theme, pane.design));
   $effect(() => {
     if (el) applyTheme(el, pane.theme, forced.scheme ?? prefs.scheme, pane.design);
   });
@@ -141,7 +146,7 @@
   );
 </script>
 
-<div class="member" class:fill={filling && !!ctx} bind:this={el}>
+<div class="member" in:ease|global class:fill={filling && !!ctx} bind:this={el}>
   <header>
     <button class="back tap" onclick={onClose} title="Back to the fleet (Esc)">
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg>
@@ -373,7 +378,7 @@
     background: color-mix(in srgb, var(--nav) 14%, transparent);
   }
   .mode.qt {
-    animation: pulse 1.2s ease-in-out infinite;
+    animation: pulse var(--going) ease-in-out infinite;
   }
   .none {
     padding: 48px 24px;

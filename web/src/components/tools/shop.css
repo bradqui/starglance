@@ -8,7 +8,7 @@
   min-height: 0;
 }
 .shop.page {
-  height: 100%;
+  flex: 1;
 }
 .shop .wait,
 .shop .none {
@@ -256,10 +256,10 @@
   padding: 12px;
 }
 
-/* A phone is one page that scrolls, not a frame. */
-html.phone .shop .side,
-html.phone .shop .detail,
-html.phone .shop .list {
+/* A phone, or a window too short to share, is one page that scrolls, not a frame. */
+.shop:not(.page) .side,
+.shop:not(.page) .detail,
+.shop:not(.page) .list {
   overflow: visible;
 }
 @media (pointer: coarse) {

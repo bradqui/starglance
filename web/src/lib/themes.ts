@@ -8,7 +8,8 @@
 // colours keep their meaning everywhere; where a brand's accent sits near one of them,
 // that status shifts hue instead of the brand.
 
-import { DEFAULT_DESIGN, DESIGN_BY_ID, designTokens, isDesign, loadDesignFonts, type DesignId } from "./designs";
+import { DEFAULT_DESIGN, DESIGN_BY_ID, designTokens, isDesign, loadDesignFonts, type Design, type DesignId } from "./designs";
+import { over } from "./look/color";
 
 export type Scheme = "dark" | "light";
 
@@ -70,6 +71,25 @@ export interface Theme {
   home?: Scheme;
   dark: Palette;
   light: Palette;
+  /** A player's own theme (lib/look): what it has beside the rest. */
+  mine?: Mine;
+}
+
+/** What only a player's own theme has (lib/look/build.ts makes it). */
+export interface Mine {
+  /** Another number after every change. */
+  rev: string;
+  /** How its gauges are drawn. */
+  gauge: DesignId;
+  dark: Worn;
+  light: Worn;
+}
+export interface Worn {
+  /** Which of the rules for a player's theme apply (data-mine, the end of designs.css). */
+  marks: string;
+  vars: Record<string, string>;
+  /** What's behind the page (PageBack.svelte); null: as the design has it. */
+  page: { fill: string | null; pattern: { css: string; mask: string } | null; edges: number; grain: string | null } | null;
 }
 
 const STATUS: Record<Scheme, Required<Pick<Palette, "good" | "warn" | "bad" | "nav">> & { shadow: string }> = {
@@ -79,6 +99,19 @@ const STATUS: Record<Scheme, Required<Pick<Palette, "good" | "warn" | "bad" | "n
 
 /** Wing colours: the same in every theme, so a wing looks like itself wherever it's
  * shown; chips are filled with --bg text, so light schemes get deeper ones. */
+/** Mining's ore colours (decision 289.1): eight categorical slots, the same in every theme
+ * so an ore looks like itself wherever it's shown, each scheme's stepped for its surface.
+ * Validated with the dataviz skill's checks (CVD and normal-vision separation, lightness,
+ * chroma) against the dark and light panels; on light ones four are under 3:1 contrast,
+ * which is allowed because a swatch never stands alone: the ore's name is beside it, and a
+ * bar names its ores on hover. A slot follows its ore (lib/mining.ts oreColour), and a
+ * ninth ore held at once is "other". */
+const ORE: Record<Scheme, string[]> = {
+  dark: ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"],
+  light: ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"],
+};
+const ORE_OTHER: Record<Scheme, string> = { dark: "#8a8798", light: "#8a8592" };
+
 /** The logo's own colours (brand/): cyan wings, amber star, whatever the theme. */
 const BRAND: Record<Scheme, { wing: string; star: string }> = {
   dark: { wing: "#5fd4e8", star: "#f0b45c" },
@@ -612,6 +645,18 @@ export const THEMES: Theme[] = [
 export const THEME_BY_ID: Record<string, Theme> = Object.fromEntries(THEMES.map((t) => [t.id, t]));
 export const DEFAULT_THEME = "SL";
 
+let ownTheme: (id: string) => Theme | null = () => null;
+/** Where the player's own themes are found (lib/look/store tells it). */
+export function findOwnThemes(find: (id: string) => Theme | null): void {
+  ownTheme = find;
+}
+/** A theme by its id, built in or the player's own; Starlight for one there isn't. */
+export function themeById(id: string): Theme {
+  return (Object.hasOwn(THEME_BY_ID, id) ? THEME_BY_ID[id] : ownTheme(id)) ?? THEME_BY_ID[DEFAULT_THEME];
+}
+/** How gauges are drawn: a player's theme may have them unlike its panels. */
+export const gaugesOf = (theme: Theme, design: DesignId): DesignId => theme.mine?.gauge ?? design;
+
 /** Class-name prefixes that aren't a theme id of their own. */
 const ALIASES: Record<string, string> = { VNCL: "ESPR", XIAN: "AOPOA", XNAA: "AOPOA" };
 
@@ -636,14 +681,15 @@ export function palette(theme: Theme, scheme: Scheme): Required<Palette> & { sha
 }
 
 /** What a page or a card wears: following the ship, the maker's theme and design when
- * there's a maker; otherwise your own theme and design. */
+ * there's a maker; otherwise your own theme and design (a theme you made has its own). */
 export function resolveLook(
   prefs: { matchShip: boolean; theme: string; design: DesignId },
   shipClass: string | null | undefined,
 ): { theme: Theme; design: DesignId } {
   const maker = prefs.matchShip ? themeForShip(shipClass) : null;
   if (maker) return { theme: maker, design: maker.design };
-  return { theme: THEME_BY_ID[prefs.theme] ?? THEME_BY_ID[DEFAULT_THEME], design: prefs.design };
+  const theme = themeById(prefs.theme);
+  return { theme, design: theme.mine ? theme.design : prefs.design };
 }
 
 /** `?theme=DRAK&design=holo&scheme=light` in the address: preview without saving. A theme
@@ -651,9 +697,10 @@ export function resolveLook(
 export function forcedTheme(): { theme: Theme | null; design: DesignId | null; scheme: Scheme | null } {
   const q = new URLSearchParams(location.search);
   const id = (q.get("theme") ?? "").toUpperCase();
+  // (?theme=blueprint: one of the ready-made ones people start their own from)
   const design = (q.get("design") ?? "").toLowerCase();
   const scheme = q.get("scheme");
-  const theme = THEME_BY_ID[id] ?? null;
+  const theme = Object.hasOwn(THEME_BY_ID, id) ? THEME_BY_ID[id] : ownTheme(id.toLowerCase());
   return {
     theme,
     design: isDesign(design) ? design : theme ? theme.design : null,
@@ -665,9 +712,10 @@ const loaded = new Set<string>();
 
 /** Load the theme's typefaces once (they swap in when ready). */
 export function loadFonts(theme: Theme): void {
-  if (loaded.has(theme.id)) return;
-  loaded.add(theme.id);
-  theme.load().catch(() => loaded.delete(theme.id));
+  const key = theme.id + (theme.mine?.rev ?? "");
+  if (loaded.has(key)) return;
+  loaded.add(key);
+  theme.load().catch(() => loaded.delete(key));
 }
 
 const mix = (color: string, pct: number) => `color-mix(in srgb, ${color} ${pct}%, transparent)`;
@@ -675,7 +723,7 @@ const mix = (color: string, pct: number) => `color-mix(in srgb, ${color} ${pct}%
 /** Ink for text on a lit accent (an Actions button's screen, a lamp): dark on a pale
  * accent such as Aegis's white, white on a deep one. */
 export function inkOn(hex: string): string {
-  const m = /^#([0-9a-f]{6})$/i.exec(hex.trim());
+  const m = /^#([0-9a-f]{6})(?:[0-9a-f]{2})?$/i.exec(hex.trim());
   if (!m) return "#ffffff";
   const lin = [0, 2, 4].map((i) => {
     const v = parseInt(m[1].slice(i, i + 2), 16) / 255;
@@ -684,7 +732,17 @@ export function inkOn(hex: string): string {
   return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2] > 0.36 ? "#111114" : "#ffffff";
 }
 
-const applied = new WeakMap<HTMLElement, string>();
+/** A theme's typefaces and corners in a design: our own themes take the design's, a maker
+ * keeps its own. */
+export function shapeOf(theme: Theme, design: Design): Pick<Theme, "fonts" | "displayWeight" | "displaySpacing" | "radius" | "radiusChip"> {
+  if (theme.house) return { fonts: design.fonts, displayWeight: design.displayWeight, displaySpacing: design.displaySpacing, radius: design.radius, radiusChip: design.radiusChip };
+  const { fonts, displayWeight, displaySpacing } = theme;
+  const holo = design.id === "holo" && !theme.mine;
+  const asymmetric = /\s/.test(theme.radius.trim());
+  return { fonts, displayWeight, displaySpacing, radius: holo && !asymmetric ? "2px" : theme.radius, radiusChip: holo ? "0px" : theme.radiusChip };
+}
+
+const applied = new WeakMap<HTMLElement, { look: string; own: string[] }>();
 
 /** Set a theme's tokens, drawn in a design, on an element: the page (<html>) or one part of
  * it (a member's card). Asking for the look an element already wears does nothing: setting
@@ -692,17 +750,14 @@ const applied = new WeakMap<HTMLElement, string>();
  * attributes (a hologram's tints) would take it for a change. */
 export function applyTheme(el: HTMLElement, theme: Theme, scheme: Scheme, designId: DesignId = DEFAULT_DESIGN): void {
   const design = DESIGN_BY_ID[designId] ?? DESIGN_BY_ID[DEFAULT_DESIGN];
-  const look = `${theme.id}|${scheme}|${design.id}`;
+  const { mine } = theme;
+  const look = `${theme.id}|${scheme}|${design.id}|${mine?.rev ?? ""}`;
   const d = el.dataset;
-  if (applied.get(el) === look && d.theme === theme.id && d.scheme === scheme && d.design === design.id) return;
-  applied.set(el, look);
-  // Our own themes are set in the design's typefaces and corners; a maker keeps its own.
-  const fonts = theme.house ? design.fonts : theme.fonts;
+  const was = applied.get(el);
+  if (was?.look === look && d.theme === theme.id && d.scheme === scheme && d.design === design.id) return;
   if (theme.house) loadDesignFonts(design.id);
   else loadFonts(theme);
-  const asymmetric = /\s/.test(theme.radius.trim());
-  const radius = theme.house ? design.radius : design.id === "holo" && !asymmetric ? "2px" : theme.radius;
-  const radiusChip = theme.house ? design.radiusChip : design.id === "holo" ? "0px" : theme.radiusChip;
+  const { fonts, displayWeight, displaySpacing, radius, radiusChip } = shapeOf(theme, design);
   const p = palette(theme, scheme);
   const stack = (f: string, rest: string) => `"${f}", ${rest}`;
   const ui = 'system-ui, -apple-system, "Segoe UI", sans-serif';
@@ -719,7 +774,7 @@ export function applyTheme(el: HTMLElement, theme: Theme, scheme: Scheme, design
     "--accent": p.accent,
     "--accent-2": p.accent2,
     "--accent-dim": mix(p.accent, 20),
-    "--on-accent": inkOn(p.accent),
+    "--on-accent": inkOn(p.accent.length === 9 ? over(p.accent, p.panel) : p.accent),
     "--good": p.good,
     "--good-dim": mix(p.good, 15),
     "--warn": p.warn,
@@ -734,14 +789,16 @@ export function applyTheme(el: HTMLElement, theme: Theme, scheme: Scheme, design
     "--boost": p.boost,
     "--shadow": p.shadow,
     ...Object.fromEntries(Object.entries(WING[scheme]).map(([k, v]) => [`--wing-${k}`, v])),
+    ...Object.fromEntries(ORE[scheme].map((v, i) => [`--ore-${i + 1}`, v])),
+    "--ore-other": ORE_OTHER[scheme],
     "--brand-wing": BRAND[scheme].wing,
     "--brand-star": BRAND[scheme].star,
     "--font": stack(fonts.body, ui),
     "--font-display": stack(fonts.display, stack(fonts.body, ui)),
     "--mono": stack(fonts.mono, "ui-monospace, Consolas, monospace"),
-    "--display-weight": String(theme.house ? design.displayWeight : theme.displayWeight),
+    "--display-weight": String(displayWeight),
     "--display-style": theme.displayStyle ?? "normal",
-    "--display-spacing": theme.house ? design.displaySpacing : theme.displaySpacing,
+    "--display-spacing": displaySpacing,
     "--label-case": theme.labelCase,
     "--label-spacing": theme.labelSpacing,
     "--label-style": theme.labelStyle ?? "normal",
@@ -752,13 +809,20 @@ export function applyTheme(el: HTMLElement, theme: Theme, scheme: Scheme, design
     "--radius-sm": radiusChip === "999px" ? "10px" : radiusChip,
     "--border-w": theme.border,
     ...designTokens(design.id, scheme),
+    ...mine?.[scheme].vars,
   };
+  const own = Object.keys(mine?.[scheme].vars ?? {});
+  for (const k of was?.own ?? []) if (!(k in vars)) el.style.removeProperty(k);
+  applied.set(el, { look, own });
   for (const [k, v] of Object.entries(vars)) el.style.setProperty(k, v);
   el.style.colorScheme = scheme;
   el.dataset.theme = theme.id;
   el.dataset.scheme = scheme;
   el.dataset.deco = theme.deco;
   el.dataset.design = design.id;
+  // (On every wearer, so a member's card in a maker's theme isn't drawn by the page's.)
+  el.dataset.mine = mine?.[scheme].marks ?? "";
+  el.dataset.look = mine?.rev ?? "";
   if (el === document.documentElement) syncChrome(p.bg, scheme);
 }
 
