@@ -95,6 +95,7 @@ def test_the_cockpits_answers_say_nosniff(tmp_path, monkeypatch):
                     async with http.get(f"{url}{path}", headers=headers) as r:
                         seen.append((r.status, r.headers.get("X-Content-Type-Options")))
                         assert r.headers.get("X-Frame-Options") == "DENY", path  # no framing
+                        assert "Content-Security-Policy" in r.headers, path
                 return seen
         finally:
             await server.stop()

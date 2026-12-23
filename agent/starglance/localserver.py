@@ -167,21 +167,67 @@ def _origin_ok(request: web.Request, port: int) -> bool:
     return origin in {f"http://{h}:{port}" for h in LOCAL_HOSTS}
 
 
-@web.middleware
-async def nosniff(request: web.Request, handler):
-    """Every answer says a browser must take its content type as given, and that no other
-    page may show this one inside a frame (the hub's say both too): nothing of Starglance's
-    frames the cockpit, and a page that did could put its own buttons over it."""
-    try:
-        resp = await handler(request)
-    except web.HTTPException as exc:
-        exc.headers.setdefault("X-Content-Type-Options", "nosniff")
-        exc.headers.setdefault("X-Frame-Options", "DENY")
-        raise
-    if not resp.prepared:
-        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
-        resp.headers.setdefault("X-Frame-Options", "DENY")
-    return resp
+MODELS = "https://api.fleetyards.net https://storage.fltyrd.net"
+"""Where the page gets real ship models, once the player says yes (PRIVACY.md)."""
+PICTURES = "https://cdn.discordapp.com"
+"""Members' pictures in the Fleet view (web/src/lib/safe.ts ``avatarUrl``)."""
+
+
+def page_policy(request: web.Request, *, window: bool = False) -> str:
+    """What the page may load and run, for the browser to hold it to (decision 304.3): its own
+    files, and the two places above. Layouts and themes can come from other players, and are
+    rebuilt value by value before they're used; should one ever get markup onto the page
+    anyway, a script in it doesn't run and an address in it isn't fetched.
+
+    ``window``: this PC's own page, which the app's window shows too. pywebview joins the page
+    to the app with ``eval`` and ``new Function``, so those stay allowed there (nothing of
+    the page's own uses them); other devices have no such window. Styles in the page are
+    allowed: Svelte sets sizes and places that way."""
+    host = request.host or ""
+    # (Safari before 16 doesn't count a WebSocket to this same address as 'self'.)
+    ws = f" ws://{host} wss://{host}" if re.fullmatch(r"[\w.\-\[\]:]+", host) else ""
+    more = "'unsafe-eval'" if window else "'wasm-unsafe-eval'"
+    return "; ".join(
+        [
+            "default-src 'self'",
+            f"script-src 'self' {more}",
+            "style-src 'self' 'unsafe-inline'",
+            f"img-src 'self' data: blob: {PICTURES}",
+            "font-src 'self' data:",
+            f"connect-src 'self' blob: data: {MODELS}{ws}",
+            "worker-src 'self' blob:",
+            "object-src 'none'",
+            "frame-src 'none'",
+            "base-uri 'none'",
+            "form-action 'self'",
+            "frame-ancestors 'none'",
+        ]
+    )
+
+
+def careful(*, window: bool = False):
+    """Every answer says a browser must take its content type as given, that no other page may
+    show this one inside a frame (the hub's say both too): nothing of Starglance's frames the
+    cockpit, and a page that did could put its own buttons over it; and what the page may load
+    (``page_policy``)."""
+
+    def put(request: web.Request, headers) -> None:
+        headers.setdefault("X-Content-Type-Options", "nosniff")
+        headers.setdefault("X-Frame-Options", "DENY")
+        headers.setdefault("Content-Security-Policy", page_policy(request, window=window))
+
+    @web.middleware
+    async def middleware(request: web.Request, handler):
+        try:
+            resp = await handler(request)
+        except web.HTTPException as exc:
+            put(request, exc.headers)
+            raise
+        if not resp.prepared:
+            put(request, resp.headers)
+        return resp
+
+    return middleware
 
 
 SECRET_HEADER = "X-Starglance-Secret"
@@ -260,7 +306,7 @@ class LocalServer:
         self._proofs: dict[str, float] = {}
         """Numbers used once in proved requests lately (``localcall``): none works twice."""
         self.web_dir = web_dir or paths.web_dist_dir()
-        self.app = web.Application(middlewares=[nosniff, self._guard])
+        self.app = web.Application(middlewares=[careful(window=True), self._guard])
         self.app.add_routes(
             [
                 web.get("/ws", self._ws),
@@ -886,9 +932,13 @@ class LocalServer:
         return web.json_response(result.as_dict())
 
     async def _actions_deck(self, _request: web.Request) -> web.Response:
-        from .actions import load_deck
+        from .actions import read_deck
 
-        return web.json_response({"deck": load_deck()})
+        try:
+            return web.json_response({"deck": await asyncio.to_thread(read_deck)})
+        except OSError:  # not "none": a backup would leave them out and not say so
+            error = "Your Actions pages can't be read right now."
+            return web.json_response({"error": error}, status=503)
 
     async def _actions_deck_save(self, request: web.Request) -> web.Response:
         from .actions import DeckError, save_deck
