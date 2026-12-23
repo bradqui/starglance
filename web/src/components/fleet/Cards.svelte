@@ -7,6 +7,7 @@
   import type { Prefs } from "../../lib/prefs.svelte";
   import { ROLE_NAMES } from "../../lib/format";
   import type { FleetEvent, MemberSummary, Rank, Wing } from "../../lib/types";
+  import type { CardLook } from "../../lib/look/card";
   import MemberCard from "./MemberCard.svelte";
 
   // Everyone's basic numbers side by side, each in the same place every time you look:
@@ -32,6 +33,7 @@
     myWing = null,
     ranks = [],
     events = [],
+    looks = {},
   }: {
     rows: MemberSummary[];
     meId: string;
@@ -47,6 +49,8 @@
     ranks?: Rank[];
     /** The fleet's recent events: each card lists its player's (as many as fit). */
     events?: FleetEvent[];
+    /** How members made theirs look, those who let the fleet see (decision 307.2). */
+    looks?: Record<string, CardLook>;
   } = $props();
   // Each member's events, newest first.
   const eventsBy = $derived.by(() => {
@@ -349,6 +353,7 @@
       pinnable
       events={eventsBy.get(m.id) ?? []}
       crew={crewOf(m)}
+      theirs={looks[m.id] ?? null}
     />
     <button
       class="pin tap"

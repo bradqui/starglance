@@ -129,6 +129,8 @@ export interface CustomLayout {
   hidden?: boolean;
   /** Shown by itself while you're doing this (automatic switching). */
   when?: Deck;
+  /** Kept to themselves: it never leaves this PC, whatever a fleet may see (decision 307.1). */
+  private?: true;
   parts: LayoutPart[];
   /** Parts this version doesn't know (saved by a newer one, before going back from a beta):
    * not drawn, and saved again as they are. */
@@ -308,7 +310,7 @@ export const blank = (name: string, screen: ScreenId): CustomLayout => ({
  * again, all of them shrunk alike when they must be, and groups come apart; `left` is how
  * many found none. */
 export function copyFor(l: CustomLayout, screen: ScreenId, name = l.name): { layout: CustomLayout; left: number } {
-  const to = { ...blank(name, screen), ...(l.hidden ? { hidden: true } : {}) };
+  const to = { ...blank(name, screen), ...(l.hidden ? { hidden: true } : {}), ...(l.private ? { private: true as const } : {}) };
   if (screen === l.screen) {
     const ids = new Map(l.parts.map((p) => [p.id, newId()]));
     const parts = l.parts.map((p) => ({ ...p, id: ids.get(p.id)!, ...(p.in ? { in: ids.get(p.in)! } : {}) }));
@@ -409,7 +411,23 @@ function extras(raw: Record<string, unknown>, known: string[]): Record<string, u
   return out;
 }
 const PART_KEYS = ["id", "kind", "x", "y", "w", "h", "in", "title", "frame", "reading", "display", "unnamed", "text", "align", "panel", "button", "action", "action2", "icon", "treatment", "pieces", "color", "inner"];
-const LAYOUT_KEYS = ["id", "name", "screen", "cols", "rows", "scroll", "hidden", "when", "parts", "other"];
+const LAYOUT_KEYS = ["id", "name", "screen", "cols", "rows", "scroll", "hidden", "when", "private", "parts", "other"];
+
+/** Which reading, in which display, put together how. */
+export function readingOf(raw: Record<string, unknown>): Pick<ReadingPart, "reading" | "display" | "pieces" | "color" | "inner"> | null {
+  const { reading, display } = raw;
+  if (!isReading(reading) || !isDisplay(display)) return null;
+  const suits = displaysFor(reading);
+  const p: ReturnType<typeof readingOf> & object = { reading, display: suits.includes(display) ? display : suits[0] };
+  // (Kept whatever it's drawn as, so trying another display loses nothing.)
+  const pieces = parsePieces(raw.pieces);
+  if (pieces) p.pieces = pieces;
+  const color = COLORS.find((c) => c === raw.color);
+  if (color) p.color = color;
+  const inner = (["none", ...INNER_IDS] as const).find((i) => i === raw.inner);
+  if (inner) p.inner = inner;
+  return p;
+}
 
 /** What a part is, rebuilt from the lists; null for one this version doesn't know. */
 function partOf(raw: Record<string, unknown>): NewPart | null {
@@ -423,19 +441,8 @@ function partOf(raw: Record<string, unknown>): NewPart | null {
   if (align) base.align = align;
   switch (raw.kind) {
     case "reading": {
-      const { reading, display } = raw;
-      if (!isReading(reading) || !isDisplay(display)) return null;
-      const suits = displaysFor(reading);
-      const p: Omit<ReadingPart, keyof Box | "id" | "in"> = { ...base, kind: "reading", reading, display: suits.includes(display) ? display : suits[0] };
-      if (raw.unnamed === true) p.unnamed = true;
-      // (Kept whatever it's drawn as, so trying another display loses nothing.)
-      const pieces = parsePieces(raw.pieces);
-      if (pieces) p.pieces = pieces;
-      const color = COLORS.find((c) => c === raw.color);
-      if (color) p.color = color;
-      const inner = (["none", ...INNER_IDS] as const).find((i) => i === raw.inner);
-      if (inner) p.inner = inner;
-      return p;
+      const read = readingOf(raw);
+      return read && { ...base, kind: "reading", ...read, ...(raw.unnamed === true ? { unnamed: true } : {}) };
     }
     case "panel":
       return PANEL_IDS.includes(raw.panel as PanelId)
@@ -479,6 +486,7 @@ export function parseLayout(raw: unknown, own = true): CustomLayout | null {
   };
   if (raw.scroll === true && s.phone) out.scroll = true;
   if (raw.hidden === true) out.hidden = true;
+  if (own && raw.private === true) out.private = true;
   if (WHENS.includes(raw.when as Deck)) out.when = raw.when as Deck;
   const other: unknown[] = [];
   const seen = new Set<string>();

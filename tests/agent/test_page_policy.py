@@ -7,9 +7,8 @@ import base64
 import hashlib
 from pathlib import Path
 
-from aiohttp.test_utils import make_mocked_request
 from starglance import lanview
-from starglance.localserver import MODELS, PICTURES, page_policy
+from starglance_shared.pagepolicy import MODELS, PICTURES, page_policy
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -19,7 +18,7 @@ def rules(policy: str) -> dict[str, list[str]]:
 
 
 def policy(host: str = "127.0.0.1:8740", **kw) -> dict[str, list[str]]:
-    return rules(page_policy(make_mocked_request("GET", "/", headers={"Host": host}), **kw))
+    return rules(page_policy(host, **kw))
 
 
 def test_no_script_but_the_pages_own():

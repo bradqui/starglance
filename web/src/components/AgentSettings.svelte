@@ -19,6 +19,7 @@
   import Toggle from "./settings/Toggle.svelte";
   import Seg from "./settings/Seg.svelte";
   import { DISCORD_URL } from "../lib/help";
+  import { LOOKS_LEVELS, looksHint, type LooksLevel } from "../lib/look/levels";
 
   // Where the app shows (spec decision 96, issue #200).
   const SHOW_IN: { id: ShowIn; label: string }[] = [
@@ -65,6 +66,8 @@
     actions?: boolean;
     /** ...and the guarded ones. */
     guarded?: boolean;
+    /** Who gets your layouts and themes (decision 307.1); null: not answered yet, so nobody. */
+    looks?: LooksLevel | null;
   }
   interface Install {
     channel: string;
@@ -334,6 +337,22 @@
             disabled={view.remote || busy === `acts-${f.hub}`}
             onchange={(guarded) => fleetActions(f, { guarded })}
           />
+        {/if}
+        {#if uplinks[f.hub]?.looks}
+          <Row
+            label="Your layouts and themes"
+            hint="{looksHint(f.looks ?? 'off', f.label)}{view.remote ? ' You can only change this on the PC.' : ''}"
+            stack
+          >
+            <Seg
+              label="Who gets your layouts and themes"
+              options={LOOKS_LEVELS}
+              value={f.looks ?? "off"}
+              disabled={view.remote || busy === `looks-${f.hub}`}
+              onchange={(looks) => act(`looks-${f.hub}`, "looks", { hub: f.hub, looks })}
+              fill
+            />
+          </Row>
         {/if}
         <Row label="Leave {f.label}" hint="This PC stops sending to it, and its hub forgets this PC.">
           <Ask

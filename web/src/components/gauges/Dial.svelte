@@ -5,6 +5,7 @@
   import { beat, onBeat } from "../../lib/beat.svelte";
   import { useGauges } from "../../lib/designs";
   import { glow } from "../../lib/glow.svelte";
+  import { asZeros, widthOf } from "../../lib/parts/size";
 
   // A 270° dial, drawn the way the page's design draws dials (designs.ts): Precision's thin
   // arc and fine ticks, Holo's glowing segments, Glass's dial under glass with a blade,
@@ -204,12 +205,13 @@
   function measure() {
     if (!bigEl) return;
     const room = ROOM[untrack(() => d)] ?? 112;
-    const natural = bigEl.getComputedTextLength() / untrack(() => fit);
+    const natural = widthOf(bigEl) / untrack(() => fit);
     const next = natural > room ? room / natural : 1;
     if (Math.abs(next - untrack(() => fit)) > 0.005) fit = next;
   }
+  const length = $derived(asZeros(display));
   $effect(() => {
-    void display;
+    void length;
     void d;
     measure();
   });
@@ -290,7 +292,7 @@
       <path d={arc(97, a0, a1)} style="fill:none;stroke:var(--glass-line);stroke-width:6;stroke-linecap:round" />
       {#if alarm != null}<path d={arc(97, A(alarm), a1)} style="fill:none;stroke:var(--bad);stroke-width:6;opacity:.32" />{/if}
       {#each labelled.filter((v) => P(69, A(v))[1] < CY + 12) as v (v)}<text {...at(v, 69)} class="tl glass">{format(v)}</text>{/each}
-      <text x="120" y="194" class="unit glass">{unit.toUpperCase()}</text>
+      <text x="120" y={compact && mode ? 184 : 194} class="unit glass">{unit.toUpperCase()}</text>
       {#if mode}<text x="120" y="212" class="mode display wide small" style="fill:{color}">{mode}</text>
       {:else if sub}<text x="120" y="211" class="sub">{sub}</text>{/if}
     </svg>
@@ -348,7 +350,7 @@
     <svg viewBox="0 0 240 240" aria-hidden="true" class="own">
       <circle cx="120" cy="120" r="7" style="fill:var(--bg-2);stroke:{color};stroke-width:1.4" />
       <circle cx="120" cy="120" r="2.2" style="fill:var(--text)" />
-      <text bind:this={bigEl} x="120" y={mode ? 178 : 180} class="big display wide" style="font-size:{33 * fit}px">{display}</text>
+      <text bind:this={bigEl} x="120" y={mode ? (compact ? 167 : 178) : 180} class="big display wide" style="font-size:{33 * fit}px">{display}</text>
       <ellipse cx="120" cy="36" rx="118" ry="80" clip-path="url(#{uid}c)" style="fill:url(#{uid}gl);pointer-events:none" />
     </svg>
   {:else if d === "holo"}
@@ -362,9 +364,9 @@
       <path d={arc(holo.r, a0, a1)} style="fill:none;stroke:{color};stroke-opacity:.13;stroke-width:13;stroke-dasharray:{holo.dash} {holo.gap}" />
       {#if alarm != null}<path d={arc(107, A(alarm), a1)} style="fill:none;stroke:var(--bad);stroke-width:2;stroke-dasharray:4 3" />{/if}
       {#each labelled as v (v)}<text {...at(v, 58)} class="tl" style="fill:{color};opacity:.75">{format(v)}</text>{/each}
-      <text bind:this={bigEl} x="120" y={mode ? 130 : 134} class="big display fx-glow" filter="url(#{uid}g)" style="font-size:{50 * fit}px">{display}</text>
+      <text bind:this={bigEl} x="120" y={mode ? (compact ? 124 : 130) : 134} class="big display fx-glow" filter="url(#{uid}g)" style="font-size:{50 * fit}px">{display}</text>
       <text x="120" y={mode ? 150 : 154} class="unit" style="fill:{color};opacity:.8">{unit.toUpperCase()}</text>
-      {#if mode}<text x="120" y="182" class="mode display fx-glow" filter="url(#{uid}g)" style="fill:{color}">[ {mode} ]</text>
+      {#if mode}<text x="120" y={compact ? 190 : 182} class="mode display fx-glow" filter="url(#{uid}g)" style="fill:{color}">[ {mode} ]</text>
       {:else if sub}<text x="120" y="188" class="sub">{sub}</text>{/if}
       {#if boost != null}
         {#each Array.from({ length: 10 }, (_, i) => i) as i (i)}

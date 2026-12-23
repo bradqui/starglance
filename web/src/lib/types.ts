@@ -661,6 +661,8 @@ export interface UplinkStatus {
   hub_version?: string | null;
   /** The org's name (from its hub). */
   org?: string | null;
+  /** It keeps members' layouts and themes (decision 307.1; an older hub doesn't). */
+  looks?: boolean;
   /** The hub says a newer agent is out (agents are released with the hub). */
   update?: { version: string; url: string } | null;
 }
