@@ -4,7 +4,7 @@
   A replay, or no folder, keeps them in memory, so nothing it does is kept.
 - **Changes to the file's shape are numbered** (``MIGRATIONS``, like the hub's): once one is
   in a release it's never edited; a new one is added. ``PRAGMA user_version`` says how many ran.
-- **A change is all or nothing** (decision PR.1): the file is copied first, then changed in
+- **A change is all or nothing** (decision 314.1): the file is copied first, then changed in
   one step and checked (``_change``), and kept as it was when anything is wrong. Every
   change has a name beside its number (``changes`` in the file), so a file another branch's
   build changed is recognised (``other``) and left alone.

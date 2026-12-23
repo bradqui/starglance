@@ -1,4 +1,4 @@
-"""Tool records are never lost by an update, a lock or a full disk (decision PR.1)."""
+"""Tool records are never lost by an update, a lock or a full disk (decision 314.1)."""
 
 import asyncio
 import contextlib
@@ -50,7 +50,7 @@ def home(monkeypatch, tmp_path):
 def rows(path: Path) -> dict[str, list]:
     """Everything in a file, read from a copy so looking changes nothing."""
     copy = path.with_name("looked-at.db")
-    for end in ("", "-wal", "-shm"):
+    for end in ("", "-wal"):  # (SQLite makes the third again; Windows locks it)
         copy.with_name(copy.name + end).unlink(missing_ok=True)
         with contextlib.suppress(FileNotFoundError):
             shutil.copy(path.with_name(path.name + end), copy.with_name(copy.name + end))
