@@ -1,3 +1,4 @@
+import type { CardLook, PageLook } from "./look/card";
 import { applyPatch } from "./patch";
 import type { FleetEvent, Me, MemberSummary, Op, Rank, Snapshot, TelemetryEvent, Wing } from "./types";
 
@@ -63,6 +64,10 @@ export class DemoFleet {
   events = $state.raw<FleetEvent[]>([]);
   focus = $state<string | null>(null);
   focusSnap = $state.raw<Snapshot | null>(null);
+  /** Nobody's own look in the demo (decision 307.1). */
+  looks = $state.raw<Record<string, CardLook>>({});
+  focusLook = $state.raw<PageLook | null>(null);
+  ownLook: Record<string, unknown> | null | undefined = undefined;
   signedOut = $state(false);
 
   #data: DemoData;

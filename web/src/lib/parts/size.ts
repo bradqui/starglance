@@ -127,4 +127,20 @@ export const drawnFor = (w: number, h: number, forW: number, forH: number, most:
   w && h ? Math.round(clamp(Math.min(w / forW, h / forH), 1, most) * 20) / 20 : 1;
 
 /** The page's root size now. Asked when a box changes, never per reading. */
+/** How wide a gauge's number is with any digits: measured with zeros in its place, so it's
+ * asked only when its length changes, not with every reading (reading a width makes the
+ * browser lay the page out on the spot: docs/PERFORMANCE.md). */
+export function widthOf(el: SVGTextElement): number {
+  const text = el.firstChild;
+  if (!(text instanceof Text)) return el.getComputedTextLength();
+  const was = text.data;
+  const zeros = asZeros(was);
+  if (zeros === was) return el.getComputedTextLength();
+  text.data = zeros;
+  const width = el.getComputedTextLength();
+  text.data = was;
+  return width;
+}
+export const asZeros = (text: string): string => text.replace(/\d/g, "0");
+
 export const remNow = (): number => (typeof document === "undefined" ? 16 : parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
