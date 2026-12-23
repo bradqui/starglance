@@ -10,17 +10,24 @@ If you've made a [layout](/guide/layouts) or a [theme](/guide/themes) you're hap
 
 1. Open **Settings → Layout** for a layout, or **Settings → Look** for a theme.
 2. Click **⋯** next to it and pick **Share…**. There's a **Share…** button in the editor too.
-3. Check the picture, and then click **Save the file…**.
+3. If you want to send a layout and a theme together, pick the other one under **Include a theme** or **Include a layout**.
+4. Check the picture, and then click **Save the file…**.
 
-You get one small file that ends in `.starglance`, and you can send it the way you'd send any other file. If your layout is wearing a theme you made, **Include your theme** puts it in the file too, so your layout looks the same on their screen.
+You get one small file that ends in `.starglance`, and you can send it the way you'd send any other file. If you're using a theme you made, it's already picked when you share a layout, so your layout looks the same on their screen. The themes that come with Starglance aren't in the list, because everybody already has them.
 
-The file has what you see in the picture and nothing about you, your org, or your PC. The names and text you typed on a layout go along with it, though, so take a look at those first. If you want people to know who made it, type a name in **Made by**.
+The file has what you see in the picture, and the picture itself, and nothing about you, your org, or your PC. The readings in the picture are made up. The names and text you typed on a layout go along with it, though, so take a look at those first. If you want people to know who made it, type a name in **Made by**.
 
 ## Open one somebody sent you
 
 Click **Open a file…** next to **New layout** or **New theme** and pick the file. If you don't have any layouts of your own yet, pick **Custom** in **Settings → Layout** first, and the button shows up under it. Starglance shows you a picture of what's in it before it adds anything, and if you like it, click **Add it**. It never replaces something of yours. If you already have a layout with the same name, the new one gets a number after it.
 
 A file can only have a list of settings in it, like where a gauge goes or what color it is. It can't have any code, and Starglance checks every one of those settings and leaves out whatever it doesn't recognize.
+
+### Posting one in Discord
+
+Discord doesn't know what a `.starglance` file is, so it just shows the name. Each file has a picture of what's in it, though, and a bot can post that for you. If you write bots, [Shared files](https://github.com/bradqui/starglance/blob/main/docs/FILES.md) has everything you need to read one. Files you save in Safari don't have the picture.
+
+Somebody could swap the picture for a different one, so look at the one Starglance shows you before you add it. That one always comes from what's really in the file.
 
 ### Layouts with Actions buttons
 

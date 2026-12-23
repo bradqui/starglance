@@ -4,6 +4,7 @@
   import { madeUp } from "../../lib/custom/preview";
   import type { SampleId } from "../../lib/custom/sample";
   import type { Prefs } from "../../lib/prefs.svelte";
+  import { takePicture } from "../../lib/share/shot";
   import type { Scheme, Theme } from "../../lib/themes";
   import ThemeStage from "../look/ThemeStage.svelte";
 
@@ -16,9 +17,16 @@
   const made = $derived(madeUp(which, started));
   const ctx = $derived<PanelCtx>({ ...made, prefs, compact: false, now: started, wing: null });
   const upright = $derived(!!layout && SCREENS[layout.screen].h > SCREENS[layout.screen].w);
+
+  let box: HTMLElement;
+  /** What it shows now, as a picture to send along; null where the browser can't make one. */
+  export function take(): Promise<string | null> {
+    const page = box.querySelector<HTMLElement>(".as-page");
+    return page ? takePicture(page) : Promise.resolve(null);
+  }
 </script>
 
-<div class="picture" class:upright><ThemeStage {theme} {scheme} {which} {ctx} {layout} effects={prefs.effects} /></div>
+<div class="picture" class:upright bind:this={box}><ThemeStage {theme} {scheme} {which} {ctx} {layout} effects={prefs.effects} /></div>
 
 <style>
   .picture {

@@ -49,7 +49,7 @@
   let now = $state(true);
 
   const layout = $derived(theirs && !theirNames ? plainButtons(theirs) : theirs);
-  const what = $derived(theirs ? "layout" : "theme");
+  const what = $derived(theirs ? (their ? "layout and theme" : "layout") : "theme");
   const suggested = $derived(theirs ? layoutStore.freeName(theirs.name, theirs.screen) : themeStore.freeName(their!.name));
   const room = $derived(theirs ? layoutStore.room : themeStore.room);
   const drawn = $derived(their && (!theirs || (withTheme && themeStore.room)) ? buildTheme(their) : theme);

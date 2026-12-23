@@ -22,6 +22,8 @@ export const MAX_TEXT = 4_000_000;
 /** The deepest a real one goes is about 8. */
 export const MAX_DEPTH = 24;
 export const MAX_PAGES = 40;
+/** Of a shared file's picture, as text. */
+export const MAX_PICTURE = 400_000;
 
 /** Why a file can't be opened, in words for whoever opened it. */
 export class FileError extends Error {}
@@ -40,6 +42,10 @@ export interface Doc {
   themes: CustomTheme[];
   pages: DeckPage[];
   look: Prefs | null;
+  /** A shared file's: what it looks like, a JPEG as a `data:` address, for bots that post
+   * files. Only ever written. Starglance draws its own from what's in the file, so one that
+   * shows something else fools nobody here (decision 304.4). */
+  picture?: string;
 }
 export interface Opened extends Doc {
   /** Things in it this version couldn't use. */
@@ -64,6 +70,7 @@ export function toText(d: Doc): string {
     ...(d.themes.length ? { themes: shared ? d.themes.map((t, i) => ({ ...parseTheme(t, false)!, id: `t-${i + 1}` })) : d.themes } : {}),
     ...(!shared && d.pages.length ? { pages: d.pages } : {}),
     ...(!shared && d.look ? { look: d.look } : {}),
+    ...(shared && d.picture && d.picture.length <= MAX_PICTURE ? { picture: d.picture } : {}),
   });
 }
 
@@ -84,7 +91,7 @@ export async function pack(text: string): Promise<Uint8Array<ArrayBuffer>> {
 }
 
 /** What to call it: its name without what a file's name can't have. */
-export function fileName(name: string, kind: FileKind, now = new Date()): string {
+export function fileName(name: string, kind: FileKind | "layout and theme", now = new Date()): string {
   if (kind === "backup") {
     const two = (n: number) => String(n).padStart(2, "0");
     return `Starglance backup ${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}${EXT}`;

@@ -9,8 +9,9 @@ import { READY } from "../look/ready";
 import { parseTheme } from "../look/model";
 import { defaultPrefs, parsePrefs } from "../prefs.svelte";
 import { actionsIn, coverLayout, coverPage, plainButtons } from "./buttons";
-import { fileName, FORMAT, fromText, MAX_PACKED, MAX_TEXT, openFile, pack, toText, unpack, type Doc } from "./file";
+import { fileName, FORMAT, fromText, MAX_PACKED, MAX_PICTURE, MAX_TEXT, openFile, pack, toText, unpack, type Doc } from "./file";
 import { compare, lookFor, merge, type Choice, type Made } from "./restore";
+import { rooted } from "./shot";
 
 const doc = (d: Partial<Doc>): Doc => ({ kind: "backup", version: "1.7.0", layouts: [], themes: [], pages: [], look: null, ...d });
 const blob = async (text: string) => new Blob([await pack(text)]);
@@ -153,6 +154,26 @@ describe("the buttons in someone's layout", () => {
       ["v_gone", [], false, true],
     ]);
     expect(JSON.stringify(plainButtons(l))).not.toMatch(/Lights"|Doors/);
+  });
+});
+
+describe("the picture in a shared file", () => {
+  const picture = "data:image/jpeg;base64,/9j/4AAQ";
+  const both = () => doc({ kind: "layout", layouts: [starter("flight", "desktop")], themes: [themes()[0]], picture });
+  it("goes with a layout and its theme, for bots, and is never read here", () => {
+    const text = toText(both());
+    expect(JSON.parse(text).picture).toBe(picture);
+    const back = fromText(text);
+    expect([back.layouts.length, back.themes.length, back.dropped]).toEqual([1, 1, 0]);
+    expect("picture" in back).toBe(false);
+  });
+  it("isn't in a backup, or there at all when it's too big", () => {
+    expect(JSON.parse(toText({ ...both(), kind: "backup" }))).not.toHaveProperty("picture");
+    expect(JSON.parse(toText({ ...both(), picture: picture.padEnd(MAX_PICTURE + 1, "A") }))).not.toHaveProperty("picture");
+  });
+  it("draws with the rules for the page's root too", () => {
+    expect(rooted("html,body{a:b}html.fx .x{}@media print{html:not(.fx) .y{}}")).toBe("svg:where(:root),body{a:b}svg:where(:root).fx .x{}@media print{svg:where(:root):not(.fx) .y{}}");
+    expect(rooted(".html{}.a-html .b{}[x=html]{}#html{}")).toBe(".html{}.a-html .b{}[x=html]{}#html{}");
   });
 });
 
