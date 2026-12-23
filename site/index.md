@@ -45,7 +45,7 @@ features:
     details: Every ship shows up as a hologram of its real 3D model, thanks to the community's ship database. If your org keeps its fleet there, you also get a hangar of who owns what, and you can pick from your own ships when you sign up for ops.<span class="fy-card-links"><a href="/fleet/fleetyards">How Starglance uses it <span class="vpi-arrow-right"></span></a><a href="https://fleetyards.net" target="_blank" rel="noopener noreferrer">Visit FleetYards.net <span class="vpi-arrow-right"></span></a></span>
   - icon: 🎨
     title: Five designs, nineteen themes
-    details: There are five designs to pick from, with two themes of our own and one for each of seventeen ship makers, all in dark or light. Starglance can also switch to match the maker of whatever ship you board.
+    details: There are five designs to pick from, with two themes of our own and one for each of seventeen ship makers, all in dark or light. Starglance can also switch to match the maker of whatever ship you board, or you can make a theme of your own.
     link: /guide/customize
     linkText: Customizing
   - icon: 🔒

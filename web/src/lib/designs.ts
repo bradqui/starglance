@@ -265,13 +265,21 @@ export function loadDesignFonts(id: DesignId): void {
 // -- which design a component is in: the page's, or a member's card on the fleet page
 
 const KEY = Symbol("design");
+const GAUGES = Symbol("gauges");
 
-/** Give the components below this one their design (a getter, so it stays live). */
-export function provideDesign(get: () => DesignId): void {
+/** Give the components below this one their design (a getter, so it stays live), and their
+ * gauges' when a player's theme draws those another way. */
+export function provideDesign(get: () => DesignId, gauges: () => DesignId = get): void {
   setContext(KEY, get);
+  setContext(GAUGES, gauges);
 }
 
 /** The design this component sits in: a getter to call inside $derived or markup. */
 export function useDesign(): () => DesignId {
   return getContext<(() => DesignId) | undefined>(KEY) ?? (() => DEFAULT_DESIGN);
+}
+
+/** The design its gauges are drawn in: what every instrument asks. */
+export function useGauges(): () => DesignId {
+  return getContext<(() => DesignId) | undefined>(GAUGES) ?? useDesign();
 }

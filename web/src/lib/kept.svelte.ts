@@ -1,0 +1,137 @@
+// What the player made here and the PC keeps for them (their layouts, their themes;
+// agent/starglance/kept.py), so every window and paired device has the same ones. Changed on
+// the PC, or on a device with Full control. Without an agent (the demo) it lasts until the
+// page closes.
+import { cleanText } from "./custom/model";
+
+const SAVE_DELAY_MS = 400;
+
+export abstract class KeptStore<T extends { id: string; name: string }> {
+  all = $state.raw<T[]>([]);
+  /** Asked for, and answered. */
+  loaded = $state(false);
+  error = $state<string | null>(null);
+  #local = false;
+  #saving: ReturnType<typeof setTimeout> | null = null;
+  /** The agent's copy as it was last heard of or sent. */
+  #theirs = "";
+  readonly #key: "layouts" | "themes";
+  readonly #most: number;
+  readonly #parse: (raw: unknown) => T[];
+
+  constructor(key: "layouts" | "themes", most: number, parse: (raw: unknown) => T[]) {
+    this.#key = key;
+    this.#most = most;
+    this.#parse = parse;
+  }
+
+  async load(local = false): Promise<void> {
+    this.#local = local;
+    if (local) {
+      this.loaded = true;
+      return;
+    }
+    try {
+      const r = await fetch(`/api/${this.#key}`, { cache: "no-store" });
+      if (!r.ok) throw new Error();
+      this.fromAgent(((await r.json()) as Record<string, unknown>)[this.#key]);
+      this.error = null;
+    } catch {
+      this.error = `This page can't reach the agent, so your ${this.#key} didn't load.`;
+    }
+  }
+
+  /** The agent's copy: on load, or when another window or device saved. What's being changed
+   * here goes first, and is about to be sent. */
+  fromAgent(raw: unknown): void {
+    this.loaded = true;
+    if (this.#saving) return;
+    const text = JSON.stringify(raw ?? []);
+    if (text === this.#theirs) return;
+    this.#theirs = text;
+    this.all = this.#parse(raw);
+  }
+
+  get(id: string | null | undefined): T | null {
+    return this.all.find((x) => x.id === id) ?? null;
+  }
+
+  /** Is there room for another? */
+  get room(): boolean {
+    return this.all.length < this.#most;
+  }
+
+  /** A new one, or this one as it is now. */
+  put(x: T): void {
+    this.all = this.all.some((y) => y.id === x.id) ? this.all.map((y) => (y.id === x.id ? x : y)) : [...this.all, x].slice(0, this.#most);
+    this.#changed();
+  }
+
+  /** Another name for it; an empty one keeps the name it has. */
+  rename(id: string, name: string): void {
+    const x = this.get(id);
+    const clean = cleanText(name);
+    if (x && clean && clean !== x.name) this.put({ ...x, name: clean });
+  }
+
+  remove(id: string): void {
+    this.all = this.all.filter((x) => x.id !== id);
+    this.#changed();
+  }
+
+  /** The same, under an id and a name of its own. */
+  protected abstract copy(x: T): T;
+
+  /** Another like it, last in the list; null when there's no room for one. */
+  duplicate(id: string): T | null {
+    const x = this.get(id);
+    if (!x || !this.room) return null;
+    const copy = this.copy(x);
+    this.put(copy);
+    return copy;
+  }
+
+  /** One place earlier or later: the order they're listed in. */
+  move(id: string, dir: -1 | 1): void {
+    const at = this.all.findIndex((x) => x.id === id);
+    const to = at + dir;
+    if (at < 0 || to < 0 || to >= this.all.length) return;
+    const next = [...this.all];
+    [next[at], next[to]] = [next[to], next[at]];
+    this.all = next;
+    this.#changed();
+  }
+
+  /** `name`, or with a number after it when one of these has it: "Flight 2". */
+  protected unlike(name: string, among: T[]): string {
+    const taken = new Set(among.map((x) => x.name));
+    if (!taken.has(name)) return name;
+    for (let n = 2; ; n++) if (!taken.has(`${name} ${n}`)) return `${name} ${n}`;
+  }
+
+  #changed(): void {
+    // (Never before the agent's have been heard of: what's sent takes their place.)
+    if (this.#local || !this.loaded) return;
+    if (this.#saving) clearTimeout(this.#saving);
+    this.#saving = setTimeout(() => void this.flush(), SAVE_DELAY_MS);
+  }
+
+  /** Send what's waiting (the editor closing sends it at once). */
+  async flush(): Promise<void> {
+    if (!this.#saving) return;
+    clearTimeout(this.#saving);
+    this.#saving = null;
+    this.#theirs = JSON.stringify(this.all);
+    try {
+      const r = await fetch(`/api/${this.#key}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ [this.#key]: this.all }),
+      });
+      const body = (await r.json().catch(() => ({}))) as { error?: string };
+      this.error = r.ok ? null : `Your changes weren't saved. ${body.error ?? `The agent turned them down (${r.status}).`}`;
+    } catch {
+      this.error = "Your changes weren't saved because this page can't reach the agent.";
+    }
+  }
+}

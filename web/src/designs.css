@@ -11,14 +11,16 @@
 /* ---------------------------------------------------------------- page backgrounds */
 
 html[data-design="precision"],
-html[data-design="precision"] body {
+html[data-design="precision"] body,
+.as-page[data-design="precision"] {
   background:
     radial-gradient(1200px 700px at 30% 0%, color-mix(in srgb, var(--accent) 5%, transparent), transparent 60%),
     var(--bg);
   background-attachment: fixed;
 }
 html[data-design="glass"],
-html[data-design="glass"] body {
+html[data-design="glass"] body,
+.as-page[data-design="glass"] {
   background:
     radial-gradient(700px 480px at 12% 8%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%),
     radial-gradient(800px 520px at 88% 92%, color-mix(in srgb, var(--accent-2) 16%, transparent), transparent 70%),
@@ -27,20 +29,28 @@ html[data-design="glass"] body {
   background-attachment: fixed;
 }
 html[data-design="holo"],
-html[data-design="holo"] body {
+html[data-design="holo"] body,
+.as-page[data-design="holo"] {
   background:
     radial-gradient(900px 560px at 50% 47%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 70%),
     var(--holo-bg);
   background-attachment: fixed;
 }
 html[data-design="instrument"],
-html[data-design="instrument"] body {
+html[data-design="instrument"] body,
+.as-page[data-design="instrument"] {
   background: linear-gradient(180deg, var(--page-hi), var(--page-lo));
   background-attachment: fixed;
 }
 html[data-design="bold"],
-html[data-design="bold"] body {
+html[data-design="bold"] body,
+.as-page[data-design="bold"] {
   background: var(--bg);
+}
+
+/* (a page drawn inside another: the theme editor's preview) */
+.as-page.as-page {
+  background-attachment: scroll;
 }
 
 /* ---------------------------------------------------------------- Precision */
@@ -2447,7 +2457,8 @@ html.fx[data-design="glass"] .act-face {
 }
 
 /* Aopoa: a faint hexagon lattice behind the whole page */
-html[data-deco~="hex"] #app::before {
+html[data-deco~="hex"] #app::before,
+.as-page[data-deco~="hex"]::before {
   content: "";
   position: fixed;
   inset: 0;
@@ -2457,4 +2468,101 @@ html[data-deco~="hex"] #app::before {
   background: var(--accent);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='48' viewBox='0 0 28 48'%3E%3Cpath d='M14 0 28 8v16L14 32 0 24V8zM14 32l14 8v16M14 32 0 40v16' fill='none' stroke='black' stroke-width='1.2'/%3E%3C/svg%3E") repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='48' viewBox='0 0 28 48'%3E%3Cpath d='M14 0 28 8v16L14 32 0 24V8zM14 32l14 8v16M14 32 0 40v16' fill='none' stroke='black' stroke-width='1.2'/%3E%3C/svg%3E") repeat;
+}
+.as-page[data-deco~="hex"]::before {
+  position: absolute;
+}
+
+/* ---------------------------------------------------------------- a player's own theme
+   What a theme people make has beside its tokens (lib/look/build.ts): each part applies only
+   where the theme set it (data-mine lists them), over any design and maker detail. Six
+   classes: above the details' five. Everything read here is a value Starglance wrote itself
+   from a checked number or color. A dialog keeps its solid surface, and so do a phone's bars,
+   which the page scrolls under. */
+
+@scope ([data-mine~="panel"]) to ([data-mine]) {
+  .panel-frame.panel-frame.panel-frame.panel-frame.panel-frame:not([role="dialog"]),
+  :root:not(.phone) .topbar.topbar.topbar.topbar.topbar.topbar {
+    background: var(--my-panel);
+  }
+}
+@scope ([data-mine~="panel"][data-design="holo"]) to ([data-mine]) {
+  /* (with Holo's corners over it) */
+  .panel-frame.panel-frame.panel-frame.panel-frame.panel-frame.panel-frame:not([role="dialog"]),
+  :root:not(.phone) .topbar.topbar.topbar.topbar.topbar.topbar.topbar {
+    background:
+      linear-gradient(var(--c) 0 0) top left / 16px 2px no-repeat,
+      linear-gradient(var(--c) 0 0) top left / 2px 16px no-repeat,
+      linear-gradient(var(--c) 0 0) top right / 16px 2px no-repeat,
+      linear-gradient(var(--c) 0 0) top right / 2px 16px no-repeat,
+      linear-gradient(var(--c) 0 0) bottom left / 16px 2px no-repeat,
+      linear-gradient(var(--c) 0 0) bottom left / 2px 16px no-repeat,
+      linear-gradient(var(--c) 0 0) bottom right / 16px 2px no-repeat,
+      linear-gradient(var(--c) 0 0) bottom right / 2px 16px no-repeat,
+      var(--my-panel);
+  }
+}
+@scope ([data-mine~="edge"]) to ([data-mine]) {
+  /* (a detail's band along the top stays; one lit by Spotlight keeps its own) */
+  .panel-frame.panel-frame.panel-frame.panel-frame.panel-frame:not(.lit) {
+    border-width: var(--border-w);
+    border-color: var(--frame-edge, var(--line));
+  }
+  .topbar.topbar.topbar.topbar.topbar {
+    border-width: var(--border-w);
+    border-color: var(--frame-edge, var(--line));
+  }
+}
+@scope ([data-mine~="panel-shadow"]) to ([data-mine]) {
+  .panel-frame.panel-frame.panel-frame.panel-frame.panel-frame.panel-frame:not([role="dialog"], .lit),
+  .topbar.topbar.topbar.topbar.topbar.topbar {
+    box-shadow: var(--my-panel-shadow-plain);
+  }
+  html.fx .panel-frame.panel-frame.panel-frame.panel-frame.panel-frame.panel-frame:not([role="dialog"], .lit),
+  html.fx .topbar.topbar.topbar.topbar.topbar.topbar {
+    box-shadow: var(--my-panel-shadow);
+  }
+}
+@scope ([data-mine~="button-shadow"]) to ([data-mine]) {
+  .act-face.act-face::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow: var(--my-button-shadow-plain);
+  }
+  html.fx .act-face.act-face::after {
+    box-shadow: var(--my-button-shadow);
+  }
+}
+@scope ([data-mine~="face-shadow"]) to ([data-mine]) {
+  /* Round the edge of a gauge's face. One cut into the panel falls on the face, so it's drawn
+     over it. */
+  .round-face::after {
+    content: "";
+    position: absolute;
+    inset: 2.5%;
+    border-radius: 50%;
+    pointer-events: none;
+    box-shadow: var(--my-face-shadow-plain);
+  }
+  html.fx .round-face::after {
+    box-shadow: var(--my-face-shadow);
+  }
+}
+@scope ([data-mine~="text-shadow"]) to ([data-mine]) {
+  .display.display.display.display {
+    text-shadow: var(--my-text-shadow-plain);
+  }
+  svg .display.display {
+    filter: var(--my-text-drop-plain);
+  }
+  html.fx .display.display.display.display {
+    text-shadow: var(--my-text-shadow);
+  }
+  html.fx svg .display.display {
+    filter: var(--my-text-drop);
+  }
 }

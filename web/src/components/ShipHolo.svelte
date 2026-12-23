@@ -80,7 +80,8 @@
     "#" + hex(a).map((x, i) => Math.round(x * (1 - k) + hex(b)[i] * k).toString(16).padStart(2, "0")).join("");
   function colors(): Partial<HoloColors> {
     const cs = getComputedStyle(host);
-    const v = (n: string) => cs.getPropertyValue(n).trim() || "#5fd4e8";
+    // (A player's theme may have a see-through accent: the ship is drawn in it solid.)
+    const v = (n: string) => cs.getPropertyValue(n).trim().slice(0, 7) || "#5fd4e8";
     const acc = v("--accent");
     const data = v("--data");
     const base = { data, ring: data, missile: data, warn: v("--warn"), hit: v("--bad"), off: v("--text-3"), weapon: v("--text") };
@@ -125,7 +126,7 @@
         // A new theme or scheme on whatever this sits in: new tints.
         const themed = host.closest<HTMLElement>("[data-design]") ?? document.documentElement;
         mo = new MutationObserver(restyle);
-        mo.observe(themed, { attributes: true, attributeFilter: ["data-theme", "data-scheme", "data-design"] });
+        mo.observe(themed, { attributes: true, attributeFilter: ["data-theme", "data-scheme", "data-design", "data-look"] });
       })
       .catch(() => (failed = true));
     return () => {

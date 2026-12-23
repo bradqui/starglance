@@ -99,7 +99,7 @@ uv run python -m starglance run --replay captures/x.jsonl  # or your own capture
 
 The timeline at the bottom has every event on it, like seat changes, takeoffs, landings, warnings, kills, and contracts. You can click a marker, pick one from **Events**, or use ← and → to jump to the previous or next one. Space plays and pauses, Shift+← and Shift+→ move 10 seconds, and `,` and `.` step one frame while it's paused. `--speed 4` starts it faster.
 
-The sliders button at the top right opens Settings, where you can pick from five designs, nineteen themes, and three ready-made layouts, build layouts of your own, choose which panels to show, and change the units. [Customizing](https://www.starglance.app/guide/customize) in the guide covers all of it, and [docs/THEMES.md](docs/THEMES.md) explains how the designs and themes work. **Compact**, or `?compact=1`, gives you one narrow column for a thin window beside the game or a side screen.
+The sliders button at the top right opens Settings, where you can pick from five designs, nineteen themes, and three ready-made layouts, build layouts and themes of your own, choose which panels to show, and change the units. [Customizing](https://www.starglance.app/guide/customize) in the guide covers all of it, and [docs/THEMES.md](docs/THEMES.md) explains how the designs and themes work. **Compact**, or `?compact=1`, gives you one narrow column for a thin window beside the game or a side screen.
 
 ## Know before you use it
 

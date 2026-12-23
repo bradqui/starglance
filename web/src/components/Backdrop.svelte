@@ -2,6 +2,7 @@
   // Holo's backdrop: a shallow tunnel of frames shrinking to the middle of the screen, with
   // rails from every edge that stop at the innermost frame. Faint, and faded out towards
   // the middle so it never competes with the panels (the Cockpit Explorer's final tunnel).
+  let { inside = false }: { inside?: boolean } = $props();
   const VX = 800;
   const VY = 470;
   const W = 900;
@@ -20,7 +21,7 @@
   const lines = rails.map(([x, y]) => [x, y, ...inner(x, y)].map((n) => n.toFixed(1)));
 </script>
 
-<svg class="tunnel" viewBox="0 0 1600 1000" preserveAspectRatio="none" aria-hidden="true">
+<svg class="tunnel" class:inside viewBox="0 0 1600 1000" preserveAspectRatio="none" aria-hidden="true">
   <g>
     {#each frames as f, i (i)}<rect x={f.x} y={f.y} width={f.w} height={f.h} />{/each}
     {#each lines as [x1, y1, x2, y2], i (i)}<line {x1} {y1} {x2} {y2} />{/each}
@@ -38,6 +39,9 @@
     opacity: 0.2;
     -webkit-mask: radial-gradient(ellipse 66% 64% at 50% 47%, transparent 58%, rgb(0 0 0 / 0.45) 82%, #000 100%);
     mask: radial-gradient(ellipse 66% 64% at 50% 47%, transparent 58%, rgb(0 0 0 / 0.45) 82%, #000 100%);
+  }
+  .tunnel.inside {
+    position: absolute;
   }
   g {
     fill: none;

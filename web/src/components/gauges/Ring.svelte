@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { useDesign } from "../../lib/designs";
+  import { useGauges } from "../../lib/designs";
   import { pct } from "../../lib/format";
 
   // A small donut for a 0-1 level, coloured by level, drawn the design's way: Holo and
@@ -25,7 +25,7 @@
   } = $props();
   const level = $derived(value == null ? null : Math.max(0, Math.min(1, value)));
   const color = $derived(tone ?? (level == null ? "muted" : level < 0.25 ? "bad" : level < 0.5 ? "warn" : "good"));
-  const design = useDesign();
+  const design = useGauges();
   const d = $derived(design());
   const segmented = $derived(d === "holo" || d === "instrument");
   // Segments: each lit one drawn on its own, so the gaps stay where they are.
@@ -61,7 +61,7 @@
   aria-valuemin={0}
   aria-valuemax={1}
 >
-  <div class="dial">
+  <div class="dial round-face">
     {#if segs}
       <svg viewBox="0 0 64 64" aria-hidden="true" class="segs {d}">
         {#if d === "instrument"}
