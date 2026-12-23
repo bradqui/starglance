@@ -23,6 +23,7 @@ Your hub keeps the same things any hub does:
 
 - Your members' names, roles, ranks, and wings, along with the names of their linked PCs and the browsers they're signed in on
 - Their Discord ID, avatar, and sign-in tokens, if they connect Discord
+- The layouts and themes they made, if they choose to give the fleet a copy
 - Ops, sign-ups, and after-action reports, until someone deletes them
 - Fleet events, like seat changes, contracts, and kills, for 30 days
 - Problem reports that members send to your admins, for 30 days

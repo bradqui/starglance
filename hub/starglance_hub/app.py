@@ -36,10 +36,11 @@ from urllib.parse import urlencode, urlsplit
 import aiohttp
 from aiohttp import WSMsgType, web
 from starglance_shared import CREW_ACTIONS, RELEASES_URL
+from starglance_shared.pagepolicy import page_policy
 from starglance_shared.versions import CHANNELS, STABLE
 from starglance_shared.webfiles import page_file
 
-from . import MIN_AGENT_VERSION, __version__
+from . import MIN_AGENT_VERSION, __version__, looks
 from . import reports as reports_mod
 from .auth import FROM_DEVICE, SNOWFLAKE, Auth, page, valid_next
 from .config import Config
@@ -79,7 +80,8 @@ EXPORT_README = """Starglance hub data for "{org}", downloaded {day} from {url} 
 hub.sqlite3 is everything the hub keeps: members and their accounts, linked PCs, signed-in
 browsers, invites, API keys and sign-in codes (every token and key as a hash only; a
 sign-in or linking code still waiting to be typed, ten minutes old at most, as it is),
-the org's settings, the event history and problem reports. Live telemetry isn't stored.
+the org's settings, the event history, problem reports, and the layouts and themes members
+gave the fleet. Live telemetry isn't stored.
 Open it with any SQLite tool. Discord credentials are left out: the org's Discord client
 secret and members' Discord sign-in tokens.
 
@@ -269,6 +271,7 @@ class Hub:
         self.auth = Auth(cfg, self.db, None)
         self.auth.on_role_lost = self._role_lost
         self.web_dir = cfg.web_dir or default_web_dir()
+        self._policy = page_policy(urlsplit(cfg.hub_url).netloc)
         self.setup_url: str | None = None
         self._tasks: list[asyncio.Task] = []
         self._limits: dict[tuple[str, str], deque[float]] = defaultdict(deque)
@@ -487,6 +490,8 @@ class Hub:
                 web.post("/api/agent/ships", self.agent_ships),
                 web.get("/api/agent/fleetyards", self.agent_fleetyards),
                 web.post("/api/agent/actions", self.agent_actions),
+                web.post("/api/agent/looks", self.agent_looks),
+                web.get("/api/agent/looks/{id}", self.agent_member_looks),
                 web.post("/api/agent/crew", self.agent_crew),
                 web.get("/api/agent/members/{id}/actions", self.agent_member_actions),
                 web.post("/api/agent/members/{id}/action", self.agent_member_action),
@@ -540,6 +545,7 @@ class Hub:
                 web.get("/api/ops/past", self.ops_past),
                 web.delete("/api/ops/{id}/report", self.op_report_delete),
                 web.put("/api/ops/{id}/ready", self.op_ready),
+                web.get("/api/looks/{id}", self.member_looks),
                 web.get("/api/ships", self.ships),
                 web.get("/api/fleetyards", self.fleetyards_hangar),
                 web.put("/api/me/fleetyards", self.my_fleetyards),
@@ -608,6 +614,9 @@ class Hub:
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
         resp.headers.setdefault("Referrer-Policy", "same-origin")
         resp.headers.setdefault("X-Frame-Options", "DENY")
+        # Pages draw what other members made (looks.py): the browser is told what they may
+        # load and run, whatever is in it.
+        resp.headers.setdefault("Content-Security-Policy", self._policy)
         if self.cfg.secure:  # the hub's address is https: browsers keep to it for a month
             resp.headers.setdefault("Strict-Transport-Security", f"max-age={HSTS_S}")
         return resp
@@ -1100,6 +1109,7 @@ class Hub:
         """A PC leaving the fleet (Agent settings: Leave the fleet): its key stops working."""
         agent, member = self._agent_member(request)
         self.db.revoke_agent(agent.id, member.id)
+        self.fleet.look_changed(member.id)  # its copy went with it
         await self.fleet.drop_agent(member.id, agent.id, "This PC left the fleet.")
         await self.fleet.close_agent_views(agent.id)
         return web.json_response({"ok": True})
@@ -1197,6 +1207,7 @@ class Hub:
         agent_id = _int(request.match_info["id"])
         if not self.db.revoke_agent(agent_id, member.id):
             raise _json_error(404, "no such PC")
+        self.fleet.look_changed(member.id)  # its copy went with it
         await self.fleet.drop_agent(member.id, agent_id, "This PC was unlinked.")
         await self.fleet.close_agent_views(agent_id)
         return web.json_response({"ok": True})
@@ -1217,6 +1228,10 @@ class Hub:
                     "presence": live.presence(now_ms(), self.cfg) if live else "offline",
                     # Their app's version, as it last said (since this hub started).
                     "version": live.agent_version if live else None,
+                    # Their own look on the fleet's pages: shown, hidden by an admin, or none.
+                    "look": "hidden"
+                    if m.id in self.fleet.hidden_looks
+                    else ("shown" if m.id in self.fleet.looks else None),
                 }
             )
         return web.json_response(out)
@@ -1252,6 +1267,11 @@ class Hub:
                 self.db.end_member_sessions(target.id)
                 await self.fleet.drop_member(target.id, "Your membership is suspended.")
                 await self.fleet.close_member_views(target.id, "Your membership is suspended.")
+        if "hide_look" in body:
+            self.db.hide_look(target.id, body["hide_look"] is True)
+            self.fleet.hidden_looks = self.db.hidden_looks()
+            if target.id in self.fleet.members:
+                self.fleet.look_changed(target.id)
         if "name" in body and clean_name(str(body["name"])):
             if self.db.name_taken(str(body["name"]), but=target.id):
                 raise _json_error(409, "Someone in the fleet has that name already.")
@@ -1745,6 +1765,41 @@ class Hub:
         }
         return web.json_response({"ok": True})
 
+    # -- members' own layouts and themes (decision 307.1, looks.py)
+
+    async def agent_looks(self, request: web.Request) -> web.Response:
+        """A PC hands over its owner's layouts and themes, and who may have them; or, with
+        "off", takes back what it handed over."""
+        agent, member = self._agent_member(request)
+        self._limited(request, "looks", 60)
+        try:
+            level, look = looks.checked(await _body(request))
+        except looks.LookError as exc:
+            raise _json_error(400, str(exc)) from None
+        except RecursionError:
+            raise _json_error(400, "nothing goes that deep") from None
+        self.db.set_look(agent.id, member.id, level, None if level == "off" else looks.packed(look))
+        if member.id in self.fleet.members:
+            self.fleet.look_changed(member.id)
+        return web.json_response({"ok": True})
+
+    def _looks_to_save(self, member_id: str) -> web.Response:
+        """All of what a member lets the fleet take copies of."""
+        found = self.fleet.seen_look(member_id) if member_id in self.fleet.members else None
+        if found is None or found[0] != "save":
+            raise _json_error(404, "They don't share copies of their layouts and themes.")
+        look = found[1]
+        return web.json_response({"layouts": look["layouts"], "themes": look["themes"]})
+
+    async def member_looks(self, request: web.Request) -> web.Response:
+        await self._member(request)
+        return self._looks_to_save(request.match_info["id"])
+
+    async def agent_member_looks(self, request: web.Request) -> web.Response:
+        """The same for the app's Fleet view, with the PC's key."""
+        self._agent_member(request)
+        return self._looks_to_save(request.match_info["id"])
+
     def _actions_target(self, me: Member, member_id: str):
         """The member whose ship it is, the PC to send to, and the grant, if ``me`` may use
         Actions there: on your own ship always (decision 64); on someone else's with the
@@ -2120,6 +2175,7 @@ class Hub:
                 "officer_options": OFFICER_CAN,
                 "pickup_starters": self.pickup_starters(),
                 "ship_models": self.ship_models(),
+                "member_looks": self.fleet.looks_on(),
                 "fleetyards": self._fleetyards_status(),
                 "host": self.cfg.host,
                 "close_request": self._close_request(),
@@ -2150,6 +2206,12 @@ class Hub:
             if not isinstance(body["ship_models"], bool):
                 raise _json_error(400, "ship_models is true or false")
             self.db.set_setting("ship_models_off", None if body["ship_models"] else "1")
+        if "member_looks" in body:
+            if not isinstance(body["member_looks"], bool):
+                raise _json_error(400, "member_looks is true or false")
+            if body["member_looks"] != self.fleet.looks_on():
+                self.db.set_setting("member_looks_off", None if body["member_looks"] else "1")
+                self.fleet.refresh_looks()
         if "pickup_starters" in body:
             if body["pickup_starters"] not in PICKUP_STARTERS:
                 raise _json_error(400, f"pickup_starters is one of {', '.join(PICKUP_STARTERS)}")
@@ -2420,6 +2482,8 @@ class Hub:
                 "download": RELEASES_URL,
                 "org": self.auth.org_name(),
                 "member": member.public(),
+                # Takes its member's own layouts and themes (POST /api/agent/looks).
+                "looks": True,
             }
         )
         limit = RateLimit(AGENT_RATE, AGENT_RATE * 2)
@@ -2502,6 +2566,9 @@ class Hub:
         await ws.send_json({"type": "history", "events": list(fleet.recent)})
         await ws.send_json({"type": "crew", "ships": fleet.crew_ships(member.id)})
         fleet.add_viewer(viewer)
+        viewer.push(fleet.looks_message())
+        if agent_id is None:
+            viewer.push(fleet.own_look(member.id))
         pump = asyncio.create_task(fleet.pump(viewer))
         try:
             async for msg in ws:
