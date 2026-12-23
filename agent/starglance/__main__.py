@@ -241,21 +241,18 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
             reports.buffer.prune()
 
     pruning = loop.create_task(prune_recent())
-    from .toolsessions import open_tools
+    from .toolhost import ToolHost
 
     # Your tool records (decision 271.1): kept on this PC; a replay's only in memory. When
     # they can't be opened, the page says why and everything else runs as usual.
-    tools_again = await open_tools(server, in_memory=playhead is not None)
+    tools = ToolHost(server, install.channel if install else None, in_memory=playhead is not None)
+    await tools.open()
 
     async def tool_ticks() -> None:
-        again = tools_again
         while True:
             await asyncio.sleep(30)
             try:
-                if server.tools is not None:
-                    server.tools.tick()
-                elif again:
-                    again = await open_tools(server)
+                await tools.tick()
             except Exception:  # never the end of the agent
                 logging.getLogger(__name__).exception("Tool sessions")
 
@@ -289,6 +286,7 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
         game=GameActions(lambda: reader.session) if playhead is None else None,
     )
     if playhead is None:
+        tools_moving: set[asyncio.Task] = set()
 
         def use_install(new: Install) -> None:
             """Another install, chosen or found while running (issue #166, decision 247.1):
@@ -303,6 +301,9 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
             pipeline.on_new_log()
             tail = _follow(pipeline, loop, new, watch, lambda: reader.install is new)
             tail.start()
+            moving = loop.create_task(tools.follow(new.channel))
+            tools_moving.add(moving)
+            moving.add_done_callback(tools_moving.discard)
 
         control.use_install = use_install
         control.follows = follows
@@ -334,8 +335,7 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
         update_checks.cancel()
         pruning.cancel()
         tool_ticking.cancel()
-        if server.tools is not None:
-            server.tools.store.close()
+        await tools.close()
         if log_watch is not None:
             log_watch.cancel()
         if watch is not None:

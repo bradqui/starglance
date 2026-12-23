@@ -13,7 +13,7 @@ import pytest
 from starglance import toolstore
 from starglance.localserver import LocalServer
 from starglance.runtime import Pipeline
-from starglance.toolsessions import open_tools
+from starglance.toolhost import ToolHost
 from starglance.toolstore import MIGRATIONS, UNNAMED, CantOpen, Change, NotNow, ToolStore
 
 from .test_tools import MIN, ORIGIN, T0, keeper, snap
@@ -26,7 +26,7 @@ FIRST = 4
 def home(monkeypatch, tmp_path):
     """The player's file, made by the real tools: two sessions and what they mined."""
     path = tmp_path / "tools" / "tools.db"
-    monkeypatch.setattr(toolstore, "store_path", lambda: path)
+    monkeypatch.setenv("STARGLANCE_HOME", str(tmp_path))
     monkeypatch.setattr(toolstore, "OPEN_WAIT_S", 0.1)
     monkeypatch.setattr(toolstore, "MIGRATIONS", list(MIGRATIONS[:3]))
     tools, _, clock = keeper(ToolStore(path))
@@ -290,6 +290,7 @@ def test_the_app_runs_without_the_records_and_gets_them_later(home, monkeypatch)
         pipeline = Pipeline()
         server = LocalServer(pipeline, port=0, web_dir=Path("does-not-exist"))
         with_change(monkeypatch, "ALTER TABLE records ADD COLUMN extra TEXT")
+        host = ToolHost(server, "LIVE")
         await server.start()
         url = f"http://127.0.0.1:{server.port}"
 
@@ -301,7 +302,8 @@ def test_the_app_runs_without_the_records_and_gets_them_later(home, monkeypatch)
 
         try:
             with held(home):
-                assert await open_tools(server) is True, "worth trying again"
+                await host.open()
+                assert host.again, "worth trying again"
                 async with aiohttp.ClientSession() as http:
                     async with http.ws_connect(f"{url}/ws") as ws:
                         assert "They're safe" in (await told(ws))["problem"]
@@ -313,7 +315,8 @@ def test_the_app_runs_without_the_records_and_gets_them_later(home, monkeypatch)
                         assert r.status == 503 and "safe" in (await r.json())["error"]
             async with aiohttp.ClientSession() as http, http.ws_connect(f"{url}/ws") as ws:
                 assert "problem" in await told(ws)
-                assert await open_tools(server) is False
+                await host.tick()
+                assert not host.again
                 state = await told(ws)
                 assert "problem" not in state and len(state["recent"]) == 2
                 pipeline._notify("snapshot", snap(T0 + 99 * MIN, operator="mining"))
@@ -323,6 +326,99 @@ def test_the_app_runs_without_the_records_and_gets_them_later(home, monkeypatch)
             async with aiohttp.ClientSession() as http, http.ws_connect(f"{url}/ws") as ws:
                 assert "problem" in await told(ws)
         finally:
+            await host.close()
             await server.stop()
 
     asyncio.run(main())
+
+
+# ---------------------------------------------------------------- whose records
+
+
+def test_which_game_has_records_of_its_own():
+    names = {c: toolstore.universe(c) for c in (None, "LIVE", "HOTFIX", "ptu", "EPTU", "Odd")}
+    assert names == {
+        None: "LIVE",
+        "LIVE": "LIVE",
+        "HOTFIX": "LIVE",  # plays on LIVE's progress
+        "ptu": "PTU",
+        "EPTU": "EPTU",
+        "Odd": "LIVE",
+    }
+
+
+def test_ptu_is_kept_apart_from_live(home):
+    """Moving to the PTU and back: each has its own ships and sessions, and a session left
+    running on LIVE is still running there."""
+
+    async def main():
+        pipeline = Pipeline()
+        server = LocalServer(pipeline, port=0, web_dir=Path("does-not-exist"))
+        told = []
+        pipeline.subscribe(lambda kind, x: told.append(x) if kind == "tools" else None)
+        host = ToolHost(server, "LIVE")
+        await host.open()
+        server.tools.clock = lambda: T0 + 99 * MIN
+        pipeline._notify("snapshot", snap(T0 + 99 * MIN, place="Lorville"))
+        live = server.tools.start("mining")["id"]
+        watched = len(pipeline._listeners)
+        await host.follow("HOTFIX")
+        assert server.tools.running == live, "the same records"
+
+        await host.follow("PTU")
+        ptu = server.tools.state()
+        assert ptu["universe"] == "PTU" and not ptu["recent"] and not ptu["mining"]["ships"]
+        assert told[-1]["universe"] == "PTU" and len(pipeline._listeners) == watched
+        pipeline._notify("snapshot", snap(T0 + 100 * MIN, place="Area18"))
+        server.tools.start("mining")
+        assert (home.parent / "ptu" / "tools.db").exists()
+
+        await host.follow("LIVE")
+        back = server.tools.state()
+        assert back["universe"] is None and back["running"]["id"] == live
+        assert [p["value"] for p in back["running"]["places"]] == ["Lorville"]
+        assert back["running"]["active_since"] is None, "you weren't in LIVE meanwhile"
+        assert len(back["recent"]) == 2 and back["mining"]["ships"][0]["name"] == "Prospector"
+        await host.close()
+
+    asyncio.run(main())
+
+
+def test_new_records_beside_another_builds(home, monkeypatch):
+    async def main():
+        with_change(monkeypatch, "CREATE TABLE theirs (x)", name="their-branch")
+        ToolStore.open().close()
+        theirs = rows(home)
+        with_change(monkeypatch, "CREATE TABLE ours (x)", name="this-branch")
+        pipeline = Pipeline()
+        server = LocalServer(pipeline, port=0, web_dir=Path("does-not-exist"))
+        host = ToolHost(server, "LIVE")
+        await host.open()
+        await server.start()
+        url = f"http://127.0.0.1:{server.port}/api/tools/records"
+
+        async def ask(http, body):
+            async with http.post(url, headers=ORIGIN(server), json=body) as r:
+                return r.status
+
+        try:
+            assert server.tools_state()["can_start_new"] is True
+            async with aiohttp.ClientSession() as http:
+                assert await ask(http, {"action": "delete"}) == 400 and server.tools is None
+                assert await ask(http, {"action": "new"}) == 200
+                assert server.tools_state()["recent"] == []
+                assert await ask(http, {"action": "new"}) == 400, "only when they can't be used"
+            (kept,) = home.parent.glob("tools-other-build-*.db")
+            assert rows(kept) == theirs
+        finally:
+            await host.close()
+            await server.stop()
+
+    asyncio.run(main())
+
+
+def test_starting_new_records_is_never_a_devices():
+    from starglance import lanview
+
+    assert not any("/tools/records" in route[1] for route in lanview.FULL_ROUTES)
+    assert "/api/tools/records" not in Path(lanview.__file__).read_text(encoding="utf-8")

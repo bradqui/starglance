@@ -16,14 +16,12 @@
 
 from __future__ import annotations
 
-import asyncio
 import contextlib
 import json
 import logging
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
 from starglance_shared import Location, Snapshot
 from starglance_shared.shipid import ship_words
@@ -31,10 +29,7 @@ from starglance_shared.shipid import ship_words
 from .runtime import GameState, now_ms
 from .toolledger import Ledger
 from .toolmining import Mining
-from .toolstore import CantOpen, NotNow, ReadOnly, ToolStore
-
-if TYPE_CHECKING:
-    from .localserver import LocalServer
+from .toolstore import LIVE, NotNow, ReadOnly, ToolStore
 
 log = logging.getLogger(__name__)
 
@@ -224,6 +219,14 @@ class ToolSessions:
             self.end_offer = True
             self._changed()
 
+    def leave(self) -> None:
+        """These records are put away, for another universe's or as the app stops: what was
+        open ends at the last frame. A running session runs on when they're opened again."""
+        if self._last_t is not None:
+            self.mining.seen(None, None, self._last_t)
+            self._close("active", self._last_t)
+            self._close("mode", self._last_t)
+
     def tick(self, now: int | None = None) -> None:
         """Every half minute or so: close the active span where frames stopped, end a
         forgotten session, and make today's copy of the file."""
@@ -386,6 +389,7 @@ class ToolSessions:
             "newer": self.store.newer,
             "kept": self.store.path is not None,
             "set_aside": self.store.set_aside,
+            "universe": None if self.store.universe == LIVE else self.store.universe,
             "activities": [{"id": a.id, "label": a.label} for a in ACTIVITIES.values()],
             "offer": self.offer,
             "end_offer": self.end_offer,
@@ -540,29 +544,3 @@ class ToolSessions:
             self.notify(self.state())
         except Exception:
             log.exception("Tool sessions: telling the page failed")
-
-
-async def open_tools(server: LocalServer, *, in_memory: bool = False) -> bool:
-    """Open the records and give them to ``server`` and its pipeline, or tell its pages why
-    not. True: they couldn't be opened now, and trying again later may work."""
-    pipeline = server.pipeline
-    try:
-        try:
-            store = await asyncio.to_thread(ToolStore.open, in_memory=in_memory)
-            tools = ToolSessions(
-                store, notify=lambda state: pipeline._notify("tools", state), replay=in_memory
-            )
-        except CantOpen:
-            raise
-        except Exception as exc:
-            log.exception("Tool records: opening failed")
-            raise CantOpen("failed") from exc
-    except CantOpen as exc:
-        if server.tools_problem != str(exc):
-            server.tools_problem = str(exc)
-            pipeline._notify("tools", {"problem": str(exc)})
-        return exc.retry
-    server.tools, server.tools_problem = tools, None
-    pipeline.subscribe(tools.on_pipeline)
-    tools._changed()
-    return False

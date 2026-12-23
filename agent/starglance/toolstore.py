@@ -404,17 +404,30 @@ def _why(exc: sqlite3.Error) -> str | None:
     }.get(code & 0xFF if isinstance(code, int) else None)
 
 
-def store_path() -> Path:
-    return paths.data_dir() / "tools" / "tools.db"
+LIVE = "LIVE"
+TEST_UNIVERSES = ("PTU", "EPTU", "TECH-PREVIEW")
+"""The game's channels with characters of their own, wiped now and then. HOTFIX isn't one: it
+plays on LIVE's progress."""
 
 
-def _set_aside(path: Path) -> Path:
-    """Move a damaged file, and what SQLite keeps beside it, out of the way: under a name
-    nothing has, so it never takes the place of one set aside before."""
+def universe(channel: str | None) -> str:
+    """Whose characters and wallets a channel plays with. One we don't know is LIVE's."""
+    name = (channel or "").upper()
+    return name if name in TEST_UNIVERSES else LIVE
+
+
+def store_path(where: str = LIVE) -> Path:
+    folder = paths.data_dir() / "tools"
+    return (folder if where == LIVE else folder / where.lower()) / "tools.db"
+
+
+def _set_aside(path: Path, why: str = "unreadable") -> Path:
+    """Move a file that can't be used, and what SQLite keeps beside it, out of the way: under
+    a name nothing has, so it never takes the place of one set aside before."""
     stamp = time.strftime("%Y-%m-%d-%H%M%S")
     n = 1
     while True:
-        to = path.with_name(f"tools-unreadable-{stamp}{f'-{n}' if n > 1 else ''}.db")
+        to = path.with_name(f"tools-{why}-{stamp}{f'-{n}' if n > 1 else ''}.db")
         if not to.exists():
             break
         n += 1
@@ -430,6 +443,7 @@ class ToolStore:
 
     def __init__(self, path: Path | None = None) -> None:
         self.path = path
+        self.universe = LIVE
         self.newer = False
         """The file has changes this version doesn't know: read-only."""
         self.set_aside: str | None = None
@@ -455,23 +469,26 @@ class ToolStore:
             raise
 
     @classmethod
-    def open(cls, *, in_memory: bool = False) -> ToolStore:
-        """The player's file, or one in memory (a replay: nothing it does is kept).
+    def open(cls, where: str = LIVE, *, in_memory: bool = False) -> ToolStore:
+        """The player's file for one ``universe``, or one in memory (a replay: nothing it does
+        is kept).
         ``CantOpen`` when it can't be opened as it is, with the file untouched. Only a file
         SQLite calls damaged is set aside, never deleted, and a new one started."""
         if in_memory:
             return cls(None)
-        path = store_path()
+        path = store_path(where)
         try:
             try:
-                return cls(path)
+                store = cls(path)
+                store.universe = where
+                return store
             except sqlite3.DatabaseError as exc:
                 if _why(exc) != "damaged":
                     raise
                 log.exception("Tool records: %s is damaged; set aside, starting a new one", path)
                 aside = _set_aside(path)
                 store = cls(path)
-                store.set_aside = aside.name
+                store.universe, store.set_aside = where, aside.name
                 return store
         except (sqlite3.Error, OSError) as exc:
             why = _why(exc) if isinstance(exc, sqlite3.Error) else None
@@ -480,6 +497,12 @@ class ToolStore:
             raise CantOpen(
                 "busy" if why == "busy" else "room" if why == "room" else "failed"
             ) from exc
+
+    @staticmethod
+    def set_other_aside(where: str) -> str:
+        """Keep a file another build changed under another name, so new records can start.
+        Returns the name."""
+        return _set_aside(store_path(where), "other-build").name
 
     @property
     def version(self) -> int:

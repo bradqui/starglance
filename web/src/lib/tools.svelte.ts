@@ -36,6 +36,8 @@ export interface ToolsState {
   newer: boolean;
   /** Kept on this PC (false: a replay, kept in memory only). */
   kept: boolean;
+  /** Whose records these are, when they aren't LIVE's: "PTU". */
+  universe?: string | null;
   /** The records were damaged, so new ones were started: the damaged file's name. */
   set_aside?: string | null;
   activities: { id: string; label: string }[];
@@ -80,6 +82,23 @@ export function pickTool(id: ToolId): void {
   } catch {
     /* storage unavailable: fine */
   }
+}
+
+/** Why your tool records can't be opened, in the agent's words. */
+export interface ToolsProblem {
+  problem: string;
+  /** They're another build's: new ones can be started beside them, on the PC (PR.1). */
+  can_start_new?: boolean;
+}
+
+/** Start new records, keeping the file that can't be used beside them. */
+export async function startNewRecords(): Promise<void> {
+  const r = await fetch("/api/tools/records", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "new" }),
+  });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? `The agent said ${r.status}.`);
 }
 
 export async function sessionCall(body: Record<string, unknown>): Promise<{ session: ToolSession | null; tools: ToolsState }> {
