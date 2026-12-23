@@ -135,6 +135,20 @@ MIGRATIONS: list[str] = [
         PRIMARY KEY (scope, tool, name, key)
     );
     """,
+    # 3 (decision 309.1): which sessions a holding came from, and how much from each; '' is ore
+    # you had, from none. It takes the place of the one session a holding could name.
+    """
+    CREATE TABLE holding_sources (
+        holding_id TEXT NOT NULL REFERENCES holdings(id) ON DELETE CASCADE,
+        session_id TEXT NOT NULL,
+        amount REAL NOT NULL,
+        PRIMARY KEY (holding_id, session_id)
+    );
+    CREATE INDEX holding_sources_session ON holding_sources(session_id);
+    INSERT INTO holding_sources (holding_id, session_id, amount)
+        SELECT id, COALESCE(session_id, ''), amount FROM holdings;
+    ALTER TABLE holdings DROP COLUMN session_id;
+    """,
 ]
 
 

@@ -368,6 +368,7 @@ class LocalServer:
                 web.get("/api/tools", self._tools),
                 web.post("/api/tools/session", self._tools_session),
                 web.post("/api/tools/mining", self._tools_mining),
+                web.post("/api/tools/refinery", self._tools_refinery),
                 web.get("/api/layouts", self._layouts),
                 web.post("/api/layouts", self._layouts_save),
                 web.get("/api/themes", self._themes),
@@ -1202,6 +1203,60 @@ class LocalServer:
             elif action == "rate":
                 rate = body.get("rate")
                 result = mining.rate_set(text("what"), None if rate is None else number("rate"))
+            else:
+                return web.json_response({"error": "Bad request."}, status=400)
+        except ReadOnly as exc:
+            return web.json_response({"error": str(exc)}, status=409)
+        except ValueError as exc:
+            return web.json_response({"error": str(exc)}, status=400)
+        return web.json_response({"result": result, "tools": self.tools.state()})
+
+    async def _tools_refinery(self, request: web.Request) -> web.Response:
+        """The Refinery tool's changes (decision 309.2): start, cancel and collect a job, move
+        or take off refined material. The PC's, and a device's with Full control."""
+        from .toolstore import ReadOnly
+
+        if self.tools is None:
+            return web.json_response({"error": "Tools aren't running."}, status=503)
+        try:
+            body = await request.json()
+        except ValueError:
+            body = None
+        if not isinstance(body, dict):
+            return web.json_response({"error": "Bad request."}, status=400)
+        refinery = self.tools.refinery
+
+        def text(name: str) -> str:
+            v = body.get(name)
+            return v if isinstance(v, str) else ""
+
+        action = body.get("action")
+        try:
+            if action == "start":
+                lines = body.get("lines")
+                if not isinstance(lines, list):
+                    raise ValueError("Bad request.")
+                result = refinery.start(
+                    text("ship"),
+                    text("place"),
+                    text("process"),
+                    lines,
+                    body.get("minutes"),
+                    body.get("cost"),
+                )
+            elif action == "cancel":
+                result = refinery.cancel(text("id"))
+            elif action == "collect":
+                got = body.get("got")
+                if not isinstance(got, dict):
+                    raise ValueError("Bad request.")
+                result = refinery.collect(text("id"), got, text("to") or None)
+            elif action == "move":
+                result = refinery.move(
+                    text("id"), to=text("to") or None, place=text("place") or None
+                )
+            elif action == "remove":
+                result = refinery.remove(text("id"), text("why"))
             else:
                 return web.json_response({"error": "Bad request."}, status=400)
         except ReadOnly as exc:

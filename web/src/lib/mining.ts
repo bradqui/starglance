@@ -29,8 +29,11 @@ export interface MShip {
   /** What its attached bags hold, in SCU. */
   capacity: number;
   fill: number;
-  /** Its own hold. */
+  /** Its own hold: ore and inert. */
   lines: MLine[];
+  /** Refined material in its hold: Refinery's (decision 309.2). Absent from an agent
+   * before it. */
+  refined?: MLine[];
   updated: number | null;
   /** Time in mining mode since its last update (the ship you're in, during a session). */
   mined_since_ms: number;

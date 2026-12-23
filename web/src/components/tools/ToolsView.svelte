@@ -26,6 +26,7 @@
   import Group from "../settings/Group.svelte";
   import Row from "../settings/Row.svelte";
   import MiningPage from "./mining/MiningPage.svelte";
+  import RefineryPage from "./refinery/RefineryPage.svelte";
 
   let {
     tools,
@@ -122,6 +123,8 @@
   // A tool with a page of its own shows Now in its summary (decision 289.1): the session in
   // one line, "Mining · Aaron Halo · 2h 14m · MISC Prospector".
   const ownNow = $derived(tool.id === "mining" && !!tools?.mining);
+  /** A standing tool (Refinery, decision 309.2) has no sessions: only its page. */
+  const standing = $derived(tool.id === "refinery");
   const nowLine = $derived.by(() => {
     if (running) {
       const place = running.places.length ? running.places[running.places.length - 1].value : "";
@@ -202,7 +205,7 @@
   {/if}
 {/snippet}
 
-<section class="tools" class:framed class:own={ownNow} aria-label="{tool.name}: your records">
+<section class="tools" class:framed class:own={ownNow || standing} aria-label="{tool.name}: your records">
   {#if !tools}
     <p class="wait">{socket === "open" ? "Waiting for the agent…" : view.remote ? "Can't reach the PC." : "Can't reach the agent."}</p>
   {:else}
@@ -228,7 +231,7 @@
         <p class="foot">A replay: sessions here are kept only until the agent stops.</p>
       {/if}
 
-      {#if !ownNow}
+      {#if !ownNow && !standing}
       <Group title="Now">
         {#if running}
           <Row label="{activity.label} session" hint="Started {when(running.started, now)}">
@@ -281,7 +284,15 @@
         />
       {/if}
 
-      {#if !ownNow}{@render records()}{/if}
+      {#if standing}
+        {#if tools.refinery && tools.mining}
+          <RefineryPage r={tools.refinery} m={tools.mining} {now} writes={toolWrites} {framed} />
+        {:else}
+          <p class="wait">Update Starglance on the PC to use {tool.name}.</p>
+        {/if}
+      {/if}
+
+      {#if !ownNow && !standing}{@render records()}{/if}
     </div>
     {/key}
   {/if}

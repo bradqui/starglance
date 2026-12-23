@@ -26,6 +26,7 @@ from starglance_shared import Snapshot
 
 from .runtime import GameState, now_ms
 from .toolmining import Mining
+from .toolrefinery import Refinery
 from .toolstore import ReadOnly, ToolStore
 
 log = logging.getLogger(__name__)
@@ -108,6 +109,8 @@ class ToolSessions:
                 self._open[span["kind"]] = (span["rowid"], span["value"], span["start"])
         self.mining = Mining(self)
         """The Mining tool's ships, bags and what's in them (decision 272.2)."""
+        self.refinery = Refinery(self, self.mining)
+        """Your refinery jobs and refined material (decision 309.2)."""
 
     # ------------------------------------------------------------ what the game says
 
@@ -335,6 +338,7 @@ class ToolSessions:
             "running": self.session(self.running) if self.running else None,
             "recent": recent,
             "mining": self.mining.state(),
+            "refinery": self.refinery.state(),
         }
 
     def session(self, sid: str) -> dict:

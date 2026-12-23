@@ -29,6 +29,9 @@ app works out the rest.
   no bags: the game named it, so the player needn't.
 - **Rates:** one per ore, entered and remembered, at the player's own scope (References).
   A Yield's value is its amount at the rate when it's written, the rate kept with it.
+- **Came from** (decision 309.1): each line keeps how much of it each session mined, wherever
+  it's moved. What's taken out of a mixed line is shared out by what each put in, except a
+  correction, which comes off the running session's first, as it does in its records.
 - Every change is an event in the store.
 """
 
@@ -95,6 +98,13 @@ HOWS = ("attached", "stowed", "station", "transit")
 
 Key = tuple[str, str, int | None]
 """A line: (what, kind, quality), quality as the game shows it."""
+CARGO = ("ore", "inert")
+"""What Update contents enters. Refined material in a ship's hold is Refinery's (decision
+309.2): never entered here, and never counted as mined."""
+
+Came = dict[str, float]
+"""Which sessions an amount came from, and how much from each (decision 309.1); ``""`` is
+from none: ore you already had."""
 
 
 def band_of(quality: int) -> str:
@@ -105,6 +115,34 @@ def band_of(quality: int) -> str:
 
 def _r(x: float) -> float:
     return round(x + 0.0, 3)
+
+
+def share(came: Came, amount: float) -> Came:
+    """``amount`` shared out as ``came`` is."""
+    total = sum(x for x in came.values() if x > 0)
+    if total <= 0:
+        return {"": amount}
+    out = {sid: x * amount / total for sid, x in came.items() if x > 0}
+    # A rounding's crumb is nobody's; the largest share is always kept.
+    top = max(out.values())
+    kept = {sid: x for sid, x in out.items() if x > EPS or x == top}
+    total = sum(kept.values())
+    return {sid: x * amount / total for sid, x in kept.items()}
+
+
+def merge(a: Came, b: Came) -> Came:
+    return {sid: a.get(sid, 0.0) + b.get(sid, 0.0) for sid in a | b}
+
+
+def take(came: Came, amount: float, first: str | None = None) -> Came:
+    """What ``amount`` out of a mixed line came from: ``first``'s before the others', the
+    rest by what each put in."""
+    own = min(amount, came.get(first, 0.0)) if first is not None else 0.0
+    others = {sid: x - (own if sid == first else 0.0) for sid, x in came.items()}
+    others = {sid: x for sid, x in others.items() if x > 1e-9}
+    out: Came = {first: own} if first is not None and own > 0 else {}
+    rest = min(amount - own, sum(others.values()))
+    return merge(out, share(others, rest)) if rest > 1e-9 else out
 
 
 class Mining:
@@ -198,10 +236,12 @@ class Mining:
         return self.db.execute(sql + " ORDER BY CAST(substr(name, 5) AS INTEGER)", args).fetchall()
 
     def _lines(self, cid: str) -> dict[Key, sqlite3.Row]:
+        """The ore and inert in a container (refined material isn't Mining's)."""
         return {
             (r["what"], r["kind"], r["quality"]): r
             for r in self.db.execute(
-                "SELECT * FROM holdings WHERE container_id = ? AND phase = 'moving' AND amount > ?",
+                "SELECT * FROM holdings WHERE container_id = ? AND phase = 'moving' "
+                "AND amount > ? AND kind IN ('ore', 'inert')",
                 (cid, EPS),
             )
         }
@@ -221,6 +261,25 @@ class Mining:
         ).fetchone()
         return float(row["s"])
 
+    def came(self, hid: str) -> Came:
+        """Which sessions a holding came from, and how much from each."""
+        return {
+            r["session_id"]: float(r["amount"])
+            for r in self.db.execute(
+                "SELECT session_id, amount FROM holding_sources WHERE holding_id = ? "
+                "ORDER BY amount DESC, session_id",
+                (hid,),
+            )
+        }
+
+    def set_came(self, db: sqlite3.Connection, hid: str, came: Came, amount: float) -> None:
+        """Keep where a holding came from, its shares adding up to ``amount``."""
+        db.execute("DELETE FROM holding_sources WHERE holding_id = ?", (hid,))
+        db.executemany(
+            "INSERT INTO holding_sources (holding_id, session_id, amount) VALUES (?,?,?)",
+            [(hid, sid, x) for sid, x in share(came, amount).items()],
+        )
+
     def _add(
         self,
         db: sqlite3.Connection,
@@ -230,25 +289,42 @@ class Mining:
         *,
         basis: str,
         t: int,
-        session_id: str | None,
-    ) -> None:
-        """Change a container's line by ``amount`` (never below zero)."""
+        came: Came | None = None,
+        first: str | None = None,
+    ) -> Came:
+        """Change a container's line by ``amount`` (never below zero). What's added came from
+        ``came`` (none: ore you had). What's taken is returned with where it came from: by
+        what each session put in, but from session ``first`` before the others."""
         what, kind, quality = key
         row = db.execute(
             "SELECT id, amount, basis FROM holdings WHERE container_id = ? AND what = ? "
             "AND kind = ? AND quality IS ? AND phase = 'moving'",
             (cid, what, kind, quality),
         ).fetchone()
+        if amount > 0:
+            came = share(came or {"": 1.0}, amount)
+            if row is None:
+                if amount <= EPS:
+                    return {}
+                hid, new = uuid.uuid4().hex, _r(amount)
+                db.execute(
+                    "INSERT INTO holdings (id, what, kind, quality, amount, unit, container_id, "
+                    "state, phase, basis, last_known) "
+                    "VALUES (?,?,?,?,?, 'SCU', ?, 'aboard', 'moving', ?, ?)",
+                    (hid, what, kind, quality, new, cid, basis, t),
+                )
+            else:
+                hid, new = row["id"], _r(row["amount"] + amount)
+                db.execute(
+                    "UPDATE holdings SET amount = ?, basis = ?, last_known = ? WHERE id = ?",
+                    (new, basis, t, hid),
+                )
+            self.set_came(db, hid, merge(self.came(hid), came), new)
+            return came
         if row is None:
-            if amount <= EPS:
-                return
-            db.execute(
-                "INSERT INTO holdings (id, what, kind, quality, amount, unit, container_id, "
-                "state, phase, basis, last_known, session_id) "
-                "VALUES (?,?,?,?,?, 'SCU', ?, 'aboard', 'moving', ?, ?, ?)",
-                (uuid.uuid4().hex, what, kind, quality, _r(amount), cid, basis, t, session_id),
-            )
-            return
+            return {}
+        have = self.came(row["id"])
+        taken = take(have, min(-amount, row["amount"]), first)
         new = _r(max(0.0, row["amount"] + amount))
         if new <= EPS:
             db.execute("DELETE FROM holdings WHERE id = ?", (row["id"],))
@@ -257,6 +333,9 @@ class Mining:
                 "UPDATE holdings SET amount = ?, basis = ?, last_known = ? WHERE id = ?",
                 (new, basis, t, row["id"]),
             )
+            left = {sid: x - taken.get(sid, 0.0) for sid, x in have.items()}
+            self.set_came(db, row["id"], left, new)
+        return taken
 
     def _set_details(self, db: sqlite3.Connection, cid: str, **changes) -> None:
         row = db.execute("SELECT details FROM containers WHERE id = ?", (cid,)).fetchone()
@@ -407,6 +486,7 @@ class Mining:
         mined and never off it. Returns the SCU lost, inert and all."""
         sid = self._session()
         lost = self._amounts(cids)
+        total = sum(self._fill(cid) for cid in cids)  # refined material too
         for cid in cids:
             db.execute(
                 "UPDATE holdings SET state = 'lost', phase = 'gone', last_known = ? "
@@ -417,7 +497,7 @@ class Mining:
             for key, amount in lost.items():
                 if key[1] != "inert":
                     self._record(db, sid, key, amount, t=t, details=details, lost=True)
-        return sum(lost.values())
+        return total
 
     def _remove(self, db: sqlite3.Connection, cids: list[str], t: int, data: dict) -> None:
         for cid in cids:
@@ -525,17 +605,25 @@ class Mining:
                 h["amount"],
                 basis=h["basis"],
                 t=t,
-                session_id=h["session_id"],
+                came=self.came(h["id"]),
             )
             db.execute("DELETE FROM holdings WHERE id = ?", (h["id"],))
+        # Refined material keeps its line, and with it the job it's from.
+        refined = self._fill(cid)
+        db.execute(
+            "UPDATE holdings SET container_id = ?, last_known = ? "
+            "WHERE container_id = ? AND phase = 'moving'",
+            (to["id"], t, cid),
+        )
         stowed = [b for b in bags if b not in on]
         out = []
         if on:
             out.append(f"{self._names(on)} on {to['name']}'s rack")
         if stowed:
             out.append(f"{self._names(stowed)} stowed in {to['name']}")
-        if own:
-            out.append(f"{sum(h['amount'] for h in own.values()):.2f} SCU in {to['name']}'s hold")
+        if own or refined > EPS:
+            scu = sum(h["amount"] for h in own.values()) + refined
+            out.append(f"{scu:.2f} SCU in {to['name']}'s hold")
         return f" {'; '.join(out)}. Moving is never mined."
 
     def _to_station(self, db, ship: sqlite3.Row, bags: list[sqlite3.Row], place: str, t: int):
@@ -782,6 +870,8 @@ class Mining:
         for ln in lines:
             if not isinstance(ln, dict):
                 raise ValueError("Bad line.")
+            if ln.get("kind") == "refined":  # Refinery's: never entered here
+                continue
             what = str(ln.get("what") or "").strip()
             kind = "inert" if ln.get("kind") == "inert" or what == INERT else "ore"
             quality = ln.get("quality")
@@ -813,6 +903,8 @@ class Mining:
         """Update contents: ``target`` a ship (the whole ship) or one bag (entered exactly).
         ``lines`` are what it holds now; a line left out holds none."""
         row = self._container(target)
+        if row["kind"] not in ("ship", "bag"):
+            raise ValueError("Pick a ship or a bag.")
         new = self._parse(lines)
         if row["kind"] == "ship":
             return self._update_ship(row, new)
@@ -851,7 +943,7 @@ class Mining:
                                 d * b["capacity"] / cap,
                                 basis=basis,
                                 t=t,
-                                session_id=sid,
+                                came={sid or "": 1.0},
                             )
                         if sid:
                             self._record(db, sid, key, d, t=t, details={"ship": ship["id"]})
@@ -869,7 +961,7 @@ class Mining:
                             d,
                             basis="entered",
                             t=t,
-                            session_id=sid if mines else None,
+                            came={sid if mines and sid else "": 1.0},
                         )
                         if mines:
                             self._record(db, sid, key, d, t=t, details={"ship": ship["id"]})
@@ -877,7 +969,7 @@ class Mining:
                         else:
                             existing[key] = d
                 else:
-                    self._take(db, key, -d, attached, ship, stowed, t)
+                    self._take(db, key, -d, attached, ship, stowed, t, sid)
                     if sid:
                         back = min(-d, self._recorded(sid, key))
                         if back > EPS:
@@ -914,23 +1006,30 @@ class Mining:
             )
         return self._done(self._said(ship["name"], mined, existing, corrected, attached, sid))
 
-    def _take(self, db, key: Key, amount: float, attached, ship, stowed, t: int) -> None:
+    def _take(self, db, key, amount: float, attached, ship, stowed, t: int, first=None) -> None:
         """Take ``amount`` of a line out of a ship: its attached bags first (in proportion to
         what they hold), then its own hold, then its stowed bags."""
         for group in (attached, [ship], stowed):
-            have = {c["id"]: self._held(db, c["id"], key) for c in group}
-            total = sum(have.values())
-            if total <= EPS:
-                continue
-            part = min(amount, total)
-            for cid, h in have.items():
-                if h > EPS:
-                    self._add(
-                        db, cid, key, -part * h / total, basis="assumed", t=t, session_id=None
-                    )
-            amount -= part
+            took = self.take_from(db, [c["id"] for c in group], key, amount, t, first)
+            amount -= sum(sum(came.values()) for came in took.values())
             if amount <= EPS:
                 return
+
+    def take_from(
+        self, db, cids: list[str], key: Key, amount: float, t: int, first: str | None = None
+    ) -> dict[str, Came]:
+        """Take up to ``amount`` of a line out of these containers, in proportion to what each
+        holds. What came out of each, and which sessions it was from."""
+        have = {cid: self._held(db, cid, key) for cid in cids}
+        total = sum(have.values())
+        part = min(amount, total)
+        if part <= EPS:
+            return {}
+        return {
+            cid: self._add(db, cid, key, -part * h / total, basis="assumed", t=t, first=first)
+            for cid, h in have.items()
+            if h > EPS
+        }
 
     @staticmethod
     def _held(db, cid: str, key: Key) -> float:
@@ -967,23 +1066,12 @@ class Mining:
                 if abs(d) < 0.005:
                     continue
                 if d > 0:  # found among its mates first: it was split away from it
-                    have = {m["id"]: self._held(db, m["id"], key) for m in mates}
-                    pool = sum(have.values())
-                    found = min(d, pool)
-                    if found > EPS:
-                        resplit = True
-                        for cid, h in have.items():
-                            if h > EPS:
-                                self._add(
-                                    db,
-                                    cid,
-                                    key,
-                                    -found * h / pool,
-                                    basis="assumed",
-                                    t=t,
-                                    session_id=None,
-                                )
-                    rest = _r(d - found)
+                    came: Came = {}
+                    took = self.take_from(db, [m["id"] for m in mates], key, d, t)
+                    for x in took.values():
+                        came = merge(came, x)
+                    resplit = resplit or bool(took)
+                    rest = _r(d - sum(came.values()))
                     if rest > EPS:
                         if filling:
                             assert sid is not None
@@ -998,9 +1086,21 @@ class Mining:
                             mined[key] = rest
                         else:
                             existing[key] = rest
+                        came = merge(came, {sid if filling and sid else "": rest})
+                    self._add(db, bag["id"], key, d, basis="entered", t=t, came=came)
                 else:  # back to its mates, by capacity: the split gave it too much
                     cap = sum(m["capacity"] or 0 for m in mates)
-                    if mates and cap > 0:
+                    back_to_mates = bool(mates) and cap > 0
+                    came = self._add(
+                        db,
+                        bag["id"],
+                        key,
+                        d,
+                        basis="entered",
+                        t=t,
+                        first=None if back_to_mates else sid,
+                    )
+                    if back_to_mates:
                         resplit = True
                         for m in mates:
                             self._add(
@@ -1010,7 +1110,7 @@ class Mining:
                                 -d * m["capacity"] / cap,
                                 basis="assumed",
                                 t=t,
-                                session_id=None,
+                                came=came,
                             )
                     elif sid:
                         back = min(-d, self._recorded(sid, key))
@@ -1024,9 +1124,6 @@ class Mining:
                                 details={"bag": bag["id"], "correction": True},
                             )
                             corrected[key] = back
-                self._add(
-                    db, bag["id"], key, d, basis="entered", t=t, session_id=sid if d > 0 else None
-                )
             # Everything it holds is now entered, line by line.
             db.execute(
                 "UPDATE holdings SET basis = 'entered', last_known = ? WHERE container_id = ?",
@@ -1378,7 +1475,9 @@ class Mining:
                     "aboard": r["id"] == aboard,
                     "capacity": _r(sum(b["capacity"] or 0 for b in mine if b["how"] == "attached")),
                     "fill": _r(fill),
-                    "lines": own,
+                    "lines": [x for x in own if x["kind"] in CARGO],
+                    # Refined material collected into its hold: Refinery's (decision 309.2).
+                    "refined": [x for x in own if x["kind"] not in CARGO],
                     "updated": updated,
                     "mined_since_ms": self._mode_ms_since(updated or 0) if r["id"] == aboard else 0,
                 }
