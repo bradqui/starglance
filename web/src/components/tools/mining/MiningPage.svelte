@@ -1,9 +1,9 @@
 <script lang="ts">
   // The Mining page (decisions 272.3 and 289.1; spaceport product/tools/mining.md, "The
-  // Mining tool"): Now and a summary in one card, By ore and quality beside By ship and bag
-  // (side by side only with room for both), each ore in its colour, Update contents in a
-  // fixed place beneath the ship cards with one result line under it, bags in transit or at
-  // a station, Capture Cargo's screenshots, and your rates.
+  // Mining tool"): Now and a summary in one card, By ship and bag beside By ore and quality
+  // (side by side only with room for both), each ore in its colour, Update contents as a
+  // panel you open and close (decision 293.2: the right half, or a full-screen sheet), bags
+  // in transit or at a station, Capture Cargo's screenshots, and your rates.
   import { when } from "../../../lib/tools.svelte";
   import {
     addUp,
@@ -22,7 +22,8 @@
     sumCap,
     type MiningState,
   } from "../../../lib/mining";
-  import { dialog, fold } from "../../../lib/motion";
+  import { tick } from "svelte";
+  import { dialog, ease, fold } from "../../../lib/motion";
   import { duration } from "../../../lib/tools.svelte";
   import { phone } from "../../../lib/phone.svelte";
   import OreBar from "./OreBar.svelte";
@@ -120,14 +121,38 @@
   });
   let dirty = $state(false);
   let blocked = $state("");
-  function choose(p: { kind: "ship" | "bag"; id: string }) {
-    if (onPhone && !sheetOpen) {
-      // A phone (decision 293.1): picking opens Update contents as a full-screen sheet.
-      chosen = p;
-      sheetCapture = false;
-      sheetOpen = true;
+
+  // ---------------------------------------------------------------- Update contents (293.2)
+  // One panel, opened and closed the same way everywhere. With room for two columns it's the
+  // right one, and what you have stays beside it; without (a phone, a tablet upright, a
+  // narrow window) it's a full-screen sheet.
+  const onPhone = $derived(phone.on);
+  let width = $state(0);
+  const wide = $derived(!onPhone && width >= 900);
+  let editing = $state(false);
+  const open = $derived(editing && !!pick);
+  /** Capture Cargo as it opens (the Now card's button on a phone). */
+  let captureFirst = $state(false);
+  let opener: HTMLElement | null = null;
+  function openEditor(p: { kind: "ship" | "bag"; id: string }, capture = false) {
+    opener = document.activeElement as HTMLElement | null;
+    chosen = p;
+    blocked = "";
+    captureFirst = capture;
+    editing = true;
+  }
+  function closeEditor(saved = false) {
+    if (dirty && !saved) {
+      blocked = "Save or undo these changes first.";
       return;
     }
+    editing = false;
+    captureFirst = false;
+    blocked = "";
+    void tick().then(() => opener?.isConnected && opener.focus({ preventScroll: true }));
+  }
+  function choose(p: { kind: "ship" | "bag"; id: string }) {
+    if (!open) return openEditor(p);
     if (pick && pick.kind === p.kind && pick.id === p.id) return;
     if (dirty) {
       blocked = "Save or undo these changes first.";
@@ -136,34 +161,41 @@
     blocked = "";
     chosen = p;
   }
-
-  // ---------------------------------------------------------------- a phone (decision 293.1)
-  const onPhone = $derived(phone.on);
-  let sheetOpen = $state(false);
-  let sheetCapture = $state(false);
-  function openSheet(shipId: string, capture = false) {
-    chosen = { kind: "ship", id: shipId };
-    sheetCapture = capture;
-    sheetOpen = true;
-  }
-  function closeSheet() {
-    if (dirty) {
-      blocked = "Save or undo these changes first, or Undo to close.";
-      return;
-    }
-    sheetOpen = false;
-    sheetCapture = false;
-    blocked = "";
+  /** A ship's Update contents button: opens the panel on it, and closes it again. */
+  function toggleShip(id: string) {
+    const on = pick?.kind === "ship" ? pick.id : m.bags.find((b) => b.id === pick?.id)?.in;
+    if (open && on === id) closeEditor();
+    else choose({ kind: "ship", id });
   }
   $effect(() => {
-    if (!onPhone) sheetOpen = false;
+    if (!pick) editing = false;
   });
-  /** The sheet lives at the end of the document while it's open: the page is a size
-   * container, and a fixed element inside a container is fixed to it, not the screen. */
-  function portal(node: HTMLElement) {
-    document.body.appendChild(node);
-    return { destroy: () => node.remove() };
+  /** As a sheet it lives at the end of the document: the page is a size container, and a
+   * fixed element inside a container is fixed to it, not the screen. Turning a tablet moves
+   * the same panel, so what's typed in it stays. */
+  function portal(node: HTMLElement, away: boolean) {
+    const home = document.createComment("Update contents");
+    const put = (a: boolean) => {
+      if (a && !home.isConnected) {
+        node.replaceWith(home);
+        document.body.appendChild(node);
+      } else if (!a && home.isConnected) home.replaceWith(node);
+    };
+    put(away);
+    return {
+      update: put,
+      destroy() {
+        home.remove();
+        node.remove();
+      },
+    };
   }
+  /** A sheet comes and goes as every dialog does. The column takes the ore table's place, as
+   * one view does another's: it rises in, and is just gone. */
+  const comes = (node: Element) =>
+    ((way: { direction: "in" | "out" }) =>
+      wide ? (way.direction === "in" ? ease(node) : { duration: 0 }) : dialog(node, undefined, way)) as () => { duration?: number };
+
   // The Now card's ship: the one you're in, else your first mining ship.
   const nowShip = $derived(m.ships.find((s) => s.aboard) ?? m.ships.find((s) => s.role === "mining") ?? m.ships[0]);
   const nowLines = $derived(nowShip ? shipLines(m, nowShip) : []);
@@ -342,13 +374,29 @@
   let newRateOre = $state("");
 </script>
 
-{#snippet editorBlock(pick: { kind: "ship" | "bag"; id: string }, inSheet: boolean)}
+{#snippet resultLine()}
+  <div class="result" class:said={!!error || !!m.result} aria-live="polite">
+    {#key error || m.result?.lines.join("\n")}
+      {#if error}
+        <p class="warn">{error}</p>
+      {:else if m.result}
+        {#each m.result.lines as l, i (i)}<p>{l}</p>{/each}
+      {/if}
+    {/key}
+  </div>
+{/snippet}
+
+<!-- Under Save: what it wrote. A sheet closes on a save, so there it's only what went wrong. -->
+{#snippet panelResult()}
+  {#if wide || error}{@render resultLine()}{/if}
+{/snippet}
+
+{#snippet editorBlock(pick: { kind: "ship" | "bag"; id: string })}
         <!-- Always a line here, so the editor under it never moves when the pick changes. -->
-        {#if !(pickedBag && writes)}
-          <div class="bagacts"><span class="label">{pickedBag ? `${pickedBag.name} · ${pickedBag.type_name}, ${scu(pickedBag.capacity)} SCU` : `${m.ships.find((s) => s.id === pick.id)?.name ?? ""} · the whole ship`}</span></div>
-        {:else}
-          <div class="bagacts">
-            <span class="label">{pickedBag.name} · {pickedBag.type_name}, {scu(pickedBag.capacity)} SCU</span>
+        <div class="ptop">
+          <div class="pwhat">
+          <span class="label">{pickedBag ? `${pickedBag.name} · ${pickedBag.type_name}, ${scu(pickedBag.capacity)} SCU` : `${writes ? "Update contents" : "Contents"} · ${m.ships.find((s) => s.id === pick.id)?.name ?? ""}`}</span>
+          {#if pickedBag && writes}
             {#if moving}
               <select class="set-select" aria-label="Move to" bind:value={moveTo}>
                 {#each m.ships as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
@@ -368,12 +416,14 @@
                 <Ask class="set-btn small danger" label="Remove" question="Remove {pickedBag.name}?" yes="Remove it" no="Keep it" danger onyes={() => call({ action: "bag_remove", id: pickedBag.id })} />
               {/if}
             {/if}
+          {/if}
           </div>
-        {/if}
-        <ContentsEditor {m} target={pick} {running} {writes} {slots} bind:dirty {blocked} onpick={choose} sheet={inSheet} capture={inSheet && sheetCapture} onsaved={inSheet ? () => ((sheetOpen = false), (sheetCapture = false)) : undefined} />
+          <button type="button" class="set-btn pclose" aria-label="Close" title="Close" onclick={() => closeEditor()}>×</button>
+        </div>
+        <ContentsEditor {m} target={pick} {running} {writes} {slots} bind:dirty {blocked} onpick={choose} capture={captureFirst} onsaved={() => !wide && closeEditor(true)} result={panelResult} />
 {/snippet}
 
-<div class="mining">
+<div class="mining" bind:clientWidth={width}>
   <section class="card summary" aria-label="Now">
     <div class="nowrow">
       <span class="label">Now</span>
@@ -394,8 +444,8 @@
         <span class="muted small">{nowShip.name}{nowBags.length ? ` · ${nowBags.length} bag${nowBags.length === 1 ? "" : "s"}` : ""}{nowShip.fill > 0.0005 ? ` · inert ${inertShare(nowLines)}%` : ""}{m.session ? ` · mined ${scu(m.session.ore)} SCU ≈ ${auec(m.session.value)}` : ""}</span>
         {#if nowShip.mined_since_ms >= 60000}<span class="pnudge">You've mined for {duration(nowShip.mined_since_ms)} since your last update.</span>{/if}
         {#if writes}
-          <button type="button" class="set-btn primary pbtn" onclick={() => openSheet(nowShip.id)}>Update contents</button>
-          <button type="button" class="set-btn pbtn" onclick={() => openSheet(nowShip.id, true)}>Capture Cargo</button>
+          <button type="button" class="set-btn primary pbtn" onclick={() => openEditor({ kind: "ship", id: nowShip.id })}>Update contents</button>
+          <button type="button" class="set-btn pbtn" onclick={() => openEditor({ kind: "ship", id: nowShip.id }, true)}>Capture Cargo</button>
         {/if}
       </div>
     {/if}
@@ -414,42 +464,10 @@
     </div>
   </section>
 
-  <div class="split" class:phone={onPhone}>
-    <section class="card" aria-label="By ore and quality">
-      <div class="row">
-        <span class="label">By ore and quality</span>
-        <Seg options={[{ id: "scu", label: "SCU" }, { id: "auec", label: "aUEC" }]} bind:value={unit} label="Show" />
-      </div>
-      {#if matrix.length}
-        <div class="mx">
-          <table>
-            <thead><tr><th scope="col">Ore</th>{#each shownBands as b (b)}<th scope="col">{b === "na" ? "Not entered" : (m.bands.find((x) => x.id === b)?.label ?? b)}</th>{/each}<th scope="col">Total</th></tr></thead>
-            <tbody>
-              {#each matrix as r (r.what)}
-                <tr>
-                  <th scope="row"><i class="sw" style:background={oreColour({ what: r.what, kind: "ore" }, slots)}></i>{r.what}</th>
-                  {#each shownBands as b (b)}{@const v = r.cells[BANDS.indexOf(b)]}<td class:z={v < 0.0005} class:hi={b === topBand && v >= 0.0005}>{v < 0.0005 ? "·" : val(r.what, v)}</td>{/each}
-                  <td class="tot">{val(r.what, r.cells.reduce((x, y) => x + y, 0))}</td>
-                </tr>
-              {/each}
-              <tr class="inert"><th scope="row"><i class="sw" style:background="var(--text-3)"></i>{m.inert}</th><td colspan={shownBands.length} class="z">no quality, no value</td><td class="tot">{unit === "scu" ? scu(inert) : "–"}</td></tr>
-            </tbody>
-            <tfoot>
-              <tr>
-                <th scope="row">Useful ore</th>
-                {#each shownBands as b (b)}{@const i = BANDS.indexOf(b)}<td class:hi={b === topBand}>{valTotal((what) => matrix.find((r) => r.what === what)?.cells[i] ?? 0)}</td>{/each}
-                <td class="tot">{unit === "scu" ? scu(usefulOre) : valTotal((what) => matrix.find((r) => r.what === what)?.cells.reduce((x, y) => x + y, 0) ?? 0)}</td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-      {:else}
-        <p class="muted small">No ore aboard yet. Update contents copies it from the game's cargo panel.</p>
-      {/if}
-      <p class="muted small">What you hold now, in your ships and bags. Moving it changes nothing here; mined is the session's.</p>
-    </section>
-
-    <section class="card" aria-label="By ship and bag">
+  <!-- What you have first, then the ore table: beside it with the room, or under it. With
+       Update contents open in the right column, the ore table goes under the ships. -->
+  <div class="split" class:wide class:open={open && wide}>
+    <section class="card have" aria-label="By ship and bag">
       <div class="row">
         <span class="label">By ship and bag</span>
         {#if writes}
@@ -532,7 +550,7 @@
       {/if}
       <div class="ships">
         {#each m.ships as s (s.id)}
-          <ShipCard {m} ship={s} {now} {pick} {writes} {slots} folds={onPhone} onpick={choose} onaddbags={(id) => openBags(id)} onresult={(e) => (error = e)} />
+          <ShipCard {m} ship={s} {now} pick={open ? pick : null} {writes} {slots} folds={onPhone} onpick={choose} ontoggle={toggleShip} onaddbags={(id) => openBags(id)} onresult={(e) => (error = e)} />
         {/each}
       </div>
       {#each [{ title: "In transit", list: transit }, { title: "At a station", list: atStation }] as group (group.title)}
@@ -544,7 +562,7 @@
               {@const list = r.kind === "one" ? [r.bag] : r.bags}
               {@const lines = addUp(list.map((b) => b.lines))}
               {@const first = list[0]}
-              <button type="button" class="looseb" class:on={pick?.kind === "bag" && list.some((b) => b.id === pick?.id)} onclick={() => choose({ kind: "bag", id: first.id })}>
+              <button type="button" class="looseb" class:on={open && pick?.kind === "bag" && list.some((b) => b.id === pick?.id)} onclick={() => choose({ kind: "bag", id: first.id })}>
                 <span class="ln1">
                   <span>{bagNames(list)}{list.length > 1 ? ` ×${list.length}` : ""}</span>
                   <OreBar {lines} capacity={sumCap(list)} assumed={list.some((b) => !b.entered && b.lines.some((l) => l.basis === "assumed"))} {slots} />
@@ -559,20 +577,58 @@
         {/if}
       {/each}
 
-      {#if pick && !onPhone}
-        {@render editorBlock(pick, false)}
-      {/if}
-      <!-- Its room is kept so nothing jumps; it's drawn only when it has something to say. -->
-      <div class="result" class:said={!!error || !!m.result} aria-live="polite">
-        {#key error || m.result?.lines.join("\n")}
-          {#if error}
-            <p class="warn">{error}</p>
-          {:else if m.result}
-            {#each m.result.lines as l, i (i)}<p>{l}</p>{/each}
-          {/if}
-        {/key}
-      </div>
+      <!-- Its room is kept so nothing jumps; while the panel's open it's under Save there. -->
+      {#if !(open && writes)}{@render resultLine()}{/if}
     </section>
+
+    <section class="card ores" aria-label="By ore and quality">
+      <div class="row">
+        <span class="label">By ore and quality</span>
+        <Seg options={[{ id: "scu", label: "SCU" }, { id: "auec", label: "aUEC" }]} bind:value={unit} label="Show" />
+      </div>
+      {#if matrix.length}
+        <div class="mx">
+          <table>
+            <thead><tr><th scope="col">Ore</th>{#each shownBands as b (b)}<th scope="col">{b === "na" ? "Not entered" : (m.bands.find((x) => x.id === b)?.label ?? b)}</th>{/each}<th scope="col">Total</th></tr></thead>
+            <tbody>
+              {#each matrix as r (r.what)}
+                <tr>
+                  <th scope="row"><i class="sw" style:background={oreColour({ what: r.what, kind: "ore" }, slots)}></i>{r.what}</th>
+                  {#each shownBands as b (b)}{@const v = r.cells[BANDS.indexOf(b)]}<td class:z={v < 0.0005} class:hi={b === topBand && v >= 0.0005}>{v < 0.0005 ? "·" : val(r.what, v)}</td>{/each}
+                  <td class="tot">{val(r.what, r.cells.reduce((x, y) => x + y, 0))}</td>
+                </tr>
+              {/each}
+              <tr class="inert"><th scope="row"><i class="sw" style:background="var(--text-3)"></i>{m.inert}</th><td colspan={shownBands.length} class="z">no quality, no value</td><td class="tot">{unit === "scu" ? scu(inert) : "–"}</td></tr>
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row">Useful ore</th>
+                {#each shownBands as b (b)}{@const i = BANDS.indexOf(b)}<td class:hi={b === topBand}>{valTotal((what) => matrix.find((r) => r.what === what)?.cells[i] ?? 0)}</td>{/each}
+                <td class="tot">{unit === "scu" ? scu(usefulOre) : valTotal((what) => matrix.find((r) => r.what === what)?.cells.reduce((x, y) => x + y, 0) ?? 0)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      {:else}
+        <p class="muted small">No ore aboard yet. Update contents copies it from the game's cargo panel.</p>
+      {/if}
+      <p class="muted small">What you hold now, in your ships and bags. Moving it changes nothing here; mined is the session's.</p>
+    </section>
+
+    {#if open && pick}
+      <section
+        class="panel"
+        class:card={wide}
+        class:psheet={!wide}
+        role={wide ? undefined : "dialog"}
+        aria-modal={wide ? undefined : "true"}
+        aria-label="Update contents"
+        transition:comes
+        use:portal={!wide}
+      >
+        {@render editorBlock(pick)}
+      </section>
+    {/if}
   </div>
 
   {#if m.captures}
@@ -637,17 +693,6 @@
     </div>
     <p class="muted small">A mined line keeps the rate it was valued at, so changing one never rewrites a run.</p>
   </section>
-  {#if onPhone && sheetOpen && pick}
-    <!-- A phone (decision 293.1): Update contents as a full-screen sheet, like every
-         dialog on a phone; the footer, with Save, stays at the bottom. -->
-    <div class="psheet" role="dialog" aria-modal="true" aria-label="Update contents" transition:dialog use:portal>
-      <div class="psheet-top">
-        <button type="button" class="set-btn pclose" aria-label="Close" onclick={closeSheet}>×</button>
-        <span class="label">Update contents</span>
-      </div>
-      {@render editorBlock(pick, true)}
-    </div>
-  {/if}
 </div>
 
 <style>
@@ -725,10 +770,14 @@
     gap: 12px;
     align-items: start;
   }
-  @container (min-width: 1180px) {
-    .split {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-    }
+  .split.wide {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .split.open {
+    grid-template-rows: auto 1fr;
+  }
+  .split.open > .ores {
+    grid-area: 2 / 1;
   }
   .mx {
     overflow-x: auto;
@@ -834,31 +883,79 @@
   .kpis.phonehide {
     display: none;
   }
-  /* What you have first, then the ore table. */
-  .split.phone > section[aria-label="By ship and bag"] {
-    order: -1;
+  /* Update contents (decision 293.2). `--under` is what's behind it, for its pinned top and foot. */
+  .panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow-y: auto;
   }
-  .psheet {
+  /* The right column: it stays in view while what you have scrolls beside it. */
+  .panel.card {
+    --under: var(--panel);
+    --clear: calc(76px + var(--safe-top)); /* the top bar's room */
+    grid-area: 1 / 2 / span 2;
+    position: sticky;
+    top: var(--clear);
+    max-height: calc(100dvh / var(--z, 1) - var(--clear) - var(--safe-bottom) - 12px);
+    box-sizing: border-box;
+    padding-block: 0;
+  }
+  .panel.psheet {
+    --under: var(--bg);
     position: fixed;
     inset: 0;
     z-index: 60;
     background: var(--bg);
-    overflow-y: auto;
-    padding: max(8px, env(safe-area-inset-top)) 12px 0;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
+    overscroll-behavior: contain;
+    padding: 0 max(12px, calc(50% - 360px));
   }
-  .psheet-top {
+  .ptop {
+    position: sticky;
+    top: 0;
+    z-index: 2;
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 10px;
+    padding: 10px 0 4px;
+    background: linear-gradient(var(--under), var(--under)), var(--bg);
+  }
+  .psheet .ptop {
+    padding-top: max(8px, env(safe-area-inset-top));
+  }
+  /* What's picked and a bag's moves; they wrap, and × stays in the corner. */
+  .pwhat {
+    flex: 1;
+    min-width: 0;
+    min-height: 32px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+  }
+  .pwhat > .label {
+    flex: 1 1 8em;
+    min-width: 0;
+  }
+  .ptop .place {
+    width: 10em;
   }
   .pclose {
-    min-width: 44px;
-    min-height: 44px;
-    font-size: 1.3rem;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 0;
+    font-size: 1.2rem;
+    line-height: 1;
     justify-content: center;
+  }
+  @media (pointer: coarse) {
+    .pclose {
+      min-width: 44px;
+    }
+    .pclose,
+    .pwhat {
+      min-height: 44px;
+    }
   }
   .loose {
     display: flex;
@@ -970,16 +1067,6 @@
   }
   .looseb:focus-visible {
     outline: 2px solid var(--accent);
-  }
-  .bagacts {
-    min-height: 28px;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    align-items: center;
-  }
-  .bagacts .place {
-    width: 10em;
   }
   .result {
     min-height: 1.6em;

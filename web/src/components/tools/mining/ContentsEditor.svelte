@@ -19,6 +19,7 @@
     type MLine,
     type ReadSuggestion,
   } from "../../../lib/mining";
+  import type { Snippet } from "svelte";
   import { fold } from "../../../lib/motion";
   import { view } from "../../../lib/remote.svelte";
   import { duration } from "../../../lib/tools.svelte";
@@ -32,16 +33,16 @@
     blocked = "",
     slots = {},
     onpick,
-    sheet = false,
     capture = false,
     onsaved,
+    result,
   }: {
-    /** In a phone's full-screen sheet (decision 293.1): the footer, with Save, pinned. */
-    sheet?: boolean;
     /** Capture Cargo as soon as it opens (the Now card's button on a phone). */
     capture?: boolean;
-    /** A save went through (the sheet closes). */
+    /** A save went through (a sheet closes). */
     onsaved?: () => void;
+    /** What the save wrote, under it (decision 272.3's one result line). */
+    result?: Snippet;
     /** Each ore's colour slot (decision 289.1). */
     slots?: Record<string, number>;
     /** Pick another ship or bag (the chips over the lines); absent: no chips. */
@@ -333,7 +334,7 @@
   }
 </script>
 
-<div class="editor" class:sheet aria-label="Update contents: {name}">
+<div class="editor" role="group" aria-label="Update contents: {name}">
   <div class="ed-top">
     {#if onpick && scopes.length > 1}
       <span class="scopes" role="group" aria-label="What to update">
@@ -341,10 +342,8 @@
           <button type="button" class="scope" data-label={s.label} class:on={s.kind === target.kind && s.id === target.id} aria-pressed={s.kind === target.kind && s.id === target.id} onclick={() => onpick({ kind: s.kind, id: s.id })}>{s.label}</button>
         {/each}
       </span>
-    {:else}
-      <span class="label">Update contents · {name}</span>
     {/if}
-    {#if saved}<span class="muted small">last saved {clock - saved < 60000 ? "just now" : `${duration(clock - saved)} ago`}</span>{/if}
+    {#if saved}<span class="muted small saved">last saved {clock - saved < 60000 ? "just now" : `${duration(clock - saved)} ago`}</span>{/if}
   </div>
   <p class="muted small">{note}</p>
   {#if readNote}
@@ -357,7 +356,7 @@
       {#each readNote.notes as n, i (i)}<p class="small">{n}</p>{/each}
     </div>
   {/if}
-  <div class="sheet" role="group" aria-label="Lines">
+  <div class="lines" role="group" aria-label="Lines">
     {#each rows as l (lineKey(l))}
       <div class="ln" class:ch={changed(l)} class:unknown={unknown(l)}>
         {#if writes}
@@ -445,6 +444,7 @@
         <button type="button" class="set-btn" disabled={!dirty || busy} onclick={reset}>Undo</button>
         <button type="button" class="set-btn primary" disabled={!dirty || bad || busy} onclick={save}>Save</button>
       </span>
+      {@render result?.()}
     </div>
   {/if}
 </div>
@@ -455,10 +455,9 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius);
-    background: var(--panel-2);
-    padding: 10px 12px;
+  }
+  .saved {
+    margin-left: auto;
   }
   .ed-top {
     display: flex;
@@ -530,15 +529,10 @@
     font-size: 0.8rem;
     margin: 0;
   }
-  .sheet {
+  /* One column, whatever the width: beside 44 px controls two would cut the names. */
+  .lines {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    column-gap: 20px;
-  }
-  @container (min-width: 640px) {
-    .sheet {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
   }
   .ln {
     display: grid;
@@ -723,20 +717,13 @@
     width: 6.5em;
     text-align: right;
   }
-  /* A phone's sheet (decision 293.1): one column of lines, whatever the width (beside 44 px
-     controls two would cut the names), and what changed and Save at the bottom of the screen. */
-  .editor.sheet .sheet {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  /* A phone's sheet (decision 293.1): what changed and Save stay at the bottom of the screen. */
-  .editor.sheet .ed-foot {
+  /* What changed and Save stay at the bottom of the panel (decisions 293.1 and 293.2). */
+  .ed-foot {
     position: sticky;
     bottom: 0;
-    background: var(--bg);
-    padding-bottom: max(8px, env(safe-area-inset-bottom));
     z-index: 1;
-  }
-  .ed-foot {
+    background: linear-gradient(var(--under), var(--under)), var(--bg);
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -746,8 +733,11 @@
     padding-top: 8px;
   }
   /* Fixed room: a footer that changes height would move Save under the pointer. */
+  .ed-foot > :global(.result) {
+    flex: 1 1 100%;
+  }
   .foot {
-    flex: 1 1 240px;
+    flex: 1 1 160px;
     min-height: 2.4em;
     font-size: 0.84rem;
     color: var(--text-2);

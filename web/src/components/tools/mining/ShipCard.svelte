@@ -30,6 +30,7 @@
     pick,
     writes,
     onpick,
+    ontoggle,
     onaddbags,
     onresult,
     slots,
@@ -42,9 +43,12 @@
     /** Each ore's colour slot (decision 289.1). */
     slots: Record<string, number>;
     now: number;
+    /** What Update contents is open on, if it is. */
     pick: { kind: "ship" | "bag"; id: string } | null;
     writes: boolean;
     onpick: (p: { kind: "ship" | "bag"; id: string }) => void;
+    /** Update contents: opens its panel on this ship, and closes it again (decision 293.2). */
+    ontoggle: (shipId: string) => void;
     onaddbags: (shipId: string) => void;
     onresult: (error: string) => void;
   } = $props();
@@ -169,7 +173,7 @@
     <span class="muted mtext" title={ship.type}>{meta}</span>
     {#if writes}
       <span class="acts">
-        <button type="button" class="set-btn small" class:primary={stale} onclick={() => onpick({ kind: "ship", id: ship.id })}>Update contents</button>
+        <button type="button" class="set-btn small" class:primary={stale} class:editing={onCard} aria-pressed={onCard} onclick={() => ontoggle(ship.id)}>Update contents</button>
         {#if ship.role === "mining" && carriers.length}
           <button type="button" class="set-btn small" disabled={busy} onclick={openUnload}>{unloadTo}</button>
         {/if}
@@ -315,6 +319,12 @@
     color: var(--text-3);
     font-size: 0.8rem;
     font-weight: 400;
+  }
+  /* Its panel is open: pressing it again closes it. */
+  .set-btn.editing {
+    background: var(--accent-dim);
+    border-color: var(--accent);
+    color: var(--accent);
   }
   .meta {
     display: flex;
