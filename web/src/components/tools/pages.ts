@@ -1,0 +1,19 @@
+// Each tool's page (decision PR.1; docs/TOOLS.md): what draws it, and how it sits in the Tools
+// view. Its entry in lib/tools.svelte.ts names it; the agent's is in toolregistry.py.
+import type { Component } from "svelte";
+import type { ToolHostInfo, ToolId } from "../../lib/tools.svelte";
+import MiningPage from "./mining/MiningPage.svelte";
+
+export interface ToolPage {
+  // Its state is its own shape, which only its page knows.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  page: Component<{ state: any; host: ToolHostInfo }>;
+  /** It has sessions: Start and End, and a history. */
+  sessions: boolean;
+  /** Uses the whole window, past the settings pages' width. */
+  wide?: boolean;
+}
+
+export const PAGES: Record<ToolId, ToolPage> = {
+  mining: { page: MiningPage, sessions: true },
+};

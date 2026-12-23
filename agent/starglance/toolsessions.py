@@ -20,15 +20,16 @@ import contextlib
 import json
 import logging
 import uuid
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable
 
 from starglance_shared import Location, Snapshot
 from starglance_shared.shipid import ship_words
 
 from .runtime import GameState, now_ms
+from .toolkit import Activity, Tool
 from .toolledger import Ledger
-from .toolmining import Mining
+from .toolmaterials import shared
+from .toolregistry import TOOLS
 from .toolstore import LIVE, NotNow, ReadOnly, ToolStore
 
 log = logging.getLogger(__name__)
@@ -38,20 +39,6 @@ IDLE_END_MS = 4 * 3600 * 1000
 QUIET_MS = 60 * 1000
 """No frames for this long: the active span closes where the frames stopped."""
 RECENT_SESSIONS = 20
-
-
-@dataclass(frozen=True)
-class Activity:
-    id: str
-    label: str
-    operator: str | None = None
-    """``status.operator`` while doing it: when it's set and no session runs, Start is offered."""
-
-
-ACTIVITIES: dict[str, Activity] = {
-    a.id: a for a in (Activity("mining", "Mining", operator="mining"),)
-}
-"""The activities tools register. One for now: Mining (tools step 1b fills in its page)."""
 
 
 def _ship_of(snap: Snapshot) -> str | None:
@@ -88,10 +75,12 @@ class ToolSessions:
         self,
         store: ToolStore,
         *,
-        notify: Callable[[dict], None] = lambda state: None,
+        notify: Callable[[str, dict], None] = lambda kind, part: None,
         clock: Callable[[], int] = now_ms,
         replay: bool = False,
+        tools: Iterable[type[Tool]] = TOOLS,
     ) -> None:
+        """``notify(kind, part)``: ``tools`` is what they share, ``tool`` is one's own part."""
         self.store = store
         self.notify = notify
         self.clock = clock
@@ -132,8 +121,39 @@ class ToolSessions:
                 (self.running,),
             ):
                 self._open[span["kind"]] = (span["rowid"], span["value"], span["start"])
-        self.mining = Mining(self)
-        """The Mining tool's ships, bags and what's in them (decision 272.2)."""
+        self.open = True
+        """These are the records in use: not put away for another game's (``leave``)."""
+        self._told: dict[str, str] = {}
+        """What the pages have of each part, so only what changed is sent."""
+        self._broken: set[tuple[str, str]] = set()
+        self.tools: dict[str, Tool] = {t.id: t(self) for t in tools}
+        self.activities: dict[str, Activity] = {
+            t.activity.id: t.activity for t in self.tools.values() if t.activity
+        }
+
+    def tool(self, tid: str) -> Tool:
+        return self.tools[tid]
+
+    def activity(self) -> str | None:
+        """What the running session is of."""
+        return self._activity_of(self.running) if self.running else None
+
+    def _activity_of(self, sid: str) -> str | None:
+        row = self.store.db.execute("SELECT activity FROM sessions WHERE id = ?", (sid,)).fetchone()
+        return row["activity"] if row is not None else None
+
+    def _failed(self, tool: Tool, what: str) -> None:
+        """One tool's mistake is its own: logged once, and everything else carries on."""
+        if (tool.id, what) not in self._broken:
+            self._broken.add((tool.id, what))
+            log.exception("Tools: %s failed (%s)", tool.id, what)
+
+    def _seen_by_all(self, ship: str | None, place: str | None, t: int) -> None:
+        for tool in self.tools.values():
+            try:
+                tool.seen(ship, place, t)
+            except Exception:
+                self._failed(tool, "seen")
 
     # ------------------------------------------------------------ what the game says
 
@@ -146,7 +166,7 @@ class ToolSessions:
             if not payload.streaming and not payload.log_only and self._last_t is not None:
                 self._close("active", self._last_t)
                 self._close("mode", self._last_t)
-                self.mining.seen(None, None, self._last_t)
+                self._seen_by_all(None, None, self._last_t)
         elif kind == "reset":  # a replay jumped: what was open ends where it was
             if self._last_t is not None:
                 self._close_all(self._last_t)
@@ -161,11 +181,13 @@ class ToolSessions:
             self.handles.add(st.handle.lower())
         activity = None
         if in_game and st is not None and st.operator:
-            activity = next((a.id for a in ACTIVITIES.values() if a.operator == st.operator), None)
+            activity = next(
+                (a.id for a in self.activities.values() if a.operator == st.operator), None
+            )
         self._set_offer(activity if self.running is None else None)
         if not in_game:
             if self._last_t is not None:
-                self.mining.seen(None, None, self._last_t)
+                self._seen_by_all(None, None, self._last_t)
             return
         self._last_t = snap.t
         self._seen = (_ship_of(snap), _place_of(snap))
@@ -175,7 +197,7 @@ class ToolSessions:
         words = ship_words(snap.ship.model) if snap.ship else set()
         named = bool(words) and words <= ship_words(self._seen[0])
         self._ship_id = snap.ship.id if snap.ship and named else None
-        self.mining.seen(*self._seen, snap.t)
+        self._seen_by_all(*self._seen, snap.t)
         if self.running is None or self.store.newer:
             return
         changed = False
@@ -196,13 +218,10 @@ class ToolSessions:
         elif "mode" in self._open:
             changed |= self._close("mode", snap.t)
         if changed:
-            self._changed()
+            self.changed()
 
     def _operator(self) -> str | None:
-        row = self.store.db.execute(
-            "SELECT activity FROM sessions WHERE id = ?", (self.running,)
-        ).fetchone()
-        activity = ACTIVITIES.get(row["activity"]) if row is not None else None
+        activity = self.activities.get(self.activity() or "")
         return activity.operator if activity else None
 
     def in_game(self) -> bool:
@@ -210,20 +229,21 @@ class ToolSessions:
         return self._last_t is not None and (self.replay or self.clock() - self._last_t < QUIET_MS)
 
     def _game_left(self, t: int) -> None:
-        self.mining.seen(None, None, self._last_t or t)
+        self._seen_by_all(None, None, self._last_t or t)
         if self.running is None:
             return
         self._close("active", self._last_t or t)
         self._close("mode", self._last_t or t)
         if not self.end_offer:
             self.end_offer = True
-            self._changed()
+            self.changed()
 
     def leave(self) -> None:
         """These records are put away, for another universe's or as the app stops: what was
         open ends at the last frame. A running session runs on when they're opened again."""
+        self.open = False
         if self._last_t is not None:
-            self.mining.seen(None, None, self._last_t)
+            self._seen_by_all(None, None, self._last_t)
             self._close("active", self._last_t)
             self._close("mode", self._last_t)
 
@@ -239,8 +259,8 @@ class ToolSessions:
             ):
                 self._close("active", self._last_t)
                 self._close("mode", self._last_t)
-                self.mining.seen(None, None, self._last_t)
-                self._changed()
+                self._seen_by_all(None, None, self._last_t)
+                self.changed()
             elif "active" not in self._open:
                 last = self._last_active_end()
                 if now - last > IDLE_END_MS:
@@ -252,7 +272,7 @@ class ToolSessions:
     # ------------------------------------------------------------ what the player does
 
     def start(self, activity: str) -> dict:
-        if activity not in ACTIVITIES:
+        if activity not in self.activities:
             raise ValueError(f"Unknown activity: {activity}")
         if self.running is not None:
             raise ValueError("A session is already running: end it first.")
@@ -282,10 +302,15 @@ class ToolSessions:
                 self._span("ship", ship, t)
             if place:
                 self._span("place", place, t)
-            if activity == "mining":
-                with contextlib.suppress(NotNow):  # the session runs all the same
-                    self.mining.session_started(ship)  # yours, added if it's new (272.4)
-        self._changed()
+            tool = self.tools.get(activity)
+            if tool is not None:
+                try:
+                    tool.session_started(ship)
+                except NotNow:  # the session runs all the same
+                    pass
+                except Exception:
+                    self._failed(tool, "session_started")
+        self.changed()
         return self.session(sid)
 
     def end(self, *, how: str = "player", t: int | None = None) -> dict | None:
@@ -315,15 +340,20 @@ class ToolSessions:
             self._open = opened  # nothing was written: it's still running
             raise
         self.running, self.end_offer = None, False
-        self.mining.session_ended(sid)  # Capture Cargo's screenshots, said quietly (280.3)
+        tool = self.tools.get(self._activity_of(sid) or "")
+        if tool is not None:
+            try:
+                tool.session_ended(sid)
+            except Exception:
+                self._failed(tool, "session_ended")
         if not self.replay:
             self.store.backup_if_due(again=True)  # the day's copy has the session too
-        self._changed()
+        self.changed()
         return self.session(sid)
 
     def enter(self, activity: str, started: int, ended: int) -> dict:
         """A session entered afterwards: its times are approximate, and all of it active."""
-        if activity not in ACTIVITIES:
+        if activity not in self.activities:
             raise ValueError(f"Unknown activity: {activity}")
         if not 0 < started < ended <= self.clock() + 60_000:
             raise ValueError("A session ends after it starts, and not in the future.")
@@ -349,7 +379,7 @@ class ToolSessions:
                 source="entered",
                 data={"activity": activity, "started": started, "ended": ended},
             )
-        self._changed()
+        self.changed()
         return self.session(sid)
 
     def delete(self, sid: str) -> None:
@@ -373,11 +403,30 @@ class ToolSessions:
         if sid == self.running:
             self.running, self.end_offer = None, False
             self._open.clear()
-        self._changed()
+        self.changed()
 
     # ------------------------------------------------------------ what the page gets
 
     def state(self) -> dict:
+        """All of it at once."""
+        return {**self.core(), "parts": {p["id"]: p for p in self.parts()}}
+
+    def part(self, tool: Tool) -> dict:
+        """One tool's own part: its state, or that it can't be shown."""
+        try:
+            part = {"id": tool.id, "state": tool.state()}
+        except Exception:
+            self._failed(tool, "state")
+            error = f"{tool.label} can't show its records right now. They're safe."
+            return {"id": tool.id, "error": error}
+        self._broken.discard((tool.id, "state"))
+        return part
+
+    def parts(self) -> list[dict]:
+        return [self.part(t) for t in self.tools.values()]
+
+    def core(self) -> dict:
+        """What the tools share: the sessions, and the names of what they deal in."""
         recent = [
             self.session(r["id"])
             for r in self.store.db.execute(
@@ -390,12 +439,12 @@ class ToolSessions:
             "kept": self.store.path is not None,
             "set_aside": self.store.set_aside,
             "universe": None if self.store.universe == LIVE else self.store.universe,
-            "activities": [{"id": a.id, "label": a.label} for a in ACTIVITIES.values()],
+            "activities": [{"id": a.id, "label": a.label} for a in self.activities.values()],
             "offer": self.offer,
             "end_offer": self.end_offer,
             "running": self.session(self.running) if self.running else None,
             "recent": recent,
-            "mining": self.mining.state(),
+            "materials": shared(),
         }
 
     def session(self, sid: str) -> dict:
@@ -417,7 +466,7 @@ class ToolSessions:
                     active_ms += s["end"] - s["start"]
             elif s["kind"] in out:
                 out[s["kind"]].append({"value": s["value"], "start": s["start"], "end": s["end"]})
-        activity = ACTIVITIES.get(row["activity"])
+        activity = self.activities.get(row["activity"])
         return {
             "id": row["id"],
             "activity": row["activity"],
@@ -432,9 +481,17 @@ class ToolSessions:
             "ships": out["ship"],
             "places": out["place"],
             "mode_ms": mode_ms,
-            "totals": self.mining.totals(sid) if row["activity"] == "mining" else None,
+            "totals": self._totals(row["activity"], sid),
             "details": json.loads(row["details"] or "{}"),
         }
+
+    def _totals(self, activity: str, sid: str) -> dict | None:
+        tool = self.tools.get(activity)
+        try:
+            return tool.totals(sid) if tool is not None else None
+        except Exception:
+            self._failed(tool, "totals")
+            return None
 
     # ------------------------------------------------------------ spans
 
@@ -518,7 +575,7 @@ class ToolSessions:
             return
         for kind in list(self._open):
             self._close(kind, t)
-        self._changed()
+        self.changed()
 
     def _last_active_end(self) -> int:
         row = self.store.db.execute(
@@ -537,10 +594,20 @@ class ToolSessions:
         if activity != self.offer:
             self.offer = activity
             if not quiet:
-                self._changed()
+                self.changed()
 
-    def _changed(self) -> None:
+    def changed(self) -> None:
+        """Send the pages what changed: the sessions, or any tool's part. A change by one tool
+        can show in another's, as they share the ledger."""
         try:
-            self.notify(self.state())
+            self._tell("tools", "", self.core())
         except Exception:
             log.exception("Tool sessions: telling the page failed")
+        for part in self.parts():
+            self._tell("tool", part["id"], part)
+
+    def _tell(self, kind: str, who: str, part: dict) -> None:
+        text = json.dumps(part, sort_keys=True)
+        if self._told.get(who) != text:
+            self._told[who] = text
+            self.notify(kind, part)

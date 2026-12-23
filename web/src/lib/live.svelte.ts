@@ -5,7 +5,7 @@ import { themeStore } from "./look/store.svelte";
 import { onNextBeat } from "./beat";
 import { checkPaired, view } from "./remote.svelte";
 import { whileSeen } from "./seen";
-import type { ToolsProblem, ToolsState } from "./tools.svelte";
+import type { ToolPart, ToolsProblem, ToolsState } from "./tools.svelte";
 import type {
   AgentState,
   LinkOffer,
@@ -223,7 +223,14 @@ export class LiveConnection {
       case "tools": {
         const { type: _type, ...rest } = msg;
         this.toolsProblem = typeof msg.problem === "string" ? (rest as unknown as ToolsProblem) : null;
-        this.tools = this.toolsProblem ? null : (rest as unknown as ToolsState);
+        const kept = this.tools?.parts ?? {};
+        this.tools = this.toolsProblem ? null : ({ ...rest, parts: kept } as unknown as ToolsState);
+        break;
+      }
+      case "tool": {
+        const { type: _type, ...rest } = msg;
+        const part = rest as unknown as ToolPart;
+        if (this.tools) this.tools = { ...this.tools, parts: { ...this.tools.parts, [part.id]: part } };
         break;
       }
       case "offer":

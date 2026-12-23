@@ -18,7 +18,7 @@ from starglance import readscreen
 from starglance.localserver import LocalServer
 from starglance.ocr import Box
 from starglance.runtime import Pipeline
-from starglance.toolmining import INERT, ORES
+from starglance.toolmaterials import INERT, ORES
 from starglance.toolstore import ToolStore
 
 from .test_tools import ORIGIN, T0, keeper, snap
@@ -252,7 +252,7 @@ def test_the_route_suggests_and_saves_nothing(tmp_path):
         server.actions = SimpleNamespace(last_dir=game, install_dir=None)
         tools.feed(snap(T0, operator="mining"))
         tools.start("mining")  # adds the Prospector (decision 272.4)
-        ship = tools.mining.state()["ships"][0]["id"]
+        ship = tools.tool("mining").state()["ships"][0]["id"]
         await server.start()
         url = f"http://127.0.0.1:{server.port}/api/tools/mining"
         out = {}
@@ -267,13 +267,13 @@ def test_the_route_suggests_and_saves_nothing(tmp_path):
                     out["old"] = (r.status, await r.json())
         finally:
             await server.stop()
-        out["held"] = tools.mining.state()["ships"][0]["fill"]
+        out["held"] = tools.tool("mining").state()["ships"][0]["fill"]
         return out
 
     out = asyncio.run(main())
     status, body = out["read"]
     assert status == 200
-    s = body["suggestion"]
+    s = body["result"]["suggestion"]
     assert s["have"] == 3.37 and len(s["lines"]) == 5 and s["taken"] > 0
     assert out["held"] == 0, "a suggestion: nothing is saved until the player saves"
     assert out["old"][0] == 404 and "last 10 minutes" in out["old"][1]["error"]
@@ -296,7 +296,7 @@ def test_a_failure_while_reading_is_said_never_an_unexplained_500(tmp_path, monk
         server.actions = SimpleNamespace(last_dir=game, install_dir=None)
         tools.feed(snap(T0, operator="mining"))
         tools.start("mining")
-        ship = tools.mining.state()["ships"][0]["id"]
+        ship = tools.tool("mining").state()["ships"][0]["id"]
         await server.start()
         try:
             async with (
@@ -359,17 +359,17 @@ def capture(
         screenshot(game / "screenshots", before, age_s=120)
 
     async def main():
-        from starglance import localserver
+        from starglance import toolcapture
 
         if wait_s is not None:
-            localserver.CAPTURE_WAIT_S = wait_s
+            toolcapture.WAIT_S = wait_s
         server = LocalServer(Pipeline(), port=0, web_dir=Path("does-not-exist"))
         tools, _, _ = keeper(ToolStore(None))
         server.tools = tools
         server.actions = stub = GameStub(game, **stub_args)
         tools.feed(snap(T0, operator="mining"))
         tools.start("mining")
-        ship = tools.mining.state()["ships"][0]["id"]
+        ship = tools.tool("mining").state()["ships"][0]["id"]
         await server.start()
         try:
             async with (
@@ -387,13 +387,13 @@ def capture(
         finally:
             await server.stop()
 
-    from starglance import localserver
+    from starglance import toolcapture
 
-    keep = localserver.CAPTURE_WAIT_S
+    keep = toolcapture.WAIT_S
     try:
         return asyncio.run(main())
     finally:
-        localserver.CAPTURE_WAIT_S = keep
+        toolcapture.WAIT_S = keep
 
 
 def test_capture_cargo_presses_the_games_screenshot_and_reads_it(tmp_path):
@@ -401,7 +401,7 @@ def test_capture_cargo_presses_the_games_screenshot_and_reads_it(tmp_path):
     one that was there before."""
     status, body, pressed = capture(tmp_path, {}, before="prospector-dark")
     assert status == 200 and pressed == [("sg_screenshot", "tools")]
-    s = body["suggestion"]
+    s = body["result"]["suggestion"]
     assert s["have"] == 4.72, "the new screenshot, not the older one beside it"
     assert not any("newest one was read" in n for n in s["notes"])
 
@@ -410,8 +410,8 @@ def test_capture_cargo_reads_the_newest_when_the_game_isnt_in_front(tmp_path):
     """Clicked in the PC's own window: no key can go to the game, so the newest screenshot
     of the last minutes is read, and the note says why."""
     status, body, _ = capture(tmp_path, {"front": False}, before="prospector-dark")
-    assert status == 200 and body["suggestion"]["have"] == 3.37
-    assert body["suggestion"]["notes"][0] == (
+    assert status == 200 and body["result"]["suggestion"]["have"] == 3.37
+    assert body["result"]["suggestion"]["notes"][0] == (
         "Star Citizen isn't the window in front. No screenshot was taken, so your newest one "
         "was read."
     )
@@ -432,7 +432,7 @@ def test_capture_cargos_screenshots_are_kept_and_counted_and_only_they_deleted(t
     seen = {}
 
     def then(tools, game):
-        m = tools.mining
+        m = tools.tool("mining")
         seen["state"] = m.state()["captures"]
         shots = sorted(p.name for p in (game / "screenshots").iterdir())
         seen["before"] = shots
@@ -456,7 +456,7 @@ def test_a_screenshot_read_as_the_fallback_is_never_recorded(tmp_path):
     seen = {}
 
     def then(tools, game):
-        seen["count"] = tools.mining.state()["captures"]["count"]
+        seen["count"] = tools.tool("mining").state()["captures"]["count"]
 
     status, _, _ = capture(tmp_path, {"front": False}, before="prospector-dark", then=then)
     assert status == 200 and seen["count"] == 0
@@ -473,19 +473,19 @@ def test_with_the_switch_on_each_capture_is_deleted_once_read(tmp_path):
 
         def then(tools, game):
             seen["left"] = sorted(p.name for p in (game / "screenshots").iterdir())
-            seen["count"] = tools.mining.state()["captures"]["count"]
+            seen["count"] = tools.tool("mining").state()["captures"]["count"]
 
         status, body, _ = capture(tmp_path, {}, then=then)
     finally:
         toolmining.Mining.auto_delete = real
     assert status == 200
-    assert "The screenshot was deleted once it was read." in body["suggestion"]["notes"]
+    assert "The screenshot was deleted once it was read." in body["result"]["suggestion"]["notes"]
     assert seen["left"] == [] and seen["count"] == 0
 
 
 def test_the_switch_is_kept(tmp_path):
     tools, _, _ = keeper(ToolStore(None))
-    m = tools.mining
+    m = tools.tool("mining")
     assert not m.auto_delete
     m.auto_delete_set(True)
     assert m.auto_delete and m.state()["captures"]["auto_delete"]

@@ -54,7 +54,11 @@ def keeper(store: ToolStore | None = None, clock: Clock | None = None):
     states: list[dict] = []
     clock = clock or Clock()
     return (
-        ToolSessions(store or ToolStore(None), notify=states.append, clock=clock),
+        ToolSessions(
+            store or ToolStore(None),
+            notify=lambda kind, x: states.append(x) if kind == "tools" else None,
+            clock=clock,
+        ),
         states,
         clock,
     )
@@ -275,9 +279,7 @@ def test_routes_and_the_live_feed():
     async def main():
         pipeline = Pipeline()
         server = LocalServer(pipeline, port=0, web_dir=Path("does-not-exist"))
-        tools = server.tools = ToolSessions(
-            ToolStore(None), notify=lambda s: pipeline._notify("tools", s)
-        )
+        tools = server.tools = ToolSessions(ToolStore(None), notify=pipeline._notify)
         pipeline.subscribe(tools.on_pipeline)
         await server.start()
         url = f"http://127.0.0.1:{server.port}"
@@ -296,7 +298,7 @@ def test_routes_and_the_live_feed():
                 ) as r:
                     assert r.status == 200
                     body = await r.json()
-                assert body["tools"]["running"]["activity"] == "mining"
+                assert body["session"]["activity"] == "mining"
                 pushed = None
                 while pushed is None:
                     msg = await asyncio.wait_for(ws.receive_json(), timeout=5)
@@ -315,7 +317,7 @@ def test_routes_and_the_live_feed():
                 async with http.post(
                     f"{url}/api/tools/session", headers=ORIGIN(server), json={"action": "end"}
                 ) as r:
-                    assert (await r.json())["tools"]["running"] is None
+                    assert (await r.json())["session"]["ended"]
                 async with http.get(f"{url}/api/tools") as r:
                     assert len((await r.json())["recent"]) == 1
         finally:

@@ -24,7 +24,7 @@ def line(base: dict, amount: float) -> dict:
 def rig():
     """A Prospector with four MOLE bags attached, a Liberator with four empties stowed."""
     tools, states, clock = keeper(ToolStore(None))
-    m = tools.mining
+    m = tools.tool("mining")
     mole = m.bag_type_save("MOLE bag", 12)
     m.ship_add("Prospector", "MISC Prospector", "mining", 4, mole)
     m.ship_add("Liberator", "Liberator", "carrier", 0, None)  # as typed: matches "MISC Liberator"
@@ -346,7 +346,7 @@ def test_history_keeps_what_each_session_mined(rig):
 
 def test_a_rate_is_kept_with_the_record():
     tools, _, _ = keeper(ToolStore(None))
-    m = tools.mining
+    m = tools.tool("mining")
     mole = m.bag_type_save("MOLE bag", 12)
     m.ship_add("Prospector", "MISC Prospector", "mining", 1, mole)
     ship = m.state()["ships"][0]["id"]
@@ -411,7 +411,8 @@ def test_the_route():
                     headers=ORIGIN(server),
                 )
                 body = await r.json()
-                assert r.status == 200 and body["tools"]["mining"]["ships"][0]["rack"] == 4
+                assert r.status == 200 and body["result"]["lines"] == ["Added Prospector."]
+                assert tools.tool("mining").state()["ships"][0]["rack"] == 4
                 r = await http.post(
                     base + post, json={"action": "ship_remove", "id": "x"}, headers=ORIGIN(server)
                 )
@@ -431,7 +432,7 @@ def test_the_route():
 def test_thirds_never_leave_slivers():
     """Three bags share 10 SCU in thousandths; the same totals sent back change nothing."""
     tools, _, _ = keeper(ToolStore(None))
-    m = tools.mining
+    m = tools.tool("mining")
     mole = m.bag_type_save("MOLE bag", 12)
     m.ship_add("Prospector", "MISC Prospector", "mining", 3, mole)
     ship = m.state()["ships"][0]["id"]
@@ -463,7 +464,7 @@ def test_quality_is_kept_as_the_game_shows_it(rig):
     st = m.state()
     held = sorted({x["quality"] for b in st["bags"] for x in b["lines"]})
     assert held == [382, 520, 597]
-    assert [b["from"] for b in st["bands"]] == [0, 500, 700, 900]
+    assert [b["from"] for b in tools.core()["materials"]["bands"]] == [0, 500, 700, 900]
     totals = st["session"]["lines"]
     assert sorted(x["quality"] for x in totals) == [382, 520, 597]
     assert m.result["lines"] == ["Mined: +1.22 SCU."]
@@ -471,7 +472,7 @@ def test_quality_is_kept_as_the_game_shows_it(rig):
 
 def test_a_mining_ship_without_bags_mines_into_its_own_hold():
     tools, _, _ = keeper(ToolStore(None))
-    m = tools.mining
+    m = tools.tool("mining")
     tools.feed(snap(T0, operator="mining"))
     tools.start("mining")  # adds the Prospector (272.4), no bags yet
     [ship] = m.state()["ships"]
@@ -492,7 +493,7 @@ def test_a_carriers_hold_is_never_mined(rig):
 
 def test_starting_a_mining_session_adds_the_ship_youre_in():
     tools, _, clock = keeper(ToolStore(None))
-    m = tools.mining
+    m = tools.tool("mining")
     tools.feed(snap(T0, operator="mining"))  # the game names it "MISC Prospector"
     tools.start("mining")
     [ship] = m.state()["ships"]

@@ -30,7 +30,7 @@ def home(monkeypatch, tmp_path):
     monkeypatch.setattr(toolstore, "OPEN_WAIT_S", 0.1)
     monkeypatch.setattr(toolstore, "MIGRATIONS", list(MIGRATIONS[:3]))
     tools, _, clock = keeper(ToolStore(path))
-    m = tools.mining
+    m = tools.tool("mining")
     kind = m.bag_type_save("MOLE bag", 12)
     m.ship_add("Prospector", "MISC Prospector", "mining", 4, kind)
     ship = m.state()["ships"][0]["id"]
@@ -322,7 +322,7 @@ def test_the_app_runs_without_the_records_and_gets_them_later(home, monkeypatch)
                 pipeline._notify("snapshot", snap(T0 + 99 * MIN, operator="mining"))
                 assert (await told(ws))["offer"] == "mining", "and the game is watched"
             # Records that can't be read don't take the cockpit's feed with them.
-            server.tools.store.db.execute("ALTER TABLE holdings RENAME TO gone")
+            server.tools.store.db.execute("ALTER TABLE sessions RENAME TO gone")
             async with aiohttp.ClientSession() as http, http.ws_connect(f"{url}/ws") as ws:
                 assert "problem" in await told(ws)
         finally:
@@ -367,7 +367,11 @@ def test_ptu_is_kept_apart_from_live(home):
 
         await host.follow("PTU")
         ptu = server.tools.state()
-        assert ptu["universe"] == "PTU" and not ptu["recent"] and not ptu["mining"]["ships"]
+        assert (
+            ptu["universe"] == "PTU"
+            and not ptu["recent"]
+            and not ptu["parts"]["mining"]["state"]["ships"]
+        )
         assert told[-1]["universe"] == "PTU" and len(pipeline._listeners) == watched
         pipeline._notify("snapshot", snap(T0 + 100 * MIN, place="Area18"))
         server.tools.start("mining")
@@ -378,7 +382,10 @@ def test_ptu_is_kept_apart_from_live(home):
         assert back["universe"] is None and back["running"]["id"] == live
         assert [p["value"] for p in back["running"]["places"]] == ["Lorville"]
         assert back["running"]["active_since"] is None, "you weren't in LIVE meanwhile"
-        assert len(back["recent"]) == 2 and back["mining"]["ships"][0]["name"] == "Prospector"
+        assert (
+            len(back["recent"]) == 2
+            and back["parts"]["mining"]["state"]["ships"][0]["name"] == "Prospector"
+        )
         await host.close()
 
     asyncio.run(main())

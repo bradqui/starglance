@@ -18,7 +18,9 @@
     pickTool,
     toolPick,
     TOOLS,
+    unsaved,
     when,
+    type ToolHostInfo,
     type ToolSession,
     type ToolsProblem,
     type ToolsState,
@@ -27,7 +29,8 @@
   import Ask from "../settings/Ask.svelte";
   import Group from "../settings/Group.svelte";
   import Row from "../settings/Row.svelte";
-  import MiningPage from "./mining/MiningPage.svelte";
+  import Dialog from "../fleet/Dialog.svelte";
+  import { PAGES } from "./pages";
 
   let {
     tools,
@@ -133,9 +136,11 @@
     return s.ended ? duration(s.ended - s.started) : "";
   }
 
-  // A tool with a page of its own shows Now in its summary (decision 289.1): the session in
-  // one line, "Mining · Aaron Halo · 2h 14m · MISC Prospector".
-  const ownNow = $derived(tool.id === "mining" && !!tools?.mining);
+  // The tool's page shows Now itself (decision 289.1): the session in one line, "Mining ·
+  // Aaron Halo · 2h 14m · MISC Prospector". Without its part, the sessions show here.
+  const page = $derived(PAGES[tool.id]);
+  const part = $derived(tools?.parts[tool.id]);
+  const ownNow = $derived(!!part && !part.error);
   const nowLine = $derived.by(() => {
     if (running) {
       const place = running.places.length ? running.places[running.places.length - 1].value : "";
@@ -147,6 +152,23 @@
     return offered
       ? `No session running · you're ${activity.label.toLowerCase()} now.`
       : "No session running. Start one when you begin; nothing starts by itself.";
+  });
+
+  const host = $derived<ToolHostInfo>({
+    now,
+    materials: tools?.materials ?? { bands: [], ores: [], inert: "" },
+    framed,
+    writes: toolWrites,
+    session: {
+      running: running != null,
+      line: nowLine,
+      endOffer: !!running && !!tools?.end_offer,
+      start: startEnd && !running && !other ? () => void call({ action: "start", activity: tool.id }) : undefined,
+      end: startEnd && running ? () => void call({ action: "end" }) : undefined,
+      busy,
+      error,
+      history: records,
+    },
   });
 
   // This week in History: how many sessions, what they mined and its worth.
@@ -216,7 +238,18 @@
   {/if}
 {/snippet}
 
-<section class="tools" class:framed class:own={ownNow} aria-label="{tool.name}: your records">
+{#if unsaved.next}
+  {@const to = unsaved.next}
+  <Dialog title="Leave {tool.name}?" onClose={() => (unsaved.next = null)}>
+    <p>{unsaved.what} has changes that aren't saved. They're lost if you go to {TOOLS.find((t) => t.id === to)?.name} now.</p>
+    {#snippet footer()}
+      <button type="button" class="set-btn" onclick={() => (unsaved.next = null)}>Stay here</button>
+      <button type="button" class="set-btn danger" onclick={() => pickTool(to, true)}>Leave without saving</button>
+    {/snippet}
+  </Dialog>
+{/if}
+
+<section class="tools" class:framed class:own={ownNow} class:wide={page.wide} aria-label="{tool.name}: your records">
   {#if !tools && problem}
     <div class="set-page">
       <p class="set-alert warn" role="status">{problem.problem}</p>
@@ -272,7 +305,11 @@
         <p class="foot">A replay: sessions here are kept only until the agent stops.</p>
       {/if}
 
-      {#if !ownNow}
+      {#if part?.error}
+        <p class="set-alert warn" role="status">{part.error}</p>
+      {/if}
+
+      {#if part?.error && page.sessions}
       <Group title="Now">
         {#if running}
           <Row label="{activity.label} session" hint="Started {when(running.started, now)}">
@@ -308,24 +345,13 @@
       </Group>
       {/if}
 
-      {#if tool.id === "mining" && tools.mining}
-        <MiningPage
-          m={tools.mining}
-          {now}
-          running={running != null}
-          writes={toolWrites}
-          {nowLine}
-          endOffer={!!running && tools.end_offer}
-          onstart={startEnd && !running && !other ? () => call({ action: "start", activity: tool.id }) : undefined}
-          onend={startEnd && running ? () => call({ action: "end" }) : undefined}
-          sessionBusy={busy}
-          sessionError={error}
-          {framed}
-          history={records}
-        />
+      {#if ownNow}
+        <page.page state={part?.state} {host} />
+      {:else if !part}
+        <p class="wait">Waiting for the agent…</p>
       {/if}
 
-      {#if !ownNow}{@render records()}{/if}
+      {#if part?.error && page.sessions}{@render records()}{/if}
     </div>
     {/key}
   {/if}
@@ -337,6 +363,9 @@
     padding: 10px 12px;
     font-size: 0.86rem;
     color: var(--text-2);
+  }
+  .tools.wide {
+    max-width: none;
   }
   .tools {
     width: 100%;

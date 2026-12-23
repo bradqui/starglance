@@ -52,7 +52,7 @@ class ToolHost:
                 )
                 tools = ToolSessions(
                     store,
-                    notify=lambda state: pipeline._notify("tools", state),
+                    notify=pipeline._notify,
                     replay=self.in_memory,
                 )
             except CantOpen:
@@ -72,7 +72,7 @@ class ToolHost:
         self.again = False
         server.tools, server.tools_problem = tools, None
         self._stop_watching = pipeline.subscribe(tools.on_pipeline)
-        tools._changed()
+        tools.changed()
 
     def _close(self) -> None:
         tools, self.server.tools = self.server.tools, None

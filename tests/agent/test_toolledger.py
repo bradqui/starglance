@@ -6,7 +6,7 @@ import sqlite3
 from pathlib import Path
 
 import pytest
-from starglance import toolmining, toolstore
+from starglance import toolmaterials, toolstore
 from starglance.replay import Recording
 from starglance.runtime import Pipeline
 from starglance.toolledger import HAD, Ledger, Source, session
@@ -156,7 +156,7 @@ def test_something_made_of_two_materials_names_both(led):
 
 def test_a_correction_names_what_it_corrects_at_its_own_rate():
     tools, _, clock = keeper()
-    m = tools.mining
+    m = tools.tool("mining")
     m.ship_add("Prospector", "MISC Prospector", "mining", 4, None)
     ship = m.state()["ships"][0]["id"]
     tools.feed(snap(T0))
@@ -182,7 +182,7 @@ def test_a_correction_names_what_it_corrects_at_its_own_rate():
 
 def test_deleting_a_run_keeps_the_ore_and_the_money_that_was_paid():
     tools, _, _ = keeper()
-    m = tools.mining
+    m = tools.tool("mining")
     m.ship_add("Prospector", "MISC Prospector", "mining", 4, None)
     ship = m.state()["ships"][0]["id"]
     tools.feed(snap(T0))
@@ -212,7 +212,7 @@ def test_deleting_a_run_keeps_the_ore_and_the_money_that_was_paid():
 
 def test_somebody_elses_ship_is_kept_as_theirs():
     tools, _, clock = keeper()
-    m = tools.mining
+    m = tools.tool("mining")
 
     def aboard(owner):
         s = snap(clock.t, operator="mining", place="Daymar")
@@ -269,7 +269,7 @@ def test_whose_ship_it_is_on_a_recording(me):
             seen.add((tools._seen[0], tools.owner))
     owner = None if me == "TestPilot" else "TestPilot"
     assert {o for _, o in seen} == {owner} and "MISC Prospector" in {n for n, _ in seen}
-    (ship,) = tools.mining.state()["ships"]
+    (ship,) = tools.tool("mining").state()["ships"]
     assert (ship["name"], ship["whose"]) == (
         ("TestPilot's Liberator", "TestPilot") if owner else ("Liberator", None)
     )
@@ -286,16 +286,16 @@ def test_a_changed_handle_leaves_your_ships_yours(tmp_path):
     s = snap(clock.t + MIN)
     s.status.handle = "NewName"
     again.feed(s)
-    (ship,) = again.mining.state()["ships"]
+    (ship,) = again.tool("mining").state()["ships"]
     assert ship["whose"] is None and ship["aboard"]
     again.start("mining")
-    assert len(again.mining.state()["ships"]) == 1, "not added again"
+    assert len(again.tool("mining").state()["ships"]) == 1, "not added again"
 
 
 def test_ores_have_ids_that_travel_and_typed_names_dont():
-    assert toolmining.ore_id("Bexalite") == "ore:bexalite"
-    assert toolmining.ore_id("Inert material", "inert") == "ore:inert"
-    assert toolmining.ore_id("Bexalit") is None
+    assert toolmaterials.ore_id("Bexalite") == "ore:bexalite"
+    assert toolmaterials.ore_id("Inert material", "inert") == "ore:inert"
+    assert toolmaterials.ore_id("Bexalit") is None
 
 
 # ---------------------------------------------------------------- the change to the tables
@@ -322,10 +322,11 @@ def test_a_file_from_before_carries_over(tmp_path):
     tools = ToolSessions(store, clock=Clock(1_800_000_000_000))
     page = json.loads((FIXTURES / "change-2-page.json").read_text(encoding="utf-8"))
     now = tools.state()
-    ships = [{k: v for k, v in s.items() if k != "whose"} for s in now["mining"]["ships"]]
-    assert ships == page["ships"] and now["mining"]["bags"] == page["bags"]
-    assert now["mining"]["rates"] == page["rates"]
-    assert now["mining"]["bag_types"] == page["bag_types"]
+    mining = now["parts"]["mining"]["state"]
+    ships = [{k: v for k, v in s.items() if k != "whose"} for s in mining["ships"]]
+    assert ships == page["ships"] and mining["bags"] == page["bags"]
+    assert mining["rates"] == page["rates"]
+    assert mining["bag_types"] == page["bag_types"]
     kept = now["recent"] + ([now["running"]] if now["running"] else [])
     assert [{k: s[k] for k in page["sessions"][0]} for s in kept] == page["sessions"]
 
@@ -343,7 +344,7 @@ def test_a_file_from_before_carries_over(tmp_path):
         "WHERE o.holding_id = h.id)) > 0.001 AND unit = 'SCU'"
     ).fetchone()[0]
     assert odd == 0, "where it came from adds up"
-    assert now["mining"]["captures"]["auto_delete"] is True
+    assert mining["captures"]["auto_delete"] is True
     assert q("SELECT COUNT(*) FROM refs WHERE key LIKE '%screenshots%'").fetchone()[0] == 0
     assert q("SELECT COUNT(*) FROM private WHERE name = 'capture'").fetchone()[0] == 1
 

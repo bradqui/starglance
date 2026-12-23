@@ -708,9 +708,9 @@ def test_a_paired_device_can_start_and_end_a_session_and_nothing_more():
             async with device.post(path, json=start, headers=evil) as r:
                 out["other_origin"] = r.status
             async with device.post(path, json=start, headers=mine) as r:
-                out["started"] = (r.status, (await r.json())["tools"]["running"]["activity"])
+                out["started"] = (r.status, (await r.json())["session"]["activity"])
             async with device.post(path, json={"action": "end"}, headers=mine) as r:
-                out["ended"] = (r.status, (await r.json())["tools"]["running"])
+                out["ended"] = (r.status, server.tools.running)
             sid = server.tools.state()["recent"][0]["id"]
             enter = {"action": "enter", "activity": "mining", "started": 1, "ended": 2}
             for body in (enter, {"action": "delete", "id": sid}):

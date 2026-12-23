@@ -114,7 +114,7 @@
       <label class="set-field">Which station<input class="set-input" bind:value={place} placeholder="ARC-L1" /></label>
     {/if}
   {/if}
-  <p class="small" class:warn={dirty} aria-live="polite">{dirty ? "Save or undo your changes in Update contents first." : says}</p>
+  <p class="small" class:warn={dirty} aria-live="polite">{dirty ? "Save or clear your changes in Update contents first." : says}</p>
   <span class="acts">
     <button type="button" class="set-btn small" onclick={onclose}>Cancel</button>
     <button type="button" class="set-btn small danger" disabled={!ready || busy} onclick={go}>{yes}</button>
