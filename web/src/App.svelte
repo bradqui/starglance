@@ -536,7 +536,7 @@
     onWhatsNew={() => (whatsNew = true)}
   />
 {:else if toolsOpen}
-  <main in:fade={{ duration: USUAL }} class="tools-main" class:phone={phoneOn} class:replay={live.replay} class:frame={toolsFramed}>
+  <main in:fade={{ duration: USUAL }} class="tools-main" class:phone={phoneOn} class:replay={live.replay && !view.remote} class:frame={toolsFramed}>
     {@render bar(true)}
     <ToolsView tools={live.tools} {now} framed={toolsFramed} socket={live.socket} />
   </main>
