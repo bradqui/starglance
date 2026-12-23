@@ -906,6 +906,8 @@ class Mining:
 
     def _said(self, name, mined, existing, corrected, attached, sid) -> list[str]:
         def fmt(m: dict[Key, float]) -> str:
+            if len(m) > 2:  # every line is in the list already: how much, in all
+                return f"{sum(m.values()):+.2f} SCU"
             return ", ".join(
                 f"{w}{'' if q is None or k == 'inert' else f' {q}'} {v:+.2f}"
                 for (w, k, q), v in sorted(
@@ -924,8 +926,6 @@ class Mining:
                 text += f"; inert {inert:+.2f}"
             if value:
                 text += f" (≈ {value:,} aUEC at your rates)"
-            if len(attached) > 1:
-                text += f", split across {self._names(attached)} by capacity"
             out.append(text + ".")
         if existing:
             why = (

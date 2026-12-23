@@ -53,7 +53,7 @@
   import ActionsPage from "./components/actions/ActionsPage.svelte";
   import CockpitMore from "./components/CockpitMore.svelte";
   import PhoneNav, { ICONS, type PhoneSection } from "./components/PhoneNav.svelte";
-  import { canFill, pageSize } from "./lib/fill.svelte";
+  import { canFill, FILL_MIN_H, pageSize } from "./lib/fill.svelte";
   import { usePageZoom } from "./lib/pagezoom.svelte";
   import { keepAwake } from "./lib/wakelock.svelte";
   import { phone } from "./lib/phone.svelte";
@@ -105,6 +105,8 @@
   const fleetOpen = $derived(hash === "#fleet" || (phoneOn && (section === "ops" || section === "hangar")));
   // Tools (#tools, decision 271.3): your own work over hours and days. Not in the pop-out.
   const toolsOpen = $derived(hash === "#tools" && !popout && !demo);
+  // It fills the screen unless that's a phone's or too short to share (decision 293.4).
+  const toolsFramed = $derived(!phoneOn && pageSize().h > FILL_MIN_H);
   /** This agent keeps tool records (an older one has none): Tools in the phone's bar. */
   const hasTools = $derived(!demo && !!live.tools);
   // Actions on their own (#actions): a whole screen, or the pop-out window (?popout).
@@ -549,9 +551,9 @@
     onWhatsNew={() => (whatsNew = true)}
   />
 {:else if toolsOpen}
-  <main in:fade={{ duration: USUAL }} class="tools-main" class:phone={phoneOn}>
+  <main in:fade={{ duration: USUAL }} class="tools-main" class:phone={phoneOn} class:replay={live.replay && !view.remote} class:frame={toolsFramed}>
     {@render bar(true)}
-    <ToolsView tools={live.tools} {now} socket={live.socket} />
+    <ToolsView tools={live.tools} {now} framed={toolsFramed} socket={live.socket} />
   </main>
 {:else if actionsPage && canAct}
   <ActionsPage snap={live.snapshot} {popout} replay={live.replay && !popout} onBack={leaveActions} />
@@ -714,6 +716,11 @@
     height: calc(100dvh / var(--z, 1) - var(--safe-top) - var(--safe-bottom) - var(--phone-nav-h, 0px));
     display: flex;
     flex-direction: column;
+  }
+  /* Tools fills the screen too (decision 293.4): the top bar stays, and the tool scrolls inside. */
+  main.frame {
+    height: calc(100dvh / var(--z, 1) - var(--safe-top) - var(--safe-bottom));
+    grid-template-rows: auto minmax(0, 1fr);
   }
   main.fit > .dash-row {
     flex: 1;
