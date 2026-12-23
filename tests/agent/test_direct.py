@@ -481,6 +481,7 @@ def test_a_contracts_objectives_count_up_and_tracking_ends_with_it():
     assert done == sorted(done) and (2, 2) in seen, "counts up to all done"
     last = list(play("contract-complete"))[-1]
     assert not any(m.tracked for m in last.missions or []), "completed: no longer tracked"
+    assert [m.state for m in last.missions] == ["complete"], "the log's entry ends too (#305)"
 
 
 def test_a_route_is_named_by_its_legs_and_arrives_at_the_last():

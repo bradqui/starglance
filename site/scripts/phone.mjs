@@ -13,6 +13,8 @@
 //   npm run phone    check them (CI runs both); PHONE_SHOTS=<dir> also saves screenshots,
 //                    PHONE_TINY=1 lists the small text, PHONE_OPS=0 skips the ops,
 //                    PHONE_ONLY=<name> checks only the pages whose name starts with it
+//                    and PHONE_SIZE=<390x844> only that size (PHONE_PORT=<n> lets several
+//                    of those run side by side)
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
@@ -24,7 +26,7 @@ import { chromium } from "playwright";
 const SITE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ROOT = path.resolve(SITE, "..");
 const PUBLIC = path.join(SITE, "public");
-const PORT = 4192;
+const PORT = Number(process.env.PHONE_PORT ?? 4192);
 const BASE = `http://127.0.0.1:${PORT}`;
 const SHOTS = process.env.PHONE_SHOTS ?? null;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -65,6 +67,27 @@ async function renameLayout(page) {
   await page.getByRole("menuitem", { name: "Rename" }).click();
 }
 
+// Your own themes (spec decision 302.3): a new one, each kind of control in its editor, and the
+// list in Settings. (These wait for the top bar: the layouts before them leave one of their own on.)
+async function newTheme(page) {
+  await page.evaluate(() => dispatchEvent(new CustomEvent("sg:theme", { detail: null })));
+  await page.locator('[role="dialog"]').waitFor();
+}
+const editTheme = (tab, open) => async (page) => {
+  await newTheme(page);
+  await page.getByRole("radio", { name: /^Nebula/ }).click();
+  await page.getByRole("button", { name: "Make it" }).click();
+  await page.locator(".side").getByRole("tab", { name: tab }).click();
+  if (open) await page.locator(".controls button", { hasText: open }).first().click();
+};
+async function themeList(page) {
+  await editTheme("Colors")(page);
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.evaluate(() => dispatchEvent(new CustomEvent("ft:settings", { detail: "look" })));
+  await page.getByRole("button", { name: /^More for/ }).first().click();
+  await page.getByRole("menuitem", { name: "Rename" }).click();
+}
+
 // What to load, and the part of the page that is the app (the fleet demo sits in a write-up).
 const SURFACES = [
   { name: "cockpit", url: "/demo/cockpit.html?badge=0&live", wait: ".dash", root: "body" },
@@ -75,6 +98,12 @@ const SURFACES = [
   { name: "custom-new", url: "/demo/cockpit.html?badge=0&live&layout=custom", wait: ".quick", root: '[role="dialog"]', act: newLayout },
   { name: "custom-editor", url: "/demo/cockpit.html?badge=0&live&layout=custom", wait: ".quick", root: ".editor", act: editPart },
   { name: "custom-rename", url: "/demo/cockpit.html?badge=0&live&layout=custom", wait: ".quick", root: ".drawer", act: renameLayout },
+  { name: "theme-new", url: "/demo/cockpit.html?badge=0&live", wait: "main .topbar", root: '[role="dialog"]', act: newTheme },
+  { name: "theme-colors", url: "/demo/cockpit.html?badge=0&live", wait: "main .topbar", root: ".editor", act: editTheme("Colors", "Panels") },
+  { name: "theme-page", url: "/demo/cockpit.html?badge=0&live", wait: "main .topbar", root: ".editor", act: editTheme("Page") },
+  { name: "theme-panels", url: "/demo/cockpit.html?badge=0&live", wait: "main .topbar", root: ".editor", act: editTheme("Panels", "Raised") },
+  { name: "theme-text", url: "/demo/cockpit.html?badge=0&live", wait: "main .topbar", root: ".editor", act: editTheme("Text") },
+  { name: "theme-list", url: "/demo/cockpit.html?badge=0&live", wait: "main .topbar", root: ".drawer", act: themeList },
   { name: "fleet", url: "/demo/", wait: "#demo > .frame .board", root: "#demo > .frame" },
   { name: "fleet-member", url: "/demo/#ace", wait: "#demo > .frame .board", root: "#demo > .frame" },
 ];
@@ -190,6 +219,7 @@ async function judge(page, name, file, root, inFrame = false, tablet = false) {
 }
 
 for (const [size, viewport] of Object.entries(SIZES)) {
+  if (process.env.PHONE_SIZE && size !== process.env.PHONE_SIZE) continue;
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
   for (const s of SURFACES) {
     if (process.env.PHONE_ONLY && !s.name.startsWith(process.env.PHONE_ONLY)) continue;

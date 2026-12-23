@@ -419,7 +419,7 @@
 {/snippet}
 
 <div class="mining" bind:clientWidth={width}>
-  <section class="card summary" aria-label="Now">
+  <section class="card panel-frame summary" aria-label="Now">
     <div class="nowrow">
       <span class="label">Now</span>
       <span class="nowline">{nowLine}</span>
@@ -462,7 +462,7 @@
   <!-- What you have first, then the ore table under it, always: Update contents opens in a
        column beside the two, which only narrow for it. -->
   <div class="split" class:open={open && wide}>
-    <section class="card have" aria-label="By ship and bag">
+    <section class="card panel-frame have" aria-label="By ship and bag">
       <div class="row">
         <span class="label">By ship and bag</span>
         {#if writes}
@@ -576,7 +576,7 @@
       {#if !(open && writes)}{@render resultLine()}{/if}
     </section>
 
-    <section class="card ores" aria-label="By ore and quality">
+    <section class="card panel-frame ores" aria-label="By ore and quality">
       <div class="row">
         <span class="label">By ore and quality</span>
         <Seg options={[{ id: "scu", label: "SCU" }, { id: "auec", label: "aUEC" }]} bind:value={unit} label="Show" />
@@ -612,8 +612,9 @@
 
     {#if open && pick}
       <section
-        class="panel"
+        class="edpanel"
         class:card={wide}
+        class:panel-frame={wide}
         class:psheet={!wide}
         style:--ptop="{topH}px"
         role={wide ? undefined : "dialog"}
@@ -630,7 +631,7 @@
   {#if m.captures}
     <!-- Capture Cargo's own screenshots (decision 280.3): the game keeps every one, so here's
          how many are left and a way to delete them, never the player's own. -->
-    <section class="card" aria-label="Screenshots">
+    <section class="card panel-frame" aria-label="Screenshots">
       <div class="row">
         <span class="label">Screenshots</span>
         <span class="muted small">Only the ones Capture Cargo had the game take; never your own.</span>
@@ -654,7 +655,7 @@
     </section>
   {/if}
 
-  <section class="card" aria-label="Rates">
+  <section class="card panel-frame" aria-label="Rates">
     <div class="row"><span class="label">Your rates</span><span class="muted small">aUEC per SCU of raw ore: what a run is worth until you sell</span></div>
     <div class="rates">
       {#each rateOres as what (what)}
@@ -879,14 +880,14 @@
     display: none;
   }
   /* Update contents (decision 293.2). `--under` is what's behind it, for its pinned top and foot. */
-  .panel {
+  .edpanel {
     display: flex;
     flex-direction: column;
     gap: 8px;
     overflow-y: auto;
   }
   /* The right column: it stays in view while what you have scrolls beside it. */
-  .panel.card {
+  .edpanel.card {
     --under: var(--panel);
     --clear: calc(76px + var(--safe-top)); /* the top bar's room */
     grid-area: 1 / 2 / span 2;
@@ -896,7 +897,7 @@
     box-sizing: border-box;
     padding-block: 0;
   }
-  .panel.psheet {
+  .edpanel.psheet {
     --under: var(--bg);
     position: fixed;
     inset: 0;

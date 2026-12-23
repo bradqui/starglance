@@ -3,7 +3,7 @@
   // steps, chevrons, a honeycomb, a hundred dots, or one piece for each thing
   // counted. Drawn to its box in pixels, so a piece is never stretched, and drawn again only
   // when another piece lights or goes out.
-  import { useDesign } from "../../lib/designs";
+  import { useGauges } from "../../lib/designs";
 
   type Kind = "leds" | "steps" | "chevrons" | "honeycomb" | "dots" | "pips" | "stars";
   let {
@@ -29,7 +29,7 @@
     name?: string;
   } = $props();
 
-  const design = useDesign();
+  const design = useGauges();
   const d = $derived(design());
   let w = $state(0);
   let h = $state(0);
