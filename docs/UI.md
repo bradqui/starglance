@@ -187,9 +187,12 @@ The cockpit's bar and the fleet page's bar have one shape (decisions 74 and 261.
 2. The **View** pick list (Cockpit, Compact, and Fleet where both views exist), never on a phone.
 3. Who: your ship, or the fleet and its counts.
 4. A middle slot for what comes and goes: the location, or the master warning in its place while it's on.
-5. Notices and the view's own buttons (in the cockpit, last of them, the **Style** pick list: the layout and the Context deck's deck, never on a phone or in Compact), then **Tip**, the connection (`Conn`, a set width) and the Settings sliders. These last three never move, even when switching views.
+5. Notices (**Update**), then the view's own button: in the cockpit the **Style** pick list (the layout and the Context deck's deck, never on a phone or in Compact), on the fleet page your account.
+6. A gap, then the app's own: **Tip**, in the cockpit **⚑ marked** and the flag, the Settings sliders, and the connection (`Conn`) at the end.
 
-Buttons there are `hd-btn`. **Nothing that appears may push the rest of the bar aside.** Give it a slot of its own, with a set width or room to grow into.
+Buttons there are `hd-btn`. **Nothing that appears may push the rest of the bar aside.** Give it a slot of its own, with a set width or room to grow into. A new notice goes first in 5, where it moves only the location.
+
+Two things are exceptions, chosen so the bar has no empty space and related things sit together: **the connection is only as wide as its word** (a width kept for "Connecting" left a hole beside "Live"), so the buttons before it move over when the word changes; and **⚑ marked** sits beside its flag, so Tip and what's before it move when the first moment is marked. Don't add a third.
 
 ## Panels and cards
 
@@ -224,7 +227,7 @@ Live readings change many times a second. They must never change the size or pos
 
 - Numbers use `.num`, so every digit is the same width.
 - A value whose text changes length gets the room of its longest text up front. Stack the widest text it can show, hidden, in the same grid cell (`grid-area: 1 / 1`), so the cell is always that wide. The heart rate on a fleet card holds `000bpm` and `888bpm` this way (`fleet/MemberCard.svelte`).
-- Chips and labels that change give themselves a set width: the flight mode chip fits QT, SCM, NAV and OFF; `Conn` fits "Connecting".
+- Chips and labels that change give themselves a set width: the flight mode chip fits QT, SCM, NAV and OFF. The top bar's connection is an exception ([Top bars](#top-bars)).
 - What comes and goes has a slot of its own, sized for it, rather than being inserted between things that are already there.
 - Something drawn to fit its box (a canvas, a trace) watches only its own box with a `ResizeObserver`, never the text beside it.
 

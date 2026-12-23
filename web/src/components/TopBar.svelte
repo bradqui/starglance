@@ -237,8 +237,9 @@
     {/if}
   </div>
 
-  <!-- The same order in both views: notices and this view's own buttons, then Tip, the
-       connection and settings, which never move. -->
+  <!-- The same order in both views: notices, then what this view shows (Style), a gap, and
+       the app's own: Tip, the marks and their flag, settings, and the connection last, as
+       wide as its word. A notice goes first, so it moves only the location. -->
   <div class="right">
     {#if update && view.remote}
       <!-- Another device: updating is the PC's business. -->
@@ -265,6 +266,12 @@
         >Update {versionName(update.version)}</a
       >
     {/if}
+    {#if layout && !compact && !phone && onPin}
+      <!-- Style (decision 261.1): the layout and the deck, with the settings, in place of the
+           deck's rail; last before the gap. -->
+      <StylePick {layout} {deck} pinned={deckPin} {onLayout} {onPin} {mine} align="right" />
+    {/if}
+    <TipLink />
     {#if canMark}
       {#if marked && !asPC()}
         <span
@@ -293,20 +300,14 @@
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 14.5V2 M3.5 2.5h9l-2 3 2 3h-9" /></svg>
       </button>
     {/if}
-    {#if layout && !compact && !phone && onPin}
-      <!-- Style (decision 261.1): the layout and the deck, with the settings, in place of the
-           deck's rail; just before Tip, so Tip, the connection and Settings stay put. -->
-      <StylePick {layout} {deck} pinned={deckPin} {onLayout} {onPin} {mine} align="right" />
-    {/if}
-    <TipLink />
-    <!-- The server is here, not in the location (decision 278.1). A phone's dot opens
-         nothing: its location line is the place for the server. -->
-    <Conn state={connState} label={connLabel} title={agent?.message ?? ""} details={phone ? undefined : connDetails} />
     <button class="hd-btn hd-icon" onclick={onCustomize} title="Settings: look, layout, alerts and the agent" aria-label="Settings">
       <svg viewBox="0 0 16 16" aria-hidden="true"
         ><path d="M2 4h7M13 4h1M2 12h1M7 12h7M11 2.5v3M5 10.5v3M2 8h3M9 8h5M7 6.5v3" /></svg
       >
     </button>
+    <!-- The server is here, not in the location (decision 278.1). A phone's dot opens
+         nothing: its location line is the place for the server. -->
+    <Conn state={connState} label={connLabel} title={agent?.message ?? ""} details={phone ? undefined : connDetails} />
     <WindowButtons />
   </div>
 </header>
@@ -494,6 +495,10 @@
     gap: 8px;
     flex: none;
   }
+  /* The gap between what's shown and the app's own buttons. */
+  .top:not(.compact, .phone) .right > :global(.tip) {
+    margin-left: 26px;
+  }
   .note {
     min-width: 9.2em; /* "Updating 100%" fits: the label changing moves nothing */
     color: var(--accent);
@@ -575,6 +580,9 @@
     .maker {
       display: none;
     }
+    .top:not(.compact, .phone) .right > :global(.tip) {
+      margin-left: 6px;
+    }
   }
   @container page (max-width: 760px) {
     .mid.mid > :global(.where) {
@@ -607,7 +615,6 @@
     display: none;
   }
   .compact .right > :global(.conn) {
-    width: auto;
     font-size: 0;
     gap: 0;
   }
@@ -636,7 +643,6 @@
     display: none;
   }
   .phone .right > :global(.conn) {
-    width: auto;
     font-size: 0;
     gap: 0;
   }
