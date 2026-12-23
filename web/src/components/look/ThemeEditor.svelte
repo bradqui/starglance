@@ -16,6 +16,7 @@
   import { ease, slides } from "../../lib/motion";
   import { phone } from "../../lib/phone.svelte";
   import type { Prefs } from "../../lib/prefs.svelte";
+  import { share } from "../../lib/share/ask";
   import type { Scheme } from "../../lib/themes";
   import { Undo } from "../../lib/undo.svelte";
   import DesignPreview from "../DesignPreview.svelte";
@@ -283,6 +284,7 @@
           </Group>
           <div class="set-inline">
             <button type="button" class="set-btn" onclick={another}>Duplicate theme</button>
+            <button type="button" class="set-btn" onclick={() => share({ theme: t })}>Share…</button>
             <Ask label="Delete theme" class="set-btn danger" danger question="Delete {t.name}?" yes="Delete it" onyes={deleteTheme} />
           </div>
         {/if}

@@ -189,7 +189,7 @@ web/       the page: cockpit view and fleet page (Svelte 5)
 shared/    the wire schema (Pydantic) and merge patches
 tools/     capture, summarize_capture, make_fixture, gamecheck, replay, logscan, demo_fleet
 fixtures/  scrubbed slices of real captures (gzipped JSONL)
-docs/      field reference, hub API, themes, design spec
+docs/      field reference, hub API, shared files, themes, design spec
 ```
 
 ## License

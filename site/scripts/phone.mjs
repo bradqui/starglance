@@ -88,6 +88,40 @@ async function themeList(page) {
   await page.getByRole("menuitem", { name: "Rename" }).click();
 }
 
+// Sharing and opening files (spec decision 304.1): the dialogs, with a layout that has buttons.
+const SHARED = {
+  starglance: "layout",
+  format: 1,
+  version: "1.7.0",
+  by: "Kestrel",
+  layouts: [
+    {
+      id: "l1",
+      name: "Shared layout",
+      screen: "desktop",
+      cols: 48,
+      rows: 25,
+      parts: [
+        { id: "p1", kind: "reading", reading: "speed", display: "dial", x: 0, y: 0, w: 12, h: 12 },
+        { id: "p2", kind: "action", button: "button", action: "v_eject", title: "Lights", x: 12, y: 0, w: 6, h: 6 },
+        { id: "p3", kind: "action", button: "button", action: "v_toggle_landing_system", x: 18, y: 0, w: 6, h: 6 },
+      ],
+    },
+  ],
+};
+async function openFile(page) {
+  await page.evaluate((f) => dispatchEvent(new CustomEvent("sg:open", { detail: new File([JSON.stringify(f)], "a.starglance") })), SHARED);
+  await page.getByRole("button", { name: "Add it" }).waitFor();
+}
+async function shareTheme(page) {
+  await editTheme("Colors")(page);
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.evaluate(() => dispatchEvent(new CustomEvent("ft:settings", { detail: "look" })));
+  await page.getByRole("button", { name: /^More for/ }).first().click();
+  await page.getByRole("menuitem", { name: "Share…" }).click();
+  await page.getByRole("button", { name: "Save the file…" }).waitFor();
+}
+
 // What to load, and the part of the page that is the app (the fleet demo sits in a write-up).
 const SURFACES = [
   { name: "cockpit", url: "/demo/cockpit.html?badge=0&live", wait: ".dash", root: "body" },
@@ -104,6 +138,8 @@ const SURFACES = [
   { name: "theme-panels", url: "/demo/cockpit.html?badge=0&live", wait: "main .topbar", root: ".editor", act: editTheme("Panels", "Raised") },
   { name: "theme-text", url: "/demo/cockpit.html?badge=0&live", wait: "main .topbar", root: ".editor", act: editTheme("Text") },
   { name: "theme-list", url: "/demo/cockpit.html?badge=0&live", wait: "main .topbar", root: ".drawer", act: themeList },
+  { name: "share-open", url: "/demo/cockpit.html?badge=0&live", wait: "main .topbar", root: ".dialog", act: openFile },
+  { name: "share-save", url: "/demo/cockpit.html?badge=0&live", wait: "main .topbar", root: ".dialog", act: shareTheme },
   { name: "fleet", url: "/demo/", wait: "#demo > .frame .board", root: "#demo > .frame" },
   { name: "fleet-member", url: "/demo/#ace", wait: "#demo > .frame .board", root: "#demo > .frame" },
 ];
