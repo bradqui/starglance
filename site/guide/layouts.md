@@ -41,9 +41,13 @@ Layouts can also switch on their own. In the editor, set **Show it automatically
 
 ## Rename, copy, or delete them
 
-Pick **Manage layouts** in the **Style** list. That opens **Settings → Layout** right at **Your layouts**, which has all of them, including the ones you made for other screens. Click **⋯** next to one to **Rename** it, **Duplicate** it, move it up or down, or **Delete** it.
+Pick **Manage layouts** in the **Style** list. That opens **Settings → Layout** right at **Your layouts**, which has all of them, including the ones you made for other screens. Click **⋯** next to one to **Rename** it, **Duplicate** it, **Share** it, move it up or down, or **Delete** it.
 
 The order matters a little, because it's also the order of the buttons in the quick row. Starglance asks before it deletes a layout, but you can't get it back afterward, so make sure it's the right one.
+
+## Share one
+
+You can save a layout as a file and send it to a friend, and open the ones they send you. [Sharing and backing up](/guide/sharing) explains how, and what to look for in a layout that has Actions buttons.
 
 ## Tablets, phones, and other screens
 
@@ -51,6 +55,6 @@ Every layout is made for one kind of screen, which can be a desktop, an ultrawid
 
 Your layouts are kept on your PC, so every window and paired device has them, but each device remembers which one it's showing. You can change them on your PC, or on a device with [Full control](/guide/other-devices).
 
-They're in a file called `layouts.json`, in `%LOCALAPPDATA%\Starglance`, and your [themes](/guide/themes) and Actions pages are next to it in `themes.json` and `actions.json`. Updating or uninstalling Starglance leaves them alone, but reinstalling Windows won't, so if you've put some time into your layouts I'd keep a copy of those files somewhere else. To put them back, close Starglance, copy them into the same folder, and start it again.
+Updating or uninstalling Starglance leaves them alone, but reinstalling Windows won't, so if you've put some time into your layouts, [back them up](/guide/sharing#back-up-everything) first.
 
 Phones are a little different, because they only show layouts that were made for a phone. Until you make one, yours keeps its usual list of panels.
