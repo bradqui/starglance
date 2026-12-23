@@ -180,7 +180,7 @@
 
   <div class="set-page body">
     {#if tab === "agent"}
-      <AgentSettings {uplinks} {updater} {gameReason} />
+      <AgentSettings {store} {uplinks} {updater} {gameReason} />
     {:else if tab === "look"}
       <Group>
         <Toggle
@@ -441,7 +441,7 @@
   .top {
     position: sticky;
     top: 0;
-    z-index: 1;
+    z-index: 2; /* over the switches and choices that scroll under it */
     display: grid;
     gap: 12px;
     padding: calc(16px + var(--safe-top)) calc(18px + var(--safe-right)) 0 18px;

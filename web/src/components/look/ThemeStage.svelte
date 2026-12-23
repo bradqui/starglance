@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { PanelCtx } from "../../lib/context";
-  import { SCREENS, SCROLL_ROW } from "../../lib/custom/model";
+  import { SCREENS, SCROLL_ROW, type CustomLayout } from "../../lib/custom/model";
   import type { SampleId } from "../../lib/custom/sample";
   import { starter } from "../../lib/custom/starters";
   import { provideDesign } from "../../lib/designs";
@@ -10,18 +10,29 @@
   import PageBack from "../PageBack.svelte";
 
   // A page in the theme being made, drawn to fit: its background, a top bar and a layout with
-  // something of everything on it, whatever the rest of the window is wearing.
-  let { theme, scheme, which, ctx, effects }: { theme: Theme; scheme: Scheme; which: SampleId; ctx: PanelCtx; effects: boolean } = $props();
+  // something of everything on it, whatever the rest of the window is wearing. Or with a
+  // layout of its own on it (`layout`), at the size of the screen that one is for.
+  let {
+    theme,
+    scheme,
+    which,
+    ctx,
+    effects,
+    layout: given = null,
+  }: { theme: Theme; scheme: Scheme; which: SampleId; ctx: PanelCtx; effects: boolean; layout?: CustomLayout | null } = $props();
+  // (Nothing in it can be answered, so it doesn't ask about real ship models.)
+  const shown = $derived<PanelCtx>(ctx.prefs.shipModels === "ask" ? { ...ctx, prefs: { ...ctx.prefs, shipModels: "generic" } } : ctx);
   provideDesign(() => theme.design, () => gaugesOf(theme, theme.design));
 
-  const screen = $derived(phone.on ? SCREENS.phone : SCREENS.desktop);
-  const layout = $derived(starter(which, phone.on ? "phone" : "desktop"));
+  const tall = $derived(phone.on && !given);
+  const screen = $derived(given ? SCREENS[given.screen] : phone.on ? SCREENS.phone : SCREENS.desktop);
+  const layout = $derived(given ?? starter(which, phone.on ? "phone" : "desktop"));
   // (A phone's is as wide as the preview and scrolls; a desktop's is seen whole.)
-  const width = $derived(phone.on ? 390 : 1600);
-  const height = $derived(phone.on ? screen.bar + layout.rows * SCROLL_ROW + 24 : 900);
+  const width = $derived(given ? screen.w : tall ? 390 : 1600);
+  const height = $derived(given && !given.scroll ? screen.h : given || tall ? screen.bar + layout.rows * SCROLL_ROW + 24 : 900);
   let w = $state(0);
   let h = $state(0);
-  const k = $derived(Math.max(0.1, phone.on ? w / width : Math.min(w / width, h / height)));
+  const k = $derived(Math.max(given ? 0.01 : 0.1, tall ? w / width : Math.min(w / width, h / height)));
 
   function worn(node: HTMLElement, p: { theme: Theme; scheme: Scheme }) {
     applyTheme(node, p.theme, p.scheme, p.theme.design);
@@ -29,7 +40,7 @@
   }
 </script>
 
-<div class="stage" class:tall={phone.on} bind:clientWidth={w} bind:clientHeight={h}>
+<div class="stage" class:tall bind:clientWidth={w} bind:clientHeight={h}>
   {#if w && h}
     <div class="fit" style:width="{width * k}px" style:height="{height * k}px">
       <div class="as-page" use:worn={{ theme, scheme }} style:width="{width}px" style:height="{height}px" style:transform="scale({k})" aria-hidden="true" inert>
@@ -37,9 +48,9 @@
         <div class="topbar bar">
           <b class="display">Cutlass Black</b>
           <span class="chip on">SCM</span>
-          {#if !phone.on}<span class="chip">Pilot</span><span class="chip warn">Low fuel</span><span class="chip bad">Shields</span><span class="chip nav">NAV</span>{/if}
+          {#if !screen.phone}<span class="chip">Pilot</span><span class="chip warn">Low fuel</span><span class="chip bad">Shields</span><span class="chip nav">NAV</span>{/if}
         </div>
-        <div class="room"><LayoutView {layout} {ctx} off="Preview" editing /></div>
+        <div class="room"><LayoutView {layout} ctx={shown} off="Preview" editing /></div>
       </div>
     </div>
   {/if}

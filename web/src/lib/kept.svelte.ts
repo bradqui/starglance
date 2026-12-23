@@ -116,11 +116,32 @@ export abstract class KeptStore<T extends { id: string; name: string }> {
     this.#saving = setTimeout(() => void this.flush(), SAVE_DELAY_MS);
   }
 
+  /** These in place of all there are, at once (a backup restored). Null when they're kept,
+   * else why not, and then nothing has changed. */
+  async replace(next: T[]): Promise<string | null> {
+    await this.flush();
+    const before = this.all;
+    this.all = next.slice(0, this.#most);
+    if (this.#local) return null;
+    await this.#send();
+    const wrong = this.error;
+    if (wrong) {
+      this.all = before;
+      this.error = null; // (whoever asked says it)
+      this.#theirs = "";
+    }
+    return wrong;
+  }
+
   /** Send what's waiting (the editor closing sends it at once). */
   async flush(): Promise<void> {
     if (!this.#saving) return;
     clearTimeout(this.#saving);
     this.#saving = null;
+    await this.#send();
+  }
+
+  async #send(): Promise<void> {
     this.#theirs = JSON.stringify(this.all);
     try {
       const r = await fetch(`/api/${this.#key}`, {
