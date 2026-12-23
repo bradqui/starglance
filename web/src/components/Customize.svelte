@@ -47,6 +47,8 @@
     layouts = true,
     editLayouts = false,
     editThemes = false,
+    fleet = false,
+    likePc = false,
     onWhatsNew,
   }: {
     store: PrefsStore;
@@ -69,6 +71,10 @@
     editLayouts?: boolean;
     /** And their themes. */
     editThemes?: boolean;
+    /** There's a fleet, so its cards are here too. */
+    fleet?: boolean;
+    /** The hub's page, which can match the look on your PC (decision 307.1). */
+    likePc?: boolean;
     /** Opens What's new (decision 274.1), shown under every tab. */
     onWhatsNew?: () => void;
   } = $props();
@@ -183,6 +189,13 @@
       <AgentSettings {store} {uplinks} {updater} {gameReason} />
     {:else if tab === "look"}
       <Group>
+        {#if likePc}
+          <Toggle
+            label="Match your PC"
+            hint="This page wears whatever Starglance is wearing on your PC. Pick something else below and it stops."
+            bind:checked={prefs.likePc}
+          />
+        {/if}
         <Toggle
           label="Follow the ship"
           hint="In a ship, you get its maker's theme and design instead of yours."
@@ -242,6 +255,16 @@
           />
         </Row>
       </Group>
+
+      {#if fleet}
+        <Group title="The fleet">
+          <Toggle
+            label="Everyone's own look on Cards"
+            hint="Each card wears the theme and gauges its member picked, if they share them. If this is off, every card looks the usual way."
+            bind:checked={prefs.theirCards}
+          />
+        </Group>
+      {/if}
     {:else if tab === "layout"}
       {#if layouts && !compact}
         {@const mode = LAYOUT_MODES.find((m) => m.id === prefs.layout)}

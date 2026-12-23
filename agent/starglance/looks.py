@@ -1,4 +1,4 @@
-"""What this PC hands a fleet's hub of the player's own layouts and themes (decision 306.1).
+"""What this PC hands a fleet's hub of the player's own layouts and themes (decision 307.1).
 
 Each fleet has its own answer (``fleetlink.Fleet.looks``): nothing, a copy only the player gets
 back on that fleet's page, one the fleet sees, or one it may take copies of. Until the player

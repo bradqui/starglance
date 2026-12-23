@@ -1,5 +1,5 @@
 """What a Starglance page may load and run, for the browser to hold it to (decision 304.3 for
-the agent's pages, 306.1 for the hub's): its own files, and the two places below. Layouts and
+the agent's pages, 307.1 for the hub's): its own files, and the two places below. Layouts and
 themes can come from other players, and are rebuilt value by value before they're used; should
 one ever get markup onto a page anyway, a script in it doesn't run and an address in it isn't
 fetched."""

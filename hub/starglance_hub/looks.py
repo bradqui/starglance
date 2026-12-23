@@ -1,4 +1,4 @@
-"""Members' own layouts and themes (decision 306.1): a copy a member's PC hands over, if they
+"""Members' own layouts and themes (decision 307.1): a copy a member's PC hands over, if they
 said so there, so their page and their card can look the way they made them.
 
 The page owns the shape of a layout and a theme, and rebuilds every value of one it's given,

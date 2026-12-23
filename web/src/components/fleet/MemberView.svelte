@@ -12,7 +12,7 @@
   import StylePick from "../header/StylePick.svelte";
   import { footLine } from "./roster";
   import { provideDesign } from "../../lib/designs";
-  import { applyTheme, forcedTheme, gaugesOf, resolveLook } from "../../lib/themes";
+  import { applyTheme, forcedTheme, gaugesOf } from "../../lib/themes";
   import { canFill, pageSize } from "../../lib/fill.svelte";
   import { autoDeck, DeckHold, isLayout, type Deck, type LayoutMode } from "../../lib/layouts";
   import { COMBAT_HOLD_MS, inCombat, phaseOf } from "../../lib/phase";
@@ -20,6 +20,15 @@
   import { actionsStore } from "../../lib/actions/store.svelte";
   import ActionsPage from "../actions/ActionsPage.svelte";
   import { view } from "../../lib/remote.svelte";
+  import LayoutView from "../custom/LayoutView.svelte";
+  import Dialog from "./Dialog.svelte";
+  import LooksOf from "./LooksOf.svelte";
+  import Seg from "../settings/Seg.svelte";
+  import { screenOf, shownLayout } from "../../lib/custom/model";
+  import { layoutStore } from "../../lib/custom/store.svelte";
+  import type { FleetConnection } from "../../lib/fleet.svelte";
+  import { memberLook, type CardLook, type PageLook } from "../../lib/look/card";
+  import { phone } from "../../lib/phone.svelte";
   import { ROLE_NAMES as CREW_ROLES, type CrewRole } from "../../lib/actions/crew";
 
   let {
@@ -36,6 +45,11 @@
     onClose,
     nameOf = () => undefined,
     inLiveOp = false,
+    theirs = null,
+    page = null,
+    wing = null,
+    lookHub = null,
+    mayAddLooks = false,
   }: {
     member: MemberSummary;
     snap: Snapshot | null;
@@ -55,11 +69,28 @@
     nameOf?: (id: string) => string | undefined;
     /** They're on a live op (the Context deck shows Ops). */
     inLiveOp?: boolean;
+    /** How they made theirs look, when they let the fleet see it: the theme, */
+    theirs?: CardLook | null;
+    /** and the layouts that can be on their screen now. */
+    page?: PageLook | null;
+    /** The fleet, for your own page's parts that show it. */
+    wing?: FleetConnection | null;
+    /** Where to ask for copies of what they made: null, the hub whose page this is. */
+    lookHub?: string | null;
+    /** They can go into your own from here. */
+    mayAddLooks?: boolean;
   } = $props();
+  let taking = $state(false);
 
-  // Their dashboard in your layout (Center stage, Grid or the Context deck), filling the
-  // space beside the roster as your own does (decision 56). The deck follows what they're
-  // doing; a deck you pin here holds only while you look.
+  // Their dashboard, filling the space beside the roster as your own does (decision 56): the
+  // way they see it, where they let the fleet (decision 307.1), or in your own layout and
+  // theme. The deck follows what they're doing; one you pick here holds only while you look.
+  const hasTheirs = $derived(!isMe && (!!theirs?.theme || !!page));
+  const asTheirs = $derived(hasTheirs && prefs.theirView);
+  const WHOSE = [
+    { id: "theirs", label: "Theirs", title: "The way they see it" },
+    { id: "mine", label: "Mine", title: "Your own layout and theme" },
+  ];
   let combatUntil = $state(0);
   $effect(() => {
     if (snap && inCombat(snap)) combatUntil = Date.now() + COMBAT_HOLD_MS;
@@ -68,12 +99,16 @@
   let pin = $state<Deck | null>(null);
   // `?layout=deck` in the address previews a layout, as in the cockpit.
   const previewLayout = new URLSearchParams(location.search).get("layout");
-  // (Your own custom layouts are for your own cockpit: they'd put your buttons on their ship.)
-  const layoutMode = $derived.by<Exclude<LayoutMode, "custom">>(() => {
-    const l = isLayout(previewLayout) ? previewLayout : prefs.layout;
-    return l === "custom" ? "center" : l;
-  });
+  const mode0 = $derived<LayoutMode>(isLayout(previewLayout) ? previewLayout : asTheirs && page ? "custom" : prefs.layout);
   const deck = $derived<Deck>(pin ?? hold.next(autoDeck(phaseOf(snap, combatUntil, now), inLiveOp), now));
+  // Theirs, or yours: a layout somebody made, for this kind of screen. Its buttons work on
+  // your own ship only.
+  const custom = $derived.by(() => {
+    if (mode0 !== "custom") return null;
+    const screen = screenOf(pageSize().w, pageSize().h, phone.on);
+    return asTheirs && page ? shownLayout(page.layouts, page.custom, screen, deck) : shownLayout(layoutStore.all, prefs.custom, screen, deck);
+  });
+  const layoutMode = $derived<Exclude<LayoutMode, "custom">>(mode0 === "custom" ? "center" : mode0);
   // The roster takes 320 px: below this the page is a phone's, and the member stacks.
   const filling = $derived(canFill() && pageSize().w > 1100);
 
@@ -86,7 +121,7 @@
   // times a second.
   const shipClass = $derived(ship?.class);
   const pane = $derived.by(() => {
-    const own = resolveLook(prefs, shipClass);
+    const own = memberLook(prefs, shipClass, asTheirs ? theirs : null);
     return { theme: forced.theme ?? own.theme, design: forced.design ?? own.design };
   });
   provideDesign(() => pane.design, () => gaugesOf(pane.theme, pane.design));
@@ -94,7 +129,7 @@
     if (el) applyTheme(el, pane.theme, forced.scheme ?? prefs.scheme, pane.design);
   });
   const ctx = $derived<PanelCtx | null>(
-    snap ? { snap, ship, events, trends, prefs, compact: false, now, who: isMe ? undefined : member.name } : null,
+    snap ? { snap, ship, events, trends, prefs, compact: false, now, who: isMe ? undefined : member.name, shares: member.shares, wing: isMe ? wing : null } : null,
   );
   const loc = $derived(snap?.location ?? null);
   const place = $derived(
@@ -133,6 +168,7 @@
   $effect(() => {
     if (!canAct) actionsOpen = false;
   });
+  const noButtons = $derived(!isMe ? `Only ${member.name} can use this` : canAct ? null : onDevice ? "Off on this device" : "Only while you're playing");
 
   const where = $derived.by(() => {
     if (member.presence === "offline") return member.last_seen ? `Offline · seen ${ago(member.last_seen, now)}` : "Offline";
@@ -146,7 +182,7 @@
   );
 </script>
 
-<div class="member" in:ease|global class:fill={filling && !!ctx} bind:this={el}>
+<div class="member" in:ease|global class:fill={filling && !!ctx && !custom?.scroll} bind:this={el}>
   <header>
     <button class="back tap" onclick={onClose} title="Back to the fleet (Esc)">
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg>
@@ -175,13 +211,21 @@
         >{mode}{#if mode === "QT" && loc?.route?.destination}<small>{loc.route.destination}</small>{/if}</span
       >
     {/if}
-    {#if ctx && layoutMode === "deck"}
+    {#if !isMe && theirs?.save}
+      <button type="button" class="hd-btn" onclick={() => (taking = true)}>Save a copy…</button>
+    {/if}
+    {#if hasTheirs}
+      <span class="whose"><Seg label="Whose look" options={WHOSE} value={prefs.theirView ? "theirs" : "mine"} onchange={(w) => (prefs.theirView = w === "theirs")} /></span>
+    {/if}
+    {#if ctx && !custom && layoutMode === "deck"}
       <!-- Their deck follows what they're doing; one you pick holds while you look. -->
       <span class="deckpick"><StylePick {deck} pinned={pin} onPin={(d) => (pin = d)} align="right" /></span>
     {/if}
   </header>
 
-  {#if ctx}
+  {#if ctx && custom}
+    <div class="made" class:scroll={custom.scroll}>{#key custom.id}<LayoutView layout={custom} {ctx} off={noButtons} />{/key}</div>
+  {:else if ctx}
     <Dashboard
       {ctx}
       layout={prefs.full}
@@ -211,6 +255,13 @@
   </div>
 {/if}
 
+{#if taking && theirs}
+  <Dialog title="What {member.name} made" onClose={() => (taking = false)}>
+    <div class="set-page"><LooksOf {member} look={theirs} hub={lookHub} {prefs} scheme={forced.scheme ?? prefs.scheme} mayAdd={mayAddLooks} before={() => (taking = false)} /></div>
+    {#snippet footer()}<button type="button" class="set-btn" onclick={() => (taking = false)}>Done</button>{/snippet}
+  </Dialog>
+{/if}
+
 <style>
   .acts {
     margin-left: auto;
@@ -235,6 +286,20 @@
   }
   .deckpick {
     margin-left: auto;
+  }
+  .whose {
+    flex: none;
+  }
+  /* A layout somebody made fills what's there: beside the roster, or on a phone or a tablet
+     what the screen has left under the header. */
+  .made {
+    min-width: 0;
+    min-height: 0;
+    padding: calc(var(--gap) / 2) 0;
+  }
+  .member:not(.fill) > .made:not(.scroll) {
+    height: calc(100dvh / var(--z, 1) - var(--safe-top) - var(--safe-bottom) - var(--phone-nav-h, 0px) - 150px);
+    min-height: 260px;
   }
   .mode + .deckpick {
     margin-left: 0;

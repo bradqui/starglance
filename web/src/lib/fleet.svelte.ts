@@ -1,5 +1,6 @@
 import { flushSync } from "svelte";
 import { onNextBeat } from "./beat";
+import { parseCardLook, parsePageLook, type CardLook, type PageLook } from "./look/card";
 import { applyPatch } from "./patch";
 import { whileSeen } from "./seen";
 import type { FleetEvent, Me, MemberSummary, Op, Rank, Role, Snapshot, TelemetryEvent, Wing } from "./types";
@@ -42,6 +43,13 @@ export class FleetConnection {
   /** The member open in the detail view, and their full state. */
   focus = $state<string | null>(null);
   focusSnap = $state.raw<Snapshot | null>(null);
+  /** Members' own looks, for their cards, by member (hub 1.7+, decision 307.1), */
+  looks = $state.raw<Record<string, CardLook>>({});
+  /** the open one's own layouts, */
+  focusLook = $state.raw<PageLook | null>(null);
+  /** and yours, as your PC gave them to this hub: its own page only, as it came. Undefined
+   * until it has said. */
+  ownLook = $state.raw<Record<string, unknown> | null | undefined>(undefined);
   /** Set when the hub refuses us (signed out elsewhere, role removed). */
   signedOut = $state(false);
 
@@ -98,6 +106,7 @@ export class FleetConnection {
     if (memberId === this.focus) return;
     this.focus = memberId;
     this.focusSnap = null;
+    this.focusLook = null;
     this.#send({ type: "focus", member: memberId });
   }
 
@@ -214,6 +223,24 @@ export class FleetConnection {
         this.events = [...this.events.slice(-(MAX_EVENTS - 1)), e as unknown as FleetEvent];
         break;
       }
+      case "looks":
+        this.looks = Object.fromEntries(Object.entries((msg.looks ?? {}) as Record<string, unknown>).flatMap(([id, l]) => {
+          const look = parseCardLook(l);
+          return look ? [[id, look]] : [];
+        }));
+        break;
+      case "look": {
+        const { [String(msg.member)]: _, ...rest } = this.looks;
+        const look = parseCardLook(msg.look);
+        this.looks = look ? { ...rest, [String(msg.member)]: look } : rest;
+        break;
+      }
+      case "member_look":
+        if (msg.id === this.focus) this.focusLook = parsePageLook(msg.look);
+        break;
+      case "own_look":
+        this.ownLook = (msg.look as Record<string, unknown> | null) ?? null;
+        break;
       case "member":
         if (msg.id === this.focus) this.focusSnap = (msg.snapshot as Snapshot | null) ?? null;
         break;

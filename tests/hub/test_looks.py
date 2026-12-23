@@ -1,4 +1,4 @@
-"""Members' own layouts and themes on the fleet's pages (decision 306.1): who gets what, and
+"""Members' own layouts and themes on the fleet's pages (decision 307.1): who gets what, and
 that nothing stays once its owner takes it back."""
 
 from __future__ import annotations

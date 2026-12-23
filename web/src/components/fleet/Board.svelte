@@ -10,6 +10,11 @@
   import { applyTheme, forcedTheme, gaugesOf, resolveLook } from "../../lib/themes";
   import Customize from "../Customize.svelte";
   import { themeStore } from "../../lib/look/store.svelte";
+  import { layoutStore } from "../../lib/custom/store.svelte";
+  import { screenOf } from "../../lib/custom/model";
+  import { pageSize } from "../../lib/fill.svelte";
+  import { ownCard, showingOf } from "../../lib/look/card";
+  import { usePcLook, wornOn } from "../../lib/look/hub.svelte";
   import { asPC } from "../../lib/remote.svelte";
   import { Trends } from "../../lib/trends.svelte";
   import type { Account, HubMode } from "../../lib/types";
@@ -26,6 +31,7 @@
   import { api } from "../../lib/api";
   import CommandView from "./CommandView.svelte";
   import HangarView from "./HangarView.svelte";
+  import LooksView from "./LooksView.svelte";
   import OpsView from "./OpsView.svelte";
   import Roster from "./Roster.svelte";
   import WingsDialog from "./WingsDialog.svelte";
@@ -96,11 +102,11 @@
   } = $props();
 
   // Overview (totals, ships, activity) or Cards (everyone's numbers), remembered per browser.
-  type View = "overview" | "cards" | "ops" | "hangar" | "command";
+  type View = "overview" | "cards" | "ops" | "hangar" | "command" | "looks";
   function savedView(): View {
     try {
       const v = localStorage.getItem("ft.fleet.view");
-      if (v === "overview" || v === "cards" || v === "ops" || v === "hangar" || v === "command") return v;
+      if (v === "overview" || v === "cards" || v === "ops" || v === "hangar" || v === "command" || v === "looks") return v;
     } catch {
       /* storage unavailable */
     }
@@ -156,9 +162,9 @@
   // bar (Roster, Overview, Ops, Hangar, More); in the cockpit, its bar picks (`section`).
   // A member opens over the roster; Ops shows your op, with All ops beside it. The roster's
   // section switches between the roster and the cards, on both pages (issue #153).
-  type PhoneSec = "roster" | "overview" | "ops" | "hangar" | "cards" | "more";
+  type PhoneSec = "roster" | "overview" | "ops" | "hangar" | "cards" | "looks" | "more";
   let hubSection = $state<PhoneSec>(opAtStart !== null ? "ops" : "roster");
-  let rosterPick = $state<"roster" | "cards">("roster");
+  let rosterPick = $state<"roster" | "cards" | "looks">("roster");
   const phoneSec = $derived.by<PhoneSec>(() => {
     const s = embedded ? (section ?? "roster") : hubSection;
     return s === "roster" ? rosterPick : s;
@@ -248,6 +254,23 @@
   const scheme = $derived(forced.scheme ?? prefs.scheme);
   const pageDesign = $derived(forced.design ?? own.design);
   provideDesign(() => pageDesign, () => gaugesOf(theme, pageDesign));
+  // Your own layouts and themes on the hub's page (decision 307.1): what your PC gave it.
+  const onHubPage = untrack(() => !embedded) && !demo;
+  if (onHubPage) usePcLook(fleet, store);
+  // Your own card has your own instruments whoever else sees them: from the PC here in the
+  // cockpit, from the hub on its page.
+  const myCard = $derived.by(() => {
+    if (onHubPage) return ownCard(fleet.ownLook?.showing);
+    if (!localHub) return null;
+    const open = layoutStore.all.map(({ private: _, ...l }) => l);
+    return ownCard(showingOf(prefs, open, themeStore.all, screenOf(pageSize().w, pageSize().h, phone.on)));
+  });
+  const cardLooks = $derived(!prefs.theirCards ? {} : myCard ? { ...fleet.looks, [me.id]: myCard } : fleet.looks);
+  // What others let you take a copy of: asked of the hub, or in the cockpit through this PC,
+  // where it can go straight into your own.
+  const lookHub = $derived(onHubPage ? null : (localHub ?? ""));
+  const mayAddLooks = $derived(!!localHub && asPC() && themeStore.loaded && layoutStore.loaded);
+  const toSave = $derived((onHubPage || !!localHub) && Object.entries(fleet.looks).some(([id, l]) => l.save && id !== me.id && fleet.roster[id]));
   // The hub's admin can switch FleetYards' ship models off for its fleet page (decision 53).
   $effect(() => {
     if (!embedded && !demo) modelsAllowed.fleetyards = mode.ship_models !== false;
@@ -303,7 +326,7 @@
     if (phoneSec === "ops") return opsPick === "op" && tabOp ? "command" : "ops";
     return phoneSec;
   });
-  function pickRoster(pick: "roster" | "cards") {
+  function pickRoster(pick: "roster" | "cards" | "looks") {
     rosterPick = pick;
     if (fleet.focus) open(null);
     scrollTo(0, 0);
@@ -385,7 +408,7 @@
 <!-- On a phone, the roster's section: the roster or everyone's cards (issue #153). -->
 {#snippet rosterTabs()}
   <div class="view-tabs views" use:slides={phoneSec} role="tablist" aria-label="Fleet">
-    {#each [["roster", "Roster"], ["cards", "Cards"]] as const as [id, label] (id)}
+    {#each [["roster", "Roster"], ["cards", "Cards"], ...(toSave ? [["looks", "Looks"]] : [])] as [PhoneSec & typeof rosterPick, string][] as [id, label] (id)}
       <button class="tap" role="tab" aria-selected={phoneSec === id} class:on={phoneSec === id} onclick={() => pickRoster(id)}>{label}</button>
     {/each}
   </div>
@@ -463,6 +486,11 @@
             onClose={() => open(null)}
             nameOf={(id) => fleet.roster[id]?.name}
             inLiveOp={showOps && myOp(fleet.ops, member.id, now)?.state === "live"}
+            theirs={fleet.looks[member.id] ?? null}
+            page={fleet.focusLook}
+            {lookHub}
+            {mayAddLooks}
+            wing={fleet instanceof FleetConnection ? fleet : null}
           />
           {/key}
         {:else if phone.on && phoneSec === "roster"}
@@ -530,7 +558,7 @@
             </div>
           {/if}
           {#if phone.on}
-            {#if phoneSec === "cards"}{@render rosterTabs()}{/if}
+            {#if phoneSec === "cards" || phoneSec === "looks"}{@render rosterTabs()}{/if}
             {#if phoneSec === "ops" && tabOp}
               <div class="view-tabs views" use:slides={shownView} role="tablist" aria-label="Ops">
                 <button class="tap optab" role="tab" aria-selected={shownView === "command"} class:on={shownView === "command"} onclick={() => (opsPick = "op")}
@@ -568,6 +596,9 @@
                 >Hangar</button
               >
             {/if}
+            {#if toSave}
+              <button class="tap" role="tab" aria-selected={view === "looks"} class:on={view === "looks"} onclick={() => setView("looks")}>Looks</button>
+            {/if}
           </div>
           {/if}
           </div>
@@ -588,8 +619,11 @@
               {viewOnly}
               ranks={fleet.ranks}
               onOpenMember={open}
+              looks={cardLooks}
               {prefs}
             />
+          {:else if shownView === "looks" && toSave}
+            <LooksView {rows} looks={fleet.looks} hub={lookHub} {prefs} {scheme} mayAdd={mayAddLooks} />
           {:else if shownView === "hangar" && hangar.on}
             <HangarView {hangar} {rows} {now} />
           {:else if shownView === "ops" && showOps}
@@ -620,6 +654,7 @@
               {myWing}
               ranks={fleet.ranks}
               events={fleet.events}
+              looks={cardLooks}
             />
           {:else}
             <Overview
@@ -644,7 +679,7 @@
   {/if}
 
   {#if customizing}
-    <Customize {store} compact={false} selfAlerts={embedded} editThemes={embedded && asPC() && themeStore.loaded} onClose={() => (customizing = false)} onWhatsNew={embedded ? undefined : () => (dialog = "whatsnew")} />
+    <Customize {store} compact={false} selfAlerts={embedded} fleet likePc={onHubPage && !!wornOn(fleet.ownLook)} editThemes={embedded && asPC() && themeStore.loaded} onClose={() => (customizing = false)} onWhatsNew={embedded ? undefined : () => (dialog = "whatsnew")} />
   {/if}
 
   {#if dialog === "whatsnew"}

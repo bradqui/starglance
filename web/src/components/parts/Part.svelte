@@ -48,6 +48,7 @@
     pieces,
     color: picked,
     inner,
+    card = false,
   }: {
     ctx: PanelCtx;
     reading: ReadingId;
@@ -63,6 +64,8 @@
     pieces?: Pieces;
     color?: Color;
     inner?: InnerId | "none";
+    /** On a fleet card: no room for a gauge's numbers round it, or for its words twice. */
+    card?: boolean;
   } = $props();
 
   const r = $derived(READINGS[reading]);
@@ -77,19 +80,26 @@
   const color = $derived(own ? `var(--${own})` : look.tone && look.tone !== "muted" ? `var(--${look.tone})` : `var(--${d?.tone ?? "accent"})`);
   /** The same for words, which are plain when they've nothing to say. */
   const ink = $derived(own || (look.tone && look.tone !== "muted") ? color : look.tone ? "var(--text-3)" : "var(--text)");
-  const scale = $derived(d ?? { value: null, max: 1, labels: 4, tick: String, display: look.text, unit: "", tone: "accent" as const });
+  const scale = $derived((card && d ? { ...d, peak: null } : d) ?? { value: null, max: 1, labels: 4, tick: String, display: look.text, unit: "", tone: "accent" as const });
   const level = $derived(along01(scale));
   const alarm = $derived(scale.alarm == null ? null : along01(scale, scale.alarm));
-  const said = $derived(look.unit ? `${look.text} ${look.unit}` : look.text);
+  const words = $derived(look.unit ? `${look.text} ${look.unit}` : look.text);
+  /** (A card has the number beside these already.) */
+  const said = $derived(card ? "" : words);
   const label = $derived(named ? name : "");
   const shape = $derived(GAUGES[display]);
   const within = $derived(inner ?? innerFor(reading, display));
   const second = $derived.by(() => {
-    if (!within || within === "none" || !shape) return null;
+    if (card || !within || within === "none" || !shape) return null;
     const l = READINGS[within].read(ctx);
     return { value: l.value, name: INNER[within], color: l.tone === "warn" || l.tone === "bad" ? `var(--${l.tone})` : within === "boost" ? "var(--boost)" : "var(--data)" };
   });
   /** A dial nobody has changed is the panels' own. */
+  const built = $derived.by(() => {
+    const own = piecesFor(reading, pieces);
+    const all = card && shape === "dial" && (own.marks ?? "full") !== "none" && own.marks !== "dots";
+    return all ? { ...own, marks: "lines" as const } : own;
+  });
   const usual = $derived(shape === "dial" && !pieces && !picked && inner === undefined);
   /** A tape's numbers: about sixteen to its scale, at a round step. */
   const step = $derived.by(() => {
@@ -148,21 +158,22 @@
           max={scale.max}
           zero={scale.zero ?? null}
           labels={scale.labels}
-          format={scale.tick}
+          format={card ? () => "" : scale.tick}
           display={scale.display}
           unit={scale.unit}
           mode={scale.mode}
           sub={scale.sub}
           peak={scale.peak ?? null}
           alarm={scale.alarm ?? null}
-          boost={scale.boost ?? null}
+          boost={card ? null : (scale.boost ?? null)}
+          compact={card}
           {color}
         />
       </div>
     {:else if shape}
-      <div class="round"><Gauge label={name} look={scale} {shape} pieces={piecesFor(reading, pieces)} {color} inner={second} /></div>
+      <div class="round"><Gauge label={name} look={scale} {shape} pieces={built} {color} inner={second} compact={card} /></div>
     {:else if display === "bar"}
-      <div class="painted" style:--accent={paint}><Bar {label} value={level} tone={barTone} text={said} empty={look.text} /></div>
+      <div class="painted" class:wordless={card} style:--accent={paint}><Bar {label} value={level} tone={barTone} text={said} empty={look.text} /></div>
     {:else if display === "lights" || display === "steps" || display === "chevrons" || display === "honeycomb" || display === "dots"}
       <Cells kind={display === "lights" ? "leds" : display} label={name} name={label} value={level} {alarm} text={said} {color} />
     {:else if display === "pips" || display === "stars"}
@@ -360,6 +371,9 @@
   }
 
   /* -- a bar: its name and reading over it; on one line, at its two ends */
+  .wordless :global(.bar .head) {
+    display: none;
+  }
   .box :global(.bar) {
     grid-template-columns: minmax(0, 1fr);
   }

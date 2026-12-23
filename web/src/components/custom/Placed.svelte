@@ -60,7 +60,7 @@
   const why = $derived.by(() => {
     if (part.kind !== "panel") return null;
     if (standsBy(part.panel, !!ctx.ship, logOnly)) return `Standby · ${logOnly ? "no telemetry from the game" : "not in a ship"}`;
-    if (part.panel === "wingmates" && !ctx.wing) return "Not in a fleet";
+    if (part.panel === "wingmates" && !ctx.wing) return ctx.who ? "Only on their own screen" : "Not in a fleet";
     return null;
   });
 </script>

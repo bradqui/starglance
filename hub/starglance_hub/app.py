@@ -1764,7 +1764,7 @@ class Hub:
         }
         return web.json_response({"ok": True})
 
-    # -- members' own layouts and themes (decision 306.1, looks.py)
+    # -- members' own layouts and themes (decision 307.1, looks.py)
 
     async def agent_looks(self, request: web.Request) -> web.Response:
         """A PC hands over its owner's layouts and themes, and who may have them; or, with

@@ -279,7 +279,7 @@ class AgentControl:
         )
         return self.state()
 
-    # -- the player's own layouts and themes, for their fleets (decision 306.1)
+    # -- the player's own layouts and themes, for their fleets (decision 307.1)
 
     def looks_for(self, hub_url: str) -> dict | None:
         fleet = load_settings().get(hub_url)

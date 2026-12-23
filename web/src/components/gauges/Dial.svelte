@@ -362,9 +362,9 @@
       <path d={arc(holo.r, a0, a1)} style="fill:none;stroke:{color};stroke-opacity:.13;stroke-width:13;stroke-dasharray:{holo.dash} {holo.gap}" />
       {#if alarm != null}<path d={arc(107, A(alarm), a1)} style="fill:none;stroke:var(--bad);stroke-width:2;stroke-dasharray:4 3" />{/if}
       {#each labelled as v (v)}<text {...at(v, 58)} class="tl" style="fill:{color};opacity:.75">{format(v)}</text>{/each}
-      <text bind:this={bigEl} x="120" y={mode ? 130 : 134} class="big display fx-glow" filter="url(#{uid}g)" style="font-size:{50 * fit}px">{display}</text>
+      <text bind:this={bigEl} x="120" y={mode ? (compact ? 124 : 130) : 134} class="big display fx-glow" filter="url(#{uid}g)" style="font-size:{50 * fit}px">{display}</text>
       <text x="120" y={mode ? 150 : 154} class="unit" style="fill:{color};opacity:.8">{unit.toUpperCase()}</text>
-      {#if mode}<text x="120" y="182" class="mode display fx-glow" filter="url(#{uid}g)" style="fill:{color}">[ {mode} ]</text>
+      {#if mode}<text x="120" y={compact ? 190 : 182} class="mode display fx-glow" filter="url(#{uid}g)" style="fill:{color}">[ {mode} ]</text>
       {:else if sub}<text x="120" y="188" class="sub">{sub}</text>{/if}
       {#if boost != null}
         {#each Array.from({ length: 10 }, (_, i) => i) as i (i)}

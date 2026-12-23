@@ -9,7 +9,7 @@ Agents send a full snapshot, then deltas (``starglance_shared.patch``) at up to
 - the **member** a viewer has open: their full state, as patches at most
   every 100 ms;
 - **events** from anyone, immediately;
-- **looks** (decision 306.1): how members who let the fleet see it made their cards and
+- **looks** (decision 307.1): how members who let the fleet see it made their cards and
   pages look, whole at the start, then each one that changes.
 
 Each viewer diffs against what it last sent, so a slow viewer just skips

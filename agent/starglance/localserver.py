@@ -613,7 +613,7 @@ class LocalServer:
         )
 
     async def _agent_looks(self, request: web.Request) -> web.Response:
-        """Who in a fleet may have the player's own layouts and themes (decision 306.1). This
+        """Who in a fleet may have the player's own layouts and themes (decision 307.1). This
         server only, as the switches above."""
         return await self._agent_call(
             request,
@@ -622,6 +622,8 @@ class LocalServer:
 
     async def _looks_showing(self, request: web.Request) -> web.Response:
         """The cockpit page says what it's showing, for the fleets that may see it."""
+        if "first" in request.query and looks.load_showing():
+            return web.json_response({"ok": True})  # a browser, and the app has said already
         try:
             changed = looks.save_showing(await request.json())
         except ValueError as exc:

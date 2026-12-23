@@ -121,7 +121,7 @@ class Uplink:
         self.crew_dirty = True
         self.looks_info = looks_info
         """The player's own layouts and themes, as far as this fleet may have them (decision
-        306.1); None while they haven't answered for it."""
+        307.1); None while they haven't answered for it."""
         self.looks_at: float | None = None
         """When to send them (a moment after a change, so a slider being dragged is one)."""
         self._looks_sent: dict | None = None

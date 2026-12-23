@@ -84,7 +84,7 @@ class Fleet:
     guarded: bool = False
     """...and the guarded ones (what can't be undone), with ``actions``."""
     looks: str | None = None
-    """Who there may have the player's own layouts and themes (decision 306.1, looks.py): "off",
+    """Who there may have the player's own layouts and themes (decision 307.1, looks.py): "off",
     "me", "fleet" or "save". None until they've been asked: then nothing goes, as with "off"."""
 
     @property
@@ -633,7 +633,7 @@ async def send_actions(hub_url: str, token: str, info: dict) -> bool:
 
 async def send_looks(hub_url: str, token: str, look: dict) -> bool:
     """Give the hub the player's own layouts and themes, or take back what it has (decision
-    306.1). False if the hub didn't take them (it's older, or busy)."""
+    307.1). False if the hub didn't take them (it's older, or busy)."""
     async with hub_session(
         timeout=aiohttp.ClientTimeout(total=30), headers={"Authorization": f"Bearer {token}"}
     ) as http:

@@ -3,9 +3,12 @@
   import { FleetConnection } from "../../lib/fleet.svelte";
   import { fetchHangar, type Hangar } from "../../lib/fleetyards";
   import { PrefsStore } from "../../lib/prefs.svelte";
-  import { applyTheme, DEFAULT_THEME, forcedTheme, THEME_BY_ID } from "../../lib/themes";
+  import { applyTheme, forcedTheme, gaugesOf, resolveLook } from "../../lib/themes";
   import type { Account, HubMode } from "../../lib/types";
+  import { provideDesign } from "../../lib/designs";
+  import { usePcLook } from "../../lib/look/hub.svelte";
   import Logo from "../Logo.svelte";
+  import PageBack from "../PageBack.svelte";
   import TipLink from "../TipLink.svelte";
   import { DISCORD_URL } from "../../lib/help";
   import AccountDialog from "./AccountDialog.svelte";
@@ -51,16 +54,23 @@
   // who owns a fitting ship, and which of your ships fit a slot.
   let hangar = $state<Hangar>({ on: false });
 
-  // Plain: the house theme, in your dark or light choice.
+  // Your own look, as on the fleet page (decision 307.1): what your PC gave this hub, or what
+  // you picked in this browser.
   const store = new PrefsStore();
+  usePcLook(fleet, store);
+  const forced = forcedTheme();
+  const own = $derived(resolveLook(store.value, null));
+  const theme = $derived(forced.theme ?? own.theme);
+  const scheme = $derived(forced.scheme ?? store.value.scheme);
+  const design = $derived(forced.design ?? own.design);
+  provideDesign(() => design, () => gaugesOf(theme, design));
   $effect(() => {
-    const forced = forcedTheme();
-    applyTheme(
-      document.documentElement,
-      forced.theme ?? THEME_BY_ID[DEFAULT_THEME],
-      forced.scheme ?? store.value.scheme,
-      forced.design ?? "precision",
-    );
+    JSON.stringify(store.value); // track every preference
+    store.save();
+  });
+  $effect(() => {
+    applyTheme(document.documentElement, theme, scheme, design);
+    document.documentElement.classList.toggle("fx", store.value.effects);
     document.title = `${mode.org} settings · Starglance`;
   });
   onMount(() => {
@@ -88,7 +98,8 @@
   const noop = () => {};
 </script>
 
-<div class="manage">
+<PageBack {theme} {scheme} {design} effects={store.value.effects} />
+<div class="manage" class:paged={!!theme.mine?.[scheme].page}>
   <header>
     <Logo />
     <div class="what">
@@ -157,6 +168,10 @@
     background: var(--bg);
     color: var(--text);
     font-family: var(--font);
+  }
+  /* A theme the player made has a page background of its own (PageBack, behind this). */
+  .manage.paged {
+    background: none;
   }
   header {
     display: flex;

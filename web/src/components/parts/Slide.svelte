@@ -115,6 +115,10 @@
     height: 100%;
     min-height: 0;
   }
+  /* (On a fleet card, which has the reading beside it.) */
+  .slide:not(:has(> .head)) {
+    grid-template-rows: minmax(0, 1fr);
+  }
   .head {
     display: flex;
     justify-content: space-between;

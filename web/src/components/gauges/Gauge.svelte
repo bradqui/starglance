@@ -20,6 +20,7 @@
     pieces = {},
     color,
     inner = null,
+    compact = false,
   }: {
     look: Omit<DialLook, "tone"> & { tone?: DialLook["tone"] };
     label: string;
@@ -29,6 +30,8 @@
     color?: string;
     /** A second, small reading inside it, 0 to 1. */
     inner?: { value: number | null; name: string; color: string } | null;
+    /** Small (a fleet card): the words under its number are larger. */
+    compact?: boolean;
   } = $props();
 
   const design = useGauges();
@@ -223,7 +226,7 @@
   {:else if T.word && word}<text x="120" y={T.word} class={look.mode ? "mode display" : "sub"} class:small={shape !== "dial" || g.number !== "middle"} class:inst style:fill={look.mode ? c : null}>{look.mode && d === "holo" ? `[ ${word} ]` : word}</text>{/if}
 {/snippet}
 
-<div class="gauge {shape}" class:round-face={shape === "dial" || shape === "ring"} style:--w={at.w} style:--h={at.h} role="img" aria-label="{label} {look.display} {look.unit}">
+<div class="gauge {shape}" class:compact class:round-face={shape === "dial" || shape === "ring"} style:--w={at.w} style:--h={at.h} role="img" aria-label="{label} {look.display} {look.unit}">
   <!-- The face, and every word but a number the pointer passes under. -->
   <svg viewBox="0 0 240 240" aria-hidden="true">
     <defs>
@@ -420,6 +423,18 @@
     aspect-ratio: var(--w) / var(--h);
     margin: auto;
     overflow: hidden;
+  }
+  /* (as Dial's, readable at 100 px) */
+  .gauge.compact .unit {
+    font-size: 20px;
+    letter-spacing: 1px;
+  }
+  /* (A corner's drawn twice as large: its unit has the number right over it.) */
+  .gauge.compact.quarter .unit {
+    font-size: 12px;
+  }
+  .gauge.compact :is(.mode, .sub) {
+    font-size: 21px;
   }
   .gauge.dial,
   .gauge.ring {

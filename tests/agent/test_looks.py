@@ -1,4 +1,4 @@
-"""What this PC hands its fleets of the player's own layouts and themes (decision 306.1):
+"""What this PC hands its fleets of the player's own layouts and themes (decision 307.1):
 nothing until they've answered, only what the answer allows, and never one kept to itself."""
 
 from __future__ import annotations
