@@ -8,7 +8,7 @@
   // and another tool's page, keyed by the tool, rises into the last one's place.
   import { slides } from "../../lib/motion";
   import { phone } from "../../lib/phone.svelte";
-  import { view } from "../../lib/remote.svelte";
+  import { asPC, view } from "../../lib/remote.svelte";
   import {
     activeMs,
     duration,
@@ -21,9 +21,11 @@
     type ToolSession,
     type ToolsState,
   } from "../../lib/tools.svelte";
+  import { auec, scu } from "../../lib/mining";
   import Ask from "../settings/Ask.svelte";
   import Group from "../settings/Group.svelte";
   import Row from "../settings/Row.svelte";
+  import MiningPage from "./mining/MiningPage.svelte";
 
   let {
     tools,
@@ -46,6 +48,9 @@
   // session is any paired device's too (decision 271.4).
   const writes = $derived(!view.remote && !!tools && !tools.newer);
   const startEnd = $derived(!!tools && !tools.newer);
+  // A tool's own changes (Mining's ships, bags and contents): the PC's, and a device's with
+  // Full control, as for the rest of the cockpit (decision 280.2).
+  const toolWrites = $derived(asPC() && !!tools && !tools.newer);
 
   let busy = $state(false);
   let error = $state("");
@@ -91,7 +96,15 @@
   }
 
   function summary(s: ToolSession): string {
-    const parts = [`${duration(activeMs(s, now))} in the game`];
+    const active = activeMs(s, now);
+    const parts = [`${duration(active)} in the game`];
+    const t = s.totals;
+    if (t && (t.ore > 0 || t.inert > 0)) {
+      let mined = `${scu(t.ore)} SCU mined`;
+      if (t.value > 0) mined += ` ≈ ${auec(t.value)} aUEC${active >= 600000 ? ` (${auec((t.value * 3600000) / active)}/h)` : ""}`;
+      if (t.unrated > 0) mined += `, ${scu(t.unrated)} unrated`;
+      parts.push(mined);
+    }
     const ships = spanNames(s.ships);
     const places = spanNames(s.places);
     if (ships) parts.push(ships);
@@ -101,6 +114,30 @@
   function length(s: ToolSession): string {
     return s.ended ? duration(s.ended - s.started) : "";
   }
+
+  // A tool with a page of its own shows Now in its summary (decision 289.1): the session in
+  // one line, "Mining · Aaron Halo · 2h 14m · MISC Prospector".
+  const ownNow = $derived(tool.id === "mining" && !!tools?.mining);
+  const nowLine = $derived.by(() => {
+    if (running) {
+      const place = running.places.length ? running.places[running.places.length - 1].value : "";
+      const ships = spanNames(running.ships);
+      const away = running.active_since == null ? "not in the game now" : "";
+      return [activity.label, place, `${duration(activeMs(running, now))} in the game`, ships, away].filter(Boolean).join(" · ");
+    }
+    if (other) return `A ${other.label.toLowerCase()} session is running: one at a time, so end it in ${other.label} first.`;
+    return offered
+      ? `No session running · you're ${activity.label.toLowerCase()} now.`
+      : "No session running. Start one when you begin; nothing starts by itself.";
+  });
+
+  // This week in History: how many sessions, what they mined and its worth.
+  const week = $derived.by(() => {
+    const recent = history.filter((s) => s.ended && now - s.ended < 7 * 86400000);
+    const ore = recent.reduce((x, s) => x + (s.totals?.ore ?? 0), 0);
+    const value = recent.reduce((x, s) => x + (s.totals?.value ?? 0), 0);
+    return recent.length ? { n: recent.length, ore, value } : null;
+  });
 </script>
 
 <section class="tools" aria-label="{tool.name}: your records">
@@ -129,6 +166,7 @@
         <p class="foot">A replay: sessions here are kept only until the agent stops.</p>
       {/if}
 
+      {#if !ownNow}
       <Group title="Now">
         {#if running}
           <Row label="{activity.label} session" hint="Started {when(running.started, now)}">
@@ -162,6 +200,22 @@
         {/if}
         {#if error}<p class="set-alert warn">{error}</p>{/if}
       </Group>
+      {/if}
+
+      {#if tool.id === "mining" && tools.mining}
+        <MiningPage
+          m={tools.mining}
+          {now}
+          running={running != null}
+          writes={toolWrites}
+          {nowLine}
+          endOffer={!!running && tools.end_offer}
+          onstart={startEnd && !running && !other ? () => call({ action: "start", activity: tool.id }) : undefined}
+          onend={startEnd && running ? () => call({ action: "end" }) : undefined}
+          sessionBusy={busy}
+          sessionError={error}
+        />
+      {/if}
 
       {#if writes}
         <Group title="Forgot to start one?">
@@ -185,6 +239,11 @@
       {/if}
 
       <Group title="History" note={history.length ? undefined : "Sessions you end show here."}>
+        {#if week}
+          <p class="week">
+            This week · <span class="num">{week.n}</span> session{week.n === 1 ? "" : "s"}{#if week.ore > 0} · <span class="num">{scu(week.ore)}</span> SCU mined{#if week.value > 0} ≈ <span class="num">{auec(week.value)}</span> aUEC{/if}{/if}
+          </p>
+        {/if}
         {#each history as s (s.id)}
           <Row label="{when(s.started, now)} · {length(s)}" hint={summary(s)}>
             {#if s.source === "entered"}<span class="chip src" title="Entered afterwards: its times are rough">Entered</span>{/if}
@@ -206,7 +265,7 @@
 
       <p class="foot">
         {tools.kept ? "Kept on this PC, with a copy a day. Nothing here goes to a fleet." : ""}
-        {view.remote ? "Start and end sessions here; other changes are made on the PC." : ""}
+        {view.remote ? (view.full ? "Entering or deleting a session is done on the PC." : "Start and end sessions here; other changes are made on the PC, or from a device with Full control.") : ""}
       </p>
     </div>
     {/key}
@@ -214,8 +273,15 @@
 </section>
 
 <style>
+  .week {
+    margin: 0 0 4px;
+    font-size: 0.86rem;
+    color: var(--text-2);
+  }
   .tools {
-    max-width: 760px;
+    width: 100%;
+    box-sizing: border-box;
+    max-width: 1280px;
     margin: 14px auto 24px;
     padding: 0 12px;
   }

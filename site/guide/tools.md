@@ -1,12 +1,12 @@
 ---
-description: "Starglance's Tools view keeps your own records over hours and days, such as mining runs, on your PC: when you played, which ships and where."
+description: "Starglance's Tools view keeps your own records over hours and days on your PC: mining runs, your ships and mining bags, what's in them and what each run was worth."
 ---
 
 # Tools
 
 **Tools** is a view of its own, beside Cockpit and Fleet: your own work over hours and days, with the game running or not. Pick it from the **View** list in the top bar, and the tool from the **Tool** list beside it. On a phone it's **Tools** in the bar along the bottom, and with more than one tool they're a row at the top. To make room, a fleet's **Ops** is inside **Fleet**, beside its roster and cards.
 
-The first tool is **Mining**. For now it keeps your mining sessions; what's in your bags and your refinery jobs come next.
+The first tool is **Mining**: your mining sessions, your ships and mining bags, what's in them, and what each run mined. Refinery jobs come next.
 
 ## Sessions
 
@@ -19,8 +19,22 @@ A session is one run: a few hours of mining, say.
 - **Forgot to start one?** Enter it afterwards with rough times.
 - **Delete** removes a session you started by mistake.
 
+## Mining
+
+The game doesn't tell Starglance anything about ore, so you copy it from the game's cargo panel. It's quick, because you only change what changed.
+
+- **Ships and bags.** Start a mining session in your mining ship and Starglance adds it for you, by the name the game uses. Add others yourself (**+ Ship**: the name the game uses, such as *MISC Prospector*, so Starglance knows when you're in it), such as the one you carry bags in. Then add your bags (**+ Bags**: their type, how many and where), on a ship's rack or stowed. Starglance numbers them. A ship or bag can be removed once it's empty.
+- **Update contents** of the ship you're mining in: type in what the cargo panel shows now, line by line: each ore at the quality the panel shows (*Bexalite 382*), and inert. **+ Add a line** takes the ore, its quality and its SCU, in the panel's order. Starglance keeps each quality as you entered it and groups them in bands (below 500, 500–699, 700–899, 900+) only to show them. It splits what's new across the bags on the rack by their size (striped: worked out, not entered) and counts it as mined in your session. A mining ship with no bags yet keeps it in its own hold, and that counts too. Less than before corrects your last entry.
+- **Capture Cargo** instead of typing: in your mining ship's mining view, with the cargo list showing, tap **Capture Cargo** in Update contents on your phone or tablet (it needs Full control). Starglance has the game take a screenshot (Print Screen), reads the cargo list in it with OCR, and fills in the lines for you to check against the game before you save. It reads only that corner of the picture, on your PC, and keeps nothing of it. A black background (empty space) behind the cargo list reads best. On the PC itself, clicking puts Starglance's window in front, so there it offers **Read last screenshot** (press Print Screen in the game first; it reads your newest one from the last 10 minutes) and **Capture in 5 s** (click it and switch back to the game; the screenshot is taken when the countdown ends). The game keeps every screenshot, so the **Screenshots** card counts the ones Capture Cargo took, with **Delete them** and a switch to delete each once it's read (off at first). Your own screenshots are never deleted. Small digits can be misread (a 0 and an 8 are a few pixels apart), so it says what it wasn't sure of, points out a quality one digit off one you already have, and tells you when the lines don't add up to the panel's total. A name it can't match to one of the game's ores comes in as *Unknown ore (read …)*. Click a line's ore to rename it, or to fix its quality, before you save.
+- **One bag exactly:** pick a bag to enter just that one. What it gained is first taken from the bags that shared with it, so nothing is counted twice.
+- **Unload** a mining ship into your carrier: its full bags go into the carrier, and you pick the empties that go back on the rack. Moving ore never counts as mining it. If you've been in mining mode since your last update, the ship's card reminds you to update first.
+- **Inert** fills bags like ore but has no value and never counts as mined.
+- **Colours:** each ore you hold has a colour of its own, the same in the ore table, in Update contents and in every bag's bar, so you can see what's in each bag at a glance. An ore keeps its colour while you hold it. Hover over or tap a bar to see what's in it.
+- **Your rates:** a price per SCU for each ore, which Starglance remembers. What you mine is valued at the rate you had then, so changing a rate later never changes an old run. History shows what each session mined, its value and aUEC per hour of time in the game.
+- Ore that was already aboard when no session was running, or that's put in a carrier by hand, is ore you had, not ore you mined.
+
 ## Where they're kept
 
-On your PC only, in `%LOCALAPPDATA%\Starglance\tools`, with a copy a day for a week. They're never in a problem report and never sent to your fleet. A phone or tablet paired with *Show on other devices* can see them and start or end a session; other changes are made on the PC.
+Your sessions, ships, bags, what's in them and your rates are kept on your PC only, in `%LOCALAPPDATA%\Starglance\tools`, with a copy a day for a week. They're never in a problem report and never sent to your fleet. A phone or tablet paired with *Show on other devices* can see them and start or end a session. With **Full control** switched on for it, it can also change Mining (ships, bags, Update contents, Read the screen, rates), as the PC does. Entering or deleting a session is done on the PC.
 
 If you go back from a beta to an older version, Starglance shows records the newer one changed without changing them, until you update again.

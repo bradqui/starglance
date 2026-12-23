@@ -25,6 +25,16 @@
   --bad-dim: #ff4d5e2b;
   --nav: #a78bfa;
   --scm: #f0b45c;
+  /* Mining's ore colours (decision 289.1; themes.ts ORE sets them per scheme) */
+  --ore-1: #338ced;
+  --ore-2: #e76624;
+  --ore-3: #00a888;
+  --ore-4: #d28e05;
+  --ore-5: #e24d8b;
+  --ore-6: #0aac23;
+  --ore-7: #9887ef;
+  --ore-8: #eb6263;
+  --ore-other: #8a8798;
   /* wing colours (lib/themes.ts WING) */
   --wing-cyan: #46d3ff;
   --wing-blue: #7aa2ff;

@@ -3,6 +3,8 @@
 // messages); changing them is the PC's (POST /api/tools/session), except that any paired
 // device may start and end a session (decision 271.4: the same route on its own server).
 
+import type { MiningState, MTotals } from "./mining";
+
 export interface ToolSpan {
   value: string;
   start: number;
@@ -23,6 +25,10 @@ export interface ToolSession {
   active_since: number | null;
   ships: ToolSpan[];
   places: ToolSpan[];
+  /** Time in the activity's mode (mining mode), in ms. */
+  mode_ms?: number;
+  /** What a mining session mined, from its records (272.1). */
+  totals?: MTotals | null;
 }
 
 export interface ToolsState {
@@ -37,6 +43,8 @@ export interface ToolsState {
   end_offer: boolean;
   running: ToolSession | null;
   recent: ToolSession[];
+  /** The Mining tool's ships, bags and what's in them (272.2). */
+  mining?: MiningState;
 }
 
 /** The tools in the Tool pick list: the activities, then the standing tools (none yet). */

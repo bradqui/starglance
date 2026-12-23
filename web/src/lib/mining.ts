@@ -1,0 +1,296 @@
+// The Mining tool (spec decisions 272.1 to 272.4; spaceport product/tools/mining.md): your
+// ships and bags, what's in them, and what each session mined. The agent keeps it
+// (toolmining.py) and sends it in the tools state; changes go to POST /api/tools/mining, from
+// the PC or a device with Full control (decision 280.2). Quality is the game's own number,
+// kept as it was entered; bands only group it for showing.
+
+export interface MLine {
+  what: string;
+  kind: "ore" | "inert" | string;
+  /** The game's quality, 0 to 1000; null: not entered (and inert, which has none). */
+  quality: number | null;
+  amount: number;
+  basis?: "entered" | "assumed" | string;
+}
+
+export interface MShip {
+  id: string;
+  name: string;
+  /** The game's name for it: "MISC Prospector". */
+  type: string;
+  role: "mining" | "carrier";
+  /** Bag slots; null: not set yet (a ship a session added). */
+  rack: number | null;
+  bag_type: string | null;
+  place: string | null;
+  last_known: number | null;
+  /** You're in it now. */
+  aboard: boolean;
+  /** What its attached bags hold, in SCU. */
+  capacity: number;
+  fill: number;
+  /** Its own hold. */
+  lines: MLine[];
+  updated: number | null;
+  /** Time in mining mode since its last update (the ship you're in, during a session). */
+  mined_since_ms: number;
+}
+
+export interface MBag {
+  id: string;
+  name: string;
+  n: number;
+  type: string;
+  type_name: string;
+  capacity: number;
+  in: string | null;
+  how: "attached" | "stowed" | "station" | "transit";
+  place: string | null;
+  last_known: number | null;
+  fill: number;
+  lines: MLine[];
+  mates: string[];
+  entered: number | null;
+  /** The ship it left, while it's out of one (in transit or at a station). */
+  came_from?: string | null;
+}
+
+export interface MTotals {
+  ore: number;
+  inert: number;
+  value: number;
+  /** Ore with no rate: not in the value. */
+  unrated: number;
+  lines: { what: string; quality: number | null; amount: number; value: number | null }[];
+}
+
+export interface MiningState {
+  /** How qualities are grouped to show them, each from its lowest quality. */
+  bands: { id: string; label: string; from: number }[];
+  ores: string[];
+  inert: string;
+  bag_presets: { name: string; capacity: number }[];
+  bag_types: { id: string; name: string; capacity: number }[];
+  rates: Record<string, number>;
+  ships: MShip[];
+  bags: MBag[];
+  session: MTotals | null;
+  result: { t: number; lines: string[] } | null;
+  /** The screenshots Capture Cargo had the game take, still there (decision 280.3); never
+   * the player's own. Absent from an agent before them. */
+  captures?: { count: number; bytes: number; session: number; auto_delete: boolean };
+  /** The game's name for the ship you're in now, to add it. */
+  seen_ship: string | null;
+}
+
+/** What Capture Cargo read in the game's screenshot (decision 280.1): a suggestion for
+ * Update contents, never saved by itself. */
+export interface ReadSuggestion {
+  lines: { what: string; kind: string; quality: number | null; amount: number }[];
+  /** Lines whose SCU couldn't be read: shown for the player to type in. */
+  unread: { what: string; kind: string; quality: number | null }[];
+  /** Every line was read and they add up to the panel's total. */
+  complete: boolean;
+  have: number | null;
+  capacity: number | null;
+  notes: string[];
+  /** When the screenshot was taken (ms). */
+  taken: number;
+}
+
+export async function miningCall(body: Record<string, unknown>): Promise<{ result: unknown }> {
+  const r = await fetch("/api/tools/mining", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error ?? `The agent said ${r.status}.`);
+  return data;
+}
+
+/** The band a quality is shown in, "na" for none entered. */
+export function bandOf(q: number | null, bands: MiningState["bands"]): string {
+  if (q == null) return "na";
+  let id = bands[0]?.id ?? "na";
+  for (const b of bands) if (q >= b.from) id = b.id;
+  return id;
+}
+
+/** "382", or "–" when no quality was entered. */
+export function qualityLabel(q: number | null): string {
+  return q == null ? "–" : String(q);
+}
+
+/** A typed quality: a whole number 0 to 1000, null for none, NaN when it isn't one. */
+export function parseQuality(s: string): number | null {
+  const t = s.trim();
+  if (!t) return null;
+  const n = Number(t);
+  return Number.isInteger(n) && n >= 0 && n <= 1000 ? n : NaN;
+}
+
+export const lineKey = (l: { what: string; kind: string; quality: number | null }) => `${l.kind}|${l.what}|${l.quality ?? ""}`;
+
+/** 12.3 (SCU to one place; two under 10). */
+export function scu(x: number): string {
+  const a = Math.abs(x);
+  return a < 0.005 ? "0" : a < 10 ? x.toFixed(2) : x.toFixed(1);
+}
+/** 1.24M, 160k, 940. */
+export function auec(x: number): string {
+  const a = Math.abs(x);
+  return a >= 1e6 ? `${(x / 1e6).toFixed(2)}M` : a >= 1e4 ? `${Math.round(x / 1e3)}k` : Math.round(x).toLocaleString();
+}
+
+/** Sum lines by what, kind and quality. */
+export function addUp(lists: MLine[][]): MLine[] {
+  const m = new Map<string, MLine>();
+  for (const list of lists)
+    for (const l of list) {
+      const k = lineKey(l);
+      const have = m.get(k);
+      if (have) have.amount += l.amount;
+      else m.set(k, { what: l.what, kind: l.kind, quality: l.quality, amount: l.amount, basis: l.basis });
+    }
+  return [...m.values()].sort(lineOrder);
+}
+
+export function lineOrder(a: MLine, b: MLine): number {
+  if ((a.kind === "inert") !== (b.kind === "inert")) return a.kind === "inert" ? 1 : -1;
+  return a.what.localeCompare(b.what) || (a.quality ?? -1) - (b.quality ?? -1);
+}
+
+/** What a ship holds as a whole: its own hold and every bag in it (what the game's panel shows). */
+export function shipLines(m: MiningState, ship: MShip): MLine[] {
+  return addUp([ship.lines, ...m.bags.filter((b) => b.in === ship.id).map((b) => b.lines)]);
+}
+
+export type BagRow =
+  | { kind: "one"; bag: MBag }
+  | { kind: "group"; key: string; bags: MBag[] }
+  | { kind: "empty"; key: string; bags: MBag[] };
+
+/** A ship's (or a place's) bags as rows: bags that share an assumed split as one row ×N,
+ *  empties folded by type, a bag entered exactly on its own. */
+export function bagRows(bags: MBag[]): BagRow[] {
+  const rows: BagRow[] = [];
+  const groups = new Map<string, MBag[]>();
+  const empties = new Map<string, MBag[]>();
+  for (const b of bags) {
+    if (b.fill < 0.0005) {
+      const k = `${b.how}|${b.type}`;
+      empties.set(k, [...(empties.get(k) ?? []), b]);
+    } else if (!b.entered && b.lines.some((l) => l.basis === "assumed") && b.mates.length) {
+      const k = `${b.how}|${b.type}|${[b.id, ...b.mates].sort().join(",")}`;
+      groups.set(k, [...(groups.get(k) ?? []), b]);
+    } else rows.push({ kind: "one", bag: b });
+  }
+  for (const [key, list] of groups) {
+    if (list.length === 1) rows.push({ kind: "one", bag: list[0] });
+    else rows.push({ kind: "group", key, bags: list });
+  }
+  for (const [key, list] of empties) rows.push({ kind: "empty", key, bags: list });
+  const first = (r: BagRow) => (r.kind === "one" ? r.bag.n : r.bags[0].n);
+  const rank = (r: BagRow) => (r.kind === "empty" ? 1 : 0);
+  return rows.sort((a, b) => rank(a) - rank(b) || first(a) - first(b));
+}
+
+/** "Bags 9–12" or "Bags 3, 5 and 8". */
+export function bagNames(bags: MBag[]): string {
+  const ns = bags.map((b) => b.n).sort((a, b) => a - b);
+  if (ns.length === 1) return `Bag ${ns[0]}`;
+  const run = ns.every((n, i) => i === 0 || n === ns[i - 1] + 1);
+  return run ? `Bags ${ns[0]}–${ns[ns.length - 1]}` : `Bags ${ns.slice(0, -1).join(", ")} and ${ns[ns.length - 1]}`;
+}
+
+export function sumFill(bags: MBag[]): number {
+  return bags.reduce((x, b) => x + b.fill, 0);
+}
+export function sumCap(bags: MBag[]): number {
+  return bags.reduce((x, b) => x + (b.capacity ?? 0), 0);
+}
+
+// ---------------------------------------------------------------- ore colours (decision 289.1)
+
+export const ORE_SLOTS = 8;
+const COLOUR_KEY = "sg.mining.ore-colours";
+
+/** The slot each ore was given, as this browser remembers them. */
+export function loadSlots(): Record<string, number> {
+  try {
+    const v = JSON.parse(localStorage.getItem(COLOUR_KEY) ?? "{}");
+    return v && typeof v === "object" ? v : {};
+  } catch {
+    return {};
+  }
+}
+export function saveSlots(slots: Record<string, number>): void {
+  try {
+    localStorage.setItem(COLOUR_KEY, JSON.stringify(slots));
+  } catch {
+    /* storage unavailable: colours last for this page */
+  }
+}
+
+/** Each ore held keeps the slot it had (a colour follows its ore, never its rank); a new one
+ * takes the first slot no ore has had, else one whose ore isn't held now. Past eight held at
+ * once, the rest are "other". Returns the slots to remember. */
+export function assignSlots(held: string[], saved: Record<string, number>): Record<string, number> {
+  const out: Record<string, number> = { ...saved };
+  const ores = [...new Set(held)].sort((a, b) => a.localeCompare(b));
+  const taken = new Map<number, string>();
+  for (const ore of ores) {
+    const s = out[ore];
+    if (s >= 1 && s <= ORE_SLOTS && !taken.has(s)) taken.set(s, ore);
+  }
+  const free = () => {
+    const slots = Array.from({ length: ORE_SLOTS }, (_, i) => i + 1).filter((s) => !taken.has(s));
+    return slots.find((s) => !Object.values(out).includes(s)) ?? slots[0];
+  };
+  for (const ore of ores) {
+    if (taken.get(out[ore]) === ore) continue;
+    const s = free();
+    if (s === undefined) {
+      delete out[ore];
+      continue;
+    }
+    for (const [o, v] of Object.entries(out)) if (v === s && !ores.includes(o)) delete out[o];
+    out[ore] = s;
+    taken.set(s, ore);
+  }
+  return out;
+}
+
+/** An ore's colour, a token: its slot's, "other" past eight or for an unknown ore, and
+ * inert in the quiet ink (it has no value). */
+export function oreColour(l: { what: string; kind: string }, slots: Record<string, number>): string {
+  if (l.kind === "inert") return "var(--text-3)";
+  const s = slots[l.what];
+  return s ? `var(--ore-${s})` : "var(--ore-other)";
+}
+
+/** A bar's segments: each line's share of `capacity`, in the page's line order. */
+export function segments(
+  lines: MLine[],
+  capacity: number,
+  slots: Record<string, number>,
+): { key: string; pct: number; colour: string; label: string }[] {
+  const cap = capacity > 0 ? capacity : lines.reduce((x, l) => x + l.amount, 0) || 1;
+  return [...lines]
+    .sort(lineOrder)
+    .filter((l) => l.amount > 0.0005)
+    .map((l) => ({
+      key: lineKey(l),
+      pct: Math.min(100, (l.amount / cap) * 100),
+      colour: oreColour(l, slots),
+      label: `${l.what}${l.kind === "inert" || l.quality == null ? "" : ` ${l.quality}`} ${scu(l.amount)}`,
+    }));
+}
+
+/** The share of inert in some lines, as a whole percent. */
+export function inertShare(lines: MLine[]): number {
+  const total = lines.reduce((x, l) => x + l.amount, 0);
+  const inert = lines.filter((l) => l.kind === "inert").reduce((x, l) => x + l.amount, 0);
+  return total > 0 ? Math.round((inert / total) * 100) : 0;
+}
