@@ -18,7 +18,7 @@ The file has what you see in the picture and nothing about you, your org, or you
 
 ## Open one somebody sent you
 
-Click **Open a file…** next to **New layout** or **New theme** and pick the file. Starglance shows you a picture of what's in it before it adds anything, and if you like it, click **Add it**. It never replaces something of yours. If you already have a layout with the same name, the new one gets a number after it.
+Click **Open a file…** next to **New layout** or **New theme** and pick the file. If you don't have any layouts of your own yet, pick **Custom** in **Settings → Layout** first, and the button shows up under it. Starglance shows you a picture of what's in it before it adds anything, and if you like it, click **Add it**. It never replaces something of yours. If you already have a layout with the same name, the new one gets a number after it.
 
 A file can only have a list of settings in it, like where a gauge goes or what color it is. It can't have any code, and Starglance checks every one of those settings and leaves out whatever it doesn't recognize.
 
@@ -40,15 +40,15 @@ Keep it somewhere other than that PC, like a USB drive or your cloud storage. Up
 
 Your fleets and paired devices aren't in the file. They work because of keys that prove it's you, and I wouldn't want those sitting in a file that's easy to pass around. After you reinstall Windows, you'd link your fleet and pair your devices again.
 
-## Put a backup back
+## Restore a backup
 
-1. Open **Settings → Agent**, find **Back up**, and click **Open…** next to **Put one back**.
+1. Open **Settings → Agent**, find **Back up**, and click **Open…** next to **Restore a backup**.
 2. Look over what it's about to do. Nothing changes until you click the button.
-3. Click **Put it back**.
+3. Click **Restore it**.
 
-It adds what you're missing and skips what you already have. If you have something that's different from the one in the file, it asks if you want to **Keep mine**, **Use the file's**, or **Keep both**. **Bring back the look settings** is a separate switch, and it starts off if you've already changed that window's settings.
+It adds what you're missing and skips what you already have. If you have something that's different from the one in the file, it asks if you want to **Keep mine**, **Use the file's**, or **Keep both**. **Restore the look settings** is a separate switch, and it starts off if you've already changed that window's settings.
 
-If it wasn't what you wanted, **Undo the last one** in the same spot takes you back to what you had. It only goes back one step.
+If it wasn't what you wanted, **Undo the last restore** in the same spot takes you back to what you had. It only goes back one step.
 
 ## Tablets and phones
 

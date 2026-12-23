@@ -20,7 +20,7 @@
   const look = () => void before().then((d) => (was = d));
   onMount(() => {
     look();
-    addEventListener(BEFORE_CHANGED, look); // one put back while this is open
+    addEventListener(BEFORE_CHANGED, look); // one restored while this is open
     return () => removeEventListener(BEFORE_CHANGED, look);
   });
 
@@ -56,11 +56,11 @@
   <Row label="Save a backup" hint="Your fleets and paired devices aren't in it, because those are the keys to your account. You'd link and pair them again.">
     <button type="button" class="set-btn" disabled={busy} onclick={save}>Save…</button>
   </Row>
-  <Row label="Put one back" hint="Adds what you're missing, and asks before it replaces anything.">
+  <Row label="Restore a backup" hint="Adds what you're missing, and asks before it replaces anything.">
     <OpenFile label="Open…" disabled={busy} />
   </Row>
   {#if was}
-    <Row label="Undo the last one" hint="Goes back to what you had on {at}, before you put a backup back.">
+    <Row label="Undo the last restore" hint="Goes back to what you had on {at}, before you restored a backup.">
       <Ask label="Undo" question="Undo it? Anything you've changed since {at} is lost too." yes="Undo it" danger disabled={busy} onyes={back} />
     </Row>
   {/if}

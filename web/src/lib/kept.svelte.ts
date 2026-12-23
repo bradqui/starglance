@@ -116,7 +116,7 @@ export abstract class KeptStore<T extends { id: string; name: string }> {
     this.#saving = setTimeout(() => void this.flush(), SAVE_DELAY_MS);
   }
 
-  /** These in place of all there are, at once (a backup put back). Null when they're kept,
+  /** These in place of all there are, at once (a backup restored). Null when they're kept,
    * else why not, and then nothing has changed. */
   async replace(next: T[]): Promise<string | null> {
     await this.flush();

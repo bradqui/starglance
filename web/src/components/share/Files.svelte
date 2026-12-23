@@ -43,7 +43,7 @@
     try {
       const file = await openFile(f);
       if (!mayChange) wrong = "You can open files on your PC, or on a device with Full control.";
-      else if (file.kind === "backup" && (view.remote || demo)) wrong = demo ? "Backups don't work in the demo." : "This is a backup, and those can only be put back on your PC. Open it there in Settings → Agent.";
+      else if (file.kind === "backup" && (view.remote || demo)) wrong = demo ? "Backups don't work in the demo." : "This is a backup, and you can only restore those on your PC. Open it there in Settings → Agent.";
       else opened = file;
     } catch (e) {
       wrong = e instanceof FileError ? e.message : "This file couldn't be opened.";

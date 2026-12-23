@@ -14,8 +14,8 @@
   import Seg from "../settings/Seg.svelte";
   import Toggle from "../settings/Toggle.svelte";
 
-  // Putting a backup back (issue 249): what it would add, what's here already, and a question
-  // for each thing that has the same name and is different. Nothing changes until Put it back.
+  // Restoring a backup (issue 249): what it would add, what's here already, and a question
+  // for each thing that has the same name and is different. Nothing changes until Restore it.
   let { file, store, onClose }: { file: Opened; store: PrefsStore; onClose: () => void } = $props();
 
   let here = $state.raw<Made | null>(null);
@@ -66,7 +66,7 @@
       const prefs: Prefs = $state.snapshot(store.value) as Prefs;
       await replaceAll(m, was, prefs, Date.now());
       if (look && file.look) store.value = lookFor(file.look, prefs, m);
-      done = "That's all back.";
+      done = "Your backup is restored.";
     } catch (e) {
       error = `Nothing was changed. ${(e as Error).message}`;
     } finally {
@@ -76,7 +76,7 @@
   const madeOn = $derived(file.made ? new Date(file.made).toLocaleDateString([], { dateStyle: "long" }) : "");
 </script>
 
-<Dialog title="Put back a backup" {onClose}>
+<Dialog title="Restore a backup" {onClose}>
   <div class="set-page">
     {#if done}
       <p class="set-note" role="status">
@@ -86,7 +86,7 @@
       <Group note={madeOn ? `You made this one on ${madeOn}${file.version ? ` with Starglance ${versionName(file.version)}` : ""}.` : undefined}>
         <Row label="In the file" hint={counted({ layouts: file.layouts.length, themes: file.themes.length, pages: file.pages.length }) || "Only your look settings"} />
         {#if file.look}
-          <Toggle label="Bring back the look settings" hint="Changes the theme, units, and everything else under Look, Layout, Display, and Alerts in this window." bind:checked={look} />
+          <Toggle label="Restore the look settings" hint="Changes the theme, units, and everything else under Look, Layout, Display, and Alerts in this window." bind:checked={look} />
         {/if}
       </Group>
       {#if file.dropped}<p class="set-alert warn">This version of Starglance can't use {file.dropped === 1 ? "one thing" : `${file.dropped} things`} in this file, so {file.dropped === 1 ? "it's" : "they're"} left out.</p>{/if}
@@ -116,7 +116,7 @@
       <button type="button" class="set-btn primary" onclick={onClose}>Done</button>
     {:else}
       <button type="button" class="set-btn" onclick={onClose}>Cancel</button>
-      <button type="button" class="set-btn primary" disabled={busy || !next || nothing} onclick={put}>Put it back</button>
+      <button type="button" class="set-btn primary" disabled={busy || !next || nothing} onclick={put}>Restore it</button>
     {/if}
   {/snippet}
 </Dialog>

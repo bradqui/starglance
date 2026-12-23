@@ -1,4 +1,4 @@
-// Putting a backup back: what's in it beside what this PC has (issue 249). It only ever adds,
+// Restoring a backup: what's in it beside what this PC has (issue 249). It only ever adds,
 // skips what's the same, and asks about what has the same name and is different. Nothing here
 // changes anything: `merge` says what there would be, and lib/share/pc.ts puts it there.
 import { newId as newPageId, type DeckPage } from "../actions/model";

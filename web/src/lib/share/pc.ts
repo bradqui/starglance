@@ -1,5 +1,5 @@
 // Files on their way in and out of this page: saving one, reading what's on the PC for a
-// backup, and putting one back (all of it, or none).
+// backup, and restoring one (all of it, or none).
 import { parseDeck, type ActionDeck } from "../actions/model";
 import { appWindow } from "../appwin.svelte";
 import { layoutStore } from "../custom/store.svelte";
@@ -71,7 +71,7 @@ export async function made(): Promise<Made> {
   return { layouts: layoutStore.all, themes: themeStore.all, pages: (await deck())?.pages ?? [] };
 }
 
-// -- putting it back
+// -- restoring it
 
 const BEFORE = "ft.before.v1";
 /** There's something to undo now, or there isn't any longer (Settings -> Agent shows it). */
@@ -116,7 +116,7 @@ const kept = (): string | null => {
   }
 };
 
-/** What there was before the last backup was put back, if that hasn't been undone. */
+/** What there was before the last backup was restored, if that hasn't been undone. */
 export async function before(): Promise<Doc | null> {
   const s = kept();
   if (!s) return null;

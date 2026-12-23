@@ -156,7 +156,7 @@ describe("the buttons in someone's layout", () => {
   });
 });
 
-describe("putting a backup back", () => {
+describe("restoring a backup", () => {
   const here = (m: Partial<Made> = {}): Made => ({ layouts: [], themes: [], pages: [], ...m });
   const flight = () => ({ ...starter("flight", "desktop"), id: "l-flight" });
   const all = (c: Choice) => () => c;
