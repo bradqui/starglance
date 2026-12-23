@@ -550,6 +550,9 @@ class LogState:
         self.missions: list[Mission] = []
         self._notice_ids: dict[int, tuple[str | None, str | None]] = {}
         """Queued notices' (mission id, objective id), by number, until they're shown."""
+        self._ended: set[str] = set()
+        """Contracts counted as completed when they ended (``<EndMission>``), by id: 4.x's
+        "Contract Complete" notice comes after it and is about the same completion."""
         self.injuries: dict[str, Injury] = {}
         self._incaps: list[int] = []
         """When each counted Incapacitated notice came, until its echo has (on_log)."""
@@ -705,27 +708,43 @@ class LogState:
                 0, Mission(id=mid, title=d["title"], tags=d["tags"], state="active", since=t)
             )
             del self.missions[MAX_MISSIONS:]
+            self._ended.discard(mid)
             return event(k, title=d["title"])
         if k in ("contract_complete", "contract_failed", "contract_shared"):
+            if k == "contract_complete" and mid in self._ended:
+                return []  # counted when it ended
             m = self._mission(d["title"], mid)
             if k == "contract_shared":
                 m.shared = True
-            else:
-                m.state, m.since = ("complete" if k == "contract_complete" else "failed"), t
-                if k == "contract_complete":
-                    self.session.contracts += 1
-                    done = self.session.done
-                    done.append(DoneContract(title=m.title or d["title"], shared=m.shared))
-                    del done[:-MAX_DONE]
-                    for o in m.objectives:  # done means all of it
-                        if o.state == "active":
-                            o.state = "complete"
-                else:
-                    self.session.failed += 1
-            if k == "contract_complete":
+            elif k == "contract_complete":
+                self._complete(m, t)
+                self._count_done(m.title or d["title"], m.shared)
                 return event(k, title=d["title"], shared=m.shared)
+            else:
+                m.state, m.since = "failed", t
+                self.session.failed += 1
             return event(k, title=d["title"])
         if k == "end_mission":
+            if d["how"].lower() == "complete":
+                # 5.0's notice is the contract's title alone, without "Contract Complete:"
+                # (#305), so the end itself is what counts. By its id only: the game ends
+                # missions that were never a contract of yours too.
+                m = next(
+                    (
+                        m
+                        for m in self.missions
+                        if m.state == "active" and m.id and m.id == d["mission"]
+                    ),
+                    None,
+                )
+                if m is None:
+                    return []
+                self._complete(m, t)
+                if m.title is None:  # 4.x's notice names it, and counts it
+                    return []
+                self._ended.add(m.id)
+                self._count_done(m.title, m.shared)
+                return event("contract_complete", title=m.title, shared=m.shared)
             if d["how"].lower().startswith("abandon"):
                 active = [m for m in self.missions if m.state == "active"]
                 # By the mission's id; without one, only when there's no doubt which.
@@ -744,6 +763,8 @@ class LogState:
                 m = Mission(id=mid, title=None, state="active", since=t)
                 self.missions.insert(0, m)
                 del self.missions[MAX_MISSIONS:]
+            elif m.id is None and m.title is None:
+                m.id = mid  # known by an objective alone so far: its end is found by the id
             o = next((o for o in m.objectives if oid and o.id == oid), None) or next(
                 (o for o in m.objectives if o.text == d["text"]), None
             )
@@ -855,6 +876,18 @@ class LogState:
         if k == "blueprint":
             return event("blueprint", name=d["name"])
         return []
+
+    @staticmethod
+    def _complete(m: Mission, t: int) -> None:
+        m.state, m.since = "complete", t
+        for o in m.objectives:  # done means all of it
+            if o.state == "active":
+                o.state = "complete"
+
+    def _count_done(self, title: str, shared: bool) -> None:
+        self.session.contracts += 1
+        self.session.done.append(DoneContract(title=title, shared=shared))
+        del self.session.done[:-MAX_DONE]
 
     def _mission(self, title: str, mid: str | None = None) -> Mission:
         for m in self.missions:

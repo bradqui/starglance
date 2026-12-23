@@ -5,7 +5,7 @@
   // the pictures of the others aren't drawn.
   import type { PanelCtx } from "../../lib/context";
   import type { ReadingPart } from "../../lib/custom/model";
-  import { useDesign } from "../../lib/designs";
+  import { useGauges } from "../../lib/designs";
   import { fold } from "../../lib/motion";
   import { colored, DISPLAYS, GAUGES, holdsInner, INNER_IDS, innerFor, piecesFor, type InnerId } from "../../lib/parts/displays";
   import { build, cant, COLORS, MARKS, NUMBERS, OUTERS, POINTERS, RINGS, WIDTHS, type Color, type Pieces } from "../../lib/parts/gauge";
@@ -42,7 +42,7 @@
   ];
   const COLOR_NAMES: Record<Color, string> = { accent: "Accent", data: "Data", nav: "NAV", boost: "Boost", good: "Green", warn: "Amber", bad: "Red" };
 
-  const design = useDesign();
+  const design = useGauges();
   const shape = $derived(GAUGES[part.display]);
   const now = $derived(shape ? build(design(), shape, piecesFor(part.reading, part.pieces)) : null);
   const [w, h] = $derived(DISPLAYS[part.display].size);
