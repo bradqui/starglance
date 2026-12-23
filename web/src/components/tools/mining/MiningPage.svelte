@@ -1,8 +1,9 @@
 <script lang="ts">
   // The Mining page (decisions 272.3 and 289.1; spaceport product/tools/mining.md, "The
   // Mining tool"): Now and a summary in one card, By ship and bag over By ore and quality, each ore in its colour, Update contents as a
-  // panel you open and close (decision 293.2: a column beside them, or a full-screen sheet), bags
-  // in transit or at a station, Capture Cargo's screenshots, and your rates.
+  // panel you open and close (decision 293.2: a column beside them, or a full-screen sheet), and
+  // bags in transit or at a station. Framed (decision 293.4), the Now card stays put and each
+  // column scrolls by itself. Rates, screenshots and history are in Settings (MiningSettings).
   import { when } from "../../../lib/tools.svelte";
   import {
     addUp,
@@ -21,15 +22,15 @@
     sumCap,
     type MiningState,
   } from "../../../lib/mining";
-  import { tick } from "svelte";
+  import { tick, type Snippet } from "svelte";
   import { dialog, ease, fold } from "../../../lib/motion";
   import { duration } from "../../../lib/tools.svelte";
   import { phone } from "../../../lib/phone.svelte";
   import OreBar from "./OreBar.svelte";
   import Ask from "../../settings/Ask.svelte";
   import Seg from "../../settings/Seg.svelte";
-  import Toggle from "../../settings/Toggle.svelte";
   import ContentsEditor from "./ContentsEditor.svelte";
+  import MiningSettings from "./MiningSettings.svelte";
   import ShipCard from "./ShipCard.svelte";
 
   let {
@@ -43,6 +44,8 @@
     onend,
     sessionBusy = false,
     sessionError = "",
+    framed = false,
+    history,
   }: {
     m: MiningState;
     now: number;
@@ -58,7 +61,13 @@
     onend?: () => void;
     sessionBusy?: boolean;
     sessionError?: string;
+    /** The page fills the screen: only the columns scroll (decision 293.4). */
+    framed?: boolean;
+    /** The sessions, for Settings. */
+    history?: Snippet;
   } = $props();
+
+  let settings = $state(false);
 
   // ---------------------------------------------------------------- summary
   const held = $derived(addUp([...m.ships.map((s) => s.lines), ...m.bags.map((b) => b.lines)]));
@@ -127,6 +136,8 @@
   // narrow window) it's a full-screen sheet.
   const onPhone = $derived(phone.on);
   let width = $state(0);
+  let leftW = $state(0); // the left column with and without its scrollbar, which goes in the gap
+  let leftIn = $state(0);
   const wide = $derived(!onPhone && width >= 900);
   let editing = $state(false);
   const open = $derived(editing && !!pick);
@@ -345,33 +356,6 @@
     }
     return [...by].map(([name, t]) => `${t.n} ${name}${t.n === 1 ? "" : "s"} (${t.empty} empty)`).join(" · ");
   });
-
-  // Rates: the ores you have or mined, and any with a rate.
-  let extra = $state<string[]>([]);
-  const rateOres = $derived(
-    [
-      ...new Set([
-        ...held.filter((l) => l.kind !== "inert").map((l) => l.what),
-        ...Object.keys(m.rates),
-        ...(m.session?.lines.map((l) => l.what) ?? []),
-        ...extra,
-      ]),
-    ].sort(),
-  );
-  let rateDraft = $state<Record<string, string>>({});
-  async function saveRate(what: string) {
-    const raw = (rateDraft[what] ?? "").trim();
-    const rate = raw === "" ? null : Number(raw.replace(/[, ]/g, ""));
-    if (rate != null && !Number.isFinite(rate)) {
-      error = `${what}: a rate in aUEC per SCU.`;
-      return;
-    }
-    if (await call({ action: "rate", what, rate })) {
-      const { [what]: _, ...rest } = rateDraft;
-      rateDraft = rest;
-    }
-  }
-  let newRateOre = $state("");
 </script>
 
 {#snippet resultLine()}
@@ -418,7 +402,7 @@
         <ContentsEditor {m} target={pick} {running} {writes} {slots} bind:dirty {blocked} onpick={choose} capture={captureFirst} onsaved={() => !wide && closeEditor(true)} said={wide ? (m.result?.lines ?? []) : []} failed={error} />
 {/snippet}
 
-<div class="mining" bind:clientWidth={width}>
+<div class="mining" class:framed bind:clientWidth={width}>
   <section class="card panel-frame summary" aria-label="Now">
     <div class="nowrow">
       <span class="label">Now</span>
@@ -428,6 +412,7 @@
       {:else if onstart}
         <button type="button" class="set-btn small primary" disabled={sessionBusy} onclick={onstart}>Start a session</button>
       {/if}
+      <button type="button" class="set-btn small gear" aria-haspopup="dialog" aria-label="Mining settings" title="Your rates, screenshots and history" onclick={() => (settings = true)}>Settings</button>
     </div>
     {#if endOffer}<p class="set-alert">The game closed. End the session if you're done; it carries on if you go back in.</p>{/if}
     {#if sessionError}<p class="set-alert warn">{sessionError}</p>{/if}
@@ -462,153 +447,156 @@
   <!-- What you have first, then the ore table under it, always: Update contents opens in a
        column beside the two, which only narrow for it. -->
   <div class="split" class:open={open && wide}>
-    <section class="card panel-frame have" aria-label="By ship and bag">
-      <div class="row">
-        <span class="label">By ship and bag</span>
-        {#if writes}
-          <span class="btns">
-            <button type="button" class="set-btn small" onclick={() => openBags()}>+ Bags</button>
-            <button type="button" class="set-btn small" onclick={openShip}>+ Ship</button>
-          </span>
-        {/if}
-      </div>
-      {#if addingShip}
-        <div class="form" transition:fold>
-          <label class="set-field">The game's name for it<input class="set-input" bind:value={shipType} placeholder="MISC Prospector" /></label>
-          <label class="set-field">Your name for it<input class="set-input" bind:value={shipName} placeholder="Prospector" /></label>
-          <div class="set-field">For<Seg options={[{ id: "mining", label: "Mining" }, { id: "carrier", label: "Carrying bags" }]} bind:value={shipRole} label="What it's for" /></div>
-          {#if shipRole === "mining"}
-            <label class="set-field">Bag slots<input class="set-input num" type="number" min="1" max="12" bind:value={shipRack} /></label>
-            <label class="set-field">
-              Bags it takes
-              <select class="set-select" bind:value={shipBagType}>
-                <option value="">Not set</option>
-                {#each m.bag_types as t (t.id)}<option value={t.id}>{t.name} · {t.capacity} SCU</option>{/each}
-              </select>
-            </label>
+    <div class="left" bind:offsetWidth={leftW} bind:clientWidth={leftIn} style:--bar="{leftW - leftIn}px">
+      <section class="card panel-frame have" aria-label="By ship and bag">
+        <div class="row">
+          <span class="label">By ship and bag</span>
+          {#if writes}
+            <span class="btns">
+              <button type="button" class="set-btn small" onclick={() => openBags()}>+ Bags</button>
+              <button type="button" class="set-btn small" onclick={openShip}>+ Ship</button>
+            </span>
           {/if}
-          <p class="muted small full">{m.seen_ship ? `The game calls the ship you're in “${m.seen_ship}”. ` : ""}The game's name lets Starglance know when you're in it.</p>
-          <span class="btns full">
-            <button type="button" class="set-btn" onclick={() => (addingShip = false)}>Cancel</button>
-            <button type="button" class="set-btn primary" disabled={busy || !shipName.trim() || !shipType.trim()} onclick={saveShip}>Add ship</button>
-          </span>
         </div>
-      {/if}
-      {#if addingBags}
-        <div class="form" transition:fold>
-          <label class="set-field">
-            Type
-            <select class="set-select" bind:value={bagType}>
-              {#each typeChoices as t (t.id)}<option value={t.id}>{t.label}</option>{/each}
-            </select>
-          </label>
-          {#if bagType === "new"}
-            <label class="set-field">Its name<input class="set-input" bind:value={newTypeName} placeholder="MOLE bag" /></label>
-            <label class="set-field">Capacity, SCU<input class="set-input num" type="number" min="1" step="0.5" bind:value={newTypeCap} /></label>
-          {/if}
-          <label class="set-field">How many<input class="set-input num" type="number" min="1" max="64" bind:value={bagCount} /></label>
-          <label class="set-field">
-            Where
-            <select class="set-select" bind:value={bagWhere}>
-              {#each m.ships as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
-              <option value="station">At a station</option>
-            </select>
-          </label>
-          {#if bagWhere === "station"}
-            <label class="set-field">Which station<input class="set-input" bind:value={bagPlace} placeholder="ARC-L1" /></label>
-          {:else if m.ships.find((s) => s.id === bagWhere)?.role === "mining"}
-            <div class="set-field">On the ship<Seg options={[{ id: "attached", label: "On the rack" }, { id: "stowed", label: "Stowed" }]} bind:value={bagHow} label="How" /></div>
-          {/if}
-          <p class="muted small full">Bags you already have that are full: add them, then Update contents of each bag. They're ore you had, not mined.</p>
-          <span class="btns full">
-            <button type="button" class="set-btn" onclick={() => (addingBags = false)}>Cancel</button>
-            <button type="button" class="set-btn primary" disabled={busy || bagCount < 1 || (bagType === "new" && !newTypeName.trim())} onclick={saveBags}>Add bags</button>
-          </span>
-        </div>
-      {/if}
-      {#if m.bags.length}
-        <div class="legendrow">
-          <span class="legend">
-            <span><i class="sample assumed"></i>split by capacity, assumed</span>
-            <span><i class="sample"></i>entered</span>
-          </span>
-          <span class="muted small">Pick a ship or a bag to update it</span>
-        </div>
-        <p class="muted small inv">Your bags: {inventory}</p>
-      {/if}
-      {#if !m.ships.length && !addingShip}
-        <p class="muted small">
-          {writes
-            ? "Add the ships you mine with and the one you carry bags in. Each has its own hold; bags come after."
-            : "No ships yet. They're added on the PC, or from a device with Full control."}
-        </p>
-      {/if}
-      <div class="ships">
-        {#each m.ships as s (s.id)}
-          <ShipCard {m} ship={s} {now} pick={open ? pick : null} {writes} {slots} folds={onPhone} onpick={choose} ontoggle={toggleShip} onaddbags={(id) => openBags(id)} onresult={(e) => (error = e)} />
-        {/each}
-      </div>
-      {#each [{ title: "In transit", list: transit }, { title: "At a station", list: atStation }] as group (group.title)}
-        {#if group.list.length}
-          <!-- Bags out of a ship (decision 289.1): where they came from and are, and what's in them. -->
-          <div class="loose">
-            <span class="label">{group.title}</span>
-            {#each bagRows(group.list) as r (r.kind === "one" ? r.bag.id : r.key)}
-              {@const list = r.kind === "one" ? [r.bag] : r.bags}
-              {@const lines = addUp(list.map((b) => b.lines))}
-              {@const first = list[0]}
-              <button type="button" class="looseb" class:on={open && pick?.kind === "bag" && list.some((b) => b.id === pick?.id)} onclick={() => choose({ kind: "bag", id: first.id })}>
-                <span class="ln1">
-                  <span>{bagNames(list)}{list.length > 1 ? ` ×${list.length}` : ""}</span>
-                  <OreBar {lines} capacity={sumCap(list)} assumed={list.some((b) => !b.entered && b.lines.some((l) => l.basis === "assumed"))} {slots} />
-                  <span class="num">{scu(list.reduce((x, b) => x + b.fill, 0))} / {scu(sumCap(list))} · {first.type_name.replace(/\s*bag$/i, "")}{lines.length ? ` · ${inertShare(lines)}% inert` : ""}</span>
-                </span>
-                <span class="muted small">
-                  {[first.came_from ? `from the ${first.came_from}` : "", first.how === "transit" ? (first.place ? `last at ${first.place}` : "") : `at ${first.place ?? "a station"}`, first.last_known ? when(first.last_known, now) : ""].filter(Boolean).join(" · ") || "Where it is isn't known"}
-                </span>
-              </button>
-            {/each}
+        {#if addingShip}
+          <div class="form" transition:fold>
+            <label class="set-field">The game's name for it<input class="set-input" bind:value={shipType} placeholder="MISC Prospector" /></label>
+            <label class="set-field">Your name for it<input class="set-input" bind:value={shipName} placeholder="Prospector" /></label>
+            <div class="set-field">For<Seg options={[{ id: "mining", label: "Mining" }, { id: "carrier", label: "Carrying bags" }]} bind:value={shipRole} label="What it's for" /></div>
+            {#if shipRole === "mining"}
+              <label class="set-field">Bag slots<input class="set-input num" type="number" min="1" max="12" bind:value={shipRack} /></label>
+              <label class="set-field">
+                Bags it takes
+                <select class="set-select" bind:value={shipBagType}>
+                  <option value="">Not set</option>
+                  {#each m.bag_types as t (t.id)}<option value={t.id}>{t.name} · {t.capacity} SCU</option>{/each}
+                </select>
+              </label>
+            {/if}
+            <p class="muted small full">{m.seen_ship ? `The game calls the ship you're in “${m.seen_ship}”. ` : ""}The game's name lets Starglance know when you're in it.</p>
+            <span class="btns full">
+              <button type="button" class="set-btn" onclick={() => (addingShip = false)}>Cancel</button>
+              <button type="button" class="set-btn primary" disabled={busy || !shipName.trim() || !shipType.trim()} onclick={saveShip}>Add ship</button>
+            </span>
           </div>
         {/if}
-      {/each}
-
-      <!-- Its room is kept so nothing jumps; while the panel's open it's by Save there. -->
-      {#if !(open && writes)}{@render resultLine()}{/if}
-    </section>
-
-    <section class="card panel-frame ores" aria-label="By ore and quality">
-      <div class="row">
-        <span class="label">By ore and quality</span>
-        <Seg options={[{ id: "scu", label: "SCU" }, { id: "auec", label: "aUEC" }]} bind:value={unit} label="Show" />
-      </div>
-      {#if matrix.length}
-        <div class="mx">
-          <table>
-            <thead><tr><th scope="col">Ore</th>{#each shownBands as b (b)}<th scope="col">{b === "na" ? "Not entered" : (m.bands.find((x) => x.id === b)?.label ?? b)}</th>{/each}<th scope="col">Total</th></tr></thead>
-            <tbody>
-              {#each matrix as r (r.what)}
-                <tr>
-                  <th scope="row"><i class="sw" style:background={oreColour({ what: r.what, kind: "ore" }, slots)}></i>{r.what}</th>
-                  {#each shownBands as b (b)}{@const v = r.cells[BANDS.indexOf(b)]}<td class:z={v < 0.0005} class:hi={b === topBand && v >= 0.0005}>{v < 0.0005 ? "·" : val(r.what, v)}</td>{/each}
-                  <td class="tot">{val(r.what, r.cells.reduce((x, y) => x + y, 0))}</td>
-                </tr>
-              {/each}
-              <tr class="inert"><th scope="row"><i class="sw" style:background="var(--text-3)"></i>{m.inert}</th><td colspan={shownBands.length} class="z">no quality, no value</td><td class="tot">{unit === "scu" ? scu(inert) : "–"}</td></tr>
-            </tbody>
-            <tfoot>
-              <tr>
-                <th scope="row">Useful ore</th>
-                {#each shownBands as b (b)}{@const i = BANDS.indexOf(b)}<td class:hi={b === topBand}>{valTotal((what) => matrix.find((r) => r.what === what)?.cells[i] ?? 0)}</td>{/each}
-                <td class="tot">{unit === "scu" ? scu(usefulOre) : valTotal((what) => matrix.find((r) => r.what === what)?.cells.reduce((x, y) => x + y, 0) ?? 0)}</td>
-              </tr>
-            </tfoot>
-          </table>
+        {#if addingBags}
+          <div class="form" transition:fold>
+            <label class="set-field">
+              Type
+              <select class="set-select" bind:value={bagType}>
+                {#each typeChoices as t (t.id)}<option value={t.id}>{t.label}</option>{/each}
+              </select>
+            </label>
+            {#if bagType === "new"}
+              <label class="set-field">Its name<input class="set-input" bind:value={newTypeName} placeholder="MOLE bag" /></label>
+              <label class="set-field">Capacity, SCU<input class="set-input num" type="number" min="1" step="0.5" bind:value={newTypeCap} /></label>
+            {/if}
+            <label class="set-field">How many<input class="set-input num" type="number" min="1" max="64" bind:value={bagCount} /></label>
+            <label class="set-field">
+              Where
+              <select class="set-select" bind:value={bagWhere}>
+                {#each m.ships as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
+                <option value="station">At a station</option>
+              </select>
+            </label>
+            {#if bagWhere === "station"}
+              <label class="set-field">Which station<input class="set-input" bind:value={bagPlace} placeholder="ARC-L1" /></label>
+            {:else if m.ships.find((s) => s.id === bagWhere)?.role === "mining"}
+              <div class="set-field">On the ship<Seg options={[{ id: "attached", label: "On the rack" }, { id: "stowed", label: "Stowed" }]} bind:value={bagHow} label="How" /></div>
+            {/if}
+            <p class="muted small full">Bags you already have that are full: add them, then Update contents of each bag. They're ore you had, not mined.</p>
+            <span class="btns full">
+              <button type="button" class="set-btn" onclick={() => (addingBags = false)}>Cancel</button>
+              <button type="button" class="set-btn primary" disabled={busy || bagCount < 1 || (bagType === "new" && !newTypeName.trim())} onclick={saveBags}>Add bags</button>
+            </span>
+          </div>
+        {/if}
+        {#if m.bags.length}
+          <div class="legendrow">
+            <span class="legend">
+              <span><i class="sample assumed"></i>split by capacity, assumed</span>
+              <span><i class="sample"></i>entered</span>
+            </span>
+            <span class="muted small">Pick a ship or a bag to update it</span>
+          </div>
+          <p class="muted small inv">Your bags: {inventory}</p>
+        {/if}
+        {#if !m.ships.length && !addingShip}
+          <p class="muted small">
+            {writes
+              ? "Add the ships you mine with and the one you carry bags in. Each has its own hold; bags come after."
+              : "No ships yet. They're added on the PC, or from a device with Full control."}
+          </p>
+        {/if}
+        <div class="ships">
+          {#each m.ships as s (s.id)}
+            <ShipCard {m} ship={s} {now} pick={open ? pick : null} {writes} {slots} folds={onPhone} onpick={choose} ontoggle={toggleShip} onaddbags={(id) => openBags(id)} onresult={(e) => (error = e)} />
+          {/each}
         </div>
-      {:else}
-        <p class="muted small">No ore aboard yet. Update contents copies it from the game's cargo panel.</p>
-      {/if}
-      <p class="muted small">What you hold now, in your ships and bags. Moving it changes nothing here; mined is the session's.</p>
-    </section>
+        {#each [{ title: "In transit", list: transit }, { title: "At a station", list: atStation }] as group (group.title)}
+          {#if group.list.length}
+            <!-- Bags out of a ship (decision 289.1): where they came from and are, and what's in them. -->
+            <div class="loose">
+              <span class="label">{group.title}</span>
+              {#each bagRows(group.list) as r (r.kind === "one" ? r.bag.id : r.key)}
+                {@const list = r.kind === "one" ? [r.bag] : r.bags}
+                {@const lines = addUp(list.map((b) => b.lines))}
+                {@const first = list[0]}
+                <button type="button" class="looseb" class:on={open && pick?.kind === "bag" && list.some((b) => b.id === pick?.id)} onclick={() => choose({ kind: "bag", id: first.id })}>
+                  <span class="ln1">
+                    <span>{bagNames(list)}{list.length > 1 ? ` ×${list.length}` : ""}</span>
+                    <OreBar {lines} capacity={sumCap(list)} assumed={list.some((b) => !b.entered && b.lines.some((l) => l.basis === "assumed"))} {slots} />
+                    <span class="num">{scu(list.reduce((x, b) => x + b.fill, 0))} / {scu(sumCap(list))} · {first.type_name.replace(/\s*bag$/i, "")}{lines.length ? ` · ${inertShare(lines)}% inert` : ""}</span>
+                  </span>
+                  <span class="muted small">
+                    {[first.came_from ? `from the ${first.came_from}` : "", first.how === "transit" ? (first.place ? `last at ${first.place}` : "") : `at ${first.place ?? "a station"}`, first.last_known ? when(first.last_known, now) : ""].filter(Boolean).join(" · ") || "Where it is isn't known"}
+                  </span>
+                </button>
+              {/each}
+            </div>
+          {/if}
+        {/each}
+
+        <!-- Its room is kept so nothing jumps; while the panel's open it's by Save there. -->
+        {#if !(open && writes)}{@render resultLine()}{/if}
+      </section>
+
+      <section class="card panel-frame ores" aria-label="By ore and quality">
+        <div class="row">
+          <span class="label">By ore and quality</span>
+          <Seg options={[{ id: "scu", label: "SCU" }, { id: "auec", label: "aUEC" }]} bind:value={unit} label="Show" />
+        </div>
+        {#if matrix.length}
+          <div class="mx">
+            <table>
+              <thead><tr><th scope="col">Ore</th>{#each shownBands as b (b)}<th scope="col">{b === "na" ? "Not entered" : (m.bands.find((x) => x.id === b)?.label ?? b)}</th>{/each}<th scope="col">Total</th></tr></thead>
+              <tbody>
+                {#each matrix as r (r.what)}
+                  <tr>
+                    <th scope="row"><i class="sw" style:background={oreColour({ what: r.what, kind: "ore" }, slots)}></i>{r.what}</th>
+                    {#each shownBands as b (b)}{@const v = r.cells[BANDS.indexOf(b)]}<td class:z={v < 0.0005} class:hi={b === topBand && v >= 0.0005}>{v < 0.0005 ? "·" : val(r.what, v)}</td>{/each}
+                    <td class="tot">{val(r.what, r.cells.reduce((x, y) => x + y, 0))}</td>
+                  </tr>
+                {/each}
+                <tr class="inert"><th scope="row"><i class="sw" style:background="var(--text-3)"></i>{m.inert}</th><td colspan={shownBands.length} class="z">no quality, no value</td><td class="tot">{unit === "scu" ? scu(inert) : "–"}</td></tr>
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row">Useful ore</th>
+                  {#each shownBands as b (b)}{@const i = BANDS.indexOf(b)}<td class:hi={b === topBand}>{valTotal((what) => matrix.find((r) => r.what === what)?.cells[i] ?? 0)}</td>{/each}
+                  <td class="tot">{unit === "scu" ? scu(usefulOre) : valTotal((what) => matrix.find((r) => r.what === what)?.cells.reduce((x, y) => x + y, 0) ?? 0)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        {:else}
+          <p class="muted small">No ore aboard yet. Update contents copies it from the game's cargo panel.</p>
+        {/if}
+        <p class="muted small">What you hold now, in your ships and bags. Moving it changes nothing here; mined is the session's.</p>
+      </section>
+
+    </div>
 
     {#if open && pick}
       <section
@@ -627,70 +615,10 @@
       </section>
     {/if}
   </div>
-
-  {#if m.captures}
-    <!-- Capture Cargo's own screenshots (decision 280.3): the game keeps every one, so here's
-         how many are left and a way to delete them, never the player's own. -->
-    <section class="card panel-frame" aria-label="Screenshots">
-      <div class="row">
-        <span class="label">Screenshots</span>
-        <span class="muted small">Only the ones Capture Cargo had the game take; never your own.</span>
-      </div>
-      <div class="shots">
-        <span>
-          {#if m.captures.count}
-            <span class="num">{m.captures.count}</span> screenshot{m.captures.count === 1 ? "" : "s"} in the game's folder,
-            <span class="num">{(m.captures.bytes / 1_048_576).toFixed(1)}</span> MB{#if m.captures.session}, {m.captures.session} this session{/if}.
-          {:else}
-            None kept. Capture Cargo's screenshots stay in the game's screenshots folder until you delete them here, or switch on deleting them once read.
-          {/if}
-        </span>
-        {#if writes && m.captures.count}
-          <Ask class="set-btn small" label="Delete them" question="Delete {m.captures.count} screenshot{m.captures.count === 1 ? '' : 's'}?" yes="Delete them" no="Keep them" danger onyes={() => call({ action: "captures_delete" })} />
-        {/if}
-      </div>
-      {#if writes}
-        <Toggle label="Delete each one once it's read" hint="Off: they stay in the game's screenshots folder until you delete them here." checked={m.captures.auto_delete} onchange={(on) => call({ action: "captures_auto", on })} />
-      {/if}
-    </section>
-  {/if}
-
-  <section class="card panel-frame" aria-label="Rates">
-    <div class="row"><span class="label">Your rates</span><span class="muted small">aUEC per SCU of raw ore: what a run is worth until you sell</span></div>
-    <div class="rates">
-      {#each rateOres as what (what)}
-        <label class="rate">
-          <span>{what}</span>
-          <input
-            class="set-input num"
-            inputmode="numeric"
-            placeholder="No rate"
-            readonly={!writes}
-            value={rateDraft[what] ?? (m.rates[what] != null ? String(m.rates[what]) : "")}
-            oninput={(e) => (rateDraft = { ...rateDraft, [what]: (e.currentTarget as HTMLInputElement).value })}
-            onchange={() => saveRate(what)}
-          />
-        </label>
-      {/each}
-      {#if writes}
-        <span class="rate">
-          <input class="set-input" list="sg-rate-ores" placeholder="Another ore" aria-label="Another ore" bind:value={newRateOre} />
-          <datalist id="sg-rate-ores">{#each m.ores as o (o)}<option value={o}></option>{/each}</datalist>
-          <button
-            type="button"
-            class="set-btn small"
-            disabled={!newRateOre.trim()}
-            onclick={() => {
-              extra = [...extra, newRateOre.trim()];
-              newRateOre = "";
-            }}>Add</button
-          >
-        </span>
-      {/if}
-    </div>
-    <p class="muted small">A mined line keeps the rate it was valued at, so changing one never rewrites a run.</p>
-  </section>
 </div>
+
+<!-- Outside the page's own box: it's a size container, which would hold a fixed dialog. -->
+{#if settings}<MiningSettings {m} {writes} {history} onClose={() => (settings = false)} />{/if}
 
 <style>
   .mining {
@@ -770,10 +698,38 @@
   /* Update contents open: what you have stays stacked and only narrows, 60 to 40. */
   .split.open {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    grid-template-rows: auto 1fr;
   }
-  .split.open > .ores {
-    grid-area: 2 / 1;
+  .left {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+  /* Framed (decision 293.4): the page is the screen's height, the Now card stays, and what
+     you have and Update contents each scroll by themselves. The left one's scrollbar has its
+     room kept, in the gap beside it, so the cards line up with the Now card's edge. */
+  .framed {
+    flex: 1;
+    min-height: 0;
+  }
+  .framed > .summary {
+    flex: none;
+  }
+  .framed > .split {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .framed .left {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-gutter: stable;
+    margin-right: calc(-1 * var(--bar, 0px));
+  }
+  .framed .left > :global(*) {
+    flex: none;
   }
   .mx {
     overflow-x: auto;
@@ -889,12 +845,16 @@
   /* The right column: it stays in view while what you have scrolls beside it. */
   .edpanel.card {
     --clear: calc(76px + var(--safe-top)); /* the top bar's room */
-    grid-area: 1 / 2 / span 2;
+    grid-area: 1 / 2;
     position: sticky;
     top: var(--clear);
     max-height: calc(100dvh / var(--z, 1) - var(--clear) - var(--safe-bottom) - 12px);
     box-sizing: border-box;
     padding-block: 0;
+  }
+  .framed .edpanel.card {
+    position: static;
+    max-height: none;
   }
   .edpanel.psheet {
     position: fixed;
@@ -1005,6 +965,10 @@
     align-items: center;
     gap: 6px 12px;
   }
+  /* Always at the end, whatever's beside it. */
+  .gear {
+    margin-left: auto;
+  }
   .nowline {
     flex: 1 1 18em;
     color: var(--text-2);
@@ -1077,27 +1041,5 @@
   .result p {
     margin: 0;
     animation: appear var(--quick) var(--come);
-  }
-  .shots {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px 12px;
-  }
-  .rates {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-    gap: 6px 14px;
-  }
-  .rate {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 8em;
-    gap: 8px;
-    align-items: center;
-    font-size: 0.84rem;
-  }
-  .rate .set-input {
-    text-align: right;
   }
 </style>
