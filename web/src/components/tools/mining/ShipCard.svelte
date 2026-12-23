@@ -359,6 +359,11 @@
     flex-wrap: wrap;
     gap: 6px;
   }
+  /* On the right on every card, beside the line about the ship or under it. */
+  .meta .acts {
+    margin-left: auto;
+    justify-content: flex-end;
+  }
   .unload {
     margin: 6px 12px;
     padding: 8px 10px;
