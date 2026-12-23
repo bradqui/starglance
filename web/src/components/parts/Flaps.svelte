@@ -5,6 +5,15 @@
   let w = $state(0);
   let h = $state(0);
   const GAP = 2;
+  /** A flap's width, and its letters' size, as parts of its height. */
+  const FLAP = 0.7;
+  const INK = 0.68;
+  // The typeface's widest letters, from a hidden copy at a set size: the browser says when
+  // that changes (another typeface), so nothing is measured per update. Most faces' fit a
+  // flap; a wide face's don't (Michroma's W is 1.6 times its size) and were cut off at the
+  // flap's edge, so its letters are drawn as much smaller as makes the widest fit.
+  let wide = $state(0);
+  const ink = $derived(!wide || (wide / 100) * INK <= FLAP ? INK : (FLAP * 0.95) / (wide / 100));
   const said = $derived(text.replace(/\u00a0/g, " ").toUpperCase());
   function wrap(s: string, cols: number): string[] {
     const out: string[] = [];
@@ -31,8 +40,9 @@
 </script>
 
 <div class="flaps" style:--c={color} bind:clientWidth={w} bind:clientHeight={h} role="img" aria-label="{label}: {text}">
+  <span class="probe" aria-hidden="true" bind:offsetWidth={wide}><span>W</span><span>M</span></span>
   {#if board && size > 6}
-    <div class="board" class:small={size < 36} style:--s="{size - GAP}px" style:grid-template-columns="repeat({board.cols}, calc(var(--s) * 0.7))" aria-hidden="true">
+    <div class="board" class:small={size < 36} style:--s="{size - GAP}px" style:--ink={ink === INK ? null : ink.toFixed(3)} style:grid-template-columns="repeat({board.cols}, calc(var(--s) * {FLAP}))" aria-hidden="true">
       {#each board.rows as row, y (y)}
         {#each row.padEnd(board.cols) as c, x (x)}
           <span class="flap" class:thin={/[.,:]/.test(c)}>{c}{#key c}<b data-c={c}></b>{/key}</span>
@@ -44,6 +54,7 @@
 
 <style>
   .flaps {
+    position: relative;
     display: grid;
     place-items: center var(--digits-at, center);
     width: 100%;
@@ -59,7 +70,7 @@
     position: relative;
     height: var(--s);
     line-height: var(--s);
-    font: 600 calc(var(--s) * 0.68) / var(--s) var(--font-display);
+    font: 600 calc(var(--s) * var(--ink, 0.68)) / var(--s) var(--font-display);
     text-align: center;
     color: var(--c);
     --top: color-mix(in srgb, var(--panel-2) 88%, var(--text));
@@ -68,6 +79,14 @@
     box-shadow: inset 0 0 0 1px var(--line);
     overflow: hidden;
     perspective: 200px;
+  }
+  .probe {
+    position: absolute;
+    visibility: hidden;
+    display: grid;
+    justify-items: start;
+    font: 600 100px / 1 var(--font-display);
+    white-space: nowrap;
   }
   /* The seam. */
   .flap::after {

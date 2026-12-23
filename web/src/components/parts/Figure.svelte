@@ -152,7 +152,9 @@
   }
   i {
     display: inline-block;
-    width: 0.8em;
+    /* As wide as a digit of this typeface needs: most are narrower than 0.8em, but a wide
+       face's are not (Michroma's are 0.95em), and they spilled over the window's right edge. */
+    width: max(0.8em, 1.1ch);
     margin: 0 0.06em;
     line-height: 1.35;
     text-align: center;
