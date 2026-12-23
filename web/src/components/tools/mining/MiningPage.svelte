@@ -1,27 +1,61 @@
 <script lang="ts">
-  // The Mining page (decision 272.3; spaceport product/tools/mining.md, "The Mining tool"):
-  // a summary, By ore and quality beside By ship and bag (side by side only with room for
-  // both), Update contents in a fixed place beneath the ship cards with one result line
-  // under it, bags not in a ship, and your rates.
+  // The Mining page (decisions 272.3 and 289.1; spaceport product/tools/mining.md, "The
+  // Mining tool"): Now and a summary in one card, By ore and quality beside By ship and bag
+  // (side by side only with room for both), each ore in its colour, Update contents in a
+  // fixed place beneath the ship cards with one result line under it, bags in transit or at
+  // a station, Capture Cargo's screenshots, and your rates.
   import { when } from "../../../lib/tools.svelte";
   import {
     addUp,
+    assignSlots,
     auec,
     bagNames,
     bagRows,
     bandOf,
+    inertShare,
+    loadSlots,
     miningCall,
+    oreColour,
+    saveSlots,
     scu,
+    sumCap,
     type MiningState,
   } from "../../../lib/mining";
   import { fold } from "../../../lib/motion";
+  import OreBar from "./OreBar.svelte";
   import Ask from "../../settings/Ask.svelte";
   import Seg from "../../settings/Seg.svelte";
   import Toggle from "../../settings/Toggle.svelte";
   import ContentsEditor from "./ContentsEditor.svelte";
   import ShipCard from "./ShipCard.svelte";
 
-  let { m, now, running, writes }: { m: MiningState; now: number; running: boolean; writes: boolean } = $props();
+  let {
+    m,
+    now,
+    running,
+    writes,
+    nowLine,
+    endOffer = false,
+    onstart,
+    onend,
+    sessionBusy = false,
+    sessionError = "",
+  }: {
+    m: MiningState;
+    now: number;
+    running: boolean;
+    writes: boolean;
+    /** The session in a line ("Mining · Aaron Halo · 2h 14m · Prospector"), or why there's
+     * none: the Tools view's Now, folded into the summary (decision 289.1). */
+    nowLine: string;
+    /** The game closed with a session running: say it can be ended. */
+    endOffer?: boolean;
+    /** Start or end the session, where this page may (decision 271.4); absent: it can't. */
+    onstart?: () => void;
+    onend?: () => void;
+    sessionBusy?: boolean;
+    sessionError?: string;
+  } = $props();
 
   // ---------------------------------------------------------------- summary
   const held = $derived(addUp([...m.ships.map((s) => s.lines), ...m.bags.map((b) => b.lines)]));
@@ -29,6 +63,24 @@
   const inert = $derived(held.filter((l) => l.kind === "inert").reduce((x, l) => x + l.amount, 0));
   const heldValue = $derived(held.reduce((x, l) => x + (l.kind === "inert" ? 0 : l.amount * (m.rates[l.what] ?? 0)), 0));
   const unratedHeld = $derived(held.some((l) => l.kind !== "inert" && m.rates[l.what] == null));
+
+  // ---------------------------------------------------------------- ore colours (289.1)
+  // Each ore held keeps its slot, remembered by this browser; the page's own state, so a
+  // colour never changes while you look.
+  let savedSlots = $state(loadSlots());
+  const heldOres = $derived(
+    [...held, ...(m.session?.lines.map((l) => ({ ...l, kind: "ore" })) ?? [])]
+      .filter((l) => l.kind !== "inert" && !l.what.startsWith("Unknown ore"))
+      .map((l) => l.what),
+  );
+  const slots = $derived(assignSlots(heldOres, savedSlots));
+  $effect(() => {
+    const s = slots;
+    if (JSON.stringify(s) !== JSON.stringify(savedSlots)) {
+      saveSlots(s);
+      savedSlots = s;
+    }
+  });
 
   // ---------------------------------------------------------------- by ore and quality
   let unit = $state<"scu" | "auec">("scu");
@@ -40,6 +92,19 @@
     return ores.map((what) => ({ what, cells: BANDS.map((b) => cell(what, b)) }));
   });
   const shownBands = $derived(BANDS.filter((_, i) => matrix.some((r) => r.cells[i] > 0.0005)));
+  /** Each band's ore, and the band holding the most, highlighted (most ore lands in one). */
+  const bandTotals = $derived(BANDS.map((_, i) => matrix.reduce((x, r) => x + r.cells[i], 0)));
+  const usefulOre = $derived(bandTotals.reduce((x, y) => x + y, 0));
+  const topBand = $derived.by(() => {
+    let best = -1;
+    for (const b of shownBands) {
+      const i = BANDS.indexOf(b);
+      if (b !== "na" && (best < 0 || bandTotals[i] > bandTotals[best])) best = i;
+    }
+    return best >= 0 && matrix.length > 1 ? BANDS[best] : null;
+  });
+  const valTotal = (amountByOre: (what: string) => number) =>
+    unit === "scu" ? scu(matrix.reduce((x, r) => x + amountByOre(r.what), 0)) : auec(matrix.reduce((x, r) => x + amountByOre(r.what) * (m.rates[r.what] ?? 0), 0));
   const val = (what: string, amount: number) => (unit === "scu" ? scu(amount) : m.rates[what] != null ? auec(amount * m.rates[what]) : "–");
 
   // ---------------------------------------------------------------- the editor's pick
@@ -192,6 +257,20 @@
 
   // Bags not in a ship: in transit, or at a station.
   const loose = $derived(m.bags.filter((b) => b.in == null));
+  const transit = $derived(loose.filter((b) => b.how === "transit"));
+  const atStation = $derived(loose.filter((b) => b.how !== "transit"));
+
+  // Your bags, by type: "16 MOLE bags (4 empty) · 4 Prospector bags (0 empty)".
+  const inventory = $derived.by(() => {
+    const by = new Map<string, { n: number; empty: number }>();
+    for (const b of m.bags) {
+      const t = by.get(b.type_name) ?? { n: 0, empty: 0 };
+      t.n += 1;
+      if (b.fill < 0.0005) t.empty += 1;
+      by.set(b.type_name, t);
+    }
+    return [...by].map(([name, t]) => `${t.n} ${name}${t.n === 1 ? "" : "s"} (${t.empty} empty)`).join(" · ");
+  });
 
   // Rates: the ores you have or mined, and any with a rate.
   let extra = $state<string[]>([]);
@@ -222,22 +301,35 @@
 </script>
 
 <div class="mining">
-  <div class="kpis num" aria-label="Summary">
-    <div><span class="label">Aboard</span><span class="v">{scu(aboard)} <small>SCU</small></span><span class="sub">{m.ships.length} ship{m.ships.length === 1 ? "" : "s"}, {m.bags.length} bag{m.bags.length === 1 ? "" : "s"}</span></div>
-    <div><span class="label">Inert</span><span class="v">{aboard > 0 ? Math.round((inert / aboard) * 100) : 0}<small>%</small></span><span class="sub">{scu(inert)} SCU, no value</span></div>
-    <div>
-      <span class="label">Mined this session</span>
-      {#if m.session}
-        <span class="v">{scu(m.session.ore)} <small>SCU</small></span><span class="sub">≈ {auec(m.session.value)} aUEC{m.session.unrated > 0 ? `, ${scu(m.session.unrated)} SCU unrated` : ""}</span>
-      {:else}
-        <span class="v muted">–</span><span class="sub">No session running</span>
+  <section class="card panel-frame summary" aria-label="Now">
+    <div class="nowrow">
+      <span class="label">Now</span>
+      <span class="nowline">{nowLine}</span>
+      {#if onend}
+        <button type="button" class="set-btn small" disabled={sessionBusy} onclick={onend}>End session</button>
+      {:else if onstart}
+        <button type="button" class="set-btn small primary" disabled={sessionBusy} onclick={onstart}>Start a session</button>
       {/if}
     </div>
-    <div><span class="label">Worth now</span><span class="v">≈ {auec(heldValue)}</span><span class="sub">aUEC at your rates{unratedHeld ? ", some unrated" : ""}</span></div>
-  </div>
+    {#if endOffer}<p class="set-alert">The game closed. End the session if you're done; it carries on if you go back in.</p>{/if}
+    {#if sessionError}<p class="set-alert warn">{sessionError}</p>{/if}
+    <div class="kpis num">
+      <div>
+        <span class="label">Mined this session</span>
+        {#if m.session}
+          <span class="v">{scu(m.session.ore)} <small>SCU</small></span><span class="sub">useful ore · ≈ {auec(m.session.value)} aUEC{m.session.unrated > 0 ? `, ${scu(m.session.unrated)} SCU unrated` : ""}</span>
+        {:else}
+          <span class="v muted">–</span><span class="sub">No session running</span>
+        {/if}
+      </div>
+      <div><span class="label">Inert</span><span class="v">{scu(inert)} <small>{aboard > 0 ? Math.round((inert / aboard) * 100) : 0}%</small></span><span class="sub">of what's aboard, no value</span></div>
+      <div><span class="label">Holding now</span><span class="v">{scu(aboard)} <small>SCU</small></span><span class="sub">{m.ships.length} ship{m.ships.length === 1 ? "" : "s"}, {m.bags.length} bag{m.bags.length === 1 ? "" : "s"}</span></div>
+      <div><span class="label">Worth now</span><span class="v">≈ {auec(heldValue)}</span><span class="sub">aUEC at your rates{unratedHeld ? ", some unrated" : ""} · an estimate</span></div>
+    </div>
+  </section>
 
   <div class="split">
-    <section class="card" aria-label="By ore and quality">
+    <section class="card panel-frame" aria-label="By ore and quality">
       <div class="row">
         <span class="label">By ore and quality</span>
         <Seg options={[{ id: "scu", label: "SCU" }, { id: "auec", label: "aUEC" }]} bind:value={unit} label="Show" />
@@ -249,13 +341,20 @@
             <tbody>
               {#each matrix as r (r.what)}
                 <tr>
-                  <th scope="row">{r.what}</th>
-                  {#each shownBands as b (b)}{@const v = r.cells[BANDS.indexOf(b)]}<td class:z={v < 0.0005}>{v < 0.0005 ? "·" : val(r.what, v)}</td>{/each}
+                  <th scope="row"><i class="sw" style:background={oreColour({ what: r.what, kind: "ore" }, slots)}></i>{r.what}</th>
+                  {#each shownBands as b (b)}{@const v = r.cells[BANDS.indexOf(b)]}<td class:z={v < 0.0005} class:hi={b === topBand && v >= 0.0005}>{v < 0.0005 ? "·" : val(r.what, v)}</td>{/each}
                   <td class="tot">{val(r.what, r.cells.reduce((x, y) => x + y, 0))}</td>
                 </tr>
               {/each}
-              <tr class="inert"><th scope="row">{m.inert}</th><td colspan={shownBands.length} class="z">no quality, no value</td><td class="tot">{unit === "scu" ? scu(inert) : "–"}</td></tr>
+              <tr class="inert"><th scope="row"><i class="sw" style:background="var(--text-3)"></i>{m.inert}</th><td colspan={shownBands.length} class="z">no quality, no value</td><td class="tot">{unit === "scu" ? scu(inert) : "–"}</td></tr>
             </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row">Useful ore</th>
+                {#each shownBands as b (b)}{@const i = BANDS.indexOf(b)}<td class:hi={b === topBand}>{valTotal((what) => matrix.find((r) => r.what === what)?.cells[i] ?? 0)}</td>{/each}
+                <td class="tot">{unit === "scu" ? scu(usefulOre) : valTotal((what) => matrix.find((r) => r.what === what)?.cells.reduce((x, y) => x + y, 0) ?? 0)}</td>
+              </tr>
+            </tfoot>
           </table>
         </div>
       {:else}
@@ -264,7 +363,7 @@
       <p class="muted small">What you hold now, in your ships and bags. Moving it changes nothing here; mined is the session's.</p>
     </section>
 
-    <section class="card" aria-label="By ship and bag">
+    <section class="card panel-frame" aria-label="By ship and bag">
       <div class="row">
         <span class="label">By ship and bag</span>
         {#if writes}
@@ -328,6 +427,16 @@
           </span>
         </div>
       {/if}
+      {#if m.bags.length}
+        <div class="legendrow">
+          <span class="legend">
+            <span><i class="sample assumed"></i>split by capacity, assumed</span>
+            <span><i class="sample"></i>entered</span>
+          </span>
+          <span class="muted small">Pick a ship or a bag to update it</span>
+        </div>
+        <p class="muted small inv">Your bags: {inventory}</p>
+      {/if}
       {#if !m.ships.length && !addingShip}
         <p class="muted small">
           {writes
@@ -337,22 +446,32 @@
       {/if}
       <div class="ships">
         {#each m.ships as s (s.id)}
-          <ShipCard {m} ship={s} {now} {pick} {writes} onpick={choose} onaddbags={(id) => openBags(id)} onresult={(e) => (error = e)} />
+          <ShipCard {m} ship={s} {now} {pick} {writes} {slots} onpick={choose} onaddbags={(id) => openBags(id)} onresult={(e) => (error = e)} />
         {/each}
       </div>
-      {#if loose.length}
-        <div class="loose">
-          <span class="label">Not in a ship</span>
-          {#each bagRows(loose) as r (r.kind === "one" ? r.bag.id : r.key)}
-            {@const list = r.kind === "one" ? [r.bag] : r.bags}
-            <button type="button" class="looseb" class:on={pick?.kind === "bag" && list.some((b) => b.id === pick?.id)} onclick={() => choose({ kind: "bag", id: list[0].id })}>
-              <span>{bagNames(list)}{list.length > 1 ? ` ×${list.length}` : ""}</span>
-              <span class="muted">{list[0].how === "transit" ? "In transit" : "At"} {list[0].place ?? "an unknown place"}{list[0].last_known ? ` · ${when(list[0].last_known, now)}` : ""}</span>
-              <span class="num">{scu(list.reduce((x, b) => x + b.fill, 0))} SCU</span>
-            </button>
-          {/each}
-        </div>
-      {/if}
+      {#each [{ title: "In transit", list: transit }, { title: "At a station", list: atStation }] as group (group.title)}
+        {#if group.list.length}
+          <!-- Bags out of a ship (decision 289.1): where they came from and are, and what's in them. -->
+          <div class="loose">
+            <span class="label">{group.title}</span>
+            {#each bagRows(group.list) as r (r.kind === "one" ? r.bag.id : r.key)}
+              {@const list = r.kind === "one" ? [r.bag] : r.bags}
+              {@const lines = addUp(list.map((b) => b.lines))}
+              {@const first = list[0]}
+              <button type="button" class="looseb" class:on={pick?.kind === "bag" && list.some((b) => b.id === pick?.id)} onclick={() => choose({ kind: "bag", id: first.id })}>
+                <span class="ln1">
+                  <span>{bagNames(list)}{list.length > 1 ? ` ×${list.length}` : ""}</span>
+                  <OreBar {lines} capacity={sumCap(list)} assumed={list.some((b) => !b.entered && b.lines.some((l) => l.basis === "assumed"))} {slots} />
+                  <span class="num">{scu(list.reduce((x, b) => x + b.fill, 0))} / {scu(sumCap(list))} · {first.type_name.replace(/\s*bag$/i, "")}{lines.length ? ` · ${inertShare(lines)}% inert` : ""}</span>
+                </span>
+                <span class="muted small">
+                  {[first.came_from ? `from the ${first.came_from}` : "", first.how === "transit" ? (first.place ? `last at ${first.place}` : "") : `at ${first.place ?? "a station"}`, first.last_known ? when(first.last_known, now) : ""].filter(Boolean).join(" · ") || "Where it is isn't known"}
+                </span>
+              </button>
+            {/each}
+          </div>
+        {/if}
+      {/each}
 
       {#if pick}
         <!-- Always a line here, so the editor under it never moves when the pick changes. -->
@@ -382,7 +501,7 @@
             {/if}
           </div>
         {/if}
-        <ContentsEditor {m} target={pick} {running} {writes} bind:dirty {blocked} />
+        <ContentsEditor {m} target={pick} {running} {writes} {slots} bind:dirty {blocked} onpick={choose} />
       {/if}
       <!-- Its room is kept so nothing jumps; it's drawn only when it has something to say. -->
       <div class="result" class:said={!!error || !!m.result} aria-live="polite">
@@ -400,7 +519,7 @@
   {#if m.captures}
     <!-- Capture Cargo's own screenshots (decision 280.3): the game keeps every one, so here's
          how many are left and a way to delete them, never the player's own. -->
-    <section class="card" aria-label="Screenshots">
+    <section class="card panel-frame" aria-label="Screenshots">
       <div class="row">
         <span class="label">Screenshots</span>
         <span class="muted small">Only the ones Capture Cargo had the game take; never your own.</span>
@@ -424,7 +543,7 @@
     </section>
   {/if}
 
-  <section class="card" aria-label="Rates">
+  <section class="card panel-frame" aria-label="Rates">
     <div class="row"><span class="label">Your rates</span><span class="muted small">aUEC per SCU of raw ore: what a run is worth until you sell</span></div>
     <div class="rates">
       {#each rateOres as what (what)}
@@ -504,10 +623,6 @@
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 12px;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 12px 14px;
   }
   @container (max-width: 640px) {
     .kpis {
@@ -585,6 +700,21 @@
     text-align: left;
     font-style: italic;
   }
+  /* The band holding the most ore (decision 289.1). */
+  td.hi {
+    background: var(--accent-dim);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  tfoot th,
+  tfoot td {
+    border-bottom: 0;
+    border-top: 1px solid var(--line-2);
+    font-weight: 600;
+  }
+  tfoot th {
+    text-align: left;
+  }
   .form {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
@@ -609,9 +739,9 @@
   .looseb {
     all: unset;
     box-sizing: border-box;
-    display: grid;
-    grid-template-columns: 9em minmax(0, 1fr) auto;
-    gap: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
     padding: 4px 6px;
     border-radius: var(--radius-sm);
     cursor: pointer;
@@ -622,6 +752,88 @@
     .looseb:hover {
       background: var(--bg-2);
     }
+  }
+  .looseb .ln1 {
+    display: grid;
+    grid-template-columns: minmax(5.5em, 9em) minmax(40px, 1fr) auto;
+    gap: 10px;
+    align-items: center;
+  }
+  @media (pointer: coarse) {
+    .looseb {
+      min-height: 44px;
+    }
+  }
+  @container (max-width: 520px) {
+    .looseb .ln1 {
+      grid-template-columns: minmax(0, 1fr) auto;
+      row-gap: 4px;
+    }
+    .looseb .ln1 > :global(.bar) {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+  }
+  /* Now and the summary in one card (decision 289.1). */
+  .summary {
+    gap: 10px;
+  }
+  .nowrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+  }
+  .nowline {
+    flex: 1 1 18em;
+    color: var(--text-2);
+    font-size: 0.86rem;
+  }
+  .sw {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    margin-right: 7px;
+    vertical-align: 0;
+  }
+  .legendrow {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 12px;
+    align-items: center;
+  }
+  .legend {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    font-size: 0.76rem;
+    color: var(--text-2);
+  }
+  .legend > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .sample {
+    position: relative;
+    display: inline-block;
+    width: 22px;
+    height: 9px;
+    border-radius: 2px;
+    background: var(--text-2);
+    overflow: hidden;
+  }
+  .sample.assumed::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(135deg, transparent 0 3px, var(--panel) 3px 5px);
+    opacity: 0.75;
+  }
+  .inv {
+    margin: 0;
   }
   .looseb.on {
     background: var(--accent-dim);

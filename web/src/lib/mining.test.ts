@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addUp, auec, bagNames, bagRows, bandOf, parseQuality, scu, type MBag } from "./mining";
+import { addUp, assignSlots, auec, bagNames, bagRows, bandOf, inertShare, oreColour, parseQuality, scu, segments, type MBag } from "./mining";
 
 const bag = (n: number, fill: number, extra: Partial<MBag> = {}): MBag => ({
   id: `b${n}`,
@@ -58,5 +58,31 @@ describe("numbers", () => {
     expect([scu(0.001), scu(4.567), scu(23.45)]).toEqual(["0", "4.57", "23.4"]);
     expect([auec(940), auec(160_400), auec(1_240_000)]).toEqual(["940", "160k", "1.24M"]);
     expect(bagNames([bag(3, 0), bag(5, 0), bag(8, 0)])).toBe("Bags 3, 5 and 8");
+  });
+});
+
+describe("ore colours (decision 289.1)", () => {
+  it("keep each ore's slot, give new ones free slots, and fold past eight into other", () => {
+    let s = assignSlots(["Quantanium", "Laranite"], {});
+    expect(s).toEqual({ Laranite: 1, Quantanium: 2 });
+    s = assignSlots(["Quantanium", "Laranite", "Agricium"], s);
+    expect([s.Laranite, s.Quantanium, s.Agricium]).toEqual([1, 2, 3]); // a new ore never repaints the others
+    s = assignSlots(["Agricium", "Bexalite"], s);
+    expect(s.Agricium).toBe(3);
+    expect(s.Bexalite).toBe(4); // a slot no ore has had, before one that's free again
+    const nine = ["A", "B", "C", "D", "E", "F", "G", "H", "I"];
+    const n = assignSlots(nine, {});
+    expect(Object.keys(n)).toHaveLength(8);
+    expect(oreColour({ what: "I", kind: "ore" }, n)).toBe("var(--ore-other)");
+    expect(oreColour({ what: "Inert material", kind: "inert" }, n)).toBe("var(--text-3)");
+  });
+  it("split a bar by what's in it", () => {
+    const lines = [
+      { what: "Gold", kind: "ore", quality: 553, amount: 3 },
+      { what: "Inert material", kind: "inert", quality: null, amount: 3 },
+    ];
+    const seg = segments(lines, 12, { Gold: 1 });
+    expect(seg.map((x) => [x.pct, x.colour])).toEqual([[25, "var(--ore-1)"], [25, "var(--text-3)"]]);
+    expect(inertShare(lines)).toBe(50);
   });
 });
