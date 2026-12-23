@@ -20,10 +20,12 @@ Here's what's on it, from left to right:
 - **Your ship** comes next, with its **mode** (**NAV**, **SCM**, **QT** in quantum travel, or **OFF** when it's powered down), its maker, and your **seat**, such as Pilot, Co-pilot, or Turret. When you're out of your seat it says *On foot* or *EVA*, and it names the ship you're aboard if you're in someone else's.
 - **Where you are** is written out in words, like "Landed at Lorville" or "Flying at Daymar," with the star system beside it. Then come any armistice zone, your CrimeStat if you have one, restricted or unmonitored space, and the jurisdiction (whose laws apply). The names come from the game itself, so they keep up with patches. When you're out in space or in the middle of a jump, there's no place to show. The place and those zone labels are never cut off: on a narrow window, the star system makes room first, then the jurisdiction.
 - **The master warning** takes over that spot whenever a warning light is on, so nothing else in the bar moves when it fires. It says *Warning* for the red lights and *Caution* for the amber ones, and it names them. An amber **Weapons** light doesn't count, because it only means your guns have less than full power.
-- **Update** appears when there's a [new version](/guide/updates), and **⚑ marked** appears once you've marked a moment.
-- **The flag** marks this moment for a [problem report](/guide/problem-reports).
+- **Update** appears when there's a [new version](/guide/updates).
 - **The Style list** picks the [layout](#layouts), and in the Context deck it also says which deck is up, like "Context deck · Ops *auto*." You can pick from it and the View list with the arrow keys and Enter, too.
-- At the right end come **Tip**, **Live** (or **Replay** if you're watching a recording), and the **sliders** button, which opens Settings. Click **Live** to see how the game is connected and which server you're on.
+- After a gap comes **Tip**, a link for supporting the project.
+- **The flag** marks this moment for a [problem report](/guide/problem-reports). Once you've marked one, **⚑ marked** appears beside it.
+- **The sliders** button opens Settings.
+- **Live** is at the right end (or **Replay** if you're watching a recording). Click it to see how the game is connected and which server you're on.
 
 ![A warning in the top bar](/shots/header-warning.jpg)
 
