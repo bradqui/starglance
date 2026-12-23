@@ -17,7 +17,10 @@
     onBack,
     hub = null,
     section,
+    onSection,
   }: {
+    /** Roster or Ops, picked inside Fleet on a phone (decision 292.1). */
+    onSection?: (s: "roster" | "ops") => void;
     store: PrefsStore;
     onBack?: () => void;
     /** The phone layout's section (spec decision 67): the roster, Ops or the Hangar. */
@@ -69,6 +72,7 @@
       defaultView="cards"
       {onBack}
       {section}
+      {onSection}
       onHub={asPC() ? () => openOnHub(hub) : undefined}
       wingAction={asPC() ? wingAction : undefined}
       opAction={asPC() ? opAction : undefined}
