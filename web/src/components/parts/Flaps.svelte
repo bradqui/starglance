@@ -45,7 +45,7 @@
 <style>
   .flaps {
     display: grid;
-    place-items: center;
+    place-items: center var(--digits-at, center);
     width: 100%;
     height: 100%;
     min-height: 0;

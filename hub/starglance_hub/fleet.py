@@ -8,7 +8,9 @@ Agents send a full snapshot, then deltas (``starglance_shared.patch``) at up to
 - the **wings** (spec decision 32), whole, whenever one changes;
 - the **member** a viewer has open: their full state, as patches at most
   every 100 ms;
-- **events** from anyone, immediately.
+- **events** from anyone, immediately;
+- **looks** (decision 307.1): how members who let the fleet see it made their cards and
+  pages look, whole at the start, then each one that changes.
 
 Each viewer diffs against what it last sent, so a slow viewer just skips
 states (latest wins) and never holds anyone else up.
@@ -46,6 +48,7 @@ from starglance_shared import (
 from starglance_shared.shipid import has_entity, ship_words, whole_id
 from starglance_shared.versions import newer
 
+from . import looks
 from .config import Config
 from .db import Database, Member, now_ms
 
@@ -590,7 +593,71 @@ class Fleet:
             if member.active and member.id in linked:
                 live = self.members[member.id] = MemberLive(member)
                 live.last_seen = seen.get(member.id)
+        self.looks: dict[str, dict] = {}
+        """What everybody's page gets of each member's look (``looks.for_card``)."""
+        self.hidden_looks = db.hidden_looks()
+        for mid in self.members:
+            self._read_look(mid)
         self.refresh_wings()
+
+    # -- members' own layouts and themes (looks.py)
+
+    def looks_on(self) -> bool:
+        """The fleet's pages show members' own looks (unless an admin switched that off)."""
+        return self.db.setting("member_looks_off") != "1"
+
+    def look_of(self, member_id: str) -> tuple[str, dict, int] | None:
+        """(level, what their PC handed over, when), whoever may see it."""
+        row = self.db.look(member_id)
+        return (row[0], looks.unpacked(row[1]), row[2]) if row else None
+
+    def seen_look(self, member_id: str) -> tuple[str, dict, int] | None:
+        """The same, as far as the rest of the fleet goes."""
+        if member_id in self.hidden_looks or not self.looks_on():
+            return None
+        found = self.look_of(member_id)
+        return found if found and found[0] in looks.SEEN else None
+
+    def _read_look(self, member_id: str) -> dict | None:
+        found = self.seen_look(member_id)
+        card = looks.for_card(*found) if found else None
+        if card is None:
+            self.looks.pop(member_id, None)
+        else:
+            self.looks[member_id] = card
+        return card
+
+    def look_changed(self, member_id: str) -> None:
+        """A PC sent another look, or an admin hid it: every page hears."""
+        card = self._read_look(member_id)
+        for viewer in self.viewers:
+            viewer.push({"type": "look", "member": member_id, "look": card})
+            if viewer.focus == member_id:
+                viewer.push(self.page_look(member_id))
+            if viewer.member_id == member_id and viewer.agent_id is None:
+                viewer.push(self.own_look(member_id))
+
+    def refresh_looks(self) -> None:
+        """The admin's switch changed."""
+        for mid in self.members:
+            self._read_look(mid)
+        for viewer in self.viewers:
+            viewer.push(self.looks_message())
+            if viewer.focus:
+                viewer.push(self.page_look(viewer.focus))
+
+    def looks_message(self) -> dict:
+        return {"type": "looks", "looks": dict(self.looks)}
+
+    def page_look(self, member_id: str) -> dict:
+        found = self.seen_look(member_id)
+        page = looks.for_page(found[0], found[1]) if found else None
+        return {"type": "member_look", "id": member_id, "look": page}
+
+    def own_look(self, member_id: str) -> dict:
+        """Your own, for a browser (a PC has the originals)."""
+        found = self.look_of(member_id)
+        return {"type": "own_look", "look": found[1] if found else None}
 
     # -- agents
 
@@ -599,6 +666,8 @@ class Fleet:
         if m is None:
             m = self.members[member.id] = MemberLive(member)
             m.wing = self.wing_of.get(member.id)
+            if self._read_look(member.id):  # (back on the roster: suspended, then not)
+                self.look_changed(member.id)
         else:
             m.info = member.public()
         return m
@@ -650,6 +719,9 @@ class Fleet:
             self.recent = deque(
                 (e for e in self.recent if e["member"] != member_id), maxlen=RECENT_EVENTS
             )
+            if self.looks.pop(member_id, None) is not None:
+                for viewer in self.viewers:
+                    viewer.push({"type": "look", "member": member_id, "look": None})
             self.refresh_roster()
 
     def rename(self, member: Member) -> None:
@@ -871,6 +943,8 @@ class Fleet:
 
     def set_focus(self, viewer: Viewer, member_id: str | None) -> None:
         viewer.focus = member_id if member_id in self.members else None
+        if viewer.focus is not None and self.looks.get(viewer.focus, {}).get("page"):
+            viewer.push(self.page_look(viewer.focus))
         viewer.wake.set()
 
     def refresh_roster(self) -> bool:
