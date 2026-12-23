@@ -1,0 +1,42 @@
+"""What a Starglance page may load and run, for the browser to hold it to (decision 304.3 for
+the agent's pages, 306.1 for the hub's): its own files, and the two places below. Layouts and
+themes can come from other players, and are rebuilt value by value before they're used; should
+one ever get markup onto a page anyway, a script in it doesn't run and an address in it isn't
+fetched."""
+
+from __future__ import annotations
+
+import re
+
+MODELS = "https://api.fleetyards.net https://storage.fltyrd.net"
+"""Where the page gets real ship models, once the person says yes (PRIVACY.md)."""
+PICTURES = "https://cdn.discordapp.com"
+"""Members' pictures in the fleet view (web/src/lib/safe.ts ``avatarUrl``)."""
+
+
+def page_policy(host: str, *, window: bool = False) -> str:
+    """``host``: the address the page is on, as the browser sees it.
+
+    ``window``: this PC's own page, which the app's window shows too. pywebview joins the page
+    to the app with ``eval`` and ``new Function``, so those stay allowed there (nothing of
+    the page's own uses them); other pages have no such window. Styles in the page are
+    allowed: Svelte sets sizes and places that way."""
+    # (Safari before 16 doesn't count a WebSocket to this same address as 'self'.)
+    ws = f" ws://{host} wss://{host}" if re.fullmatch(r"[\w.\-\[\]:]+", host) else ""
+    more = "'unsafe-eval'" if window else "'wasm-unsafe-eval'"
+    return "; ".join(
+        [
+            "default-src 'self'",
+            f"script-src 'self' {more}",
+            "style-src 'self' 'unsafe-inline'",
+            f"img-src 'self' data: blob: {PICTURES}",
+            "font-src 'self' data:",
+            f"connect-src 'self' blob: data: {MODELS}{ws}",
+            "worker-src 'self' blob:",
+            "object-src 'none'",
+            "frame-src 'none'",
+            "base-uri 'none'",
+            "form-action 'self'",
+            "frame-ancestors 'none'",
+        ]
+    )

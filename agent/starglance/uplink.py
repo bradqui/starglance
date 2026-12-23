@@ -53,6 +53,8 @@ FULL_EVERY_S = 30.0
 HEARTBEAT_S = 8.0
 """Not in game: proof of life, well inside the hub's "Connection lost" (10 s on older hubs)."""
 EVENT_BUFFER = 500
+LOOKS_WAIT_S = 2.0
+LOOKS_RETRY_S = 60.0
 
 
 def ws_url(hub_url: str, path: str = "/ws/agent") -> str:
@@ -97,6 +99,7 @@ class Uplink:
         on_action: Callable[[str, dict], Awaitable[dict]] | None = None,
         actions_info: Callable[[], Awaitable[dict | None]] | None = None,
         crew_info: Callable[[], list[dict]] | None = None,
+        looks_info: Callable[[], dict | None] | None = None,
     ) -> None:
         self.pipeline = pipeline
         self.ships_sent = False
@@ -116,6 +119,12 @@ class Uplink:
         self.crew_info = crew_info
         """Who has Actions on this ship (spec decision 65), for the hub."""
         self.crew_dirty = True
+        self.looks_info = looks_info
+        """The player's own layouts and themes, as far as this fleet may have them (decision
+        306.1); None while they haven't answered for it."""
+        self.looks_at: float | None = None
+        """When to send them (a moment after a change, so a slider being dragged is one)."""
+        self._looks_sent: dict | None = None
         self.status: dict = {"state": "connecting", "hub": self.hub_url, "member": None}
         self.member_id: str | None = None
         """This PC's member on that hub (from the welcome): who "you" are there."""
@@ -175,6 +184,26 @@ class Uplink:
         except Exception as exc:  # the hub is busy or down: the next change tries again
             log.debug("Crew to %s: %s", self.hub_url, exc)
             self.crew_dirty = True
+
+    def looks_changed(self, wait: float | None = None) -> None:
+        self.looks_at = time.monotonic() + (LOOKS_WAIT_S if wait is None else wait)
+        self._wake.set()
+
+    async def _send_looks(self) -> None:
+        from .fleetlink import send_looks
+
+        if self.looks_info is None:
+            return
+        try:
+            look = await asyncio.to_thread(self.looks_info)
+            if look is None or look == self._looks_sent:
+                return
+            if await send_looks(self.hub_url, self.token, look):
+                self._looks_sent = look
+                log.info("Sent your layouts and themes (%s) to %s", look["level"], self.hub_url)
+        except Exception as exc:  # the hub is busy, or a file can't be read just now
+            log.debug("Layouts and themes to %s: %s", self.hub_url, exc)
+            self.looks_at = time.monotonic() + LOOKS_RETRY_S
 
     def crew_changed(self) -> None:
         self.crew_dirty = True
@@ -239,6 +268,8 @@ class Uplink:
         elif kind == "actions_deck":
             self.actions_dirty = True  # your pages changed: the hub's copy too
             self._wake.set()
+        elif kind in ("layouts", "themes", "showing"):
+            self.looks_changed()
 
     # -- connection loop
 
@@ -332,6 +363,9 @@ class Uplink:
                         self.member_id = (data.get("member") or {}).get("id")
                         self.actions_dirty = True
                         self.crew_dirty = True
+                        takes_looks = data.get("looks") is True  # (an older hub doesn't)
+                        self._looks_sent = None
+                        self.looks_at = time.monotonic() if takes_looks else None
                         self._set_status(
                             state="connected",
                             member=member,
@@ -339,6 +373,7 @@ class Uplink:
                             hub_version=data.get("hub_version"),
                             org=data.get("org") or self.status.get("org"),
                             update=update_notice(data),
+                            looks=takes_looks,
                         )
                     elif kind == "resync":
                         resync.set()
@@ -358,6 +393,7 @@ class Uplink:
         ships: asyncio.Task | None = None
         sending_actions: asyncio.Task | None = None
         sending_crew: asyncio.Task | None = None
+        sending_looks: asyncio.Task | None = None
         last_full = last_sent = last_state = 0.0
         was_in_game = False
         try:
@@ -389,6 +425,15 @@ class Uplink:
                 ):
                     self.crew_dirty = False
                     sending_crew = asyncio.create_task(self._send_crew())
+                if (
+                    self.looks_at is not None
+                    and time.monotonic() >= self.looks_at
+                    and self.status.get("looks")
+                    and self.status.get("state") == "connected"
+                    and (sending_looks is None or sending_looks.done())
+                ):
+                    self.looks_at = None
+                    sending_looks = asyncio.create_task(self._send_looks())
                 while self._events:
                     event = self._events[0]
                     await ws.send_str(event.model_dump_json(by_alias=True))

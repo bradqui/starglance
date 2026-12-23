@@ -43,6 +43,7 @@ import aiohttp
 from starglance_shared import SHARE_CATEGORIES
 
 from . import paths
+from .looks import LEVELS
 
 KEYRING_SERVICE = "Starglance"
 OLD_KEYRING_SERVICE = "FleetTelemetry"
@@ -82,6 +83,9 @@ class Fleet:
     is this PC's choice, never the hub's."""
     guarded: bool = False
     """...and the guarded ones (what can't be undone), with ``actions``."""
+    looks: str | None = None
+    """Who there may have the player's own layouts and themes (decision 306.1, looks.py): "off",
+    "me", "fleet" or "save". None until they've been asked: then nothing goes, as with "off"."""
 
     @property
     def shared(self) -> set[str]:
@@ -154,6 +158,7 @@ def _fleet_from(d: dict) -> Fleet | None:
         share={c: bool(saved.get(c, True)) for c in SHARE_CATEGORIES},  # new ones: on
         actions=d.get("actions") is True,  # never on unless this PC saved it so
         guarded=d.get("actions") is True and d.get("guarded") is True,
+        looks=d.get("looks") if d.get("looks") in LEVELS else None,
     )
 
 
@@ -194,6 +199,7 @@ def save_settings(s: FleetSettings) -> None:
             "share": share(f),
             "actions": f.actions,
             "guarded": f.guarded and f.actions,
+            "looks": f.looks,
         }
         for f in s.fleets
     ]
@@ -404,6 +410,7 @@ def _save_link(hub_url: str, result: dict) -> Fleet:
     member_id = str(member["id"])[:64] if member.get("id") not in (None, "") else None
     if was is not None and not (was.member_id and was.member_id == member_id):
         fleet.actions = fleet.guarded = False
+        fleet.looks = None  # another member's answer isn't theirs
     fleet.member_id = member_id
     fleet.agent_id = result.get("agent_id")
     fleet.member_name = member.get("name")
@@ -622,6 +629,38 @@ async def send_actions(hub_url: str, token: str, info: dict) -> bool:
     ) as http:
         status, _ = await _post(http, f"{hub_url}/api/agent/actions", info)
     return status == 200
+
+
+async def send_looks(hub_url: str, token: str, look: dict) -> bool:
+    """Give the hub the player's own layouts and themes, or take back what it has (decision
+    306.1). False if the hub didn't take them (it's older, or busy)."""
+    async with hub_session(
+        timeout=aiohttp.ClientTimeout(total=30), headers={"Authorization": f"Bearer {token}"}
+    ) as http:
+        status, _ = await _post(http, f"{hub_url}/api/agent/looks", look)
+    return status == 200
+
+
+LOOKS_MAX = 2_000_000
+
+
+async def member_looks(hub_url: str, token: str, member: str) -> dict:
+    """The layouts and themes a member lets the fleet take copies of."""
+    async with (
+        hub_session(
+            timeout=aiohttp.ClientTimeout(total=20), headers={"Authorization": f"Bearer {token}"}
+        ) as http,
+        http.get(f"{hub_url}/api/agent/looks/{quote(member, safe='')}") as resp,
+    ):
+        data = await resp.content.read(LOOKS_MAX)
+        try:
+            found = json.loads(data)
+        except (ValueError, RecursionError):
+            found = {}
+        if resp.status != 200 or not isinstance(found, dict):
+            error = found.get("error") if isinstance(found, dict) else None
+            raise LinkError(str(error or f"The hub refused ({resp.status}).")[:300])
+        return {"layouts": found.get("layouts"), "themes": found.get("themes")}
 
 
 async def send_crew(hub_url: str, token: str, grants: list[dict]) -> bool:
