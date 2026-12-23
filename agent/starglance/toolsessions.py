@@ -73,15 +73,12 @@ def _ship_of(snap: Snapshot) -> str | None:
 
 
 def _owner_of(snap: Snapshot, me: str | None) -> str | None:
-    """Whose ship you're in, when the game says it's somebody else's: the owner its comms
-    channel names, while that channel is this model's (as decision 257.1 reads it)."""
+    """Whose ship ``_ship_of`` names, when the game says it's somebody else's: its comms
+    channel gives the ship and its owner together, seated or not."""
     aboard = snap.location.aboard if snap.location else None
-    if snap.ship is None or aboard is None or not aboard.owner or not me:
+    if aboard is None or not aboard.owner or not me or aboard.owner.lower() == me.lower():
         return None
-    words = ship_words(snap.ship.model)
-    if not words or not words <= ship_words(aboard.ship):
-        return None
-    return aboard.owner if aboard.owner.lower() != me.lower() else None
+    return aboard.owner
 
 
 def _place_of(snap: Snapshot) -> str | None:
@@ -121,7 +118,8 @@ class ToolSessions:
         """Where that was, as the game says it."""
         self.owner: str | None = None
         """Whose ship you're in, when it isn't yours."""
-        self.ship_class: str | None = None
+        self.ship_class: tuple[str | None, str | None] = (None, None)
+        """The class and model of the ship you're seated in."""
         self._ship_id: str | None = None
         """The ship's id then: the same for everyone aboard, and another on another server."""
         self.ledger = Ledger(store)
@@ -177,8 +175,11 @@ class ToolSessions:
         self._last_t = snap.t
         self._seen = (_ship_of(snap), _place_of(snap))
         self.where, self.owner = snap.location, _owner_of(snap, self.handle)
-        self.ship_class = snap.ship.cls if snap.ship else None
-        self._ship_id = snap.ship.id if snap.ship else None
+        self.ship_class = (snap.ship.cls, snap.ship.model) if snap.ship else (None, None)
+        # The ship you're seated in, while that's the one named (not one inside a carrier).
+        words = ship_words(snap.ship.model) if snap.ship else set()
+        named = bool(words) and words <= ship_words(self._seen[0])
+        self._ship_id = snap.ship.id if snap.ship and named else None
         self.mining.seen(*self._seen, snap.t)
         if self.running is None or self.store.newer:
             return

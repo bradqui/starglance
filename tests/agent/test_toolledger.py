@@ -7,10 +7,12 @@ from pathlib import Path
 
 import pytest
 from starglance import toolmining, toolstore
+from starglance.replay import Recording
+from starglance.runtime import Pipeline
 from starglance.toolledger import HAD, Ledger, Source, session
 from starglance.toolsessions import ToolSessions
 from starglance.toolstore import MIGRATIONS, ToolStore
-from starglance_shared import Aboard
+from starglance_shared import Aboard, Status
 
 from .test_tools import MIN, T0, Clock, keeper, snap
 
@@ -236,6 +238,41 @@ def test_somebody_elses_ship_is_kept_as_theirs():
     assert [(p["label"], p["system"], p["landing"]) for p in place] == [
         ("Daymar", "Stanton", "Daymar")
     ]
+
+
+RECORDED = ROOT / "fixtures" / "5.0" / "carrier-prospector-hornet.jsonl.gz"
+
+
+@pytest.mark.parametrize("me", ["TestPilot", "Rook"])
+def test_whose_ship_it_is_on_a_recording(me):
+    """Real frames and log lines: aboard a Liberator, then seated in the Prospector and the
+    Hornet inside it, all TestPilot's. Played as their owner, and as somebody aboard."""
+    rec = Recording.load([RECORDED])
+    pipeline, tools = Pipeline(), ToolSessions(ToolStore(None), replay=True)
+    seen = set()
+
+    def as_me(kind, x):
+        if kind == "snapshot":  # recordings have the player's own name taken out
+            x.status = x.status or Status()
+            x.status.handle = me
+
+    pipeline.subscribe(as_me)
+    pipeline.subscribe(tools.on_pipeline)
+    for i, pos in enumerate(rec.positions):
+        t = T0 + int(pos * 1000)
+        for line, quiet in rec.logs.get(i, ()):
+            pipeline.on_log(line, t, quiet)
+        pipeline.on_frame(rec.decode(i), t)
+        if tools._seen[0] and tools.running is None:
+            tools.start("mining")
+        if tools._seen[0]:
+            seen.add((tools._seen[0], tools.owner))
+    owner = None if me == "TestPilot" else "TestPilot"
+    assert {o for _, o in seen} == {owner} and "MISC Prospector" in {n for n, _ in seen}
+    (ship,) = tools.mining.state()["ships"]
+    assert (ship["name"], ship["whose"]) == (
+        ("TestPilot's Liberator", "TestPilot") if owner else ("Liberator", None)
+    )
 
 
 def test_a_changed_handle_leaves_your_ships_yours(tmp_path):
