@@ -301,7 +301,7 @@
 </script>
 
 <div class="mining">
-  <section class="card summary" aria-label="Now">
+  <section class="card panel-frame summary" aria-label="Now">
     <div class="nowrow">
       <span class="label">Now</span>
       <span class="nowline">{nowLine}</span>
@@ -329,7 +329,7 @@
   </section>
 
   <div class="split">
-    <section class="card" aria-label="By ore and quality">
+    <section class="card panel-frame" aria-label="By ore and quality">
       <div class="row">
         <span class="label">By ore and quality</span>
         <Seg options={[{ id: "scu", label: "SCU" }, { id: "auec", label: "aUEC" }]} bind:value={unit} label="Show" />
@@ -363,7 +363,7 @@
       <p class="muted small">What you hold now, in your ships and bags. Moving it changes nothing here; mined is the session's.</p>
     </section>
 
-    <section class="card" aria-label="By ship and bag">
+    <section class="card panel-frame" aria-label="By ship and bag">
       <div class="row">
         <span class="label">By ship and bag</span>
         {#if writes}
@@ -519,7 +519,7 @@
   {#if m.captures}
     <!-- Capture Cargo's own screenshots (decision 280.3): the game keeps every one, so here's
          how many are left and a way to delete them, never the player's own. -->
-    <section class="card" aria-label="Screenshots">
+    <section class="card panel-frame" aria-label="Screenshots">
       <div class="row">
         <span class="label">Screenshots</span>
         <span class="muted small">Only the ones Capture Cargo had the game take; never your own.</span>
@@ -543,7 +543,7 @@
     </section>
   {/if}
 
-  <section class="card" aria-label="Rates">
+  <section class="card panel-frame" aria-label="Rates">
     <div class="row"><span class="label">Your rates</span><span class="muted small">aUEC per SCU of raw ore: what a run is worth until you sell</span></div>
     <div class="rates">
       {#each rateOres as what (what)}
