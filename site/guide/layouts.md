@@ -49,6 +49,8 @@ The order matters a little, because it's also the order of the buttons in the qu
 
 You can save a layout as a file and send it to a friend, and open the ones they send you. [Sharing and backing up](/guide/sharing) explains how, and what to look for in a layout that has Actions buttons.
 
+If you're in a fleet, everyone there can see your layout too when they open your dashboard, and your card borrows its gauges. It's up to you, and [Everyone's own look](/fleet/fleet-page#everyone-s-own-look) has the details.
+
 ## Tablets, phones, and other screens
 
 Every layout is made for one kind of screen, which can be a desktop, an ultrawide, or a tablet or phone held either way. The editor shows it at that size, so you can make your phone's layout while you're sitting at your PC. If you already have a layout you like, **Copy for** makes a version of it for another screen and finds a new place for each part. You'll probably want to move a few things around afterward.

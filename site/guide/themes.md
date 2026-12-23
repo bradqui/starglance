@@ -39,7 +39,7 @@ Your themes are at the top of **Settings → Look**, under **Your themes**. Clic
 
 If **Follow the ship** is on, you'll still get the maker's look when you're in a ship, and yours the rest of the time. Turn it off if you want your theme everywhere.
 
-The **⋯** next to a theme has **Rename**, **Duplicate**, **Share…**, **Move up**, **Move down**, and **Delete**. Starglance asks before it deletes one, but you can't get it back afterward.
+The **⋯** next to a theme has **Rename**, **Duplicate**, **Share…**, **Keep it to myself**, **Move up**, **Move down**, and **Delete**. **Keep it to myself** is there once you're in a fleet, and it means your fleet never gets that one. Starglance asks before it deletes one, but you can't get it back afterward.
 
 You can send a theme to a friend as a file too, or open one they made. [Sharing and backing up](/guide/sharing) explains how.
 
@@ -47,7 +47,7 @@ You can send a theme to a friend as a file too, or open one they made. [Sharing 
 
 Your themes are kept on your PC, so every window and paired device has them, but each device remembers which one it's wearing. You can change them on your PC, or on a device with [Full control](/guide/other-devices#full-control).
 
-Fleet in the app wears your theme too. Your fleet's page on the web doesn't, because your themes never leave your PC, and that page comes from the hub. It uses whichever built-in theme you picked there.
+Fleet in the app wears your theme too. Your fleet's page on the web comes from the hub, so it only has your themes if you let that fleet have a copy. [Everyone's own look](/fleet/fleet-page#everyone-s-own-look) explains how that works, and how your fleet gets to see what you made.
 
 Updating or uninstalling Starglance leaves them alone, but reinstalling Windows won't, so [back them up](/guide/sharing#back-up-everything) if you'd be upset to lose them.
 
