@@ -20,8 +20,8 @@
     type MShip,
   } from "../../../lib/mining";
   import { fold } from "../../../lib/motion";
-  import Ask from "../../settings/Ask.svelte";
   import OreBar from "./OreBar.svelte";
+  import RemoveForm from "./RemoveForm.svelte";
 
   let {
     m,
@@ -34,8 +34,11 @@
     onaddbags,
     onresult,
     slots,
+    dirty = false,
     folds = false,
   }: {
+    /** Update contents has changes not saved. */
+    dirty?: boolean;
     /** A phone (decision 293.1): the card is one row until it's tapped open. */
     folds?: boolean;
     m: MiningState;
@@ -59,7 +62,6 @@
   const picked = (kind: "ship" | "bag", id: string) => pick?.kind === kind && pick.id === id;
   const onCard = $derived(picked("ship", ship.id) || (pick?.kind === "bag" && bags.some((b) => b.id === pick.id)));
   const carriers = $derived(m.ships.filter((s) => s.id !== ship.id && s.role === "carrier"));
-  const empty = $derived(ship.fill < 0.0005 && bags.length === 0);
 
   let open = $state<Record<string, boolean>>({});
   // A folded card (a phone) opens with a tap.
@@ -75,6 +77,7 @@
 
   // Unload: the full bags go to a carrier; the empties picked go on the rack.
   let unloading = $state(false);
+  let removing = $state(false);
   let carrier = $state("");
   let chosen = $state<string[]>([]);
   const full = $derived(attached.filter((b) => b.fill >= 0.0005));
@@ -84,6 +87,7 @@
   function openUnload() {
     carrier = carriers[0]?.id ?? "";
     suggest();
+    removing = false;
     unloading = true;
   }
   function suggest() {
@@ -178,13 +182,14 @@
           <button type="button" class="set-btn small" disabled={busy} onclick={openUnload}>{unloadTo}</button>
         {/if}
         <button type="button" class="set-btn small" onclick={() => onaddbags(ship.id)}>+ Bags</button>
-        {#if empty}
-          <Ask class="set-btn small danger" label="Remove" question="Remove {ship.name}?" yes="Remove it" no="Keep it" danger onyes={() => call({ action: "ship_remove", id: ship.id })} />
-        {/if}
+        <button type="button" class="set-btn small" aria-expanded={removing} onclick={() => ((unloading = false), (removing = !removing))}>Remove…</button>
       </span>
     {/if}
     {#if stale}<span class="nudge">You've mined for {duration(ship.mined_since_ms)} since your last update.</span>{/if}
   </div>
+  {#if removing}
+    <div class="rm"><RemoveForm {m} {ship} {bags} {dirty} onclose={() => (removing = false)} {onresult} /></div>
+  {/if}
   {#if unloading}
     <div class="unload" transition:fold>
       {#if stale}
@@ -372,6 +377,9 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
+  }
+  .rm {
+    padding: 0 12px;
   }
   .unload .acts {
     padding: 0;

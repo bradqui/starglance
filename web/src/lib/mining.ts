@@ -58,6 +58,9 @@ export interface MBag {
 export interface MTotals {
   ore: number;
   inert: number;
+  /** Ore lost in the session (decision NNN.1), beside what was mined and never off it.
+   * Absent from an agent before it. */
+  lost?: number;
   value: number;
   /** Ore with no rate: not in the value. */
   unrated: number;

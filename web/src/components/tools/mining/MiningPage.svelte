@@ -31,6 +31,7 @@
   import Seg from "../../settings/Seg.svelte";
   import ContentsEditor from "./ContentsEditor.svelte";
   import MiningSettings from "./MiningSettings.svelte";
+  import RemoveForm from "./RemoveForm.svelte";
   import ShipCard from "./ShipCard.svelte";
 
   let {
@@ -178,8 +179,15 @@
     if (open && on === id) closeEditor();
     else choose({ kind: "ship", id });
   }
+  // What it's open on was removed (here or on another device): it closes, rather than going on
+  // with another ship.
+  const missing = $derived(!!chosen && (pick?.kind !== chosen.kind || pick.id !== chosen.id));
   $effect(() => {
-    if (!pick) editing = false;
+    if (!pick || missing) {
+      editing = false;
+      chosen = null;
+      dirty = false;
+    }
   });
   /** As a sheet it lives at the end of the document: the page is a size container, and a
    * fixed element inside a container is fixed to it, not the screen. Turning a tablet moves
@@ -340,6 +348,16 @@
     if (ok) moving = false;
   }
 
+  /** The picked bag is gone (decision NNN.1): the panel goes back to its ship, or closes. */
+  async function removeBag(b: { id: string; in: string | null }) {
+    const was = chosen;
+    dirty = false;
+    if (b.in) chosen = { kind: "ship", id: b.in }; // first, so the panel never closes between
+    if (!(await call({ action: "bags_remove", ids: [b.id] }))) chosen = was;
+    else if (!b.in) closeEditor(true);
+  }
+  let removingLoose = $state("");
+
   // Bags not in a ship: in transit, or at a station.
   const loose = $derived(m.bags.filter((b) => b.in == null));
   const transit = $derived(loose.filter((b) => b.how === "transit"));
@@ -391,9 +409,7 @@
             {:else}
               <button type="button" class="set-btn small" onclick={openMove}>Move…</button>
               {#if pickedBag.in}<button type="button" class="set-btn small" disabled={busy} onclick={() => call({ action: "bags_move", ids: [pickedBag.id], to: null, how: "transit" })}>Detach</button>{/if}
-              {#if pickedBag.fill < 0.0005}
-                <Ask class="set-btn small danger" label="Remove" question="Remove {pickedBag.name}?" yes="Remove it" no="Keep it" danger onyes={() => call({ action: "bag_remove", id: pickedBag.id })} />
-              {/if}
+              <Ask class="set-btn small danger" label="Remove" question="Remove {pickedBag.name}?{pickedBag.fill > 0.0005 ? ` The ${scu(pickedBag.fill)} SCU in it is lost. What you mined still counts.` : ''}" yes="Remove it" no="Keep it" danger onyes={() => removeBag(pickedBag)} />
             {/if}
           {/if}
           </div>
@@ -433,7 +449,7 @@
       <div>
         <span class="label">Mined this session</span>
         {#if m.session}
-          <span class="v">{scu(m.session.ore)} <small>SCU</small></span><span class="sub">useful ore · ≈ {auec(m.session.value)} aUEC{m.session.unrated > 0 ? `, ${scu(m.session.unrated)} SCU unrated` : ""}</span>
+          <span class="v">{scu(m.session.ore)} <small>SCU</small></span><span class="sub">useful ore · ≈ {auec(m.session.value)} aUEC{m.session.unrated > 0 ? `, ${scu(m.session.unrated)} SCU unrated` : ""}{m.session.lost ? ` · ${scu(m.session.lost)} SCU lost` : ""}</span>
         {:else}
           <span class="v muted">–</span><span class="sub">No session running</span>
         {/if}
@@ -531,14 +547,20 @@
         {/if}
         <div class="ships">
           {#each m.ships as s (s.id)}
-            <ShipCard {m} ship={s} {now} pick={open ? pick : null} {writes} {slots} folds={onPhone} onpick={choose} ontoggle={toggleShip} onaddbags={(id) => openBags(id)} onresult={(e) => (error = e)} />
+            <ShipCard {m} ship={s} {now} pick={open ? pick : null} {writes} {slots} dirty={open && dirty} folds={onPhone} onpick={choose} ontoggle={toggleShip} onaddbags={(id) => openBags(id)} onresult={(e) => (error = e)} />
           {/each}
         </div>
         {#each [{ title: "In transit", list: transit }, { title: "At a station", list: atStation }] as group (group.title)}
           {#if group.list.length}
             <!-- Bags out of a ship (decision 289.1): where they came from and are, and what's in them. -->
             <div class="loose">
-              <span class="label">{group.title}</span>
+              <div class="row">
+                <span class="label">{group.title}</span>
+                {#if writes}<button type="button" class="set-btn small" aria-expanded={removingLoose === group.title} onclick={() => (removingLoose = removingLoose === group.title ? "" : group.title)}>Remove…</button>{/if}
+              </div>
+              {#if removingLoose === group.title}
+                <RemoveForm {m} bags={group.list} {dirty} onclose={() => (removingLoose = "")} onresult={(e) => (error = e)} />
+              {/if}
               {#each bagRows(group.list) as r (r.kind === "one" ? r.bag.id : r.key)}
                 {@const list = r.kind === "one" ? [r.bag] : r.bags}
                 {@const lines = addUp(list.map((b) => b.lines))}
