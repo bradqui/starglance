@@ -62,13 +62,22 @@ def test_a_ship_update_is_split_by_capacity_and_mined(rig):
     assert totals["ore"] == 6.0 and totals["inert"] == 2.0, "inert is never counted as mined"
     assert totals["value"] == 78000 and totals["unrated"] == 0
     assert "Mined: Quantanium 720 +6.00" in res["lines"][0]
-    assert "split across Bag 1, Bag 2, Bag 3 and Bag 4" in res["lines"][0]
+    assert "inert +2.00" in res["lines"][0]
     # Only what changed is new: the same again mines nothing.
     m.update(ships["Prospector"], [line(Q7, 6.0), line(INERT, 2.0)])
     assert m.state()["session"]["ore"] == 6.0
     m.update(ships["Prospector"], [line(Q7, 10.0), line(INERT, 2.0)])
     assert m.state()["session"]["ore"] == 10.0
     assert amount(bag(m, "Bag 2")) == pytest.approx(2.5)
+
+
+def test_a_long_save_says_how_much_in_all(rig):
+    """The lines are in the list under it: past two of them, only the sum (293.2)."""
+    tools, m, ships, _ = rig
+    tools.start("mining")
+    ores = [{"what": w, "quality": 500, "amount": 1.5} for w in ("Gold", "Silicon", "Bexalite")]
+    res = m.update(ships["Prospector"], [*ores, line(INERT, 2.0)])
+    assert res["lines"] == ["Mined: +4.50 SCU; inert +2.00."]
 
 
 def test_no_session_means_already_had(rig):
@@ -172,15 +181,107 @@ def test_racks_have_room_for_what_they_have(rig):
         m.bags_move([bag(m, "Bag 5")["id"]], to=ships["Prospector"], how="attached")
 
 
-def test_only_empty_things_are_removed(rig):
+def test_bags_are_removed_with_what_is_in_them(rig):
+    """Lost isn't un-mined (308.1): the session keeps what it mined, and says what was lost."""
+    tools, m, ships, _ = rig
+    m.rate_set("Quantanium", 1000)
+    tools.feed(snap(T0, operator="mining"))
+    sid = tools.start("mining")["id"]
+    m.update(ships["Prospector"], [line(Q7, 8.0), line(INERT, 4.0)])
+    res = m.bags_remove([bag(m, "Bag 1")["id"], bag(m, "Bag 2")["id"], bag(m, "Bag 5")["id"]])
+    assert res["lines"] == [
+        "Removed Bag 1, Bag 2 and Bag 5. 6.00 SCU in them is lost; what you mined still counts."
+    ]
+    left = [b["name"] for b in m.state()["bags"]]
+    assert left == ["Bag 3", "Bag 4", "Bag 6", "Bag 7", "Bag 8"]
+    totals = m.state()["session"]
+    assert totals["ore"] == 8.0 and totals["value"] == 8000 and totals["inert"] == 4.0
+    assert totals["lost"] == 4.0, "ore only: inert has no value to lose"
+    # What's left is what the panel shows now: nothing more was mined, and nothing corrected.
+    m.update(ships["Prospector"], [line(Q7, 4.0), line(INERT, 2.0)])
+    assert m.state()["session"]["ore"] == 8.0
+    # A correction can take back no more than was mined, whatever was lost.
+    m.update(ships["Prospector"], [])
+    assert m.state()["session"]["ore"] == 4.0
+    gone = m.db.execute("SELECT SUM(amount) AS s FROM holdings WHERE phase = 'gone'").fetchone()
+    assert gone["s"] == pytest.approx(6.0), "kept for history"
+    assert tools.session(sid)["totals"]["lost"] == 4.0
+    m.bags_add(m.bag_types()[0]["id"], 1, ship=ships["Prospector"], how="attached")
+    assert bag(m, "Bag 9"), "a removed bag's number isn't used again"
+    with pytest.raises(ValueError, match="No such bag"):
+        m.bags_remove(["x"])
+    with pytest.raises(ValueError, match="Pick a bag"):
+        m.bags_remove([])
+
+
+def test_a_destroyed_ship_you_claim_again_stays_empty(rig):
+    tools, m, ships, _ = rig
+    tools.start("mining")
+    m.update(ships["Prospector"], [line(Q7, 6.0)])
+    res = m.ship_lost(ships["Prospector"])
+    assert res["lines"][0].startswith("Prospector: 4 bags and 6.00 SCU lost.")
+    s = next(s for s in m.state()["ships"] if s["name"] == "Prospector")
+    assert s["fill"] == 0 and s["rack"] == 4
+    assert [b["name"] for b in m.state()["bags"]] == ["Bag 5", "Bag 6", "Bag 7", "Bag 8"]
+    assert m.state()["session"]["ore"] == 6.0 and m.state()["session"]["lost"] == 6.0
+    with pytest.raises(ValueError, match="Nothing is aboard"):
+        m.ship_lost(ships["Prospector"])
+    # Its own hold's ore too, and mining it again after counts again.
+    m.update(ships["Prospector"], [line(Q7, 2.0)])
+    assert m.ship_lost(ships["Prospector"])["lines"][0].startswith("Prospector: 2.00 SCU lost.")
+    m.update(ships["Prospector"], [line(Q7, 1.0)])
+    assert m.state()["session"]["ore"] == 9.0 and m.state()["session"]["lost"] == 8.0
+
+
+def test_a_ship_is_removed_with_what_is_aboard_lost(rig):
     _, m, ships, _ = rig
     m.update(ships["Prospector"], [line(Q7, 4.0)])
-    with pytest.raises(ValueError, match="empty"):
-        m.bag_remove(bag(m, "Bag 1")["id"])
-    with pytest.raises(ValueError, match="empty"):
-        m.ship_remove(ships["Liberator"])  # its bags are still in it
-    m.bag_remove(bag(m, "Bag 5")["id"])
-    assert "Bag 5" not in [b["name"] for b in m.state()["bags"]]
+    with pytest.raises(ValueError, match="What became of"):
+        m.ship_remove(ships["Prospector"])  # never without saying
+    res = m.ship_remove(ships["Prospector"], "lost")
+    assert res["lines"] == [
+        "Removed Prospector and its 4 bags. 4.00 SCU aboard is lost; what you mined still counts."
+    ]
+    assert [s["name"] for s in m.state()["ships"]] == ["Liberator"]
+    assert len(m.state()["bags"]) == 4
+    # An empty one needs no answer.
+    m.bags_remove([b["id"] for b in m.state()["bags"]])
+    assert m.ship_remove(ships["Liberator"])["lines"] == ["Removed Liberator."]
+
+
+def test_a_swapped_ship_hands_everything_to_another(rig):
+    tools, m, ships, _ = rig
+    tools.start("mining")
+    m.update(ships["Prospector"], [line(Q7, 6.0)])
+    m.ship_add("MOLE", "ARGO MOLE", "mining", 3, None)
+    mole = next(s["id"] for s in m.state()["ships"] if s["name"] == "MOLE")
+    with pytest.raises(ValueError, match="another ship"):
+        m.ship_remove(ships["Prospector"], "ship", to=ships["Prospector"])
+    with pytest.raises(ValueError, match="No such ship"):
+        m.ship_remove(ships["Prospector"], "ship")
+    res = m.ship_remove(ships["Prospector"], "ship", to=mole)
+    assert "Bag 1, Bag 2 and Bag 3 on MOLE's rack; Bag 4 stowed in MOLE" in res["lines"][0]
+    s = next(s for s in m.state()["ships"] if s["name"] == "MOLE")
+    assert s["fill"] == pytest.approx(6.0)
+    assert m.state()["session"]["ore"] == 6.0 and m.state()["session"]["lost"] == 0
+    # A ship with its ore in its own hold: into the other's hold. A carrier has no rack.
+    m.ship_add("Golem", "Drake Golem", "mining", 2, None)
+    golem = next(s["id"] for s in m.state()["ships"] if s["name"] == "Golem")
+    m.update(golem, [line(Q7, 1.5)])
+    m.ship_remove(golem, "ship", to=ships["Liberator"])
+    lib = next(s for s in m.state()["ships"] if s["name"] == "Liberator")
+    assert lib["lines"][0]["amount"] == 1.5 and m.state()["session"]["ore"] == 7.5
+
+
+def test_a_removed_ship_leaves_its_bags_at_a_station(rig):
+    _, m, ships, _ = rig
+    m.update(ships["Prospector"], [line(Q7, 4.0)])
+    with pytest.raises(ValueError, match="Name the station"):
+        m.ship_remove(ships["Prospector"], "station", place=" ")
+    m.ship_remove(ships["Prospector"], "station", place="ARC-L1")
+    b = bag(m, "Bag 1")
+    assert b["how"] == "station" and b["place"] == "ARC-L1" and b["came_from"] == "Prospector"
+    assert amount(b) == pytest.approx(1.0)
 
 
 def test_bags_detached_and_left_at_a_station(rig):
@@ -363,7 +464,7 @@ def test_quality_is_kept_as_the_game_shows_it(rig):
     assert [b["from"] for b in st["bands"]] == [0, 500, 700, 900]
     totals = st["session"]["lines"]
     assert sorted(x["quality"] for x in totals) == [382, 520, 597]
-    assert "Bexalite 382 +0.69" in m.result["lines"][0]
+    assert m.result["lines"] == ["Mined: +1.22 SCU."]
 
 
 def test_a_mining_ship_without_bags_mines_into_its_own_hold():

@@ -30,10 +30,13 @@
   let {
     tools,
     now,
+    framed = false,
     socket,
   }: {
     tools: ToolsState | null;
     now: number;
+    /** The view fills the screen and scrolls inside itself (decision 293.4). */
+    framed?: boolean;
     socket: "connecting" | "open" | "closed";
   } = $props();
 
@@ -103,6 +106,7 @@
       let mined = `${scu(t.ore)} SCU mined`;
       if (t.value > 0) mined += ` ≈ ${auec(t.value)} aUEC${active >= 600000 ? ` (${auec((t.value * 3600000) / active)}/h)` : ""}`;
       if (t.unrated > 0) mined += `, ${scu(t.unrated)} unrated`;
+      if (t.lost) mined += `, ${scu(t.lost)} lost`;
       parts.push(mined);
     }
     const ships = spanNames(s.ships);
@@ -140,7 +144,65 @@
   });
 </script>
 
-<section class="tools" aria-label="{tool.name}: your records">
+<!-- The sessions kept. On the page, or in the settings of a tool with a page of its own
+     (Mining: decision 293.4). -->
+{#snippet records()}
+  {#if tools}
+    {#if ownNow && error}<p class="set-alert warn">{error}</p>{/if}
+    {#if writes}
+      <Group title="Forgot to start one?">
+        {#if entering}
+          <Row label="Started" stack>
+            <input class="set-input" type="datetime-local" bind:value={from} max={to} />
+          </Row>
+          <Row label="Ended" stack>
+            <input class="set-input" type="datetime-local" bind:value={to} min={from} />
+          </Row>
+          <Row label="Add it" hint={enterError || "Times can be rough. All of it counts as time in the game."}>
+            <button type="button" class="set-btn" onclick={() => (entering = false)}>Cancel</button>
+            <button type="button" class="set-btn" disabled={busy || !!enterError} onclick={saveEntered}>Save</button>
+          </Row>
+        {:else}
+          <Row label="Enter a session afterwards" hint="When it started and ended, roughly.">
+            <button type="button" class="set-btn" onclick={openEnter}>Enter…</button>
+          </Row>
+        {/if}
+      </Group>
+    {/if}
+
+    <Group title="History" note={history.length ? undefined : "Sessions you end show here."} bare={!history.length}>
+      {#if week}
+        <p class="week">
+          This week · <span class="num">{week.n}</span> session{week.n === 1 ? "" : "s"}{#if week.ore > 0} · <span class="num">{scu(week.ore)}</span> SCU mined{#if week.value > 0} ≈ <span class="num">{auec(week.value)}</span> aUEC{/if}{/if}
+        </p>
+      {/if}
+      {#each history as s (s.id)}
+        <Row label="{when(s.started, now)} · {length(s)}" hint={summary(s)}>
+          {#if s.source === "entered"}<span class="chip src" title="Entered afterwards: its times are rough">Entered</span>{/if}
+          {#if s.ended_how === "idle"}<span class="chip src" title="Nothing happened for 4 hours, so it ended by itself">Ended by itself</span>{/if}
+          {#if writes}
+            <Ask
+              class="set-btn small danger"
+              label="Delete"
+              question="Delete this session?"
+              yes="Delete it"
+              no="Keep it"
+              danger
+              onyes={() => call({ action: "delete", id: s.id })}
+            />
+          {/if}
+        </Row>
+      {/each}
+    </Group>
+
+    <p class="foot">
+      {tools.kept ? "Kept on this PC, with a copy a day. Nothing here goes to a fleet." : ""}
+      {view.remote ? (view.full ? "Entering or deleting a session is done on the PC." : "Start and end sessions here; other changes are made on the PC, or from a device with Full control.") : ""}
+    </p>
+  {/if}
+{/snippet}
+
+<section class="tools" class:framed class:own={ownNow} aria-label="{tool.name}: your records">
   {#if !tools}
     <p class="wait">{socket === "open" ? "Waiting for the agent…" : view.remote ? "Can't reach the PC." : "Can't reach the agent."}</p>
   {:else}
@@ -214,59 +276,12 @@
           onend={startEnd && running ? () => call({ action: "end" }) : undefined}
           sessionBusy={busy}
           sessionError={error}
+          {framed}
+          history={records}
         />
       {/if}
 
-      {#if writes}
-        <Group title="Forgot to start one?">
-          {#if entering}
-            <Row label="Started" stack>
-              <input class="set-input" type="datetime-local" bind:value={from} max={to} />
-            </Row>
-            <Row label="Ended" stack>
-              <input class="set-input" type="datetime-local" bind:value={to} min={from} />
-            </Row>
-            <Row label="Add it" hint={enterError || "Times can be rough. All of it counts as time in the game."}>
-              <button type="button" class="set-btn" onclick={() => (entering = false)}>Cancel</button>
-              <button type="button" class="set-btn" disabled={busy || !!enterError} onclick={saveEntered}>Save</button>
-            </Row>
-          {:else}
-            <Row label="Enter a session afterwards" hint="When it started and ended, roughly.">
-              <button type="button" class="set-btn" onclick={openEnter}>Enter…</button>
-            </Row>
-          {/if}
-        </Group>
-      {/if}
-
-      <Group title="History" note={history.length ? undefined : "Sessions you end show here."}>
-        {#if week}
-          <p class="week">
-            This week · <span class="num">{week.n}</span> session{week.n === 1 ? "" : "s"}{#if week.ore > 0} · <span class="num">{scu(week.ore)}</span> SCU mined{#if week.value > 0} ≈ <span class="num">{auec(week.value)}</span> aUEC{/if}{/if}
-          </p>
-        {/if}
-        {#each history as s (s.id)}
-          <Row label="{when(s.started, now)} · {length(s)}" hint={summary(s)}>
-            {#if s.source === "entered"}<span class="chip src" title="Entered afterwards: its times are rough">Entered</span>{/if}
-            {#if s.ended_how === "idle"}<span class="chip src" title="Nothing happened for 4 hours, so it ended by itself">Ended by itself</span>{/if}
-            {#if writes}
-              <Ask
-                class="set-btn small danger"
-                label="Delete"
-                question="Delete this session?"
-                yes="Delete it"
-                no="Keep it"
-                danger
-                onyes={() => call({ action: "delete", id: s.id })}
-              />
-            {/if}
-          </Row>
-        {/each}
-      </Group>
-
-      <p class="foot">
-        {tools.kept ? "Kept on this PC, with a copy a day. Nothing here goes to a fleet." : ""}
-        {view.remote ? (view.full ? "Entering or deleting a session is done on the PC." : "Start and end sessions here; other changes are made on the PC, or from a device with Full control.") : ""}
-      </p>
+      {#if !ownNow}{@render records()}{/if}
     </div>
     {/key}
   {/if}
@@ -274,7 +289,8 @@
 
 <style>
   .week {
-    margin: 0 0 4px;
+    margin: 0;
+    padding: 10px 12px;
     font-size: 0.86rem;
     color: var(--text-2);
   }
@@ -284,6 +300,25 @@
     max-width: 1280px;
     margin: 14px auto 24px;
     padding: 0 12px;
+  }
+  /* Framed, a tool with a page of its own lays it out to the screen; another scrolls here. */
+  .tools.framed {
+    height: 100%;
+    min-height: 0;
+    margin-block: 0;
+    overflow-y: auto;
+  }
+  .tools.framed.own {
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+  }
+  .tools.framed.own > .set-page {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
   }
   .tool-tabs {
     margin-bottom: 14px;
