@@ -2,27 +2,10 @@
 // price lists are on the PC and the agent searches them, so a page only ever holds the
 // results it shows and one item's prices. Nothing here contacts UEX.
 
+import { ask } from "./lists.svelte";
+
 export type Way = "buy" | "rent";
 export type Sort = "near" | "price" | "name";
-
-export interface FinderSection {
-  name: string;
-  n: number;
-  categories: { name: string; n: number }[];
-}
-
-export interface FinderState {
-  on: boolean;
-  /** There are lists to search. */
-  ready: boolean;
-  fetching: boolean;
-  /** Why the last download failed ("UEX can't be reached"). */
-  error: string | null;
-  /** When the oldest of the price lists was downloaded. */
-  fetched: number | null;
-  old_days: number;
-  sections: FinderSection[];
-}
 
 export interface Offer {
   shop: string;
@@ -35,6 +18,12 @@ export interface Offer {
   /** When a player reported it. */
   t: number;
   way: Way;
+  /** Who said so ("uex"). */
+  source: string;
+  /** Older than its source calls outdated. */
+  old: boolean;
+  /** Reported before the live version came out. */
+  before: boolean;
 }
 
 export interface FinderRow {
@@ -76,11 +65,6 @@ export interface FinderQuery {
 }
 
 export const PAGE = 40;
-export const UEX_URL = "https://uexcorp.space";
-
-/** The agent's state: asked for when the Finder opens, then kept by the live feed. */
-export const finder = $state<{ state: FinderState | null }>({ state: null });
-
 /** What's being looked for. Kept while the page is open, whichever tool is picked. */
 export const query = $state<FinderQuery>({ q: "", section: "", category: "", way: "", here: false, sort: "near" });
 
@@ -93,27 +77,6 @@ export function toParams(q: FinderQuery, offset = 0): URLSearchParams {
   if (q.here) p.set("here", "1");
   if (offset) p.set("offset", String(offset));
   return p;
-}
-
-async function ask<T>(path: string, init?: RequestInit): Promise<T> {
-  const r = await fetch(path, init);
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error ?? `The agent said ${r.status}.`);
-  return data as T;
-}
-
-/** The Finder is open: its state, and the PC downloads what's out of date. */
-export async function openFinder(): Promise<void> {
-  finder.state = await ask<FinderState>("/api/finder", { cache: "no-store" });
-}
-
-/** On or off: whom this PC contacts, so only the PC's own page may. */
-export async function switchFinder(on: boolean): Promise<void> {
-  finder.state = await ask<FinderState>("/api/finder", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ on }),
-  });
 }
 
 export function searchFinder(q: FinderQuery, offset: number, signal: AbortSignal): Promise<FinderResults> {

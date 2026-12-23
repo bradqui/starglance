@@ -6,22 +6,18 @@
   import { untrack } from "svelte";
   import {
     age,
-    days,
-    finder,
     finderItem,
-    openFinder,
     PAGE,
     price,
     query,
     searchFinder,
-    switchFinder,
-    UEX_URL,
     whereabouts,
     type FinderItem,
     type FinderResults,
     type Sort,
     type Way,
   } from "../../../lib/finder.svelte";
+  import { lists, openLists, switchUex, UEX_URL } from "../../../lib/lists.svelte";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
   import Ask from "../../settings/Ask.svelte";
@@ -44,14 +40,14 @@
     socket: "connecting" | "open" | "closed";
   } = $props();
 
-  const s = $derived(finder.state);
+  const s = $derived(lists.state);
   let failed = $state("");
 
   // Asked for on opening and when the agent is back. That's also when the PC checks
   // whether its lists are due.
   $effect(() => {
     if (socket !== "open") return;
-    openFinder().then(
+    openLists("finder").then(
       () => (failed = ""),
       (e: Error) => (failed = e.message),
     );
@@ -62,7 +58,7 @@
     switching = true;
     failed = "";
     try {
-      await switchFinder(on);
+      await switchUex(on, "finder");
       if (!on) picked = null;
     } catch (e) {
       failed = (e as Error).message;
@@ -84,7 +80,7 @@
       results = null;
       return;
     }
-    void s.fetched;
+    void s.uex.fetched;
     void where;
     const next = asked;
     const changed = next !== lastAsked;
@@ -144,7 +140,7 @@
   $effect(() => {
     const id = picked;
     void where;
-    void s?.fetched;
+    void s?.uex.fetched;
     if (!id) {
       item = null;
       itemFailed = "";
@@ -216,8 +212,8 @@
 {#snippet off()}
   <Ask
     class="set-btn small"
-    label="Switch the Finder off"
-    question="Switch it off and delete the price lists from this PC?"
+    label="Switch UEX's prices off"
+    question="Stop using UEX's price lists, in every tool, and delete them from this PC?"
     yes="Switch it off"
     onyes={() => set(false)}
   />
@@ -226,12 +222,12 @@
 <div class="finder" class:single class:page={framed} bind:clientWidth={width}>
   {#if !s}
     <p class="wait">{failed || (socket === "open" ? "Waiting for the agent…" : view.remote ? "Can't reach the PC." : "Can't reach the agent.")}</p>
-  {:else if !s.on}
+  {:else if !s.uex.on}
     <div class="set-page intro">
       <Group title="Finder" note="Search ship parts, weapons, armor, and ships, and see where each one is sold or rented, nearest to you first.">
         <Row
-          label="Use price lists from UEX"
-          hint="Your PC downloads the public price lists of uexcorp.space, a community site where players report prices, and searches them itself. UEX sees that a PC running Starglance took a list. It never sees what you look for or where you are."
+          label="Public price lists from UEX"
+          hint="Your PC downloads the public price lists of uexcorp.space, a community site where players report prices, and searches them itself. UEX sees that a PC running Starglance took a list. It never sees what you look for or where you are. Other tools that show prices will use the same lists."
         >
           {#if !view.remote}
             <button type="button" class="set-btn primary" disabled={switching} onclick={() => set(true)}>Switch it on</button>
@@ -247,8 +243,8 @@
     <div class="set-page intro">
       <Group title="Finder">
         <Row
-          label={s.fetching ? "Downloading the price lists…" : "No price lists yet"}
-          hint={s.fetching ? "This takes a few seconds." : `${s.error ?? "They haven't been downloaded"}. Starglance tries again in a while, when you open the Finder.`}
+          label={s.uex.fetching ? "Downloading the price lists…" : "No price lists yet"}
+          hint={s.uex.fetching ? "This takes a few seconds." : `${s.uex.error ?? "They haven't been downloaded"}. Starglance tries again in a while, when you open the Finder.`}
         >
           {#if !view.remote}<button type="button" class="set-btn" disabled={switching} onclick={() => set(false)}>Switch it off</button>{/if}
         </Row>
@@ -267,8 +263,8 @@
           bind:value={query.q}
         />
         <p class="source small">
-          Prices from <a href={UEX_URL} target="_blank" rel="noopener noreferrer">UEX</a>, reported by players{#if s.fetched}. Downloaded {age(s.fetched, now) === "today" ? "today" : `${age(s.fetched, now)} ago`}{/if}.
-          {#if s.fetching}Updating…{:else if s.error}<span class="warn">{s.error}, so this copy stays for now.</span>{/if}
+          Prices from <a href={UEX_URL} target="_blank" rel="noopener noreferrer">UEX</a>, reported by players{#if s.uex.fetched}. Downloaded {age(s.uex.fetched, now) === "today" ? "today" : `${age(s.uex.fetched, now)} ago`}{/if}.
+          {#if s.uex.fetching}Updating…{:else if s.uex.error}<span class="warn">{s.uex.error}, so this copy stays for now.</span>{/if}
         </p>
         {#if !aside && !view.remote}{@render off()}{/if}
       </div>
@@ -336,7 +332,7 @@
                 </span>
                 <span class="cost">
                   <span class="price num">{price(r.near.price)}</span>
-                  <span class="sub num" class:warn={days(r.near.t, now) > s.old_days}>{age(r.near.t, now)}</span>
+                  <span class="sub num" class:warn={r.near.old}>{age(r.near.t, now)}</span>
                   {#if r.low < r.near.price}<span class="sub num">from {price(r.low)}</span>{/if}
                 </span>
               </button>
@@ -359,7 +355,7 @@
 
       {#if picked}
         <section class="card detail" aria-label="The picked item">
-          <FinderDetail {item} failed={itemFailed} {now} oldDays={s.old_days} back={single} onclose={() => (picked = null)} />
+          <FinderDetail {item} failed={itemFailed} {now} patch={s.patch} back={single} onclose={() => (picked = null)} />
         </section>
       {/if}
     </div>

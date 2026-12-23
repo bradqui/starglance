@@ -10,6 +10,9 @@ const offer = (o: Partial<Offer> = {}): Offer => ({
   price: 100,
   t: 0,
   way: "buy",
+  source: "uex",
+  old: false,
+  before: false,
   ...o,
 });
 const DAY = 86400000;

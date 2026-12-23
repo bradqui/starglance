@@ -140,8 +140,8 @@ class _Client:
             if self.remote:  # the PC's own notice of an action a device used
                 return
             self.messages.append(json.dumps({"type": "device_action", **payload}))  # type: ignore[dict-item]
-        elif kind == "finder":  # read on paired devices too (decision 287.2)
-            self.messages.append(json.dumps({"type": "finder", **payload}))  # type: ignore[dict-item]
+        elif kind == "lists":  # read on paired devices too (decision 287.2)
+            self.messages.append(json.dumps({"type": "lists", **payload}))  # type: ignore[dict-item]
         elif kind == "tools":  # read on paired devices too (decision 271.2)
             self.messages.append(json.dumps({"type": "tools", **payload}))  # type: ignore[dict-item]
         self.wake.set()
@@ -370,8 +370,8 @@ class LocalServer:
                 web.get("/api/tools", self._tools),
                 web.post("/api/tools/session", self._tools_session),
                 web.post("/api/tools/mining", self._tools_mining),
-                web.get("/api/finder", self._finder),
-                web.post("/api/finder", self._finder_set),
+                web.get("/api/lists", self._lists),
+                web.post("/api/lists", self._lists_set),
                 web.get("/api/finder/search", self._finder_search),
                 web.get("/api/finder/item", self._finder_item),
                 web.get("/api/layouts", self._layouts),
@@ -398,9 +398,9 @@ class LocalServer:
         """The running agent's settings (control.AgentControl); None in tests."""
         self.actions = None
         """Pressing game actions (actions.Actions); this server only, never lanview."""
-        self.finder = None
-        """The Finder's lists (finder.Finder, decision 287.1). Paired devices search them;
-        only this server switches it on or off (decision 287.2)."""
+        self.lists = None
+        """Public price lists (publiclists.PublicLists, decisions 287.1 and 287.4). Paired
+        devices search them; only this server switches them on or off (decision 287.2)."""
         self._ocr = None
         """Read the screen's OCR (ocr.Reader), loaded on its first use."""
         self.tools = None
@@ -960,38 +960,38 @@ class LocalServer:
         self.pipeline._notify("actions_deck", deck)
         return web.json_response({"deck": deck})
 
-    async def _finder(self, _request: web.Request) -> web.Response:
-        """The Finder's state. A page asks when the Finder opens, so this is also when a
-        list that's due is fetched (decision 287.1)."""
-        if self.finder is None:
-            return web.json_response({"error": "The Finder isn't running."}, status=503)
-        self.finder.touch()
-        return web.json_response(self.finder.state())
+    async def _lists(self, request: web.Request) -> web.Response:
+        """The public lists' state. A page asks when a tool that reads them opens (``for``),
+        so this is also when a list that tool needs and is due is fetched (decision 287.1)."""
+        if self.lists is None:
+            return web.json_response({"error": "Public lists aren't running."}, status=503)
+        self.lists.touch(request.query.get("for", ""))
+        return web.json_response(self.lists.state())
 
-    async def _finder_set(self, request: web.Request) -> web.Response:
-        """Switch the Finder on or off: whom this PC contacts, so never from a device."""
-        if self.finder is None:
-            return web.json_response({"error": "The Finder isn't running."}, status=503)
+    async def _lists_set(self, request: web.Request) -> web.Response:
+        """Switch a source on or off: whom this PC contacts, so never from a device."""
+        if self.lists is None:
+            return web.json_response({"error": "Public lists aren't running."}, status=503)
         try:
             body = await request.json()
         except ValueError:
             body = None
-        on = body.get("on") if isinstance(body, dict) else None
+        on = body.get("uex") if isinstance(body, dict) else None
         if not isinstance(on, bool):
             return web.json_response({"error": "Bad request."}, status=400)
         try:
-            await self.finder.set_on(on)
+            await self.lists.set_on(on, str(body.get("for") or ""))
         except OSError:
             return web.json_response({"error": "That can't be saved on this PC."}, status=500)
-        return web.json_response(self.finder.state())
+        return web.json_response(self.lists.state())
 
     def _where(self):
         latest = self.pipeline.latest
         return latest.location if latest is not None else None
 
     async def _finder_search(self, request: web.Request) -> web.Response:
-        if self.finder is None or self.finder.catalog is None:
-            return web.json_response({"error": "The Finder has no lists yet."}, status=409)
+        if self.lists is None or self.lists.catalog is None:
+            return web.json_response({"error": "There are no price lists yet."}, status=409)
         ask = request.query
 
         def number(name: str, default: int) -> int:
@@ -999,7 +999,7 @@ class LocalServer:
             return int(v) if v.isdecimal() and len(v) < 7 else default
 
         return web.json_response(
-            self.finder.catalog.search(
+            self.lists.catalog.search(
                 self._where(),
                 q=ask.get("q", "")[:80],
                 section=ask.get("section", ""),
@@ -1013,9 +1013,9 @@ class LocalServer:
         )
 
     async def _finder_item(self, request: web.Request) -> web.Response:
-        if self.finder is None or self.finder.catalog is None:
-            return web.json_response({"error": "The Finder has no lists yet."}, status=409)
-        item = self.finder.catalog.item(request.query.get("id", ""), self._where())
+        if self.lists is None or self.lists.catalog is None:
+            return web.json_response({"error": "There are no price lists yet."}, status=409)
+        item = self.lists.catalog.item(request.query.get("id", ""), self._where())
         if item is None:
             return web.json_response({"error": "Nobody sells that now."}, status=404)
         return web.json_response(item)

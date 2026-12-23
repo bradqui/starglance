@@ -1,0 +1,236 @@
+"""UEX's public lists (uexcorp.space), read into the plain rows of ``prices.py`` (spec
+decisions 287.1 and 287.4). The only file that knows what UEX's answers look like: if UEX
+changes or goes away, nothing else is touched. It downloads nothing itself. Must run on
+Python 3.11.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+from collections.abc import Callable
+
+from .prices import SHIPS, Catalog, Patch, Price, Thing, norm
+
+SOURCE = "uex"
+API = "https://api.uexcorp.uk/2.0/"
+HOUR = 3600
+LISTS = {
+    "categories": 24 * HOUR,
+    "terminals": 24 * HOUR,
+    "vehicles": 24 * HOUR,
+    "items_prices_all": 12 * HOUR,
+    "vehicles_purchases_prices_all": 12 * HOUR,
+    "vehicles_rentals_prices_all": 12 * HOUR,
+    "data_parameters": 24 * HOUR,
+    "game_versions_all": 24 * HOUR,
+}
+"""Each list and how long UEX's docs say a copy is good for."""
+SHOPS = tuple(LISTS)[:6]
+"""What finding something in a shop takes."""
+AGES = ("data_parameters", "game_versions_all")
+"""What says how much a price's age matters. Prices are fine without them."""
+
+
+class BadList(ValueError):
+    """What came back isn't the list it should be."""
+
+
+def _text(row: dict, *keys: str) -> str:
+    for key in keys:
+        v = row.get(key)
+        if isinstance(v, str) and v.strip():
+            return " ".join(v.split())[:120]
+    return ""
+
+
+def _int(v: object) -> int:
+    if isinstance(v, bool) or not isinstance(v, int | float) or not math.isfinite(v):
+        return 0
+    return int(v)
+
+
+def shop_name(name: str, *places: str) -> str:
+    """The shop alone: "CenterMass - IO North Tower - Area 18" at Area 18 is "CenterMass,
+    IO North Tower"."""
+    parts = [p.strip() for p in re.split(r"\s*-\s+", name) if p.strip()]
+    if len(parts) > 1:
+        last = norm(parts[-1])
+        if any(last and p and (last in p or p in last) for p in map(norm, places)):
+            parts.pop()
+    return ", ".join(parts) or name
+
+
+def _terminal(r: dict) -> dict | None:
+    if r.get("is_available_live") == 0:
+        return None
+    shown = _text(r, "displayname")
+    place = _text(r, "city_name", "space_station_name", "outpost_name", "poi_name") or shown
+    if shown and norm(shown) not in norm(place) and norm(place) not in norm(shown):
+        place, shown = shown, place  # Grim HEX, not its full title
+    return {
+        "id": _int(r.get("id")),
+        "shop": shop_name(_text(r, "name"), place, shown, _text(r, "nickname")),
+        "place": place,
+        "shown": shown,
+        "system": _text(r, "star_system_name"),
+        "planet": _text(r, "planet_name"),
+        "moon": _text(r, "moon_name"),
+    }
+
+
+def _category(r: dict) -> dict | None:
+    if r.get("type") != "item":
+        return None
+    name = _text(r, "name")
+    return {"id": _int(r.get("id")), "section": _text(r, "section") or name, "name": name}
+
+
+def _vehicle(r: dict) -> dict:
+    return {
+        "id": _int(r.get("id")),
+        "name": _text(r, "name_full", "name"),
+        "maker": _text(r, "company_name"),
+        "game": _text(r, "uuid"),
+        "scu": _int(r.get("scu")),
+        "ground": bool(r.get("is_ground_vehicle")),
+    }
+
+
+def _version(r: dict) -> dict:
+    return {
+        "id": _int(r.get("id")),
+        "name": _text(r, "game_version"),
+        "t": _int(r.get("date_added")),
+    }
+
+
+def _parameters(data: object) -> list[dict]:
+    """Not a list but one answer: the live version, and UEX's days until a price is old."""
+    if not isinstance(data, dict):
+        return []
+
+    def part(name: str) -> dict:
+        v = data.get(name)
+        return v if isinstance(v, dict) else {}
+
+    live = _text(part("global"), "game_version")
+    names = {"item": "item", "buy": "vehicle_buy", "rent": "vehicle_rent"}
+    days = {k: d for k, name in names.items() if (d := _int(part(name).get("ttl"))) > 0}
+    return [{"id": 1, "live": live, "days": days}] if live or days else []
+
+
+def _price(id_key: str, price_key: str) -> Callable[[dict], dict | None]:
+    def trim(r: dict) -> dict | None:
+        price = _int(r.get(price_key))
+        if price <= 0:
+            return None
+        return {
+            "id": _int(r.get(id_key)),
+            "at": _int(r.get("id_terminal")),
+            "price": price,
+            "t": _int(r.get("date_modified")) or _int(r.get("date_added")),
+            "name": _text(r, "item_name", "vehicle_name"),
+            "game": _text(r, "item_uuid"),
+            "cat": _int(r.get("id_category")),
+        }
+
+    return trim
+
+
+TRIM: dict[str, Callable[[dict], dict | None]] = {
+    "categories": _category,
+    "terminals": _terminal,
+    "vehicles": _vehicle,
+    "items_prices_all": _price("id_item", "price_buy"),
+    "vehicles_purchases_prices_all": _price("id_vehicle", "price_buy"),
+    "vehicles_rentals_prices_all": _price("id_vehicle", "price_rent"),
+    "game_versions_all": _version,
+}
+
+
+def trim(name: str, raw: bytes) -> list[dict]:
+    """The rows worth keeping of one of UEX's answers. ``BadList`` when it isn't one."""
+    try:
+        answer = json.loads(raw)
+    except ValueError as exc:
+        raise BadList("not JSON") from exc
+    data = answer.get("data") if isinstance(answer, dict) else None
+    if name == "data_parameters":
+        kept = _parameters(data)
+    elif isinstance(data, list):
+        kept = [k for r in data if isinstance(r, dict) and (k := TRIM[name](r)) and k["id"] > 0]
+    else:
+        raise BadList("no list in it")
+    if not kept:
+        raise BadList("nothing usable in it")
+    return kept
+
+
+# ---------------------------------------------------------------- the lists, joined
+
+
+def _ids(rows: list[dict], letter: str) -> dict[int, str]:
+    """The id each of UEX's numbers goes by: the game's own where UEX has it. UEX's numbers
+    may change, and nothing else knows them. One game id on two of UEX's items is a mistake
+    in one of them, and there's no telling which, so neither goes by it."""
+    game = {r["id"]: r.get("game", "").lower() for r in rows}
+    seen: dict[str, int] = {}
+    for g in game.values():
+        seen[g] = seen.get(g, 0) + 1
+    return {n: g if g and seen[g] == 1 else f"{SOURCE}-{letter}{n}" for n, g in game.items()}
+
+
+def patch(lists: dict[str, list[dict]]) -> Patch | None:
+    """When the live version came out, by its first two numbers: 5.0.1 mends 5.0 and moves
+    few prices, so what was reported on 5.0.0 isn't from before the patch."""
+    live = next((r["live"] for r in lists.get("data_parameters", [])), "")
+    if not (m := re.match(r"\d+\.\d+", live)):
+        return None
+    same = re.compile(re.escape(m[0]) + r"(?!\d)")
+    out = [r["t"] for r in lists.get("game_versions_all", []) if same.match(r["name"]) and r["t"]]
+    return Patch(m[0], min(out)) if out else None
+
+
+def catalog(lists: dict[str, list[dict]], **kw) -> Catalog:
+    """The trimmed lists as one catalog. ``kw`` goes to ``Catalog``."""
+    shops = {t["id"] for t in lists.get("terminals", [])}
+    things: dict[str, Thing] = {}
+    cats = {c["id"]: c for c in lists.get("categories", [])}
+    items = [p for p in lists.get("items_prices_all", []) if p["at"] in shops and p["name"]]
+    ids = _ids(items, "i")
+    for p in items:
+        tid = ids[p["id"]]
+        thing = things.get(tid)
+        if thing is None:
+            cat = cats.get(p["cat"]) or {"section": "Other", "name": "Other"}
+            thing = things[tid] = Thing(tid, p["name"], cat["section"], cat["name"])
+        thing.offers.append(Price(p["at"], p["price"], p["t"], "buy", SOURCE))
+    vehicles = {v["id"]: v for v in lists.get("vehicles", [])}
+    ids = _ids(list(vehicles.values()), "v")
+    for name, way in (
+        ("vehicles_purchases_prices_all", "buy"),
+        ("vehicles_rentals_prices_all", "rent"),
+    ):
+        for p in lists.get(name, []):
+            v = vehicles.get(p["id"])
+            shown = v["name"] if v else p["name"]
+            if p["at"] not in shops or not shown:
+                continue
+            tid = ids.get(p["id"]) or f"{SOURCE}-v{p['id']}"
+            thing = things.get(tid)
+            if thing is None:
+                thing = things[tid] = Thing(
+                    tid,
+                    shown,
+                    SHIPS,
+                    "Ground vehicles" if v and v["ground"] else "Ships",
+                    v["maker"] if v else "",
+                    f"{v['scu']} SCU of cargo" if v and v["scu"] else "",
+                )
+            thing.offers.append(Price(p["at"], p["price"], p["t"], way, SOURCE))
+    days = next((r["days"] for r in lists.get("data_parameters", [])), None)
+    return Catalog(
+        lists.get("terminals", []), things.values(), old_days=days, patch=patch(lists), **kw
+    )

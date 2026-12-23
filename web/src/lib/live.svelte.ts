@@ -5,7 +5,7 @@ import { themeStore } from "./look/store.svelte";
 import { onNextBeat } from "./beat";
 import { checkPaired, view } from "./remote.svelte";
 import { whileSeen } from "./seen";
-import { finder, type FinderState } from "./finder.svelte";
+import { lists, type ListsState } from "./lists.svelte";
 import type { ToolsState } from "./tools.svelte";
 import type {
   AgentState,
@@ -219,9 +219,9 @@ export class LiveConnection {
       case "reports":
         this.reports = msg as unknown as ReportsStatus;
         break;
-      case "finder": {
+      case "lists": {
         const { type: _type, ...rest } = msg;
-        finder.state = rest as unknown as FinderState;
+        lists.state = rest as unknown as ListsState;
         break;
       }
       case "tools": {

@@ -1,20 +1,21 @@
 <script lang="ts">
   // One item or ship: every shop that sells it, then every place that rents it, nearest
   // first, each price with its age (decision 287.3).
-  import { age, days, groupOffers, price, whereabouts, type FinderItem, type Offer, type Way } from "../../../lib/finder.svelte";
+  import { age, groupOffers, price, whereabouts, type FinderItem, type Offer, type Way } from "../../../lib/finder.svelte";
 
   let {
     item,
     failed,
     now,
-    oldDays,
+    patch,
     back,
     onclose,
   }: {
     item: FinderItem | null;
     failed: string;
     now: number;
-    oldDays: number;
+    /** The live version ("5.0"). */
+    patch: string | null;
     /** It has the page to itself: closing goes back to the results. */
     back: boolean;
     onclose: () => void;
@@ -59,7 +60,7 @@
                 <span class="at"><b>{o.shop}</b><span class="sub">{whereabouts(o, true)}</span></span>
                 <span class="cost">
                   <span class="price num">{price(o.price)}</span>
-                  <span class="sub num" class:warn={days(o.t, now) > oldDays}>{age(o.t, now)}{days(o.t, now) > oldDays ? ", old" : ""}</span>
+                  <span class="sub num" class:warn={o.old}>{age(o.t, now)}{o.old ? ", old" : ""}{patch && o.before ? `, before ${patch}` : ""}</span>
                 </span>
                 {#if low && low.price === o.price && item.offers.filter((x) => x.way === way).length > 1}<span class="chip on low">Lowest</span>{/if}
               </li>
@@ -69,7 +70,7 @@
       </section>
     {/if}
   {/each}
-  <p class="foot">Prices are in aUEC, with when a player last reported them. The shop in the game may differ.</p>
+  <p class="foot">Prices are in aUEC, with when a player last reported them. The shop in the game may differ{patch && item.offers.some((o) => o.before) ? `, most of all where the price is from before ${patch}` : ""}.</p>
 {:else}
   <p class="foot">Looking it up…</p>
 {/if}

@@ -262,12 +262,13 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
                 logging.getLogger(__name__).exception("Tool sessions")
 
     tool_ticking = loop.create_task(tool_ticks())
-    from .finder import Finder
 
-    # Price lists for the Finder (decision 287.1): off until the player says yes, and asked
-    # for only while the Finder is open.
-    finder = server.finder = Finder(lambda state: pipeline._notify("finder", state))
-    await finder.start()
+    # Public price lists (decisions 287.1 and 287.4): off until the player says yes, and
+    # asked for only while a tool that needs them is open.
+    from .publiclists import PublicLists
+
+    lists = server.lists = PublicLists(lambda state: pipeline._notify("lists", state))
+    await lists.start()
 
     async def log_only() -> None:
         """With no telemetry, show what Game.log alone gives while you're in the universe
@@ -342,7 +343,7 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
         update_checks.cancel()
         pruning.cancel()
         tool_ticking.cancel()
-        await finder.stop()
+        await lists.stop()
         tool_store.close()
         if log_watch is not None:
             log_watch.cancel()

@@ -402,7 +402,7 @@ class LanView:
                 web.get("/api/fleetyards", local._fleetyards),
                 web.get("/api/ships", local._ships),
                 # So is searching the PC's price lists (decision 287.2); the switch is the PC's.
-                web.get("/api/finder", local._finder),
+                web.get("/api/lists", local._lists),
                 web.get("/api/finder/search", local._finder_search),
                 web.get("/api/finder/item", local._finder_item),
                 # Your own layouts (decision 283.2) and themes, to show here. Changing them: below.
