@@ -32,6 +32,9 @@ interface AppApi {
   open_actions(): Promise<boolean>;
   /** Windows' folder picker: the game's folder, when Starglance didn't find it (issue #166). */
   pick_folder(): Promise<string | null>;
+  /** Windows' save dialog, for a layout, a theme or a backup (lib/share), as base64. No name:
+   * they changed their mind. An app from before it has none. */
+  save_file?(name: string, data: string): Promise<{ name?: string; error?: string }>;
 }
 
 declare global {

@@ -116,7 +116,7 @@ const SHORT: Record<string, string> = {
 /** A short name for a button: ours, or the game's label without "(Toggle)" and the like. */
 export function shortName(name: string | null, label?: string, max = 22): string {
   if (!name) return "Pick an action";
-  if (SHORT[name]) return SHORT[name];
+  if (Object.hasOwn(SHORT, name)) return SHORT[name]; // (a file's "constructor" isn't one)
   const clean = (label || name)
     .replace(/\s*\((toggle|tap|hold|short press|long press|toggle, hold)\)\s*/gi, " ")
     .replace(/^(toggle|enable \/ disable)\s+/i, "")
@@ -224,7 +224,7 @@ const ICON_RULES: [RegExp, string][] = [
 ];
 
 export function iconFor(name: string | null, chosen?: string): string {
-  if (chosen && ICONS[chosen]) return chosen;
+  if (chosen && Object.hasOwn(ICONS, chosen)) return chosen;
   if (!name) return "dot";
   const n = name.toLowerCase();
   return ICON_RULES.find(([re]) => re.test(n))?.[1] ?? "dot";
@@ -234,6 +234,7 @@ export function iconFor(name: string | null, chosen?: string): string {
 
 // What can't be undone: a guarded switch when placed, hold to arm if made a plain button.
 const GUARD = /^(v_eject|v_emergency_exit|respawn|force_respawn|incapacitatedrespawn|downedrevivalrequest|v_jettison_volatile_cargo)$/i;
+export const cantUndo = (name: string | null): boolean => !!name && GUARD.test(name);
 const ARM = /^(v_power_toggle|v_power_set_off|v_power_toggle_thrusters|v_power_set_thrusters_off|v_toggle_qdrive_engagement|pl_exit|v_toggle_jump_request)$/;
 const REPEAT = /assignment_.*_(increase|decrease)$|raise_level_|speed_limiter_(up|down)|scan_focus_level|_increase$|_decrease$/;
 const HOLD_MODES = new Set(["hold", "all", "hold_no_retrigger", "delayed_hold", "delayed_hold_long", "delayed_hold_no_retrigger"]);
