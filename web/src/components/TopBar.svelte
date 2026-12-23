@@ -237,7 +237,7 @@
     {/if}
   </div>
 
-  <!-- The same order in both views: notices, then what this view shows (Style), a gap, and
+  <!-- The same order in both views (decision 312.1): notices, then what this view shows (Style), a gap, and
        the app's own: Tip, the marks and their flag, settings, and the connection last, as
        wide as its word. A notice goes first, so it moves only the location. -->
   <div class="right">

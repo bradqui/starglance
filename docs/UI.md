@@ -181,7 +181,7 @@ Use `fleet/Dialog.svelte` rather than building a pop-up:
 
 ## Top bars
 
-The cockpit's bar and the fleet page's bar have one shape (decisions 74 and 261.1), left to right:
+The cockpit's bar and the fleet page's bar have one shape (decisions 74, 261.1 and 312.1), left to right:
 
 1. The logo.
 2. The **View** pick list (Cockpit, Compact, and Fleet where both views exist), never on a phone.

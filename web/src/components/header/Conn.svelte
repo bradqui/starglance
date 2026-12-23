@@ -3,7 +3,7 @@
   import type { Snippet } from "svelte";
 
   // Live, Replay, Log only, Connecting, Offline: the page's connection, in the top bar. A short word,
-  // last in the bar and only as wide as it is, so no empty space is kept at the bar's end
+  // last in the bar and only as wide as it is (decision 312.1), so no empty space is kept at the bar's end
   // (the buttons before it move over when the word changes); the details are in its title. With `details` (the cockpit, decision 278.1) it's a button that opens them in
   // a small panel under it: the game's connection and the server. Esc or a click outside
   // closes it.
