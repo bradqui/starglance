@@ -3,7 +3,7 @@
   /** Compact's icon: one narrow column. */
   export const COMPACT_ICON = "M5.5 1.5h5v13h-5z M7 12.5h2";
   /** Tools' icon: a wrench. */
-  export const TOOLS_ICON = "M9.5 2.5a3 3 0 0 0 3.6 4L7 12.6a1.5 1.5 0 0 1-2.1-2.1L11 4.4a3 3 0 0 0-1.5-1.9z";
+  export const TOOLS_ICON = ICONS.tools;
 </script>
 
 <script lang="ts">

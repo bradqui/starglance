@@ -18,6 +18,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { START, clampPitch, tidyAngle, type Angle } from "./angle";
 import { Keep, type Kept } from "./cache";
 import { SLOW_EVERY, beatOf } from "../beat";
+import { calm } from "../motion";
 import { BUDGET, detailFor, driftFor, lean, leanReady, type LeanIn, type LeanOut } from "./lean";
 import type { LeanAnswer } from "./lean.worker";
 import { FY, getJSON, gunHolo, sizeOf, slugFor } from "./models";
@@ -657,7 +658,6 @@ function loop(now: number) {
 // ---------------------------------------------------------------- a view
 
 const FACES: Record<Face, number> = { front: 90, right: 0, rear: 270, left: 180 };
-const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 type Root = THREE.Object3D;
 type Fit = { k: number; c: THREE.Vector3; half: THREE.Vector3; floor: number };
@@ -754,7 +754,7 @@ export class HoloView {
   private yaw = START.yaw;
   private pitch = START.pitch;
   private spinning: boolean;
-  private spin = reducedMotion() ? 0 : 0.18;
+  private spin = calm() ? 0 : 0.18;
   private drag: { x: number; y: number } | null = null;
   /** The last press, for telling a double-click or double-tap. */
   private press = { t: 0, x: 0, y: 0 };
@@ -771,6 +771,11 @@ export class HoloView {
   private loadTimer = 0;
   private fit: Fit | null = null;
   private labels: Partial<Record<Face, HTMLElement>> | null = null;
+  /** The labels' largest half-width and half-height, and the host's size, in CSS pixels:
+   * measured in resize(), never per frame (docs/PERFORMANCE.md). */
+  private labelHalf: [number, number] = [0, 0];
+  private cssW = 0;
+  private cssH = 0;
   private v3 = new THREE.Vector3();
   private w = 0;
   private h = 0;
@@ -1365,6 +1370,16 @@ export class HoloView {
     const w = this.host.clientWidth;
     const h = this.host.clientHeight;
     if (!w || !h) return;
+    this.cssW = w;
+    this.cssH = h;
+    let hw = 0;
+    let hh = 0;
+    for (const el of Object.values(this.labels ?? {})) {
+      if (!el?.isConnected) continue;
+      hw = Math.max(hw, el.offsetWidth / 2);
+      hh = Math.max(hh, el.offsetHeight / 2);
+    }
+    this.labelHalf = [hw, hh];
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     this.w = Math.round(w * dpr);
     this.h = Math.round(h * dpr);
@@ -1441,8 +1456,9 @@ export class HoloView {
   }
 
   private placeLabels(cam: THREE.Camera) {
-    const w = this.host.clientWidth;
-    const h = this.host.clientHeight;
+    const w = this.cssW;
+    const h = this.cssH;
+    const [hw, hh] = this.labelHalf;
     const y = this.fit ? this.fit.floor : -0.4;
     const R = 1.3;
     const px = (v: THREE.Vector3): [number, number] => [((v.x + 1) / 2) * w, ((1 - v.y) / 2) * h];
@@ -1456,6 +1472,10 @@ export class HoloView {
       const l = Math.hypot(dx, dy) || 1;
       x += (dx / l) * 24;
       yy += (dy / l) * 20;
+      // Kept inside the stage: a label past its edge is cut off, and counts as the panel
+      // overflowing, so PanelFrame's fit would draw the whole panel smaller (issue #284).
+      x = Math.min(Math.max(x, hw), Math.max(hw, w - hw));
+      yy = Math.min(Math.max(yy, hh), Math.max(hh, h - hh));
       el.style.transform = `translate(${x.toFixed(1)}px, ${yy.toFixed(1)}px) translate(-50%, -50%)`;
       el.style.visibility = this.active ? "visible" : "hidden";
     }

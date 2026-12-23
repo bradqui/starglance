@@ -1,13 +1,16 @@
 <script lang="ts">
+  import { slides } from "../../lib/motion";
   import { onMount, untrack } from "svelte";
   import type { DemoFleet } from "../../lib/demo-fleet.svelte";
   import { FleetConnection } from "../../lib/fleet.svelte";
   import { PrefsStore } from "../../lib/prefs.svelte";
   import { modelsAllowed } from "../../lib/holo/support.svelte";
-  import Backdrop from "../Backdrop.svelte";
+  import PageBack from "../PageBack.svelte";
   import { provideDesign } from "../../lib/designs";
-  import { applyTheme, DEFAULT_THEME, forcedTheme, THEME_BY_ID } from "../../lib/themes";
+  import { applyTheme, forcedTheme, gaugesOf, resolveLook } from "../../lib/themes";
   import Customize from "../Customize.svelte";
+  import { themeStore } from "../../lib/look/store.svelte";
+  import { asPC } from "../../lib/remote.svelte";
   import { Trends } from "../../lib/trends.svelte";
   import type { Account, HubMode } from "../../lib/types";
   import AccountDialog from "./AccountDialog.svelte";
@@ -58,6 +61,7 @@
     opAction,
     hangarUrl,
     section,
+    onSection,
   }: {
     mode: HubMode;
     me: Account;
@@ -90,6 +94,9 @@
     hangarUrl?: string;
     /** In the cockpit's phone layout: which of its sections this is (spec decision 67). */
     section?: "roster" | "ops" | "hangar";
+    /** The cockpit's phone layout has Ops inside Fleet (decision 292.1): the roster's tabs
+     * gain Ops, and pick it here. */
+    onSection?: (s: "roster" | "ops") => void;
   } = $props();
 
   // Overview (totals, ships, activity) or Cards (everyone's numbers), remembered per browser.
@@ -190,6 +197,8 @@
 
   onMount(() => {
     const stop = fleet.start();
+    const aside = () => (customizing = false); // a theme is opened in the editor (the cockpit page)
+    addEventListener("sg:theme", aside);
     const onPop = () => {
       fleet.open(fromHash());
       opOpen = opFromHash();
@@ -217,6 +226,7 @@
     toOpTab();
     addEventListener(OP_TAB_EVENT, toOpTab);
     return () => {
+      removeEventListener("sg:theme", aside);
       removeEventListener(OP_TAB_EVENT, toOpTab);
       stop();
       removeEventListener("popstate", onPop);
@@ -236,18 +246,21 @@
   // The fleet page wears your own theme and design; with Follow the ship, each member's card
   // and their open panel wear their ship's maker.
   const forced = forcedTheme();
-  const pageDesign = $derived(forced.design ?? prefs.design);
-  provideDesign(() => pageDesign);
+  // (yours whatever ship you're in: no ship's class to follow)
+  const own = $derived(resolveLook(prefs, null));
+  const theme = $derived(forced.theme ?? own.theme);
+  const scheme = $derived(forced.scheme ?? prefs.scheme);
+  const pageDesign = $derived(forced.design ?? own.design);
+  provideDesign(() => pageDesign, () => gaugesOf(theme, pageDesign));
   // The hub's admin can switch FleetYards' ship models off for its fleet page (decision 53).
   $effect(() => {
     if (!embedded && !demo) modelsAllowed.fleetyards = mode.ship_models !== false;
   });
   $effect(() => {
-    const theme = forced.theme ?? THEME_BY_ID[prefs.theme] ?? THEME_BY_ID[DEFAULT_THEME];
     if (embedded) {
-      if (root) applyTheme(root, theme, forced.scheme ?? prefs.scheme, pageDesign);
+      if (root) applyTheme(root, theme, scheme, pageDesign);
     } else {
-      applyTheme(document.documentElement, theme, forced.scheme ?? prefs.scheme, pageDesign);
+      applyTheme(document.documentElement, theme, scheme, pageDesign);
       document.documentElement.classList.toggle("fx", prefs.effects);
     }
   });
@@ -375,15 +388,19 @@
 
 <!-- On a phone, the roster's section: the roster or everyone's cards (issue #153). -->
 {#snippet rosterTabs()}
-  <div class="view-tabs views" role="tablist" aria-label="Fleet">
+  <div class="view-tabs views" use:slides={phoneSec} role="tablist" aria-label="Fleet">
     {#each [["roster", "Roster"], ["cards", "Cards"]] as const as [id, label] (id)}
-      <button class="tap" role="tab" aria-selected={phoneSec === id} class:on={phoneSec === id} onclick={() => pickRoster(id)}>{label}</button>
+      <button class="tap" role="tab" aria-selected={phoneSec === id} class:on={phoneSec === id} onclick={() => (phoneSec === "ops" && onSection ? (onSection("roster"), pickRoster(id)) : pickRoster(id))}>{label}</button>
     {/each}
+    {#if onSection}
+      <!-- The cockpit on a phone: Ops is part of Fleet (decision 292.1). -->
+      <button class="tap" role="tab" aria-selected={phoneSec === "ops"} class:on={phoneSec === "ops"} onclick={() => onSection("ops")}>Ops</button>
+    {/if}
   </div>
 {/snippet}
 
-{#if !embedded && pageDesign === "holo" && prefs.effects}<Backdrop />{/if}
-<div class="board" class:embedded bind:this={root}>
+{#if !embedded}<PageBack {theme} {scheme} design={pageDesign} effects={prefs.effects} />{/if}
+<div class="board" class:embedded class:paged={!!theme.mine?.[scheme].page} bind:this={root}>
   <main class:detail={!!member} class:phone={phone.on} class="sec-{phoneSec}">
     <FleetBar
       alerts={prefs.alerts.fleet}
@@ -521,9 +538,9 @@
             </div>
           {/if}
           {#if phone.on}
-            {#if phoneSec === "cards"}{@render rosterTabs()}{/if}
+            {#if phoneSec === "cards" || (phoneSec === "ops" && onSection && phone.on)}{@render rosterTabs()}{/if}
             {#if phoneSec === "ops" && tabOp}
-              <div class="view-tabs views" role="tablist" aria-label="Ops">
+              <div class="view-tabs views" use:slides={shownView} role="tablist" aria-label="Ops">
                 <button class="tap optab" role="tab" aria-selected={shownView === "command"} class:on={shownView === "command"} onclick={() => (opsPick = "op")}
                   ><span class="optitle">{tabOp.title}</span>{#if tabOp.state === "live"}<span class="live-dot" title="Live"></span>{/if}</button
                 >
@@ -531,7 +548,7 @@
               </div>
             {/if}
           {:else}
-          <div class="view-tabs views" role="tablist" aria-label="Fleet view">
+          <div class="view-tabs views" use:slides={view} role="tablist" aria-label="Fleet view">
             <button class="tap" role="tab" aria-selected={view === "overview"} class:on={view === "overview"} onclick={() => setView("overview")}
               >Overview</button
             >
@@ -635,7 +652,7 @@
   {/if}
 
   {#if customizing}
-    <Customize {store} compact={false} selfAlerts={embedded} onClose={() => (customizing = false)} onWhatsNew={embedded ? undefined : () => (dialog = "whatsnew")} />
+    <Customize {store} compact={false} selfAlerts={embedded} editThemes={embedded && asPC() && themeStore.loaded} onClose={() => (customizing = false)} onWhatsNew={embedded ? undefined : () => (dialog = "whatsnew")} />
   {/if}
 
   {#if dialog === "whatsnew"}
@@ -690,6 +707,11 @@
   aside {
     position: relative;
     min-height: 0;
+  }
+  /* A theme the player made has a page background of its own (PageBack, behind this). */
+  .board.paged,
+  .board.paged .main {
+    background: none;
   }
   .roster-slot {
     height: 100%;

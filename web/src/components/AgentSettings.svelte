@@ -11,6 +11,8 @@
   import { isBeta, versionName } from "../lib/version";
   import type { ReportsStatus, UpdaterStatus, UplinkStatus } from "../lib/types";
   import OtherDevices, { type Lan } from "./OtherDevices.svelte";
+  import type { PrefsStore } from "../lib/prefs.svelte";
+  import BackUp from "./share/BackUp.svelte";
   import Group from "./settings/Group.svelte";
   import Ask from "./settings/Ask.svelte";
   import Row from "./settings/Row.svelte";
@@ -31,10 +33,12 @@
   };
 
   let {
+    store,
     uplinks = {},
     updater = null,
     gameReason = null,
   }: {
+    store: PrefsStore;
     uplinks?: Record<string, UplinkStatus>;
     /** Live update progress (the agent's feed); the settings call has it too. */
     updater?: UpdaterStatus | null;
@@ -624,6 +628,8 @@
       {/if}
     </Group>
   {/if}
+
+  {#if !view.remote}<BackUp {store} />{/if}
 
   {#if info.reports?.available}
     {@const r = info.reports}

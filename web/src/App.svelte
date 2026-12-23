@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fade, USUAL } from "./lib/motion";
   import { onMount, untrack } from "svelte";
   import type { PanelCtx } from "./lib/context";
   import { FleetConnection } from "./lib/fleet.svelte";
@@ -8,14 +9,26 @@
   import { asPC, view } from "./lib/remote.svelte";
   import { PrefsStore } from "./lib/prefs.svelte";
   import { provideDesign } from "./lib/designs";
-  import { applyTheme, forcedTheme, resolveLook } from "./lib/themes";
+  import { applyTheme, forcedTheme, gaugesOf, resolveLook } from "./lib/themes";
   import { Trends } from "./lib/trends.svelte";
-  import Backdrop from "./components/Backdrop.svelte";
+  import PageBack from "./components/PageBack.svelte";
   import Customize, { settingsTab as settingsTabOf, type SettingsTab } from "./components/Customize.svelte";
   import Dashboard from "./components/Dashboard.svelte";
+  import LayoutEditor from "./components/custom/LayoutEditor.svelte";
+  import NewTheme from "./components/look/NewTheme.svelte";
+  import ThemeEditor from "./components/look/ThemeEditor.svelte";
+  import LayoutView from "./components/custom/LayoutView.svelte";
+  import NewLayout from "./components/custom/NewLayout.svelte";
+  import Files from "./components/share/Files.svelte";
+  import QuickRow from "./components/custom/QuickRow.svelte";
+  import { AUTO, canSwitch, choices, needsFleet, screenOf, shownLayout, type CustomLayout } from "./lib/custom/model";
+  import { fitsBar } from "./lib/custom/quick";
+  import { starter, STARTERS } from "./lib/custom/starters";
+  import { layoutStore } from "./lib/custom/store.svelte";
+  import { themeStore } from "./lib/look/store.svelte";
   import FocusStrip from "./components/FocusStrip.svelte";
   import { COMBAT_HOLD_MS, inCombat, phaseOf, SPOTLIGHT } from "./lib/phase";
-  import { autoDeck, DeckHold, isDeck, isLayout, type Deck } from "./lib/layouts";
+  import { autoDeck, DeckHold, isDeck, isLayout, type Deck, type FixedLayout } from "./lib/layouts";
   import { myOp } from "./lib/command";
   import LinkOffer from "./components/LinkOffer.svelte";
   import DeviceActionNotice from "./components/actions/DeviceActionNotice.svelte";
@@ -23,6 +36,7 @@
   import { CREW_ACTIONS } from "./lib/actions/crew";
   import CrewNotice from "./components/actions/CrewNotice.svelte";
   import LocalFleet from "./components/LocalFleet.svelte";
+  import Radar from "./components/Radar.svelte";
   import ReplayBar from "./components/ReplayBar.svelte";
   import ReportProblem from "./components/ReportProblem.svelte";
   import WhatsNew from "./components/WhatsNew.svelte";
@@ -30,14 +44,13 @@
   import { api } from "./lib/api";
   import ResizeEdges from "./components/ResizeEdges.svelte";
   import TopBar from "./components/TopBar.svelte";
-  import { toolPick } from "./lib/tools.svelte";
   import ToolsView from "./components/tools/ToolsView.svelte";
   import type { ViewPick } from "./components/header/ViewSwitch.svelte";
   import ActionsDrawer from "./components/actions/ActionsDrawer.svelte";
   import ActionsPage from "./components/actions/ActionsPage.svelte";
   import CockpitMore from "./components/CockpitMore.svelte";
   import PhoneNav, { ICONS, type PhoneSection } from "./components/PhoneNav.svelte";
-  import { canFill } from "./lib/fill.svelte";
+  import { canFill, FILL_MIN_H, pageSize } from "./lib/fill.svelte";
   import { usePageZoom } from "./lib/pagezoom.svelte";
   import { keepAwake } from "./lib/wakelock.svelte";
   import { phone } from "./lib/phone.svelte";
@@ -66,8 +79,9 @@
   // #hangar and #more).
   let hash = $state(location.hash);
   const popout = new URLSearchParams(location.search).has("popout");
-  // The phone layout (spec decision 67): sections in a bar along the bottom, each a whole
-  // screen: Ship, Actions, Fleet and Ops (in a fleet), More. Not the pop-out window.
+  // The phone layout (spec decisions 67 and 292.1): sections in a bar along the bottom, each
+  // a whole screen: Ship, Actions, Tools, Fleet (in a fleet: its Roster and Ops), More. Not
+  // the pop-out window.
   const phoneOn = $derived(phone.on && !popout);
   const inFleet = $derived(Object.keys(live.uplinks).length > 0);
   type Section = "ship" | "actions" | "fleet" | "ops" | "hangar" | "more" | "tools";
@@ -90,6 +104,10 @@
   const toolsOpen = $derived(hash === "#tools" && !popout && !demo);
   // Where you are, as one text that changes only when you get somewhere else (the Finder).
   const where = $derived([live.snapshot?.location?.landing, live.snapshot?.location?.body, live.snapshot?.location?.system].join("|"));
+  // It fills the screen unless that's a phone's or too short to share (decision 293.4).
+  const toolsFramed = $derived(!phoneOn && pageSize().h > FILL_MIN_H);
+  /** This agent keeps tool records (an older one has none): Tools in the phone's bar. */
+  const hasTools = $derived(!demo && !!live.tools);
   // Actions on their own (#actions): a whole screen, or the pop-out window (?popout).
   // On the PC, and on a device the PC lets use them (spec decision 63).
   const actionsPage = $derived(hash === "#actions");
@@ -170,7 +188,10 @@
   // the Agent tab with a "ft:settings" event.
   // (?customize=layout opens on that tab.)
   let settingsTab = $state<SettingsTab>(settingsTabOf(new URLSearchParams(location.search).get("customize")));
-  function openSettings(tab: SettingsTab) {
+  /** Where in the tab to open: your own layouts, from the Style list (a new object each time). */
+  let settingsAt = $state.raw<{ to: "layouts" } | null>(null);
+  function openSettings(tab: SettingsTab, at: typeof settingsAt = null) {
+    settingsAt = at;
     if (fleetOpen && !phoneOn) showFleet(false);
     settingsTab = tab === "agent" && (!asPC() || demo) ? "look" : tab; // Agent settings: the PC (or Full control)
     customizing = true;
@@ -247,10 +268,11 @@
   const look = $derived(resolveLook(prefs, live.snapshot?.ship?.class));
   const theme = $derived(forced.theme ?? look.theme);
   const design = $derived(forced.design ?? look.design);
-  provideDesign(() => design);
+  const scheme = $derived(forced.scheme ?? prefs.scheme);
+  provideDesign(() => design, () => gaugesOf(theme, design));
   $effect(() => {
     const root = document.documentElement;
-    applyTheme(root, theme, forced.scheme ?? prefs.scheme, design);
+    applyTheme(root, theme, scheme, design);
     root.classList.toggle("fx", prefs.effects);
   });
 
@@ -263,15 +285,88 @@
   const q = new URLSearchParams(location.search);
   const forcedLayout = isLayout(q.get("layout")) ? (q.get("layout") as typeof prefs.layout) : null;
   const forcedDeck = isDeck(q.get("deck")) ? (q.get("deck") as Deck) : null;
+  // (?layout=custom&custom=<id>: one of the player's own.)
+  const forcedCustom = q.get("custom");
   const layoutMode = $derived(forcedLayout ?? prefs.layout);
-  // (The fixed layouts always have room for it, and the Context deck needs the ops.)
-  // A phone shows the panels in one column, in Grid's order (spec decision 67).
-  const shownMode = $derived(phoneOn ? "grid" : layoutMode);
-  const fixedLayout = $derived(!compactNow && shownMode !== "grid");
+  // The player's own layouts (issue 249), kept by the agent; the demo has the ready-made ones,
+  // by their own names (?custom=combat).
+  // Asked for each time the agent answers again: another device may have changed them.
+  onMount(() => {
+    if (!demo) return;
+    void layoutStore.load(true);
+    void themeStore.load(true);
+    for (const s of STARTERS) layoutStore.put({ ...starter(s.id, screen), id: s.id });
+  });
+  $effect(() => {
+    if (!demo && live.socket === "open") untrack(() => (void layoutStore.load(), void themeStore.load()));
+  });
+  $effect(() => themeStore.wear(prefs.theme));
+  const screen = $derived(screenOf(pageSize().w, pageSize().h, phoneOn));
+  const mine = $derived(choices(layoutStore.all, screen));
+  const mayAuto = $derived(canSwitch(mine));
+  const customPick = $derived(forcedCustom ?? prefs.custom);
+  // Changing them: here, or on a device that may act as the PC, once the PC's are known.
+  const canEdit = $derived((asPC() || demo) && layoutStore.loaded);
+  /** The one being edited, and whether a new one is being made. */
+  let editing = $state<string | null>(null);
+  let making = $state(false);
+  function pickLayout(id: string) {
+    prefs.layout = "custom";
+    prefs.custom = id;
+  }
+  function edit(id: string) {
+    customizing = false;
+    making = false;
+    editing = id;
+    pickLayout(id);
+  }
+  onMount(() => {
+    const onEdit = (e: Event) => {
+      if (!canEdit) return;
+      const id = (e as CustomEvent<string | null>).detail;
+      if (id) return edit(id);
+      customizing = false;
+      making = true;
+    };
+    addEventListener("sg:layout", onEdit);
+    addEventListener("sg:theme", onTheme);
+    return () => {
+      removeEventListener("sg:layout", onEdit);
+      removeEventListener("sg:theme", onTheme);
+    };
+  });
+  // The player's own themes (issue 252), the same way. Editing one puts it on.
+  const canTheme = $derived((asPC() || demo) && themeStore.loaded);
+  let themeEditing = $state<string | null>(null);
+  let themeMaking = $state(false);
+  function editTheme(id: string) {
+    customizing = false;
+    themeMaking = false;
+    themeEditing = id;
+    prefs.theme = id;
+  }
+  function onTheme(e: Event) {
+    if (!canTheme) return;
+    const id = (e as CustomEvent<string | null>).detail;
+    if (id) return editTheme(id);
+    customizing = false;
+    themeMaking = true;
+  }
+  // A phone shows the panels in one column, in Grid's order (spec decision 67), or a layout
+  // made for a phone. Center stage while none of them is made for this screen.
+  const shownMode = $derived.by<"grid" | FixedLayout | "custom">(() => {
+    if (layoutMode === "custom" && mine.length && !compactNow) return "custom";
+    return phoneOn ? "grid" : layoutMode === "custom" ? "center" : layoutMode;
+  });
+  const fixedLayout = $derived(!compactNow && (shownMode === "center" || shownMode === "deck"));
+  // Which of yours: the one picked, or the one for what you're doing. (The fleet's stream is
+  // open for one that shows it, and to know that an op is live.)
+  const custom = $derived.by<CustomLayout | null>(() => (shownMode === "custom" ? shownLayout(layoutStore.all, customPick, screen, deck) : null));
+  const customFleet = $derived(!!custom && (needsFleet(custom) || (customPick === AUTO && mine.some((l) => l.when === "ops"))));
   const wingShown = $derived(
     !fleetOpen &&
       Object.keys(live.uplinks).length > 0 &&
-      (fixedLayout || (compactNow ? prefs.compact : prefs.full).some((s) => s.id === "wingmates" && !s.hidden)),
+      (fixedLayout || customFleet || !!editing || (shownMode === "grid" && (compactNow ? prefs.compact : prefs.full).some((s) => s.id === "wingmates" && !s.hidden))),
   );
   let wing = $state<FleetConnection | null>(null);
   $effect(() => {
@@ -363,18 +458,27 @@
   const sections = $derived<PhoneSection[]>([
     { id: "ship", label: "Ship", icon: ICONS.ship },
     ...(canAct ? [{ id: "actions", label: "Actions", icon: ICONS.actions }] : []),
-    ...(inFleet
-      ? [
-          { id: "fleet", label: "Fleet", icon: ICONS.fleet },
-          { id: "ops", label: "Ops", icon: ICONS.ops },
-        ]
-      : []),
+    // Tools: a section of its own (decision 292.1), where the agent keeps tool records.
+    ...(hasTools ? [{ id: "tools", label: "Tools", icon: ICONS.tools }] : []),
+    // Ops is under Fleet, beside its Roster (decision 292.1), to make room for Tools.
+    ...(inFleet ? [{ id: "fleet", label: "Fleet", icon: ICONS.fleet }] : []),
     { id: "more", label: "More", icon: ICONS.more },
   ]);
+  // The quick row (decision 283.3): in the top bar if there's room for the names, else under it.
+  const quick = $derived(mine.filter((l) => !l.hidden));
+  const quickOn = $derived(shownMode === "custom" && prefs.quickRow !== "off" && quick.length + (mayAuto ? 1 : 0) > 1);
+  const quickIn = $derived(quickOn && !phoneOn && prefs.quickRow === "bar" && fitsBar([...(mayAuto ? ["Auto"] : []), ...quick.map((l) => l.name)], pageSize().w));
+  // Why a layout's Actions buttons don't work here.
+  const noActions = $derived(demo ? "Not in the demo" : canAct ? null : "Off on this device");
   const ctx = $derived<PanelCtx | null>(
     snap ? { snap, ship, events: live.events, trends, prefs, compact: compactNow, now, wing } : null,
   );
 </script>
+
+{#snippet quickRow(own: boolean)}
+  <QuickRow list={quick} auto={mayAuto} picked={shownMode === "custom" ? customPick : ""} showing={custom?.id ?? null} {own} onPick={pickLayout} />
+{/snippet}
+{#snippet quickBar()}{@render quickRow(false)}{/snippet}
 
 {#snippet bar(toolsView: boolean)}
   <TopBar
@@ -394,6 +498,17 @@
     {deckPin}
     onLayout={(l) => (prefs.layout = l)}
     onPin={pinDeck}
+    mine={{
+      list: mine,
+      auto: mayAuto,
+      picked: customPick,
+      showing: custom,
+      onPick: pickLayout,
+      onEdit: canEdit && custom ? () => edit(custom.id) : undefined,
+      onNew: canEdit && layoutStore.room ? () => (making = true) : undefined,
+      onManage: canEdit && layoutStore.all.length ? () => openSettings("layout", { to: "layouts" }) : undefined,
+    }}
+    quick={quickIn && !toolsView ? quickBar : undefined}
     onCustomize={() => (customizing ? (customizing = false) : openSettings("look"))}
     onFleet={() => showFleet(true)}
     tools={demo ? null : live.tools}
@@ -403,9 +518,13 @@
 {/snippet}
 
 <ResizeEdges />
-{#if design === "holo" && prefs.effects}<Backdrop />{/if}
+<PageBack {theme} {scheme} {design} effects={prefs.effects} />
 
-{#if phoneOn && section === "more"}
+{#if editing}
+  <LayoutEditor id={editing} ctx={waiting ? null : ctx} {prefs} off={noActions} onOpen={edit} onNew={() => (making = true)} onClose={() => (editing = null)} />
+{:else if themeEditing}
+  <ThemeEditor id={themeEditing} ctx={waiting ? null : ctx} {prefs} off={noActions} onOpen={editTheme} onNew={() => (themeMaking = true)} onClose={() => (themeEditing = null)} />
+{:else if phoneOn && section === "more"}
   <CockpitMore
     agent={live.agent}
     socket={live.socket}
@@ -415,13 +534,13 @@
     {inFleet}
     onSettings={() => openSettings("look")}
     onHangar={() => goSection("hangar")}
-    onTools={() => goSection("tools")}
+    onTools={hasTools ? undefined : () => goSection("tools")}
     onWhatsNew={() => (whatsNew = true)}
   />
 {:else if toolsOpen}
-  <main class="tools-main" class:phone={phoneOn} class:replay={live.replay} class:frame={toolPick.id === "finder" && !phoneOn}>
+  <main in:fade={{ duration: USUAL }} class="tools-main" class:phone={phoneOn} class:replay={live.replay && !view.remote} class:frame={toolsFramed}>
     {@render bar(true)}
-    <ToolsView tools={live.tools} {now} {where} socket={live.socket} />
+    <ToolsView tools={live.tools} {now} {where} framed={toolsFramed} socket={live.socket} />
   </main>
 {:else if actionsPage && canAct}
   <ActionsPage snap={live.snapshot} {popout} replay={live.replay && !popout} onBack={leaveActions} />
@@ -430,14 +549,17 @@
     {store}
     onBack={phoneOn ? undefined : () => showFleet(false)}
     section={phoneOn ? (section === "ops" ? "ops" : section === "hangar" ? "hangar" : "roster") : undefined}
+    onSection={phoneOn ? (s) => goSection(s === "ops" ? "ops" : "fleet") : undefined}
   />
 {:else}
-<main class:compact={compactNow} class:phone={phoneOn} class:replay={live.replay} class:fit={!compactNow && !phoneOn && canFill() && !waiting && !!ctx}>
+<main in:fade={{ duration: USUAL }} class:compact={compactNow} class:phone={phoneOn} class:replay={live.replay} class:custom={!!custom} class:fit={!waiting && !!ctx && (custom ? !custom.scroll : !compactNow && !phoneOn && canFill())}>
   {@render bar(false)}
+
+  {#if quickOn && !quickIn}{@render quickRow(true)}{/if}
 
   {#if waiting || !ctx}
     <section class="waiting">
-      <div class="radar" aria-hidden="true"><span></span><i></i></div>
+      <Radar />
       {#if live.socket !== "open"}
         {#if view.remote}
           <h1>Can't reach the PC</h1>
@@ -464,15 +586,19 @@
       </p>
     {:else if strip && phase && !customizing}<FocusStrip {ctx} {phase} />{/if}
     <div class="dash-row dock-{prefs.actionsDock}" class:with-actions={drawer} class:open={drawer && prefs.actionsOpen}>
-      <Dashboard
-        {ctx}
-        layout={compactNow ? prefs.compact : prefs.full}
-        mode={shownMode}
-        {deck}
-        editing={customizing}
-        {spotlight}
-        fillScreen={canFill() && !phoneOn}
-      />
+      {#if custom}
+        {#key custom.id}<LayoutView layout={custom} {ctx} off={noActions} />{/key}
+      {:else}
+        <Dashboard
+          {ctx}
+          layout={compactNow ? prefs.compact : prefs.full}
+          mode={shownMode === "custom" ? "center" : shownMode}
+          {deck}
+          editing={customizing}
+          {spotlight}
+          fillScreen={canFill() && !phoneOn}
+        />
+      {/if}
       {#if drawer}
         <ActionsDrawer
           snap={snap}
@@ -500,11 +626,11 @@
 
 {/if}
 
-{#if phoneOn}
-  <PhoneNav {sections} active={section === "hangar" || section === "tools" ? "more" : section} onPick={goSection} />
+{#if phoneOn && !editing && !themeEditing}
+  <PhoneNav {sections} active={section === "hangar" || (section === "tools" && !hasTools) ? "more" : section === "ops" ? "fleet" : section} onPick={goSection} />
 {/if}
 
-{#if live.replay && !fleetOpen && (demo || !view.remote)}
+{#if live.replay && !fleetOpen && !editing && !themeEditing && (demo || !view.remote)}
   <ReplayBar {live} />
 {/if}
 
@@ -528,8 +654,24 @@
   <WhatsNew onClose={closeWhatsNew} />
 {/if}
 
+{#if themeMaking}
+  <NewTheme
+    {prefs}
+    onMake={(t, side) => {
+      prefs.scheme = side;
+      editTheme(t.id);
+    }}
+    onClose={() => (themeMaking = false)}
+  />
+{/if}
+{#if making}
+  <NewLayout {screen} fleet={inFleet} onMake={(l) => edit(l.id)} onClose={() => (making = false)} />
+{/if}
+
+<Files {store} theme={{ ...theme, design }} {scheme} {screen} mayChange={canEdit && canTheme} {demo} />
+
 {#if customizing && (!fleetOpen || phoneOn)}
-  <Customize {store} compact={compactNow} agent={asPC() && !demo} uplinks={live.uplinks} updater={live.updater} gameReason={live.agent?.reason} tab={settingsTab} onClose={() => (customizing = false)} onWhatsNew={() => (whatsNew = true)} />
+  <Customize {store} compact={compactNow} agent={asPC() && !demo} editLayouts={canEdit} editThemes={canTheme} uplinks={live.uplinks} updater={live.updater} gameReason={live.agent?.reason} tab={settingsTab} at={settingsAt} onClose={() => (customizing = false)} onWhatsNew={() => (whatsNew = true)} />
 {/if}
 
 <style>
@@ -555,17 +697,21 @@
     line-height: 1.4;
   }
   main.fit {
-    height: calc(100dvh / var(--z, 1) - var(--safe-top) - var(--safe-bottom));
-    grid-template-rows: auto auto minmax(0, 1fr);
-    align-content: stretch;
+    height: calc(100dvh / var(--z, 1) - var(--safe-top) - var(--safe-bottom) - var(--phone-nav-h, 0px));
+    display: flex;
+    flex-direction: column;
   }
-  /* A tool laid out as columns that scroll on their own (the Finder) fills the screen too. */
+  /* Tools fills the screen too (decision 293.4): the top bar stays, and the tool scrolls inside. */
   main.frame {
     height: calc(100dvh / var(--z, 1) - var(--safe-top) - var(--safe-bottom));
     grid-template-rows: auto minmax(0, 1fr);
   }
-  main.fit:not(:has(:global(.focus-strip))) {
-    grid-template-rows: auto minmax(0, 1fr);
+  main.fit > .dash-row {
+    flex: 1;
+  }
+  /* The player's own layout: all the width there is, an ultrawide's too. */
+  main.custom {
+    max-width: none;
   }
   /* The dashboard and, docked to one of its edges, the Actions drawer (folded to a rail, or
      open: as wide or tall as its columns or rows of buttons). */
@@ -627,40 +773,5 @@
     border-radius: 6px;
     padding: 1px 6px;
     font-size: 0.9em;
-  }
-  .radar {
-    width: 110px;
-    height: 110px;
-    border-radius: 50%;
-    border: 1px solid var(--line-2);
-    background:
-      radial-gradient(circle, transparent 54%, var(--line) 55%, transparent 56%),
-      radial-gradient(circle, transparent 26%, var(--line) 27%, transparent 28%),
-      linear-gradient(90deg, transparent 49.5%, var(--line) 50%, transparent 50.5%),
-      linear-gradient(0deg, transparent 49.5%, var(--line) 50%, transparent 50.5%);
-    position: relative;
-    overflow: hidden;
-  }
-  .radar span {
-    position: absolute;
-    inset: 0;
-    background: conic-gradient(from 0deg, transparent 75%, var(--accent-dim));
-    animation: spin 2.4s linear infinite;
-  }
-  .radar i {
-    position: absolute;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    left: 66%;
-    top: 30%;
-    background: var(--accent);
-    box-shadow: 0 0 10px var(--accent);
-    animation: pulse 2.4s ease-in-out infinite;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
   }
 </style>

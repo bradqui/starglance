@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ease } from "../lib/motion";
   // The Focus strip (Settings → Flight phases): one fixed band at the top of the dashboard
   // with the numbers that matter in this phase. It never moves; only its content changes.
   import { alertLights } from "../lib/alerts";
@@ -62,7 +63,7 @@
   });
 </script>
 
-<section class="strip focus-strip" aria-label="Focus: {PHASE_NAMES[phase]}">
+<section class="strip focus-strip" in:ease aria-label="Focus: {PHASE_NAMES[phase]}">
   <span class="phase">{PHASE_NAMES[phase]}</span>
   <div class="items">
     {#each items as [label, value, tone] (label)}

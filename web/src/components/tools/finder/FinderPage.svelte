@@ -33,11 +33,14 @@
   let {
     now,
     where,
+    framed = false,
     socket,
   }: {
     now: number;
     /** Changes when the player gets somewhere else, so "nearest" is asked for again. */
     where: string;
+    /** The view fills the screen, and each part scrolls on its own (decision 293.4). */
+    framed?: boolean;
     socket: "connecting" | "open" | "closed";
   } = $props();
 
@@ -220,7 +223,7 @@
   />
 {/snippet}
 
-<div class="finder" class:single class:page={!phone.on} bind:clientWidth={width}>
+<div class="finder" class:single class:page={framed} bind:clientWidth={width}>
   {#if !s}
     <p class="wait">{failed || (socket === "open" ? "Waiting for the agent…" : view.remote ? "Can't reach the PC." : "Can't reach the agent.")}</p>
   {:else if !s.on}
@@ -372,7 +375,7 @@
     min-height: 0;
   }
   .finder.page {
-    height: 100%;
+    flex: 1;
   }
   .wait,
   .none {
@@ -620,10 +623,10 @@
     padding: 12px;
   }
 
-  /* A phone is one page that scrolls, not a frame. */
-  :global(html.phone) .side,
-  :global(html.phone) .detail,
-  :global(html.phone) .list {
+  /* A phone, or a window too short to share, is one page that scrolls, not a frame. */
+  .finder:not(.page) .side,
+  .finder:not(.page) .detail,
+  .finder:not(.page) .list {
     overflow: visible;
   }
   @media (pointer: coarse) {

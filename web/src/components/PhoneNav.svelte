@@ -20,10 +20,12 @@
     hangar: "M1.5 13.5V6.5L8 2.5l6.5 4v7 M4.5 13.5v-5h7v5",
     cards: "M2 3h5.5v4.5H2z M8.5 3H14v4.5H8.5z M2 8.5h5.5V13H2z M8.5 8.5H14V13H8.5z",
     more: "M3.5 8h.01 M8 8h.01 M12.5 8h.01",
+    tools: "M12.08 2.08 9.55 4.61l1.84 1.84 2.53-2.53A3.9 3.9 0 0 1 8.87 9.19l-3.81 3.8a1.45 1.45 0 0 1-2.05-2.05l3.8-3.81a3.9 3.9 0 0 1 5.27-5.05z",
   } as const;
 </script>
 
 <script lang="ts">
+  import { slides } from "../lib/motion";
   // The phone layout's sections (spec decision 67): a bar along the bottom of the screen,
   // or a rail down the left edge with the phone on its side. Each is a whole screen.
   import { phone } from "../lib/phone.svelte";
@@ -31,7 +33,7 @@
   let { sections, active, onPick }: { sections: PhoneSection[]; active: string; onPick: (id: string) => void } = $props();
 </script>
 
-<nav class="phone-nav topbar" class:side={phone.sideways} aria-label="Sections">
+<nav class="phone-nav topbar" class:side={phone.sideways} use:slides={active} aria-label="Sections">
   {#each sections as s (s.id)}
     <button
       type="button"
@@ -68,6 +70,7 @@
     backdrop-filter: blur(10px);
   }
   button {
+    position: relative;
     flex: 1 1 0;
     max-width: 96px;
     min-height: 50px;
@@ -82,10 +85,17 @@
     color: var(--text-2);
     font: inherit;
     cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
   }
   button.on {
     color: var(--accent);
+  }
+  /* (slides over from the last section: lib/motion.ts, `slides`) */
+  button.on::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform-origin: 0 0;
+    border-radius: inherit;
     background: color-mix(in srgb, var(--accent) 12%, transparent);
   }
   button:focus-visible {

@@ -11,7 +11,10 @@
 //
 //   npm run demo     build the demo pages first (public/demo/)
 //   npm run phone    check them (CI runs both); PHONE_SHOTS=<dir> also saves screenshots,
-//                    PHONE_TINY=1 lists the small text, PHONE_OPS=0 skips the ops
+//                    PHONE_TINY=1 lists the small text, PHONE_OPS=0 skips the ops,
+//                    PHONE_ONLY=<name> checks only the pages whose name starts with it
+//                    and PHONE_SIZE=<390x844> only that size (PHONE_PORT=<n> lets several
+//                    of those run side by side)
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
@@ -23,7 +26,7 @@ import { chromium } from "playwright";
 const SITE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ROOT = path.resolve(SITE, "..");
 const PUBLIC = path.join(SITE, "public");
-const PORT = 4192;
+const PORT = Number(process.env.PHONE_PORT ?? 4192);
 const BASE = `http://127.0.0.1:${PORT}`;
 const SHOTS = process.env.PHONE_SHOTS ?? null;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -38,11 +41,105 @@ const SIZES = {
 /** Tablets: the desktop layouts, not the phone's. */
 const TABLETS = new Set(["820x1180", "1180x820"]);
 
+// Your own layouts (spec decision 283.4): the list in Settings, a new one, and its editor with
+// a gauge selected.
+async function pickCustom(page) {
+  await page.locator(".drawer").getByRole("radio", { name: "Custom" }).click();
+}
+async function newLayout(page) {
+  await page.evaluate(() => dispatchEvent(new CustomEvent("sg:layout", { detail: null })));
+  await page.locator('[role="dialog"]').waitFor();
+}
+async function editPart(page) {
+  await newLayout(page);
+  await page.getByRole("button", { name: "Make it" }).click();
+  await page.locator('.board .slot[aria-label^="Speed"]').first().click();
+  // The pieces of its gauge, one of them open (spec decision 283.8).
+  await page.locator(".inspector .head", { hasText: "Pointer" }).click();
+}
+
+async function renameLayout(page) {
+  await newLayout(page);
+  await page.getByRole("button", { name: "Make it" }).click();
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.evaluate(() => dispatchEvent(new CustomEvent("ft:settings", { detail: "layout" })));
+  await page.getByRole("button", { name: /^More for/ }).first().click();
+  await page.getByRole("menuitem", { name: "Rename" }).click();
+}
+
+// Your own themes (spec decision 302.3): a new one, each kind of control in its editor, and the
+// list in Settings. (These wait for the top bar: the layouts before them leave one of their own on.)
+async function newTheme(page) {
+  await page.evaluate(() => dispatchEvent(new CustomEvent("sg:theme", { detail: null })));
+  await page.locator('[role="dialog"]').waitFor();
+}
+const editTheme = (tab, open) => async (page) => {
+  await newTheme(page);
+  await page.getByRole("radio", { name: /^Nebula/ }).click();
+  await page.getByRole("button", { name: "Make it" }).click();
+  await page.locator(".side").getByRole("tab", { name: tab }).click();
+  if (open) await page.locator(".controls button", { hasText: open }).first().click();
+};
+async function themeList(page) {
+  await editTheme("Colors")(page);
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.evaluate(() => dispatchEvent(new CustomEvent("ft:settings", { detail: "look" })));
+  await page.getByRole("button", { name: /^More for/ }).first().click();
+  await page.getByRole("menuitem", { name: "Rename" }).click();
+}
+
+// Sharing and opening files (spec decision 304.1): the dialogs, with a layout that has buttons.
+const SHARED = {
+  starglance: "layout",
+  format: 1,
+  version: "1.7.0",
+  by: "Kestrel",
+  layouts: [
+    {
+      id: "l1",
+      name: "Shared layout",
+      screen: "desktop",
+      cols: 48,
+      rows: 25,
+      parts: [
+        { id: "p1", kind: "reading", reading: "speed", display: "dial", x: 0, y: 0, w: 12, h: 12 },
+        { id: "p2", kind: "action", button: "button", action: "v_eject", title: "Lights", x: 12, y: 0, w: 6, h: 6 },
+        { id: "p3", kind: "action", button: "button", action: "v_toggle_landing_system", x: 18, y: 0, w: 6, h: 6 },
+      ],
+    },
+  ],
+};
+async function openFile(page) {
+  await page.evaluate((f) => dispatchEvent(new CustomEvent("sg:open", { detail: new File([JSON.stringify(f)], "a.starglance") })), SHARED);
+  await page.getByRole("button", { name: "Add it" }).waitFor();
+}
+async function shareTheme(page) {
+  await editTheme("Colors")(page);
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.evaluate(() => dispatchEvent(new CustomEvent("ft:settings", { detail: "look" })));
+  await page.getByRole("button", { name: /^More for/ }).first().click();
+  await page.getByRole("menuitem", { name: "Share…" }).click();
+  await page.getByRole("button", { name: "Save the file…" }).waitFor();
+}
+
 // What to load, and the part of the page that is the app (the fleet demo sits in a write-up).
 const SURFACES = [
   { name: "cockpit", url: "/demo/cockpit.html?badge=0&live", wait: ".dash", root: "body" },
   { name: "cockpit-more", url: "/demo/cockpit.html?badge=0&live#more", wait: ".set-card", root: "body", phoneOnly: true },
   { name: "cockpit-settings", url: "/demo/cockpit.html?badge=0&live&customize=look", wait: ".drawer", root: ".drawer" },
+  { name: "custom", url: "/demo/cockpit.html?badge=0&live&layout=custom", wait: ".quick", root: "body" },
+  { name: "custom-settings", url: "/demo/cockpit.html?badge=0&live&layout=custom&customize=layout", wait: ".drawer", root: ".drawer", act: pickCustom },
+  { name: "custom-new", url: "/demo/cockpit.html?badge=0&live&layout=custom", wait: ".quick", root: '[role="dialog"]', act: newLayout },
+  { name: "custom-editor", url: "/demo/cockpit.html?badge=0&live&layout=custom", wait: ".quick", root: ".editor", act: editPart },
+  { name: "custom-rename", url: "/demo/cockpit.html?badge=0&live&layout=custom", wait: ".quick", root: ".drawer", act: renameLayout },
+  { name: "theme-new", url: "/demo/cockpit.html?badge=0&live", wait: "main .topbar", root: '[role="dialog"]', act: newTheme },
+  { name: "theme-colors", url: "/demo/cockpit.html?badge=0&live", wait: "main .topbar", root: ".editor", act: editTheme("Colors", "Panels") },
+  { name: "theme-page", url: "/demo/cockpit.html?badge=0&live", wait: "main .topbar", root: ".editor", act: editTheme("Page") },
+  { name: "theme-panels", url: "/demo/cockpit.html?badge=0&live", wait: "main .topbar", root: ".editor", act: editTheme("Panels", "Raised") },
+  { name: "theme-text", url: "/demo/cockpit.html?badge=0&live", wait: "main .topbar", root: ".editor", act: editTheme("Text") },
+  { name: "theme-list", url: "/demo/cockpit.html?badge=0&live", wait: "main .topbar", root: ".drawer", act: themeList },
+  { name: "share-open", url: "/demo/cockpit.html?badge=0&live", wait: "main .topbar", root: ".dialog", act: openFile },
+  { name: "share-save", url: "/demo/cockpit.html?badge=0&live", wait: "main .topbar", root: ".dialog", act: shareTheme },
   { name: "fleet", url: "/demo/", wait: "#demo > .frame .board", root: "#demo > .frame" },
   { name: "fleet-member", url: "/demo/#ace", wait: "#demo > .frame .board", root: "#demo > .frame" },
 ];
@@ -102,7 +199,8 @@ function checks(rootSel) {
   for (const el of offSet) if (!offSet.has(el.parentElement)) out.off.push(where(el));
   const targets = 'button, a[href], input:not([type=hidden]), select, textarea, [role=button], [role=tab], [role=switch], [role=radio], summary';
   for (const el of root.querySelectorAll(targets)) {
-    if (!shown(el) || el.disabled) continue;
+    // (The layout editor's parts are drawn to scale: the buttons beside them do the same.)
+    if (!shown(el) || el.disabled || el.closest(".board, [inert]")) continue;
     const r = el.getBoundingClientRect();
     let w = r.width;
     let h = r.height;
@@ -157,8 +255,10 @@ async function judge(page, name, file, root, inFrame = false, tablet = false) {
 }
 
 for (const [size, viewport] of Object.entries(SIZES)) {
+  if (process.env.PHONE_SIZE && size !== process.env.PHONE_SIZE) continue;
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
   for (const s of SURFACES) {
+    if (process.env.PHONE_ONLY && !s.name.startsWith(process.env.PHONE_ONLY)) continue;
     if (s.phoneOnly && TABLETS.has(size)) continue; // (a phone's section; a tablet has no More)
     const page = await ctx.newPage();
     const name = `${s.name} ${size}`;
@@ -166,6 +266,7 @@ for (const [size, viewport] of Object.entries(SIZES)) {
       await page.goto(BASE + s.url);
       await page.waitForSelector(s.wait, { timeout: 20_000 });
       await sleep(2500);
+      if (s.act) await s.act(page).then(() => sleep(500));
       await judge(page, name, `${s.name}-${size}`, s.root, s.root === "#demo > .frame", TABLETS.has(size));
     } catch (e) {
       failed++;

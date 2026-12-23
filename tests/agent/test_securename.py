@@ -486,6 +486,8 @@ def test_full_control_from_a_device_paired_over_https(tmp_path):
                 out["hello_off"] = (await hello()).get("full")
                 out["settings_off"] = await call("GET", "/api/agent/settings")
                 out["deck_off"] = await call("POST", "/api/actions/deck", {"deck": None})
+                out["layouts_off"] = await call("POST", "/api/layouts", {"layouts": []})
+                out["themes_off"] = await call("POST", "/api/themes", {"themes": []})
                 on = {"id": device.id, "full": True}
                 state = await _settings(local, server, "lan/device", on)
                 out["listed"] = state["devices"][0]
@@ -552,6 +554,8 @@ def test_full_control_from_a_device_paired_over_https(tmp_path):
                 out["shown"] = saved
                 # A change: done, and the PC hears of it.
                 out["deck_on"] = await call("POST", "/api/actions/deck", {"deck": None})
+                out["layouts_on"] = await call("POST", "/api/layouts", {"layouts": []})
+                out["themes_on"] = await call("POST", "/api/themes", {"themes": []})
                 out["no_origin"] = await call(
                     "POST", "/api/actions/deck", {"deck": None}, headers={}
                 )
@@ -586,7 +590,9 @@ def test_full_control_from_a_device_paired_over_https(tmp_path):
     assert out["hello_off"] is False
     status, refused = out["settings_off"]
     assert status == 403 and "Full control is off" in refused["error"]
-    assert out["deck_off"][0] == 403
+    assert out["deck_off"][0] == 403 and out["layouts_off"][0] == 403
+    assert out["themes_off"][0] == 403
+    assert out["layouts_on"][0] == 200 and out["themes_on"][0] == 200
     assert out["listed"]["full"] is True and out["hello_on"] is True
     status, settings = out["settings_on"]
     assert status == 200 and settings["lan"] is None and settings["device"] is True

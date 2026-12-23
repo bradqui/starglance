@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fade, USUAL } from "../lib/motion";
   // One fleet in the cockpit page: that hub's fleet board, fed by this PC's agent (it signs
   // in to the hub with the PC's link and relays the stream). Same board as the hub's page.
   import { onMount } from "svelte";
@@ -16,7 +17,10 @@
     onBack,
     hub = null,
     section,
+    onSection,
   }: {
+    /** Roster or Ops, picked inside Fleet on a phone (decision 292.1). */
+    onSection?: (s: "roster" | "ops") => void;
     store: PrefsStore;
     onBack?: () => void;
     /** The phone layout's section (spec decision 67): the roster, Ops or the Hangar. */
@@ -55,7 +59,7 @@
   });
 </script>
 
-<div class="local-fleet">
+<div class="local-fleet" in:fade|global={{ duration: USUAL }}>
   {#if me}
     <Board
       {mode}
@@ -68,6 +72,7 @@
       defaultView="cards"
       {onBack}
       {section}
+      {onSection}
       onHub={asPC() ? () => openOnHub(hub) : undefined}
       wingAction={asPC() ? wingAction : undefined}
       opAction={asPC() ? opAction : undefined}

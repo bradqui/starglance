@@ -597,15 +597,19 @@ def deck_file() -> Path:
     return paths.data_dir() / "actions.json"
 
 
-def load_deck() -> dict | None:
+def read_deck() -> dict | None:
     """Your pages of buttons, as the cockpit page last saved them; None until you change
     the ready-made ones (the page has those). Kept on this PC, so every window showing the
-    cockpit has the same pages."""
+    cockpit has the same pages. OSError when the file can't be read just now."""
+    return paths.read_json(deck_file())
+
+
+def load_deck() -> dict | None:
+    """The same, where not knowing is as good as none (your ship's page on a hub)."""
     try:
-        data = json.loads(deck_file().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        return read_deck()
+    except OSError:
         return None
-    return data if isinstance(data, dict) else None
 
 
 def save_deck(deck: object) -> dict | None:

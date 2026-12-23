@@ -7,7 +7,7 @@
 </script>
 
 <script lang="ts">
-  import { fly } from "svelte/transition";
+  import { drawer, slides } from "../lib/motion";
   import { COMPACT_PRESETS, PANELS, PRESETS, SPANS, type Layout, type Span } from "../lib/panels";
   import type { PrefsStore } from "../lib/prefs.svelte";
   import { DESIGNS } from "../lib/designs";
@@ -21,6 +21,10 @@
   import { SCALES } from "../lib/scale";
   import { awake, wakeSupport } from "../lib/wakelock.svelte";
   import AgentSettings from "./AgentSettings.svelte";
+  import { layoutStore } from "../lib/custom/store.svelte";
+  import LayoutList from "./custom/LayoutList.svelte";
+  import { themeStore } from "../lib/look/store.svelte";
+  import ThemeList from "./look/ThemeList.svelte";
   import HeaderAlerts from "./HeaderAlerts.svelte";
   import Group from "./settings/Group.svelte";
   import Row from "./settings/Row.svelte";
@@ -38,8 +42,11 @@
     updater = null,
     gameReason = null,
     tab: startTab = "look",
+    at = null,
     selfAlerts = true,
     layouts = true,
+    editLayouts = false,
+    editThemes = false,
     onWhatsNew,
   }: {
     store: PrefsStore;
@@ -52,18 +59,31 @@
     /** Why the agent has no telemetry, if it knows (`AgentState.reason`). */
     gameReason?: string | null;
     tab?: SettingsTab | "dashboard";
+    /** Opens at the player's own layouts, in Layout. */
+    at?: { to: "layouts" } | null;
     /** Header alerts: your top bar's columns too (the cockpit view, not the hub's page). */
     selfAlerts?: boolean;
     /** The layout choice (the cockpit view; the fleet page's member panes are always Grid). */
     layouts?: boolean;
+    /** The player's own layouts can be changed here (the PC, or a device with Full control). */
+    editLayouts?: boolean;
+    /** And their themes. */
+    editThemes?: boolean;
     /** Opens What's new (decision 274.1), shown under every tab. */
     onWhatsNew?: () => void;
   } = $props();
   const zoom = $derived(pageZoom.value);
   let tab = $state<SettingsTab>("look");
   $effect.pre(() => {
-    const t = settingsTab(startTab);
+    const t = at ? "layout" : settingsTab(startTab);
     tab = t === "agent" && !agent ? "look" : t;
+  });
+  let yours = $state<HTMLElement>();
+  let went: typeof at = null; // once each time it's asked for, not on every visit to the tab
+  $effect(() => {
+    if (!at || at === went || !yours) return;
+    went = at;
+    yours.scrollIntoView({ block: "start" });
   });
   const TABS = $derived<[SettingsTab, string][]>([
     ["look", "Look"],
@@ -74,6 +94,8 @@
   ]);
 
   const prefs = $derived(store.value);
+  /** The one being worn, when the player made it. */
+  const yourTheme = $derived(themeStore.get(prefs.theme));
   const wake = wakeSupport();
   const FOCUS: { id: Focus; label: string; hint: string }[] = [
     { id: "off", label: "Off", hint: "Panels look the same no matter what you're doing." },
@@ -138,7 +160,7 @@
 
 <svelte:window onkeydown={onKey} />
 
-<aside class="drawer" transition:fly={{ x: 420, duration: 220 }} aria-label="Settings">
+<aside class="drawer" transition:drawer aria-label="Settings">
   <div class="top">
     <header>
       <div>
@@ -149,7 +171,7 @@
       </div>
       <button class="done tap" onclick={onClose}>Done</button>
     </header>
-    <div class="set-tabs" role="tablist" aria-label="Settings">
+    <div class="set-tabs" use:slides={tab} role="tablist" aria-label="Settings">
       {#each TABS as [id, label] (id)}
         <button role="tab" aria-selected={tab === id} class:on={tab === id} onclick={() => (tab = id)}>{label}</button>
       {/each}
@@ -158,7 +180,7 @@
 
   <div class="set-page body">
     {#if tab === "agent"}
-      <AgentSettings {uplinks} {updater} {gameReason} />
+      <AgentSettings {store} {uplinks} {updater} {gameReason} />
     {:else if tab === "look"}
       <Group>
         <Toggle
@@ -168,15 +190,17 @@
         />
       </Group>
 
-      <Group title="Design" note={prefs.matchShip ? "You get this one when you're not in a ship." : undefined} bare>
+      {#if editThemes || themeStore.all.length}<ThemeList {prefs} canEdit={editThemes} />{/if}
+
+      <Group title="Design" note={yourTheme ? `${yourTheme.name} has its own style, so this is for the themes below.` : prefs.matchShip ? "You get this one when you're not in a ship." : undefined} bare>
         <div class="designs" role="radiogroup" aria-label="Design">
           {#each DESIGNS as d (d.id)}
             <button
               class="design"
-              class:on={prefs.design === d.id}
+              class:on={!yourTheme && prefs.design === d.id}
               onclick={() => (prefs.design = d.id)}
               role="radio"
-              aria-checked={prefs.design === d.id}
+              aria-checked={!yourTheme && prefs.design === d.id}
               title={d.blurb}
             >
               <span class="pv" aria-hidden="true"><DesignPreview design={d.id} /></span>
@@ -186,7 +210,7 @@
         </div>
       </Group>
 
-      <Group title="Theme" bare>
+      <Group title={themeStore.all.length ? "Built-in themes" : "Theme"} bare>
         <div class="themes" role="radiogroup" aria-label="Theme">
           {#each THEMES as t (t.id)}
             {@const p = palette(t, prefs.scheme)}
@@ -243,12 +267,18 @@
             {:else if prefs.layout === "deck"}
               <b>{mode?.name}</b> switches the deck under Flight and Ship to match what you're doing, whether that's combat, a live op,
               being on foot, or just flying. Click a deck to keep it there, and click it again to let it switch.
+            {:else if prefs.layout === "custom"}
+              <b>{mode?.name}</b> shows a layout you made yourself. You decide which gauges, panels, and Actions buttons are on it, where
+              they go, how big they are, and what they look like.
             {:else}
               <b>{mode?.name}</b> lets you arrange the panels yourself. Start with a preset, then change it below or drag panels on the
               page.
             {/if}
           </p>
         </Group>
+        {#if prefs.layout === "custom" || layoutStore.all.length}
+          <div class="yours" bind:this={yours}><LayoutList {prefs} canEdit={editLayouts} /></div>
+        {/if}
       {/if}
 
       {#if gridEditing}
@@ -296,7 +326,11 @@
       {/if}
 
       <Group title="Flight phases">
-        <Row label="Follow the flight" hint={FOCUS.find((f) => f.id === prefs.focus)?.hint} stack>
+        <Row
+          label="Follow the flight"
+          hint="{FOCUS.find((f) => f.id === prefs.focus)?.hint}{layouts && prefs.layout === 'custom' && (prefs.focus === 'spot' || prefs.focus === 'both') ? ' It never dims the layouts you made yourself.' : ''}"
+          stack
+        >
           <Seg label="Follow the flight" options={FOCUS} bind:value={prefs.focus} fill />
         </Row>
       </Group>
@@ -407,11 +441,16 @@
   .top {
     position: sticky;
     top: 0;
-    z-index: 1;
+    z-index: 2; /* over the switches and choices that scroll under it */
     display: grid;
     gap: 12px;
     padding: calc(16px + var(--safe-top)) calc(18px + var(--safe-right)) 0 18px;
     background: color-mix(in srgb, var(--bg) 97%, transparent);
+  }
+  .yours {
+    display: grid;
+    gap: 20px;
+    scroll-margin-top: calc(118px + var(--safe-top)); /* clear of .top */
   }
   .body {
     padding: 18px calc(18px + var(--safe-right)) calc(28px + var(--safe-bottom)) 18px;
@@ -552,7 +591,7 @@
   }
   .modes {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 6px;
   }
   .mode {
@@ -586,6 +625,11 @@
     grid-template-columns: 0.6fr 1fr 1fr 1fr;
     grid-template-rows: 1.3fr 1fr;
     grid-template-areas: "a a a b" "c d e e";
+  }
+  .mini.custom {
+    grid-template-columns: 1.4fr 0.8fr 0.6fr 1.2fr;
+    grid-template-rows: 1fr 1.4fr;
+    grid-template-areas: "a b b e" "a c d e";
   }
   .mini i:nth-child(1) {
     grid-area: a;

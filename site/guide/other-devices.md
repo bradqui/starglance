@@ -76,7 +76,7 @@ This weakens a protection Chrome gives you. Pages from an address on this list g
 
 ### On a phone
 
-On a phone, the cockpit has a bar along the bottom, or down the left side when you turn the phone sideways. **Ship** has your panels, **Actions** has your buttons, **Fleet** and **Ops** show up when you're in a fleet, and **More** has the settings, the Hangar, and the flag for marking a moment. A tablet gets the same layouts as the PC.
+On a phone, the cockpit has a bar along the bottom, or down the left side when you turn the phone sideways. **Ship** has your panels, **Actions** has your buttons, **Fleet** and **Ops** show up when you're in a fleet, and **More** has the settings, the Hangar, and the flag for marking a moment. A tablet gets the same layouts as the PC. If you'd rather have something different on it, you can [make a layout](/guide/layouts) just for your phone or tablet.
 
 ### Actions on a phone or tablet
 
@@ -94,7 +94,7 @@ A device you paired over plain `http://` can only watch, so pair it again with t
 
 ### Full control
 
-If you switch on **Full control** for a device, it can do almost everything you can do on the PC. That includes every Action, guarded ones too, so switching it on also switches on **Actions** and **Guarded actions** for that device, and they stay on until you switch Full control off. It also includes choosing what you share, pausing or leaving a fleet, the game's telemetry switch, wings and op sign-ups, Fleet settings, problem reports, checking for updates, and editing your Actions pages.
+If you switch on **Full control** for a device, it can do almost everything you can do on the PC. That includes every Action, guarded ones too, so switching it on also switches on **Actions** and **Guarded actions** for that device, and they stay on until you switch Full control off. It also includes choosing what you share, pausing or leaving a fleet, the game's telemetry switch, wings and op sign-ups, Fleet settings, problem reports, checking for updates, and editing your Actions pages, your layouts, and your themes, or [sharing](/guide/sharing) them. Backing everything up is only on the PC.
 
 There are some things it can't do. It can't change **Other devices**, so it can't give itself or another device more access. It also can't install an update, control the app's window, join a fleet, link the PC to one, or change a fleet's **Actions from its page** switches. You have to do those on the PC.
 

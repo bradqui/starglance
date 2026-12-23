@@ -10,12 +10,12 @@
     note = "No data",
     tone = "auto",
     active = false,
-  }: { value: number | null; label: string; note?: string; tone?: "auto" | "accent"; active?: boolean } =
+  }: { value: number | null; label: string; note?: string; tone?: "auto" | "accent" | "good" | "warn" | "bad" | "muted"; active?: boolean } =
     $props();
 
   const level = $derived(value == null ? null : Math.max(0, Math.min(1, value)));
   const color = $derived(
-    level == null ? "muted" : tone === "accent" ? "accent" : level < 0.1 ? "bad" : level < 0.25 ? "warn" : "good",
+    level == null ? "muted" : tone !== "auto" ? tone : level < 0.1 ? "bad" : level < 0.25 ? "warn" : "good",
   );
 </script>
 
@@ -88,7 +88,7 @@
     background: #ffffff88;
   }
   .active .fill {
-    animation: pulse 0.8s ease-in-out infinite;
+    animation: pulse var(--look) ease-in-out infinite;
   }
   .mark {
     position: absolute;

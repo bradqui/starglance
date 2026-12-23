@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { calm } from "../../lib/motion";
   import { onMount, untrack } from "svelte";
   import { Tween } from "svelte/motion";
   import { beat, onBeat } from "../../lib/beat.svelte";
-  import { useDesign } from "../../lib/designs";
+  import { useGauges } from "../../lib/designs";
   import { glow } from "../../lib/glow.svelte";
 
   // A 270° dial, drawn the way the page's design draws dials (designs.ts): Precision's thin
@@ -64,7 +65,7 @@
     compact?: boolean;
   } = $props();
 
-  const design = useDesign();
+  const design = useGauges();
   const d = $derived(design());
   const uid = $props.id();
 
@@ -85,7 +86,7 @@
   const arcLen = (r: number, a0: number, a1: number) => (Math.abs(a1 - a0) * Math.PI * r) / 180;
 
   // The value glides between readings (17 a second) instead of jumping.
-  const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const still = calm();
   const eased = Tween.of(() => value ?? zero ?? min, { duration: still ? 0 : 150 });
   // It moves on the page's beat (decision 79), with everything else that moves by itself,
   // so the browser shows a new frame only on the beat.
@@ -219,7 +220,7 @@
   const boostPct = $derived(boost == null ? "" : `${Math.round(Math.max(0, Math.min(1, boost)) * 100)}%`);
 </script>
 
-<div class="dial" class:compact role="img" aria-label="{label} {display} {unit}">
+<div class="dial round-face" class:compact role="img" aria-label="{label} {display} {unit}">
   {#if d === "precision"}
     <svg viewBox="0 0 240 240" aria-hidden="true">
       <defs>

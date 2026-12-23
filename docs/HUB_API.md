@@ -280,6 +280,10 @@ Link people to `data.op.url`: it opens the op on the fleet page.
 
 `uses`: 1, 5, 25 or `null` (unlimited). `days`: 1, 7, 30 or `null` (never expires). Returns `201` with `{"url": "https://fleet.example.org/join/...", "expires_at": ..., "max_uses": 1, ...}`. Keys can only make member invites.
 
+## Files members share
+
+A layout or a theme somebody posts as a `.starglance` file has nothing to do with the hub, but a bot can read it and show a picture of it. [FILES.md](FILES.md) has the format and an example.
+
 ## Example: a Discord bot
 
 A Red-DiscordBot cog (or any discord.py bot) needs only `aiohttp`, which Red already ships. The hub address and key belong in the bot's own config, not in code.

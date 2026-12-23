@@ -2,9 +2,10 @@
 
 This is the guide for anyone changing what Starglance's pages look like or how they behave: the cockpit (the app's window and `http://127.0.0.1:8740`), *Show on other devices* on a phone or tablet, the hub's fleet page and Fleet settings. Read it before your first change to `web/`, and use the checklist at the end before you open a pull request.
 
-It's the short version. The details live in three other documents, and this guide links to them rather than repeating them:
+It's the short version. The details live in four other documents, and this guide links to them rather than repeating them:
 
 - [THEMES.md](THEMES.md): designs, themes, every token, the hook classes, the settings kit's rules.
+- [MOTION.md](MOTION.md): what moves, how, and why.
 - [PERFORMANCE.md](PERFORMANCE.md): what a page costs beside the game, the rules that keep it cheap, how to measure.
 - [SPEC.md](SPEC.md): the numbered decisions, with the reasons. The ones about the interface are 52–56 (designs, layouts, no scrolling, the hub's pages), 67 (phones), 72–76 (cards and top bars), 77–82 (performance) and 85 (touch screens). Code comments cite them as "spec decision N".
 
@@ -23,16 +24,18 @@ It's the short version. The details live in three other documents, and this guid
 |---|---|
 | Tokens, base classes (`.label`, `.display`, `.num`, `.chip`, `.panel`, `.tap`, `.hd-btn`) | [web/src/app.css](../web/src/app.css) |
 | The settings kit's classes (`.set-*`) | [web/src/settings.css](../web/src/settings.css) |
-| The settings kit's components: `Group`, `Row`, `Toggle`, `Seg` | [web/src/components/settings/](../web/src/components/settings/) |
+| The settings kit's components: `Group`, `Row`, `Toggle`, `Seg`, `Slider`, `Ask`, `Menu` | [web/src/components/settings/](../web/src/components/settings/) |
 | Each design's page-wide rules, and the makers' details | [web/src/designs.css](../web/src/designs.css) |
 | Themes and designs | [web/src/lib/themes.ts](../web/src/lib/themes.ts), [web/src/lib/designs.ts](../web/src/lib/designs.ts) |
+| The player's own themes | `lib/look/` (`model.ts` the shape, `build.ts` how it's drawn, `patterns.ts`, `fonts.ts`), `components/look/` |
 | Dialogs | [web/src/components/fleet/Dialog.svelte](../web/src/components/fleet/Dialog.svelte) |
 | Top bars | `TopBar.svelte` (cockpit), `fleet/FleetBar.svelte`, `header/ViewSwitch.svelte`, `header/Conn.svelte` |
 | Dashboard panels | `components/panels/`, framed by `PanelFrame.svelte`; registry in `lib/panels.ts`, layouts in `lib/layouts.ts` |
+| Placeable parts (custom layouts) | `lib/parts/readings.ts` (what), `lib/parts/displays.ts` (how), `lib/parts/gauge.ts` (a round gauge's pieces), drawn by `components/parts/Part.svelte`; `npm run parts` shows them all |
 | Fleet cards | `fleet/Cards.svelte`, `fleet/MemberCard.svelte`, `lib/priority.ts` |
 | Phones | `lib/phone.svelte.ts`, `PhoneNav.svelte` |
 | Fitting and zoom | `lib/fill.svelte.ts`, `lib/fit.ts`, `lib/scale.ts` (`zoomOf`) |
-| What moves | `lib/beat.ts`, `lib/beat.svelte.ts`, `lib/beat-css.ts`, `lib/glow.svelte.ts`, `lib/seen.ts` |
+| What moves | `lib/motion.ts`, `lib/beat.ts`, `lib/beat.svelte.ts`, `lib/beat-css.ts`, `lib/glow.svelte.ts`, `lib/seen.ts` |
 
 The page is Svelte 5 with TypeScript. `web/src/lib/types.ts` mirrors the Python models, so a change to one is a change to both.
 
@@ -133,10 +136,12 @@ Which control:
 | Someone answering for themselves (Coming? Going / Maybe / Can't; an op's prep: Done / Not yet / Can't) | `Seg` with `fill`, one per question; a done item may fold to a line with Change (`PrepList.svelte`) | A tick box: there are more answers than yes and no |
 | One of a few (two to about five) | `Seg`; `fill` to take the row's width | A row of chips acting as choices, radio buttons |
 | One of many, or a long list | `<select class="set-select">` | A long `Seg` |
+| A number where about right is enough (corners, a shadow's softness) | `Slider`: its label, the number and a way back to the usual, over the track | A bare range input, a number box |
 | Text | `<input class="set-input">`; a field with its button on one line is `.set-inline` | Unstyled inputs |
 | Doing something that removes or can't be undone | `Ask` (asks beside the button) | `confirm()`, a second dialog |
 | More actions than fit, or ones used less | `Menu` (a ⋯ button and a list of `role="menuitem"` buttons; `danger` for one that removes) | A menu drawn by hand |
-| A picture of each choice (designs, layouts) | A `Group` with `bare` and a grid of cards with `role="radio"` (see Settings → Look) | |
+| A picture of each choice (designs, layouts, patterns, shadows) | A `Group` with `bare` and a grid of cards with `role="radio"` (see Settings → Look); small ones are `.set-picks` with `.set-pick` | |
+| A color | `look/ColorField.svelte`: a swatch and its hex on one line, which opens to the picker, the hex and, where it may be see-through, a slider | A bare color input |
 
 Words in forms:
 
@@ -157,9 +162,9 @@ Six kinds, each for one job. Pick by the job, and copy the existing one rather t
 | Sections of a settings page or dialog | `set-tabs`: a row of `<button role="tab" aria-selected class:on>` inside `role="tablist"` | Small label text, an accent underline under the chosen one | Settings drawer, Admin, Report a problem's files |
 | Switching what a section shows | `view-tabs` (`app.css`): `<button role="tab" aria-selected class:on>` inside `<div class="view-tabs" role="tablist">` | A joined row like `Seg` in the label style, the chosen one filled with the accent; on a touch screen 44 px tall, and on a phone the row's full width | Roster \| Cards, Overview \| Cards \| Ops, an op's Overview \| Readiness |
 | Grouping a list, or a view's angle, inside a panel | `view-tabs small`, `role="radiogroup"` with `role="radio"` buttons (or `aria-pressed`), each `tap` | The same row, smaller; on a touch screen as tall as the buttons beside it, each at least 44 px wide, still one line | The roster's and the hangar's *Group by*, the Ship panel's 3D \| Top |
-| Which view, and the layout | `header/ViewSwitch.svelte` (View: Cockpit, Compact, Fleet) and `header/StylePick.svelte` (Style: layout and deck), both made of `header/PickList.svelte` | A pick list at the top bar's height: the pick on the button, a list under it; arrow keys, Enter, Esc | Top bars, a member's dashboard |
+| Which view, and the layout | `header/ViewSwitch.svelte` (View: Cockpit, Compact, Fleet) and `header/StylePick.svelte` (Style: layout, your own layouts and deck), both made of `header/PickList.svelte` | A pick list at the top bar's height: the pick on the button, a list under it; arrow keys, Enter, Esc | Top bars, a member's dashboard |
 | Filtering a list | Small chip filters | Chips, several may be on | Activity's filters (`panels/EventsPanel.svelte`) |
-| Getting around on a phone | `PhoneNav.svelte` sections | A bar along the bottom, or a rail on the left when sideways | Ship, Actions, Fleet, Ops, More |
+| Getting around on a phone | `PhoneNav.svelte` sections | A bar along the bottom, or a rail on the left when sideways | Ship, Actions, Tools, Fleet (its Roster, Cards and Ops as tabs), More |
 
 `set-tabs` and `view-tabs` follow the theme's label case. Every tab row needs an `aria-label` saying what it switches between.
 
@@ -191,11 +196,17 @@ Buttons there are `hd-btn`. **Nothing that appears may push the rest of the bar 
 - **Panels** sit in a `PanelFrame` and adapt to their own size with `@container panel` queries, never to the window's. In the layouts that fill the screen each panel gets a set box (`ctx.fill`); short variants use container height queries, and `fit` (`lib/fit.ts`) draws what still doesn't fit a little smaller. A panel never scrolls.
 - **A slot that shows another panel for a while** keeps the slot's place in every layout and every saved Grid, so nobody has to add the new panel: the Wingmates slot is the **Op** panel while you're on a live op (`Dashboard.svelte`'s `panelOf`, `lib/brief.ts`). Its title says which it is, and where the panels stack it may move up to come right after the dashboard's own readings. A short box drops its parts in a set order by container height queries, keeping the one thing to do now. Something of the panel's own in its title bar (`PanelFrame`'s `head`) costs no height.
 - **Fleet cards** show what fits by importance: each piece has a `data-p` rank and `byPriority` (`lib/priority.ts`) leaves out the least important until the rest fit. New information goes in at the rank it deserves. Anything a card needs from the hub goes in `fleet.summarize` and [HUB_API.md](HUB_API.md).
-- **Instruments** (dials, rings, sparklines) draw per design through `useDesign()`; use the existing ones in `components/gauges/` rather than drawing a new kind.
+- **Instruments** (dials, rings, sparklines) draw per design through `useGauges()`; use the existing ones in `components/gauges/` rather than drawing a new kind.
+- **Placeable parts** (decision 283.1) are a reading and a display, each in its registry. Their ids are saved in people's layouts: never rename or reuse one. A new one fills its box at its smallest size in every design: check it with `npm run parts` (`?least`).
+- **The player's own layouts** (decisions 283.2 to 283.4): `lib/custom/model.ts` (the shape, and every check on it), `lib/custom/store.svelte.ts` (kept by the agent), `components/custom/LayoutView.svelte` (draws one), `LayoutEditor.svelte` (makes one). `Placed.svelte` draws a part with the page's own components, never a copy, so a change to a panel, a gauge or an Actions button shows in layouts too. Whatever dragging does there, the steppers and the arrow keys do.
+- **The player's own themes** (decisions 302.1 to 302.3) can change any color, corner, border or shadow, so a component that writes its own instead of using a token or a hook class looks wrong in them. A new surface that should take the player's panel background and shadow uses `panel-frame`; a new round gauge puts `round-face` on its face; an instrument asks `useGauges()` for its design, not `useDesign()`, because gauges may have another than the panels. Look at `?theme=nebula`, `?theme=paper&scheme=light` and `?theme=carbon` after changing one.
+- **Shared files and backups** (decisions 304.1, 304.2 and 304.4): `lib/share/` (`file.ts` the format and its reader, `buttons.ts`, `restore.ts`, `pc.ts`) and `components/share/`, opened with `share()` and `openPicked()` from `lib/share/ask.ts`. A new property on a layout, a theme or an Actions page goes in that thing's own reader (`parseLayout`, `parseTheme`, `parseDeck`), and then files carry it. Never read one from a file any other way, and never let one become a style, markup or an address.
+- **The page may only load its own files** (decision 304.3). An inline script, or anything from another address, is blocked by the browser on the PC. A new address needs a line in `localserver.page_policy` and one in PRIVACY.md.
+- **Any size** (decision 283.5): a part or a panel can be put in a box of nearly any shape. Words stay about the size words are read at, numbers and instruments grow up to a point, and panels of a set size grow up to 1.8 times (those that are mostly words, less). After changing one, look at it in every box: `npm run parts`, then `?sizes`. A new part also needs a sentence for the library (`lib/parts/about.ts`), saying what it shows as you'd tell a friend.
 
 ## Layout and screen sizes
 
-- **The dashboard never scrolls** (decision 54) in Center stage, the Context deck and Grid. When the window is too small, `lib/fill.svelte.ts` stacks the panels instead. Compact (the narrow view) is the exception and may scroll.
+- **The dashboard never scrolls** (decision 54) in Center stage, the Context deck, Grid and the player's own layouts (one made for a phone may, if they let it). When the window is too small, `lib/fill.svelte.ts` stacks the panels instead. Compact (the narrow view) is the exception and may scroll.
 - **Breakpoints ask the page, not the screen:** use `@container page` (or a panel's container), not `@media (width)`. The page is zoomed on big screens and by Settings → Display → Size, so on-screen pixels are not the page's own: anything measured must divide by the zoom (`zoomOf` in `lib/scale.ts`), and viewport units divide by `var(--z)`.
 - **Phones** (decision 67) are chosen by size, not by device: 760 px wide or less, or 500 px tall or less on its side, giving `<html class="phone">`. A tablet gets the desktop layouts; the app's own window never gets the phone layout. On a phone:
   - each section is a full screen, reached by `PhoneNav`;
@@ -216,7 +227,17 @@ Live readings change many times a second. They must never change the size or pos
 - What comes and goes has a slot of its own, sized for it, rather than being inserted between things that are already there.
 - Something drawn to fit its box (a canvas, a trace) watches only its own box with a `ResizeObserver`, never the text beside it.
 
-## Motion and drawing cost
+## Motion
+
+What moves, how fast, and what each motion means is one language, written down in [MOTION.md](MOTION.md) (decision 283.7). `npm run motion` in `web/` shows all of it, with slow motion. In short:
+
+- **Something moves only for one of four reasons:** somebody used the page, something happened in the game, a reading is changing, or a signal says something is under way or wrong.
+- **Use the motions in `lib/motion.ts`** (`pop`, `dialog`, `drawer`, `fold`, `ease`, `slides`, `move`) and the named times (`--quick`, `--usual`, `--large`). Don't write your own.
+- **It never makes anybody wait,** and leaving is faster than arriving.
+- **Only signals repeat** (`--alive`, `--going`, `--look`, `--alarm`), and only an alarm flashes.
+- **Reduced motion** turns all of it off. Scripted motion asks `calm()`.
+
+## What moves by itself
 
 The short version of [PERFORMANCE.md](PERFORMANCE.md):
 
