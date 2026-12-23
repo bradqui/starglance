@@ -371,6 +371,11 @@
   }
 
   /* -- a bar: its name and reading over it; on one line, at its two ends */
+  /* A card's speed is new ten times a second: easing the last few pixels would lay the page
+     out on every beat in between, for each member (docs/PERFORMANCE.md). */
+  .wordless :global(.bar .fill) {
+    transition: none;
+  }
   .wordless :global(.bar .head) {
     display: none;
   }

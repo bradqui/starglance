@@ -5,6 +5,7 @@
   import { glow } from "../../lib/glow.svelte";
   import { build, outline, ringAt, SHAPE, type Pieces, type Shape } from "../../lib/parts/gauge";
   import { glide } from "../../lib/parts/glide.svelte";
+  import { asZeros, widthOf } from "../../lib/parts/size";
 
   // A round gauge put together from pieces (lib/parts/gauge.ts): an outer, a ring that fills,
   // a pointer, marks and a number, each the page's design's own unless the player picked
@@ -182,15 +183,16 @@
   let fit = $state(1);
   function measure() {
     if (!big) return;
-    const natural = big.getComputedTextLength() / untrack(() => fit);
+    const natural = widthOf(big) / untrack(() => fit);
     const room = untrack(() => T.room);
     const next = natural > room ? room / natural : 1;
     if (Math.abs(next - untrack(() => fit)) > 0.005) fit = next;
   }
+  const length = $derived(asZeros(shown));
+  const place = $derived(`${T.room} ${T.size} ${d}`);
   $effect(() => {
-    void look.display;
-    void T;
-    void d;
+    void length;
+    void place;
     measure();
   });
   onMount(() => {

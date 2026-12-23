@@ -466,7 +466,7 @@
         {:else}
           <div class="tiles" class:narrow={tileW < 62}>
             <div class="tile"><span class="label">Alt</span>{#if figure("altitude") && cctx}{@render figureOr("altitude", tileW)}{:else}<b class="num">{alt.value}<small>{alt.unit}</small></b>{/if}</div>
-            <div class="tile"><span class="label">V/S</span>{#if figure("climb") && cctx}{@render figureOr("climb", tileW)}{:else}<b class="num">{signed(s.vsi)}<small>m/s</small></b>{/if}</div>
+            <div class="tile"><span class="label">V/S</span>{#if figure("climb") && cctx}{@render figureOr("climb", tileW)}{:else}<b class="num">{signed(s.vsi)}{#if tileW >= 84 || signed(s.vsi).length < 4}<small>m/s</small>{/if}</b>{/if}</div>
             <div class="tile"><span class="label">Hdg</span>{#if figure("heading") && cctx}{@render figureOr("heading", tileW)}{:else}<b class="num">{s.heading == null ? "—" : `${heading(s.heading)}°`}</b>{/if}</div>
             <div class="tile"><span class="label">G</span>{#if figure("g") && cctx}{@render figureOr("g", tileW)}{:else}<b class="num">{s.g == null ? "—" : s.g.toFixed(1)}</b>{/if}</div>
           </div>
@@ -762,6 +762,10 @@
   }
   .lg .body {
     gap: 10px;
+  }
+  /* Another typeface's lines are a hair taller: what fits the usual card fits this one. */
+  .card:global([data-mine]):not(.lg) .body {
+    gap: 7px;
   }
   /* The pin's corner (Cards): top right, beside the mode. */
   .card.pinnable header {

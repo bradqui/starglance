@@ -5,6 +5,7 @@
   import { beat, onBeat } from "../../lib/beat.svelte";
   import { useGauges } from "../../lib/designs";
   import { glow } from "../../lib/glow.svelte";
+  import { asZeros, widthOf } from "../../lib/parts/size";
 
   // A 270° dial, drawn the way the page's design draws dials (designs.ts): Precision's thin
   // arc and fine ticks, Holo's glowing segments, Glass's dial under glass with a blade,
@@ -204,12 +205,13 @@
   function measure() {
     if (!bigEl) return;
     const room = ROOM[untrack(() => d)] ?? 112;
-    const natural = bigEl.getComputedTextLength() / untrack(() => fit);
+    const natural = widthOf(bigEl) / untrack(() => fit);
     const next = natural > room ? room / natural : 1;
     if (Math.abs(next - untrack(() => fit)) > 0.005) fit = next;
   }
+  const length = $derived(asZeros(display));
   $effect(() => {
-    void display;
+    void length;
     void d;
     measure();
   });
