@@ -1,8 +1,8 @@
 // The Mining tool (spec decisions 272.1 to 272.4; spaceport product/tools/mining.md): your
 // ships and bags, what's in them, and what each session mined. The agent keeps it
-// (toolmining.py) and sends it in the tools state; changes are the PC's
-// (POST /api/tools/mining, 127.0.0.1 only). Quality is the game's own number, kept as it was
-// entered; bands only group it for showing.
+// (toolmining.py) and sends it in the tools state; changes go to POST /api/tools/mining, from
+// the PC or a device with Full control (decision 280.2). Quality is the game's own number,
+// kept as it was entered; bands only group it for showing.
 
 export interface MLine {
   what: string;
@@ -74,8 +74,26 @@ export interface MiningState {
   bags: MBag[];
   session: MTotals | null;
   result: { t: number; lines: string[] } | null;
+  /** The screenshots Capture Cargo had the game take, still there (decision 280.3); never
+   * the player's own. Absent from an agent before them. */
+  captures?: { count: number; bytes: number; session: number; auto_delete: boolean };
   /** The game's name for the ship you're in now, to add it. */
   seen_ship: string | null;
+}
+
+/** What Capture Cargo read in the game's screenshot (decision 280.1): a suggestion for
+ * Update contents, never saved by itself. */
+export interface ReadSuggestion {
+  lines: { what: string; kind: string; quality: number | null; amount: number }[];
+  /** Lines whose SCU couldn't be read: shown for the player to type in. */
+  unread: { what: string; kind: string; quality: number | null }[];
+  /** Every line was read and they add up to the panel's total. */
+  complete: boolean;
+  have: number | null;
+  capacity: number | null;
+  notes: string[];
+  /** When the screenshot was taken (ms). */
+  taken: number;
 }
 
 export async function miningCall(body: Record<string, unknown>): Promise<{ result: unknown }> {

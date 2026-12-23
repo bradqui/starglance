@@ -17,6 +17,7 @@
   import { fold } from "../../../lib/motion";
   import Ask from "../../settings/Ask.svelte";
   import Seg from "../../settings/Seg.svelte";
+  import Toggle from "../../settings/Toggle.svelte";
   import ContentsEditor from "./ContentsEditor.svelte";
   import ShipCard from "./ShipCard.svelte";
 
@@ -331,7 +332,7 @@
         <p class="muted small">
           {writes
             ? "Add the ships you mine with and the one you carry bags in. Each has its own hold; bags come after."
-            : "No ships yet. They're added on the PC."}
+            : "No ships yet. They're added on the PC, or from a device with Full control."}
         </p>
       {/if}
       <div class="ships">
@@ -395,6 +396,33 @@
       </div>
     </section>
   </div>
+
+  {#if m.captures}
+    <!-- Capture Cargo's own screenshots (decision 280.3): the game keeps every one, so here's
+         how many are left and a way to delete them, never the player's own. -->
+    <section class="card" aria-label="Screenshots">
+      <div class="row">
+        <span class="label">Screenshots</span>
+        <span class="muted small">Only the ones Capture Cargo had the game take; never your own.</span>
+      </div>
+      <div class="shots">
+        <span>
+          {#if m.captures.count}
+            <span class="num">{m.captures.count}</span> screenshot{m.captures.count === 1 ? "" : "s"} in the game's folder,
+            <span class="num">{(m.captures.bytes / 1_048_576).toFixed(1)}</span> MB{#if m.captures.session}, {m.captures.session} this session{/if}.
+          {:else}
+            None kept. Capture Cargo's screenshots stay in the game's screenshots folder until you delete them here, or switch on deleting them once read.
+          {/if}
+        </span>
+        {#if writes && m.captures.count}
+          <Ask class="set-btn small" label="Delete them" question="Delete {m.captures.count} screenshot{m.captures.count === 1 ? '' : 's'}?" yes="Delete them" no="Keep them" danger onyes={() => call({ action: "captures_delete" })} />
+        {/if}
+      </div>
+      {#if writes}
+        <Toggle label="Delete each one once it's read" hint="Off: they stay in the game's screenshots folder until you delete them here." checked={m.captures.auto_delete} onchange={(on) => call({ action: "captures_auto", on })} />
+      {/if}
+    </section>
+  {/if}
 
   <section class="card" aria-label="Rates">
     <div class="row"><span class="label">Your rates</span><span class="muted small">aUEC per SCU of raw ore: what a run is worth until you sell</span></div>
@@ -626,6 +654,13 @@
   .result p {
     margin: 0;
     animation: appear var(--quick) var(--come);
+  }
+  .shots {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
   }
   .rates {
     display: grid;
