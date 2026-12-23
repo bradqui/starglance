@@ -5,6 +5,8 @@
   import type { Prefs, QuickRow } from "../../lib/prefs.svelte";
   import { pageSize } from "../../lib/fill.svelte";
   import { phone } from "../../lib/phone.svelte";
+  import { share } from "../../lib/share/ask";
+  import OpenFile from "../share/OpenFile.svelte";
   import Ask from "../settings/Ask.svelte";
   import Group from "../settings/Group.svelte";
   import Menu from "../settings/Menu.svelte";
@@ -71,6 +73,7 @@
           {#snippet children(close)}
             <Ask role="menuitem" class="" label="Rename" onyes={() => (close(), rename(l))} />
             <Ask role="menuitem" class="" label="Duplicate" disabled={!layoutStore.room} onyes={() => (close(), layoutStore.duplicate(l.id))} />
+            <Ask role="menuitem" class="" label="Share…" onyes={() => (close(), share({ layout: l }))} />
             <Ask role="menuitem" class="" label="Move up" disabled={layoutStore.all[0]?.id === l.id} onyes={() => (close(), layoutStore.move(l.id, -1))} />
             <Ask role="menuitem" class="" label="Move down" disabled={layoutStore.all.at(-1)?.id === l.id} onyes={() => (close(), layoutStore.move(l.id, 1))} />
             <Ask role="menuitem" class="danger" danger label="Delete" question="Delete {l.name}?" yes="Delete it" onyes={() => (close(), layoutStore.remove(l.id))} />
@@ -132,7 +135,7 @@
     {/if}
   </div>
   {#if canEdit}
-    <div class="set-inline"><button type="button" class="set-btn" disabled={!layoutStore.room} onclick={() => edit(null)}>New layout</button></div>
+    <div class="set-inline"><button type="button" class="set-btn" disabled={!layoutStore.room} onclick={() => edit(null)}>New layout</button><OpenFile disabled={!layoutStore.room} /></div>
     {#if !layoutStore.room}<p class="set-note">You already have {MAX_LAYOUTS} layouts, which is the most Starglance keeps, so delete one if you want to make another.</p>{/if}
   {:else if here.length}
     <p class="set-note">You can change your layouts on your PC, or on a device with Full control.</p>

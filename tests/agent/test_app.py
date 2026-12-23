@@ -2,13 +2,15 @@
 window, what the page may ask of it. (The window and tray are checked by hand.)"""
 
 import asyncio
+import base64
 import contextlib
+import gzip
 import json
 import subprocess
 import sys
 import threading
 from pathlib import Path
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 
 import pytest
 from starglance import app, handover, paths
@@ -108,6 +110,41 @@ def test_the_page_may_only_open_web_links(monkeypatch):
     assert api.open_external("javascript:alert(1)") is False
     assert api.open_external(42) is False
     assert opened == ["https://fleet.example.org/auth/token/x"]
+
+
+def test_a_shared_file_is_saved_only_where_the_player_says(tmp_path, monkeypatch):
+    """Decision 304.1: Windows' dialog every time, our extension, and only our kind of file."""
+    asked = []
+    answer: list = [None]
+
+    class Window:
+        def create_file_dialog(self, kind, **options):
+            asked.append(options)
+            return answer[0]
+
+    fake = ModuleType("webview")
+    fake.SAVE_DIALOG = 30
+    monkeypatch.setitem(sys.modules, "webview", fake)
+    a = SimpleNamespace(window=Window())
+    api = app.Api(a)
+    packed = gzip.compress(b'{"starglance":"layout","format":1}')
+    data = base64.b64encode(packed).decode()
+
+    for bad in ("not base64!", base64.b64encode(b"MZ\x90\x00").decode(), None, 42):
+        assert "error" in api.save_file("x.starglance", bad)
+    big = base64.b64encode(b"\x1f\x8b" + bytes(app.SHARED_MAX)).decode()
+    assert "too big" in api.save_file("x.starglance", big)["error"]
+    assert asked == [], "nothing to save: no dialog"
+
+    assert api.save_file("..\\..\\evil/Flight layout.starglance", data) == {}, "they said no"
+    assert asked[0]["save_filename"] == "evilFlight layout.starglance"
+    answer[0] = (str(tmp_path / "startup.bat"),)
+    assert api.save_file("Flight", data) == {"name": "startup.bat.starglance"}
+    assert [f.name for f in tmp_path.iterdir()] == ["startup.bat.starglance"]
+    assert (tmp_path / "startup.bat.starglance").read_bytes() == packed
+    answer[0] = str(tmp_path / "gone" / "x.starglance")
+    assert "another folder" in api.save_file("x", data)["error"]
+    assert "error" in app.Api().save_file("x", data), "no window, no dialog"
 
 
 def test_fleet_settings_open_only_web_pages(monkeypatch):
