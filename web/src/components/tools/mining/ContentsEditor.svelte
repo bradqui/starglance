@@ -22,7 +22,6 @@
   import { fold } from "../../../lib/motion";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
-  import { duration } from "../../../lib/tools.svelte";
 
   let {
     m,
@@ -79,12 +78,6 @@
         ? [{ kind: "bag" as const, id: bag.id, label: bag.name }]
         : [],
   );
-  let clock = $state(Date.now());
-  $effect(() => {
-    const t = setInterval(() => (clock = Date.now()), 30000);
-    return () => clearInterval(t);
-  });
-  const saved = $derived(ship?.updated ?? bag?.entered ?? null);
 
   /** Typed amounts by line, and lines added here; reset when the target or its contents change. */
   let draft = $state<Record<string, string>>({});
@@ -380,16 +373,13 @@
 {/snippet}
 
 <div class="editor" class:low role="group" aria-label="Update contents: {name}">
-  <div class="ed-top">
-    {#if onpick && scopes.length > 1}
-      <span class="scopes" role="group" aria-label="What to update">
-        {#each scopes as s (s.id)}
-          <button type="button" class="scope" data-label={s.label} class:on={s.kind === target.kind && s.id === target.id} aria-pressed={s.kind === target.kind && s.id === target.id} onclick={() => onpick({ kind: s.kind, id: s.id })}>{s.label}</button>
-        {/each}
-      </span>
-    {/if}
-    {#if saved}<span class="muted small saved">last saved {clock - saved < 60000 ? "just now" : `${duration(clock - saved)} ago`}</span>{/if}
-  </div>
+  {#if onpick && scopes.length > 1}
+    <span class="scopes" role="group" aria-label="What to update">
+      {#each scopes as s (s.id)}
+        <button type="button" class="scope" data-label={s.label} class:on={s.kind === target.kind && s.id === target.id} aria-pressed={s.kind === target.kind && s.id === target.id} onclick={() => onpick({ kind: s.kind, id: s.id })}>{s.label}</button>
+      {/each}
+    </span>
+  {/if}
   {#if writes}
     <!-- Over the list (decision 293.3): a tablet reaches all of it without scrolling. -->
     <div class="bar">
@@ -497,16 +487,6 @@
     flex-direction: column;
     gap: 8px;
   }
-  .saved {
-    margin-left: auto;
-  }
-  .ed-top {
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
-    flex-wrap: wrap;
-    align-items: center;
-  }
   .scopes {
     display: flex;
     flex-wrap: wrap;
@@ -562,9 +542,6 @@
     border-radius: 2px;
     margin-right: 7px;
     flex: none;
-  }
-  .muted {
-    color: var(--text-3);
   }
   .small {
     font-size: 0.8rem;

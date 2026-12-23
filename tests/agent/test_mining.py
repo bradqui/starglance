@@ -62,13 +62,22 @@ def test_a_ship_update_is_split_by_capacity_and_mined(rig):
     assert totals["ore"] == 6.0 and totals["inert"] == 2.0, "inert is never counted as mined"
     assert totals["value"] == 78000 and totals["unrated"] == 0
     assert "Mined: Quantanium 720 +6.00" in res["lines"][0]
-    assert "split across Bag 1, Bag 2, Bag 3 and Bag 4" in res["lines"][0]
+    assert "inert +2.00" in res["lines"][0]
     # Only what changed is new: the same again mines nothing.
     m.update(ships["Prospector"], [line(Q7, 6.0), line(INERT, 2.0)])
     assert m.state()["session"]["ore"] == 6.0
     m.update(ships["Prospector"], [line(Q7, 10.0), line(INERT, 2.0)])
     assert m.state()["session"]["ore"] == 10.0
     assert amount(bag(m, "Bag 2")) == pytest.approx(2.5)
+
+
+def test_a_long_save_says_how_much_in_all(rig):
+    """The lines are in the list under it: past two of them, only the sum (293.2)."""
+    tools, m, ships, _ = rig
+    tools.start("mining")
+    ores = [{"what": w, "quality": 500, "amount": 1.5} for w in ("Gold", "Silicon", "Bexalite")]
+    res = m.update(ships["Prospector"], [*ores, line(INERT, 2.0)])
+    assert res["lines"] == ["Mined: +4.50 SCU; inert +2.00."]
 
 
 def test_no_session_means_already_had(rig):
@@ -363,7 +372,7 @@ def test_quality_is_kept_as_the_game_shows_it(rig):
     assert [b["from"] for b in st["bands"]] == [0, 500, 700, 900]
     totals = st["session"]["lines"]
     assert sorted(x["quality"] for x in totals) == [382, 520, 597]
-    assert "Bexalite 382 +0.69" in m.result["lines"][0]
+    assert m.result["lines"] == ["Mined: +1.22 SCU."]
 
 
 def test_a_mining_ship_without_bags_mines_into_its_own_hold():
