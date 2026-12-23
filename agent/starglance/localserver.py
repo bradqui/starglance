@@ -332,6 +332,7 @@ class LocalServer:
                 web.post("/api/actions/deck", self._actions_deck_save),
                 web.get("/api/tools", self._tools),
                 web.post("/api/tools/session", self._tools_session),
+                web.post("/api/tools/mining", self._tools_mining),
                 web.get("/api/layouts", self._layouts),
                 web.post("/api/layouts", self._layouts_save),
                 web.get("/api/themes", self._themes),
@@ -976,6 +977,83 @@ class LocalServer:
         except ValueError as exc:
             return web.json_response({"error": str(exc)}, status=400)
         return web.json_response({"session": session, "tools": self.tools.state()})
+
+    async def _tools_mining(self, request: web.Request) -> web.Response:
+        """The Mining tool's changes (decision 272.2): ships and bags, Update contents,
+        Unload, rates. The PC's only, like sessions (tools step 2 opens it to devices)."""
+        from .toolstore import ReadOnly
+
+        if self.tools is None:
+            return web.json_response({"error": "Tools aren't running."}, status=503)
+        try:
+            body = await request.json()
+        except ValueError:
+            body = None
+        if not isinstance(body, dict):
+            return web.json_response({"error": "Bad request."}, status=400)
+        mining = self.tools.mining
+
+        def text(name: str) -> str:
+            v = body.get(name)
+            return v if isinstance(v, str) else ""
+
+        def ids(name: str) -> list[str]:
+            v = body.get(name)
+            return [x for x in v if isinstance(x, str)] if isinstance(v, list) else []
+
+        def number(name: str) -> float:
+            v = body.get(name)
+            if isinstance(v, bool) or not isinstance(v, int | float):
+                raise ValueError(f"{name}: a number.")
+            return float(v)
+
+        action = body.get("action")
+        try:
+            if action == "ship_add":
+                result = mining.ship_add(
+                    text("name"),
+                    text("type"),
+                    text("role"),
+                    int(number("rack")),
+                    text("bag_type") or None,
+                )
+            elif action == "ship_remove":
+                result = mining.ship_remove(text("id"))
+            elif action == "bag_type":
+                tid = mining.bag_type_save(text("name"), number("capacity"), text("id") or None)
+                result = {"id": tid}
+                self.tools._changed()
+            elif action == "bags_add":
+                result = mining.bags_add(
+                    text("type"),
+                    int(number("count")),
+                    ship=text("ship") or None,
+                    how=text("how") or "stowed",
+                    place=text("place") or None,
+                )
+            elif action == "bags_move":
+                result = mining.bags_move(
+                    ids("ids"), to=text("to") or None, how=text("how"), place=text("place") or None
+                )
+            elif action == "bag_remove":
+                result = mining.bag_remove(text("id"))
+            elif action == "unload":
+                result = mining.unload(text("ship"), text("carrier"), ids("attach"))
+            elif action == "update":
+                lines = body.get("lines")
+                if not isinstance(lines, list):
+                    raise ValueError("Bad request.")
+                result = mining.update(text("target"), lines)
+            elif action == "rate":
+                rate = body.get("rate")
+                result = mining.rate_set(text("what"), None if rate is None else number("rate"))
+            else:
+                return web.json_response({"error": "Bad request."}, status=400)
+        except ReadOnly as exc:
+            return web.json_response({"error": str(exc)}, status=409)
+        except ValueError as exc:
+            return web.json_response({"error": str(exc)}, status=400)
+        return web.json_response({"result": result, "tools": self.tools.state()})
 
     # Your own layouts (decision 283.2) and themes, as the page has them.
 

@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from starglance_shared import Snapshot
 
 from .runtime import GameState, now_ms
+from .toolmining import Mining
 from .toolstore import ReadOnly, ToolStore
 
 log = logging.getLogger(__name__)
@@ -105,6 +106,8 @@ class ToolSessions:
                 (self.running,),
             ):
                 self._open[span["kind"]] = (span["rowid"], span["value"], span["start"])
+        self.mining = Mining(self)
+        """The Mining tool's ships, bags and what's in them (decision 272.2)."""
 
     # ------------------------------------------------------------ what the game says
 
@@ -116,6 +119,8 @@ class ToolSessions:
         elif kind == "state" and isinstance(payload, GameState):
             if not payload.streaming and not payload.log_only and self._last_t is not None:
                 self._close("active", self._last_t)
+                self._close("mode", self._last_t)
+                self.mining.seen(None, None, self._last_t)
         elif kind == "reset":  # a replay jumped: what was open ends where it was
             if self._last_t is not None:
                 self._close_all(self._last_t)
@@ -132,9 +137,12 @@ class ToolSessions:
             activity = next((a.id for a in ACTIVITIES.values() if a.operator == st.operator), None)
         self._set_offer(activity if self.running is None else None)
         if not in_game:
+            if self._last_t is not None:
+                self.mining.seen(None, None, self._last_t)
             return
         self._last_t = snap.t
         self._seen = (_ship_of(snap), _place_of(snap))
+        self.mining.seen(*self._seen, snap.t)
         if self.running is None or self.store.newer:
             return
         changed = False
@@ -148,13 +156,33 @@ class ToolSessions:
             changed |= self._span("ship", ship, snap.t)
         if place:
             changed |= self._span("place", place, snap.t)
+        # Time in the activity's mode (mining mode): for the nudge to update, and history.
+        op = st.operator if st is not None else None
+        if op and op == self._operator():
+            changed |= self._span("mode", op, snap.t)
+        elif "mode" in self._open:
+            self._close("mode", snap.t)
+            changed = True
         if changed:
             self._changed()
 
+    def _operator(self) -> str | None:
+        row = self.store.db.execute(
+            "SELECT activity FROM sessions WHERE id = ?", (self.running,)
+        ).fetchone()
+        activity = ACTIVITIES.get(row["activity"]) if row is not None else None
+        return activity.operator if activity else None
+
+    def in_game(self) -> bool:
+        """Frames are coming now (a replay's always are)."""
+        return self._last_t is not None and (self.replay or self.clock() - self._last_t < QUIET_MS)
+
     def _game_left(self, t: int) -> None:
+        self.mining.seen(None, None, self._last_t or t)
         if self.running is None:
             return
         self._close("active", self._last_t or t)
+        self._close("mode", self._last_t or t)
         if not self.end_offer:
             self.end_offer = True
             self._changed()
@@ -170,6 +198,8 @@ class ToolSessions:
                 and now - self._last_t > QUIET_MS
             ):
                 self._close("active", self._last_t)
+                self._close("mode", self._last_t)
+                self.mining.seen(None, None, self._last_t)
                 self._changed()
             elif "active" not in self._open:
                 last = self._last_active_end()
@@ -210,6 +240,8 @@ class ToolSessions:
                 self._span("ship", ship, t)
             if place:
                 self._span("place", place, t)
+            if activity == "mining":
+                self.mining.session_started(ship)  # your ship, added if it's new (272.4)
         self._changed()
         return self.session(sid)
 
@@ -301,6 +333,7 @@ class ToolSessions:
             "end_offer": self.end_offer,
             "running": self.session(self.running) if self.running else None,
             "recent": recent,
+            "mining": self.mining.state(),
         }
 
     def session(self, sid: str) -> dict:
@@ -310,10 +343,12 @@ class ToolSessions:
             "ORDER BY start",
             (sid,),
         ).fetchall()
-        active_ms, active_since = 0, None
+        active_ms, active_since, mode_ms = 0, None, 0
         out: dict[str, list] = {"ship": [], "place": []}
         for s in spans:
-            if s["kind"] == "active":
+            if s["kind"] == "mode":
+                mode_ms += (s["end"] if s["end"] is not None else self._now()) - s["start"]
+            elif s["kind"] == "active":
                 if s["end"] is None:
                     active_since = s["start"]
                 else:
@@ -334,6 +369,8 @@ class ToolSessions:
             "active_since": active_since,
             "ships": out["ship"],
             "places": out["place"],
+            "mode_ms": mode_ms,
+            "totals": self.mining.totals(sid) if row["activity"] == "mining" else None,
             "details": json.loads(row["details"] or "{}"),
         }
 

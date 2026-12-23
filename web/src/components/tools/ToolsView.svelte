@@ -18,9 +18,11 @@
     type ToolSession,
     type ToolsState,
   } from "../../lib/tools.svelte";
+  import { auec, scu } from "../../lib/mining";
   import Ask from "../settings/Ask.svelte";
   import Group from "../settings/Group.svelte";
   import Row from "../settings/Row.svelte";
+  import MiningPage from "./mining/MiningPage.svelte";
 
   let {
     tools,
@@ -88,7 +90,15 @@
   }
 
   function summary(s: ToolSession): string {
-    const parts = [`${duration(activeMs(s, now))} in the game`];
+    const active = activeMs(s, now);
+    const parts = [`${duration(active)} in the game`];
+    const t = s.totals;
+    if (t && (t.ore > 0 || t.inert > 0)) {
+      let mined = `${scu(t.ore)} SCU mined`;
+      if (t.value > 0) mined += ` ≈ ${auec(t.value)} aUEC${active >= 600000 ? ` (${auec((t.value * 3600000) / active)}/h)` : ""}`;
+      if (t.unrated > 0) mined += `, ${scu(t.unrated)} unrated`;
+      parts.push(mined);
+    }
     const ships = spanNames(s.ships);
     const places = spanNames(s.places);
     if (ships) parts.push(ships);
@@ -150,6 +160,10 @@
         {#if error}<p class="set-alert warn">{error}</p>{/if}
       </Group>
 
+      {#if tool.id === "mining" && tools.mining}
+        <MiningPage m={tools.mining} {now} running={running != null} {writes} />
+      {/if}
+
       {#if writes}
         <Group title="Forgot to start one?">
           {#if entering}
@@ -202,7 +216,9 @@
 
 <style>
   .tools {
-    max-width: 760px;
+    width: 100%;
+    box-sizing: border-box;
+    max-width: 1280px;
     margin: 14px auto 24px;
     padding: 0 12px;
   }

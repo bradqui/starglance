@@ -1,0 +1,419 @@
+<script lang="ts">
+  // Update contents (decision 272.2; spaceport product/tools.md, "Entering"): copy what the
+  // game's cargo panel shows, only what changed. It starts from what the app thinks is there,
+  // marks changed lines, and sums the change by Save. A ship is updated as a whole (what's
+  // new is split across its attached bags); one bag is entered exactly. Each line is an ore at
+  // the quality the game shows (Bexalite 382), as it's kept: bands are only for showing.
+  import {
+    bagNames,
+    bandOf,
+    parseQuality,
+    qualityLabel,
+    lineKey,
+    lineOrder,
+    miningCall,
+    scu,
+    shipLines,
+    type MiningState,
+    type MLine,
+  } from "../../../lib/mining";
+  import { fold } from "../../../lib/motion";
+
+  let {
+    m,
+    target,
+    running,
+    writes,
+    dirty = $bindable(false),
+    blocked = "",
+  }: {
+    m: MiningState;
+    target: { kind: "ship" | "bag"; id: string };
+    /** A mining session runs: what's new is mined. */
+    running: boolean;
+    writes: boolean;
+    dirty?: boolean;
+    /** Why the pick didn't change (unsaved changes here). */
+    blocked?: string;
+  } = $props();
+
+  const ship = $derived(target.kind === "ship" ? m.ships.find((s) => s.id === target.id) : undefined);
+  const bag = $derived(target.kind === "bag" ? m.bags.find((b) => b.id === target.id) : undefined);
+  const name = $derived(ship?.name ?? bag?.name ?? "");
+  const attached = $derived(ship ? m.bags.filter((b) => b.in === ship.id && b.how === "attached") : []);
+  const base = $derived<MLine[]>(ship ? shipLines(m, ship) : (bag?.lines ?? []));
+
+  /** Typed amounts by line, and lines added here; reset when the target or its contents change. */
+  let draft = $state<Record<string, string>>({});
+  let added = $state<MLine[]>([]);
+  let baseSig = "";
+  $effect(() => {
+    const sig = `${target.kind}:${target.id}:${base.map((l) => `${lineKey(l)}=${l.amount}`).join(";")}`;
+    if (sig !== baseSig) {
+      baseSig = sig;
+      reset();
+    }
+  });
+  function reset() {
+    draft = {};
+    added = [];
+  }
+
+  const inertLine: MLine = $derived({ what: m.inert, kind: "inert", quality: null, amount: 0 });
+  const rows = $derived.by(() => {
+    const list = [...base, ...added.filter((a) => !base.some((b) => lineKey(b) === lineKey(a)))];
+    if (!list.some((l) => l.kind === "inert")) list.push(inertLine);
+    return list.sort(lineOrder);
+  });
+  function was(l: MLine): number {
+    return base.find((b) => lineKey(b) === lineKey(l))?.amount ?? 0;
+  }
+  function value(l: MLine): number {
+    const k = lineKey(l);
+    if (k in draft) {
+      const v = parseFloat(draft[k]);
+      return Number.isFinite(v) && v >= 0 ? v : NaN;
+    }
+    return was(l);
+  }
+  function shown(l: MLine): string {
+    const k = lineKey(l);
+    return k in draft ? draft[k] : scu(was(l)).replace(/\.?0+$/, "") || "0";
+  }
+  function set(l: MLine, v: string) {
+    draft = { ...draft, [lineKey(l)]: v };
+  }
+  function step(l: MLine, by: number) {
+    const v = value(l);
+    set(l, String(Math.max(0, Math.round(((Number.isNaN(v) ? 0 : v) + by) * 100) / 100)));
+  }
+  const delta = (l: MLine) => value(l) - was(l);
+  const changed = (l: MLine) => Number.isNaN(value(l)) || Math.abs(delta(l)) >= 0.005;
+  const bad = $derived(rows.some((l) => Number.isNaN(value(l))));
+  $effect(() => {
+    dirty = rows.some(changed) || added.length > 0;
+  });
+
+  const summary = $derived.by(() => {
+    let ore = 0,
+      inert = 0;
+    for (const l of rows) {
+      if (Number.isNaN(value(l))) continue;
+      if (l.kind === "inert") inert += delta(l);
+      else ore += delta(l);
+    }
+    const sign = (x: number) => (x >= 0 ? "+" : "−") + scu(Math.abs(x));
+    const parts = [];
+    if (Math.abs(ore) >= 0.005) parts.push(`ore ${sign(ore)}`);
+    if (Math.abs(inert) >= 0.005) parts.push(`inert ${sign(inert)}`);
+    return parts.length ? parts.join(" · ") : "No changes yet";
+  });
+
+  /** More than it can hold: a typo, most likely (never refused: the bags' sizes are entered too). */
+  const over = $derived.by(() => {
+    const total = rows.reduce((x, l) => x + (Number.isNaN(value(l)) ? 0 : value(l)), 0);
+    if (bag) return total > bag.capacity + 0.005 ? `More than ${bag.name} holds (${scu(bag.capacity)} SCU): check the numbers.` : "";
+    if (!ship || ship.role !== "mining") return "";
+    const inShip = m.bags.filter((b) => b.in === ship.id);
+    const cap = inShip.reduce((x, b) => x + b.capacity, 0);
+    return inShip.length && total > cap + 0.005 ? `More than its bags hold (${scu(cap)} SCU): check the numbers.` : "";
+  });
+
+  const note = $derived.by(() => {
+    if (bag) {
+      const mates = m.bags.filter((b) => bag.mates.includes(b.id) && !b.entered);
+      return mates.length
+        ? `Entered exactly. What it gained comes from ${bagNames(mates)} first (they shared its splits); only the rest is new.`
+        : "Entered exactly.";
+    }
+    if (!attached.length)
+      return ship?.role === "mining"
+        ? running
+          ? "No bags attached: what's new goes in its own hold, and is mined."
+          : "No bags attached: what's new goes in its own hold. No session is running, so it isn't counted as mined."
+        : "A carrier: what's new goes in its own hold, as ore you already had, not mined.";
+    const split = attached.length > 1 ? `split across ${bagNames(attached)} by capacity` : `into ${attached[0].name}`;
+    return running
+      ? `The whole ship, as the game's cargo panel shows it. What's new is ${split}, and mined.`
+      : `The whole ship. What's new is ${split}. No session is running, so it isn't counted as mined.`;
+  });
+
+  // + Add a line: an ore at a quality not listed, as the panel shows it (name, quality, SCU).
+  let adding = $state(false);
+  let newWhat = $state("");
+  let newQuality = $state("");
+  let newAmount = $state("");
+  const newInert = $derived(newWhat.trim().toLowerCase() === m.inert.toLowerCase());
+  const newQ = $derived(newInert ? null : parseQuality(newQuality));
+  const newBad = $derived.by(() => {
+    if (!newWhat.trim()) return "";
+    if (Number.isNaN(newQ)) return "Quality is a whole number, 0 to 1000, as the panel shows it.";
+    const a = newAmount.trim();
+    if (a && !(Number.isFinite(parseFloat(a)) && parseFloat(a) >= 0)) return "SCU is a number.";
+    return "";
+  });
+  function addLine() {
+    const what = newWhat.trim();
+    if (!what || newBad) return;
+    const known = [...m.ores, m.inert].find((o) => o.toLowerCase() === what.toLowerCase());
+    const l: MLine = newInert
+      ? { what: m.inert, kind: "inert", quality: null, amount: 0 }
+      : { what: known ?? what, kind: "ore", quality: newQ as number | null, amount: 0 };
+    if (!rows.some((r) => lineKey(r) === lineKey(l))) added = [...added, l];
+    if (newAmount.trim()) set(l, newAmount.trim()); // a line that's there already takes the amount
+    newWhat = newQuality = newAmount = "";
+    adding = false;
+  }
+
+  let busy = $state(false);
+  let error = $state("");
+  async function save() {
+    if (bad || busy) return;
+    busy = true;
+    error = "";
+    try {
+      const lines = rows
+        .map((l) => ({ what: l.what, kind: l.kind, quality: l.quality, amount: Math.round(value(l) * 100) / 100 }))
+        .filter((l) => l.amount > 0);
+      await miningCall({ action: "update", target: target.id, lines });
+      // The new state arrives in the live feed and resets the draft.
+    } catch (e) {
+      error = (e as Error).message;
+    } finally {
+      busy = false;
+    }
+  }
+</script>
+
+<div class="editor" aria-label="Update contents: {name}">
+  <div class="ed-top">
+    <span class="label">Update contents · {name}</span>
+    {#if ship?.updated}<span class="muted small">Last updated {new Date(ship.updated).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}</span>{/if}
+  </div>
+  <p class="muted small">{note}</p>
+  <div class="sheet" role="group" aria-label="Lines">
+    {#each rows as l (lineKey(l))}
+      <div class="ln" class:ch={changed(l)}>
+        <span class="nm">{l.what}</span>
+        <span class="band num" class:na={l.kind !== "inert" && l.quality == null} title={l.kind === "inert" ? undefined : l.quality == null ? "No quality entered" : `Shown in ${m.bands.find((b) => b.id === bandOf(l.quality, m.bands))?.label ?? ""}`}
+          >{l.kind === "inert" ? "" : qualityLabel(l.quality)}</span
+        >
+        <span class="step">
+          {#if writes}<button type="button" class="sb" aria-label="Less {l.what}" onclick={() => step(l, -0.1)}>−</button>{/if}
+          <input
+            class="set-input num"
+            inputmode="decimal"
+            aria-label="{l.what} {l.kind === 'inert' ? '' : `quality ${qualityLabel(l.quality)}`}, SCU"
+            value={shown(l)}
+            readonly={!writes}
+            oninput={(e) => set(l, (e.currentTarget as HTMLInputElement).value)}
+          />
+          {#if writes}<button type="button" class="sb" aria-label="More {l.what}" onclick={() => step(l, 0.1)}>+</button>{/if}
+        </span>
+        <span class="dl num">{#if changed(l) && !Number.isNaN(value(l))}{delta(l) >= 0 ? "+" : "−"}{scu(Math.abs(delta(l)))}{/if}</span>
+      </div>
+    {/each}
+  </div>
+  {#if writes}
+    {#if adding}
+      <!-- In only: the button it took the place of is back at once. -->
+      <div class="adder" in:fold>
+        <input class="set-input" list="sg-ores" placeholder="Ore" aria-label="Ore" bind:value={newWhat} />
+        <datalist id="sg-ores">
+          {#each m.ores as o (o)}<option value={o}></option>{/each}
+          <option value={m.inert}></option>
+        </datalist>
+        <input
+          class="set-input num q"
+          inputmode="numeric"
+          placeholder={newInert ? "–" : "Quality"}
+          aria-label="Quality, 0 to 1000"
+          disabled={newInert}
+          bind:value={newQuality}
+        />
+        <input class="set-input num a" inputmode="decimal" placeholder="SCU" aria-label="SCU" bind:value={newAmount} onkeydown={(e) => e.key === "Enter" && addLine()} />
+        <button type="button" class="set-btn" onclick={() => (adding = false)}>Cancel</button>
+        <button type="button" class="set-btn" disabled={!newWhat.trim() || !!newBad} onclick={addLine}>Add</button>
+        {#if newBad}<span class="warn small">{newBad}</span>{/if}
+      </div>
+    {:else}
+      <button type="button" class="set-btn add" onclick={() => (adding = true)}>+ Add a line</button>
+    {/if}
+    <div class="ed-foot">
+      <span class="foot">
+        {#if blocked}<span class="warn">{blocked}</span>{:else if bad}<span class="warn">A line's amount isn't a number.</span>{:else}{summary}{/if}
+        {#if over && !bad}<span class="warn">{over}</span>{/if}
+        {#if error}<span class="warn">{error}</span>{/if}
+      </span>
+      <span class="btns">
+        <button type="button" class="set-btn" disabled={!dirty || busy} onclick={reset}>Undo</button>
+        <button type="button" class="set-btn primary" disabled={!dirty || bad || busy} onclick={save}>Save</button>
+      </span>
+    </div>
+  {/if}
+</div>
+
+<style>
+  .editor {
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius);
+    background: var(--panel-2);
+    padding: 10px 12px;
+  }
+  .ed-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: baseline;
+  }
+  .muted {
+    color: var(--text-3);
+  }
+  .small {
+    font-size: 0.8rem;
+    margin: 0;
+  }
+  .sheet {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 20px;
+  }
+  @container (min-width: 640px) {
+    .sheet {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .ln {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto 3.4em;
+    gap: 6px 8px;
+    align-items: center;
+    padding: 4px 6px;
+    border-bottom: 1px solid var(--line);
+    font-size: 0.86rem;
+    transition: background-color var(--quick);
+  }
+  /* Narrow: the name and change on one line, quality and stepper under them. */
+  @container (max-width: 460px) {
+    .ln {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "nm dl" "band step";
+    }
+    .nm {
+      grid-area: nm;
+    }
+    .band {
+      grid-area: band;
+      justify-self: start;
+      text-align: left;
+    }
+    .step {
+      grid-area: step;
+    }
+    .dl {
+      grid-area: dl;
+    }
+  }
+  .ln.ch {
+    background: var(--accent-dim);
+  }
+  .nm {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .band {
+    font-size: 0.76rem;
+    color: var(--text-2);
+    min-width: 5.2em;
+    text-align: center;
+  }
+  .band.na {
+    color: var(--warn);
+  }
+  .step {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .step input {
+    width: 4.6em;
+    text-align: right;
+    padding: 3px 6px;
+  }
+  .sb {
+    width: 26px;
+    height: 26px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-sm);
+    background: var(--bg-2);
+    color: var(--text);
+    cursor: pointer;
+    font: inherit;
+    line-height: 1;
+    transition: transform var(--quick);
+  }
+  .sb:active {
+    transform: scale(0.96);
+  }
+  @media (pointer: coarse) {
+    .sb,
+    .step input {
+      min-width: 44px;
+      min-height: 44px;
+    }
+  }
+  .dl {
+    text-align: right;
+    color: var(--accent);
+    font-weight: 600;
+    font-size: 0.8rem;
+  }
+  .add {
+    align-self: flex-start;
+  }
+  .adder {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  .adder .set-input {
+    width: 12em;
+  }
+  .adder .set-input.q,
+  .adder .set-input.a {
+    width: 6.5em;
+    text-align: right;
+  }
+  .ed-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px 12px;
+    flex-wrap: wrap;
+    border-top: 1px solid var(--line);
+    padding-top: 8px;
+  }
+  /* Fixed room: a footer that changes height would move Save under the pointer. */
+  .foot {
+    flex: 1 1 240px;
+    min-height: 2.4em;
+    font-size: 0.84rem;
+    color: var(--text-2);
+    display: flex;
+    flex-direction: column;
+  }
+  .warn {
+    color: var(--warn);
+  }
+  .btns {
+    display: flex;
+    gap: 6px;
+  }
+</style>
