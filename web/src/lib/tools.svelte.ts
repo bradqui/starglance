@@ -87,7 +87,7 @@ export function pickTool(id: ToolId): void {
 /** Why your tool records can't be opened, in the agent's words. */
 export interface ToolsProblem {
   problem: string;
-  /** They're another build's: new ones can be started beside them, on the PC (PR.1). */
+  /** They're another build's: new ones can be started beside them, on the PC (317.1). */
   can_start_new?: boolean;
 }
 

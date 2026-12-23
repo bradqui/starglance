@@ -1,4 +1,4 @@
-"""Which tool records are open (spec decisions 314.1 and PR.1): the file for the game you're
+"""Which tool records are open (spec decisions 314.1 and 317.1): the file for the game you're
 playing, or why there's none.
 
 LIVE and the test servers are separate characters, wallets and hangars, and the test ones are

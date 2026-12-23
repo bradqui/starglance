@@ -971,7 +971,7 @@ class LocalServer:
         return web.json_response(self.tools_state())
 
     async def _tools_records(self, request: web.Request) -> web.Response:
-        """Start new records where the file is another build's (decision PR.1). On this PC
+        """Start new records where the file is another build's (decision 317.1). On this PC
         only, and never in ``lanview``: it decides what happens to the player's file."""
         try:
             body = await request.json()
