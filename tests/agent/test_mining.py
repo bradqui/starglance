@@ -203,7 +203,9 @@ def test_bags_are_removed_with_what_is_in_them(rig):
     # A correction can take back no more than was mined, whatever was lost.
     m.update(ships["Prospector"], [])
     assert m.state()["session"]["ore"] == 4.0
-    gone = m.db.execute("SELECT SUM(amount) AS s FROM holdings WHERE phase = 'gone'").fetchone()
+    gone = m.db.execute(
+        "SELECT SUM(amount) AS s FROM holdings WHERE phase = 'gone' AND unit = 'SCU'"
+    ).fetchone()
     assert gone["s"] == pytest.approx(6.0), "kept for history"
     assert tools.session(sid)["totals"]["lost"] == 4.0
     m.bags_add(m.bag_types()[0]["id"], 1, ship=ships["Prospector"], how="attached")

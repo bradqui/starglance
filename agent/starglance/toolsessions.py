@@ -25,9 +25,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from starglance_shared import Snapshot
+from starglance_shared import Location, Snapshot
+from starglance_shared.shipid import ship_words
 
 from .runtime import GameState, now_ms
+from .toolledger import Ledger
 from .toolmining import Mining
 from .toolstore import CantOpen, NotNow, ReadOnly, ToolStore
 
@@ -70,6 +72,15 @@ def _ship_of(snap: Snapshot) -> str | None:
     return None
 
 
+def _owner_of(snap: Snapshot, me: str | None) -> str | None:
+    """Whose ship ``_ship_of`` names, when the game says it's somebody else's: its comms
+    channel gives the ship and its owner together, seated or not."""
+    aboard = snap.location.aboard if snap.location else None
+    if aboard is None or not aboard.owner or not me or aboard.owner.lower() == me.lower():
+        return None
+    return aboard.owner
+
+
 def _place_of(snap: Snapshot) -> str | None:
     loc = snap.location
     return (loc.landing or loc.body) if loc else None
@@ -98,6 +109,20 @@ class ToolSessions:
         """The last frame's time while in the game."""
         self._seen: tuple[str | None, str | None] = (None, None)
         """The ship and place the last frame in the game named."""
+        self.handles: set[str] = {
+            r["whose"].lower()
+            for r in store.db.execute("SELECT DISTINCT whose FROM sessions WHERE whose NOT NULL")
+        }
+        """Every name you've played by here, in lower case."""
+        self.where: Location | None = None
+        """Where that was, as the game says it."""
+        self.owner: str | None = None
+        """Whose ship you're in, when it isn't yours."""
+        self.ship_class: tuple[str | None, str | None] = (None, None)
+        """The class and model of the ship you're seated in."""
+        self._ship_id: str | None = None
+        """The ship's id then: the same for everyone aboard, and another on another server."""
+        self.ledger = Ledger(store)
         self._open: dict[str, tuple[int, str | None, int]] = {}
         """Open spans of the running session: kind -> (rowid, value, start)."""
         self.running: str | None = None
@@ -138,6 +163,7 @@ class ToolSessions:
         in_game = st is not None and st.in_game
         if st is not None and st.handle:
             self.handle = st.handle
+            self.handles.add(st.handle.lower())
         activity = None
         if in_game and st is not None and st.operator:
             activity = next((a.id for a in ACTIVITIES.values() if a.operator == st.operator), None)
@@ -148,6 +174,12 @@ class ToolSessions:
             return
         self._last_t = snap.t
         self._seen = (_ship_of(snap), _place_of(snap))
+        self.where, self.owner = snap.location, _owner_of(snap, self.handle)
+        self.ship_class = (snap.ship.cls, snap.ship.model) if snap.ship else (None, None)
+        # The ship you're seated in, while that's the one named (not one inside a carrier).
+        words = ship_words(snap.ship.model) if snap.ship else set()
+        named = bool(words) and words <= ship_words(self._seen[0])
+        self._ship_id = snap.ship.id if snap.ship and named else None
         self.mining.seen(*self._seen, snap.t)
         if self.running is None or self.store.newer:
             return
@@ -230,6 +262,7 @@ class ToolSessions:
             )
             self.store.event(
                 db,
+                tool="sessions",
                 t=t,
                 subject="session",
                 subject_id=sid,
@@ -267,6 +300,7 @@ class ToolSessions:
                 )
                 self.store.event(
                     db,
+                    tool="sessions",
                     t=t,
                     subject="session",
                     subject_id=sid,
@@ -304,6 +338,7 @@ class ToolSessions:
             )
             self.store.event(
                 db,
+                tool="sessions",
                 t=self.clock(),
                 subject="session",
                 subject_id=sid,
@@ -315,12 +350,17 @@ class ToolSessions:
         return self.session(sid)
 
     def delete(self, sid: str) -> None:
-        """A session started by mistake, or entered wrong. The events stay (history)."""
+        """A session started by mistake, or entered wrong. What it mined goes with it; what
+        you still have stays yours, and so does money that was paid (it's in no session then).
+        The events stay (history)."""
         with self.store.write() as db:
+            self.ledger.forget_session(db, sid)
+            db.execute("DELETE FROM records WHERE session_id = ? AND measure != 'aUEC'", (sid,))
             if db.execute("DELETE FROM sessions WHERE id = ?", (sid,)).rowcount == 0:
                 raise ValueError("No such session.")
             self.store.event(
                 db,
+                tool="sessions",
                 t=self.clock(),
                 subject="session",
                 subject_id=sid,
@@ -412,13 +452,16 @@ class ToolSessions:
             with self.store.write(watching=True) as db:
                 if current is not None:
                     self._close(kind, t, db=db)
+                seen = (self._ship_id, self.owner) if kind == "ship" else (None, None)
                 cur = db.execute(
-                    "INSERT INTO session_spans (session_id, kind, value, start) VALUES (?,?,?,?)",
-                    (self.running, kind, value, t),
+                    "INSERT INTO session_spans (session_id, kind, value, start, ship_id, owner) "
+                    "VALUES (?,?,?,?,?,?)",
+                    (self.running, kind, value, t, *seen),
                 )
                 self._open[kind] = (int(cur.lastrowid or 0), value, t)
                 self.store.event(
                     db,
+                    tool="sessions",
                     t=t,
                     subject="session",
                     subject_id=self.running or "",
@@ -444,6 +487,7 @@ class ToolSessions:
             db.execute('UPDATE session_spans SET "end" = ? WHERE rowid = ?', (end, rowid))
             self.store.event(
                 db,
+                tool="sessions",
                 t=end,
                 subject="session",
                 subject_id=self.running or "",
