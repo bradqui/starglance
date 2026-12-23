@@ -18,6 +18,8 @@ export interface PanelCtx {
   who?: string;
   /** Your cockpit view, linked to a fleet: the fleet, relayed by the agent (Wingmates). */
   wing?: FleetConnection | null;
+  /** On a member's page: the categories they share, so what they don't says so. */
+  shares?: string[];
   /** The panels on screen in a fixed layout (Center stage, Context deck); the dashboard
    * sets it. In Grid, `prefs.full` and `prefs.compact` say. */
   shown?: ReadonlySet<PanelId>;

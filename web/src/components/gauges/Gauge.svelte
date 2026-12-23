@@ -5,6 +5,7 @@
   import { glow } from "../../lib/glow.svelte";
   import { build, outline, ringAt, SHAPE, type Pieces, type Shape } from "../../lib/parts/gauge";
   import { glide } from "../../lib/parts/glide.svelte";
+  import { asZeros, widthOf } from "../../lib/parts/size";
 
   // A round gauge put together from pieces (lib/parts/gauge.ts): an outer, a ring that fills,
   // a pointer, marks and a number, each the page's design's own unless the player picked
@@ -20,6 +21,7 @@
     pieces = {},
     color,
     inner = null,
+    compact = false,
   }: {
     look: Omit<DialLook, "tone"> & { tone?: DialLook["tone"] };
     label: string;
@@ -29,6 +31,8 @@
     color?: string;
     /** A second, small reading inside it, 0 to 1. */
     inner?: { value: number | null; name: string; color: string } | null;
+    /** Small (a fleet card): the words under its number are larger. */
+    compact?: boolean;
   } = $props();
 
   const design = useGauges();
@@ -179,15 +183,16 @@
   let fit = $state(1);
   function measure() {
     if (!big) return;
-    const natural = big.getComputedTextLength() / untrack(() => fit);
+    const natural = widthOf(big) / untrack(() => fit);
     const room = untrack(() => T.room);
     const next = natural > room ? room / natural : 1;
     if (Math.abs(next - untrack(() => fit)) > 0.005) fit = next;
   }
+  const length = $derived(asZeros(shown));
+  const place = $derived(`${T.room} ${T.size} ${d}`);
   $effect(() => {
-    void look.display;
-    void T;
-    void d;
+    void length;
+    void place;
     measure();
   });
   onMount(() => {
@@ -223,7 +228,7 @@
   {:else if T.word && word}<text x="120" y={T.word} class={look.mode ? "mode display" : "sub"} class:small={shape !== "dial" || g.number !== "middle"} class:inst style:fill={look.mode ? c : null}>{look.mode && d === "holo" ? `[ ${word} ]` : word}</text>{/if}
 {/snippet}
 
-<div class="gauge {shape}" class:round-face={shape === "dial" || shape === "ring"} style:--w={at.w} style:--h={at.h} role="img" aria-label="{label} {look.display} {look.unit}">
+<div class="gauge {shape}" class:compact class:round-face={shape === "dial" || shape === "ring"} style:--w={at.w} style:--h={at.h} role="img" aria-label="{label} {look.display} {look.unit}">
   <!-- The face, and every word but a number the pointer passes under. -->
   <svg viewBox="0 0 240 240" aria-hidden="true">
     <defs>
@@ -420,6 +425,18 @@
     aspect-ratio: var(--w) / var(--h);
     margin: auto;
     overflow: hidden;
+  }
+  /* (as Dial's, readable at 100 px) */
+  .gauge.compact .unit {
+    font-size: 20px;
+    letter-spacing: 1px;
+  }
+  /* (A corner's drawn twice as large: its unit has the number right over it.) */
+  .gauge.compact.quarter .unit {
+    font-size: 12px;
+  }
+  .gauge.compact :is(.mode, .sub) {
+    font-size: 21px;
   }
   .gauge.dial,
   .gauge.ring {

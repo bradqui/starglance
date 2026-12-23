@@ -52,7 +52,7 @@ During an op, the wings also show how many of their members are on it, like "2 o
 
 ## Cards
 
-Cards put everyone's numbers side by side for when you're flying together. They use small versions of the cockpit's own gauges, drawn in each player's design. The cards share the screen, so they're big when only a few people are online. Each one shows as much as it has room for, starting with what matters most. With a big fleet, the cards stay a set size and the page scrolls.
+Cards put everyone's numbers side by side for when you're flying together. They use small versions of the cockpit's own gauges, drawn in each player's design. If a player shares [the look they made](#everyone-s-own-look), their card wears it. The cards share the screen, so they're big when only a few people are online. Each one shows as much as it has room for, starting with what matters most. With a big fleet, the cards stay a set size and the page scrolls.
 
 - **In a ship,** you'll see the speed dial with altitude, climb rate, heading, and G beside it. While their quantum drive spools up or calibrates, the dial shows how far along it is, and during a jump it counts down the time left. After that come fuel, shields, hull, any warnings and CrimeStat, where they're going, their guns and countermeasures, who's aboard, their contract, and which systems are on. A big card also has dials for climb and G.
 - **On foot,** the dial shows health, or oxygen on an EVA, next to a heart monitor that runs at their real heart rate. The game only sends the rate, so the shape of the beat is made up. The card also shows their body temperature, where they are, the air outside, oxygen, food, water, and each injury by body part.
@@ -70,9 +70,34 @@ After a quantum jump, a card shows where it ended, dimmed, like **Arrived Bounty
 
 Click a name to open that player's dashboard. It has the same panels as your own cockpit view, in the layout you picked under **Settings → Layout**. If you use the Context deck, it follows what *they're* doing, and if you have **Follow the ship** on, it uses the theme and design of the ship they're flying.
 
+If they share their own look, you'll see their dashboard the way they made it, in their layout and their theme. **Theirs** and **Mine** at the top switch between that and yours, and the page remembers which one you like.
+
 ![A member's dashboard](/shots/fleet-member.jpg)
 
-**Your own ship's Actions.** When you open your own dashboard while you're in the game, **Actions** shows your pages of [Actions](/guide/actions) and uses them on your PC through the hub. That's handy from a phone when you're away from home.
+## Everyone's own look
+
+If you've made your own [layouts](/guide/layouts) or [themes](/guide/themes), your fleet can see them. Your card wears your theme and borrows the gauges from your layout, so if your speed is a row of lights in your cockpit, it's a row of lights on your card too. Every card still has the same readings in the same places, because it'd be a nightmare to find anything in a fight otherwise.
+
+Starglance asks you about it once for each fleet, after you've made something, and nothing gets sent until you answer. You can change your mind under **Settings → Agent** on your PC:
+
+- **Off** doesn't send them.
+- **Only me** makes this fleet's page look like your cockpit when you open it, and nobody else gets them.
+- **Can see** lets everyone in the fleet see your card and your dashboard the way you made them.
+- **Can save** also lets them save copies of your layouts and themes for themselves.
+
+If there's one you'd rather not show anybody, click **⋯** next to it and pick **Keep it to myself**. It never leaves your PC, whatever you picked for the fleet. Whoever runs the hub can see anything you do send, the same as everything else you share.
+
+**Looks**, next to Cards, has everything people don't mind you taking. In Starglance, click **Add…** and it opens the way a [shared file](/guide/sharing#open-one-somebody-sent-you) does, so you can look at it before you add it. In a browser, it saves that file for you to open in Starglance. You can also click **Save a copy…** while you have somebody's dashboard open.
+
+If you'd rather have all of the cards look alike, turn off **Everyone's own look on Cards** under **Settings → Look**.
+
+### Your look in a browser
+
+**Match your PC**, under **Settings → Look** on your fleet's page, makes the page wear whatever Starglance is wearing on your PC, custom or not. If you pick something else there, it stops matching, and you can turn it back on whenever you want. It needs at least **Only me** for that fleet.
+
+## Your own ship's Actions
+
+When you open your own dashboard while you're in the game, **Actions** shows your pages of [Actions](/guide/actions) and uses them on your PC through the hub. That's handy from a phone when you're away from home.
 
 You have to turn it on first on the PC, with **Actions from its page** in this fleet's card under **Settings → Agent**. **Guarded actions from its page** adds eject, exits, respawn, and the door locks. Both are off for every fleet until you turn them on, and only the PC can change them. Your PC checks every action against those switches, and **Pause other devices** on the PC stops them all. Before you turn it on, read [what you're trusting](/security#actions-from-your-fleet-s-page). Nobody else can use Actions on your ship.
 

@@ -46,7 +46,7 @@ Starglance never sends your coordinates, chat, party channels, or anything that 
 That's the point of a fleet, but it also means you should only join hubs run by people you trust. [Privacy](/privacy) has more about this.
 :::
 
-**Joining only shares.** A fleet's page can't use [Actions](/guide/actions) on your PC unless you turn on **Actions from its page** for that fleet yourself, in its card under **Settings → Agent**. It's off for every fleet you join. There's more under [Your own ship's Actions](/fleet/fleet-page#anyone-s-dashboard).
+**Joining only shares.** A fleet's page can't use [Actions](/guide/actions) on your PC unless you turn on **Actions from its page** for that fleet yourself, in its card under **Settings → Agent**. It's off for every fleet you join. There's more under [Your own ship's Actions](/fleet/fleet-page#your-own-ship-s-actions).
 
 ## More than one fleet
 
