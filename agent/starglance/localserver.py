@@ -64,6 +64,7 @@ from .runtime import Pipeline
 
 if TYPE_CHECKING:
     from .replay import Playhead
+    from .toolhost import ToolHost
 
 log = logging.getLogger(__name__)
 
@@ -336,6 +337,7 @@ class LocalServer:
                 web.get("/api/tools", self._tools),
                 web.post("/api/tools/session", self._tools_session),
                 web.post("/api/tools/mining", self._tools_mining),
+                web.post("/api/tools/records", self._tools_records),
                 web.get("/api/layouts", self._layouts),
                 web.post("/api/layouts", self._layouts_save),
                 web.get("/api/themes", self._themes),
@@ -363,8 +365,10 @@ class LocalServer:
         self._ocr = None
         """Read the screen's OCR (ocr.Reader), loaded on its first use."""
         self.tools = None
-        self.tools_problem: str | None = None
-        """Why your tool records can't be opened (``toolstore.CantOpen``), in plain words."""
+        self.tools_problem: dict | None = None
+        """Why your tool records can't be opened (``toolhost``): ``problem``, in plain words,
+        and whether new ones can be started (``can_start_new``)."""
+        self.tool_host: ToolHost | None = None
         """Your tool sessions (toolsessions.ToolSessions, decision 271.2). Paired devices
         read them over the live feed and may start and end one (lanview, decision 271.4);
         every other change is this server only (tools step 2)."""
@@ -950,7 +954,7 @@ class LocalServer:
         """The tools' part of the live feed: their state, or why there's none (``problem``).
         Records that can't be read never take the rest of the cockpit with them."""
         if self.tools is None:
-            return {"problem": self.tools_problem} if self.tools_problem else None
+            return self.tools_problem
         try:
             return self.tools.state()
         except Exception:
@@ -958,13 +962,32 @@ class LocalServer:
             return {"problem": "Your tool records can't be shown right now. They're safe."}
 
     def _no_tools(self) -> web.Response:
-        error = self.tools_problem or "Tools aren't running."
+        error = (self.tools_problem or {}).get("problem") or "Tools aren't running."
         return web.json_response({"error": error}, status=503)
 
     async def _tools(self, _request: web.Request) -> web.Response:
         if self.tools is None:
             return self._no_tools()
         return web.json_response(self.tools_state())
+
+    async def _tools_records(self, request: web.Request) -> web.Response:
+        """Start new records where the file is another build's (decision 317.1). On this PC
+        only, and never in ``lanview``: it decides what happens to the player's file."""
+        try:
+            body = await request.json()
+        except ValueError:
+            body = None
+        if not isinstance(body, dict) or body.get("action") != "new" or self.tool_host is None:
+            return web.json_response({"error": "Bad request."}, status=400)
+        try:
+            await self.tool_host.start_new()
+        except ValueError as exc:
+            return web.json_response({"error": str(exc)}, status=400)
+        except OSError:
+            log.exception("Tool records: the file couldn't be moved")
+            error = "The file couldn't be moved. Another program may be using it."
+            return web.json_response({"error": error}, status=409)
+        return web.json_response({"ok": True})
 
     async def _tools_session(self, request: web.Request) -> web.Response:
         """Start, end, enter or delete a session (decision 271.2): the player's own."""
@@ -1014,10 +1037,11 @@ class LocalServer:
         from .toolmining import INERT, ORES
         from .toolstore import NotNow
 
-        assert self.tools is not None
+        tools = self.tools
+        assert tools is not None
         if not ocr.available():
             return web.json_response({"error": "This build can't read the screen."}, status=501)
-        state = self.tools.mining.state()
+        state = tools.mining.state()
         ship = next((s for s in state["ships"] if s["id"] == ship_id), None)
         if ship is None:
             return web.json_response({"error": "Pick a ship to capture cargo for."}, status=400)
@@ -1095,14 +1119,16 @@ class LocalServer:
         out = readscreen.suggest(panel, have)
         stat = path.stat()
         out["taken"] = int(stat.st_mtime * 1000)
-        if ours:  # only a screenshot Capture Cargo had taken, never one of the player's
-            mining = self.tools.mining
+        # Only a screenshot Capture Cargo had taken, never one of the player's (and only while
+        # the same records are open: reading takes a moment).
+        if ours and self.tools is tools:
+            mining = tools.mining
             if mining.auto_delete and mining.delete_capture(path, stat.st_size):
                 notes.append("The screenshot was deleted once it was read.")
             else:
                 with contextlib.suppress(NotNow):  # what was read matters more
                     mining.capture_kept(path, stat.st_size, int(time.time() * 1000))
-                self.tools._changed()
+                tools._changed()
         out["notes"] = notes + out["notes"]
         return web.json_response({"suggestion": out})
 

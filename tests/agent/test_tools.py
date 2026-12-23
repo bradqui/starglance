@@ -7,7 +7,6 @@ from pathlib import Path
 
 import aiohttp
 import pytest
-from starglance import toolstore
 from starglance.localserver import LocalServer
 from starglance.runtime import GameState, Pipeline
 from starglance.toolsessions import IDLE_END_MS, QUIET_MS, ToolSessions
@@ -103,7 +102,7 @@ def test_an_unreadable_file_is_set_aside(monkeypatch, tmp_path):
     path = tmp_path / "tools" / "tools.db"
     path.parent.mkdir(parents=True)
     path.write_bytes(b"not a database at all, " * 100)
-    monkeypatch.setattr(toolstore, "store_path", lambda: path)
+    monkeypatch.setenv("STARGLANCE_HOME", str(tmp_path))
     store = ToolStore.open()
     assert store.version == len(MIGRATIONS)
     assert list(path.parent.glob("tools-unreadable-*.db")), "kept, not deleted"

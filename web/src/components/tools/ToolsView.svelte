@@ -13,12 +13,14 @@
     activeMs,
     duration,
     sessionCall,
+    startNewRecords,
     spanNames,
     pickTool,
     toolPick,
     TOOLS,
     when,
     type ToolSession,
+    type ToolsProblem,
     type ToolsState,
   } from "../../lib/tools.svelte";
   import { auec, scu } from "../../lib/mining";
@@ -36,7 +38,7 @@
   }: {
     tools: ToolsState | null;
     /** Why the records can't be opened: said here, and the rest of the cockpit carries on. */
-    problem?: string | null;
+    problem?: ToolsProblem | null;
     now: number;
     /** The view fills the screen and scrolls inside itself (decision 293.4). */
     framed?: boolean;
@@ -71,6 +73,15 @@
       return false;
     } finally {
       busy = false;
+    }
+  }
+
+  async function startNew() {
+    error = "";
+    try {
+      await startNewRecords();
+    } catch (e) {
+      error = (e as Error).message;
     }
   }
 
@@ -207,7 +218,26 @@
 
 <section class="tools" class:framed class:own={ownNow} aria-label="{tool.name}: your records">
   {#if !tools && problem}
-    <div class="set-page"><p class="set-alert warn" role="status">{problem}</p></div>
+    <div class="set-page">
+      <p class="set-alert warn" role="status">{problem.problem}</p>
+      {#if problem.can_start_new}
+        <Group>
+          <Row label="Start new records" hint={view.remote ? "On the PC only." : "The old file is kept beside them."}>
+            {#if !view.remote}
+              <Ask
+                class="set-btn"
+                label="Start…"
+                question="Start with no ships, bags or sessions? The old file is kept."
+                yes="Start"
+                no="Not now"
+                onyes={startNew}
+              />
+            {/if}
+          </Row>
+        </Group>
+      {/if}
+      {#if error}<p class="set-alert warn">{error}</p>{/if}
+    </div>
   {:else if !tools}
     <p class="wait">{socket === "open" ? "Waiting for the agent…" : view.remote ? "Can't reach the PC." : "Can't reach the agent."}</p>
   {:else}
@@ -234,6 +264,9 @@
           Your tool records were damaged, so new ones were started. The damaged file is kept as {tools.set_aside}, and the
           last week's copies are in the backups folder beside it.
         </p>
+      {/if}
+      {#if tools.universe}
+        <p class="foot">Your {tools.universe} records. LIVE's are kept apart and come back when you play there.</p>
       {/if}
       {#if !tools.kept}
         <p class="foot">A replay: sessions here are kept only until the agent stops.</p>

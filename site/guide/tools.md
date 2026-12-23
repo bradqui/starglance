@@ -46,6 +46,8 @@ The game doesn't tell Starglance anything about ore, so you copy it from the gam
 
 Your sessions, ships, bags, what's in them and your rates are kept on your PC only, in `%LOCALAPPDATA%\Starglance\tools`, with a copy a day for a week in its `backups` folder. They're never in a problem report and never sent to your fleet. A phone or tablet paired with *Show on other devices* can see them and start or end a session. With **Full control** switched on for it, it can also change Mining (ships, bags, Update contents, Read the screen, rates), as the PC does. Entering or deleting a session is done on the PC.
 
+The PTU and the other test servers have records of their own, in a folder beside LIVE's: they're separate characters, and they get wiped. The Tools page follows the game Starglance is reading, and says so when it isn't LIVE. HOTFIX plays on your LIVE progress, so it uses LIVE's records.
+
 If you go back from a beta to an older version, Starglance shows records the newer one changed without changing them, until you update again.
 
 If your records can't be opened, because another program has the file or the disk is full, the Tools page says so and the rest of Starglance works as usual. They're safe, and Starglance tries again by itself. A new version copies them to `backups` before it changes how they're kept.
