@@ -1,0 +1,58 @@
+"""What the cockpit's page may load and run (decision 304.3): its own files and the two places
+PRIVACY.md names, whatever a layout or theme from another player holds."""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import re
+from pathlib import Path
+
+from aiohttp.test_utils import make_mocked_request
+from starglance import lanview
+from starglance.localserver import MODELS, PICTURES, page_policy
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def rules(policy: str) -> dict[str, list[str]]:
+    return {p.split()[0]: p.split()[1:] for p in policy.split("; ")}
+
+
+def policy(host: str = "127.0.0.1:8740", **kw) -> dict[str, list[str]]:
+    return rules(page_policy(make_mocked_request("GET", "/", headers={"Host": host}), **kw))
+
+
+def test_no_script_but_the_pages_own():
+    for kw in ({}, {"window": True}):
+        p = policy(**kw)
+        assert "'unsafe-inline'" not in p["script-src"], "a script in markup never runs"
+        assert not [s for s in p["script-src"] if "://" in s or s in ("data:", "blob:", "*")]
+        assert p["default-src"] == ["'self'"]
+        for none in ("object-src", "frame-src", "base-uri", "frame-ancestors"):
+            assert p[none] == ["'none'"]
+    # The app's window joins the page to the app with eval; a paired device has no such window.
+    assert "'unsafe-eval'" in policy(window=True)["script-src"]
+    assert "'unsafe-eval'" not in policy()["script-src"]
+
+
+def test_only_the_places_the_privacy_page_names():
+    privacy = (ROOT / "PRIVACY.md").read_text(encoding="utf-8")
+    places = {s for r in policy().values() for s in r if s.startswith("https://")}
+    assert places == {*MODELS.split(), PICTURES}
+    for place in places:
+        assert place.removeprefix("https://") in privacy, place
+
+
+def test_a_strange_host_never_gets_into_the_policy():
+    assert "ws://pc-1.local:8741" in policy("pc-1.local:8741")["connect-src"]
+    for host in ("x; script-src *", "x y", "a,b"):
+        assert not [s for s in policy(host)["connect-src"] if s.startswith("ws")], host
+
+
+def test_the_pairing_pages_script_is_the_one_its_policy_names():
+    for page in (lanview._page(), lanview._page(code="123456", error="That's <b>not</b> it.")):
+        (script,) = re.findall(r"<script>(.*?)</script>", page.text, re.S)
+        digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
+        p = rules(page.headers["Content-Security-Policy"])
+        assert p["script-src"] == ["'self'", f"'sha256-{digest}'"]

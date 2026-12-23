@@ -5,6 +5,8 @@
   import { MAX_THEMES, NAME_LEN, type CustomTheme } from "../../lib/look/model";
   import { themeStore } from "../../lib/look/store.svelte";
   import type { Prefs } from "../../lib/prefs.svelte";
+  import { share } from "../../lib/share/ask";
+  import OpenFile from "../share/OpenFile.svelte";
   import Ask from "../settings/Ask.svelte";
   import Group from "../settings/Group.svelte";
   import Menu from "../settings/Menu.svelte";
@@ -51,6 +53,7 @@
                 {#snippet children(close)}
                   <Ask role="menuitem" class="" label="Rename" onyes={() => (close(), rename(t))} />
                   <Ask role="menuitem" class="" label="Duplicate" disabled={!themeStore.room} onyes={() => (close(), themeStore.duplicate(t.id))} />
+                  <Ask role="menuitem" class="" label="Share…" onyes={() => (close(), share({ theme: t }))} />
                   <Ask role="menuitem" class="" label="Move up" disabled={themeStore.all[0]?.id === t.id} onyes={() => (close(), themeStore.move(t.id, -1))} />
                   <Ask role="menuitem" class="" label="Move down" disabled={themeStore.all.at(-1)?.id === t.id} onyes={() => (close(), themeStore.move(t.id, 1))} />
                   <Ask role="menuitem" class="danger" danger label="Delete" question="Delete {t.name}?" yes="Delete it" onyes={() => (close(), themeStore.remove(t.id))} />
@@ -87,7 +90,7 @@
     <p class="set-note">{themeStore.loaded ? "Make a look of your own, with your colors, backgrounds, gauges, and typefaces." : (themeStore.error ?? "Getting your themes from the PC…")}</p>
   {/if}
   {#if canEdit}
-    <div class="set-inline"><button type="button" class="set-btn" disabled={!themeStore.room} onclick={() => edit(null)}>New theme</button></div>
+    <div class="set-inline"><button type="button" class="set-btn" disabled={!themeStore.room} onclick={() => edit(null)}>New theme</button><OpenFile disabled={!themeStore.room} /></div>
     {#if !themeStore.room}<p class="set-note">You already have {MAX_THEMES} themes, which is the most Starglance keeps, so delete one if you want to make another.</p>{/if}
   {:else if themeStore.all.length}
     <p class="set-note">You can change your themes on your PC, or on a device with Full control.</p>

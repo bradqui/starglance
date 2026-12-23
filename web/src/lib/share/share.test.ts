@@ -44,8 +44,8 @@ describe("a file there and back", () => {
     for (const t of themes()) {
       const [back] = (await openFile(await blob(toText(doc({ kind: "theme", themes: [t] }))))).themes;
       // (`rev` counts the themes built.)
-      const drawn = (x: typeof t) => ({ ...buildTheme(x), id: "", mine: { ...buildTheme(x).mine, rev: "" } });
-      expect(drawn(back)).toEqual(drawn(t));
+      const drawn = (x: typeof t) => JSON.stringify({ ...buildTheme(x), id: "", mine: { ...buildTheme(x).mine, rev: "" } });
+      expect(drawn(back)).toBe(drawn(t));
     }
   });
   it("holds a backup of everything, a newer version's settings too", async () => {

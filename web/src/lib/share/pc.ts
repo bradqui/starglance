@@ -74,6 +74,8 @@ export async function made(): Promise<Made> {
 // -- putting it back
 
 const BEFORE = "ft.before.v1";
+/** There's something to undo now, or there isn't any longer (Settings -> Agent shows it). */
+export const BEFORE_CHANGED = "sg:before";
 /** What there was before the last time, for as long as the page is open, where the browser
  * has no room to keep it. */
 let held: string | null = null;
@@ -98,10 +100,12 @@ export async function replaceAll(next: Made, before: Made, prefs: Prefs, at: num
   }
   held = copy;
   try {
+    localStorage.removeItem(BEFORE); // an older one is never what Undo goes back to
     localStorage.setItem(BEFORE, copy);
   } catch {
     /* no room: until the page closes, then */
   }
+  dispatchEvent(new Event(BEFORE_CHANGED));
 }
 
 const kept = (): string | null => {
@@ -134,5 +138,6 @@ export async function undo(): Promise<Doc | null> {
   } catch {
     /* it's gone with the page */
   }
+  dispatchEvent(new Event(BEFORE_CHANGED));
   return d;
 }

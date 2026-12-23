@@ -19,6 +19,7 @@
   import ThemeEditor from "./components/look/ThemeEditor.svelte";
   import LayoutView from "./components/custom/LayoutView.svelte";
   import NewLayout from "./components/custom/NewLayout.svelte";
+  import Files from "./components/share/Files.svelte";
   import QuickRow from "./components/custom/QuickRow.svelte";
   import { AUTO, canSwitch, choices, needsFleet, screenOf, shownLayout, type CustomLayout } from "./lib/custom/model";
   import { fitsBar } from "./lib/custom/quick";
@@ -616,6 +617,8 @@
 {#if making}
   <NewLayout {screen} fleet={inFleet} onMake={(l) => edit(l.id)} onClose={() => (making = false)} />
 {/if}
+
+<Files {store} theme={{ ...theme, design }} {scheme} {screen} mayChange={canEdit && canTheme} {demo} />
 
 {#if customizing && (!fleetOpen || phoneOn)}
   <Customize {store} compact={compactNow} agent={asPC() && !demo} editLayouts={canEdit} editThemes={canTheme} uplinks={live.uplinks} updater={live.updater} gameReason={live.agent?.reason} tab={settingsTab} at={settingsAt} onClose={() => (customizing = false)} onWhatsNew={() => (whatsNew = true)} />
