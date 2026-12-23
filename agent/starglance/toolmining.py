@@ -8,7 +8,8 @@ app works out the rest.
 - **Containers:** ships, each with its own hold, and mining bags, numbered by the app. A bag
   is **attached** (on a ship's rack, being filled), **stowed** (in a ship, not filled), at a
   **station**, or in **transit** (detached, between your own ships). Ships and bags are
-  added and removed by the player, and removed only once empty.
+  added and removed by the player, full or empty (decision 308.1): what was in them is
+  **lost** (kept as *gone*, and a Loss in the running session), never taken off what was mined.
 - **Update contents of a ship** (the default): the whole ship as the game's panel shows it.
   What grew is split across the bags **attached** at the save in proportion to their
   capacity (*assumed*), and is **mined**: a Yield record (an Inert one for inert) in the
@@ -292,8 +293,10 @@ class Mining:
         *,
         t: int,
         details: dict,
+        lost: bool = False,
     ) -> None:
-        """Mined (or corrected): a Yield for ore, valued at the rate; Inert for inert."""
+        """Mined (or corrected): a Yield for ore, valued at the rate; Inert for inert.
+        ``lost``: a Loss of ore instead, going out."""
         what, kind, quality = key
         inert = kind == "inert"
         rate = None if inert else self.rate(what)
@@ -301,13 +304,14 @@ class Mining:
             "INSERT INTO records (id, session_id, t, tool, type, role, direction, measure, what, "
             "kind, quality, amount, unit, source, value, rate, rate_source, rate_date, basis, "
             "details) "
-            "VALUES (?,?,?, 'mining', ?,?, 'in', ?, ?,?,?,?, 'SCU', 'entered', ?,?,?,?,?,?)",
+            "VALUES (?,?,?, 'mining', ?,?,?, ?, ?,?,?,?, 'SCU', 'entered', ?,?,?,?,?,?)",
             (
                 uuid.uuid4().hex,
                 sid,
                 t,
-                "inert_collected" if inert else "ore_collected",
-                None if inert else "yield",
+                "ore_lost" if lost else "inert_collected" if inert else "ore_collected",
+                "loss" if lost else None if inert else "yield",
+                "out" if lost else "in",
                 "inert" if inert else "material",
                 what,
                 kind,
@@ -326,7 +330,7 @@ class Mining:
         what, kind, quality = key
         row = self.db.execute(
             "SELECT COALESCE(SUM(amount), 0) AS s FROM records WHERE session_id = ? "
-            "AND tool = 'mining' AND what = ? AND kind = ? AND quality IS ?",
+            "AND tool = 'mining' AND direction = 'in' AND what = ? AND kind = ? AND quality IS ?",
             (sid, what, kind, quality),
         ).fetchone()
         return float(row["s"])
@@ -397,15 +401,153 @@ class Mining:
             ]
         )
 
-    def ship_remove(self, cid: str) -> dict:
+    def _lose(self, db: sqlite3.Connection, cids: list[str], t: int, **details) -> float:
+        """What these hold is lost (decision 308.1): kept as *gone*, no longer aboard. In a
+        mining session it's a Loss there (ore; inert has no value to lose), beside what was
+        mined and never off it. Returns the SCU lost, inert and all."""
+        sid = self._session()
+        lost = self._amounts(cids)
+        for cid in cids:
+            db.execute(
+                "UPDATE holdings SET state = 'lost', phase = 'gone', last_known = ? "
+                "WHERE container_id = ? AND phase = 'moving'",
+                (t, cid),
+            )
+        if sid:
+            for key, amount in lost.items():
+                if key[1] != "inert":
+                    self._record(db, sid, key, amount, t=t, details=details, lost=True)
+        return sum(lost.values())
+
+    def _remove(self, db: sqlite3.Connection, cids: list[str], t: int, data: dict) -> None:
+        for cid in cids:
+            db.execute("UPDATE containers SET removed = ? WHERE id = ?", (t, cid))
+            self._event(db, "removed", "container", cid, data, t)
+
+    @staticmethod
+    def _lost_said(amount: float) -> str:
+        return f" {amount:.2f} SCU in it is lost; what you mined still counts." if amount else ""
+
+    def ship_lost(self, cid: str) -> dict:
+        """The ship was destroyed and you'll claim it again (decision 308.1): its bags and
+        everything in them are lost, and the ship stays, empty."""
         row = self._container(cid, "ship")
-        if self._fill(cid) > EPS or self._bags_in(cid):
-            raise ValueError("Only an empty ship can be removed: move its bags and ore first.")
+        bags = [b["id"] for b in self._bags_in(cid)]
+        if not bags and self._fill(cid) <= EPS:
+            raise ValueError(f"Nothing is aboard {row['name']}.")
         t = self._now()
         with self.store.write() as db:
-            db.execute("UPDATE containers SET removed = ? WHERE id = ?", (t, cid))
-            self._event(db, "removed", "container", cid, {}, t)
-        return self._done([f"Removed {row['name']}."])
+            lost = self._lose(db, [cid, *bags], t, ship=cid)
+            self._remove(db, bags, t, {"why": "lost", "with": cid})
+            self._set_details(db, cid, updated=t)
+            self._event(db, "emptied", "container", cid, {"why": "lost", "bags": bags}, t)
+        n = f"{len(bags)} bag{'' if len(bags) == 1 else 's'}" if bags else ""
+        what = " and ".join(x for x in (n, f"{lost:.2f} SCU" if lost else "") if x)
+        return self._done(
+            [
+                f"{row['name']}: {what} lost. The ship is still yours, empty."
+                + (" What you mined still counts." if lost else "")
+            ]
+        )
+
+    def ship_remove(
+        self, cid: str, aboard: str = "", *, to: str | None = None, place: str | None = None
+    ) -> dict:
+        """Take a ship off your list. With anything aboard, ``aboard`` says what became of it
+        (decision 308.1): ``lost`` with the ship; ``ship``, moved to your ship ``to`` (its
+        attached bags on a mining ship's rack while there's room, the rest stowed); or
+        ``station``, its bags left at ``place`` (its own hold's ore can't be: that's lost)."""
+        row = self._container(cid, "ship")
+        bags = self._bags_in(cid)
+        full = bool(bags) or self._fill(cid) > EPS
+        target = None
+        if full and aboard not in ("lost", "ship", "station"):
+            raise ValueError(f"What became of what's aboard {row['name']}?")
+        if full and aboard == "ship":
+            target = self._container(to or "", "ship")
+            if to == cid:
+                raise ValueError("Pick another ship.")
+        if full and aboard == "station":
+            place = (place or "").strip()
+            if not place:
+                raise ValueError("Name the station.")
+            if not bags:
+                raise ValueError("Only bags can be left at a station.")
+        t = self._now()
+        said = f"Removed {row['name']}."
+        with self.store.write() as db:
+            if full and target is not None:
+                said += self._move_all(db, cid, bags, target, t)
+            elif full and aboard == "station":
+                self._to_station(db, row, bags, place or "", t)
+                said += f" {self._names(bags)} left at {place}."
+                said += self._lost_said(self._lose(db, [cid], t, ship=cid)).replace(
+                    " in it ", " in its own hold "
+                )
+            elif full:
+                ids = [b["id"] for b in bags]
+                lost = self._lose(db, [cid, *ids], t, ship=cid)
+                self._remove(db, ids, t, {"why": "lost", "with": cid})
+                if bags:
+                    said = f"Removed {row['name']} and its {len(bags)} bag"
+                    said += "." if len(bags) == 1 else "s."
+                said += self._lost_said(lost).replace(" in it ", " aboard ")
+            self._remove(db, [cid], t, {"aboard": aboard} if full else {})
+        return self._done([said])
+
+    def _move_all(self, db, cid: str, bags: list[sqlite3.Row], to: sqlite3.Row, t: int) -> str:
+        """Everything aboard a ship to another of yours. Moving is never mined."""
+        d = self._details(to)
+        rack = d.get("rack", 0) if d.get("role") == "mining" else 0
+        room = (
+            len(bags)
+            if rack is None
+            else max(0, int(rack) - len(self._bags_in(to["id"], "attached")))
+        )
+        on: list[sqlite3.Row] = []
+        for b in bags:
+            how = "attached" if b["how"] == "attached" and len(on) < room else "stowed"
+            if how == "attached":
+                on.append(b)
+            db.execute(
+                "UPDATE containers SET in_id = ?, how = ?, place = NULL, last_known = ? "
+                "WHERE id = ?",
+                (to["id"], how, t, b["id"]),
+            )
+            data = {"from": cid, "from_how": b["how"], "to": to["id"], "how": how}
+            self._event(db, "moved", "container", b["id"], data, t)
+        own = self._lines(cid)
+        for key, h in own.items():
+            self._add(
+                db,
+                to["id"],
+                key,
+                h["amount"],
+                basis=h["basis"],
+                t=t,
+                session_id=h["session_id"],
+            )
+            db.execute("DELETE FROM holdings WHERE id = ?", (h["id"],))
+        stowed = [b for b in bags if b not in on]
+        out = []
+        if on:
+            out.append(f"{self._names(on)} on {to['name']}'s rack")
+        if stowed:
+            out.append(f"{self._names(stowed)} stowed in {to['name']}")
+        if own:
+            out.append(f"{sum(h['amount'] for h in own.values()):.2f} SCU in {to['name']}'s hold")
+        return f" {'; '.join(out)}. Moving is never mined."
+
+    def _to_station(self, db, ship: sqlite3.Row, bags: list[sqlite3.Row], place: str, t: int):
+        for b in bags:
+            db.execute(
+                "UPDATE containers SET in_id = NULL, how = 'station', place = ?, last_known = ? "
+                "WHERE id = ?",
+                (place, t, b["id"]),
+            )
+            self._set_details(db, b["id"], came_from=ship["name"])
+            data = {"from": ship["id"], "from_how": b["how"], "to": None, "how": "station"}
+            self._event(db, "moved", "container", b["id"], data, t)
 
     def bag_type_save(self, name: str, capacity: float, tid: str | None = None) -> str:
         name = name.strip()
@@ -557,15 +699,21 @@ class Mining:
                     self._set_details(db, b["id"], came_from=None)
         return self._done([f"{self._names(bags)} {said}. Moving is never mined."])
 
-    def bag_remove(self, cid: str) -> dict:
-        row = self._container(cid, "bag")
-        if self._fill(cid) > EPS:
-            raise ValueError("Only an empty bag can be removed.")
+    def bags_remove(self, ids: list[str]) -> dict:
+        """Take bags off your list, wherever they are: gone missing, lost or not used any
+        more. What's in them is lost with them (decision 308.1)."""
+        ids = list(dict.fromkeys(ids))
+        if not ids:
+            raise ValueError("Pick a bag.")
+        bags = [self._container(i, "bag") for i in ids]
         t = self._now()
         with self.store.write() as db:
-            db.execute("UPDATE containers SET removed = ? WHERE id = ?", (t, cid))
-            self._event(db, "removed", "container", cid, {}, t)
-        return self._done([f"Removed {row['name']}."])
+            lost = self._lose(db, ids, t, bags=ids)
+            self._remove(db, ids, t, {"why": "lost"} if lost else {})
+        said = self._lost_said(lost)
+        if len(bags) > 1:
+            said = said.replace(" in it ", " in them ")
+        return self._done([f"Removed {self._names(bags)}.{said}"])
 
     def unload(self, ship_id: str, carrier_id: str, attach: list[str]) -> dict:
         """The attached bags that hold anything go to the carrier, stowed; the empties picked
@@ -1114,7 +1262,7 @@ class Mining:
         for r in self.db.execute(
             "SELECT what, kind, quality, SUM(amount) AS amount, SUM(value) AS value, "
             "COUNT(value) AS valued, COUNT(*) AS n FROM records WHERE session_id = ? "
-            "AND tool = 'mining' GROUP BY what, kind, quality",
+            "AND tool = 'mining' AND direction = 'in' GROUP BY what, kind, quality",
             (sid,),
         ):
             amount = float(r["amount"] or 0)
@@ -1131,8 +1279,14 @@ class Mining:
             lines.append(
                 {"what": r["what"], "quality": r["quality"], "amount": _r(amount), "value": v}
             )
+        lost = self.db.execute(
+            "SELECT COALESCE(SUM(amount), 0) AS s FROM records WHERE session_id = ? "
+            "AND tool = 'mining' AND type = 'ore_lost'",
+            (sid,),
+        ).fetchone()["s"]
         return {
             "ore": _r(ore),
+            "lost": _r(lost),
             "inert": _r(inert),
             "value": round(value),
             "unrated": _r(unrated),

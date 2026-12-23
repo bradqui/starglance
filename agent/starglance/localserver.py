@@ -1155,7 +1155,14 @@ class LocalServer:
                     text("bag_type") or None,
                 )
             elif action == "ship_remove":
-                result = mining.ship_remove(text("id"))
+                result = mining.ship_remove(
+                    text("id"),
+                    text("aboard"),
+                    to=text("to") or None,
+                    place=text("place") or None,
+                )
+            elif action == "ship_lost":
+                result = mining.ship_lost(text("id"))
             elif action == "bag_type":
                 tid = mining.bag_type_save(text("name"), number("capacity"), text("id") or None)
                 result = {"id": tid}
@@ -1172,8 +1179,8 @@ class LocalServer:
                 result = mining.bags_move(
                     ids("ids"), to=text("to") or None, how=text("how"), place=text("place") or None
                 )
-            elif action == "bag_remove":
-                result = mining.bag_remove(text("id"))
+            elif action == "bags_remove":
+                result = mining.bags_remove(ids("ids"))
             elif action == "captures_delete":  # Capture Cargo's own screenshots (280.3)
                 result = mining.captures_delete()
             elif action == "captures_auto":

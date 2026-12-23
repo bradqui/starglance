@@ -106,6 +106,7 @@
       let mined = `${scu(t.ore)} SCU mined`;
       if (t.value > 0) mined += ` ≈ ${auec(t.value)} aUEC${active >= 600000 ? ` (${auec((t.value * 3600000) / active)}/h)` : ""}`;
       if (t.unrated > 0) mined += `, ${scu(t.unrated)} unrated`;
+      if (t.lost) mined += `, ${scu(t.lost)} lost`;
       parts.push(mined);
     }
     const ships = spanNames(s.ships);
