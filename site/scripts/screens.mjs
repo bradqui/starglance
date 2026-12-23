@@ -44,7 +44,7 @@ if (!fs.existsSync(path.join(PUBLIC, "demo", "index.html"))) {
 
 // The demo's fleet, made 20 strong: its four pilots who stay in their ships, again under
 // other names (each in a ship of their own, or they would count as one ship's crew).
-const NAMES = ["Finch", "Lark", "Onyx", "Sable", "Tarn", "Quill", "Moss", "Dune", "Echo", "Flint", "Gale", "Haze", "Iris", "Jett", "Rhea", "Sol"];
+const NAMES = ["Rey", "Finn", "Poe", "Jyn", "Cassian", "Riker", "Troi", "Mal", "Gamora", "Crusher", "LaForge", "Wash", "River", "Worf", "Hikaru", "Newt"];
 function crowd(data, n) {
   const flying = data.members.filter((m) => m.snaps.length && m.rows[0].ship);
   const members = [...data.members];

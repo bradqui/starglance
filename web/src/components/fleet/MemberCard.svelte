@@ -77,7 +77,7 @@
     pinnable?: boolean;
     /** Their recent events, newest first: as many as fit. */
     events?: FleetEvent[];
-    /** Who else is aboard their ship ("Rook (Co-pilot)"). */
+    /** Who else is aboard their ship ("Leia (Co-pilot)"). */
     crew?: string[];
     /** Their own look, when they let the fleet see it. */
     theirs?: CardLook | null;
@@ -923,7 +923,7 @@
     text-overflow: ellipsis;
     line-height: 1.15;
   }
-  /* A large card: a long place ("Kestrel's RSI Constellation Taurus") takes two lines. */
+  /* A large card: a long place ("Leeloo's RSI Constellation Taurus") takes two lines. */
   .wide .place {
     white-space: normal;
     display: -webkit-box;

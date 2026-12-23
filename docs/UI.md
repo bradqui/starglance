@@ -269,7 +269,7 @@ Text in the app and on the site should read like a person explaining something t
 - **Actions:** say "use an action", never "press" (decision 60).
 - Explain only the choice that's made; say what to change when something's wrong.
 - The app never plays sounds; the game does.
-- Examples, screenshots and test data use made-up names (Rook, Ace, Kestrel, Wingmate; `fleet.example.org`). Never a real player, org or server.
+- Examples, demos and screenshots use names from space films and Star Trek (Leia, Han, Leeloo, Picard; `fleet.example.org`). Tests keep their own made-up names (Rook, Ace, Kestrel; `TestPilot` and `Wingmate` in recordings). Never a real player, org or server.
 
 ## Accessibility
 
