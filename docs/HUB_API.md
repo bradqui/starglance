@@ -282,7 +282,7 @@ Link people to `data.op.url`: it opens the op on the fleet page.
 
 ## Files members share
 
-A layout or a theme somebody posts as a `.starglance` file has nothing to do with the hub, but a bot can read it and show a picture of it. [FILES.md](FILES.md) has the format and an example.
+A layout or a theme somebody posts as a `.starglance` file has nothing to do with the hub, but a bot can read it and show a picture of it. The looks members share with their fleet (decision 307.1) aren't in this API. [FILES.md](FILES.md) has the format and an example.
 
 ## Example: a Discord bot
 

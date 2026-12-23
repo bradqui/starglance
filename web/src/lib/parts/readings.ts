@@ -477,10 +477,15 @@ export const isReading = (id: unknown): id is ReadingId => typeof id === "string
 export const NO_SHIP = "Not in a ship";
 
 /** Why a reading has nothing to show right now, as a person would say it; null when it does. */
+const SHARED_AS: Partial<Record<GroupId, string>> = { flight: "ship", ship: "ship", weapons: "weapons", foot: "vitals", place: "location", contracts: "mission" };
+/** What a member has to share for this to say anything. */
+const shareOf = (r: Reading): string | undefined => (r === READINGS.earned ? "uec" : r === READINGS.kills || r === READINGS.deaths || r === READINGS["contracts-done"] ? "combat" : SHARED_AS[r.group]);
 export function missing(r: Reading, ctx: PanelCtx): string | null {
+  const share = ctx.shares && shareOf(r);
+  if (share && !ctx.shares!.includes(share)) return "Not shared";
   if (r.needs && ctx.snap.status?.log_only) return "No telemetry";
   if (r.needs === "ship" && !ctx.ship) return NO_SHIP;
-  if (r.group === "fleet" && !ctx.wing) return "Not in a fleet";
-  if (r.group === "performance" && !ctx.snap.performance) return ctx.who ? "Only on their own PC" : "Not sent by the game";
+  if (r.group === "fleet" && !ctx.wing) return ctx.who ? "Only on their own screen" : "Not in a fleet";
+  if (r.group === "performance" && !ctx.snap.performance) return ctx.who ? "Only on their own PC" : ctx.shares ? "Only on your PC" : "Not sent by the game";
   return null;
 }

@@ -15,7 +15,9 @@ const OFF = "p-off";
 export function fitByPriority(box: HTMLElement): void {
   const kids = [...box.children].filter((k): k is HTMLElement => k instanceof HTMLElement && k.dataset.p != null);
   for (const k of kids) k.classList.remove(OFF);
-  const fits = () => box.scrollHeight <= box.clientHeight + 1;
+  // Heights are rounded to whole pixels, and a line under half of one can hide: the last
+  // piece's own edge says whether its border still shows.
+  const fits = () => box.scrollHeight <= box.clientHeight + 1 && lastEdge(box) <= box.getBoundingClientRect().bottom + 0.5;
   if (fits()) return;
   // Least important first; of equal rank, the later one goes first.
   const order = kids.map((k, i) => ({ k, p: Number(k.dataset.p), i })).sort((a, b) => b.p - a.p || b.i - a.i);
@@ -23,6 +25,13 @@ export function fitByPriority(box: HTMLElement): void {
     k.classList.add(OFF);
     if (fits()) return;
   }
+}
+
+/** Where the last piece with a rank ends on the screen. */
+function lastEdge(box: HTMLElement): number {
+  let edge = -Infinity;
+  for (const k of box.children) if (k instanceof HTMLElement && k.dataset.p != null && !k.classList.contains(OFF)) edge = Math.max(edge, k.getBoundingClientRect().bottom);
+  return edge;
 }
 
 /** Where what shows ends (the last child that isn't left out). */

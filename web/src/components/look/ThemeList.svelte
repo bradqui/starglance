@@ -5,6 +5,7 @@
   import { MAX_THEMES, NAME_LEN, type CustomTheme } from "../../lib/look/model";
   import { themeStore } from "../../lib/look/store.svelte";
   import type { Prefs } from "../../lib/prefs.svelte";
+  import { fleetPick } from "../../lib/fleetpick.svelte";
   import { share } from "../../lib/share/ask";
   import OpenFile from "../share/OpenFile.svelte";
   import Ask from "../settings/Ask.svelte";
@@ -44,7 +45,7 @@
         {@const on = prefs.theme === t.id}
         <div class="item" class:on data-id={t.id} animate:move transition:fold>
           <span class="pic"><ThemeThumb theme={buildTheme(t)} scheme={prefs.scheme} /></span>
-          <span class="who"><b>{t.name}</b><small>{DESIGN_BY_ID[t.design].name}{t.gauge && t.gauge !== t.design ? `, with ${DESIGN_BY_ID[t.gauge].name} gauges` : ""}</small></span>
+          <span class="who"><b>{t.name}</b><small>{DESIGN_BY_ID[t.design].name}{t.gauge && t.gauge !== t.design ? `, with ${DESIGN_BY_ID[t.gauge].name} gauges` : ""}{t.private ? ", kept to yourself" : ""}</small></span>
           <span class="do">
             <button type="button" class="set-btn small" aria-pressed={on} disabled={on} onclick={() => (prefs.theme = t.id)}>{on ? "Picked" : "Use"}</button>
             {#if canEdit}
@@ -54,6 +55,9 @@
                   <Ask role="menuitem" class="" label="Rename" onyes={() => (close(), rename(t))} />
                   <Ask role="menuitem" class="" label="Duplicate" disabled={!themeStore.room} onyes={() => (close(), themeStore.duplicate(t.id))} />
                   <Ask role="menuitem" class="" label="Share…" onyes={() => (close(), share({ theme: t }))} />
+                  {#if fleetPick.choices.length || t.private}
+                    <Ask role="menuitem" class="" label={t.private ? "Stop keeping it to myself" : "Keep it to myself"} onyes={() => (close(), themeStore.keepPrivate(t.id, !t.private))} />
+                  {/if}
                   <Ask role="menuitem" class="" label="Move up" disabled={themeStore.all[0]?.id === t.id} onyes={() => (close(), themeStore.move(t.id, -1))} />
                   <Ask role="menuitem" class="" label="Move down" disabled={themeStore.all.at(-1)?.id === t.id} onyes={() => (close(), themeStore.move(t.id, 1))} />
                   <Ask role="menuitem" class="danger" danger label="Delete" question="Delete {t.name}?" yes="Delete it" onyes={() => (close(), themeStore.remove(t.id))} />
