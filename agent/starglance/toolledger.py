@@ -1,4 +1,4 @@
-"""The holdings ledger every tool shares (spec decision PR.1; spaceport ``product/tools.md``,
+"""The holdings ledger every tool shares (spec decision 315.1; spaceport ``product/tools.md``,
 "The holdings ledger"): what you have, where it is, and what it came from.
 
 - **Everything is one entry** (``holdings``): 3.1 SCU of Gold, a medpen, a ship. One that can

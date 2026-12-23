@@ -166,7 +166,7 @@ MIGRATIONS: list[Change] = [
     );
         """,
     ),
-    # 3 (decision PR.1): everything you have is one entry (``holdings``), and what can hold
+    # 3 (decision 315.1): everything you have is one entry (``holdings``), and what can hold
     # things has a row in ``containers`` as well, under the same id: a ship, a bag, a crate.
     # What each came from, what's counted on, places, whose it is, money with no session, and
     # what a correction corrects. Every table that's rebuilt keeps its rows.

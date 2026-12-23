@@ -211,9 +211,10 @@ class Mining:
         return None
 
     def _mine(self, row: sqlite3.Row) -> bool:
-        """It's yours, as far as anybody said."""
-        me = self.sessions.handle
-        return not row["whose"] or not me or row["whose"].lower() == me.lower()
+        """It's yours, as far as anybody said: under any name you've played by on this PC, as
+        a handle can be changed."""
+        whose = (row["whose"] or "").lower()
+        return not whose or not self.sessions.handle or whose in self.sessions.handles
 
     # ------------------------------------------------------------ helpers
 

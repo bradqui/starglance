@@ -112,6 +112,11 @@ class ToolSessions:
         """The last frame's time while in the game."""
         self._seen: tuple[str | None, str | None] = (None, None)
         """The ship and place the last frame in the game named."""
+        self.handles: set[str] = {
+            r["whose"].lower()
+            for r in store.db.execute("SELECT DISTINCT whose FROM sessions WHERE whose NOT NULL")
+        }
+        """Every name you've played by here, in lower case."""
         self.where: Location | None = None
         """Where that was, as the game says it."""
         self.owner: str | None = None
@@ -160,6 +165,7 @@ class ToolSessions:
         in_game = st is not None and st.in_game
         if st is not None and st.handle:
             self.handle = st.handle
+            self.handles.add(st.handle.lower())
         activity = None
         if in_game and st is not None and st.operator:
             activity = next((a.id for a in ACTIVITIES.values() if a.operator == st.operator), None)

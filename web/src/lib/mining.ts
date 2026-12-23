@@ -18,6 +18,8 @@ export interface MShip {
   name: string;
   /** The game's name for it: "MISC Prospector". */
   type: string;
+  /** Whose it is, when it isn't yours (315.1). */
+  whose?: string | null;
   role: "mining" | "carrier";
   /** Bag slots; null: not set yet (a ship a session added). */
   rack: number | null;

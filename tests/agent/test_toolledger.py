@@ -1,4 +1,4 @@
-"""The holdings ledger every tool shares (decision PR.1)."""
+"""The holdings ledger every tool shares (decision 315.1)."""
 
 import json
 import re
@@ -238,6 +238,23 @@ def test_somebody_elses_ship_is_kept_as_theirs():
     ]
 
 
+def test_a_changed_handle_leaves_your_ships_yours(tmp_path):
+    path = tmp_path / "tools.db"
+    tools, _, clock = keeper(ToolStore(path))
+    tools.feed(snap(T0))
+    tools.start("mining")
+    tools.end()
+    tools.store.close()
+    again, _, _ = keeper(ToolStore(path), clock)
+    s = snap(clock.t + MIN)
+    s.status.handle = "NewName"
+    again.feed(s)
+    (ship,) = again.mining.state()["ships"]
+    assert ship["whose"] is None and ship["aboard"]
+    again.start("mining")
+    assert len(again.mining.state()["ships"]) == 1, "not added again"
+
+
 def test_ores_have_ids_that_travel_and_typed_names_dont():
     assert toolmining.ore_id("Bexalite") == "ore:bexalite"
     assert toolmining.ore_id("Inert material", "inert") == "ore:inert"
@@ -316,7 +333,7 @@ def test_the_old_file_covers_every_case():
 
 
 def test_only_the_ledger_touches_its_tables():
-    """A sum in a tool's own file counted three empty bags as 3 SCU (decision PR.1)."""
+    """A sum in a tool's own file counted three empty bags as 3 SCU (decision 315.1)."""
     agent = Path(toolstore.__file__).parent
     table = re.compile(r"\b(FROM|INTO|UPDATE|JOIN)\s+(holdings|containers|origins|claims|places)\b")
     for path in agent.glob("*.py"):
