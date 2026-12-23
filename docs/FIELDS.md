@@ -258,7 +258,7 @@ What an op's objectives may tick themselves on (spec decision 49, `hub/starglanc
 | In a ship (seated, or aboard) | `actor` seat and vehicle | direct | `in_ships` |
 | Hydrogen fuel | `flight.instruments.hydrogen_fuel` | direct | `fuel` |
 | In an armistice zone | Game.log `Entering / Leaving Armistice Zone` | stable line | `left_armistice` |
-| Contract completed | Game.log `Contract Complete: <title>` | stable line | `contract` |
+| Contract completed | Game.log `<EndMission> ... CompletionType[Complete]`, by the contract's id; up to 4.x also `Contract Complete: <title>` | stable line | `contract` |
 | Kills | Game.log kill lines (as the events count them) | stable line | `kills` |
 | Where you are (landing area, planet or moon) | Game.log inventory requests and planet cells, named from `global.ini` | inferred | `arrive` (not offered) |
 | Quantum travel and arrival | the normalizer's rule above, Game.log route and arrival lines | inferred | `quantum` (not offered) |
@@ -288,7 +288,7 @@ The game's own debug log (`<channel>/Game.log`, a new file each launch; older on
 | Quantum arrival | `<Quantum Drive Arrived - Arrived at Final Destination>` | End of the whole route (after every leg). |
 | Quantum blocked | `Quantum Travel: Your destination is obstructed ...` | |
 | Party calibration | `Quantum Travel Calibration Started / Complete By <player>` | |
-| Contracts | `Contract Accepted / Shared / Complete / Failed: <title> <EM4>[150 Rep] [BP]*</EM4>` | Tags kept separately. `<EndMission> ... CompletionType[Abandon]` for abandoning (it has an id, not a title). |
+| Contracts | `Contract Accepted / Shared / Complete / Failed: <title> <EM4>[150 Rep] [BP]*</EM4>` | Tags kept separately. `<EndMission> ... CompletionType[Abandon]` for abandoning and `CompletionType[Complete]` for completing (it has an id, not a title). 5.0's notice on completing is `<title> <EM4>[150 Rep] [BP]</EM4>` alone, without `Contract Complete:` (PTU 2026-12-18 and LIVE 2026-12-23), so the end is what counts there; 4.x sends the end, then the notice, counted once. A failed contract hasn't been seen on 5.0 yet. |
 | Objectives | `New Objective / Objective Complete / Objective Withdrawn: <text>` | |
 | Rewards | `Awarded 1000 aUEC` | Counted under "uec" sharing. |
 | Ships destroyed | `<Vehicle Destroyed> Vehicle '<id>' ... class '<class>' ... destroyed: reason [Combat] level [0] -> [2] ... killer '<name>'` | Level 2 = destroyed (1 = disabled). Lists ships near you too, so: yours (lost), by you (kill), by others (nearby). NPC classes end `_PU_AI_CRIM` (hostile), `_AI_CIV` (civilian)... |
