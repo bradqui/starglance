@@ -99,6 +99,19 @@ const STATUS: Record<Scheme, Required<Pick<Palette, "good" | "warn" | "bad" | "n
 
 /** Wing colours: the same in every theme, so a wing looks like itself wherever it's
  * shown; chips are filled with --bg text, so light schemes get deeper ones. */
+/** Mining's ore colours (decision 289.1): eight categorical slots, the same in every theme
+ * so an ore looks like itself wherever it's shown, each scheme's stepped for its surface.
+ * Validated with the dataviz skill's checks (CVD and normal-vision separation, lightness,
+ * chroma) against the dark and light panels; on light ones four are under 3:1 contrast,
+ * which is allowed because a swatch never stands alone: the ore's name is beside it, and a
+ * bar names its ores on hover. A slot follows its ore (lib/mining.ts oreColour), and a
+ * ninth ore held at once is "other". */
+const ORE: Record<Scheme, string[]> = {
+  dark: ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"],
+  light: ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"],
+};
+const ORE_OTHER: Record<Scheme, string> = { dark: "#8a8798", light: "#8a8592" };
+
 /** The logo's own colours (brand/): cyan wings, amber star, whatever the theme. */
 const BRAND: Record<Scheme, { wing: string; star: string }> = {
   dark: { wing: "#5fd4e8", star: "#f0b45c" },
@@ -776,6 +789,8 @@ export function applyTheme(el: HTMLElement, theme: Theme, scheme: Scheme, design
     "--boost": p.boost,
     "--shadow": p.shadow,
     ...Object.fromEntries(Object.entries(WING[scheme]).map(([k, v]) => [`--wing-${k}`, v])),
+    ...Object.fromEntries(ORE[scheme].map((v, i) => [`--ore-${i + 1}`, v])),
+    "--ore-other": ORE_OTHER[scheme],
     "--brand-wing": BRAND[scheme].wing,
     "--brand-star": BRAND[scheme].star,
     "--font": stack(fonts.body, ui),

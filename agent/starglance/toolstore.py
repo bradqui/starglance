@@ -67,6 +67,74 @@ MIGRATIONS: list[str] = [
     );
     CREATE INDEX events_subject ON events(subject, subject_id);
     """,
+    # 2 (decision 272.1): the holdings ledger's containers and holdings, sessions' records,
+    # and references (a rate, a bag type) at the player's own scope.
+    """
+    CREATE TABLE containers (
+        id TEXT PRIMARY KEY,
+        kind TEXT NOT NULL,
+        name TEXT NOT NULL,
+        type TEXT,
+        capacity REAL,
+        in_id TEXT REFERENCES containers(id),
+        how TEXT,
+        place TEXT,
+        last_known INTEGER,
+        created INTEGER NOT NULL,
+        removed INTEGER,
+        details TEXT NOT NULL DEFAULT '{}'
+    );
+    CREATE INDEX containers_in ON containers(in_id);
+    CREATE TABLE holdings (
+        id TEXT PRIMARY KEY,
+        what TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        quality INTEGER,
+        amount REAL NOT NULL,
+        unit TEXT NOT NULL,
+        container_id TEXT REFERENCES containers(id),
+        place TEXT,
+        state TEXT NOT NULL,
+        phase TEXT NOT NULL,
+        basis TEXT NOT NULL,
+        last_known INTEGER NOT NULL,
+        session_id TEXT,
+        details TEXT NOT NULL DEFAULT '{}'
+    );
+    CREATE INDEX holdings_container ON holdings(container_id);
+    CREATE TABLE records (
+        id TEXT PRIMARY KEY,
+        session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+        t INTEGER NOT NULL,
+        tool TEXT NOT NULL,
+        type TEXT NOT NULL,
+        role TEXT,
+        direction TEXT NOT NULL,
+        measure TEXT NOT NULL,
+        what TEXT,
+        kind TEXT,
+        quality INTEGER,
+        amount REAL,
+        unit TEXT,
+        source TEXT NOT NULL,
+        value REAL,
+        rate REAL,
+        rate_source TEXT,
+        rate_date INTEGER,
+        basis TEXT,
+        details TEXT NOT NULL DEFAULT '{}'
+    );
+    CREATE INDEX records_session ON records(session_id);
+    CREATE TABLE refs (
+        scope TEXT NOT NULL,
+        tool TEXT NOT NULL,
+        name TEXT NOT NULL,
+        key TEXT NOT NULL,
+        value TEXT NOT NULL,
+        updated INTEGER NOT NULL,
+        PRIMARY KEY (scope, tool, name, key)
+    );
+    """,
 ]
 
 

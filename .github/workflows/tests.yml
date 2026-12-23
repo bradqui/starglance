@@ -23,7 +23,7 @@ jobs:
         with:
           version: latest-known # the uv this pinned commit has the checksum of, never the newest that day
           require-checksums: true
-      - run: uv sync --python 3.12 --extra names
+      - run: uv sync --python 3.12 --extra names --extra ocr
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest -q
