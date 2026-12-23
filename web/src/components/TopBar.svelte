@@ -12,8 +12,10 @@
   import WindowButtons from "./WindowButtons.svelte";
   import LocationChips from "./LocationChips.svelte";
   import Conn from "./header/Conn.svelte";
-  import ViewSwitch from "./header/ViewSwitch.svelte";
+  import ViewSwitch, { type ViewPick } from "./header/ViewSwitch.svelte";
+  import { sessionCall, type ToolsState } from "../lib/tools.svelte";
   import StylePick from "./header/StylePick.svelte";
+  import ToolPick from "./header/ToolPick.svelte";
   import type { Deck, LayoutMode } from "../lib/layouts";
   import type { AgentState, ReportsStatus, Snapshot, UpdaterStatus, UplinkStatus } from "../lib/types";
   import { versionName } from "../lib/version";
@@ -37,6 +39,9 @@
     deckPin = null,
     onLayout,
     onPin,
+    tools = null,
+    toolsView = false,
+    onView,
     mine,
     quick,
   }: {
@@ -68,11 +73,36 @@
     deckPin?: Deck | null;
     onLayout?: (l: LayoutMode) => void;
     onPin?: (d: Deck | null) => void;
+    /** Your tool records (decision 271.2): the quiet Start among the notices. */
+    tools?: ToolsState | null;
+    /** In the Tools view (decision 271.3): View says Tools, and there's no Style. */
+    toolsView?: boolean;
+    /** Another view was picked (Cockpit, Compact, Fleet, Tools). Without it, the old way. */
+    onView?: (v: ViewPick) => void;
     /** The player's own layouts, for the Style list (issue 249). */
     mine?: ComponentProps<typeof StylePick>["mine"];
     /** Those layouts, one tap each, where the bar has the room for them. */
     quick?: Snippet;
   } = $props();
+
+  // The quiet Start (decision 271.2): while the stream says you're doing an activity and no
+  // session runs. Never a prompt; gone when it's no longer true. Any paired device may start
+  // one (decision 271.4). A refusal is said on the button itself: a title never shows on a touch.
+  const offered = $derived(tools?.offer && !tools.running && !tools.newer ? tools.activities.find((a) => a.id === tools.offer) : null);
+  let starting = $state(false);
+  let startError = $state("");
+  async function startSession() {
+    if (!offered) return;
+    starting = true;
+    startError = "";
+    try {
+      await sessionCall({ action: "start", activity: offered.id });
+    } catch (e) {
+      startError = (e as Error).message;
+    } finally {
+      starting = false;
+    }
+  }
 
   // The connection, in a word (its details in the title).
   const connState = $derived(
@@ -188,14 +218,16 @@
   {#if !phone}
     <!-- View (decision 261.1): one pick list in place of the switch and the Compact button. -->
     <ViewSwitch
-      view={compact ? "compact" : "cockpit"}
-      icons={compact}
+      view={toolsView ? "tools" : compact ? "compact" : "cockpit"}
+      icons={compact && !toolsView}
       withFleet={switcher}
-      onPick={(v) => (v === "fleet" ? (onFleet ? onFleet() : openOnHub()) : onToggleCompact())}
+      withTools={!!onView}
+      onPick={(v) =>
+        onView ? onView(v) : v === "fleet" ? (onFleet ? onFleet() : openOnHub()) : onToggleCompact()}
       fleet={fleetState}
       {fleetTitle}
     />
-    {@render quick?.()}
+    {#if toolsView}<ToolPick />{:else}{@render quick?.()}{/if}
   {/if}
 
   <!-- Who you are: the ship (its mode in a chip of its own width), maker and seat. -->
@@ -240,6 +272,17 @@
   <!-- The same order in both views: notices and this view's own buttons, then Tip, the
        connection and settings, which never move. -->
   <div class="right">
+    {#if offered}
+      <button
+        in:pop
+        class="hd-btn note"
+        class:busy={starting}
+        disabled={starting}
+        onclick={startSession}
+        title={startError || `You're ${offered.label.toLowerCase()}. Start a session to keep its time, ships and places. Nothing starts by itself.`}
+        >{startError ? "Not started: try again" : `Start a ${offered.label.toLowerCase()} session`}</button
+      >
+    {/if}
     {#if update && view.remote}
       <!-- Another device: updating is the PC's business. -->
     {:else if update && updater?.can}
@@ -293,7 +336,7 @@
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 14.5V2 M3.5 2.5h9l-2 3 2 3h-9" /></svg>
       </button>
     {/if}
-    {#if layout && !compact && !phone && onPin}
+    {#if layout && !compact && !phone && onPin && !toolsView}
       <!-- Style (decision 261.1): the layout and the deck, with the settings, in place of the
            deck's rail; just before Tip, so Tip, the connection and Settings stay put. -->
       <StylePick {layout} {deck} pinned={deckPin} {onLayout} {onPin} {mine} align="right" />

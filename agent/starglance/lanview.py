@@ -6,9 +6,10 @@ your network (``http://<this PC>:8741``) beside the local one, which stays on 12
 It serves the page, the live feed and the fleet view, and nothing else: no Agent
 settings, no telemetry switch, no fleet sign-in links, no replay controls. Anything a
 device sends is ignored except which fleet member it has open, as on the PC itself, and
-one action: Mark this moment (``POST /api/mark``), which only tells this PC to keep the
-minutes around now for a problem report. The report itself is made and sent on the PC, or
-from a device with Full control (below).
+two actions: Mark this moment (``POST /api/mark``), which only tells this PC to keep the
+minutes around now for a problem report (the report itself is made and sent on the PC, or
+from a device with Full control, below), and starting or ending a tool session
+(``POST /api/tools/session``, decision 271.4), the player's own record of what they're doing.
 
 Actions (spec decision 63): a device paired over the secure address (HTTPS) may use
 Actions once they're switched on for it on the PC (off for every device until then), and
@@ -391,6 +392,7 @@ class LanView:
                 web.get("/api/mode", self._mode),
                 web.get("/api/state", local.api_state),
                 web.post("/api/mark", self._mark),
+                web.post("/api/tools/session", self._tools_session),
                 web.get("/api/actions", self._actions_catalog),
                 web.get("/api/actions/deck", self._actions_deck),
                 web.post("/api/actions/press", self._actions_use),
@@ -601,6 +603,31 @@ class LanView:
         except ValueError as exc:
             return web.json_response({"error": str(exc)}, status=400)
         return web.json_response({"id": marked["id"], "t": marked["t"]})
+
+    async def _tools_session(self, request: web.Request) -> web.Response:
+        """Start or end a tool session (decision 271.4): from any paired device, as Mark this
+        moment is. Only those two: entering one afterwards and deleting one stay on the PC.
+        A page on this server must say so (Origin); Pause stops it, the rate limit holds, and
+        the PC's notice names the device."""
+        if request.headers.get("Origin") != f"{request.scheme}://{request.host}":
+            return web.json_response({"error": "Cross-origin access refused."}, status=403)
+        if self.settings.paused:
+            return web.json_response({"error": "Other devices are paused on the PC."}, status=403)
+        device = request[DEVICE]
+        if not self._rate_ok(device.id):
+            return web.json_response({"error": "That's too many requests. Slow down."}, status=429)
+        try:
+            body = await request.json()
+        except ValueError:
+            body = None
+        action = body.get("action") if isinstance(body, dict) else None
+        if action not in ("start", "end"):
+            return await self._not_here(request)
+        resp = await self.local._tools_session(request)
+        if resp.status < 400:
+            what = "started a session" if action == "start" else "ended a session"
+            self._changed(device, what, request.path)
+        return resp
 
     async def _not_here(self, _request: web.Request) -> web.Response:
         return web.json_response({"error": "Only on the PC itself."}, status=404)
