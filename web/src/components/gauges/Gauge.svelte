@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { useDesign } from "../../lib/designs";
+  import { useGauges } from "../../lib/designs";
   import type { DialLook } from "../../lib/dials";
   import { glow } from "../../lib/glow.svelte";
   import { build, outline, ringAt, SHAPE, type Pieces, type Shape } from "../../lib/parts/gauge";
@@ -31,7 +31,7 @@
     inner?: { value: number | null; name: string; color: string } | null;
   } = $props();
 
-  const design = useDesign();
+  const design = useGauges();
   const d = $derived(design());
   const uid = $props.id();
   const g = $derived(build(d, shape, pieces));
@@ -223,7 +223,7 @@
   {:else if T.word && word}<text x="120" y={T.word} class={look.mode ? "mode display" : "sub"} class:small={shape !== "dial" || g.number !== "middle"} class:inst style:fill={look.mode ? c : null}>{look.mode && d === "holo" ? `[ ${word} ]` : word}</text>{/if}
 {/snippet}
 
-<div class="gauge {shape}" style:--w={at.w} style:--h={at.h} role="img" aria-label="{label} {look.display} {look.unit}">
+<div class="gauge {shape}" class:round-face={shape === "dial" || shape === "ring"} style:--w={at.w} style:--h={at.h} role="img" aria-label="{label} {look.display} {look.unit}">
   <!-- The face, and every word but a number the pointer passes under. -->
   <svg viewBox="0 0 240 240" aria-hidden="true">
     <defs>

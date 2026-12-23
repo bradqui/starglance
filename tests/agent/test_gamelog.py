@@ -359,6 +359,57 @@ def test_abandon_by_mission_id():
     assert [m.state for m in s.mission_list(1000)] == ["active", "abandoned"]
 
 
+def end_complete(mission: str) -> str:
+    return END_ABANDON.replace("3043cc9f", mission).replace("[Abandon]", "[Complete]")
+
+
+def test_a_contract_is_completed_by_its_end():
+    """5.0 (#305): the notice is the contract's title alone, without "Contract Complete:"."""
+    s = LogState()
+    other = "1a2b3c4d-0000-4000-8000-000000000002"
+    feed(s, *haul_accepted())
+    feed(s, *told("Contract Accepted:  Retake <EM4>[150 Rep] [BP]</EM4>: ", 10, other))
+    feed(s, *told("New Objective: Defeat Hostile Ships: ", 11, other, "kill_0"))
+    queued, shown = told("Retake <EM4>[150 Rep] [BP]</EM4>: ", 12, other)
+    assert parse_line(shown) is None, "nothing in it says the contract is done"
+    [done] = feed(s, end_complete(other), queued)
+    assert (done.kind, done.data) == ("contract_complete", {"title": "Retake", "shared": False})
+    retake, haul = s.mission_list(1000)
+    assert retake.state == "complete" and retake.objectives[0].state == "complete"
+    assert haul.state == "active" and haul.objectives[0].state == "active"
+    assert s.session.contracts == 1 and [c.title for c in s.session.done] == ["Retake"]
+
+
+def test_an_end_and_its_notice_are_one_completion():
+    """4.x sends both."""
+    s = LogState()
+    title = "Rookie Hauler Needed for Direct Bulk Shipment"
+    feed(s, *haul_accepted())
+    events = feed(s, end_complete(HAUL), *told(f"Contract Complete: {title}: ", 20, HAUL))
+    assert [e.kind for e in events] == ["contract_complete"]
+    assert s.session.contracts == 1 and len(s.session.done) == 1
+    # Taken again under the same id, it counts again.
+    feed(s, *haul_accepted(30))
+    assert [e.kind for e in feed(s, end_complete(HAUL))] == ["contract_complete"]
+    assert s.session.contracts == 2
+
+
+def test_an_end_of_something_else_completes_nothing():
+    s = LogState()
+    feed(s, note("Contract Accepted:  A: "))  # no id known
+    assert feed(s, end_complete("1a2b3c4d-0000-4000-8000-000000000009")) == []
+    assert s.mission_list(1000)[0].state == "active" and s.session.contracts == 0
+
+
+def test_a_contract_without_a_title_is_counted_by_its_notice():
+    s = LogState()
+    feed(s, *told("New Objective: Defeat Hostile Ships: ", 11, HAUL, "kill_0"))
+    assert feed(s, end_complete(HAUL)) == []
+    assert s.mission_list(1000)[0].state == "complete"
+    [done] = feed(s, *told("Contract Complete: Retake: ", 12, HAUL))
+    assert done.data["title"] == "Retake" and s.session.contracts == 1
+
+
 def test_auec_from_the_balance_and_from_notices():
     s = LogState()
     s.balance(0)  # still loading: not counted

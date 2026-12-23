@@ -14,7 +14,7 @@ You'll find them on the **Ops** tab of the fleet page, both on your hub and in S
 
 Open an op from the list to see when and where it is, its notes, and its **teams**. Each team has **slots**, and each slot has a role, the ship it asks for, how many people it needs, and who's already in it.
 
-1. Click a slot that's still open, or come without one.
+1. Choose a slot: click its circle in the plan, or pick it from the **Slot** list beside it. If your org uses a reserve, you can choose **Reserve** there to come without one. A full slot puts you on its waitlist.
 2. Pick the ship you'll bring. You can search every ship in the game or type one in.
 3. Choose **Going**, **Maybe**, or **Can't**, and add a note if you like.
 4. Click **Sign up**.
@@ -186,7 +186,7 @@ A team's lead also gets their team's **Needs you**, worst first, with one fix ea
 
 ## After the op: the report
 
-When the commander ends an op, its page gets an **after-action report**. It shows who flew and for how long, which ships they were in, kills, ships lost, contracts finished, quantum trips, aUEC earned for those who share it, and a timeline. The hub checks every minute during the op to see who's in the game and what they're in. If you park a fighter in a carrier, that counts as time aboard the carrier.
+When the commander ends an op, its page gets an **after-action report**, right under the op's title. The plan, with its teams and slots, folds away under the report: open **The plan** to see it. It shows who flew and for how long, which ships they were in, kills, ships lost, contracts finished, quantum trips, aUEC earned for those who share it, and a timeline. The hub checks every minute during the op to see who's in the game and what they're in. If you park a fighter in a carrier, that counts as time aboard the carrier.
 
 ![An op's after-action report](/shots/app/op-report.jpg)
 

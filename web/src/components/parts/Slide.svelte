@@ -1,7 +1,7 @@
 <script lang="ts">
   // A straight scale (issue 249): a pointer beside its marks, a bar that fills away from its
   // middle, a thermometer, or a height over the ground. It lies along its box's longer side.
-  import { useDesign } from "../../lib/designs";
+  import { useGauges } from "../../lib/designs";
   import { glide } from "../../lib/parts/glide.svelte";
 
   let {
@@ -33,7 +33,7 @@
   } = $props();
 
   const uid = $props.id();
-  const design = useDesign();
+  const design = useGauges();
   const d = $derived(design());
   let w = $state(0);
   let h = $state(0);
