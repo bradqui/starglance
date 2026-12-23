@@ -20,6 +20,7 @@
   import { READINGS } from "../../lib/parts/readings";
   import { phone } from "../../lib/phone.svelte";
   import type { Prefs } from "../../lib/prefs.svelte";
+  import { share } from "../../lib/share/ask";
   import { zoomOf } from "../../lib/scale";
   import { touch } from "../../lib/touch.svelte";
   import { Undo } from "../../lib/undo.svelte";
@@ -726,6 +727,7 @@
         </Group>
         <div class="set-inline">
           <button type="button" class="set-btn" onclick={another}>Duplicate layout</button>
+          <button type="button" class="set-btn" onclick={() => kept && share({ layout: kept })}>Share…</button>
           <Ask label="Delete layout" class="set-btn danger" danger question="Delete {kept.name}?" yes="Delete it" onyes={deleteLayout} />
         </div>
       {/if}
