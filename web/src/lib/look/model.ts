@@ -147,6 +147,8 @@ export interface CustomTheme {
   /** Where the light comes from, in degrees: 0 is straight above, clockwise. */
   light_from?: number;
   shadows?: Partial<Record<ShadowOn, Shadow>>;
+  /** Kept to themselves: it never leaves this PC, whatever a fleet may see (decision 307.1). */
+  private?: true;
 }
 
 export const LIMITS = { spacing: [0, 40], radius: [0, 32], chip: [0, 24], border: [0, 6], light_from: [0, 355] } as const;
@@ -222,7 +224,7 @@ function shadowOf(raw: unknown, on: ShadowOn): Shadow | undefined {
   });
 }
 
-const KEYS = ["id", "name", "base", "design", "gauge", "dark", "light", "fonts", "caps", "spacing", "radius", "chip", "border", "detail", "light_from", "shadows"];
+const KEYS = ["id", "name", "base", "design", "gauge", "dark", "light", "fonts", "caps", "spacing", "radius", "chip", "border", "detail", "light_from", "shadows", "private"];
 export const newThemeId = (): string => newId("t-");
 
 /** A theme, checked: every value rebuilt. `own`: from this PC's own file, where what a newer
@@ -257,6 +259,7 @@ export function parseTheme(raw: unknown, own = true): CustomTheme | null {
     detail: raw.detail === "none" ? ("none" as const) : oneOf(raw.detail, DETAIL_IDS),
     light_from: lim("light_from"),
     shadows: some(tidy(Object.fromEntries(SHADOW_ONS.map((on) => [on, shadowOf(s[on], on)])) as Partial<Record<ShadowOn, Shadow>>)),
+    private: own && raw.private === true ? (true as const) : undefined,
   });
 }
 

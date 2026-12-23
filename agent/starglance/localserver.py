@@ -55,9 +55,10 @@ from urllib.parse import urlencode
 
 from aiohttp import WSMsgType, web
 from starglance_shared import Event, Snapshot
+from starglance_shared.pagepolicy import page_policy
 from starglance_shared.webfiles import page_file
 
-from . import __version__, kept, localcall, paths, winenv
+from . import __version__, kept, localcall, looks, paths, winenv
 from .report import Reports
 from .runtime import Pipeline
 
@@ -164,44 +165,6 @@ def _origin_ok(request: web.Request, port: int) -> bool:
     return origin in {f"http://{h}:{port}" for h in LOCAL_HOSTS}
 
 
-MODELS = "https://api.fleetyards.net https://storage.fltyrd.net"
-"""Where the page gets real ship models, once the player says yes (PRIVACY.md)."""
-PICTURES = "https://cdn.discordapp.com"
-"""Members' pictures in the Fleet view (web/src/lib/safe.ts ``avatarUrl``)."""
-
-
-def page_policy(request: web.Request, *, window: bool = False) -> str:
-    """What the page may load and run, for the browser to hold it to (decision 304.3): its own
-    files, and the two places above. Layouts and themes can come from other players, and are
-    rebuilt value by value before they're used; should one ever get markup onto the page
-    anyway, a script in it doesn't run and an address in it isn't fetched.
-
-    ``window``: this PC's own page, which the app's window shows too. pywebview joins the page
-    to the app with ``eval`` and ``new Function``, so those stay allowed there (nothing of
-    the page's own uses them); other devices have no such window. Styles in the page are
-    allowed: Svelte sets sizes and places that way."""
-    host = request.host or ""
-    # (Safari before 16 doesn't count a WebSocket to this same address as 'self'.)
-    ws = f" ws://{host} wss://{host}" if re.fullmatch(r"[\w.\-\[\]:]+", host) else ""
-    more = "'unsafe-eval'" if window else "'wasm-unsafe-eval'"
-    return "; ".join(
-        [
-            "default-src 'self'",
-            f"script-src 'self' {more}",
-            "style-src 'self' 'unsafe-inline'",
-            f"img-src 'self' data: blob: {PICTURES}",
-            "font-src 'self' data:",
-            f"connect-src 'self' blob: data: {MODELS}{ws}",
-            "worker-src 'self' blob:",
-            "object-src 'none'",
-            "frame-src 'none'",
-            "base-uri 'none'",
-            "form-action 'self'",
-            "frame-ancestors 'none'",
-        ]
-    )
-
-
 def careful(*, window: bool = False):
     """Every answer says a browser must take its content type as given, that no other page may
     show this one inside a frame (the hub's say both too): nothing of Starglance's frames the
@@ -211,7 +174,9 @@ def careful(*, window: bool = False):
     def put(request: web.Request, headers) -> None:
         headers.setdefault("X-Content-Type-Options", "nosniff")
         headers.setdefault("X-Frame-Options", "DENY")
-        headers.setdefault("Content-Security-Policy", page_policy(request, window=window))
+        headers.setdefault(
+            "Content-Security-Policy", page_policy(request.host or "", window=window)
+        )
 
     @web.middleware
     async def middleware(request: web.Request, handler):
@@ -323,6 +288,9 @@ class LocalServer:
                 web.post("/api/agent/leave", self._agent_leave),
                 web.post("/api/agent/fleet", self._agent_fleet),
                 web.post("/api/agent/fleet-actions", self._agent_fleet_actions),
+                web.post("/api/agent/looks", self._agent_looks),
+                web.post("/api/looks/showing", self._looks_showing),
+                web.get("/api/fleet/looks", self._fleet_looks),
                 web.post("/api/agent/telemetry", self._agent_telemetry),
                 web.post("/api/agent/game-passphrase", self._agent_game_passphrase),
                 web.post("/api/agent/game-folder", self._agent_game_folder),
@@ -651,6 +619,31 @@ class LocalServer:
                 str(b.get("hub", "")), flag(b.get("actions")), flag(b.get("guarded"))
             ),
         )
+
+    async def _agent_looks(self, request: web.Request) -> web.Response:
+        """Who in a fleet may have the player's own layouts and themes (decision 307.1). This
+        server only, as the switches above."""
+        return await self._agent_call(
+            request,
+            lambda b: self.control.set_looks(str(b.get("hub", "")), str(b.get("looks", ""))),
+        )
+
+    async def _looks_showing(self, request: web.Request) -> web.Response:
+        """The cockpit page says what it's showing, for the fleets that may see it."""
+        if "first" in request.query and looks.load_showing():
+            return web.json_response({"ok": True})  # a browser, and the app has said already
+        try:
+            changed = looks.save_showing(await request.json())
+        except ValueError as exc:
+            return web.json_response({"error": str(exc)}, status=400)
+        if changed:
+            self.pipeline._notify("showing", None)
+        return web.json_response({"ok": True})
+
+    async def _fleet_looks(self, request: web.Request) -> web.Response:
+        """A fleet member's layouts and themes to take copies of, from the hub."""
+        hub, member = request.query.get("hub"), request.query.get("member", "")
+        return await self._agent_call(request, lambda _b: self.control.fleet_looks(hub, member))
 
     async def _agent_join(self, request: web.Request) -> web.Response:
         return await self._agent_call(

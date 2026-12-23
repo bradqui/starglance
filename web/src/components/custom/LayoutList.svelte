@@ -5,6 +5,7 @@
   import type { Prefs, QuickRow } from "../../lib/prefs.svelte";
   import { pageSize } from "../../lib/fill.svelte";
   import { phone } from "../../lib/phone.svelte";
+  import { fleetPick } from "../../lib/fleetpick.svelte";
   import { share } from "../../lib/share/ask";
   import OpenFile from "../share/OpenFile.svelte";
   import Ask from "../settings/Ask.svelte";
@@ -56,7 +57,7 @@
 
   /** The page opens the editor over everything (App listens). */
   const edit = (id: string | null) => dispatchEvent(new CustomEvent("sg:layout", { detail: id }));
-  const about = (l: CustomLayout) => [SCREENS[l.screen].name, l.when && `comes up ${WHEN[l.when]}`].filter(Boolean).join(", ");
+  const about = (l: CustomLayout) => [SCREENS[l.screen].name, l.when && `comes up ${WHEN[l.when]}`, l.private && "kept to yourself"].filter(Boolean).join(", ");
 </script>
 
 {#snippet item(l: CustomLayout, shows: boolean)}
@@ -74,6 +75,9 @@
             <Ask role="menuitem" class="" label="Rename" onyes={() => (close(), rename(l))} />
             <Ask role="menuitem" class="" label="Duplicate" disabled={!layoutStore.room} onyes={() => (close(), layoutStore.duplicate(l.id))} />
             <Ask role="menuitem" class="" label="Share…" onyes={() => (close(), share({ layout: l }))} />
+            {#if fleetPick.choices.length || l.private}
+              <Ask role="menuitem" class="" label={l.private ? "Stop keeping it to myself" : "Keep it to myself"} onyes={() => (close(), layoutStore.keepPrivate(l.id, !l.private))} />
+            {/if}
             <Ask role="menuitem" class="" label="Move up" disabled={layoutStore.all[0]?.id === l.id} onyes={() => (close(), layoutStore.move(l.id, -1))} />
             <Ask role="menuitem" class="" label="Move down" disabled={layoutStore.all.at(-1)?.id === l.id} onyes={() => (close(), layoutStore.move(l.id, 1))} />
             <Ask role="menuitem" class="danger" danger label="Delete" question="Delete {l.name}?" yes="Delete it" onyes={() => (close(), layoutStore.remove(l.id))} />
