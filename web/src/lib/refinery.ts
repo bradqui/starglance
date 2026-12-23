@@ -4,7 +4,7 @@
 // device with Full control. Amounts are kept in SCU; the terminal's are cSCU, so what's copied
 // from it is typed in cSCU.
 
-import { bandOf, scu, shipLines, type MiningState, type MLine, type MShip } from "./mining";
+import { assignSlots, bandOf, colouredOres, scu, shipLines, type MiningState, type MLine, type MShip } from "./mining";
 
 /** Which session some material came from: `started` null, one deleted since; `id` null,
  * ore you had, from none. */
@@ -129,6 +129,8 @@ export function byPlace(r: RefineryState, now: number): { places: RPlace[]; ship
     if (!p) map.set(k, (p = { name, here: samePlace(name, r.here), jobs: [], stock: [], ready: 0 }));
     return p;
   };
+  // A refinery you've used and are at now has a card, for a new job there.
+  if (r.here && r.places.some((p) => samePlace(p, r.here))) at(r.here);
   for (const j of r.jobs) {
     const p = at(j.place);
     p.jobs.push(j);
@@ -196,12 +198,22 @@ function list(xs: string[]): string {
 
 export interface RRow {
   what: string;
-  /** Collected, by band; then what's still refining (expected) and collected in all. */
+  /** By band, collected and still refining (expected) together; then each of them in all. */
   cells: number[];
+  /** Bands with something refining whose yield wasn't entered: the figure is short. */
+  unknown: boolean[];
   refining: number;
   /** Some of what's refining has no yield entered, so the figure is short. */
   short: boolean;
   collected: number;
+}
+
+/** Each material's colour slot, the same as in Mining: its ores keep theirs, and what's only
+ * in a refinery takes one that's left (past eight, "other"). */
+export function materialSlots(r: RefineryState, m: MiningState, saved: Record<string, number>): Record<string, number> {
+  const mining = assignSlots(colouredOres(m), saved);
+  const here = [...r.jobs.flatMap((j) => j.lines), ...r.stock].map((l) => l.what);
+  return assignSlots([...colouredOres(m), ...here], mining);
 }
 
 /** By material and quality: refined material you have, and what's coming. */
@@ -214,7 +226,12 @@ export function matrix(r: RefineryState, bands: MiningState["bands"]): RRow[] {
     const coming = lines.filter((l) => l.what === what);
     return {
       what,
-      cells: ids.map((id) => stock.filter((s) => bandOf(s.quality, bands) === id).reduce((x, s) => x + s.amount, 0)),
+      cells: ids.map(
+        (id) =>
+          stock.filter((s) => bandOf(s.quality, bands) === id).reduce((x, s) => x + s.amount, 0) +
+          coming.filter((l) => bandOf(l.quality, bands) === id).reduce((x, l) => x + (l.expected ?? 0), 0),
+      ),
+      unknown: ids.map((id) => coming.some((l) => l.expected == null && bandOf(l.quality, bands) === id)),
       refining: coming.reduce((x, l) => x + (l.expected ?? 0), 0),
       short: coming.some((l) => l.expected == null),
       collected: stock.reduce((x, s) => x + s.amount, 0),

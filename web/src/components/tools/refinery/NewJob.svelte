@@ -3,13 +3,16 @@
   // each line on with all or part of it and the yield the terminal shows, in cSCU as it's
   // shown there; then the time and the cost. Inert can't be refined, so it isn't a choice.
   import { untrack } from "svelte";
-  import { lineKey, qualityLabel, scu, type MiningState } from "../../../lib/mining";
+  import Chips from "./Chips.svelte";
+  import { lineKey, oreColour, qualityLabel, scu, type MiningState } from "../../../lib/mining";
   import { cscu, lineName, parseCscu, parseTime, refinable, refineryCall, type RefineryState } from "../../../lib/refinery";
 
   let {
     r,
     m,
     ship = $bindable(),
+    place = $bindable(null),
+    slots,
     dirty = $bindable(false),
     ondone,
   }: {
@@ -17,6 +20,10 @@
     m: MiningState;
     /** The source ship's id. */
     ship: string | null;
+    /** The refinery typed; null: nothing yet, so where the game says you are. */
+    place?: string | null;
+    /** Each material's colour slot. */
+    slots: Record<string, number>;
     dirty?: boolean;
     ondone: () => void;
   } = $props();
@@ -24,7 +31,7 @@
   const ships = $derived(refinable(m));
   const from = $derived(ships.find((s) => s.ship.id === ship) ?? ships.find((s) => s.ship.aboard) ?? ships[0]);
 
-  let place = $state(untrack(() => r.here ?? ""));
+  const at = $derived(place ?? r.here ?? "");
   let process = $state(untrack(() => r.jobs[r.jobs.length - 1]?.process ?? r.done[0]?.process ?? ""));
   let time = $state("");
   let cost = $state("");
@@ -64,11 +71,19 @@
       (paid != null && !(paid >= 0) ? "The cost is a number." : ""),
   );
   const needs = $derived(
-    [!place.trim() && "the refinery", !process && "the process", !going.length && "a line", !time.trim() && "the time"].filter(Boolean).join(", "),
+    [!at.trim() && "the refinery", !process && "the process", !going.length && "a line", !time.trim() && "the time"].filter(Boolean).join(", "),
   );
   $effect(() => {
     dirty = !!time.trim() || !!cost.trim() || Object.keys(draft).length > 0;
   });
+
+  /** Its lines are typed over: they'd be lost with another ship's. */
+  let held = $state(false);
+  function pickShip(id: string) {
+    if (id === from?.ship.id) return;
+    held = Object.keys(draft).length > 0;
+    if (!held) ship = id;
+  }
 
   let busy = $state(false);
   let error = $state("");
@@ -80,14 +95,13 @@
       await refineryCall({
         action: "start",
         ship: from.ship.id,
-        place,
+        place: at,
         process,
         minutes,
         cost: paid,
         lines: going.map((x) => ({ what: x.l.what, quality: x.l.quality, amount: x.amount, expected: x.yields })),
       });
-      draft = {};
-      time = cost = "";
+      clear();
       dirty = false;
       ondone();
     } catch (e) {
@@ -99,22 +113,19 @@
   function clear() {
     draft = {};
     time = cost = error = "";
+    place = null;
+    held = false;
   }
 </script>
 
 {#if !from}
   <p class="muted small">No ore aboard your ships. It's entered in Mining.</p>
 {:else}
+  <Chips label="From" value={from.ship.id} onpick={pickShip} options={ships.map((s) => ({ id: s.ship.id, name: s.ship.name, more: `${scu(s.ore.reduce((x, l) => x + l.amount, 0))} SCU` }))} />
   <div class="fields">
     <label class="set-field">
-      From
-      <select class="set-select" value={from.ship.id} disabled={dirty} title={dirty ? "Start this job or clear it first" : undefined} onchange={(e) => (ship = e.currentTarget.value)}>
-        {#each ships as s (s.ship.id)}<option value={s.ship.id}>{s.ship.name} · {scu(s.ore.reduce((x, l) => x + l.amount, 0))} SCU of ore</option>{/each}
-      </select>
-    </label>
-    <label class="set-field">
       Refinery
-      <input class="set-input" list="refineries" bind:value={place} placeholder="HUR-L1" maxlength="80" />
+      <input class="set-input" list="refineries" value={at} oninput={(e) => (place = e.currentTarget.value)} placeholder="HUR-L1" maxlength="80" />
       <datalist id="refineries">{#each r.places as p (p)}<option value={p}></option>{/each}</datalist>
     </label>
     <label class="set-field">
@@ -129,17 +140,21 @@
   </div>
 
   <div class="lines" role="group" aria-label="What goes in, in cSCU">
-    <div class="ln head"><span></span><span>Material</span><span class="r">In, cSCU</span><span class="r">Yield, cSCU</span></div>
+    <div class="ln head"><span>Material</span><span class="r two">In, cSCU</span><span class="r yh">Yield, cSCU</span></div>
     {#each rows as x (x.key)}
       <div class="ln" class:off={!x.on}>
-        <input type="checkbox" class="set-check" checked={x.on} aria-label="Refine {lineName(x.l)}" onchange={(e) => set(x.key, { on: e.currentTarget.checked })} />
-        <span class="nm">{x.l.what} <span class="muted num">{qualityLabel(x.l.quality)}</span></span>
+        <label class="nm">
+          <input type="checkbox" role="switch" class="set-switch" checked={x.on} aria-label="Refine {lineName(x.l)}" onchange={(e) => set(x.key, { on: e.currentTarget.checked })} />
+          <i class="sw" style:background={oreColour(x.l, slots)}></i>
+          <span>{x.l.what} <span class="muted num">{qualityLabel(x.l.quality)}</span></span>
+        </label>
         <input class="set-input num" inputmode="numeric" aria-label="{lineName(x.l)}: cSCU in" value={x.typed} disabled={!x.on} oninput={(e) => set(x.key, { amount: e.currentTarget.value })} />
+        <span class="num of">/ {cscu(x.l.amount)}</span>
         <input class="set-input num" inputmode="numeric" aria-label="{lineName(x.l)}: yield in cSCU" value={x.out} placeholder="–" disabled={!x.on} oninput={(e) => set(x.key, { out: e.currentTarget.value })} />
       </div>
     {/each}
     {#if from.inert > 0.005}
-      <div class="ln off"><span></span><span class="nm">{m.inert}</span><span class="num amt">{cscu(from.inert)}</span><span class="muted small">stays aboard</span></div>
+      <div class="ln off"><span class="nm inert"><i class="sw" style:background="var(--text-3)"></i>{m.inert}</span><span class="muted small two r">stays aboard</span><span class="num amt">{cscu(from.inert)}</span></div>
     {/if}
   </div>
   {#if leftOut.length}
@@ -148,7 +163,7 @@
 
   <div class="foot">
     <span class="said small" class:warn={!!(error || wrong)} aria-live="polite">
-      {#if error || wrong}{error || wrong}{:else}<span class="num">{scu(inSum)}</span> SCU in{outSum > 0 ? `, ${scu(outSum)} out` : ""}{needs ? ` · still needs ${needs}` : ""}{/if}
+      {#if error || wrong}{error || wrong}{:else if held}Clear this first to change ship.{:else}<span class="num">{scu(inSum)}</span> SCU in{outSum > 0 ? `, ${scu(outSum)} out` : ""}{needs ? ` · still needs ${needs}` : ""}{/if}
     </span>
     <span class="btns">
       <button type="button" class="set-btn" disabled={!dirty || busy} onclick={clear}>Clear</button>
@@ -164,12 +179,13 @@
     gap: 8px 10px;
   }
   .lines {
+    container-type: inline-size;
     display: flex;
     flex-direction: column;
   }
   .ln {
     display: grid;
-    grid-template-columns: 30px minmax(0, 1fr) 6.5em 6.5em;
+    grid-template-columns: minmax(0, 1fr) 5em 3.4em 5.5em;
     gap: 8px;
     align-items: center;
     padding: 5px 0;
@@ -193,9 +209,48 @@
     padding-right: 9px;
     color: var(--text-3);
   }
+  /* The switch and the name are one target. */
   .nm {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     min-width: 0;
     overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  .nm.inert {
+    padding-left: 44px; /* under the names: past the switch */
+    cursor: default;
+  }
+  .sw {
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    flex: none;
+  }
+  .two {
+    grid-column: 2 / 4;
+  }
+  .ln.head .two {
+    grid-column: 2;
+    white-space: nowrap;
+  }
+  /* A phone: the name has a line of its own, over its numbers. */
+  @container (max-width: 400px) {
+    .ln:not(.head) .nm:not(.inert) {
+      grid-column: 1 / -1;
+    }
+    .ln:not(.head) .nm:not(.inert) + .set-input {
+      grid-column: 2;
+    }
+  }
+  .yh {
+    grid-column: 4;
+    white-space: nowrap;
+  }
+  .of {
+    color: var(--text-3);
+    font-size: 0.8rem;
   }
   .foot {
     display: flex;
@@ -226,6 +281,7 @@
     .ln .set-input,
     .fields .set-input,
     .fields .set-select,
+    .nm:not(.inert),
     .btns .set-btn {
       min-height: 44px;
     }

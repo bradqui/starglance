@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MiningState } from "./mining";
-import { byPlace, cscu, expected, left, matrix, parseCscu, parseTime, runsLabel, type RefineryState, type RJob, type RLine, type RStock } from "./refinery";
+import { byPlace, cscu, expected, left, materialSlots, matrix, parseCscu, parseTime, runsLabel, type RefineryState, type RJob, type RLine, type RStock } from "./refinery";
 
 const H = 3600000;
 const line = (what: string, amount: number, exp: number | null, quality: number | null = 600): RLine => ({ id: what, what, quality, amount, expected: exp, got: null });
@@ -38,11 +38,27 @@ it("puts where you are first, then what's ready, then what's next", () => {
   expect(ships).toHaveLength(1);
 });
 
+it("has a card where you are, if you've refined there", () => {
+  const r = { ...state([], [], "HUR-L1"), places: ["hur-l1"] };
+  expect(byPlace(r, 0).places.map((p) => [p.name, p.here])).toEqual([["HUR-L1", true]]);
+  expect(byPlace({ ...r, places: ["ARC-L1"] }, 0).places).toEqual([]);
+});
+
+it("gives a material Mining's colour, and never takes one of Mining's", () => {
+  const m = { ships: [{ lines: ["Gold", "Tin"].map((what) => ({ what, kind: "ore" })) }], bags: [], session: null } as unknown as MiningState;
+  const r = state([job("a", "X", 1, [line("Gold", 1, 1), line("Agricium", 1, 1)])]);
+  const s = materialSlots(r, m, { Gold: 5 });
+  expect(s.Gold).toBe(5);
+  expect(new Set([s.Gold, s.Tin, s.Agricium]).size).toBe(3);
+  const eight = ["A", "B", "C", "D", "E", "F", "G", "H"].map((what) => ({ what, kind: "ore" }));
+  expect(materialSlots(r, { ...m, ships: [{ lines: eight }] } as unknown as MiningState, {}).Agricium).toBeUndefined();
+});
+
 it("adds up what's coming and what's back, and says when a yield isn't known", () => {
   const r = state([job("a", "X", 1, [line("Gold", 10, 4.5), line("Tin", 5, null)])], [stock("Gold", 2, "X", null, 400), stock("Gold", 1, "Y", null, null)]);
   expect(matrix(r, BANDS)).toEqual([
-    { what: "Gold", cells: [2, 0, 1], refining: 4.5, short: false, collected: 3 },
-    { what: "Tin", cells: [0, 0, 0], refining: 0, short: true, collected: 0 },
+    { what: "Gold", cells: [2, 4.5, 1], unknown: [false, false, false], refining: 4.5, short: false, collected: 3 },
+    { what: "Tin", cells: [0, 0, 0], unknown: [false, true, false], refining: 0, short: true, collected: 0 },
   ]);
   expect(expected(r.jobs[0].lines)).toEqual({ scu: 4.5, all: false });
 });

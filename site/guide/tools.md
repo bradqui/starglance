@@ -46,8 +46,8 @@ The game doesn't tell Starglance anything about ore, so you copy it from the gam
 
 The game doesn't tell Starglance about refineries either, so you copy a job from the terminal when you start it.
 
-- **Start a job:** in Mining, **Refine ›** on a ship opens a new job with that ship's ore, or use **+ New job** in Refinery. Pick the refinery and the process, and type the time the terminal shows (*9h 20m*). A job takes ore from one ship.
-- **What goes in:** every ore aboard is ticked. Untick one, or type less, to leave some out. Amounts are in cSCU, as on the terminal (100 cSCU is 1 SCU). Type the terminal's yield for each line and the cost too if you want them; they can be left empty. Inert can't be refined, so it stays aboard.
+- **Start a job:** in Mining, **Refine ›** on a ship opens a new job with that ship's ore, or use **+ New job** in Refinery (**New job here** on the refinery you're at fills in its name). Pick the refinery and the process, and type the time the terminal shows (*9h 20m*). A job takes ore from one ship.
+- **What goes in:** every ore aboard is switched on. Switch one off, or type less, to leave some out. Amounts are in cSCU, as on the terminal (100 cSCU is 1 SCU). Type the terminal's yield for each line and the cost too if you want them; they can be left empty. Inert can't be refined, so it stays aboard.
 - **Leaving ore out:** Starglance keeps it in your ship. It isn't known yet whether the terminal does, so check your ship after.
 - **When it's ready:** jobs are listed by refinery, with where you are first and a countdown on each. Click a job when you collect it, check what came back against the terminal, say where it went (the station's inventory or one of your ships), and click **Collected**.
 - **Stopped it early?** Type what came back and click **Stopped early…**.

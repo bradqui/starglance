@@ -3,7 +3,8 @@
   // expected, and collecting what came back, in cSCU as the terminal shows it. Before it's
   // ready that's Stop & Collect. Material: where it is, moving it, and taking it off the list.
   import Ask from "../../settings/Ask.svelte";
-  import { auec, qualityLabel, scu, type MiningState } from "../../../lib/mining";
+  import Chips from "./Chips.svelte";
+  import { oreColour, qualityLabel, scu, type MiningState } from "../../../lib/mining";
   import { cscu, left, lineName, parseCscu, refineryCall, runsLabel, type RJob, type RStock } from "../../../lib/refinery";
   import { when } from "../../../lib/tools.svelte";
 
@@ -13,6 +14,7 @@
     m,
     now,
     writes,
+    slots,
     dirty = $bindable(false),
     ondone,
   }: {
@@ -21,6 +23,8 @@
     m: MiningState;
     now: number;
     writes: boolean;
+    /** Each material's colour slot. */
+    slots: Record<string, number>;
     dirty?: boolean;
     ondone: () => void;
   } = $props();
@@ -71,7 +75,7 @@
     <div class="ln head"><span>Material</span><span>In</span><span>Expected</span><span>{writes ? "Back, cSCU" : ""}</span></div>
     {#each rows as x (x.l.id)}
       <div class="ln">
-        <span class="nm">{x.l.what} <span class="muted num">{qualityLabel(x.l.quality)}</span></span>
+        <span class="nm"><i class="sw" style:background={oreColour({ what: x.l.what, kind: "ore" }, slots)}></i>{x.l.what} <span class="muted num">{qualityLabel(x.l.quality)}</span></span>
         <span class="num r">{cscu(x.l.amount)}</span>
         <span class="num r">{x.l.expected == null ? "–" : cscu(x.l.expected)}</span>
         {#if writes}
@@ -81,13 +85,7 @@
     {/each}
   </div>
   {#if writes}
-    <label class="set-field">
-      Collect into
-      <select class="set-select" bind:value={to}>
-        <option value="station">{job.place}'s inventory</option>
-        {#each m.ships as s (s.id)}<option value={s.id}>{s.name}'s hold</option>{/each}
-      </select>
-    </label>
+    <Chips label="Collect into" value={to} onpick={(id) => (to = id)} options={[{ id: "station", name: `${job.place}'s inventory` }, ...m.ships.map((s) => ({ id: s.id, name: `${s.name}'s hold` }))]} />
     <div class="foot">
       <span class="said small" class:warn={!!(error || wrong)} aria-live="polite">
         {error || (wrong ? `${lineName(wrong.l)}: at most ${cscu(wrong.l.amount)} cSCU, a whole number.` : missing.length ? `Still needs what came back of ${missing.map((x) => lineName(x.l)).join(", ")}.` : "")}
@@ -174,6 +172,13 @@
   .nm {
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+  .sw {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    margin-right: 7px;
   }
   .fields {
     display: grid;

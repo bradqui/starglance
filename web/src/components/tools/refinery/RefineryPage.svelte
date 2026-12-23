@@ -7,8 +7,8 @@
   import Dialog from "../../fleet/Dialog.svelte";
   import Group from "../../settings/Group.svelte";
   import Row from "../../settings/Row.svelte";
-  import { scu, qualityLabel, type MiningState } from "../../../lib/mining";
-  import { byPlace, expected, handoff, left, lineName, matrix, names, refinable, runsLabel, type RefineryState, type RJob, type RStock } from "../../../lib/refinery";
+  import { loadSlots, oreColour, qualityLabel, saveSlots, scu, type MiningState } from "../../../lib/mining";
+  import { byPlace, expected, handoff, left, lineName, materialSlots, matrix, names, refinable, runsLabel, type RefineryState, type RJob, type RStock } from "../../../lib/refinery";
   import { phone } from "../../../lib/phone.svelte";
   import { when } from "../../../lib/tools.svelte";
   import JobPanel from "./JobPanel.svelte";
@@ -39,13 +39,24 @@
   const unpaid = $derived(r.jobs.some((j) => j.cost == null));
   const rows = $derived(matrix(r, m.bands));
   const BANDS = $derived([...m.bands.map((b) => ({ id: b.id, label: b.label })), { id: "na", label: "Not entered" }]);
-  const shownBands = $derived(BANDS.map((b, i) => ({ ...b, i })).filter((b) => rows.some((x) => x.cells[b.i] > 0.0005)));
+  const shownBands = $derived(BANDS.map((b, i) => ({ ...b, i })).filter((b) => rows.some((x) => x.cells[b.i] > 0.0005 || x.unknown[b.i])));
+
+  // Each material in its ore's colour, the one Mining gave it (289.1), kept in this browser.
+  let savedSlots = $state(loadSlots());
+  const slots = $derived(materialSlots(r, m, savedSlots));
+  $effect(() => {
+    if (JSON.stringify(slots) === JSON.stringify(savedSlots)) return;
+    saveSlots(slots);
+    savedSlots = slots;
+  });
+  const colour = (what: string) => oreColour({ what, kind: "ore" }, slots);
 
   // ---------------------------------------------------------------- the editor's pick
   type Pick = { kind: "new" } | { kind: "job" | "stock"; id: string };
   let width = $state(0);
   const wide = $derived(!phone.on && width >= 900);
   let ship = $state<string | null>(null);
+  let place = $state<string | null>(null);
   let chosen = $state<Pick>({ kind: "new" });
   let open = $state(false);
   let dirty = $state(false);
@@ -74,6 +85,11 @@
     chosen = p;
     open = true;
   }
+  /** On the card where you are: a new job, its refinery filled in. */
+  function newAt(name: string) {
+    choose({ kind: "new" });
+    if (chosen.kind === "new") place = name;
+  }
   // Mining's Refine ›: a new job on that ship.
   if (handoff.ship) {
     ship = handoff.ship;
@@ -90,18 +106,23 @@
   {#if blocked}<p class="set-alert warn">Finish or clear this first.</p>{/if}
   {#key chosen.kind === "new" ? "new" : chosen.id}
     {#if job || stock}
-      <JobPanel {job} {stock} {m} {now} {writes} bind:dirty ondone={back} />
+      <JobPanel {job} {stock} {m} {now} {writes} {slots} bind:dirty ondone={back} />
     {:else if writes}
-      <NewJob {r} {m} bind:ship bind:dirty ondone={() => (open = false)} />
+      <NewJob {r} {m} {slots} bind:ship bind:place bind:dirty ondone={() => (open = false)} />
     {:else}
       <p class="muted small">Pick a job to see it. Changes are made on the PC, or from a device with Full control.</p>
     {/if}
   {/key}
 {/snippet}
 
+<!-- "?" or "+": something refining has no yield entered. -->
+{#snippet cell(v: number, short: boolean, tot = false)}
+  <td class:z={v < 0.0005 && !short} class:tot title={short ? "Some of it has no yield entered" : undefined}>{v < 0.0005 ? (short ? "?" : "·") : `${scu(v)}${short ? "+" : ""}`}</td>
+{/snippet}
+
 {#snippet stockRow(s: RStock)}
   <button type="button" class="item" class:on={picked("stock", s.id)} aria-pressed={picked("stock", s.id)} onclick={() => choose({ kind: "stock", id: s.id })}>
-    <span class="nm">{s.what} <span class="muted num">{qualityLabel(s.quality)}</span></span>
+    <span class="nm"><i class="sw" style:background={colour(s.what)}></i>{s.what} <span class="muted num">{qualityLabel(s.quality)}</span></span>
     <span class="num t">{scu(s.amount)} SCU</span>
     <span class="muted small sub">{[`collected ${when(s.since, now)}`, runsLabel(s.runs)].filter(Boolean).join(" · ")}</span>
   </button>
@@ -109,6 +130,7 @@
 
 <div class="refinery" class:framed bind:clientWidth={width}>
   <section class="card panel-frame summary" aria-label="Refinery">
+    <div class="row"><span class="label">Refinery</span>{#if r.here}<span class="small at">You're at {r.here}</span>{/if}</div>
     <div class="kpis num">
       <div><span class="label">Jobs</span><span class="v" class:good={ready > 0}>{ready ? `${ready} ready` : r.jobs.length}</span><span class="sub">{ready ? `of ${r.jobs.length}` : next ? `next in ${left(next.ready_at, now)}` : "none running"}</span></div>
       <div><span class="label">Refining</span><span class="v">{scu(going)} <small>SCU</small></span><span class="sub">{out.scu > 0 ? `${out.all ? "" : "at least "}${scu(out.scu)} expected back` : r.jobs.length ? "no yields entered" : "nothing in"}</span></div>
@@ -131,11 +153,13 @@
               <span class="pname">{p.name}</span>
               {#if p.here}<span class="chip">You're here</span>{/if}
               <span class="num cnt">{#if p.ready}<b class="good">{p.ready} ready</b>{#if p.jobs.length > p.ready} · {/if}{/if}{#if p.jobs.length > p.ready}{p.jobs.length - p.ready} running{/if}</span>
+              {#if p.here && writes}<button type="button" class="set-btn small" disabled={!canStart} title={canStart ? undefined : "No ore aboard your ships"} onclick={() => newAt(p.name)}>New job here</button>{/if}
             </header>
+            {#if !p.jobs.length && !p.stock.length}<p class="muted small none">No jobs here.</p>{/if}
             {#each p.jobs as j (j.id)}
               {@const e = expected(j.lines)}
-              <button type="button" class="item" class:on={picked("job", j.id)} aria-pressed={picked("job", j.id)} onclick={() => choose({ kind: "job", id: j.id })}>
-                <span class="nm">{names(j.lines)}</span>
+              <button type="button" class="item job" class:on={picked("job", j.id)} aria-pressed={picked("job", j.id)} onclick={() => choose({ kind: "job", id: j.id })}>
+                <span class="nm">{#each [...new Set(j.lines.map((l) => l.what))] as w (w)}<i class="sw" style:background={colour(w)}></i>{/each}{names(j.lines)}</span>
                 <span class="num t" class:good={j.ready_at <= now}>{left(j.ready_at, now)}</span>
                 <span class="prog" aria-hidden="true"><i class:done={j.ready_at <= now} style:width="{progress(j)}%"></i></span>
                 <span class="muted small sub">{[`from ${j.ship}`, `${scu(j.lines.reduce((x, l) => x + l.amount, 0))} SCU in${e.all ? `, ${scu(e.scu)} expected` : ""}`, runsLabel(j.runs)].filter(Boolean).join(" · ")}</span>
@@ -161,14 +185,14 @@
           <span class="label">By material and quality, SCU</span>
           <div class="mx">
             <table>
-              <thead><tr><th scope="col">Material</th>{#each shownBands as b (b.id)}<th scope="col">{b.label}</th>{/each}<th scope="col">Collected</th><th scope="col">Refining</th></tr></thead>
+              <thead><tr><th scope="col">Material</th>{#each shownBands as b (b.id)}<th scope="col">{b.label}</th>{/each}<th scope="col">Refining</th><th scope="col">Collected</th></tr></thead>
               <tbody>
                 {#each rows as x (x.what)}
                   <tr>
-                    <th scope="row">{x.what}</th>
-                    {#each shownBands as b (b.id)}<td class:z={x.cells[b.i] < 0.0005}>{x.cells[b.i] < 0.0005 ? "·" : scu(x.cells[b.i])}</td>{/each}
-                    <td class="tot">{x.collected < 0.0005 ? "·" : scu(x.collected)}</td>
-                    <td title={x.short ? "Some of it has no yield entered" : undefined}>{x.refining < 0.0005 ? (x.short ? "?" : "·") : `${scu(x.refining)}${x.short ? "+" : ""}`}</td>
+                    <th scope="row"><i class="sw" style:background={colour(x.what)}></i>{x.what}</th>
+                    {#each shownBands as b (b.id)}{@render cell(x.cells[b.i], x.unknown[b.i])}{/each}
+                    {@render cell(x.refining, x.short, true)}
+                    {@render cell(x.collected, false, true)}
                   </tr>
                 {/each}
               </tbody>
@@ -317,9 +341,31 @@
     display: flex;
     flex-direction: column;
     flex: none;
+    container-type: inline-size; /* its jobs measure the card */
   }
+  /* Where you are, as Mining marks the ship you're in. */
   .place.here {
-    border-color: var(--text-3);
+    border-color: var(--data);
+  }
+  .here .chip {
+    border-color: var(--data);
+    color: var(--data);
+  }
+  .at {
+    color: var(--data);
+  }
+  .none {
+    padding: 8px 12px;
+  }
+  .sw {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    margin-right: 7px;
+  }
+  .nm .sw + .sw {
+    margin-left: -3px;
   }
   .band {
     display: flex;
@@ -378,6 +424,19 @@
   .item .prog,
   .item .sub {
     grid-column: 1 / -1;
+  }
+  /* Room for it: the bar is on the job's own line. */
+  @container (min-width: 480px) {
+    .item.job {
+      grid-template-columns: minmax(0, 1fr) minmax(80px, 160px) 5em;
+      align-items: center;
+    }
+    .item.job .t {
+      grid-area: 1 / 3;
+    }
+    .item.job .prog {
+      grid-area: 1 / 2;
+    }
   }
   .prog {
     height: 5px;

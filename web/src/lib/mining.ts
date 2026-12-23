@@ -268,6 +268,12 @@ export function assignSlots(held: string[], saved: Record<string, number>): Reco
   return out;
 }
 
+/** The ores that get a colour in Mining: what's aboard, and what this session mined. */
+export function colouredOres(m: MiningState): string[] {
+  const held = [...m.ships.flatMap((s) => s.lines), ...m.bags.flatMap((b) => b.lines)].filter((l) => l.kind !== "inert");
+  return [...new Set([...held, ...(m.session?.lines ?? [])].map((l) => l.what))].filter((w) => !w.startsWith("Unknown ore"));
+}
+
 /** An ore's colour, a token: its slot's, "other" past eight or for an unknown ore, and
  * inert in the quiet ink (it has no value). */
 export function oreColour(l: { what: string; kind: string }, slots: Record<string, number>): string {

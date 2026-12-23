@@ -13,6 +13,7 @@
     bagNames,
     bagRows,
     bandOf,
+    colouredOres,
     inertShare,
     loadSlots,
     miningCall,
@@ -83,12 +84,7 @@
   // Each ore held keeps its slot, remembered by this browser; the page's own state, so a
   // colour never changes while you look.
   let savedSlots = $state(loadSlots());
-  const heldOres = $derived(
-    [...held, ...(m.session?.lines.map((l) => ({ ...l, kind: "ore" })) ?? [])]
-      .filter((l) => l.kind !== "inert" && !l.what.startsWith("Unknown ore"))
-      .map((l) => l.what),
-  );
-  const slots = $derived(assignSlots(heldOres, savedSlots));
+  const slots = $derived(assignSlots(colouredOres(m), savedSlots));
   $effect(() => {
     const s = slots;
     if (JSON.stringify(s) !== JSON.stringify(savedSlots)) {
