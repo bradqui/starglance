@@ -1,4 +1,4 @@
-// Each tool's page (decision PR.1; docs/TOOLS.md): what draws it, and how it sits in the Tools
+// Each tool's page (decision 318.1; docs/TOOLS.md): what draws it, and how it sits in the Tools
 // view. Its entry in lib/tools.svelte.ts names it; the agent's is in toolregistry.py.
 import type { Component } from "svelte";
 import type { ToolHostInfo, ToolId } from "../../lib/tools.svelte";

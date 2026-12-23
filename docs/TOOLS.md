@@ -66,14 +66,14 @@ A tool is your own work over hours and days: Mining, and the ones that follow. T
 
 ```python
 class Refinery(Tool):
-    id = "refinery"            # its route, events, details and page: never changed
+    id = "refinery"  # its route, events, details and page: never changed
     label = "Refinery"
-    activity = None            # or an Activity, when it has sessions
+    activity = None  # or an Activity, when it has sessions
 
-    def state(self) -> dict:   # what its page draws
+    def state(self) -> dict:  # what its page draws
         ...
 
-    def do_start(self, ask: Ask) -> dict:   # POST {"action": "start", …}
+    def do_start(self, ask: Ask) -> dict:  # POST {"action": "start", …}
         with self.store.write() as db:
             ...
             self.event(db, "started", "holding", job, {...}, t)

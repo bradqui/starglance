@@ -1,4 +1,4 @@
-"""What a tool is to the rest of the agent (spec decision PR.1; docs/TOOLS.md): its name, what
+"""What a tool is to the rest of the agent (spec decision 318.1; docs/TOOLS.md): its name, what
 it hears about, what its page gets and what can be asked of it.
 
 A tool is a class here, listed in ``toolregistry.TOOLS``. Nothing else names it: the sessions

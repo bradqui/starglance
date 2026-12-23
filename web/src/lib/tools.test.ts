@@ -4,7 +4,7 @@ import { pickTool, toolPick, unsaved, type ToolId } from "./tools.svelte";
 // Two tools' names, whatever the list has: only their being different matters here.
 const [here, there] = ["mining", "another"] as ToolId[];
 
-describe("picking a tool with something unsaved (PR.1)", () => {
+describe("picking a tool with something unsaved (318.1)", () => {
   beforeEach(() => {
     unsaved.what = unsaved.next = null;
     pickTool(here);

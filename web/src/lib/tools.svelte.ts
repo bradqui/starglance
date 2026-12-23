@@ -50,7 +50,7 @@ export interface ToolsState {
   recent: ToolSession[];
   /** Ore names and quality bands, the same for every tool. */
   materials: Materials;
-  /** Each tool's own part, by its id: it comes by itself, and only when it changed (PR.1). */
+  /** Each tool's own part, by its id: it comes by itself, and only when it changed (318.1). */
   parts: Record<string, ToolPart>;
 }
 
@@ -69,7 +69,7 @@ export interface ToolPart {
   error?: string;
 }
 
-/** What the Tools view gives every tool's page (PR.1): one object, so a new tool gets what the
+/** What the Tools view gives every tool's page (318.1): one object, so a new tool gets what the
  * others do. */
 export interface ToolHostInfo {
   now: number;
@@ -120,7 +120,7 @@ function savedTool(): ToolId {
 /** The tool picked last (a saved preference: no Auto, it never follows what you do). */
 export const toolPick = $state<{ id: ToolId }>({ id: savedTool() });
 /** What's typed on the tool's page and not saved, in a word or two ("Update contents"): its page
- * says so, and picking another tool asks first (PR.1). */
+ * says so, and picking another tool asks first (318.1). */
 export const unsaved = $state<{ what: string | null; next: ToolId | null }>({ what: null, next: null });
 /** Pick a tool; with something unsaved, ask first. `sure`: asked, and the answer was to go. */
 export function pickTool(id: ToolId, sure = false): void {

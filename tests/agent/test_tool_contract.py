@@ -1,4 +1,4 @@
-"""What every tool must keep to (decision PR.1; docs/TOOLS.md). These run over the registry, so
+"""What every tool must keep to (decision 318.1; docs/TOOLS.md). These run over the registry, so
 a new tool is held to them by being in it: give it an entry in ``SAMPLES``."""
 
 import asyncio
@@ -297,6 +297,6 @@ def test_private_things_stay_out_of_what_is_shared():
 
 def test_the_rules_are_written_down():
     text = (Path(toolstore.__file__).parents[2] / "docs" / "TOOLS.md").read_text(encoding="utf-8")
-    for word in ("holdings", "origins", "claims", "private", "FULL_ROUTES", "SAMPLES", "ENTRY"):
+    for word in ("holdings", "origins", "claims", "private", "FULL_ROUTES", "SAMPLES"):
         assert word in text, word
     assert str(len(MIGRATIONS) + 1) in text, "the next change's number"

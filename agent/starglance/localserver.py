@@ -142,7 +142,7 @@ class _Client:
             self.messages.append(json.dumps({"type": "device_action", **payload}))  # type: ignore[dict-item]
         elif kind == "tools":  # read on paired devices too (decision 271.2)
             self.messages.append(json.dumps({"type": "tools", **payload}))  # type: ignore[dict-item]
-        elif kind == "tool":  # one tool's part (decision PR.1)
+        elif kind == "tool":  # one tool's part (decision 318.1)
             self.messages.append(json.dumps({"type": "tool", **payload}))  # type: ignore[dict-item]
         self.wake.set()
 
@@ -1029,7 +1029,7 @@ class LocalServer:
         return web.json_response({"session": session})
 
     async def _tool(self, request: web.Request) -> web.Response:
-        """What a tool's page asks of it (decision PR.1): every tool in ``toolregistry`` has
+        """What a tool's page asks of it (decision 318.1): every tool in ``toolregistry`` has
         this route on this PC. A device with Full control uses only the ones
         ``lanview.FULL_ROUTES`` lists, each by its own spec decision."""
         from .toolkit import Ask, Refused
