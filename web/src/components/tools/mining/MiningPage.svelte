@@ -138,8 +138,8 @@
 
   // ---------------------------------------------------------------- Update contents (293.2)
   // Always there, on the ship or bag picked: the right column, or on an upright tablet the
-  // lower half. Without the room (a phone, a small window) it's a full-screen sheet, opened
-  // from a ship or a bag.
+  // lower half. Without the room (a phone, a small window) it's a full-screen sheet: ships are
+  // picked the same way, and the Now card's button opens it on the one picked.
   const onPhone = $derived(phone.on);
   let width = $state(0);
   let leftW = $state(0); // the left column with and without its scrollbar, which goes in the gap
@@ -166,7 +166,7 @@
     untrack(() => {
       if (s && s.id !== boarded) {
         boarded = s.id;
-        if (docked && !dirty && s.role === "mining") chosen = { kind: "ship", id: s.id };
+        if ((docked || !editing) && !dirty && s.role === "mining") chosen = { kind: "ship", id: s.id };
       }
       if (!chosen && first) chosen = first;
     });
@@ -175,8 +175,11 @@
   let captureFirst = $state(false);
   let opener: HTMLElement | null = null;
   let topH = $state(0); // its pinned top; the editor pins its buttons under it
+  /** The ship to go back to from a bag that's in none. */
+  let before: { kind: "ship" | "bag"; id: string } | null = null;
   function openEditor(p: { kind: "ship" | "bag"; id: string }, capture = false) {
     opener = document.activeElement as HTMLElement | null;
+    if (pick?.kind === "ship") before = pick;
     chosen = p;
     blocked = "";
     captureFirst = capture;
@@ -190,10 +193,16 @@
     editing = false;
     captureFirst = false;
     blocked = "";
+    // A bag is updated and left: the page behind has a ship picked.
+    if (!docked && pickedBag) chosen = pickedBag.in ? { kind: "ship", id: pickedBag.in } : before;
     void tick().then(() => opener?.isConnected && opener.focus({ preventScroll: true }));
   }
   function choose(p: { kind: "ship" | "bag"; id: string }) {
-    if (!open) return openEditor(p);
+    if (!open) {
+      if (p.kind === "ship") chosen = p;
+      else openEditor(p);
+      return;
+    }
     if (pick && pick.kind === p.kind && pick.id === p.id) return;
     if (dirty) {
       blocked = "Save or undo these changes first.";
@@ -237,15 +246,15 @@
     ((way: { direction: "in" | "out" }) =>
       node.classList.contains("psheet") ? dialog(node, undefined, way) : { duration: 0 }) as () => { duration?: number };
 
-  // The Now card's ship: the one you're in, else your first mining ship.
-  const nowShip = $derived(m.ships.find((s) => s.aboard) ?? m.ships.find((s) => s.role === "mining") ?? m.ships[0]);
+  const pickedShip = $derived(pick?.kind === "ship" ? m.ships.find((s) => s.id === pick.id) : undefined);
+  const pickedBag = $derived(pick?.kind === "bag" ? m.bags.find((b) => b.id === pick.id) : undefined);
+  // The Now card's ship on a phone: the one picked, or the one the picked bag is in.
+  const nowShip = $derived(pickedShip ?? m.ships.find((s) => s.id === pickedBag?.in) ?? firstShip);
   const nowLines = $derived(nowShip ? shipLines(m, nowShip) : []);
   const nowBags = $derived(nowShip ? m.bags.filter((b) => b.in === nowShip.id) : []);
   $effect(() => {
     if (!dirty) blocked = "";
   });
-  const pickedShip = $derived(pick?.kind === "ship" ? m.ships.find((s) => s.id === pick.id) : undefined);
-  const pickedBag = $derived(pick?.kind === "bag" ? m.bags.find((b) => b.id === pick.id) : undefined);
 
   // ---------------------------------------------------------------- actions
   let error = $state("");
@@ -457,11 +466,12 @@
     {#if endOffer}<p class="set-alert">The game closed. End the session if you're done; it carries on if you go back in.</p>{/if}
     {#if sessionError}<p class="set-alert warn">{sessionError}</p>{/if}
     {#if onPhone && nowShip}
-      <!-- A phone (decision 293.1): the ship you're in, big, and the two ways to update it. -->
+      <!-- A phone (decision 293.1): the ship picked, big, and the two ways to update it. -->
       <div class="pnow">
         <span class="pbig num">{scu(nowShip.fill)}<small> / {scu(nowShip.capacity || nowShip.fill)} SCU</small></span>
         <OreBar lines={nowLines} capacity={nowShip.capacity || nowShip.fill} assumed={nowBags.some((b) => !b.entered && b.lines.some((l) => l.basis === "assumed"))} {slots} />
-        <span class="muted small">{nowShip.name}{nowBags.length ? ` · ${nowBags.length} bag${nowBags.length === 1 ? "" : "s"}` : ""}{nowShip.fill > 0.0005 ? ` · inert ${inertShare(nowLines)}%` : ""}{m.session ? ` · mined ${scu(m.session.ore)} SCU ≈ ${auec(m.session.value)}` : ""}</span>
+        <span class="muted small"><b class="pname">{nowShip.name}</b>{nowBags.length ? ` · ${nowBags.length} bag${nowBags.length === 1 ? "" : "s"}` : ""}{nowShip.fill > 0.0005 ? ` · inert ${inertShare(nowLines)}%` : ""}</span>
+        {#if m.session}<span class="muted small">Mined this session: {scu(m.session.ore)} SCU ≈ {auec(m.session.value)} aUEC</span>{/if}
         {#if nowShip.mined_since_ms >= 60000}<span class="pnudge">You've mined for {duration(nowShip.mined_since_ms)} since your last update.</span>{/if}
         {#if writes}
           <button type="button" class="set-btn primary pbtn" onclick={() => openEditor({ kind: "ship", id: nowShip.id })}>Update contents</button>
@@ -482,6 +492,10 @@
       <div><span class="label">Holding now</span><span class="v">{scu(aboard)} <small>SCU</small></span><span class="sub">{m.ships.length} ship{m.ships.length === 1 ? "" : "s"}, {m.bags.length} bag{m.bags.length === 1 ? "" : "s"}</span></div>
       <div><span class="label">Worth now</span><span class="v">≈ {auec(heldValue)}</span><span class="sub">aUEC at your rates{unratedHeld ? ", some unrated" : ""} · an estimate</span></div>
     </div>
+    {#if !docked && !onPhone && writes && nowShip}
+      <!-- A small window: no room for the panel, so its ship and its button are here. -->
+      <button type="button" class="set-btn primary opened" onclick={() => openEditor({ kind: "ship", id: nowShip.id })}>Update contents · {nowShip.name}</button>
+    {/if}
   </section>
 
   <!-- What you have first, then the ore table under it, always: Update contents opens in a
@@ -569,7 +583,7 @@
         {/if}
         <div class="ships">
           {#each m.ships as s (s.id)}
-            <ShipCard {m} ship={s} {now} pick={open ? pick : null} {writes} {slots} dirty={open && dirty} folds={onPhone} sheet={!docked} onpick={choose} onaddbags={(id) => openBags(id)} onresult={(e) => (error = e)} />
+            <ShipCard {m} ship={s} {now} {pick} {writes} {slots} dirty={open && dirty} folds={onPhone} onpick={choose} onupdate={() => (docked ? choose({ kind: "ship", id: s.id }) : openEditor({ kind: "ship", id: s.id }))} onaddbags={(id) => openBags(id)} onresult={(e) => (error = e)} />
           {/each}
         </div>
         {#each [{ title: "In transit", list: transit }, { title: "At a station", list: atStation }] as group (group.title)}
@@ -869,6 +883,10 @@
     color: var(--text-3);
     font-weight: 400;
   }
+  .pname {
+    color: var(--text);
+    font-weight: 600;
+  }
   .pnudge {
     font-size: 0.84rem;
     color: var(--warn);
@@ -881,6 +899,9 @@
     width: 100%;
     min-height: 48px;
     justify-content: center;
+  }
+  .opened {
+    align-self: flex-start;
   }
   .kpis.phonehide {
     display: none;
