@@ -5,7 +5,6 @@
   // new is split across its attached bags); one bag is entered exactly. Each line is an ore at
   // the quality the game shows (Bexalite 382), as it's kept: bands are only for showing.
   import {
-    bagNames,
     bandOf,
     parseQuality,
     qualityLabel,
@@ -73,7 +72,7 @@
   const scopes = $derived(
     home
       ? [
-          { kind: "ship" as const, id: home.id, label: `${home.name} · whole ship` },
+          { kind: "ship" as const, id: home.id, label: "Whole ship" },
           ...m.bags.filter((b) => b.in === home.id && b.how === "attached").map((b) => ({ kind: "bag" as const, id: b.id, label: b.name })),
         ]
       : bag
@@ -155,6 +154,7 @@
     const parts = [];
     if (Math.abs(ore) >= 0.005) parts.push(`ore ${sign(ore)}`);
     if (Math.abs(inert) >= 0.005) parts.push(`inert ${sign(inert)}`);
+    if (ore >= 0.005 && unmined) parts.push(unmined);
     return parts.length ? parts.join(" · ") : "No changes yet";
   });
 
@@ -168,24 +168,14 @@
     return inShip.length && total > cap + 0.005 ? `More than its bags hold (${scu(cap)} SCU): check the numbers.` : "";
   });
 
-  const note = $derived.by(() => {
-    if (bag) {
-      const mates = m.bags.filter((b) => bag.mates.includes(b.id) && !b.entered);
-      return mates.length
-        ? `Entered exactly. What it gained comes from ${bagNames(mates)} first (they shared its splits); only the rest is new.`
-        : "Entered exactly.";
-    }
-    if (!attached.length)
-      return ship?.role === "mining"
-        ? running
-          ? "No bags attached: what's new goes in its own hold, and is mined."
-          : "No bags attached: what's new goes in its own hold. No session is running, so it isn't counted as mined."
-        : "A carrier: what's new goes in its own hold, as ore you already had, not mined.";
-    const split = attached.length > 1 ? `split across ${bagNames(attached)} by capacity` : `into ${attached[0].name}`;
-    return running
-      ? `The whole ship, as the game's cargo panel shows it. What's new is ${split}, and mined.`
-      : `The whole ship. What's new is ${split}. No session is running, so it isn't counted as mined.`;
-  });
+  /** Ore added here that a save won't count as mined, and why: beside the change, only then. */
+  const unmined = $derived(
+    !running
+      ? "not mined: no session"
+      : bag
+        ? bag.how === "attached" ? "" : "not mined: not on a rack"
+        : ship?.role === "mining" || attached.length ? "" : "not mined: a carrier",
+  );
 
   /** A typed name as the game spells it, when it's one of its ores or inert. */
   function canonical(what: string): string {
@@ -400,7 +390,6 @@
     {/if}
     {#if saved}<span class="muted small saved">last saved {clock - saved < 60000 ? "just now" : `${duration(clock - saved)} ago`}</span>{/if}
   </div>
-  <p class="muted small">{note}</p>
   {#if writes}
     <!-- Over the list (decision 293.3): a tablet reaches all of it without scrolling. -->
     <div class="bar">
@@ -443,9 +432,7 @@
   {#if readNote}
     <div class="readnote" transition:fold class:partial={!readNote.complete} role="status">
       <p>
-        Read from the screenshot taken {new Date(readNote.taken).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}.
-        {readNote.complete ? "Every line adds up to the panel's total." : "Not every line could be read."}
-        Check each line against the game, then save.
+        Read at {new Date(readNote.taken).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}{readNote.complete ? "" : ", but not every line"}. Check it against the game, then save.
       </p>
       {#each readNote.notes as n, i (i)}<p class="small">{n}</p>{/each}
     </div>

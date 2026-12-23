@@ -1,9 +1,10 @@
 <script lang="ts">
   // The Mining page (decisions 272.3 and 289.1; spaceport product/tools/mining.md, "The
-  // Mining tool"): Now and a summary in one card, By ship and bag over By ore and quality, each ore in its colour, Update contents as a
-  // panel you open and close (decision 293.2: a column beside them, or a full-screen sheet), and
-  // bags in transit or at a station. Framed (decision 293.4), the Now card stays put and each
-  // column scrolls by itself. Rates, screenshots and history are in Settings (MiningSettings).
+  // Mining tool"): Now and a summary in one card; By ship and bag, with bags in transit or at a
+  // station, over By ore and quality, each ore in its colour; and Update contents, always
+  // beside them (under them on an upright tablet, a sheet on a phone: decision 293.2). Framed
+  // (293.4), the Now card stays and each column scrolls by itself. Rates, screenshots and
+  // history are in Settings (MiningSettings).
   import { when } from "../../../lib/tools.svelte";
   import {
     addUp,
@@ -22,9 +23,10 @@
     sumCap,
     type MiningState,
   } from "../../../lib/mining";
-  import { tick, type Snippet } from "svelte";
-  import { dialog, ease, fold } from "../../../lib/motion";
+  import { tick, untrack, type Snippet } from "svelte";
+  import { dialog, fold } from "../../../lib/motion";
   import { duration } from "../../../lib/tools.svelte";
+  import { pageSize } from "../../../lib/fill.svelte";
   import { phone } from "../../../lib/phone.svelte";
   import OreBar from "./OreBar.svelte";
   import Ask from "../../settings/Ask.svelte";
@@ -121,7 +123,10 @@
   const val = (what: string, amount: number) => (unit === "scu" ? scu(amount) : m.rates[what] != null ? auec(amount * m.rates[what]) : "–");
 
   // ---------------------------------------------------------------- the editor's pick
-  const firstShip = $derived(m.ships.find((s) => s.aboard) ?? m.ships.find((s) => s.role === "mining") ?? m.ships[0]);
+  // Until one is picked: the mining ship you're in, else your first.
+  const firstShip = $derived(
+    m.ships.find((s) => s.aboard && s.role === "mining") ?? m.ships.find((s) => s.role === "mining") ?? m.ships[0],
+  );
   let chosen = $state<{ kind: "ship" | "bag"; id: string } | null>(null);
   const pick = $derived.by(() => {
     const c = chosen;
@@ -132,16 +137,40 @@
   let blocked = $state("");
 
   // ---------------------------------------------------------------- Update contents (293.2)
-  // One panel, opened and closed the same way everywhere. With room for two columns it's the
-  // right one, and what you have narrows beside it; without (a phone, a tablet upright, a
-  // narrow window) it's a full-screen sheet.
+  // Always there, on the ship or bag picked: the right column, or on an upright tablet the
+  // lower half. Without the room (a phone, a small window) it's a full-screen sheet, opened
+  // from a ship or a bag.
   const onPhone = $derived(phone.on);
   let width = $state(0);
   let leftW = $state(0); // the left column with and without its scrollbar, which goes in the gap
   let leftIn = $state(0);
   const wide = $derived(!onPhone && width >= 900);
+  const tall = $derived(framed && !wide && pageSize().h >= 900);
+  const docked = $derived(wide || tall);
+  /** The sheet is open. */
   let editing = $state(false);
-  const open = $derived(editing && !!pick);
+  const open = $derived((docked || editing) && !!pick);
+  // A window that loses the room: unsaved changes stay in view, as the sheet.
+  let was = false;
+  $effect.pre(() => {
+    if (docked === was) return;
+    was = docked;
+    untrack(() => (editing = !docked && dirty));
+  });
+  // The pick stays until another is made: leaving a ship never moves the panel. Boarding one
+  // you mine in does, unless there are changes to save.
+  let boarded = "";
+  $effect(() => {
+    const s = m.ships.find((x) => x.aboard);
+    const first = pick;
+    untrack(() => {
+      if (s && s.id !== boarded) {
+        boarded = s.id;
+        if (docked && !dirty && s.role === "mining") chosen = { kind: "ship", id: s.id };
+      }
+      if (!chosen && first) chosen = first;
+    });
+  });
   /** Capture Cargo as it opens (the Now card's button on a phone). */
   let captureFirst = $state(false);
   let opener: HTMLElement | null = null;
@@ -173,14 +202,8 @@
     blocked = "";
     chosen = p;
   }
-  /** A ship's Update contents button: opens the panel on it, and closes it again. */
-  function toggleShip(id: string) {
-    const on = pick?.kind === "ship" ? pick.id : m.bags.find((b) => b.id === pick?.id)?.in;
-    if (open && on === id) closeEditor();
-    else choose({ kind: "ship", id });
-  }
-  // What it's open on was removed (here or on another device): it closes, rather than going on
-  // with another ship.
+  // What it's open on was removed (here or on another device): a sheet closes, and the
+  // panel goes back to a ship of yours.
   const missing = $derived(!!chosen && (pick?.kind !== chosen.kind || pick.id !== chosen.id));
   $effect(() => {
     if (!pick || missing) {
@@ -209,11 +232,10 @@
       },
     };
   }
-  /** A sheet comes and goes as every dialog does. The column rises into the room
-   * made for it, and is just gone. */
+  /** A sheet comes and goes as every dialog does. Docked, it's part of the page. */
   const comes = (node: Element) =>
     ((way: { direction: "in" | "out" }) =>
-      wide ? (way.direction === "in" ? ease(node) : { duration: 0 }) : dialog(node, undefined, way)) as () => { duration?: number };
+      node.classList.contains("psheet") ? dialog(node, undefined, way) : { duration: 0 }) as () => { duration?: number };
 
   // The Now card's ship: the one you're in, else your first mining ship.
   const nowShip = $derived(m.ships.find((s) => s.aboard) ?? m.ships.find((s) => s.role === "mining") ?? m.ships[0]);
@@ -413,9 +435,9 @@
             {/if}
           {/if}
           </div>
-          <button type="button" class="set-btn pclose" aria-label="Close" title="Close" onclick={() => closeEditor()}>×</button>
+          {#if !docked}<button type="button" class="set-btn pclose" aria-label="Close" title="Close" onclick={() => closeEditor()}>×</button>{/if}
         </div>
-        <ContentsEditor {m} target={pick} {running} {writes} {slots} bind:dirty {blocked} onpick={choose} capture={captureFirst} onsaved={() => !wide && closeEditor(true)} said={wide ? (m.result?.lines ?? []) : []} failed={error} />
+        <ContentsEditor {m} target={pick} {running} {writes} {slots} bind:dirty {blocked} onpick={choose} capture={captureFirst} onsaved={() => !docked && closeEditor(true)} said={docked ? (m.result?.lines ?? []) : []} failed={error} />
 {/snippet}
 
 <div class="mining" class:framed bind:clientWidth={width}>
@@ -462,7 +484,7 @@
 
   <!-- What you have first, then the ore table under it, always: Update contents opens in a
        column beside the two, which only narrow for it. -->
-  <div class="split" class:open={open && wide}>
+  <div class="split" class:open={open && wide} class:tall={open && tall}>
     <div class="left" bind:offsetWidth={leftW} bind:clientWidth={leftIn} style:--bar="{leftW - leftIn}px">
       <section class="card panel-frame have" aria-label="By ship and bag">
         <div class="row">
@@ -489,7 +511,7 @@
                 </select>
               </label>
             {/if}
-            <p class="muted small full">{m.seen_ship ? `The game calls the ship you're in “${m.seen_ship}”. ` : ""}The game's name lets Starglance know when you're in it.</p>
+            {#if m.seen_ship}<p class="muted small full">You're in: {m.seen_ship}</p>{/if}
             <span class="btns full">
               <button type="button" class="set-btn" onclick={() => (addingShip = false)}>Cancel</button>
               <button type="button" class="set-btn primary" disabled={busy || !shipName.trim() || !shipType.trim()} onclick={saveShip}>Add ship</button>
@@ -521,7 +543,6 @@
             {:else if m.ships.find((s) => s.id === bagWhere)?.role === "mining"}
               <div class="set-field">On the ship<Seg options={[{ id: "attached", label: "On the rack" }, { id: "stowed", label: "Stowed" }]} bind:value={bagHow} label="How" /></div>
             {/if}
-            <p class="muted small full">Bags you already have that are full: add them, then Update contents of each bag. They're ore you had, not mined.</p>
             <span class="btns full">
               <button type="button" class="set-btn" onclick={() => (addingBags = false)}>Cancel</button>
               <button type="button" class="set-btn primary" disabled={busy || bagCount < 1 || (bagType === "new" && !newTypeName.trim())} onclick={saveBags}>Add bags</button>
@@ -531,23 +552,22 @@
         {#if m.bags.length}
           <div class="legendrow">
             <span class="legend">
-              <span><i class="sample assumed"></i>split by capacity, assumed</span>
+              <span><i class="sample assumed"></i>assumed</span>
               <span><i class="sample"></i>entered</span>
             </span>
-            <span class="muted small">Pick a ship or a bag to update it</span>
+            <span class="muted small">{inventory}</span>
           </div>
-          <p class="muted small inv">Your bags: {inventory}</p>
         {/if}
         {#if !m.ships.length && !addingShip}
           <p class="muted small">
             {writes
-              ? "Add the ships you mine with and the one you carry bags in. Each has its own hold; bags come after."
+              ? "Add the ships you mine with and carry bags in."
               : "No ships yet. They're added on the PC, or from a device with Full control."}
           </p>
         {/if}
         <div class="ships">
           {#each m.ships as s (s.id)}
-            <ShipCard {m} ship={s} {now} pick={open ? pick : null} {writes} {slots} dirty={open && dirty} folds={onPhone} onpick={choose} ontoggle={toggleShip} onaddbags={(id) => openBags(id)} onresult={(e) => (error = e)} />
+            <ShipCard {m} ship={s} {now} pick={open ? pick : null} {writes} {slots} dirty={open && dirty} folds={onPhone} sheet={!docked} onpick={choose} onaddbags={(id) => openBags(id)} onresult={(e) => (error = e)} />
           {/each}
         </div>
         {#each [{ title: "In transit", list: transit }, { title: "At a station", list: atStation }] as group (group.title)}
@@ -613,9 +633,8 @@
             </table>
           </div>
         {:else}
-          <p class="muted small">No ore aboard yet. Update contents copies it from the game's cargo panel.</p>
+          <p class="muted small">No ore aboard yet.</p>
         {/if}
-        <p class="muted small">What you hold now, in your ships and bags. Moving it changes nothing here; mined is the session's.</p>
       </section>
 
     </div>
@@ -623,15 +642,15 @@
     {#if open && pick}
       <section
         class="edpanel"
-        class:card={wide}
-        class:panel-frame={wide}
-        class:psheet={!wide}
+        class:card={docked}
+        class:panel-frame={docked}
+        class:psheet={!docked}
         style:--ptop="{topH}px"
-        role={wide ? undefined : "dialog"}
-        aria-modal={wide ? undefined : "true"}
+        role={docked ? undefined : "dialog"}
+        aria-modal={docked ? undefined : "true"}
         aria-label="Update contents"
         transition:comes
-        use:portal={!wide}
+        use:portal={!docked}
       >
         {@render editorBlock(pick)}
       </section>
@@ -717,9 +736,16 @@
     gap: 12px;
     align-items: start;
   }
-  /* Update contents open: what you have stays stacked and only narrows, 60 to 40. */
+  /* What you have, stacked, and Update contents beside it, 60 to 40. */
   .split.open {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+  /* An upright tablet: Update contents is the lower half. */
+  .framed > .split.tall {
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .split.tall > .edpanel.card {
+    grid-area: 2 / 1;
   }
   .left {
     display: flex;
@@ -1038,9 +1064,6 @@
     inset: 0;
     background: repeating-linear-gradient(135deg, transparent 0 3px, var(--panel) 3px 5px);
     opacity: 0.75;
-  }
-  .inv {
-    margin: 0;
   }
   .looseb.on {
     background: var(--accent-dim);

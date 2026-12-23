@@ -99,7 +99,7 @@
     {#if error}<p class="set-alert warn" role="alert">{error}</p>{/if}
     <div class="set-page">
       {#if tab === "rates"}
-        <Group note="aUEC per SCU of raw ore: what a run is worth until you sell. A mined line keeps the rate it was valued at, so changing one never rewrites a run.">
+        <Group note="aUEC per SCU of raw ore. What's already mined keeps the rate it had.">
           <div class="rates">
             {#each rateOres as what (what)}
               <label class="rate">
@@ -147,7 +147,7 @@
             {/if}
           </Row>
           {#if writes}
-            <Toggle label="Delete each one once it's read" hint="Off: they stay in the game's screenshots folder until you delete them here." checked={m.captures.auto_delete} onchange={(on) => call({ action: "captures_auto", on })} />
+            <Toggle label="Delete each one once it's read" hint="Off: kept until you delete them here." checked={m.captures.auto_delete} onchange={(on) => call({ action: "captures_auto", on })} />
           {/if}
         </Group>
       {:else if tab === "history"}

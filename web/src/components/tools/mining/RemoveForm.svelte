@@ -49,18 +49,18 @@
   );
   const own = $derived(ship ? ship.lines.reduce((x, l) => x + l.amount, 0) : 0);
 
-  const COUNTS = "What you mined still counts in its session.";
+  const COUNTS = "What you mined still counts.";
   const says = $derived.by(() => {
     if (what === "bags") {
       if (!going.length) return "Pick the bags that are gone.";
       const n = sumFill(going);
       return n > 0.0005 ? `${scu(n)} SCU in ${going.length === 1 ? "it" : "them"} is lost. ${COUNTS}` : going.length === 1 ? "It's empty." : "They're empty.";
     }
-    if (what === "all") return `Destroyed, and you'll claim it again: ${aboard} lost, and ${ship?.name} stays, empty. ${ship && ship.fill > 0.0005 ? COUNTS : ""}`;
+    if (what === "all") return `${aboard} lost. ${ship?.name} stays, empty. ${ship && ship.fill > 0.0005 ? COUNTS : ""}`;
     if (!full) return "Nothing is aboard.";
     if (fate === "lost") return `${aboard} lost with it. ${ship && ship.fill > 0.0005 ? COUNTS : ""}`;
     if (fate === "station") return `Its bags stay on your list, at the station.${own > 0.0005 ? ` The ${scu(own)} SCU in its own hold is lost.` : ""}`;
-    return `${aboard} ${bags.length || own ? "go" : "goes"} to ${others.find((s) => s.id === fate)?.name}. Moving is never mined.`;
+    return `${aboard} ${bags.length || own ? "go" : "goes"} to ${others.find((s) => s.id === fate)?.name}.`;
   });
   const yes = $derived(
     what === "bags" ? (going.length === 1 ? `Remove ${going[0].name}` : going.length ? `Remove ${going.length} bags` : "Remove") : what === "all" ? "Empty the ship" : `Remove ${ship?.name}`,

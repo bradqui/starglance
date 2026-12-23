@@ -30,12 +30,12 @@
     pick,
     writes,
     onpick,
-    ontoggle,
     onaddbags,
     onresult,
     slots,
     dirty = false,
     folds = false,
+    sheet = false,
   }: {
     /** Update contents has changes not saved. */
     dirty?: boolean;
@@ -50,8 +50,8 @@
     pick: { kind: "ship" | "bag"; id: string } | null;
     writes: boolean;
     onpick: (p: { kind: "ship" | "bag"; id: string }) => void;
-    /** Update contents: opens its panel on this ship, and closes it again (decision 293.2). */
-    ontoggle: (shipId: string) => void;
+    /** Update contents isn't on the page (a phone, a small window): a button opens it. */
+    sheet?: boolean;
     onaddbags: (shipId: string) => void;
     onresult: (error: string) => void;
   } = $props();
@@ -115,6 +115,13 @@
   async function unload() {
     if (await call({ action: "unload", ship: ship.id, carrier, attach: chosen })) unloading = false;
   }
+  /** Anywhere but its own buttons and forms. A group of bags opens, and picks the ship too
+   * unless one of its bags is picked already. */
+  function pickCard(e: MouseEvent) {
+    const t = e.target as Element;
+    if (t.closest(".acts, .unload, .rm, .bag:not(.grp), .name")) return;
+    if (t.closest(".grp") ? !onCard : !picked("ship", ship.id)) onpick({ kind: "ship", id: ship.id });
+  }
   const stale = $derived(ship.mined_since_ms >= 60000);
 
   // The line under the name (decision 289.1): slots and loadout for a mining ship, what's
@@ -149,7 +156,9 @@
   </button>
 {/snippet}
 
-<article class="ship" class:on={onCard} class:here={ship.aboard} aria-label={ship.name}>
+<!-- A click anywhere on the card picks it (decision 293.2). For the keyboard that's its name. -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+<article class="ship" class:on={onCard} class:here={ship.aboard} class:picks={!sheet} aria-label={ship.name} onclick={sheet ? undefined : pickCard}>
   <header class="band">
     {#if folds}
       <button type="button" class="name" aria-expanded={expanded} onclick={() => (expanded = !expanded)}><span class="caret" class:open={expanded} aria-hidden="true">▸</span>{ship.name}</button>
@@ -177,7 +186,7 @@
     <span class="muted mtext" title={ship.type}>{meta}</span>
     {#if writes}
       <span class="acts">
-        <button type="button" class="set-btn small" class:primary={stale} class:editing={onCard} aria-pressed={onCard} onclick={() => ontoggle(ship.id)}>Update contents</button>
+        {#if sheet}<button type="button" class="set-btn small" class:primary={stale} onclick={() => onpick({ kind: "ship", id: ship.id })}>Update contents</button>{/if}
         {#if ship.role === "mining" && carriers.length}
           <button type="button" class="set-btn small" disabled={busy} onclick={openUnload}>{unloadTo}</button>
         {/if}
@@ -256,7 +265,7 @@
         {/each}
       </div>
     {:else if !bags.length}
-      <p class="muted small">Nothing aboard{ship.role === "mining" ? ". No bags yet: what you mine counts in its own hold until + Bags puts them on the rack" : ""}.</p>
+      <p class="muted small">Nothing aboard.</p>
     {/if}
   </div>
   </div>
@@ -275,6 +284,14 @@
     transition:
       border-color var(--quick),
       box-shadow var(--quick);
+  }
+  .ship.picks {
+    cursor: pointer;
+  }
+  @media (hover: hover) {
+    .ship.picks:hover:not(.on) {
+      border-color: var(--text-3);
+    }
   }
   .ship.on {
     border-color: var(--accent);
@@ -324,12 +341,6 @@
     color: var(--text-3);
     font-size: 0.8rem;
     font-weight: 400;
-  }
-  /* Its panel is open: pressing it again closes it. */
-  .set-btn.editing {
-    background: var(--accent-dim);
-    border-color: var(--accent);
-    color: var(--accent);
   }
   .meta {
     display: flex;
