@@ -19,8 +19,9 @@
     type MLine,
     type ReadSuggestion,
   } from "../../../lib/mining";
-  import type { Snippet } from "svelte";
+  import { tick } from "svelte";
   import { fold } from "../../../lib/motion";
+  import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
   import { duration } from "../../../lib/tools.svelte";
 
@@ -35,14 +36,17 @@
     onpick,
     capture = false,
     onsaved,
-    result,
+    said = [],
+    failed = "",
   }: {
     /** Capture Cargo as soon as it opens (the Now card's button on a phone). */
     capture?: boolean;
     /** A save went through (a sheet closes). */
     onsaved?: () => void;
-    /** What the save wrote, under it (decision 272.3's one result line). */
-    result?: Snippet;
+    /** What the last save wrote (decision 272.3's one result line). */
+    said?: string[];
+    /** Something else in the panel that went wrong (a bag's move). */
+    failed?: string;
     /** Each ore's colour slot (decision 289.1). */
     slots?: Record<string, number>;
     /** Pick another ship or bag (the chips over the lines); absent: no chips. */
@@ -99,6 +103,10 @@
     added = [];
     readNote = null;
   }
+  $effect(() => {
+    void target.id;
+    footRoom = 0;
+  });
 
   const inertLine: MLine = $derived({ what: m.inert, kind: "inert", quality: null, amount: 0 });
   const rows = $derived.by(() => {
@@ -249,7 +257,33 @@
     if (newAmount.trim()) set(l, newAmount.trim()); // a line that's there already takes the amount
     newWhat = newQuality = newAmount = "";
     adding = false;
+    void show(lineKey(l));
   }
+  // The form is above the list and the line goes in the panel's order: bring it into view,
+  // clear of what's pinned, ringed for a moment.
+  let fresh = $state<string | null>(null);
+  let freshTimer: ReturnType<typeof setTimeout> | undefined;
+  let linesEl = $state<HTMLElement>();
+  let barH = $state(0);
+  async function show(key: string) {
+    fresh = key;
+    clearTimeout(freshTimer);
+    freshTimer = setTimeout(() => (fresh = null), 2000);
+    await tick();
+    linesEl?.querySelector(".ln.fresh")?.scrollIntoView({ block: "nearest" });
+  }
+  $effect(() => () => clearTimeout(freshTimer));
+
+  /** A phone keeps Undo and Save at the bottom, under the thumb; elsewhere they're over the
+   * list with the rest (decision 293.3). */
+  const low = $derived(phone.on);
+  // A long result makes its room; the next tap on a line mustn't take it back, moving the
+  // list under the finger. So over the list the room only grows, until what's updated changes.
+  let footH = $state(0);
+  let footRoom = $state(0);
+  $effect(() => {
+    if (footH > footRoom) footRoom = footH;
+  });
 
   // Capture Cargo (decision 280.1): the game takes its own screenshot (Print Screen, pressed
   // through Actions) and the agent reads its cargo panel, as unsaved changes here. A
@@ -334,7 +368,29 @@
   }
 </script>
 
-<div class="editor" role="group" aria-label="Update contents: {name}">
+{#snippet saves()}
+  <span class="btns">
+    <button type="button" class="set-btn" disabled={!dirty || busy} onclick={reset}>Undo</button>
+    <button type="button" class="set-btn primary" disabled={!dirty || bad || busy} onclick={save}>Save</button>
+  </span>
+{/snippet}
+
+<!-- One place, beside Save, for what would be saved, what's wrong, and what was. -->
+{#snippet says()}
+  <div class="foot" class:said={!dirty && !!said.length && !blocked && !error && !failed} aria-live="polite" bind:offsetHeight={footH} style:min-height={!low && footRoom ? `${footRoom}px` : undefined}>
+    {#if countdown > 0}<span>Switch to the game now: the screenshot is taken in {countdown} s.</span>
+    {:else if blocked}<span class="warn">{blocked}</span>
+    {:else if bad}<span class="warn">A line's amount isn't a number.</span>
+    {:else if dirty}<span>{summary}</span>
+    {:else if said.length && !error && !failed}
+      {#key said.join("\n")}{#each said as l, i (i)}<p>{l}</p>{/each}{/key}
+    {:else if !error && !failed}<span>{summary}</span>{/if}
+    {#if over && !bad}<span class="warn">{over}</span>{/if}
+    {#if error || failed}<span class="warn">{error || failed}</span>{/if}
+  </div>
+{/snippet}
+
+<div class="editor" class:low role="group" aria-label="Update contents: {name}" style:--bar="{low ? 0 : barH}px">
   <div class="ed-top">
     {#if onpick && scopes.length > 1}
       <span class="scopes" role="group" aria-label="What to update">
@@ -346,6 +402,44 @@
     {#if saved}<span class="muted small saved">last saved {clock - saved < 60000 ? "just now" : `${duration(clock - saved)} ago`}</span>{/if}
   </div>
   <p class="muted small">{note}</p>
+  {#if writes}
+    <!-- Over the list (decision 293.3): a tablet reaches all of it without scrolling. -->
+    <div class="bar" bind:clientHeight={barH}>
+      <div class="tools">
+        <button type="button" class="set-btn" aria-expanded={adding} onclick={() => (adding = !adding)}>+ Add a line</button>
+        {#if ship}
+          {#if onPC}
+            <button type="button" class="set-btn" disabled={reading} onclick={() => readScreen("read")}>Read last screenshot</button>
+            <button type="button" class="set-btn num keeps" data-label="Capture in {COUNTDOWN_S} s" disabled={reading} onclick={() => readScreen("countdown")}
+              >{countdown > 0 ? `Capture in ${countdown} s` : reading ? "Capturing…" : `Capture in ${COUNTDOWN_S} s`}</button
+            >
+          {:else}
+            <button type="button" class="set-btn keeps" data-label="Capture Cargo" disabled={reading} onclick={() => readScreen("capture")}>{reading ? "Capturing…" : "Capture Cargo"}</button>
+          {/if}
+          <span class="help" role="note" title={CAPTURE_HELP} aria-label="How Capture Cargo works: {CAPTURE_HELP}">?</span>
+        {/if}
+        {#if !low}{@render saves()}{/if}
+      </div>
+      {#if adding}
+        <div class="adder" transition:fold>
+          <input class="set-input" list="sg-ores" placeholder="Ore" aria-label="Ore" bind:value={newWhat} />
+          <input
+            class="set-input num q"
+            inputmode="numeric"
+            placeholder={newInert ? "–" : "Quality"}
+            aria-label="Quality, 0 to 1000"
+            disabled={newInert}
+            bind:value={newQuality}
+          />
+          <input class="set-input num a" inputmode="decimal" placeholder="SCU" aria-label="SCU" bind:value={newAmount} onkeydown={(e) => e.key === "Enter" && addLine()} />
+          <button type="button" class="set-btn" onclick={() => (adding = false)}>Cancel</button>
+          <button type="button" class="set-btn" disabled={!newWhat.trim() || !!newBad} onclick={addLine}>Add</button>
+          {#if newBad}<span class="warn small">{newBad}</span>{/if}
+        </div>
+      {/if}
+      {#if !low}{@render says()}{/if}
+    </div>
+  {/if}
   {#if readNote}
     <div class="readnote" transition:fold class:partial={!readNote.complete} role="status">
       <p>
@@ -356,9 +450,9 @@
       {#each readNote.notes as n, i (i)}<p class="small">{n}</p>{/each}
     </div>
   {/if}
-  <div class="lines" role="group" aria-label="Lines">
+  <div class="lines" role="group" aria-label="Lines" bind:this={linesEl}>
     {#each rows as l (lineKey(l))}
-      <div class="ln" class:ch={changed(l)} class:unknown={unknown(l)}>
+      <div class="ln" class:fresh={fresh === lineKey(l)} class:ch={changed(l)} class:unknown={unknown(l)}>
         {#if writes}
           <button type="button" class="nm nmb" title="Rename: another ore or quality" aria-expanded={renaming === lineKey(l)} onclick={() => (renaming === lineKey(l) ? (renaming = null) : startRename(l))}
             ><i class="sw" style:background={oreColour(l, slots)}></i>{l.what}</button
@@ -399,53 +493,12 @@
       {#each m.ores as o (o)}<option value={o}></option>{/each}
       <option value={m.inert}></option>
     </datalist>
-    {#if adding}
-      <!-- In only: the button it took the place of is back at once. -->
-      <div class="adder" in:fold>
-        <input class="set-input" list="sg-ores" placeholder="Ore" aria-label="Ore" bind:value={newWhat} />
-        <input
-          class="set-input num q"
-          inputmode="numeric"
-          placeholder={newInert ? "–" : "Quality"}
-          aria-label="Quality, 0 to 1000"
-          disabled={newInert}
-          bind:value={newQuality}
-        />
-        <input class="set-input num a" inputmode="decimal" placeholder="SCU" aria-label="SCU" bind:value={newAmount} onkeydown={(e) => e.key === "Enter" && addLine()} />
-        <button type="button" class="set-btn" onclick={() => (adding = false)}>Cancel</button>
-        <button type="button" class="set-btn" disabled={!newWhat.trim() || !!newBad} onclick={addLine}>Add</button>
-        {#if newBad}<span class="warn small">{newBad}</span>{/if}
+    {#if low}
+      <div class="ed-foot">
+        {@render says()}
+        {@render saves()}
       </div>
-    {:else}
-      <span class="addrow">
-        <button type="button" class="set-btn add" onclick={() => (adding = true)}>+ Add a line</button>
-        {#if ship}
-          <span class="capture">
-            {#if onPC}
-              <button type="button" class="set-btn add" disabled={reading} onclick={() => readScreen("read")}>Read last screenshot</button>
-              <button type="button" class="set-btn add" disabled={reading} onclick={() => readScreen("countdown")}
-                >{countdown > 0 ? `Switch to the game… ${countdown}` : reading ? "Capturing…" : `Capture in ${COUNTDOWN_S} s`}</button
-              >
-            {:else}
-              <button type="button" class="set-btn add" disabled={reading} onclick={() => readScreen("capture")}>{reading ? "Capturing…" : "Capture Cargo"}</button>
-            {/if}
-            <span class="help" role="note" title={CAPTURE_HELP} aria-label="How Capture Cargo works: {CAPTURE_HELP}">?</span>
-          </span>
-        {/if}
-      </span>
     {/if}
-    <div class="ed-foot">
-      <span class="foot">
-        {#if blocked}<span class="warn">{blocked}</span>{:else if bad}<span class="warn">A line's amount isn't a number.</span>{:else}{summary}{/if}
-        {#if over && !bad}<span class="warn">{over}</span>{/if}
-        {#if error}<span class="warn">{error}</span>{/if}
-      </span>
-      <span class="btns">
-        <button type="button" class="set-btn" disabled={!dirty || busy} onclick={reset}>Undo</button>
-        <button type="button" class="set-btn primary" disabled={!dirty || bad || busy} onclick={save}>Save</button>
-      </span>
-      {@render result?.()}
-    </div>
   {/if}
 </div>
 
@@ -542,7 +595,14 @@
     padding: 4px 6px;
     border-bottom: 1px solid var(--line);
     font-size: 0.86rem;
-    transition: background-color var(--quick);
+    scroll-margin: calc(var(--ptop, 0px) + var(--bar, 0px) + 8px) 0 72px;
+    transition:
+      background-color var(--quick),
+      box-shadow var(--usual);
+  }
+  /* Just added: where it went in the list. */
+  .ln.fresh {
+    box-shadow: inset 0 0 0 1px var(--accent);
   }
   /* A tablet's column: the quality's room goes to the name, which wraps rather than cuts. */
   @container (max-width: 520px) {
@@ -632,9 +692,6 @@
     font-weight: 600;
     font-size: 0.8rem;
   }
-  .add {
-    align-self: flex-start;
-  }
   .nmb {
     display: inline-flex;
     align-items: center;
@@ -671,12 +728,6 @@
     width: 6.5em;
     text-align: right;
   }
-  .capture {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-  }
   .help {
     display: inline-grid;
     place-items: center;
@@ -694,10 +745,45 @@
       height: 44px;
     }
   }
-  .addrow {
+  /* Pinned under the panel's top while the lines scroll; a phone pins Save at the bottom. */
+  .bar {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .editor:not(.low) .bar {
+    position: sticky;
+    top: var(--ptop, 0px);
+    z-index: 1;
+    padding: 4px 0;
+    background: linear-gradient(var(--under), var(--under)), var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+  .editor:not(.low) {
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .tools {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 6px;
+  }
+  .tools .set-btn {
+    padding-inline: 9px;
+  }
+  .tools .btns {
+    margin-left: auto;
+  }
+  /* The room of its usual words, so what it says while it works moves nothing beside it. */
+  .keeps {
+    flex-direction: column;
+    gap: 0;
+  }
+  .keeps::after {
+    content: attr(data-label);
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
   }
   .readnote {
     border-left: 3px solid var(--good);
@@ -726,7 +812,7 @@
     width: 6.5em;
     text-align: right;
   }
-  /* What changed and Save stay at the bottom of the panel (decisions 293.1 and 293.2). */
+  /* A phone: what changed and Save stay at the bottom of the screen (decision 293.1). */
   .ed-foot {
     position: sticky;
     bottom: 0;
@@ -741,10 +827,7 @@
     border-top: 1px solid var(--line);
     padding-top: 8px;
   }
-  /* Fixed room: a footer that changes height would move Save under the pointer. */
-  .ed-foot > :global(.result) {
-    flex: 1 1 100%;
-  }
+  /* Room for two lines always, so the list under it (or Save beside it) doesn't jump. */
   .foot {
     flex: 1 1 160px;
     min-height: 2.4em;
@@ -752,6 +835,20 @@
     color: var(--text-2);
     display: flex;
     flex-direction: column;
+    justify-content: center;
+    box-sizing: border-box;
+    border-left: 3px solid transparent;
+  }
+  .bar .foot {
+    flex: none;
+  }
+  .foot.said {
+    border-left-color: var(--good);
+    padding-left: 8px;
+  }
+  .foot p {
+    margin: 0;
+    animation: appear var(--quick) var(--come);
   }
   .warn {
     color: var(--warn);

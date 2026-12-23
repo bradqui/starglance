@@ -133,6 +133,7 @@
   /** Capture Cargo as it opens (the Now card's button on a phone). */
   let captureFirst = $state(false);
   let opener: HTMLElement | null = null;
+  let topH = $state(0); // its pinned top; the editor pins its buttons under it
   function openEditor(p: { kind: "ship" | "bag"; id: string }, capture = false) {
     opener = document.activeElement as HTMLElement | null;
     chosen = p;
@@ -385,14 +386,9 @@
   </div>
 {/snippet}
 
-<!-- Under Save: what it wrote. A sheet closes on a save, so there it's only what went wrong. -->
-{#snippet panelResult()}
-  {#if wide || error}{@render resultLine()}{/if}
-{/snippet}
-
 {#snippet editorBlock(pick: { kind: "ship" | "bag"; id: string })}
         <!-- Always a line here, so the editor under it never moves when the pick changes. -->
-        <div class="ptop">
+        <div class="ptop" bind:offsetHeight={topH}>
           <div class="pwhat">
           <span class="label">{pickedBag ? `${pickedBag.name} · ${pickedBag.type_name}, ${scu(pickedBag.capacity)} SCU` : `${writes ? "Update contents" : "Contents"} · ${m.ships.find((s) => s.id === pick.id)?.name ?? ""}`}</span>
           {#if pickedBag && writes}
@@ -419,7 +415,7 @@
           </div>
           <button type="button" class="set-btn pclose" aria-label="Close" title="Close" onclick={() => closeEditor()}>×</button>
         </div>
-        <ContentsEditor {m} target={pick} {running} {writes} {slots} bind:dirty {blocked} onpick={choose} capture={captureFirst} onsaved={() => !wide && closeEditor(true)} result={panelResult} />
+        <ContentsEditor {m} target={pick} {running} {writes} {slots} bind:dirty {blocked} onpick={choose} capture={captureFirst} onsaved={() => !wide && closeEditor(true)} said={wide ? (m.result?.lines ?? []) : []} failed={error} />
 {/snippet}
 
 <div class="mining" bind:clientWidth={width}>
@@ -576,7 +572,7 @@
         {/if}
       {/each}
 
-      <!-- Its room is kept so nothing jumps; while the panel's open it's under Save there. -->
+      <!-- Its room is kept so nothing jumps; while the panel's open it's by Save there. -->
       {#if !(open && writes)}{@render resultLine()}{/if}
     </section>
 
@@ -619,6 +615,7 @@
         class="panel"
         class:card={wide}
         class:psheet={!wide}
+        style:--ptop="{topH}px"
         role={wide ? undefined : "dialog"}
         aria-modal={wide ? undefined : "true"}
         aria-label="Update contents"
