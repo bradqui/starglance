@@ -292,7 +292,7 @@
       <path d={arc(97, a0, a1)} style="fill:none;stroke:var(--glass-line);stroke-width:6;stroke-linecap:round" />
       {#if alarm != null}<path d={arc(97, A(alarm), a1)} style="fill:none;stroke:var(--bad);stroke-width:6;opacity:.32" />{/if}
       {#each labelled.filter((v) => P(69, A(v))[1] < CY + 12) as v (v)}<text {...at(v, 69)} class="tl glass">{format(v)}</text>{/each}
-      <text x="120" y="194" class="unit glass">{unit.toUpperCase()}</text>
+      <text x="120" y={compact && mode ? 184 : 194} class="unit glass">{unit.toUpperCase()}</text>
       {#if mode}<text x="120" y="212" class="mode display wide small" style="fill:{color}">{mode}</text>
       {:else if sub}<text x="120" y="211" class="sub">{sub}</text>{/if}
     </svg>
@@ -350,7 +350,7 @@
     <svg viewBox="0 0 240 240" aria-hidden="true" class="own">
       <circle cx="120" cy="120" r="7" style="fill:var(--bg-2);stroke:{color};stroke-width:1.4" />
       <circle cx="120" cy="120" r="2.2" style="fill:var(--text)" />
-      <text bind:this={bigEl} x="120" y={mode ? 178 : 180} class="big display wide" style="font-size:{33 * fit}px">{display}</text>
+      <text bind:this={bigEl} x="120" y={mode ? (compact ? 167 : 178) : 180} class="big display wide" style="font-size:{33 * fit}px">{display}</text>
       <ellipse cx="120" cy="36" rx="118" ry="80" clip-path="url(#{uid}c)" style="fill:url(#{uid}gl);pointer-events:none" />
     </svg>
   {:else if d === "holo"}

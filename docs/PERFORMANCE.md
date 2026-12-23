@@ -103,4 +103,6 @@ With the page's window in front of the busy card, on an RTX 4070 Ti:
 | Open Cards, four real ships | 3.6 to 4.6 s | 0.1 to 0.5 s |
 | Closed to the tray | 27% of a core | 0.5% |
 
+Everyone's own looks on Cards (decision 307.2), measured the same way on 2026-12-22 with 20 members at 2560×1440, four rounds in one session: 3.7% of the card in front and 1.8% behind, against 3.9% and 1.7% with the usual look and 3.7% and 1.6% on the build before. That's all the same within what the rounds vary by. (Shares move between sessions, so don't compare these with the table's.) On the processor it's 30 layout passes a second either way, and about 2% more of a core. A gauge's number is measured when its length changes, never for each reading: doing it for each one doubled the passes.
+
 A change that moves these the wrong way needs a reason in the spec.

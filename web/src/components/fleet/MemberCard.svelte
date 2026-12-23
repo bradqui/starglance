@@ -270,6 +270,8 @@
   /** Inside one of the boxes beside the dial (two to a row; two px of border, 16 of room).
    * Where that's narrow its unit goes, so the number is never cut short. */
   const tileW = $derived(Math.floor((cw - 26 - dialPx - 12 - 8) / 2) - 18);
+  /** (A theme somebody made can have a wider typeface than any of ours.) */
+  const tight = $derived(look.theme.mine ? 62 : 56);
 
   // ---- the corner, and this session ----
   const session = $derived(m.session);
@@ -362,6 +364,7 @@
   class="card panel-frame {m.presence}"
   class:quiet={!playing}
   class:lg
+  class:made={!!look.theme.mine}
   class:wide
   class:pinnable
   use:themed={{ theme: look.theme, design: look.design, scheme: forced.scheme ?? prefs.scheme }}
@@ -458,13 +461,13 @@
                 <span class="label">G-force</span>
               </div>
             </div>
-            <div class="tiles" class:narrow={tileW < 62}>
+            <div class="tiles" class:narrow={tileW < tight}>
               <div class="tile"><span class="label">Alt</span>{#if figure("altitude") && cctx}{@render figureOr("altitude", tileW)}{:else}<b class="num">{alt.value}<small>{alt.unit}</small></b>{/if}</div>
               <div class="tile"><span class="label">Hdg</span>{#if figure("heading") && cctx}{@render figureOr("heading", tileW)}{:else}<b class="num">{s.heading == null ? "—" : `${heading(s.heading)}°`}</b>{/if}</div>
             </div>
           </div>
         {:else}
-          <div class="tiles" class:narrow={tileW < 62}>
+          <div class="tiles" class:narrow={tileW < tight}>
             <div class="tile"><span class="label">Alt</span>{#if figure("altitude") && cctx}{@render figureOr("altitude", tileW)}{:else}<b class="num">{alt.value}<small>{alt.unit}</small></b>{/if}</div>
             <div class="tile"><span class="label">V/S</span>{#if figure("climb") && cctx}{@render figureOr("climb", tileW)}{:else}<b class="num">{signed(s.vsi)}{#if tileW >= 84 || signed(s.vsi).length < 4}<small>m/s</small>{/if}</b>{/if}</div>
             <div class="tile"><span class="label">Hdg</span>{#if figure("heading") && cctx}{@render figureOr("heading", tileW)}{:else}<b class="num">{s.heading == null ? "—" : `${heading(s.heading)}°`}</b>{/if}</div>
@@ -542,7 +545,7 @@
               color="var(--{tone(hero.value) || 'text-3'})"
             />{/if}
           </div>
-          <div class="tiles" class:narrow={tileW < 62}>
+          <div class="tiles" class:narrow={tileW < tight}>
             <div class="tile heart">
               <span class="label">Heart</span>
               <!-- As wide as the widest rate, whatever the rate: a reading never changes the
@@ -733,7 +736,7 @@
   }
   /* A theme somebody made can have any of the typefaces, some much taller than others: a line
      is as high in all of them, so what fits on a card doesn't hang on it. */
-  .card:global([data-mine]) {
+  .card.made {
     line-height: 1.18;
   }
   @media (hover: hover) {
@@ -764,7 +767,7 @@
     gap: 10px;
   }
   /* Another typeface's lines are a hair taller: what fits the usual card fits this one. */
-  .card:global([data-mine]):not(.lg) .body {
+  .card.made:not(.lg) .body {
     gap: 7px;
   }
   /* The pin's corner (Cards): top right, beside the mode. */
@@ -993,7 +996,7 @@
     border-bottom: 1px solid var(--line);
   }
   /* A wide typeface's spacing would run the longest word into the edge. */
-  .card:global([data-mine]) .tally :global(.label) {
+  .card.made .tally :global(.label) {
     letter-spacing: 0.02em;
   }
   .tally div:nth-child(2n) {
