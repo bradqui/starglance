@@ -12,7 +12,7 @@
   import StylePick from "../header/StylePick.svelte";
   import { footLine } from "./roster";
   import { provideDesign } from "../../lib/designs";
-  import { applyTheme, forcedTheme, resolveLook } from "../../lib/themes";
+  import { applyTheme, forcedTheme, gaugesOf, resolveLook } from "../../lib/themes";
   import { canFill, pageSize } from "../../lib/fill.svelte";
   import { autoDeck, DeckHold, isLayout, type Deck, type LayoutMode } from "../../lib/layouts";
   import { COMBAT_HOLD_MS, inCombat, phaseOf } from "../../lib/phase";
@@ -89,7 +89,7 @@
     const own = resolveLook(prefs, shipClass);
     return { theme: forced.theme ?? own.theme, design: forced.design ?? own.design };
   });
-  provideDesign(() => pane.design);
+  provideDesign(() => pane.design, () => gaugesOf(pane.theme, pane.design));
   $effect(() => {
     if (el) applyTheme(el, pane.theme, forced.scheme ?? prefs.scheme, pane.design);
   });

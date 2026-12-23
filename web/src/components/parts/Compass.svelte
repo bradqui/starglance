@@ -1,14 +1,14 @@
 <script lang="ts">
   // A round compass. As an aircraft's, the card turns under a fixed mark so the way you're
   // heading is always at the top; or, with `needle`, north stays up and a needle turns.
-  import { useDesign } from "../../lib/designs";
+  import { useGauges } from "../../lib/designs";
   import { heading as fmt } from "../../lib/format";
   import { glide } from "../../lib/parts/glide.svelte";
   import DialFace from "./DialFace.svelte";
 
   let { heading, needle = false, note = "No heading" }: { heading: number | null; needle?: boolean; note?: string } = $props();
 
-  const design = useDesign();
+  const design = useGauges();
   const inst = $derived(design() === "instrument");
   const at = glide(() => heading ?? 0, 360);
   const POINTS: Record<number, string> = { 0: "N", 90: "E", 180: "S", 270: "W" };
@@ -25,7 +25,7 @@
   {/each}
 {/snippet}
 
-<div class="round" role="img" aria-label={heading == null ? note : `Heading ${fmt(heading)} degrees`}>
+<div class="round round-face" role="img" aria-label={heading == null ? note : `Heading ${fmt(heading)} degrees`}>
   <DialFace>{#if needle}{@render card()}{/if}</DialFace>
   <svg viewBox="0 0 240 240" class="own" class:none={heading == null} aria-hidden="true">
     {#if needle}
