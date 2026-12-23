@@ -1,8 +1,7 @@
 <script lang="ts">
   // The Mining page (decisions 272.3 and 289.1; spaceport product/tools/mining.md, "The
-  // Mining tool"): Now and a summary in one card, By ship and bag beside By ore and quality
-  // (side by side only with room for both), each ore in its colour, Update contents as a
-  // panel you open and close (decision 293.2: the right half, or a full-screen sheet), bags
+  // Mining tool"): Now and a summary in one card, By ship and bag over By ore and quality, each ore in its colour, Update contents as a
+  // panel you open and close (decision 293.2: a column beside them, or a full-screen sheet), bags
   // in transit or at a station, Capture Cargo's screenshots, and your rates.
   import { when } from "../../../lib/tools.svelte";
   import {
@@ -124,7 +123,7 @@
 
   // ---------------------------------------------------------------- Update contents (293.2)
   // One panel, opened and closed the same way everywhere. With room for two columns it's the
-  // right one, and what you have stays beside it; without (a phone, a tablet upright, a
+  // right one, and what you have narrows beside it; without (a phone, a tablet upright, a
   // narrow window) it's a full-screen sheet.
   const onPhone = $derived(phone.on);
   let width = $state(0);
@@ -190,8 +189,8 @@
       },
     };
   }
-  /** A sheet comes and goes as every dialog does. The column takes the ore table's place, as
-   * one view does another's: it rises in, and is just gone. */
+  /** A sheet comes and goes as every dialog does. The column rises into the room
+   * made for it, and is just gone. */
   const comes = (node: Element) =>
     ((way: { direction: "in" | "out" }) =>
       wide ? (way.direction === "in" ? ease(node) : { duration: 0 }) : dialog(node, undefined, way)) as () => { duration?: number };
@@ -464,9 +463,9 @@
     </div>
   </section>
 
-  <!-- What you have first, then the ore table: beside it with the room, or under it. With
-       Update contents open in the right column, the ore table goes under the ships. -->
-  <div class="split" class:wide class:open={open && wide}>
+  <!-- What you have first, then the ore table under it, always: Update contents opens in a
+       column beside the two, which only narrow for it. -->
+  <div class="split" class:open={open && wide}>
     <section class="card have" aria-label="By ship and bag">
       <div class="row">
         <span class="label">By ship and bag</span>
@@ -770,10 +769,9 @@
     gap: 12px;
     align-items: start;
   }
-  .split.wide {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  /* Update contents open: what you have stays stacked and only narrows, 60 to 40. */
   .split.open {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     grid-template-rows: auto 1fr;
   }
   .split.open > .ores {

@@ -544,8 +544,17 @@
     font-size: 0.86rem;
     transition: background-color var(--quick);
   }
+  /* A tablet's column: the quality's room goes to the name, which wraps rather than cuts. */
+  @container (max-width: 520px) {
+    .ln .band {
+      min-width: 2.6em;
+    }
+    .nm {
+      white-space: normal;
+    }
+  }
   /* Narrow: the name and change on one line, quality and stepper under them. */
-  @container (max-width: 460px) {
+  @container (max-width: 400px) {
     .ln {
       grid-template-columns: minmax(0, 1fr) auto;
       grid-template-areas: "nm nm" "band step";
