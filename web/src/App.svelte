@@ -108,7 +108,7 @@
   // It fills the screen unless that's a phone's or too short to share (decision 293.4).
   const toolsFramed = $derived(!phoneOn && pageSize().h > FILL_MIN_H);
   /** This agent keeps tool records (an older one has none): Tools in the phone's bar. */
-  const hasTools = $derived(!demo && !!live.tools);
+  const hasTools = $derived(!demo && (!!live.tools || !!live.toolsProblem));
   // Actions on their own (#actions): a whole screen, or the pop-out window (?popout).
   // On the PC, and on a device the PC lets use them (spec decision 63).
   const actionsPage = $derived(hash === "#actions");
@@ -553,7 +553,7 @@
 {:else if toolsOpen}
   <main in:fade={{ duration: USUAL }} class="tools-main" class:phone={phoneOn} class:replay={live.replay && !view.remote} class:frame={toolsFramed}>
     {@render bar(true)}
-    <ToolsView tools={live.tools} {now} framed={toolsFramed} socket={live.socket} />
+    <ToolsView tools={live.tools} problem={live.toolsProblem} {now} framed={toolsFramed} socket={live.socket} />
   </main>
 {:else if actionsPage && canAct}
   <ActionsPage snap={live.snapshot} {popout} replay={live.replay && !popout} onBack={leaveActions} />

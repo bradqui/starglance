@@ -40,6 +40,8 @@ import uuid
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from .toolstore import NotNow
+
 if TYPE_CHECKING:
     from .toolsessions import ToolSessions
 
@@ -131,31 +133,37 @@ class Mining:
         cid = self._ship_named(ship) if ship else None
         before = self._aboard
         if cid is None:
-            if before is not None:
+            if before is not None and self._flush(before):
                 self._aboard = None
-                self._flush(before)
             return
-        if before is not None and before[0] != cid:
-            self._flush(before)
-        self._aboard = (cid, place or (before[1] if before and before[0] == cid else None), t)
-        if before is None or before[0] != cid or (place and before[1] != place):
-            self._flush(self._aboard)
+        if before is not None and before[0] != cid and not self._flush(before):
+            return  # not now: the ship left keeps its turn
+        now = (cid, place or (before[1] if before and before[0] == cid else None), t)
+        fresh = before is None or before[0] != cid or (place and before[1] != place)
+        if not fresh or self._flush(now):
+            self._aboard = now
 
     def flush(self) -> None:
         if self._aboard is not None:
             self._flush(self._aboard)
 
-    def _flush(self, aboard: tuple[str, str | None, int]) -> None:
+    def _flush(self, aboard: tuple[str, str | None, int]) -> bool:
+        """False: not written now (the file is busy), so ask again."""
         cid, place, t = aboard
         if self.store.newer:
-            return
-        with self.store.write() as db:
-            if place:
-                db.execute(
-                    "UPDATE containers SET place = ?, last_known = ? WHERE id = ?", (place, t, cid)
-                )
-            else:
-                db.execute("UPDATE containers SET last_known = ? WHERE id = ?", (t, cid))
+            return True
+        try:
+            with self.store.write(watching=True) as db:
+                if place:
+                    db.execute(
+                        "UPDATE containers SET place = ?, last_known = ? WHERE id = ?",
+                        (place, t, cid),
+                    )
+                else:
+                    db.execute("UPDATE containers SET last_known = ? WHERE id = ?", (t, cid))
+        except NotNow:
+            return False
+        return True
 
     def _ship_named(self, name: str) -> str | None:
         """Your ship the game names, by its type (``"MISC Prospector"``); a ship added by

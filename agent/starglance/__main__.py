@@ -241,23 +241,21 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
             reports.buffer.prune()
 
     pruning = loop.create_task(prune_recent())
-    from .toolsessions import ToolSessions
-    from .toolstore import ToolStore
+    from .toolsessions import open_tools
 
-    # Your tool records (decision 271.1): kept on this PC; a replay's only in memory.
-    tool_store = await asyncio.to_thread(ToolStore.open, in_memory=playhead is not None)
-    tools = server.tools = ToolSessions(
-        tool_store,
-        notify=lambda state: pipeline._notify("tools", state),
-        replay=playhead is not None,
-    )
-    pipeline.subscribe(tools.on_pipeline)
+    # Your tool records (decision 271.1): kept on this PC; a replay's only in memory. When
+    # they can't be opened, the page says why and everything else runs as usual.
+    tools_again = await open_tools(server, in_memory=playhead is not None)
 
     async def tool_ticks() -> None:
+        again = tools_again
         while True:
             await asyncio.sleep(30)
             try:
-                tools.tick()
+                if server.tools is not None:
+                    server.tools.tick()
+                elif again:
+                    again = await open_tools(server)
             except Exception:  # never the end of the agent
                 logging.getLogger(__name__).exception("Tool sessions")
 
@@ -336,7 +334,8 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
         update_checks.cancel()
         pruning.cancel()
         tool_ticking.cancel()
-        tool_store.close()
+        if server.tools is not None:
+            server.tools.store.close()
         if log_watch is not None:
             log_watch.cancel()
         if watch is not None:

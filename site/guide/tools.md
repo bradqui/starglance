@@ -44,6 +44,10 @@ The game doesn't tell Starglance anything about ore, so you copy it from the gam
 
 ## Where they're kept
 
-Your sessions, ships, bags, what's in them and your rates are kept on your PC only, in `%LOCALAPPDATA%\Starglance\tools`, with a copy a day for a week. They're never in a problem report and never sent to your fleet. A phone or tablet paired with *Show on other devices* can see them and start or end a session. With **Full control** switched on for it, it can also change Mining (ships, bags, Update contents, Read the screen, rates), as the PC does. Entering or deleting a session is done on the PC.
+Your sessions, ships, bags, what's in them and your rates are kept on your PC only, in `%LOCALAPPDATA%\Starglance\tools`, with a copy a day for a week in its `backups` folder. They're never in a problem report and never sent to your fleet. A phone or tablet paired with *Show on other devices* can see them and start or end a session. With **Full control** switched on for it, it can also change Mining (ships, bags, Update contents, Read the screen, rates), as the PC does. Entering or deleting a session is done on the PC.
 
 If you go back from a beta to an older version, Starglance shows records the newer one changed without changing them, until you update again.
+
+If your records can't be opened, because another program has the file or the disk is full, the Tools page says so and the rest of Starglance works as usual. They're safe, and Starglance tries again by itself. A new version copies them to `backups` before it changes how they're kept.
+
+To go back to one of the copies, quit Starglance, move `tools.db` out of the folder (and `tools.db-wal` and `tools.db-shm`, if they're there), and put the copy in its place, named `tools.db`.

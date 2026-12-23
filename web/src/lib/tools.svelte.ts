@@ -36,6 +36,8 @@ export interface ToolsState {
   newer: boolean;
   /** Kept on this PC (false: a replay, kept in memory only). */
   kept: boolean;
+  /** The records were damaged, so new ones were started: the damaged file's name. */
+  set_aside?: string | null;
   activities: { id: string; label: string }[];
   /** You're doing an activity and no session runs: the quiet Start (271.2). */
   offer: string | null;

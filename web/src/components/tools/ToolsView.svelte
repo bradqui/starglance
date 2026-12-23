@@ -29,11 +29,14 @@
 
   let {
     tools,
+    problem = null,
     now,
     framed = false,
     socket,
   }: {
     tools: ToolsState | null;
+    /** Why the records can't be opened: said here, and the rest of the cockpit carries on. */
+    problem?: string | null;
     now: number;
     /** The view fills the screen and scrolls inside itself (decision 293.4). */
     framed?: boolean;
@@ -203,7 +206,9 @@
 {/snippet}
 
 <section class="tools" class:framed class:own={ownNow} aria-label="{tool.name}: your records">
-  {#if !tools}
+  {#if !tools && problem}
+    <div class="set-page"><p class="set-alert warn" role="status">{problem}</p></div>
+  {:else if !tools}
     <p class="wait">{socket === "open" ? "Waiting for the agent…" : view.remote ? "Can't reach the PC." : "Can't reach the agent."}</p>
   {:else}
     {#if phone.on && TOOLS.length > 1}
@@ -222,6 +227,12 @@
         <p class="set-alert warn">
           These records were changed by a newer version of Starglance. They're shown as they are; update Starglance to
           change them.
+        </p>
+      {/if}
+      {#if tools.set_aside}
+        <p class="set-alert warn">
+          Your tool records were damaged, so new ones were started. The damaged file is kept as {tools.set_aside}, and the
+          last week's copies are in the backups folder beside it.
         </p>
       {/if}
       {#if !tools.kept}

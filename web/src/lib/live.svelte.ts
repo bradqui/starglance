@@ -59,6 +59,8 @@ export class LiveConnection {
   crew = $state.raw<CrewState | null>(null);
   /** Your tool records (decisions 271.1, 271.2); null until the agent says. */
   tools = $state.raw<ToolsState | null>(null);
+  /** Why your tool records can't be opened, in the agent's words; null when they can. */
+  toolsProblem = $state<string | null>(null);
   /** You left your seat while crew still have Actions: offer to revoke them. */
   crewNotice = $state.raw<{ names: string[]; at: number } | null>(null);
 
@@ -220,7 +222,8 @@ export class LiveConnection {
         break;
       case "tools": {
         const { type: _type, ...rest } = msg;
-        this.tools = rest as unknown as ToolsState;
+        this.toolsProblem = typeof msg.problem === "string" ? msg.problem : null;
+        this.tools = this.toolsProblem ? null : (rest as unknown as ToolsState);
         break;
       }
       case "offer":
