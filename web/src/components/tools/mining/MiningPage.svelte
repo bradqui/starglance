@@ -879,7 +879,7 @@
   .kpis.phonehide {
     display: none;
   }
-  /* Update contents (decision 293.2). `--under` is what's behind it, for its pinned top and foot. */
+  /* Update contents (decision 293.2). */
   .edpanel {
     display: flex;
     flex-direction: column;
@@ -888,7 +888,6 @@
   }
   /* The right column: it stays in view while what you have scrolls beside it. */
   .edpanel.card {
-    --under: var(--panel);
     --clear: calc(76px + var(--safe-top)); /* the top bar's room */
     grid-area: 1 / 2 / span 2;
     position: sticky;
@@ -898,7 +897,6 @@
     padding-block: 0;
   }
   .edpanel.psheet {
-    --under: var(--bg);
     position: fixed;
     inset: 0;
     z-index: 60;
@@ -907,16 +905,17 @@
     padding: 0 max(12px, calc(50% - 360px));
   }
   .ptop {
-    position: sticky;
-    top: 0;
-    z-index: 2;
+    flex: none;
     display: flex;
     align-items: flex-start;
     gap: 10px;
     padding: 10px 0 4px;
-    background: linear-gradient(var(--under), var(--under)), var(--bg);
   }
   .psheet .ptop {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--bg);
     padding-top: max(8px, env(safe-area-inset-top));
   }
   /* What's picked and a bag's moves; they wrap, and × stays in the corner. */

@@ -264,7 +264,6 @@
   let fresh = $state<string | null>(null);
   let freshTimer: ReturnType<typeof setTimeout> | undefined;
   let linesEl = $state<HTMLElement>();
-  let barH = $state(0);
   async function show(key: string) {
     fresh = key;
     clearTimeout(freshTimer);
@@ -390,7 +389,7 @@
   </div>
 {/snippet}
 
-<div class="editor" class:low role="group" aria-label="Update contents: {name}" style:--bar="{low ? 0 : barH}px">
+<div class="editor" class:low role="group" aria-label="Update contents: {name}">
   <div class="ed-top">
     {#if onpick && scopes.length > 1}
       <span class="scopes" role="group" aria-label="What to update">
@@ -404,7 +403,7 @@
   <p class="muted small">{note}</p>
   {#if writes}
     <!-- Over the list (decision 293.3): a tablet reaches all of it without scrolling. -->
-    <div class="bar" bind:clientHeight={barH}>
+    <div class="bar">
       <div class="tools">
         <button type="button" class="set-btn" aria-expanded={adding} onclick={() => (adding = !adding)}>+ Add a line</button>
         {#if ship}
@@ -440,6 +439,7 @@
       {#if !low}{@render says()}{/if}
     </div>
   {/if}
+  <div class="scroll">
   {#if readNote}
     <div class="readnote" transition:fold class:partial={!readNote.complete} role="status">
       <p>
@@ -487,6 +487,7 @@
         </div>
       {/if}
     {/each}
+  </div>
   </div>
   {#if writes}
     <datalist id="sg-ores">
@@ -595,10 +596,13 @@
     padding: 4px 6px;
     border-bottom: 1px solid var(--line);
     font-size: 0.86rem;
-    scroll-margin: calc(var(--ptop, 0px) + var(--bar, 0px) + 8px) 0 72px;
+    scroll-margin: 8px 0;
     transition:
       background-color var(--quick),
       box-shadow var(--usual);
+  }
+  .low .ln {
+    scroll-margin: calc(var(--ptop, 0px) + 8px) 0 72px; /* clear of a phone's pinned top and foot */
   }
   /* Just added: where it went in the list. */
   .ln.fresh {
@@ -745,22 +749,33 @@
       height: 44px;
     }
   }
-  /* Pinned under the panel's top while the lines scroll; a phone pins Save at the bottom. */
   .bar {
     display: flex;
     flex-direction: column;
     gap: 6px;
   }
   .editor:not(.low) .bar {
-    position: sticky;
-    top: var(--ptop, 0px);
-    z-index: 1;
     padding: 4px 0;
-    background: linear-gradient(var(--under), var(--under)), var(--bg);
     border-bottom: 1px solid var(--line);
   }
+  /* Only the list scrolls, so nothing passes behind the buttons and they need no background
+     of their own (a player's theme may be see-through). A phone scrolls the whole sheet. */
   .editor:not(.low) {
+    min-height: 0;
     padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .editor:not(.low) .scroll {
+    flex: 0 1 auto;
+    min-height: 9rem;
+    overflow-y: auto;
+  }
+  .scroll {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .scroll > :global(*) {
+    flex: none;
   }
   .tools {
     display: flex;
@@ -817,7 +832,7 @@
     position: sticky;
     bottom: 0;
     z-index: 1;
-    background: linear-gradient(var(--under), var(--under)), var(--bg);
+    background: var(--bg);
     padding-bottom: max(10px, env(safe-area-inset-bottom));
     display: flex;
     justify-content: space-between;
