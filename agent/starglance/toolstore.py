@@ -166,6 +166,188 @@ MIGRATIONS: list[Change] = [
     );
         """,
     ),
+    # 3 (decision PR.1): everything you have is one entry (``holdings``), and what can hold
+    # things has a row in ``containers`` as well, under the same id: a ship, a bag, a crate.
+    # What each came from, what's counted on, places, whose it is, money with no session, and
+    # what a correction corrects. Every table that's rebuilt keeps its rows.
+    Change(
+        "one-ledger",
+        """
+    CREATE TABLE places (
+        id INTEGER PRIMARY KEY,
+        label TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        system TEXT,
+        body TEXT,
+        landing TEXT
+    );
+    INSERT INTO places (label)
+        SELECT MIN(trim(place)) FROM
+            (SELECT place FROM containers UNION ALL SELECT place FROM holdings)
+        WHERE trim(COALESCE(place, '')) != '' GROUP BY trim(place) COLLATE NOCASE;
+
+    CREATE TABLE holdings_new (
+        id TEXT PRIMARY KEY,
+        what TEXT NOT NULL,
+        what_id TEXT,
+        kind TEXT NOT NULL,
+        quality INTEGER,
+        amount REAL NOT NULL,
+        unit TEXT NOT NULL,
+        whose TEXT,
+        container_id TEXT REFERENCES containers(id),
+        how TEXT,
+        place_id INTEGER REFERENCES places(id),
+        state TEXT NOT NULL,
+        phase TEXT NOT NULL,
+        ready_at INTEGER,
+        source TEXT NOT NULL,
+        created INTEGER NOT NULL,
+        last_known INTEGER,
+        details TEXT NOT NULL DEFAULT '{}'
+    );
+    CREATE TABLE containers_new (
+        id TEXT PRIMARY KEY REFERENCES holdings(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        capacity REAL
+    );
+    INSERT INTO holdings_new (id, what, kind, amount, unit, whose, container_id, how, place_id,
+            state, phase, source, created, last_known, details)
+        SELECT c.id,
+            CASE c.kind WHEN 'ship' THEN COALESCE(c.type, c.name) ELSE COALESCE(
+                (SELECT json_extract(r.value, '$.name') FROM refs r
+                 WHERE r.tool = 'mining' AND r.name = 'bag_type' AND r.key = c.type), 'Bag') END,
+            c.kind, 1, 'count',
+            (SELECT whose FROM sessions WHERE whose IS NOT NULL ORDER BY started DESC LIMIT 1),
+            c.in_id, CASE WHEN c.how IN ('attached', 'stowed') THEN c.how END,
+            (SELECT p.id FROM places p WHERE p.label = trim(c.place)),
+            CASE WHEN c.removed IS NOT NULL THEN COALESCE(
+                    (SELECT json_extract(e.data, '$.why') FROM events e
+                     WHERE e.subject = 'container' AND e.subject_id = c.id
+                     AND e.kind = 'removed' ORDER BY e.seq DESC LIMIT 1),
+                    'removed')
+                WHEN c.how = 'transit' THEN 'in transit' WHEN c.how = 'station' THEN 'stored'
+                WHEN c.in_id IS NOT NULL THEN 'aboard' ELSE 'owned' END,
+            CASE WHEN c.removed IS NOT NULL THEN 'gone'
+                WHEN c.how = 'transit' OR c.in_id IS NOT NULL THEN 'moving' ELSE 'available' END,
+            'entered', c.created, COALESCE(c.removed, c.last_known),
+            json_object('mining', CASE WHEN c.kind = 'bag'
+                THEN json_set(json(c.details), '$.type', c.type) ELSE json(c.details) END)
+        FROM containers c ORDER BY c.rowid;
+    INSERT INTO containers_new (id, name, capacity) SELECT id, name, capacity FROM containers;
+    INSERT INTO holdings_new (id, what, what_id, kind, quality, amount, unit, whose, container_id,
+            place_id, state, phase, source, created, last_known, details)
+        SELECT h.id, h.what,
+            CASE WHEN h.kind = 'inert' THEN 'ore:inert' WHEN h.what IN ('Agricium', 'Aluminum',
+                'Beryl', 'Bexalite', 'Borase', 'Copper', 'Corundum', 'Gold', 'Hephaestanite', 'Ice',
+                'Iron', 'Laranite', 'Lindinium', 'Quantanium', 'Quartz', 'Riccite', 'Savrilium',
+                'Silicon', 'Stileron', 'Taranite', 'Tin', 'Titanium', 'Torite', 'Tungsten')
+                THEN 'ore:' || lower(h.what) END,
+            h.kind, h.quality, h.amount, h.unit,
+            (SELECT whose FROM sessions WHERE whose IS NOT NULL ORDER BY started DESC LIMIT 1),
+            h.container_id, (SELECT p.id FROM places p WHERE p.label = trim(h.place)),
+            h.state, h.phase, h.basis, h.last_known, h.last_known,
+            CASE h.details WHEN '{}' THEN '{}' ELSE json_object('mining', json(h.details)) END
+        FROM holdings h ORDER BY h.rowid;
+
+    CREATE TABLE origins (
+        holding_id TEXT NOT NULL REFERENCES holdings(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL,
+        source_id TEXT NOT NULL DEFAULT '',
+        via TEXT NOT NULL DEFAULT '',
+        what TEXT NOT NULL,
+        quality INTEGER,
+        amount REAL NOT NULL,
+        unit TEXT NOT NULL
+    );
+    INSERT INTO origins (holding_id, kind, source_id, what, quality, amount, unit)
+        SELECT h.id, CASE WHEN s.id IS NULL THEN 'had' ELSE 'session' END, COALESCE(s.id, ''),
+            h.what, h.quality, h.amount, h.unit
+        FROM holdings h LEFT JOIN sessions s ON s.id = h.session_id;
+    CREATE TABLE claims (
+        for_kind TEXT NOT NULL,
+        for_id TEXT NOT NULL,
+        holding_id TEXT NOT NULL REFERENCES holdings(id) ON DELETE CASCADE,
+        amount REAL NOT NULL,
+        created INTEGER NOT NULL,
+        PRIMARY KEY (for_kind, for_id, holding_id)
+    );
+
+    CREATE TABLE records_new (
+        id TEXT PRIMARY KEY,
+        session_id TEXT REFERENCES sessions(id) ON DELETE SET NULL,
+        subject_id TEXT,
+        whose TEXT,
+        t INTEGER NOT NULL,
+        tool TEXT NOT NULL,
+        type TEXT NOT NULL,
+        role TEXT,
+        direction TEXT NOT NULL,
+        measure TEXT NOT NULL,
+        what TEXT,
+        what_id TEXT,
+        kind TEXT,
+        quality INTEGER,
+        amount REAL,
+        unit TEXT,
+        source TEXT NOT NULL,
+        value REAL,
+        rate REAL,
+        rate_source TEXT,
+        rate_date INTEGER,
+        basis TEXT,
+        corrects TEXT REFERENCES records(id) ON DELETE SET NULL,
+        details TEXT NOT NULL DEFAULT '{}'
+    );
+    INSERT INTO records_new (id, session_id, whose, t, tool, type, role, direction, measure, what,
+            what_id, kind, quality, amount, unit, source, value, rate, rate_source, rate_date,
+            basis, details)
+        SELECT r.id, r.session_id, (SELECT s.whose FROM sessions s WHERE s.id = r.session_id), r.t,
+            r.tool, r.type, r.role, r.direction, r.measure, r.what,
+            CASE WHEN r.kind = 'inert' THEN 'ore:inert' WHEN r.what IN ('Agricium', 'Aluminum',
+                'Beryl', 'Bexalite', 'Borase', 'Copper', 'Corundum', 'Gold', 'Hephaestanite', 'Ice',
+                'Iron', 'Laranite', 'Lindinium', 'Quantanium', 'Quartz', 'Riccite', 'Savrilium',
+                'Silicon', 'Stileron', 'Taranite', 'Tin', 'Titanium', 'Torite', 'Tungsten')
+                THEN 'ore:' || lower(r.what) END,
+            r.kind, r.quality, r.amount, r.unit, r.source, r.value, r.rate, r.rate_source,
+            r.rate_date, r.basis,
+            CASE r.details WHEN '{}' THEN '{}' ELSE json_object(r.tool, json(r.details)) END
+        FROM records r ORDER BY r.rowid;
+
+    DROP TABLE records;
+    DROP TABLE holdings;
+    DROP TABLE containers;
+    ALTER TABLE holdings_new RENAME TO holdings;
+    ALTER TABLE containers_new RENAME TO containers;
+    ALTER TABLE records_new RENAME TO records;
+    CREATE INDEX holdings_container ON holdings(container_id);
+    CREATE INDEX holdings_kind ON holdings(kind, phase);
+    CREATE UNIQUE INDEX origins_one
+        ON origins(holding_id, kind, source_id, via, what, COALESCE(quality, -1));
+    CREATE INDEX origins_source ON origins(kind, source_id);
+    CREATE INDEX claims_holding ON claims(holding_id);
+    CREATE INDEX records_session ON records(session_id);
+    CREATE INDEX records_subject ON records(subject_id);
+
+    ALTER TABLE session_spans ADD COLUMN ship_id TEXT;
+    ALTER TABLE session_spans ADD COLUMN owner TEXT;
+    ALTER TABLE events ADD COLUMN tool TEXT NOT NULL DEFAULT '';
+    UPDATE events SET tool = CASE subject WHEN 'session' THEN 'sessions' ELSE 'mining' END;
+    UPDATE events SET kind = tool || '.' || kind;
+
+    CREATE TABLE private (
+        tool TEXT NOT NULL,
+        name TEXT NOT NULL,
+        key TEXT NOT NULL,
+        value TEXT NOT NULL,
+        updated INTEGER NOT NULL,
+        PRIMARY KEY (tool, name, key)
+    );
+    INSERT INTO private SELECT tool, name, key, value, updated FROM refs
+        WHERE tool = 'mining' AND name IN ('capture', 'setting');
+    DELETE FROM refs WHERE tool = 'mining' AND name IN ('capture', 'setting');
+    """,
+        shrinks=("refs",),
+    ),
 ]
 
 
@@ -434,6 +616,7 @@ class ToolStore:
         self,
         db: sqlite3.Connection,
         *,
+        tool: str,
         t: int,
         subject: str,
         subject_id: str,
@@ -441,11 +624,12 @@ class ToolStore:
         source: str,
         data: dict | None = None,
     ) -> None:
-        """Every change is an event (tools rules): what changed, when, and how it's known
-        (seen, entered, assumed, proxy)."""
+        """Every change is an event (tools rules): what changed, when, whose change it was
+        (its kind is ``<tool>.<verb>``) and how it's known (seen, entered, assumed, proxy)."""
         db.execute(
-            "INSERT INTO events (t, subject, subject_id, kind, source, data) VALUES (?,?,?,?,?,?)",
-            (t, subject, subject_id, kind, source, json.dumps(data or {})),
+            "INSERT INTO events (t, tool, subject, subject_id, kind, source, data) "
+            "VALUES (?,?,?,?,?,?,?)",
+            (t, tool, subject, subject_id, f"{tool}.{kind}", source, json.dumps(data or {})),
         )
 
     def backup_if_due(self, today: date | None = None, *, again: bool = False) -> Path | None:

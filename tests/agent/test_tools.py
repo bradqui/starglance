@@ -250,7 +250,7 @@ def test_delete_and_one_at_a_time():
             "SELECT kind FROM events WHERE subject_id = ? ORDER BY seq", (first["id"],)
         )
     ]
-    assert kinds[0] == "started" and kinds[-1] == "deleted", "the history stays"
+    assert kinds[0] == "sessions.started" and kinds[-1] == "sessions.deleted", "the history stays"
 
 
 def test_every_change_is_an_event():
@@ -264,8 +264,8 @@ def test_every_change_is_an_event():
         "SELECT kind, source FROM events WHERE subject_id = ? ORDER BY seq", (sid,)
     ).fetchall()
     kinds = [r["kind"] for r in rows]
-    assert kinds[0] == "started" and kinds[-1] == "ended"
-    assert "place_start" in kinds and "place_end" in kinds
+    assert kinds[0] == "sessions.started" and kinds[-1] == "sessions.ended"
+    assert "sessions.place_start" in kinds and "sessions.place_end" in kinds
     assert {r["source"] for r in rows if r["kind"].endswith(("_start", "_end"))} == {"seen"}
 
 

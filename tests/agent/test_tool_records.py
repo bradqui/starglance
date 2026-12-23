@@ -18,7 +18,7 @@ from starglance.toolstore import MIGRATIONS, UNNAMED, CantOpen, Change, NotNow, 
 
 from .test_tools import MIN, ORIGIN, T0, keeper, snap
 
-FIRST = 3
+FIRST = 4
 """The next change's number, for these tests' made-up ones."""
 
 
@@ -28,7 +28,7 @@ def home(monkeypatch, tmp_path):
     path = tmp_path / "tools" / "tools.db"
     monkeypatch.setattr(toolstore, "store_path", lambda: path)
     monkeypatch.setattr(toolstore, "OPEN_WAIT_S", 0.1)
-    monkeypatch.setattr(toolstore, "MIGRATIONS", list(MIGRATIONS[:2]))
+    monkeypatch.setattr(toolstore, "MIGRATIONS", list(MIGRATIONS[:3]))
     tools, _, clock = keeper(ToolStore(path))
     m = tools.mining
     kind = m.bag_type_save("MOLE bag", 12)
@@ -69,7 +69,7 @@ def aside(path: Path) -> list[str]:
 
 
 def with_change(monkeypatch, sql: str, name: str = "made-up", **kw) -> None:
-    monkeypatch.setattr(toolstore, "MIGRATIONS", [*MIGRATIONS[:2], Change(name, sql, **kw)])
+    monkeypatch.setattr(toolstore, "MIGRATIONS", [*MIGRATIONS[:3], Change(name, sql, **kw)])
 
 
 def refused(path: Path, why: str) -> CantOpen:
@@ -125,9 +125,9 @@ def test_a_change_that_goes_wrong_leaves_the_file_as_it_was(home, monkeypatch, s
     refused(home, "failed")  # and again at the next start
     copies = [p.name for p in (home.parent / "backups").iterdir()]
     assert copies == [f"before-change-{FIRST}.db"], "one copy, however often it's tried"
-    monkeypatch.setattr(toolstore, "MIGRATIONS", list(MIGRATIONS[:2]))
+    monkeypatch.setattr(toolstore, "MIGRATIONS", list(MIGRATIONS[:3]))
     store = ToolStore.open()
-    assert store.version == 2 and not store.newer, "the version before opens it as ever"
+    assert store.version == FIRST - 1 and not store.newer, "the version before opens it as ever"
 
 
 def test_a_table_may_shrink_when_the_change_says_so(home, monkeypatch):
@@ -177,15 +177,20 @@ def test_a_full_disk_changes_nothing(home, monkeypatch):
 # ---------------------------------------------------------------- whose change it was
 
 
-def test_changes_have_names_and_an_older_file_gets_them(home):
+def test_changes_have_names_and_an_older_file_gets_them(home, monkeypatch):
     assert len({c.name for c in MIGRATIONS}) == len(MIGRATIONS), "a name is used once"
+    home.unlink()
+    monkeypatch.setattr(toolstore, "MIGRATIONS", list(MIGRATIONS[:UNNAMED]))
+    ToolStore.open().close()
     db = sqlite3.connect(home)
     db.execute("DROP TABLE changes")  # as made before changes had names
     db.commit()
     db.close()
+    ToolStore.open().close()
+    monkeypatch.setattr(toolstore, "MIGRATIONS", list(MIGRATIONS[:3]))
     store = ToolStore.open()
     names = [tuple(r) for r in store.db.execute("SELECT n, name FROM changes ORDER BY n")]
-    assert names == [(1, "sessions"), (2, "holdings")] and UNNAMED == 2
+    assert names == [(1, "sessions"), (2, "holdings"), (3, "one-ledger")]
 
 
 @pytest.mark.parametrize("named", [True, False])

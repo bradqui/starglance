@@ -1,0 +1,418 @@
+{
+ "ships": [
+  {
+   "aboard": false,
+   "bag_type": null,
+   "capacity": 8.0,
+   "fill": 14.79,
+   "id": "000000000045aaaaaaaaaaaaaaaaaaaa",
+   "last_known": 1797804112000,
+   "lines": [],
+   "mined_since_ms": 0,
+   "name": "Ship 90",
+   "place": "Lorville",
+   "rack": 3,
+   "role": "mining",
+   "type": "Anvil Liberator",
+   "updated": 1797803872000
+  },
+  {
+   "aboard": false,
+   "bag_type": null,
+   "capacity": 0.0,
+   "fill": 0.45,
+   "id": "000000000057aaaaaaaaaaaaaaaaaaaa",
+   "last_known": 1797804222000,
+   "lines": [
+    {
+     "amount": 0.45,
+     "basis": "assumed",
+     "kind": "inert",
+     "quality": null,
+     "what": "Inert material"
+    }
+   ],
+   "mined_since_ms": 0,
+   "name": "Ship 14",
+   "place": "Daymar",
+   "rack": 3,
+   "role": "mining",
+   "type": "ARGO MOLE",
+   "updated": 1797803972000
+  }
+ ],
+ "bags": [
+  {
+   "came_from": null,
+   "capacity": 12.0,
+   "entered": 1797800869000,
+   "fill": 6.29,
+   "how": "transit",
+   "id": "00000000001caaaaaaaaaaaaaaaaaaaa",
+   "in": null,
+   "last_known": 1797801880000,
+   "lines": [
+    {
+     "amount": 1.31,
+     "basis": "entered",
+     "kind": "ore",
+     "quality": null,
+     "what": "Bexalite"
+    },
+    {
+     "amount": 3.07,
+     "basis": "entered",
+     "kind": "ore",
+     "quality": 310,
+     "what": "Gold"
+    },
+    {
+     "amount": 1.91,
+     "basis": "entered",
+     "kind": "ore",
+     "quality": 500,
+     "what": "Odd rock"
+    }
+   ],
+   "mates": [],
+   "n": 1,
+   "name": "Bag 1",
+   "place": "ARC-L1",
+   "type": "000000000004",
+   "type_name": "MOLE bag"
+  },
+  {
+   "came_from": null,
+   "capacity": 12.0,
+   "entered": 1797801567000,
+   "fill": 18.52,
+   "how": "station",
+   "id": "00000000001daaaaaaaaaaaaaaaaaaaa",
+   "in": null,
+   "last_known": 1797800805000,
+   "lines": [
+    {
+     "amount": 7.97,
+     "basis": "entered",
+     "kind": "ore",
+     "quality": null,
+     "what": "Bexalite"
+    },
+    {
+     "amount": 6.67,
+     "basis": "entered",
+     "kind": "ore",
+     "quality": 584,
+     "what": "Borase"
+    },
+    {
+     "amount": 3.88,
+     "basis": "entered",
+     "kind": "ore",
+     "quality": 640,
+     "what": "Gold"
+    }
+   ],
+   "mates": [],
+   "n": 2,
+   "name": "Bag 2",
+   "place": "ARC-L1",
+   "type": "000000000004",
+   "type_name": "MOLE bag"
+  },
+  {
+   "came_from": "Prospector",
+   "capacity": 12.0,
+   "entered": 1797802950000,
+   "fill": 7.5,
+   "how": "station",
+   "id": "000000000033aaaaaaaaaaaaaaaaaaaa",
+   "in": null,
+   "last_known": 1797802571000,
+   "lines": [
+    {
+     "amount": 4.56,
+     "basis": "entered",
+     "kind": "ore",
+     "quality": 302,
+     "what": "Bexalite"
+    },
+    {
+     "amount": 2.94,
+     "basis": "entered",
+     "kind": "inert",
+     "quality": null,
+     "what": "Inert material"
+    }
+   ],
+   "mates": [],
+   "n": 4,
+   "name": "Bag 4",
+   "place": "CRU-L1",
+   "type": "00000000001b",
+   "type_name": "Prospector bag"
+  },
+  {
+   "came_from": "Prospector",
+   "capacity": 12.0,
+   "entered": null,
+   "fill": 0.0,
+   "how": "station",
+   "id": "000000000034aaaaaaaaaaaaaaaaaaaa",
+   "in": null,
+   "last_known": 1797802571000,
+   "lines": [],
+   "mates": [],
+   "n": 5,
+   "name": "Bag 5",
+   "place": "CRU-L1",
+   "type": "00000000001b",
+   "type_name": "Prospector bag"
+  },
+  {
+   "came_from": "Prospector",
+   "capacity": 12.0,
+   "entered": 1797803846000,
+   "fill": 2.18,
+   "how": "station",
+   "id": "000000000035aaaaaaaaaaaaaaaaaaaa",
+   "in": null,
+   "last_known": 1797802571000,
+   "lines": [
+    {
+     "amount": 2.18,
+     "basis": "entered",
+     "kind": "inert",
+     "quality": null,
+     "what": "Inert material"
+    }
+   ],
+   "mates": [],
+   "n": 6,
+   "name": "Bag 6",
+   "place": "CRU-L1",
+   "type": "00000000001b",
+   "type_name": "Prospector bag"
+  },
+  {
+   "came_from": null,
+   "capacity": 12.0,
+   "entered": null,
+   "fill": 0.0,
+   "how": "stowed",
+   "id": "000000000036aaaaaaaaaaaaaaaaaaaa",
+   "in": "000000000045aaaaaaaaaaaaaaaaaaaa",
+   "last_known": 1797803433000,
+   "lines": [],
+   "mates": [],
+   "n": 7,
+   "name": "Bag 7",
+   "place": null,
+   "type": "000000000001",
+   "type_name": "MOLE bag"
+  },
+  {
+   "came_from": null,
+   "capacity": 8.0,
+   "entered": null,
+   "fill": 0.0,
+   "how": "stowed",
+   "id": "00000000003aaaaaaaaaaaaaaaaaaaaa",
+   "in": "000000000045aaaaaaaaaaaaaaaaaaaa",
+   "last_known": 1797803433000,
+   "lines": [],
+   "mates": [],
+   "n": 11,
+   "name": "Bag 11",
+   "place": null,
+   "type": "00000000001a",
+   "type_name": "MOLE bag"
+  },
+  {
+   "came_from": "Prospector",
+   "capacity": 8.0,
+   "entered": null,
+   "fill": 0.0,
+   "how": "station",
+   "id": "00000000003baaaaaaaaaaaaaaaaaaaa",
+   "in": null,
+   "last_known": 1797802571000,
+   "lines": [],
+   "mates": [],
+   "n": 12,
+   "name": "Bag 12",
+   "place": "CRU-L1",
+   "type": "00000000001a",
+   "type_name": "MOLE bag"
+  },
+  {
+   "came_from": null,
+   "capacity": 8.0,
+   "entered": null,
+   "fill": 14.79,
+   "how": "attached",
+   "id": "00000000003caaaaaaaaaaaaaaaaaaaa",
+   "in": "000000000045aaaaaaaaaaaaaaaaaaaa",
+   "last_known": 1797802950000,
+   "lines": [
+    {
+     "amount": 4.63,
+     "basis": "entered",
+     "kind": "ore",
+     "quality": 310,
+     "what": "Gold"
+    },
+    {
+     "amount": 8.35,
+     "basis": "entered",
+     "kind": "ore",
+     "quality": 640,
+     "what": "Gold"
+    },
+    {
+     "amount": 1.81,
+     "basis": "entered",
+     "kind": "ore",
+     "quality": 500,
+     "what": "Odd rock"
+    }
+   ],
+   "mates": [],
+   "n": 13,
+   "name": "Bag 13",
+   "place": null,
+   "type": "00000000001a",
+   "type_name": "MOLE bag"
+  },
+  {
+   "came_from": "Prospector",
+   "capacity": 12.0,
+   "entered": null,
+   "fill": 0.0,
+   "how": "station",
+   "id": "000000000043aaaaaaaaaaaaaaaaaaaa",
+   "in": null,
+   "last_known": 1797802571000,
+   "lines": [],
+   "mates": [],
+   "n": 14,
+   "name": "Bag 14",
+   "place": "CRU-L1",
+   "type": "000000000001",
+   "type_name": "MOLE bag"
+  },
+  {
+   "came_from": "Prospector",
+   "capacity": 12.0,
+   "entered": null,
+   "fill": 0.0,
+   "how": "station",
+   "id": "000000000044aaaaaaaaaaaaaaaaaaaa",
+   "in": null,
+   "last_known": 1797802571000,
+   "lines": [],
+   "mates": [],
+   "n": 15,
+   "name": "Bag 15",
+   "place": "CRU-L1",
+   "type": "000000000001",
+   "type_name": "MOLE bag"
+  }
+ ],
+ "rates": {},
+ "bag_types": [
+  {
+   "capacity": 12,
+   "id": "000000000001",
+   "name": "MOLE bag"
+  },
+  {
+   "capacity": 12,
+   "id": "000000000004",
+   "name": "MOLE bag"
+  },
+  {
+   "capacity": 8,
+   "id": "00000000001a",
+   "name": "MOLE bag"
+  },
+  {
+   "capacity": 12,
+   "id": "00000000001b",
+   "name": "Prospector bag"
+  },
+  {
+   "capacity": 12,
+   "id": "00000000005c",
+   "name": "MOLE bag"
+  },
+  {
+   "capacity": 8,
+   "id": "000000000063",
+   "name": "Prospector bag"
+  }
+ ],
+ "auto_delete": true,
+ "sessions": [
+  {
+   "id": "000000000005aaaaaaaaaaaaaaaaaaaa",
+   "totals": {
+    "inert": 0.0,
+    "lines": [
+     {
+      "amount": 4.88,
+      "quality": 310,
+      "value": null,
+      "what": "Gold"
+     }
+    ],
+    "lost": 0.0,
+    "ore": 4.88,
+    "unrated": 4.88,
+    "value": 0
+   },
+   "ended": 1797800865000,
+   "active_ms": 0,
+   "mode_ms": 0
+  },
+  {
+   "id": "00000000004aaaaaaaaaaaaaaaaaaaaa",
+   "totals": {
+    "inert": 2.9,
+    "lines": [
+     {
+      "amount": 3.57,
+      "quality": 302,
+      "value": null,
+      "what": "Bexalite"
+     },
+     {
+      "amount": 4.63,
+      "quality": 310,
+      "value": null,
+      "what": "Gold"
+     },
+     {
+      "amount": 8.35,
+      "quality": 640,
+      "value": null,
+      "what": "Gold"
+     },
+     {
+      "amount": 1.81,
+      "quality": 500,
+      "value": null,
+      "what": "Odd rock"
+     }
+    ],
+    "lost": 3.57,
+    "ore": 18.36,
+    "unrated": 18.36,
+    "value": 0
+   },
+   "ended": null,
+   "active_ms": 0,
+   "mode_ms": 53000
+  }
+ ]
+}
