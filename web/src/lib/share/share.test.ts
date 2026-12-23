@@ -84,7 +84,7 @@ describe("a file made to do harm", () => {
   });
   it("isn't followed down however deep it goes", () => {
     const deep = "[".repeat(1_000_000) + "]".repeat(1_000_000);
-    expect(() => fromText(raw({}).replace("}", `,"layouts":${deep}}`))).toThrow(/isn't a Starglance file/);
+    expect(() => fromText(`${raw({}).slice(0, -1)},"layouts":${deep}}`)).toThrow(/isn't a Starglance file/);
     expect(() => fromText(raw({ by: '\\"[[[['.repeat(40), layouts: [starter("flight", "desktop")] }))).not.toThrow();
   });
   it("puts nothing on the page but values the page knows", () => {

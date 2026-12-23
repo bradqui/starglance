@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import base64
 import hashlib
-import re
 from pathlib import Path
 
 from aiohttp.test_utils import make_mocked_request
@@ -52,7 +51,8 @@ def test_a_strange_host_never_gets_into_the_policy():
 
 def test_the_pairing_pages_script_is_the_one_its_policy_names():
     for page in (lanview._page(), lanview._page(code="123456", error="That's <b>not</b> it.")):
-        (script,) = re.findall(r"<script>(.*?)</script>", page.text, re.S)
+        assert page.text.lower().count("<script") == 1, "the policy names one"
+        script = page.text.partition("<script>")[2].partition("</script>")[0]
         digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
         p = rules(page.headers["Content-Security-Policy"])
         assert p["script-src"] == ["'self'", f"'sha256-{digest}'"]
