@@ -140,6 +140,15 @@ class Mining(Selling):
         bag_type = ask.text("bag_type") or None
         return self.ship_add(ask.text("name"), ask.text("type"), ask.text("role"), rack, bag_type)
 
+    def do_ship_edit(self, ask: Ask) -> dict:
+        """Only what's sent changes: another device may have changed the rest."""
+        sent: dict = {k: ask.text(k) for k in ("name", "role") if k in ask.body}
+        if "rack" in ask.body:
+            sent["rack"] = int(ask.number("rack"))
+        if "bag_type" in ask.body:
+            sent["bag_type"] = ask.text("bag_type") or None
+        return self.ship_edit(ask.text("id"), **sent)
+
     def do_ship_remove(self, ask: Ask) -> dict:
         to, place = ask.text("to") or None, ask.text("place") or None
         return self.ship_remove(ask.text("id"), ask.text("aboard"), to=to, place=place)
@@ -408,16 +417,92 @@ class Mining(Selling):
             raise Invalid(
                 "A ship needs a name and its type, as the game names it.", "mining.ship_incomplete"
             )
+        self._ship_fits(role, rack, bag_type)
+        self._insert_ship(name, type_, {"role": role, "rack": rack, "bag_type": bag_type})
+        return self.done([f"Added {name}."])
+
+    def _ship_fits(self, role: str, rack: int | None, bag_type: str | None) -> None:
+        """``rack`` None: not set yet (a ship a session added)."""
         if role not in ("mining", "carrier"):
             raise Invalid("A ship is for mining or a carrier.", "mining.bad_role")
-        if not 0 <= rack <= MAX_SLOTS:
+        if rack is not None and not 0 <= rack <= MAX_SLOTS:
             raise Invalid("Bag slots: 0 to {most}.", "mining.bad_slots", most=MAX_SLOTS)
-        if role == "mining" and rack < 1:
+        if role == "mining" and rack is not None and rack < 1:
             raise Invalid("A mining ship has bag slots.", "mining.needs_slots")
         if bag_type is not None:
             self._bag_type(bag_type)
-        self._insert_ship(name, type_, {"role": role, "rack": rack, "bag_type": bag_type})
-        return self.done([f"Added {name}."])
+
+    def ship_edit(self, cid: str, **sent) -> dict:
+        """Change a ship's name, what it's for, its bag slots or the bags it takes (decision
+        347.1): only what's in ``sent``. No bag leaves the rack for fewer slots: that's
+        refused. A carrier has no rack, so the bags on it are stowed, with what's in them; its
+        slots are kept for when it mines again. What was mined never changes for it."""
+        row = self._container(cid, "ship")
+        d = self.details(row)
+        was = {
+            "name": row["name"],
+            "role": d.get("role", "carrier"),
+            "rack": d.get("rack", 0),
+            "bag_type": d.get("bag_type"),
+        }
+        if "name" in sent:
+            sent["name"] = sent["name"].strip()
+        new = {**was, **sent}
+        changed = {k: [was[k], new[k]] for k in was if new[k] != was[k]}
+        if not changed:
+            raise ValueError("Nothing is changed.")
+        name = new["name"]
+        if not name:
+            raise ValueError("A ship needs a name.")
+        if "name" in changed and any(
+            r["id"] != cid and (r["name"] or "").lower() == name.lower()
+            for r in self.ledger.entries("ship")
+        ):
+            raise ValueError(f"You have another ship named {name}.")
+        self._ship_fits(new["role"], new["rack"], new["bag_type"])
+        on = self._bags_in(cid, "attached")
+        mines = new["role"] == "mining"
+        if mines and new["rack"] is not None and len(on) > new["rack"]:
+            has = f"{len(on)} bag{'' if len(on) == 1 else 's'}"
+            raise ValueError(f"{row['name']} has {has} on its rack: stow or move some first.")
+        t = self._now()
+        with self.store.write() as db:
+            if "name" in changed:
+                self.ledger.rename(db, cid, name)
+                for b in self._yours("bag"):
+                    if self.details(b).get("came_from") and self._left(b["id"]) == cid:
+                        self.set_details(db, b["id"], came_from=name)
+            own = {k: new[k] for k in ("role", "rack", "bag_type") if k in changed}
+            if own:
+                self.set_details(db, cid, **own)
+            self.event(db, "edited", "container", cid, changed, t)
+            if not mines:
+                for b in on:
+                    self.ledger.move(db, b["id"], into=cid, how="stowed", t=t)
+                    data = {"from": cid, "from_how": b["how"], "to": cid, "how": "stowed"}
+                    self.event(db, "moved", "container", b["id"], data, t)
+        said = []
+        if "name" in changed:
+            said.append(f"{was['name']} is now {name}.")
+        if "role" in changed:
+            said.append(f"{name} is {'for mining' if mines else 'a carrier'} now.")
+            if on and not mines:
+                said.append(f"{self._names(on)} stowed in it, with what's in them.")
+        if mines and "rack" in changed:
+            said.append(f"{name} has {new['rack']} bag slot{'' if new['rack'] == 1 else 's'}.")
+        if not said:
+            said.append(f"Changed {name}.")
+        return self.done(said)
+
+    def _left(self, bag: str) -> str | None:
+        """The ship a loose bag was last in, by its id: two can have had one name."""
+        row = self.db.execute(
+            "SELECT json_extract(data, '$.from') AS f FROM events WHERE subject = 'container' "
+            "AND subject_id = ? AND kind = 'mining.moved' AND f IS NOT NULL "
+            "ORDER BY seq DESC LIMIT 1",
+            (bag,),
+        ).fetchone()
+        return row["f"] if row else None
 
     def _insert_ship(
         self, name: str, type_: str, details: dict, source: str = "entered", whose=None
@@ -704,7 +789,8 @@ class Mining(Selling):
         return self.done([f"{label}: {count} × {kind['name']}, {where}."])
 
     def _room_on_rack(self, ship: sqlite3.Row, adding: int, leaving: int = 0) -> None:
-        rack = self.details(ship).get("rack", 0)
+        d = self.details(ship)  # a carrier's slots are only kept for when it mines again
+        rack = d.get("rack", 0) if d.get("role") == "mining" else 0
         if rack is None:  # not set yet (a ship a session added): the player knows best
             return
         rack = int(rack)
