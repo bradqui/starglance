@@ -293,7 +293,7 @@ Every string a page shows is a key in `web/src/lang/en.json`, and code shows it 
 
 Look at your change with `?lang=en-XA`, a made-up language of accented, longer words in brackets. Text still in plain English isn't a key yet, and a missing closing bracket is text that's cut off. `?lang=fr` shows a real one.
 
-`web/lang-rules.test.ts` fails on words written into a file that was moved to keys. Files from before are listed in `web/lang-not-yet.json`. Take a file off the list when you move it, and never add one.
+`web/lang-rules.test.ts` fails on words written into a file that was moved to keys. Files from before are listed in `web/lang-not-yet.json`. Take a file off the list when you move it, and never add one. The one exception is Tools, while it's still being built in other pull requests: `components/tools/` waits as a whole folder, new files in it too, and a tool's new file outside it (`lib/<tool>.ts`) may be added by name. All of Tools is moved in one pass, and the exception goes with it.
 
 ## Accessibility
 
