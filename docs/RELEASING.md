@@ -172,7 +172,7 @@ One-time setup (done): **Settings → Pages → Source: GitHub Actions**.
 
 ## The UEX token
 
-The price lists come from UEX, which knows an app by a token of its own. Releases carry Starglance's (`packaging/uextoken.py`), so UEX can tell it's us and we can cut an old version off. **It isn't in the source, and it isn't a secret once it's out:** anyone can read it out of the exe, and UEX lets open-source projects use its API. It's kept out of the repository, the logs and test builds so that it's ours to change, not because it protects anything.
+The price lists come from UEX, which knows an app by a token of its own. Releases carry Starglance's (`packaging/uextoken.py`, decision 350.1), so UEX can tell it's us and we can cut an old version off. **It isn't in the source, and it isn't a secret once it's out:** anyone can read it out of the exe, and UEX lets open-source projects use its API. It's kept out of the repository, the logs and test builds so that it's ours to change, not because it protects anything.
 
 - **Where it is:** the secret `UEX_TOKEN` of the `release` environment. Never make it a *repository* secret: any workflow on any branch could read that, dry runs included.
 - **Which builds have it:** Stable releases and betas, once they're approved. Dry runs, pull requests, forks and an exe you build yourself have none and work the same, asking UEX without one.

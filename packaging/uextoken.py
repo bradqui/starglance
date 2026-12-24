@@ -1,4 +1,5 @@
-"""The UEX app token inside a released starglance.exe (docs/RELEASING.md, "The UEX token").
+"""The UEX app token inside a released starglance.exe (spec decision 350.1;
+docs/RELEASING.md, "The UEX token").
 
 UEX (the public price lists) knows an app by a token. Anyone can read ours out of the exe,
 so it's no secret once released; it's kept out of the repository, the logs and test builds,
