@@ -726,7 +726,7 @@
     border-top: 0;
   }
   .fan a {
-    --tap: 14px;
+    --tap: 16px;
     color: var(--text-2);
   }
   .fan img {
