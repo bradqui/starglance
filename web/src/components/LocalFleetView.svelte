@@ -11,6 +11,8 @@
   import type { PrefsStore } from "../lib/prefs.svelte";
   import type { Account, HubMode } from "../lib/types";
   import Board from "./fleet/Board.svelte";
+  import { t } from "../lib/lang/lang.svelte";
+  import T from "./T.svelte";
 
   let {
     store,
@@ -50,7 +52,7 @@
   const mode = $derived<HubMode>({
     mode: "fleet",
     hub_version: "",
-    org: fleet.org ?? "Fleet",
+    org: fleet.org ?? t("app.fleet.unnamed"),
     me,
     discord: false,
     dev_login: false,
@@ -77,33 +79,28 @@
       wingAction={asPC() ? wingAction : undefined}
       opAction={asPC() ? opAction : undefined}
       hangarUrl={`/api/fleetyards${hub ? `?hub=${encodeURIComponent(hub)}` : ""}`}
-      onSettings={!asPC() ? undefined : (section) => openSettings(hub, section, `${fleet.org ?? "Fleet"} settings`)}
+      onSettings={!asPC() ? undefined : (section) => openSettings(hub, section, t("app.fleet.settings", { org: fleet.org ?? t("app.fleet.unnamed") }))}
       fleets={fleetPick.choices}
       fleetHub={hub}
       onPickFleet={(h) => fleetPick.pick(h)}
     />
   {:else}
     <section class="waiting">
-      <button class="back" onclick={onBack}>‹ Cockpit</button>
+      <button class="back" onclick={onBack}>{t("app.fleet.back")}</button>
       {#if fleet.unlinked}
-        <h1>You're not in a fleet yet</h1>
-        <p>
-          Open the link your org gave you in your browser{asPC() ? "" : " on the PC"}, sign in, and click
-          <b>Link this PC</b>.
-        </p>
+        <h1>{t("app.fleet.unlinked.title")}</h1>
+        <p><T id={asPC() ? "app.fleet.unlinked.how_pc" : "app.fleet.unlinked.how_device"} values={{ link: t("link.this_pc") }} /></p>
         {#if asPC()}<button class="join" onclick={() => dispatchEvent(new CustomEvent("ft:settings", { detail: "agent" }))}
-          >More ways to join</button
+          >{t("app.fleet.unlinked.more")}</button
         >{/if}
       {:else if fleet.problem}
-        <h1>Can't show the fleet</h1>
-        <p>{fleet.problem} Trying again…</p>
+        <h1>{t("app.fleet.problem.title")}</h1>
+        <p>{t("app.fleet.problem.again", { problem: fleet.problem })}</p>
       {:else if fleet.socket === "closed"}
-        <h1>Can't reach the {view.remote ? "PC" : "agent"}</h1>
-        <p>
-          {#if view.remote}Make sure Starglance is running there.{:else}Start it with <code>python -m starglance run</code>.{/if} This page will reconnect by itself.
-        </p>
+        <h1>{t(view.remote ? "app.fleet.closed.title_pc" : "app.fleet.closed.title_agent")}</h1>
+        <p><T id={view.remote ? "app.fleet.closed.how_pc" : "app.fleet.closed.how_agent"} /></p>
       {:else}
-        <h1>Connecting to the fleet…</h1>
+        <h1>{t("app.fleet.connecting")}</h1>
       {/if}
     </section>
   {/if}
@@ -139,7 +136,8 @@
     padding: 3px 10px;
     cursor: pointer;
   }
-  code {
+  /* (Drawn by T.svelte, so it's reached from here.) */
+  .waiting :global(code) {
     font-family: var(--mono);
     font-size: 0.85em;
   }

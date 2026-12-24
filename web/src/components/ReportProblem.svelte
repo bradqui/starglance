@@ -16,6 +16,8 @@
   import Seg from "./settings/Seg.svelte";
   import Toggle from "./settings/Toggle.svelte";
   import { keyedEvents } from "../lib/keys";
+  import { t } from "../lib/lang/lang.svelte";
+  import T from "./T.svelte";
 
   let { reports = null, onClose }: { reports?: ReportsStatus | null; onClose: () => void } = $props();
 
@@ -102,8 +104,8 @@
   }
   const errorFor = (k: string) => (error && failed === k ? error : "");
 
-  const windowText = $derived(
-    pick ? `${clock(pick.t - before * 60_000)} to ${clock(pick.t + after * 60_000)}` : "",
+  const windowNote = $derived(
+    pick ? t("report.window.note", { from: clock(pick.t - before * 60_000), to: clock(pick.t + after * 60_000) }) : undefined,
   );
 
   function makePreview(e: SubmitEvent) {
@@ -179,43 +181,44 @@
     if (preview) void reportCall("discard").catch(() => {}); // a saved copy is in Downloads
     onClose();
   }
-  const n = (count: number, what: string) => `${count} ${what}${count === 1 ? "" : "s"}`;
-  const kb = (n: number) => (n < 1024 ? `${n} B` : `${Math.round(n / 1024)} KB`);
+  // (The numbers go as text: they're written as they always were, with no thousands.)
+  const kb = (n: number) => (n < 1024 ? t("report.size.b", { n: String(n) }) : t("report.size.kb", { n: String(Math.round(n / 1024)) }));
   const isPick = (p: Pick | null, kind: string, t: number) => p?.kind === kind && p.t === t;
-  const minutes = (list: number[]) => list.map((m) => ({ id: m, label: `${m} min` }));
+  const minutes = (list: number[]) => list.map((m) => ({ id: m, label: t("report.window.minutes", { n: m }) }));
   const ready = $derived(!!tl?.available && !!tl.keep);
-  const fleetLabel = $derived(tl?.fleets.find((f) => f.hub === hub)?.label ?? "your fleet");
+  /** The fleet it would go to, by name; null where there's none to name. */
+  const fleetLabel = $derived(tl?.fleets.find((f) => f.hub === hub)?.label ?? null);
 </script>
 
 {#snippet foot()}
   {#if preview}
-    <button class="set-btn" onclick={back}>Back</button>
+    <button class="set-btn" onclick={back}>{t("report.back")}</button>
     <span class="grow"></span>
-    {#if sentTo.length || saved}<button class="set-btn primary" onclick={close}>Done</button>{/if}
+    {#if sentTo.length || saved}<button class="set-btn primary" onclick={close}>{t("kit.done")}</button>{/if}
   {:else}
     {#if errorFor("preview")}<p class="set-alert foot-error" role="alert">{errorFor("preview")}</p>{/if}
-    <span class="set-hint grow">Nothing leaves this PC, and you'll see everything in it before it's saved.</span>
+    <span class="set-hint grow">{t("report.foot.note")}</span>
     <button class="set-btn primary" type="submit" form="report-form" disabled={!pick || !what.trim() || busy === "preview"}
-      >{busy === "preview" ? "Making it…" : "Preview the report"}</button
+      >{t(busy === "preview" ? "report.preview.busy" : "report.preview.button")}</button
     >
   {/if}
 {/snippet}
 
-<Dialog title="Report a problem" wide onClose={close} footer={ready ? foot : undefined}>
+<Dialog title={t("report.title")} wide onClose={close} footer={ready ? foot : undefined}>
   <div class="report set-page">
-    <p class="set-note">This makes one file for your fleet's admins or a GitHub issue. Nothing goes anywhere until you send it.</p>
+    <p class="set-note">{t("report.intro")}</p>
 
     {#if errorFor("load")}<p class="set-alert" role="alert">{errorFor("load")}</p>{/if}
 
     {#if !tl}
-      {#if !errorFor("load")}<p class="set-note">Loading…</p>{/if}
+      {#if !errorFor("load")}<p class="set-note">{t("kit.loading")}</p>{/if}
     {:else if !tl.available}
-      <p class="set-note">You can't make a report from a replay.</p>
+      <p class="set-note">{t("report.replay")}</p>
     {:else if !tl.keep}
       <Group>
         <Toggle
-          label="Keep the last {tl.keep_minutes} minutes"
-          hint="This is off, so there's nothing to report yet. Switch it on for the next time something goes wrong."
+          label={t("report.keep.label", { minutes: tl.keep_minutes })}
+          hint={t("report.keep.off_hint")}
           checked={tl.keep}
           disabled={busy === "keep"}
           onchange={(on) => on && keepOn()}
@@ -223,65 +226,69 @@
       </Group>
       {#if errorFor("keep")}<p class="set-alert" role="alert">{errorFor("keep")}</p>{/if}
     {:else if preview}
-      <Group title="What's in it" bare>
+      <Group title={t("report.contents.title")} bare>
         {#snippet note()}
-          <b>{preview!.name}</b> · {kb(preview!.size)} · {n(preview!.counts.frames, "telemetry frame")}, {n(preview!.counts.events, "event")},
-          {n(preview!.counts.gamelog_lines, "Game.log line")}{preview!.counts.players_renamed
-            ? `, ${preview!.counts.players_renamed} other player${preview!.counts.players_renamed > 1 ? "s" : ""} renamed`
-            : ""}.
+          {@const counts = preview!.counts}
+          <T
+            id="report.contents.summary"
+            values={{
+              name: preview!.name,
+              size: kb(preview!.size),
+              frames: counts.frames,
+              frames_n: String(counts.frames),
+              events: counts.events,
+              events_n: String(counts.events),
+              lines: counts.gamelog_lines,
+              lines_n: String(counts.gamelog_lines),
+              renamed: counts.players_renamed || 0,
+              renamed_n: String(counts.players_renamed),
+            }}
+          />
         {/snippet}
         <div class="set-card viewer">
-          <div class="set-tabs" use:slides={shown} role="tablist" aria-label="Files in the report">
+          <div class="set-tabs" use:slides={shown} role="tablist" aria-label={t("report.contents.files")}>
             {#each Object.keys(preview.texts) as name (name)}
               <button role="tab" class:on={shown === name} aria-selected={shown === name} onclick={() => (shown = name)}
                 >{name} <small>{kb(preview.files.find((f) => f.name === name)?.size ?? 0)}</small></button
               >
             {/each}
           </div>
-          <pre>{preview.texts[shown] || "(empty)"}</pre>
+          <pre>{preview.texts[shown] || t("report.contents.empty")}</pre>
           {#if left(shown) > 0}
             <Row
-              label="There's more of this file"
-              hint="{left(shown).toLocaleString()} more characters aren't shown yet. All of it goes in the report."
+              label={t("report.more.label")}
+              hint={t("report.more.hint", { n: left(shown) })}
             >
               <button class="set-btn" disabled={busy === "more"} onclick={() => showMore(shown)}
-                >{busy === "more" ? "Loading…" : "Show more"}</button
+                >{t(busy === "more" ? "kit.loading" : "report.more.button")}</button
               >
             </Row>
           {/if}
         </div>
         <p class="set-note">
-          Also, not shown here because it's thousands of readings: <code>capture.jsonl.gz</code> (the telemetry, with aUEC removed
-          and names replaced as in the rest){#if preview.files.some((f) => f.name === "telemetry.protoset")},
-            <code>telemetry.protoset</code> (the game's message definitions){/if}.
+          <T id={preview.files.some((f) => f.name === "telemetry.protoset") ? "report.contents.also_defs" : "report.contents.also"} />
         </p>
-        <p class="set-alert warn">
-          Your handle, other players' names, account and session IDs, addresses, and fleet names are replaced. Your ship, location,
-          server, and what happened are still in it. Please read it through, because a name can slip past in a line Starglance doesn't
-          recognize.
-        </p>
+        <p class="set-alert warn">{t("report.contents.warning")}</p>
       </Group>
 
       {#if tl.fleets.length}
         <Group
-          title="Send to your fleet's admins"
-          note="Only {fleetLabel}'s admins can see it, but they see all of it, including things you don't share with that fleet. Its hub keeps it for 30 days, and you can delete it sooner under Your account on the fleet page."
+          title={t("report.send.title")}
+          note={fleetLabel != null ? t("report.send.note", { fleet: fleetLabel }) : t("report.send.note_yours")}
         >
           {#if tl.fleets.length > 1}
-            <Row label="Fleet">
-              <select class="set-select" bind:value={hub} aria-label="Fleet">
+            <Row label={t("report.send.fleet")}>
+              <select class="set-select" bind:value={hub} aria-label={t("report.send.fleet")}>
                 {#each tl.fleets as f (f.hub)}<option value={f.hub}>{f.label}</option>{/each}
               </select>
             </Row>
           {/if}
           <Row
-            label="Send to {fleetLabel}'s admins"
-            hint={sentTo.includes(hub)
-              ? "Its admins find it under Admin → Reports on the fleet page."
-              : "Through the hub this PC already sends to. No account needed."}
+            label={fleetLabel != null ? t("report.send.to", { fleet: fleetLabel }) : t("report.send.title")}
+            hint={t(sentTo.includes(hub) ? "report.send.sent_hint" : "report.send.hint")}
           >
             <button class="set-btn primary" disabled={busy === "send" || sentTo.includes(hub)} onclick={send}
-              >{sentTo.includes(hub) ? "Sent" : busy === "send" ? "Sending…" : "Send"}</button
+              >{t(sentTo.includes(hub) ? "report.send.done" : busy === "send" ? "report.send.busy" : "report.send.button")}</button
             >
             {#snippet more()}{#if errorFor("send")}<p class="set-alert" role="alert">{errorFor("send")}</p>{/if}{/snippet}
           </Row>
@@ -289,48 +296,45 @@
       {/if}
 
       <Group
-        title={tl.fleets.length ? "Or a GitHub issue" : "A GitHub issue"}
-        note="This is public, so anyone can read the issue and download the file. You need a free GitHub account."
+        title={t(tl.fleets.length ? "report.issue.title_or" : "report.issue.title")}
+        note={t("report.issue.note")}
       >
         {#if saved}
-          <Row label="Saved to Downloads">
-            {#snippet hint()}
-              <code>{saved!.path}</code>. Open the issue, which is already filled in, drag the file into <b>Log or recording</b>, and
-              submit it.
-            {/snippet}
-            <button class="set-btn" onclick={() => openExternal(saved!.issue_url)}>Open a GitHub issue</button>
+          <Row label={t("report.issue.saved")}>
+            {#snippet hint()}<T id="report.issue.saved_hint" values={{ path: saved!.path }} />{/snippet}
+            <button class="set-btn" onclick={() => openExternal(saved!.issue_url)}>{t("report.issue.open")}</button>
           </Row>
         {:else}
-          <Row label="Save for a GitHub issue" hint="Saves the file to your Downloads folder.">
+          <Row label={t("report.issue.save_label")} hint={t("report.issue.save_hint")}>
             <button class="set-btn" class:primary={!tl.fleets.length} disabled={busy === "save"} onclick={save}
-              >{busy === "save" ? "Saving…" : "Save"}</button
+              >{t(busy === "save" ? "report.issue.saving" : "kit.save")}</button
             >
             {#snippet more()}{#if errorFor("save")}<p class="set-alert" role="alert">{errorFor("save")}</p>{/if}{/snippet}
           </Row>
         {/if}
       </Group>
 
-      <Group title="Or ask on Discord">
-        <Row label="The Starglance Discord" hint="Other players and the developers can help, and you can share the saved file there.">
+      <Group title={t("report.discord.title")}>
+        <Row label={t("report.discord.label")} hint={t("report.discord.hint")}>
           <a class="set-btn" href={DISCORD_URL} target="_blank" rel="noopener noreferrer">Discord</a>
         </Row>
       </Group>
     {:else}
       <form id="report-form" class="set-page" onsubmit={makePreview}>
-        <Group title="When" note="Pick a moment you marked, or just now." bare>
+        <Group title={t("report.when.title")} note={t("report.when.note")} bare>
           <ul class="set-card pick">
             {#each marks as m (m.id)}
               <li class:on={isPick(pick, "mark", m.t)}>
                 <button type="button" aria-pressed={isPick(pick, "mark", m.t)} onclick={() => (pick = { kind: "mark", id: m.id, t: m.t })}>
                   <span class="icon"><EventIcon kind="mark" size={13} /></span>
-                  <span class="text">Marked{m.source === "hotkey" ? " (hotkey)" : m.source === "device" ? " (other device)" : ""}</span>
+                  <span class="text">{t("report.when.marked", { source: m.source })}</span>
                   <time class="num">{clock(m.t)}</time>
                 </button>
                 <button
                   type="button"
                   class="x"
-                  title="Forget this mark"
-                  aria-label="Forget this mark"
+                  title={t("report.when.forget")}
+                  aria-label={t("report.when.forget")}
                   disabled={busy === "forget"}
                   onclick={() => forget(m.id)}>×</button
                 >
@@ -339,14 +343,14 @@
             <li class:on={pick?.kind === "now"}>
               <button type="button" aria-pressed={pick?.kind === "now"} onclick={() => (pick = { kind: "now", t: Date.now() })}>
                 <span class="icon"><EventIcon kind="dot" size={13} /></span>
-                <span class="text">Just now</span>
+                <span class="text">{t("report.when.now")}</span>
               </button>
             </li>
           </ul>
           {#if errorFor("forget")}<p class="set-alert" role="alert">{errorFor("forget")}</p>{/if}
         </Group>
 
-        <Group title="Or what went wrong" note="These are from the last {tl.keep_minutes} minutes." bare>
+        <Group title={t("report.events.title")} note={t("report.events.note", { minutes: tl.keep_minutes })} bare>
           <ul class="set-card pick events">
             {#each keyedEvents(tl.events) as { e, key } (key)}
               {@const on = pick?.kind === "event" && pick.t === e.t && pick.item.kind === e.kind}
@@ -358,37 +362,37 @@
                 </button>
               </li>
             {:else}
-              <li class="none">Nothing has been recorded yet. It starts when the game sends telemetry.</li>
+              <li class="none">{t("report.events.none")}</li>
             {/each}
           </ul>
         </Group>
 
-        <Group title="How much" note={windowText ? `From ${windowText}.` : undefined}>
-          <Row label="Before" hint="Minutes before that moment">
-            <Seg label="Minutes before" options={minutes(tl.before)} bind:value={before} />
+        <Group title={t("report.window.title")} note={windowNote}>
+          <Row label={t("report.window.before.label")} hint={t("report.window.before.hint")}>
+            <Seg label={t("report.window.before.seg")} options={minutes(tl.before)} bind:value={before} />
           </Row>
-          <Row label="After" hint="Minutes after it">
-            <Seg label="Minutes after" options={minutes(tl.after)} bind:value={after} />
+          <Row label={t("report.window.after.label")} hint={t("report.window.after.hint")}>
+            <Seg label={t("report.window.after.seg")} options={minutes(tl.after)} bind:value={after} />
           </Row>
         </Group>
 
-        <Group title="What happened">
-          <Row label="What you saw" stack>
+        <Group title={t("report.what.title")}>
+          <Row label={t("report.what.saw")} stack>
             <textarea
               class="set-input"
               bind:value={what}
               rows="3"
               required
               maxlength="4000"
-              aria-label="What you saw"
-              placeholder="It said I left quantum twice during one jump."
+              aria-label={t("report.what.saw")}
+              placeholder={t("report.what.saw_example")}
             ></textarea>
           </Row>
-          <Row label="What you expected" hint="Optional." stack>
-            <textarea class="set-input" bind:value={expected} rows="2" maxlength="4000" aria-label="What you expected"></textarea>
+          <Row label={t("report.what.expected")} hint={t("report.what.optional")} stack>
+            <textarea class="set-input" bind:value={expected} rows="2" maxlength="4000" aria-label={t("report.what.expected")}></textarea>
           </Row>
-          <Row label="Where" hint="Which part of Starglance it was" stack>
-            <select class="set-select" bind:value={part} aria-label="Where">
+          <Row label={t("report.what.where")} hint={t("report.what.where_hint")} stack>
+            <select class="set-select" bind:value={part} aria-label={t("report.what.where")}>
               {#each tl.parts as p (p)}<option value={p}>{p}</option>{/each}
             </select>
           </Row>
@@ -426,7 +430,8 @@
   .foot-error {
     flex: 1 1 100%;
   }
-  code {
+  /* (Drawn by T.svelte, so it's reached from here.) */
+  .report :global(code) {
     font-family: var(--mono);
     font-size: 0.85em;
     overflow-wrap: anywhere;

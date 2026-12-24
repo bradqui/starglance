@@ -1,8 +1,9 @@
 <script lang="ts">
   // Customize → Header alerts: which warning lights go in your top bar and in the fleet
   // header, as warnings (major) and as cautions (minor). Saved in this browser.
-  import { defaultAlerts, LIGHTS, NO_CAUTION, type AlertPick, type Alerts } from "../lib/alerts";
-  import { LIGHT_NAMES } from "../lib/format";
+  import { defaultAlerts, LIGHTS, whyNoCaution, type AlertPick, type Alerts } from "../lib/alerts";
+  import { t } from "../lib/lang/lang.svelte";
+  import T from "./T.svelte";
   import Group from "./settings/Group.svelte";
   import Row from "./settings/Row.svelte";
   import Toggle from "./settings/Toggle.svelte";
@@ -17,16 +18,16 @@
     self?: boolean;
   } = $props();
 
-  type Col = { pick: AlertPick; level: "warning" | "caution"; label: string };
+  type Col = { pick: AlertPick; level: "warning" | "caution" };
   const cols = $derived<Col[]>([
     ...(self
       ? [
-          { pick: alerts.self, level: "warning", label: "Warn" },
-          { pick: alerts.self, level: "caution", label: "Caut" },
+          { pick: alerts.self, level: "warning" },
+          { pick: alerts.self, level: "caution" },
         ]
       : []),
-    { pick: alerts.fleet, level: "warning", label: "Warn" },
-    { pick: alerts.fleet, level: "caution", label: "Caut" },
+    { pick: alerts.fleet, level: "warning" },
+    { pick: alerts.fleet, level: "caution" },
   ] as Col[]);
 
   function set(pick: AlertPick, level: "warning" | "caution", light: string, on: boolean) {
@@ -49,18 +50,15 @@
   }
 </script>
 
-<Group title="Header alerts">
-  {#snippet note()}
-    Choose which warning lights show up in {self ? "your top bar and the fleet header" : "the fleet header"}. A <b>warning</b> is
-    major (red) and a <b>caution</b> is minor (amber). The fleet header waits until a light has been on for a second. The Warnings panel always shows every light.
-  {/snippet}
+<Group title={t("alerts.title")}>
+  {#snippet note()}<T id={self ? "alerts.note.both" : "alerts.note.fleet"} />{/snippet}
   <div class="grid">
     <table>
       <thead>
         <tr>
           <th></th>
-          {#if self}<th colspan="2" class="grp">Your top bar</th>{/if}
-          <th colspan="2" class="grp">Fleet header</th>
+          {#if self}<th colspan="2" class="grp">{t("alerts.group.self")}</th>{/if}
+          <th colspan="2" class="grp">{t("alerts.group.fleet")}</th>
         </tr>
         <tr>
           <th></th>
@@ -69,7 +67,7 @@
               <button
                 class="col {c.level}"
                 onclick={() => toggleColumn(c)}
-                title={`Turn all ${c.level === "warning" ? "warnings" : "cautions"} on or off`}>{c.label}</button
+                title={t("alerts.col.title", { level: c.level })}>{t(`alerts.col.${c.level}`)}</button
               >
             </th>
           {/each}
@@ -78,10 +76,11 @@
       <tbody>
         {#each LIGHTS as light (light)}
           <tr>
-            <th scope="row">{LIGHT_NAMES[light] ?? light}</th>
+            <th scope="row">{t(`light.${light}`)}</th>
             {#each cols as c, i (i)}
-              {#if c.level === "caution" && NO_CAUTION[light]}
-                <td class="na" title={NO_CAUTION[light]}>–</td>
+              {@const never = c.level === "caution" ? whyNoCaution(light) : null}
+              {#if never}
+                <td class="na" title={never}>–</td>
               {:else}
                 <td>
                   <input
@@ -89,7 +88,9 @@
                     class={c.level}
                     checked={c.pick[c.level].includes(light)}
                     onchange={(e) => set(c.pick, c.level, light, e.currentTarget.checked)}
-                    aria-label={`${LIGHT_NAMES[light] ?? light}: ${c.level} in ${c.pick === alerts.self ? "your top bar" : "the fleet header"}`}
+                    aria-label={t("alerts.cell", { light: t(`light.${light}`), which: `${c.pick === alerts.self ? "self" : "fleet"}_${c.level}` })}
+                    data-on={t("alerts.on")}
+                    data-off={t("alerts.off")}
                   />
                 </td>
               {/if}
@@ -97,10 +98,17 @@
           </tr>
         {/each}
         <tr>
-          <th scope="row">Badly hurt</th>
+          <th scope="row">{t("alerts.hurt.label")}</th>
           {#if self}<td colspan="2" class="na">–</td>{/if}
           <td>
-            <input type="checkbox" class="warning" bind:checked={alerts.fleet.hurt} aria-label="Badly hurt: warning in the fleet header" />
+            <input
+              type="checkbox"
+              class="warning"
+              bind:checked={alerts.fleet.hurt}
+              aria-label={t("alerts.hurt.cell")}
+              data-on={t("alerts.on")}
+              data-off={t("alerts.off")}
+            />
           </td>
           <td class="na">–</td>
         </tr>
@@ -110,13 +118,11 @@
 </Group>
 
 <Group>
-  <Toggle label="You in the fleet header too" hint="Adds your own lights, the way the fleet sees them." bind:checked={alerts.fleet.me} />
-  <Row label="Start from">
-    <button class="set-btn" onclick={() => preset("default")} title="All of your own lights, and getting hit and radar as warnings for the fleet"
-      >Defaults</button
-    >
-    <button class="set-btn" onclick={() => preset("all")}>All</button>
-    <button class="set-btn" onclick={() => preset("none")}>None</button>
+  <Toggle label={t("alerts.me.label")} hint={t("alerts.me.hint")} bind:checked={alerts.fleet.me} />
+  <Row label={t("alerts.start.label")}>
+    <button class="set-btn" onclick={() => preset("default")} title={t("alerts.start.defaults_title")}>{t("alerts.start.defaults")}</button>
+    <button class="set-btn" onclick={() => preset("all")}>{t("alerts.start.all")}</button>
+    <button class="set-btn" onclick={() => preset("none")}>{t("alerts.start.none")}</button>
   </Row>
 </Group>
 
@@ -201,11 +207,12 @@
       letter-spacing: 0.08em;
       cursor: pointer;
     }
+    /* (The words are the language's: `alerts.off` and `alerts.on`, given on the input.) */
     td > input::after {
-      content: "OFF";
+      content: attr(data-off);
     }
     td > input:checked::after {
-      content: "ON";
+      content: attr(data-on);
     }
     input.warning:checked {
       border-color: var(--bad);

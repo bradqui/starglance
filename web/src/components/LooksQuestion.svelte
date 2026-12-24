@@ -8,6 +8,8 @@
   import Group from "./settings/Group.svelte";
   import Row from "./settings/Row.svelte";
   import Seg from "./settings/Seg.svelte";
+  import { t } from "../lib/lang/lang.svelte";
+  import T from "./T.svelte";
 
   let { uplinks }: { uplinks: Record<string, UplinkStatus> } = $props();
 
@@ -50,7 +52,7 @@
         body: JSON.stringify({ hub, looks: level }),
       });
       const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(data.error ?? `The agent said ${r.status}.`);
+      if (!r.ok) throw new Error(data.error ?? t("kit.said.agent", { status: String(r.status) }));
       fleets = data.fleets ?? [];
       level = "fleet";
     } catch (e) {
@@ -64,28 +66,22 @@
 {#if ask}
   {@const hub = ask.hub}
   <div class="scrim" transition:fade role="presentation"></div>
-  <div class="dialog panel-frame" role="dialog" aria-modal="true" aria-label="Show {ask.label} your layouts and themes?" transition:dialog>
-    <header><h2>Show {ask.label} your layouts and themes?</h2></header>
+  <div class="dialog panel-frame" role="dialog" aria-modal="true" aria-label={t("looksq.title", { fleet: ask.label })} transition:dialog>
+    <header><h2>{t("looksq.title", { fleet: ask.label })}</h2></header>
     <div class="body set-page">
-      <p class="set-note">
-        You've made Starglance look like your own, and {ask.label} can see it that way too. Your card gets your theme and gauges, and anyone
-        who opens your page sees your layout.
-      </p>
+      <p class="set-note">{t("looksq.intro", { fleet: ask.label })}</p>
       <Group>
-        <Row label="Your layouts and themes" hint={looksHint(level, ask.label)} stack>
-          <Seg label="Who gets your layouts and themes" options={LOOKS_LEVELS} bind:value={level} fill />
+        <Row label={t("looksq.label")} hint={looksHint(level, ask.label)} stack>
+          <Seg label={t("looksq.who")} options={LOOKS_LEVELS} bind:value={level} fill />
         </Row>
       </Group>
-      <p class="set-note">
-        Whoever runs the hub can see them as well. Nothing gets sent until you pick, and you can change your mind under
-        <b>Settings → Agent</b>. If there's one you'd rather not show, pick <b>Keep it to myself</b> in its menu.
-      </p>
+      <p class="set-note"><T id="looksq.note" values={{ keep: t("looksq.keep") }} /></p>
       {#if error}<p class="set-alert" role="alert">{error}</p>{/if}
     </div>
     <footer class="foot">
-      <button class="set-btn" onclick={() => (later = [...later, hub])}>Ask me later</button>
+      <button class="set-btn" onclick={() => (later = [...later, hub])}>{t("looksq.later")}</button>
       <span class="grow"></span>
-      <button class="set-btn primary" disabled={busy} onclick={() => answer(hub)}>Save</button>
+      <button class="set-btn primary" disabled={busy} onclick={() => answer(hub)}>{t("looksq.save")}</button>
     </footer>
   </div>
 {/if}
