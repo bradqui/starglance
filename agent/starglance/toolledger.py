@@ -26,6 +26,7 @@ from typing import NamedTuple
 
 from starglance_shared import Location
 
+from .errors import Invalid
 from .toolstore import ToolStore
 
 EPS = 0.0005
@@ -151,7 +152,7 @@ class Ledger:
         A ``name`` makes it one that can hold things, so it's a single one. ``known``: where it
         is was known at ``t``."""
         if name is not None and amount != 1:
-            raise ValueError("One that holds things is a single one.")
+            raise Invalid("One that holds things is a single one.", "tools.holder_is_single")
         eid = uuid.uuid4().hex
         db.execute(
             "INSERT INTO holdings (id, what, what_id, kind, amount, unit, whose, how, place_id, "
@@ -246,7 +247,7 @@ class Ledger:
     ) -> None:
         """Put an entry, with everything in it, into another or at a place."""
         if into is not None and (into == eid or into in self.inside(eid)):
-            raise ValueError("It can't go inside itself.")
+            raise Invalid("It can't go inside itself.", "tools.inside_itself")
         db.execute(
             "UPDATE holdings SET container_id = ?, how = ?, place_id = ?, state = ?, phase = ?, "
             "last_known = ? WHERE id = ?",
@@ -266,7 +267,7 @@ class Ledger:
         where they came from and of what counts on them."""
         row = self.entry(eid)
         if row is None or row["name"] is not None or not 0 < amount < row["amount"]:
-            raise ValueError("That can't be split.")
+            raise Invalid("That can't be split.", "tools.cant_split")
         new = uuid.uuid4().hex
         cols = [k for k in row.keys() if k not in ("name", "capacity", "place", "id", "amount")]  # noqa: SIM118
         db.execute(
@@ -288,7 +289,7 @@ class Ledger:
         """An entry becomes one that can hold things. One of several is split off first."""
         row = self.entry(eid)
         if row is None:
-            raise ValueError("No such thing.")
+            raise Invalid("No such thing.", "tools.no_such_thing")
         one = eid if row["amount"] == 1 else self.split(db, eid, 1)
         db.execute("INSERT INTO containers VALUES (?,?,?)", (one, name, capacity))
         return one

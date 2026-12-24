@@ -43,17 +43,20 @@ import aiohttp
 from starglance_shared import SHARE_CATEGORIES
 
 from . import paths
+from .errors import Sentence, carried, said
 from .looks import LEVELS
 
 KEYRING_SERVICE = "Starglance"
 OLD_KEYRING_SERVICE = "FleetTelemetry"
 """The Credential Manager entry's name before the rename: a key saved there is moved."""
 TOKEN_FILE = "hub-token"
+TOO_OLD = "Your fleet's hub can't do this yet. Ask its admin to update it."
 _INVITE = re.compile(r"^(https?://[^/]+)(/.*)?/join/([A-Za-z0-9_-]+)/?$")
 
 
-class LinkError(Exception):
-    pass
+class LinkError(Sentence):
+    """Something about a fleet's link that can't be done, in words for the player, with
+    its code (spec decision 336.1, errors.py)."""
 
 
 # ---------------------------------------------------------------- settings
@@ -122,17 +125,28 @@ class FleetSettings:
     def pick(self, which: str | None) -> Fleet:
         """The fleet a command means: by hub address or org name, or the only one."""
         if not self.fleets:
-            raise LinkError("Not in a fleet. Join one with: starglance link <invite link>")
+            raise LinkError(
+                "Not in a fleet. Join one with: starglance link <invite link>", "fleetlink.no_fleet"
+            )
         if which:
             w = which.strip().rstrip("/").lower()
             for f in self.fleets:
                 if w in (f.hub_url.lower(), (f.org or "").lower(), urlsplit(f.hub_url).netloc):
                     return f
-            raise LinkError(f"No fleet {which!r}. Yours: {', '.join(f.label for f in self.fleets)}")
+            raise LinkError(
+                "No fleet {which}. Yours: {yours}",
+                "fleetlink.unknown_fleet",
+                which=repr(which),
+                yours=", ".join(f.label for f in self.fleets),
+            )
         if len(self.fleets) == 1:
             return self.fleets[0]
         names = ", ".join(f"{f.label} ({f.hub_url})" for f in self.fleets)
-        raise LinkError(f"You're in more than one fleet: say which with --hub. {names}")
+        raise LinkError(
+            "You're in more than one fleet: say which with --hub. {names}",
+            "fleetlink.which_fleet",
+            names=names,
+        )
 
 
 def _read_settings() -> dict:
@@ -300,7 +314,11 @@ def parse_target(target: str) -> tuple[str, str | None]:
         return (m.group(1) + (m.group(2) or "")).rstrip("/"), m.group(3)
     parts = urlsplit(target)
     if not parts.netloc:
-        raise LinkError(f"That doesn't look like a hub address or invite link: {target}")
+        raise LinkError(
+            "That doesn't look like a hub address or invite link: {target}",
+            "fleetlink.bad_target",
+            target=target,
+        )
     _https_unless_local(parts)
     return f"{parts.scheme}://{parts.netloc}{parts.path}".rstrip("/"), None
 
@@ -309,7 +327,10 @@ def _https_unless_local(parts) -> None:
     """Plain http carries the PC's key and telemetry in clear: only for a hub on this PC
     or the home network."""
     if parts.scheme == "http" and not _local_host(parts.hostname or ""):
-        raise LinkError("Hubs use https (plain http only for one on this PC or your network).")
+        raise LinkError(
+            "Hubs use https (plain http only for one on this PC or your network).",
+            "fleetlink.needs_https",
+        )
 
 
 APP_LINK_SCHEME = "starglance"
@@ -346,7 +367,7 @@ def parse_app_link(url: str) -> tuple[str, str]:
     linked, until the person says yes. Hubs must be https, except on this PC or the LAN."""
     parts = urlsplit(url.strip())
     if parts.scheme.lower() != APP_LINK_SCHEME or (parts.netloc or parts.path.strip("/")) != "link":
-        raise LinkError("That isn't a Starglance link.")
+        raise LinkError("That isn't a Starglance link.", "fleetlink.not_a_link")
     query = parse_qs(parts.query)
     hub = (query.get("hub") or [""])[0].strip().rstrip("/")
     code = (query.get("code") or [""])[0].strip()
@@ -359,11 +380,13 @@ def parse_app_link(url: str) -> tuple[str, str]:
         or hub_parts.username
         or hub_parts.password
     ):
-        raise LinkError("The link doesn't name a hub.")
+        raise LinkError("The link doesn't name a hub.", "fleetlink.no_hub_in_link")
     if hub_parts.scheme == "http" and not _local_host(hub_parts.hostname):
-        raise LinkError("The hub in that link isn't secure (https).")
+        raise LinkError("The hub in that link isn't secure (https).", "fleetlink.hub_not_secure")
     if not re.fullmatch(r"[A-Za-z0-9_-]{16,128}", code):
-        raise LinkError("The link is incomplete. Open it again from the fleet page.")
+        raise LinkError(
+            "The link is incomplete. Open it again from the fleet page.", "fleetlink.incomplete"
+        )
     return hub, code
 
 
@@ -422,10 +445,17 @@ def _save_link(hub_url: str, result: dict) -> Fleet:
 
 # Hubs never redirect the agent (a redirect could aim this PC's own request at its local
 # settings API, or somewhere on the home network): any redirect answer fails the request.
+class Redirected(aiohttp.ClientError):
+    """A hub answered with a redirect. A failure of the connection, as any other, to
+    everything that tries again; ``where`` is where it pointed, for whoever says so."""
+
+    def __init__(self, where: object) -> None:
+        self.where = repr(where)
+        super().__init__(f"The hub tried to redirect to {self.where}.")
+
+
 async def _refuse_redirect(_session, _ctx, params) -> None:
-    raise aiohttp.ClientError(
-        f"The hub tried to redirect to {params.response.headers.get('Location')!r}."
-    )
+    raise Redirected(params.response.headers.get("Location"))
 
 
 NO_REDIRECTS = aiohttp.TraceConfig()
@@ -441,7 +471,7 @@ def hub_address(hub_url: str, url: object) -> str:
     """An address a hub sent for this PC to open (a confirm page, a sign-in link): only
     http(s), and only on that hub's own origin. Anything else is refused, never opened."""
     if not isinstance(url, str):
-        raise LinkError("The hub sent no address.")
+        raise LinkError("The hub sent no address.", "hub.no_address")
     want, got = urlsplit(hub_url), urlsplit(url)
     same = (
         got.scheme in ("http", "https")
@@ -452,7 +482,9 @@ def hub_address(hub_url: str, url: object) -> str:
         and not got.password
     )
     if not same:
-        raise LinkError("The hub sent an address that isn't its own: not opened.")
+        raise LinkError(
+            "The hub sent an address that isn't its own: not opened.", "hub.other_address"
+        )
     return url
 
 
@@ -469,7 +501,32 @@ async def _post(http: aiohttp.ClientSession, url: str, body: dict) -> tuple[int,
                 data = {}
             return resp.status, data if isinstance(data, dict) else {}
     except aiohttp.ClientError as exc:
-        raise LinkError(f"Can't reach the hub: {exc}") from exc
+        raise LinkError.of(unreachable(exc)) from exc
+
+
+def unreachable(exc: BaseException) -> dict:
+    """That a hub can't be reached, and why: the library's reason as a value, or that the
+    hub tried to send this PC somewhere else (``Redirected``)."""
+    if isinstance(exc, Redirected):
+        return said(
+            "Can't reach the hub: The hub tried to redirect to {where}.",
+            "hub.redirected",
+            where=exc.where,
+        )
+    return said("Can't reach the hub: {reason}", "hub.unreachable", reason=str(exc))
+
+
+def refused(answer: object, status: int, *, most: int | None = None) -> LinkError:
+    """A hub said no. What it answered is passed on as it came: its sentence, and its code
+    and values when it gave them (spec decision 336.1; an older hub gives the sentence
+    alone). A hub that named no error: that it refused, and with which status. ``most``:
+    how long a sentence is taken."""
+    told = carried(answer)
+    if told is None:
+        return LinkError("The hub refused ({status}).", "hub.refused", status=status)
+    if most is not None:
+        told["error"] = told["error"][:most]
+    return LinkError.of(told)
 
 
 # ---------------------------------------------------------------- join / link
@@ -484,7 +541,7 @@ async def join(hub_url: str, invite: str, name: str, *, machine: str | None = No
             {"invite": invite, "name": name, "machine": machine or pc_name()},
         )
         if status != 200:
-            raise LinkError(body.get("error") or f"The hub refused ({status}).")
+            raise refused(body, status)
         async with http.get(f"{hub_url}/api/mode") as resp:
             with contextlib.suppress(Exception):
                 body["org"] = (await resp.json()).get("org")
@@ -506,7 +563,7 @@ async def link(
             http, f"{hub_url}/api/agent/link/start", {"machine": machine or pc_name()}
         )
         if status != 200:
-            raise LinkError(start.get("error") or f"The hub refused ({status}).")
+            raise refused(start, status)
         verify = hub_address(hub_url, start.get("verify_url"))
         say(f"Open {verify} (sign in there if you need to)")
         say(f"and type this code: {start['user_code']}")
@@ -526,7 +583,9 @@ async def link(
                 return _save_link(hub_url, result)
             if result.get("status") == "expired":
                 break
-        raise LinkError("The code expired before it was confirmed. Run link again.")
+        raise LinkError(
+            "The code expired before it was confirmed. Run link again.", "fleetlink.code_expired"
+        )
 
 
 async def login_link(hub_url: str, token: str, *, device: bool = False) -> str:
@@ -541,7 +600,7 @@ async def login_link(hub_url: str, token: str, *, device: bool = False) -> str:
             http, f"{hub_url}/api/agent/login-link", {"device": True} if device else {}
         )
     if status != 200 or "url" not in body:
-        raise LinkError(body.get("error") or f"The hub refused ({status}).")
+        raise refused(body, status)
     return hub_address(hub_url, body["url"])
 
 
@@ -554,9 +613,9 @@ async def wing_action(hub_url: str, token: str, action: str, wing: int | None) -
             http, f"{hub_url}/api/agent/wing", {"action": action, "wing": wing}
         )
     if status == 404 and "error" not in body:
-        raise LinkError("Your fleet's hub can't do this yet. Ask its admin to update it.")
+        raise LinkError(TOO_OLD, "hub.too_old")
     if status != 200:
-        raise LinkError(body.get("error") or f"The hub refused ({status}).")
+        raise refused(body, status)
     return body
 
 
@@ -567,9 +626,9 @@ async def op_action(hub_url: str, token: str, body: dict) -> dict:
     ) as http:
         status, answer = await _post(http, f"{hub_url}/api/agent/op", body)
     if status == 404 and "error" not in answer:
-        raise LinkError("Your fleet's hub can't do this yet. Ask its admin to update it.")
+        raise LinkError(TOO_OLD, "hub.too_old")
     if status != 200:
-        raise LinkError(answer.get("error") or f"The hub refused ({status}).")
+        raise refused(answer, status)
     return answer
 
 
@@ -584,9 +643,9 @@ async def member_actions(hub_url: str, token: str, member: str) -> dict:
     ):
         data = await resp.json(content_type=None) if resp.status != 404 else {}
         if resp.status == 404 and "error" not in data:
-            raise LinkError("Your fleet's hub can't do this yet. Ask its admin to update it.")
+            raise LinkError(TOO_OLD, "hub.too_old")
         if resp.status != 200:
-            raise LinkError(data.get("error") or f"The hub refused ({resp.status}).")
+            raise refused(data, resp.status)
         return data
 
 
@@ -601,10 +660,10 @@ async def member_action(hub_url: str, token: str, member: str, action: str, phas
             {"action": action, "phase": phase},
         )
     if status == 404 and "error" not in answer and "status" not in answer:
-        raise LinkError("Your fleet's hub can't do this yet. Ask its admin to update it.")
+        raise LinkError(TOO_OLD, "hub.too_old")
     if "status" in answer:  # how it went, refused or not: the page shows it on the button
         return answer
-    raise LinkError(answer.get("error") or f"The hub refused ({status}).")
+    raise refused(answer, status)
 
 
 async def send_ships(hub_url: str, token: str, channel: str | None, names: list[str]) -> bool:
@@ -658,8 +717,7 @@ async def member_looks(hub_url: str, token: str, member: str) -> dict:
         except (ValueError, RecursionError):
             found = {}
         if resp.status != 200 or not isinstance(found, dict):
-            error = found.get("error") if isinstance(found, dict) else None
-            raise LinkError(str(error or f"The hub refused ({resp.status}).")[:300])
+            raise refused(found, resp.status, most=300)
         return {"layouts": found.get("layouts"), "themes": found.get("themes")}
 
 
@@ -682,9 +740,11 @@ async def crew_candidates(hub_url: str, token: str) -> list[dict]:
         http.get(f"{hub_url}/api/agent/crew/candidates") as resp,
     ):
         if resp.status == 404:
-            raise LinkError("Your fleet's hub can't do crew yet. Ask its admin to update it.")
+            raise LinkError(
+                "Your fleet's hub can't do crew yet. Ask its admin to update it.", "hub.no_crew"
+            )
         if resp.status != 200:
-            raise LinkError(f"The hub refused ({resp.status}).")
+            raise refused(None, resp.status)
         data = await resp.json(content_type=None)
         return data.get("members", []) if isinstance(data, dict) else []
 
@@ -708,7 +768,7 @@ async def check_pc_link(hub_url: str, code: str) -> dict:
     async with hub_session(timeout=aiohttp.ClientTimeout(total=15)) as http:
         status, body = await _post(http, f"{hub_url}/api/agent/pc-link/check", {"code": code})
     if status != 200:
-        raise LinkError(body.get("error") or f"The hub refused ({status}).")
+        raise refused(body, status)
     return body
 
 
@@ -722,7 +782,7 @@ async def redeem_pc_link(hub_url: str, code: str, *, machine: str | None = None)
             {"code": code, "machine": machine or pc_name()},
         )
         if status != 200:
-            raise LinkError(body.get("error") or f"The hub refused ({status}).")
+            raise refused(body, status)
         if old:  # linked again (another account, or a fresh start): the hub forgets the old key
             with contextlib.suppress(aiohttp.ClientError, asyncio.TimeoutError):
                 await http.post(
