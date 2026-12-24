@@ -436,7 +436,7 @@
       {:else if host.session.start}
         <button type="button" class="set-btn small primary" disabled={host.session.busy} onclick={host.session.start}>Start a session</button>
       {/if}
-      <button type="button" class="set-btn small gear" aria-haspopup="dialog" aria-label="Mining settings" title="Your rates, screenshots and history" onclick={() => (settings = true)}>Settings</button>
+      <button type="button" class="set-btn small gear" aria-haspopup="dialog" aria-label="Mining settings" title="Your rates, sales, screenshots and history" onclick={() => (settings = true)}>Settings</button>
     </div>
     {#if host.session.endOffer}<p class="set-alert">The game closed. End the session if you're done; it carries on if you go back in.</p>{/if}
     {#if host.session.error}<p class="set-alert warn">{host.session.error}</p>{/if}
@@ -650,7 +650,7 @@
 </div>
 
 <!-- Outside the page's own box: it's a size container, which would hold a fixed dialog. -->
-{#if settings}<MiningSettings {m} {mats} {writes} history={host.session.history} onClose={() => (settings = false)} />{/if}
+{#if settings}<MiningSettings {m} {mats} {now} {writes} history={host.session.history} onClose={() => (settings = false)} />{/if}
 
 <style>
   .mining {
