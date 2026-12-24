@@ -122,7 +122,7 @@
     {:else if writes}
       <NewJob {r} inert={host.materials.inert} {slots} bind:form bind:dirty ondone={() => (open = false)} />
     {:else}
-      <p class="muted small">Pick a job to see it. Changes are made on the PC.</p>
+      <p class="muted small">Pick a job to see it. Changes are made on the PC, or from a device with Full control.</p>
     {/if}
   {/key}
 {/snippet}

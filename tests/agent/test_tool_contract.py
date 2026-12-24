@@ -284,7 +284,7 @@ def test_every_tool_has_a_route_and_mistakes_are_answered(monkeypatch):
     asyncio.run(main())
 
 
-DEVICES = {"mining": "280.2"}
+DEVICES = {"mining": "280.2", "refinery": "309.2"}
 """The tools a device with Full control may change, and the decision that says so."""
 
 

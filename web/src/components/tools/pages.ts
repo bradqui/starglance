@@ -20,5 +20,5 @@ export interface ToolPage {
 
 export const PAGES: Record<ToolId, ToolPage> = {
   mining: { page: MiningPage, sessions: true, devices: true },
-  refinery: { page: RefineryPage, sessions: false },
+  refinery: { page: RefineryPage, sessions: false, devices: true },
 };
