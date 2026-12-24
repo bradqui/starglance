@@ -4063,7 +4063,6 @@
   "error.languages.unreadable": "Vos langues ne peuvent pas être lues pour l’instant.",
 
   "error.layouts.bad_layout": "Une disposition est un objet contenant une liste d’éléments.",
-  "error.layouts.bad_text": "Vos dispositions contiennent du texte qui ne peut pas être enregistré.",
   "error.layouts.file_unreadable": "Le fichier de vos dispositions ne peut pas être lu pour l’instant. Réessayez.",
   "error.layouts.not_list": "Les dispositions forment une liste.",
   "error.layouts.not_objects": "Les dispositions sont des objets.",
@@ -4395,7 +4394,6 @@
   "error.telemetry.not_served": "La télémétrie est activée, mais cette version du jeu ne la fournit pas",
   "error.telemetry.passphrase_wanted": "Le jeu demande sa phrase secrète de télémétrie",
   "error.telemetry.switched_off": "Le jeu tourne avec la télémétrie désactivée",
-  "error.themes.bad_text": "Vos thèmes contiennent du texte qui ne peut pas être enregistré.",
 
   "error.themes.bad_theme": "Un thème est un objet avec un côté sombre et un côté clair.",
   "error.themes.file_unreadable": "Le fichier de vos thèmes ne peut pas être lu pour l’instant. Réessayez.",

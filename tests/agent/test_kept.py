@@ -219,7 +219,9 @@ def test_each_kind_says_every_refusal_in_its_own_sentence(what, one):
     so each kind has its own, under its own code."""
     for made in (what.not_a_list, what.too_many, what.not_objects, what.file_unreadable):
         assert made().said["code"].startswith(f"{what.key}.")
-    assert what.bad_text().said["code"] == f"{what.key}.bad_text"
+    # (Only a kind kept as it's written can hold half a letter; the others escape it.)
+    if what is languages:
+        assert what.bad_text().said["code"] == "languages.bad_text"
     assert what.unreadable()["code"] == f"{what.key}.unreadable"
 
 

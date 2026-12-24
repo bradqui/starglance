@@ -122,9 +122,6 @@ class Layouts(Kept):
             "Your layouts' file can't be read right now. Try again.", "layouts.file_unreadable"
         )
 
-    def bad_text(self) -> KeptError:
-        return KeptError("Your layouts have text in them that can't be saved.", "layouts.bad_text")
-
     def unreadable(self) -> dict:
         return said("Your layouts can't be read right now.", "layouts.unreadable")
 
@@ -143,9 +140,6 @@ class Themes(Kept):
         return KeptError(
             "Your themes' file can't be read right now. Try again.", "themes.file_unreadable"
         )
-
-    def bad_text(self) -> KeptError:
-        return KeptError("Your themes have text in them that can't be saved.", "themes.bad_text")
 
     def unreadable(self) -> dict:
         return said("Your themes can't be read right now.", "themes.unreadable")
