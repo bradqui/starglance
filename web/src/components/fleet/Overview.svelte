@@ -207,7 +207,7 @@
         <li in:pop={{ from: "top", scale: 1 }} class="{eventTone(e.kind, e.data)} cat-{eventCategory(e.kind)}" class:nearby={e.kind === "vehicle_destroyed"}>
           <span class="icon"><EventIcon kind={e.kind} size={13} /></span>
           <button class="name tap" style:--tap="14px" onclick={() => onOpen(e.member)}>{roster[e.member]?.name ?? t("overview.activity.someone")}</button>
-          <span class="text">{eventText(e.kind, e.data)}</span>
+          <span class="text" data-fit="cut">{eventText(e.kind, e.data)}</span>
           <time class="num">{since(e.t, now)}</time>
         </li>
       {:else}
