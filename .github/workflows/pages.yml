@@ -155,6 +155,24 @@ jobs:
         if: steps.what.outputs.demos == 'true'
         working-directory: site
         run: npm run screens
+      # The same pages in the made-up language, each beside itself in English: words a third
+      # longer than English's may not be cut off, leave their box or scroll out of sight. In a
+      # language the big-screen check also visits the cockpit's layouts and Settings at the
+      # desktop sizes. (The phones' demo pages only: the ops' pages on a test hub take as long
+      # again, and are run in a language by hand.)
+      - name: Every language fits, big screens (spec decision 343.1)
+        if: steps.what.outputs.demos == 'true'
+        working-directory: site
+        env:
+          LANG_TAG: en-XA
+        run: npm run screens
+      - name: Every language fits, phones (spec decision 343.1)
+        if: steps.what.outputs.demos == 'true'
+        working-directory: site
+        env:
+          LANG_TAG: en-XA
+          PHONE_OPS: "0"
+        run: npm run phone
       - name: Screenshots and clips
         if: steps.what.outputs.shots == 'true'
         working-directory: site

@@ -171,7 +171,7 @@
     </div>
     {/if}
 
-    <ol>
+    <ol data-fit="scroll">
       {#each keyedEvents(shown) as { e, key } (key)}
         <li
           class="c-{eventCategory(e.kind)} {eventTone(e.kind, e.data)}"
@@ -179,7 +179,7 @@
           in:pop={{ from: "top", scale: 1 }}
         >
           <span class="icon"><EventIcon kind={e.kind} size={12} /></span>
-          <span class="text">{eventText(e.kind, e.data)}</span>
+          <span class="text" data-fit="cut">{eventText(e.kind, e.data)}</span>
           <time class="num" title={clock(e.t)}>{since(e.t, ctx.now)}</time>
         </li>
       {:else}

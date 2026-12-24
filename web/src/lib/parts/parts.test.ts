@@ -134,8 +134,9 @@ describe("readings", () => {
 describe("readings in another language", () => {
   afterEach(showDefault);
   const english = en as Record<string, string>;
-  /** A narrow no-break space, between French thousands. */
-  const THIN = "\u202f";
+  /** Between French thousands: a no-break space, the plain one every typeface of the page
+   *  has, in place of the narrow one `Intl` writes (decision 343.1). */
+  const THIN = "\u00a0";
   const flying = (flight: object) => inShip({ flight });
 
   // No table carries words: each is looked up by id, and one without its key would show the key.

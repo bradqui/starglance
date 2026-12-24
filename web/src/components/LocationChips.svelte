@@ -48,26 +48,26 @@
 
 {#if bar}
   <div class="where inbar" aria-label={t("place.label")} use:byPriority>
-    {#if place}<span class="place" title={t("place.title")}>{place}</span>{/if}
+    {#if place}<span class="place" data-fit="cut" title={t("place.title")}>{place}</span>{/if}
     {#if loc.system}
-      <span class="opt wsys" data-p="3" title={t("place.system.title")}>{place ? "· " : ""}{loc.system}</span>
+      <span class="opt wsys" data-p="3" data-fit="cut" title={t("place.system.title")}>{place ? "· " : ""}{loc.system}</span>
     {/if}
     {#if route}
       <span class="kv" title={t("place.route.title")}
         ><b>{t("place.route.label")}</b><span>{routeText(route)}</span></span
       >
     {/if}
-    {#if loc.armistice}<span class="z good" title={t("place.armistice.title")}>{t("place.armistice.label")}</span>{/if}
-    {#if loc.crime_stat}<span class="z bad" title={wanted}>{t("place.crimestat.label", { level: String(loc.crime_stat) })}</span>{/if}
-    {#if loc.restricted}<span class="z bad" title={t("place.restricted.title")}>{t("place.restricted.label")}</span>{/if}
-    {#if loc.private}<span class="z warn" title={t("place.private.title")}>{t("place.private.label")}</span>{/if}
+    {#if loc.armistice}<span class="z good" data-fit="cut" title={t("place.armistice.title")}>{t("place.armistice.label")}</span>{/if}
+    {#if loc.crime_stat}<span class="z bad" data-fit="cut" title={wanted}>{t("place.crimestat.label", { level: String(loc.crime_stat) })}</span>{/if}
+    {#if loc.restricted}<span class="z bad" data-fit="cut" title={t("place.restricted.title")}>{t("place.restricted.label")}</span>{/if}
+    {#if loc.private}<span class="z warn" data-fit="cut" title={t("place.private.title")}>{t("place.private.label")}</span>{/if}
     {#if loc.comms === false}
-      <span class="z warn" title={t("place.comms.title")}>{t("place.comms.label")}</span>
+      <span class="z warn" data-fit="cut" title={t("place.comms.title")}>{t("place.comms.label")}</span>
     {:else if loc.monitored === false}
-      <span class="z warn" title={t("place.unmonitored.title")}>{t("place.unmonitored.label")}</span>
+      <span class="z warn" data-fit="cut" title={t("place.unmonitored.title")}>{t("place.unmonitored.label")}</span>
     {/if}
     {#if loc.jurisdiction}
-      <span class="opt wjur" data-p="2" title={t("place.jurisdiction.title_bar")}
+      <span class="opt wjur" data-p="2" data-fit="cut" title={t("place.jurisdiction.title_bar")}
         ><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v11 M5 13.5h6 M3 4.5h10 M3 4.5 1.2 9h3.6Z M13 4.5 11.2 9h3.6Z" /></svg
         >{loc.jurisdiction}</span
       >
@@ -80,20 +80,20 @@
   </div>
 {:else}
 <div class="where" aria-label={t("place.label")}>
-  {#if place}<span class="place" title={t("place.title")}>{place}</span>{/if}
+  {#if place}<span class="place" data-fit="cut" title={t("place.title")}>{place}</span>{/if}
   {#if route}
     <span class="kv" title={t("place.route.title")}
       ><b>{t("place.route.label")}</b><span>{routeText(route)}</span></span
     >
   {/if}
-  {#if loc.armistice}<span class="z good" title={t("place.armistice.title")}>{t("place.armistice.label")}</span>{/if}
-  {#if loc.crime_stat}<span class="z bad" title={wanted}>{t("place.crimestat.label", { level: String(loc.crime_stat) })}</span>{/if}
-  {#if loc.restricted}<span class="z bad" title={t("place.restricted.title")}>{t("place.restricted.label")}</span>{/if}
-  {#if loc.private}<span class="z warn" title={t("place.private.title")}>{t("place.private.label")}</span>{/if}
+  {#if loc.armistice}<span class="z good" data-fit="cut" title={t("place.armistice.title")}>{t("place.armistice.label")}</span>{/if}
+  {#if loc.crime_stat}<span class="z bad" data-fit="cut" title={wanted}>{t("place.crimestat.label", { level: String(loc.crime_stat) })}</span>{/if}
+  {#if loc.restricted}<span class="z bad" data-fit="cut" title={t("place.restricted.title")}>{t("place.restricted.label")}</span>{/if}
+  {#if loc.private}<span class="z warn" data-fit="cut" title={t("place.private.title")}>{t("place.private.label")}</span>{/if}
   {#if loc.comms === false}
-    <span class="z warn" title={t("place.comms.title")}>{t("place.comms.label")}</span>
+    <span class="z warn" data-fit="cut" title={t("place.comms.title")}>{t("place.comms.label")}</span>
   {:else if loc.monitored === false}
-    <span class="z warn" title={t("place.unmonitored.title")}>{t("place.unmonitored.label")}</span>
+    <span class="z warn" data-fit="cut" title={t("place.unmonitored.title")}>{t("place.unmonitored.label")}</span>
   {/if}
   {#if loc.system}<span class="kv sys" title={t("place.system.title")}><b>{t("place.system.label")}</b><span>{loc.system}</span></span>{/if}
   {#if loc.jurisdiction}

@@ -144,7 +144,7 @@
   <!-- Anyone's master warning: a slot of its own, so it moves nothing else. -->
   <div class="mid">
     {#if alarms.length}
-      <div class="alarms" role="alert">
+      <div class="alarms" role="alert" data-fit="cut scroll">
         <span class="tag {worst}">{t(worst === "bad" ? "alarm.warning" : "alarm.caution")}</span>
         {#each alarms.slice(0, 4) as a (a.id)}
           <button class="who-alarm {a.level}" onclick={() => onOpen(a.id)} title={t("fleet.bar.alarm.open", { name: a.name })}>

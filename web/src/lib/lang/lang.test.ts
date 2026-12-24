@@ -78,6 +78,10 @@ describe("the page's language", () => {
     expect(when(noon, { dateStyle: "long", timeZone: "UTC" })).toBe("23. Dezember 2026");
     showWords("fr", []);
     expect(whole(12345).replace(/\s/g, " ")).toBe("12 345");
+    // A plain no-break space, which every typeface of the page has: not the narrow one
+    // `Intl` writes, which none has (decision 343.1). In a count inside a message too.
+    expect(whole(12345)).toBe("12\u00a0345");
+    expect(t("quantum.distance.km", { n: 1234567 })).toBe("1\u00a0234\u00a0567 km");
     expect(listed(["Vol", "Combat", "Ops"])).toBe("Vol, Combat et Ops");
     showWords("ar", []);
     expect(whole(12345)).toMatch(/^12.345$/);
