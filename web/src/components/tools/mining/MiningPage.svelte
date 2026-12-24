@@ -295,7 +295,7 @@
   function openBags(shipId?: string) {
     const ship = m.ships.find((s) => s.id === shipId);
     bagWhere = shipId ?? m.ships[0]?.id ?? "station";
-    const free = !ship ? 0 : ship.rack == null ? (ship.role === "mining" ? 4 : 0) : ship.rack - m.bags.filter((b) => b.in === ship.id && b.how === "attached").length;
+    const free = ship?.role !== "mining" ? 0 : ship.rack == null ? 4 : ship.rack - m.bags.filter((b) => b.in === ship.id && b.how === "attached").length;
     bagHow = ship && free > 0 ? "attached" : "stowed";
     bagCount = ship && free > 0 ? free : 4;
     bagType = (ship?.bag_type && m.bag_types.some((t) => t.id === ship.bag_type) ? ship.bag_type : typeChoices[0]?.id) ?? "new";
