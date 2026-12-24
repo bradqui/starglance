@@ -1,0 +1,171 @@
+"""What a tool is to the rest of the agent (spec decision 318.1; docs/TOOLS.md): its name, what
+it hears about, what its page gets and what can be asked of it.
+
+A tool is a class here, listed in ``toolregistry.TOOLS``. Nothing else names it: the sessions
+tell every tool what the game says, the live feed carries each one's part by itself, and the
+server has a route for each. Tools never call each other: they share through the ledger.
+"""
+
+from __future__ import annotations
+
+import inspect
+import sqlite3
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, ClassVar
+
+if TYPE_CHECKING:
+    from .toolledger import Ledger
+    from .toolsessions import ToolSessions
+    from .toolstore import ToolStore
+
+
+@dataclass(frozen=True)
+class Activity:
+    """What a session can be of."""
+
+    id: str
+    label: str
+    operator: str | None = None
+    """``status.operator`` while doing it: when it's set and no session runs, Start is offered."""
+
+
+class Refused(RuntimeError):
+    """What was asked can't be done, in words for the player, with the answer's status."""
+
+    def __init__(self, status: int, message: str) -> None:
+        super().__init__(message)
+        self.status = status
+
+
+class Ask:
+    """What a page asked of a tool: its action, and values read as what they should be, so a
+    tool never handles something else. ``desk``: what the server can do for it."""
+
+    def __init__(self, body: object, desk: object = None) -> None:
+        if not isinstance(body, dict) or not isinstance(body.get("action"), str):
+            raise ValueError("Bad request.")
+        self.body = body
+        self.action: str = body["action"]
+        self.desk = desk
+
+    def text(self, name: str) -> str:
+        v = self.body.get(name)
+        return v if isinstance(v, str) else ""
+
+    def ids(self, name: str) -> list[str]:
+        v = self.body.get(name)
+        return [x for x in v if isinstance(x, str)] if isinstance(v, list) else []
+
+    def number(self, name: str) -> float:
+        v = self.body.get(name)
+        if isinstance(v, bool) or not isinstance(v, int | float):
+            raise ValueError(f"{name}: a number.")
+        return float(v)
+
+    def maybe_number(self, name: str) -> float | None:
+        return None if self.body.get(name) is None else self.number(name)
+
+    def items(self, name: str) -> list:
+        v = self.body.get(name)
+        if not isinstance(v, list):
+            raise ValueError("Bad request.")
+        return v
+
+
+class Tool:
+    """One tool. ``do_<action>(ask)`` is each thing its page can ask for, and what it returns
+    is the answer; ``ValueError`` says what's wrong, for the player."""
+
+    id: ClassVar[str]
+    """In its route, its events, its details and the page: never changed or used again."""
+    label: ClassVar[str]
+    activity: ClassVar[Activity | None] = None
+    """Its sessions, if it has any; its id is the tool's."""
+
+    def __init__(self, sessions: ToolSessions) -> None:
+        self.sessions = sessions
+        self.store: ToolStore = sessions.store
+        self.ledger: Ledger = sessions.ledger
+        self.result: dict | None = None
+        """What the last change did, in plain words, for the page's result line."""
+
+    @property
+    def db(self) -> sqlite3.Connection:
+        return self.store.db
+
+    # ------------------------------------------------------------ what it's told
+
+    def seen(self, ship: str | None, place: str | None, t: int) -> None:
+        """The ship you're in and where, every frame; (None, None) as you leave the game."""
+
+    def session_started(self, ship: str | None) -> None:
+        """One of its sessions started, with you in ``ship``."""
+
+    def session_ended(self, sid: str) -> None:
+        """One of its sessions ended."""
+
+    # ------------------------------------------------------------ what it's asked
+
+    def state(self) -> dict:
+        """What its page gets. From its own details and the ledger, and it has to stand rows
+        of other tools', of the same kind too."""
+        raise NotImplementedError
+
+    def totals(self, sid: str) -> dict | None:
+        """What one of its sessions came to, for the list of sessions."""
+        return None
+
+    @classmethod
+    def actions(cls) -> list[str]:
+        return sorted(n[3:] for n in dir(cls) if n.startswith("do_"))
+
+    async def act(self, ask: Ask) -> object:
+        do = getattr(self, f"do_{ask.action}", None) if ask.action.isidentifier() else None
+        if do is None:
+            raise ValueError("Bad request.")
+        out = do(ask)
+        return await out if inspect.isawaitable(out) else out
+
+    # ------------------------------------------------------------ its own things
+
+    def event(
+        self,
+        db: sqlite3.Connection,
+        kind: str,
+        subject: str,
+        subject_id: str,
+        data: dict,
+        t: int,
+        source: str = "entered",
+    ) -> None:
+        self.store.event(
+            db,
+            tool=self.id,
+            t=t,
+            subject=subject,
+            subject_id=subject_id,
+            kind=kind,
+            source=source,
+            data=data,
+        )
+
+    def details(self, row: sqlite3.Row) -> dict:
+        """What this tool keeps on an entry; nothing when it's never touched it."""
+        return self.ledger.details(row, self.id)
+
+    def set_details(self, db: sqlite3.Connection, eid: str, **changes) -> None:
+        self.ledger.set_details(db, eid, self.id, **changes)
+
+    def session(self) -> str | None:
+        """The running session, if it's one of this tool's."""
+        return self.sessions.running if self.sessions.activity() == self.id else None
+
+    def changed(self) -> None:
+        """Something its page shows changed."""
+        self.sessions.changed()
+
+    def done(self, lines: list[str]) -> dict:
+        """A change was made: say what it did."""
+        self.result = {"t": self.sessions.clock(), "lines": lines}
+        self.changed()
+        return self.result

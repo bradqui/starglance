@@ -678,7 +678,7 @@ def test_full_control_changes_mining_as_the_pc_does(tmp_path):
                 out["on"] = await call(rate, {"Origin": url})
                 lan.settings.paused = True
                 out["paused"] = (await call(rate, {"Origin": url}))[0]
-        return out, seen, server.tools.mining.rates()
+        return out, seen, server.tools.tool("mining").rates()
 
     out, seen, rates = asyncio.run(_world(tmp_path, work))
     assert out["off"][0] == 403 and "Full control is off" in out["off"][1]["error"]

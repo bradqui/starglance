@@ -185,6 +185,12 @@ class Ledger:
         mine = json.loads(row["details"] or "{}").get(tool)
         return mine if isinstance(mine, dict) else {}
 
+    def start_details(self, db: sqlite3.Connection, eid: str, tool: str, details: dict) -> None:
+        """``tool`` begins to keep an entry another made."""
+        row = db.execute("SELECT details FROM holdings WHERE id = ?", (eid,)).fetchone()
+        every = {**json.loads(row["details"] or "{}"), tool: details}
+        db.execute("UPDATE holdings SET details = ? WHERE id = ?", (json.dumps(every), eid))
+
     def set_details(self, db: sqlite3.Connection, eid: str, tool: str, **changes) -> None:
         """Change ``tool``'s own details (None takes one away); every other tool's stay."""
         row = db.execute("SELECT details FROM holdings WHERE id = ?", (eid,)).fetchone()
