@@ -665,7 +665,7 @@ class App:
             try:
                 w.show()
                 w.restore()
-                self._bring_back(w)
+                self._bring_back(w, pop=True)
                 return
             except Exception:  # noqa: BLE001 (closed under us)
                 self.actions_window = None
@@ -679,7 +679,7 @@ class App:
             background_color=BG,
         )
         w.events.shown += lambda: no_activate(w)
-        w.events.shown += lambda: self._bring_back(w)
+        w.events.shown += lambda: self._bring_back(w, pop=True)
         w.events.closing += lambda: self._remember_actions(w)
         w.events.closed += lambda: self._actions_closed(w)
         self.actions_window = w
@@ -714,13 +714,12 @@ class App:
         self.hidden = False
         self._taskbar(self.window)
 
-    def _bring_back(self, window) -> None:
+    def _bring_back(self, window, *, pop: bool = False) -> None:
         """A window that's on no screen can't be seen or dragged back, however often it's
         shown (issue #275): it goes to the middle of the main one, at the size it was
-        remembered with. Called after every show."""
-        main = window is self.window
-        kept = (self.prefs if main else self.prefs.get("actions_window")) or {}
-        usual = USUAL_SIZE if main else ACTIONS_SIZE
+        remembered with. Called after every show. ``pop``: the Actions pop-out."""
+        kept = (self.prefs.get("actions_window") if pop else self.prefs) or {}
+        usual = ACTIONS_SIZE if pop else USUAL_SIZE
         try:
             place = winplace.saved_place(kept, *usual)
             if winplace.bring_back(window, (place["width"], place["height"]), usual):
