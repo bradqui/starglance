@@ -117,6 +117,8 @@ function savedTool(): ToolId {
   }
   return TOOLS[0].id;
 }
+/** A phone's sheet of tools is open: from its button, or Tools tapped again in the bar. */
+export const toolSheet = $state({ open: false });
 /** The tool picked last (a saved preference: no Auto, it never follows what you do). */
 export const toolPick = $state<{ id: ToolId }>({ id: savedTool() });
 /** What's typed on the tool's page and not saved, in a word or two ("Update contents"): its page
@@ -135,6 +137,12 @@ export function pickTool(id: ToolId, sure = false): void {
   } catch {
     /* storage unavailable: fine */
   }
+}
+
+/** A line about a tool where one is picked: the session it has running, else what it's for. */
+export function toolLine(t: { id: string; sub: string }, running: ToolSession | null, now: number): { text: string; live: boolean } {
+  if (running?.activity !== t.id) return { text: t.sub, live: false };
+  return { text: `Session running · ${duration(activeMs(running, now))} in the game`, live: true };
 }
 
 /** Why your tool records can't be opened, in the agent's words. */
