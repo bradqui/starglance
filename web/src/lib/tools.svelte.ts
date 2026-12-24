@@ -130,7 +130,7 @@ export const TOOLS: { id: ToolId; name: string; sub: string; icon: string }[] = 
   {
     id: "shopping",
     name: "Requisitions",
-    sub: "Lists of what you need, and where to get it",
+    sub: "What you need, and where to get it",
     icon: "M2 3h2l1.6 7h6.6l1.3-5H4.6 M6.5 13h.01 M11.5 13h.01",
   },
 ];
