@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Picking a tool on a phone (decision PRN.1): a button that says which one is up, and a
+  // Picking a tool on a phone (decision 349.1): a button that says which one is up, and a
   // sheet of them all, with room for a line each. Tools tapped again in the bar along the
   // bottom opens the same sheet (App.svelte). The PC's is the Tool pick list (ToolPick.svelte).
   import { pickTool, toolLine, TOOLS, toolSheet, type ToolId, type ToolSession } from "../../lib/tools.svelte";
