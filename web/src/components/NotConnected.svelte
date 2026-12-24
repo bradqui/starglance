@@ -7,6 +7,8 @@
   import { PrefsStore } from "../lib/prefs.svelte";
   import { applyTheme, DEFAULT_THEME, forcedTheme, THEME_BY_ID } from "../lib/themes";
   import Card from "./fleet/Card.svelte";
+  import T from "./T.svelte";
+  import { t } from "../lib/lang/lang.svelte";
 
   // The house look, in your dark or light choice, as the hub's sign-in page wears.
   const store = new PrefsStore();
@@ -22,17 +24,12 @@
   });
 </script>
 
-<Card title="Starglance" subtitle="on this PC">
+<Card title="Starglance" subtitle={t("notconnected.subtitle")}>
   <div class="intro">
-    <h1>Open this from Starglance</h1>
-    <p>
-      This browser isn't connected to Starglance yet. Right-click Starglance's icon in the tray, by the clock, and choose
-      <b>Open in browser</b>. You only have to do this once.
-    </p>
-    <p class="set-note">
-      You can also run <code>starglance cockpit</code> in a terminal. Starglance only answers pages it opened, so nobody else using this
-      PC can see or use your cockpit.
-    </p>
+    <h1>{t("notconnected.title")}</h1>
+    <!-- The tray's own word for it, so the two can't drift apart. -->
+    <p><T id="notconnected.how" values={{ open: t("tray.open_browser") }} /></p>
+    <p class="set-note"><T id="notconnected.also" /></p>
   </div>
 </Card>
 

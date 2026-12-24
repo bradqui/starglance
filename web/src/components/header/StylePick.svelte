@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { AUTO, SCREENS, type CustomLayout } from "../../lib/custom/model";
+  import { AUTO, type CustomLayout } from "../../lib/custom/model";
+  import { t } from "../../lib/lang/lang.svelte";
   import { DECKS, LAYOUT_MODES, type Deck, type LayoutMode } from "../../lib/layouts";
   import PickList, { type PickGroup } from "./PickList.svelte";
   // The Style pick list (decision 261.1): the layout, and in the Context deck which deck is up,
@@ -49,53 +50,53 @@
   const MANAGE = "M2.5 4.5h2 M7 4.5h6.5 M2.5 8h2 M7 8h6.5 M2.5 11.5h2 M7 11.5h6.5";
   const AUTO_ICON = "M8 2.5a5.5 5.5 0 1 0 5.5 5.5 M13.5 2.5v3h-3";
   const showsDeck = $derived(!layout || layout === "deck");
-  const deckName = $derived(DECKS.find((d) => d.id === deck)?.name ?? deck);
-  const layoutName = $derived((layout === "custom" && mine?.showing?.name) || (LAYOUT_MODES.find((l) => l.id === layout)?.name ?? ""));
+  const deckName = $derived(t(`deck.${deck}.name`));
+  const layoutName = $derived((layout === "custom" && mine?.showing?.name) || (layout ? t(`layout.${layout}.name`) : ""));
   const onAuto = $derived(!!mine?.auto && mine.picked === AUTO);
 
   const groups = $derived.by<PickGroup[]>(() => {
     const out: PickGroup[] = [];
     if (layout)
       out.push({
-        title: "Layout",
-        options: LAYOUT_MODES.filter((l) => l.id !== "custom").map((l) => ({ id: `layout:${l.id}`, name: l.name, sub: l.blurb, icon: ICON[l.id], on: layout === l.id })),
+        title: t("style.layout"),
+        options: LAYOUT_MODES.filter((l) => l.id !== "custom").map((l) => ({ id: `layout:${l.id}`, name: t(`layout.${l.id}.name`), sub: t(`layout.${l.id}.blurb`), icon: ICON[l.id], on: layout === l.id })),
       });
     if (mine && (mine.list.length || mine.onNew)) {
       const here = layout === "custom";
       out.push({
-        title: "Your layouts",
+        title: t("style.yours"),
         options: [
-          ...(mine.auto ? [{ id: `mine:${AUTO}`, name: "Auto", sub: `Matches what you're doing${mine.showing ? ` (${mine.showing.name} right now)` : ""}`, icon: AUTO_ICON, on: here && onAuto }] : []),
+          ...(mine.auto ? [{ id: `mine:${AUTO}`, name: t("style.auto.name"), sub: mine.showing ? t("style.auto.matches_now", { layout: mine.showing.name }) : t("style.auto.matches"), icon: AUTO_ICON, on: here && onAuto }] : []),
           ...mine.list.map((l) => ({
             id: `mine:${l.id}`,
             name: l.name,
-            sub: `Made for ${SCREENS[l.screen].name.toLowerCase()}`,
+            sub: t("style.made_for", { screen: l.screen.replace("-", "_") }),
             icon: ICON.custom,
             on: here && !onAuto && mine.showing?.id === l.id,
-            tag: here && onAuto && mine.showing?.id === l.id ? "auto" : undefined,
+            tag: here && onAuto && mine.showing?.id === l.id ? t("style.tag.auto") : undefined,
           })),
-          ...(mine.onEdit && here && mine.showing ? [{ id: "do:edit", name: `Edit ${mine.showing.name}`, sub: "Move, resize, add, and remove its parts", icon: EDIT, on: false }] : []),
-          ...(mine.onNew ? [{ id: "do:new", name: "New layout", sub: "Start from a ready-made one or an empty screen", icon: NEW, on: false }] : []),
-          ...(mine.onManage ? [{ id: "do:manage", name: "Manage layouts", sub: "Rename, reorder, copy, or delete them", icon: MANAGE, on: false }] : []),
+          ...(mine.onEdit && here && mine.showing ? [{ id: "do:edit", name: t("style.edit.name", { name: mine.showing.name }), sub: t("style.edit.sub"), icon: EDIT, on: false }] : []),
+          ...(mine.onNew ? [{ id: "do:new", name: t("style.new.name"), sub: t("style.new.sub"), icon: NEW, on: false }] : []),
+          ...(mine.onManage ? [{ id: "do:manage", name: t("style.manage.name"), sub: t("style.manage.sub"), icon: MANAGE, on: false }] : []),
         ],
       });
     }
     if (showsDeck)
       out.push({
-        title: "Deck",
+        title: t("style.deck"),
         options: [
-          { id: "deck:auto", name: "Auto", sub: `Changes with what you're doing: now ${deckName}`, icon: AUTO_ICON, on: !pinned },
+          { id: "deck:auto", name: t("style.auto.name"), sub: t("style.auto.deck", { deck: deckName }), icon: AUTO_ICON, on: !pinned },
           ...DECKS.map((d) => ({
             id: `deck:${d.id}`,
-            name: d.name,
-            sub: d.blurb,
+            name: t(`deck.${d.id}.name`),
+            sub: t(`deck.${d.id}.blurb`),
             icon: ICON.deck,
             on: pinned === d.id,
-            tag: !pinned && deck === d.id ? "auto" : undefined,
+            tag: !pinned && deck === d.id ? t("style.tag.auto") : undefined,
           })),
         ],
       });
-    else if (layout !== "custom") out.push({ title: "Deck", options: [], note: "The Context deck changes with what you're doing: Flight, Combat, On foot, Ops." });
+    else if (layout !== "custom") out.push({ title: t("style.deck"), options: [], note: t("style.deck_note") });
     return out;
   });
 
@@ -111,22 +112,22 @@
 </script>
 
 <PickList
-  label={layout ? "Style" : "Deck"}
+  label={layout ? t("style.label") : t("style.deck")}
   icon={showsDeck ? ICON.deck : ICON[layout!]}
-  title={layout ? "Pick a layout, and in the Context deck a deck" : "Pick a deck"}
+  title={layout ? t("style.title") : t("style.title_deck")}
   {groups}
   {align}
-  footer={layout ? "Arrange Grid and more in Settings → Layout" : undefined}
+  footer={layout ? t("style.footer") : undefined}
   onPick={pick}
 >
   {#snippet face()}
     {#if showsDeck}
-      {#if layout}<span class="long">Context deck <span class="sub">·</span></span>{/if}
+      {#if layout}<span class="long">{t("layout.deck.name")} <span class="sub">·</span></span>{/if}
       {deckName}
-      {#if pinned}<span class="sub">kept</span>{:else}<span class="auto">auto</span>{/if}
+      {#if pinned}<span class="sub">{t("style.tag.kept")}</span>{:else}<span class="auto">{t("style.tag.auto")}</span>{/if}
     {:else}
       <span class="own">{layoutName}</span>
-      {#if layout === "custom" && onAuto}<span class="auto">auto</span>{/if}
+      {#if layout === "custom" && onAuto}<span class="auto">{t("style.tag.auto")}</span>{/if}
     {/if}
   {/snippet}
 </PickList>

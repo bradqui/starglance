@@ -4,6 +4,7 @@ import "./designs.css";
 import "./settings.css";
 import { beatCss } from "./lib/beat-css";
 import { installHints } from "./lib/hints";
+import { startLanguage } from "./lib/lang/lang.svelte";
 import type { HubMode } from "./lib/types";
 
 // One page, two homes: the agent serves it on 127.0.0.1 (your own cockpit view),
@@ -25,7 +26,8 @@ async function detectMode(): Promise<HubMode | null> {
 beatCss();
 installHints();
 const target = document.getElementById("app")!;
-const hub = await detectMode();
+// The page's language is in hand before anything is drawn, so nothing shows in English first.
+const [hub] = await Promise.all([detectMode(), startLanguage()]);
 // Each home loads only its own code (the shared parts are split out by the build).
 export default hub
   ? mount((await import("./components/fleet/FleetApp.svelte")).default, { target, props: { mode: hub } })

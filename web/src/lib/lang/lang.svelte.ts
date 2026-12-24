@@ -1,0 +1,239 @@
+// The language the page is in (decisions 326.1 to 326.5).
+//
+// Every word the page shows is a key in web/src/lang/en.json, and `t("key")` gives it in the
+// language on show. English is part of the page. Another language is one file, fetched from
+// the page's own address before the page is built, so nothing flashes in English first. A
+// string a language doesn't have, or has in a way the reader won't take, comes from the next
+// in line: the language, the one it's based on, then English.
+//
+// `t()` reads the language as state, so text drawn with it changes the moment the language
+// does. That only works where it's called while drawing: a table made when the page loads
+// holds keys, never words.
+import en from "../../lang/en.json";
+import { chain, ENGLISH, language, MADE_UP, nearest } from "./languages";
+import { fits, format, MAX_LENGTH, parse, pieces, type Message, type Piece, type Rules, type Values } from "./message";
+import { pseudo } from "./pseudo";
+
+/** A key of the English file: every string there is. */
+export type Key = keyof typeof en;
+export type Table = Record<string, string>;
+export type { Values } from "./message";
+
+/** A key's shape: lowercase words joined by dots. Keys are never renamed (decision 326.1). */
+export const KEY = /^[a-z][a-z0-9]*(\.[a-z0-9_]+)+$/;
+
+// Which languages have a file, and a mark of each file's contents (web/lang.ts). Pages built
+// without it (the parts page) have English alone.
+declare const __LANGS__: Record<string, string> | undefined;
+const FILES: Record<string, string> = typeof __LANGS__ === "undefined" ? {} : __LANGS__;
+
+const ENGLISH_WORDS: Table = en;
+const englishRead = new Map<string, Message | null>();
+function english(key: string): Message | null {
+  let m = englishRead.get(key);
+  if (m === undefined) {
+    const text = Object.hasOwn(ENGLISH_WORDS, key) ? ENGLISH_WORDS[key] : undefined;
+    m = typeof text === "string" ? parse(text) : null;
+    englishRead.set(key, m);
+  }
+  return m;
+}
+
+/** A language on show: its words nearest first, and how it writes numbers, dates and plurals. */
+class Shown implements Rules {
+  readonly read = new Map<string, Message>();
+  readonly numbers: Intl.NumberFormat;
+  /** What stands between a number's whole part and the rest: "." or ",". */
+  readonly point: string;
+  #cardinal: Intl.PluralRules;
+  #ordinal: Intl.PluralRules;
+  #dates = new Map<string, Intl.DateTimeFormat>();
+  #lists?: Intl.ListFormat;
+
+  /** The language `Intl` is asked for. */
+  readonly intl: string;
+  /** Digits are 0 to 9 in every language, as on the game's own HUD. */
+  #digits: { numberingSystem?: string };
+  /** For dates: the language, or the browser's own while nobody has chosen one. */
+  #locale: string | undefined;
+
+  constructor(
+    readonly tag: string,
+    /** The language it is for `Intl`. None: nobody chose a language, so it's English with
+     *  numbers and dates as the browser writes them, which is how the page was before it
+     *  came in languages (decision 326.4). */
+    intl: string | null,
+    /** Its words, nearest first. English is under them all. */
+    readonly tables: Table[],
+    /** The made-up language: the room each short word has. */
+    readonly madeUp: Record<string, number> | null = null,
+  ) {
+    this.intl = intl ?? ENGLISH;
+    this.#locale = intl ?? undefined;
+    this.#digits = intl ? { numberingSystem: "latn" } : {};
+    this.numbers = new Intl.NumberFormat(this.#locale, this.#digits);
+    this.point = intl ? (this.numbers.formatToParts(1.5).find((p) => p.type === "decimal")?.value ?? ".") : ".";
+    this.#cardinal = new Intl.PluralRules(this.intl);
+    this.#ordinal = new Intl.PluralRules(this.intl, { type: "ordinal" });
+  }
+
+  plural(n: number, ordinal: boolean): string {
+    return (ordinal ? this.#ordinal : this.#cardinal).select(n);
+  }
+  number(n: number): string {
+    return this.numbers.format(n);
+  }
+  date(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+    const k = JSON.stringify(options);
+    let f = this.#dates.get(k);
+    if (!f) this.#dates.set(k, (f = new Intl.DateTimeFormat(this.#locale, { ...this.#digits, ...options })));
+    return f;
+  }
+  list(): Intl.ListFormat {
+    return (this.#lists ??= new Intl.ListFormat(this.intl, { type: "conjunction" }));
+  }
+
+  /** A key's message, read once. */
+  message(key: string): Message {
+    let m = this.read.get(key);
+    if (m !== undefined) return m;
+    const e = english(key);
+    m = e ?? key; // a key no language has shows as itself
+    for (const table of this.tables) {
+      const text = Object.hasOwn(table, key) ? table[key] : undefined;
+      if (typeof text !== "string") continue;
+      const read = parse(text);
+      // Only what the English asks for: see `fits`.
+      if (read === null || e === null || !fits(read, e)) continue;
+      m = read;
+      break;
+    }
+    if (this.madeUp) m = pseudo(m, this.madeUp[key]);
+    this.read.set(key, m);
+    return m;
+  }
+}
+
+/** A tag `Intl` takes, or English's. */
+function intlTag(tag: string): string {
+  try {
+    return Intl.getCanonicalLocales(tag)[0] ?? ENGLISH;
+  } catch {
+    return ENGLISH;
+  }
+}
+
+let shown = $state.raw(new Shown(ENGLISH, null, []));
+const NONE: Values = {};
+
+/** A string in the language on show. `values` fills in its `{names}`. */
+export function t(key: Key, values?: Values): string {
+  const s = shown;
+  const m = s.read.get(key) ?? s.message(key);
+  return typeof m === "string" ? m : format(m, values ?? NONE, s);
+}
+
+/** The same in pieces, for a message with `<b>` or a link in it (components/T.svelte). */
+export function parts(key: Key, values?: Values): Piece[] {
+  const s = shown;
+  return pieces(s.message(key), values ?? NONE, s);
+}
+
+/** A key that came as data (a table's, or later a code from the agent or the hub): its
+ *  string, or null when this page has no such key. */
+export function maybe(key: string, values?: Values): string | null {
+  return Object.hasOwn(ENGLISH_WORDS, key) ? t(key as Key, values) : null;
+}
+
+/** The language on show. */
+export const lang = {
+  /** Its tag: "en", "fr", "pt-BR". */
+  get tag(): string {
+    return shown.tag;
+  },
+  /** Every language that has a file, English first. */
+  get supplied(): string[] {
+    return [ENGLISH, ...Object.keys(FILES).filter((f) => f !== ENGLISH && language(f))];
+  },
+};
+
+// -- numbers, dates and lists, as the language writes them
+
+/** A number with the language's thousands: 12,345 (12 345 in French). */
+export function whole(n: number): string {
+  return shown.numbers.format(n);
+}
+
+/** A number with so many decimals and no thousands: 10.5 (10,5 in French). */
+export function fixed(n: number, digits = 0): string {
+  const s = n.toFixed(digits);
+  const point = shown.point;
+  return point === "." ? s : s.replace(".", point);
+}
+
+/** A date or a time, in the language's own order and words. */
+export function when(ms: number | Date, options: Intl.DateTimeFormatOptions): string {
+  return shown.date(options).format(ms);
+}
+
+/** "Flight, Combat, and Ops", as the language joins a list. */
+export function listed(items: string[]): string {
+  return shown.list().format(items);
+}
+
+// -- choosing it
+
+/** A language file's contents, rebuilt: keys with text, and nothing else. */
+export function table(raw: unknown): Table | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const out: Table = Object.create(null);
+  for (const [k, v] of Object.entries(raw)) if (typeof v === "string" && v.length <= MAX_LENGTH && KEY.test(k)) out[k] = v;
+  return out;
+}
+
+const fetched = new Map<string, Promise<Table | null>>();
+function fetchWords(tag: string): Promise<Table | null> {
+  let p = fetched.get(tag);
+  if (!p) {
+    p = fetch(`${import.meta.env.BASE_URL}lang/${tag}.json?v=${FILES[tag]}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then(table)
+      .catch(() => null); // not there, or the page came back in its place: English
+    fetched.set(tag, p);
+  }
+  return p;
+}
+
+/** Shows these words (nearest first, over English) as the language `tag`. */
+export function showWords(tag: string, tables: Table[], madeUp: Record<string, number> | null = null): void {
+  shown = new Shown(tag, intlTag(madeUp ? ENGLISH : tag), tables, madeUp);
+  if (typeof document !== "undefined") document.documentElement.lang = shown.intl;
+}
+
+/** Back to how a page starts: English, with nobody having chosen it. */
+export function showDefault(): void {
+  shown = new Shown(ENGLISH, null, []);
+  if (typeof document !== "undefined") document.documentElement.lang = ENGLISH;
+}
+
+/** Puts the page in a language Starglance comes in, or the nearest to what was asked
+ *  (`fr-CA` is French). False when there's none, and the page stays as it was. */
+export async function showLanguage(asked: string): Promise<boolean> {
+  if (asked === MADE_UP) {
+    const notes = (await import("../../lang/notes.json")).default as Record<string, { max?: number }>;
+    showWords(MADE_UP, [], Object.fromEntries(Object.entries(notes).flatMap(([k, n]) => (n.max ? [[k, n.max]] : []))));
+    return true;
+  }
+  const l = nearest(asked);
+  if (!l) return false;
+  const tables = await Promise.all(chain(l.tag).filter((f) => f in FILES).map(fetchWords));
+  showWords(l.tag, tables.filter((x): x is Table => x !== null));
+  return true;
+}
+
+/** The language a page starts in. For now only what the address asks for (`?lang=fr`): the
+ *  setting comes when every page has been moved to keys (decision 326.5). */
+export async function startLanguage(): Promise<void> {
+  const asked = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("lang");
+  if (asked) await showLanguage(asked);
+}
