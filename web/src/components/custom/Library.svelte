@@ -12,8 +12,10 @@
     about: string;
     part: Part_;
   }
-  const LIB: { title: string; items: Item[] }[] = [
+  // (A section is known by its id. Its title is only what's shown.)
+  const LIB: { id: string; title: string; items: Item[] }[] = [
     {
+      id: "blocks",
       title: "Building blocks",
       items: [
         { key: "group", name: "Group", about: "A panel that holds other parts. When you move it, everything in it moves too.", part: { kind: "group", title: "Group" } },
@@ -22,6 +24,7 @@
       ],
     },
     ...GROUPS.map((g) => ({
+      id: g.id as string,
       title: g.name,
       items: READING_IDS.filter((r) => READINGS[r].group === g.id).map((r) => ({
         key: `r:${r}`,
@@ -31,6 +34,7 @@
       })),
     })),
     {
+      id: "panels",
       title: "Whole panels",
       items: PANEL_IDS.filter((p) => p !== "heading" && p !== "actions").map((p) => ({ key: `p:${p}`, name: PANELS[p].title, about: `${PANELS[p].blurb}.`, part: { kind: "panel", panel: p } as Part_ })),
     },
@@ -39,6 +43,7 @@
 
 <script lang="ts">
   import { onDestroy, tick } from "svelte";
+  import { DASH } from "../../lib/format";
   import type { PanelCtx } from "../../lib/context";
   import { sizeOf, type CustomLayout, type LayoutPart, type NewPart } from "../../lib/custom/model";
   import { sample, sampleEvents } from "../../lib/custom/sample";
@@ -70,7 +75,7 @@
   } = $props();
 
   let query = $state("");
-  let open = $state<string | null>("Flight");
+  let open = $state<string | null>("flight");
   const found = $derived.by(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     if (!words.length) return null;
@@ -93,7 +98,7 @@
     const r = READINGS[i.part.reading];
     if (missing(r, ctx)) return "";
     const l = r.read(ctx);
-    return l.text === "—" ? "" : [l.text, l.unit].filter(Boolean).join(" ");
+    return l.text === DASH ? "" : [l.text, l.unit].filter(Boolean).join(" ");
   }
 
   // -- the card
@@ -184,13 +189,13 @@
     near?.focus();
     if (e.key === "Escape") hide();
   }
-  async function section(title: string) {
+  async function section(id: string) {
     hide();
-    open = open === title ? null : title;
+    open = open === id ? null : id;
     await tick();
     if (shares || !open) return;
     // In a list that scrolls whole, what closed above may have carried this one away.
-    setTimeout(() => list?.querySelector(`[data-section="${CSS.escape(title)}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }), USUAL + 40);
+    setTimeout(() => list?.querySelector(`[data-section="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }), USUAL + 40);
   }
 
   // -- its picture: the part itself, in a little layout of its own
@@ -227,7 +232,7 @@
     const r = p?.kind === "reading" ? READINGS[p.reading] : null;
     const foot = r ? r.group === "foot" : p?.kind === "panel" && !PANELS[p.panel].ship && PANELS[p.panel].stream;
     const look = r?.group === "fleet" ? null : r?.read(ctx);
-    const lacks = r ? look && !["faces", "lights"].includes(r.kind) && look.value == null && (look.tone === "muted" || look.text === "—" || !!missing(r, ctx)) : p?.kind !== "action" && p?.kind !== "note";
+    const lacks = r ? look && !["faces", "lights"].includes(r.kind) && look.value == null && (look.tone === "muted" || look.text === DASH || !!missing(r, ctx)) : p?.kind !== "action" && p?.kind !== "note";
     const bare = r && ["faces", "lights"].includes(r.kind) && (!ctx.ship || (r.kind === "faces" && !ctx.ship.shields.faces));
     if (!lacks && !bare) return ctx;
     const snap = foot ? onFoot : flight;
@@ -304,13 +309,13 @@
       {#each found as i (i.key)}{@render row(i)}{:else}<p class="set-note">Nothing matches “{query}”.</p>{/each}
     </div>
   {:else}
-    {#each LIB as g (g.title)}
-      <section class:open={open === g.title} data-section={g.title}>
-        <button type="button" class="head set-title" aria-expanded={open === g.title} onclick={() => section(g.title)}>
+    {#each LIB as g (g.id)}
+      <section class:open={open === g.id} data-section={g.id}>
+        <button type="button" class="head set-title" aria-expanded={open === g.id} onclick={() => section(g.id)}>
           <span>{g.title}</span>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" /></svg>
         </button>
-        {#if open === g.title}
+        {#if open === g.id}
           <!-- (Sharing the height, the section's own growing does the sliding.) -->
           <div class="wrap" transition:fold={{ duration: shares ? 0 : USUAL }}>
             <div class="items" transition:fade={{ duration: USUAL }}>{#each g.items as i (i.key)}{@render row(i)}{/each}</div>

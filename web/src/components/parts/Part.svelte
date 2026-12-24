@@ -8,7 +8,7 @@
   import type { Color, Pieces } from "../../lib/parts/gauge";
   import { enlarged, remNow, type Align, type TextSize } from "../../lib/parts/size";
   import { DASH } from "../../lib/format";
-  import { along01, gaugeOf, missing, NO_SHIP, READINGS, speedUnit, type ReadingId } from "../../lib/parts/readings";
+  import { along01, gaugeOf, missing, missingWhy, READINGS, speedUnit, type ReadingId } from "../../lib/parts/readings";
   import { FACE_LABEL, faceList, shieldTone } from "../../lib/shields";
   import Annunciators from "../Annunciators.svelte";
   import Bar from "../Bar.svelte";
@@ -142,7 +142,7 @@
   <div class="box" bind:clientWidth={boxW} bind:clientHeight={boxH}><div class="drawn" style:zoom={zoom === 1 ? null : zoom} style:--z={zoom}>
     {#if why}
       <!-- (A page of ship readings would say it once each.) -->
-      <p class="why" title={why}>{why === NO_SHIP ? DASH : why}</p>
+      <p class="why" title={why}>{missingWhy(r, ctx) === "no_ship" ? DASH : why}</p>
     {:else if display === "words"}
       <Figure label={name} text={look.text} tone={own ?? look.tone} words {size} {align} />
     {:else if display === "number"}

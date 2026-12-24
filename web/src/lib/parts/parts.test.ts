@@ -7,7 +7,7 @@ import { ABOUT } from "./about";
 import { sample, SAMPLES } from "../custom/sample";
 import { DISPLAYS, displaysFor, GAUGES, INNER_IDS, isDisplay } from "./displays";
 import { nearest } from "./glide.svelte";
-import { along01, gaugeOf, GROUPS, isReading, levelLook, missing, READING_IDS, READINGS, type ReadingId } from "./readings";
+import { along01, gaugeOf, GROUPS, isReading, levelLook, missing, missingWhy, READING_IDS, READINGS, type ReadingId } from "./readings";
 
 const NOW = 1_800_000_000_000;
 const SHIP = {
@@ -86,6 +86,7 @@ describe("readings", () => {
   });
   it("say why there's nothing to show", () => {
     expect(missing(READINGS.speed, ctx())).toBe("Not in a ship");
+    expect(missingWhy(READINGS.speed, ctx())).toBe("no_ship"); // what code asks, whatever the words are
     expect(missing(READINGS.speed, ctx(inShip({})))).toBeNull();
     expect(missing(READINGS.health, ctx({ status: { log_only: true } }))).toBe("No telemetry");
     expect(missing(READINGS.place, ctx({ status: { log_only: true } }))).toBeNull();
