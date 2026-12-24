@@ -28,6 +28,7 @@ Every language but English was first translated by a machine. It stays marked th
 |---|---|---|
 | French | `fr.json` | [fr.md](fr.md) |
 | German | `de.json` | [de.md](de.md) |
+| Italian | `it.json` | [it.md](it.md) |
 | Japanese | `ja.json` | [ja.md](ja.md) |
 | Korean | `ko.json` | [ko.md](ko.md) |
 | Portuguese (Brazil) | `pt-BR.json` | [pt-BR.md](pt-BR.md) |
