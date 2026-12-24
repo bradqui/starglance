@@ -379,6 +379,18 @@ class Mining(Selling):
                 left -= part
         return back if back > EPS else 0.0
 
+    def _own(self, sid: str | None, key: Key, amount: float, cids: list[str]) -> float:
+        """How much of ``amount``, about to be typed out of these, can be a correction of what
+        this session mined (decision 348.1): only its ore that's there. What left (lost, sold,
+        in another ship) was mined all the same."""
+        if sid is None:
+            return 0.0
+        lines = [self.ledger.lines(cid).get(key) for cid in cids]
+        own = sum(self.ledger.came(x["id"]).get(session(sid), 0.0) for x in lines if x)
+        # 10 SCU in 3 bags is 9.999: what a split rounded off is corrected with the rest.
+        off = 0.005 + EPS * len(cids)
+        return amount if own > EPS and own + off >= amount else min(own, amount)
+
     def _recorded(self, sid: str, key: Key) -> float:
         what, kind, quality = key
         row = self.db.execute(
@@ -991,9 +1003,10 @@ class Mining(Selling):
                         else:
                             existing[key] = d
                 else:
+                    own = self._own(sid, key, -d, cids)
                     self._take(db, key, -d, attached, ship, stowed, t, session(sid))
                     if sid:
-                        back = self._correct(db, sid, key, -d, t=t, details={"ship": ship["id"]})
+                        back = self._correct(db, sid, key, own, t=t, details={"ship": ship["id"]})
                         if back:
                             corrected[key] = back
             if attached:
@@ -1019,7 +1032,25 @@ class Mining(Selling):
     def _take(self, db, key, amount: float, attached, ship, stowed, t: int, first) -> None:
         """Take ``amount`` of a line out of a ship: its attached bags first (in proportion to
         what they hold), then its own hold, then its stowed bags. The running session's ore
-        goes ``first``: it's a correction, and comes off what it mined."""
+        goes ``first``, wherever in the ship it is: it's a correction, and comes off what it
+        mined."""
+        for group in (attached, [ship], stowed) if first.kind == "session" else ():
+            own = {}
+            for c in group:
+                row = self.ledger.lines(c["id"]).get(key)
+                own[c["id"]] = self.ledger.came(row["id"]).get(first, 0.0) if row else 0.0
+            total = sum(own.values())
+            part = min(amount, total)
+            if part <= EPS:
+                continue
+            for cid, x in own.items():
+                if x > 0:
+                    self.ledger.take(
+                        db, cid, key, part * x / total, source="assumed", t=t, first=first
+                    )
+            amount -= part
+        if amount <= EPS:
+            return
         for group in (attached, [ship], stowed):
             took = self.ledger.take_from(
                 db, [c["id"] for c in group], key, amount, source="assumed", t=t, first=first
@@ -1077,6 +1108,7 @@ class Mining(Selling):
                     cap = sum(m["capacity"] or 0 for m in mates)
                     gives = bool(mates) and cap > 0
                     first = None if gives else session(sid)
+                    own = self._own(sid, key, -d, [bag["id"]])
                     came = self.ledger.take(
                         db, bag["id"], key, -d, source="entered", t=t, first=first
                     )
@@ -1087,7 +1119,7 @@ class Mining(Selling):
                             part = {s: x * share for s, x in came.items()}
                             self._put(db, m["id"], key, -d * share, part, source="assumed", t=t)
                     elif sid:
-                        back = self._correct(db, sid, key, -d, t=t, details={"bag": bag["id"]})
+                        back = self._correct(db, sid, key, own, t=t, details={"bag": bag["id"]})
                         if back:
                             corrected[key] = back
             # Everything it holds is now entered, line by line.
