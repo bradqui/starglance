@@ -3,12 +3,14 @@
   // first, each price with its age (decision 287.3). The nearest few, until asked for the
   // rest (decision 287.6), and what they come down to at the top (287.8).
   import { best, groupOffers, NEAREST, price, RINGS, shopsFor, trust, whereabouts, type FinderItem, type Way } from "../../../lib/finder.svelte";
-  import SectionTile from "../SectionTile.svelte";
+  import type { Prefs } from "../../../lib/prefs.svelte";
+  import ItemPicture from "../ItemPicture.svelte";
 
   let {
     item,
     failed,
     now,
+    prefs,
     patch,
     back,
     onclose,
@@ -16,6 +18,7 @@
     item: FinderItem | null;
     failed: string;
     now: number;
+    prefs: Prefs;
     /** The live version ("5.0"). */
     patch: string | null;
     /** It has the page to itself: closing goes back to the results. */
@@ -47,14 +50,11 @@
 {#if failed}
   <p class="set-alert warn">{failed}</p>
 {:else if item}
-  <header>
-    <SectionTile section={item.section} big />
-    <div>
-      <p class="sub">{item.section}{item.category !== item.section ? ` › ${item.category}` : ""}</p>
-      <h2 class="display">{item.name}</h2>
-      {#if item.maker || item.note}<p class="sub">{[item.maker, item.note].filter(Boolean).join(" · ")}</p>{/if}
-    </div>
-  </header>
+  <ItemPicture {item} {prefs}>
+    <p class="sub">{item.section}{item.category !== item.section ? ` › ${item.category}` : ""}</p>
+    <h2 class="display">{item.name}</h2>
+    {#if item.maker || item.note}<p class="sub">{[item.maker, item.note].filter(Boolean).join(" · ")}</p>{/if}
+  </ItemPicture>
   {#if sum}
     <div class="sum">
       {#each sum.near && sum.near.price > sum.low.price ? [{ label: "Nearest", o: sum.near }, { label: "Cheapest", o: sum.low }] : [{ label: sum.near ? "Nearest and cheapest" : "Cheapest", o: sum.near ?? sum.low }] as s (s.label)}
@@ -118,15 +118,6 @@
   }
   .top > :global(.set-btn:not(.close)) {
     margin-right: auto;
-  }
-  header {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin: 0 0 12px;
-  }
-  header > div {
-    min-width: 0;
   }
   .sum {
     display: grid;

@@ -5,6 +5,7 @@
 
 import type { Snippet } from "svelte";
 import type { MTotals } from "./mining";
+import type { Prefs } from "./prefs.svelte";
 
 export interface ToolSpan {
   value: string;
@@ -78,6 +79,8 @@ export interface ToolHostInfo {
   /** Whether the agent is there: a page that asks it for things waits for this. */
   socket: "connecting" | "open" | "closed";
   materials: Materials;
+  /** What this browser or window is set to. */
+  prefs: Prefs;
   /** The page fills the screen: only its columns scroll (decision 293.4). */
   framed: boolean;
   /** This page may change the tool: the PC, or a device with Full control. */

@@ -272,7 +272,7 @@
 .shop .sub.late {
   color: var(--warn);
 }
-/* A picture's place, until there are pictures: the section's drawing over its short label
+/* A result's and a section's mark, and an opened item's until its picture is here: the section's drawing over its short label
    (SectionTile, decision 353.1), or the label alone on a hatch for a section we have no drawing of. */
 .shop .tile {
   flex: none;

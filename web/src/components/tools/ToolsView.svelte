@@ -26,6 +26,7 @@
     type ToolsState,
   } from "../../lib/tools.svelte";
   import { auec, scu } from "../../lib/mining";
+  import type { Prefs } from "../../lib/prefs.svelte";
   import { madeInAll, madeLabel } from "../../lib/sales";
   import Ask from "../settings/Ask.svelte";
   import Group from "../settings/Group.svelte";
@@ -41,6 +42,7 @@
     where = "",
     framed = false,
     socket,
+    prefs,
   }: {
     tools: ToolsState | null;
     /** Why the records can't be opened: said here, and the rest of the cockpit carries on. */
@@ -51,6 +53,7 @@
     /** The view fills the screen and scrolls inside itself (decision 293.4). */
     framed?: boolean;
     socket: "connecting" | "open" | "closed";
+    prefs: Prefs;
   } = $props();
 
   const tool = $derived(TOOLS.find((t) => t.id === toolPick.id) ?? TOOLS[0]);
@@ -164,6 +167,7 @@
     where,
     socket,
     materials: tools?.materials ?? { bands: [], ores: [], inert: "" },
+    prefs,
     framed,
     writes: may(tool.id),
     may,

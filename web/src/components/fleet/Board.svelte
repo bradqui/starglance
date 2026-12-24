@@ -690,7 +690,7 @@
   {/if}
 
   {#if customizing}
-    <Customize {store} compact={false} selfAlerts={embedded} fleet likePc={onHubPage && !!wornOn(fleet.ownLook)} editThemes={embedded && asPC() && themeStore.loaded} onClose={() => (customizing = false)} onWhatsNew={embedded ? undefined : () => (dialog = "whatsnew")} />
+    <Customize {store} compact={false} selfAlerts={embedded} tools={embedded} fleet likePc={onHubPage && !!wornOn(fleet.ownLook)} editThemes={embedded && asPC() && themeStore.loaded} onClose={() => (customizing = false)} onWhatsNew={embedded ? undefined : () => (dialog = "whatsnew")} />
   {/if}
 
   {#if dialog === "whatsnew"}

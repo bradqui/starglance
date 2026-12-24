@@ -6,9 +6,10 @@ from __future__ import annotations
 import base64
 import hashlib
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from starglance import lanview
-from starglance_shared.pagepolicy import MODELS, PICTURES, page_policy
+from starglance_shared.pagepolicy import ITEM_PICTURES, MODELS, PICTURES, page_policy
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -36,10 +37,20 @@ def test_no_script_but_the_pages_own():
 
 def test_only_the_places_the_privacy_page_names():
     privacy = (ROOT / "PRIVACY.md").read_text(encoding="utf-8")
-    places = {s for r in policy().values() for s in r if s.startswith("https://")}
-    assert places == {*MODELS.split(), PICTURES}
+    places = {s for r in policy(items=True).values() for s in r if s.startswith("https://")}
+    assert places == {*MODELS.split(), *ITEM_PICTURES.split(), PICTURES}
     for place in places:
-        assert place.removeprefix("https://") in privacy, place
+        assert urlsplit(place).netloc in privacy, place
+
+
+def test_pictures_of_items_only_where_an_item_can_be_opened():
+    """Decision 353.x: FleetYards' address for files, not the whole of its API, and only for
+    pictures; a hub's page, which has no Market, may load none."""
+    assert policy(items=True)["img-src"] == [*policy()["img-src"], *ITEM_PICTURES.split()]
+    assert not [s for s in policy()["img-src"] if "fleetyards" in s or "fltyrd" in s]
+    assert {k: v for k, v in policy(items=True).items() if k != "img-src"} == {
+        k: v for k, v in policy().items() if k != "img-src"
+    }
 
 
 def test_a_strange_host_never_gets_into_the_policy():

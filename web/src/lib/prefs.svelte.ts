@@ -10,6 +10,7 @@ import { isThemeId } from "./look/id";
 import { readAngle, type Angle } from "./holo/angle";
 
 export type ShipModels = "ask" | "real" | "generic" | "outline";
+export type ItemPictures = "ask" | "on" | "off";
 /** Which holograms stay still (issue 263): none (they turn), the Ship panel's, or every one. */
 export type Still = "none" | "ship" | "all";
 
@@ -74,6 +75,9 @@ export interface Prefs {
   /** Ship holograms (decision 53): ask first; real models from FleetYards; our generic
    * ship; or the drawn outline. */
   shipModels: ShipModels;
+  /** Pictures of opened items and ships from FleetYards (decision 353.x): ask first. A yes to
+   * ship models isn't one to these: they tell FleetYards what's looked up. */
+  itemPictures: ItemPictures;
   /** Which holograms stay still instead of turning. */
   still: Still;
   /** The angle the still ones show, set by dragging the Ship panel's (none: the start). */
@@ -112,6 +116,7 @@ export function defaultPrefs(): Prefs {
     custom: "auto",
     quickRow: "bar",
     shipModels: "ask",
+    itemPictures: "ask",
     still: "none",
     angle: null,
     full: structuredClone(PRESETS[0].layout),
@@ -166,6 +171,7 @@ export function parsePrefs(saved: unknown): Prefs {
     custom: typeof raw.custom === "string" && raw.custom.length <= 40 ? raw.custom : d.custom,
     quickRow: ["below", "off"].includes(raw.quickRow) ? raw.quickRow : d.quickRow,
     shipModels: ["real", "generic", "outline"].includes(raw.shipModels) ? raw.shipModels : "ask",
+    itemPictures: ["on", "off"].includes(raw.itemPictures) ? raw.itemPictures : "ask",
     still: ["ship", "all"].includes(raw.still) ? raw.still : "none",
     angle: readAngle(raw.angle),
     full: upgradeLayout(repairLayout(raw.full, d.full)),

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The tile that stands where a picture would (decision 353.1): its section's drawing over the
+  // The tile that stands where a picture would, or until one is here (decision 353.1): its section's drawing over the
   // short label.
   // A section we don't know has the label alone. It's decoration, since the page says the
   // section in words too, so screen readers skip it. Drawn by shop.css.

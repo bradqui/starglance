@@ -45,6 +45,7 @@
     at = null,
     selfAlerts = true,
     layouts = true,
+    tools = true,
     editLayouts = false,
     editThemes = false,
     fleet = false,
@@ -67,6 +68,8 @@
     selfAlerts?: boolean;
     /** The layout choice (the cockpit view; the fleet page's member panes are always Grid). */
     layouts?: boolean;
+    /** The tools are here, so what they show is set here too (the cockpit, not the hub's page). */
+    tools?: boolean;
     /** The player's own layouts can be changed here (the PC, or a device with Full control). */
     editLayouts?: boolean;
     /** And their themes. */
@@ -392,6 +395,14 @@
         <Row label="Ship models" hint={SHIP_MODELS.find((o) => o.id === shipModel)?.hint} stack>
           <Seg label="Ship models" options={SHIP_MODELS} value={shipModel} onchange={(v) => (prefs.shipModels = v)} fill />
         </Row>
+        {#if tools}
+          <Toggle
+            label="Show pictures from FleetYards"
+            hint="Shows a picture of each item or ship you open in the Market. This browser loads it from FleetYards, which then sees which one you opened."
+            checked={prefs.itemPictures === "on"}
+            onchange={(on) => (prefs.itemPictures = on ? "on" : "off")}
+          />
+        {/if}
         <Toggle
           label="Disable cockpit 3D ship rotation"
           hint={prefs.still === "all"
