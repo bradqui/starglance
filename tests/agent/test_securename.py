@@ -690,4 +690,4 @@ def test_full_control_changes_mining_as_the_pc_does(tmp_path):
     assert out["job_off"][0] == 403
     assert out["job_on"] == (400, {"error": "No such job."})
     notices = [p["text"] for kind, p in seen if kind == "device_action"]
-    assert notices == ["changed your mining records"]
+    assert notices == ["changed your Quarry records"]

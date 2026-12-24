@@ -97,13 +97,14 @@ export interface ToolHostInfo {
   };
 }
 
-/** The tools in the Tool pick list: in the agent's order (toolregistry.py). */
+/** The tools in the Tool pick list: in the agent's order (toolregistry.py). A tool's name is a
+ * place and only what's shown; its id is what everything is kept under, and never changes. */
 export type ToolId = "mining" | "refinery";
 export const TOOLS: { id: ToolId; name: string; sub: string; icon: string }[] = [
   {
     id: "mining",
-    name: "Mining",
-    sub: "Your mining runs",
+    name: "Quarry",
+    sub: "Your mining runs, ships and bags",
     // A pickaxe: the handle and the head.
     icon: "M3 13.5 10 6.5 M6.5 3.5c3 -1 5.5 -0.5 7 2 M9 4.5l2.5 2.5",
   },
@@ -115,6 +116,9 @@ export const TOOLS: { id: ToolId; name: string; sub: string; icon: string }[] = 
     icon: "M2.5 13.5h11 M4 13.5V7.5l4-3.5 4 3.5v6 M6.5 13.5v-3h3v3",
   },
 ];
+
+/** What a tool is called. */
+export const toolName = (id: string): string => TOOLS.find((t) => t.id === id)?.name ?? "Tools";
 
 const PICK_KEY = "sg.tool";
 function savedTool(): ToolId {
