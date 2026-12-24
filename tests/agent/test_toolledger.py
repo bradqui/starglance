@@ -142,6 +142,46 @@ def test_two_jobs_make_one_line_and_each_origin_names_its_own(led):
         assert came(led, line["id"]) == half
 
 
+def test_a_pending_thing_says_when_its_ready(led):
+    with led.store.write() as db:
+        job = thing(led, db, "job", "A job", name="Job", phase="pending", ready_at=T0 + MIN)
+        assert led.entry(job)["ready_at"] == T0 + MIN
+        assert led.entry(thing(led, db, "crate", "Crate"))["ready_at"] is None
+        led.put(db, job, GOLD, 5, {HAD: 5}, source="entered", t=T0)
+        led.gone(db, job, "collected", T0 + MIN)
+    assert led.entry(job) is None and not led.lines(job)
+    assert [r["id"] for r in led.past("job", "collected")] == [job]
+    assert led.past("job", "cancelled") == []
+
+
+def test_material_in_a_stations_inventory_is_one_line_too(led):
+    with led.store.write() as db:
+        ship = thing(led, db, "ship", "Anvil Liberator", name="Liberator")
+        for n, place in enumerate(("HUR-L1", "hur-l1 ", "ARC-L1")):
+            led.put_at(db, place, GOLD_BAR, 2, {session(f"s{n}"): 2}, source="entered", t=T0)
+        here, there = led.entries("refined")
+        assert (here["amount"], here["place"], here["phase"]) == (4, "HUR-L1", "available")
+        assert came(led, here["id"]) == {("session", "s0", ""): 2, ("session", "s1", ""): 2}
+        led.claim(db, "need", "bars", there["id"], 1, T0)
+
+        assert led.pour(db, there["id"], None, T0, place="ARC-L1") == there["id"], "there already"
+        assert led.entry(there["id"])["amount"] == 2
+        assert led.pour(db, there["id"], None, T0, place="HUR-L1") == here["id"]
+        assert led.claimed("need", "bars") == 1 and led.entry(here["id"])["amount"] == 6
+        assert led.pour(db, here["id"], ship, T0) == here["id"]
+        assert led.fill(ship) == 6 and led.entry(here["id"])["phase"] == "moving"
+        led.pour(db, here["id"], ship, T0)
+        assert led.fill(ship) == 6, "into where it is: still once"
+        led.pour(db, here["id"], None, T0, place="Area18")
+        assert led.entry(here["id"])["place"] == "Area18" and led.fill(ship) == 0
+        for call in (
+            lambda: led.pour(db, here["id"], None, T0, place=" "),
+            lambda: led.put_at(db, "", GOLD_BAR, 1, {HAD: 1}, source="entered", t=T0),
+        ):
+            with pytest.raises(ValueError):
+                call()
+
+
 def test_something_made_of_two_materials_names_both(led):
     with led.store.write() as db:
         rifle = thing(led, db, "item", "Karna rifle")
@@ -323,7 +363,7 @@ def test_a_file_from_before_carries_over(tmp_path):
     page = json.loads((FIXTURES / "change-2-page.json").read_text(encoding="utf-8"))
     now = tools.state()
     mining = now["parts"]["mining"]["state"]
-    ships = [{k: v for k, v in s.items() if k != "whose"} for s in mining["ships"]]
+    ships = [{k: v for k, v in s.items() if k not in ("whose", "refined")} for s in mining["ships"]]
     assert ships == page["ships"] and mining["bags"] == page["bags"]
     assert mining["rates"] == page["rates"]
     assert mining["bag_types"] == page["bag_types"]
