@@ -3,7 +3,8 @@
 Windows keeps a minimized window at -32000, -32000, far off every screen. A window that was
 left there, or whose screen was unplugged, is open and "shown" and nobody can see it or
 drag it back. So a place like that is never remembered, and a window found on no screen
-goes to the middle of the main one.
+goes back to the place it was remembered at, or to the middle of the main screen when that
+one is gone too.
 
 Everything here is in the screen's own pixels, as Windows gives them. Each question has a
 "can't tell" (not Windows, no window yet), which changes nothing.
@@ -131,20 +132,23 @@ def worth_keeping(window) -> bool:
     return rect is None or not found or reachable(rect, found)
 
 
-def bring_back(window, size: tuple[int, int] | None, usual: tuple[int, int]) -> bool:
-    """A shown window that's on no screen: to the middle of the main one, at ``size`` (what
-    was remembered; None for the size it has) or its usual size. The sizes are in the
-    window library's units, which screen scaling divides. True when it was moved."""
+def bring_back(window, place: dict, usual: tuple[int, int]) -> bool:
+    """A shown window that's on no screen: back to ``place`` (as ``saved_place`` gives it)
+    when that's on one, else to the middle of the main one at that size, or at its usual
+    size when it doesn't fit. Both are in the window library's units, which screen scaling
+    divides. True when it was moved."""
     hwnd = _hwnd(window)
     if hwnd is None or _user32().IsIconic(hwnd):
         return False
     rect, found = _rect(hwnd), screens()
     if rect is None or not found or reachable(rect, found):
         return False
-    now = rect[2] - rect[0], rect[3] - rect[1]
-    scale = now[0] / window.width if window.width else 1.0
-    big = round(usual[0] * scale), round(usual[1] * scale)
-    want = (round(size[0] * scale), round(size[1] * scale)) if size else now
-    x, y, w, h = middle(want, big, found[0])
+    scale = (rect[2] - rect[0]) / window.width if window.width else 1.0
+    w, h = round(place["width"] * scale), round(place["height"] * scale)
+    if place["x"] is not None:
+        x, y = round(place["x"] * scale), round(place["y"] * scale)
+    if place["x"] is None or not reachable((x, y, x + w, y + h), found):
+        big = round(usual[0] * scale), round(usual[1] * scale)
+        x, y, w, h = middle((w, h), big, found[0])
     no_zorder, no_activate = 0x0004, 0x0010
     return bool(_user32().SetWindowPos(hwnd, None, x, y, w, h, no_zorder | no_activate))

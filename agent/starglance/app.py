@@ -716,14 +716,13 @@ class App:
 
     def _bring_back(self, window, *, pop: bool = False) -> None:
         """A window that's on no screen can't be seen or dragged back, however often it's
-        shown (issue #275): it goes to the middle of the main one, at the size it was
-        remembered with. Called after every show. ``pop``: the Actions pop-out."""
+        shown (issue #275): it goes back to its remembered place, or to the middle of the
+        main screen. Called after every show. ``pop``: the Actions pop-out."""
         kept = (self.prefs.get("actions_window") if pop else self.prefs) or {}
         usual = ACTIONS_SIZE if pop else USUAL_SIZE
         try:
-            place = winplace.saved_place(kept, *usual)
-            if winplace.bring_back(window, (place["width"], place["height"]), usual):
-                log.info("The window was on no screen: moved to the middle of the main one")
+            if winplace.bring_back(window, winplace.saved_place(kept, *usual), usual):
+                log.info("The window was on no screen: brought back")
         except Exception:  # noqa: BLE001 (never in the way of showing it)
             log.warning("Couldn't check the window is on a screen", exc_info=True)
 
@@ -745,6 +744,10 @@ class App:
             return
         self._remember()
         self.to_tray()
+        if self.prefs.get("on_top"):
+            # Restored while hidden, a window that's always on top stays where Windows
+            # parks minimized ones, off every screen, and open (#275): show() restores it.
+            return
         with contextlib.suppress(Exception):
             window.restore()  # hidden, so nothing shows: the next show isn't minimized
 

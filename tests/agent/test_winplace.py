@@ -61,6 +61,10 @@ class Windows:
         return 1
 
 
+GONE = {"x": 3000, "y": 100, "width": 1000, "height": 600}
+"""Remembered on a screen that isn't there anymore."""
+
+
 class Win:
     x, y, height = -32000, -32000, 320
 
@@ -70,25 +74,32 @@ class Win:
 
 def test_a_lost_window_comes_back_once(monkeypatch):
     windows = Windows(monkeypatch, (-32000, -32000, -31580, -31680))
-    assert winplace.bring_back(Win(), (1000, 600), (1280, 800)) is True
+    assert winplace.bring_back(Win(), GONE, (1280, 800)) is True
     assert windows.moved == [(780, 400, 1000, 600)]
-    assert winplace.bring_back(Win(), (1000, 600), (1280, 800)) is False, "it's fine now"
+    assert winplace.bring_back(Win(), GONE, (1280, 800)) is False, "it's fine now"
     assert len(windows.moved) == 1
+
+
+def test_it_goes_back_where_it_was_while_that_is_on_a_screen(monkeypatch):
+    windows = Windows(monkeypatch, (-32000, -32000, -31580, -31680))
+    place = {"x": -1900, "y": 300, "width": 900, "height": 700}
+    assert winplace.bring_back(Win(), place, (1280, 800)) is True
+    assert windows.moved == [(-1900, 300, 900, 700)], "not to the middle"
 
 
 def test_sizes_follow_the_screens_scaling(monkeypatch):
     windows = Windows(monkeypatch, (-32000, -32000, -31370, -31520))  # 630 wide: 150%
-    winplace.bring_back(Win(420), (1000, 600), (1280, 800))
+    winplace.bring_back(Win(420), GONE, (1280, 800))
     assert windows.moved[0][2:] == (1500, 900)
 
 
 def test_a_window_where_it_should_be_is_never_moved(monkeypatch):
     windows = Windows(monkeypatch, (-1900, 300, -600, 1000))
-    assert winplace.bring_back(Win(), None, (1280, 800)) is False
+    assert winplace.bring_back(Win(), GONE, (1280, 800)) is False
     minimized = Windows(monkeypatch, (-32000, -32000, -31840, -31972), iconic=True)
-    assert winplace.bring_back(Win(), None, (1280, 800)) is False, "minimized isn't lost"
+    assert winplace.bring_back(Win(), GONE, (1280, 800)) is False, "minimized isn't lost"
     no_screens = Windows(monkeypatch, (-32000, -32000, -31580, -31680), screens=())
-    assert winplace.bring_back(Win(), None, (1280, 800)) is False, "can't tell"
+    assert winplace.bring_back(Win(), GONE, (1280, 800)) is False, "can't tell"
     assert windows.moved == minimized.moved == no_screens.moved == []
 
 
@@ -116,7 +127,7 @@ def test_the_app_keeps_the_last_good_place(monkeypatch):
 
 
 def test_showing_the_app_brings_a_lost_window_back(monkeypatch):
-    a, _ = _app(monkeypatch, x=50, y=60, width=1000, height=600)
+    a, _ = _app(monkeypatch, **GONE)
     a.actions_window = None
     windows = Windows(monkeypatch, (-32000, -32000, -31580, -31680))
     a._bring_back(a.window)
