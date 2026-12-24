@@ -9,7 +9,7 @@
   import { eventText, since, LIGHT_NAMES } from "../../lib/format";
   import type { Hangar } from "../../lib/fleetyards";
   import { prepCrew, prepLines, prepTallies } from "../../lib/prep";
-  import { autoRule, autoText, commandsOp, heldUntil, myInvite, opTime, opWhen, plansOps, shipText, slotPeople } from "../../lib/ops";
+  import { autoRule, autoText, commandsOp, heldUntil, myInvite, opTime, opWhen, plansOps, shipText, slotPeople, span } from "../../lib/ops";
   import type { Account, FleetEvent, MemberSummary, Op, Rank, Wing } from "../../lib/types";
   import type { CardLook } from "../../lib/look/card";
   import type { Prefs } from "../../lib/prefs.svelte";
@@ -395,7 +395,7 @@
       <b class="title display">{op.title}</b>
       {#if op.state === "live"}
         <span class="state live {op.phase ?? 'running'}"
-          >{op.phase === "forming" ? "Forming" : "Running"}{phaseSince ? ` · ${opWhen({ ...op, started_at: phaseSince }, now).replace("live for ", "")}` : ""}</span
+          >{op.phase === "forming" ? "Forming" : "Running"}{phaseSince ? ` · ${span(now - phaseSince)}` : ""}</span
         >
       {:else}
         <span class="state">{op.state === "draft" ? "Draft" : `Due ${opWhen(op, now)}`}</span>
@@ -522,7 +522,7 @@
         {@render person(mine, op.slots.find((x) => x.id === mine.slot), ownTeam)}
         <ul class="todo">
           {#if myBrief?.now?.kind === "ready"}<li class="warn"><i>!</i><span>{myBrief.now.text}: answer it</span></li>{/if}
-          {#if myBrief?.check}<li class={myBrief.check.tone}><i>!</i><span>{myBrief.check.text.replace(/^You: (.)/, (_, c) => c.toUpperCase())}</span></li>{/if}
+          {#if myBrief?.check}<li class={myBrief.check.tone}><i>!</i><span>{myBrief.check.plain}</span></li>{/if}
           {#if myBrief?.prepLeft}<li class="warn"><i>○</i><span>Prep: {myBrief.prepLeft} item{myBrief.prepLeft === 1 ? "" : "s"} left</span></li>{/if}
           {#if myBrief && !myBrief.check && !myBrief.prepLeft && myBrief.now?.kind !== "ready"}<li class="good"><i>✓</i><span>Nothing needs you</span></li>{/if}
         </ul>

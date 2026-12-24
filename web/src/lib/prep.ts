@@ -26,6 +26,8 @@ export interface PrepLine {
 }
 
 export interface PrepGroup {
+  /** What tells it from the others: "everyone", or a team's. Never shown. */
+  id: string;
   /** "Everyone", "Escort", "Fighter pilot · Escort". */
   title: string;
   lines: PrepLine[];
@@ -101,9 +103,11 @@ export function prepGroups(op: Op, lines: PrepLine[]): PrepGroup[] {
     const team = l.item.wing === null ? null : op.wings.find((w) => w.id === l.item.wing);
     const slot = l.item.slot === null ? null : op.slots.find((s) => s.id === l.item.slot);
     const title = !team ? "Everyone" : slot ? `${slot.role} · ${team.name}` : team.name;
-    const g = out.find((x) => x.title === title);
+    // (Everyone's group is known apart from a team somebody named "Everyone".)
+    const id = team ? `team:${title}` : "everyone";
+    const g = out.find((x) => x.id === id);
     if (g) g.lines.push(l);
-    else out.push({ title, lines: [l] });
+    else out.push({ id, title, lines: [l] });
   }
   return out;
 }

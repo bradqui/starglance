@@ -24,6 +24,7 @@
       value={vacuum ? "Vacuum" : num(v.pressure, 2)}
       unit={vacuum ? "" : "atm"}
       tone={vacuum ? "warn" : ""}
+      word={vacuum}
     />
     <Readout label="Radiation" value={num(env.radiation, 2)} tone={env.radiation ? "warn" : ""} />
     <div class="air">

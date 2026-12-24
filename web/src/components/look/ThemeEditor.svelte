@@ -213,9 +213,9 @@
       <div class="controls set-page" bind:this={panel}>
         {#if tab === "colors"}
           <p class="set-note">These are the {scheme} side's colors. The other side has its own.</p>
-          {#each COLOR_GROUPS as g (g)}
-            <Group title={g}>
-              {#each COLOR_KEYS.filter((k) => COLORS[k].group === g) as k (k)}
+          {#each COLOR_GROUPS as g (g.id)}
+            <Group title={g.name}>
+              {#each COLOR_KEYS.filter((k) => COLORS[k].group === g.id) as k (k)}
                 <ColorField
                   label={COLORS[k].name}
                   hint={COLORS[k].hint}

@@ -235,8 +235,10 @@ const READINGS_ = {
     f.heading == null ? { value: null, text: DASH, sub: f.alt == null ? "No heading in deep space" : "No heading" } : { value: f.heading, text: `${heading(f.heading)}°` },
   ),
   mode: ofShip({ name: "Master mode", group: "flight", kind: "text", also: ["badge"], longest: "QUANTUM" }, (s, f) => {
-    const m = f.quantum ? "QUANTUM" : modeOf(s);
-    return words(m ?? (s.powered === false ? "OFF" : null), m === "NAV" || m === "QUANTUM" ? "nav" : m ? "accent" : "muted");
+    // (Its color goes by the mode, not by the word shown for it.)
+    const m = modeOf(s);
+    const text = f.quantum ? "QUANTUM" : (m ?? (s.powered === false ? "OFF" : null));
+    return words(text, f.quantum || m === "NAV" ? "nav" : m ? "accent" : "muted");
   }),
   quantum: ofShip({ name: "Quantum drive", group: "flight", kind: "text", longest: "Calibrating 100%" }, (s, f) => {
     // Sitting ready says nothing of itself: 5.0's spool is full, or the drive's light is lit.
@@ -474,18 +476,34 @@ export const READINGS: Record<ReadingId, Reading> = READINGS_;
 export const READING_IDS = Object.keys(READINGS_) as ReadingId[];
 export const isReading = (id: unknown): id is ReadingId => typeof id === "string" && Object.hasOwn(READINGS_, id);
 
-export const NO_SHIP = "Not in a ship";
+/** Why a reading has nothing to show right now; null when it does. */
+export type Missing = "not_shared" | "no_telemetry" | "no_ship" | "their_screen" | "no_fleet" | "their_pc" | "your_pc" | "not_sent";
+const MISSING: Record<Missing, string> = {
+  not_shared: "Not shared",
+  no_telemetry: "No telemetry",
+  no_ship: "Not in a ship",
+  their_screen: "Only on their own screen",
+  no_fleet: "Not in a fleet",
+  their_pc: "Only on their own PC",
+  your_pc: "Only on your PC",
+  not_sent: "Not sent by the game",
+};
 
-/** Why a reading has nothing to show right now, as a person would say it; null when it does. */
 const SHARED_AS: Partial<Record<GroupId, string>> = { flight: "ship", ship: "ship", weapons: "weapons", foot: "vitals", place: "location", contracts: "mission" };
 /** What a member has to share for this to say anything. */
 const shareOf = (r: Reading): string | undefined => (r === READINGS.earned ? "uec" : r === READINGS.kills || r === READINGS.deaths || r === READINGS["contracts-done"] ? "combat" : SHARED_AS[r.group]);
-export function missing(r: Reading, ctx: PanelCtx): string | null {
+export function missingWhy(r: Reading, ctx: PanelCtx): Missing | null {
   const share = ctx.shares && shareOf(r);
-  if (share && !ctx.shares!.includes(share)) return "Not shared";
-  if (r.needs && ctx.snap.status?.log_only) return "No telemetry";
-  if (r.needs === "ship" && !ctx.ship) return NO_SHIP;
-  if (r.group === "fleet" && !ctx.wing) return ctx.who ? "Only on their own screen" : "Not in a fleet";
-  if (r.group === "performance" && !ctx.snap.performance) return ctx.who ? "Only on their own PC" : ctx.shares ? "Only on your PC" : "Not sent by the game";
+  if (share && !ctx.shares!.includes(share)) return "not_shared";
+  if (r.needs && ctx.snap.status?.log_only) return "no_telemetry";
+  if (r.needs === "ship" && !ctx.ship) return "no_ship";
+  if (r.group === "fleet" && !ctx.wing) return ctx.who ? "their_screen" : "no_fleet";
+  if (r.group === "performance" && !ctx.snap.performance) return ctx.who ? "their_pc" : ctx.shares ? "your_pc" : "not_sent";
   return null;
+}
+
+/** The same, as a person would say it. Code that needs to know which asks `missingWhy`. */
+export function missing(r: Reading, ctx: PanelCtx): string | null {
+  const why = missingWhy(r, ctx);
+  return why && MISSING[why];
 }

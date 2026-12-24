@@ -57,7 +57,7 @@ export interface Brief {
   /** The one thing to do now: answer a ready check, or (the commander) Go. */
   now: { kind: "ready"; text: string } | { kind: "go"; text: string; sub: string; ask: string | null } | null;
   /** Your own worst failing check. */
-  check: { text: string; tone: "bad" | "warn" } | null;
+  check: { text: string; plain: string; tone: "bad" | "warn" } | null;
   /** Your prep left, while forming. */
   prepLeft: number;
   /** The team's current objective (none once its queue is done). */
@@ -77,13 +77,15 @@ export interface Brief {
 /** Your worst failing check, in words: game, then server, ship, meeting point (forming
  * only), fuel. Unknown never counts. */
 export function worstCheck(op: Op, slot: Op["slots"][number] | undefined, c: Checks): Brief["check"] {
-  if (c.game === "bad") return { text: "You: not in game", tone: "bad" };
-  if (c.srv === "bad") return { text: "You: on another server", tone: "bad" };
-  if (c.ship === "bad")
-    return { text: slot?.ship_kind === "crew" ? "You: not aboard the ship you crew" : `You: not in the ship for ${slot?.role ?? "your slot"}`, tone: "bad" };
-  if (c.ship === "warn") return { text: "You: in a ship, but your slot is on foot", tone: "warn" };
-  if (c.meet === "bad" && op.phase !== "running") return { text: `You: not at ${op.meeting ?? "the meeting point"}`, tone: "warn" };
-  if (c.fuel === "warn") return { text: "You: low on fuel", tone: "warn" };
+  // Said two ways, so nobody has to cut "You: " back off a finished sentence: beside other
+  // people's lines (`text`), and under a heading that already says it's you (`plain`).
+  const said = (what: string, tone: "bad" | "warn") => ({ text: `You: ${what}`, plain: what.charAt(0).toUpperCase() + what.slice(1), tone });
+  if (c.game === "bad") return said("not in game", "bad");
+  if (c.srv === "bad") return said("on another server", "bad");
+  if (c.ship === "bad") return said(slot?.ship_kind === "crew" ? "not aboard the ship you crew" : `not in the ship for ${slot?.role ?? "your slot"}`, "bad");
+  if (c.ship === "warn") return said("in a ship, but your slot is on foot", "warn");
+  if (c.meet === "bad" && op.phase !== "running") return said(`not at ${op.meeting ?? "the meeting point"}`, "warn");
+  if (c.fuel === "warn") return said("low on fuel", "warn");
   return null;
 }
 

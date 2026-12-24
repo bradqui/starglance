@@ -54,7 +54,8 @@ export function opWhen(op: Op, now: number): string {
   return d >= 0 ? `in ${span(d)}` : `was due ${span(-d)} ago`;
 }
 
-function span(ms: number): string {
+/** A length of time in a few words: "20m", "2h 10m", "3 days". */
+export function span(ms: number): string {
   const m = Math.round(ms / 60_000);
   if (m < 60) return `${m}m`;
   if (m < 48 * 60) return `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`;
@@ -277,7 +278,7 @@ export function planProblems(form: {
 
 /** The after-action report as text, for Discord or a file. `hub` is the hub's own address,
  * for a link to the op, or null where the page only has this PC's (the app, issue #310). */
-export function reportText(op: Pick<Op, "id" | "title">, report: OpReport, hub: string | null): string {
+export function reportText(op: Pick<Op, "id" | "title" | "commander">, report: OpReport, hub: string | null): string {
   const t = report.totals;
   const clock = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
   const lines = [
@@ -297,7 +298,9 @@ export function reportText(op: Pick<Op, "id" | "title">, report: OpReport, hub: 
     ...(report.wings?.length ? [`Wings: ${report.wings.map((w) => `${w.name} (${w.flew} flew)`).join(", ")}`] : []),
     "",
     ...report.people
-      .filter((p) => p.minutes || p.role === "Commander")
+      // (The commander is listed whether they flew or not. By who they are, not by the word
+      // for it: with no slot of their own, their role is the hub's word, "Commander".)
+      .filter((p) => p.minutes || (p.member === op.commander && p.wing === null))
       .map(
         (p) =>
           `- **${p.name}**${p.role ? ` (${p.role})` : ""}${p.ships.length ? `, ${shipsText(p)}` : ""}, ${lengthText(p.minutes)}${p.kills ? `, ${p.kills} kills` : ""}${p.lost ? `, ${p.lost} lost` : ""}`,

@@ -108,7 +108,7 @@ describe("the one thing to do now", () => {
 describe("your own check", () => {
   it("the worst failing one, and unknown never counts", () => {
     expect(brief(op(), "vale", roster(), at)!.check).toBeNull();
-    expect(brief(op(), "vale", roster({ vale: { presence: "offline" } as Partial<MemberSummary> }), at)!.check).toEqual({ text: "You: not in game", tone: "bad" });
+    expect(brief(op(), "vale", roster({ vale: { presence: "offline" } as Partial<MemberSummary> }), at)!.check).toEqual({ text: "You: not in game", plain: "Not in game", tone: "bad" });
     expect(brief(op(), "vale", roster({ vale: { location: { shard: "eu1b", landing: "Port Olisar" } } as Partial<MemberSummary> }), at)!.check?.text).toBe("You: on another server");
     expect(brief(op(), "vale", roster({ vale: { shares: ["ship"] } as Partial<MemberSummary> }), at)!.check).toBeNull();
   });
@@ -120,6 +120,7 @@ describe("your own check", () => {
   it("fuel last", () => {
     const c = { game: "good", srv: "good", ship: "good", meet: "bad", fuel: "warn" } as const;
     expect(worstCheck(op({ phase: "running" }), undefined, c)?.text).toBe("You: low on fuel");
+    expect(worstCheck(op({ phase: "running" }), undefined, c)?.plain).toBe("Low on fuel");
   });
 });
 
