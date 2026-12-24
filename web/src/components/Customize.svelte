@@ -26,6 +26,7 @@
   import { themeStore } from "../lib/look/store.svelte";
   import ThemeList from "./look/ThemeList.svelte";
   import HeaderAlerts from "./HeaderAlerts.svelte";
+  import LanguageRow from "./LanguageRow.svelte";
   import Group from "./settings/Group.svelte";
   import Row from "./settings/Row.svelte";
   import Seg from "./settings/Seg.svelte";
@@ -242,6 +243,7 @@
             bind:value={prefs.scheme}
           />
         </Row>
+        <LanguageRow {prefs} />
       </Group>
 
       {#if fleet}

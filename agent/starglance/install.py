@@ -15,6 +15,10 @@ user. Settings, fleet links and logs stay in the agent's data folder, as before.
 source, not with ``STARGLANCE_HOME`` set (tests, portable use), not with ``--no-install``.
 A newer copy already installed wins over an older one started from elsewhere, except that a
 Stable release started with a beta installed asks whether to go back to it.
+
+Its two questions are in the language chosen in Settings (``words.py``, spec decision
+344.4): English on a first install, when nothing has been chosen yet. What ``uninstall``
+answers is the command's own, in English like the rest of the command line.
 """
 
 from __future__ import annotations
@@ -34,6 +38,7 @@ from pathlib import Path
 from starglance_shared.versions import is_beta, newer, version_name
 
 from . import DISCORD_URL, __version__, winenv
+from .words import say
 
 log = logging.getLogger(__name__)
 
@@ -90,9 +95,11 @@ def replace_beta(installed_version: str, *, question: Callable[[str], bool] | No
     puts this PC on the Stable channel, or the beta would be offered again at once."""
     question = question or ask
     if not question(
-        f"Starglance {version_name(installed_version)} is installed. Do you want to replace it "
-        f"with {version_name(__version__)} and go back to Stable?\n\n"
-        "Your settings and fleet links stay. If you choose No, the installed beta opens."
+        say(
+            "appwin.replace_beta.ask",
+            installed=version_name(installed_version),
+            version=version_name(__version__),
+        )
     ):
         return False
     from .selfupdate import STABLE, save_channel
@@ -235,11 +242,7 @@ def offer_cleanup(
     delete the copy it was started from (it waits for that one to quit). True if deleted."""
     if not leftover(original, installed):
         return False
-    if not question(
-        f"Starglance is installed: it now runs from {installed.parent}, has a Start menu "
-        "entry, and updates itself there.\n\n"
-        f"Delete the copy you started it from?\n{original}"
-    ):
+    if not question(say("appwin.installed.ask", folder=installed.parent, file=original)):
         return False
     for _ in range(tries):
         try:

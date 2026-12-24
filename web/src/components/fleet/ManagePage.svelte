@@ -16,6 +16,7 @@
   import AdminDialog from "./AdminDialog.svelte";
   import OpsView from "./OpsView.svelte";
   import WingsDialog from "./WingsDialog.svelte";
+  import LanguageQuestion from "../LanguageQuestion.svelte";
 
   // Fleet settings (/manage, spec decision 35): your account, wings and, for admins, the admin
   // screens, as a plain settings page with no fleet board. The app opens it in a window of its
@@ -158,6 +159,10 @@
     </main>
   </div>
 </div>
+
+<!-- This page has no Settings of its own, and in the Windows app it's the only one of the
+     hub's that opens: the question a new version asks once is asked here too (decision 344.2). -->
+<LanguageQuestion prefs={store.value} />
 
 <style>
   .manage {

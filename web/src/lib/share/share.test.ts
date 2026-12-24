@@ -239,5 +239,8 @@ describe("restoring a backup", () => {
     expect(lookFor(was, now, m)).toMatchObject({ layout: "custom", custom: m.layouts[1].id, theme: m.themes[1].id, shipModels: "ask" });
     expect(lookFor({ ...was, theme: "t-gone" }, now, m).theme).toBe(now.theme);
     expect(lookFor(was, { ...now, shipModels: "real" }, m).shipModels).toBe("real");
+    // The language is each browser's own choice: a file never changes it (decision 344.1).
+    expect(lookFor({ ...was, lang: "de", langAsked: true }, { ...now, lang: "fr" }, m)).toMatchObject({ lang: "fr", langAsked: false });
+    expect(lookFor({ ...was, lang: "de" }, now, m).lang).toBe("");
   });
 });

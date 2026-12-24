@@ -12,6 +12,9 @@
   "update.title.app": "Ya salió Starglance {version}. Haz clic para descargarlo, comprobarlo y reiniciar en unos segundos. Conservarás tus ajustes.",
   "update.title.source": "Ya salió el agente {version}. Descárgalo de la página de versiones del proyecto.",
 
+  "appwin.no_start.why": "Starglance no pudo iniciarse: {why}.\n\nLos detalles están en {log}.",
+  "appwin.no_start.slow": "Starglance no pudo iniciarse, porque tardó demasiado.\n\nLos detalles están en {log}.",
+
   "notconnected.subtitle": "en esta PC",
   "notconnected.also": "También puedes ejecutar <code>starglance cockpit</code> en un terminal. Starglance solo responde a las páginas que abrió él, así que nadie más que use esta PC puede ver ni usar tu cabina.",
 
@@ -22,6 +25,9 @@
   "card.faces.label": "Escudos por caras",
 
   "settings.saved.pc": "Guardado en la PC",
+
+  "look.language.hint.machine": "Esto lo tradujo una máquina, y nadie que hable el idioma lo revisó todavía. <a>Ayuda a mejorarlo</a>.",
+  "look.language.failed": "No se pudo cargar ese idioma. Inténtalo de nuevo en un momento.",
 
   "design.precision.blurb": "Líneas nítidas, arcos finos con marcas delicadas y luces de advertencia que brillan",
   "design.instrument.blurb": "Un panel de cabina de verdad, con anillos de LED y luces de advertencia retroiluminadas",

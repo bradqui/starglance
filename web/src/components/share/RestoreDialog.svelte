@@ -51,8 +51,9 @@
   const name = (i: Item, x: Item["theirs"]) => (kind(i) === "page" ? pageName(x as DeckPage) : x.name);
   const all = $derived<Choice | "">(different.every((i) => choice(i.key) === choice(different[0].key)) && different.length ? choice(different[0].key) : "");
 
-  // Off where this window has some already.
-  let look = $state(untrack(() => JSON.stringify(parsePrefs(store.value)) === JSON.stringify(parsePrefs(defaultPrefs()))));
+  // Off where this window has some already. (The language isn't one of them: a restore
+  // leaves it alone.)
+  let look = $state(untrack(() => JSON.stringify({ ...parsePrefs(store.value), lang: "", langAsked: false }) === JSON.stringify(parsePrefs(defaultPrefs()))));
 
   const adds = $derived(next ? counted(next.added) : "");
   const nothing = $derived(!!next && !adds && !next.replaced && !(look && file.look));

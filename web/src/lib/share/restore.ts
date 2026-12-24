@@ -125,7 +125,8 @@ export function merge(c: Compared, here: Made, choice: (key: string) => Choice):
 
 /** The look settings in a backup, for this window: the layout and theme it was showing by the
  * ids they have here. Asking FleetYards for ship models is something you say yes to in each
- * browser, so a file never does. */
+ * browser, so a file never does, and the language is each browser's own choice too
+ * (decision 344.1). */
 export function lookFor(file: Prefs, now: Prefs, m: Merged): Prefs {
   const themeHere = m.ids.get(file.theme) ?? file.theme;
   return {
@@ -133,5 +134,7 @@ export function lookFor(file: Prefs, now: Prefs, m: Merged): Prefs {
     theme: file.theme.startsWith("t-") && !m.themes.some((t) => t.id === themeHere) ? now.theme : themeHere,
     custom: m.ids.get(file.custom) ?? file.custom,
     shipModels: file.shipModels === "real" ? now.shipModels : file.shipModels,
+    lang: now.lang,
+    langAsked: now.langAsked,
   };
 }

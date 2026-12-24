@@ -17,6 +17,8 @@
   ``/leave``, ``/telemetry``, ``/game-passphrase``, ``/game-folder``: the
   cockpit's Agent settings (``control.AgentControl``);
   the fleet ones name a fleet by its ``hub``
+- ``/api/agent/language`` GET, and POST ``{"language": "fr"}``: the language of the Windows
+  app's own menus (``words``, decision 344.4); never on *Show on other devices*
 - ``/api/agent/lan``, ``/lan/code``, ``/lan/same``, ``/lan/forget`` POST: Show on other devices
   (``lanview``: a second, view-only server on your network, opt-in, paired devices only)
 - ``/api/app/show`` POST: the Windows app brings its window forward (a second launch)
@@ -58,7 +60,7 @@ from starglance_shared import Event, Snapshot
 from starglance_shared.pagepolicy import page_policy
 from starglance_shared.webfiles import page_file
 
-from . import __version__, kept, localcall, looks, paths, winenv
+from . import __version__, kept, localcall, looks, paths, winenv, words
 from .report import Reports
 from .runtime import Pipeline
 from .toolregistry import TOOLS
@@ -302,6 +304,8 @@ class LocalServer:
                 web.post("/api/agent/telemetry", self._agent_telemetry),
                 web.post("/api/agent/game-passphrase", self._agent_game_passphrase),
                 web.post("/api/agent/game-folder", self._agent_game_folder),
+                web.get("/api/agent/language", self._agent_language),
+                web.post("/api/agent/language", self._agent_language),
                 web.post("/api/agent/lan", self._agent_lan),
                 web.post("/api/agent/lan/code", self._agent_lan_code),
                 web.post("/api/agent/lan/forget", self._agent_lan_forget),
@@ -362,6 +366,8 @@ class LocalServer:
         """async (hub URL | None, action, wing id | None) -> the hub's answer: your own wings."""
         self.on_show = None
         """The Windows app: () -> bring its window forward (starting it again does this)."""
+        self.on_language = None
+        """The Windows app: () -> its menus take the language just chosen (decision 344.4)."""
         self.control = None
         """The running agent's settings (control.AgentControl); None in tests."""
         self.actions = None
@@ -693,6 +699,21 @@ class LocalServer:
         return await self._agent_call(
             request, lambda b: self.control.set_game_folder(str(b.get("path", "")))
         )
+
+    async def _agent_language(self, request: web.Request) -> web.Response:
+        """The language of the Windows app's own menus (decision 344.4): what this PC's page
+        chose in Settings, Look. "" is none, which is English. This server only: a paired
+        device chooses its own page's language and never the PC's menus, whatever its
+        switches (not in ``lanview.FULL_ROUTES``), and no hub is told or can ask."""
+
+        def answer(body: dict) -> dict:
+            if request.method == "POST":
+                words.choose(body.get("language"))
+                if self.on_language is not None:
+                    self.on_language()
+            return {"language": words.chosen(), "languages": words.supplied()}
+
+        return await self._agent_call(request, answer, needs_control=False)
 
     async def _agent_lan(self, request: web.Request) -> web.Response:
         return await self._agent_call(request, lambda b: self.control.set_lan(bool(b.get("on"))))

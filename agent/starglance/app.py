@@ -19,6 +19,9 @@ logs/starglance.log. Updates (selfupdate.py) put the new exe in place, start it 
 
 Without WebView2 (very old Windows 10), the view opens in the default browser and the tray
 icon still works.
+
+The tray menu, the windows' titles and the Windows boxes are in the language chosen in
+Settings, Look (``words.py``, spec decision 344.4), and change with it without a restart.
 """
 
 from __future__ import annotations
@@ -29,14 +32,18 @@ import contextlib
 import json
 import logging
 import logging.handlers
+import re
 import sys
 import threading
 import webbrowser
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 from starglance_shared.versions import is_beta, version_name
 
-from . import BUILD, DISCORD_URL, __version__, handover, localcall, paths, winplace
+from . import BUILD, DISCORD_URL, __version__, handover, localcall, paths, winplace, words
+from .words import say
 
 log = logging.getLogger(__name__)
 
@@ -378,6 +385,35 @@ def shared_file(data: object) -> bytes:
     return content
 
 
+def file_type() -> str:
+    """What Windows' save dialog calls our files, in the chosen language. The dialog takes
+    letters, digits and spaces only, so a translation with anything else gives the English."""
+    name = say("appwin.file_type")
+    return name if re.fullmatch(r"[\w ]+", name) else words.FALLBACK["appwin.file_type"]
+
+
+@dataclass(frozen=True)
+class TrayItem:
+    """One line of the tray menu: a key of the language files (``words.py``), so its words
+    follow the language chosen. No key: a separator. ``checked`` and ``visible`` are asked
+    each time the menu is made, as pystray does, with the menu's item."""
+
+    key: str | None = None
+    action: Callable[[], object] | None = None
+    checked: Callable[[object], bool] | None = None
+    visible: bool | Callable[[object], bool] = True
+    default: bool = False
+    radio: bool = False
+    items: tuple[TrayItem, ...] = ()
+
+    @property
+    def text(self) -> str:
+        return say(self.key) if self.key else ""
+
+
+SEPARATOR = TrayItem()
+
+
 class Api:
     """What the page may ask of the app (window.pywebview.api): its window, and links."""
 
@@ -441,7 +477,7 @@ class Api:
             webview.SAVE_DIALOG,
             directory=str(downloads_dir()),
             save_filename=shared_name(name),
-            file_types=(f"Starglance file (*{SHARED_EXT})",),
+            file_types=(f"{file_type()} (*{SHARED_EXT})",),
         )
         if not chosen:
             return {}
@@ -553,6 +589,7 @@ class App:
         def ready(server) -> None:
             self.server = server
             server.on_show = lambda: self.show()
+            server.on_language = self.language_changed
             updater = getattr(server.control, "updater", None)
             if updater is not None and getattr(sys, "frozen", False):
                 updater.relaunch = self.relaunch
@@ -642,7 +679,7 @@ class App:
             except Exception:  # noqa: BLE001 (closed under us)
                 self.settings = None
         w = self.webview.create_window(
-            title or f"Fleet settings · {APP_NAME}",
+            title or say("appwin.title.fleet_settings"),
             url,
             width=1000,
             height=740,
@@ -671,7 +708,7 @@ class App:
                 self.actions_window = None
         p = self.prefs.get("actions_window") or {}
         w = self.webview.create_window(
-            f"Actions · {APP_NAME}",
+            say("appwin.title.actions"),
             self.url("?popout=app#actions"),
             **winplace.saved_place(p, *ACTIONS_SIZE),
             min_size=(240, 200),
@@ -993,11 +1030,7 @@ class App:
         updater = getattr(getattr(self.server, "control", None), "updater", None)
         if updater is None or self.loop is None:
             return
-        if not ask(
-            f"You're on Starglance {version_name(__version__)}. Do you want to go back to the "
-            "latest Stable release?\n\nYour settings and fleet links stay, and Starglance "
-            "restarts."
-        ):
+        if not ask(say("appwin.back.ask", version=version_name(__version__))):
             return
 
         async def go() -> str | None:
@@ -1031,12 +1064,12 @@ class App:
 
     # -- tray
 
-    def _tray(self):
-        import pystray
-
+    def tray_items(self) -> list[TrayItem]:
+        """The tray menu, top to bottom. Its words are keys (``words.py``): they're looked
+        up each time the menu is made, so it follows the language (decision 344.4)."""
         settings = "dispatchEvent(new CustomEvent('ft:settings', { detail: 'agent' }))"
         report = "dispatchEvent(new CustomEvent('ft:report'))"
-        item = pystray.MenuItem
+        item = TrayItem
         windowed = self.window is not None
 
         def pick(where: str):
@@ -1045,76 +1078,101 @@ class App:
         def picked(where: str):
             return lambda _i: self.show_in == where
 
+        def back() -> None:
+            threading.Thread(target=self.back_to_stable, name="back", daemon=True).start()
+
+        return [
+            item("tray.open", lambda: self.show(""), default=True),
+            item("tray.fleet", lambda: self.show("#fleet")),
+            item("tray.settings", lambda: self.show("", settings)),
+            SEPARATOR,
+            item("tray.mark", self.mark),
+            item("tray.report", lambda: self.show("", report)),
+            item(
+                "tray.pause_devices",
+                lambda: self.pause_devices(),
+                checked=lambda _i: self.devices_paused(),
+                visible=lambda _i: self.others_act(),
+            ),
+            item(
+                "tray.revoke_crew",
+                lambda: self.revoke_crew(),
+                visible=lambda _i: bool((crew := self._crew()) and crew.any()),
+            ),
+            SEPARATOR,
+            item(
+                "tray.on_top",
+                lambda: self.set_on_top(not self.prefs.get("on_top", False)),
+                checked=lambda _i: bool(self.prefs.get("on_top", False)),
+                visible=windowed,
+            ),
+            item(
+                "tray.hide_title_bar",
+                lambda: self.set_frameless(not self.prefs.get("frameless", FRAMELESS_DEFAULT)),
+                checked=lambda _i: bool(self.prefs.get("frameless", FRAMELESS_DEFAULT)),
+                visible=windowed,
+            ),
+            item(
+                "tray.autostart",
+                lambda: set_autostart(not autostart_enabled()),
+                checked=lambda _i: bool(autostart_enabled()),
+                visible=autostart_command() is not None,
+            ),
+            item(
+                "tray.show.title",
+                visible=windowed,
+                items=tuple(
+                    item(f"tray.show.{where}", pick(where), checked=picked(where), radio=True)
+                    for where in SHOW_IN
+                ),
+            ),
+            SEPARATOR,
+            item(
+                "tray.back_to_stable",
+                back,
+                visible=is_beta(__version__) and bool(getattr(sys, "frozen", False)),
+            ),
+            item("tray.open_browser", lambda: webbrowser.open(self.url())),
+            item("tray.logs", lambda: _open_folder(paths.logs_dir())),
+            item("tray.discord", lambda: webbrowser.open(DISCORD_URL)),
+            SEPARATOR,
+            item("tray.quit", self.quit),
+        ]
+
+    def _tray(self):
+        import pystray
+
+        def made(i: TrayItem):
+            if i.key is None:
+                return pystray.Menu.SEPARATOR
+            # The words are asked for each time the menu is made (``language_changed``).
+            return pystray.MenuItem(
+                lambda _i: i.text,
+                pystray.Menu(*(made(sub) for sub in i.items)) if i.items else i.action,
+                checked=i.checked,
+                radio=i.radio,
+                default=i.default,
+                visible=i.visible,
+            )
+
         return pystray.Icon(
             APP_NAME,
             draw_icon(64),
             f"{APP_NAME} {version_name(__version__)}" + (f", test build {BUILD}" if BUILD else ""),
-            menu=pystray.Menu(
-                item("Open Starglance", lambda: self.show(""), default=True),
-                item("Fleet", lambda: self.show("#fleet")),
-                item("Settings", lambda: self.show("", settings)),
-                pystray.Menu.SEPARATOR,
-                item("Mark this moment", self.mark),
-                item("Report a problem...", lambda: self.show("", report)),
-                item(
-                    "Pause other devices",
-                    lambda: self.pause_devices(),
-                    checked=lambda _i: self.devices_paused(),
-                    visible=lambda _i: self.others_act(),
-                ),
-                item(
-                    "Revoke all crew Actions",
-                    lambda: self.revoke_crew(),
-                    visible=lambda _i: bool((crew := self._crew()) and crew.any()),
-                ),
-                pystray.Menu.SEPARATOR,
-                item(
-                    "Always on top",
-                    lambda: self.set_on_top(not self.prefs.get("on_top", False)),
-                    checked=lambda _i: bool(self.prefs.get("on_top", False)),
-                    visible=windowed,
-                ),
-                item(
-                    "Hide the title bar",
-                    lambda: self.set_frameless(not self.prefs.get("frameless", FRAMELESS_DEFAULT)),
-                    checked=lambda _i: bool(self.prefs.get("frameless", FRAMELESS_DEFAULT)),
-                    visible=windowed,
-                ),
-                item(
-                    "Start with Windows",
-                    lambda: set_autostart(not autostart_enabled()),
-                    checked=lambda _i: bool(autostart_enabled()),
-                    visible=autostart_command() is not None,
-                ),
-                item(
-                    "Show Starglance in",
-                    pystray.Menu(
-                        *(
-                            item(label, pick(where), checked=picked(where), radio=True)
-                            for where, label in (
-                                ("both", "Taskbar and tray"),
-                                ("tray", "Tray only"),
-                                ("taskbar", "Taskbar only (closing quits)"),
-                            )
-                        )
-                    ),
-                    visible=windowed,
-                ),
-                pystray.Menu.SEPARATOR,
-                item(
-                    "Go back to Stable...",
-                    lambda: threading.Thread(
-                        target=self.back_to_stable, name="back", daemon=True
-                    ).start(),
-                    visible=is_beta(__version__) and getattr(sys, "frozen", False),
-                ),
-                item("Open in browser", lambda: webbrowser.open(self.url())),
-                item("Logs folder", lambda: _open_folder(paths.logs_dir())),
-                item("Get help on Discord", lambda: webbrowser.open(DISCORD_URL)),
-                pystray.Menu.SEPARATOR,
-                item("Quit Starglance", self.quit),
-            ),
+            menu=pystray.Menu(*(made(i) for i in self.tray_items())),
         )
+
+    def language_changed(self) -> None:
+        """Another language was chosen (spec decision 344.4): the tray menu is made again
+        with its words, and the Actions window gets its title in it. No restart."""
+        icon = self.icon
+        if icon is not None:
+            with contextlib.suppress(Exception):
+                icon.update_menu()
+        w = self.actions_window
+        if w is not None:
+            with contextlib.suppress(Exception):
+                w.set_title(say("appwin.title.actions"))
 
     # -- run
 
@@ -1149,9 +1207,13 @@ class App:
         self.agent_thread.start()
         self.ready.wait(60)
         if self.server is None:
+            where = paths.logs_dir() / "starglance.log"
+            log.error("Starglance couldn't start: %s", self.failed or "it took too long")
             _message(
-                f"Starglance couldn't start: {self.failed or 'it took too long'}.\n\n"
-                f"Details are in {paths.logs_dir() / 'starglance.log'}."
+                say("appwin.no_start.why", why=self.failed, log=where)
+                if self.failed
+                else say("appwin.no_start.slow", log=where),
+                logged=False,
             )
             return 1
         link = getattr(self.args, "open_link", None)
@@ -1233,9 +1295,11 @@ def _open_folder(path: Path) -> None:
         webbrowser.open(path.as_uri())
 
 
-def _message(text: str) -> None:
-    """A Windows message box (the app has no console to print to)."""
-    log.error(text)
+def _message(text: str, *, logged: bool = True) -> None:
+    """A Windows message box (the app has no console to print to). ``logged``: its text goes
+    in the log too; not when it's in the player's language, since the log stays English."""
+    if logged:
+        log.error(text)
     if sys.platform == "win32":
         import ctypes
 

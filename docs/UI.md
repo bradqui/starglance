@@ -275,6 +275,15 @@ Text in the app and on the site should read like a person explaining something t
 
 Every string a page shows is a key in `web/src/lang/en.json`, and code shows it with `t()` (decisions 326.1 to 326.5). Starglance comes in the languages the game does, and each is a file of the same keys.
 
+**How a language is chosen, and where it's kept** (decisions 344.1 to 344.6):
+
+- **In each browser,** under **Settings → Look → Language** (`components/LanguageRow.svelte`), and kept with that browser's other preferences (`lang` in `lib/prefs.svelte.ts`): `""` while nobody has chosen, or a language's tag. Not chosen is English exactly as the page always was, with numbers and dates the browser's way. English chosen (`"en"`) writes English's numbers. Don't treat the two as one.
+- **A page starts** (`startLanguage`, before anything is drawn) in what its address asks for (`?lang=fr`, a preview that's never saved), else the saved choice, else nothing.
+- **A new version asks once** (`components/LanguageQuestion.svelte`, `offer` in `lib/lang/choice.ts`): when nothing is chosen and the browser's own language is one Starglance comes in, a small card at the foot of the page asks in that language and in English. Yes chooses, Not now is remembered. Nothing ever changes language by itself, so don't add anything that does.
+- **Only what the build shipped is offered** (`lang.supplied`). The list in `languages.ts` names the languages; it doesn't decide alone.
+- **Change the language through `chooseLanguage`** (`lib/lang/choose.ts`), never by writing `prefs.lang`: it loads the words, shows them at once and tells the Windows app.
+- **The Windows app's tray menu, window titles and boxes** follow the choice made on the PC's own page (`POST /api/agent/language`, 127.0.0.1 only, never a paired device's to use; kept as `language` in the agent's `settings.json`). They're keys in `en.json` too, under `tray.` and `appwin.`, read by `agent/starglance/words.py` from the same files. A string the app says is plain text with `{name}` values, never a plural or a tag, and is listed in `words.FALLBACK` with its English; `tests/agent/test_words.py` holds both.
+
 - **Write the English in `en.json`, never in the component.** `{t("kit.done")}`, `title={t("tip.title")}`. Keys are typed, so a wrong one fails `npm run check`.
 - **Name a key by where it is and what it is:** `topbar.mark.title`, `display.awake.hint`. Lowercase, dots between the parts, and no key that's the start of another. **A key is never renamed.** If the English changes what it means, give it a new key.
 - **A whole sentence is one message.** Put what varies in as a value (`t("update.get", { version })` for "Update {version}"). Don't glue pieces together, don't add an "s" in code, and don't lowercase a label to drop it into a sentence. Other languages order the words differently and change their endings.

@@ -145,7 +145,8 @@ FULL_ROUTES: list[tuple[str, str, str, str | None]] = [
 devices (/api/agent/lan*), installing updates (/api/agent/update, update/auto), the app's
 window (/api/app/*), and what decides whom this PC trusts (decisions 98 and 99): joining or
 linking a fleet (/api/agent/join), answering a request to link this PC (/api/agent/offer)
-and a fleet's Actions switches (/api/agent/fleet-actions)."""
+and a fleet's Actions switches (/api/agent/fleet-actions). Nor the language of the PC's own
+menus (/api/agent/language, decision 344.4): a device chooses its own page's."""
 FULL_RATE = 30
 """Requests a device with Full control may make in FULL_WINDOW_S seconds."""
 FULL_WINDOW_S = 10.0

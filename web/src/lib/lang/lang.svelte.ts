@@ -1,4 +1,4 @@
-// The language the page is in (decisions 326.1 to 326.5).
+// The language the page is in (decisions 326.1 to 326.4, and 344.1 for choosing it).
 //
 // Every word the page shows is a key in web/src/lang/en.json, and `t("key")` gives it in the
 // language on show. English is part of the page. Another language is one file, fetched from
@@ -10,6 +10,7 @@
 // does. That only works where it's called while drawing: a table made when the page loads
 // holds keys, never words.
 import en from "../../lang/en.json";
+import { choiceIn, PREFS_KEY, starting } from "./choice";
 import { chain, ENGLISH, language, MADE_UP, nearest } from "./languages";
 import { fits, format, MAX_LENGTH, parse, pieces, type Message, type Piece, type Rules, type Values } from "./message";
 import { pseudo } from "./pseudo";
@@ -124,6 +125,8 @@ function intlTag(tag: string): string {
 }
 
 let shown = $state.raw(new Shown(ENGLISH, null, []));
+/** The address asked for the language on show (`?lang=fr`): a preview, never saved. */
+let previewing = $state(false);
 const NONE: Values = {};
 
 /** A string in the language on show. `values` fills in its `{names}`. */
@@ -151,9 +154,14 @@ export const lang = {
   get tag(): string {
     return shown.tag;
   },
-  /** Every language that has a file, English first. */
+  /** Every language that has a file, English first. Only these are ever offered or chosen
+   *  (decision 344.3): the list in languages.ts names them, the build's files decide. */
   get supplied(): string[] {
     return [ENGLISH, ...Object.keys(FILES).filter((f) => f !== ENGLISH && language(f))];
+  },
+  /** The language on show is the address's (`?lang=fr`), whatever was chosen. */
+  get preview(): boolean {
+    return previewing;
   },
 };
 
@@ -198,7 +206,11 @@ function fetchWords(tag: string): Promise<Table | null> {
     p = fetch(`${import.meta.env.BASE_URL}lang/${tag}.json?v=${FILES[tag]}`)
       .then((r) => (r.ok ? r.json() : null))
       .then(table)
-      .catch(() => null); // not there, or the page came back in its place: English
+      .catch(() => null) // not there, or the page came back in its place: English
+      .then((words) => {
+        if (!words) fetched.delete(tag); // asked for again the next time it's wanted
+        return words;
+      });
     fetched.set(tag, p);
   }
   return p;
@@ -207,13 +219,29 @@ function fetchWords(tag: string): Promise<Table | null> {
 /** Shows these words (nearest first, over English) as the language `tag`. */
 export function showWords(tag: string, tables: Table[], madeUp: Record<string, number> | null = null): void {
   shown = new Shown(tag, intlTag(madeUp ? ENGLISH : tag), tables, madeUp);
+  previewing = false;
   if (typeof document !== "undefined") document.documentElement.lang = shown.intl;
 }
 
 /** Back to how a page starts: English, with nobody having chosen it. */
 export function showDefault(): void {
   shown = new Shown(ENGLISH, null, []);
+  previewing = false;
   if (typeof document !== "undefined") document.documentElement.lang = ENGLISH;
+}
+
+/** A language's own words without showing it, for the question that offers it in its own
+ *  words (decision 344.2). Null when this build has no file for it, or it can't be read. */
+export async function wordsIn(tag: string): Promise<((key: Key, values?: Values) => string) | null> {
+  const l = language(tag);
+  if (!l || !(l.tag in FILES)) return null;
+  const tables = await Promise.all(chain(l.tag).filter((f) => f in FILES).map(fetchWords));
+  if (!tables[0]) return null;
+  const s = new Shown(l.tag, intlTag(l.tag), tables.filter((x): x is Table => x !== null));
+  return (key, values) => {
+    const m = s.message(key);
+    return typeof m === "string" ? m : format(m, values ?? NONE, s);
+  };
 }
 
 /** Puts the page in a language Starglance comes in, or the nearest to what was asked
@@ -226,14 +254,30 @@ export async function showLanguage(asked: string): Promise<boolean> {
   }
   const l = nearest(asked);
   if (!l) return false;
-  const tables = await Promise.all(chain(l.tag).filter((f) => f in FILES).map(fetchWords));
+  const files = chain(l.tag).filter((f) => f in FILES);
+  const tables = await Promise.all(files.map(fetchWords));
+  // Its own file is in this build and can't be had just now (the hub is out of reach): the
+  // page stays as it was, never English words with another language's numbers.
+  if (files[0] === l.tag && !tables[0]) return false;
   showWords(l.tag, tables.filter((x): x is Table => x !== null));
   return true;
 }
 
-/** The language a page starts in. For now only what the address asks for (`?lang=fr`): the
- *  setting comes when every page has been moved to keys (decision 326.5). */
+/** The language a page starts in (decision 344.1): what its address asks for (`?lang=fr`, a
+ *  preview that's never saved), else what was chosen in this browser, else nothing, and the
+ *  page is in English exactly as it was before it came in languages. It's in hand before the
+ *  page is built, so nothing shows in English first. */
 export async function startLanguage(): Promise<void> {
-  const asked = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("lang");
-  if (asked) await showLanguage(asked);
+  if (typeof location === "undefined") return;
+  let saved: string | null = null;
+  try {
+    saved = localStorage.getItem(PREFS_KEY);
+  } catch {
+    /* storage unavailable: nothing was chosen */
+  }
+  for (const start of starting(location.search, choiceIn(saved), lang.supplied)) {
+    if (!(await showLanguage(start.tag))) continue;
+    previewing = start.preview;
+    return;
+  }
 }
