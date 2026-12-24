@@ -1,0 +1,310 @@
+{
+  "conn.live": "En vivo",
+
+  "light.shld": "Escudos",
+
+  "alarm.warning": "Advertencia",
+
+  "topbar.session.failed": "No se inició: inténtalo de nuevo",
+  "topbar.marked.title_device": "Estos momentos están marcados para un informe de problema y se guardan un día en la PC. Para informar de uno, haz clic aquí en la PC.",
+
+  "update.failed_why": "La actualización falló.",
+  "update.title.app": "Ya salió Starglance {version}. Haz clic para descargarlo, comprobarlo y reiniciar en unos segundos. Conservarás tus ajustes.",
+  "update.title.source": "Ya salió el agente {version}. Descárgalo de la página de versiones del proyecto.",
+
+  "notconnected.subtitle": "en esta PC",
+  "notconnected.also": "También puedes ejecutar <code>starglance cockpit</code> en un terminal. Starglance solo responde a las páginas que abrió él, así que nadie más que use esta PC puede ver ni usar tu cabina.",
+
+  "card.meter.shields": "Escudos",
+  "card.system.shields": "Escudos",
+  "card.flag.shields_down": "Escudos desactivados",
+  "card.weapons.noise": "Ruido",
+  "card.faces.label": "Escudos por caras",
+
+  "settings.saved.pc": "Guardado en la PC",
+
+  "design.precision.blurb": "Líneas nítidas, arcos finos con marcas delicadas y luces de advertencia que brillan",
+  "design.instrument.blurb": "Un panel de cabina de verdad, con anillos de LED y luces de advertencia retroiluminadas",
+
+  "display.effects.hint": "Brillos, el fondo de Holo y el desenfoque de Cristal. Desactívalos en una PC antigua.",
+  "display.awake.refused": "El navegador dijo que no, quizá por el modo de bajo consumo. Toca la página para intentarlo de nuevo.",
+  "display.models.outline.hint": "Dibuja todas las naves como el White Ghost visto desde arriba, que es lo más ligero para una PC antigua.",
+
+  "strip.label.shields": "Escudos",
+  "strip.label.warnings": "Advertencias",
+  "strip.shields.up": "Activados",
+  "strip.shields.down": "Desactivados",
+  "strip.warnings.none": "Ninguna",
+
+  "event.warning_on": "{light, select, other {Advertencia {code}}}",
+  "event.warning_off": "{light, select, other {Fin de la advertencia {code}}}",
+  "event.healed": "Curación en una cama médica",
+
+  "activity.empty": "Aún no ha pasado nada. Los contratos, las bajas, los saltos cuánticos, las advertencias y más aparecen aquí según ocurren.",
+
+  "wingmates.unlinked.device": "Aún no estás en ninguna flota. Puedes unirte a una en la PC, en {settings} → {agent}.",
+  "wingmates.alarm": "Luces de advertencia",
+
+  "panel.ship.title": "Casco y escudos",
+  "panel.ship.blurb": "Un diagrama de tu nave con su casco y sus escudos",
+  "panel.warnings.title": "Advertencias",
+  "panel.warnings.blurb": "Las diez luces de advertencia, tu tren de aterrizaje y si estás en tierra",
+  "panel.status.blurb": "Tu casco, escudos, energía, tren de aterrizaje y las diez luces de advertencia",
+  "panel.fuel.blurb": "Tu hidrógeno, tu combustible cuántico y tu turbo",
+  "panel.vitals.blurb": "Tu salud, oxígeno, hambre, sed y pulsaciones",
+  "panel.actions.blurb": "Tus botones para el tren de aterrizaje, la energía, presionar para hablar y más",
+
+  "preset.combat.blurb": "Escudos, advertencias y cañones por delante",
+  "preset.vr_min.blurb": "Solo el vuelo y las advertencias",
+
+  "flight.chip.coupled": "Acoplado",
+  "flight.chip.decoupled": "Desacoplado",
+  "flight.chip.g_safe": "Lim. grav.",
+  "flight.chip.boost": "Turbo",
+  "flight.chip.boost_low": "El turbo está casi agotado. Se corta y no vuelve a arrancar hasta que se recargue.",
+
+  "fuel.boost": "Turbo",
+
+  "power.sys.shield_generators": "Gen. escudos",
+
+  "ship.shields.label": "Escudos",
+  "ship.shields.note": "{state, select, up {Activos · nivel ?} down {Desactivados} other {Sin datos}}",
+  "ship.shields.line": "{state, select, level {Escudos · {percent}} up {Escudos · Activos · nivel ?} down {Escudos · Desactivados} other {Escudos · Sin datos}}",
+  "ship.diagram": "Diagrama de la nave: casco {hull, select, unknown {desconocido} other {{hull}}}, escudos {shields, select, faces {por caras} up {activos} down {desactivados} other {desconocidos}}",
+
+  "perf.vram": "Memoria de video",
+
+  "weapons.cm": "{type, select, decoy {Señuelos} noise {Ruido} other {Desconocidas}}",
+
+  "actionspanel.off_device": "Las Acciones están desactivadas para este dispositivo. Puedes activarlas en la PC, en {settings} → {agent} → {devices}.",
+
+  "warn.lights": "Luces de advertencia",
+  "warn.name.shld": "Escudos",
+  "warn.no_caution.hit": "Recibir impactos siempre es una advertencia",
+
+  "gauge.dial.boost": "Turbo {percent}",
+  "gauge.dial.boost_caps": "TURBO {percent}",
+
+  "part.inner.boost": "Turbo",
+  "part.inner.shields": "Escudos",
+
+  "reading.mode.name": "Modo maestro",
+  "reading.coupled.name": "Vuelo acoplado",
+  "reading.gsafe.name": "Limitador gravitacional",
+  "reading.shields.name": "Escudos",
+  "reading.shield_faces.name": "Caras de los escudos",
+  "reading.lights.name": "Luces de advertencia",
+  "reading.boost.name": "Turbo",
+  "reading.noise.name": "Ruido",
+  "reading.heart.name": "Pulsaciones",
+  "reading.video_memory.name": "Memoria de video",
+  "reading.shields.up": "Activos",
+  "reading.shields.down": "Desactivados",
+
+  "about.coupled": "Si vuelas acoplado o desacoplado. Se enciende en ámbar cuando vas desacoplado.",
+  "about.gsafe": "Si el limitador gravitacional está activado, lo que evita que fuerces tanto que pierdas el conocimiento.",
+  "about.shields": "Cuánto te queda de escudos, con la media de todas las caras.",
+  "about.shield_faces": "Cada cara de los escudos por separado, para que veas qué lado recibe los impactos.",
+  "about.lights": "Las diez luces de advertencia de la nave juntas, como energía, escudos, radar y misiles en camino.",
+  "about.boost": "Cuánto turbo te queda antes de que tenga que recargarse.",
+  "about.noise": "Cuántas contramedidas de ruido te quedan. Se pone rojo cuando se acaban.",
+
+  "shown.face_ring.name": "Anillo de escudos",
+  "shown.face_numbers.name": "Números de escudos",
+  "shown.face_ring.label": "{n, select, 1 {Escudos: total {a}} 2 {Escudos: frontal {a}, trasera {b}} other {Escudos: frontal {a}, derecha {b}, trasera {c}, izquierda {d}}}",
+
+  "missing.their_pc": "Solo en su propia PC",
+
+  "holo.note.failed": "No se pudo cargar el modelo de FleetYards",
+
+  "kit.said.pc": "La PC respondió {status}.",
+  "kit.kept.load": "{kind, select, layouts {Esta página no puede conectar con el agente, así que tus disposiciones no se cargaron.} other {Esta página no puede conectar con el agente, así que tus temas no se cargaron.}}",
+  "kit.kept.unsaved": "Tus cambios no se guardaron. {why}",
+  "kit.kept.refused": "El agente los rechazó ({status}).",
+  "kit.kept.unreachable": "Tus cambios no se guardaron porque esta página no puede conectar con el agente.",
+
+  "app.why.not_served": "CIG la tiene desactivada en esta compilación, así que no hay nada que arreglar en esta PC.",
+  "app.why.passphrase_device": "Pégala en Starglance en la PC, en {settings} → {agent}.",
+  "app.waiting.pc.title": "No se puede conectar con la PC",
+  "app.fleet.unlinked.how_device": "Abre en tu navegador de la PC el enlace que te dio tu organización, inicia sesión y haz clic en <b>{link}</b>.",
+  "app.fleet.closed.title_pc": "No se puede conectar con la PC",
+
+  "more.mark.marked": "{n} marcados, guardados un día en la PC",
+  "more.report.on_pc": "En la PC, elige {report} en el menú de la bandeja",
+  "more.conn.pc": "La PC",
+  "more.conn.no_pc": "No se puede conectar con la PC",
+
+  "looksq.intro": "Hiciste que Starglance tenga tu propio aspecto, y {fleet} también puede verlo así. Tu tarjeta lleva tu tema y tus medidores, y cualquiera que abra tu página ve tu disposición.",
+
+  "link.this_pc": "Vincular esta PC",
+  "link.you.hint": "Como quién envía esta PC",
+  "link.pc.label": "Esta PC",
+  "link.pc.name": "El nombre de esta PC en el hub",
+  "link.already.moves": "Esta PC ya está en esta flota como <b>{was}</b>. Al unirte pasa a <b>{member}</b>, y se desactivan las Acciones desde la página de esta flota hasta que vuelvas a activarlas.",
+  "link.already.again": "Esta PC ya está en esta flota. Al unirte de nuevo recibe una clave nueva.",
+
+  "alerts.note.both": "Elige qué luces de advertencia aparecen en tu barra superior y en la cabecera de la flota. Una <b>advertencia</b> es grave (rojo) y una <b>precaución</b> es leve (ámbar). La cabecera de la flota espera a que una luz lleve encendida un segundo. El panel Advertencias siempre muestra todas las luces.",
+  "alerts.note.fleet": "Elige qué luces de advertencia aparecen en la cabecera de la flota. Una <b>advertencia</b> es grave (rojo) y una <b>precaución</b> es leve (ámbar). La cabecera de la flota espera a que una luz lleve encendida un segundo. El panel Advertencias siempre muestra todas las luces.",
+  "alerts.col.warning": "Adv.",
+  "alerts.col.title": "{level, select, warning {Activar o desactivar todas las advertencias} other {Activar o desactivar todas las precauciones}}",
+  "alerts.cell": "{which, select, self_warning {{light}: advertencia en tu barra superior} self_caution {{light}: precaución en tu barra superior} fleet_warning {{light}: advertencia en la cabecera de la flota} other {{light}: precaución en la cabecera de la flota}}",
+  "alerts.hurt.cell": "Herido grave: advertencia en la cabecera de la flota",
+  "alerts.start.defaults_title": "Todas tus propias luces, y los impactos recibidos y el radar como advertencias para la flota",
+
+  "devices.device.remove_question": "¿Quitar {name}? Dejará de mostrar esta PC de inmediato.",
+  "devices.full.ended.label": "El Control total se desactivó",
+  "devices.all.hint": "Todos dejan de mostrar esta PC de inmediato.",
+  "devices.all.question": "¿Quitar todos los dispositivos? Todos dejarán de mostrar esta PC de inmediato.",
+  "devices.secure.working": "Obteniendo el nombre seguro de esta PC…",
+  "devices.secure.error": "Starglance no pudo obtener un nombre seguro, así que por ahora los dispositivos se emparejarán por HTTP sin cifrar. {error}",
+
+  "report.foot.note": "Nada sale de esta PC, y verás todo lo que contiene antes de que se guarde.",
+  "report.send.hint": "A través del hub al que esta PC ya envía. No hace falta ninguna cuenta.",
+  "report.issue.saved_hint": "<code>{path}</code>. Abre la incidencia, que ya viene completada, arrastra el archivo a <b>Log or recording</b> y envíala.",
+
+  "agent.fleet.actions.hint_device": "Te permite usar tus Acciones desde la página de esta flota en un navegador. Solo puedes cambiarlo en la PC.",
+  "agent.fleet.looks.hint_device": "{hint} Solo puedes cambiarlo en la PC.",
+  "agent.fleet.leave.hint": "Esta PC deja de enviar a esa flota, y su hub olvida esta PC.",
+  "agent.fleet.leave.question": "¿Salir de {fleet}? Esta PC deja de enviar a esa flota, y su hub olvida esta PC. Puedes volver a unirte con un enlace de invitación.",
+  "agent.join.pc_only": "Solo puedes hacer esto en Starglance en la PC.",
+  "agent.game.pass.pasted": "Esta la pegaste tú. Se queda en esta PC y solo va al juego.",
+  "agent.game.pass.missing": "Starglance no encontró la frase de contraseña del juego. Cópiala en el juego, en Opciones → Game Telemetry Passphrase.",
+  "agent.game.pass.on_pc": "Pégala en Starglance en la PC.",
+  "agent.game.none.label": "No se encontró ninguna instalación de Star Citizen",
+  "agent.update.out": "Salió {version}.",
+  "agent.update.on_pc": "Actualiza en la PC",
+  "agent.update.channel.on_pc": "Esto se elige en la PC.",
+  "agent.report.keep_hint": "Conserva lo que envió el juego solo en esta PC, en 1 a 2,5 MB. Los momentos que marcas se conservan un día. Al desactivarlo se elimina todo.",
+  "agent.about": "Agente {version}. Estos ajustes se guardan en esta PC.",
+  "agent.about_build": "Agente {version}, compilación de prueba <b>{build}</b>. Estos ajustes se guardan en esta PC.",
+
+  "act.blocked.mouse": "Solo en el mouse",
+  "act.state.coupled": "Acoplado",
+  "act.state.decoupled": "Desacoplado",
+
+  "actinfo.no_game.note": "Starglance no encuentra Star Citizen en la PC, así que estos botones no tienen nada que usar.",
+  "actinfo.context.work": "Minería, recuperación, escaneo",
+  "actinfo.short.v_flightready": "Inicio de vuelo",
+  "actinfo.short.v_power_toggle_shields": "Escudos",
+  "actinfo.short.v_engineering_assignment_shields_increase": "Escudos +",
+  "actinfo.short.v_engineering_assignment_shields_decrease": "Escudos −",
+  "actinfo.short.v_weapon_countermeasure_noise_launch": "Ruido",
+  "actinfo.short.v_ifcs_vector_decoupling_toggle": "Desacoplado",
+  "actinfo.short.v_ifcs_toggle_gforce_safety": "Lim. grav.",
+  "actinfo.short.v_ifcs_toggle_esp": "PM",
+
+  "actpage.combat.shields": "Escudos",
+
+  "actions.error.offline": "Esa PC no está conectada al hub, o Star Citizen no está en marcha allí.",
+  "actions.error.save": "No se pudieron guardar tus páginas.",
+  "actions.deck.paused": "Las Acciones están en pausa en la PC.",
+  "actions.picker.usable.hint": "Se pueden usar {usable} de {total}{game, plural, =0 {} other {: # a través del propio juego, el resto}} con tus asignaciones de teclas{stick, plural, =0 {} other { · # solo en joystick}}{mouse, plural, =0 {} other { · # solo en el mouse}}. Asigna una tecla del teclado en las opciones de Controles del juego para usar el resto.",
+
+  "crew.about": "Da un rol a miembros de la flota y podrán usar esas Acciones en tu nave desde su página de la flota, aunque no estén en el juego. Funciona como si presionaras las teclas desde tu asiento, así que solo reciben sistemas de la nave y nunca eyectarse, dejar el asiento ni reaparecer. Las concesiones terminan cuando las retiras o cierras el juego.",
+  "crew.does.engineer": "Energía, escudos y radiadores",
+  "crew.roles": "Roles: <b>{copilot}</b> sistemas de vuelo · <b>{engineer}</b> energía, escudos y radiadores · <b>{captain}</b> todos los sistemas de la nave.",
+  "crew.left": "Dejaste tu asiento. <b>{who}</b> {n, plural, one {aún puede usar Acciones en tu nave.} other {aún pueden usar Acciones en tu nave.}}",
+  "crew.page.shields": "Escudos",
+
+  "share.pc.deck_refused": "El agente las rechazó ({status}).",
+  "share.backup.note": "Guarda todo lo que has hecho en un solo archivo: tus disposiciones, temas, páginas de Acciones y el aspecto de esta ventana. Reinstalar Windows lo borra todo, así que guarda el archivo en otro sitio que no sea esta PC.",
+  "share.backup.undone": "Todo volvió a estar como estaba.",
+  "share.open.failed": "No se pudo abrir este archivo.",
+  "share.restore.failed": "No se cambió nada. {why}",
+  "share.send.failed": "No se guardó. {why}",
+
+  "roster.alarm": "Advertencia: {lights}",
+  "roster.empty": "Nadie ha vinculado una PC todavía. Los administradores crean enlaces de invitación (tu nombre → {admin} → {invites}); los jugadores ejecutan <code>starglance link '<'enlace de invitación></code>.",
+
+  "member.looks.title": "Lo que hizo {name}",
+
+  "fleet.board.rail.warning": "Alguien tiene una advertencia",
+
+  "cards.pin.full": "Fijaste a seis, así que deja de fijar a uno antes",
+
+  "live.ask.sent": "Pediste unirte.",
+
+  "hangar.size_name": "{size, select, vehicle {Vehículo} snub {Auxiliar} small {Pequeña} medium {Mediana} large {Grande} capital {Capital} other {{name}}}",
+  "hangar.row.size": "{size, select, vehicle {vehículo} snub {auxiliar} small {pequeña} medium {mediana} large {grande} capital {capital} other {{size}}}",
+  "hangar.kind.size_word": "{size, select, vehicle {de tamaño vehículo} snub {auxiliar} small {pequeña} medium {mediana} large {grande} capital {capital} other {{name}}}",
+
+  "looksof.not_saved": "No se guardó. {error}",
+
+  "join.already.as": "Iniciaste sesión como <b>{name}</b>.",
+  "join.already.setup": "Configurar una PC",
+
+  "linkpc.subtitle": "Vincular una PC",
+  "linkpc.done.title": "Vinculada",
+  "linkpc.confirm.asked": "Esta es la PC que lo pidió.",
+  "linkpc.confirm.asked_seconds": "Esta PC lo pidió hace {s} s.",
+  "linkpc.confirm.asked_minutes": "Esta PC lo pidió hace {m} min.",
+  "linkpc.confirm.warning": "Vincula solo una PC ante la que estés sentado, porque una PC vinculada envía datos como tú y puede abrir la página de la flota como tú.",
+  "linkpc.type.title": "Vincular una PC",
+  "linkpc.type.how": "Escribe el código que Starglance muestra en la PC que estás vinculando, después de ejecutar <code>starglance link</code> allí.",
+  "linkpc.type.warning": "Escribe solo un código que veas en tu propia PC. Un código que te haya enviado alguien vincularía su PC como tú.",
+
+  "setup.title": "Configurar esta PC",
+  "setup.linked.label": "{pc} está vinculada",
+  "setup.other.label": "En la PC en la que juegas",
+  "setup.other.hint": "Starglance funciona en la PC con Windows en la que juegas a Star Citizen. En esa PC, abre esta página e inicia sesión, y luego sigue los pasos.",
+  "setup.open.hint": "Si Windows dice que protegió tu PC, elige <b>Más información → Ejecutar de todas formas</b>. Avisa de cada versión nueva hasta que la haya ejecutado suficiente gente. Si Windows dice que <b>Control inteligente de aplicaciones</b> lo bloqueó, mira <a>qué hacer</a>.",
+  "setup.link.label": "3. Vincula esta PC",
+
+  "signin.pc.label": "¿Ya está vinculada?",
+
+  "welcome.title.again": "Configura Starglance en esta PC",
+  "welcome.text.first": "Ya estás en la flota. Configura Starglance en la PC en la que juegas, para ver en vivo las naves, la tripulación y el estado de la flota, y para que la flota vea los tuyos.",
+  "welcome.text.again": "Vincula la PC en la que juegas, y enviará a la flota siempre que Starglance esté en marcha.",
+
+  "starter.combat.blurb": "Tus cañones, escudos y contramedidas",
+
+  "custom.list.loading": "Obteniendo tus disposiciones de la PC…",
+  "custom.library.action.about": "Un botón que hace algo en el juego, como tu tren de aterrizaje, tus luces o presionar para hablar.",
+  "custom.editor.said.left_out": "{n, plural, one {Una pieza no cabía en esta pantalla, así que se dejó fuera.} other {# piezas no cabían en esta pantalla, así que se dejaron fuera.}}",
+  "custom.gauge.color.boost": "Turbo",
+
+  "lookedit.stage.shields": "Escudos",
+  "lookedit.note.like_accent": "{name} se parece mucho a tu acento, así que se te podría escapar una advertencia.",
+  "lookedit.note.like_healthy": "{name} se parece mucho a {healthy}, así que se te podría escapar una advertencia.",
+  "lookedit.list.loading": "Obteniendo tus temas de la PC…",
+  "lookedit.fleet.off.hint": "Esta PC no los envía a {fleet}.",
+
+  "color.data.hint": "Los escudos, el combustible y el oxígeno mientras están bien.",
+  "color.boost.name": "Turbo",
+  "color.boost.hint": "El turbo y lo que queda de él.",
+
+  "ready.carbon.blurb": "Fibra de carbono y naranja, como en un auto de carreras",
+
+  "scope.read.hint": "La lista, el estado en vivo de los miembros, las operaciones y los eventos",
+
+  "admin.reports.download_failed": "No se pudo descargar el informe: {error}",
+  "admin.settings.data.failed": "No se pudieron descargar los datos: {error}",
+  "admin.discord.howto.hint": "Haz estos tres pasos en Discord y luego completa los cuatro campos de abajo.",
+
+  "account.pcs.note": "Estas PC envían tu telemetría a la flota. Para añadir una, abre <a>{address}</a> en ella y sigue los pasos.",
+  "account.pcs.connected": "Conectada ahora",
+  "account.pcs.seen": "Vista por última vez {ago}",
+  "account.pcs.never": "Nunca conectada",
+  "account.pcs.unlink.question": "¿Desvincular {name}? Dejará de enviar a la flota hasta que la vincules de nuevo.",
+  "account.pcs.none": "Aún no hay ninguna PC vinculada",
+  "account.devices.note": "Estos navegadores tienen la sesión iniciada en la página de la flota. Si perdiste un teléfono, cierra su sesión aquí.",
+  "account.code.how": "En tu teléfono o en tu otra PC, abre <b>{hub}</b>, elige «{code}» e introdúcelo.",
+
+  "wings.asked.label": "Pediste unirte",
+  "wings.asking.title": "Pidieron unirse",
+  "wings.presence.none": "sin PC vinculada",
+
+  "opstate.kind.salvage": "Recuperación",
+
+  "command.need.no_pc": "{name} no tiene ninguna PC vinculada",
+  "command.team.new": "Equipo nuevo, p. ej. Recuperación",
+  "command.ready.title_yes": "Respondió: todo listo.",
+  "command.alarm.tag": "Advertencia",
+  "command.alarm.warning": "{name}: advertencia",
+  "command.no_pc.card": "Sin PC vinculada",
+  "command.no_pc.title": "No tiene ninguna PC vinculada, así que el juego no puede mostrar nada.",
+
+  "oppage.signup.view_only": "No puedes inscribirte desde este dispositivo. Usa la PC o un dispositivo con Control total.",
+  "oppage.signup.view_only_mine": "{answer, select, waitlist {Lista de espera} going {Voy} maybe {Quizá} other {No puedo}}{has_team, select, yes {, {team}} other {}}{has_ship, select, yes { · {ship}} other {}}. No puedes inscribirte desde este dispositivo. Usa la PC o un dispositivo con Control total.",
+  "oppage.closed.over": "Esta operación terminó."
+}

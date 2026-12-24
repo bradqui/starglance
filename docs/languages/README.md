@@ -28,3 +28,4 @@ Every language but English was first translated by a machine. It stays marked th
 |---|---|---|
 | French | `fr.json` | (to come) |
 | Japanese | `ja.json` | [ja.md](ja.md) |
+| Spanish, and Latin American Spanish | `es.json`, `es-419.json` | [es.md](es.md) |
