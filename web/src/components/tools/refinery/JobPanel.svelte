@@ -5,13 +5,15 @@
   import Ask from "../../settings/Ask.svelte";
   import Chips from "./Chips.svelte";
   import { oreColour, qualityLabel, scu } from "../../../lib/mining";
-  import { cscu, left, lineName, parseCscu, refineryCall, runsLabel, type PickForm, type RJob, type RShip, type RStock } from "../../../lib/refinery";
+  import { cscu, left, lineName, parseCscu, refineryCall, type PickForm, type RJob, type RShip, type RStock } from "../../../lib/refinery";
+  import { parseAmount, runsLabel } from "../../../lib/sales";
   import { when } from "../../../lib/tools.svelte";
 
   let {
     job,
     stock,
     ships,
+    here = null,
     form = $bindable(),
     now,
     writes,
@@ -22,6 +24,8 @@
     job?: RJob;
     stock?: RStock;
     ships: RShip[];
+    /** Where you are now, in the game. */
+    here?: string | null;
     form: PickForm;
     now: number;
     writes: boolean;
@@ -43,7 +47,7 @@
   const wrong = $derived(rows.find((x) => x.bad));
   const missing = $derived(rows.filter((x) => x.got == null));
   $effect(() => {
-    dirty = Object.keys(form.back).length > 0;
+    dirty = Object.keys(form.back).length > 0 || !!form.got.trim() || form.amount != null;
   });
 
   let busy = $state(false);
@@ -61,6 +65,15 @@
       busy = false;
     }
   }
+  // Selling it (decision 327.1): all of it unless less is typed, for what was got in all.
+  const all = $derived(!stock ? 0 : stock.amount < 0.005 ? stock.amount : Math.round(stock.amount * 100) / 100);
+  const soldAmount = $derived(form.amount ?? String(all));
+  const soldAt = $derived(form.at ?? here ?? "");
+  const amount = $derived(parseAmount(soldAmount));
+  const got = $derived(parseAmount(form.got));
+  const sellWrong = $derived(
+    amount == null || !(amount >= Math.min(0.005, all)) || amount > all + 0.006 ? `Up to ${scu(all)} SCU.` : got != null && Number.isNaN(got) ? "What you got is a number, 26000." : "",
+  );
   const collect = () =>
     call({ action: "collect", id: job?.id, got: Object.fromEntries(rows.map((x) => [x.l.id, x.got])), to: form.to === "station" ? null : form.to });
 </script>
@@ -105,7 +118,18 @@
     {[stock.ship ? `in ${stock.ship_name}'s hold` : `at ${stock.place}`, `collected ${when(stock.since, now)}`, runsLabel(stock.runs)].filter(Boolean).join(" · ")}
   </p>
   {#if writes}
-    <div class="fields">
+    <div class="fields" role="group" aria-label="Sell it">
+      <label class="set-field">Sold, SCU<input class="set-input num" inputmode="decimal" value={soldAmount} oninput={(e) => (form.amount = e.currentTarget.value)} autocomplete="off" /></label>
+      <label class="set-field">Got, aUEC in all<input class="set-input num" inputmode="numeric" bind:value={form.got} placeholder="26,000" autocomplete="off" /></label>
+      <label class="set-field">Where<input class="set-input" value={soldAt} oninput={(e) => (form.at = e.currentTarget.value)} placeholder="Not entered" maxlength="80" /></label>
+    </div>
+    <div class="foot">
+      <span class="said small" class:warn={!!(error || sellWrong)} aria-live="polite">{error || sellWrong || (got != null && amount ? `${Math.round(got / amount).toLocaleString()} aUEC an SCU` : "")}</span>
+      <span class="btns">
+        <button type="button" class="set-btn primary" disabled={busy || !!sellWrong || got == null} onclick={() => call({ action: "sell", id: stock.id, amount, price: got, place: soldAt })}>Sold</button>
+      </span>
+    </div>
+    <div class="fields apart" role="group" aria-label="Move it">
       <label class="set-field">
         Move to
         <select class="set-select" bind:value={form.to}>
@@ -116,17 +140,20 @@
       {#if form.to === "station"}<label class="set-field">Which station<input class="set-input" bind:value={form.place} placeholder="Area18" maxlength="80" /></label>{/if}
     </div>
     <div class="foot">
-      <span class="said small" class:warn={!!error} aria-live="polite">{error}</span>
       <span class="btns">
         <Ask class="set-btn danger" label="Used" question="Take {scu(stock.amount)} SCU of {lineName(stock)} off your list, as used?" yes="It's used" no="Keep it" danger onyes={() => call({ action: "remove", id: stock.id, why: "used" })} />
         <Ask class="set-btn danger" label="Lost" question="Take {scu(stock.amount)} SCU of {lineName(stock)} off your list, as lost?" yes="It's lost" no="Keep it" danger onyes={() => call({ action: "remove", id: stock.id, why: "lost" })} />
-        <button type="button" class="set-btn primary" disabled={busy || (form.to === "station" && !form.place.trim())} onclick={() => call({ action: "move", id: stock.id, to: form.to === "station" ? null : form.to, place: form.place })}>Move</button>
+        <button type="button" class="set-btn" disabled={busy || (form.to === "station" && !form.place.trim())} onclick={() => call({ action: "move", id: stock.id, to: form.to === "station" ? null : form.to, place: form.place })}>Move</button>
       </span>
     </div>
   {/if}
 {/if}
 
 <style>
+  .apart {
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+  }
   .meta {
     color: var(--text-2);
   }
@@ -199,6 +226,7 @@
     color: var(--warn);
   }
   .btns {
+    margin-left: auto;
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
