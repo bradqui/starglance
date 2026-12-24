@@ -178,7 +178,7 @@ The price lists come from UEX, which knows an app by a token of its own. Release
 - **Which builds have it:** Stable releases, betas and [test builds](#releases-are-immutable), so it gets a real try before a beta. Pull requests' checks, forks and an exe you build yourself have none, never fail over it, and ask UEX without one.
 - **Who can read it:** anyone who can push a branch to this repository, since a branch's own workflow can ask for it, and anyone at all once a release is out. Pull requests from forks can't. Only the Release workflow names it, and a test keeps it so (`tests/test_release_path.py`).
 - **How it gets in:** the `agent` job writes it to `build/uex-token`, and the spec packs that as `starglance/uex-token`, beside the agent's own modules. The last check before the checksum opens the finished exe and says whether it holds the token it was given, yes or no. The run fails if it doesn't, a dry run too.
-- **Without the secret a release fails**, Stable or beta, once the app has the code that sends the token: UEX's lock and its counts only work if every call carries it. Until that code is on `main` the release goes ahead with a warning, on the run's page too. So **add the secret before the first release that has the Finder.** If a release stopped for this, add the secret and run it again (**Actions → Release → Run workflow**, with the tag). A dry run without the secret only warns.
+- **Without the secret a release fails**, Stable or beta, once the app has the code that sends the token: UEX's lock and its counts only work if every call carries it. Until that code is on `main` the release goes ahead with a warning, on the run's page too. So **add the secret before the first release that has the Market.** If a release stopped for this, add the secret and run it again (**Actions → Release → Run workflow**, with the tag). A dry run without the secret only warns.
 
 **Setting it up** (the repository's owner):
 
@@ -195,7 +195,7 @@ The price lists come from UEX, which knows an app by a token of its own. Release
 2. Release it, and publish it: Stable too, since going back from Beta to Stable brings the old version back. This release gets no lists yet, because UEX still wants the old version.
 3. Then change the version on UEX to match, exactly. From then on the new release gets its lists, and everyone who hasn't updated has no new ones. An automatic update on Stable waits a day, and some people update by hand, so the longer this can wait after step 2, the fewer are left without. It's a trade: until then, the ones who have updated are the ones without.
 
-A copy that was refused asks again after 15 minutes, an hour, six hours and then once a day, so one that updated early can take up to a day to get its lists back after step 3. Restarting Starglance and opening the Finder asks at once.
+A copy that was refused asks again after 15 minutes, an hour, six hours and then once a day, so one that updated early can take up to a day to get its lists back after step 3. Restarting Starglance and opening the Market asks at once.
 
 A version that's cut off keeps the last lists it downloaded and gets no new ones; everything else in it works. It doesn't try again without the token, or cutting it off would do nothing.
 

@@ -17,7 +17,7 @@ const offer = (o: Partial<Offer> = {}): Offer => ({
 });
 const DAY = 86400000;
 
-describe("the Finder's words", () => {
+describe("the Market's words", () => {
   it("says how old a price is", () => {
     const now = 1000 * DAY;
     const said = [0, 0.9, 1, 59, 60, 400, 800].map((d) => age(now - d * DAY, now));

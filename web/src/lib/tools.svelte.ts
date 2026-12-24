@@ -120,8 +120,8 @@ export const TOOLS: { id: ToolId; name: string; sub: string; icon: string }[] = 
   },
   {
     id: "finder",
-    name: "Finder",
-    sub: "Where items and ships are sold",
+    name: "Market",
+    sub: "Where things are sold, and for how much",
     icon: "M7 2.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 0 0 0 -9 M10.5 10.5l3 3",
   },
 ];
