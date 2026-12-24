@@ -2,18 +2,38 @@
 import { kindText } from "./fleetyards";
 import { auec } from "./format";
 import { nameWords } from "./holo/models";
+import { maybe, t, when, type Key } from "./lang/lang.svelte";
 import type { Account, AutoRule, MemberSummary, Op, OpAnswer, OpKind, OpReport, OpState } from "./types";
 
 export const OP_KINDS: OpKind[] = ["cargo", "mining", "salvage", "bounty", "combat", "rescue", "training", "social"];
-export const REGIONS = ["US", "EU", "Asia", "Australia"];
-export const STATE_NAMES: Record<OpState, string> = {
-  draft: "Draft",
-  posted: "Posted",
-  live: "Live",
-  ended: "Ended",
-  cancelled: "Canceled",
-};
-export const ANSWER_NAMES: Record<OpAnswer, string> = { going: "Going", maybe: "Maybe", cant: "Can't" };
+/** The game's server regions as the hub takes them, each with the key of its name. */
+const REGION_NAMES = {
+  US: "opstate.region.us",
+  EU: "opstate.region.eu",
+  Asia: "opstate.region.asia",
+  Australia: "opstate.region.australia",
+} as const satisfies Record<string, Key>;
+export const REGIONS: string[] = Object.keys(REGION_NAMES);
+export const OP_ANSWERS: OpAnswer[] = ["going", "maybe", "cant"];
+
+// Words by id, looked up where they're drawn (decision 326.1). An id this page doesn't know
+// (a newer hub's) shows as it came.
+/** An op's kind: "Cargo". */
+export function kindName(kind: string): string {
+  return maybe(`opstate.kind.${kind}`) ?? kind;
+}
+/** A server region: "EU". */
+export function regionName(region: string): string {
+  return Object.hasOwn(REGION_NAMES, region) ? t(REGION_NAMES[region as keyof typeof REGION_NAMES]) : region;
+}
+/** An op's state: "Draft", "Canceled". */
+export function stateName(state: OpState): string {
+  return maybe(`opstate.state.${state}`) ?? state;
+}
+/** A sign-up's answer: "Going", "Maybe", "Can't". */
+export function answerName(answer: OpAnswer): string {
+  return maybe(`ops.answer.${answer}`) ?? answer;
+}
 export const LENGTHS = [30, 60, 90, 120, 180, 240, 360, 480];
 
 type Slot = Op["slots"][number];
@@ -37,7 +57,7 @@ export function runsOp(op: Op, me: Account, officerCan: string[]): boolean {
 
 /** "Tue 25 Nov, 20:00" in your own time. */
 export function opTime(ms: number): string {
-  return new Date(ms).toLocaleString(undefined, {
+  return when(ms, {
     weekday: "short",
     day: "numeric",
     month: "short",
@@ -46,20 +66,34 @@ export function opTime(ms: number): string {
   });
 }
 
+/** "20:00" in your own time. */
+export function opClock(ms: number): string {
+  return when(ms, { hour: "2-digit", minute: "2-digit" });
+}
+
+/** Where an op stands in time, as a case and the length of time that goes with it: a sentence
+ * about it is a whole message for each case, never this one's words put into another. */
+export function opWhenCase(op: Op, now: number): { id: "live_for" | "live" | "ended" | "cancelled" | "in" | "overdue"; span: string } {
+  if (op.state === "live") return op.started_at ? { id: "live_for", span: span(now - op.started_at) } : { id: "live", span: "" };
+  if (op.state === "ended" || op.state === "cancelled") return { id: op.state, span: "" };
+  const d = op.starts_at - now;
+  return d >= 0 ? { id: "in", span: span(d) } : { id: "overdue", span: span(-d) };
+}
+
 /** "in 2h 10m", "in 3 days", "started 20m ago". */
 export function opWhen(op: Op, now: number): string {
-  if (op.state === "live") return op.started_at ? `live for ${span(now - op.started_at)}` : "live";
-  if (op.state === "ended" || op.state === "cancelled") return STATE_NAMES[op.state].toLowerCase();
-  const d = op.starts_at - now;
-  return d >= 0 ? `in ${span(d)}` : `was due ${span(-d)} ago`;
+  const w = opWhenCase(op, now);
+  if (w.id === "live_for") return t("ops.when.live_for", { span: w.span });
+  if (w.id === "in") return t("ops.when.in", { span: w.span });
+  if (w.id === "overdue") return t("ops.when.overdue", { span: w.span });
+  return t(`ops.when.${w.id}`);
 }
 
 /** A length of time in a few words: "20m", "2h 10m", "3 days". */
 export function span(ms: number): string {
   const m = Math.round(ms / 60_000);
-  if (m < 60) return `${m}m`;
-  if (m < 48 * 60) return `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`;
-  return `${Math.round(m / 1440)} days`;
+  if (m < 48 * 60) return lengthText(m);
+  return t("ops.length.days", { n: Math.round(m / 1440) });
 }
 
 /** A report's ships for someone, each once (spec decision 95): the hub does this for new
@@ -99,20 +133,24 @@ export function shipsText(p: Parameters<typeof shipsFlown>[0]): string {
 }
 
 export function lengthText(min: number): string {
-  return min < 60 ? `${min}m` : `${Math.floor(min / 60)}h${min % 60 ? ` ${min % 60}m` : ""}`;
+  // (The numbers go as text: they're written as they always were, with no thousands.)
+  const h = String(Math.floor(min / 60));
+  const m = String(min % 60);
+  if (min < 60) return t("ops.length.minutes", { m: String(min) });
+  return min % 60 ? t("ops.length.hours_minutes", { h, m }) : t("ops.length.hours", { h });
 }
 
 /** What a slot asks for, in words. */
 export function shipText(slot: Slot, op: Op): string {
-  if (slot.ship_kind === "model") return slot.ship ?? "A ship";
+  if (slot.ship_kind === "model") return slot.ship ?? t("ops.ship.a_ship");
   if (slot.ship_kind === "kind") return kindText(slot.ship);
-  if (slot.ship_kind === "foot") return "On foot";
+  if (slot.ship_kind === "foot") return t("ops.ship.foot");
   if (slot.ship_kind === "crew") {
     const parent = op.slots.find((s) => s.id === slot.parent);
-    if (parent?.ship_kind === "model" && parent.ship) return `Crew on the ${parent.ship}`;
-    return parent?.role ? `Crew for the ${parent.role.toLowerCase()}` : "Crew on that ship";
+    if (parent?.ship_kind === "model" && parent.ship) return t("ops.ship.crew_on", { ship: parent.ship });
+    return parent?.role ? t("ops.ship.crew_for", { role: parent.role.toLowerCase() }) : t("ops.ship.crew");
   }
-  return "Any ship";
+  return t("ops.ship.any");
 }
 
 /** Who's in a slot (not waiting), who waits, and how many places are open. */
@@ -147,6 +185,12 @@ export function myInvite(op: Op, me: string): NonNullable<Op["invited"]>[number]
 /** A team's places still held for the wing it was brought from: until when, or null. */
 export function heldUntil(team: Op["wings"][number], now: number): number | null {
   return team.standing && team.held_until && team.held_until > now ? team.held_until : null;
+}
+
+/** "Wolf only until Tue 25 Nov, 20:00": a team's places, held for the wing it was brought
+ * from. `wing` is that wing's name, or null when it's gone. */
+export function heldText(wing: string | null, until: number): string {
+  return wing != null ? t("ops.held", { wing, time: opTime(until) }) : t("ops.held_gone", { time: opTime(until) });
 }
 
 /** Your other ops at the same time (going or maybe), for the warning on signing up. */
@@ -203,20 +247,22 @@ export function toLocalInput(ms: number): string {
   return d.toISOString().slice(0, 16);
 }
 export function fromLocalInput(value: string): number | null {
-  const t = new Date(value).getTime();
-  return Number.isFinite(t) ? t : null;
+  const ms = new Date(value).getTime();
+  return Number.isFinite(ms) ? ms : null;
 }
 
+export type AutoKind = Exclude<AutoRule["kind"], "arrive" | "quantum">;
 /** The rules an objective can tick itself on (decision 49), as the hub offers them: what the
  * game says directly, or a stable Game.log line. Where someone is and quantum arrivals wait
- * until the game's telemetry gives them directly. */
-export const AUTO_KINDS: { kind: AutoRule["kind"]; label: string; value?: "percent" | "count" | "text" }[] = [
-  { kind: "in_game", label: "Everyone's in game" },
-  { kind: "in_ships", label: "Everyone's in a ship" },
-  { kind: "fuel", label: "Everyone's fuel at least", value: "percent" },
-  { kind: "left_armistice", label: "Everyone's out of armistice" },
-  { kind: "contract", label: "A contract is done", value: "text" },
-  { kind: "kills", label: "Kills reach", value: "count" },
+ * until the game's telemetry gives them directly. Their words are keys by kind: `autoText`,
+ * and `ops.auto.pick.<kind>` in the picker. */
+export const AUTO_KINDS: { kind: AutoKind; value?: "percent" | "count" | "text" }[] = [
+  { kind: "in_game" },
+  { kind: "in_ships" },
+  { kind: "fuel", value: "percent" },
+  { kind: "left_armistice" },
+  { kind: "contract", value: "text" },
+  { kind: "kills", value: "count" },
 ];
 
 /** The rule a picker's choice and value make, as the hub takes it (null: ticked by hand). */
@@ -228,13 +274,47 @@ export function autoRule(kind: string, value: string | number | null | undefined
   return { kind: k.kind };
 }
 
-/** "ticks itself: everyone's fuel at least 90%". */
+/** A rule in words, with its value: "Everyone's fuel at least 90%". */
 export function autoText(rule: AutoRule | null | undefined): string | null {
-  if (!rule) return null;
-  const k = AUTO_KINDS.find((x) => x.kind === rule.kind);
-  if (!k) return null;
-  const v = rule.value;
-  return `${k.label}${k.value === "percent" ? ` ${v}%` : k.value === "count" ? ` ${v}` : k.value === "text" && v ? ` (${v})` : ""}`;
+  const v = rule?.value;
+  switch (rule?.kind) {
+    case "in_game":
+      return t("ops.auto.in_game");
+    case "in_ships":
+      return t("ops.auto.in_ships");
+    case "fuel":
+      return t("ops.auto.fuel", { value: String(v) });
+    case "left_armistice":
+      return t("ops.auto.left_armistice");
+    case "contract":
+      return t("ops.auto.contract", { named: v ? "yes" : "no", name: String(v ?? "") });
+    case "kills":
+      return t("ops.auto.kills", { value: String(v) });
+    default: // by hand, or a rule this page doesn't offer
+      return null;
+  }
+}
+
+/** The same on an objective's line, after what else is said of it: "checks itself off:
+ * everyone's fuel at least 90%". */
+export function autoNote(rule: AutoRule | null | undefined): string | null {
+  const v = rule?.value;
+  switch (rule?.kind) {
+    case "in_game":
+      return t("ops.auto.note.in_game");
+    case "in_ships":
+      return t("ops.auto.note.in_ships");
+    case "fuel":
+      return t("ops.auto.note.fuel", { value: String(v) });
+    case "left_armistice":
+      return t("ops.auto.note.left_armistice");
+    case "contract":
+      return t("ops.auto.note.contract", { named: v ? "yes" : "no", name: String(v ?? "").toLowerCase() });
+    case "kills":
+      return t("ops.auto.note.kills", { value: String(v) });
+    default:
+      return null;
+  }
 }
 
 /** A slot as the hub takes it (spec decision 36): a crew slot names its ship's slot, and a
@@ -259,19 +339,19 @@ export function planProblems(form: {
   slots: { key: string; role: string; ship_kind: string; ship: string; count: number | string }[];
 }): Map<string, string> {
   const out = new Map<string, string>();
-  if (!form.title.trim()) out.set("title", "Give the op a title.");
-  if (fromLocalInput(form.starts) === null) out.set("starts", "Pick when it starts.");
+  if (!form.title.trim()) out.set("title", t("planner.problem.title"));
+  if (fromLocalInput(form.starts) === null) out.set("starts", t("planner.problem.starts"));
   for (const w of form.wings) {
-    if (!w.name.trim()) out.set(`team:${w.key}`, "Give the team a name.");
-    else if (!/^[A-Z0-9]{2,4}$/.test(w.tag)) out.set(`team:${w.key}`, "Give the team a tag of 2 to 4 letters or digits.");
+    if (!w.name.trim()) out.set(`team:${w.key}`, t("planner.problem.team_name"));
+    else if (!/^[A-Z0-9]{2,4}$/.test(w.tag)) out.set(`team:${w.key}`, t("planner.problem.team_tag"));
   }
   for (const s of form.slots) {
     const count = Number(s.count);
-    if (!s.role.trim()) out.set(`slot:${s.key}`, "Give the slot a role, like Pilot.");
-    else if (s.ship_kind === "model" && !s.ship.trim()) out.set(`slot:${s.key}`, "Name the ship, or choose Any ship.");
+    if (!s.role.trim()) out.set(`slot:${s.key}`, t("planner.problem.slot_role"));
+    else if (s.ship_kind === "model" && !s.ship.trim()) out.set(`slot:${s.key}`, t("planner.problem.slot_ship"));
     else if (s.ship_kind === "kind" && (!s.ship || s.ship === "//"))
-      out.set(`slot:${s.key}`, "Pick a type, a size or the cargo it needs.");
-    else if (!Number.isInteger(count) || count < 1 || count > 20) out.set(`slot:${s.key}`, "A slot is for 1 to 20 people.");
+      out.set(`slot:${s.key}`, t("planner.problem.slot_kind"));
+    else if (!Number.isInteger(count) || count < 1 || count > 20) out.set(`slot:${s.key}`, t("planner.problem.slot_count"));
   }
   return out;
 }
@@ -279,23 +359,34 @@ export function planProblems(form: {
 /** The after-action report as text, for Discord or a file. `hub` is the hub's own address,
  * for a link to the op, or null where the page only has this PC's (the app, issue #310). */
 export function reportText(op: Pick<Op, "id" | "title" | "commander">, report: OpReport, hub: string | null): string {
-  const t = report.totals;
-  const clock = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  // (In the language of whoever copies it. A person's role and the timeline are the hub's
+  // own words, as it stored them.)
+  const totals = report.totals;
   const lines = [
-    `**${op.title}**: after-action report`,
-    `${opTime(report.started_at)} to ${clock(report.ended_at)} (${lengthText(report.minutes)})${report.commander ? ` · Commander ${report.commander}` : ""}${report.deputy ? ` · Deputy ${report.deputy}` : ""}`,
+    t("opreport.text.title", { title: op.title }),
+    t("opreport.text.when", {
+      from: opTime(report.started_at),
+      to: opClock(report.ended_at),
+      length: lengthText(report.minutes),
+      has_commander: report.commander ? "yes" : "no",
+      commander: report.commander ?? "",
+      has_deputy: report.deputy ? "yes" : "no",
+      deputy: report.deputy ?? "",
+    }),
     [
-      t.objectives_of ? `${t.objectives}/${t.objectives_of} objectives` : null,
-      `${t.flew} flew`,
-      `${t.contracts} contracts`,
-      t.earned != null ? `${auec(t.earned)} aUEC` : null,
-      `${t.quantum} quantum trips`,
-      `${t.kills} kills`,
-      `${t.lost} ships lost`,
+      totals.objectives_of ? t("opreport.text.objectives", { done: String(totals.objectives), of: String(totals.objectives_of) }) : null,
+      t("opreport.text.flew", { n: totals.flew }),
+      t("opreport.text.contracts", { n: totals.contracts }),
+      totals.earned != null ? t("opreport.text.earned", { amount: auec(totals.earned) }) : null,
+      t("opreport.text.quantum", { n: totals.quantum }),
+      t("opreport.text.kills", { n: totals.kills }),
+      t("opreport.text.lost", { n: totals.lost }),
     ]
       .filter(Boolean)
       .join(" · "),
-    ...(report.wings?.length ? [`Wings: ${report.wings.map((w) => `${w.name} (${w.flew} flew)`).join(", ")}`] : []),
+    ...(report.wings?.length
+      ? [t("opreport.text.wings", { list: report.wings.map((w) => t("opreport.text.wing", { name: w.name, n: w.flew })).join(", ") })]
+      : []),
     "",
     ...report.people
       // (The commander is listed whether they flew or not. By who they are, not by the word
@@ -303,11 +394,11 @@ export function reportText(op: Pick<Op, "id" | "title" | "commander">, report: O
       .filter((p) => p.minutes || (p.member === op.commander && p.wing === null))
       .map(
         (p) =>
-          `- **${p.name}**${p.role ? ` (${p.role})` : ""}${p.ships.length ? `, ${shipsText(p)}` : ""}, ${lengthText(p.minutes)}${p.kills ? `, ${p.kills} kills` : ""}${p.lost ? `, ${p.lost} lost` : ""}`,
+          `- **${p.name}**${p.role ? ` (${p.role})` : ""}${p.ships.length ? `, ${shipsText(p)}` : ""}, ${lengthText(p.minutes)}${p.kills ? `, ${t("opreport.text.kills", { n: p.kills })}` : ""}${p.lost ? `, ${t("opreport.text.person_lost", { n: p.lost })}` : ""}`,
       ),
   ];
   if (report.timeline.length) {
-    lines.push("", ...report.timeline.slice(0, 15).map((e) => `${clock(e.t)} ${e.text}`));
+    lines.push("", ...report.timeline.slice(0, 15).map((e) => `${opClock(e.t)} ${e.text}`));
   }
   if (hub) lines.push("", `${hub}/#op=${op.id}`);
   return lines.join("\n");

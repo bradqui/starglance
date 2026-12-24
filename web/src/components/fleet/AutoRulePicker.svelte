@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../../lib/lang/lang.svelte";
   import { AUTO_KINDS } from "../../lib/ops";
 
   // How an objective gets ticked (decision 49): by hand, or by one of the rules the hub
@@ -21,12 +22,12 @@
 
 <span class="rule">
   <select class="set-select" bind:value={kind} aria-label={label} {disabled}>
-    <option value="">Checked off by hand</option>
-    {#each AUTO_KINDS as a (a.kind)}<option value={a.kind}>Checks itself off: {a.label.toLowerCase()}</option>{/each}
+    <option value="">{t("ops.auto.by_hand")}</option>
+    {#each AUTO_KINDS as a (a.kind)}<option value={a.kind}>{t(`ops.auto.pick.${a.kind}`)}</option>{/each}
   </select>
-  {#if asks === "percent"}<input class="set-input num" type="number" min="1" max="100" bind:value placeholder="90" aria-label="Fuel, percent" {disabled} />%{/if}
-  {#if asks === "count"}<input class="set-input num" type="number" min="1" max="999" bind:value placeholder="2" aria-label="How many kills" {disabled} />{/if}
-  {#if asks === "text"}<input class="set-input" type="text" maxlength="60" bind:value placeholder="Its name has… (optional)" aria-label="The contract's name has" {disabled} />{/if}
+  {#if asks === "percent"}<input class="set-input num" type="number" min="1" max="100" bind:value placeholder="90" aria-label={t("ops.auto.value.fuel")} {disabled} />{t("unit.percent")}{/if}
+  {#if asks === "count"}<input class="set-input num" type="number" min="1" max="999" bind:value placeholder="2" aria-label={t("ops.auto.value.kills")} {disabled} />{/if}
+  {#if asks === "text"}<input class="set-input" type="text" maxlength="60" bind:value placeholder={t("ops.auto.value.contract_hint")} aria-label={t("ops.auto.value.contract")} {disabled} />{/if}
 </span>
 
 <style>

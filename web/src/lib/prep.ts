@@ -3,6 +3,7 @@
 // with a reason. An item can name a reading the game gives (decoys, fuel); the page reads it
 // live from the roster, and what the game says wins wherever it knows. The person's own
 // answer counts where it can't tell (not shared, on foot, Game.log only).
+import { t, type Key } from "./lang/lang.svelte";
 import type { MemberSummary, Op, PrepAnswer, PrepItem, PrepRule } from "./types";
 
 export type PrepState = "done" | "cant" | "not_yet";
@@ -23,6 +24,8 @@ export interface PrepLine {
   reading: Reading | null;
   /** Done because the game says so. */
   byGame: boolean;
+  /** The reading's own number (decoys, or fuel in percent), for a sentence about it. */
+  seen: number | null;
 }
 
 export interface PrepGroup {
@@ -67,28 +70,48 @@ export function prepItemsFor(op: Op, member: string): PrepItem[] {
 /** The game's reading for a rule: null when it can't tell (not in game, not shared, no ship,
  * or the ship doesn't say). */
 export function reading(rule: PrepRule, r: MemberSummary | undefined): Reading | null {
+  const m = measure(rule, r);
+  return m && { ok: m.ok, text: m.text };
+}
+
+/** The reading with its number: decoys, or fuel in percent. */
+function measure(rule: PrepRule, r: MemberSummary | undefined): (Reading & { n: number }) | null {
   if (!r || !inGame(r) || !r.ship) return null;
   if (rule.kind === "decoys") {
     const n = shares(r, "weapons") ? r.ship.countermeasures?.decoy : undefined;
-    return n == null ? null : { ok: n >= rule.value, text: `${n} decoy${n === 1 ? "" : "s"}` };
+    return n == null ? null : { ok: n >= rule.value, text: t("prep.reading.decoys", { n }), n };
   }
   const f = shares(r, "ship") ? r.ship.h2_fuel : null;
-  return f == null ? null : { ok: f * 100 >= rule.value, text: `fuel ${Math.round(f * 100)}%` };
+  const percent = Math.round((f ?? 0) * 100);
+  return f == null ? null : { ok: f * 100 >= rule.value, text: t("prep.reading.fuel", { percent: String(percent) }), n: percent };
 }
 
-/** What an item's rule needs, in words: "at least 40 decoys". */
-export function prepRuleText(rule: PrepRule): string {
-  return rule.kind === "decoys" ? `at least ${rule.value} decoys` : `at least ${rule.value}% fuel`;
+/** Under an item the game can see: what it sees and what the item needs, or, where it can't
+ * tell, when the item checks itself off. Null for an item answered by hand. */
+export function prepRuleNote(l: PrepLine): string | null {
+  const rule = l.item.auto;
+  if (!rule) return null;
+  const min = String(rule.value);
+  if (l.seen === null) return rule.kind === "decoys" ? t("prep.auto.decoys", { min }) : t("prep.auto.fuel", { min });
+  return rule.kind === "decoys" ? t("prep.sees.decoys", { n: l.seen, min }) : t("prep.sees.fuel", { percent: String(l.seen), min });
+}
+
+/** Beside an item in somebody's list: "(the game sees 12 decoys)". Null when it can't tell. */
+export function prepSeen(l: PrepLine): string | null {
+  if (!l.item.auto || l.seen === null) return null;
+  return l.item.auto.kind === "decoys" ? t("prep.seen.decoys", { n: l.seen }) : t("prep.seen.fuel", { percent: String(l.seen) });
 }
 
 /** Where someone stands on one item. The game's reading wins when it can tell: done when it
  * holds; otherwise their can't stands, and a "done" it contradicts is not yet. */
 export function prepLine(op: Op, item: PrepItem, member: string, roster: Record<string, MemberSummary>): PrepLine {
   const answer = (op.prep_answers ?? []).find((a) => a.item === item.id && a.member === member);
-  const read = item.auto ? reading(item.auto, roster[member]) : null;
-  if (read?.ok) return { item, state: "done", answer, reading: read, byGame: true };
-  if (read) return { item, state: answer?.state === "cant" ? "cant" : "not_yet", answer, reading: read, byGame: false };
-  return { item, state: answer?.state ?? "not_yet", answer, reading: null, byGame: false };
+  const m = item.auto ? measure(item.auto, roster[member]) : null;
+  const read = m && { ok: m.ok, text: m.text };
+  const seen = m ? m.n : null;
+  if (read?.ok) return { item, state: "done", answer, reading: read, byGame: true, seen };
+  if (read) return { item, state: answer?.state === "cant" ? "cant" : "not_yet", answer, reading: read, byGame: false, seen };
+  return { item, state: answer?.state ?? "not_yet", answer, reading: null, byGame: false, seen };
 }
 
 /** Everything that asks someone, each where they stand. */
@@ -102,7 +125,7 @@ export function prepGroups(op: Op, lines: PrepLine[]): PrepGroup[] {
   for (const l of lines) {
     const team = l.item.wing === null ? null : op.wings.find((w) => w.id === l.item.wing);
     const slot = l.item.slot === null ? null : op.slots.find((s) => s.id === l.item.slot);
-    const title = !team ? "Everyone" : slot ? `${slot.role} · ${team.name}` : team.name;
+    const title = !team ? t("prep.group.everyone") : slot ? `${slot.role} · ${team.name}` : team.name;
     // (Everyone's group is known apart from a team somebody named "Everyone".)
     const id = team ? `team:${title}` : "everyone";
     const g = out.find((x) => x.id === id);
@@ -133,7 +156,7 @@ export function tally(lines: PrepLine[]): PrepTally {
     of: lines.length,
     cant,
     unacked: cant.filter((l) => !l.answer?.ack_by),
-    doneAt: all && times.some((t) => t > 0) ? Math.max(...times) : null,
+    doneAt: all && times.some((at) => at > 0) ? Math.max(...times) : null,
   };
 }
 
@@ -148,10 +171,12 @@ export function prepTallies(op: Op, roster: Record<string, MemberSummary>): Map<
   return out;
 }
 
-/** The readings an item can name (ops.py PREP_AUTO), as the planner offers them. */
-export const PREP_RULES: { kind: PrepRule["kind"]; label: string; unit: string; max: number; hint: string }[] = [
-  { kind: "decoys", label: "Countermeasures at least", unit: "decoys", max: 999, hint: "40" },
-  { kind: "fuel", label: "Fuel at least", unit: "%", max: 100, hint: "90" },
+/** The readings an item can name (ops.py PREP_AUTO), as the planner offers them. Their words
+ * are keys by kind (`prep.rule.<kind>.pick`, `.value`); `unit` is the key of what follows the
+ * number, and `hint` a number to show in the empty field. */
+export const PREP_RULES: { kind: PrepRule["kind"]; unit: Key; max: number; hint: string }[] = [
+  { kind: "decoys", unit: "prep.rule.decoys.unit", max: 999, hint: "40" },
+  { kind: "fuel", unit: "unit.percent", max: 100, hint: "90" },
 ];
 
 /** A planner's choice as the hub takes it: null for "ticked by hand", or an empty value. */

@@ -4,7 +4,8 @@
   import { api, copy } from "../../lib/api";
   import { appWindow } from "../../lib/appwin.svelte";
   import { auec } from "../../lib/format";
-  import { lengthText, opTime, reportText, shipsFlown, shipsText } from "../../lib/ops";
+  import { t, whole } from "../../lib/lang/lang.svelte";
+  import { lengthText, opClock, opTime, reportText, shipsFlown } from "../../lib/ops";
   import type { Op, OpReport } from "../../lib/types";
 
   // The after-action report (spec decision 40): written when the op ended, from who was in
@@ -13,18 +14,20 @@
   // anyone in the fleet; in the app the address is this PC's, and no use to them (#310).
   let { op, report, canDelete = false, onHub = false }: { op: Op; report: OpReport; canDelete?: boolean; onHub?: boolean } = $props();
 
-  const t = $derived(report.totals);
-  const tiles = $derived([
-    ...(t.objectives_of ? [{ n: `${t.objectives}/${t.objectives_of}`, label: "Objectives", tone: t.objectives === t.objectives_of ? "good" : "" }] : []),
-    { n: t.flew, label: "Flew" },
-    { n: t.contracts, label: "Contracts done" },
-    { n: t.earned != null ? auec(t.earned) : "—", label: "aUEC earned" },
-    { n: t.quantum, label: "Quantum trips" },
-    { n: t.kills, label: "Kills", tone: t.kills ? "good" : "" },
-    { n: t.lost, label: "Ships lost", tone: t.lost ? "bad" : "" },
+  const totals = $derived(report.totals);
+  const tiles = $derived<{ id: string; n: string; label: string; tone?: string }[]>([
+    ...(totals.objectives_of
+      ? [{ id: "objectives", n: `${totals.objectives}/${totals.objectives_of}`, label: t("opreport.tile.objectives"), tone: totals.objectives === totals.objectives_of ? "good" : "" }]
+      : []),
+    { id: "flew", n: whole(totals.flew), label: t("opreport.tile.flew") },
+    { id: "contracts", n: whole(totals.contracts), label: t("opreport.tile.contracts") },
+    { id: "earned", n: totals.earned != null ? auec(totals.earned) : "—", label: t("opreport.tile.earned") },
+    { id: "quantum", n: whole(totals.quantum), label: t("opreport.tile.quantum") },
+    { id: "kills", n: whole(totals.kills), label: t("opreport.tile.kills"), tone: totals.kills ? "good" : "" },
+    { id: "lost", n: whole(totals.lost), label: t("opreport.tile.lost"), tone: totals.lost ? "bad" : "" },
   ]);
   const span = $derived(Math.max(1, report.ended_at - report.started_at));
-  const clock = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  const clock = opClock;
   const KIND: Record<string, string> = { kill: "good", lost: "bad", downed: "bad", contract: "accent", quantum: "nav" };
 
   const text = () => reportText(op, report, onHub ? location.origin : null);
@@ -36,7 +39,7 @@
   function download() {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([text()], { type: "text/plain" }));
-    a.download = `${op.title.replace(/[^\w -]+/g, "").trim() || "op"} report.txt`;
+    a.download = t("opreport.file.name", { title: op.title.replace(/[^\w -]+/g, "").trim() || t("opreport.file.op") });
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
@@ -52,21 +55,31 @@
 
 <section class="aar panel-frame">
   <header>
-    <span class="label panel-title">After-action report</span>
-    <small>{opTime(report.started_at)} to {clock(report.ended_at)} · {lengthText(report.minutes)}{report.commander ? ` · Commander ${report.commander}` : ""}{report.deputy ? ` · Deputy ${report.deputy}` : ""}</small>
+    <span class="label panel-title">{t("opreport.title")}</span>
+    <small
+      >{t("opreport.when", {
+        from: opTime(report.started_at),
+        to: clock(report.ended_at),
+        length: lengthText(report.minutes),
+        has_commander: report.commander ? "yes" : "no",
+        commander: report.commander ?? "",
+        has_deputy: report.deputy ? "yes" : "no",
+        deputy: report.deputy ?? "",
+      })}</small
+    >
     <span class="grow"></span>
-    <button class="set-btn" onclick={copyText}>{copied ? "Copied" : "Copy for Discord"}</button>
-    {#if !appWindow.inApp}<button class="set-btn" onclick={download}>Download</button>{/if}
-    {#if canDelete}<Ask class="set-btn danger" label="Delete" question="Delete this after-action report? The op stays, but you can't get the report back." danger onyes={remove} />{/if}
+    <button class="set-btn" onclick={copyText}>{copied ? t("opreport.copied") : t("opreport.copy")}</button>
+    {#if !appWindow.inApp}<button class="set-btn" onclick={download}>{t("opreport.download")}</button>{/if}
+    {#if canDelete}<Ask class="set-btn danger" label={t("opreport.delete")} question={t("opreport.delete_ask")} danger onyes={remove} />{/if}
   </header>
   {#if report.wings?.length}
     <p class="brought">
-      <span class="label">Wings</span>
-      {#each report.wings as w (w.id)}<span class="wtag" style:--w={wingVar(w.colour)}>{w.tag}</span> {w.name} <small>{w.flew} flew</small>{" "}{/each}
+      <span class="label">{t("opreport.wings")}</span>
+      {#each report.wings as w (w.id)}<span class="wtag" style:--w={wingVar(w.colour)}>{w.tag}</span> {w.name} <small>{t("opreport.flew", { n: w.flew })}</small>{" "}{/each}
     </p>
   {/if}
   <div class="tiles">
-    {#each tiles as x (x.label)}
+    {#each tiles as x (x.id)}
       <div class="tile stat {x.tone ?? ''}"><b class="num display">{x.n}</b><span class="label">{x.label}</span></div>
     {/each}
   </div>
@@ -81,7 +94,17 @@
     </div>
   {/if}
   <table>
-    <thead><tr><th>Who</th><th>Slot</th><th title="Each ship, with how long they were in it or aboard it">Ship</th><th>Flew</th><th>Kills</th><th>Lost</th><th>aUEC</th></tr></thead>
+    <thead>
+      <tr>
+        <th>{t("opreport.col.who")}</th>
+        <th>{t("opreport.col.slot")}</th>
+        <th title={t("opreport.col.ship_title")}>{t("opreport.col.ship")}</th>
+        <th>{t("opreport.col.flew")}</th>
+        <th>{t("opreport.col.kills")}</th>
+        <th>{t("opreport.col.lost")}</th>
+        <th>{t("opreport.col.auec")}</th>
+      </tr>
+    </thead>
     <tbody>
       {#each report.people as p (p.member)}
         <tr class:absent={!p.minutes}>
@@ -92,10 +115,10 @@
                 >{s.ship}{#if s.minutes}<small class="mins">&nbsp;{lengthText(s.minutes)}</small>{/if}</span
               >{:else}—{/each}
           </td>
-          <td class="num" data-l="Flew">{p.minutes ? lengthText(p.minutes) : "didn't fly"}</td>
-          <td class="num" data-l="Kills">{p.kills}</td>
-          <td class="num" data-l="Lost" class:bad={p.lost > 0}>{p.lost}</td>
-          <td class="num" data-l="aUEC">{p.earned != null ? auec(p.earned) : p.minutes ? "not shared" : "—"}</td>
+          <td class="num" data-l={t("opreport.col.flew")}>{p.minutes ? lengthText(p.minutes) : t("opreport.no_flight")}</td>
+          <td class="num" data-l={t("opreport.col.kills")}>{whole(p.kills)}</td>
+          <td class="num" data-l={t("opreport.col.lost")} class:bad={p.lost > 0}>{whole(p.lost)}</td>
+          <td class="num" data-l={t("opreport.col.auec")}>{p.earned != null ? auec(p.earned) : p.minutes ? t("opreport.not_shared") : "—"}</td>
         </tr>
       {/each}
     </tbody>

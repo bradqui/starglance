@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
+  import { t } from "../../lib/lang/lang.svelte";
   import { opCalls, type OpAct } from "../../lib/opcalls";
-  import { autoRule, fromLocalInput, gameShips, knownShips, LENGTHS, lengthText, OP_KINDS, planProblems, REGIONS, slotForHub, toLocalInput } from "../../lib/ops";
+  import { autoRule, fromLocalInput, gameShips, kindName, knownShips, LENGTHS, lengthText, OP_KINDS, planProblems, regionName, REGIONS, slotForHub, toLocalInput } from "../../lib/ops";
   import { WING_COLOURS, type Account, type MemberSummary, type Op, type OpKind, type ShipKind, type Wing, type WingColour } from "../../lib/types";
   import { catalogValues, fits, kindSpec, matchModel, ownersOf, parseKind, type Hangar } from "../../lib/fleetyards";
   import { prepRule } from "../../lib/prep";
@@ -167,8 +168,10 @@
       audience: [],
       everyone: "",
       notes: "",
-      wings: [{ key: w, name: "Main", tag: "OP", colour: "cyan", lead: "", standing: null, held: "" }],
-      slots: [{ key: fresh(), wing: w, parent: "", role: "Pilot", ship_kind: "any", ship: "", count: 4 }],
+      // (The first team's name and its slot's role, to type over, in the planner's language.
+      // The tag is a code: 2 to 4 capital letters or digits, whatever the language.)
+      wings: [{ key: w, name: t("planner.first.team"), tag: "OP", colour: "cyan", lead: "", standing: null, held: "" }],
+      slots: [{ key: fresh(), wing: w, parent: "", role: t("role.pilot"), ship_kind: "any", ship: "", count: 4 }],
       objectives: [],
       prep: [],
     };
@@ -217,7 +220,7 @@
           ? ownersOf(hangar, (m) => matchModel(s.ship, [m]) !== undefined || m === matchModel(s.ship, models))
           : null;
     if (!o) return null;
-    return o.people ? `${o.people} own${o.people === 1 ? "s" : ""} one: ${o.names.slice(0, 3).join(", ")}` : "nobody owns one";
+    return o.people ? t("planner.owners.some", { n: o.people, names: o.names.slice(0, 3).join(", ") }) : t("planner.owners.none");
   }
 
   // -- teams and slots
@@ -267,7 +270,7 @@
       key: fresh(),
       wing,
       parent: parent?.key ?? "",
-      role: parent ? "Turret gunner" : "",
+      role: parent ? t("planner.first.crew") : "",
       ship_kind: parent ? "crew" : "any",
       ship: "",
       count: 1,
@@ -299,7 +302,7 @@
   async function save(post: boolean) {
     checked = true;
     if (planProblems(form).size) {
-      error = "Some things need fixing: they're marked above.";
+      error = t("planner.fix");
       await tick(); // then show the first one, wherever it is
       document.querySelector(".plan .set-alert")?.scrollIntoView({ block: "center", behavior: "smooth" });
       return;
@@ -349,86 +352,82 @@
   }
 </script>
 
-<Dialog title={op ? `Change ${op.title}` : "Plan an op"} wide {onClose} unsaved={() => dirty}>
+<Dialog title={op ? t("planner.title.change", { op: op.title }) : t("planner.title.new")} wide {onClose} unsaved={() => dirty}>
   {#snippet footer()}
     {#if error}<p class="set-alert foot-error" role="alert">{error}</p>{/if}
     <span class="grow"></span>
     {#if op}
-      <button class="set-btn primary" disabled={busy} onclick={() => save(false)}>Save</button>
+      <button class="set-btn primary" disabled={busy} onclick={() => save(false)}>{t("kit.save")}</button>
     {:else}
-      <button class="set-btn" disabled={busy} onclick={() => save(false)}>Save draft</button>
-      <button class="set-btn primary" disabled={busy} onclick={() => save(true)}>Post op</button>
+      <button class="set-btn" disabled={busy} onclick={() => save(false)}>{t("planner.save_draft")}</button>
+      <button class="set-btn primary" disabled={busy} onclick={() => save(true)}>{t("planner.post")}</button>
     {/if}
   {/snippet}
 
   <div class="plan set-page">
     {#if !op && ops.length}
       <Group>
-        <Row label="Start from an earlier op" hint="Copies its prep, teams, slots, and objectives. You pick the time.">
-          <select class="set-select" bind:value={copyFrom} onchange={copy} aria-label="Copy an earlier op">
-            <option value="">Choose…</option>
+        <Row label={t("planner.copy.label")} hint={t("planner.copy.hint")}>
+          <select class="set-select" bind:value={copyFrom} onchange={copy} aria-label={t("planner.copy.pick")}>
+            <option value="">{t("planner.copy.choose")}</option>
             {#each ops as o (o.id)}<option value={String(o.id)}>{o.title}</option>{/each}
           </select>
         </Row>
       </Group>
     {/if}
 
-    <Group title="The op">
-      <Row label="Title" stack>
-        <input class="set-input" type="text" bind:value={form.title} maxlength="60" placeholder="Cargo night" aria-label="Title" />
+    <Group title={t("planner.op.title")}>
+      <Row label={t("planner.op.name")} stack>
+        <input class="set-input" type="text" bind:value={form.title} maxlength="60" placeholder={t("planner.op.name_example")} aria-label={t("planner.op.name")} />
         {#snippet more()}{#if problems.get("title")}<p class="set-alert">{problems.get("title")}</p>{/if}{/snippet}
       </Row>
-      <Row label="Kind">
-        <select class="set-select" bind:value={form.kind} aria-label="Kind">
-          {#each OP_KINDS as k (k)}<option value={k}>{k[0].toUpperCase() + k.slice(1)}</option>{/each}
+      <Row label={t("planner.op.kind")}>
+        <select class="set-select" bind:value={form.kind} aria-label={t("planner.op.kind")}>
+          {#each OP_KINDS as k (k)}<option value={k}>{kindName(k)}</option>{/each}
         </select>
       </Row>
-      <Row label="Starts" hint="In your time zone. Everyone else sees it in theirs.">
-        <input class="set-input when" type="datetime-local" bind:value={form.starts} aria-label="Starts" />
+      <Row label={t("planner.op.starts")} hint={t("planner.op.starts_hint")}>
+        <input class="set-input when" type="datetime-local" bind:value={form.starts} aria-label={t("planner.op.starts")} />
         {#snippet more()}{#if problems.get("starts")}<p class="set-alert">{problems.get("starts")}</p>{/if}{/snippet}
       </Row>
-      <Row label="Length">
-        <select class="set-select" bind:value={form.length} aria-label="Length">
+      <Row label={t("planner.op.length")}>
+        <select class="set-select" bind:value={form.length} aria-label={t("planner.op.length")}>
           {#each LENGTHS as l (l)}<option value={l}>{lengthText(l)}</option>{/each}
         </select>
       </Row>
-      <Row label="Meeting point" stack>
-        <input class="set-input" type="text" list="op-meetings" bind:value={form.meeting} maxlength="80" placeholder="Seraphim Station" aria-label="Meeting point" />
+      <Row label={t("planner.op.meeting")} stack>
+        <input class="set-input" type="text" list="op-meetings" bind:value={form.meeting} maxlength="80" placeholder={t("planner.op.meeting_example")} aria-label={t("planner.op.meeting")} />
       </Row>
-      <Row label="Server region" stack>
-        <Seg label="Server region" fill bind:value={form.region} options={[{ id: "", label: "Any" }, ...REGIONS.map((r) => ({ id: r, label: r }))]} />
+      <Row label={t("planner.op.region")} stack>
+        <Seg label={t("planner.op.region")} fill bind:value={form.region} options={[{ id: "", label: t("planner.op.region_any") }, ...REGIONS.map((r) => ({ id: r, label: regionName(r) }))]} />
       </Row>
     </Group>
     <datalist id="op-meetings">{#each meetings as m (m)}<option value={m}></option>{/each}</datalist>
 
-    <Group title="Command">
-      <Row label="Commander">
-        <select class="set-select" bind:value={form.commander} aria-label="Commander">
-          {#if op?.state !== "live"}<option value="">Nobody yet</option>{/if}
+    <Group title={t("planner.command.title")}>
+      <Row label={t("planner.command.commander")}>
+        <select class="set-select" bind:value={form.commander} aria-label={t("planner.command.commander")}>
+          {#if op?.state !== "live"}<option value="">{t("planner.command.nobody")}</option>{/if}
           {#each people as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
         </select>
       </Row>
-      <Row label="Deputy" hint="Can do everything the commander can, and steps in if they drop.">
-        <select class="set-select" bind:value={form.deputy} aria-label="Deputy">
-          <option value="">None</option>
+      <Row label={t("planner.command.deputy")} hint={t("planner.command.deputy_hint")}>
+        <select class="set-select" bind:value={form.deputy} aria-label={t("planner.command.deputy")}>
+          <option value="">{t("planner.command.none")}</option>
           {#each people.filter((p) => p.id !== form.commander) as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
         </select>
       </Row>
     </Group>
 
     <Group
-      title="Who sees it"
-      note={!standing.length
-        ? "The whole fleet."
-        : form.audience.length
-          ? "Only the wings switched on below, unless you let everyone else in from a time."
-          : "The whole fleet. Switch on standing wings to show it to them only, or first."}
+      title={t("planner.sees.title")}
+      note={!standing.length ? t("planner.sees.fleet") : form.audience.length ? t("planner.sees.wings") : t("planner.sees.fleet_or")}
     >
       {#each standing as w (w.id)}
         <label class="set-row">
           <span class="set-text"
             ><span class="set-label wingname"><WingTag wing={w} /> {w.name}</span><span class="set-hint"
-              >{w.members.length} member{w.members.length === 1 ? "" : "s"}</span
+              >{t("planner.sees.members", { n: w.members.length })}</span
             ></span
           >
           <input
@@ -442,171 +441,165 @@
         </label>
       {/each}
       {#if form.audience.length}
-        <Row label="Everyone else from" hint="Set a time to give these wings a head start, or leave it empty to keep it to them.">
-          <input class="set-input when" type="datetime-local" bind:value={form.everyone} aria-label="Everyone else from" />
+        <Row label={t("planner.sees.everyone")} hint={t("planner.sees.everyone_hint")}>
+          <input class="set-input when" type="datetime-local" bind:value={form.everyone} aria-label={t("planner.sees.everyone")} />
         </Row>
       {/if}
       <Toggle
-        label="Reserve"
-        hint={form.reserve
-          ? "People can sign up without a slot; the commander sends them where they're needed."
-          : "Everyone picks a slot to sign up."}
+        label={t("planner.reserve.label")}
+        hint={form.reserve ? t("planner.reserve.on") : t("planner.reserve.off")}
         bind:checked={form.reserve}
       />
     </Group>
 
-    <Group title="Notes">
-      <Row label="For everyone who signs up" stack>
-        <textarea class="set-input" bind:value={form.notes} rows="3" maxlength="1000" placeholder="Hauling from Seraphim to Area18. Comms on #ops." aria-label="Notes"></textarea>
+    <Group title={t("planner.notes.title")}>
+      <Row label={t("planner.notes.label")} stack>
+        <textarea class="set-input" bind:value={form.notes} rows="3" maxlength="1000" placeholder={t("planner.notes.example")} aria-label={t("planner.notes.title")}></textarea>
       </Row>
     </Group>
 
     <section class="set-group">
-      <h3 class="set-title">Prep</h3>
-      <p class="set-note">What each person gets ready before the op. You can add more for a team or a slot below.</p>
+      <h3 class="set-title">{t("planner.prep.title")}</h3>
+      <p class="set-note">{t("planner.prep.note")}</p>
       <div class="set-card">
-        <Row label="For everyone" hint="Everyone in the op, including the commander" />
+        <Row label={t("planner.prep.everyone")} hint={t("planner.prep.everyone_hint")} />
         {#each prepOf("") as p, i (p.key)}
-          <Row label="Item {i + 1}" stack>
+          <Row label={t("planner.prep.item", { n: i + 1 })} stack>
             <div class="set-inline">
-              <input class="set-input" type="text" bind:value={p.text} maxlength="80" placeholder="Armor on, helmet sealed" aria-label="Prep item {i + 1}" />
-              <button class="set-btn icon" onclick={() => (form.prep = form.prep.filter((x) => x.key !== p.key))} aria-label="Remove the item" title="Remove the item">×</button>
+              <input class="set-input" type="text" bind:value={p.text} maxlength="80" placeholder={t("planner.prep.item_example")} aria-label={t("planner.prep.item_label", { n: i + 1 })} />
+              <button class="set-btn icon" onclick={() => (form.prep = form.prep.filter((x) => x.key !== p.key))} aria-label={t("planner.prep.item_remove")} title={t("planner.prep.item_remove")}>×</button>
             </div>
-            {#snippet more()}<PrepRulePicker bind:kind={p.auto} bind:value={p.value} label="Item {i + 1} is answered" />{/snippet}
+            {#snippet more()}<PrepRulePicker bind:kind={p.auto} bind:value={p.value} label={t("planner.prep.item_answered", { n: i + 1 })} />{/snippet}
           </Row>
         {/each}
         <div class="set-row">
-          <div class="set-control left"><button class="set-btn" onclick={() => addPrep("")}>+ Item</button></div>
+          <div class="set-control left"><button class="set-btn" onclick={() => addPrep("")}>{t("planner.prep.item_add")}</button></div>
         </div>
       </div>
     </section>
 
     <section class="set-group">
-      <h3 class="set-title">Teams and slots</h3>
-      <p class="set-note">Each team has its own slots, objectives, and prep. A slot is a role, the ship it needs, and how many people.</p>
+      <h3 class="set-title">{t("planner.teams.title")}</h3>
+      <p class="set-note">{t("planner.teams.note")}</p>
       {#each form.wings as w (w.key)}
         {@const from = w.standing !== null ? orgWing(w.standing) : null}
         <div class="set-card team">
-          <Row label="Team" stack>
+          <Row label={t("planner.team.label")} stack>
             <div class="set-inline head">
               <WingTag wing={{ tag: w.tag || "—", colour: w.colour, name: w.name }} />
-              <input class="set-input tag" type="text" value={w.tag} oninput={(e) => (w.tag = e.currentTarget.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4))} placeholder="TAG" aria-label="Tag" />
-              <input class="set-input" type="text" bind:value={w.name} maxlength="32" placeholder="Team name" aria-label="Team name" />
+              <input class="set-input tag" type="text" value={w.tag} oninput={(e) => (w.tag = e.currentTarget.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4))} placeholder={t("planner.team.tag_example")} aria-label={t("planner.team.tag")} />
+              <input class="set-input" type="text" bind:value={w.name} maxlength="32" placeholder={t("planner.team.name")} aria-label={t("planner.team.name")} />
             </div>
             {#snippet more()}{#if problems.get(`team:${w.key}`)}<p class="set-alert">{problems.get(`team:${w.key}`)}</p>{/if}{/snippet}
           </Row>
-          <Row label="Color and lead">
-            <select class="set-select" bind:value={w.colour} aria-label="Color">
-              {#each WING_COLOURS as c (c)}<option value={c}>{c[0].toUpperCase() + c.slice(1)}</option>{/each}
+          <Row label={t("planner.team.colour_lead")}>
+            <select class="set-select" bind:value={w.colour} aria-label={t("planner.team.colour")}>
+              {#each WING_COLOURS as c (c)}<option value={c}>{t(`planner.colour.${c}`)}</option>{/each}
             </select>
-            <select class="set-select" bind:value={w.lead} aria-label="Lead">
-              <option value="">No lead yet</option>
+            <select class="set-select" bind:value={w.lead} aria-label={t("planner.team.lead")}>
+              <option value="">{t("planner.team.no_lead")}</option>
               {#each people as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
             </select>
           </Row>
           {#if w.standing !== null}
             <Row
-              label="Brought from {from?.name ?? 'a wing'}"
-              hint={from
-                ? op && op.state !== "draft"
-                  ? "Its members who haven't signed up are invited when you save. Its places are theirs only until this time."
-                  : `Its ${from.members.length} member${from.members.length === 1 ? " is" : "s are"} invited when the op is posted. Its places are theirs only until this time.`
-                : undefined}
+              label={from ? t("planner.brought.from", { wing: from.name }) : t("planner.brought.from_gone")}
+              hint={from ? (op && op.state !== "draft" ? t("planner.brought.on_save") : t("planner.brought.on_post", { n: from.members.length })) : undefined}
             >
-              <input class="set-input when" type="datetime-local" bind:value={w.held} aria-label="Places held for the wing until" />
+              <input class="set-input when" type="datetime-local" bind:value={w.held} aria-label={t("planner.brought.held")} />
             </Row>
           {/if}
           {#each slotsOf(w.key) as s (s.key)}
-            <Row label={s.ship_kind === "crew" ? "Crew" : "Slot"} hint={owners(s) ?? undefined} stack>
+            <Row label={s.ship_kind === "crew" ? t("planner.slot.crew") : t("planner.slot.label")} hint={owners(s) ?? undefined} stack>
               <div class="set-inline slot" class:crew={s.ship_kind === "crew"}>
-                <input class="set-input role" type="text" bind:value={s.role} maxlength="40" placeholder="Role" aria-label="Role" />
+                <input class="set-input role" type="text" bind:value={s.role} maxlength="40" placeholder={t("planner.slot.role")} aria-label={t("planner.slot.role")} />
                 {#if s.ship_kind === "crew"}
-                  <select class="set-select" bind:value={s.parent} aria-label="Crew on">
+                  <select class="set-select" bind:value={s.parent} aria-label={t("planner.slot.crew_on")}>
                     {#each slotsOf(w.key).filter((p) => p.ship_kind === "model" || p.ship_kind === "kind" || p.ship_kind === "any") as p (p.key)}
-                      <option value={p.key}>On: {p.role || "a ship"}</option>
+                      <option value={p.key}>{p.role ? t("planner.slot.on", { role: p.role }) : t("planner.slot.on_a_ship")}</option>
                     {/each}
                   </select>
                 {:else}
-                  <select class="set-select" bind:value={s.ship_kind} onchange={() => (s.ship = s.ship_kind === "kind" ? "//" : "")} aria-label="Ship">
-                    <option value="model">A ship</option>
-                    {#if hangar.on}<option value="kind">A kind of ship</option>{/if}
-                    <option value="any">Any ship</option>
-                    <option value="foot">On foot</option>
+                  <select class="set-select" bind:value={s.ship_kind} onchange={() => (s.ship = s.ship_kind === "kind" ? "//" : "")} aria-label={t("planner.slot.ship")}>
+                    <option value="model">{t("planner.slot.model")}</option>
+                    {#if hangar.on}<option value="kind">{t("planner.slot.kind")}</option>{/if}
+                    <option value="any">{t("ops.ship.any")}</option>
+                    <option value="foot">{t("ops.ship.foot")}</option>
                   </select>
                 {/if}
-                <input class="set-input count" type="number" min="1" max="20" bind:value={s.count} aria-label="How many" title="How many" />
-                <button class="set-btn icon" onclick={() => removeSlot(s.key)} aria-label="Remove the slot" title="Remove the slot">×</button>
+                <input class="set-input count" type="number" min="1" max="20" bind:value={s.count} aria-label={t("planner.slot.count")} title={t("planner.slot.count")} />
+                <button class="set-btn icon" onclick={() => removeSlot(s.key)} aria-label={t("planner.slot.remove")} title={t("planner.slot.remove")}>×</button>
               </div>
               {#snippet more()}
                 {#if s.ship_kind === "model"}
-                  <input class="set-input" type="text" list="op-plan-ships" bind:value={s.ship} maxlength="60" placeholder="Search ships" aria-label="Which ship" />
+                  <input class="set-input" type="text" list="op-plan-ships" bind:value={s.ship} maxlength="60" placeholder={t("ops.search_ships")} aria-label={t("planner.slot.which")} />
                 {:else if s.ship_kind === "kind"}
                   {@const k = parseKind(s.ship)}
                   <div class="kindpick">
-                    <select class="set-select" value={k.cls} onchange={(e) => setKind(s, "cls", e.currentTarget.value)} aria-label="Type">
-                      <option value="">Any type</option>
+                    <select class="set-select" value={k.cls} onchange={(e) => setKind(s, "cls", e.currentTarget.value)} aria-label={t("planner.kind.type")}>
+                      <option value="">{t("planner.kind.any_type")}</option>
                       {#each values.classes as c (c)}<option value={c}>{c.replaceAll("_", " ")}</option>{/each}
                     </select>
-                    <select class="set-select" value={k.size} onchange={(e) => setKind(s, "size", e.currentTarget.value)} aria-label="Size">
-                      <option value="">Any size</option>
+                    <select class="set-select" value={k.size} onchange={(e) => setKind(s, "size", e.currentTarget.value)} aria-label={t("planner.kind.size")}>
+                      <option value="">{t("planner.kind.any_size")}</option>
                       {#each values.sizes as z (z)}<option value={z}>{z.replaceAll("_", " ")}</option>{/each}
                     </select>
-                    <input class="set-input" type="number" min="0" value={k.cargo ?? ""} oninput={(e) => setKind(s, "cargo", e.currentTarget.value)} placeholder="Cargo, SCU" aria-label="At least this much cargo, SCU" />
+                    <input class="set-input" type="number" min="0" value={k.cargo ?? ""} oninput={(e) => setKind(s, "cargo", e.currentTarget.value)} placeholder={t("planner.kind.cargo")} aria-label={t("planner.kind.cargo_label")} />
                   </div>
                 {/if}
                 {#if problems.get(`slot:${s.key}`)}<p class="set-alert">{problems.get(`slot:${s.key}`)}</p>{/if}
                 {#if s.ship_kind === "model" || s.ship_kind === "kind" || s.ship_kind === "any"}
-                  <button class="set-btn add" onclick={() => addSlot(w.key, s)}>+ Crew</button>
+                  <button class="set-btn add" onclick={() => addSlot(w.key, s)}>{t("planner.slot.add_crew")}</button>
                 {/if}
               {/snippet}
             </Row>
           {/each}
           {#each objectivesOf(w.key) as o, i (o.key)}
-            <Row label="Objective {i + 1}" stack>
+            <Row label={t("planner.objective.label", { n: i + 1 })} stack>
               <div class="set-inline">
-                <input class="set-input" type="text" bind:value={o.text} maxlength="80" placeholder="Load 96 SCU at Seraphim" aria-label="Objective {i + 1}" />
-                <button class="set-btn icon" onclick={() => (form.objectives = form.objectives.filter((x) => x.key !== o.key))} aria-label="Remove the objective" title="Remove the objective">×</button>
+                <input class="set-input" type="text" bind:value={o.text} maxlength="80" placeholder={t("planner.objective.example")} aria-label={t("planner.objective.label", { n: i + 1 })} />
+                <button class="set-btn icon" onclick={() => (form.objectives = form.objectives.filter((x) => x.key !== o.key))} aria-label={t("planner.objective.remove")} title={t("planner.objective.remove")}>×</button>
               </div>
-              {#snippet more()}<AutoRulePicker bind:kind={o.auto} bind:value={o.value} label="Objective {i + 1} checks itself off when" />{/snippet}
+              {#snippet more()}<AutoRulePicker bind:kind={o.auto} bind:value={o.value} label={t("planner.objective.auto", { n: i + 1 })} />{/snippet}
             </Row>
           {/each}
           {#each prepOf(w.key) as p, i (p.key)}
-            <Row label="Prep {i + 1}" stack>
+            <Row label={t("planner.team_prep.label", { n: i + 1 })} stack>
               <div class="set-inline">
-                <select class="set-select" bind:value={p.slot} aria-label="Prep {i + 1} is for">
-                  <option value="">Everyone on the team</option>
-                  {#each slotsOf(w.key).filter((x) => x.role.trim()) as x (x.key)}<option value={x.key}>Only {x.role.trim().toLowerCase()}</option>{/each}
+                <select class="set-select" bind:value={p.slot} aria-label={t("planner.team_prep.for", { n: i + 1 })}>
+                  <option value="">{t("planner.team_prep.team")}</option>
+                  {#each slotsOf(w.key).filter((x) => x.role.trim()) as x (x.key)}<option value={x.key}>{t("planner.team_prep.only", { role: x.role.trim().toLowerCase() })}</option>{/each}
                 </select>
-                <input class="set-input" type="text" bind:value={p.text} maxlength="80" placeholder="Size 3 repeaters fitted" aria-label="Prep {i + 1}" />
-                <button class="set-btn icon" onclick={() => (form.prep = form.prep.filter((x) => x.key !== p.key))} aria-label="Remove the prep item" title="Remove the prep item">×</button>
+                <input class="set-input" type="text" bind:value={p.text} maxlength="80" placeholder={t("planner.team_prep.example")} aria-label={t("planner.team_prep.label", { n: i + 1 })} />
+                <button class="set-btn icon" onclick={() => (form.prep = form.prep.filter((x) => x.key !== p.key))} aria-label={t("planner.team_prep.remove")} title={t("planner.team_prep.remove")}>×</button>
               </div>
-              {#snippet more()}<PrepRulePicker bind:kind={p.auto} bind:value={p.value} label="Prep {i + 1} is answered" />{/snippet}
+              {#snippet more()}<PrepRulePicker bind:kind={p.auto} bind:value={p.value} label={t("planner.team_prep.answered", { n: i + 1 })} />{/snippet}
             </Row>
           {/each}
           <div class="set-row">
             <div class="set-control left">
-              <button class="set-btn" onclick={() => addSlot(w.key)}>+ Slot</button>
-              <button class="set-btn" onclick={() => addObjective(w.key)}>+ Objective</button>
-              <button class="set-btn" onclick={() => addPrep(w.key)}>+ Prep</button>
+              <button class="set-btn" onclick={() => addSlot(w.key)}>{t("planner.add.slot")}</button>
+              <button class="set-btn" onclick={() => addObjective(w.key)}>{t("planner.add.objective")}</button>
+              <button class="set-btn" onclick={() => addPrep(w.key)}>{t("planner.add.prep")}</button>
             </div>
             <div class="set-control">
-              {#if form.wings.length > 1}<button class="set-btn danger" onclick={() => removeWing(w.key)}>Remove team</button>{/if}
+              {#if form.wings.length > 1}<button class="set-btn danger" onclick={() => removeWing(w.key)}>{t("planner.team.remove")}</button>{/if}
             </div>
           </div>
         </div>
       {/each}
       <datalist id="op-plan-ships">{#each ships as s (s)}<option value={s}></option>{/each}</datalist>
       <div class="set-card">
-        <Row label="Another team" hint="Make your own, or bring in a wing and invite its members.">
-          <button class="set-btn" onclick={() => addWing()}>+ Team</button>
+        <Row label={t("planner.another.label")} hint={t("planner.another.hint")}>
+          <button class="set-btn" onclick={() => addWing()}>{t("ops.add_team")}</button>
           {#if wings.length}
-            <select class="set-select" bind:value={fromStanding} onchange={addStanding} aria-label="Bring a wing">
-              <option value="">Bring a wing…</option>
-              <optgroup label="Standing wings">
+            <select class="set-select" bind:value={fromStanding} onchange={addStanding} aria-label={t("planner.another.bring")}>
+              <option value="">{t("planner.another.bring_pick")}</option>
+              <optgroup label={t("planner.another.standing")}>
                 {#each standing as w (w.id)}<option value={String(w.id)}>{w.tag} · {w.name}</option>{/each}
               </optgroup>
               {#if pickups.length}
-                <optgroup label="Pick-up wings">
+                <optgroup label={t("planner.another.pickup")}>
                   {#each pickups as w (w.id)}<option value={String(w.id)}>{w.tag} · {w.name}</option>{/each}
                 </optgroup>
               {/if}

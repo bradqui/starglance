@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { prepGroups, prepRuleText, type PrepLine, type PrepState } from "../../lib/prep";
+  import { prepGroups, prepRuleNote, type PrepLine, type PrepState } from "../../lib/prep";
   import { since } from "../../lib/format";
+  import { t } from "../../lib/lang/lang.svelte";
   import type { Op } from "../../lib/types";
   import Seg from "../settings/Seg.svelte";
 
@@ -35,11 +36,11 @@
   let why = $state<Record<number, string>>({});
   let writing = $state<Record<number, boolean>>({});
 
-  const OPTIONS: { id: PrepState; label: string }[] = [
-    { id: "done", label: "Done" },
-    { id: "not_yet", label: "Not yet" },
-    { id: "cant", label: "Can't" },
-  ];
+  const OPTIONS = $derived<{ id: PrepState; label: string }[]>([
+    { id: "done", label: t("prep.answer.done") },
+    { id: "not_yet", label: t("prep.answer.not_yet") },
+    { id: "cant", label: t("prep.answer.cant") },
+  ]);
 
   /** An answer sent, shown until the op comes back saying so (else the card would flick
    * back to the old answer in between). Dropped after a few seconds whatever happens: by
@@ -85,18 +86,16 @@
         <li class="done">
           <span class="ok" aria-hidden="true">✓</span>
           <span class="b"
-            ><span class="t">{l.item.text}</span>{#if l.byGame && l.reading}<small><span class="game">by the game</span> · {l.reading.text}</small>{/if}</span
+            ><span class="t">{l.item.text}</span>{#if l.byGame && l.reading}<small><span class="game">{t("prep.by_game")}</span> · {l.reading.text}</small>{/if}</span
           >
-          {#if !readOnly && !l.byGame}<button type="button" class="set-btn small tap" disabled={busy} onclick={() => (open[id] = true)}>Change</button>{/if}
+          {#if !readOnly && !l.byGame}<button type="button" class="set-btn small tap" disabled={busy} onclick={() => (open[id] = true)}>{t("prep.change")}</button>{/if}
         </li>
       {:else}
         <li class:cant={st === "cant"}>
           <span class="b">
             <span class="t">{l.item.text}</span>
             {#if l.item.auto}
-              <small
-                >{l.reading ? `The game sees ${l.reading.text}, and this needs ${prepRuleText(l.item.auto)}.` : `Checks itself off when the game sees ${prepRuleText(l.item.auto)}.`}</small
-              >
+              <small>{prepRuleNote(l)}</small>
             {/if}
           </span>
           {#if !readOnly}
@@ -120,22 +119,23 @@
                   send(l);
                 }}
               >
-                <input class="set-input" type="text" maxlength="120" placeholder="Why not? e.g. none in stock" aria-label="Why you can't: {l.item.text}" bind:value={why[id]} />
-                <button class="set-btn small tap" type="submit" disabled={busy || !why[id]?.trim()}>Send</button>
+                <input class="set-input" type="text" maxlength="120" placeholder={t("prep.why.example")} aria-label={t("prep.why.label", { item: l.item.text })} bind:value={why[id]} />
+                <button class="set-btn small tap" type="submit" disabled={busy || !why[id]?.trim()}>{t("prep.why.send")}</button>
               </form>
-              <small>The commander sees why.</small>
+              <small>{t("prep.why.seen")}</small>
             {:else if l.answer?.reason}
               <span class="said"
-                ><small>"{l.answer.reason}"</small>{#if !readOnly}<button
+                ><small>{t("ops.quote", { text: l.answer.reason })}</small>{#if !readOnly}<button
                     type="button"
                     class="set-btn small tap"
                     disabled={busy}
-                    onclick={() => ((writing[id] = true), (why[id] = l.answer?.reason ?? ""))}>Change why</button
+                    onclick={() => ((writing[id] = true), (why[id] = l.answer?.reason ?? ""))}>{t("prep.why.change")}</button
                   >{/if}</span
               >
             {/if}
             {#if l.answer?.ack_by && !writing[id]}
-              <small class="ackd"><b>✓</b> {name(l.answer.ack_by) ?? "The commander"} acknowledged{l.answer.ack_at ? ` · ${since(l.answer.ack_at, now)}` : ""}</small>
+              {@const by = name(l.answer.ack_by)}
+              <small class="ackd"><b>✓</b> {by != null ? t("prep.acked.by", { name: by }) : t("prep.acked.commander")}{l.answer.ack_at ? ` · ${since(l.answer.ack_at, now)}` : ""}</small>
             {/if}
           {/if}
         </li>

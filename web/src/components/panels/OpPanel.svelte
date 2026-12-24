@@ -108,7 +108,7 @@
 
     {#if b.counts.length}
       <div class="chips">
-        {#each b.counts as c (c.label)}<span class="chip {c.tone ?? ''}">{c.label}<b class="num">{c.value}</b></span>{/each}
+        {#each b.counts as c, i (b.countIds[i])}<span class="chip {c.tone ?? ''}">{c.label}<b class="num">{c.value}</b></span>{/each}
       </div>
     {/if}
 
