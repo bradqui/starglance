@@ -170,6 +170,32 @@ When a feature changes, change its page in `site/` in the same pull request.
 
 One-time setup (done): **Settings → Pages → Source: GitHub Actions**.
 
+## The UEX token
+
+The price lists come from UEX, which knows an app by a token of its own. Releases carry Starglance's (`packaging/uextoken.py`), so UEX can tell it's us and we can cut an old version off. **It isn't in the source, and it isn't a secret once it's out:** anyone can read it out of the exe, and UEX lets open-source projects use its API. It's kept out of the repository, the logs and test builds so that it's ours to change, not because it protects anything.
+
+- **Where it is:** the secret `UEX_TOKEN` of the `release` environment. Never make it a *repository* secret: any workflow on any branch could read that, dry runs included.
+- **Which builds have it:** Stable releases and betas, once they're approved. Dry runs, pull requests, forks and an exe you build yourself have none and work the same, asking UEX without one.
+- **How it gets in:** the `agent` job writes it to `build/uex-token`, and the spec packs that as `starglance/uex-token`, beside the agent's own modules. The last check before the checksum opens the finished exe and says whether it holds the token it was given, yes or no; the release fails if it doesn't, and a dry run fails if the exe holds any.
+- **Without the secret** the release goes ahead with a warning, on the run's page too, and its exe asks UEX without a token.
+
+**Setting it up** (the repository's owner):
+
+1. On UEX, under **My Apps**, make the app's key, and list the client versions it's for. The app sends a small number of its own as `X-Client-Version`, first `1`. It isn't Starglance's version: one key and one number serve every release, Stable and beta.
+2. On GitHub: **Settings → Environments → release → Environment secrets → Add environment secret**, name `UEX_TOKEN`. Paste the key there and nowhere else: not in an issue, a chat or a session with an AI.
+3. The next release has it. The run's page has no warning about it, and the check says `starglance.exe holds a UEX token: yes`. That shows it's in the exe, not that UEX takes it: install that release (a beta first), switch the price lists on and see them arrive.
+
+**Cutting old versions off** takes no new key:
+
+1. Raise the number the app sends, in a pull request.
+2. On UEX, add the new number to the key's list and keep the old one. Do this before the release: UEX refuses a number that isn't listed.
+3. Release it, as a beta and then as Stable.
+4. When enough people have updated, take the old number off the list. Wait until a **Stable** release sends the new one, since going back from Beta to Stable brings the old number back. An automatic update on Stable waits a day, and some people update by hand.
+
+A version that's cut off keeps the last lists it downloaded and gets no new ones; everything else in it works. It doesn't try again without the token, or cutting it off would do nothing.
+
+**A new key** is only for one that's being abused, because the number doesn't stop that: whoever copied the key can copy the number too. Make the new key with the same numbers, update the secret, release, check, then switch the old key off; at once if it can't wait, and every version already out then stops getting new lists. A release that's out can't be changed, so its key can't be either.
+
 ## Building the exe yourself
 
 ```
@@ -177,6 +203,8 @@ cd web && npm install && npm run build && cd ..
 uv run --extra app --with pyinstaller==6.22.3 pyinstaller packaging/starglance.spec --noconfirm
 dist\starglance.exe --help
 ```
+
+An exe you build has no [UEX token](#the-uex-token) and asks UEX without one.
 
 After a release, check it end to end: download `starglance.exe` and `SHA256SUMS.txt` from the release, then `sha256sum -c SHA256SUMS.txt` and `gh attestation verify starglance.exe --repo bradqui/starglance --signer-workflow bradqui/starglance/.github/workflows/release.yml --source-ref refs/tags/v1.5.0` (with the release's tag: without those two options it passes for a file built by any workflow here).
 

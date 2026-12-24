@@ -207,3 +207,41 @@ def test_a_dry_run_names_its_test_build_by_its_branch_and_never_pastes_it():
     assert "BUILD: ${{ needs.version.outputs.build }}" in agent
     assert '--build "$BUILD"' in agent
     assert "--build ${{" not in RELEASE, "a branch's name is never pasted into a script"
+
+
+def test_the_uex_token_is_only_in_the_agent_job_and_never_in_a_dry_run():
+    """The token is a secret of the `release` environment (docs/RELEASING.md, "The UEX
+    token"): two steps of the one job the environment guards see it, by their environment."""
+    for path in WORKFLOWS:
+        if path.name != "release.yml":
+            assert "UEX_TOKEN" not in path.read_text(encoding="utf-8"), path.name
+    # Every use of any secret is by its own name: none hands over all of them.
+    assert "toJSON(secrets" not in RELEASE and "secrets: inherit" not in RELEASE
+    for name, job in jobs(RELEASE).items():
+        assert ("UEX_TOKEN" in lines(job)) == (name == "agent"), name
+    steps = re.split(r"(?m)^      - ", lines(jobs(RELEASE)["agent"]))
+    write, check = (s for s in steps if "secrets.UEX_TOKEN" in s)
+    assert "if: ${{ !inputs.dry_run }}\n" in write
+    assert "          UEX_TOKEN: ${{ secrets.UEX_TOKEN }}\n" in write
+    assert "run: python packaging/uextoken.py write build/uex-token" in write
+    assert "          UEX_TOKEN: ${{ !inputs.dry_run && secrets.UEX_TOKEN || '' }}\n" in check
+    assert "run: uv run --no-sync python packaging/uextoken.py check dist/starglance.exe" in check
+    for step in (write, check):
+        assert step.count("secrets.") == 1 and "UEX_TOKEN" not in step.split("run:", 1)[1]
+    # Written after the program files are signed, packed next, checked in the exe that ships.
+    order = [
+        next(i for i, s in enumerate(steps) if s.startswith(start))
+        for start in (
+            "id: sign-files",
+            "name: The UEX token, for the exe",
+            "name: starglance.exe",
+            "id: sign\n",
+            "name: Use the exe SignPath signed",
+            "name: The exe holds the UEX token",
+            "name: Checksum",
+        )
+    ]
+    assert order == sorted(order)
+    # The file itself is never uploaded, only the exe and its checksum.
+    uploads = [s for s in steps if "actions/upload-artifact@" in s]
+    assert uploads and all("uex-token" not in s and "path: build" not in s for s in uploads)

@@ -10,6 +10,11 @@
 #
 #   STARGLANCE_STAGE=<folder>   build nothing: copy the program files to sign into <folder>
 #   STARGLANCE_SIGNED=<folder>  pack the (signed) copies in <folder> in place of the originals
+#
+# A release also packs the UEX app token (uextoken.py beside this file); without the file, as
+# in every other build, the exe has none and works the same:
+#
+#   STARGLANCE_UEX_TOKEN_FILE=<file>
 import os
 import sys
 from pathlib import Path
@@ -27,6 +32,7 @@ from PyInstaller.utils.win32.versioninfo import (
 ROOT = Path(SPECPATH).parent
 sys.path[:0] = [str(ROOT / "agent"), str(ROOT / "shared"), SPECPATH]
 import presign  # noqa: E402
+import uextoken  # noqa: E402
 from starglance import BUILD, __version__  # noqa: E402
 
 WEB = ROOT / "web" / "dist"
@@ -106,6 +112,7 @@ a = Analysis(
 )
 STAGE = os.environ.get("STARGLANCE_STAGE")
 SIGNED = os.environ.get("STARGLANCE_SIGNED")
+UEX_TOKEN = os.environ.get("STARGLANCE_UEX_TOKEN_FILE")
 if STAGE:
     staged = presign.stage([*a.binaries, *a.datas], Path(STAGE).resolve())
     print(f"{len(staged)} program files to sign in {STAGE}")
@@ -114,6 +121,10 @@ else:
         a.binaries, n = presign.swap(a.binaries, Path(SIGNED).resolve())
         a.datas, m = presign.swap(a.datas, Path(SIGNED).resolve())
         print(f"Packing {n + m} program files from {SIGNED}")
+    # After Analysis, whose answer PyInstaller may keep from the staging run before this one.
+    if UEX_TOKEN and Path(UEX_TOKEN).is_file():
+        a.datas.append((str(Path(uextoken.NAME)), str(Path(UEX_TOKEN).resolve()), "DATA"))
+        print("Packing the UEX token")
     pyz = PYZ(a.pure)
     exe = EXE(
         pyz,

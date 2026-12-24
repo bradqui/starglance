@@ -296,9 +296,19 @@ jobs:
           timestamp-digest: SHA256
           cache-dependencies: false # a release never runs tools out of a cache
           exclude-environment-credential: true # only the sign-in above
+      # The UEX app token (packaging/uextoken.py, docs/RELEASING.md "The UEX token"): a secret
+      # of the `release` environment, so no run gets it before the approval, and a dry run
+      # never. It comes in by the environment, only here and in the check below; without it
+      # the exe is built the same and asks UEX without one.
+      - name: The UEX token, for the exe
+        if: ${{ !inputs.dry_run }}
+        env:
+          UEX_TOKEN: ${{ secrets.UEX_TOKEN }}
+        run: python packaging/uextoken.py write build/uex-token
       - name: starglance.exe
         env:
           STARGLANCE_SIGNED: build/presign
+          STARGLANCE_UEX_TOKEN_FILE: build/uex-token
         run: uv run --no-sync pyinstaller packaging/starglance.spec --noconfirm
       - name: It starts
         shell: bash
@@ -360,6 +370,13 @@ jobs:
       # timestamped signature. Unsigned builds only list what they hold.
       - name: Every program file is signed
         run: uv run --no-sync python packaging/presign.py check dist/starglance.exe ${{ steps.sign.outcome != 'success' && '--report' || '' }}
+
+      # Yes or no, never the token. A dry run gives this step none, so there it fails on an
+      # exe that holds any.
+      - name: The exe holds the UEX token it was given, or none
+        env:
+          UEX_TOKEN: ${{ !inputs.dry_run && secrets.UEX_TOKEN || '' }}
+        run: uv run --no-sync python packaging/uextoken.py check dist/starglance.exe
 
       - name: Checksum
         shell: bash
