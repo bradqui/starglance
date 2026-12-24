@@ -159,6 +159,24 @@ async def _watch_game(control) -> None:
             logging.getLogger(__name__).debug("Watching for the game's folder", exc_info=True)
 
 
+async def _watch_bindings(actions, pipeline) -> None:
+    """Every 20 seconds, whether the game's list of actions is due to be read again: a game
+    update writes its files for a long time, and Starglance may be running all along (issue
+    #256). Pages that are open then ask for the new one."""
+    import asyncio
+
+    reads = actions.reads
+    while True:
+        await asyncio.sleep(20)
+        try:
+            now = await asyncio.to_thread(actions.check_again)
+            if now != reads:
+                reads = now
+                pipeline._notify("actions", None)
+        except Exception:  # never the end of the agent
+            logging.getLogger(__name__).debug("Reading the actions again", exc_info=True)
+
+
 async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
     """The agent: read the game (or a replay), serve the local view, send to the fleet when
     linked. Until ``stop`` (an asyncio.Event) is set, or forever. ``on_ready(server)`` once
@@ -241,23 +259,18 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
             reports.buffer.prune()
 
     pruning = loop.create_task(prune_recent())
-    from .toolsessions import ToolSessions
-    from .toolstore import ToolStore
+    from .toolhost import ToolHost
 
-    # Your tool records (decision 271.1): kept on this PC; a replay's only in memory.
-    tool_store = await asyncio.to_thread(ToolStore.open, in_memory=playhead is not None)
-    tools = server.tools = ToolSessions(
-        tool_store,
-        notify=lambda state: pipeline._notify("tools", state),
-        replay=playhead is not None,
-    )
-    pipeline.subscribe(tools.on_pipeline)
+    # Your tool records (decision 271.1): kept on this PC; a replay's only in memory. When
+    # they can't be opened, the page says why and everything else runs as usual.
+    tools = ToolHost(server, install.channel if install else None, in_memory=playhead is not None)
+    await tools.open()
 
     async def tool_ticks() -> None:
         while True:
             await asyncio.sleep(30)
             try:
-                tools.tick()
+                await tools.tick()
             except Exception:  # never the end of the agent
                 logging.getLogger(__name__).exception("Tool sessions")
 
@@ -290,7 +303,9 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
         # The game's own action calls (5.0), over the reader's connection; not in a replay.
         game=GameActions(lambda: reader.session) if playhead is None else None,
     )
+    bindings_watch = loop.create_task(_watch_bindings(actions, pipeline))
     if playhead is None:
+        tools_moving: set[asyncio.Task] = set()
 
         def use_install(new: Install) -> None:
             """Another install, chosen or found while running (issue #166, decision 247.1):
@@ -305,6 +320,9 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
             pipeline.on_new_log()
             tail = _follow(pipeline, loop, new, watch, lambda: reader.install is new)
             tail.start()
+            moving = loop.create_task(tools.follow(new.channel))
+            tools_moving.add(moving)
+            moving.add_done_callback(tools_moving.discard)
 
         control.use_install = use_install
         control.follows = follows
@@ -334,9 +352,10 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
             tail.stop()
         auto_updates.cancel()
         update_checks.cancel()
+        bindings_watch.cancel()
         pruning.cancel()
         tool_ticking.cancel()
-        tool_store.close()
+        await tools.close()
         if log_watch is not None:
             log_watch.cancel()
         if watch is not None:

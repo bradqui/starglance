@@ -130,10 +130,10 @@
     else if (folds) expanded = !expanded;
   }
   const stale = $derived(ship.mined_since_ms >= 60000);
-  /** Its ore to a new refinery job, in Refinery (decision 309.2). */
+  /** Its ore to a new refinery job, in Refinery (decision 309.1). */
   const hasOre = $derived(allLines.some((l) => l.kind === "ore" && l.amount >= 0.005));
   function refine() {
-    if (dirty) return onresult("Save or undo Update contents first.");
+    if (dirty) return onresult("Save or clear Update contents first.");
     handoff.ship = ship.id;
     pickTool("refinery");
   }

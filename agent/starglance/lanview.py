@@ -137,9 +137,7 @@ FULL_ROUTES: list[tuple[str, str, str, str | None]] = [
     ("POST", "/api/agent/report/discard", "_report_discard", None),
     ("POST", "/api/actions/deck", "_actions_deck_save", "changed your pages of Actions"),
     # Mining's changes (decision 280.2): ships, bags, Update contents, Capture Cargo, rates.
-    ("POST", "/api/tools/mining", "_tools_mining", "changed your mining records"),
-    # Refinery's (decision 309.3): jobs, collecting them, refined material.
-    ("POST", "/api/tools/refinery", "_tools_refinery", "changed your refinery records"),
+    ("POST", "/api/tools/mining", "_tool", "changed your mining records"),
     ("POST", "/api/layouts", "_layouts_save", "changed your layouts"),
     ("POST", "/api/themes", "_themes_save", "changed your themes"),
 ]

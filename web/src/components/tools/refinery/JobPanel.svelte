@@ -1,17 +1,18 @@
 <script lang="ts">
-  // The job or the refined material picked (decision 309.2). A job: what went in, what's
+  // The job or the refined material picked (decision 309.1). A job: what went in, what's
   // expected, and collecting what came back, in cSCU as the terminal shows it. Before it's
   // ready that's Stop & Collect. Material: where it is, moving it, and taking it off the list.
   import Ask from "../../settings/Ask.svelte";
   import Chips from "./Chips.svelte";
-  import { oreColour, qualityLabel, scu, type MiningState } from "../../../lib/mining";
-  import { cscu, left, lineName, parseCscu, refineryCall, runsLabel, type RJob, type RStock } from "../../../lib/refinery";
+  import { oreColour, qualityLabel, scu } from "../../../lib/mining";
+  import { cscu, left, lineName, parseCscu, refineryCall, runsLabel, type PickForm, type RJob, type RShip, type RStock } from "../../../lib/refinery";
   import { when } from "../../../lib/tools.svelte";
 
   let {
     job,
     stock,
-    m,
+    ships,
+    form = $bindable(),
     now,
     writes,
     slots,
@@ -20,7 +21,8 @@
   }: {
     job?: RJob;
     stock?: RStock;
-    m: MiningState;
+    ships: RShip[];
+    form: PickForm;
     now: number;
     writes: boolean;
     /** Each material's colour slot. */
@@ -29,12 +31,9 @@
     ondone: () => void;
   } = $props();
 
-  let typed = $state<Record<string, string>>({});
-  let to = $state("station");
-  let place = $state("");
   const ready = $derived(!!job && job.ready_at <= now);
   // The terminal's own yield to start from, once it's done; stopped early it's anyone's guess.
-  const shown = (id: string, exp: number | null) => typed[id] ?? (ready && exp != null ? String(cscu(exp)) : "");
+  const shown = (id: string, exp: number | null) => form.back[id] ?? (ready && exp != null ? String(cscu(exp)) : "");
   const rows = $derived(
     (job?.lines ?? []).map((l) => {
       const got = parseCscu(shown(l.id, l.expected));
@@ -44,7 +43,7 @@
   const wrong = $derived(rows.find((x) => x.bad));
   const missing = $derived(rows.filter((x) => x.got == null));
   $effect(() => {
-    dirty = Object.keys(typed).length > 0;
+    dirty = Object.keys(form.back).length > 0;
   });
 
   let busy = $state(false);
@@ -63,7 +62,7 @@
     }
   }
   const collect = () =>
-    call({ action: "collect", id: job?.id, got: Object.fromEntries(rows.map((x) => [x.l.id, x.got])), to: to === "station" ? null : to });
+    call({ action: "collect", id: job?.id, got: Object.fromEntries(rows.map((x) => [x.l.id, x.got])), to: form.to === "station" ? null : form.to });
 </script>
 
 {#if job}
@@ -79,13 +78,13 @@
         <span class="num r">{cscu(x.l.amount)}</span>
         <span class="num r">{x.l.expected == null ? "–" : cscu(x.l.expected)}</span>
         {#if writes}
-          <input class="set-input num" inputmode="numeric" aria-label="{lineName(x.l)}: cSCU back" value={shown(x.l.id, x.l.expected)} placeholder="–" oninput={(e) => (typed = { ...typed, [x.l.id]: e.currentTarget.value })} />
+          <input class="set-input num" inputmode="numeric" aria-label="{lineName(x.l)}: cSCU back" value={shown(x.l.id, x.l.expected)} placeholder="–" oninput={(e) => (form.back = { ...form.back, [x.l.id]: e.currentTarget.value })} />
         {:else}<span></span>{/if}
       </div>
     {/each}
   </div>
   {#if writes}
-    <Chips label="Collect into" value={to} onpick={(id) => (to = id)} options={[{ id: "station", name: `${job.place}'s inventory` }, ...m.ships.map((s) => ({ id: s.id, name: `${s.name}'s hold` }))]} />
+    <Chips label="Collect into" value={form.to} onpick={(id) => (form.to = id)} options={[{ id: "station", name: `${job.place}'s inventory` }, ...ships.map((s) => ({ id: s.id, name: `${s.name}'s hold` }))]} />
     <div class="foot">
       <span class="said small" class:warn={!!(error || wrong)} aria-live="polite">
         {error || (wrong ? `${lineName(wrong.l)}: at most ${cscu(wrong.l.amount)} cSCU, a whole number.` : missing.length ? `Still needs what came back of ${missing.map((x) => lineName(x.l)).join(", ")}.` : "")}
@@ -109,19 +108,19 @@
     <div class="fields">
       <label class="set-field">
         Move to
-        <select class="set-select" bind:value={to}>
+        <select class="set-select" bind:value={form.to}>
           <option value="station">A station's inventory</option>
-          {#each m.ships.filter((s) => s.id !== stock.ship) as s (s.id)}<option value={s.id}>{s.name}'s hold</option>{/each}
+          {#each ships.filter((s) => s.id !== stock.ship) as s (s.id)}<option value={s.id}>{s.name}'s hold</option>{/each}
         </select>
       </label>
-      {#if to === "station"}<label class="set-field">Which station<input class="set-input" bind:value={place} placeholder="Area18" maxlength="80" /></label>{/if}
+      {#if form.to === "station"}<label class="set-field">Which station<input class="set-input" bind:value={form.place} placeholder="Area18" maxlength="80" /></label>{/if}
     </div>
     <div class="foot">
       <span class="said small" class:warn={!!error} aria-live="polite">{error}</span>
       <span class="btns">
         <Ask class="set-btn danger" label="Used" question="Take {scu(stock.amount)} SCU of {lineName(stock)} off your list, as used?" yes="It's used" no="Keep it" danger onyes={() => call({ action: "remove", id: stock.id, why: "used" })} />
         <Ask class="set-btn danger" label="Lost" question="Take {scu(stock.amount)} SCU of {lineName(stock)} off your list, as lost?" yes="It's lost" no="Keep it" danger onyes={() => call({ action: "remove", id: stock.id, why: "lost" })} />
-        <button type="button" class="set-btn primary" disabled={busy || (to === "station" && !place.trim())} onclick={() => call({ action: "move", id: stock.id, to: to === "station" ? null : to, place })}>Move</button>
+        <button type="button" class="set-btn primary" disabled={busy || (form.to === "station" && !form.place.trim())} onclick={() => call({ action: "move", id: stock.id, to: form.to === "station" ? null : form.to, place: form.place })}>Move</button>
       </span>
     </div>
   {/if}

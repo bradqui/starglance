@@ -1,32 +1,34 @@
-"""Refinery: your refinery jobs, and the refined material waiting (spec decisions 309.2 and
-309.3; spaceport ``product/tools/refinery.md``).
+"""Refinery: your refinery jobs, and the refined material waiting (spec decision 309.1;
+spaceport ``product/tools/refinery.md``).
 
 The game says nothing about its refineries (no job, fee or yield in the feed or its log), so
 a job is **entered**, copied from the terminal: what went in, the yield it promises for each
 line, the time and the cost.
 
-- **A job takes from one ship**, with one process. It's a container at a refinery, holding
-  its lines (``refining``, phase Pending) until it's collected. They leave the ship's bags in
-  proportion to what each holds, and keep which sessions they came from (decision 309.1).
-  Inert can't be refined, so it stays aboard.
+- **A job takes from one ship**, with one process. It's an entry of the ledger's (kind
+  ``job``, pending until it's collected) that holds its ore. The ore leaves the ship and its
+  bags in proportion to what each holds, and keeps where it came from. Inert can't be
+  refined, so it stays aboard.
 - **What's left out of a job stays aboard** as far as Starglance says: whether the terminal
   keeps it isn't known yet, and the page says so.
-- **Collecting** enters what came back. Each line becomes refined material at its own
-  quality, in the station's inventory (Available) or a ship's hold (Moving), from the same
-  sessions. A difference from what was expected stays in the job, never a Loss. Before it's
-  ready, that's Stop & Collect: what came back is all that's kept.
-- **A job entered wrong is put back:** its lines return to the ship.
-- **Refining is never mining:** a session's records don't change here.
+- **The cost is an Expense when the job starts** (decision 315.2), one record for each run by
+  how much ore it put in, and one in no session for ore from none.
+- **Collecting** enters what came back: refined material at each line's own quality, in the
+  station's inventory or a ship's hold, joining what's there. It names the ore it was made
+  from, how much, and the job. A difference from what was expected stays in the job, never a
+  Loss. Before it's ready, that's Stop & Collect: what came back is all that's kept.
+- **A job entered wrong is put back:** its ore returns to the ship, and its cost goes.
+- **Refining is never mining:** what a session mined doesn't change here.
 """
 
 from __future__ import annotations
 
-import json
 import sqlite3
-import uuid
 from typing import TYPE_CHECKING
 
-from .toolmining import EPS, Came, Mining, _r, merge
+from .toolkit import Ask, Tool
+from .toolledger import EPS, Came, merge, rounded
+from .toolmaterials import ore_id
 
 if TYPE_CHECKING:
     from .toolsessions import ToolSessions
@@ -45,7 +47,7 @@ PROCESSES: tuple[str, ...] = (
 """As the terminal names them."""
 MAX_MINUTES = 60 * 24 * 30
 RECENT_JOBS = 20
-GONE = {"used": "used", "lost": "lost"}
+GONE = ("used", "lost")
 """Why refined material leaves the list, besides a sale (its own step)."""
 
 
@@ -55,56 +57,119 @@ def _num(v: object, what: str, top: float) -> float:
     return float(v)
 
 
-class Refinery:
-    """Owned by ``ToolSessions`` (``.refinery``), beside Mining, whose ledger it shares."""
+def _name(what: str, quality: int | None) -> str:
+    return what if quality is None else f"{what} {quality}"
 
-    def __init__(self, sessions: ToolSessions, mining: Mining) -> None:
-        self.sessions = sessions
-        self.mining = mining
-        self.store = sessions.store
-        self.result: dict | None = None
 
-    @property
-    def db(self) -> sqlite3.Connection:
-        return self.store.db
+def shares(cost: int, parts: dict[str | None, float]) -> dict[str | None, int]:
+    """A cost shared out by ``parts``, in whole aUEC that add up to it."""
+    total = sum(parts.values())
+    if total <= 0:
+        return {None: cost}
+    out, given, seen = {}, 0, 0.0
+    for sid, x in parts.items():
+        seen += x
+        upto = cost if len(out) == len(parts) - 1 else round(cost * seen / total)
+        out[sid], given = upto - given, upto
+    return out
 
-    def _done(self, lines: list[str]) -> dict:
-        self.result = {"t": self.sessions.clock(), "lines": lines}
-        self.sessions._changed()
-        return self.result
 
-    def _event(self, db, kind: str, subject: str, sid: str, data: dict, t: int) -> None:
-        self.store.event(
-            db, t=t, subject=subject, subject_id=sid, kind=kind, source="entered", data=data
+class Refinery(Tool):
+    """The Refinery tool. It has no sessions: a job runs over days, whatever you're doing."""
+
+    id = "refinery"
+    label = "Refinery"
+
+    def __init__(self, sessions: ToolSessions) -> None:
+        super().__init__(sessions)
+        self._at: tuple[str | None, str | None] = (None, None)
+        """The ship you're in and where, in the game now."""
+
+    # ------------------------------------------------------------ what its page asks
+
+    def do_start(self, ask: Ask) -> dict:
+        return self.start(
+            ask.text("ship"),
+            ask.text("place"),
+            ask.text("process"),
+            ask.items("lines"),
+            ask.body.get("minutes"),
+            ask.body.get("cost"),
         )
 
-    def _job(self, jid: str) -> tuple[sqlite3.Row, dict]:
-        row = self.db.execute(
-            "SELECT * FROM containers WHERE id = ? AND kind = 'job' AND removed IS NULL", (jid,)
-        ).fetchone()
-        if row is None:
-            raise ValueError("No such job.")
-        return row, json.loads(row["details"])["refinery"]
+    def do_cancel(self, ask: Ask) -> dict:
+        return self.cancel(ask.text("id"))
 
-    def _lines(self, jid: str) -> list[sqlite3.Row]:
-        return self.db.execute(
-            "SELECT * FROM holdings WHERE container_id = ? ORDER BY what, quality", (jid,)
-        ).fetchall()
+    def do_collect(self, ask: Ask) -> dict:
+        got = ask.body.get("got")
+        if not isinstance(got, dict):
+            raise ValueError("Bad request.")
+        return self.collect(ask.text("id"), got, ask.text("to") or None)
 
-    def _stock(self, hid: str) -> sqlite3.Row:
-        row = self.db.execute(
-            "SELECT * FROM holdings WHERE id = ? AND kind = 'refined' AND phase != 'gone'", (hid,)
-        ).fetchone()
-        if row is None:
-            raise ValueError("No such material.")
+    def do_move(self, ask: Ask) -> dict:
+        return self.move(ask.text("id"), to=ask.text("to") or None, place=ask.text("place") or None)
+
+    def do_remove(self, ask: Ask) -> dict:
+        return self.remove(ask.text("id"), ask.text("why"))
+
+    # ------------------------------------------------------------ what the game says
+
+    def seen(self, ship: str | None, place: str | None, t: int) -> None:
+        if (ship, place) != self._at:
+            self._at = (ship, place)
+            if self.sessions.open:
+                self.changed()
+
+    def _aboard(self, ships: list[sqlite3.Row]) -> str | None:
+        """The one of your ships you're in, by the game's name for it (``"MISC Prospector"``;
+        one added as just ``"Prospector"`` matches too)."""
+        low, owner = (self._at[0] or "").lower(), (self.sessions.owner or "").lower()
+        mine = [r for r in ships if not owner or (r["whose"] or "").lower() == owner]
+        for same in (
+            lambda what: what == low,
+            lambda what: low.endswith(" " + what),
+        ):
+            for r in mine:
+                if low and same(r["what"].lower()):
+                    return r["id"]
+        return None
+
+    # ------------------------------------------------------------ helpers
+
+    def _ship(self, eid: str) -> sqlite3.Row:
+        """Any ship you have: whichever tool added it, its ore can be refined."""
+        row = self.ledger.entry(eid, "ship")
+        if row is None or row["name"] is None:
+            raise ValueError("No such ship.")
         return row
 
-    @staticmethod
-    def _place(place: str) -> str:
-        place = place.strip()
-        if not place or len(place) > 80:
-            raise ValueError("Which refinery?")
-        return place
+    def _holds(self, ship: str) -> list[str]:
+        """The ship itself, and every bag and crate in it."""
+        out = [ship]
+        for eid in out:  # grows as it goes: a crate can hold bags
+            inside = self.ledger.entries("bag", "crate", within=eid)
+            out += [r["id"] for r in inside if r["name"] is not None]
+        return out
+
+    def _job(self, jid: str) -> tuple[sqlite3.Row, dict]:
+        row = self.ledger.entry(jid, "job")
+        d = self.details(row) if row is not None else {}
+        if row is None or not d:
+            raise ValueError("No such job.")
+        return row, d
+
+    def _jobs(self) -> tuple[list[sqlite3.Row], list[sqlite3.Row]]:
+        """This tool's jobs: running, and collected (the last first). One taken off as entered
+        wrong is neither."""
+        mine = lambda rows: [r for r in rows if self.details(r)]  # noqa: E731
+        return mine(self.ledger.entries("job")), mine(self.ledger.past("job", "collected"))
+
+    def _stock(self, hid: str) -> sqlite3.Row:
+        row = self.ledger.entry(hid, "refined")
+        ids = {r["id"] for r in self._jobs()[1]}
+        if row is None or not any(s.via in ids for s in self.ledger.came(hid)):
+            raise ValueError("No such material.")
+        return row
 
     # ------------------------------------------------------------ jobs
 
@@ -120,24 +185,27 @@ class Refinery:
         """A job started at the terminal: ``lines`` are what went in (``what``, ``quality``,
         ``amount`` in SCU, and ``expected``, the terminal's yield, or None), ``minutes`` the
         time it shows, ``cost`` what was paid (None: not entered)."""
-        m = self.mining
-        row = m._container(ship, "ship")
-        place = self._place(place)
+        led = self.ledger
+        row = self._ship(ship)
+        place = place.strip()
+        if not place or len(place) > 80:
+            raise ValueError("Which refinery?")
         if process not in PROCESSES:
             raise ValueError("Which process?")
         mins = _num(minutes, "Time", MAX_MINUTES)
         if mins <= 0:
             raise ValueError("How long does the terminal say it takes?")
         paid = None if cost is None else round(_num(cost, "Cost", 1e9))
-        cids = [ship] + [b["id"] for b in m._bags_in(ship)]
-        held = m._amounts(cids)
+        cids = self._holds(ship)
+        held = led.amounts(cids, "ore")
         takes: list[tuple[tuple[str, str, int | None], float, float | None]] = []
         for ln in lines:
             if not isinstance(ln, dict):
                 raise ValueError("Bad line.")
             what, quality = str(ln.get("what") or ""), ln.get("quality")
-            key = (what, "ore", quality)
-            name = what if quality is None else f"{what} {quality}"
+            if isinstance(quality, bool) or not isinstance(quality, int | None):
+                raise ValueError("Bad line.")
+            key, name = (what, "ore", quality), _name(what, quality)
             amount = _num(ln.get("amount"), name or "A line", 100_000)
             if amount < 0.005:
                 continue
@@ -156,144 +224,174 @@ class Refinery:
         if not takes:
             raise ValueError("Pick what goes in the job.")
         t = self.sessions.clock()
-        jid = uuid.uuid4().hex
         details = {
             "ship": ship,
             "ship_name": row["name"],
             "process": process,
             "started": t,
-            "ready_at": t + round(mins * 60_000),
             "cost": paid,
         }
+        ready = t + round(mins * 60_000)
         with self.store.write() as db:
-            db.execute(
-                "INSERT INTO containers (id, kind, name, place, last_known, created, details) "
-                "VALUES (?, 'job', 'Refinery job', ?, ?, ?, ?)",
-                (jid, place, t, t, json.dumps({"refinery": details})),
+            jid = led.add(
+                db,
+                "job",
+                "Refinery job",
+                t=t,
+                source="entered",
+                state="refining",
+                phase="pending",
+                whose=self.sessions.handle,
+                place=place,
+                name="Refinery job",
+                tool=self.id,
+                details=details,
+                ready_at=ready,
             )
+            led.known(db, jid, t, place, self.sessions.where)
+            kept, runs = [], {}
             for key, amount, expected in takes:
-                took = m.take_from(db, cids, key, amount, t)
+                took = led.take_from(db, cids, key, amount, source="assumed", t=t)
                 came: Came = {}
-                for x in took.values():
+                for _, x in took.values():
                     came = merge(came, x)
-                hid = uuid.uuid4().hex
-                db.execute(
-                    "INSERT INTO holdings (id, what, kind, quality, amount, unit, container_id, "
-                    "place, state, phase, basis, last_known, details) "
-                    "VALUES (?,?,?,?,?, 'SCU', ?, ?, 'refining', 'pending', 'entered', ?, ?)",
-                    (
-                        hid,
-                        *key,
-                        _r(amount),
-                        jid,
-                        place,
-                        t,
-                        json.dumps(
-                            {
-                                "refinery": {
-                                    "expected": expected,
-                                    "from": {c: _r(sum(x.values())) for c, x in took.items()},
-                                }
-                            }
-                        ),
-                    ),
+                led.put(
+                    db,
+                    jid,
+                    key,
+                    amount,
+                    came,
+                    source="entered",
+                    t=t,
+                    what_id=ore_id(key[0]),
+                    whose=self.sessions.handle,
                 )
-                m.set_came(db, hid, came, _r(amount))
-            self._event(db, "job_started", "container", jid, {**details, "place": place}, t)
+                kept.append(
+                    {
+                        "id": led.lines(jid)[key]["id"],
+                        "what": key[0],
+                        "quality": key[2],
+                        "amount": rounded(amount),
+                        "expected": expected,
+                        "from": {c: rounded(x) for c, (x, _) in took.items()},
+                    }
+                )
+                for s, x in came.items():
+                    sid = s.id if s.kind == "session" else None
+                    runs[sid] = runs.get(sid, 0.0) + x
+            self.set_details(db, jid, lines=kept)
+            for sid, x in shares(paid or 0, runs).items():
+                if x:
+                    self._fee(db, jid, sid, x, t)
+            data = {**details, "ready_at": ready, "place": place, "lines": kept}
+            self.event(db, "job_started", "holding", jid, data, t)
         n = len(takes)
         total = sum(a for _, a, _ in takes)
         said = f"Started at {place}: {total:.2f} SCU from {row['name']}, {n} line"
-        return self._done([said + ("." if n == 1 else "s.")])
+        return self.done([said + ("." if n == 1 else "s.")])
+
+    def _fee(self, db: sqlite3.Connection, jid: str, sid: str | None, amount: int, t: int) -> None:
+        self.ledger.record(
+            db,
+            tool=self.id,
+            type="fee",
+            role="expense",
+            direction="out",
+            measure="aUEC",
+            amount=amount,
+            unit="aUEC",
+            t=t,
+            session_id=sid,
+            subject_id=jid,
+            whose=self.sessions.handle,
+        )
 
     def cancel(self, jid: str) -> dict:
-        """A job entered wrong: its lines go back where they were taken from, or into the
-        ship's own hold where a bag is gone or no longer in that ship."""
-        job, d = self._job(jid)
-        ship = self.db.execute(
-            "SELECT * FROM containers WHERE id = ? AND removed IS NULL", (d["ship"],)
-        ).fetchone()
+        """A job entered wrong: its ore goes back where it was taken from, or into the ship's
+        own hold where a bag is gone or no longer in that ship, and it cost nothing."""
+        _, d = self._job(jid)
+        led = self.ledger
+        ship = led.entry(d["ship"], "ship")
         if ship is None:
             raise ValueError(f"{d['ship_name']} isn't on your list any more.")
-        m = self.mining
+        there = set(self._holds(ship["id"]))
         t = self.sessions.clock()
-        there = {ship["id"]} | {b["id"] for b in m._bags_in(ship["id"])}
         with self.store.write() as db:
-            for h in self._lines(jid):
-                came = m.came(h["id"])
-                where = json.loads(h["details"])["refinery"]["from"]
-                total = sum(where.values()) or 1.0
-                for cid, x in where.items():
-                    m._add(
+            for ln in d["lines"]:
+                key = (ln["what"], "ore", ln["quality"])
+                came = led.take(db, jid, key, ln["amount"], source="entered", t=t)
+                total = sum(ln["from"].values())
+                for cid, x in ln["from"].items():
+                    part = x / total
+                    led.put(
                         db,
                         cid if cid in there else ship["id"],
-                        (h["what"], h["kind"], h["quality"]),
-                        h["amount"] * x / total,
-                        basis="assumed",
+                        key,
+                        ln["amount"] * part,
+                        {s: y * part for s, y in came.items()},
+                        source="assumed",
                         t=t,
-                        came=came,
+                        what_id=ore_id(key[0]),
+                        whose=self.sessions.handle,
                     )
-                db.execute("DELETE FROM holdings WHERE id = ?", (h["id"],))
-            db.execute("UPDATE containers SET removed = ? WHERE id = ?", (t, jid))
-            self._event(db, "job_cancelled", "container", jid, {}, t)
-        return self._done([f"Taken off: its ore is back in {ship['name']}."])
+            db.execute("DELETE FROM records WHERE tool = ? AND subject_id = ?", (self.id, jid))
+            led.gone(db, jid, "entered wrong", t)
+            self.event(db, "job_cancelled", "holding", jid, {}, t)
+        cost = " Its cost is taken back too." if d["cost"] else ""
+        return self.done([f"Taken off: its ore is back in {ship['name']}.{cost}"])
 
     def collect(self, jid: str, got: dict, to: str | None = None) -> dict:
         """What the terminal gave back, in SCU by line, into the station's inventory or the
         hold of your ship ``to``. Before it's ready, that's Stop & Collect."""
         job, d = self._job(jid)
-        ship = self.mining._container(to, "ship") if to else None
-        rows = self._lines(jid)
+        led = self.ledger
+        ship = self._ship(to) if to else None
         amounts: dict[str, float] = {}
-        for h in rows:
-            name = h["what"] if h["quality"] is None else f"{h['what']} {h['quality']}"
-            if h["id"] not in got:
+        for ln in d["lines"]:
+            name = _name(ln["what"], ln["quality"])
+            if ln["id"] not in got:
                 raise ValueError(f"{name}: how much came back?")
-            amounts[h["id"]] = _num(got[h["id"]], name, 100_000)
-            if amounts[h["id"]] > h["amount"] + 0.006:
+            back = amounts[ln["id"]] = _num(got[ln["id"]], name, 100_000)
+            if back > ln["amount"] + 0.006:
                 raise ValueError(f"{name}: more came back than went in.")
         t = self.sessions.clock()
-        early = t < d["ready_at"]
+        early = t < job["ready_at"]
         with self.store.write() as db:
-            for h in rows:
-                x = _r(amounts[h["id"]])
-                line = json.loads(h["details"])
-                line["refinery"]["got"] = x
-                db.execute(
-                    "UPDATE holdings SET state = 'refined', phase = 'gone', last_known = ?, "
-                    "details = ? WHERE id = ?",
-                    (t, json.dumps(line), h["id"]),
-                )
-                if x <= EPS:
+            for ln in d["lines"]:
+                back = rounded(amounts[ln["id"]])
+                ln["got"] = back
+                if back <= EPS:
                     continue
-                hid = uuid.uuid4().hex
-                db.execute(
-                    "INSERT INTO holdings (id, what, kind, quality, amount, unit, container_id, "
-                    "place, state, phase, basis, last_known, details) "
-                    "VALUES (?,?, 'refined', ?,?, 'SCU', ?,?,?,?, 'entered', ?, ?)",
-                    (
-                        hid,
-                        h["what"],
-                        h["quality"],
-                        x,
-                        to,
-                        None if ship else job["place"],
-                        "aboard" if ship else "stored",
-                        "moving" if ship else "available",
-                        t,
-                        json.dumps({"refinery": {"job": jid, "line": h["id"], "collected": t}}),
-                    ),
-                )
-                self.mining.set_came(db, hid, self.mining.came(h["id"]), x)
-            d = {**d, "collected": t, "early": early, "to": ship["name"] if ship else None}
-            db.execute(
-                "UPDATE containers SET removed = ?, details = ? WHERE id = ?",
-                (t, json.dumps({"refinery": d}), jid),
+                # What it was made from, in the ore's own amount, and the job that made it.
+                came = {
+                    s._replace(via=jid, what=ln["what"], quality=ln["quality"]): x
+                    for s, x in led.came(ln["id"]).items()
+                }
+                key = (ln["what"], "refined", ln["quality"])
+                kept = {
+                    "source": "entered",
+                    "t": t,
+                    "what_id": ore_id(ln["what"]),
+                    "whose": self.sessions.handle,
+                }
+                if ship:
+                    led.put(db, ship["id"], key, back, came, **kept)
+                else:
+                    led.put_at(db, job["place"], key, back, came, **kept)
+            self.set_details(
+                db,
+                jid,
+                lines=d["lines"],
+                collected=t,
+                early=early,
+                to=ship["name"] if ship else None,
             )
+            led.gone(db, jid, "collected", t)
             data = {"got": amounts, "early": early, "to": to}
-            self._event(db, "job_collected", "container", jid, data, t)
+            self.event(db, "job_collected", "holding", jid, data, t)
         where = f"{ship['name']}'s hold" if ship else job["place"]
         total = sum(amounts.values())
-        return self._done(
+        return self.done(
             [f"Collected {total:.2f} SCU into {where}{', before it was ready' if early else ''}."]
         )
 
@@ -302,27 +400,24 @@ class Refinery:
     def move(self, hid: str, *, to: str | None = None, place: str | None = None) -> dict:
         """Refined material to one of your ships, or into a station's inventory."""
         h = self._stock(hid)
-        ship = self.mining._container(to, "ship") if to else None
-        at = None if ship else (place or "").strip()
+        ship = self._ship(to) if to else None
+        at = (place or "").strip()
         if not ship and not at:
             raise ValueError("Pick a ship or name the station.")
         t = self.sessions.clock()
         with self.store.write() as db:
-            db.execute(
-                "UPDATE holdings SET container_id = ?, place = ?, state = ?, phase = ?, "
-                "last_known = ? WHERE id = ?",
-                (
-                    to if ship else None,
-                    at,
-                    "aboard" if ship else "stored",
-                    "moving" if ship else "available",
-                    t,
-                    hid,
-                ),
-            )
-            data = {"from": h["container_id"] or h["place"], "to": to if ship else at}
-            self._event(db, "moved", "holding", hid, data, t)
-        return self._done([f"{h['what']} moved to {ship['name'] if ship else at}."])
+            if ship:
+                now = self.ledger.pour(db, hid, ship["id"], t)
+            else:
+                now = self.ledger.pour(db, hid, None, t, place=at)
+            data = {
+                "from": h["container_id"] or h["place"],
+                "to": ship["id"] if ship else at,
+                "amount": h["amount"],
+                "now": now,
+            }
+            self.event(db, "moved", "holding", hid, data, t)
+        return self.done([f"{h['what']} moved to {ship['name'] if ship else at}."])
 
     def remove(self, hid: str, why: str) -> dict:
         """Refined material you no longer have: used, or lost."""
@@ -331,103 +426,117 @@ class Refinery:
             raise ValueError("What became of it?")
         t = self.sessions.clock()
         with self.store.write() as db:
-            db.execute(
-                "UPDATE holdings SET state = ?, phase = 'gone', last_known = ? WHERE id = ?",
-                (GONE[why], t, hid),
-            )
-            self._event(db, "gone", "holding", hid, {"why": why}, t)
-        return self._done([f"{h['amount']:.2f} SCU of {h['what']} taken off your list: {why}."])
+            self.ledger.gone(db, hid, why, t)
+            self.event(db, "gone", "holding", hid, {"why": why}, t)
+        return self.done([f"{h['amount']:.2f} SCU of {h['what']} taken off your list: {why}."])
 
     # ------------------------------------------------------------ what the page gets
 
     def _runs(self, hids: list[str]) -> list[dict]:
-        """The sessions these came from, oldest first. ``started`` None: one deleted since;
-        ``id`` None: ore from no session."""
-        came: Came = {}
+        """The sessions these came from, oldest first; ``id`` None: ore you had, from none."""
+        runs: dict[str | None, float] = {}
         for hid in hids:
-            came = merge(came, self.mining.came(hid))
+            for s, x in self.ledger.came(hid).items():
+                if s.kind in ("session", "had"):
+                    sid = s.id if s.kind == "session" else None
+                    runs[sid] = runs.get(sid, 0.0) + x
         out = []
-        for sid, amount in came.items():
+        for sid, amount in runs.items():
             row = self.db.execute("SELECT started FROM sessions WHERE id = ?", (sid,)).fetchone()
             out.append(
                 {
-                    "id": sid or None,
+                    "id": sid,
                     "started": row["started"] if row else None,
-                    "amount": _r(amount),
+                    "amount": rounded(amount),
                 }
             )
         return sorted(out, key=lambda r: (r["started"] is None, r["started"] or 0))
 
     def _job_state(self, row: sqlite3.Row) -> dict:
-        d = json.loads(row["details"])["refinery"]
-        lines = self._lines(row["id"])
+        d = self.details(row)
         return {
             "id": row["id"],
             "place": row["place"],
             "ship": d["ship_name"],
             "process": d["process"],
-            "cost": d["cost"],
+            "cost": d.get("cost"),
             "started": d["started"],
-            "ready_at": d["ready_at"],
+            "ready_at": row["ready_at"],
             "collected": d.get("collected"),
             "early": d.get("early", False),
             "to": d.get("to"),
             "lines": [
-                {
-                    "id": h["id"],
-                    "what": h["what"],
-                    "quality": h["quality"],
-                    "amount": h["amount"],
-                    "expected": x["expected"],
-                    "got": x.get("got"),
-                }
-                for h in lines
-                for x in [json.loads(h["details"])["refinery"]]
+                {k: ln.get(k) for k in ("id", "what", "quality", "amount", "expected", "got")}
+                for ln in d["lines"]
             ],
-            "runs": self._runs([h["id"] for h in lines]),
+            "runs": self._runs([ln["id"] for ln in d["lines"]]),
         }
 
-    def state(self) -> dict:
-        jobs = self.db.execute(
-            "SELECT * FROM containers WHERE kind = 'job' AND removed IS NULL ORDER BY created"
-        ).fetchall()
-        # Collected, not one taken off as entered wrong (its lines went back).
-        done = self.db.execute(
-            "SELECT * FROM containers c WHERE kind = 'job' AND removed IS NOT NULL AND EXISTS "
-            "(SELECT 1 FROM holdings WHERE container_id = c.id) ORDER BY removed DESC LIMIT ?",
-            (RECENT_JOBS,),
-        ).fetchall()
-        stock = self.db.execute(
-            "SELECT h.*, c.name AS ship, c.place AS ship_place FROM holdings h "
-            "LEFT JOIN containers c ON c.id = h.container_id "
-            "WHERE h.kind = 'refined' AND h.phase != 'gone' ORDER BY h.what, h.quality"
-        ).fetchall()
-        places = [
-            r["place"]
-            for r in self.db.execute(
-                "SELECT place, MAX(created) AS t FROM containers WHERE kind = 'job' "
-                "GROUP BY place ORDER BY t DESC"
+    def _ships_state(self) -> list[dict]:
+        """Every ship you have, and the ore and inert in it and its bags."""
+        ships = [r for r in self.ledger.entries("ship") if r["name"] is not None]
+        aboard = self._aboard(ships)
+        out = []
+        for r in ships:
+            held = self.ledger.amounts(self._holds(r["id"]), "ore", "inert")
+            out.append(
+                {
+                    "id": r["id"],
+                    "name": r["name"],
+                    "aboard": r["id"] == aboard,
+                    "lines": [
+                        {"what": w, "kind": k, "quality": q, "amount": rounded(x)}
+                        for (w, k, q), x in sorted(
+                            held.items(),
+                            key=lambda i: (
+                                i[0][1] == "inert",
+                                i[0][0],
+                                -1 if i[0][2] is None else i[0][2],
+                            ),
+                        )
+                    ],
+                }
             )
-        ]
-        return {
-            "processes": list(PROCESSES),
-            "places": places,
-            "here": self.sessions._seen[1] if self.sessions.in_game() else None,
-            "jobs": [self._job_state(r) for r in jobs],
-            "done": [self._job_state(r) for r in done],
-            "stock": [
+        return out
+
+    def _stock_state(self, collected: dict[str, int], ships: dict[str, str]) -> list[dict]:
+        """The refined material that came out of these jobs and that you still have. Refined
+        material you got some other way is another tool's to show."""
+        out = []
+        for h in self.ledger.entries("refined"):
+            times = [collected[s.via] for s in self.ledger.came(h["id"]) if s.via in collected]
+            if not times:
+                continue
+            out.append(
                 {
                     "id": h["id"],
                     "what": h["what"],
                     "quality": h["quality"],
                     "amount": h["amount"],
                     "ship": h["container_id"],
-                    "ship_name": h["ship"],
-                    "place": h["place"] or h["ship_place"],
-                    "since": json.loads(h["details"])["refinery"]["collected"],
+                    "ship_name": ships.get(h["container_id"]),
+                    "place": h["place"],
+                    "since": max(times),
                     "runs": self._runs([h["id"]]),
                 }
-                for h in stock
-            ],
+            )
+        key = lambda s: (s["what"], -1 if s["quality"] is None else s["quality"])  # noqa: E731
+        return sorted(out, key=key)
+
+    def state(self) -> dict:
+        jobs, done = self._jobs()
+        ships = self._ships_state()
+        latest = sorted([*jobs, *done], key=lambda r: -r["created"])
+        return {
+            "processes": list(PROCESSES),
+            "places": list(dict.fromkeys(r["place"] for r in latest)),
+            "here": self._at[1],
+            "ships": ships,
+            "jobs": [self._job_state(r) for r in jobs],
+            "done": [self._job_state(r) for r in done[:RECENT_JOBS]],
+            "stock": self._stock_state(
+                {r["id"]: self.details(r)["collected"] for r in done},
+                {s["id"]: s["name"] for s in ships},
+            ),
             "result": self.result,
         }

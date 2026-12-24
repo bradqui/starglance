@@ -19,7 +19,7 @@
   } from "../../lib/format";
   import type { Prefs } from "../../lib/prefs.svelte";
   import { provideDesign, type DesignId } from "../../lib/designs";
-  import { applyTheme, forcedTheme, gaugesOf, resolveLook, type Scheme, type Theme } from "../../lib/themes";
+  import { applyTheme, forcedTheme, gaugesOf, type Scheme, type Theme } from "../../lib/themes";
   import type { FleetEvent, MemberSummary, Rank, Wing } from "../../lib/types";
   import EventIcon from "../EventIcon.svelte";
   import Dial from "../gauges/Dial.svelte";
@@ -29,6 +29,9 @@
   import { keyedEvents } from "../../lib/keys";
   import { aboardText, footLine } from "./roster";
   import { FACE_LABEL, faceList } from "../../lib/shields";
+  import { cardCtx, FIGURES, fitOn, memberLook, STRIPS, type CardLook, type CardPart } from "../../lib/look/card";
+  import type { ReadingId } from "../../lib/parts/readings";
+  import CardInstrument from "./CardInstrument.svelte";
   import RankChip from "./RankChip.svelte";
   import WingTag from "./WingTag.svelte";
 
@@ -38,6 +41,10 @@
   // oxygen on an EVA), the heart and body beside it. A large card keeps its top right corner
   // for the ship's real hologram (theirs, or the one they're aboard), never the generic one;
   // without one, this session's tally. With "match the ship" on, it wears its ship's look.
+  //
+  // A member who lets the fleet see how they made theirs (decision 307.2) has their theme on
+  // it, and their own instruments in the places of the card's: the readings, where they are
+  // and what goes first stay the card's, so every card still reads the same way.
   let {
     m,
     prefs,
@@ -51,6 +58,7 @@
     pinnable = false,
     events = [],
     crew = [],
+    theirs = null,
   }: {
     m: MemberSummary;
     prefs: Prefs;
@@ -69,8 +77,10 @@
     pinnable?: boolean;
     /** Their recent events, newest first: as many as fit. */
     events?: FleetEvent[];
-    /** Who else is aboard their ship ("Rook (Co-pilot)"). */
+    /** Who else is aboard their ship ("Leia (Co-pilot)"). */
     crew?: string[];
+    /** Their own look, when they let the fleet see it. */
+    theirs?: CardLook | null;
   } = $props();
 
   // Follow the ship: their maker's theme and design; otherwise yours. A preview in the
@@ -79,7 +89,7 @@
   // By the ship, not the roster row: the look changes when the ship does.
   const shipId = $derived(m.ship?.id);
   const look = $derived.by(() => {
-    const own = resolveLook(prefs, shipId);
+    const own = memberLook(prefs, shipId, theirs);
     return { theme: forced.theme ?? own.theme, design: forced.design ?? own.design };
   });
   provideDesign(() => look.design, () => gaugesOf(look.theme, look.design));
@@ -226,6 +236,43 @@
   const bodyTone = $derived(v?.body_temp == null ? "" : v.body_temp < 35.5 ? "cold" : v.body_temp > 37.5 ? "warn" : "");
   const tempAt = (t: number) => Math.max(0, Math.min(100, ((t - 33) / 8) * 100));
 
+  // ---- their own instruments ----
+  const mine = $derived(theirs?.card.size ? theirs.card : null);
+  const cctx = $derived(mine && playing ? cardCtx(m, prefs, now) : null);
+  type Slot = { part: CardPart; k: number; under: number; w: number; h: number } | null;
+  /** Theirs for a reading, if they have one that fits the place. */
+  function slot(id: ReadingId, w: number, h: number): Slot {
+    const part = mine?.get(id);
+    const fits = part && fitOn(part.display, w, h);
+    return part && fits ? { part, ...fits, w, h } : null;
+  }
+  // (The dial's own usual display is the card's already, made for its size.)
+  const plain = (p: CardPart | undefined) => !p || (p.display === "dial" && !p.pieces && !p.color);
+  const round = (id: ReadingId, w: number, h: number) => (plain(mine?.get(id)) ? null : slot(id, w, h));
+  function strip(id: ReadingId | undefined): CardPart | null {
+    const p = id && mine?.get(id);
+    return p && STRIPS.includes(p.display) ? p : null;
+  }
+  function figure(id: ReadingId): CardPart | null {
+    const p = tileW >= 58 ? mine?.get(id) : null;
+    return p && FIGURES.includes(p.display) ? p : null;
+  }
+  const speedOwn = $derived(round("speed", dialPx, dialPx));
+  const climbOwn = $derived(lg ? round("climb", 104, 104) : null);
+  const gOwn = $derived(lg ? round("g", 104, 104) : null);
+  const heroOwn = $derived(round(eva ? "oxygen" : "health", dialPx, dialPx - 14));
+  const METER: Record<string, ReadingId> = { Fuel: "hydrogen", Shields: "shields", Hull: "hull", Quantum: "quantum-fuel", Health: "health", Oxygen: "oxygen", Food: "hunger", Water: "thirst" };
+  // A large card has the height for the round ones among its meters.
+  const RING_H = 66;
+  const rings = $derived(lg && s && meters.some(([label]) => ringOf(label)));
+  const ringOf = (label: string): Slot => slot(METER[label], RING_H, RING_H);
+  let meterW = $state(0);
+  /** Inside one of the boxes beside the dial (two to a row; two px of border, 16 of room).
+   * Where that's narrow its unit goes, so the number is never cut short. */
+  const tileW = $derived(Math.floor((cw - 26 - dialPx - 12 - 8) / 2) - 18);
+  /** (A theme somebody made can have a wider typeface than any of ours.) */
+  const tight = $derived(look.theme.mine ? 62 : 56);
+
   // ---- the corner, and this session ----
   const session = $derived(m.session);
   const earnedShared = $derived(m.shares?.includes("uec") ?? false);
@@ -266,16 +313,22 @@
 {#snippet meterRow(items: [string, number | null | undefined, boolean][])}
   <div class="meters" style:--n={items.length}>
     {#each items as [label, x, data] (label)}
-      <div class="meter {data ? 'data' : tone(x)}">
+      <!-- (They're all as wide as the first.) -->
+      <div bind:clientWidth={() => meterW, (w) => (meterW = w)} class="meter {data ? 'data' : tone(x)}">
         <div class="meter-row">
           <span class="label whole">{label}</span>
           <span class="label brief" title={label}>{BRIEF[label] ?? label}</span>
           <b class="num">{pct(x)}</b>
         </div>
-        <i style:--v={x ?? 0}></i>
+        {#if cctx && strip(METER[label]) && meterW}<CardInstrument part={strip(METER[label])!} ctx={cctx} w={meterW} h={15} />{:else}<i style:--v={x ?? 0}></i>{/if}
       </div>
     {/each}
   </div>
+{/snippet}
+
+{#snippet figureOr(id: ReadingId, w: number)}
+  {@const p = figure(id)}
+  {#if p && cctx}<span class="fig"><CardInstrument part={p} ctx={cctx} {w} h={lg ? 28 : 24} left /></span>{/if}
 {/snippet}
 
 {#snippet cornerBox()}
@@ -311,6 +364,7 @@
   class="card panel-frame {m.presence}"
   class:quiet={!playing}
   class:lg
+  class:made={!!look.theme.mine}
   class:wide
   class:pinnable
   use:themed={{ theme: look.theme, design: look.design, scheme: forced.scheme ?? prefs.scheme }}
@@ -359,7 +413,7 @@
       </div>
       <div class="inst" data-p="1">
         <div class="dial" style:width="{dialPx}px" style:height="{dialPx}px">
-          <Dial
+          {#if speedOwn && cctx}<CardInstrument {...speedOwn} ctx={cctx} />{:else}<Dial
             compact={!lg}
             label="Speed"
             value={quantum ? speedMax : drive?.progress != null ? drive.progress * speedMax : s.speed == null ? null : s.speed * (kmh ? 3.6 : 1)}
@@ -370,13 +424,13 @@
             unit={drive ? drive.unit : spd.unit.toUpperCase()}
             mode={modeWord}
             color="var(--{speedTone})"
-          />
+          />{/if}
         </div>
         {#if lg}
           <div class="side">
             <div class="pair">
               <div class="mini">
-                <Dial
+                {#if climbOwn && cctx}<CardInstrument {...climbOwn} ctx={cctx} />{:else}<Dial
                   compact
                   label="Vertical speed"
                   value={quantum ? null : vsiFrac}
@@ -388,11 +442,11 @@
                   display={quantum ? "—" : signed(s.vsi)}
                   unit="M/S"
                   color={s.vsi != null && s.vsi < -20 ? "var(--warn)" : "var(--data)"}
-                />
+                />{/if}
                 <span class="label">Vert speed</span>
               </div>
               <div class="mini">
-                <Dial
+                {#if gOwn && cctx}<CardInstrument {...gOwn} ctx={cctx} />{:else}<Dial
                   compact
                   label="G-force"
                   value={s.g ?? null}
@@ -403,25 +457,34 @@
                   unit="G"
                   alarm={9}
                   color="var(--{gTone})"
-                />
+                />{/if}
                 <span class="label">G-force</span>
               </div>
             </div>
-            <div class="tiles">
-              <div class="tile"><span class="label">Alt</span><b class="num">{alt.value}<small>{alt.unit}</small></b></div>
-              <div class="tile"><span class="label">Hdg</span><b class="num">{s.heading == null ? "—" : `${heading(s.heading)}°`}</b></div>
+            <div class="tiles" class:narrow={tileW < tight}>
+              <div class="tile"><span class="label">Alt</span>{#if figure("altitude") && cctx}{@render figureOr("altitude", tileW)}{:else}<b class="num">{alt.value}<small>{alt.unit}</small></b>{/if}</div>
+              <div class="tile"><span class="label">Hdg</span>{#if figure("heading") && cctx}{@render figureOr("heading", tileW)}{:else}<b class="num">{s.heading == null ? "—" : `${heading(s.heading)}°`}</b>{/if}</div>
             </div>
           </div>
         {:else}
-          <div class="tiles">
-            <div class="tile"><span class="label">Alt</span><b class="num">{alt.value}<small>{alt.unit}</small></b></div>
-            <div class="tile"><span class="label">V/S</span><b class="num">{signed(s.vsi)}<small>m/s</small></b></div>
-            <div class="tile"><span class="label">Hdg</span><b class="num">{s.heading == null ? "—" : `${heading(s.heading)}°`}</b></div>
-            <div class="tile"><span class="label">G</span><b class="num">{s.g == null ? "—" : s.g.toFixed(1)}</b></div>
+          <div class="tiles" class:narrow={tileW < tight}>
+            <div class="tile"><span class="label">Alt</span>{#if figure("altitude") && cctx}{@render figureOr("altitude", tileW)}{:else}<b class="num">{alt.value}<small>{alt.unit}</small></b>{/if}</div>
+            <div class="tile"><span class="label">V/S</span>{#if figure("climb") && cctx}{@render figureOr("climb", tileW)}{:else}<b class="num">{signed(s.vsi)}{#if tileW >= 84 || signed(s.vsi).length < 4}<small>m/s</small>{/if}</b>{/if}</div>
+            <div class="tile"><span class="label">Hdg</span>{#if figure("heading") && cctx}{@render figureOr("heading", tileW)}{:else}<b class="num">{s.heading == null ? "—" : `${heading(s.heading)}°`}</b>{/if}</div>
+            <div class="tile"><span class="label">G</span>{#if figure("g") && cctx}{@render figureOr("g", tileW)}{:else}<b class="num">{s.g == null ? "—" : s.g.toFixed(1)}</b>{/if}</div>
           </div>
         {/if}
       </div>
-      {#if meters.length}<div data-p="2">{@render meterRow(meters)}</div>{/if}
+      {#if rings && cctx}
+        <div class="meters round" data-p="2" style:--n={meters.length}>
+          {#each meters as [label, x, data] (label)}
+            {@const o = ringOf(label)}
+            <div class="mini">
+              {#if o}<CardInstrument {...o} ctx={cctx} /><span class="label">{label}</span>{:else}<div class="alone">{@render meterRow([[label, x, data]])}</div>{/if}
+            </div>
+          {/each}
+        </div>
+      {:else if meters.length}<div data-p="2">{@render meterRow(meters)}</div>{/if}
       {#if !corner}
         <div data-p="2">{@render flagRow()}</div>
         <div data-p="3">{@render routeLine()}</div>
@@ -469,7 +532,7 @@
       {#if v}
         <div class="inst" data-p="1">
           <div class="dial" style:width="{dialPx}px" style:height="{dialPx}px">
-            <Dial
+            {#if heroOwn && cctx}<CardInstrument {...heroOwn} ctx={cctx} /><span class="label under">{hero.label}</span>{:else}<Dial
               compact={!lg}
               label={hero.label}
               value={hero.value}
@@ -480,9 +543,9 @@
               unit={hero.label.toUpperCase()}
               sub={lg && injured.length ? (injured[0].severity ?? "").toUpperCase() : ""}
               color="var(--{tone(hero.value) || 'text-3'})"
-            />
+            />{/if}
           </div>
-          <div class="tiles">
+          <div class="tiles" class:narrow={tileW < tight}>
             <div class="tile heart">
               <span class="label">Heart</span>
               <!-- As wide as the widest rate, whatever the rate: a reading never changes the
@@ -542,7 +605,10 @@
         {/if}
         {#if lg}
           <div class="rings" data-p="2">
-            {#each rest as [label, x] (label)}<Ring value={x} {label} size={66} />{/each}
+            {#each rest as [label, x] (label)}
+              {@const o = ringOf(label)}
+              {#if o && cctx && mine?.get(METER[label])?.display !== "ring"}<div class="mini"><CardInstrument {...o} ctx={cctx} /><span class="label">{label}</span></div>{:else}<Ring value={x} {label} size={66} />{/if}
+            {/each}
           </div>
         {:else}
           <div data-p="2">{@render meterRow(rest.map(([l, x]) => [l, x, l === "Oxygen"]))}</div>
@@ -668,6 +734,11 @@
     padding: 10px 12px 11px;
     cursor: pointer;
   }
+  /* A theme somebody made can have any of the typefaces, some much taller than others: a line
+     is as high in all of them, so what fits on a card doesn't hang on it. */
+  .card.made {
+    line-height: 1.18;
+  }
   @media (hover: hover) {
     .card:hover {
       border-color: var(--accent);
@@ -694,6 +765,10 @@
   }
   .lg .body {
     gap: 10px;
+  }
+  /* Another typeface's lines are a hair taller: what fits the usual card fits this one. */
+  .card.made:not(.lg) .body {
+    gap: 7px;
   }
   /* The pin's corner (Cards): top right, beside the mode. */
   .card.pinnable header {
@@ -848,7 +923,7 @@
     text-overflow: ellipsis;
     line-height: 1.15;
   }
-  /* A large card: a long place ("Kestrel's RSI Constellation Taurus") takes two lines. */
+  /* A large card: a long place ("Leeloo's RSI Constellation Taurus") takes two lines. */
   .wide .place {
     white-space: normal;
     display: -webkit-box;
@@ -915,9 +990,14 @@
     display: grid;
     align-content: center;
     gap: 3px;
-    padding: 0 10px;
+    min-width: 0;
+    padding: 0 8px;
     border-right: 1px solid var(--line);
     border-bottom: 1px solid var(--line);
+  }
+  /* A wide typeface's spacing would run the longest word into the edge. */
+  .card.made .tally :global(.label) {
+    letter-spacing: 0.02em;
   }
   .tally div:nth-child(2n) {
     border-right: 0;
@@ -939,6 +1019,22 @@
   }
   .dial {
     flex: none;
+  }
+  .under {
+    display: block;
+    text-align: center;
+    line-height: 14px;
+  }
+  /* (As tall as the number it's in the place of: the rest is over its edges.) */
+  .fig {
+    display: block;
+    margin: -3px 0;
+  }
+  .meters.round {
+    align-items: center;
+  }
+  .alone {
+    width: 100%;
   }
   .side {
     display: grid;
@@ -992,6 +1088,16 @@
     color: var(--text-3);
     margin-left: 2px;
     text-transform: none;
+  }
+  .narrow .tile:not(.heart, .wide) small {
+    display: none;
+  }
+  .narrow .tile:not(.heart, .wide) {
+    padding-inline: 5px;
+  }
+  .narrow .tile:not(.heart, .wide) b {
+    font-size: 0.98rem;
+    letter-spacing: -0.01em;
   }
   .tile.heart,
   .tile.wide {

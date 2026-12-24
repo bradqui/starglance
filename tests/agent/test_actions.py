@@ -747,3 +747,78 @@ def test_the_screenshot_steps_aside_for_one_the_game_lists(tmp_path):
 def test_the_screenshot_needs_a_fleets_second_switch():
     assert actions.guarded_from_hub(actions.SCREENSHOT)
     assert not actions.guarded(actions.SCREENSHOT), "your own devices: Actions alone"
+
+
+# ---------------------------------------------------------------- read again (issue #256)
+
+
+def rereading(tmp_path):
+    """Actions whose archive a test writes and whose reads it answers."""
+    d = game(tmp_path)
+    (d / "Data.p4k").write_bytes(b"old")
+    now, answers, reads = [1000.0], [], []
+
+    def load(_dir):
+        reads.append(now[0])
+        return answers.pop(0) if answers else None
+
+    a = actions.Actions(
+        install_dir=d, sender=FakeSender(), in_front=lambda: None, load=load, clock=lambda: now[0]
+    )
+    return a, d, now, answers, reads
+
+
+def test_a_read_that_failed_is_tried_again(tmp_path):
+    """The launcher was still writing the game's files: every button said "Not in this game
+    version" until Starglance was started again."""
+    a, d, now, answers, reads = rereading(tmp_path)
+    assert a.catalog()["actions"] == [] and a.catalog()["channel"] == "LIVE"
+    assert len(reads) == 1, "not at every look"
+    now[0] += actions.READ_AGAIN_S
+    a.check_again()
+    now[0] += actions.READ_AGAIN_S
+    a.check_again()
+    assert len(reads) == 2, "the wait doubles"
+    answers.append(bindings.Bindings(d, defaults()))
+    now[0] += actions.READ_AGAIN_S
+    assert a.reads == 0 and a.check_again() == 1, "the pages hear of it"
+    assert a.catalog()["actions"]
+    now[0] += 86400
+    assert a.check_again() == 1 and len(reads) == 3, "read once, and then left alone"
+
+
+def test_the_list_is_read_again_after_an_update(tmp_path):
+    a, d, now, answers, reads = rereading(tmp_path)
+    old, new = bindings.Bindings(d, defaults()), bindings.Bindings(d, defaults())
+    answers.append(old)
+    assert a.bindings(d) is old
+    for i in range(5):  # the launcher at work: never read while it's being written
+        (d / "Data.p4k").write_bytes(b"new" * (i + 2))
+        now[0] += 60
+        assert a.check_again() == 0 and a.bindings(d) is old
+    assert len(reads) == 1
+    now[0] += actions.SETTLED_S
+    a.check_again()  # still half written, though quiet
+    assert len(reads) == 2 and a.bindings(d) is old, "the last good list stays"
+    answers.append(new)
+    now[0] += actions.READ_AGAIN_S
+    assert a.bindings(d, again=False) is old, "a tap never waits for a read"
+    assert a.check_again() == 1 and a.bindings(d) is new
+
+
+def test_nothing_is_read_before_somebody_asks(tmp_path):
+    a, _d, _now, _answers, reads = rereading(tmp_path)
+    assert a.check_again() == 0 and reads == []
+
+
+def test_open_pages_are_told_the_list_is_new():
+    from starglance.localserver import _Client
+
+    def told(**kw):
+        c = _Client(None, **kw)
+        c.push("actions", None)
+        return [json.loads(m) for m in c.messages]
+
+    assert told() == [{"type": "actions"}]
+    assert told(remote=True) == [], "a device without Actions has none to refresh"
+    assert told(remote=True, deck=True) == [{"type": "actions"}]

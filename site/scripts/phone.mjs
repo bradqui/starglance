@@ -93,7 +93,7 @@ const SHARED = {
   starglance: "layout",
   format: 1,
   version: "1.7.0",
-  by: "Kestrel",
+  by: "Leeloo",
   layouts: [
     {
       id: "l1",
@@ -141,7 +141,7 @@ const SURFACES = [
   { name: "share-open", url: "/demo/cockpit.html?badge=0&live", wait: "main .topbar", root: ".dialog", act: openFile },
   { name: "share-save", url: "/demo/cockpit.html?badge=0&live", wait: "main .topbar", root: ".dialog", act: shareTheme },
   { name: "fleet", url: "/demo/", wait: "#demo > .frame .board", root: "#demo > .frame" },
-  { name: "fleet-member", url: "/demo/#ace", wait: "#demo > .frame .board", root: "#demo > .frame" },
+  { name: "fleet-member", url: "/demo/#han", wait: "#demo > .frame .board", root: "#demo > .frame" },
 ];
 
 if (!fs.existsSync(path.join(PUBLIC, "demo", "cockpit.html"))) {
@@ -337,15 +337,15 @@ async function opsCheck() {
     };
     const visible = (page, name) => page.getByRole("button", { name }).filter({ visible: true }).first();
     const OPS = [
-      { name: "ops", who: "Ace", go: allOps },
-      { name: "op-member", who: "Mara", hash: `#op=${up}` },
-      { name: "op-planner", who: "Rook", hash: `#op=${up}` },
-      { name: "op-change", who: "Rook", hash: `#op=${up}`, go: async (p) => (await visible(p, /^Change/).click(), await sleep(1000)) },
-      { name: "op-new", who: "Rook", go: async (p) => (await allOps(p), await visible(p, /Plan an op/).click(), await sleep(1000)) },
-      { name: "live-commander", who: "Ace", go: opsSection },
-      { name: "live-readiness", who: "Ace", go: async (p) => (await opsSection(p), await p.getByRole("tab", { name: "Readiness" }).click(), await sleep(800)) },
-      { name: "live-member", who: "Mara", go: opsSection },
-      { name: "live-planner", who: "Rook", hash: `#op=${live}` },
+      { name: "ops", who: "Han", go: allOps },
+      { name: "op-member", who: "Chani", hash: `#op=${up}` },
+      { name: "op-planner", who: "Leia", hash: `#op=${up}` },
+      { name: "op-change", who: "Leia", hash: `#op=${up}`, go: async (p) => (await visible(p, /^Change/).click(), await sleep(1000)) },
+      { name: "op-new", who: "Leia", go: async (p) => (await allOps(p), await visible(p, /Plan an op/).click(), await sleep(1000)) },
+      { name: "live-commander", who: "Han", go: opsSection },
+      { name: "live-readiness", who: "Han", go: async (p) => (await opsSection(p), await p.getByRole("tab", { name: "Readiness" }).click(), await sleep(800)) },
+      { name: "live-member", who: "Chani", go: opsSection },
+      { name: "live-planner", who: "Leia", hash: `#op=${live}` },
     ];
     for (const [size, viewport] of Object.entries(SIZES)) {
       for (const s of OPS) {
@@ -387,15 +387,15 @@ async function seedOps(hub) {
     if (!r.ok()) throw new Error(`${method} ${p}: ${r.status()} ${await r.text()}`);
     return r.json();
   };
-  const admin = await as("Rook"); // the first to sign in is the admin
-  for (const n of ["Ace", "Kestrel", "Mara", "Pike", "Vale", "Wren"]) await (await as(n)).close();
+  const admin = await as("Leia"); // the first to sign in is the admin
+  for (const n of ["Han", "Leeloo", "Chani", "Spock", "Lando", "Nyota"]) await (await as(n)).close();
   const ids = Object.fromEntries((await call(admin, "GET", "/api/admin/members")).map((m) => [m.name, m.id]));
   const plan = (title, starts_at) => ({
     title, kind: "cargo", starts_at, length_min: 120, meeting: "Seraphim Station", region: "US",
-    notes: "Hauling from Seraphim to Area18.\nEscorts stay within 5 km.", commander: ids.Ace,
+    notes: "Hauling from Seraphim to Area18.\nEscorts stay within 5 km.", commander: ids.Han,
     wings: [
-      { key: "c", name: "Cargo", tag: "CGO", colour: "green", lead: ids.Kestrel },
-      { key: "e", name: "Escort", tag: "ESC", colour: "violet", lead: ids.Ace },
+      { key: "c", name: "Cargo", tag: "CGO", colour: "green", lead: ids.Leeloo },
+      { key: "e", name: "Escort", tag: "ESC", colour: "violet", lead: ids.Han },
     ],
     slots: [
       { key: "h", wing: "c", role: "Hauler pilot", ship_kind: "model", ship: "Crusader C2 Hercules", count: 1 },
@@ -424,24 +424,24 @@ async function seedOps(hub) {
   };
   const soon = Math.ceil((Date.now() + 26 * 3600e3) / 1800e3) * 1800e3;
   const up = await call(admin, "POST", "/api/ops", plan("Cargo night", soon));
-  await signUp(up, [["Mara", "Hauler pilot", "going"], ["Pike", "Turret gunner", "going"], ["Wren", "Turret gunner", "maybe"], ["Vale", "Fighter pilot", "going"]]);
+  await signUp(up, [["Chani", "Hauler pilot", "going"], ["Spock", "Turret gunner", "going"], ["Nyota", "Turret gunner", "maybe"], ["Lando", "Fighter pilot", "going"]]);
   const live = await call(admin, "POST", "/api/ops", plan("Convoy run", Math.ceil(Date.now() / 1800e3) * 1800e3));
-  await signUp(live, [["Mara", "Hauler pilot", "going"], ["Pike", "Turret gunner", "going"], ["Ace", "Fighter pilot", "going"], ["Vale", "Fighter pilot", "going"]]);
-  const ace = await as("Ace");
-  await call(ace, "POST", `/api/ops/${live.id}/start`);
-  await call(ace, "POST", `/api/ops/${live.id}/ready-check`);
-  await call(ace, "PUT", `/api/ops/${live.id}/objectives/${live.objectives[0].id}`, { done: true });
-  await ace.close();
-  const mara = await as("Mara");
-  await call(mara, "PUT", `/api/ops/${live.id}/ready`, { ready: true });
-  // Prep (decision 104): one done, one she can't (with why); Vale can't either, so the
+  await signUp(live, [["Chani", "Hauler pilot", "going"], ["Spock", "Turret gunner", "going"], ["Han", "Fighter pilot", "going"], ["Lando", "Fighter pilot", "going"]]);
+  const han = await as("Han");
+  await call(han, "POST", `/api/ops/${live.id}/start`);
+  await call(han, "POST", `/api/ops/${live.id}/ready-check`);
+  await call(han, "PUT", `/api/ops/${live.id}/objectives/${live.objectives[0].id}`, { done: true });
+  await han.close();
+  const chani = await as("Chani");
+  await call(chani, "PUT", `/api/ops/${live.id}/ready`, { ready: true });
+  // Prep (decision 104): one done, one she can't (with why); Lando can't either, so the
   // commander has one to acknowledge.
-  await call(mara, "PUT", `/api/ops/${live.id}/prep/${live.prep[0].id}`, { state: "done" });
-  await call(mara, "PUT", `/api/ops/${live.id}/prep/${live.prep[1].id}`, { state: "cant", reason: "out of medpens" });
-  await mara.close();
-  const vale = await as("Vale");
-  await call(vale, "PUT", `/api/ops/${live.id}/prep/${live.prep[2].id}`, { state: "cant", reason: "none in stock at Area18" });
-  await vale.close();
+  await call(chani, "PUT", `/api/ops/${live.id}/prep/${live.prep[0].id}`, { state: "done" });
+  await call(chani, "PUT", `/api/ops/${live.id}/prep/${live.prep[1].id}`, { state: "cant", reason: "out of medpens" });
+  await chani.close();
+  const lando = await as("Lando");
+  await call(lando, "PUT", `/api/ops/${live.id}/prep/${live.prep[2].id}`, { state: "cant", reason: "none in stock at Area18" });
+  await lando.close();
   await admin.close();
   return { up: up.id, live: live.id };
 }

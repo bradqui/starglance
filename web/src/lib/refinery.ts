@@ -1,13 +1,12 @@
-// The Refinery tool (spec decisions 309.1 to 309.3; spaceport product/tools/refinery.md):
+// The Refinery tool (spec decision 309.1; spaceport product/tools/refinery.md):
 // your refinery jobs and the refined material waiting. The agent keeps it (toolrefinery.py)
-// and sends it in the tools state; changes go to POST /api/tools/refinery, from the PC or a
-// device with Full control. Amounts are kept in SCU; the terminal's are cSCU, so what's copied
+// and sends it as its part of the live feed; changes go to POST /api/tools/refinery. Amounts are kept in SCU; the terminal's are cSCU, so what's copied
 // from it is typed in cSCU.
 
-import { assignSlots, bandOf, colouredOres, scu, shipLines, type MiningState, type MLine, type MShip } from "./mining";
+import { assignSlots, bandOf, scu, type MLine } from "./mining";
+import { toolCall, type Materials } from "./tools.svelte";
 
-/** Which session some material came from: `started` null, one deleted since; `id` null,
- * ore you had, from none. */
+/** Which session some material came from; `id` null: ore you had, from none. */
 export interface RRun {
   id: string | null;
   started: number | null;
@@ -55,27 +54,29 @@ export interface RStock {
   runs: RRun[];
 }
 
+/** A ship of yours, whichever tool added it, with the ore and inert in it and its bags. */
+export interface RShip {
+  id: string;
+  name: string;
+  /** You're in it now. */
+  aboard: boolean;
+  lines: MLine[];
+}
+
 export interface RefineryState {
   processes: string[];
   /** Refineries you've used, the last first. */
   places: string[];
   /** Where you are now, in the game. */
   here: string | null;
+  ships: RShip[];
   jobs: RJob[];
   done: RJob[];
   stock: RStock[];
   result: { t: number; lines: string[] } | null;
 }
 
-export async function refineryCall(body: Record<string, unknown>): Promise<void> {
-  const r = await fetch("/api/tools/refinery", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error ?? `The agent said ${r.status}.`);
-}
+export const refineryCall = (body: Record<string, unknown>) => toolCall("refinery", body);
 
 /** SCU as the terminal's whole cSCU. */
 export const cscu = (x: number) => Math.round(x * 100);
@@ -159,16 +160,13 @@ export function byPlace(r: RefineryState, now: number): { places: RPlace[]; ship
 }
 
 /** Your ships with ore a refinery would take, and that ore. */
-export function refinable(m: MiningState): { ship: MShip; ore: MLine[]; inert: number }[] {
-  return m.ships
-    .map((ship) => {
-      const lines = shipLines(m, ship);
-      return {
-        ship,
-        ore: lines.filter((l) => l.kind === "ore" && cscu(l.amount) > 0),
-        inert: lines.filter((l) => l.kind === "inert").reduce((x, l) => x + l.amount, 0),
-      };
-    })
+export function refinable(r: RefineryState): { ship: RShip; ore: MLine[]; inert: number }[] {
+  return r.ships
+    .map((ship) => ({
+      ship,
+      ore: ship.lines.filter((l) => l.kind === "ore" && cscu(l.amount) > 0),
+      inert: ship.lines.filter((l) => l.kind === "inert").reduce((x, l) => x + l.amount, 0),
+    }))
     .filter((s) => s.ore.length);
 }
 
@@ -188,7 +186,6 @@ export function runsLabel(runs: RRun[]): string {
   const day = (t: number) => new Date(t).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
   const days = [...new Set(runs.filter((r) => r.started != null).map((r) => day(r.started as number)))];
   const parts = days.length ? [`${days.length === 1 ? "run of" : "runs of"} ${list(days)}`] : [];
-  if (runs.some((r) => r.id && r.started == null)) parts.push("a deleted run");
   if (runs.some((r) => !r.id)) parts.push("ore you had");
   return parts.join(", ");
 }
@@ -208,16 +205,16 @@ export interface RRow {
   collected: number;
 }
 
-/** Each material's colour slot, the same as in Mining: its ores keep theirs, and what's only
- * in a refinery takes one that's left (past eight, "other"). */
-export function materialSlots(r: RefineryState, m: MiningState, saved: Record<string, number>): Record<string, number> {
-  const mining = assignSlots(colouredOres(m), saved);
+/** Each material's colour slot, the same as in Mining: the ore aboard your ships keeps its
+ * own, and what's only in a refinery takes one that's left (past eight, "other"). */
+export function materialSlots(r: RefineryState, saved: Record<string, number>): Record<string, number> {
+  const aboard = r.ships.flatMap((s) => s.lines.filter((l) => l.kind !== "inert").map((l) => l.what)).filter((w) => !w.startsWith("Unknown ore"));
   const here = [...r.jobs.flatMap((j) => j.lines), ...r.stock].map((l) => l.what);
-  return assignSlots([...colouredOres(m), ...here], mining);
+  return assignSlots([...aboard, ...here], assignSlots(aboard, saved));
 }
 
 /** By material and quality: refined material you have, and what's coming. */
-export function matrix(r: RefineryState, bands: MiningState["bands"]): RRow[] {
+export function matrix(r: RefineryState, bands: Materials["bands"]): RRow[] {
   const ids = [...bands.map((b) => b.id), "na"];
   const lines = r.jobs.flatMap((j) => j.lines);
   const all = [...new Set([...r.stock.map((s) => s.what), ...lines.map((l) => l.what)])].sort();
@@ -245,3 +242,23 @@ export { scu };
 
 /** Mining's Refine ›: the ship a new job opens on, once. */
 export const handoff: { ship: string | null } = { ship: null };
+
+/** What's typed for a new job and not started yet. The page keeps it, so it's still there when
+ * a tablet is turned and the form moves between its column and a dialog. */
+export interface NewJobForm {
+  ship: string | null;
+  /** The refinery typed; null: nothing yet, so where the game says you are. */
+  place: string | null;
+  process: string;
+  time: string;
+  cost: string;
+  /** What was changed on a line, by its key. */
+  lines: Record<string, { on?: boolean; amount?: string; out?: string }>;
+}
+/** The same, for the job or material picked: what came back, and where it goes. */
+export interface PickForm {
+  back: Record<string, string>;
+  to: string;
+  place: string;
+}
+export const pickForm = (): PickForm => ({ back: {}, to: "station", place: "" });

@@ -13,7 +13,6 @@
     bagNames,
     bagRows,
     bandOf,
-    colouredOres,
     inertShare,
     loadSlots,
     miningCall,
@@ -24,9 +23,9 @@
     sumCap,
     type MiningState,
   } from "../../../lib/mining";
-  import { tick, untrack, type Snippet } from "svelte";
+  import { tick, untrack } from "svelte";
   import { dialog, fold } from "../../../lib/motion";
-  import { duration } from "../../../lib/tools.svelte";
+  import { duration, unsaved, type ToolHostInfo } from "../../../lib/tools.svelte";
   import { pageSize } from "../../../lib/fill.svelte";
   import { phone } from "../../../lib/phone.svelte";
   import OreBar from "./OreBar.svelte";
@@ -37,39 +36,12 @@
   import RemoveForm from "./RemoveForm.svelte";
   import ShipCard from "./ShipCard.svelte";
 
-  let {
-    m,
-    now,
-    running,
-    writes,
-    nowLine,
-    endOffer = false,
-    onstart,
-    onend,
-    sessionBusy = false,
-    sessionError = "",
-    framed = false,
-    history,
-  }: {
-    m: MiningState;
-    now: number;
-    running: boolean;
-    writes: boolean;
-    /** The session in a line ("Mining · Aaron Halo · 2h 14m · Prospector"), or why there's
-     * none: the Tools view's Now, folded into the summary (decision 289.1). */
-    nowLine: string;
-    /** The game closed with a session running: say it can be ended. */
-    endOffer?: boolean;
-    /** Start or end the session, where this page may (decision 271.4); absent: it can't. */
-    onstart?: () => void;
-    onend?: () => void;
-    sessionBusy?: boolean;
-    sessionError?: string;
-    /** The page fills the screen: only the columns scroll (decision 293.4). */
-    framed?: boolean;
-    /** The sessions, for Settings. */
-    history?: Snippet;
-  } = $props();
+  let { state: m, host }: { state: MiningState; host: ToolHostInfo } = $props();
+  const now = $derived(host.now);
+  const writes = $derived(host.writes);
+  const framed = $derived(host.framed);
+  const mats = $derived(host.materials);
+  const running = $derived(host.session.running);
 
   let settings = $state(false);
 
@@ -84,7 +56,12 @@
   // Each ore held keeps its slot, remembered by this browser; the page's own state, so a
   // colour never changes while you look.
   let savedSlots = $state(loadSlots());
-  const slots = $derived(assignSlots(colouredOres(m), savedSlots));
+  const heldOres = $derived(
+    [...held, ...(m.session?.lines.map((l) => ({ ...l, kind: "ore" })) ?? [])]
+      .filter((l) => l.kind !== "inert" && !l.what.startsWith("Unknown ore"))
+      .map((l) => l.what),
+  );
+  const slots = $derived(assignSlots(heldOres, savedSlots));
   $effect(() => {
     const s = slots;
     if (JSON.stringify(s) !== JSON.stringify(savedSlots)) {
@@ -95,11 +72,11 @@
 
   // ---------------------------------------------------------------- by ore and quality
   let unit = $state<"scu" | "auec">("scu");
-  const BANDS = $derived([...m.bands.map((b) => b.id as string), "na"]);
+  const BANDS = $derived([...mats.bands.map((b) => b.id as string), "na"]);
   const matrix = $derived.by(() => {
     const ores = [...new Set(held.filter((l) => l.kind !== "inert").map((l) => l.what))].sort();
     const cell = (what: string, band: string) =>
-      held.filter((l) => l.what === what && l.kind !== "inert" && bandOf(l.quality, m.bands) === band).reduce((x, l) => x + l.amount, 0);
+      held.filter((l) => l.what === what && l.kind !== "inert" && bandOf(l.quality, mats.bands) === band).reduce((x, l) => x + l.amount, 0);
     return ores.map((what) => ({ what, cells: BANDS.map((b) => cell(what, b)) }));
   });
   const shownBands = $derived(BANDS.filter((_, i) => matrix.some((r) => r.cells[i] > 0.0005)));
@@ -183,7 +160,7 @@
   }
   function closeEditor(saved = false) {
     if (dirty && !saved) {
-      blocked = "Save or undo these changes first.";
+      blocked = "Save or clear these changes first.";
       return;
     }
     editing = false;
@@ -201,7 +178,7 @@
     }
     if (pick && pick.kind === p.kind && pick.id === p.id) return;
     if (dirty) {
-      blocked = "Save or undo these changes first.";
+      blocked = "Save or clear these changes first.";
       return;
     }
     blocked = "";
@@ -250,6 +227,8 @@
   const nowBags = $derived(nowShip ? m.bags.filter((b) => b.in === nowShip.id) : []);
   $effect(() => {
     if (!dirty) blocked = "";
+    unsaved.what = dirty ? "Update contents" : null;
+    return () => void (unsaved.what = null);
   });
 
   // ---------------------------------------------------------------- actions
@@ -331,8 +310,8 @@
       const capacity = preset?.capacity ?? newTypeCap;
       busy = true;
       try {
-        const r = (await miningCall({ action: "bag_type", name, capacity })) as { result: { id: string } };
-        tid = r.result.id;
+        const r = await miningCall<{ id: string }>({ action: "bag_type", name, capacity });
+        tid = r.id;
       } catch (e) {
         error = (e as Error).message;
         busy = false;
@@ -444,23 +423,23 @@
           </div>
           {#if !docked}<button type="button" class="set-btn pclose" aria-label="Close" title="Close" onclick={() => closeEditor()}>×</button>{/if}
         </div>
-        <ContentsEditor {m} target={pick} {running} {writes} {slots} bind:dirty {blocked} onpick={choose} capture={captureFirst} onsaved={() => !docked && closeEditor(true)} said={docked ? (m.result?.lines ?? []) : []} failed={error} />
+        <ContentsEditor {m} {mats} target={pick} {running} {writes} {slots} bind:dirty {blocked} onpick={choose} capture={captureFirst} onsaved={() => !docked && closeEditor(true)} said={docked ? (m.result?.lines ?? []) : []} failed={error} />
 {/snippet}
 
 <div class="mining" class:framed bind:clientWidth={width}>
   <section class="card panel-frame summary" aria-label="Now">
     <div class="nowrow">
       <span class="label">Now</span>
-      <span class="nowline">{nowLine}</span>
-      {#if onend}
-        <button type="button" class="set-btn small" disabled={sessionBusy} onclick={onend}>End session</button>
-      {:else if onstart}
-        <button type="button" class="set-btn small primary" disabled={sessionBusy} onclick={onstart}>Start a session</button>
+      <span class="nowline">{host.session.line}</span>
+      {#if host.session.end}
+        <button type="button" class="set-btn small" disabled={host.session.busy} onclick={host.session.end}>End session</button>
+      {:else if host.session.start}
+        <button type="button" class="set-btn small primary" disabled={host.session.busy} onclick={host.session.start}>Start a session</button>
       {/if}
       <button type="button" class="set-btn small gear" aria-haspopup="dialog" aria-label="Mining settings" title="Your rates, screenshots and history" onclick={() => (settings = true)}>Settings</button>
     </div>
-    {#if endOffer}<p class="set-alert">The game closed. End the session if you're done; it carries on if you go back in.</p>{/if}
-    {#if sessionError}<p class="set-alert warn">{sessionError}</p>{/if}
+    {#if host.session.endOffer}<p class="set-alert">The game closed. End the session if you're done; it carries on if you go back in.</p>{/if}
+    {#if host.session.error}<p class="set-alert warn">{host.session.error}</p>{/if}
     {#if onPhone && nowShip}
       <!-- A phone (decision 293.1): the ship picked, big, and the two ways to update it. -->
       <div class="pnow">
@@ -624,7 +603,7 @@
         {#if matrix.length}
           <div class="mx">
             <table>
-              <thead><tr><th scope="col">Ore</th>{#each shownBands as b (b)}<th scope="col">{b === "na" ? "Not entered" : (m.bands.find((x) => x.id === b)?.label ?? b)}</th>{/each}<th scope="col">Total</th></tr></thead>
+              <thead><tr><th scope="col">Ore</th>{#each shownBands as b (b)}<th scope="col">{b === "na" ? "Not entered" : (mats.bands.find((x) => x.id === b)?.label ?? b)}</th>{/each}<th scope="col">Total</th></tr></thead>
               <tbody>
                 {#each matrix as r (r.what)}
                   <tr>
@@ -633,7 +612,7 @@
                     <td class="tot">{val(r.what, r.cells.reduce((x, y) => x + y, 0))}</td>
                   </tr>
                 {/each}
-                <tr class="inert"><th scope="row"><i class="sw" style:background="var(--text-3)"></i>{m.inert}</th><td colspan={shownBands.length} class="z">no quality, no value</td><td class="tot">{unit === "scu" ? scu(inert) : "–"}</td></tr>
+                <tr class="inert"><th scope="row"><i class="sw" style:background="var(--text-3)"></i>{mats.inert}</th><td colspan={shownBands.length} class="z">no quality, no value</td><td class="tot">{unit === "scu" ? scu(inert) : "–"}</td></tr>
               </tbody>
               <tfoot>
                 <tr>
@@ -671,7 +650,7 @@
 </div>
 
 <!-- Outside the page's own box: it's a size container, which would hold a fixed dialog. -->
-{#if settings}<MiningSettings {m} {writes} {history} onClose={() => (settings = false)} />{/if}
+{#if settings}<MiningSettings {m} {mats} {writes} history={host.session.history} onClose={() => (settings = false)} />{/if}
 
 <style>
   .mining {

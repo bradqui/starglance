@@ -17,6 +17,8 @@ You get one small file that ends in `.starglance`, and you can send it the way y
 
 The file has what you see in the picture, and the picture itself, and nothing about you, your org, or your PC. The readings in the picture are made up. The names and text you typed on a layout go along with it, though, so take a look at those first. If you want people to know who made it, type a name in **Made by**.
 
+If the person you want to send it to is in your fleet, you don't need a file. Pick **Can save** for that fleet under **Settings → Agent**, and they can [get it from the fleet page](/fleet/fleet-page#everyone-s-own-look).
+
 ## Open one somebody sent you
 
 Click **Open a file…** next to **New layout** or **New theme** and pick the file. If you don't have any layouts of your own yet, pick **Custom** in **Settings → Layout** first, and the button shows up under it. Starglance shows you a picture of what's in it before it adds anything, and if you like it, click **Add it**. It never replaces something of yours. If you already have a layout with the same name, the new one gets a number after it.

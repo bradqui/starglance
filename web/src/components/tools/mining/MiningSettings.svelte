@@ -11,6 +11,7 @@
   import type { Snippet } from "svelte";
   import { addUp, miningCall, type MiningState } from "../../../lib/mining";
   import { slides } from "../../../lib/motion";
+  import type { Materials } from "../../../lib/tools.svelte";
   import Dialog from "../../fleet/Dialog.svelte";
   import Ask from "../../settings/Ask.svelte";
   import Group from "../../settings/Group.svelte";
@@ -19,11 +20,14 @@
 
   let {
     m,
+    mats,
     writes,
     history,
     onClose,
   }: {
     m: MiningState;
+    /** Ore names and quality bands. */
+    mats: Materials;
     writes: boolean;
     /** The sessions, which are the Tools view's own (decision 271.2). */
     history?: Snippet;
@@ -126,7 +130,7 @@
                 }}
               >
                 <input class="set-input" list="sg-rate-ores" placeholder="Another ore" aria-label="Another ore" bind:value={newRateOre} />
-                <datalist id="sg-rate-ores">{#each m.ores as o (o)}<option value={o}></option>{/each}</datalist>
+                <datalist id="sg-rate-ores">{#each mats.ores as o (o)}<option value={o}></option>{/each}</datalist>
                 <button type="submit" class="set-btn" disabled={!newRateOre.trim()}>Add</button>
               </form>
             {/if}

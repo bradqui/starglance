@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The Refinery page (decision 309.2; spaceport product/tools/refinery.md, "The page"): a
+  // The Refinery page (decision 309.1; spaceport product/tools/refinery.md, "The page"): a
   // summary; a card for each refinery with its jobs, the soonest first, and what's been
   // collected there; by material and quality; and one editor on what's picked, beside them
   // where there's room, else a dialog (a sheet on a phone). A standing tool: no session.
@@ -7,27 +7,18 @@
   import Dialog from "../../fleet/Dialog.svelte";
   import Group from "../../settings/Group.svelte";
   import Row from "../../settings/Row.svelte";
-  import { loadSlots, oreColour, qualityLabel, saveSlots, scu, type MiningState } from "../../../lib/mining";
-  import { byPlace, expected, handoff, left, lineName, materialSlots, matrix, names, refinable, runsLabel, type RefineryState, type RJob, type RStock } from "../../../lib/refinery";
+  import { loadSlots, oreColour, qualityLabel, saveSlots, scu } from "../../../lib/mining";
+  import { byPlace, expected, handoff, left, lineName, materialSlots, matrix, names, pickForm, refinable, runsLabel, type NewJobForm, type RefineryState, type RJob, type RStock } from "../../../lib/refinery";
   import { phone } from "../../../lib/phone.svelte";
-  import { when } from "../../../lib/tools.svelte";
+  import { unsaved, when, type ToolHostInfo } from "../../../lib/tools.svelte";
   import JobPanel from "./JobPanel.svelte";
   import NewJob from "./NewJob.svelte";
 
-  let {
-    r,
-    m,
-    now,
-    writes,
-    framed = false,
-  }: {
-    r: RefineryState;
-    /** The ships and what's in them: Mining's, from the same ledger. */
-    m: MiningState;
-    now: number;
-    writes: boolean;
-    framed?: boolean;
-  } = $props();
+  let { state: r, host }: { state: RefineryState; host: ToolHostInfo } = $props();
+  const now = $derived(host.now);
+  const writes = $derived(host.writes);
+  const framed = $derived(host.framed);
+  const bands = $derived(host.materials.bands);
 
   const groups = $derived(byPlace(r, now));
   const ready = $derived(r.jobs.filter((j) => j.ready_at <= now).length);
@@ -37,13 +28,13 @@
   const next = $derived(r.jobs.filter((j) => j.ready_at > now).sort((a, b) => a.ready_at - b.ready_at)[0]);
   const paid = $derived(r.jobs.reduce((x, j) => x + (j.cost ?? 0), 0));
   const unpaid = $derived(r.jobs.some((j) => j.cost == null));
-  const rows = $derived(matrix(r, m.bands));
-  const BANDS = $derived([...m.bands.map((b) => ({ id: b.id, label: b.label })), { id: "na", label: "Not entered" }]);
+  const rows = $derived(matrix(r, bands));
+  const BANDS = $derived([...bands.map((b) => ({ id: b.id, label: b.label })), { id: "na", label: "Not entered" }]);
   const shownBands = $derived(BANDS.map((b, i) => ({ ...b, i })).filter((b) => rows.some((x) => x.cells[b.i] > 0.0005 || x.unknown[b.i])));
 
   // Each material in its ore's colour, the one Mining gave it (289.1), kept in this browser.
   let savedSlots = $state(loadSlots());
-  const slots = $derived(materialSlots(r, m, savedSlots));
+  const slots = $derived(materialSlots(r, savedSlots));
   $effect(() => {
     if (JSON.stringify(slots) === JSON.stringify(savedSlots)) return;
     saveSlots(slots);
@@ -55,8 +46,12 @@
   type Pick = { kind: "new" } | { kind: "job" | "stock"; id: string };
   let width = $state(0);
   const wide = $derived(!phone.on && width >= 900);
-  let ship = $state<string | null>(null);
-  let place = $state<string | null>(null);
+  // What's typed is the page's, not the form's: turning a tablet draws the form again, in the
+  // column or in a dialog, and nothing typed may go with the old one.
+  let form = $state<NewJobForm>(
+    untrack(() => ({ ship: null, place: null, process: r.jobs[r.jobs.length - 1]?.process ?? r.done[0]?.process ?? "", time: "", cost: "", lines: {} })),
+  );
+  let picking = $state(pickForm());
   let chosen = $state<Pick>({ kind: "new" });
   let open = $state(false);
   let dirty = $state(false);
@@ -69,9 +64,19 @@
   });
   $effect(() => {
     if (!dirty) blocked = false;
+    unsaved.what = dirty ? (chosen.kind === "new" ? "The new job" : "This job") : null;
+    return () => void (unsaved.what = null);
+  });
+  // Without room for the column any more, what's typed stays in view, in the dialog.
+  let was = false;
+  $effect.pre(() => {
+    if (wide === was) return;
+    was = wide;
+    untrack(() => (open = !wide && (dirty || open)));
   });
   function back() {
     chosen = { kind: "new" };
+    picking = pickForm();
     dirty = false;
     open = false;
   }
@@ -79,26 +84,33 @@
     const same = p.kind === chosen.kind && (p.kind === "new" || p.id === (chosen as { id: string }).id);
     if (!same && dirty) {
       blocked = true;
-      open = true;
+      open = !wide;
       return;
     }
+    if (!same) picking = pickForm();
     chosen = p;
-    open = true;
+    open = !wide;
+  }
+  /** The dialog closed on a new job, its typing dropped if there was any (it asked). */
+  function leaveNew() {
+    if (dirty) form = { ...form, place: null, time: "", cost: "", lines: {} };
+    dirty = open = false;
   }
   /** On the card where you are: a new job, its refinery filled in. */
   function newAt(name: string) {
     choose({ kind: "new" });
-    if (chosen.kind === "new") place = name;
+    if (chosen.kind === "new") form.place = name;
   }
   // Mining's Refine ›: a new job on that ship.
-  if (handoff.ship) {
-    ship = handoff.ship;
+  untrack(() => {
+    if (!handoff.ship) return;
+    form.ship = handoff.ship;
     handoff.ship = null;
     open = true;
-  }
+  });
   const title = $derived(job ? job.place : stock ? lineName(stock) : "New job");
   const picked = (kind: string, id: string) => (wide || open) && chosen.kind === kind && (chosen as { id: string }).id === id;
-  const canStart = $derived(writes && refinable(m).length > 0);
+  const canStart = $derived(writes && refinable(r).length > 0);
   const progress = (j: RJob) => Math.min(100, Math.max(0, ((now - j.started) / Math.max(1, j.ready_at - j.started)) * 100));
 </script>
 
@@ -106,11 +118,11 @@
   {#if blocked}<p class="set-alert warn">Finish or clear this first.</p>{/if}
   {#key chosen.kind === "new" ? "new" : chosen.id}
     {#if job || stock}
-      <JobPanel {job} {stock} {m} {now} {writes} {slots} bind:dirty ondone={back} />
+      <JobPanel {job} {stock} ships={r.ships} bind:form={picking} {now} {writes} {slots} bind:dirty ondone={back} />
     {:else if writes}
-      <NewJob {r} {m} {slots} bind:ship bind:place bind:dirty ondone={() => (open = false)} />
+      <NewJob {r} inert={host.materials.inert} {slots} bind:form bind:dirty ondone={() => (open = false)} />
     {:else}
-      <p class="muted small">Pick a job to see it. Changes are made on the PC, or from a device with Full control.</p>
+      <p class="muted small">Pick a job to see it. Changes are made on the PC.</p>
     {/if}
   {/key}
 {/snippet}
@@ -226,8 +238,8 @@
   </div>
 </div>
 
-{#if open && !wide}
-  <Dialog {title} onClose={() => (chosen.kind === "new" ? ((open = false), (dirty = false)) : back())} unsaved={() => dirty}>
+{#if open && !wide && width > 0}
+  <Dialog {title} onClose={() => (chosen.kind === "new" ? leaveNew() : back())} unsaved={() => dirty}>
     <div class="indialog">{@render editor()}</div>
   </Dialog>
 {/if}

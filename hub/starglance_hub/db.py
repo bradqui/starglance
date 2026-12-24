@@ -354,6 +354,21 @@ MIGRATIONS: list[str] = [
         PRIMARY KEY (item_id, member_id)
     );
     """,
+    # 19: members' own layouts and themes (looks.py), a copy from each PC whose owner said so,
+    # and members whose look an admin took off the fleet's pages
+    """
+    CREATE TABLE IF NOT EXISTS looks (
+        agent_id     INTEGER PRIMARY KEY REFERENCES agents(id) ON DELETE CASCADE,
+        member_id    TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+        level        TEXT NOT NULL,                       -- me | fleet | save
+        look         BLOB NOT NULL,                       -- compressed JSON
+        at           INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS looks_member ON looks(member_id);
+    CREATE TABLE IF NOT EXISTS looks_hidden (
+        member_id    TEXT PRIMARY KEY REFERENCES members(id) ON DELETE CASCADE
+    );
+    """,
 ]
 
 SESSION_DAYS = 30
@@ -939,8 +954,42 @@ class Database:
             sql += " AND member_id=?"
             args.append(member_id)
         done = self.conn.execute(sql, args).rowcount > 0
+        if done:
+            self.conn.execute("DELETE FROM looks WHERE agent_id=?", (agent_id,))
         self.forget_gone_pcs()
         return done
+
+    # -- members' own layouts and themes (looks.py)
+
+    def set_look(self, agent_id: int, member_id: str, level: str, look: bytes | None) -> int:
+        """What this PC handed over, in place of what it did before (None: nothing any more).
+        The PC heard from last is the one a member's look comes from."""
+        self.conn.execute("DELETE FROM looks WHERE agent_id=?", (agent_id,))
+        if look is None:
+            return 0
+        last = self.conn.execute("SELECT MAX(at) FROM looks").fetchone()[0] or 0
+        at = max(now_ms(), last + 1)
+        self.conn.execute(
+            "INSERT INTO looks (agent_id, member_id, level, look, at) VALUES (?, ?, ?, ?, ?)",
+            (agent_id, member_id, level, look, at),
+        )
+        return at
+
+    def look(self, member_id: str) -> tuple[str, bytes, int] | None:
+        row = self.conn.execute(
+            "SELECT level, look, at FROM looks WHERE member_id=? ORDER BY at DESC LIMIT 1",
+            (member_id,),
+        ).fetchone()
+        return (row[0], row[1], row[2]) if row else None
+
+    def hide_look(self, member_id: str, hidden: bool) -> None:
+        """An admin takes a member's look off the fleet's pages, or lets it back."""
+        self.conn.execute("DELETE FROM looks_hidden WHERE member_id=?", (member_id,))
+        if hidden:
+            self.conn.execute("INSERT INTO looks_hidden (member_id) VALUES (?)", (member_id,))
+
+    def hidden_looks(self) -> set[str]:
+        return {r[0] for r in self.conn.execute("SELECT member_id FROM looks_hidden")}
 
     def forget_gone_pcs(self) -> int:
         """A problem report says which PC it came from only while that PC is linked: when

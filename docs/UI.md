@@ -181,15 +181,18 @@ Use `fleet/Dialog.svelte` rather than building a pop-up:
 
 ## Top bars
 
-The cockpit's bar and the fleet page's bar have one shape (decisions 74 and 261.1), left to right:
+The cockpit's bar and the fleet page's bar have one shape (decisions 74, 261.1 and 312.1), left to right:
 
 1. The logo.
 2. The **View** pick list (Cockpit, Compact, and Fleet where both views exist), never on a phone.
 3. Who: your ship, or the fleet and its counts.
 4. A middle slot for what comes and goes: the location, or the master warning in its place while it's on.
-5. Notices and the view's own buttons (in the cockpit, last of them, the **Style** pick list: the layout and the Context deck's deck, never on a phone or in Compact), then **Tip**, the connection (`Conn`, a set width) and the Settings sliders. These last three never move, even when switching views.
+5. Notices (**Start a mining session**, **Update**), then the view's own button: in the cockpit the **Style** pick list (the layout and the Context deck's deck, never on a phone or in Compact), on the fleet page your account.
+6. A gap, then the app's own: **Tip**, in the cockpit **⚑ marked** and the flag, the Settings sliders, and the connection (`Conn`) at the end.
 
-Buttons there are `hd-btn`. **Nothing that appears may push the rest of the bar aside.** Give it a slot of its own, with a set width or room to grow into.
+Buttons there are `hd-btn`. **Nothing that appears may push the rest of the bar aside.** Give it a slot of its own, with a set width or room to grow into. A new notice goes first in 5, where it moves only the location.
+
+Two things are exceptions, chosen so the bar has no empty space and related things sit together: **the connection is only as wide as its word** (a width kept for "Connecting" left a hole beside "Live"), so the buttons before it move over when the word changes; and **⚑ marked** sits beside its flag, so Tip and what's before it move when the first moment is marked. Don't add a third.
 
 ## Panels and cards
 
@@ -201,7 +204,8 @@ Buttons there are `hd-btn`. **Nothing that appears may push the rest of the bar 
 - **The player's own layouts** (decisions 283.2 to 283.4): `lib/custom/model.ts` (the shape, and every check on it), `lib/custom/store.svelte.ts` (kept by the agent), `components/custom/LayoutView.svelte` (draws one), `LayoutEditor.svelte` (makes one). `Placed.svelte` draws a part with the page's own components, never a copy, so a change to a panel, a gauge or an Actions button shows in layouts too. Whatever dragging does there, the steppers and the arrow keys do.
 - **The player's own themes** (decisions 302.1 to 302.3) can change any color, corner, border or shadow, so a component that writes its own instead of using a token or a hook class looks wrong in them. A new surface that should take the player's panel background and shadow uses `panel-frame`; a new round gauge puts `round-face` on its face; an instrument asks `useGauges()` for its design, not `useDesign()`, because gauges may have another than the panels. Look at `?theme=nebula`, `?theme=paper&scheme=light` and `?theme=carbon` after changing one.
 - **Shared files and backups** (decisions 304.1, 304.2 and 304.4): `lib/share/` (`file.ts` the format and its reader, `buttons.ts`, `restore.ts`, `pc.ts`) and `components/share/`, opened with `share()` and `openPicked()` from `lib/share/ask.ts`. A new property on a layout, a theme or an Actions page goes in that thing's own reader (`parseLayout`, `parseTheme`, `parseDeck`), and then files carry it. Never read one from a file any other way, and never let one become a style, markup or an address.
-- **The page may only load its own files** (decision 304.3). An inline script, or anything from another address, is blocked by the browser on the PC. A new address needs a line in `localserver.page_policy` and one in PRIVACY.md.
+- **Members' own looks** (decisions 307.1 and 307.2): `lib/look/card.ts` reads what the hub sends of a member's look and says which of their instruments fits a place on a card; `components/fleet/CardInstrument.svelte` draws it. Whatever a card gains has to look right in a member's theme (any typeface, any corner, a see-through panel) as well as in yours: open a page with several of them before calling it done. A theme somebody else made is used only through `parseTheme` and `buildTheme`.
+- **The page may only load its own files** (decisions 304.3 and 307.3). An inline script, or anything from another address, is blocked by the browser, on the PC and on a hub. A new address needs a line in `shared/starglance_shared/pagepolicy.py` and one in PRIVACY.md.
 - **Any size** (decision 283.5): a part or a panel can be put in a box of nearly any shape. Words stay about the size words are read at, numbers and instruments grow up to a point, and panels of a set size grow up to 1.8 times (those that are mostly words, less). After changing one, look at it in every box: `npm run parts`, then `?sizes`. A new part also needs a sentence for the library (`lib/parts/about.ts`), saying what it shows as you'd tell a friend.
 
 ## Layout and screen sizes
@@ -223,7 +227,7 @@ Live readings change many times a second. They must never change the size or pos
 
 - Numbers use `.num`, so every digit is the same width.
 - A value whose text changes length gets the room of its longest text up front. Stack the widest text it can show, hidden, in the same grid cell (`grid-area: 1 / 1`), so the cell is always that wide. The heart rate on a fleet card holds `000bpm` and `888bpm` this way (`fleet/MemberCard.svelte`).
-- Chips and labels that change give themselves a set width: the flight mode chip fits QT, SCM, NAV and OFF; `Conn` fits "Connecting".
+- Chips and labels that change give themselves a set width: the flight mode chip fits QT, SCM, NAV and OFF. The top bar's connection is an exception ([Top bars](#top-bars)).
 - What comes and goes has a slot of its own, sized for it, rather than being inserted between things that are already there.
 - Something drawn to fit its box (a canvas, a trace) watches only its own box with a `ResizeObserver`, never the text beside it.
 
@@ -265,7 +269,7 @@ Text in the app and on the site should read like a person explaining something t
 - **Actions:** say "use an action", never "press" (decision 60).
 - Explain only the choice that's made; say what to change when something's wrong.
 - The app never plays sounds; the game does.
-- Examples, screenshots and test data use made-up names (Rook, Ace, Kestrel, Wingmate; `fleet.example.org`). Never a real player, org or server.
+- Examples, demos and screenshots use names from space films and Star Trek (Leia, Han, Leeloo, Picard; `fleet.example.org`). Tests keep their own made-up names (Rook, Ace, Kestrel; `TestPilot` and `Wingmate` in recordings). Never a real player, org or server.
 
 ## Accessibility
 

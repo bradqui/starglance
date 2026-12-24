@@ -1,0 +1,722 @@
+"""The holdings ledger every tool shares (spec decision 315.1; spaceport ``product/tools.md``,
+"The holdings ledger"): what you have, where it is, and what it came from.
+
+- **Everything is one entry** (``holdings``): 3.1 SCU of Gold, a medpen, a ship. One that can
+  hold things has a row in ``containers`` too, under the same id: a ship, a mining bag and a
+  crate are each an item and a container. Containers nest.
+- **One line per place, thing and quality.** Material put where there's some already joins it,
+  as the game shows it, and each line keeps its **origins**: which session it was mined in or
+  what bought it, how much of that went in, in the source's own unit, and the job it came
+  through (``via``). Moving, splitting and joining carry origins and **claims** along.
+- **Units are never mixed:** material adds up in SCU; ships, bags and crates are counted. So
+  this module is the only one that reads or writes these tables: a tool asks it.
+- **Leaving is a state** (phase ``gone``, with why): a ship, a bag or lost ore stays for history.
+- **A tool's own details** are under its name on the entry; it reads and writes only those.
+
+Nothing here knows any tool. Callers run changes inside ``ToolStore.write`` and pass its ``db``.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import uuid
+from collections.abc import Iterable
+from typing import NamedTuple
+
+from starglance_shared import Location
+
+from .toolstore import ToolStore
+
+EPS = 0.0005
+"""Amounts are SCU to three places; anything smaller is nothing."""
+
+Key = tuple[str, str, int | None]
+"""A line of material: (what, kind, quality), quality as the game shows it."""
+
+ENTRY = (
+    "SELECT h.*, c.name, c.capacity, p.label AS place FROM holdings h "
+    "LEFT JOIN containers c ON c.id = h.id LEFT JOIN places p ON p.id = h.place_id "
+)
+"""An entry with what it has as a container, and its place as shown."""
+
+
+class Source(NamedTuple):
+    """Where some of a line came from."""
+
+    kind: str
+    """``session`` (mined in it), ``purchase`` (a record), or ``had``: yours already."""
+    id: str = ""
+    via: str = ""
+    """The job it came through, if one made it into what it is."""
+    what: str = ""
+    """What the source was, when that isn't what the line is (the ore of a refined line)."""
+    quality: int | None = None
+
+
+HAD = Source("had")
+Came = dict[Source, float]
+"""How much of each source went into a line, in the source's unit."""
+
+
+def rounded(x: float) -> float:
+    return round(x + 0.0, 3)
+
+
+def merge(a: Came, b: Came) -> Came:
+    return {s: a.get(s, 0.0) + b.get(s, 0.0) for s in a | b}
+
+
+def session(sid: str | None) -> Source:
+    return Source("session", sid) if sid else HAD
+
+
+class Ledger:
+    def __init__(self, store: ToolStore) -> None:
+        self.store = store
+
+    @property
+    def db(self) -> sqlite3.Connection:
+        return self.store.db
+
+    # ------------------------------------------------------------ places
+
+    def place(self, db: sqlite3.Connection, label: str | None, at: Location | None = None):
+        """The place shown as ``label``, new or known (typed twice, it's one). ``at``: where
+        the game says you are, kept with it when that's the place it names."""
+        label = (label or "").strip()
+        if not label:
+            return None
+        db.execute("INSERT INTO places (label) VALUES (?) ON CONFLICT (label) DO NOTHING", (label,))
+        row = db.execute("SELECT * FROM places WHERE label = ?", (label,)).fetchone()
+        if at is not None and label == (at.landing or at.body):
+            facts = (at.system or row["system"], at.body or row["body"], at.landing)
+            if facts != (row["system"], row["body"], row["landing"]):
+                db.execute(
+                    "UPDATE places SET system = ?, body = ?, landing = ? WHERE id = ?",
+                    (*facts, row["id"]),
+                )
+        return row["id"]
+
+    # ------------------------------------------------------------ entries
+
+    def entry(self, eid: str, kind: str | None = None) -> sqlite3.Row | None:
+        """One you still have, by id."""
+        row = self.db.execute(ENTRY + "WHERE h.id = ? AND h.phase != 'gone'", (eid,)).fetchone()
+        return row if row is not None and (kind is None or row["kind"] == kind) else None
+
+    def past(self, kind: str, why: str) -> list[sqlite3.Row]:
+        """The ones of a kind that left your hands as ``why``, the last first: for history."""
+        return self.db.execute(
+            ENTRY + "WHERE h.phase = 'gone' AND h.kind = ? AND h.state = ? "
+            "ORDER BY h.last_known DESC, h.rowid DESC",
+            (kind, why),
+        ).fetchall()
+
+    def entries(self, *kinds: str, within: str | None = None) -> list[sqlite3.Row]:
+        """The ones you still have of these kinds, oldest first; ``within``: only those directly
+        in this container."""
+        sql = ENTRY + f"WHERE h.phase != 'gone' AND h.kind IN ({','.join('?' * len(kinds))})"
+        args: list = [*kinds]
+        if within is not None:
+            sql += " AND h.container_id = ?"
+            args.append(within)
+        return self.db.execute(sql + " ORDER BY h.created, h.rowid", args).fetchall()
+
+    def names(self, kind: str) -> list[str]:
+        """Every name one of this kind has had, gone ones' too."""
+        return [
+            r["name"]
+            for r in self.db.execute(
+                "SELECT c.name FROM containers c JOIN holdings h ON h.id = c.id WHERE h.kind = ?",
+                (kind,),
+            )
+        ]
+
+    def add(
+        self,
+        db: sqlite3.Connection,
+        kind: str,
+        what: str,
+        *,
+        t: int,
+        source: str,
+        state: str = "owned",
+        phase: str = "available",
+        what_id: str | None = None,
+        amount: float = 1,
+        whose: str | None = None,
+        inside: str | None = None,
+        how: str | None = None,
+        place: str | None = None,
+        known: bool = True,
+        name: str | None = None,
+        capacity: float | None = None,
+        tool: str = "",
+        details: dict | None = None,
+        ready_at: int | None = None,
+    ) -> str:
+        """A new entry that's counted (a ship, a bag, an item): material goes through ``put``.
+        A ``name`` makes it one that can hold things, so it's a single one. ``known``: where it
+        is was known at ``t``. ``ready_at``: when a pending one is ready."""
+        if name is not None and amount != 1:
+            raise ValueError("One that holds things is a single one.")
+        eid = uuid.uuid4().hex
+        db.execute(
+            "INSERT INTO holdings (id, what, what_id, kind, amount, unit, whose, how, place_id, "
+            "state, phase, ready_at, source, created, last_known, details) "
+            "VALUES (?,?,?,?,?, 'count', ?,?,?,?,?,?,?,?,?,?)",
+            (
+                eid,
+                what,
+                what_id,
+                kind,
+                amount,
+                whose,
+                how,
+                self.place(db, place),
+                state,
+                phase,
+                ready_at,
+                source,
+                t,
+                t if known else None,
+                json.dumps({tool: details} if details else {}),
+            ),
+        )
+        if name is not None:
+            db.execute("INSERT INTO containers VALUES (?,?,?)", (eid, name, capacity))
+        if inside is not None:
+            db.execute("UPDATE holdings SET container_id = ? WHERE id = ?", (inside, eid))
+        return eid
+
+    def details(self, row: sqlite3.Row, tool: str) -> dict:
+        """What ``tool`` keeps on an entry; nothing when it hasn't."""
+        mine = json.loads(row["details"] or "{}").get(tool)
+        return mine if isinstance(mine, dict) else {}
+
+    def start_details(self, db: sqlite3.Connection, eid: str, tool: str, details: dict) -> None:
+        """``tool`` begins to keep an entry another made."""
+        row = db.execute("SELECT details FROM holdings WHERE id = ?", (eid,)).fetchone()
+        every = {**json.loads(row["details"] or "{}"), tool: details}
+        db.execute("UPDATE holdings SET details = ? WHERE id = ?", (json.dumps(every), eid))
+
+    def set_details(self, db: sqlite3.Connection, eid: str, tool: str, **changes) -> None:
+        """Change ``tool``'s own details (None takes one away); every other tool's stay."""
+        row = db.execute("SELECT details FROM holdings WHERE id = ?", (eid,)).fetchone()
+        every = json.loads(row["details"] or "{}")
+        mine = every.get(tool) if isinstance(every.get(tool), dict) else {}
+        for k, v in changes.items():
+            if v is None:
+                mine.pop(k, None)
+            else:
+                mine[k] = v
+        every[tool] = mine
+        db.execute("UPDATE holdings SET details = ? WHERE id = ?", (json.dumps(every), eid))
+
+    def known(self, db, eid: str, t: int, place: str | None, at: Location | None = None) -> None:
+        """It was seen at ``t``, at ``place`` if that's known too."""
+        pid = self.place(db, place, at)
+        if pid is None:
+            db.execute("UPDATE holdings SET last_known = ? WHERE id = ?", (t, eid))
+        else:
+            db.execute(
+                "UPDATE holdings SET place_id = ?, last_known = ? WHERE id = ?", (pid, t, eid)
+            )
+
+    def identify(self, db: sqlite3.Connection, eid: str, what_id: str) -> None:
+        """The game's id for what it is, once it's known."""
+        db.execute(
+            "UPDATE holdings SET what_id = ? WHERE id = ? AND what_id IS NULL", (what_id, eid)
+        )
+
+    def inside(self, eid: str) -> list[str]:
+        """Everything in it you still have, at any depth, itself not included."""
+        return [
+            r["id"]
+            for r in self.db.execute(
+                "WITH RECURSIVE deep(id) AS (SELECT ? UNION SELECT h.id FROM holdings h "
+                "JOIN deep ON h.container_id = deep.id WHERE h.phase != 'gone') "
+                "SELECT id FROM deep WHERE id != ?",
+                (eid, eid),
+            )
+        ]
+
+    def move(
+        self,
+        db: sqlite3.Connection,
+        eid: str,
+        *,
+        t: int,
+        into: str | None = None,
+        how: str | None = None,
+        place: str | None = None,
+        state: str = "aboard",
+        phase: str = "moving",
+    ) -> None:
+        """Put an entry, with everything in it, into another or at a place."""
+        if into is not None and (into == eid or into in self.inside(eid)):
+            raise ValueError("It can't go inside itself.")
+        db.execute(
+            "UPDATE holdings SET container_id = ?, how = ?, place_id = ?, state = ?, phase = ?, "
+            "last_known = ? WHERE id = ?",
+            (into, how, self.place(db, place), state, phase, t, eid),
+        )
+
+    def gone(self, db: sqlite3.Connection, eid: str, why: str, t: int) -> None:
+        """It left your hands, and everything in it with it: kept, as ``why``."""
+        for i in [eid, *self.inside(eid)]:
+            db.execute(
+                "UPDATE holdings SET state = ?, phase = 'gone', last_known = ? WHERE id = ?",
+                (why, t, i),
+            )
+
+    def split(self, db: sqlite3.Connection, eid: str, amount: float) -> str:
+        """Take ``amount`` of an entry of several as an entry of its own, with its share of
+        where they came from and of what counts on them."""
+        row = self.entry(eid)
+        if row is None or row["name"] is not None or not 0 < amount < row["amount"]:
+            raise ValueError("That can't be split.")
+        new = uuid.uuid4().hex
+        cols = [k for k in row.keys() if k not in ("name", "capacity", "place", "id", "amount")]  # noqa: SIM118
+        db.execute(
+            f"INSERT INTO holdings (id, amount, {', '.join(cols)}) "
+            f"VALUES (?, ?, {', '.join('?' * len(cols))})",
+            (new, amount, *(row[k] for k in cols)),
+        )
+        db.execute(
+            "UPDATE holdings SET amount = ? WHERE id = ?", (rounded(row["amount"] - amount), eid)
+        )
+        came = self.came(eid)
+        part = {s: x * amount / row["amount"] for s, x in came.items()}
+        self.set_came(db, new, part)
+        self.set_came(db, eid, {s: x - part[s] for s, x in came.items()})
+        self._carry_claims(db, eid, new, amount)
+        return new
+
+    def hold_things(self, db, eid: str, name: str, capacity: float | None = None) -> str:
+        """An entry becomes one that can hold things. One of several is split off first."""
+        row = self.entry(eid)
+        if row is None:
+            raise ValueError("No such thing.")
+        one = eid if row["amount"] == 1 else self.split(db, eid, 1)
+        db.execute("INSERT INTO containers VALUES (?,?,?)", (one, name, capacity))
+        return one
+
+    # ------------------------------------------------------------ material
+
+    def lines(self, cid: str, *kinds: str) -> dict[Key, sqlite3.Row]:
+        """The material directly in a container; ``kinds``: only these."""
+        sql = ENTRY + (
+            "WHERE h.container_id = ? AND h.phase = 'moving' AND h.unit = 'SCU' AND h.amount > ?"
+        )
+        rows = self.db.execute(sql, (cid, EPS))
+        return {
+            (r["what"], r["kind"], r["quality"]): r for r in rows if not kinds or r["kind"] in kinds
+        }
+
+    def amounts(self, cids: Iterable[str], *kinds: str) -> dict[Key, float]:
+        out: dict[Key, float] = {}
+        for cid in cids:
+            for k, r in self.lines(cid, *kinds).items():
+                out[k] = out.get(k, 0.0) + r["amount"]
+        return out
+
+    def fill(self, cid: str) -> float:
+        """SCU of material directly in it: never the bags and crates in it."""
+        row = self.db.execute(
+            "SELECT COALESCE(SUM(amount), 0) AS s FROM holdings WHERE container_id = ? "
+            "AND phase = 'moving' AND unit = 'SCU'",
+            (cid,),
+        ).fetchone()
+        return float(row["s"])
+
+    def held(self, cid: str, key: Key) -> float:
+        row = self._line(cid, key)
+        return float(row["amount"]) if row else 0.0
+
+    def _line(self, cid: str, key: Key) -> sqlite3.Row | None:
+        what, kind, quality = key
+        return self.db.execute(
+            "SELECT * FROM holdings WHERE container_id = ? AND what = ? AND kind = ? "
+            "AND quality IS ? AND phase = 'moving' AND unit = 'SCU'",
+            (cid, what, kind, quality),
+        ).fetchone()
+
+    def _line_at(self, pid: int, key: Key) -> sqlite3.Row | None:
+        """The line of material that's at a place and in nothing."""
+        what, kind, quality = key
+        return self.db.execute(
+            "SELECT * FROM holdings WHERE container_id IS NULL AND place_id = ? AND what = ? "
+            "AND kind = ? AND quality IS ? AND phase = 'available' AND unit = 'SCU'",
+            (pid, what, kind, quality),
+        ).fetchone()
+
+    def put_at(
+        self,
+        db: sqlite3.Connection,
+        place: str,
+        key: Key,
+        amount: float,
+        came: Came,
+        *,
+        source: str,
+        t: int,
+        what_id: str | None = None,
+        whose: str | None = None,
+    ) -> None:
+        """Add material to a place's own inventory (a station's), joining the line there."""
+        pid = self.place(db, place)
+        if pid is None:
+            raise ValueError("Name the place.")
+        self._join(db, self._line_at(pid, key), key, amount, came, source, t, what_id, whose, pid)
+
+    def put(
+        self,
+        db: sqlite3.Connection,
+        cid: str,
+        key: Key,
+        amount: float,
+        came: Came,
+        *,
+        source: str,
+        t: int,
+        what_id: str | None = None,
+        whose: str | None = None,
+    ) -> None:
+        """Add material to a container, joining the line that's there."""
+        self._join(db, self._line(cid, key), key, amount, came, source, t, what_id, whose, cid)
+
+    def _join(self, db, row, key: Key, amount: float, came: Came, source, t, what_id, whose, where):
+        """Material onto the line that's there (``row``), or as a new one ``where``: in a
+        container (its id), or at a place (its number)."""
+        if row is None:
+            if amount <= EPS:
+                return
+            what, kind, quality = key
+            eid, new = uuid.uuid4().hex, rounded(amount)
+            at = isinstance(where, int)
+            db.execute(
+                "INSERT INTO holdings (id, what, what_id, kind, quality, amount, unit, whose, "
+                "container_id, place_id, state, phase, source, created, last_known) "
+                "VALUES (?,?,?,?,?,?, 'SCU', ?,?,?,?,?,?,?,?)",
+                (
+                    eid,
+                    what,
+                    what_id,
+                    kind,
+                    quality,
+                    new,
+                    whose,
+                    None if at else where,
+                    where if at else None,
+                    "stored" if at else "aboard",
+                    "available" if at else "moving",
+                    source,
+                    t,
+                    t,
+                ),
+            )
+        else:
+            eid, new = row["id"], rounded(row["amount"] + amount)
+            db.execute(
+                "UPDATE holdings SET amount = ?, source = ?, last_known = ? WHERE id = ?",
+                (new, source, t, eid),
+            )
+            came = merge(self.came(eid), came)
+        self.set_came(db, eid, came)
+
+    def take(
+        self,
+        db: sqlite3.Connection,
+        cid: str,
+        key: Key,
+        amount: float,
+        *,
+        source: str,
+        t: int,
+        first: Source | None = None,
+    ) -> Came:
+        """Take material out of a container (never below none), and say where it came from: by
+        what each source put in, but ``first``'s before the others' (a correction comes off the
+        running session's)."""
+        row = self._line(cid, key)
+        if row is None:
+            return {}
+        have = self.came(row["id"])
+        left = rounded(max(0.0, row["amount"] - amount))
+        out = min(amount, row["amount"])
+        own = min(out, have.get(first, 0.0)) if first is not None else 0.0
+        others = row["amount"] - own
+        part = (out - own) / others if others > 1e-9 else 0.0
+        taken = {s: (own if s == first else 0.0) for s in have}
+        taken = {s: x + (have[s] - x) * part for s, x in taken.items()}
+        taken = {s: x for s, x in taken.items() if x > 1e-9}
+        if left <= EPS:
+            db.execute("DELETE FROM holdings WHERE id = ?", (row["id"],))
+        else:
+            db.execute(
+                "UPDATE holdings SET amount = ?, source = ?, last_known = ? WHERE id = ?",
+                (left, source, t, row["id"]),
+            )
+            rest = {s: x - taken.get(s, 0.0) for s, x in have.items()}
+            self.set_came(db, row["id"], rest)
+            self._trim_claims(db, row["id"], left)
+        return taken
+
+    def take_from(
+        self,
+        db: sqlite3.Connection,
+        cids: list[str],
+        key: Key,
+        amount: float,
+        *,
+        source: str,
+        t: int,
+        first: Source | None = None,
+    ) -> dict[str, tuple[float, Came]]:
+        """Take up to ``amount`` out of these together, in proportion to what each holds: how
+        much came out of each, and where that was from."""
+        have = {cid: self.held(cid, key) for cid in cids}
+        total = sum(have.values())
+        part = min(amount, total)
+        if part <= EPS:
+            return {}
+        return {
+            cid: (
+                part * h / total,
+                self.take(db, cid, key, part * h / total, source=source, t=t, first=first),
+            )
+            for cid, h in have.items()
+            if h > EPS
+        }
+
+    def pour(
+        self,
+        db: sqlite3.Connection,
+        eid: str,
+        into: str | None,
+        t: int,
+        *,
+        place: str | None = None,
+    ) -> str:
+        """Move a whole line of material into another container, or to a ``place``, joining the
+        line that's there, with where it came from and what counts on it. The line it's now."""
+        row = self.db.execute("SELECT * FROM holdings WHERE id = ?", (eid,)).fetchone()
+        key = (row["what"], row["kind"], row["quality"])
+        if into is not None:
+            there = self._line(into, key)
+        else:
+            pid = self.place(db, place)
+            if pid is None:
+                raise ValueError("Name the place.")
+            there = self._line_at(pid, key)
+        if there is not None and there["id"] == eid:
+            return eid  # it's there already
+        if there is None:
+            if into is not None:
+                self.move(db, eid, t=t, into=into)
+            else:
+                self.move(db, eid, t=t, place=place, state="stored", phase="available")
+            return eid
+        db.execute(
+            "UPDATE holdings SET amount = ?, source = ?, last_known = ? WHERE id = ?",
+            (rounded(there["amount"] + row["amount"]), row["source"], t, there["id"]),
+        )
+        came = merge(self.came(there["id"]), self.came(eid))
+        for c in db.execute("SELECT * FROM claims WHERE holding_id = ?", (eid,)).fetchall():
+            self.claim(db, c["for_kind"], c["for_id"], there["id"], c["amount"], c["created"])
+        db.execute("DELETE FROM holdings WHERE id = ?", (eid,))
+        self.set_came(db, there["id"], came)
+        return there["id"]
+
+    def sure(self, db: sqlite3.Connection, cid: str, t: int) -> None:
+        """Every line in it was just entered by hand."""
+        db.execute(
+            "UPDATE holdings SET source = 'entered', last_known = ? "
+            "WHERE container_id = ? AND phase = 'moving' AND unit = 'SCU'",
+            (t, cid),
+        )
+
+    # ------------------------------------------------------------ where it came from
+
+    def came(self, eid: str) -> Came:
+        """What went into an entry, and how much of each, in its own unit."""
+        row = self.db.execute("SELECT what, quality FROM holdings WHERE id = ?", (eid,)).fetchone()
+        out: Came = {}
+        for r in self.db.execute(
+            "SELECT * FROM origins WHERE holding_id = ? ORDER BY amount DESC, rowid", (eid,)
+        ):
+            same = row is not None and (r["what"], r["quality"]) == (row["what"], row["quality"])
+            what = ("", None) if same else (r["what"], r["quality"])
+            out[Source(r["kind"], r["source_id"], r["via"], *what)] = float(r["amount"])
+        return out
+
+    def set_came(self, db: sqlite3.Connection, eid: str, came: Came) -> None:
+        """Keep what an entry came from. While it's still what its sources were, their amounts
+        add up to its own: a rounding's crumb is nobody's, and the largest is always kept."""
+        row = db.execute(
+            "SELECT what, quality, amount, unit FROM holdings WHERE id = ?", (eid,)
+        ).fetchone()
+        db.execute("DELETE FROM origins WHERE holding_id = ?", (eid,))
+        came = {s: x for s, x in came.items() if x > 0} or {HAD: row["amount"]}
+        if all(not s.via and not s.what for s in came):
+            top = max(came.values())
+            came = {s: x for s, x in came.items() if x > EPS or x == top}
+            total = sum(came.values())
+            came = {s: x * row["amount"] / total for s, x in came.items()}
+        db.executemany(
+            "INSERT INTO origins (holding_id, kind, source_id, via, what, quality, amount, unit) "
+            "VALUES (?,?,?,?,?,?,?,?)",
+            [
+                (
+                    eid,
+                    s.kind,
+                    s.id,
+                    s.via,
+                    s.what or row["what"],
+                    s.quality if s.what else row["quality"],
+                    round(x, 6),
+                    "SCU" if s.what else row["unit"],
+                )
+                for s, x in came.items()
+            ],
+        )
+
+    def forget_session(self, db: sqlite3.Connection, sid: str) -> None:
+        """A session was deleted: what it mined that you still have is yours all the same."""
+        rows = db.execute(
+            "SELECT DISTINCT holding_id FROM origins WHERE kind = 'session' AND source_id = ?",
+            (sid,),
+        ).fetchall()
+        for (eid,) in rows:
+            came: Came = {}
+            for s, x in self.came(eid).items():
+                gone = s.kind == "session" and s.id == sid
+                came = merge(came, {s._replace(kind="had", id="") if gone else s: x})
+            self.set_came(db, eid, came)
+
+    # ------------------------------------------------------------ what's counted on
+
+    def claim(
+        self, db: sqlite3.Connection, for_kind: str, for_id: str, eid: str, amount: float, t: int
+    ) -> None:
+        """Count ``amount`` of an entry for something (a list's line, an op's target), on top
+        of what's counted already."""
+        db.execute(
+            "INSERT INTO claims (for_kind, for_id, holding_id, amount, created) VALUES (?,?,?,?,?) "
+            "ON CONFLICT (for_kind, for_id, holding_id) "
+            "DO UPDATE SET amount = amount + excluded.amount",
+            (for_kind, for_id, eid, amount, t),
+        )
+
+    def unclaim(self, db, for_kind: str, for_id: str, eid: str | None = None) -> None:
+        db.execute(
+            "DELETE FROM claims WHERE for_kind = ? AND for_id = ? "
+            "AND (? IS NULL OR holding_id = ?)",
+            (for_kind, for_id, eid, eid),
+        )
+
+    def claimed(self, for_kind: str, for_id: str) -> float:
+        """How much you still have of what's counted for it."""
+        return float(
+            self.db.execute(
+                "SELECT COALESCE(SUM(c.amount), 0) FROM claims c JOIN holdings h "
+                "ON h.id = c.holding_id "
+                "WHERE c.for_kind = ? AND c.for_id = ? AND h.phase != 'gone'",
+                (for_kind, for_id),
+            ).fetchone()[0]
+        )
+
+    def _trim_claims(self, db: sqlite3.Connection, eid: str, amount: float) -> None:
+        """No more is counted of an entry than there is: the newest claim gives way first."""
+        for c in db.execute(
+            "SELECT rowid, amount FROM claims WHERE holding_id = ? ORDER BY created, rowid", (eid,)
+        ).fetchall():
+            keep = rounded(min(c["amount"], amount))
+            amount -= keep
+            if keep <= EPS:
+                db.execute("DELETE FROM claims WHERE rowid = ?", (c["rowid"],))
+            elif keep < c["amount"]:
+                db.execute("UPDATE claims SET amount = ? WHERE rowid = ?", (keep, c["rowid"]))
+
+    def _carry_claims(self, db: sqlite3.Connection, eid: str, new: str, amount: float) -> None:
+        """``amount`` split off to ``new``: what's counted on it stays with what's left while
+        that's enough, and the rest goes along."""
+        before = db.execute(
+            "SELECT * FROM claims WHERE holding_id = ? ORDER BY created, rowid", (eid,)
+        ).fetchall()
+        left = db.execute("SELECT amount FROM holdings WHERE id = ?", (eid,)).fetchone()["amount"]
+        self._trim_claims(db, eid, left)
+        for c in before:
+            now = db.execute(
+                "SELECT amount FROM claims WHERE for_kind = ? AND for_id = ? AND holding_id = ?",
+                (c["for_kind"], c["for_id"], eid),
+            ).fetchone()
+            over = c["amount"] - (now["amount"] if now else 0.0)
+            if over > EPS:
+                self.claim(db, c["for_kind"], c["for_id"], new, over, c["created"])
+
+    # ------------------------------------------------------------ records
+
+    def record(
+        self,
+        db: sqlite3.Connection,
+        *,
+        tool: str,
+        type: str,
+        direction: str,
+        measure: str,
+        amount: float,
+        unit: str,
+        t: int,
+        session_id: str | None = None,
+        subject_id: str | None = None,
+        whose: str | None = None,
+        role: str | None = None,
+        key: Key | None = None,
+        what_id: str | None = None,
+        source: str = "entered",
+        rate: float | None = None,
+        rate_date: int | None = None,
+        corrects: str | None = None,
+        details: dict | None = None,
+    ) -> str:
+        """Something that happened: mined, lost, paid, earned. In a session or, for money
+        about something you have (``subject_id``), in none. Material at a ``rate`` has a value,
+        an estimate until it's sold."""
+        rid = uuid.uuid4().hex
+        what, kind, quality = key or (None, None, None)
+        db.execute(
+            "INSERT INTO records (id, session_id, subject_id, whose, t, tool, type, role, "
+            "direction, measure, what, what_id, kind, quality, amount, unit, source, value, rate, "
+            "rate_source, rate_date, basis, corrects, details) "
+            f"VALUES ({', '.join('?' * 24)})",
+            (
+                rid,
+                session_id,
+                subject_id,
+                whose,
+                t,
+                tool,
+                type,
+                role,
+                direction,
+                measure,
+                what,
+                what_id,
+                kind,
+                quality,
+                rounded(amount),
+                unit,
+                source,
+                None if rate is None else round(amount * rate),
+                rate,
+                None if rate is None else "mine",
+                None if rate is None else (rate_date or t),
+                None if rate is None else "estimate",
+                corrects,
+                json.dumps({tool: details} if details else {}),
+            ),
+        )
+        return rid

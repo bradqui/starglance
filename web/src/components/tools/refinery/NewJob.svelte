@@ -1,49 +1,41 @@
 <script lang="ts">
-  // A new refinery job (decision 309.2), copied from the terminal: one ship, one process,
+  // A new refinery job (decision 309.1), copied from the terminal: one ship, one process,
   // each line on with all or part of it and the yield the terminal shows, in cSCU as it's
   // shown there; then the time and the cost. Inert can't be refined, so it isn't a choice.
-  import { untrack } from "svelte";
   import Chips from "./Chips.svelte";
-  import { lineKey, oreColour, qualityLabel, scu, type MiningState } from "../../../lib/mining";
-  import { cscu, lineName, parseCscu, parseTime, refinable, refineryCall, type RefineryState } from "../../../lib/refinery";
+  import { lineKey, oreColour, qualityLabel, scu } from "../../../lib/mining";
+  import { cscu, lineName, parseCscu, parseTime, refinable, refineryCall, type NewJobForm, type RefineryState } from "../../../lib/refinery";
 
   let {
     r,
-    m,
-    ship = $bindable(),
-    place = $bindable(null),
+    inert,
+    form = $bindable(),
     slots,
     dirty = $bindable(false),
     ondone,
   }: {
     r: RefineryState;
-    m: MiningState;
-    /** The source ship's id. */
-    ship: string | null;
-    /** The refinery typed; null: nothing yet, so where the game says you are. */
-    place?: string | null;
+    /** What the game calls inert. */
+    inert: string;
+    form: NewJobForm;
     /** Each material's colour slot. */
     slots: Record<string, number>;
     dirty?: boolean;
     ondone: () => void;
   } = $props();
 
-  const ships = $derived(refinable(m));
-  const from = $derived(ships.find((s) => s.ship.id === ship) ?? ships.find((s) => s.ship.aboard) ?? ships[0]);
+  const ships = $derived(refinable(r));
+  const from = $derived(ships.find((s) => s.ship.id === form.ship) ?? ships.find((s) => s.ship.aboard) ?? ships[0]);
 
-  const at = $derived(place ?? r.here ?? "");
-  let process = $state(untrack(() => r.jobs[r.jobs.length - 1]?.process ?? r.done[0]?.process ?? ""));
-  let time = $state("");
-  let cost = $state("");
-  let draft = $state<Record<string, { on?: boolean; amount?: string; out?: string }>>({});
+  const at = $derived(form.place ?? r.here ?? "");
   function set(key: string, change: { on?: boolean; amount?: string; out?: string }) {
-    draft = { ...draft, [key]: { ...draft[key], ...change } };
+    form.lines = { ...form.lines, [key]: { ...form.lines[key], ...change } };
   }
 
   const rows = $derived(
     (from?.ore ?? []).map((l) => {
       const key = lineKey(l);
-      const d = draft[key] ?? {};
+      const d = form.lines[key] ?? {};
       const on = d.on ?? true;
       const amount = parseCscu(d.amount ?? String(cscu(l.amount)));
       const out = parseCscu(d.out ?? "");
@@ -59,30 +51,30 @@
   );
   const going = $derived(rows.filter((x) => x.on && x.amount > 0));
   const leftOut = $derived(rows.filter((x) => !x.on || (!x.bad && cscu(x.amount) < cscu(x.l.amount))));
-  const minutes = $derived(parseTime(time));
-  const paid = $derived(cost.trim() ? Number(cost.replace(/[,\s]/g, "")) : null);
+  const minutes = $derived(parseTime(form.time));
+  const paid = $derived(form.cost.trim() ? Number(form.cost.replace(/[,\s]/g, "")) : null);
   const inSum = $derived(going.reduce((x, y) => x + (Number.isNaN(y.amount) ? 0 : y.amount), 0));
   const outSum = $derived(going.reduce((x, y) => x + (y.yields && !Number.isNaN(y.yields) ? y.yields : 0), 0));
 
   /** What's wrong with something typed; what's only missing is in `needs`. */
   const wrong = $derived(
     rows.find((x) => x.bad)?.bad ||
-      (time.trim() && !(minutes > 0) ? "Time as the terminal shows it: 9h 20m." : "") ||
+      (form.time.trim() && !(minutes > 0) ? "Time as the terminal shows it: 9h 20m." : "") ||
       (paid != null && !(paid >= 0) ? "The cost is a number." : ""),
   );
   const needs = $derived(
-    [!at.trim() && "the refinery", !process && "the process", !going.length && "a line", !time.trim() && "the time"].filter(Boolean).join(", "),
+    [!at.trim() && "the refinery", !form.process && "the process", !going.length && "a line", !form.time.trim() && "the time"].filter(Boolean).join(", "),
   );
   $effect(() => {
-    dirty = !!time.trim() || !!cost.trim() || Object.keys(draft).length > 0;
+    dirty = !!form.time.trim() || !!form.cost.trim() || Object.keys(form.lines).length > 0;
   });
 
   /** Its lines are typed over: they'd be lost with another ship's. */
   let held = $state(false);
   function pickShip(id: string) {
     if (id === from?.ship.id) return;
-    held = Object.keys(draft).length > 0;
-    if (!held) ship = id;
+    held = Object.keys(form.lines).length > 0;
+    if (!held) form.ship = id;
   }
 
   let busy = $state(false);
@@ -96,7 +88,7 @@
         action: "start",
         ship: from.ship.id,
         place: at,
-        process,
+        process: form.process,
         minutes,
         cost: paid,
         lines: going.map((x) => ({ what: x.l.what, quality: x.l.quality, amount: x.amount, expected: x.yields })),
@@ -111,9 +103,9 @@
     }
   }
   function clear() {
-    draft = {};
-    time = cost = error = "";
-    place = null;
+    form.lines = {};
+    form.time = form.cost = error = "";
+    form.place = null;
     held = false;
   }
 </script>
@@ -125,18 +117,18 @@
   <div class="fields">
     <label class="set-field">
       Refinery
-      <input class="set-input" list="refineries" value={at} oninput={(e) => (place = e.currentTarget.value)} placeholder="HUR-L1" maxlength="80" />
+      <input class="set-input" list="refineries" value={at} oninput={(e) => (form.place = e.currentTarget.value)} placeholder="HUR-L1" maxlength="80" />
       <datalist id="refineries">{#each r.places as p (p)}<option value={p}></option>{/each}</datalist>
     </label>
     <label class="set-field">
       Process
-      <select class="set-select" bind:value={process}>
+      <select class="set-select" bind:value={form.process}>
         <option value="" disabled>Pick one</option>
         {#each r.processes as p (p)}<option value={p}>{p}</option>{/each}
       </select>
     </label>
-    <label class="set-field">Time<input class="set-input num" bind:value={time} placeholder="9h 20m" autocomplete="off" /></label>
-    <label class="set-field">Cost, aUEC<input class="set-input num" inputmode="numeric" bind:value={cost} placeholder="Not entered" autocomplete="off" /></label>
+    <label class="set-field">Time<input class="set-input num" bind:value={form.time} placeholder="9h 20m" autocomplete="off" /></label>
+    <label class="set-field">Cost, aUEC<input class="set-input num" inputmode="numeric" bind:value={form.cost} placeholder="Not entered" autocomplete="off" /></label>
   </div>
 
   <div class="lines" role="group" aria-label="What goes in, in cSCU">
@@ -154,7 +146,7 @@
       </div>
     {/each}
     {#if from.inert > 0.005}
-      <div class="ln off"><span class="nm inert"><i class="sw" style:background="var(--text-3)"></i>{m.inert}</span><span class="muted small two r">stays aboard</span><span class="num amt">{cscu(from.inert)}</span></div>
+      <div class="ln off"><span class="nm inert"><i class="sw" style:background="var(--text-3)"></i>{inert}</span><span class="muted small two r">stays aboard</span><span class="num amt">{cscu(from.inert)}</span></div>
     {/if}
   </div>
   {#if leftOut.length}

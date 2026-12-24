@@ -155,8 +155,8 @@
     {/if}
   </div>
 
-  <!-- The same order as the cockpit's: this view's own button, then Tip, the connection
-       and settings. -->
+  <!-- The same order as the cockpit's: this view's own button, a gap, then Tip,
+       settings and the connection. -->
   <div class="right">
     <div class="me">
       <button class="hd-btn tap" onclick={() => (menu = !menu)} aria-expanded={menu} aria-haspopup="menu" title="Your account">
@@ -186,16 +186,16 @@
       {/if}
     </div>
     <TipLink />
-    <Conn
-      state={socket === "open" ? "live" : "waiting"}
-      label={socket === "open" ? "Live" : "Connecting"}
-      title={socket === "open" ? "Connected to the hub" : "Reconnecting"}
-    />
     <button class="hd-btn hd-icon settings" onclick={onCustomize} title="Settings: theme, layout and alerts" aria-label="Settings">
       <svg viewBox="0 0 16 16" aria-hidden="true"
         ><path d="M2 4h7M13 4h1M2 12h1M7 12h7M11 2.5v3M5 10.5v3M2 8h3M9 8h5M7 6.5v3" /></svg
       >
     </button>
+    <Conn
+      state={socket === "open" ? "live" : "waiting"}
+      label={socket === "open" ? "Live" : "Connecting"}
+      title={socket === "open" ? "Connected to the hub" : "Reconnecting"}
+    />
     <WindowButtons />
   </div>
 </header>
@@ -378,6 +378,10 @@
     gap: 8px;
     flex: none;
   }
+  /* The same gap as the cockpit's (TopBar.svelte). */
+  :global(html:not(.phone)) .right > :global(.tip) {
+    margin-left: 26px;
+  }
   .me {
     position: relative;
     min-width: 0;
@@ -443,6 +447,9 @@
     .counts .kv:nth-child(n + 2),
     .right > :global(.conn) {
       display: none;
+    }
+    :global(html:not(.phone)) .right > :global(.tip) {
+      margin-left: 6px;
     }
     .alarms .who-alarm b {
       margin: 0;

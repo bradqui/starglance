@@ -1,6 +1,6 @@
 <script lang="ts">
   // One of a few, as chips that wrap: the ship a job's ore comes from, where it's collected
-  // (decision 309.2). Drawn as Update contents' own chips (289.1).
+  // (decision 309.1). Drawn as Update contents' own chips (289.1).
   let {
     label,
     options,

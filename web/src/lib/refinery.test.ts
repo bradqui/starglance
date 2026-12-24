@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { MiningState } from "./mining";
+import type { MLine } from "./mining";
+import type { Materials } from "./tools.svelte";
 import { byPlace, cscu, expected, left, materialSlots, matrix, parseCscu, parseTime, runsLabel, type RefineryState, type RJob, type RLine, type RStock } from "./refinery";
 
 const H = 3600000;
@@ -10,8 +11,8 @@ const job = (id: string, place: string, ready_at: number, lines: RLine[] = [line
 const stock = (what: string, amount: number, place: string | null, ship: string | null = null, quality: number | null = 600): RStock => ({
   id: what + place, what, quality, amount, ship, ship_name: ship && "Liberator", place, since: 0, runs: [],
 });
-const state = (jobs: RJob[], st: RStock[] = [], here: string | null = null): RefineryState => ({ processes: [], places: [], here, jobs, done: [], stock: st, result: null });
-const BANDS = [{ id: "lt500", label: "<500", from: 0 }, { id: "500", label: "500–699", from: 500 }] as MiningState["bands"];
+const state = (jobs: RJob[], st: RStock[] = [], here: string | null = null): RefineryState => ({ processes: [], places: [], here, ships: [], jobs, done: [], stock: st, result: null });
+const BANDS = [{ id: "lt500", label: "<500", from: 0 }, { id: "500", label: "500–699", from: 500 }] as Materials["bands"];
 
 describe("what's copied from the terminal", () => {
   it("reads its times", () => {
@@ -45,13 +46,12 @@ it("has a card where you are, if you've refined there", () => {
 });
 
 it("gives a material Mining's colour, and never takes one of Mining's", () => {
-  const m = { ships: [{ lines: ["Gold", "Tin"].map((what) => ({ what, kind: "ore" })) }], bags: [], session: null } as unknown as MiningState;
-  const r = state([job("a", "X", 1, [line("Gold", 1, 1), line("Agricium", 1, 1)])]);
-  const s = materialSlots(r, m, { Gold: 5 });
+  const aboard = (ores: string[]) => [{ id: "s", name: "Prospector", aboard: false, lines: ores.map((what) => ({ what, kind: "ore" }) as MLine) }];
+  const r = { ...state([job("a", "X", 1, [line("Gold", 1, 1), line("Agricium", 1, 1)])]), ships: aboard(["Gold", "Tin"]) };
+  const s = materialSlots(r, { Gold: 5 });
   expect(s.Gold).toBe(5);
   expect(new Set([s.Gold, s.Tin, s.Agricium]).size).toBe(3);
-  const eight = ["A", "B", "C", "D", "E", "F", "G", "H"].map((what) => ({ what, kind: "ore" }));
-  expect(materialSlots(r, { ...m, ships: [{ lines: eight }] } as unknown as MiningState, {}).Agricium).toBeUndefined();
+  expect(materialSlots({ ...r, ships: aboard(["A", "B", "C", "D", "E", "F", "G", "H"]) }, {}).Agricium).toBeUndefined();
 });
 
 it("adds up what's coming and what's back, and says when a yield isn't known", () => {
@@ -67,5 +67,5 @@ it("names the runs it came from", () => {
   const t = new Date(2026, 11, 20, 18).getTime();
   expect(runsLabel([{ id: "a", started: t, amount: 1 }, { id: "b", started: t + H, amount: 1 }])).toMatch(/^run of (?!.* and ).*20/);
   expect(runsLabel([{ id: "a", started: t, amount: 1 }, { id: "b", started: t + 48 * H, amount: 1 }])).toMatch(/^runs of .* and /);
-  expect(runsLabel([{ id: "x", started: null, amount: 1 }, { id: null, started: null, amount: 1 }])).toBe("a deleted run, ore you had");
+  expect(runsLabel([{ id: null, started: null, amount: 1 }])).toBe("ore you had");
 });

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ICONS, defaultTreatment, iconFor, shortName } from "../../lib/actions/info";
+  import { ICONS, defaultTreatment, iconFor, noList, shortName } from "../../lib/actions/info";
   import type { DeckItem, Treatment } from "../../lib/actions/model";
   import { stateOf } from "../../lib/actions/state";
   import { actionsStore as store } from "../../lib/actions/store.svelte";
@@ -72,14 +72,14 @@
   // Star Citizen 5.0 says when a menu is open over the game, which turns actions away (and
   // a key would go to the menu): greyed until it closes.
   const menu = $derived(snap?.status?.menu === true);
-  // Why it can't be pressed, before you try: a menu open, not in this game version, or no
-  // key bound.
+  // Why it can't be pressed, before you try: a menu open, no list from the game's files, not
+  // in this game version, or no key bound.
   const blocked = $derived.by(() => {
     if (off) return off;
     if (!item.action) return "Pick an action";
     if (menu) return "Menu open";
     if (!store.catalog) return null;
-    if (!info) return "Not in this game version";
+    if (!info) return noList(store.catalog)?.tag ?? "Not in this game version";
     if (!info.pressable)
       return info.why === "stick" ? "Only on a stick" : info.why === "mouse" ? "Only on the mouse" : "No key bound";
     return null;

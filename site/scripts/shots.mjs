@@ -182,7 +182,7 @@ async function demoShots(browser) {
   await sleep(1500);
   await shot(fp, "fleet-overview", { el: "#demo > .frame" });
   const fp2 = await f.newPage(); // a fresh load: the hash picks the pilot on start
-  await fp2.goto(`${BASE}/demo/#ace`);
+  await fp2.goto(`${BASE}/demo/#han`);
   await sleep(4000);
   await shot(fp2, "fleet-member", { el: "#demo > .frame" });
   await f.close();
@@ -262,9 +262,9 @@ const FY_MODELS = [
   metrics: { size, cargo },
 }));
 const FY_SHIPS = [
-  ["Ace", "aegs-gladius"], ["Ace", "drak-cutlass-black"], ["Vale", "anvl-hornet-f7c-mk-ii"],
-  ["Kestrel", "crus-c2-hercules"], ["Kestrel", "drak-cutlass-red"], ["Wren", "anvl-arrow"],
-  ["Talon", "misc-prospector"], ["Talon", "misc-freelancer-max"], ["Sable", "aegs-gladius"],
+  ["Han", "aegs-gladius"], ["Han", "drak-cutlass-black"], ["Lando", "anvl-hornet-f7c-mk-ii"],
+  ["Leeloo", "crus-c2-hercules"], ["Leeloo", "drak-cutlass-red"], ["Nyota", "anvl-arrow"],
+  ["Picard", "misc-prospector"], ["Picard", "misc-freelancer-max"], ["Kaylee", "aegs-gladius"],
 ].map(([username, slug]) => ({ username, loaner: false, model: FY_MODELS.find((m) => m.slug === slug) }));
 function fleetyards() {
   const page = (items) => ({ items, meta: { pagination: { totalPages: 1, currentPage: 1 } } });
@@ -347,7 +347,7 @@ async function appShots(browser) {
   fs.writeFileSync(path.join(live, "Data.p4k"), "");
   fs.writeFileSync(
     path.join(live, "Game.log"),
-    "<2026-11-25T18:00:00.000Z> [Notice] <Legacy login response> [CIG-net] User Login Success - Handle[Ace] - Time[1]\n",
+    "<2026-11-25T18:00:00.000Z> [Notice] <Legacy login response> [CIG-net] User Login Success - Handle[Han] - Time[1]\n",
   );
   const agentEnv = { STARGLANCE_HOME: path.join(tmp, "agent") };
   const procs = [];
@@ -371,8 +371,8 @@ async function appShots(browser) {
     // The admin, and a few members (test sign-in by name).
     const admin = await browser.newContext({ viewport: { width: 1400, height: 900 } });
     const ap = await admin.newPage();
-    await ap.goto(`${hubUrl}/auth/dev?name=Rook`);
-    for (const name of ["Kestrel", "Wren", "Vale"]) {
+    await ap.goto(`${hubUrl}/auth/dev?name=Leia`);
+    for (const name of ["Leeloo", "Nyota", "Lando"]) {
       const c = await browser.newContext();
       await (await c.newPage()).goto(`${hubUrl}/auth/dev?name=${name}`);
       await c.close();
@@ -381,20 +381,20 @@ async function appShots(browser) {
     const invite = inv.url ?? inv.link ?? inv.invite;
     if (!invite) throw new Error(`No invite link in ${JSON.stringify(inv)}`);
 
-    // Ace links a PC called "Gaming PC" (not this PC's name) and starts the agent.
+    // Han links a PC called "Gaming PC" (not this PC's name) and starts the agent.
     // Every PC name the pictures show is "Gaming PC" (the link command and the Link this PC dialog).
     const link =
       "import sys, starglance.fleetlink as f, starglance.control as c; f.machine_name = c.machine_name = lambda: 'Gaming PC'; " +
       "from starglance.__main__ import main; main(sys.argv[1:])";
-    await run("uv", ["run", "python", "-c", py(link), "link", invite, "--name", "Ace", "--path", path.join(tmp, "sc", "StarCitizen")], agentEnv);
+    await run("uv", ["run", "python", "-c", py(link), "link", invite, "--name", "Han", "--path", path.join(tmp, "sc", "StarCitizen")], agentEnv);
     procs.push(
       start("agent", "uv", ["run", "python", "-c", py(link), "run", "--path", path.join(tmp, "sc", "StarCitizen"),
         "--channel", "LIVE", "--game-port", "2953", "--ui-port", "8760"], agentEnv),
     );
     await until(`${agentUrl}/api/mode`);
     // Two more players with Starglance running (recordings), so the Command view has live
-    // checks to show: Mara in a ship, Pike on foot.
-    for (const [i, name, recording] of [[1, "Mara", "cruise-nav-scm"], [2, "Pike", "on-foot"]]) {
+    // checks to show: Chani in a ship, Spock on foot.
+    for (const [i, name, recording] of [[1, "Chani", "cruise-nav-scm"], [2, "Spock", "on-foot"]]) {
       const env = { STARGLANCE_HOME: path.join(tmp, `agent-${name}`) };
       await run("uv", ["run", "python", "-c", py(link), "link", invite, "--name", name, "--no-browser"], env);
       procs.push(
@@ -403,7 +403,7 @@ async function appShots(browser) {
       );
     }
 
-    // Wings: two standing wings (Ace leads Blackjack), a pick-up wing for tonight, an officer,
+    // Wings: two standing wings (Han leads Blackjack), a pick-up wing for tonight, an officer,
     // and someone asking to join.
     const call = async (who, method, p, data) => {
       const r = await who.request.fetch(`${hubUrl}${p}`, { method, data, headers: { Origin: hubUrl } });
@@ -415,9 +415,9 @@ async function appShots(browser) {
       await (await c.newPage()).goto(`${hubUrl}/auth/dev?name=${name}`);
       return c;
     };
-    const talon = await as("Talon");
+    const picard = await as("Picard");
     const ids = Object.fromEntries((await call(ap, "GET", "/api/admin/members")).map((m) => [m.name, m.id]));
-    // The org's ranks (Rook the admin an admiral, Kestrel a lieutenant, so an officer), shown by
+    // The org's ranks (Leia the admin an admiral, Leeloo a lieutenant, so an officer), shown by
     // names everywhere. Everyone else keeps the member level.
     const ranks = await call(ap, "PUT", "/api/admin/ranks", { ranks: [
       { key: "a", name: "Admiral", short: "ADM", level: "admin" },
@@ -427,29 +427,29 @@ async function appShots(browser) {
       { key: "r", name: "Recruit", short: "RCT", level: "member", starting: true },
     ] });
     const rank = Object.fromEntries(ranks.map((r) => [r.name, r.id]));
-    for (const [n, r] of [["Rook", "Admiral"], ["Kestrel", "Lieutenant"], ["Ace", "Pilot"], ["Wren", "Pilot"], ["Mara", "Pilot"],
-      ["Vale", "Recruit"], ["Pike", "Recruit"], ["Talon", "Recruit"]]) {
+    for (const [n, r] of [["Leia", "Admiral"], ["Leeloo", "Lieutenant"], ["Han", "Pilot"], ["Nyota", "Pilot"], ["Chani", "Pilot"],
+      ["Lando", "Recruit"], ["Spock", "Recruit"], ["Picard", "Recruit"]]) {
       if (ids[n]) await call(ap, "PATCH", `/api/admin/members/${ids[n]}`, { rank: rank[r] });
     }
     const blk = await call(ap, "POST", "/api/wings", {
-      name: "Blackjack", tag: "BLK", colour: "cyan", lead: ids.Ace,
+      name: "Blackjack", tag: "BLK", colour: "cyan", lead: ids.Han,
       description: "Light fighters. Escort for cargo nights.", voice: "https://discord.com/channels/1/2",
     });
-    for (const n of ["Vale", "Kestrel"]) await call(ap, "PUT", `/api/wings/${blk.id}/members/${ids[n]}`);
-    await call(ap, "POST", "/api/wings", { name: "Medevac", tag: "MED", colour: "pink", lead: ids.Wren, description: "Medical runs and rescues." });
-    await call(talon, "PUT", `/api/wings/${blk.id}/members/${ids.Talon}`);
-    await call(talon, "POST", "/api/wings", { kind: "pickup", name: "Salvage crew", tag: "SLV", colour: "orange" });
-    await talon.close();
+    for (const n of ["Lando", "Leeloo"]) await call(ap, "PUT", `/api/wings/${blk.id}/members/${ids[n]}`);
+    await call(ap, "POST", "/api/wings", { name: "Medevac", tag: "MED", colour: "pink", lead: ids.Nyota, description: "Medical runs and rescues." });
+    await call(picard, "PUT", `/api/wings/${blk.id}/members/${ids.Picard}`);
+    await call(picard, "POST", "/api/wings", { kind: "pickup", name: "Salvage crew", tag: "SLV", colour: "orange" });
+    await picard.close();
 
-    // FleetYards on, and an op: Ace commands, Kestrel hauls, a fighter place is still open.
+    // FleetYards on, and an op: Han commands, Leeloo hauls, a fighter place is still open.
     await call(ap, "PUT", "/api/admin/settings", { fleetyards_fleet: "demo-fleet" });
     const starts = Math.ceil((Date.now() + 26 * 3600e3) / 1800e3) * 1800e3;
     const op = await call(ap, "POST", "/api/ops", {
       title: "Cargo night", kind: "cargo", starts_at: starts, length_min: 120, meeting: "Seraphim Station", region: "US",
-      notes: "Hauling from Seraphim to Area18.\nEscorts stay within 5 km. Comms on #ops.", commander: ids.Ace,
+      notes: "Hauling from Seraphim to Area18.\nEscorts stay within 5 km. Comms on #ops.", commander: ids.Han,
       wings: [
-        { key: "c", name: "Cargo", tag: "CGO", colour: "green", lead: ids.Kestrel },
-        { key: "e", name: "Escort", tag: "ESC", colour: "violet", lead: ids.Ace, standing: blk.id },
+        { key: "c", name: "Cargo", tag: "CGO", colour: "green", lead: ids.Leeloo },
+        { key: "e", name: "Escort", tag: "ESC", colour: "violet", lead: ids.Han, standing: blk.id },
         { key: "m", name: "Medical", tag: "MED", colour: "pink" },
       ],
       slots: [
@@ -469,12 +469,12 @@ async function appShots(browser) {
     });
     const slotOf = (role) => op.slots.find((s) => s.role === role).id;
     for (const [name, body] of [
-      ["Mara", { slot: slotOf("Hauler pilot"), answer: "going", ship: "Crusader C2 Hercules" }],
-      ["Pike", { slot: slotOf("Turret gunner"), answer: "going" }],
-      ["Ace", { slot: slotOf("Fighter pilot"), answer: "going", ship: "Aegis Gladius" }],
-      ["Vale", { slot: slotOf("Fighter pilot"), answer: "going", ship: "Anvil F7C Hornet Mk II" }],
-      ["Wren", { slot: slotOf("Turret gunner"), answer: "maybe", note: "might be late" }],
-      ["Talon", { answer: "cant" }],
+      ["Chani", { slot: slotOf("Hauler pilot"), answer: "going", ship: "Crusader C2 Hercules" }],
+      ["Spock", { slot: slotOf("Turret gunner"), answer: "going" }],
+      ["Han", { slot: slotOf("Fighter pilot"), answer: "going", ship: "Aegis Gladius" }],
+      ["Lando", { slot: slotOf("Fighter pilot"), answer: "going", ship: "Anvil F7C Hornet Mk II" }],
+      ["Nyota", { slot: slotOf("Turret gunner"), answer: "maybe", note: "might be late" }],
+      ["Picard", { answer: "cant" }],
     ]) {
       const c = await as(name);
       await call(c, "PUT", `/api/ops/${op.id}/signup`, body);
@@ -482,7 +482,7 @@ async function appShots(browser) {
     }
     await call(ap, "POST", "/api/ops", {
       title: "Bunker sweep", kind: "combat", starts_at: starts + 3 * 86400e3, length_min: 180, meeting: "Everus Harbor",
-      region: "EU", commander: ids.Ace, wings: [], slots: [], post: true,
+      region: "EU", commander: ids.Han, wings: [], slots: [], post: true,
     });
 
     const agent = await browser.newContext({ viewport: { width: 1400, height: 900 } });
@@ -491,7 +491,7 @@ async function appShots(browser) {
       const res = await route.fetch();
       const body = await res.json();
       body.installs = [{ channel: "LIVE", path: "C:\\Program Files\\Roberts Space Industries\\StarCitizen\\LIVE", telemetry: true, current: true }];
-      body.suggested_name = "Ace";
+      body.suggested_name = "Han";
       await route.fulfill({ response: res, json: body });
     });
     const page = await agent.newPage();
@@ -601,15 +601,15 @@ async function appShots(browser) {
 
     // On the night: the op starts, the commander calls a ready check; the op's own tab
     // (Overview, then Readiness) on the hub's page, and in the commander's app.
-    // Ace commands it: once it's live, the admin (Rook) only watches (decision 42).
-    const ace = await as("Ace");
-    await call(ace, "POST", `/api/ops/${op.id}/start`);
-    await call(ace, "POST", `/api/ops/${op.id}/ready-check`);
+    // Han commands it: once it's live, the admin (Leia) only watches (decision 42).
+    const han = await as("Han");
+    await call(han, "POST", `/api/ops/${op.id}/start`);
+    await call(han, "POST", `/api/ops/${op.id}/ready-check`);
     // Cargo's first objective done, with a note (decision 45).
     const loaded = op.objectives.find((o) => o.text.startsWith("Load"));
-    await call(ace, "PUT", `/api/ops/${op.id}/objectives/${loaded.id}`, { done: true, note: "96 SCU aboard" });
-    await ace.close();
-    for (const name of ["Vale", "Mara", "Ace"]) {
+    await call(han, "PUT", `/api/ops/${op.id}/objectives/${loaded.id}`, { done: true, note: "96 SCU aboard" });
+    await han.close();
+    for (const name of ["Lando", "Chani", "Han"]) {
       const c = await as(name);
       await call(c, "PUT", `/api/ops/${op.id}/ready`, { ready: true });
       await c.close();
@@ -636,7 +636,7 @@ async function appShots(browser) {
     // its after-action report.
     console.log("  waiting 70 s for the op to run");
     await sleep(70_000);
-    const ender = await as("Ace");
+    const ender = await as("Han");
     await call(ender, "POST", `/api/ops/${op.id}/end`);
     await ender.close();
     await ap.goto(`${hubUrl}/#op=${op.id}`);
@@ -654,7 +654,7 @@ async function appShots(browser) {
     await shot(gp, "app/hub-join");
 
     // Joined: the setup steps, then Link this PC and the app's dialog (cancelled after).
-    await gp.getByLabel(/Your name in the fleet/).fill("Nova");
+    await gp.getByLabel(/Your name in the fleet/).fill("Murph");
     await gp.getByRole("button", { name: "Join" }).click();
     await gp.waitForURL(`${hubUrl}/`);
     await sleep(1500);
