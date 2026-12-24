@@ -17,6 +17,11 @@ import { THEMES } from "./src/lib/themes";
 //
 // lang-not-yet.json lists the files from before this, not moved yet. It only gets shorter:
 // take a file off it in the pull request that moves it. A new file never goes on it.
+//
+// Tools is the one exception, while it's still being built in other pull requests: its
+// folder waits as a whole (the entry ending in "/"), new files in it too, and a tool's new
+// file outside that folder (lib/<tool>.ts) may be added by name. All of Tools is moved in
+// one pass, and the exception goes with it.
 const SRC = resolve(__dirname, "src");
 const files = (readdirSync(SRC, { recursive: true }) as string[])
   .map((f) => f.replaceAll("\\", "/"))
@@ -69,6 +74,9 @@ const found = files.map(({ file, text }) => {
   return { file, words: plainWords(file, text).filter((w) => !kept?.starts?.some((k) => k === "*" || w.text.startsWith(k)) && !kept?.names?.includes(w.text)) };
 });
 const waiting = new Set(notYet as string[]);
+const folders = [...waiting].filter((f) => f.endsWith("/"));
+/** Whether a file is still waiting: listed by name, or in a folder that waits as a whole. */
+const waits = (file: string) => waiting.has(file) || folders.some((d) => file.startsWith(d));
 
 describe("the page's words (docs/UI.md)", () => {
   it("finds the page's files", () => {
@@ -82,15 +90,20 @@ describe("the page's words (docs/UI.md)", () => {
   });
 
   it("has no words written into a file that was moved to keys", () => {
-    const again = found.filter((f) => !waiting.has(f.file) && f.words.length).map((f) => `${f.file}: ${f.words.map((w) => `[${w.where}] ${w.text}`).join(" | ")}`);
+    const again = found.filter((f) => !waits(f.file) && f.words.length).map((f) => `${f.file}: ${f.words.map((w) => `[${w.where}] ${w.text}`).join(" | ")}`);
     expect(again, "put these in src/lang/en.json and show them with t()").toEqual([]);
   });
 
   it("lists as waiting only files that are, and only real ones", () => {
     const names = new Set(files.map((f) => f.file));
-    expect([...waiting].filter((f) => !names.has(f)), "gone or renamed: take it off lang-not-yet.json").toEqual([]);
+    const real = (f: string) => (f.endsWith("/") ? files.some((x) => x.file.startsWith(f)) : names.has(f));
+    expect([...waiting].filter((f) => !real(f)), "gone or renamed: take it off lang-not-yet.json").toEqual([]);
     const done = found.filter((f) => waiting.has(f.file) && !f.words.length).map((f) => f.file);
     expect(done, "moved to keys: take it off lang-not-yet.json").toEqual([]);
+    // A folder: only Tools', only while something in it has words, and nothing in it listed twice.
+    expect(folders.filter((d) => d !== "components/tools/"), "only Tools waits as a folder").toEqual([]);
+    expect(folders.filter((d) => !found.some((f) => f.file.startsWith(d) && f.words.length)), "moved to keys: take it off lang-not-yet.json").toEqual([]);
+    expect([...waiting].filter((f) => folders.some((d) => f !== d && f.startsWith(d))), "its folder is waiting already").toEqual([]);
     expect([...waiting]).toEqual([...waiting].sort());
   });
 
