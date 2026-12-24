@@ -11,4 +11,6 @@ What's in scope:
 - **The name service** (`hub/starglance_hub/names/`): names, certificates and the DNS updates it makes.
 - **Release builds:** an exe that wasn't built from this repository, or a signing problem. See [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md); what happens if a release has to be pulled is in [docs/RELEASING.md](docs/RELEASING.md#if-a-release-must-be-pulled).
 
+Not a vulnerability: reading the UEX token out of `starglance.exe`. Every app with one of its own can be read like that; it tells UEX which app is asking and opens nothing of a player's or a fleet's ([docs/RELEASING.md](docs/RELEASING.md#the-uex-token)). Do tell us if you see it used by something else.
+
 Only the latest Stable release and the latest beta are supported. Hubs and agents should be updated together.

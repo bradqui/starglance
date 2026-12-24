@@ -6,7 +6,6 @@
   // The PC changes them; a paired device reads them.
   // Built from the settings kit, so it moves as the kit does (docs/MOTION.md): rows fold open,
   // and another tool's page, keyed by the tool, rises into the last one's place.
-  import { slides } from "../../lib/motion";
   import { phone } from "../../lib/phone.svelte";
   import { asPC, view } from "../../lib/remote.svelte";
   import {
@@ -33,6 +32,7 @@
   import Row from "../settings/Row.svelte";
   import Dialog from "../fleet/Dialog.svelte";
   import { PAGES } from "./pages";
+  import PhoneToolPick from "./PhoneToolPick.svelte";
 
   let {
     tools,
@@ -257,14 +257,9 @@
 
 <section class="tools" class:framed class:own={ownNow || page.recordless} class:wide={page.wide} aria-label={page.recordless ? tool.name : `${tool.name}: your records`}>
   {#if phone.on && TOOLS.length > 1}
-    <!-- A phone has no pick lists (decision 261.1): the tools as a row, the one picked
-         last remembered as on the PC (decision 292.1). Over the keyed page, so its mark can
-         slide. -->
-    <div class="view-tabs tool-tabs" use:slides={tool.id} role="tablist" aria-label="Tool">
-      {#each TOOLS as t (t.id)}
-        <button type="button" role="tab" aria-selected={t.id === tool.id} class:on={t.id === tool.id} onclick={() => pickTool(t.id)}>{t.name}</button>
-      {/each}
-    </div>
+    <!-- Over everything, so a tool that keeps no records can be reached when the records can't
+         be opened (decision 287.5). -->
+    <PhoneToolPick {tool} running={tools?.running ?? null} {now} />
   {/if}
   {#if page.recordless}
     {#key tool.id}
@@ -402,9 +397,6 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-  }
-  .tool-tabs {
-    margin-bottom: 14px;
   }
   .wait {
     color: var(--text-3);
