@@ -66,13 +66,13 @@
     }
   }
   // Selling it (decision 327.1): all of it unless less is typed, for what was got in all.
-  const all = $derived(stock ? Math.round(stock.amount * 100) / 100 : 0);
+  const all = $derived(!stock ? 0 : stock.amount < 0.005 ? stock.amount : Math.round(stock.amount * 100) / 100);
   const soldAmount = $derived(form.amount ?? String(all));
   const soldAt = $derived(form.at ?? here ?? "");
   const amount = $derived(parseAmount(soldAmount));
   const got = $derived(parseAmount(form.got));
   const sellWrong = $derived(
-    amount == null || !(amount >= 0.005) || amount > all + 0.006 ? `Up to ${scu(all)} SCU.` : got != null && Number.isNaN(got) ? "What you got is a number, 26000." : "",
+    amount == null || !(amount >= Math.min(0.005, all)) || amount > all + 0.006 ? `Up to ${scu(all)} SCU.` : got != null && Number.isNaN(got) ? "What you got is a number, 26000." : "",
   );
   const collect = () =>
     call({ action: "collect", id: job?.id, got: Object.fromEntries(rows.map((x) => [x.l.id, x.got])), to: form.to === "station" ? null : form.to });

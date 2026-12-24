@@ -411,7 +411,7 @@ class Refinery(Selling):
         h = self._stock(hid)
         name = _name(h["what"], h["quality"])
         got = price_of(price, name)
-        if amount < 0.005:
+        if amount <= 0 or amount < 0.005 <= h["amount"]:  # a sliver goes all at once
             raise ValueError(f"{name}: how much did you sell?")
         if amount > h["amount"] + 0.006:
             raise ValueError(f"You have {h['amount']:.2f} SCU of {name} there.")
@@ -525,6 +525,6 @@ class Refinery(Selling):
                 {r["id"]: self.details(r)["collected"] for r in done},
                 {s["id"]: s["name"] for s in ships},
             ),
-            "sales": self.sales_state(),
+            **self.sales_state(),
             "result": self.result,
         }

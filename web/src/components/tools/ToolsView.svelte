@@ -27,7 +27,7 @@
     type ToolsState,
   } from "../../lib/tools.svelte";
   import { auec, scu } from "../../lib/mining";
-  import { made, madeLabel } from "../../lib/sales";
+  import { madeInAll, madeLabel } from "../../lib/sales";
   import Ask from "../settings/Ask.svelte";
   import Group from "../settings/Group.svelte";
   import Row from "../settings/Row.svelte";
@@ -177,9 +177,7 @@
   // This week in History: how many sessions, what they mined and its worth.
   const week = $derived.by(() => {
     const recent = history.filter((s) => s.ended && now - s.ended < 7 * 86400000);
-    const ore = recent.reduce((x, s) => x + (s.totals?.ore ?? 0), 0);
-    const value = recent.reduce((x, s) => x + (s.totals ? made(s.totals) : 0), 0);
-    return recent.length ? { n: recent.length, ore, value } : null;
+    return recent.length ? { n: recent.length, ...madeInAll(recent.flatMap((s) => (s.totals ? [s.totals] : []))) } : null;
   });
 </script>
 
@@ -212,7 +210,7 @@
     <Group title="History" note={history.length ? undefined : "Sessions you end show here."} bare={!history.length}>
       {#if week}
         <p class="week">
-          This week · <span class="num">{week.n}</span> session{week.n === 1 ? "" : "s"}{#if week.ore > 0}{" · "}<span class="num">{scu(week.ore)}</span> SCU mined{#if week.value > 0}{" ≈ "}<span class="num">{auec(week.value)}</span> aUEC{/if}{/if}
+          This week · <span class="num">{week.n}</span> session{week.n === 1 ? "" : "s"}{#if week.ore > 0}{" · "}<span class="num">{scu(week.ore)}</span> SCU mined{/if}{#if week.made != null}{week.left ? " ≈ " : " · "}<span class="num">{auec(week.made)}</span> aUEC{/if}
         </p>
       {/if}
       {#each history as s (s.id)}

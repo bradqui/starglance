@@ -2,10 +2,11 @@
 
 import pytest
 from starglance.toolkit import Ask
+from starglance.toolsales import portions
 
 from .test_mining import INERT, Q7, amount, bag, line, rig  # noqa: F401
 from .test_refinery import HOUR, came, job, mined, run, two_runs  # noqa: F401
-from .test_tools import T0
+from .test_tools import MIN, T0, keeper, snap
 
 
 def money(tools, sid):
@@ -151,3 +152,128 @@ def test_what_a_sale_refuses(rated):
         with pytest.raises(ValueError):
             r.sell(stock["id"], x, price)
     assert income(tools) == {} and amount(bag(m, "Bag 1")) == 1.25
+
+
+def shipful(bags, scu, rate=25000, capacity=12):
+    """A run's ore, split across that many bags."""
+    tools, _, clock = keeper()
+    m = tools.tool("mining")
+    kind = m.bag_type_save("Bag", capacity)
+    m.rate_set("Quantanium", rate)
+    m.ship_add("Mule", "ARGO MOLE", "mining", 12, kind)
+    ship = m.state()["ships"][0]["id"]
+    m.bags_add(kind, min(bags, 12), ship=ship, how="attached")
+    if bags > 12:
+        m.bags_add(kind, bags - 12, ship=ship, how="stowed")
+    tools.feed(snap(T0))
+    sid = tools.start("mining")["id"]
+    clock.t += MIN
+    if bags > 12:
+        for b in m.state()["bags"]:
+            m.update(b["id"], [line(Q7, scu / bags)])
+    else:
+        m.update(ship, [line(Q7, scu)])
+    return tools, m, ship, sid
+
+
+@pytest.mark.parametrize("bags", [1, 3, 7, 11])
+def test_a_run_thats_all_sold_has_no_estimate_left(bags):
+    """What a split rounds off isn't ore: 10 SCU in 3 bags is 9.999."""
+    for i in range(40):
+        scu = round(1.37 + i * 0.83, 2)
+        tools, m, ship, sid = shipful(bags, scu, rate=1_000_000)
+        m.sell(ship, [{**line(Q7, round(scu / 2, 2)), "price": 5}])
+        half = money(tools, sid)["left"]
+        assert half == pytest.approx(scu / 2 * 1_000_000, abs=12_000)
+        rest = m.state()["ships"][0]["fill"]
+        m.sell(ship, [{**line(Q7, rest), "price": 5}])
+        assert money(tools, sid) == {"sold": 10, "costs": 0, "left": 0, "left_unrated": 0}, scu
+
+
+def test_ore_that_has_no_rate_is_all_sold_too():
+    tools, m, ship, sid = shipful(3, 10)
+    m.rate_set("Quantanium", None)
+    m.update(ship, [line(Q7, 10), line({"what": "Gold", "quality": 5}, 10)])
+    m.sell(ship, [{**line({"what": "Gold", "quality": 5}, 10), "price": 5}])
+    assert money(tools, sid)["left_unrated"] == 0
+
+
+def test_portions_add_up_and_never_take_more_than_there_is():
+    assert portions([1.0] * 24, 0.01).count(0.001) == 10
+    assert sum(portions([1.0] * 24, 0.5)) == pytest.approx(0.5, abs=1e-9)
+    assert portions([], 1) == [] and portions([0.0], 1) == [0]
+    for held in ([0.001, 5, 0.333], [2.5] * 4, [0.004, 0.003, 0.002]):
+        for i in range(1, 60):
+            want = min(sum(held), sum(held) * i / 59)
+            out = portions(held, want)
+            assert sum(out) == pytest.approx(want, abs=0.00051)
+            assert all(0 <= x <= h + 1e-9 for x, h in zip(out, held, strict=True))
+
+
+@pytest.mark.parametrize("scu", [0.01, 0.5, 7.77])
+def test_a_little_out_of_many_bags(scu):
+    tools, m, ship, sid = shipful(24, 24)
+    had = m.state()["ships"][0]["fill"]
+    m.sell(ship, [{**line(Q7, scu), "price": 900}])
+    assert m.state()["sales"][0]["amount"] == scu
+    assert m.state()["ships"][0]["fill"] == pytest.approx(had - scu, abs=1e-6)
+    m.unsell(m.state()["sales"][0]["id"])
+    assert m.state()["ships"][0]["fill"] == had and money(tools, sid)["sold"] == 0
+
+
+def test_a_sale_is_taken_back_when_a_bag_it_was_in_is_gone(rated):
+    tools, ships, *_ = rated
+    m, p = tools.tool("mining"), ships["Prospector"]
+    m.sell(p, [{**line(Q7, 10), "price": 10000}])
+    m.bags_remove([bag(m, "Bag 1")["id"]])
+    said = m.unsell(m.state()["sales"][0]["id"])["lines"]
+    assert said[1] == "2.50 SCU of it is in Prospector's own hold: a bag it was in is gone."
+    s = next(s for s in m.state()["ships"] if s["id"] == p)
+    assert [(x["what"], x["amount"]) for x in s["lines"]] == [("Quantanium", 2.5)]
+    assert s["fill"] == 13 - 0.75 and amount(bag(m, "Bag 2")) == 2.5  # the bag's inert went too
+    assert income(tools) == {}
+
+
+def test_a_sale_is_taken_back_after_a_ship_swap(rated):
+    """The bags it was in moved to another ship: each gets its own back, there."""
+    tools, ships, *_ = rated
+    m, p = tools.tool("mining"), ships["Prospector"]
+    m.sell(p, [{**line(Q7, 10), "price": 10000}])
+    m.ship_remove(p, "ship", to=ships["Liberator"])
+    assert len(m.unsell(m.state()["sales"][0]["id"])["lines"]) == 1
+    assert amount(bag(m, "Bag 1")) == 2.5 and bag(m, "Bag 1")["in"] == ships["Liberator"]
+    # With a bag gone as well, there's no ship of its own to put that part in.
+    m.sell(ships["Liberator"], [{**line(Q7, 10), "price": 10000}])
+    m.bags_remove([bag(m, "Bag 1")["id"]])
+    m.bags_move([bag(m, "Bag 2")["id"]], to=None, how="transit")
+    m.ship_remove(ships["Liberator"], "station", place="ARC-L1")
+    with pytest.raises(ValueError, match="isn't on your list"):
+        m.unsell(m.state()["sales"][0]["id"])
+    assert income(tools) and amount(bag(m, "Bag 2")) == 0, "all or nothing"
+
+
+def test_older_sales_are_asked_for(rated):
+    tools, ships, *_ = rated
+    m, p = tools.tool("mining"), ships["Prospector"]
+    for i in range(25):
+        m.sell(p, [{**line(Q7, 0.1), "price": i}])
+    s = m.state()
+    assert len(s["sales"]) == 20 and s["sales_count"] == 25
+    more = m.do_sales(Ask({"action": "sales", "most": 40}))
+    assert [x["price"] for x in more["sales"]] == list(range(24, -1, -1))
+    m.unsell(more["sales"][-1]["id"])
+    assert m.state()["sales_count"] == 24
+    for bad in (0, None, "5", True):
+        with pytest.raises(ValueError):
+            m.do_sales(Ask({"action": "sales", "most": bad}))
+
+
+def test_a_sliver_of_refined_material_can_be_sold(rated):
+    tools, ships, clock, *_ = rated
+    r = tools.tool("refinery")
+    stock = collected(tools, ships["Prospector"], clock, 5, 0.004)
+    for bad in (0, -1):
+        with pytest.raises(ValueError):
+            r.sell(stock["id"], bad, 5)
+    r.sell(stock["id"], 0.004, 5)
+    assert r.state()["stock"] == [] and r.state()["sales"][0]["price"] == 5

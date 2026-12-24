@@ -17,6 +17,8 @@ from .toolledger import Came, by_run, merge, rounded
 
 WHYS = ("sold", "handed in")
 MAX_PRICE = 1e12
+RECENT_SALES = 20
+"""How many are in the page's state; it asks for older ones."""
 
 
 class Sale(NamedTuple):
@@ -26,6 +28,22 @@ class Sale(NamedTuple):
     parts: list[tuple[str, float]]
     """The lines it's taken from, and how much of each."""
     price: int
+    ship: str | None = None
+    """The ship it was sold from: a bag it was in can be gone when it's taken back."""
+
+
+def portions(held: list[float], amount: float) -> list[float]:
+    """``amount`` out of several by how much each holds, to three places, adding up to it."""
+    have = [round(x * 1000) for x in held]
+    total = sum(have)
+    want = min(round(amount * 1000), total)
+    out, seen, given = [], 0, 0
+    for x in have:
+        seen += x
+        upto = (2 * want * seen + total) // (2 * total) if total else 0  # rounded, halves up
+        out.append((upto - given) / 1000)
+        given = upto
+    return out
 
 
 def price_of(v: object, name: str) -> int:
@@ -41,6 +59,13 @@ class Selling(Tool):
 
     def do_unsell(self, ask: Ask) -> dict:
         return self.unsell(ask.text("id"))
+
+    def do_sales(self, ask: Ask) -> dict:
+        """The last ``most`` sales: those before the ones in the state."""
+        most = ask.number("most")
+        if not 1 <= most <= 1e6:
+            raise ValueError("How many?")
+        return self.sales_state(int(most))
 
     def _sell(
         self, db: sqlite3.Connection, sale: Sale, *, why: str, place: str | None, t: int
@@ -58,6 +83,7 @@ class Selling(Tool):
             "amount": rounded(sum(x for _, x in sale.parts)),
             "place": (place or "").strip()[:80] or None,
             "parts": gone,
+            "ship": sale.ship,
         }
         self.set_details(db, gone[0], sale=d)
         led.money(
@@ -81,7 +107,8 @@ class Selling(Tool):
         return sorted(((r, d) for r, d in sales if d), key=lambda x: -x[1]["t"])
 
     def unsell(self, eid: str) -> dict:
-        """A sale entered wrong: what was sold goes back where it was, and the money goes."""
+        """A sale entered wrong: what was sold goes back where it was, or in its ship's own hold
+        where a bag is gone since, and the money goes."""
         found = next(((r, d) for r, d in self._sales() if r["id"] == eid), None)
         if found is None:
             raise ValueError("No such sale.")
@@ -90,10 +117,15 @@ class Selling(Tool):
         with self.store.write() as db:
             self.ledger.unpay(db, self.id, eid)
             self.set_details(db, eid, sale=None)
-            for part in d["parts"]:
-                self.ledger.back(db, part, t)
-            self.event(db, "unsold", "holding", eid, {}, t)
-        return self.done([f"Taken back: {d['amount']:.2f} SCU of {row['what']} is yours again."])
+            astray = sum(self.ledger.back(db, part, t, d.get("ship")) for part in d["parts"])
+            self.event(db, "unsold", "holding", eid, {"in_hold": rounded(astray)}, t)
+        said = [f"Taken back: {d['amount']:.2f} SCU of {row['what']} is yours again."]
+        if astray:
+            ship = self.ledger.entry(d["ship"])
+            said.append(
+                f"{astray:.2f} SCU of it is in {ship['name']}'s own hold: a bag it was in is gone."
+            )
+        return self.done(said)
 
     def runs(self, came: Came) -> list[dict]:
         """The sessions these came from, oldest first; ``id`` None: yours already, from none."""
@@ -104,9 +136,10 @@ class Selling(Tool):
             out.append({"id": sid, "started": started, "amount": rounded(amount)})
         return sorted(out, key=lambda r: (r["started"] is None, r["started"] or 0))
 
-    def sales_state(self, most: int = 20) -> list[dict]:
-        out = []
-        for r, d in self._sales()[:most]:
+    def sales_state(self, most: int = RECENT_SALES) -> dict:
+        """The last ones, and how many there are in all."""
+        out, sales = [], self._sales()
+        for r, d in sales[:most]:
             came: Came = {}
             for part in d["parts"]:
                 came = merge(came, self.ledger.came(part))
@@ -121,4 +154,4 @@ class Selling(Tool):
                     "runs": self.runs(came),
                 }
             )
-        return out
+        return {"sales": out, "sales_count": len(sales)}

@@ -28,6 +28,12 @@ export interface Sale {
   runs: RRun[];
 }
 
+/** The last sales, and how many there are in all. */
+export interface SalesPart {
+  sales: Sale[];
+  sales_count: number;
+}
+
 /** "run of Sun 20 Dec", "runs of Sun 20 Dec and Mon 21 Dec, ore you had". */
 export function runsLabel(runs: RRun[]): string {
   const day = (t: number) => new Date(t).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
@@ -56,6 +62,17 @@ export function parseAmount(s: string): number | null {
 /** What a run has made so far: what sold, and an estimate of the rest, less what it cost. */
 export function made(t: MTotals): number {
   return t.money ? t.money.sold + t.money.left - t.money.costs : t.value;
+}
+
+/** What several runs mined and have made, a loss too; `left`: part of it is an estimate.
+ * `made` null: nothing to say of it (nothing rated, sold or paid). */
+export function madeInAll(runs: MTotals[]): { ore: number; made: number | null; left: boolean } {
+  const known = runs.filter((t) => madeLabel({ ...t, money: t.money && { ...t.money, left_unrated: 0 }, unrated: 0 }));
+  return {
+    ore: runs.reduce((x, t) => x + t.ore, 0),
+    made: known.length ? known.reduce((x, t) => x + made(t), 0) : null,
+    left: known.some((t) => (t.money ? t.money.left : t.value) > 0),
+  };
 }
 
 /** The same in words, `active` ms in the game giving an hourly rate: "≈ 84k aUEC (36k/h)",

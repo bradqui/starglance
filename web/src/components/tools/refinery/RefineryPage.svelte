@@ -10,7 +10,7 @@
   import { loadSlots, oreColour, qualityLabel, saveSlots, scu } from "../../../lib/mining";
   import { byPlace, expected, handoff, left, lineName, materialSlots, matrix, names, pickForm, refinable, refineryCall, type NewJobForm, type RefineryState, type RJob, type RStock } from "../../../lib/refinery";
   import { phone } from "../../../lib/phone.svelte";
-  import { runsLabel } from "../../../lib/sales";
+  import { runsLabel, type SalesPart } from "../../../lib/sales";
   import { unsaved, when, type ToolHostInfo } from "../../../lib/tools.svelte";
   import Sales from "../Sales.svelte";
   import JobPanel from "./JobPanel.svelte";
@@ -226,7 +226,7 @@
 
       {#if r.sales.length}
         {#if undoError}<p class="set-alert warn">{undoError}</p>{/if}
-        <Sales sales={r.sales} {now} {writes} onundo={undoSale} />
+        <Sales sales={r.sales} count={r.sales_count} {now} {writes} onundo={undoSale} onolder={(most) => refineryCall<SalesPart>({ action: "sales", most })} />
       {/if}
 
       {#if r.done.length}

@@ -46,7 +46,7 @@ from starglance_shared.shipid import ship_words
 from .toolkit import Activity, Ask
 from .toolledger import EPS, Came, Key, merge, rounded, session
 from .toolmaterials import INERT, QUALITY_MAX, ore_id
-from .toolsales import Sale, Selling, price_of
+from .toolsales import Sale, Selling, portions, price_of
 from .toolstore import NotNow
 
 if TYPE_CHECKING:
@@ -824,9 +824,11 @@ class Mining(Selling):
                 raise ValueError(f"{name}: how many SCU?")
             if amount > total + 0.006:  # the panel's two places, against thousandths
                 raise ValueError(f"{ship['name']} has {total:.2f} SCU of {name}.")
-            share = 1.0 if amount > total - 0.006 else amount / total
-            parts = [(r["id"], r["amount"] * share) for r in rows]
-            sales.append(Sale(*key, [p for p in parts if p[1] > EPS], prices[key]))
+            taken = portions(
+                [r["amount"] for r in rows], amount if amount < total - 0.006 else total
+            )
+            parts = [(r["id"], x) for r, x in zip(rows, taken, strict=True) if x]
+            sales.append(Sale(*key, parts, prices[key], ship_id))
         if not sales:
             raise ValueError("What did you sell?")
         t = self._now()
@@ -1266,7 +1268,10 @@ class Mining(Selling):
                 continue
             ore += amount
             v = r["value"]
-            stays = max(0.0, 1 - parted.get((r["what"], r["quality"]), 0.0) / amount)
+            away, pieces = parted.get((r["what"], r["quality"]), (0.0, 0))
+            # 10 SCU in 3 bags is 9.999: what the split rounded off isn't ore you still have.
+            stays = max(0.0, amount - away)
+            stays = 0.0 if pieces and stays < 0.005 + EPS * pieces else stays / amount
             if r["valued"] < r["n"]:
                 unrated += amount
                 left_unrated += amount * stays
@@ -1399,7 +1404,7 @@ class Mining(Selling):
             "bags": bags,
             "session": self.totals(sid) if sid else None,
             "result": self.result,
-            "sales": self.sales_state(),
+            **self.sales_state(),
             "captures": self.captures_state(),
             "seen_ship": self.sessions._seen[0] if self.sessions.in_game() else None,
         }

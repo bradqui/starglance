@@ -563,14 +563,20 @@ class Ledger:
         self.gone(db, one, why, t)
         return one
 
-    def back(self, db: sqlite3.Connection, eid: str, t: int) -> str:
-        """Material that's gone by mistake goes back where it was, joining the line there."""
+    def back(self, db: sqlite3.Connection, eid: str, t: int, spare: str | None = None) -> float:
+        """Material that's gone by mistake goes back where it was, joining the line there, or
+        in ``spare`` when what it was in is gone itself. How much went in the spare one."""
         row = self.db.execute(ENTRY + "WHERE h.id = ? AND h.phase = 'gone'", (eid,)).fetchone()
         if row is None:
             raise ValueError("No such material.")
-        if row["container_id"] is not None and self.entry(row["container_id"]) is None:
-            raise ValueError("What it was in isn't on your list any more.")
-        return self.pour(db, eid, row["container_id"], t, place=row["place"])
+        into = row["container_id"]
+        moved = into is not None and self.entry(into) is None
+        if moved:
+            if spare is None or self.entry(spare) is None:
+                raise ValueError("What it was in isn't on your list any more.")
+            into = spare
+        self.pour(db, eid, into, t, place=row["place"])
+        return row["amount"] if moved else 0.0
 
     def sure(self, db: sqlite3.Connection, cid: str, t: int) -> None:
         """Every line in it was just entered by hand."""
@@ -625,13 +631,13 @@ class Ledger:
             ],
         )
 
-    def parted(self, sid: str, *whys: str) -> dict[tuple[str, int | None], float]:
-        """How much of what a session mined left your hands as one of ``whys``, by what it was
-        when it was mined: as it was, or as what was made of it."""
+    def parted(self, sid: str, *whys: str) -> dict[tuple[str, int | None], tuple[float, int]]:
+        """How much of what a session mined left your hands as one of ``whys``, and in how many
+        pieces, by what it was when it was mined: as it was, or as what was made of it."""
         return {
-            (r["what"], r["quality"]): float(r["x"])
+            (r["what"], r["quality"]): (float(r["x"]), r["n"])
             for r in self.db.execute(
-                "SELECT o.what, o.quality, SUM(o.amount) AS x FROM origins o "
+                "SELECT o.what, o.quality, SUM(o.amount) AS x, COUNT(*) AS n FROM origins o "
                 "JOIN holdings h ON h.id = o.holding_id WHERE o.kind = 'session' "
                 "AND o.source_id = ? AND h.phase = 'gone' "
                 f"AND h.state IN ({','.join('?' * len(whys))}) GROUP BY o.what, o.quality",

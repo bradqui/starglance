@@ -18,6 +18,7 @@
   import Row from "../../settings/Row.svelte";
   import Toggle from "../../settings/Toggle.svelte";
   import Sales from "../Sales.svelte";
+  import type { SalesPart } from "../../../lib/sales";
 
   let {
     m,
@@ -141,7 +142,7 @@
           </div>
         </Group>
       {:else if tab === "sold" && m.sales}
-        <Sales sales={m.sales} {now} {writes} onundo={(id) => call({ action: "unsell", id })} />
+        <Sales sales={m.sales} count={m.sales_count} {now} {writes} onundo={(id) => call({ action: "unsell", id })} onolder={(most) => miningCall<SalesPart>({ action: "sales", most })} />
       {:else if tab === "shots" && m.captures}
         <!-- Capture Cargo's own screenshots (decision 280.3): the game keeps every one, so here's
              how many are left and a way to delete them, never the player's own. -->

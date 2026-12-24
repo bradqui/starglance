@@ -87,6 +87,8 @@ export interface MiningState {
   session: MTotals | null;
   /** Raw ore sold, the last first (decision 327.1). Absent from an agent before it. */
   sales?: Sale[];
+  /** How many there are in all: `sales` is the last ones. */
+  sales_count?: number;
   result: { t: number; lines: string[] } | null;
   /** The screenshots Capture Cargo had the game take, still there (decision 280.3); never
    * the player's own. Absent from an agent before them. */

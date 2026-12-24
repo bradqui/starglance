@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MTotals } from "./mining";
-import { madeLabel, made, parseAmount, runsLabel, saleLine, type Sale } from "./sales";
+import { madeInAll, madeLabel, made, parseAmount, runsLabel, saleLine, type Sale } from "./sales";
 
 const run = (money: MTotals["money"], value = 84000): MTotals => ({ ore: 10, inert: 0, value, unrated: 0, lines: [], money });
 
@@ -34,4 +34,16 @@ it("names the runs it came from, and says a sale in a line", () => {
   const sale: Sale = { id: "x", what: "Gold", kind: "ore", quality: 640, why: "sold", t, amount: 4.4, price: 26000, place: "Area18", runs: [] };
   expect(saleLine(sale)).toBe(`4.40 SCU for ${(26000).toLocaleString()} aUEC at Area18`);
   expect(saleLine({ ...sale, why: "handed in", place: null })).toContain("SCU handed in for");
+});
+
+it("adds up a week, a loss and all: ≈ only while some of it is an estimate", () => {
+  const all = run({ sold: 60000, costs: 0, left: 0, left_unrated: 0 });
+  const loss = run({ sold: 0, costs: 500, left: 0, left_unrated: 0 });
+  const bare = run({ sold: 0, costs: 0, left: 0, left_unrated: 3 }, 0);
+  expect(madeInAll([all, bare])).toEqual({ ore: 20, made: 60000, left: false });
+  expect(madeInAll([loss])).toEqual({ ore: 10, made: -500, left: false });
+  expect(madeInAll([run({ sold: 500, costs: 500, left: 0, left_unrated: 0 })]).made).toBe(0);
+  expect(madeInAll([all, run(undefined)])).toEqual({ ore: 20, made: 144000, left: true });
+  expect(madeInAll([bare]).made).toBeNull();
+  expect(madeInAll([])).toEqual({ ore: 0, made: null, left: false });
 });

@@ -68,10 +68,12 @@ export interface RefineryState {
   done: RJob[];
   stock: RStock[];
   sales: Sale[];
+  /** How many there are in all: `sales` is the last ones. */
+  sales_count?: number;
   result: { t: number; lines: string[] } | null;
 }
 
-export const refineryCall = (body: Record<string, unknown>) => toolCall("refinery", body);
+export const refineryCall = <T = unknown>(body: Record<string, unknown>) => toolCall<T>("refinery", body);
 
 /** SCU as the terminal's whole cSCU. */
 export const cscu = (x: number) => Math.round(x * 100);
