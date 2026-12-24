@@ -4,7 +4,7 @@
   import { api, copy } from "../../lib/api";
   import { appWindow } from "../../lib/appwin.svelte";
   import { auec } from "../../lib/format";
-  import { lengthText, opTime, shipsFlown, shipsText } from "../../lib/ops";
+  import { lengthText, opTime, reportText, shipsFlown, shipsText } from "../../lib/ops";
   import type { Op, OpReport } from "../../lib/types";
 
   // The after-action report (spec decision 40): written when the op ended, from who was in
@@ -27,36 +27,7 @@
   const clock = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
   const KIND: Record<string, string> = { kill: "good", lost: "bad", downed: "bad", contract: "accent", quantum: "nav" };
 
-  function text(): string {
-    const lines = [
-      `**${op.title}**: after-action report`,
-      `${opTime(report.started_at)} to ${clock(report.ended_at)} (${lengthText(report.minutes)})${report.commander ? ` · Commander ${report.commander}` : ""}${report.deputy ? ` · Deputy ${report.deputy}` : ""}`,
-      [
-        t.objectives_of ? `${t.objectives}/${t.objectives_of} objectives` : null,
-        `${t.flew} flew`,
-        `${t.contracts} contracts`,
-        t.earned != null ? `${auec(t.earned)} aUEC` : null,
-        `${t.quantum} quantum trips`,
-        `${t.kills} kills`,
-        `${t.lost} ships lost`,
-      ]
-        .filter(Boolean)
-        .join(" · "),
-      ...(report.wings?.length ? [`Wings: ${report.wings.map((w) => `${w.name} (${w.flew} flew)`).join(", ")}`] : []),
-      "",
-      ...report.people
-        .filter((p) => p.minutes || p.role === "Commander")
-        .map(
-          (p) =>
-            `- **${p.name}**${p.role ? ` (${p.role})` : ""}${p.ships.length ? `, ${shipsText(p)}` : ""}, ${lengthText(p.minutes)}${p.kills ? `, ${p.kills} kills` : ""}${p.lost ? `, ${p.lost} lost` : ""}`,
-        ),
-    ];
-    if (report.timeline.length) {
-      lines.push("", ...report.timeline.slice(0, 15).map((e) => `${clock(e.t)} ${e.text}`));
-    }
-    if (onHub) lines.push("", `${location.origin}/#op=${op.id}`);
-    return lines.join("\n");
-  }
+  const text = () => reportText(op, report, onHub ? location.origin : null);
   let copied = $state(false);
   async function copyText() {
     copied = await copy(text());

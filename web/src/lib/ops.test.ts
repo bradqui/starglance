@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoRule, autoText, distinctShips, planProblems, shipsFlown, shipsText, slotForHub } from "./ops";
+import { autoRule, autoText, distinctShips, planProblems, reportText, shipsFlown, shipsText, slotForHub } from "./ops";
 
 describe("objective rules (decision 49)", () => {
   it("by hand unless a rule's chosen", () => {
@@ -87,5 +87,27 @@ describe("a report's time per ship (decision 95)", () => {
     expect(shipsText(before)).toBe("Anvil Liberator, M80");
     // One ship: its minutes are about what Flew says, so they're not repeated.
     expect(shipsText({ ships: ["M80"], ship_time: [{ ship: "M80", minutes: 40 }] })).toBe("M80");
+  });
+});
+
+describe("the after-action report as text", () => {
+  const report = {
+    started_at: 0,
+    ended_at: 3_600_000,
+    minutes: 60,
+    commander: "Rook",
+    totals: { flew: 2, earned: null, contracts: 1, quantum: 3, kills: 0, lost: 0, downed: 0 },
+    people: [{ member: "1", name: "Rook", role: "Commander", wing: null, colour: null, minutes: 60, ships: [], earned: null, kills: 0, lost: 0, downed: 0 }],
+    timeline: [{ t: 60_000, kind: "quantum", text: "Rook arrived at Area18" }],
+  };
+  const op = { id: 7, title: "Night run" };
+  it("links to the op on the hub's page", () => {
+    expect(reportText(op, report, "https://fleet.example.org").endsWith("\n\nhttps://fleet.example.org/#op=7")).toBe(true);
+  });
+  it("has no link in the app, whose address is only this PC's (#310)", () => {
+    const text = reportText(op, report, null);
+    expect(text).toContain("**Night run**");
+    expect(text).not.toMatch(/http|#op=/);
+    expect(text.endsWith("Rook arrived at Area18")).toBe(true);
   });
 });
