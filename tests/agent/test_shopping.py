@@ -206,6 +206,48 @@ def test_what_another_tool_added_counts_and_stays_its_own(shop):
     assert shop.led.details(shop.led.entry(eid), "mining") == {"rack": 2}
 
 
+def test_what_you_used_stays_met_and_what_you_lost_doesnt(shop):
+    lid = shop.add(COLA, 2)["list"]
+    shop.do("got", need=shop.line(COLA)["id"], amount=2, price=9)
+    eid = shop.line(COLA)["got"][0]["id"]
+    shop.do("list_done", list=lid, done=True)
+    with shop.store.write() as db:
+        shop.led.gone(db, eid, "used", 5)
+    (held,) = shop.line(COLA)["got"]
+    assert held["gone"] == "used" and shop.line(COLA)["have"] == []
+    assert (shop.view()["met"], shop.view()["spent"]) == (1, 18)
+    with pytest.raises(ValueError, match="your records"):
+        shop.do("release", need=shop.line(COLA)["id"], holding=eid)
+    with shop.store.write() as db:
+        shop.led.gone(db, eid, "lost", 6)
+    assert (shop.view()["met"], shop.view()["spent"], shop.line(COLA)["left"]) == (0, 0, 2)
+
+
+def test_a_ship_taken_off_mining_still_counts(shop):
+    with shop.store.write() as db:
+        eid = shop.led.add(db, "ship", "Example Heron", t=1, source="entered", name="Old")
+    shop.add("Example Heron")
+    shop.do("use", need=shop.line("Example Heron")["id"], holding=eid)
+    with shop.store.write() as db:
+        shop.led.gone(db, eid, "removed", 5)
+    assert shop.view()["met"] == 1
+
+
+@pytest.mark.parametrize("why", ["used", "lost"])
+def test_undoing_a_removed_line_brings_back_claims_on_what_is_gone(shop, why):
+    lid = shop.add(COLA, 2)["list"]
+    need = shop.line(COLA)["id"]
+    shop.do("got", need=need, amount=2)
+    with shop.store.write() as db:
+        shop.led.gone(db, shop.line(COLA)["got"][0]["id"], why, 5)
+    before = everything(shop)
+    for action, body in (("remove", {"need": need}), ("list_remove", {"list": lid})):
+        out = shop.do(action, **body)
+        assert shop.rows("SELECT * FROM claims") == []
+        shop.do("undo", rev=out["undo"])
+        assert everything(shop) == before, action
+
+
 def test_part_of_an_scu_is_part_of_an_scu(shop):
     """A need for 0.12 SCU isn't one for none, and poor material doesn't do."""
     lid = shop.do("list_add", name="Materials")["list"]

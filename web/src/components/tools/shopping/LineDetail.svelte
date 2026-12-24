@@ -118,8 +118,8 @@
     <h3>Counted for this list</h3>
     {#each line.got as h (h.id)}
       <div class="held">
-        <span>{h.n} {at(h.place)} <span class="sub">{h.price != null ? `· ${price(h.price)} each ` : ""}· {age(h.t, now)}</span></span>
-        {#if writes}
+        <span>{h.n} {h.gone ? `${h.gone} since` : at(h.place)} <span class="sub">{h.price != null ? `· ${price(h.price)} each ` : ""}· {age(h.t, now)}</span></span>
+        {#if writes && !h.gone}
           <span class="btns">
             <button type="button" class="set-btn small" title="It's still yours, and free for another list" onclick={() => changeShopping({ action: "release", need: line.id, holding: h.id })}>Not for this list</button>
             {#if h.entered}<button type="button" class="set-btn small" title="Entered by mistake: it's no longer recorded as yours" onclick={() => changeShopping({ action: "forget", holding: h.id })}>Remove</button>{/if}

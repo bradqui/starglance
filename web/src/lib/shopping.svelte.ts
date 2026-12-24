@@ -15,6 +15,8 @@ export interface Held {
   t: number;
   /** Entered with Got it, and no other tool keeps it: it can be taken back here. */
   entered: boolean;
+  /** Why it's no longer yours ("used", "sold"); it still counts for the line. */
+  gone: string | null;
 }
 
 export interface Line {

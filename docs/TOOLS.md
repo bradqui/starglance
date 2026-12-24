@@ -43,7 +43,8 @@ A tool is your own work over hours and days: Mining, and the ones that follow. T
 - **Ask the ledger; never write SQL against its tables.** It adds up, moves, splits and joins. A sum of your own will count a bag as an SCU one day.
 - **One line per place, thing and quality,** as the game shows it. `put` joins what's there, in a container, and `put_at` in a place's own inventory (a station's).
 - **Origins** (`origins`) name the original source only: the session it was mined in, or the purchase. How much of it went in is in the source's own unit. A job it came through is the origin's `via`. A handoff is a step like a job, never an origin.
-- **Claims** (`claims`) are what a list or an op counts on. The ledger carries them, and origins, through every split, join and move.
+- **Claims** (`claims`) are what a list or an op counts on. The ledger carries them, and origins, through every split, join and move. What was used or sold still counts for what it was got for; what was lost or entered wrong doesn't.
+- **Using part of something** is `split`, then `gone` on the part used, never `take`: that drops the claims on it.
 - **What you have that nothing counts on** is `spare(…)`, and what counts for something is `counted(…)`.
 - **Taking a change back:** `picture` an entry before and after it, and `put_back` undoes that one change, or refuses when the entry changed since.
 - **Your own details only:** `self.details(row)` and `self.set_details(…)`. Another tool's rows can be of the same kind and have none of yours.

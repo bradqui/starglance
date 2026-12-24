@@ -6,7 +6,8 @@ spaceport ``product/tools.md``, "Needs").
   to its amount.
 - **A line is met, never ticked:** by what's **claimed** for it in the ledger, whichever tool
   added that. "Got it" enters what the player got, with what was paid as an Expense, and
-  claims it. A claim may take part of an entry, and never changes the entry itself.
+  claims it. A claim may take part of an entry, and never changes the entry itself. What was
+  used or sold since still counts: only what was lost, or entered wrong, doesn't.
 - **Lines stand on their own.** Each keeps the item's name, the game's own id for it where
   UEX gives one, and the shop picked by name, so lists read the same with the public price
   lists gone; only the plan (which shop, what it costs) needs them (``prices.Catalog.plan``).
@@ -268,8 +269,8 @@ class Shopping(Tool):
         ).fetchall()
 
     def _drop(self, db: sqlite3.Connection, touched: Touched, nid: str) -> None:
-        for h, _ in self.ledger.counted(FOR, nid):
-            touched("entry", h["id"])
+        for eid, _ in self.ledger.claims_for(FOR, nid):
+            touched("entry", eid)
         self.ledger.unclaim(db, FOR, nid)
         db.execute("DELETE FROM needs WHERE id = ?", (touched("needs", nid),))
 
@@ -547,6 +548,7 @@ class Shopping(Tool):
             "price": self.details(h).get("price"),
             "t": h["last_known"],
             "entered": self._entered(h),
+            "gone": h["state"] if h["phase"] == "gone" else None,
         }
 
     @staticmethod

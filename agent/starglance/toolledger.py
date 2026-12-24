@@ -34,6 +34,10 @@ EPS = 0.0005
 Key = tuple[str, str, int | None]
 """A line of material: (what, kind, quality), quality as the game shows it."""
 
+NEVER_MET = ("lost", "entered wrong")
+"""How something left that means it did nothing for what counted on it. One that was used,
+sold or installed did what it was got for, so it still counts."""
+
 ENTRY = (
     "SELECT h.*, c.name, c.capacity, p.label AS place FROM holdings h "
     "LEFT JOIN containers c ON c.id = h.id LEFT JOIN places p ON p.id = h.place_id "
@@ -618,26 +622,28 @@ class Ledger:
         )
 
     def claimed(self, for_kind: str, for_id: str) -> float:
-        """How much you still have of what's counted for it."""
-        return float(
-            self.db.execute(
-                "SELECT COALESCE(SUM(c.amount), 0) FROM claims c JOIN holdings h "
-                "ON h.id = c.holding_id "
-                "WHERE c.for_kind = ? AND c.for_id = ? AND h.phase != 'gone'",
-                (for_kind, for_id),
-            ).fetchone()[0]
-        )
+        """How much counts for it: what you have, and what's gone but for ``NEVER_MET``."""
+        return float(sum(x for _, x in self.counted(for_kind, for_id)))
 
     def counted(self, for_kind: str, for_id: str) -> list[tuple[sqlite3.Row, float]]:
-        """What you still have of what's counted for it, and how much of each, oldest first."""
+        """What counts for it (``claimed``), and how much of each, oldest first."""
+        out = []
+        for eid, amount in self.claims_for(for_kind, for_id):
+            row = self.db.execute(ENTRY + "WHERE h.id = ?", (eid,)).fetchone()
+            if row["phase"] != "gone" or row["state"] not in NEVER_MET:
+                out.append((row, amount))
+        return out
+
+    def claims_for(self, for_kind: str, for_id: str) -> list[tuple[str, float]]:
+        """Every claim for it, oldest first, on things that no longer count too: what
+        ``unclaim`` would take away."""
         return [
-            (row, float(c["amount"]))
+            (c["holding_id"], float(c["amount"]))
             for c in self.db.execute(
                 "SELECT holding_id, amount FROM claims WHERE for_kind = ? AND for_id = ? "
                 "ORDER BY created, rowid",
                 (for_kind, for_id),
-            ).fetchall()
-            if (row := self.entry(c["holding_id"])) is not None
+            )
         ]
 
     def spare(self, *kinds: str) -> list[tuple[sqlite3.Row, float]]:
