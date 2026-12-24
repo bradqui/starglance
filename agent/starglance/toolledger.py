@@ -105,6 +105,14 @@ class Ledger:
         row = self.db.execute(ENTRY + "WHERE h.id = ? AND h.phase != 'gone'", (eid,)).fetchone()
         return row if row is not None and (kind is None or row["kind"] == kind) else None
 
+    def past(self, kind: str, why: str) -> list[sqlite3.Row]:
+        """The ones of a kind that left your hands as ``why``, the last first: for history."""
+        return self.db.execute(
+            ENTRY + "WHERE h.phase = 'gone' AND h.kind = ? AND h.state = ? "
+            "ORDER BY h.last_known DESC, h.rowid DESC",
+            (kind, why),
+        ).fetchall()
+
     def entries(self, *kinds: str, within: str | None = None) -> list[sqlite3.Row]:
         """The ones you still have of these kinds, oldest first; ``within``: only those directly
         in this container."""
@@ -146,17 +154,18 @@ class Ledger:
         capacity: float | None = None,
         tool: str = "",
         details: dict | None = None,
+        ready_at: int | None = None,
     ) -> str:
         """A new entry that's counted (a ship, a bag, an item): material goes through ``put``.
         A ``name`` makes it one that can hold things, so it's a single one. ``known``: where it
-        is was known at ``t``."""
+        is was known at ``t``. ``ready_at``: when a pending one is ready."""
         if name is not None and amount != 1:
             raise ValueError("One that holds things is a single one.")
         eid = uuid.uuid4().hex
         db.execute(
             "INSERT INTO holdings (id, what, what_id, kind, amount, unit, whose, how, place_id, "
-            "state, phase, source, created, last_known, details) "
-            "VALUES (?,?,?,?,?, 'count', ?,?,?,?,?,?,?,?,?)",
+            "state, phase, ready_at, source, created, last_known, details) "
+            "VALUES (?,?,?,?,?, 'count', ?,?,?,?,?,?,?,?,?,?)",
             (
                 eid,
                 what,
@@ -168,6 +177,7 @@ class Ledger:
                 self.place(db, place),
                 state,
                 phase,
+                ready_at,
                 source,
                 t,
                 t if known else None,
@@ -333,6 +343,34 @@ class Ledger:
             (cid, what, kind, quality),
         ).fetchone()
 
+    def _line_at(self, pid: int, key: Key) -> sqlite3.Row | None:
+        """The line of material that's at a place and in nothing."""
+        what, kind, quality = key
+        return self.db.execute(
+            "SELECT * FROM holdings WHERE container_id IS NULL AND place_id = ? AND what = ? "
+            "AND kind = ? AND quality IS ? AND phase = 'available' AND unit = 'SCU'",
+            (pid, what, kind, quality),
+        ).fetchone()
+
+    def put_at(
+        self,
+        db: sqlite3.Connection,
+        place: str,
+        key: Key,
+        amount: float,
+        came: Came,
+        *,
+        source: str,
+        t: int,
+        what_id: str | None = None,
+        whose: str | None = None,
+    ) -> None:
+        """Add material to a place's own inventory (a station's), joining the line there."""
+        pid = self.place(db, place)
+        if pid is None:
+            raise ValueError("Name the place.")
+        self._join(db, self._line_at(pid, key), key, amount, came, source, t, what_id, whose, pid)
+
     def put(
         self,
         db: sqlite3.Connection,
@@ -347,17 +385,37 @@ class Ledger:
         whose: str | None = None,
     ) -> None:
         """Add material to a container, joining the line that's there."""
-        row = self._line(cid, key)
+        self._join(db, self._line(cid, key), key, amount, came, source, t, what_id, whose, cid)
+
+    def _join(self, db, row, key: Key, amount: float, came: Came, source, t, what_id, whose, where):
+        """Material onto the line that's there (``row``), or as a new one ``where``: in a
+        container (its id), or at a place (its number)."""
         if row is None:
             if amount <= EPS:
                 return
             what, kind, quality = key
             eid, new = uuid.uuid4().hex, rounded(amount)
+            at = isinstance(where, int)
             db.execute(
                 "INSERT INTO holdings (id, what, what_id, kind, quality, amount, unit, whose, "
-                "container_id, state, phase, source, created, last_known) "
-                "VALUES (?,?,?,?,?,?, 'SCU', ?,?, 'aboard', 'moving', ?,?,?)",
-                (eid, what, what_id, kind, quality, new, whose, cid, source, t, t),
+                "container_id, place_id, state, phase, source, created, last_known) "
+                "VALUES (?,?,?,?,?,?, 'SCU', ?,?,?,?,?,?,?,?)",
+                (
+                    eid,
+                    what,
+                    what_id,
+                    kind,
+                    quality,
+                    new,
+                    whose,
+                    None if at else where,
+                    where if at else None,
+                    "stored" if at else "aboard",
+                    "available" if at else "moving",
+                    source,
+                    t,
+                    t,
+                ),
             )
         else:
             eid, new = row["id"], rounded(row["amount"] + amount)
@@ -433,14 +491,34 @@ class Ledger:
             if h > EPS
         }
 
-    def pour(self, db: sqlite3.Connection, eid: str, into: str, t: int) -> None:
-        """Move a whole line of material into another container, joining the line that's there,
-        with where it came from and what counts on it."""
+    def pour(
+        self,
+        db: sqlite3.Connection,
+        eid: str,
+        into: str | None,
+        t: int,
+        *,
+        place: str | None = None,
+    ) -> str:
+        """Move a whole line of material into another container, or to a ``place``, joining the
+        line that's there, with where it came from and what counts on it. The line it's now."""
         row = self.db.execute("SELECT * FROM holdings WHERE id = ?", (eid,)).fetchone()
-        there = self._line(into, (row["what"], row["kind"], row["quality"]))
+        key = (row["what"], row["kind"], row["quality"])
+        if into is not None:
+            there = self._line(into, key)
+        else:
+            pid = self.place(db, place)
+            if pid is None:
+                raise ValueError("Name the place.")
+            there = self._line_at(pid, key)
+        if there is not None and there["id"] == eid:
+            return eid  # it's there already
         if there is None:
-            self.move(db, eid, t=t, into=into)
-            return
+            if into is not None:
+                self.move(db, eid, t=t, into=into)
+            else:
+                self.move(db, eid, t=t, place=place, state="stored", phase="available")
+            return eid
         db.execute(
             "UPDATE holdings SET amount = ?, source = ?, last_known = ? WHERE id = ?",
             (rounded(there["amount"] + row["amount"]), row["source"], t, there["id"]),
@@ -450,6 +528,7 @@ class Ledger:
             self.claim(db, c["for_kind"], c["for_id"], there["id"], c["amount"], c["created"])
         db.execute("DELETE FROM holdings WHERE id = ?", (eid,))
         self.set_came(db, there["id"], came)
+        return there["id"]
 
     def sure(self, db: sqlite3.Connection, cid: str, t: int) -> None:
         """Every line in it was just entered by hand."""
