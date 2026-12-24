@@ -20,6 +20,7 @@
     unsaved,
     when,
     type ToolHostInfo,
+    type ToolId,
     type ToolSession,
     type ToolsProblem,
     type ToolsState,
@@ -60,8 +61,8 @@
   const writes = $derived(!view.remote && !!tools && !tools.newer);
   const startEnd = $derived(!!tools && !tools.newer);
   // A tool's own changes (Mining's ships, bags and contents): the PC's, and a device's with
-  // Full control, as for the rest of the cockpit (decision 280.2).
-  const toolWrites = $derived(asPC() && !!tools && !tools.newer);
+  // Full control where a decision says so (Mining: 280.2), as the agent does.
+  const may = (id: ToolId) => asPC() && (!view.remote || !!PAGES[id].devices) && !!tools && !tools.newer;
 
   let busy = $state(false);
   let error = $state("");
@@ -158,7 +159,8 @@
     now,
     materials: tools?.materials ?? { bands: [], ores: [], inert: "" },
     framed,
-    writes: toolWrites,
+    writes: may(tool.id),
+    may,
     session: {
       running: running != null,
       line: nowLine,

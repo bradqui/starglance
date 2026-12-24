@@ -78,6 +78,8 @@ export interface ToolHostInfo {
   framed: boolean;
   /** This page may change the tool: the PC, or a device with Full control. */
   writes: boolean;
+  /** The same of any tool: whether a way into it leads somewhere (Mining's Refine ›). */
+  may: (tool: ToolId) => boolean;
   /** The tool's sessions, for one that has them. */
   session: {
     running: boolean;
@@ -95,8 +97,8 @@ export interface ToolHostInfo {
   };
 }
 
-/** The tools in the Tool pick list: the activities, then the standing tools (none yet). */
-export type ToolId = "mining";
+/** The tools in the Tool pick list: in the agent's order (toolregistry.py). */
+export type ToolId = "mining" | "refinery";
 export const TOOLS: { id: ToolId; name: string; sub: string; icon: string }[] = [
   {
     id: "mining",
@@ -104,6 +106,13 @@ export const TOOLS: { id: ToolId; name: string; sub: string; icon: string }[] = 
     sub: "Your mining runs",
     // A pickaxe: the handle and the head.
     icon: "M3 13.5 10 6.5 M6.5 3.5c3 -1 5.5 -0.5 7 2 M9 4.5l2.5 2.5",
+  },
+  {
+    id: "refinery",
+    name: "Refinery",
+    sub: "Your refinery jobs, and what's ready",
+    // A works: its floor, its roof and its door.
+    icon: "M2.5 13.5h11 M4 13.5V7.5l4-3.5 4 3.5v6 M6.5 13.5v-3h3v3",
   },
 ];
 
