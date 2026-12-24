@@ -273,7 +273,7 @@
   color: var(--warn);
 }
 /* A picture's place, until there are pictures: the section's drawing over its short label
-   (SectionTile), or the label alone on a hatch for a section we have no drawing of. */
+   (SectionTile, decision 353.1), or the label alone on a hatch for a section we have no drawing of. */
 .shop .tile {
   flex: none;
   box-sizing: border-box;

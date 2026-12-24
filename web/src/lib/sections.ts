@@ -1,5 +1,5 @@
-// The price lists' sections, as the shops' tiles show them: a short label and a drawing.
-// The Finder and Shopping share them. A section that isn't here (UEX can add one) has no
+// The price lists' sections, as the shops' tiles show them (decision 353.1): a short label and
+// a drawing. The Market and Shopping share them. A section that isn't here (UEX can add one) has no
 // drawing, and a label made from its name.
 //
 // The drawings are from game-icons.net under CC BY 3.0, not MIT: their authors, titles and
