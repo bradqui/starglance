@@ -23,6 +23,7 @@
   "lib/parts/about.ts",
   "lib/parts/displays.ts",
   "lib/parts/readings.ts",
+  "lib/refinery.ts",
   "lib/shields.ts",
   "lib/themes.ts",
   "lib/tools.svelte.ts",
