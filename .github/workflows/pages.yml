@@ -50,7 +50,7 @@ jobs:
       startsWith(github.event.workflow_run.head_branch, 'v') &&
       !contains(github.event.workflow_run.head_branch, '-'))
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40 # the checks run twice: in English, and again in the made-up language (decision 343.1)
     permissions:
       contents: read
       pull-requests: read # a pull request's list of changed files, to know what to check
