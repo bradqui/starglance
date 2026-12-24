@@ -3749,7 +3749,7 @@
   "oppage.ship.no_fit": "{ship} (no encaja)",
   "oppage.note.label": "Nota",
   "oppage.note.hint": "Opcional.",
-  "oppage.note.example": "Quizá llegue 10 minutos tarde",
+  "oppage.note.example": "Quizá llegue 10 min tarde",
   "oppage.waitlist.full": "Ese puesto está completo, así que estás en su lista de espera. Subirás cuando quede una plaza libre.",
   "oppage.waitlist.held": "{team} es para {wing} hasta {time}: estás en la lista de espera, y entonces subirás si hay sitio.",
   "oppage.waitlist.held_gone": "{team} es para su ala hasta {time}: estás en la lista de espera, y entonces subirás si hay sitio.",

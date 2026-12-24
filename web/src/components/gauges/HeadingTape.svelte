@@ -33,7 +33,7 @@
   };
 </script>
 
-<div class="tape heading-tape" class:none={h == null} class:compact>
+<div class="tape heading-tape" class:none={h == null} class:compact data-fit="cut">
   {#if h == null}
     <span class="nodata" title={t("heading.why")}>{note ?? t("heading.none")}</span>
   {:else}

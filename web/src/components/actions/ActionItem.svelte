@@ -367,12 +367,12 @@
         {#if item.kind === "toggle"}
           <span class="act-leg">
             <svg class="act-icon" viewBox="0 0 16 16" aria-hidden="true"><path d={ICONS[icon]} /></svg>
-            <span class="act-label">{label}</span>
+            <span class="act-label" data-fit="cut">{label}</span>
           </span>
           <span class="act-switch" class:on={on === true} class:unknown={st?.on == null}>
-            <span class="act-side side-off">{st?.off ?? t("act.state.off")}</span>
+            <span class="act-side side-off" data-fit="cut">{st?.off ?? t("act.state.off")}</span>
             <span class="act-track"><span class="act-lever"></span></span>
-            <span class="act-side side-on">{st?.onLabel ?? t("act.state.on")}</span>
+            <span class="act-side side-on" data-fit="cut">{st?.onLabel ?? t("act.state.on")}</span>
           </span>
           {#if word}<span class="act-state">{word}</span>{/if}
         {:else}
@@ -380,9 +380,9 @@
           <span class="act-leg">
             {@render emitter(icon)}
             {#if guarded}
-              <span class="act-label">{open ? holdLabel : label}</span>
+              <span class="act-label" data-fit="cut">{open ? holdLabel : label}</span>
             {:else}
-              <span class="act-label">{label}</span>
+              <span class="act-label" data-fit="cut">{label}</span>
             {/if}
           </span>
           {#if guarded && open}<span class="act-hint">{t("act.guard.cover")}</span>{/if}

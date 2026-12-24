@@ -2,13 +2,13 @@
 // about a third longer and in brackets. Nobody translates it. It's there to look at: a word
 // that's cut off has lost its closing bracket, a sentence glued together in code shows its
 // seams, and anything still in plain English never went through `t()`.
+import accents from "./accents.json";
 import { asks, format, mapText, type Message, type Node } from "./message";
 
-// (Only letters every typeface the page loads has, so the words keep their face and their width.)
-const ACCENTS: Record<string, string> = {
-  a: "á", c: "ç", d: "ð", e: "é", i: "í", n: "ñ", o: "ö", p: "þ", u: "ü", y: "ý",
-  A: "Á", C: "Ç", D: "Ð", E: "É", I: "Í", N: "Ñ", O: "Ö", P: "Þ", U: "Ü", Y: "Ý",
-};
+// (Only letters every typeface the page loads has, so the words keep their face and their width.
+// The list is a file of its own because the fit checks read it too, to find a button by its
+// made-up name: site/scripts/fit.mjs.)
+const ACCENTS: Record<string, string> = accents;
 const accent = (text: string) => text.replace(/[A-Za-z]/g, (c) => ACCENTS[c] ?? c);
 const NO_RULES = { plural: () => "other", number: (n: number) => String(n) };
 

@@ -145,7 +145,7 @@
 </script>
 
 <div class="part" data-display={display} data-at={align}><div class="in">
-  {#if named && (why || !OWN.includes(display))}<span class="label name">{name}</span>{/if}
+  {#if named && (why || !OWN.includes(display))}<span class="label name" data-fit="cut">{name}</span>{/if}
   <div class="box" bind:clientWidth={boxW} bind:clientHeight={boxH}><div class="drawn" style:zoom={zoom === 1 ? null : zoom} style:--z={zoom}>
     {#if why}
       <!-- (A page of ship readings would say it once each.) -->
@@ -180,7 +180,7 @@
     {:else if shape}
       <div class="round"><Gauge label={name} look={scale} {shape} pieces={built} {color} inner={second} compact={card} /></div>
     {:else if display === "bar"}
-      <div class="painted" class:wordless={card} style:--accent={paint}><Bar {label} value={level} tone={barTone} text={said} empty={look.text} /></div>
+      <div class="painted" class:wordless={card} style:--accent={paint} data-fit="cut"><Bar {label} value={level} tone={barTone} text={said} empty={look.text} /></div>
     {:else if display === "lights" || display === "steps" || display === "chevrons" || display === "honeycomb" || display === "dots"}
       <Cells kind={display === "lights" ? "leds" : display} label={name} name={label} value={level} {alarm} text={said} {color} />
     {:else if display === "pips" || display === "stars"}

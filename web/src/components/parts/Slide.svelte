@@ -70,7 +70,7 @@
 </script>
 
 <div class="slide {d} {kind}" class:up style:--c={color} bind:clientWidth={boxW} bind:clientHeight={boxH} role="img" aria-label={t("part.aria.plain", { label, text })}>
-  {#if name || text}<div class="head"><span class="label">{name}</span><span class="val num">{text}</span></div>{/if}
+  {#if name || text}<div class="head"><span class="label" data-fit="cut">{name}</span><span class="val num">{text}</span></div>{/if}
   <div class="art" bind:clientWidth={w} bind:clientHeight={h}>
     <svg width={w} height={h} aria-hidden="true">
       {#if kind === "ground"}

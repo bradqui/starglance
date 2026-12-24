@@ -144,4 +144,10 @@
     font-size: 0.74rem;
     color: var(--text-3);
   }
+  /* (a word longer than the card breaks inside itself before it runs over the next card) */
+  .start > b,
+  .start > span:last-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
 </style>

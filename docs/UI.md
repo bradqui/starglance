@@ -35,6 +35,7 @@ It's the short version. The details live in four other documents, and this guide
 | Fleet cards | `fleet/Cards.svelte`, `fleet/MemberCard.svelte`, `lib/priority.ts` |
 | Phones | `lib/phone.svelte.ts`, `PhoneNav.svelte` |
 | Fitting and zoom | `lib/fill.svelte.ts`, `lib/fit.ts`, `lib/scale.ts` (`zoomOf`) |
+| Fitting another language's words | `lib/snug.svelte.ts` (a row of tabs or choices pulls itself together), `web/src/lang/notes.json` (`max`), `site/scripts/fit.mjs` (the check) |
 | What moves | `lib/motion.ts`, `lib/beat.ts`, `lib/beat.svelte.ts`, `lib/beat-css.ts`, `lib/glow.svelte.ts`, `lib/seen.ts` |
 
 The page is Svelte 5 with TypeScript. `web/src/lib/types.ts` mirrors the Python models, so a change to one is a change to both.
@@ -295,6 +296,20 @@ Every string a page shows is a key in `web/src/lang/en.json`, and code shows it 
 
 Look at your change with `?lang=en-XA`, a made-up language of accented, longer words in brackets. Text still in plain English isn't a key yet, and a missing closing bracket is text that's cut off. `?lang=fr` shows a real one.
 
+### Fitting them
+
+The pages were drawn for English, and **English looks exactly as it did**: whatever makes room for another language takes effect only in another language, or only when words are longer than their room (decision 343.1).
+
+- **Check it with the two scripts, in a language:** `LANG_TAG=en-XA npm run phone` and `LANG_TAG=en-XA npm run screens` in `site/` (PowerShell: `$env:LANG_TAG="en-XA"; npm run phone`), then again with `de` and `ja`, the longest words and the widest letters. Each page is loaded twice, in English and in the language, and the run fails on text that's **cut off**, **out of its box** or in a row that **scrolls sideways** in the language and not in English, as well as on everything the checks fail for in English. In a language `screens` also goes through the cockpit's layouts, Settings and the fleet's views at 1920×1080, 1440×900, 1366×768 and 1280×720. `PHONE_ONLY`, `PHONE_SIZE` and `SCREENS_ONLY` narrow a run down while you work on one page. CI runs `screens` and the phones' demo pages (`PHONE_OPS=0`) in `en-XA` after the English runs; the ops' pages in a language are yours to run.
+- **A row of tabs or choices** (`set-tabs`, `view-tabs`, the kit's `Seg`) takes `use:snug` (`lib/snug.svelte.ts`). In another language it closes up when its words don't fit: `data-snug="1"` (less air, closer letters), then `"2"`, then `"3"`, where the row's own rule says what happens (a second line, or scrolling with a fade). It never touches a page in English, and it measures when the row's box or words change, never per reading.
+- **A short word with a set room gets a `max`** in `notes.json`, and every language's file is held to it (`web/lang-files.test.ts`). Shorten the translation, with a standard abbreviation if need be, before changing the page. A `max` counts letters, and Chinese, Japanese and Korean letters are about twice as wide, so look at those too.
+- **A word that changes keeps the room of the longest it can be in the language on show:** stack the candidates with `t()` (`grid-area: 1 / 1`), or give a part's reading its `longest` from the language's own words (`lib/parts/readings.ts`). Never a width in pixels worked out for the English word.
+- **A name that can break takes a second line** before it runs over what's beside it: `min-width: 0` and `overflow-wrap: anywhere` on the label of a card in a grid (Settings → Look's designs).
+- **Something that's cut on purpose says so.** A name, a place or a list of them that ends in "…" past its room, in English too, gets `data-fit="cut"` (so does a tape of numbers that moves behind a window), and a row that scrolls sideways when it holds more than fits gets `data-fit="scroll"`. The check lets those be. The same goes for the few labels English cuts too where their box is small or somebody else's to size: a system's name on the Power panel's pills, the lamps under the warning lights, a reading's name in a part the player sized, a pick list's sentence. Don't mark a label that English shows whole at every size to get past the check: shorten the word or make room.
+- **A rule for every language but English** starts `:root:not([lang="en"])` (in a component, `:global(:root:not([lang="en"]))`): the point where an op's buttons fold under **More** comes a third sooner there. The made-up language counts as not English.
+- **Typefaces.** The bundled faces hold Latin letters only (Fontsource's `latin` files). They have every letter and mark that German, French, Italian, Spanish and Portuguese use, and the made-up language's. They don't have arrows (→ ↑ ↓), ✓, ▶ or ⅓, which are drawn in the system's face, so use those as signs, not as letters of a word. Chinese, Japanese and Korean are drawn in the system's own families, named for each language in `app.css` (`--faces`, `--faces-mono`), and nothing is downloaded for them. Don't name a family in a component: use `var(--font)`, `var(--font-display)` and `var(--mono)`, which end in those.
+- **Thousands in French** are written with a plain no-break space (`whole()` sees to it), because no bundled face has the narrow one.
+
 `web/lang-rules.test.ts` fails on words written into a file that was moved to keys. Files from before are listed in `web/lang-not-yet.json`. Take a file off the list when you move it, and never add one. A name or a piece of data that has to stay as written goes in that test's `KEPT` list with a true reason, by how it starts or as a table's names (`names`).
 
 ## Accessibility
@@ -312,7 +327,8 @@ Look at your change with `?lang=en-XA`, a made-up language of accented, longer w
 - [ ] Looked at in all five designs, dark and light: `?design=holo&scheme=light` (and `?theme=DRAK` for a maker).
 - [ ] Desktop: 1920×1080, 1440×900, 1366×768 and 1280×720 in every layout, with no scrollbar and nothing cut off. Fleet cards also at 2560×1440.
 - [ ] Phone: 390×844, 360×740, 844×390, and a tablet at 820×1180 and 1180×820, with touch on (`?phone=1` previews the phone layout in a desktop browser; a tablet needs a touch emulation, as `site/scripts/phone.mjs` does). With a mouse, nothing should have grown.
-- [ ] New words are keys in `web/src/lang/en.json`, and the change reads right with `?lang=en-XA`: nothing in plain English, nothing cut off.
+- [ ] New words are keys in `web/src/lang/en.json`, and the change reads right with `?lang=en-XA`: nothing in plain English, nothing cut off. `LANG_TAG=en-XA npm run phone` and `LANG_TAG=en-XA npm run screens` in `site/` say the same for every page they visit; run them with `de` and `ja` too after changing a row of tabs, a small label or anything with a set width.
+- [ ] English looks as it did: what makes room for longer words is `use:snug`, a `max`, wrapping, or a rule under `:root:not([lang="en"])`, never a new size for everybody.
 - [ ] Nothing jumps while readings change (play a recording: `uv run python -m starglance run --replay --open`).
 - [ ] What moves follows [PERFORMANCE.md](PERFORMANCE.md); if it changed what moves, compared by pixels against the build before.
 - [ ] `npm run check` and `npm test` in `web/`; `npm run demo && npm run phone && npm run screens` in `site/` (CI runs them too; `phone` checks the tablet sizes too, and the Ops screens on a test hub, so it needs `uv`).

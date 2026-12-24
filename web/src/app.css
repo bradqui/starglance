@@ -95,6 +95,35 @@
   color-scheme: dark;
 }
 
+/* What stands behind a theme's typefaces (decision 343.1; themes.ts puts these after the
+   theme's own in --font, --font-display and --mono). The page's typefaces are bundled with
+   their Latin letters only, so Chinese, Japanese and Korean are drawn in the system's own:
+   named here for each, the families made for small text on a screen, so the words aren't
+   left to the browser's default (for --mono that's a face from the 1990s, or a serif one).
+   Nothing is downloaded: a family the device doesn't have is passed over for the next. */
+:root {
+  --faces: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --faces-mono: ui-monospace, Consolas, monospace;
+}
+:root:lang(ja) {
+  --faces-own: "Yu Gothic UI", "Meiryo UI", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Noto Sans CJK JP";
+}
+:root:lang(ko) {
+  --faces-own: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR";
+}
+:root:lang(zh) {
+  --faces-own: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC";
+}
+:root:lang(zh-Hant) {
+  --faces-own: "Microsoft JhengHei UI", "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC";
+}
+/* (Signs the page uses as marks, ✓ ✕ → ▶, come first from the system's symbol face, as they
+   do in English: the same families draw them a whole letter wide, wider than their boxes.) */
+:root:is(:lang(ja), :lang(ko), :lang(zh)) {
+  --faces: "Segoe UI Symbol", "Apple Symbols", var(--faces-own), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --faces-mono: ui-monospace, Consolas, "Segoe UI Symbol", "Apple Symbols", var(--faces-own), monospace;
+}
+
 /* Effects (Settings → Display): the designs' glows, Holo's backdrop and Glass's blur
    (designs.css) show only with html.fx. */
 html.fx {
@@ -464,6 +493,23 @@ html.phone {
 .view-tabs.small > button {
   padding: 2px 8px;
   font-size: 0.66rem;
+}
+/* A language whose words are longer than English's (lib/snug.svelte.ts, spec decision
+   343.1; never in English): less air and closer letters, then none, before a word is cut. */
+.view-tabs[data-snug] > button {
+  padding-inline: 4px;
+  letter-spacing: min(var(--label-spacing), 0.05em);
+}
+.view-tabs:is([data-snug="2"], [data-snug="3"]) > button {
+  padding-inline: 3px;
+  letter-spacing: 0;
+}
+/* (and when even that is too wide, on a phone mostly, the words take a second line) */
+.view-tabs[data-snug="3"] > button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.1;
+  text-align: center;
 }
 /* Touch screens: a button's bigger touch area (.tap) reaches outside the row, so the row
    doesn't clip; the end buttons round their own corners instead. */

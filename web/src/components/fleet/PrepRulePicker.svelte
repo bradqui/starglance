@@ -19,7 +19,7 @@
 </script>
 
 <span class="rule">
-  <select class="set-select" bind:value={kind} aria-label={label}>
+  <select class="set-select" data-fit="cut" bind:value={kind} aria-label={label}>
     <option value="">{t("ops.auto.by_hand")}</option>
     {#each PREP_RULES as r (r.kind)}<option value={r.kind}>{t(`prep.rule.${r.kind}.pick`)}</option>{/each}
   </select>

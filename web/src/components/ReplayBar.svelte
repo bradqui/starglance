@@ -229,7 +229,7 @@
           style:left="{(c.start / dur) * 100}%"
           style:width="{((c.end - c.start) / dur) * 100}%"
         >
-          <span>{c.title}</span>
+          <span data-fit="cut">{c.title}</span>
         </div>
       {/each}
       <div class="played" style:width="{(shown / dur) * 100}%"></div>

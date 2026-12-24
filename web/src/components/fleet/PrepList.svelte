@@ -77,7 +77,7 @@
 </script>
 
 {#each groups as g (g.id)}
-  <small class="label from">{g.title}</small>
+  <small class="label from" data-fit="cut">{g.title}</small>
   <ol class="items">
     {#each g.lines as l (l.item.id)}
       {@const id = l.item.id}
