@@ -56,7 +56,7 @@ describe("the page's words (docs/UI.md)", () => {
 
   it("has no words written into a file that was moved to keys", () => {
     const again = found.filter((f) => !waits(f.file) && f.words.length).map((f) => `${f.file}: ${f.words.map((w) => `[${w.where}] ${w.text}`).join(" | ")}`);
-    expect(again, "put these in src/lang/en.json and show them with t()").toEqual([]);
+    expect(again, "put these in src/lang/en.json and show them with t() (a tool's own file may wait instead: add it to lang-not-yet.json)").toEqual([]);
   });
 
   it("lists as waiting only files that are, and only real ones", () => {
