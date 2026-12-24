@@ -1,12 +1,6 @@
 [
   "components/header/ToolPick.svelte",
-  "components/tools/ToolsView.svelte",
-  "components/tools/mining/ContentsEditor.svelte",
-  "components/tools/mining/MiningPage.svelte",
-  "components/tools/mining/MiningSettings.svelte",
-  "components/tools/mining/OreBar.svelte",
-  "components/tools/mining/RemoveForm.svelte",
-  "components/tools/mining/ShipCard.svelte",
+  "components/tools/",
   "lib/mining.ts",
   "lib/tools.svelte.ts",
   "pair/scan.ts"
