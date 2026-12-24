@@ -1,5 +1,5 @@
 <script module lang="ts">
-  type Tab = "rates" | "shots" | "history";
+  type Tab = "rates" | "sold" | "shots" | "history";
   /** The section open last, so checking the same thing twice doesn't start over. */
   let last = $state<Tab>("rates");
 </script>
@@ -17,10 +17,13 @@
   import Group from "../../settings/Group.svelte";
   import Row from "../../settings/Row.svelte";
   import Toggle from "../../settings/Toggle.svelte";
+  import Sales from "../Sales.svelte";
+  import type { SalesPart } from "../../../lib/sales";
 
   let {
     m,
     mats,
+    now,
     writes,
     history,
     onClose,
@@ -28,6 +31,7 @@
     m: MiningState;
     /** Ore names and quality bands. */
     mats: Materials;
+    now: number;
     writes: boolean;
     /** The sessions, which are the Tools view's own (decision 271.2). */
     history?: Snippet;
@@ -36,6 +40,7 @@
 
   const TABS = $derived<[Tab, string][]>([
     ["rates", "Your rates"],
+    ...(m.sales ? [["sold", "Sold"] as [Tab, string]] : []),
     ...(m.captures ? [["shots", "Screenshots"] as [Tab, string]] : []),
     ...(history ? [["history", "History"] as [Tab, string]] : []),
   ]);
@@ -136,6 +141,8 @@
             {/if}
           </div>
         </Group>
+      {:else if tab === "sold" && m.sales}
+        <Sales sales={m.sales} count={m.sales_count} {now} {writes} onundo={(id) => call({ action: "unsell", id })} onolder={(most) => miningCall<SalesPart>({ action: "sales", most })} />
       {:else if tab === "shots" && m.captures}
         <!-- Capture Cargo's own screenshots (decision 280.3): the game keeps every one, so here's
              how many are left and a way to delete them, never the player's own. -->

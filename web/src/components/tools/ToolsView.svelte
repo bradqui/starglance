@@ -21,11 +21,13 @@
     unsaved,
     when,
     type ToolHostInfo,
+    type ToolId,
     type ToolSession,
     type ToolsProblem,
     type ToolsState,
   } from "../../lib/tools.svelte";
   import { auec, scu } from "../../lib/mining";
+  import { madeInAll, madeLabel } from "../../lib/sales";
   import Ask from "../settings/Ask.svelte";
   import Group from "../settings/Group.svelte";
   import Row from "../settings/Row.svelte";
@@ -60,8 +62,8 @@
   const writes = $derived(!view.remote && !!tools && !tools.newer);
   const startEnd = $derived(!!tools && !tools.newer);
   // A tool's own changes (Mining's ships, bags and contents): the PC's, and a device's with
-  // Full control, as for the rest of the cockpit (decision 280.2).
-  const toolWrites = $derived(asPC() && !!tools && !tools.newer);
+  // Full control where a decision says so (Mining: 280.2), as the agent does.
+  const may = (id: ToolId) => asPC() && (!view.remote || !!PAGES[id].devices) && !!tools && !tools.newer;
 
   let busy = $state(false);
   let error = $state("");
@@ -121,10 +123,10 @@
     const t = s.totals;
     if (t && (t.ore > 0 || t.inert > 0)) {
       let mined = `${scu(t.ore)} SCU mined`;
-      if (t.value > 0) mined += ` ≈ ${auec(t.value)} aUEC${active >= 600000 ? ` (${auec((t.value * 3600000) / active)}/h)` : ""}`;
-      if (t.unrated > 0) mined += `, ${scu(t.unrated)} unrated`;
       if (t.lost) mined += `, ${scu(t.lost)} lost`;
       parts.push(mined);
+      const worth = madeLabel(t, active);
+      if (worth) parts.push(worth);
     }
     const ships = spanNames(s.ships);
     const places = spanNames(s.places);
@@ -158,7 +160,8 @@
     now,
     materials: tools?.materials ?? { bands: [], ores: [], inert: "" },
     framed,
-    writes: toolWrites,
+    writes: may(tool.id),
+    may,
     session: {
       running: running != null,
       line: nowLine,
@@ -174,9 +177,7 @@
   // This week in History: how many sessions, what they mined and its worth.
   const week = $derived.by(() => {
     const recent = history.filter((s) => s.ended && now - s.ended < 7 * 86400000);
-    const ore = recent.reduce((x, s) => x + (s.totals?.ore ?? 0), 0);
-    const value = recent.reduce((x, s) => x + (s.totals?.value ?? 0), 0);
-    return recent.length ? { n: recent.length, ore, value } : null;
+    return recent.length ? { n: recent.length, ...madeInAll(recent.flatMap((s) => (s.totals ? [s.totals] : []))) } : null;
   });
 </script>
 
@@ -209,7 +210,7 @@
     <Group title="History" note={history.length ? undefined : "Sessions you end show here."} bare={!history.length}>
       {#if week}
         <p class="week">
-          This week · <span class="num">{week.n}</span> session{week.n === 1 ? "" : "s"}{#if week.ore > 0} · <span class="num">{scu(week.ore)}</span> SCU mined{#if week.value > 0} ≈ <span class="num">{auec(week.value)}</span> aUEC{/if}{/if}
+          This week · <span class="num">{week.n}</span> session{week.n === 1 ? "" : "s"}{#if week.ore > 0}{" · "}<span class="num">{scu(week.ore)}</span> SCU mined{/if}{#if week.made != null}{week.left ? " ≈ " : " · "}<span class="num">{auec(week.made)}</span> aUEC{/if}
         </p>
       {/if}
       {#each history as s (s.id)}

@@ -3,7 +3,8 @@
   // tool's page"): a header band with its name, role and fill; its slots, loadout and where
   // it was last known, with its actions; then its bags (those sharing an assumed split as one
   // row ×N, empties folded by type), each bar split by ore colour, and its own hold.
-  import { duration, when } from "../../../lib/tools.svelte";
+  import { handoff } from "../../../lib/refinery";
+  import { duration, pickTool, when } from "../../../lib/tools.svelte";
   import {
     addUp,
     bagNames,
@@ -23,6 +24,7 @@
   import EditForm from "./EditForm.svelte";
   import OreBar from "./OreBar.svelte";
   import RemoveForm from "./RemoveForm.svelte";
+  import SellForm from "./SellForm.svelte";
 
   let {
     m,
@@ -30,6 +32,7 @@
     now,
     pick,
     writes,
+    refines = false,
     onpick,
     onaddbags,
     onresult,
@@ -50,6 +53,8 @@
     /** What Update contents is on. */
     pick: { kind: "ship" | "bag"; id: string } | null;
     writes: boolean;
+    /** A refinery job can be started from here: Refine › is offered. */
+    refines?: boolean;
     onpick: (p: { kind: "ship" | "bag"; id: string }) => void;
     /** Go to Update contents, on this ship: from Unload, when it's due first. */
     onupdate: () => void;
@@ -80,6 +85,7 @@
   let unloading = $state(false);
   let removing = $state(false);
   let editing = $state(false);
+  let selling = $state(false);
   let carrier = $state("");
   let chosen = $state<string[]>([]);
   const full = $derived(attached.filter((b) => b.fill >= 0.0005));
@@ -89,7 +95,7 @@
   function openUnload() {
     carrier = carriers[0]?.id ?? "";
     suggest();
-    removing = editing = false;
+    removing = editing = selling = false;
     unloading = true;
   }
   function suggest() {
@@ -131,6 +137,13 @@
     else if (folds) expanded = !expanded;
   }
   const stale = $derived(ship.mined_since_ms >= 60000);
+  /** Its ore to a new refinery job, in Refinery (decision 309.1). */
+  const hasOre = $derived(allLines.some((l) => l.kind === "ore" && l.amount >= 0.005));
+  function refine() {
+    if (dirty) return onresult("Save or clear Update contents first.");
+    handoff.ship = ship.id;
+    pickTool("refinery");
+  }
 
   // The line under the name (decision 289.1): slots and loadout for a mining ship, what's
   // stowed for a carrier, then where it is.
@@ -196,9 +209,11 @@
         {#if ship.role === "mining" && carriers.length}
           <button type="button" class="set-btn small" disabled={busy} onclick={openUnload}>{unloadTo}</button>
         {/if}
+        {#if hasOre && refines}<button type="button" class="set-btn small" onclick={refine}>Refine ›</button>{/if}
+        {#if allLines.some((l) => l.amount >= 0.005)}<button type="button" class="set-btn small" aria-expanded={selling} onclick={() => ((unloading = removing = editing = false), (selling = !selling))}>Sell…</button>{/if}
         <button type="button" class="set-btn small" onclick={() => onaddbags(ship.id)}>+ Bags</button>
-        <button type="button" class="set-btn small" aria-expanded={editing} onclick={() => ((unloading = removing = false), (editing = !editing))}>Edit…</button>
-        <button type="button" class="set-btn small" aria-expanded={removing} onclick={() => ((unloading = editing = false), (removing = !removing))}>Remove…</button>
+        <button type="button" class="set-btn small" aria-expanded={editing} onclick={() => ((unloading = removing = selling = false), (editing = !editing))}>Edit…</button>
+        <button type="button" class="set-btn small" aria-expanded={removing} onclick={() => ((unloading = editing = selling = false), (removing = !removing))}>Remove…</button>
       </span>
     {/if}
     {#if stale}<span class="nudge">You've mined for {duration(ship.mined_since_ms)} since your last update.</span>{/if}
@@ -208,6 +223,9 @@
   {/if}
   {#if removing}
     <div class="rm"><RemoveForm {m} {ship} {bags} {dirty} onclose={() => (removing = false)} {onresult} /></div>
+  {/if}
+  {#if selling}
+    <div class="rm"><SellForm {ship} lines={allLines} {slots} {dirty} onclose={() => (selling = false)} {onresult} /></div>
   {/if}
   {#if unloading}
     <div class="unload" transition:fold>
@@ -267,6 +285,14 @@
         {/if}
       {/if}
     {/each}
+    {#if ship.refined?.length}
+      <div class="own">
+        <span class="label">Refined</span>
+        {#each ship.refined as l, i (i)}
+          <span class="small">{l.what} <span class="muted num">{qualityLabel(l.quality)}</span> · <span class="num">{scu(l.amount)}</span></span>
+        {/each}
+      </div>
+    {/if}
     {#if ship.lines.length}
       <div class="own">
         <span class="label">Own hold</span>
@@ -274,7 +300,7 @@
           <span class="small"><i class="sw" style:background={oreColour(l, slots)}></i>{l.what}{#if l.kind !== "inert"} <span class="muted num">{qualityLabel(l.quality)}</span>{/if} · <span class="num">{scu(l.amount)}</span></span>
         {/each}
       </div>
-    {:else if !bags.length}
+    {:else if !bags.length && !ship.refined?.length}
       <p class="muted small">Nothing aboard.</p>
     {/if}
   </div>
