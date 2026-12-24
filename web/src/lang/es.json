@@ -4112,7 +4112,6 @@
   "error.mining.nothing_to_unload": "No hay nada que descargar en el soporte de {ship}.",
   "error.mining.one_slot": "{ship} tiene {slots} ranura para sacos.",
   "error.mining.one_slot_in_use": "{ship} tiene {slots} ranura para sacos y {used} en uso.",
-  "error.mining.only_bags_at_station": "En una estación solo se pueden dejar sacos.",
   "error.mining.pick_another_ship": "Elige otra nave.",
   "error.mining.pick_bag": "Elige un saco.",
   "error.mining.pick_ship": "Elige una nave.",

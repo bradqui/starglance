@@ -4112,7 +4112,6 @@
   "error.mining.nothing_to_unload": "{ship}의 거치대에 내릴 것이 없습니다.",
   "error.mining.one_slot": "{ship}의 가방 슬롯은 {slots}개입니다.",
   "error.mining.one_slot_in_use": "{ship}의 가방 슬롯은 {slots}개이고 {used}개가 사용 중입니다.",
-  "error.mining.only_bags_at_station": "정거장에는 가방만 두고 갈 수 있습니다.",
   "error.mining.pick_another_ship": "다른 함선을 선택하세요.",
   "error.mining.pick_bag": "가방을 선택하세요.",
   "error.mining.pick_ship": "함선을 선택하세요.",

@@ -4112,7 +4112,6 @@
   "error.mining.nothing_to_unload": "Niente da scaricare sulla rastrelliera di {ship}.",
   "error.mining.one_slot": "{ship} ha {slots} slot per sacche.",
   "error.mining.one_slot_in_use": "{ship} ha {slots} slot per sacche, di cui {used} in uso.",
-  "error.mining.only_bags_at_station": "In una stazione si possono lasciare solo sacche.",
   "error.mining.pick_another_ship": "Scegli un’altra nave.",
   "error.mining.pick_bag": "Scegli una sacca.",
   "error.mining.pick_ship": "Scegli una nave.",

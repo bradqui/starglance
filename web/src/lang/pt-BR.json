@@ -4112,7 +4112,6 @@
   "error.mining.nothing_to_unload": "Não há nada para descarregar no suporte de {ship}.",
   "error.mining.one_slot": "{ship} tem {slots} encaixe de bolsa.",
   "error.mining.one_slot_in_use": "{ship} tem {slots} encaixe de bolsa e {used} em uso.",
-  "error.mining.only_bags_at_station": "Só bolsas podem ficar em uma estação.",
   "error.mining.pick_another_ship": "Escolha outra nave.",
   "error.mining.pick_bag": "Escolha uma bolsa.",
   "error.mining.pick_ship": "Escolha uma nave.",

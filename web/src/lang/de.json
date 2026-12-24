@@ -4112,7 +4112,6 @@
   "error.mining.nothing_to_unload": "An der Halterung der {ship} ist nichts zum Entladen.",
   "error.mining.one_slot": "{ship} hat {slots} Sackplatz.",
   "error.mining.one_slot_in_use": "{ship} hat {slots} Sackplatz, belegt sind {used}.",
-  "error.mining.only_bags_at_station": "An einer Station können nur Säcke zurückgelassen werden.",
   "error.mining.pick_another_ship": "Wähle ein anderes Schiff.",
   "error.mining.pick_bag": "Wähle einen Sack.",
   "error.mining.pick_ship": "Wähle ein Schiff.",

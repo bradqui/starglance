@@ -2,6 +2,8 @@
   "components/header/ToolPick.svelte",
   "components/tools/",
   "lib/mining.ts",
+  "lib/refinery.ts",
+  "lib/sales.ts",
   "lib/tools.svelte.ts",
   "pair/scan.ts"
 ]

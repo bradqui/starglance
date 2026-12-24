@@ -4112,7 +4112,6 @@
   "error.mining.nothing_to_unload": "{ship} 的挂架上没有可卸下的东西。",
   "error.mining.one_slot": "{ship} 有 {slots} 个矿袋槽位。",
   "error.mining.one_slot_in_use": "{ship} 有 {slots} 个矿袋槽位，已用 {used} 个。",
-  "error.mining.only_bags_at_station": "只有矿袋可以留在空间站。",
   "error.mining.pick_another_ship": "请选另一艘飞船。",
   "error.mining.pick_bag": "请选一个矿袋。",
   "error.mining.pick_ship": "请选一艘飞船。",
