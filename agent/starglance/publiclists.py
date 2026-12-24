@@ -64,8 +64,9 @@ SPREAD = 0.2
 """A copy is good for up to this much longer, by chance."""
 
 KEY_FILE = Path(__file__).parent / "uex-token"
-"""UEX's key for the app. A release has it (the build puts it there); the source never does.
-The release looks for this name, or the header's, in the agent's code, so both stay here."""
+"""UEX's key for the app. The build of a release or a test build puts it there; the source
+never has it. The build looks for this name, or the header's, in the agent's code, so both
+stay in this file."""
 KEY_VERSION = "1"
 """Sent with the key: UEX takes it only from versions on its list. It isn't the app's, and goes
 up only to cut off the versions before (decision 287.7)."""
@@ -324,6 +325,16 @@ class PublicLists:
         self._unread[name] = (n + 1, self._clock() + UNREAD_S[min(n, len(UNREAD_S) - 1)])
         log.warning("Public lists: UEX's %s can't be used: %s", name, why)
 
+    @staticmethod
+    async def _body(r: aiohttp.ClientResponse) -> bytes:
+        """The whole answer, however many pieces it comes in."""
+        body = bytearray()
+        async for chunk in r.content.iter_chunked(65536):
+            body += chunk
+            if len(body) > MAX_BYTES:
+                raise BadList("far too large")
+        return bytes(body)
+
     async def _get(self, http: aiohttp.ClientSession, name: str) -> bytes:
         headers = {}
         if self._key and self.api == uex.API:  # UEX itself, never a stand-in
@@ -337,19 +348,14 @@ class PublicLists:
                 raise KeyRefused
             if r.status == 403:
                 # UEX's own no is about the key; another's (a firewall's page) will pass.
-                if uex.refusal((await r.content.read(10_001))[:10_001]) is not None:
+                if uex.refusal(await self._body(r)) is not None:
                     raise KeyRefused
                 raise aiohttp.ClientError("HTTP 403")
             if r.status in (301, 302, 303, 307, 308, 400, 404, 410):
                 raise BadList(f"HTTP {r.status}")  # it moved or is gone, and stays so
             if r.status != 200:
                 raise aiohttp.ClientError(f"HTTP {r.status}")
-            body = bytearray()
-            async for chunk in r.content.iter_chunked(65536):
-                body += chunk
-                if len(body) > MAX_BYTES:
-                    raise BadList("far too large")
-            raw = bytes(body)
+            raw = await self._body(r)
             no = uex.refusal(raw)
             if no == "key":
                 raise KeyRefused

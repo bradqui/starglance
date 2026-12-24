@@ -725,6 +725,34 @@ def test_a_refused_key_is_asked_less_and_less_and_never_without(monkeypatch, no)
     asyncio.run(work())
 
 
+def test_a_no_in_two_pieces_is_still_uexs():
+    async def work():
+        first, gone = asyncio.Event(), web.StreamResponse(status=403)
+
+        async def pieces(request: web.Request) -> web.StreamResponse:
+            await gone.prepare(request)
+            await gone.write(b'{"status": "not_')
+            first.set()
+            await asyncio.sleep(0.05)
+            await gone.write(b'allowed", "http_code": 403}')
+            return gone
+
+        app = web.Application()
+        app.add_routes([web.get("/2.0/{name}", pieces)])
+        runner = web.AppRunner(app)
+        await runner.setup()
+        at = web.TCPSite(runner, "127.0.0.1", 0)
+        await at.start()
+        port = at._server.sockets[0].getsockname()[1]
+        f = PublicLists(api=f"http://127.0.0.1:{port}/2.0/", clock=lambda: NOW)
+        await f.set_on(True, "finder")
+        await settled(f)
+        await runner.cleanup()
+        assert first.is_set() and f.state()["uex"]["refused"]
+
+    asyncio.run(work())
+
+
 def test_a_firewalls_no_isnt_uexs():
     async def work():
         async with Uex() as site:
