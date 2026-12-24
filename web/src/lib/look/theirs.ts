@@ -1,11 +1,13 @@
 // The layouts and themes another member lets the fleet take copies of (decision 307.1). They
 // come from somebody else, so they go through the readers a shared file does, and into your
 // own only as a shared file does: opened, looked at, and added.
+import { Told } from "../actions/said";
 import { parseLayout, type CustomLayout } from "../custom/model";
 import { t } from "../lang/lang.svelte";
 import { openPicked } from "../share/ask";
 import { fileName, pack, toText, type Doc } from "../share/file";
 import { saved } from "../share/pc";
+import { told } from "../told";
 import { parseTheme, type CustomTheme } from "./model";
 
 export interface Theirs {
@@ -28,7 +30,10 @@ export async function askTheirs(member: string, hub: string | null): Promise<The
   const id = encodeURIComponent(member);
   const r = await fetch(hub === null ? `/api/looks/${id}` : `/api/fleet/looks?hub=${encodeURIComponent(hub)}&member=${id}`, { cache: "no-store" });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error((data as { error?: string }).error ?? t("lookedit.theirs.refused", { status: String(r.status) }));
+  if (!r.ok) {
+    const status = String(r.status);
+    throw new Told(told(data, () => t("lookedit.theirs.refused", { status })));
+  }
   return parseTheirs(data);
 }
 

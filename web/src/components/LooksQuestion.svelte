@@ -2,7 +2,9 @@
   // Once per fleet, after the player has made a layout or a theme: who in the fleet gets them
   // (decision 307.1). Nothing is sent before it's answered, and it's asked on the PC only.
   // Built from the settings kit (settings.css, docs/THEMES.md).
+  import { sayOf, Told, type Said } from "../lib/actions/said";
   import { dialog, fade } from "../lib/motion";
+  import { told } from "../lib/told";
   import { levelChoices, levelHint, type LooksLevel } from "../lib/look/levels";
   import type { UplinkStatus } from "../lib/types";
   import Group from "./settings/Group.svelte";
@@ -22,7 +24,7 @@
   let later = $state<string[]>([]);
   let level = $state<LooksLevel>("fleet");
   let busy = $state(false);
-  let error = $state("");
+  let error = $state.raw<Said | null>(null);
 
   /** The hubs that would take them now. */
   const takers = $derived(
@@ -44,7 +46,7 @@
 
   async function answer(hub: string) {
     busy = true;
-    error = "";
+    error = null;
     try {
       const r = await fetch("/api/agent/looks", {
         method: "POST",
@@ -52,11 +54,14 @@
         body: JSON.stringify({ hub, looks: level }),
       });
       const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(data.error ?? t("kit.said.agent", { status: String(r.status) }));
+      if (!r.ok) {
+        const status = String(r.status);
+        throw new Told(told(data, () => t("kit.said.agent", { status })));
+      }
       fleets = data.fleets ?? [];
       level = "fleet";
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     } finally {
       busy = false;
     }
@@ -76,7 +81,7 @@
         </Row>
       </Group>
       <p class="set-note"><T id="looksq.note" values={{ keep: t("looksq.keep"), settings: t("settings.title"), agent: t("settings.tab.agent") }} /></p>
-      {#if error}<p class="set-alert" role="alert">{error}</p>{/if}
+      {#if error}<p class="set-alert" role="alert">{error()}</p>{/if}
     </div>
     <footer class="foot">
       <button class="set-btn" onclick={() => (later = [...later, hub])}>{t("looksq.later")}</button>

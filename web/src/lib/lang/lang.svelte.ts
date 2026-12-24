@@ -11,7 +11,7 @@
 // holds keys, never words.
 import en from "../../lang/en.json";
 import { chain, ENGLISH, language, MADE_UP, nearest } from "./languages";
-import { fits, format, MAX_LENGTH, parse, pieces, type Message, type Piece, type Rules, type Values } from "./message";
+import { asks, fits, format, MAX_LENGTH, parse, pieces, type Message, type Piece, type Rules, type Values } from "./message";
 import { pseudo } from "./pseudo";
 
 /** A key of the English file: every string there is. */
@@ -143,6 +143,14 @@ export function parts(key: Key, values?: Values): Piece[] {
  *  string, or null when this page has no such key. */
 export function maybe(key: string, values?: Values): string | null {
   return Object.hasOwn(ENGLISH_WORDS, key) ? t(key as Key, values) : null;
+}
+
+/** The values such a key's message asks for, or null when this page has no such key. What
+ *  came as data may not bring them all (another version's answer), and a message without
+ *  one would show its `{name}`. No language asks for more than English does (`fits`). */
+export function wants(key: string): ReadonlySet<string> | null {
+  const m = english(key);
+  return m === null ? null : asks(m).values;
 }
 
 /** The language on show. */

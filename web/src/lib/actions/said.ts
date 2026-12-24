@@ -2,6 +2,9 @@
 // file, where one was saved. They're kept as what to say and not as text, because `t()`
 // follows the page's language only while it's drawing (docs/UI.md, "Words in other
 // languages"): the page calls them where it shows them.
+//
+// What the hub or the agent said went wrong becomes one of these in lib/told.ts: by its
+// code where the page has the words, and as it came where it doesn't (decision 341.1).
 
 /** Says it, in the language on show. */
 export type Said = () => string;

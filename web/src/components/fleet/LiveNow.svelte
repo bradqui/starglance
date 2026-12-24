@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sayOf, type Said } from "../../lib/actions/said";
   import Ask from "../settings/Ask.svelte";
   import { api } from "../../lib/api";
   import { checksFor, needsYou, onOp, opShard } from "../../lib/command";
@@ -41,7 +42,7 @@
   const compact = $derived(ops.length > 3);
   let opened = $state<number | null>(null);
   let team = $state<Record<number, string>>({});
-  let error = $state("");
+  let error = $state.raw<Said | null>(null);
   /** The op the last thing tried was on, so its card says what went wrong. */
   let failed = $state<number | null>(null);
   let busy = $state(false);
@@ -50,7 +51,7 @@
   const onNow = $derived(ops.find((o) => onOp(o, me.id) && !(o.away ?? []).includes(me.id)));
 
   async function call(action: string, op: Op, extra: Record<string, unknown> = {}) {
-    error = "";
+    error = null;
     failed = op.id;
     busy = true;
     try {
@@ -61,7 +62,7 @@
       else if (action === "decline") await api("DELETE", `/api/ops/${op.id}/invite`);
       else if (action === "signup") await api("PUT", `/api/ops/${op.id}/signup`, extra);
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     } finally {
       busy = false;
     }
@@ -173,7 +174,7 @@
             {/if}
           </div>{/if}
         {/if}
-        {#if error && failed === op.id}<p class="set-alert" role="alert">{error}</p>{/if}
+        {#if error && failed === op.id}<p class="set-alert" role="alert">{error()}</p>{/if}
       </div>
     {/each}
   </section>

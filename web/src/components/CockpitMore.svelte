@@ -13,7 +13,9 @@
   import Row from "./settings/Row.svelte";
   import Seg from "./settings/Seg.svelte";
   import WhatsNewRow from "./WhatsNewRow.svelte";
+  import { sayOf, type Said } from "../lib/actions/said";
   import { t } from "../lib/lang/lang.svelte";
+  import { beside } from "../lib/told";
 
   let {
     agent,
@@ -46,15 +48,15 @@
   // A device marks; the report itself is made on the PC (docs/REPORTS.md).
   const canReport = $derived(asPC() && !demo);
   // What marking came to: done, or why not (the PC's own words).
-  let markNote = $state<{ done: true } | { error: string } | null>(null);
+  let markNote = $state.raw<{ done: true } | { error: Said } | null>(null);
   async function mark() {
     markNote = null;
     try {
       await markNow();
       markNote = { done: true };
     } catch (e) {
-      const error = (e as Error).message;
-      markNote = error ? { error } : null;
+      const error = sayOf(e);
+      markNote = error() ? { error } : null;
     }
   }
   const status = $derived(
@@ -62,7 +64,7 @@
       ? t(view.remote ? "more.conn.no_pc" : "more.conn.no_agent")
       : agent?.streaming
         ? t("conn.live")
-        : (agent?.message ?? t("conn.connecting")),
+        : (beside(agent, "message")?.() ?? agent?.message ?? t("conn.connecting")),
   );
 </script>
 
@@ -101,7 +103,7 @@
         label={t("topbar.mark.label")}
         hint={markNote
           ? "error" in markNote
-            ? markNote.error
+            ? markNote.error()
             : t("more.mark.done")
           : marked
             ? t("more.mark.marked", { n: marked })

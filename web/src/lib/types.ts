@@ -265,6 +265,11 @@ export interface TelemetryEvent {
   data: Record<string, unknown>;
 }
 
+/** What a sentence from the agent or a hub was filled in with, beside its code (decisions
+ * 331.1 and 336.1). The page says the sentence by its code where it has the words
+ * (lib/told.ts); an older agent or hub sends neither. */
+export type ToldValues = Record<string, string | number>;
+
 export interface AgentState {
   type: "state";
   connected: boolean;
@@ -273,6 +278,9 @@ export interface AgentState {
   log_only?: boolean;
   port: number | null;
   message: string;
+  /** `message`'s code and values (`beside(state, "message")`). */
+  message_code?: string | null;
+  message_values?: ToldValues | null;
   /** Why there's no telemetry, when the agent can tell: the game is running with it
    * switched off, this build of the game doesn't serve it, or the game wants a
    * passphrase the agent doesn't have (5.0). */
@@ -658,6 +666,9 @@ export interface UplinkStatus {
   hub: string;
   member: string | null;
   message?: string | null;
+  /** `message`'s code and values: the agent's own, or the hub's as it turned the PC away. */
+  message_code?: string | null;
+  message_values?: ToldValues | null;
   hub_version?: string | null;
   /** The org's name (from its hub). */
   org?: string | null;
@@ -679,6 +690,8 @@ export interface ReportsStatus {
   hotkey: string | null;
   hotkey_on: boolean;
   hotkey_error: string | null;
+  hotkey_error_code?: string | null;
+  hotkey_error_values?: ToldValues | null;
   hotkeys: { id: string; label: string }[];
   marks: { id: string; t: number; source: string }[];
   /** Sent to a paired device: only availability and the marks (reports are made on the PC). */
@@ -693,6 +706,8 @@ export interface UpdaterStatus {
   state: "idle" | "downloading" | "checking" | "installing" | "error";
   progress: number | null;
   error: string | null;
+  error_code?: string | null;
+  error_values?: ToldValues | null;
   auto: boolean;
   /** Ask GitHub for the latest release (at start and every few hours). */
   check: boolean;
@@ -708,6 +723,8 @@ export interface UpdaterStatus {
   checked: number | null;
   checking: boolean;
   check_error: string | null;
+  check_error_code?: string | null;
+  check_error_values?: ToldValues | null;
   releases: string;
   /** Open What's new by itself (decision 274.1): a Stable release this PC hasn't shown yet. */
   whats_new?: boolean;
@@ -728,4 +745,22 @@ export interface LinkOffer {
   /** The game install whose telemetry is off, to switch on with the same click. */
   telemetry?: { channel: string; path: string } | null;
   error?: string;
+  error_code?: string | null;
+  error_values?: ToldValues | null;
+}
+
+/** The PC's notice of what a device, or you on a fleet's page, just did (decision 63). */
+export interface DeviceAction {
+  /** Who: a device's name as it's shown, or the agent's words for you or a crewmate. */
+  device: string;
+  /** Those words' code and values, when they are the agent's ("You, on Example Org's page"). */
+  device_code?: string | null;
+  device_values?: ToldValues | null;
+  /** The action it used, */
+  action?: string;
+  /** or what it changed, in the agent's words, with their code. */
+  text?: string;
+  text_code?: string | null;
+  /** When the page heard of it. */
+  at: number;
 }

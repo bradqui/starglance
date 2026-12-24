@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sayOf, type Said } from "../lib/actions/said";
   import { slides } from "../lib/motion";
   // Report a problem (docs/REPORTS.md): pick the moment (a mark, an event, or now), say
   // what happened, read the report as it will be sent, save it to Downloads and open a
@@ -54,7 +55,7 @@
   type Pick = { kind: "mark"; id: string; t: number } | { kind: "event"; t: number; item: Item } | { kind: "now"; t: number };
 
   let tl = $state<Timeline | null>(null);
-  let error = $state("");
+  let error = $state.raw<Said | null>(null);
   /** Which action the error is about, so it shows beside that action. */
   let failed = $state("");
   let busy = $state<string | null>(null);
@@ -74,7 +75,7 @@
   const marks = $derived([...(status?.marks ?? [])].sort((a, b) => b.t - a.t));
 
   async function load() {
-    error = "";
+    error = null;
     try {
       tl = await reportCall<Timeline>("timeline");
       part ||= tl.parts[0] ?? "";
@@ -84,7 +85,7 @@
         pick = m ? { kind: "mark", id: m.id, t: m.t } : { kind: "now", t: tl.now };
       }
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
       failed = "load";
     }
   }
@@ -92,17 +93,17 @@
 
   async function run(what_: string, fn: () => Promise<void>) {
     busy = what_;
-    error = "";
+    error = null;
     try {
       await fn();
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
       failed = what_;
     } finally {
       busy = null;
     }
   }
-  const errorFor = (k: string) => (error && failed === k ? error : "");
+  const errorFor = (k: string) => (error && failed === k ? error() : "");
 
   const windowNote = $derived(
     pick ? t("report.window.note", { from: clock(pick.t - before * 60_000), to: clock(pick.t + after * 60_000) }) : undefined,

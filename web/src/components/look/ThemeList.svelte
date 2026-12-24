@@ -99,7 +99,7 @@
       {/each}
     </div>
   {:else}
-    <p class="set-note">{themeStore.loaded ? t("lookedit.list.none") : (themeStore.error ?? t("lookedit.list.loading"))}</p>
+    <p class="set-note">{themeStore.loaded ? t("lookedit.list.none") : (themeStore.error?.() ?? t("lookedit.list.loading"))}</p>
   {/if}
   {#if canEdit}
     <div class="set-inline"><button type="button" class="set-btn" disabled={!themeStore.room} onclick={() => edit(null)}>{t("lookedit.list.new")}</button><OpenFile disabled={!themeStore.room} /></div>
@@ -107,7 +107,7 @@
   {:else if themeStore.all.length}
     <p class="set-note">{t("lookedit.list.pc_only")}</p>
   {/if}
-  {#if themeStore.loaded && themeStore.error}<p class="set-alert" role="alert">{themeStore.error}</p>{/if}
+  {#if themeStore.loaded && themeStore.error}<p class="set-alert" role="alert">{themeStore.error()}</p>{/if}
 </Group>
 
 <style>

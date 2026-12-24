@@ -58,6 +58,7 @@
   import { keepAwake } from "./lib/wakelock.svelte";
   import { phone } from "./lib/phone.svelte";
   import { maybe, t } from "./lib/lang/lang.svelte";
+  import { beside } from "./lib/told";
   import T from "./components/T.svelte";
 
   // The demo page (GitHub Pages) passes a recording player instead of the agent's socket,
@@ -457,6 +458,8 @@
   });
   // (The reasons with words of their own: `app.why.off` and the rest.)
   const WHY = ["off", "not_served", "passphrase"];
+  /** What the agent says it's doing, by its code where it gave one (lib/told.ts). */
+  const agentSays = $derived(beside(live.agent, "message")?.() ?? live.agent?.message);
   const why = $derived.by(() => {
     const reason = live.agent?.reason ?? "";
     if (reason === "passphrase" && view.remote) return t("app.why.passphrase_device", { settings: t("settings.title"), agent: t("settings.tab.agent") });
@@ -585,14 +588,14 @@
         <p>{t("app.waiting.connected.how")}</p>
       {:else}
         <h1>{t("app.waiting.game.title")}</h1>
-        <p>{t("app.waiting.game.detail", { message: live.agent?.message ?? t("app.waiting.game.starting"), why })}</p>
+        <p>{t("app.waiting.game.detail", { message: agentSays ?? t("app.waiting.game.starting"), why })}</p>
       {/if}
     </section>
   {:else}
     {#if logOnly}
       <!-- In the Focus strip's row: it needs the ship's readings, which aren't there. -->
       <p class="focus-strip log-only" role="status">
-        <T id="app.log_only" values={{ message: live.agent?.message ?? "", why }} />
+        <T id="app.log_only" values={{ message: agentSays ?? "", why }} />
       </p>
     {:else if strip && phase && !customizing}<FocusStrip {ctx} {phase} />{/if}
     <div class="dash-row dock-{prefs.actionsDock}" class:with-actions={drawer} class:open={drawer && prefs.actionsOpen}>

@@ -1,23 +1,28 @@
 <script lang="ts">
   import { pop } from "../../lib/motion";
   import { ICONS, iconFor, shortName } from "../../lib/actions/info";
+  import { asCame, type Said } from "../../lib/actions/said";
   import { actionsStore } from "../../lib/actions/store.svelte";
   import { parts, t } from "../../lib/lang/lang.svelte";
+  import { beside } from "../../lib/told";
+  import type { DeviceAction } from "../../lib/types";
 
   // On the PC: which device just used which action (spec decision 63), or changed what
   // (Full control, decision 68), for a few seconds, so nothing you didn't do goes unnoticed.
   // Never takes the pointer. The action stands out (its icon, its name in the accent):
   // a chip is bold all through, so bold alone wouldn't tell it from the rest.
-  let {
-    latest,
-  }: { latest: { device: string; action?: string; text?: string; at: number } | null } = $props();
+  let { latest }: { latest: DeviceAction | null } = $props();
 
   const SHOW_MS = 4000;
-  let shown = $state<{ device: string; action: string | null; did: string } | null>(null);
+  // Who and what are kept as what to say: the agent's words for them come with a code
+  // ("You, on Example Org's page", "changed your layouts"), and a device's own name comes
+  // as it is.
+  let shown = $state.raw<{ device: Said; action: string | null; did: Said | null } | null>(null);
 
   $effect(() => {
     if (!latest) return;
-    shown = latest.text ? { device: latest.device, did: latest.text, action: null } : { device: latest.device, did: "", action: latest.action ?? "" };
+    const device = beside(latest, "device") ?? asCame(latest.device);
+    shown = latest.text ? { device, did: beside(latest, "text"), action: null } : { device, did: null, action: latest.action ?? "" };
     const timer = setTimeout(() => (shown = null), SHOW_MS);
     return () => clearTimeout(timer);
   });
@@ -35,7 +40,7 @@
     <span class="text">
       {#if used}
         <!-- "Leia's tablet used [Gear]": the action is the message's <what>, wherever a language puts it. -->
-        {#each parts("act.device.used", { device: shown.device, action: used.label }) as p, i (i)}
+        {#each parts("act.device.used", { device: shown.device(), action: used.label }) as p, i (i)}
           {#if p.tag === "what"}
             {#if p.text}
               <span class="what">
@@ -48,7 +53,7 @@
           {/if}
         {/each}
       {:else}
-        <span class="who">{t("act.device.did", { device: shown.device, did: shown.did })}</span>
+        <span class="who">{t("act.device.did", { device: shown.device(), did: shown.did?.() ?? "" })}</span>
       {/if}
     </span>
   </div>

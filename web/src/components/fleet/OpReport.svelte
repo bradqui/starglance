@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sayOf, type Said } from "../../lib/actions/said";
   import { wingVar } from "../../lib/safe";
   import Ask from "../settings/Ask.svelte";
   import { api, copy } from "../../lib/api";
@@ -43,12 +44,12 @@
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
-  let error = $state("");
+  let error = $state.raw<Said | null>(null);
   async function remove() {
     try {
       await api("DELETE", `/api/ops/${op.id}/report`);
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     }
   }
 </script>
@@ -130,7 +131,7 @@
       {/each}
     </ol>
   {/if}
-  {#if error}<p class="error">{error}</p>{/if}
+  {#if error}<p class="error">{error()}</p>{/if}
 </section>
 
 <style>

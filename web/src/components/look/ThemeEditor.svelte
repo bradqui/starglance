@@ -293,7 +293,7 @@
       </div>
     </aside>
 
-    <p class="said" role="status">{themeStore.error ?? said?.() ?? ""}</p>
+    <p class="said" role="status">{themeStore.error?.() ?? said?.() ?? ""}</p>
   </div>
 {/if}
 

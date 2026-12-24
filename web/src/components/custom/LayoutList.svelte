@@ -121,7 +121,7 @@
     {#if !here.length}
       <p class="set-note">
         {#if !layoutStore.loaded}
-          {layoutStore.error ?? t("custom.list.loading")}
+          {layoutStore.error?.() ?? t("custom.list.loading")}
         {:else if canEdit}
           {t("custom.list.none", { instead: prefs.layout !== "custom" ? "nothing" : phone.on ? "panels" : "center", center: t("layout.center.name") })}
         {:else}
@@ -140,7 +140,7 @@
   {:else if here.length}
     <p class="set-note">{t("custom.list.pc_only")}</p>
   {/if}
-  {#if layoutStore.loaded && layoutStore.error}<p class="set-alert" role="alert">{layoutStore.error}</p>{/if}
+  {#if layoutStore.loaded && layoutStore.error}<p class="set-alert" role="alert">{layoutStore.error()}</p>{/if}
 </Group>
 
 {#if here.length > 1 && prefs.layout === "custom"}

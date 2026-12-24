@@ -3,6 +3,7 @@
   // then "Link this PC" hands the app a one-time starglance:// link (the app registers the
   // scheme when it starts, and asks before linking). Nothing to type or paste. The page
   // watches the account's PCs to say when it worked.
+  import { sayOf, type Said } from "../../lib/actions/said";
   import { onDestroy } from "svelte";
   import { api } from "../../lib/api";
   import { DISCORD_URL } from "../../lib/help";
@@ -24,7 +25,7 @@
 
   let phase = $state<"idle" | "opening" | "waiting" | "linked">("idle");
   let linked = $state("");
-  let error = $state("");
+  let error = $state.raw<Said | null>(null);
   let copied = $state(false);
   let timer: ReturnType<typeof setInterval> | undefined;
   let hint: ReturnType<typeof setTimeout> | undefined;
@@ -34,7 +35,7 @@
   });
 
   async function linkPC() {
-    error = "";
+    error = null;
     phase = "opening";
     try {
       const before = new Set((await api<Pc[]>("GET", "/api/me/agents")).map((p) => p.id));
@@ -65,7 +66,7 @@
         }
       }, 2000);
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
       phase = "idle";
     }
   }
@@ -119,7 +120,7 @@
           <!-- The button's own word for trying again, so the two can't drift apart. -->
           <p class="set-alert warn" aria-live="polite"><T id="setup.link.waiting" values={{ again: t("setup.link.again"), host: location.host, settings: t("settings.title"), agent: t("settings.tab.agent"), manual: t("agent.join.manual") }} /></p>
         {/if}
-        {#if error}<p class="set-alert" role="alert">{error}</p>{/if}
+        {#if error}<p class="set-alert" role="alert">{error()}</p>{/if}
       {/snippet}
     </Row>
   {/if}

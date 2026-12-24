@@ -3,7 +3,9 @@
   // agent asked the hub whose it is, and here the person says yes or no. Nothing is linked
   // before Join. Any website can open such a link, so the hub's address is shown plainly.
   // Built from the settings kit (settings.css, docs/THEMES.md).
+  import { sayOf, Told, type Said } from "../lib/actions/said";
   import { dialog, fade } from "../lib/motion";
+  import { beside, told } from "../lib/told";
   import type { LinkOffer } from "../lib/types";
   import Group from "./settings/Group.svelte";
   import Row from "./settings/Row.svelte";
@@ -19,7 +21,7 @@
   // svelte-ignore state_referenced_locally
   let machine = $state(offer.machine);
   let busy = $state(false);
-  let error = $state("");
+  let error = $state.raw<Said | null>(null);
   let switched = $state(false);
   // Any website can open a link, and a new one replaces the request shown here. Join waits
   // a moment after that, so a click meant for the request before can't land on this one.
@@ -57,7 +59,7 @@
 
   async function answer(accept: boolean) {
     busy = true;
-    error = "";
+    error = null;
     try {
       const r = await fetch("/api/agent/offer", {
         method: "POST",
@@ -70,11 +72,14 @@
         }),
       });
       const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(data.error ?? t("kit.said.agent", { status: String(r.status) }));
+      if (!r.ok) {
+        const status = String(r.status);
+        throw new Told(told(data, () => t("kit.said.agent", { status })));
+      }
       if (data.telemetry_changed) switched = true;
       if (accept) dispatchEvent(new CustomEvent("ft:fleets-changed"));
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     } finally {
       busy = false;
     }
@@ -96,7 +101,7 @@
     {#if offer.state === "checking"}
       <p class="set-note">{host ? t("link.checking", { host }) : t("link.checking_unnamed")}</p>
     {:else if offer.state === "error"}
-      <p class="set-alert" role="alert">{offer.error}</p>
+      <p class="set-alert" role="alert">{beside(offer, "error")?.() ?? offer.error}</p>
     {:else if offer.state === "done"}
       <Group>
         <Row label={t("link.you.label")} hint={t("link.you.hint")}><span class="val">{offer.member}</span></Row>
@@ -153,7 +158,7 @@
         <button class="set-btn" onclick={fleetSettings}>{t("link.share")}</button>
         <button class="set-btn primary" onclick={close}>{t("kit.done")}</button>
       {:else}
-        {#if error}<p class="set-alert foot-error" role="alert">{error}</p>{/if}
+        {#if error}<p class="set-alert foot-error" role="alert">{error()}</p>{/if}
         <span class="grow"></span>
         <button class="set-btn" disabled={offer.state === "joining"} onclick={close}>{t("link.cancel")}</button>
         <button class="set-btn primary" disabled={busy || !settled || offer.state === "joining"} onclick={() => answer(true)}

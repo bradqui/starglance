@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sayOf, type Said } from "../../lib/actions/said";
   import { onMount } from "svelte";
   import { api } from "../../lib/api";
   import { t } from "../../lib/lang/lang.svelte";
@@ -16,7 +17,7 @@
 
   let info = $state<{ org: string; role: string } | null>(null);
   let phase = $state<"loading" | "ready" | "error">("loading");
-  let error = $state("");
+  let error = $state.raw<Said | null>(null);
   let name = $state("");
   let busy = $state(false);
 
@@ -25,20 +26,20 @@
       info = await api("GET", `/api/invite/${encodeURIComponent(code)}`);
       phase = "ready";
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
       phase = "error";
     }
   });
 
   async function join(e: Event) {
     e.preventDefault();
-    error = "";
+    error = null;
     busy = true;
     try {
       await api("POST", "/api/join", { code, name });
       location.href = "/"; // signed in: the setup steps come next
     } catch (err) {
-      error = (err as Error).message;
+      error = sayOf(err);
       busy = false;
     }
   }
@@ -58,7 +59,7 @@
     <p>{t("join.checking")}</p>
   {:else if phase === "error"}
     <h1>{t("join.error.title")}</h1>
-    <p class="set-alert" role="alert">{error}</p>
+    <p class="set-alert" role="alert">{error?.()}</p>
     <p>{t("join.error.hint")}</p>
   {:else if info}
     <div class="intro">
@@ -75,7 +76,7 @@
           <input class="set-input" bind:value={name} placeholder={t("join.name.placeholder")} maxlength="32" required aria-label={t("join.name.label")} />
           <button class="set-btn primary" disabled={busy}>{t("join.name.button")}</button>
         </form>
-        {#snippet more()}{#if error}<p class="set-alert" role="alert">{error}</p>{/if}{/snippet}
+        {#snippet more()}{#if error}<p class="set-alert" role="alert">{error()}</p>{/if}{/snippet}
       </Row>
     </Group>
     <p class="next">{t("join.next")}</p>

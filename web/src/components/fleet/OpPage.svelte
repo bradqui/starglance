@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sayOf, type Said } from "../../lib/actions/said";
   import { ease } from "../../lib/motion";
   import { onMount, untrack } from "svelte";
   import { api } from "../../lib/api";
@@ -120,19 +121,19 @@
   let answer = $state<OpAnswer>(untrack(() => mine?.answer ?? "going"));
   let ship = $state(untrack(() => mine?.ship ?? ""));
   let note = $state(untrack(() => mine?.note ?? ""));
-  let error = $state("");
+  let error = $state.raw<Said | null>(null);
   /** Where the last thing tried was: signing up, or running the op (its buttons, moving
    * people), so the problem shows beside it. */
   let errorAt = $state<"signup" | "slot" | "op" | "prep">("op");
   let busy = $state(false);
   async function run(fn: () => Promise<unknown>, at: "signup" | "op" | "prep" = "op") {
-    error = "";
+    error = null;
     errorAt = at;
     busy = true;
     try {
       await fn();
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     } finally {
       busy = false;
     }
@@ -143,19 +144,20 @@
   function chooseSlot(v: string) {
     asReserve = v === "reserve";
     slot = v === "" || v === "reserve" ? null : Number(v);
-    if (errorAt === "slot") error = "";
+    if (errorAt === "slot") error = null;
   }
   function pick(id: number) {
     if (!canSign) return;
     slot = id;
     asReserve = false;
-    if (errorAt === "slot") error = "";
+    if (errorAt === "slot") error = null;
     if (answer === "cant") answer = "going";
   }
   const signUp = () => {
     if (answer !== "cant" && op.slots.length && slot === null && !asReserve) {
       errorAt = "slot";
-      error = reserve ? t("oppage.slot.choose_reserve") : t("oppage.slot.choose");
+      const key = reserve ? "oppage.slot.choose_reserve" : "oppage.slot.choose";
+      error = () => t(key);
       return;
     }
     return run(() => {
@@ -312,7 +314,7 @@
     </div>
     {#if plans && !runs}<p class="muted">{t("oppage.live_note")}</p>{/if}
   {/if}
-  {#if error && errorAt === "op"}<p class="set-alert op-error" role="alert">{error}</p>{/if}
+  {#if error && errorAt === "op"}<p class="set-alert op-error" role="alert">{error()}</p>{/if}
 </section>
 
 {#snippet plan()}
@@ -489,7 +491,7 @@
                 {/each}
               </select>
               {#snippet more()}
-                {#if error && errorAt === "slot"}<p class="set-alert" role="alert">{error}</p>{/if}
+                {#if error && errorAt === "slot"}<p class="set-alert" role="alert">{error()}</p>{/if}
               {/snippet}
             </Row>
           {/if}
@@ -532,7 +534,7 @@
             <button class="set-btn primary tap" disabled={busy} onclick={signUp}>{mine ? t("oppage.signup.update") : t("oppage.signup.button")}</button>
             {#if mine}<button class="set-btn tap" disabled={busy} onclick={withdraw}>{t("oppage.signup.withdraw")}</button>{/if}
           </div>
-          {#if error && errorAt === "signup"}<p class="set-alert" role="alert">{error}</p>{/if}
+          {#if error && errorAt === "signup"}<p class="set-alert" role="alert">{error()}</p>{/if}
           {#if mine?.waitlist}
             {@const team = teamOf(mine.slot)}
             {@const held = team ? heldUntil(team, now) : null}
@@ -553,7 +555,7 @@
               {myDone === myLines.length ? t("oppage.prep.done") : t("oppage.prep.todo")}
             </p>
             <PrepList {op} lines={myLines} {now} {busy} name={nameOf} onAnswer={answerPrep} />
-            {#if error && errorAt === "prep"}<p class="set-alert" role="alert">{error}</p>{/if}
+            {#if error && errorAt === "prep"}<p class="set-alert" role="alert">{error()}</p>{/if}
           </section>
         {/if}
       {:else}

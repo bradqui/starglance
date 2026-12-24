@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sayOf, type Said } from "../../lib/actions/said";
   import { onMount, tick, untrack } from "svelte";
   import { t } from "../../lib/lang/lang.svelte";
   import { opCalls, type OpAct } from "../../lib/opcalls";
@@ -290,7 +291,7 @@
   const slotsOf = (wing: string) => form.slots.filter((s) => s.wing === wing);
 
   // -- saving
-  let error = $state("");
+  let error = $state.raw<Said | null>(null);
   let busy = $state(false);
   /** What's missing, by where to say so (shown once you try to save). */
   let checked = $state(false);
@@ -302,7 +303,7 @@
   async function save(post: boolean) {
     checked = true;
     if (planProblems(form).size) {
-      error = t("planner.fix");
+      error = () => t("planner.fix");
       await tick(); // then show the first one, wherever it is
       document.querySelector(".plan .set-alert")?.scrollIntoView({ block: "center", behavior: "smooth" });
       return;
@@ -337,7 +338,7 @@
         .map(({ auto, value, ...p }) => ({ ...p, wing: p.wing || null, slot: p.slot || null, auto: prepRule(auto, value) })),
       post,
     };
-    error = "";
+    error = null;
     busy = true;
     try {
       const calls = opCalls(act);
@@ -345,7 +346,7 @@
       done = true;
       onSaved(saved.id);
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     } finally {
       busy = false;
     }
@@ -354,7 +355,7 @@
 
 <Dialog title={op ? t("planner.title.change", { op: op.title }) : t("planner.title.new")} wide {onClose} unsaved={() => dirty}>
   {#snippet footer()}
-    {#if error}<p class="set-alert foot-error" role="alert">{error}</p>{/if}
+    {#if error}<p class="set-alert foot-error" role="alert">{error()}</p>{/if}
     <span class="grow"></span>
     {#if op}
       <button class="set-btn primary" disabled={busy} onclick={() => save(false)}>{t("kit.save")}</button>

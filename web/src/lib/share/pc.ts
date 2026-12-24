@@ -1,12 +1,13 @@
 // Files on their way in and out of this page: saving one, reading what's on the PC for a
 // backup, and restoring one (all of it, or none).
 import { parseDeck, type ActionDeck } from "../actions/model";
-import { asCame, Told, type Said } from "../actions/said";
+import { Told, type Said } from "../actions/said";
 import { appWindow } from "../appwin.svelte";
 import { layoutStore } from "../custom/store.svelte";
 import { t } from "../lang/lang.svelte";
 import { themeStore } from "../look/store.svelte";
 import type { Prefs } from "../prefs.svelte";
+import { told } from "../told";
 import { fromText, pack, toText, unpack, type Doc } from "./file";
 import type { Made } from "./restore";
 
@@ -34,7 +35,8 @@ export async function saved(d: Doc, name: string): Promise<Said | null> {
   const api = appWindow.api;
   if (api?.save_file) {
     const r = await api.save_file(name, base64(data));
-    if (r.error) throw new Error(r.error);
+    const wrong = told(r);
+    if (wrong) throw new Told(wrong);
     const as = r.name;
     return as ? () => t("share.saved.as", { name: as }) : null;
   }
@@ -60,9 +62,9 @@ async function keepDeck(d: ActionDeck | null): Promise<Said | undefined> {
   try {
     const r = await fetch(DECK, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ deck: d }) });
     if (r.ok) return undefined;
-    const said = ((await r.json().catch(() => ({}))) as { error?: string }).error;
+    const body = (await r.json().catch(() => ({}))) as { error?: string };
     const status = String(r.status);
-    if (said != null) return said ? asCame(said) : undefined;
+    if (body.error != null) return told(body) ?? undefined;
     return () => t("share.pc.deck_refused", { status });
   } catch {
     return () => t("share.pc.unreachable");
@@ -74,7 +76,7 @@ export async function made(): Promise<Made> {
   await Promise.all([layoutStore.flush(), themeStore.flush()]);
   await Promise.all([layoutStore.load(), themeStore.load()]);
   const wrong = layoutStore.error ?? themeStore.error;
-  if (wrong) throw new Error(wrong);
+  if (wrong) throw new Told(wrong);
   return { layouts: layoutStore.all, themes: themeStore.all, pages: (await deck())?.pages ?? [] };
 }
 
@@ -88,9 +90,9 @@ export const BEFORE_CHANGED = "sg:before";
 let held: string | null = null;
 
 async function put(next: Made): Promise<void> {
-  // (The layouts' and themes' stores say why in their own words, as text.)
+  // (The layouts' and themes' stores say why in their own words.)
   const wrong = (await layoutStore.replace(next.layouts)) ?? (await themeStore.replace(next.themes));
-  if (wrong) throw new Error(wrong);
+  if (wrong) throw new Told(wrong);
   const why = wrong == null ? await keepDeck(next.pages.length ? { v: 1, pages: next.pages } : null) : undefined;
   if (why) throw new Told(why);
 }

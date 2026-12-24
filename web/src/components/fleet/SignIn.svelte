@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sayOf, type Said } from "../../lib/actions/said";
   import { api } from "../../lib/api";
   import { DISCORD_URL } from "../../lib/help";
   import { t } from "../../lib/lang/lang.svelte";
@@ -15,16 +16,16 @@
   let code = $state("");
   let invite = $state("");
   let devName = $state("");
-  let error = $state("");
+  let error = $state.raw<Said | null>(null);
 
   async function useCode(e: Event) {
     e.preventDefault();
-    error = "";
+    error = null;
     try {
       await api("POST", "/api/signin/code", { code });
       location.reload();
     } catch (err) {
-      error = (err as Error).message;
+      error = sayOf(err);
     }
   }
   function useInvite(e: Event) {
@@ -79,7 +80,7 @@
         />
         <button class="set-btn">{t("signin.submit")}</button>
       </form>
-      {#snippet more()}{#if error}<p class="set-alert" role="alert">{error}</p>{/if}{/snippet}
+      {#snippet more()}{#if error}<p class="set-alert" role="alert">{error()}</p>{/if}{/snippet}
     </Row>
   </Group>
 
