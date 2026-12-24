@@ -855,7 +855,7 @@ def test_a_limit_in_a_sentence_is_a_value():
     assert slots.value.said == {
         "error": "Bag slots: 0 to 12.",
         "code": "mining.bad_slots",
-        "values": {"limit": 12},
+        "values": {"most": 12},
     }
     m.ship_add("Prospector", "MISC Prospector", "mining", toolmining.MAX_SLOTS, kind)
     with pytest.raises(errors.Invalid) as bags:
@@ -863,17 +863,17 @@ def test_a_limit_in_a_sentence_is_a_value():
     assert bags.value.said == {
         "error": "Add 1 to 64 bags at a time.",
         "code": "mining.bad_bag_count",
-        "values": {"limit": 64},
+        "values": {"most": 64},
     }
     assert toolmining._bad_quality("Gold").said == {
         "error": "Gold: quality is a number, 0 to 1000.",
         "code": "mining.bad_quality",
-        "values": {"what": "Gold", "limit": 1000},
+        "values": {"what": "Gold", "most": 1000},
     }
     assert toolmining._bad_quality("").said == {
         "error": "A line: quality is a number, 0 to 1000.",
         "code": "mining.bad_quality_unnamed",
-        "values": {"limit": 1000},
+        "values": {"most": 1000},
     }
 
 

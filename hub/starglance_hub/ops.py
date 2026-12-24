@@ -1766,7 +1766,7 @@ def _auto(value) -> dict | None:
     if kind == "kills":
         if not isinstance(v, int) or isinstance(v, bool) or not 1 <= v <= MAX_KILLS:
             raise OpError(
-                400, "Kills is a number, 1 to {limit}.", "objective.bad_kills", limit=MAX_KILLS
+                400, "Kills is a number, 1 to {most}.", "objective.bad_kills", most=MAX_KILLS
             )
         return {"kind": kind, "value": v}
     if kind in ("contract", "arrive", "quantum"):

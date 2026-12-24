@@ -99,15 +99,15 @@ def _bad_quality(what: str) -> Invalid:
     """A line's quality isn't one: named by its ore where the line has one."""
     if what:
         return Invalid(
-            "{what}: quality is a number, 0 to {limit}.",
+            "{what}: quality is a number, 0 to {most}.",
             "mining.bad_quality",
             what=what,
-            limit=QUALITY_MAX,
+            most=QUALITY_MAX,
         )
     return Invalid(
-        "A line: quality is a number, 0 to {limit}.",
+        "A line: quality is a number, 0 to {most}.",
         "mining.bad_quality_unnamed",
-        limit=QUALITY_MAX,
+        most=QUALITY_MAX,
     )
 
 
@@ -392,7 +392,7 @@ class Mining(Tool):
         if role not in ("mining", "carrier"):
             raise Invalid("A ship is for mining or a carrier.", "mining.bad_role")
         if not 0 <= rack <= MAX_SLOTS:
-            raise Invalid("Bag slots: 0 to {limit}.", "mining.bad_slots", limit=MAX_SLOTS)
+            raise Invalid("Bag slots: 0 to {most}.", "mining.bad_slots", most=MAX_SLOTS)
         if role == "mining" and rack < 1:
             raise Invalid("A mining ship has bag slots.", "mining.needs_slots")
         if bag_type is not None:
@@ -628,7 +628,7 @@ class Mining(Tool):
         kind = self._bag_type(bag_type)
         if not 1 <= count <= MAX_BAGS_AT_ONCE:
             raise Invalid(
-                "Add 1 to {limit} bags at a time.", "mining.bad_bag_count", limit=MAX_BAGS_AT_ONCE
+                "Add 1 to {most} bags at a time.", "mining.bad_bag_count", most=MAX_BAGS_AT_ONCE
             )
         if ship is not None:
             s = self._container(ship, "ship")

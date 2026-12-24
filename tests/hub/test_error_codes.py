@@ -484,7 +484,7 @@ def test_a_limit_is_a_value_and_a_count_doesnt_change_the_words(tmp_path):
     assert too_many.value.said == {
         "error": "Kills is a number, 1 to 999.",
         "code": "objective.bad_kills",
-        "values": {"limit": 999},
+        "values": {"most": 999},
     }
     assert str(ops._too_long("notes", 1000)) == "Notes are at most 1000 characters."
 
@@ -507,7 +507,7 @@ def test_a_limit_is_a_value_and_a_count_doesnt_change_the_words(tmp_path):
                 {
                     "error": "ranks is a list (up to 20).",
                     "code": "rank.bad_list",
-                    "values": {"limit": 20},
+                    "values": {"most": 20},
                 },
             )
             token = await link_agent(hub, admin)
