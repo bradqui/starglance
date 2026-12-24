@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { roleDeck } from "./crew";
 import { readyDeck } from "./defaults";
-import { contextsOf, defaultTreatment, iconFor, opposite, search, shortName, suggestedKind, type CatalogAction } from "./info";
+import { contextsOf, defaultTreatment, iconFor, noList, opposite, search, shortName, suggestedKind, type CatalogAction } from "./info";
 import { fits, freeSpot, parseDeck, type DeckPage } from "./model";
 import { hasState, stateOf } from "./state";
 import type { Snapshot } from "../types";
@@ -254,5 +254,15 @@ describe("crew role pages (spec decision 65)", () => {
     const all = deck.pages.flatMap((p) => p.items.map((i) => i.action));
     expect(new Set(all)).toEqual(new Set(["v_power_toggle", "v_shield_raise_level_forward", "v_cooler_throttle_up", "v_some_other"]));
     expect(all).not.toContain("v_toggle_landing_system"); // not granted: not shown
+  });
+});
+
+describe("no list of actions", () => {
+  it("is told from an action the game doesn't have", () => {
+    const list = (channel: string | null, actions: unknown[]) => ({ channel, actions, report: null }) as unknown as Parameters<typeof noList>[0];
+    expect(noList(null)).toBeNull(); // still loading
+    expect(noList(list("LIVE", [{ name: "v_lights" }]))).toBeNull();
+    expect(noList(list("LIVE", []))?.tag).toBe("Can't read game files");
+    expect(noList(list(null, []))?.tag).toBe("No game found");
   });
 });

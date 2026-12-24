@@ -36,7 +36,7 @@ from pathlib import Path
 
 from starglance_shared.versions import is_beta, version_name
 
-from . import BUILD, DISCORD_URL, __version__, handover, localcall, paths
+from . import BUILD, DISCORD_URL, __version__, handover, localcall, paths, winplace
 
 log = logging.getLogger(__name__)
 
@@ -44,6 +44,9 @@ APP_NAME = "Starglance"
 BG = "#0b0f14"  # the page's dark background, so the window doesn't flash white
 FRAMELESS_DEFAULT = True
 MIN_SIZE = (420, 320)
+USUAL_SIZE = (1280, 800)
+ACTIONS_SIZE = (460, 520)
+"""The Actions pop-out's."""
 RESIZE_EDGES = frozenset(
     ["left", "right", "top", "bottom", "top-left", "top-right", "bottom-left", "bottom-right"]
 )
@@ -592,14 +595,12 @@ class App:
         minimized = hidden and p.get("show_in") == "taskbar"
         if minimized:
             hidden, self.hidden = False, False
+        place = winplace.saved_place(p, *USUAL_SIZE)
         window = self.webview.create_window(
             APP_NAME,
             self.url(),
             js_api=Api(self),
-            width=int(p.get("width", 1280)),
-            height=int(p.get("height", 800)),
-            x=p.get("x"),
-            y=p.get("y"),
+            **place,
             min_size=MIN_SIZE,
             on_top=bool(p.get("on_top", False)),
             frameless=bool(p.get("frameless", FRAMELESS_DEFAULT)),
@@ -609,8 +610,9 @@ class App:
             background_color=BG,
         )
         window.events.closing += lambda: self._on_closing(window)
-        size = (int(p.get("width", 1280)), int(p.get("height", 800)))
+        size = (place["width"], place["height"])
         window.events.shown += lambda: self._measure_frame(window, size)
+        window.events.shown += lambda: self._bring_back(window)
         window.events.shown += lambda: self._taskbar(window)
         window.events.minimized += lambda: self._on_minimized(window)
         window.events.loaded += lambda: self._loaded(window)
@@ -663,6 +665,7 @@ class App:
             try:
                 w.show()
                 w.restore()
+                self._bring_back(w, pop=True)
                 return
             except Exception:  # noqa: BLE001 (closed under us)
                 self.actions_window = None
@@ -670,22 +673,20 @@ class App:
         w = self.webview.create_window(
             f"Actions · {APP_NAME}",
             self.url("?popout=app#actions"),
-            width=int(p.get("width", 460)),
-            height=int(p.get("height", 520)),
-            x=p.get("x"),
-            y=p.get("y"),
+            **winplace.saved_place(p, *ACTIONS_SIZE),
             min_size=(240, 200),
             on_top=True,
             background_color=BG,
         )
         w.events.shown += lambda: no_activate(w)
+        w.events.shown += lambda: self._bring_back(w, pop=True)
         w.events.closing += lambda: self._remember_actions(w)
         w.events.closed += lambda: self._actions_closed(w)
         self.actions_window = w
 
     def _remember_actions(self, window) -> None:
         with contextlib.suppress(Exception):
-            if window.width > 120 and window.height > 100:
+            if window.width > 120 and window.height > 100 and winplace.worth_keeping(window):
                 self.prefs["actions_window"] = {
                     "x": window.x,
                     "y": window.y,
@@ -709,8 +710,21 @@ class App:
         page_seen(self.window, True)
         self.window.show()
         self.window.restore()
+        self._bring_back(self.window)
         self.hidden = False
         self._taskbar(self.window)
+
+    def _bring_back(self, window, *, pop: bool = False) -> None:
+        """A window that's on no screen can't be seen or dragged back, however often it's
+        shown (issue #275): it goes back to its remembered place, or to the middle of the
+        main screen. Called after every show. ``pop``: the Actions pop-out."""
+        kept = (self.prefs.get("actions_window") if pop else self.prefs) or {}
+        usual = ACTIONS_SIZE if pop else USUAL_SIZE
+        try:
+            if winplace.bring_back(window, winplace.saved_place(kept, *usual), usual):
+                log.info("The window was on no screen: brought back")
+        except Exception:  # noqa: BLE001 (never in the way of showing it)
+            log.warning("Couldn't check the window is on a screen", exc_info=True)
 
     def to_tray(self) -> None:
         """Hide the window: the agent keeps running, the page draws nothing."""
@@ -730,6 +744,10 @@ class App:
             return
         self._remember()
         self.to_tray()
+        if self.prefs.get("on_top"):
+            # Restored while hidden, a window that's always on top stays where Windows
+            # parks minimized ones, off every screen, and open (#275): show() restores it.
+            return
         with contextlib.suppress(Exception):
             window.restore()  # hidden, so nothing shows: the next show isn't minimized
 
@@ -747,7 +765,9 @@ class App:
             return
         dw, dh = getattr(self, "_frame", (0, 0))
         with contextlib.suppress(Exception):
-            if w.width > 200 and w.height > 100 and not self.maximized:
+            # Minimized, or on no screen: the place kept before is the better one (#275).
+            big = w.width > 200 and w.height > 100
+            if big and not self.maximized and winplace.worth_keeping(w):
                 self.prefs.update(x=w.x, y=w.y, width=w.width + dw, height=w.height + dh)
         save_prefs(self.prefs)
 

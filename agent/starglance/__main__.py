@@ -159,6 +159,24 @@ async def _watch_game(control) -> None:
             logging.getLogger(__name__).debug("Watching for the game's folder", exc_info=True)
 
 
+async def _watch_bindings(actions, pipeline) -> None:
+    """Every 20 seconds, whether the game's list of actions is due to be read again: a game
+    update writes its files for a long time, and Starglance may be running all along (issue
+    #256). Pages that are open then ask for the new one."""
+    import asyncio
+
+    reads = actions.reads
+    while True:
+        await asyncio.sleep(20)
+        try:
+            now = await asyncio.to_thread(actions.check_again)
+            if now != reads:
+                reads = now
+                pipeline._notify("actions", None)
+        except Exception:  # never the end of the agent
+            logging.getLogger(__name__).debug("Reading the actions again", exc_info=True)
+
+
 async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
     """The agent: read the game (or a replay), serve the local view, send to the fleet when
     linked. Until ``stop`` (an asyncio.Event) is set, or forever. ``on_ready(server)`` once
@@ -285,6 +303,7 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
         # The game's own action calls (5.0), over the reader's connection; not in a replay.
         game=GameActions(lambda: reader.session) if playhead is None else None,
     )
+    bindings_watch = loop.create_task(_watch_bindings(actions, pipeline))
     if playhead is None:
         tools_moving: set[asyncio.Task] = set()
 
@@ -333,6 +352,7 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
             tail.stop()
         auto_updates.cancel()
         update_checks.cancel()
+        bindings_watch.cancel()
         pruning.cancel()
         tool_ticking.cancel()
         await tools.close()

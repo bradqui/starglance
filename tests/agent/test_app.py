@@ -341,6 +341,13 @@ def test_where_the_app_shows(monkeypatch):
     a._on_minimized(a.window)  # the title bar's: hidden, then put back unminimized
     assert did == [("seen", False), "hide", "restore"] and a.hidden
     did.clear()
+    a.prefs["on_top"] = True
+    a._on_minimized(a.window)
+    assert did == [("seen", False), "hide"], "always on top: restored hidden, it was lost (#275)"
+    a.show()
+    assert "restore" in did, "so showing it restores it"
+    a.prefs["on_top"] = False
+    did.clear()
     assert a._on_closing(a.window) is False
     assert did == [("seen", False), "hide"]
 

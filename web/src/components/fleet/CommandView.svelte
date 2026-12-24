@@ -381,7 +381,7 @@
       <span class="grow"></span>
       {#if onOpenOp}<button class="set-btn" onclick={() => onOpenOp(op.id)}>Details</button>{/if}
     </header>
-    <OpReportView {op} report={op.report} canDelete={false} />
+    <OpReportView {op} report={op.report} canDelete={false} onHub={!act && !viewOnly} />
   </div>
 {:else}
   <div class="command" in:ease|global>
