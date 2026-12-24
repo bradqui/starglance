@@ -526,3 +526,74 @@ def test_a_bag_out_of_a_ship_says_which_ship_it_came_from(rig):
     assert bag(m, "Bag 5")["came_from"] == "Liberator"
     m.bags_move([b["id"]], to=ships["Prospector"], how="stowed")
     assert bag(m, "Bag 5")["came_from"] is None
+
+
+# ------------------------------------------ a correction is of ore that's there (PRNUM.1)
+
+
+def two_runs(rig):
+    """5 SCU from one run and 5 from the next, mixed in the Prospector's four bags."""
+    tools, m, ships, clock = rig
+    p = ships["Prospector"]
+    a = tools.start("mining")["id"]
+    m.update(p, [line(Q7, 5)])
+    tools.end()
+    clock.t = T0 + MIN
+    b = tools.start("mining")["id"]
+    m.update(p, [line(Q7, 10)])
+    assert m.totals(a)["ore"] == m.totals(b)["ore"] == 5
+    return tools, m, ships, a, b
+
+
+def test_a_correction_never_takes_back_ore_that_left_the_ship(rig):
+    tools, m, ships, a, b = two_runs(rig)
+    p = ships["Prospector"]
+    ids = [bag(m, f"Bag {i}")["id"] for i in (1, 2)]
+    m.bags_move(ids, to=ships["Liberator"], how="stowed")  # 2.5 of each run's
+    m.update(p, [])
+    assert m.totals(b)["ore"] == 2.5, "the rest is in the Liberator"
+    assert m.totals(a)["ore"] == 5
+
+
+def test_a_typing_mistake_still_comes_off_this_run_in_full(rig):
+    tools, m, ships, a, b = two_runs(rig)
+    m.update(ships["Prospector"], [line(Q7, 6)])
+    assert m.totals(b)["ore"] == 1 and m.totals(a)["ore"] == 5
+    m.update(ships["Prospector"], [line(Q7, 3)])  # 1 of this run's is there, and 5 of the other's
+    assert m.totals(b)["ore"] == 0 and m.totals(a)["ore"] == 5
+
+
+def test_a_bag_with_only_another_runs_ore_corrects_nothing_of_this_one(rig):
+    tools, m, ships, clock = rig
+    m.update(bag(m, "Bag 5")["id"], [line(Q7, 4)])  # had before, in the Liberator
+    b = tools.start("mining")["id"]
+    m.update(ships["Prospector"], [line(Q7, 5)])
+    m.update(bag(m, "Bag 5")["id"], [line(Q7, 1)])
+    assert m.totals(b)["ore"] == 5
+
+
+def test_what_a_split_rounds_off_is_corrected_too(rig):
+    tools, m, ships, _ = rig
+    p = ships["Prospector"]
+    m.bags_move([bag(m, "Bag 4")["id"]], to=p, how="stowed")
+    sid = tools.start("mining")["id"]
+    for scu in (10, 0, 7.01, 0.02, 0):  # three bags: 10 is 9.999
+        m.update(p, [line(Q7, scu)] if scu else [])
+        assert m.totals(sid)["ore"] == scu
+
+
+def test_a_correction_finds_this_runs_ore_wherever_it_is_in_the_ship(rig):
+    """One bag was full before the run: what's typed out is the run's own, not that bag's."""
+    tools, m, ships, _ = rig
+    p = ships["Prospector"]
+    for i in (2, 3, 4):
+        m.bags_move([bag(m, f"Bag {i}")["id"]], to=p, how="stowed")
+    m.update(p, [line(Q7, 8)])  # had, in Bag 1
+    m.bags_move([bag(m, "Bag 1")["id"]], to=p, how="stowed")
+    m.bags_move([bag(m, "Bag 2")["id"]], to=p, how="attached")
+    sid = tools.start("mining")["id"]
+    m.update(p, [line(Q7, 12)])
+    m.bags_move([bag(m, "Bag 1")["id"]], to=p, how="attached")
+    m.update(p, [line(Q7, 9)])
+    assert m.totals(sid)["ore"] == 1
+    assert (amount(bag(m, "Bag 1")), amount(bag(m, "Bag 2"))) == (8, 1)
