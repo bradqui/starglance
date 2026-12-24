@@ -182,23 +182,25 @@ The price lists come from UEX, which knows an app by a token of its own. Release
 
 **Setting it up** (the repository's owner):
 
-1. On UEX, under **My Apps**, make the app's key, and list the client versions it's for. The app sends a small number of its own as `X-Client-Version`, first `1`. It isn't Starglance's version: one key and one number serve every release, Stable and beta.
+1. On UEX, under **My Apps**, make the app's key, and list the client versions it's for: `0` and `1`. The app sends a small number of its own as `X-Client-Version`, which isn't Starglance's version: `1` from every release, Stable and beta, until it's raised, and always `0` from a test build.
 2. On GitHub: **Settings → Secrets and variables → Actions → Secrets → New repository secret**, name `UEX_TOKEN`. Paste the key there and nowhere else: not in an issue, a chat or a session with an AI.
 3. Make sure the `release` environment has no secret of that name (**Settings → Environments → release**). An environment's secret wins over the repository's, so releases would use that one and test builds the other, and the two could drift apart.
 4. Try it with a [dry run](#releases-are-immutable): the check on the finished exe says `starglance.exe holds a UEX token: yes`. That shows it's in the exe, not that UEX takes it: start that test build, switch the price lists on and see them arrive.
 
 **Running from source**, a maintainer can put the token in a file named `uex-token` beside the agent's modules (`agent/starglance/uex-token`, one line). Git ignores it.
 
+**Cutting test builds off:** take `0` off the key's list. That stops every test build and no player; put it back when test builds should work again. It's never raised.
+
 **Cutting old versions off** takes no new key:
 
-1. Raise the number the app sends, in a pull request.
-2. On UEX, add the new number to the key's list and keep the old one. Do this before the release, or a test build of that pull request: UEX refuses a number that isn't listed.
+1. Raise the number releases send, in a pull request.
+2. On UEX, add the new number to the key's list and keep the old one. Do this before the release: UEX refuses a number that isn't listed.
 3. Release it, as a beta and then as Stable.
 4. When enough people have updated, take the old number off the list. Wait until a **Stable** release sends the new one, since going back from Beta to Stable brings the old number back. An automatic update on Stable waits a day, and some people update by hand.
 
 A version that's cut off keeps the last lists it downloaded and gets no new ones; everything else in it works. It doesn't try again without the token, or cutting it off would do nothing.
 
-**A new key** is only for one that's being abused, because the number doesn't stop that: whoever copied the key can copy the number too. Make the new one with the same numbers, update the secret, release, check, then switch the old key off; at once if it can't wait. **Releases and test builds share the key, so switching it off or replacing it hits players and testers alike:** every copy already out, whichever it is, then stops getting new lists until it's updated. A release that's out can't be changed, so its key can't be either.
+**A new key is the last resort,** only for one that's being abused where taking a number off the list doesn't stop it: whoever copied the key can copy the number too. Releases and test builds share the key, and a release that's out can't be changed, so its key can't be either. **If My Apps can only replace a key, every copy already out, a player's or a tester's, stops getting new lists at that moment** and until it's updated. So have the release ready first, then replace the key with the same numbers on its list, update the secret, release and check. If My Apps lets the old key go on working beside the new one, release with the new one first and switch the old one off when enough people have updated.
 
 ## Building the exe yourself
 
