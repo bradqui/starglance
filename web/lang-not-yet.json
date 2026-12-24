@@ -157,6 +157,7 @@
   "lib/phase.ts",
   "lib/prep.ts",
   "lib/quantum.ts",
+  "lib/refinery.ts",
   "lib/reports.ts",
   "lib/share/ask.ts",
   "lib/share/file.ts",
