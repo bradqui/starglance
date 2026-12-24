@@ -180,19 +180,20 @@ class Catalog:
         }
 
     @staticmethod
-    def _rank(t: Thing, words: list[str], phrases: set[str]) -> int:
+    def _rank(t: Thing, words: list[tuple[str, str]], phrases: set[str]) -> int:
         """How well a name answers, best first. A ship whose name has every word comes
         before the parts named after it ("gladius" is the ship, then its blades)."""
         joined, spaced = t.keys
         if t.section == SHIPS:
             starts = f" {joined} {spaced}"
-            if all(f" {w}" in starts for w in words):
+            if all(f" {a}" in starts or f" {b}" in starts for a, b in words):
                 return 0
         if any(k.startswith(p) for k in t.keys for p in phrases):
             return 1
         if any(p in k for k in t.keys for p in phrases):
             return 2
-        return 3 if all(w in joined or w in spaced for w in words) else 4
+        name = f"{joined} {spaced}"
+        return 3 if all(a in name or b in name for a, b in words) else 4
 
     def search(
         self,
@@ -210,14 +211,15 @@ class Catalog:
         """A page of results: each with its nearest price, its lowest, and how many shops.
         With nothing looked for, also which sections they're in, to pick one from."""
         rings = self.rings(where)
-        joined, spaced = spellings(q)
-        words = joined.split()[:8]
-        phrases = {" ".join(words), " ".join(spaced.split())}
+        # Each word joined and as it's spaced: "multi-tool" finds "Multi Tool" too.
+        both = [(a, " ".join(b.split())) for a, b in map(spellings, q.split())]
+        words = [w for w in both if w[0]][:8]
+        phrases = {" ".join(w[n] for w in words) for n in (0, 1)}
         found = []
         for t in self.things.values():
             if (section and t.section != section) or (category and t.category != category):
                 continue
-            if words and not all(w in t.words for w in words):
+            if words and not all(a in t.words or b in t.words for a, b in words):
                 continue
             offers = [o for o in t.offers if not way or o.way == way]
             if here:

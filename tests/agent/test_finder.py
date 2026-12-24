@@ -227,6 +227,11 @@ def test_a_hyphen_is_never_in_the_way(q):
     assert got[:2] == ["Multi-Tool Example", "Example Multi-Tool"]
 
 
+def test_a_hyphen_typed_where_the_name_has_a_space():
+    found = shelf(("Example Multi Tool", "Utility"), ("Tool For Multi Use", "Utility"))
+    assert names(found.search(q="multi-tool")) == ["Example Multi Tool"]
+
+
 def test_a_code_with_hyphens_is_found_as_players_type_it():
     found = shelf(("Example X7C-M Heron", prices.SHIPS), ("Q4-AR Rifle", "Personal Weapons"))
     for q in ("x7c-m", "x7cm", "x7c m heron", "x7c-m heron"):
