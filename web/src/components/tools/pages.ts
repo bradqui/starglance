@@ -3,6 +3,7 @@
 import type { Component } from "svelte";
 import type { ToolHostInfo, ToolId } from "../../lib/tools.svelte";
 import MiningPage from "./mining/MiningPage.svelte";
+import RefineryPage from "./refinery/RefineryPage.svelte";
 
 export interface ToolPage {
   // Its state is its own shape, which only its page knows.
@@ -10,10 +11,14 @@ export interface ToolPage {
   page: Component<{ state: any; host: ToolHostInfo }>;
   /** It has sessions: Start and End, and a history. */
   sessions: boolean;
+  /** A device with Full control may change it too: its route is in the agent's
+   * `lanview.FULL_ROUTES`, by a spec decision. Without this, such a device only reads it. */
+  devices?: boolean;
   /** Uses the whole window, past the settings pages' width. */
   wide?: boolean;
 }
 
 export const PAGES: Record<ToolId, ToolPage> = {
-  mining: { page: MiningPage, sessions: true },
+  mining: { page: MiningPage, sessions: true, devices: true },
+  refinery: { page: RefineryPage, sessions: false, devices: true },
 };
