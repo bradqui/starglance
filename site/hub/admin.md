@@ -8,7 +8,7 @@ You manage the fleet from **your name → Admin** on the hub's page. You can als
 
 ## Members
 
-This lists everyone in the fleet, with their linked PCs and whether they're live. You can make someone a **Member**, an **Officer**, or an **Admin**. **Suspend** keeps a person from signing in or sending anything until you restore them, and **Remove** takes them out of the fleet and deletes their PCs and history.
+This lists everyone in the fleet, with their linked PCs and whether they're live. You can make someone a **Member**, an **Officer**, or an **Admin**. **Suspend** keeps a person from signing in or sending anything until you restore them, and **Remove** takes them out of the fleet and deletes their PCs and history. If somebody's [own layouts and themes](/fleet/fleet-page#everyone-s-own-look) don't belong on your fleet's page, **Hide look** puts them back to the usual look for everyone but them.
 
 Officers help run the fleet, but they can't touch members, invites, keys, or settings. You choose what they can do under **Settings → What officers can do**. They can plan [ops](/fleet/ops) and name their commanders, start, change, and close wings, and add and remove people in any wing. All of those start out on.
 
@@ -66,6 +66,7 @@ This is where you'll find:
 - Who can start pick-up wings, which can be everyone, officers and admins, or just admins
 - [FleetYards](/fleet/fleetyards), where you enter your fleet's name to see who owns what and to plan ops by kind of ship
 - **Ship models**, which shows real models on the fleet page. Each visitor's browser loads them from FleetYards after they say yes. If you turn it off, everyone sees a generic ship
+- **Members' own looks**, which shows people's cards and dashboards the way they made them, if they chose to share that. If you turn it off, everyone gets the usual look
 - Discord and the org's data
 - Which version the hub runs, and **Restart the hub**, for when something on it is stuck. Everyone reconnects by themselves within a few seconds, and nothing is lost
 
@@ -75,7 +76,7 @@ Choose **Save** at the bottom when you're done. It tells you when you have chang
 
 ### Your data
 
-**Download everything** saves the whole hub as one file, which is a zip with `hub.sqlite3` in it. It has your members, linked PCs, invites, settings, event history, and problem reports, and every token and key in it is only a hash. You can keep it as a backup or use it to move to your own hub. Put it in the new hub's data folder before its first start, and have your members link their PCs to the new address. Their accounts and history will already be there.
+**Download everything** saves the whole hub as one file, which is a zip with `hub.sqlite3` in it. It has your members, linked PCs, invites, settings, event history, problem reports, and the layouts and themes members gave the fleet, and every token and key in it is only a hash. You can keep it as a backup or use it to move to your own hub. Put it in the new hub's data folder before its first start, and have your members link their PCs to the new address. Their accounts and history will already be there.
 
 ### Hosted orgs
 

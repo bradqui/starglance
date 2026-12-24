@@ -6,7 +6,8 @@ Every member is a real recording run through the real agent pipeline (normalizer
 events, Game.log state) and summarized by the hub's own roster code, then stored
 as merge patches every 250 ms. Ships are relabelled so the demo shows several
 manufacturers (and their themes); the telemetry itself is as recorded. Fixtures
-are already scrubbed, and the member names are made up.
+are already scrubbed, and the members are named after characters from space films
+and Star Trek.
 """
 
 from __future__ import annotations
@@ -33,62 +34,62 @@ CFG = Config()
 
 # id, name, fixture, start (s), ship relabel (class, model, maker) or None, role override
 LIVE = [
-    ("m_rook", "Rook", "combat", 140, ("AEGS_Gladius", "Gladius", "Aegis Dynamics"), None),
+    ("m_leia", "Leia", "combat", 140, ("AEGS_Gladius", "Gladius", "Aegis Dynamics"), None),
     (
-        "m_ace",
-        "Ace",
+        "m_han",
+        "Han",
         "quantum-travel",
         0,
         ("DRAK_Cutlass_Black", "Cutlass Black", "Drake Interplanetary"),
         None,
     ),
-    ("m_kestrel", "Kestrel", "constellation-pilot-copilot-turret", 0, None, None),
-    ("m_wren", "Wren", "constellation-pilot-copilot-turret", 0, None, "copilot"),
+    ("m_leeloo", "Leeloo", "constellation-pilot-copilot-turret", 0, None, None),
+    ("m_nyota", "Nyota", "constellation-pilot-copilot-turret", 0, None, "copilot"),
     (
-        "m_vale",
-        "Vale",
+        "m_lando",
+        "Lando",
         "cruise-nav-scm",
         0,
         ("ANVL_Hornet_F7C_Mk2", "F7C Hornet Mk II", "Anvil Aerospace"),
         None,
     ),
     (
-        "m_mara",
-        "Mara",
+        "m_chani",
+        "Chani",
         "landing-leave-seat",
         0,
         ("MISC_Freelancer_MAX", "Freelancer MAX", "MISC"),
         None,
     ),
-    ("m_nova", "Nova", "on-foot", 0, None, None),
+    ("m_murph", "Murph", "on-foot", 0, None, None),
 ]
-ABOARD = {"m_nova": ("RSI Constellation Mk V Centaurus", "Kestrel", "m_kestrel")}
+ABOARD = {"m_murph": ("RSI Constellation Mk V Centaurus", "Leeloo", "m_leeloo")}
 """On foot aboard someone's ship: the ship's comms channel, as Game.log has it."""
 STATIC = [
-    ("m_pike", "Pike", "idle", None),
-    ("m_juno", "Juno", "offline", -2 * 3600 * 1000 - 14 * 60 * 1000),
+    ("m_spock", "Spock", "idle", None),
+    ("m_zoe", "Zoe", "offline", -2 * 3600 * 1000 - 14 * 60 * 1000),
 ]
-# id, name, tag, colour, lead, about, members (spec decision 32). Pike flies with none.
+# id, name, tag, colour, lead, about, members (spec decision 32). Spock flies with none.
 WINGS = [
     (
         1,
         "Blackjack",
         "BLK",
         "cyan",
-        "m_vale",
+        "m_lando",
         "Light fighters. Escort for cargo nights.",
-        ["m_vale", "m_rook", "m_ace", "m_juno"],
+        ["m_lando", "m_leia", "m_han", "m_zoe"],
     ),
     (
         2,
         "Medevac",
         "MED",
         "pink",
-        "m_kestrel",
+        "m_leeloo",
         "Medical runs and rescues.",
-        ["m_kestrel", "m_wren", "m_nova"],
+        ["m_leeloo", "m_nyota", "m_murph"],
     ),
-    (3, "Prospectors", "PRS", "green", "m_mara", "Mining and hauling.", ["m_mara"]),
+    (3, "Prospectors", "PRS", "green", "m_chani", "Mining and hauling.", ["m_chani"]),
 ]
 WING_OF = {mid: w[0] for w in WINGS for mid in w[6]}
 
@@ -217,7 +218,7 @@ def main() -> None:
     ]
     data = {
         "step_ms": STEP_MS,
-        "me": "m_rook",
+        "me": "m_leia",
         "org": "Demo Fleet",
         "members": members,
         "wings": wings,

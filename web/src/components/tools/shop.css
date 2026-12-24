@@ -164,6 +164,17 @@
   flex-direction: column;
   gap: 8px;
 }
+.shop .pickers {
+  display: flex;
+  gap: 8px;
+}
+.shop .pickers > select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.shop .fold {
+  flex: none;
+}
 .shop .tight {
   display: flex;
   flex-wrap: wrap;
@@ -214,6 +225,21 @@
 .shop .item.on {
   background: var(--accent-dim);
   box-shadow: inset 3px 0 0 var(--accent);
+}
+/* A section to pick from, with its categories. */
+.shop .sect {
+  border-bottom: 1px solid var(--line);
+}
+.shop .item.whole {
+  width: 100%;
+  align-items: center;
+  border-bottom: 0;
+}
+.shop .cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 8px 12px;
 }
 .shop .what,
 .shop .cost {

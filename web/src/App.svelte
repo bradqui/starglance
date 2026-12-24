@@ -26,11 +26,14 @@
   import { starter, STARTERS } from "./lib/custom/starters";
   import { layoutStore } from "./lib/custom/store.svelte";
   import { themeStore } from "./lib/look/store.svelte";
+  import { showingOf } from "./lib/look/card";
+  import { sayShowing } from "./lib/look/showing";
   import FocusStrip from "./components/FocusStrip.svelte";
   import { COMBAT_HOLD_MS, inCombat, phaseOf, SPOTLIGHT } from "./lib/phase";
   import { autoDeck, DeckHold, isDeck, isLayout, type Deck, type FixedLayout } from "./lib/layouts";
   import { myOp } from "./lib/command";
   import LinkOffer from "./components/LinkOffer.svelte";
+  import LooksQuestion from "./components/LooksQuestion.svelte";
   import DeviceActionNotice from "./components/actions/DeviceActionNotice.svelte";
   import CrewDialog from "./components/actions/CrewDialog.svelte";
   import { CREW_ACTIONS } from "./lib/actions/crew";
@@ -102,12 +105,12 @@
   const fleetOpen = $derived(hash === "#fleet" || (phoneOn && (section === "ops" || section === "hangar")));
   // Tools (#tools, decision 271.3): your own work over hours and days. Not in the pop-out.
   const toolsOpen = $derived(hash === "#tools" && !popout && !demo);
-  // Where you are, as one text that changes only when you get somewhere else (the Finder).
+  // Where you are, as one text that changes only when you get somewhere else (the tools).
   const where = $derived([live.snapshot?.location?.landing, live.snapshot?.location?.body, live.snapshot?.location?.system].join("|"));
   // It fills the screen unless that's a phone's or too short to share (decision 293.4).
   const toolsFramed = $derived(!phoneOn && pageSize().h > FILL_MIN_H);
   /** This agent keeps tool records (an older one has none): Tools in the phone's bar. */
-  const hasTools = $derived(!demo && !!live.tools);
+  const hasTools = $derived(!demo && (!!live.tools || !!live.toolsProblem));
   // Actions on their own (#actions): a whole screen, or the pop-out window (?popout).
   // On the PC, and on a device the PC lets use them (spec decision 63).
   const actionsPage = $derived(hash === "#actions");
@@ -305,6 +308,11 @@
   const mine = $derived(choices(layoutStore.all, screen));
   const mayAuto = $derived(canSwitch(mine));
   const customPick = $derived(forcedCustom ?? prefs.custom);
+  // What this cockpit shows, for the fleets that may see it (decision 307.1): this PC's word.
+  const speaks = $derived(!demo && !view.remote && !popout && layoutStore.loaded && themeStore.loaded);
+  $effect(() => {
+    if (speaks) sayShowing(JSON.stringify(showingOf(prefs, layoutStore.all, themeStore.all, screen)));
+  });
   // Changing them: here, or on a device that may act as the PC, once the PC's are known.
   const canEdit = $derived((asPC() || demo) && layoutStore.loaded);
   /** The one being edited, and whether a new one is being made. */
@@ -339,6 +347,13 @@
   const canTheme = $derived((asPC() || demo) && themeStore.loaded);
   let themeEditing = $state<string | null>(null);
   let themeMaking = $state(false);
+  // Each fleet is asked about once, when there's something of the player's own to see, and
+  // never over another dialog, Settings or an editor.
+  const askLooks = $derived(
+    speaks &&
+      (layoutStore.all.some((l) => !l.private) || themeStore.all.some((t) => !t.private)) &&
+      !(customizing || reporting || crewOpen || whatsNew || live.offer || editing || making || themeEditing || themeMaking),
+  );
   function editTheme(id: string) {
     customizing = false;
     themeMaking = false;
@@ -540,7 +555,7 @@
 {:else if toolsOpen}
   <main in:fade={{ duration: USUAL }} class="tools-main" class:phone={phoneOn} class:replay={live.replay && !view.remote} class:frame={toolsFramed}>
     {@render bar(true)}
-    <ToolsView tools={live.tools} {now} {where} framed={toolsFramed} socket={live.socket} />
+    <ToolsView tools={live.tools} problem={live.toolsProblem} {now} {where} framed={toolsFramed} socket={live.socket} />
   </main>
 {:else if actionsPage && canAct}
   <ActionsPage snap={live.snapshot} {popout} replay={live.replay && !popout} onBack={leaveActions} />
@@ -634,6 +649,9 @@
   <ReplayBar {live} />
 {/if}
 
+{#if askLooks}
+  <LooksQuestion uplinks={live.uplinks} />
+{/if}
 {#if live.offer && !view.remote && !demo}
   <LinkOffer offer={live.offer} />
 {/if}
@@ -671,7 +689,7 @@
 <Files {store} theme={{ ...theme, design }} {scheme} {screen} mayChange={canEdit && canTheme} {demo} />
 
 {#if customizing && (!fleetOpen || phoneOn)}
-  <Customize {store} compact={compactNow} agent={asPC() && !demo} editLayouts={canEdit} editThemes={canTheme} uplinks={live.uplinks} updater={live.updater} gameReason={live.agent?.reason} tab={settingsTab} at={settingsAt} onClose={() => (customizing = false)} onWhatsNew={() => (whatsNew = true)} />
+  <Customize {store} compact={compactNow} fleet={fleetPick.choices.length > 0} agent={asPC() && !demo} editLayouts={canEdit} editThemes={canTheme} uplinks={live.uplinks} updater={live.updater} gameReason={live.agent?.reason} tab={settingsTab} at={settingsAt} onClose={() => (customizing = false)} onWhatsNew={() => (whatsNew = true)} />
 {/if}
 
 <style>

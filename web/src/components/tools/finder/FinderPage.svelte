@@ -1,7 +1,8 @@
 <script lang="ts">
   // The Finder's page (decision 287.3): a shop's layout. Sections and filters, the results,
   // and the picked item's prices, each scrolling on its own on a big screen; with less room
-  // the sections become a list, and on a phone the picked item takes the page. The agent
+  // the sections become a list, and on a phone the filters fold away and the picked item
+  // takes the page. With nothing looked for it shows the sections (decision 287.6). The agent
   // searches (lib/finder.svelte.ts); only the PC switches it on or off (decision 287.2).
   import { untrack } from "svelte";
   import {
@@ -20,8 +21,9 @@
   } from "../../../lib/finder.svelte";
   import { lists, openLists, switchUex, UEX_URL } from "../../../lib/lists.svelte";
   import { phone } from "../../../lib/phone.svelte";
-  import { asPC, view } from "../../../lib/remote.svelte";
-  import { addToList, loadShopping, shopping } from "../../../lib/shopping.svelte";
+  import { view } from "../../../lib/remote.svelte";
+  import { addToList, shopping, type ShoppingPart } from "../../../lib/shopping.svelte";
+  import type { ToolHostInfo } from "../../../lib/tools.svelte";
   import Ask from "../../settings/Ask.svelte";
   import Group from "../../settings/Group.svelte";
   import Row from "../../settings/Row.svelte";
@@ -31,19 +33,14 @@
   import FinderDetail from "./FinderDetail.svelte";
   import "../shop.css";
 
-  let {
-    now,
-    where,
-    framed = false,
-    socket,
-  }: {
-    now: number;
-    /** Changes when the player gets somewhere else, so "nearest" is asked for again. */
-    where: string;
-    /** The view fills the screen, and each part scrolls on its own (decision 293.4). */
-    framed?: boolean;
-    socket: "connecting" | "open" | "closed";
-  } = $props();
+  // It keeps no records, so its state is empty (decision 287.5).
+  let { host }: { state?: unknown; host: ToolHostInfo } = $props();
+  const now = $derived(host.now);
+  /** Changes when the player gets somewhere else, so "nearest" is asked for again. */
+  const where = $derived(host.where);
+  /** The view fills the screen, and each part scrolls on its own (decision 293.4). */
+  const framed = $derived(host.framed);
+  const socket = $derived(host.socket);
 
   const s = $derived(lists.state);
   let failed = $state("");
@@ -56,12 +53,6 @@
       () => (failed = ""),
       (e: Error) => (failed = e.message),
     );
-  });
-
-  // The lists + Add can go to, again when one changed.
-  $effect(() => {
-    void [shopping.rev, shopping.list];
-    if (socket === "open") loadShopping().catch(() => {});
   });
 
   let switching = $state(false);
@@ -136,9 +127,17 @@
 
   const located = $derived(results?.located ?? false);
   const narrowed = $derived(!!(query.q.trim() || query.section || query.way || query.here));
+  /** With nothing looked for, the sections to pick from. */
+  const browse = $derived(results?.sections?.length ? results.sections : null);
+  let root = $state<HTMLElement>();
   function section(name: string, category = "") {
     query.section = name;
     query.category = category;
+  }
+  /** From the sections shown as results: what's picked starts at the top, on a page too. */
+  function enter(name: string, category = "") {
+    section(name, category);
+    if (!framed) root?.scrollIntoView({ block: "start" });
   }
   function clear() {
     Object.assign(query, { q: "", section: "", category: "", way: "", here: false });
@@ -186,9 +185,15 @@
   let width = $state(0);
   const single = $derived(phone.on || (width > 0 && width < 700));
   const aside = $derived(!single && width >= 1000);
-  /** Adding is the PC's, and a device's with Full control (decision 290.3). */
-  const adds = $derived(asPC() && !!shopping.state && !shopping.state.newer);
+  /** Adding is Shopping's to allow: the PC's, until a decision lets a device. */
+  const adds = $derived(host.may("shopping") && !!host.part("shopping"));
+  $effect(() => {
+    shopping.part = (host.part("shopping") as ShoppingPart | undefined) ?? null;
+  });
   const listShown = $derived(!single || !picked.id);
+  // On a phone the filters fold behind a button, which says how many are on.
+  let unfolded = $state(false);
+  const filtersOn = $derived((query.way ? 1 : 0) + (query.here ? 1 : 0));
 
   const SORTS: { id: Sort; label: string }[] = [
     { id: "near", label: "Nearest" },
@@ -231,7 +236,7 @@
   />
 {/snippet}
 
-<div class="shop" class:single class:page={framed} bind:clientWidth={width}>
+<div class="shop" class:single class:page={framed} bind:clientWidth={width} bind:this={root}>
   {#if !s}
     <p class="wait">{failed || (socket === "open" ? "Waiting for the agent…" : view.remote ? "Can't reach the PC." : "Can't reach the agent.")}</p>
   {:else if !s.uex.on}
@@ -285,7 +290,7 @@
 
     <div class="cols" class:aside class:open={!!picked.id && !single}>
       {#if aside}
-        <nav class="card side" aria-label="Sections and filters">
+        <nav class="card panel-frame side" aria-label="Sections and filters">
           {@render filters()}
           <div class="field">
             <span class="label">Sections</span>
@@ -312,65 +317,93 @@
       {/if}
 
       {#if listShown}
-        <section class="card results" aria-label="Results">
+        <section class="card panel-frame results" aria-label="Results">
           <div class="head">
             {#if !aside}
-              <select class="set-select" aria-label="Section" value={chosen} onchange={(e) => section(...(e.currentTarget.value.split("|") as [string, string?]))}>
-                <option value="">Everything</option>
-                {#each s.sections as sec (sec.name)}
-                  <option value="{sec.name}|">{sec.name} ({sec.n})</option>
-                  {#if sec.categories.length > 1}
-                    {#each sec.categories as c (c.name)}<option value="{sec.name}|{c.name}">&nbsp;&nbsp;{c.name} ({c.n})</option>{/each}
-                  {/if}
-                {/each}
-              </select>
-              <div class="tight">{@render filters()}</div>
+              <div class="pickers">
+                <select class="set-select" aria-label="Section" value={chosen} onchange={(e) => section(...(e.currentTarget.value.split("|") as [string, string?]))}>
+                  <option value="">Everything</option>
+                  {#each s.sections as sec (sec.name)}
+                    <option value="{sec.name}|">{sec.name} ({sec.n})</option>
+                    {#if sec.categories.length > 1}
+                      {#each sec.categories as c (c.name)}<option value="{sec.name}|{c.name}">&nbsp;&nbsp;{c.name} ({c.n})</option>{/each}
+                    {/if}
+                  {/each}
+                </select>
+                {#if single}
+                  <button type="button" class="set-btn fold" class:on={filtersOn > 0} aria-expanded={unfolded} aria-controls="finder-filters" onclick={() => (unfolded = !unfolded)}
+                    >{filtersOn ? `Filters: ${filtersOn} on` : "Filters"}</button
+                  >
+                {/if}
+              </div>
+              {#if !single || unfolded}<div class="tight" id="finder-filters">{@render filters()}</div>{/if}
             {/if}
             <div class="row">
               <h2 class="title">{query.category || query.section || "Everything"} <span class="muted num" aria-live="polite">{results ? price(results.total) : ""}</span></h2>
-              <Seg label="Sort by" options={SORTS} bind:value={query.sort} />
+              {#if !browse}<Seg label="Sort by" options={SORTS} bind:value={query.sort} />{/if}
             </div>
-            {#if results && !located && query.sort === "near"}
+            {#if results && !browse && !located && query.sort === "near"}
               <p class="note">Starglance doesn't know where you are right now, so the lowest price comes first.</p>
             {/if}
             {#if searchFailed}<p class="set-alert warn">{searchFailed}</p>{/if}
           </div>
           <div class="list" bind:this={list}>
-            {#each results?.rows ?? [] as r (r.id)}
-              <div class="withadd" class:on={picked.id === r.id}>
-                <button type="button" class="item" aria-pressed={picked.id === r.id} data-id={r.id} onclick={() => pick(r.id)}>
-                  <span class="what">
-                    <span class="name">{r.name}</span>
-                    <span class="sub">{r.category}{#if r.ways.includes("rent")}<span class="chip waychip">{r.ways.length > 1 ? "Buy or rent" : "Rent"}</span>{/if}</span>
-                    <span class="sub">{r.near.shop}, {whereabouts(r.near)}</span>
-                  </span>
-                  <span class="cost">
-                    <span class="price num">{price(r.near.price)}</span>
-                    <span class="sub num" class:late={r.near.old}>{age(r.near.t, now)}</span>
-                    {#if r.low < r.near.price}<span class="sub num">from {price(r.low)}</span>{/if}
-                  </span>
-                </button>
-                {#if adds}<button type="button" class="set-btn small" aria-label="Add {r.name}" title="Add one, from any shop" onclick={() => addToList({ item: r.id, amount: 1 })}>+ Add</button>{/if}
-              </div>
+            {#if browse}
+              {#each browse as sec (sec.name)}
+                <div class="sect">
+                  <button type="button" class="item whole" onclick={() => enter(sec.name)}>
+                    <span class="what">
+                      <span class="name">{sec.name}</span>
+                      {#if single && sec.categories.length > 1}<span class="sub">{sec.categories.map((c) => c.name).join(", ")}</span>{/if}
+                    </span>
+                    <span class="sub num">{price(sec.n)}</span>
+                  </button>
+                  {#if !single && sec.categories.length > 1}
+                    <div class="cats">
+                      {#each sec.categories as c (c.name)}
+                        <button type="button" class="set-btn small" onclick={() => enter(sec.name, c.name)}>{c.name} <span class="muted num">{price(c.n)}</span></button>
+                      {/each}
+                    </div>
+                  {/if}
+                </div>
+              {/each}
             {:else}
-              {#if results}
-                <p class="none">
-                  {query.here ? "Nothing like that is sold where you are." : "Nobody sells anything like that, as far as UEX knows."}
-                  {#if narrowed}<button type="button" class="set-btn small" onclick={clear}>Show everything</button>{/if}
-                </p>
+              {#each results?.rows ?? [] as r (r.id)}
+                <div class="withadd" class:on={picked.id === r.id}>
+                  <button type="button" class="item" aria-pressed={picked.id === r.id} data-id={r.id} onclick={() => pick(r.id)}>
+                    <span class="what">
+                      <span class="name">{r.name}</span>
+                      <span class="sub">{r.category}{#if r.ways.includes("rent")}<span class="chip waychip">{r.ways.length > 1 ? "Buy or rent" : "Rent"}</span>{/if}</span>
+                      <span class="sub">{r.near.shop}, {whereabouts(r.near)}</span>
+                    </span>
+                    <span class="cost">
+                      <span class="price num">{price(r.near.price)}</span>
+                      <span class="sub num" class:late={r.near.old}>{age(r.near.t, now)}</span>
+                      {#if r.low < r.near.price}<span class="sub num">from {price(r.low)}</span>{/if}
+                    </span>
+                  </button>
+                  {#if adds}<button type="button" class="set-btn small" aria-label="Add {r.name}" title="Add one, from any shop" onclick={() => addToList({ item: r.id, amount: 1 })}>+ Add</button>{/if}
+                </div>
+              {:else}
+                {#if results}
+                  <p class="none">
+                    {query.here ? "Nothing like that is sold where you are." : "Nobody sells anything like that, as far as UEX knows."}
+                    {#if narrowed}<button type="button" class="set-btn small" onclick={clear}>Start over</button>{/if}
+                  </p>
+                {/if}
+              {/each}
+              {#if results && results.rows.length < results.total}
+                <div class="more">
+                  <button type="button" class="set-btn" disabled={more} onclick={showMore}>Show {Math.min(PAGE, results.total - results.rows.length)} more</button>
+                </div>
               {/if}
-            {/each}
-            {#if results && results.rows.length < results.total}
-              <div class="more">
-                <button type="button" class="set-btn" disabled={more} onclick={showMore}>Show {Math.min(PAGE, results.total - results.rows.length)} more</button>
-              </div>
             {/if}
           </div>
         </section>
       {/if}
 
       {#if picked.id}
-        <section class="card detail" aria-label="The picked item">
+        <section class="card panel-frame detail" aria-label="The picked item">
           <FinderDetail {item} failed={itemFailed} {now} patch={s.patch} back={single} {adds} onclose={() => (picked.id = null)} />
         </section>
       {/if}

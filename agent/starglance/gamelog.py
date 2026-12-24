@@ -470,6 +470,9 @@ LAST_ARRIVED_MS = 20 * 60_000
 """How long "last arrived at X" is kept: after that it says too little."""
 ENDED_SHOWN_MS = 120_000
 """How long a finished, failed or abandoned contract stays up."""
+DROP_OUT_MS = 5_000
+"""How long after an arrival "your destination is obstructed" is about the trip that just
+ended: the game can say it as the ship drops out (seen within 3 s)."""
 MAX_MISSIONS = 4
 INCAP_ECHO = (100_000, 160_000)
 """How long after an Incapacitated notice the game shows it again (seen: 120 to 129 s)."""
@@ -501,6 +504,13 @@ class RouteTracker:
             self.state, self.since = "arrived", t
             return [Event(t=t, kind="quantum_arrived", data={"destination": self.destination})]
         if ev.kind == "blocked":
+            if not self.active and self.state != "blocked":
+                # No trip to block. The game says this as the ship drops out at the end of
+                # one (nothing to tell), and when you pick a place it can't reach, for which
+                # it writes no route: said, and the route that arrived stays arrived (#264).
+                if self.state == "arrived" and t - self.since <= DROP_OUT_MS:
+                    return []
+                return [Event(t=t, kind="quantum_blocked", data={})]
             self.state, self.since = "blocked", t
             return [Event(t=t, kind="quantum_blocked", data={"destination": self.destination})]
         return []

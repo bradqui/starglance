@@ -49,6 +49,10 @@
   );
   const own = $derived(ship ? ship.lines.reduce((x, l) => x + l.amount, 0) : 0);
 
+  const refined = $derived(ship?.refined?.reduce((x, l) => x + l.amount, 0) ?? 0);
+  /** What a station takes: bags, and refined material. */
+  const leaves = $derived([bags.length ? "Bags" : "", refined > 0.0005 ? "Refined material" : ""].filter(Boolean).join(" and ").replace("and R", "and r"));
+
   const COUNTS = "What you mined still counts.";
   const says = $derived.by(() => {
     if (what === "bags") {
@@ -59,7 +63,7 @@
     if (what === "all") return `${aboard} lost. ${ship?.name} stays, empty. ${ship && ship.fill > 0.0005 ? COUNTS : ""}`;
     if (!full) return "Nothing is aboard.";
     if (fate === "lost") return `${aboard} lost with it. ${ship && ship.fill > 0.0005 ? COUNTS : ""}`;
-    if (fate === "station") return `Its bags stay on your list, at the station.${own > 0.0005 ? ` The ${scu(own)} SCU in its own hold is lost.` : ""}`;
+    if (fate === "station") return `${leaves} stay${bags.length ? "" : "s"} on your list, at the station.${own > 0.0005 ? ` The ${scu(own)} SCU in its own hold is lost.` : ""}`;
     return `${aboard} ${bags.length || own ? "go" : "goes"} to ${others.find((s) => s.id === fate)?.name}.`;
   });
   const yes = $derived(
@@ -107,14 +111,14 @@
       <select class="set-select" bind:value={fate}>
         <option value="lost">Lost with it</option>
         {#each others as s (s.id)}<option value={s.id}>Moved to {s.name}</option>{/each}
-        {#if bags.length}<option value="station">Bags left at a station</option>{/if}
+        {#if leaves}<option value="station">{leaves} left at a station</option>{/if}
       </select>
     </label>
     {#if fate === "station"}
       <label class="set-field">Which station<input class="set-input" bind:value={place} placeholder="ARC-L1" /></label>
     {/if}
   {/if}
-  <p class="small" class:warn={dirty} aria-live="polite">{dirty ? "Save or undo your changes in Update contents first." : says}</p>
+  <p class="small" class:warn={dirty} aria-live="polite">{dirty ? "Save or clear your changes in Update contents first." : says}</p>
   <span class="acts">
     <button type="button" class="set-btn small" onclick={onclose}>Cancel</button>
     <button type="button" class="set-btn small danger" disabled={!ready || busy} onclick={go}>{yes}</button>

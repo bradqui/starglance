@@ -30,6 +30,12 @@ export interface Prefs {
   design: DesignId;
   /** Follow the ship: wear the theme and design of the maker of the ship you're in. */
   matchShip: boolean;
+  /** On a hub's page: wear what your cockpit on the PC does, where your PC shares it with
+   * that fleet (decision 307.2). Picking something here instead switches it off. */
+  likePc: boolean;
+  /** Members' own looks on their cards, and theirs (or yours) on the one you open. */
+  theirCards: boolean;
+  theirView: boolean;
   /** Scanlines, glow and sweep animations. */
   effects: boolean;
   speedUnit: "ms" | "kmh";
@@ -85,6 +91,9 @@ export function defaultPrefs(): Prefs {
     theme: DEFAULT_THEME,
     design: DEFAULT_DESIGN,
     matchShip: true,
+    likePc: true,
+    theirCards: true,
+    theirView: true,
     effects: true,
     speedUnit: "ms",
     autoHide: true,
@@ -124,6 +133,8 @@ export function parsePrefs(saved: unknown): Prefs {
   if (!saved || typeof saved !== "object") return d;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const raw = saved as any; // JSON from storage: every field is checked below
+  // (From before there was a choice: a browser where somebody had picked a look keeps it.)
+  const plain = (["theme", "design", "matchShip", "layout"] as const).every((k) => raw[k] === undefined || raw[k] === d[k]);
   return {
     scheme: raw.scheme === "light" ? "light" : "dark",
     // Saved before designs existed, Deep Space was simply the default: those move to
@@ -134,6 +145,9 @@ export function parsePrefs(saved: unknown): Prefs {
         : d.theme,
     design: isDesign(raw.design) ? raw.design : d.design,
     matchShip: typeof raw.matchShip === "boolean" ? raw.matchShip : d.matchShip,
+    likePc: typeof raw.likePc === "boolean" ? raw.likePc : plain,
+    theirCards: raw.theirCards !== false,
+    theirView: raw.theirView !== false,
     effects: typeof raw.effects === "boolean" ? raw.effects : d.effects,
     speedUnit: raw.speedUnit === "kmh" ? "kmh" : "ms",
     autoHide: typeof raw.autoHide === "boolean" ? raw.autoHide : d.autoHide,

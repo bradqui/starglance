@@ -410,7 +410,7 @@ Open `http://127.0.0.1:8100`, sign in with any name, and create an invite under 
 
 ```bash
 export STARGLANCE_HOME=/tmp/fleet-test
-uv run python -m starglance link <invite link> --name "Test Pilot"
+uv run python -m starglance link <invite link> --name Korben
 uv run python -m starglance run --replay --uplink     # recordings, sent to your test hub
 ```
 

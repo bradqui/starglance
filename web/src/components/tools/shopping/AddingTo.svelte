@@ -1,9 +1,9 @@
 <script lang="ts">
   // The Finder's "Adding to": the open lists, and the one + Add goes to. It's the list
   // Shopping shows, so the two always agree.
-  import { loadShopping, shopping, target, workOn } from "../../../lib/shopping.svelte";
-  const open = $derived((shopping.state?.lists ?? []).filter((l) => !l.done));
-  const to = $derived(target(shopping.state, shopping.list));
+  import { shopping, target, workOn } from "../../../lib/shopping.svelte";
+  const open = $derived((shopping.part?.lists ?? []).filter((l) => !l.done));
+  const to = $derived(target(shopping.part, shopping.list));
 </script>
 
 <label class="to">
@@ -12,12 +12,9 @@
     <select
       class="set-select"
       value={to?.id}
-      onchange={(e) => {
-        workOn(e.currentTarget.value);
-        void loadShopping().catch(() => {});
-      }}
+      onchange={(e) => workOn(e.currentTarget.value)}
     >
-      {#each open as l (l.id)}<option value={l.id}>{l.name} ({l.lines})</option>{/each}
+      {#each open as l (l.id)}<option value={l.id}>{l.name} ({l.lines.length})</option>{/each}
     </select>
   {:else}
     <span class="none">a new list</span>

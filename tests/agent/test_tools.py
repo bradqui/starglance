@@ -7,7 +7,6 @@ from pathlib import Path
 
 import aiohttp
 import pytest
-from starglance import toolstore
 from starglance.localserver import LocalServer
 from starglance.runtime import GameState, Pipeline
 from starglance.toolsessions import IDLE_END_MS, QUIET_MS, ToolSessions
@@ -55,7 +54,11 @@ def keeper(store: ToolStore | None = None, clock: Clock | None = None):
     states: list[dict] = []
     clock = clock or Clock()
     return (
-        ToolSessions(store or ToolStore(None), notify=states.append, clock=clock),
+        ToolSessions(
+            store or ToolStore(None),
+            notify=lambda kind, x: states.append(x) if kind == "tools" else None,
+            clock=clock,
+        ),
         states,
         clock,
     )
@@ -103,7 +106,7 @@ def test_an_unreadable_file_is_set_aside(monkeypatch, tmp_path):
     path = tmp_path / "tools" / "tools.db"
     path.parent.mkdir(parents=True)
     path.write_bytes(b"not a database at all, " * 100)
-    monkeypatch.setattr(toolstore, "store_path", lambda: path)
+    monkeypatch.setenv("STARGLANCE_HOME", str(tmp_path))
     store = ToolStore.open()
     assert store.version == len(MIGRATIONS)
     assert list(path.parent.glob("tools-unreadable-*.db")), "kept, not deleted"
@@ -250,7 +253,7 @@ def test_delete_and_one_at_a_time():
             "SELECT kind FROM events WHERE subject_id = ? ORDER BY seq", (first["id"],)
         )
     ]
-    assert kinds[0] == "started" and kinds[-1] == "deleted", "the history stays"
+    assert kinds[0] == "sessions.started" and kinds[-1] == "sessions.deleted", "the history stays"
 
 
 def test_every_change_is_an_event():
@@ -264,8 +267,8 @@ def test_every_change_is_an_event():
         "SELECT kind, source FROM events WHERE subject_id = ? ORDER BY seq", (sid,)
     ).fetchall()
     kinds = [r["kind"] for r in rows]
-    assert kinds[0] == "started" and kinds[-1] == "ended"
-    assert "place_start" in kinds and "place_end" in kinds
+    assert kinds[0] == "sessions.started" and kinds[-1] == "sessions.ended"
+    assert "sessions.place_start" in kinds and "sessions.place_end" in kinds
     assert {r["source"] for r in rows if r["kind"].endswith(("_start", "_end"))} == {"seen"}
 
 
@@ -276,9 +279,7 @@ def test_routes_and_the_live_feed():
     async def main():
         pipeline = Pipeline()
         server = LocalServer(pipeline, port=0, web_dir=Path("does-not-exist"))
-        tools = server.tools = ToolSessions(
-            ToolStore(None), notify=lambda s: pipeline._notify("tools", s)
-        )
+        tools = server.tools = ToolSessions(ToolStore(None), notify=pipeline._notify)
         pipeline.subscribe(tools.on_pipeline)
         await server.start()
         url = f"http://127.0.0.1:{server.port}"
@@ -297,7 +298,7 @@ def test_routes_and_the_live_feed():
                 ) as r:
                     assert r.status == 200
                     body = await r.json()
-                assert body["tools"]["running"]["activity"] == "mining"
+                assert body["session"]["activity"] == "mining"
                 pushed = None
                 while pushed is None:
                     msg = await asyncio.wait_for(ws.receive_json(), timeout=5)
@@ -316,7 +317,7 @@ def test_routes_and_the_live_feed():
                 async with http.post(
                     f"{url}/api/tools/session", headers=ORIGIN(server), json={"action": "end"}
                 ) as r:
-                    assert (await r.json())["tools"]["running"] is None
+                    assert (await r.json())["session"]["ended"]
                 async with http.get(f"{url}/api/tools") as r:
                     assert len((await r.json())["recent"]) == 1
         finally:

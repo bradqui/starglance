@@ -13,32 +13,39 @@
     activeMs,
     duration,
     sessionCall,
+    startNewRecords,
     spanNames,
     pickTool,
     toolPick,
     TOOLS,
+    unsaved,
     when,
+    type ToolHostInfo,
+    type ToolId,
     type ToolSession,
+    type ToolsProblem,
     type ToolsState,
   } from "../../lib/tools.svelte";
   import { auec, scu } from "../../lib/mining";
   import Ask from "../settings/Ask.svelte";
   import Group from "../settings/Group.svelte";
   import Row from "../settings/Row.svelte";
-  import FinderPage from "./finder/FinderPage.svelte";
-  import ShoppingPage from "./shopping/ShoppingPage.svelte";
-  import MiningPage from "./mining/MiningPage.svelte";
+  import Dialog from "../fleet/Dialog.svelte";
+  import { PAGES } from "./pages";
 
   let {
     tools,
+    problem = null,
     now,
     where = "",
     framed = false,
     socket,
   }: {
     tools: ToolsState | null;
+    /** Why the records can't be opened: said here, and the rest of the cockpit carries on. */
+    problem?: ToolsProblem | null;
     now: number;
-    /** Where the player is, for the Finder's nearest first. */
+    /** Where the player is, for tools that go by it. */
     where?: string;
     /** The view fills the screen and scrolls inside itself (decision 293.4). */
     framed?: boolean;
@@ -57,8 +64,8 @@
   const writes = $derived(!view.remote && !!tools && !tools.newer);
   const startEnd = $derived(!!tools && !tools.newer);
   // A tool's own changes (Mining's ships, bags and contents): the PC's, and a device's with
-  // Full control, as for the rest of the cockpit (decision 280.2).
-  const toolWrites = $derived(asPC() && !!tools && !tools.newer);
+  // Full control where a decision says so (Mining: 280.2), as the agent does.
+  const may = (id: ToolId) => asPC() && (!view.remote || !!PAGES[id].devices) && !!tools && !tools.newer;
 
   let busy = $state(false);
   let error = $state("");
@@ -73,6 +80,15 @@
       return false;
     } finally {
       busy = false;
+    }
+  }
+
+  async function startNew() {
+    error = "";
+    try {
+      await startNewRecords();
+    } catch (e) {
+      error = (e as Error).message;
     }
   }
 
@@ -124,11 +140,11 @@
     return s.ended ? duration(s.ended - s.started) : "";
   }
 
-  // A tool with a page of its own shows Now in its summary (decision 289.1): the session in
-  // one line, "Mining · Aaron Halo · 2h 14m · MISC Prospector".
-  const ownNow = $derived(tool.id === "mining" && !!tools?.mining);
-  /** A standing tool (the Finder, Shopping) has no sessions, and its page all the width there is. */
-  const standing = $derived(tool.id === "finder" || tool.id === "shopping");
+  // The tool's page shows Now itself (decision 289.1): the session in one line, "Mining ·
+  // Aaron Halo · 2h 14m · MISC Prospector". Without its part, the sessions show here.
+  const page = $derived(PAGES[tool.id]);
+  const part = $derived(tools?.parts[tool.id]);
+  const ownNow = $derived(!!part && !part.error);
   const nowLine = $derived.by(() => {
     if (running) {
       const place = running.places.length ? running.places[running.places.length - 1].value : "";
@@ -140,6 +156,27 @@
     return offered
       ? `No session running · you're ${activity.label.toLowerCase()} now.`
       : "No session running. Start one when you begin; nothing starts by itself.";
+  });
+
+  const host = $derived<ToolHostInfo>({
+    now,
+    where,
+    socket,
+    materials: tools?.materials ?? { bands: [], ores: [], inert: "" },
+    framed,
+    writes: may(tool.id),
+    may,
+    part: (id) => tools?.parts[id]?.state,
+    session: {
+      running: running != null,
+      line: nowLine,
+      endOffer: !!running && !!tools?.end_offer,
+      start: startEnd && !running && !other ? () => void call({ action: "start", activity: tool.id }) : undefined,
+      end: startEnd && running ? () => void call({ action: "end" }) : undefined,
+      busy,
+      error,
+      history: records,
+    },
   });
 
   // This week in History: how many sessions, what they mined and its worth.
@@ -209,7 +246,18 @@
   {/if}
 {/snippet}
 
-<section class="tools" class:framed class:own={ownNow || standing} class:standing aria-label={standing ? tool.name : `${tool.name}: your records`}>
+{#if unsaved.next}
+  {@const to = unsaved.next}
+  <Dialog title="Leave {tool.name}?" onClose={() => (unsaved.next = null)}>
+    <p>{unsaved.what} has changes that aren't saved. They're lost if you go to {TOOLS.find((t) => t.id === to)?.name} now.</p>
+    {#snippet footer()}
+      <button type="button" class="set-btn" onclick={() => (unsaved.next = null)}>Stay here</button>
+      <button type="button" class="set-btn danger" onclick={() => pickTool(to, true)}>Leave without saving</button>
+    {/snippet}
+  </Dialog>
+{/if}
+
+<section class="tools" class:framed class:own={ownNow || page.recordless} class:wide={page.wide} aria-label={page.recordless ? tool.name : `${tool.name}: your records`}>
   {#if phone.on && TOOLS.length > 1}
     <!-- A phone has no pick lists (decision 261.1): the tools as a row, the one picked
          last remembered as on the PC (decision 292.1). Over the keyed page, so its mark can
@@ -220,10 +268,31 @@
       {/each}
     </div>
   {/if}
-  {#if tool.id === "finder"}
-    <FinderPage {now} {where} {framed} {socket} />
-  {:else if tool.id === "shopping"}
-    <ShoppingPage {now} {where} {framed} {socket} />
+  {#if page.recordless}
+    {#key tool.id}
+    <div class="set-page"><page.page state={part?.state} {host} /></div>
+    {/key}
+  {:else if !tools && problem}
+    <div class="set-page">
+      <p class="set-alert warn" role="status">{problem.problem}</p>
+      {#if problem.can_start_new}
+        <Group>
+          <Row label="Start new records" hint={view.remote ? "On the PC only." : "The old file is kept beside them."}>
+            {#if !view.remote}
+              <Ask
+                class="set-btn"
+                label="Start…"
+                question="Start with no ships, bags or sessions? The old file is kept."
+                yes="Start"
+                no="Not now"
+                onyes={startNew}
+              />
+            {/if}
+          </Row>
+        </Group>
+      {/if}
+      {#if error}<p class="set-alert warn">{error}</p>{/if}
+    </div>
   {:else if !tools}
     <p class="wait">{socket === "open" ? "Waiting for the agent…" : view.remote ? "Can't reach the PC." : "Can't reach the agent."}</p>
   {:else}
@@ -235,11 +304,24 @@
           change them.
         </p>
       {/if}
+      {#if tools.set_aside}
+        <p class="set-alert warn">
+          Your tool records were damaged, so new ones were started. The damaged file is kept as {tools.set_aside}, and the
+          last week's copies are in the backups folder beside it.
+        </p>
+      {/if}
+      {#if tools.universe}
+        <p class="foot">Your {tools.universe} records. LIVE's are kept apart and come back when you play there.</p>
+      {/if}
       {#if !tools.kept}
         <p class="foot">A replay: sessions here are kept only until the agent stops.</p>
       {/if}
 
-      {#if !ownNow}
+      {#if part?.error}
+        <p class="set-alert warn" role="status">{part.error}</p>
+      {/if}
+
+      {#if part?.error && page.sessions}
       <Group title="Now">
         {#if running}
           <Row label="{activity.label} session" hint="Started {when(running.started, now)}">
@@ -275,24 +357,13 @@
       </Group>
       {/if}
 
-      {#if tool.id === "mining" && tools.mining}
-        <MiningPage
-          m={tools.mining}
-          {now}
-          running={running != null}
-          writes={toolWrites}
-          {nowLine}
-          endOffer={!!running && tools.end_offer}
-          onstart={startEnd && !running && !other ? () => call({ action: "start", activity: tool.id }) : undefined}
-          onend={startEnd && running ? () => call({ action: "end" }) : undefined}
-          sessionBusy={busy}
-          sessionError={error}
-          {framed}
-          history={records}
-        />
+      {#if ownNow}
+        <page.page state={part?.state} {host} />
+      {:else if !part}
+        <p class="wait">Waiting for the agent…</p>
       {/if}
 
-      {#if !ownNow}{@render records()}{/if}
+      {#if part?.error && page.sessions}{@render records()}{/if}
     </div>
     {/key}
   {/if}
@@ -304,6 +375,9 @@
     padding: 10px 12px;
     font-size: 0.86rem;
     color: var(--text-2);
+  }
+  .tools.wide {
+    max-width: none;
   }
   .tools {
     width: 100%;
@@ -330,11 +404,6 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-  }
-  .tools.standing {
-    max-width: none;
-    margin-block: 0;
-    padding: 0;
   }
   .tool-tabs {
     margin-bottom: 14px;

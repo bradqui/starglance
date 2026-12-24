@@ -6,8 +6,7 @@ import { onNextBeat } from "./beat";
 import { checkPaired, view } from "./remote.svelte";
 import { whileSeen } from "./seen";
 import { lists, type ListsState } from "./lists.svelte";
-import { shopping } from "./shopping.svelte";
-import type { ToolsState } from "./tools.svelte";
+import type { ToolPart, ToolsProblem, ToolsState } from "./tools.svelte";
 import type {
   AgentState,
   LinkOffer,
@@ -61,6 +60,8 @@ export class LiveConnection {
   crew = $state.raw<CrewState | null>(null);
   /** Your tool records (decisions 271.1, 271.2); null until the agent says. */
   tools = $state.raw<ToolsState | null>(null);
+  /** Why your tool records can't be opened; null when they can. */
+  toolsProblem = $state.raw<ToolsProblem | null>(null);
   /** You left your seat while crew still have Actions: offer to revoke them. */
   crewNotice = $state.raw<{ names: string[]; at: number } | null>(null);
 
@@ -220,9 +221,6 @@ export class LiveConnection {
       case "reports":
         this.reports = msg as unknown as ReportsStatus;
         break;
-      case "shopping":
-        shopping.rev = Number(msg.rev) || 0;
-        break;
       case "lists": {
         const { type: _type, ...rest } = msg;
         lists.state = rest as unknown as ListsState;
@@ -230,7 +228,15 @@ export class LiveConnection {
       }
       case "tools": {
         const { type: _type, ...rest } = msg;
-        this.tools = rest as unknown as ToolsState;
+        this.toolsProblem = typeof msg.problem === "string" ? (rest as unknown as ToolsProblem) : null;
+        const kept = this.tools?.parts ?? {};
+        this.tools = this.toolsProblem ? null : ({ ...rest, parts: kept } as unknown as ToolsState);
+        break;
+      }
+      case "tool": {
+        const { type: _type, ...rest } = msg;
+        const part = rest as unknown as ToolPart;
+        if (this.tools) this.tools = { ...this.tools, parts: { ...this.tools.parts, [part.id]: part } };
         break;
       }
       case "offer":
@@ -238,6 +244,9 @@ export class LiveConnection {
         break;
       case "actions_deck":
         actionsStore.fromAgent(msg.deck);
+        break;
+      case "actions": // the agent read the game's list again (the game was updated)
+        if (actionsStore.catalog) void actionsStore.refreshCatalog();
         break;
       case "layouts":
         layoutStore.fromAgent(msg.layouts);

@@ -1,7 +1,8 @@
 // Ops on the page (spec decision 36): labels, times, who's where, and what you may do.
 import { kindText } from "./fleetyards";
+import { auec } from "./format";
 import { nameWords } from "./holo/models";
-import type { Account, AutoRule, MemberSummary, Op, OpAnswer, OpKind, OpState } from "./types";
+import type { Account, AutoRule, MemberSummary, Op, OpAnswer, OpKind, OpReport, OpState } from "./types";
 
 export const OP_KINDS: OpKind[] = ["cargo", "mining", "salvage", "bounty", "combat", "rescue", "training", "social"];
 export const REGIONS = ["US", "EU", "Asia", "Australia"];
@@ -272,4 +273,39 @@ export function planProblems(form: {
     else if (!Number.isInteger(count) || count < 1 || count > 20) out.set(`slot:${s.key}`, "A slot is for 1 to 20 people.");
   }
   return out;
+}
+
+/** The after-action report as text, for Discord or a file. `hub` is the hub's own address,
+ * for a link to the op, or null where the page only has this PC's (the app, issue #310). */
+export function reportText(op: Pick<Op, "id" | "title">, report: OpReport, hub: string | null): string {
+  const t = report.totals;
+  const clock = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  const lines = [
+    `**${op.title}**: after-action report`,
+    `${opTime(report.started_at)} to ${clock(report.ended_at)} (${lengthText(report.minutes)})${report.commander ? ` · Commander ${report.commander}` : ""}${report.deputy ? ` · Deputy ${report.deputy}` : ""}`,
+    [
+      t.objectives_of ? `${t.objectives}/${t.objectives_of} objectives` : null,
+      `${t.flew} flew`,
+      `${t.contracts} contracts`,
+      t.earned != null ? `${auec(t.earned)} aUEC` : null,
+      `${t.quantum} quantum trips`,
+      `${t.kills} kills`,
+      `${t.lost} ships lost`,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    ...(report.wings?.length ? [`Wings: ${report.wings.map((w) => `${w.name} (${w.flew} flew)`).join(", ")}`] : []),
+    "",
+    ...report.people
+      .filter((p) => p.minutes || p.role === "Commander")
+      .map(
+        (p) =>
+          `- **${p.name}**${p.role ? ` (${p.role})` : ""}${p.ships.length ? `, ${shipsText(p)}` : ""}, ${lengthText(p.minutes)}${p.kills ? `, ${p.kills} kills` : ""}${p.lost ? `, ${p.lost} lost` : ""}`,
+      ),
+  ];
+  if (report.timeline.length) {
+    lines.push("", ...report.timeline.slice(0, 15).map((e) => `${clock(e.t)} ${e.text}`));
+  }
+  if (hub) lines.push("", `${hub}/#op=${op.id}`);
+  return lines.join("\n");
 }

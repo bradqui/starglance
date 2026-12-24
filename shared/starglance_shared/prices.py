@@ -24,12 +24,20 @@ OLD_DAYS = 60
 MAX_ROWS = 100
 
 SHIPS = "Ships and vehicles"
+HYPHENS = re.compile("[-\u2010\u2011\u2013]")
 HERE, NEAR, SYSTEM, ELSEWHERE = range(4)
 _GAME_ID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
 
 def norm(name: str | None) -> str:
     return re.sub(r"[^a-z0-9]", "", (name or "").casefold())
+
+
+def spellings(text: str) -> tuple[str, str]:
+    """A name as it's searched: its hyphens left out, and as spaces ("Multi-Tool" is found
+    by "multitool", "multi tool" and "multi-tool")."""
+    text = text.casefold()
+    return HYPHENS.sub("", text), HYPHENS.sub(" ", text)
 
 
 def bare(name: str) -> str:
@@ -80,7 +88,7 @@ class Thing:
     maker: str = ""
     note: str = ""
     offers: list[Price] = field(default_factory=list)
-    key: str = ""
+    keys: tuple[str, ...] = ()
     words: str = ""
 
 
@@ -104,9 +112,9 @@ class Catalog:
         self.patch = patch
         self._clock = clock
         for t in self.things.values():
-            t.key = t.name.casefold()
-            t.words = f"{t.name} {t.category} {t.section} {t.maker}".casefold()
-        self._by_name = {t.key: t for t in self.things.values()}
+            t.keys = spellings(t.name)
+            t.words = " ".join(spellings(f"{t.name} {t.category} {t.section} {t.maker}"))
+        self._by_name = {t.name.casefold(): t for t in self.things.values()}
 
         # Where a place or a moon is, by the names the game shows.
         self._places: dict[str, set[tuple[str, str]]] = {}
@@ -121,9 +129,11 @@ class Catalog:
                     self._planet_of[norm(name)] = (norm(s["system"]), norm(s["planet"]))
         self._rings: tuple[tuple, dict[int, int]] | None = None
 
-    def sections(self) -> list[dict]:
-        """UEX's own sections and categories, ships first, with how many are in each."""
-        count = Counter((t.section, t.category) for t in self.things.values())
+    def sections(self, things: Iterable[Thing] | None = None) -> list[dict]:
+        """UEX's own sections and categories, ships first, with how many are in each: of
+        everything, or of ``things``."""
+        things = self.things.values() if things is None else things
+        count = Counter((t.section, t.category) for t in things)
         out: dict[str, list[dict]] = {}
         for (section, category), n in sorted(count.items()):
             out.setdefault(section, []).append({"name": category, "n": n})
@@ -250,6 +260,22 @@ class Catalog:
         of = {key: thing for key, thing, _, _ in wants}
         return {key: self._offer(of[key], o, rings) for key, o in chosen.items()}
 
+    @staticmethod
+    def _rank(t: Thing, words: list[tuple[str, str]], phrases: set[str]) -> int:
+        """How well a name answers, best first. A ship whose name has every word comes
+        before the parts named after it ("gladius" is the ship, then its blades)."""
+        joined, spaced = t.keys
+        if t.section == SHIPS:
+            starts = f" {joined} {spaced}"
+            if all(f" {a}" in starts or f" {b}" in starts for a, b in words):
+                return 0
+        if any(k.startswith(p) for k in t.keys for p in phrases):
+            return 1
+        if any(p in k for k in t.keys for p in phrases):
+            return 2
+        name = f"{joined} {spaced}"
+        return 3 if all(a in name or b in name for a, b in words) else 4
+
     def search(
         self,
         where: Location | None = None,
@@ -263,14 +289,18 @@ class Catalog:
         offset: int = 0,
         limit: int = 40,
     ) -> dict:
-        """A page of results: each with its nearest price, its lowest, and how many shops."""
+        """A page of results: each with its nearest price, its lowest, and how many shops.
+        With nothing looked for, also which sections they're in, to pick one from."""
         rings = self.rings(where)
-        words = q.casefold().split()[:8]
+        # Each word joined and as it's spaced: "multi-tool" finds "Multi Tool" too.
+        both = [(a, " ".join(b.split())) for a, b in map(spellings, q.split())]
+        words = [w for w in both if w[0]][:8]
+        phrases = {" ".join(w[n] for w in words) for n in (0, 1)}
         found = []
         for t in self.things.values():
             if (section and t.section != section) or (category and t.category != category):
                 continue
-            if words and not all(w in t.words for w in words):
+            if words and not all(a in t.words or b in t.words for a, b in words):
                 continue
             offers = [o for o in t.offers if not way or o.way == way]
             if here:
@@ -281,30 +311,20 @@ class Catalog:
             bought = [o for o in offers if o.way == "buy"] or offers
             low = min(bought, key=lambda o: o.price)
             near = min(bought, key=lambda o: (rings[o.at], o.price)) if rings else low
-            rank = 0
-            if words:
-                phrase = " ".join(words)
-                rank = (
-                    0
-                    if t.key.startswith(phrase)
-                    else 1
-                    if phrase in t.key
-                    else 2
-                    if all(w in t.key for w in words)
-                    else 3
-                )
+            rank = self._rank(t, words, phrases) if words else 0
             found.append((rank, t, near, low, offers))
         if sort == "name":
-            found.sort(key=lambda f: (f[0], f[1].key))
+            found.sort(key=lambda f: (f[0], f[1].keys))
         elif sort == "price" or rings is None:
-            found.sort(key=lambda f: (f[0], f[3].price, f[1].key))
+            found.sort(key=lambda f: (f[0], f[3].price, f[1].keys))
         else:
-            found.sort(key=lambda f: (f[0], rings[f[2].at], f[2].price, f[1].key))
+            found.sort(key=lambda f: (f[0], rings[f[2].at], f[2].price, f[1].keys))
         limit = max(1, min(limit, MAX_ROWS))
         offset = max(0, offset)
         return {
             "total": len(found),
             "located": rings is not None,
+            "sections": None if words or section else self.sections(f[1] for f in found),
             "rows": [
                 {
                     "id": t.id,

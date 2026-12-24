@@ -4,6 +4,8 @@
 // the PC or a device with Full control (decision 280.2). Quality is the game's own number,
 // kept as it was entered; bands only group it for showing.
 
+import { toolCall, type Materials } from "./tools.svelte";
+
 export interface MLine {
   what: string;
   kind: "ore" | "inert" | string;
@@ -18,6 +20,8 @@ export interface MShip {
   name: string;
   /** The game's name for it: "MISC Prospector". */
   type: string;
+  /** Whose it is, when it isn't yours (315.1). */
+  whose?: string | null;
   role: "mining" | "carrier";
   /** Bag slots; null: not set yet (a ship a session added). */
   rack: number | null;
@@ -29,8 +33,11 @@ export interface MShip {
   /** What its attached bags hold, in SCU. */
   capacity: number;
   fill: number;
-  /** Its own hold. */
+  /** Its own hold: ore and inert. */
   lines: MLine[];
+  /** Refined material in its hold: another tool's to change (decision 309.1). Absent from an agent
+   * before it. */
+  refined?: MLine[];
   updated: number | null;
   /** Time in mining mode since its last update (the ship you're in, during a session). */
   mined_since_ms: number;
@@ -68,10 +75,6 @@ export interface MTotals {
 }
 
 export interface MiningState {
-  /** How qualities are grouped to show them, each from its lowest quality. */
-  bands: { id: string; label: string; from: number }[];
-  ores: string[];
-  inert: string;
   bag_presets: { name: string; capacity: number }[];
   bag_types: { id: string; name: string; capacity: number }[];
   rates: Record<string, number>;
@@ -101,19 +104,10 @@ export interface ReadSuggestion {
   taken: number;
 }
 
-export async function miningCall(body: Record<string, unknown>): Promise<{ result: unknown }> {
-  const r = await fetch("/api/tools/mining", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error ?? `The agent said ${r.status}.`);
-  return data;
-}
+export const miningCall = <T = unknown>(body: Record<string, unknown>) => toolCall<T>("mining", body);
 
 /** The band a quality is shown in, "na" for none entered. */
-export function bandOf(q: number | null, bands: MiningState["bands"]): string {
+export function bandOf(q: number | null, bands: Materials["bands"]): string {
   if (q == null) return "na";
   let id = bands[0]?.id ?? "na";
   for (const b of bands) if (q >= b.from) id = b.id;

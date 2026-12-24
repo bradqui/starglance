@@ -22,9 +22,11 @@
   import { fold } from "../../../lib/motion";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
+  import type { Materials } from "../../../lib/tools.svelte";
 
   let {
     m,
+    mats,
     target,
     running,
     writes,
@@ -50,6 +52,8 @@
     /** Pick another ship or bag (the chips over the lines); absent: no chips. */
     onpick?: (p: { kind: "ship" | "bag"; id: string }) => void;
     m: MiningState;
+    /** Ore names and quality bands. */
+    mats: Materials;
     target: { kind: "ship" | "bag"; id: string };
     /** A mining session runs: what's new is mined. */
     running: boolean;
@@ -100,7 +104,7 @@
     footRoom = 0;
   });
 
-  const inertLine: MLine = $derived({ what: m.inert, kind: "inert", quality: null, amount: 0 });
+  const inertLine: MLine = $derived({ what: mats.inert, kind: "inert", quality: null, amount: 0 });
   const rows = $derived.by(() => {
     const list = [...base, ...added.filter((a) => !base.some((b) => lineKey(b) === lineKey(a)))];
     if (!list.some((l) => l.kind === "inert")) list.push(inertLine);
@@ -173,7 +177,7 @@
   /** A typed name as the game spells it, when it's one of its ores or inert. */
   function canonical(what: string): string {
     const w = what.trim();
-    return [...m.ores, m.inert].find((o) => o.toLowerCase() === w.toLowerCase()) ?? w;
+    return [...mats.ores, mats.inert].find((o) => o.toLowerCase() === w.toLowerCase()) ?? w;
   }
   const unknown = (l: MLine) => l.kind !== "inert" && l.what.startsWith("Unknown ore");
 
@@ -183,7 +187,7 @@
   let renaming = $state<string | null>(null);
   let renWhat = $state("");
   let renQuality = $state("");
-  const renInert = $derived(canonical(renWhat) === m.inert);
+  const renInert = $derived(canonical(renWhat) === mats.inert);
   const renQ = $derived(renInert ? null : parseQuality(renQuality));
   const renBad = $derived(
     !renWhat.trim() ? "Which ore?" : Number.isNaN(renQ) ? "Quality is a whole number, 0 to 1000, or empty." : "",
@@ -197,7 +201,7 @@
     if (renBad) return;
     const what = canonical(renWhat);
     const to: MLine = renInert
-      ? { what: m.inert, kind: "inert", quality: null, amount: 0 }
+      ? { what: mats.inert, kind: "inert", quality: null, amount: 0 }
       : { what, kind: "ore", quality: renQ as number | null, amount: 0 };
     const from = lineKey(l);
     const toKey = lineKey(to);
@@ -221,7 +225,7 @@
   let newWhat = $state("");
   let newQuality = $state("");
   let newAmount = $state("");
-  const newInert = $derived(newWhat.trim().toLowerCase() === m.inert.toLowerCase());
+  const newInert = $derived(newWhat.trim().toLowerCase() === mats.inert.toLowerCase());
   const newQ = $derived(newInert ? null : parseQuality(newQuality));
   const newBad = $derived.by(() => {
     if (!newWhat.trim()) return "";
@@ -234,7 +238,7 @@
     const what = newWhat.trim();
     if (!what || newBad) return;
     const l: MLine = newInert
-      ? { what: m.inert, kind: "inert", quality: null, amount: 0 }
+      ? { what: mats.inert, kind: "inert", quality: null, amount: 0 }
       : { what: canonical(what), kind: "ore", quality: newQ as number | null, amount: 0 };
     if (!rows.some((r) => lineKey(r) === lineKey(l))) added = [...added, l];
     if (newAmount.trim()) set(l, newAmount.trim()); // a line that's there already takes the amount
@@ -256,7 +260,7 @@
   }
   $effect(() => () => clearTimeout(freshTimer));
 
-  /** A phone keeps Undo and Save at the bottom, under the thumb; elsewhere they're over the
+  /** A phone keeps Clear and Save at the bottom, under the thumb; elsewhere they're over the
    * list with the rest (decision 293.3). */
   const low = $derived(phone.on);
   // A long result makes its room; the next tap on a line mustn't take it back, moving the
@@ -292,7 +296,7 @@
     }
     try {
       const body = how === "read" ? { action: "read", ship: ship.id } : { action: "capture", ship: ship.id, ...(how === "countdown" ? { delay: COUNTDOWN_S } : {}) };
-      const r = (await miningCall(body)) as unknown as { suggestion: ReadSuggestion };
+      const r = await miningCall<{ suggestion: ReadSuggestion }>(body);
       const s = r.suggestion;
       const keys = new Set<string>();
       const more: MLine[] = [];
@@ -352,7 +356,7 @@
 
 {#snippet saves()}
   <span class="btns">
-    <button type="button" class="set-btn" disabled={!dirty || busy} onclick={reset}>Undo</button>
+    <button type="button" class="set-btn" disabled={!dirty || busy} onclick={reset}>Clear</button>
     <button type="button" class="set-btn primary" disabled={!dirty || bad || busy} onclick={save}>Save</button>
   </span>
 {/snippet}
@@ -437,7 +441,7 @@
         {:else}
           <span class="nm"><i class="sw" style:background={oreColour(l, slots)}></i>{l.what}</span>
         {/if}
-        <span class="band num" class:na={l.kind !== "inert" && l.quality == null} title={l.kind === "inert" ? undefined : l.quality == null ? "No quality entered" : `Shown in ${m.bands.find((b) => b.id === bandOf(l.quality, m.bands))?.label ?? ""}`}
+        <span class="band num" class:na={l.kind !== "inert" && l.quality == null} title={l.kind === "inert" ? undefined : l.quality == null ? "No quality entered" : `Shown in ${mats.bands.find((b) => b.id === bandOf(l.quality, mats.bands))?.label ?? ""}`}
           >{l.kind === "inert" ? "" : qualityLabel(l.quality)}</span
         >
         <span class="step">
@@ -468,8 +472,8 @@
   </div>
   {#if writes}
     <datalist id="sg-ores">
-      {#each m.ores as o (o)}<option value={o}></option>{/each}
-      <option value={m.inert}></option>
+      {#each mats.ores as o (o)}<option value={o}></option>{/each}
+      <option value={mats.inert}></option>
     </datalist>
     {#if low}
       <div class="ed-foot">

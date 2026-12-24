@@ -4,9 +4,9 @@
   import { age, price, RINGS, trust, whereabouts } from "../../../lib/finder.svelte";
   import { lists as prices, openLists, UEX_URL } from "../../../lib/lists.svelte";
   import { phone } from "../../../lib/phone.svelte";
-  import { asPC, view } from "../../../lib/remote.svelte";
-  import { changeShopping, loadShopping, planFor, shopping, stopCost, stops, workOn, type Line, type Plan } from "../../../lib/shopping.svelte";
-  import { pickTool } from "../../../lib/tools.svelte";
+  import { view } from "../../../lib/remote.svelte";
+  import { changeShopping, planFor, shopping, shown, stopCost, stops, whereToGo, withPlan, workOn, type Line, type Plan, type ShoppingPart, type Where } from "../../../lib/shopping.svelte";
+  import { pickTool, type ToolHostInfo } from "../../../lib/tools.svelte";
   import Ask from "../../settings/Ask.svelte";
   import Menu from "../../settings/Menu.svelte";
   import Seg from "../../settings/Seg.svelte";
@@ -14,45 +14,53 @@
   import LineDetail from "./LineDetail.svelte";
   import Said from "./Said.svelte";
 
-  let {
-    now,
-    where,
-    framed = false,
-    socket,
-  }: {
-    now: number;
-    where: string;
-    /** The view fills the screen, and each part scrolls on its own (decision 293.4). */
-    framed?: boolean;
-    socket: "connecting" | "open" | "closed";
-  } = $props();
+  let { state: part, host }: { state: ShoppingPart | undefined; host: ToolHostInfo } = $props();
+  const now = $derived(host.now);
+  const where = $derived(host.where);
+  const framed = $derived(host.framed);
+  const socket = $derived(host.socket);
 
+  const s = $derived(part ?? null);
+  $effect(() => {
+    shopping.part = s;
+  });
+  const summary = $derived(shown(s, shopping.list));
+  const open = $derived((s?.lists ?? []).filter((l) => !l.done));
+  const done = $derived((s?.lists ?? []).filter((l) => l.done));
+  const writes = $derived(host.writes);
+  const edits = $derived(writes && !summary?.done);
+
+  // Where to go, asked for the list that's shown: again when it changed, here or on another
+  // device, when the prices are new, and when you're somewhere else.
   let failed = $state("");
+  let plan = $state.raw<Where | null>(null);
   $effect(() => {
     if (socket === "open") openLists("shopping").catch(() => {}); // the prices may be due
   });
-  // Again when something changed, here or on another device, when the prices are new, and
-  // when you're somewhere else.
+  const listId = $derived(summary?.id ?? null);
+  const wanted = $derived(JSON.stringify((summary?.lines ?? []).map((l) => [l.id, l.left, l.how])));
   $effect(() => {
-    void [shopping.rev, shopping.list, shopping.plan, where, prices.state?.uex.fetched, prices.state?.ready];
-    if (socket !== "open") return;
-    loadShopping().then(
-      () => (failed = ""),
-      (e: Error) => (failed = e.message),
+    void [wanted, where, prices.state?.uex.fetched, prices.state?.ready];
+    // A device that may not change Shopping can't ask for this either.
+    if (socket !== "open" || !listId || (view.remote && !writes)) return;
+    let gone = false;
+    whereToGo(listId, shopping.plan).then(
+      (w) => {
+        if (!gone) [plan, failed] = [w, ""];
+      },
+      (e: Error) => {
+        if (!gone) failed = e.message;
+      },
     );
+    return () => (gone = true);
   });
-
-  const s = $derived(shopping.state);
-  const list = $derived(s?.list ?? null);
-  const summary = $derived(s?.lists.find((l) => l.id === list?.id) ?? null);
-  const open = $derived((s?.lists ?? []).filter((l) => !l.done));
-  const done = $derived((s?.lists ?? []).filter((l) => l.done));
-  const writes = $derived(asPC() && !!s && !s.newer);
-  const edits = $derived(writes && !summary?.done);
+  const known = $derived(plan && plan.list === listId ? plan : null);
+  const priced = $derived(known?.priced ?? false);
+  const lines = $derived(withPlan(summary, known));
 
   let tab = $state<"what" | "how">("what");
   let line = $state<string | null>(null);
-  const chosen = $derived(list?.lines.find((l) => l.id === line) ?? null);
+  const chosen = $derived(lines.find((l) => l.id === line) ?? null);
   function pickList(id: string) {
     line = null;
     workOn(id);
@@ -67,24 +75,24 @@
   }
   async function save(e: SubmitEvent) {
     e.preventDefault();
-    const out = await changeShopping(naming === "new" ? { action: "list_add", name } : { action: "list_rename", list: list?.id, name });
+    const out = await changeShopping(naming === "new" ? { action: "list_add", name } : { action: "list_rename", list: summary?.id, name });
     if (!out) return;
     if (naming === "new" && out.list) pickList(out.list);
     naming = null;
   }
 
-  const toGet = $derived((list?.lines ?? []).filter((l) => l.left));
-  const met = $derived((list?.lines ?? []).filter((l) => !l.left));
+  const toGet = $derived(lines.filter((l) => l.left));
+  const met = $derived(lines.filter((l) => !l.left));
   const yours = $derived(toGet.filter((l) => l.have.length));
   const route = $derived(stops(toGet));
   const nowhere = $derived(toGet.filter((l) => !l.offer));
 
   const figures = $derived(
     [
-      `${summary?.met} of ${summary?.lines} met`,
-      list?.cost ? `about ${price(list.cost)} aUEC to go` : "",
-      list?.stops ? `${list.stops} ${list.stops === 1 ? "stop" : "stops"}` : "",
-      list?.spent ? `${price(list.spent)} spent` : "",
+      `${summary?.met} of ${lines.length} met`,
+      known?.cost ? `about ${price(known.cost)} aUEC to go` : "",
+      known?.stops ? `${known.stops} ${known.stops === 1 ? "stop" : "stops"}` : "",
+      summary?.spent ? `${price(summary.spent)} spent` : "",
     ]
       .filter(Boolean)
       .join(" · "),
@@ -108,7 +116,7 @@
     if (!l.left) return "You have it";
     if (l.offer) return `${l.left} to ${l.offer.way === "rent" ? "rent" : "buy"} at ${l.offer.shop}, ${whereabouts(l.offer)}`;
     if (l.how?.shop) return `${l.left} to get at ${l.how.shop}, ${l.how.place}`;
-    return s?.priced ? `${l.left} to get. Nobody sells it, as far as UEX knows` : `${l.left} to get`;
+    return priced ? `${l.left} to get. Nobody sells it, as far as UEX knows` : `${l.left} to get`;
   }
 </script>
 
@@ -141,14 +149,13 @@
   {#if !s}
     <p class="wait">{failed || (socket === "open" ? "Waiting for the agent…" : view.remote ? "Can't reach the PC." : "Can't reach the agent.")}</p>
   {:else}
-    {#if s.newer}<p class="set-alert warn">These lists were changed by a newer version of Starglance. Update Starglance to change them.</p>{/if}
     <div class="cols" class:aside class:open={!!chosen && !single}>
       {#if aside}
-        <nav class="card side" aria-label="Your lists">
+        <nav class="card panel-frame side" aria-label="Your lists">
           <div class="field">
             <span class="label">Lists</span>
             {#each open as l (l.id)}
-              <button type="button" class="sec" class:on={l.id === list?.id} aria-current={l.id === list?.id} onclick={() => pickList(l.id)}><span>{l.name}</span><span class="n num">{l.met} of {l.lines}</span></button>
+              <button type="button" class="sec" class:on={l.id === summary?.id} aria-current={l.id === summary?.id} onclick={() => pickList(l.id)}><span>{l.name}</span><span class="n num">{l.met} of {l.lines.length}</span></button>
             {/each}
             {#if writes}
               {#if naming === "new"}{@render nameForm()}{:else}<button type="button" class="sec" onclick={() => start("new")}><span>+ New list</span></button>{/if}
@@ -158,7 +165,7 @@
             <div class="field">
               <span class="label">Finished</span>
               {#each done as l (l.id)}
-                <button type="button" class="sec" class:on={l.id === list?.id} onclick={() => pickList(l.id)}><span>{l.name}</span><span class="n num">{l.closed ? age(l.closed, now) : ""}</span></button>
+                <button type="button" class="sec" class:on={l.id === summary?.id} onclick={() => pickList(l.id)}><span>{l.name}</span><span class="n num">{l.closed ? age(l.closed, now) : ""}</span></button>
               {/each}
             </div>
           {/if}
@@ -166,28 +173,28 @@
       {/if}
 
       {#if listShown}
-        <section class="card results" aria-label={summary?.name ?? "Your list"}>
+        <section class="card panel-frame results" aria-label={summary?.name ?? "Your list"}>
           <div class="head">
             {#if !aside}
               <div class="tight">
                 {#if s.lists.length}
-                  <select class="set-select pick" aria-label="List" value={list?.id} onchange={(e) => pickList(e.currentTarget.value)}>
-                    {#each s.lists as l (l.id)}<option value={l.id}>{l.name} ({l.done ? "finished" : `${l.met} of ${l.lines}`})</option>{/each}
+                  <select class="set-select pick" aria-label="List" value={summary?.id} onchange={(e) => pickList(e.currentTarget.value)}>
+                    {#each s.lists as l (l.id)}<option value={l.id}>{l.name} ({l.done ? "finished" : `${l.met} of ${l.lines.length}`})</option>{/each}
                   </select>
                 {/if}
                 {#if writes && naming !== "new"}<button type="button" class="set-btn" onclick={() => start("new")}>New list</button>{/if}
               </div>
               {#if naming === "new"}{@render nameForm()}{/if}
             {/if}
-            {#if list && summary}
+            {#if summary}
               {#if naming === "rename"}
                 {@render nameForm()}
               {:else}
                 <div class="row">
                   <h2 class="title">{summary.name}{#if summary.done}<span class="muted">{" · finished"}</span>{/if}</h2>
                   <span class="acts">
-                    {#if writes && !summary.done && summary.lines > 0 && summary.met === summary.lines}
-                      <button type="button" class="set-btn primary" onclick={() => changeShopping({ action: "list_done", list: list.id, done: true })}>Finish the list</button>
+                    {#if writes && !summary.done && lines.length > 0 && summary.met === lines.length}
+                      <button type="button" class="set-btn primary" onclick={() => changeShopping({ action: "list_done", list: summary.id, done: true })}>Finish the list</button>
                     {/if}
                     <span class="view-tabs small" role="radiogroup" aria-label="Show the list as">
                       <button type="button" role="radio" class="tap" class:on={tab === "what"} aria-checked={tab === "what"} onclick={() => (tab = "what")}>What</button>
@@ -197,17 +204,17 @@
                       <Menu label="More for this list" small>
                         {#snippet children(close)}
                           <button type="button" role="menuitem" onclick={() => (start("rename"), close())}>Rename</button>
-                          <button type="button" role="menuitem" onclick={() => (changeShopping({ action: "list_done", list: list.id, done: !summary.done }), close())}>{summary.done ? "Open it again" : "Finish the list"}</button>
+                          <button type="button" role="menuitem" onclick={() => (changeShopping({ action: "list_done", list: summary.id, done: !summary.done }), close())}>{summary.done ? "Open it again" : "Finish the list"}</button>
                           <Ask
                             class="danger"
                             role="menuitem"
                             label="Delete the list"
-                            question={summary.lines ? "Delete it? What you got stays recorded as yours." : null}
+                            question={lines.length ? "Delete it? What you got stays recorded as yours." : null}
                             yes="Delete it"
                             danger
                             onyes={() => {
                               line = null;
-                              void changeShopping({ action: "list_remove", list: list.id });
+                              void changeShopping({ action: "list_remove", list: summary.id });
                               close();
                             }}
                           />
@@ -218,16 +225,18 @@
                 </div>
               {/if}
               <p class="note num">
-                {figures}{#if s.priced && toGet.length}. Prices from <a href={UEX_URL} target="_blank" rel="noopener noreferrer">UEX</a>, reported by players.{/if}
+                {figures}{#if priced && toGet.length}. Prices from <a href={UEX_URL} target="_blank" rel="noopener noreferrer">UEX</a>, reported by players.{/if}
               </p>
-              {#if !s.priced}
+              {#if view.remote && !writes}
+                <p class="note">Where to go is shown on the PC.</p>
+              {:else if known && !priced}
                 <p class="note">
                   {prices.state?.uex.on ? "The price lists aren't here yet, so there's no plan of where to go." : "Switch on UEX's price lists in the Finder to add to your lists and see where to go."}
                   <button type="button" class="set-btn small" onclick={() => pickTool("finder")}>Open the Finder</button>
                 </p>
-              {:else if tab === "how" && toGet.length}
+              {:else if known && tab === "how" && toGet.length}
                 <div class="row">
-                  <span class="note">{s.located ? "Nearest to you first." : "Starglance doesn't know where you are right now, so stops are in order of name."}</span>
+                  <span class="note">{known?.located ? "Nearest to you first." : "Starglance doesn't know where you are right now, so stops are in order of name."}</span>
                   <Seg label="Plan for" options={PLANS} value={shopping.plan} onchange={planFor} />
                 </div>
               {/if}
@@ -236,12 +245,12 @@
           </div>
 
           <div class="list" class:how={tab === "how"}>
-            {#if !list}
+            {#if !summary}
               <p class="none">
                 {writes ? "No list yet. Make one, or add something from the Finder." : "No lists yet. Make one on the PC, or from a device with Full control."}
                 <button type="button" class="set-btn small" onclick={() => pickTool("finder")}>Open the Finder</button>
               </p>
-            {:else if !list.lines.length}
+            {:else if !lines.length}
               <p class="none">
                 This list is empty. Add to it from the Finder.
                 <button type="button" class="set-btn small" onclick={() => pickTool("finder")}>Open the Finder</button>
@@ -288,7 +297,7 @@
                   {/each}
                 </section>
               {/each}
-              {#if nowhere.length && s.priced}
+              {#if nowhere.length && priced}
                 <section class="step nowhere">
                   <h3>No shop known<span class="note">Nobody sells these, as far as UEX knows</span></h3>
                   {#each nowhere as l (l.id)}<div class="go"><button type="button" class="link" onclick={() => (line = l.id)}>{l.what}</button><span class="note num">{l.left}</span></div>{/each}
@@ -303,8 +312,8 @@
       {/if}
 
       {#if chosen}
-        <section class="card detail" aria-label="The picked line">
-          <LineDetail line={chosen} {now} here={s.here} writes={edits} back={single} {where} onclose={() => (line = null)} />
+        <section class="card panel-frame detail" aria-label="The picked line">
+          <LineDetail line={chosen} {now} here={known?.here ?? null} writes={edits} back={single} {where} onclose={() => (line = null)} />
         </section>
       {/if}
     </div>

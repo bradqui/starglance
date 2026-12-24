@@ -393,7 +393,7 @@
 {/snippet}
 
 {#if reported}
-  <OpReportView {op} report={op.report!} canDelete={plansOps(me, officerCan) && onHub} />
+  <OpReportView {op} report={op.report!} canDelete={plansOps(me, officerCan) && onHub} {onHub} />
   <details class="plan fold panel-frame">
     <summary><span class="label panel-title">The plan</span><small>{op.wings.length} {op.wings.length === 1 ? "team" : "teams"} · {total} {total === 1 ? "place" : "places"}</small></summary>
     {@render plan()}

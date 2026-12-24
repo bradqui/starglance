@@ -15,7 +15,7 @@ from starglance.localserver import LocalServer
 from starglance.publiclists import PublicLists
 from starglance.runtime import Pipeline
 from starglance_shared import Location, Snapshot, prices, uex
-from starglance_shared.prices import ELSEWHERE, HERE, NEAR, SYSTEM, Catalog
+from starglance_shared.prices import ELSEWHERE, HERE, NEAR, SYSTEM, Catalog, Price, Thing
 from starglance_shared.uex import LISTS, BadList
 
 sys.path.insert(0, str(Path(__file__).parents[2] / "tools"))
@@ -200,6 +200,73 @@ def test_a_name_that_starts_with_it_comes_first(catalog):
     assert names(catalog.search(q="shield"))[0] == "Shield Yourself Cola"
     assert names(catalog.search(q="GENERATOR mini")) == ["Bastion Mini Shield Generator"]
     assert catalog.search(q="nothing like it")["total"] == 0
+
+
+def shelf(*goods: tuple[str, str]) -> Catalog:
+    """One made-up shop with these on sale, each dearer than the one before."""
+    shop = {"id": 1, "shop": "Test Bench", "place": "Area 18", "shown": "Area 18"}
+    shop |= {"system": "Stanton", "planet": "ArcCorp", "moon": ""}
+    return Catalog(
+        [shop],
+        [
+            Thing(str(n), name, section, section, offers=[Price(1, n, NOW, "buy", "test")])
+            for n, (name, section) in enumerate(goods, 1)
+        ],
+    )
+
+
+@pytest.mark.parametrize("q", ["multitool", "multi tool", "multi-tool", "MULTI\u2011TOOL"])
+def test_a_hyphen_is_never_in_the_way(q):
+    """Decision 287.6: joined, apart or with its hyphen, and a match on the name either way."""
+    found = shelf(
+        ("Tool Rack For Multi Use", "Utility"),
+        ("Example Multi-Tool", "Utility"),
+        ("Multi-Tool Example", "Utility"),
+    )
+    got = names(found.search(q=q))
+    assert got[:2] == ["Multi-Tool Example", "Example Multi-Tool"]
+
+
+def test_a_hyphen_typed_where_the_name_has_a_space():
+    found = shelf(("Example Multi Tool", "Utility"), ("Tool For Multi Use", "Utility"))
+    assert names(found.search(q="multi-tool")) == ["Example Multi Tool"]
+
+
+def test_a_code_with_hyphens_is_found_as_players_type_it():
+    found = shelf(("Example X7C-M Heron", prices.SHIPS), ("Q4-AR Rifle", "Personal Weapons"))
+    for q in ("x7c-m", "x7cm", "x7c m heron", "x7c-m heron"):
+        assert names(found.search(q=q)) == ["Example X7C-M Heron"]
+    for q in ("q4ar", "q4-ar rifle", "q4 ar"):
+        assert names(found.search(q=q)) == ["Q4-AR Rifle"]
+
+
+@pytest.mark.parametrize("sort", ["near", "price", "name"])
+def test_a_ship_comes_before_the_parts_named_after_it(sort):
+    found = shelf(
+        ("Heron Flight Blade", "Avionics"),
+        ("Heron", "Liveries"),
+        ("Example Heron Scout", prices.SHIPS),
+        ("Example Heron", prices.SHIPS),
+    )
+    got = names(found.search(AREA18, q="heron", sort=sort))
+    assert set(got[:2]) == {"Example Heron", "Example Heron Scout"}
+    assert len(got) == 4
+
+
+def test_a_ship_with_it_inside_a_word_doesnt_jump_ahead():
+    found = shelf(("PIN", "Systems"), ("Example Spinner", prices.SHIPS))
+    assert names(found.search(q="pin")) == ["PIN", "Example Spinner"]
+
+
+def test_with_nothing_looked_for_it_says_which_sections(catalog):
+    assert catalog.search()["sections"] == catalog.sections()
+    assert catalog.search(q=" - ")["sections"] == catalog.sections(), "nothing to look for in it"
+    rent = catalog.search(way="rent")["sections"]
+    assert [(s["name"], s["n"]) for s in rent] == [(prices.SHIPS, 1)]
+    here = catalog.search(AREA18, here=True)
+    assert sum(s["n"] for s in here["sections"]) == here["total"] < catalog.search()["total"]
+    assert catalog.search(q="shield")["sections"] is None
+    assert catalog.search(section="Systems")["sections"] is None
 
 
 def test_sold_here_ways_and_sections(catalog):

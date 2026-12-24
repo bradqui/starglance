@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { noList } from "../../lib/actions/info";
   import { pop, QUICK } from "../../lib/motion";
   import { onMount, type Snippet } from "svelte";
   import { CREW_ACTIONS } from "../../lib/actions/crew";
@@ -65,6 +66,7 @@
     }
     if (!store.catalog && !store.loading) void store.load();
   });
+  const none = $derived(noList(store.catalog));
   const page = $derived(store.deck.pages.find((p) => p.id === pageId) ?? store.deck.pages[0] ?? null);
   function pick(id: string) {
     pageId = id;
@@ -186,6 +188,9 @@
 
   {#if view.remote && view.paused}
     <p class="note">Actions are paused on the PC.</p>
+  {/if}
+  {#if none}
+    <p class="note">{none.note}</p>
   {/if}
   {#if store.error && !store.catalog}
     <p class="note">{store.error}</p>

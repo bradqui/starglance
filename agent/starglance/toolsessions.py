@@ -16,18 +16,21 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import uuid
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable
 
-from starglance_shared import Snapshot
+from starglance_shared import Location, Snapshot
+from starglance_shared.shipid import ship_words
 
 from .runtime import GameState, now_ms
-from .toolmining import Mining
-from .toolshopping import Shopping
-from .toolstore import ReadOnly, ToolStore
+from .toolkit import Activity, Tool
+from .toolledger import Ledger
+from .toolmaterials import shared
+from .toolregistry import TOOLS
+from .toolstore import LIVE, NotNow, ReadOnly, ToolStore
 
 log = logging.getLogger(__name__)
 
@@ -36,20 +39,6 @@ IDLE_END_MS = 4 * 3600 * 1000
 QUIET_MS = 60 * 1000
 """No frames for this long: the active span closes where the frames stopped."""
 RECENT_SESSIONS = 20
-
-
-@dataclass(frozen=True)
-class Activity:
-    id: str
-    label: str
-    operator: str | None = None
-    """``status.operator`` while doing it: when it's set and no session runs, Start is offered."""
-
-
-ACTIVITIES: dict[str, Activity] = {
-    a.id: a for a in (Activity("mining", "Mining", operator="mining"),)
-}
-"""The activities tools register. One for now: Mining (tools step 1b fills in its page)."""
 
 
 def _ship_of(snap: Snapshot) -> str | None:
@@ -65,6 +54,15 @@ def _ship_of(snap: Snapshot) -> str | None:
     return None
 
 
+def _owner_of(snap: Snapshot, me: str | None) -> str | None:
+    """Whose ship ``_ship_of`` names, when the game says it's somebody else's: its comms
+    channel gives the ship and its owner together, seated or not."""
+    aboard = snap.location.aboard if snap.location else None
+    if aboard is None or not aboard.owner or not me or aboard.owner.lower() == me.lower():
+        return None
+    return aboard.owner
+
+
 def _place_of(snap: Snapshot) -> str | None:
     loc = snap.location
     return (loc.landing or loc.body) if loc else None
@@ -77,11 +75,12 @@ class ToolSessions:
         self,
         store: ToolStore,
         *,
-        notify: Callable[[dict], None] = lambda state: None,
+        notify: Callable[[str, dict], None] = lambda kind, part: None,
         clock: Callable[[], int] = now_ms,
         replay: bool = False,
-        shopping: Callable[[dict], None] = lambda msg: None,
+        tools: Iterable[type[Tool]] = TOOLS,
     ) -> None:
+        """``notify(kind, part)``: ``tools`` is what they share, ``tool`` is one's own part."""
         self.store = store
         self.notify = notify
         self.clock = clock
@@ -94,6 +93,20 @@ class ToolSessions:
         """The last frame's time while in the game."""
         self._seen: tuple[str | None, str | None] = (None, None)
         """The ship and place the last frame in the game named."""
+        self.handles: set[str] = {
+            r["whose"].lower()
+            for r in store.db.execute("SELECT DISTINCT whose FROM sessions WHERE whose NOT NULL")
+        }
+        """Every name you've played by here, in lower case."""
+        self.where: Location | None = None
+        """Where that was, as the game says it."""
+        self.owner: str | None = None
+        """Whose ship you're in, when it isn't yours."""
+        self.ship_class: tuple[str | None, str | None] = (None, None)
+        """The class and model of the ship you're seated in."""
+        self._ship_id: str | None = None
+        """The ship's id then: the same for everyone aboard, and another on another server."""
+        self.ledger = Ledger(store)
         self._open: dict[str, tuple[int, str | None, int]] = {}
         """Open spans of the running session: kind -> (rowid, value, start)."""
         self.running: str | None = None
@@ -108,10 +121,39 @@ class ToolSessions:
                 (self.running,),
             ):
                 self._open[span["kind"]] = (span["rowid"], span["value"], span["start"])
-        self.mining = Mining(self)
-        """The Mining tool's ships, bags and what's in them (decision 272.2)."""
-        self.shopping = Shopping(store, clock=clock, notify=shopping)
-        """Your shopping lists (decision 290.1)."""
+        self.open = True
+        """These are the records in use: not put away for another game's (``leave``)."""
+        self._told: dict[str, str] = {}
+        """What the pages have of each part, so only what changed is sent."""
+        self._broken: set[tuple[str, str]] = set()
+        self.tools: dict[str, Tool] = {t.id: t(self) for t in tools}
+        self.activities: dict[str, Activity] = {
+            t.activity.id: t.activity for t in self.tools.values() if t.activity
+        }
+
+    def tool(self, tid: str) -> Tool:
+        return self.tools[tid]
+
+    def activity(self) -> str | None:
+        """What the running session is of."""
+        return self._activity_of(self.running) if self.running else None
+
+    def _activity_of(self, sid: str) -> str | None:
+        row = self.store.db.execute("SELECT activity FROM sessions WHERE id = ?", (sid,)).fetchone()
+        return row["activity"] if row is not None else None
+
+    def _failed(self, tool: Tool, what: str) -> None:
+        """One tool's mistake is its own: logged once, and everything else carries on."""
+        if (tool.id, what) not in self._broken:
+            self._broken.add((tool.id, what))
+            log.exception("Tools: %s failed (%s)", tool.id, what)
+
+    def _seen_by_all(self, ship: str | None, place: str | None, t: int) -> None:
+        for tool in self.tools.values():
+            try:
+                tool.seen(ship, place, t)
+            except Exception:
+                self._failed(tool, "seen")
 
     # ------------------------------------------------------------ what the game says
 
@@ -124,7 +166,7 @@ class ToolSessions:
             if not payload.streaming and not payload.log_only and self._last_t is not None:
                 self._close("active", self._last_t)
                 self._close("mode", self._last_t)
-                self.mining.seen(None, None, self._last_t)
+                self._seen_by_all(None, None, self._last_t)
         elif kind == "reset":  # a replay jumped: what was open ends where it was
             if self._last_t is not None:
                 self._close_all(self._last_t)
@@ -136,17 +178,26 @@ class ToolSessions:
         in_game = st is not None and st.in_game
         if st is not None and st.handle:
             self.handle = st.handle
+            self.handles.add(st.handle.lower())
         activity = None
         if in_game and st is not None and st.operator:
-            activity = next((a.id for a in ACTIVITIES.values() if a.operator == st.operator), None)
+            activity = next(
+                (a.id for a in self.activities.values() if a.operator == st.operator), None
+            )
         self._set_offer(activity if self.running is None else None)
         if not in_game:
             if self._last_t is not None:
-                self.mining.seen(None, None, self._last_t)
+                self._seen_by_all(None, None, self._last_t)
             return
         self._last_t = snap.t
         self._seen = (_ship_of(snap), _place_of(snap))
-        self.mining.seen(*self._seen, snap.t)
+        self.where, self.owner = snap.location, _owner_of(snap, self.handle)
+        self.ship_class = (snap.ship.cls, snap.ship.model) if snap.ship else (None, None)
+        # The ship you're seated in, while that's the one named (not one inside a carrier).
+        words = ship_words(snap.ship.model) if snap.ship else set()
+        named = bool(words) and words <= ship_words(self._seen[0])
+        self._ship_id = snap.ship.id if snap.ship and named else None
+        self._seen_by_all(*self._seen, snap.t)
         if self.running is None or self.store.newer:
             return
         changed = False
@@ -165,16 +216,12 @@ class ToolSessions:
         if op and op == self._operator():
             changed |= self._span("mode", op, snap.t)
         elif "mode" in self._open:
-            self._close("mode", snap.t)
-            changed = True
+            changed |= self._close("mode", snap.t)
         if changed:
-            self._changed()
+            self.changed()
 
     def _operator(self) -> str | None:
-        row = self.store.db.execute(
-            "SELECT activity FROM sessions WHERE id = ?", (self.running,)
-        ).fetchone()
-        activity = ACTIVITIES.get(row["activity"]) if row is not None else None
+        activity = self.activities.get(self.activity() or "")
         return activity.operator if activity else None
 
     def in_game(self) -> bool:
@@ -182,14 +229,23 @@ class ToolSessions:
         return self._last_t is not None and (self.replay or self.clock() - self._last_t < QUIET_MS)
 
     def _game_left(self, t: int) -> None:
-        self.mining.seen(None, None, self._last_t or t)
+        self._seen_by_all(None, None, self._last_t or t)
         if self.running is None:
             return
         self._close("active", self._last_t or t)
         self._close("mode", self._last_t or t)
         if not self.end_offer:
             self.end_offer = True
-            self._changed()
+            self.changed()
+
+    def leave(self) -> None:
+        """These records are put away, for another universe's or as the app stops: what was
+        open ends at the last frame. A running session runs on when they're opened again."""
+        self.open = False
+        if self._last_t is not None:
+            self._seen_by_all(None, None, self._last_t)
+            self._close("active", self._last_t)
+            self._close("mode", self._last_t)
 
     def tick(self, now: int | None = None) -> None:
         """Every half minute or so: close the active span where frames stopped, end a
@@ -203,19 +259,20 @@ class ToolSessions:
             ):
                 self._close("active", self._last_t)
                 self._close("mode", self._last_t)
-                self.mining.seen(None, None, self._last_t)
-                self._changed()
+                self._seen_by_all(None, None, self._last_t)
+                self.changed()
             elif "active" not in self._open:
                 last = self._last_active_end()
                 if now - last > IDLE_END_MS:
-                    self.end(how="idle", t=last)
+                    with contextlib.suppress(NotNow):  # the next tick asks again
+                        self.end(how="idle", t=last)
         if not self.replay and not self.store.newer:
             self.store.backup_if_due()
 
     # ------------------------------------------------------------ what the player does
 
     def start(self, activity: str) -> dict:
-        if activity not in ACTIVITIES:
+        if activity not in self.activities:
             raise ValueError(f"Unknown activity: {activity}")
         if self.running is not None:
             raise ValueError("A session is already running: end it first.")
@@ -228,6 +285,7 @@ class ToolSessions:
             )
             self.store.event(
                 db,
+                tool="sessions",
                 t=t,
                 subject="session",
                 subject_id=sid,
@@ -244,9 +302,15 @@ class ToolSessions:
                 self._span("ship", ship, t)
             if place:
                 self._span("place", place, t)
-            if activity == "mining":
-                self.mining.session_started(ship)  # your ship, added if it's new (272.4)
-        self._changed()
+            tool = self.tools.get(activity)
+            if tool is not None:
+                try:
+                    tool.session_started(ship)
+                except NotNow:  # the session runs all the same
+                    pass
+                except Exception:
+                    self._failed(tool, "session_started")
+        self.changed()
         return self.session(sid)
 
     def end(self, *, how: str = "player", t: int | None = None) -> dict | None:
@@ -254,27 +318,42 @@ class ToolSessions:
         if sid is None:
             return None
         t = self._now() if t is None else t
-        with self.store.write() as db:
-            for kind in list(self._open):
-                self._close(kind, t, db=db)
-            db.execute("UPDATE sessions SET ended = ?, ended_how = ? WHERE id = ?", (t, how, sid))
-            self.store.event(
-                db,
-                t=t,
-                subject="session",
-                subject_id=sid,
-                kind="ended",
-                source="entered" if how == "player" else "assumed",
-                data={"how": how},
-            )
+        opened = dict(self._open)
+        try:
+            with self.store.write() as db:
+                for kind in list(self._open):
+                    self._close(kind, t, db=db)
+                db.execute(
+                    "UPDATE sessions SET ended = ?, ended_how = ? WHERE id = ?", (t, how, sid)
+                )
+                self.store.event(
+                    db,
+                    tool="sessions",
+                    t=t,
+                    subject="session",
+                    subject_id=sid,
+                    kind="ended",
+                    source="entered" if how == "player" else "assumed",
+                    data={"how": how},
+                )
+        except NotNow:
+            self._open = opened  # nothing was written: it's still running
+            raise
         self.running, self.end_offer = None, False
-        self.mining.session_ended(sid)  # Capture Cargo's screenshots, said quietly (280.3)
-        self._changed()
+        tool = self.tools.get(self._activity_of(sid) or "")
+        if tool is not None:
+            try:
+                tool.session_ended(sid)
+            except Exception:
+                self._failed(tool, "session_ended")
+        if not self.replay:
+            self.store.backup_if_due(again=True)  # the day's copy has the session too
+        self.changed()
         return self.session(sid)
 
     def enter(self, activity: str, started: int, ended: int) -> dict:
         """A session entered afterwards: its times are approximate, and all of it active."""
-        if activity not in ACTIVITIES:
+        if activity not in self.activities:
             raise ValueError(f"Unknown activity: {activity}")
         if not 0 < started < ended <= self.clock() + 60_000:
             raise ValueError("A session ends after it starts, and not in the future.")
@@ -292,6 +371,7 @@ class ToolSessions:
             )
             self.store.event(
                 db,
+                tool="sessions",
                 t=self.clock(),
                 subject="session",
                 subject_id=sid,
@@ -299,16 +379,21 @@ class ToolSessions:
                 source="entered",
                 data={"activity": activity, "started": started, "ended": ended},
             )
-        self._changed()
+        self.changed()
         return self.session(sid)
 
     def delete(self, sid: str) -> None:
-        """A session started by mistake, or entered wrong. The events stay (history)."""
+        """A session started by mistake, or entered wrong. What it mined goes with it; what
+        you still have stays yours, and so does money that was paid (it's in no session then).
+        The events stay (history)."""
         with self.store.write() as db:
+            self.ledger.forget_session(db, sid)
+            db.execute("DELETE FROM records WHERE session_id = ? AND measure != 'aUEC'", (sid,))
             if db.execute("DELETE FROM sessions WHERE id = ?", (sid,)).rowcount == 0:
                 raise ValueError("No such session.")
             self.store.event(
                 db,
+                tool="sessions",
                 t=self.clock(),
                 subject="session",
                 subject_id=sid,
@@ -318,11 +403,30 @@ class ToolSessions:
         if sid == self.running:
             self.running, self.end_offer = None, False
             self._open.clear()
-        self._changed()
+        self.changed()
 
     # ------------------------------------------------------------ what the page gets
 
     def state(self) -> dict:
+        """All of it at once."""
+        return {**self.core(), "parts": {p["id"]: p for p in self.parts()}}
+
+    def part(self, tool: Tool) -> dict:
+        """One tool's own part: its state, or that it can't be shown."""
+        try:
+            part = {"id": tool.id, "state": tool.state()}
+        except Exception:
+            self._failed(tool, "state")
+            error = f"{tool.label} can't show its records right now. They're safe."
+            return {"id": tool.id, "error": error}
+        self._broken.discard((tool.id, "state"))
+        return part
+
+    def parts(self) -> list[dict]:
+        return [self.part(t) for t in self.tools.values()]
+
+    def core(self) -> dict:
+        """What the tools share: the sessions, and the names of what they deal in."""
         recent = [
             self.session(r["id"])
             for r in self.store.db.execute(
@@ -333,12 +437,14 @@ class ToolSessions:
         return {
             "newer": self.store.newer,
             "kept": self.store.path is not None,
-            "activities": [{"id": a.id, "label": a.label} for a in ACTIVITIES.values()],
+            "set_aside": self.store.set_aside,
+            "universe": None if self.store.universe == LIVE else self.store.universe,
+            "activities": [{"id": a.id, "label": a.label} for a in self.activities.values()],
             "offer": self.offer,
             "end_offer": self.end_offer,
             "running": self.session(self.running) if self.running else None,
             "recent": recent,
-            "mining": self.mining.state(),
+            "materials": shared(),
         }
 
     def session(self, sid: str) -> dict:
@@ -360,7 +466,7 @@ class ToolSessions:
                     active_ms += s["end"] - s["start"]
             elif s["kind"] in out:
                 out[s["kind"]].append({"value": s["value"], "start": s["start"], "end": s["end"]})
-        activity = ACTIVITIES.get(row["activity"])
+        activity = self.activities.get(row["activity"])
         return {
             "id": row["id"],
             "activity": row["activity"],
@@ -375,9 +481,17 @@ class ToolSessions:
             "ships": out["ship"],
             "places": out["place"],
             "mode_ms": mode_ms,
-            "totals": self.mining.totals(sid) if row["activity"] == "mining" else None,
+            "totals": self._totals(row["activity"], sid),
             "details": json.loads(row["details"] or "{}"),
         }
+
+    def _totals(self, activity: str, sid: str) -> dict | None:
+        tool = self.tools.get(activity)
+        try:
+            return tool.totals(sid) if tool is not None else None
+        except Exception:
+            self._failed(tool, "totals")
+            return None
 
     # ------------------------------------------------------------ spans
 
@@ -394,29 +508,39 @@ class ToolSessions:
         current = self._open.get(kind)
         if current is not None and current[1] == value:
             return False
-        with self.store.write() as db:
-            if current is not None:
-                self._close(kind, t, db=db)
-            cur = db.execute(
-                "INSERT INTO session_spans (session_id, kind, value, start) VALUES (?,?,?,?)",
-                (self.running, kind, value, t),
-            )
-            self._open[kind] = (int(cur.lastrowid or 0), value, t)
-            self.store.event(
-                db,
-                t=t,
-                subject="session",
-                subject_id=self.running or "",
-                kind=f"{kind}_start",
-                source="seen",
-                data={"value": value} if value else {},
-            )
+        opened = dict(self._open)
+        try:
+            with self.store.write(watching=True) as db:
+                if current is not None:
+                    self._close(kind, t, db=db)
+                seen = (self._ship_id, self.owner) if kind == "ship" else (None, None)
+                cur = db.execute(
+                    "INSERT INTO session_spans (session_id, kind, value, start, ship_id, owner) "
+                    "VALUES (?,?,?,?,?,?)",
+                    (self.running, kind, value, t, *seen),
+                )
+                self._open[kind] = (int(cur.lastrowid or 0), value, t)
+                self.store.event(
+                    db,
+                    tool="sessions",
+                    t=t,
+                    subject="session",
+                    subject_id=self.running or "",
+                    kind=f"{kind}_start",
+                    source="seen",
+                    data={"value": value} if value else {},
+                )
+        except NotNow:  # the next frame asks again
+            self._open = opened
+            return False
         return True
 
-    def _close(self, kind: str, t: int, *, db=None) -> None:
+    def _close(self, kind: str, t: int, *, db=None) -> bool:
+        """End an open span at ``t``. False: there was none, or it can't be written now (it
+        stays open, and the next frame or tick asks again)."""
         current = self._open.pop(kind, None)
         if current is None:
-            return
+            return False
         rowid, value, start = current
         end = max(t, start)
 
@@ -424,6 +548,7 @@ class ToolSessions:
             db.execute('UPDATE session_spans SET "end" = ? WHERE rowid = ?', (end, rowid))
             self.store.event(
                 db,
+                tool="sessions",
                 t=end,
                 subject="session",
                 subject_id=self.running or "",
@@ -436,17 +561,21 @@ class ToolSessions:
             if db is not None:
                 write(db)
             else:
-                with self.store.write() as d:
+                with self.store.write(watching=True) as d:
                     write(d)
         except ReadOnly:
             pass
+        except NotNow:
+            self._open[kind] = current
+            return False
+        return True
 
     def _close_all(self, t: int) -> None:
         if self.running is None:
             return
         for kind in list(self._open):
             self._close(kind, t)
-        self._changed()
+        self.changed()
 
     def _last_active_end(self) -> int:
         row = self.store.db.execute(
@@ -465,10 +594,20 @@ class ToolSessions:
         if activity != self.offer:
             self.offer = activity
             if not quiet:
-                self._changed()
+                self.changed()
 
-    def _changed(self) -> None:
+    def changed(self) -> None:
+        """Send the pages what changed: the sessions, or any tool's part. A change by one tool
+        can show in another's, as they share the ledger."""
         try:
-            self.notify(self.state())
+            self._tell("tools", "", self.core())
         except Exception:
             log.exception("Tool sessions: telling the page failed")
+        for part in self.parts():
+            self._tell("tool", part["id"], part)
+
+    def _tell(self, kind: str, who: str, part: dict) -> None:
+        text = json.dumps(part, sort_keys=True)
+        if self._told.get(who) != text:
+            self._told[who] = text
+            self.notify(kind, part)

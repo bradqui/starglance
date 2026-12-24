@@ -1,0 +1,112 @@
+# Tools: the rules for adding one
+
+A tool is your own work over hours and days: Mining, and the ones that follow. This says what every tool keeps to. The design behind it is in the numbered decisions of [SPEC.md](SPEC.md) (271.1 on); how a page looks and moves is in [UI.md](UI.md) and [MOTION.md](MOTION.md). `tests/agent/test_tool_contract.py` holds what a test can.
+
+## The parts
+
+| Part | Where | What it does |
+| --- | --- | --- |
+| The file | `toolstore.py` | One SQLite file for each game world (LIVE and HOTFIX, PTU, EPTU, TECH-PREVIEW), its numbered changes, copies, events |
+| What's open | `toolhost.py` | Opens it, follows the game to another install, says why when it can't |
+| The ledger | `toolledger.py` | What you have, where it is, what it came from: the only code that touches those tables |
+| Sessions | `toolsessions.py` | Runs, their time, ships and places; the live feed |
+| The contract | `toolkit.py`, `toolregistry.py` | What a tool is, and which there are |
+| Shared names | `toolmaterials.py` | Ore names and quality bands |
+| A tool | `toolmining.py` | One class |
+| The page | `web/src/components/tools/` | `ToolsView` hosts; `pages.ts` says which page draws a tool |
+
+## What you have: the ledger
+
+**Everything you have is one entry** in `holdings`: 3.1 SCU of Gold, twelve medpens, a ship. One that can hold things has a row in `containers` too, under the same id, with a name and a capacity. So a ship is an item on a shopping list and what holds your bags, once.
+
+| Field | Means |
+| --- | --- |
+| `what`, `what_id` | Its name as shown, and an id that says what kind it is: `class:MISC_Prospector` (the game's class), `uuid:…` (the price lists'), `ore:bexalite` (our own, for ores on the list). A typed name has none |
+| `kind` | What it is: `ore`, `refined`, `inert`, `item`, `ship`, `bag`, `crate`, `job`. **It belongs to no tool** |
+| `quality` | The game's own number, 0 to 1000, never a band |
+| `amount`, `unit` | SCU for material, `count` for things. Never added together |
+| `whose` | The game account that holds it |
+| `container_id`, `how` | What it's in, and how: `attached`, `stowed`, `fitted`, `worn` |
+| `place_id` | Where it is, when it's in nothing |
+| `state`, `phase` | The state is the tool's own word; the phase is one of four everybody understands |
+| `ready_at` | When a pending thing is ready, once, on the thing itself (`add(…, ready_at=…)`) |
+| `source` | How it's known: `seen`, `entered`, `assumed` |
+| `details` | Each tool's own fields, **under its id** |
+
+| Phase | Means |
+| --- | --- |
+| `pending` | Can't be used yet: refining, crafting |
+| `available` | Yours to use, sell or hand over |
+| `moving` | With you or on the way: in a hold, in a bag |
+| `gone` | Sold, used, lost. It's kept, never deleted |
+
+- **Ask the ledger; never write SQL against its tables.** It adds up, moves, splits and joins. A sum of your own will count a bag as an SCU one day.
+- **One line per place, thing and quality,** as the game shows it. `put` joins what's there, in a container, and `put_at` in a place's own inventory (a station's).
+- **Origins** (`origins`) name the original source only: the session it was mined in, or the purchase. How much of it went in is in the source's own unit. A job it came through is the origin's `via`. A handoff is a step like a job, never an origin.
+- **Claims** (`claims`) are what a list or an op counts on. The ledger carries them, and origins, through every split, join and move.
+- **What you have that nothing counts on** is `spare(…)`, and what counts for something is `counted(…)`.
+- **Taking a change back:** `picture` an entry before and after it, and `put_back` undoes that one change, or refuses when the entry changed since.
+- **Your own details only:** `self.details(row)` and `self.set_details(…)`. Another tool's rows can be of the same kind and have none of yours.
+- **A thing you own joins your tool when the player says so** (or by using it, as a mining session does), not because it exists.
+
+## What happened: records and events
+
+- **A record** is something that happened: a direction (`in`, `out`, `none`), a measure (`material`, `inert`, `aUEC`), an amount. A session's figures come from its records, never from what you hold.
+- **Money counts when it moves** (315.2). A fee is an Expense when it's paid, a sale is Income when it happens. Material you haven't sold has an estimated worth, kept apart, which the sale takes the place of. Never take a fee off that worth too.
+- **A payment for several runs** is a record for each, all about the same thing (`subject_id`). What belongs to no run has no session.
+- **A correction** is a record that says what it corrects (`corrects`).
+- **Every change is an event:** `self.event(db, "moved", …)`, kept as `<tool>.moved`.
+
+## The file
+
+- **A change to its shape** is a `Change(name, sql)` in `MIGRATIONS`. Before taking a number, look at `main` and every open pull request, take the next none uses, and say so in the draft. The next is 5.
+- **Changes only add.** An older app shows a newer file read-only, so nothing is renamed or dropped after change 3.
+- **Never edit one that's in a release,** and never use a name again.
+- **What must never leave the PC** goes in `private`: a file's path has the Windows account's name in it. Not in `refs`, a record or details.
+
+## A tool's class
+
+```python
+class Refinery(Tool):
+    id = "refinery"  # its route, events, details and page: never changed
+    label = "Refinery"
+    activity = None  # or an Activity, when it has sessions
+
+    def state(self) -> dict:  # what its page draws
+        ...
+
+    def do_start(self, ask: Ask) -> dict:  # POST {"action": "start", …}
+        with self.store.write() as db:
+            ...
+            self.event(db, "started", "holding", job, {...}, t)
+        return self.done(["Started at ARC-L1."])
+```
+
+- **`do_<action>(ask)`** is each thing its page can ask. Read what was sent with `ask.text`, `ask.number`, `ask.ids`. Say what's wrong with `ValueError`, in words for the player.
+- **`seen`, `session_started`, `session_ended`, `totals`** are there when it needs them.
+- **Tools never call each other.** What one leaves in the ledger, another finds there.
+- **An error is its own:** its part of the page says it can't be shown, and the rest carries on. Its part is sent by itself, only when it changed.
+- **What's written as the game goes on,** many times a second, uses `write(watching=True)` and tries again later.
+
+## Phones and tablets
+
+A paired device sees every tool and changes none. **A tool is changed from a device only by a spec decision of its own,** which puts its route in `lanview.FULL_ROUTES` and in the test's `DEVICES`, and `devices: true` on its page in `pages.ts`. Deciding what happens to the file itself is never a device's.
+
+## The page
+
+- Its entry goes in `TOOLS` (`lib/tools.svelte.ts`) and `PAGES` (`components/tools/pages.ts`). It gets `state`, its own shape, and `host`, what every page gets.
+- Ask with `toolCall(id, body)`.
+- **Typed and not saved:** say so in `unsaved.what`, and picking another tool asks first.
+- **Undo** takes back something saved. Dropping what was typed is **Clear**.
+- **Ask before what can't be undone** (`Ask.svelte`), and not before what can.
+- **Keeps no records?** `recordless` in its entry: it's shown even when they can't be opened.
+- A card is a `panel-frame`, so a player's own theme reaches it.
+- **Explain in the guide or a tooltip,** not in paragraphs that stay on the page.
+
+## Adding one
+
+1. A class in `tool<name>.py`, and its place in `toolregistry.TOOLS`.
+2. Its page, in `TOOLS` and `PAGES`, in the same order.
+3. One of each of its actions in `SAMPLES` (`tests/agent/test_tool_contract.py`). That holds it to the rules above.
+4. Tests of what it does, some on a real recording if it reads anything from the game.
+5. Its decision in SPEC.md, its part of the guide (`site/guide/tools.md`), and PRIVACY.md if it keeps something new.

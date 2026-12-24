@@ -1,7 +1,8 @@
 <script lang="ts">
   // One item or ship: every shop that sells it, then every place that rents it, nearest
-  // first, each price with its age (decision 287.3).
-  import { groupOffers, price, trust, whereabouts, type FinderItem, type Offer, type Way } from "../../../lib/finder.svelte";
+  // first, each price with its age (decision 287.3). The nearest few, until asked for the
+  // rest (decision 287.6).
+  import { groupOffers, NEAREST, price, shopsFor, trust, whereabouts, type FinderItem, type Way } from "../../../lib/finder.svelte";
   import { addToList } from "../../../lib/shopping.svelte";
   import Amount from "../shopping/Amount.svelte";
 
@@ -37,8 +38,11 @@
     { way: "buy", title: "Buy" },
     { way: "rent", title: "Rent, per day" },
   ];
-  const best = (way: Way) =>
-    (item?.offers ?? []).filter((o) => o.way === way).reduce<Offer | null>((a, o) => (!a || o.price < a.price ? o : a), null);
+  /** The lists opened in full, by item, so another item starts short again. */
+  let opened = $state<string[]>([]);
+  function toggle(key: string) {
+    opened = opened.includes(key) ? opened.filter((k) => k !== key) : [...opened, key];
+  }
 </script>
 
 <div class="top">
@@ -65,12 +69,13 @@
     </div>
   {/if}
   {#each WAYS as { way, title } (way)}
-    {@const groups = groupOffers(item.offers, way)}
-    {@const low = best(way)}
-    {#if groups.length}
+    {@const key = `${item.id} ${way}`}
+    {@const all = opened.includes(key)}
+    {@const { shown, more, count, low } = shopsFor(item.offers, way, all)}
+    {#if count}
       <section class="way">
         <h3>{title}</h3>
-        {#each groups as g (g.name)}
+        {#each groupOffers(shown, way) as g (g.name)}
           <h4 class="label">{g.name}</h4>
           <ul>
             {#each g.offers as o, i (i)}
@@ -80,12 +85,22 @@
                   <span class="price num">{price(o.price)}</span>
                   <span class="sub num" class:warn={o.old}>{trust(o, patch, now)}</span>
                 </span>
-                {#if low && low.price === o.price && item.offers.filter((x) => x.way === way).length > 1}<span class="chip on low">Lowest</span>{/if}
+                {#if low?.price === o.price && count > 1}<span class="chip on low">Lowest</span>{/if}
                 {#if adds}<button type="button" class="set-btn small add" aria-label="Add it from {o.shop}, {o.place}" onclick={() => addToList({ item: item.id, amount, way, shop: o.at })}>+ Add</button>{/if}
               </li>
             {/each}
           </ul>
         {/each}
+        {#if count > NEAREST}
+          <div class="rest">
+            {#if low && !shown.some((o) => o.price === low.price)}
+              <p class="sub">Lowest of all: <b class="num">{price(low.price)}</b> at {low.shop}, {whereabouts(low)}</p>
+            {/if}
+            <button type="button" class="set-btn" aria-expanded={all} onclick={() => toggle(key)}
+              >{all ? `Show only the ${item.located ? "nearest" : "first"} ${NEAREST}` : more === 1 ? "Show the other shop" : `Show the other ${more} shops`}</button
+            >
+          </div>
+        {/if}
       </section>
     {/if}
   {/each}
@@ -167,6 +182,13 @@
     gap: 8px 12px;
     padding: 10px 0;
     border-block: 1px solid var(--line);
+  }
+  .rest {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 0 2px;
   }
   .sub,
   .foot {

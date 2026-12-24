@@ -1,18 +1,10 @@
-// Shopping (spec decisions 290.1 to 290.3): your lists, kept on the PC. The agent works out
-// everything shown (what's met, where to go); a page asks for one list at a time and again
-// when the live feed says something changed. The list you're working on is this page's
-// choice: the Finder adds to it, and Shopping shows it.
+// Shopping (spec decisions 290.1 to 290.5): your lists, kept on the PC. They come in the live
+// feed, like every tool's; where to go is worked out by the agent from the price lists, for
+// the list that's shown. The list you're working on is this page's choice: the Finder adds to
+// it, and Shopping shows it.
 
 import type { Offer, Way } from "./finder.svelte";
-
-export interface ListSummary {
-  id: string;
-  name: string;
-  done: boolean;
-  closed: number | null;
-  lines: number;
-  met: number;
-}
+import { toolCall } from "./tools.svelte";
 
 /** Some of what you have: how many, where, and what you paid for each. */
 export interface Held {
@@ -21,15 +13,18 @@ export interface Held {
   place: string | null;
   price?: number | null;
   t: number;
+  /** Entered with Got it, and no other tool keeps it: it can be taken back here. */
+  entered: boolean;
 }
 
 export interface Line {
   id: string;
   what: string;
-  kind: "item" | "ship";
+  /** "item", "ship", or a material's kind. */
+  kind: string;
+  /** "count", or "SCU" for material. */
+  unit: string;
   category: string;
-  /** The Finder's id for it, when its lists have it. */
-  item: string | null;
   amount: number;
   met: number;
   left: number;
@@ -38,19 +33,39 @@ export interface Line {
   got: Held[];
   /** Yours, and not counted for any list. */
   have: Held[];
-  offer: Offer | null;
+  /** The Finder's id for it, when its lists have it, and where to get what's left: from the
+   * plan (`withPlan`). */
+  item?: string | null;
+  offer?: Offer | null;
 }
 
-export interface ShoppingState {
-  rev: number;
-  newer: boolean;
-  kept: boolean;
+export interface List {
+  id: string;
+  name: string;
+  done: boolean;
+  closed: number | null;
+  lines: Line[];
+  met: number;
+  spent: number;
+}
+
+/** Shopping's part of the live feed. */
+export interface ShoppingPart {
+  lists: List[];
+  undo: { rev: number; said: string } | null;
+}
+
+/** Where to go for what's left of one list. */
+export interface Where {
+  list: string;
   /** The Finder's price lists are there. */
   priced: boolean;
   located: boolean;
   here: string | null;
-  lists: ListSummary[];
-  list: { id: string; lines: Line[]; spent: number; cost: number; stops: number } | null;
+  items: Record<string, string>;
+  offers: Record<string, Offer>;
+  cost: number;
+  stops: number;
 }
 
 export type Plan = "cheap" | "fewest";
@@ -73,17 +88,15 @@ function keep(key: string, value: string): void {
 }
 
 export const shopping = $state<{
-  state: ShoppingState | null;
-  /** The feed's count of changes: a new one means ask again. */
-  rev: number;
+  /** The lists, as the page that's open has them. */
+  part: ShoppingPart | null;
   /** The list you're working on. */
   list: string | null;
   plan: Plan;
   said: { text: string; undo: number | null; error: boolean } | null;
   busy: boolean;
 }>({
-  state: null,
-  rev: 0,
+  part: null,
   list: saved(LIST_KEY),
   plan: saved(PLAN_KEY) === "fewest" ? "fewest" : "cheap",
   said: null,
@@ -99,16 +112,14 @@ export function planFor(plan: Plan): void {
   keep(PLAN_KEY, plan);
 }
 
-let asked = 0;
-/** Ask for the lists, and the one being worked on whole. The newest answer wins. */
-export async function loadShopping(): Promise<void> {
-  const me = ++asked;
-  const p = new URLSearchParams({ plan: shopping.plan });
-  if (shopping.list) p.set("list", shopping.list);
-  const r = await fetch(`/api/shopping?${p}`, { cache: "no-store" });
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error ?? `The agent said ${r.status}.`);
-  if (me === asked) shopping.state = data as ShoppingState;
+export function whereToGo(list: string, plan: Plan): Promise<Where> {
+  return toolCall<Where>("shopping", { action: "plan", list, fewest: plan === "fewest" });
+}
+
+/** A list's lines with where to get each, once that's known. */
+export function withPlan(list: List | null, where: Where | null): Line[] {
+  const w = where && where.list === list?.id ? where : null;
+  return (list?.lines ?? []).map((l) => ({ ...l, item: w?.items[l.id] ?? null, offer: w?.offers[l.id] ?? null }));
 }
 
 /** One change. What it did, or why it couldn't, shows in the result line. */
@@ -116,16 +127,9 @@ export async function changeShopping(body: Record<string, unknown>): Promise<{ l
   if (shopping.busy) return null;
   shopping.busy = true;
   try {
-    const r = await fetch("/api/shopping", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(data.error ?? `The agent said ${r.status}.`);
-    shopping.said = { text: data.said, undo: data.undo, error: false };
-    await loadShopping();
-    return data;
+    const out = await toolCall<{ said: string; undo: number | null; list: string | null }>("shopping", body);
+    shopping.said = { text: out.said, undo: out.undo, error: false };
+    return out;
   } catch (e) {
     shopping.said = { text: (e as Error).message, undo: null, error: true };
     return null;
@@ -134,15 +138,28 @@ export async function changeShopping(body: Record<string, unknown>): Promise<{ l
   }
 }
 
+/** The list that's shown: the one you're working on, else the first open one. */
+export function shown(s: ShoppingPart | null, list: string | null): List | null {
+  return s?.lists.find((l) => l.id === list) ?? s?.lists.find((l) => !l.done) ?? null;
+}
+
 /** The open list that's added to: the one you're working on, else the first open one. */
-export function target(s: ShoppingState | null, list: string | null): ListSummary | null {
+export function target(s: ShoppingPart | null, list: string | null): List | null {
   const open = (s?.lists ?? []).filter((l) => !l.done);
   return open.find((l) => l.id === list) ?? open[0] ?? null;
 }
 
+/** What a price was typed as, in whole aUEC: "24,000", "24.000" and "24 000" are one number,
+ * and "1.5" is none. Null: nothing typed; NaN: not a price. */
+export function parsePrice(s: string): number | null {
+  const v = s.trim();
+  if (!v) return null;
+  return /^(\d+|\d{1,3}([,. ]\d{3})+)$/.test(v) ? Number(v.replace(/[,. ]/g, "")) : NaN;
+}
+
 /** + Add. With no list yet, the agent makes the first one. */
 export async function addToList(what: { item: string; amount: number; way?: Way; shop?: number }): Promise<void> {
-  const out = await changeShopping({ action: "add", list: target(shopping.state, shopping.list)?.id ?? null, ...what });
+  const out = await changeShopping({ action: "add", list: target(shopping.part, shopping.list)?.id ?? null, ...what });
   if (out?.list) workOn(out.list);
 }
 

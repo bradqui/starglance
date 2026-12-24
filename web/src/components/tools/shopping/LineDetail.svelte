@@ -4,7 +4,7 @@
   import { untrack } from "svelte";
   import { age, finderItem, groupOffers, picked, price, trust, whereabouts, type FinderItem, type Way } from "../../../lib/finder.svelte";
   import { lists } from "../../../lib/lists.svelte";
-  import { changeShopping, shopping, type Line } from "../../../lib/shopping.svelte";
+  import { changeShopping, parsePrice, shopping, type Line } from "../../../lib/shopping.svelte";
   import { pickTool } from "../../../lib/tools.svelte";
   import Amount from "./Amount.svelte";
 
@@ -22,7 +22,7 @@
   // number left, starts these over, never what's being typed.
   const lineId = $derived(line.id);
   const left = $derived(line.left);
-  const itemId = $derived(line.item);
+  const itemId = $derived(line.item ?? null);
 
   let item = $state.raw<FinderItem | null>(null);
   $effect(() => {
@@ -54,8 +54,8 @@
       paid = "";
     });
   });
-  const cost = $derived(paid.trim() ? Number(paid.replace(/[\s,.]/g, "")) : null);
-  const badCost = $derived(cost !== null && !(Number.isInteger(cost) && cost >= 0));
+  const cost = $derived(parsePrice(paid));
+  const badCost = $derived(Number.isNaN(cost));
   async function got() {
     if (badCost) return;
     await changeShopping({ action: "got", need: line.id, amount: n, place, ...(cost !== null ? { price: cost } : {}) });
@@ -105,7 +105,7 @@
         {#if writes}
           <span class="btns">
             <button type="button" class="set-btn small" onclick={() => changeShopping({ action: "use", need: line.id, holding: h.id })}>Use {h.n > 1 ? "them" : "it"}</button>
-            <button type="button" class="set-btn small" onclick={() => changeShopping({ action: "forget", holding: h.id })}>Not mine any more</button>
+            {#if h.entered}<button type="button" class="set-btn small" onclick={() => changeShopping({ action: "forget", holding: h.id })}>Not mine any more</button>{/if}
           </span>
         {/if}
       </div>
@@ -122,7 +122,7 @@
         {#if writes}
           <span class="btns">
             <button type="button" class="set-btn small" title="It's still yours, and free for another list" onclick={() => changeShopping({ action: "release", need: line.id, holding: h.id })}>Not for this list</button>
-            <button type="button" class="set-btn small" title="Entered by mistake: it's no longer recorded as yours" onclick={() => changeShopping({ action: "forget", holding: h.id })}>Remove</button>
+            {#if h.entered}<button type="button" class="set-btn small" title="Entered by mistake: it's no longer recorded as yours" onclick={() => changeShopping({ action: "forget", holding: h.id })}>Remove</button>{/if}
           </span>
         {/if}
       </div>
@@ -166,7 +166,7 @@
       type="button"
       class="set-btn small"
       onclick={() => {
-        picked.id = line.item;
+        picked.id = line.item ?? null;
         pickTool("finder");
       }}>See it in the Finder</button
     >
