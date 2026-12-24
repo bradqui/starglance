@@ -55,7 +55,7 @@
       {#each guns as gun, i (i)}
         <li class="guns-li" class:ready={gun.ready} class:off={!gun.powered}>
           <span class="led"></span>
-          <span class="gname">{gun.name}</span>
+          <span class="gname" data-fit="cut">{gun.name}</span>
           <span class="gstate">{t(!gun.powered ? "weapons.gun.off" : gun.ready ? "weapons.gun.ready" : "weapons.gun.not_ready")}</span>
         </li>
       {/each}
