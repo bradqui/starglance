@@ -176,6 +176,25 @@ BARE: dict[tuple[str, str], str] = {}
 """A plain exception with words in one of those modules (the file, the kind), and why no
 page sees it. None so far."""
 
+TOOLS_WAIT: dict[str, str] = {
+    "toolledger.py": "what Refinery and selling added to the ledger",
+    "toolmining.py": "selling's part of Mining",
+    "toolrefinery.py": "Refinery (decision 309.1): no codes yet",
+    "toolsales.py": "selling (decision 327.1): no codes yet",
+}
+"""Tools is still being built in other pull requests, so what a tool says that is newer
+than its codes waits, as its pages wait for their words (the language work's
+``web/lang-not-yet.json``). A plain ``ValueError`` with words in one of these modules is
+answered as it always was, ``request.invalid`` with its English as the value, and a page
+shows that English. The
+errors that have codes keep them and are held like any other. A new tool's module goes here
+with what it is; all of Tools gets its codes in one pass, and this list goes with it."""
+
+NOTICES_WAIT = {"changed your refinery records"}
+"""The same for what the PC's notice says a device with Full control did to a tool
+(``lanview.FULL_ROUTES``): one that has no code yet goes out in English alone, which
+``lanview`` has always allowed for."""
+
 
 @dataclass(frozen=True)
 class Site:
@@ -418,7 +437,8 @@ def test_statuses_and_notices_have_their_words_in_the_list():
         "started a session",
         "ended a session",
     }
-    assert did == set(lanview.DID), "every notice of what a device did has a code"
+    assert did >= NOTICES_WAIT, "no longer a notice: take it off NOTICES_WAIT"
+    assert did - NOTICES_WAIT == set(lanview.DID), "every notice has a code, or waits"
     for sentence, code in lanview.DID.items():
         assert listed[code] == sentence
 
@@ -474,6 +494,8 @@ def test_no_error_goes_out_another_way():
                     or (isinstance(a, ast.Constant) and isinstance(a.value, str))
                     for a in node.exc.args
                 )
+                if worded and kind == "ValueError" and file in TOOLS_WAIT:
+                    continue  # (a tool's newer error, waiting for its code)
                 if worded and kind not in MAKERS and kind.endswith(("Error", "Exception")):
                     seen_bare.add((file, kind))
                     if (file, kind) not in BARE:
@@ -485,6 +507,28 @@ def test_no_error_goes_out_another_way():
     assert not raised, f"an exception a page may be answered with has a code: {raised}"
     assert seen_passed == set(PASSED_ON) and seen_plain == set(PLAIN_TEXT), "no longer there"
     assert seen_bare == set(BARE) and seen_pairing == PAIRING_PAGE, "no longer there"
+
+
+def test_every_tool_that_says_something_is_placed():
+    """A tool's module that raises words is either held to its codes (``ASKED``) or listed as
+    waiting (``TOOLS_WAIT``), so a new tool can't slip by unseen, and nothing waits that has
+    nothing left to wait for."""
+    plain: dict[str, int] = {}
+    for file, tree in sources().items():
+        if not file.startswith("tool"):
+            continue
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Raise) and isinstance(node.exc, ast.Call):
+                worded = any(
+                    isinstance(a, ast.JoinedStr)
+                    or (isinstance(a, ast.Constant) and isinstance(a.value, str))
+                    for a in node.exc.args
+                )
+                if worded and _name(node.exc.func) == "ValueError":
+                    plain[file] = plain.get(file, 0) + 1
+    unplaced = sorted(set(plain) - set(TOOLS_WAIT))
+    assert not unplaced, f"give its errors codes, or add it to TOOLS_WAIT: {unplaced}"
+    assert set(TOOLS_WAIT) <= set(plain), "nothing plain left in it: take it off TOOLS_WAIT"
 
 
 # ---------------------------------------------------------------- what an answer carries
