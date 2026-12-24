@@ -313,3 +313,93 @@ def test_a_dry_run_names_its_test_build_by_its_branch_and_never_pastes_it():
     assert "BUILD: ${{ needs.version.outputs.build }}" in agent
     assert '--build "$BUILD"' in agent
     assert "--build ${{" not in RELEASE, "a branch's name is never pasted into a script"
+
+
+def test_the_uex_token_is_only_in_the_agent_job():
+    """Decision 350.1: the token is a secret of the repository, which any workflow here could
+    ask for: only two steps of this one job do, by their own environment."""
+    for path in WORKFLOWS:
+        if path.name != "release.yml":
+            assert "UEX_TOKEN" not in path.read_text(encoding="utf-8"), path.name
+    # Every use of any secret is by its own name: none hands over all of them.
+    assert "toJSON(secrets" not in RELEASE and "secrets: inherit" not in RELEASE
+    for name, job in jobs(RELEASE).items():
+        assert ("UEX_TOKEN" in lines(job)) == (name == "agent"), name
+    steps = re.split(r"(?m)^      - ", lines(jobs(RELEASE)["agent"]))
+    write, check = (s for s in steps if "secrets.UEX_TOKEN" in s)
+    assert "          UEX_TOKEN: ${{ secrets.UEX_TOKEN }}\n" in write
+    assert "run: python packaging/uextoken.py write build/uex-token" in write
+    assert "          DRY_RUN: ${{ inputs.dry_run }}\n" in write
+    assert "          UEX_TOKEN: ${{ secrets.UEX_TOKEN }}\n" in check
+    assert "run: uv run --no-sync python packaging/uextoken.py check dist/starglance.exe" in check
+    # A release whose app sends the token stops here without one (packaging/uextoken.py), and
+    # nothing lets it go on but a dry run, which the script is told of.
+    script = (ROOT / "packaging" / "uextoken.py").read_text(encoding="utf-8")
+    stops = script.split("def write(", 1)[1].split("def ", 1)[0]
+    assert "== OURS and not dry_run and reads(agent):\n            raise SystemExit(" in stops
+    assert 'OURS = "bradqui/starglance"' in script
+    for step in (write, check):
+        assert (
+            "\n        if:" not in step
+            and "continue-on-error" not in step
+            and "||" not in step.split("run:", 1)[1]
+        )
+        assert step.count("secrets.") == 1 and "UEX_TOKEN" not in step.split("run:", 1)[1]
+    # Written after the program files are signed, packed next, checked in the exe that ships.
+    order = [
+        next(i for i, s in enumerate(steps) if s.startswith(start))
+        for start in (
+            "id: sign-files",
+            "name: The UEX token, for the exe",
+            "name: starglance.exe",
+            "id: sign\n",
+            "name: Use the exe SignPath signed",
+            "name: The exe holds the UEX token",
+            "name: Checksum",
+        )
+    ]
+    assert order == sorted(order)
+    # The file itself is never uploaded, only the exe and its checksum.
+    uploads = [s for s in steps if "actions/upload-artifact@" in s]
+    assert uploads and all("uex-token" not in s and "path: build" not in s for s in uploads)
+
+
+def test_a_dry_run_can_only_build():
+    """A dry run builds any branch with no approval, and carries the UEX token (decision
+    350.1). It's never in the `release` environment, the only one Azure trusts, and each step
+    that signs, attests, pushes or publishes is off in it by its own condition, or by that of
+    the step it follows."""
+    all_jobs = {name: lines(job) for name, job in jobs(RELEASE).items()}
+    environments = re.findall(r"(?m)^    environment: (.+)$", "\n".join(all_jobs.values()))
+    assert environments == [
+        "${{ (vars.ARTIFACT_SIGNING_ACCOUNT != '' && !inputs.dry_run) && 'release' || '' }}"
+    ]
+    assert "\n    environment:\n" not in "\n".join(all_jobs.values())
+    steps = [s for job in all_jobs.values() for s in re.split(r"(?m)^      - ", job)[1:]]
+
+    def one(mark: str) -> str:
+        (step,) = [s for s in steps if mark in s]
+        return step
+
+    def condition(step: str) -> str:
+        found = re.search(r"(?m)^        if: (?:\$\{\{ )?(.+?)(?: \}\})?$", step)
+        return found[1] if found else ""
+
+    for mark in (
+        "uses: azure/login@",
+        "uses: signpath/",
+        "uses: actions/attest@",
+        "uses: docker/login-action@",
+        "gh release create",
+    ):
+        assert "!inputs.dry_run" in condition(one(mark)).split(" && "), mark
+        assert "||" not in condition(one(mark)), mark
+    signing = [s for s in steps if "uses: azure/artifact-signing-action@" in s]
+    assert [condition(s) for s in signing] == [
+        "steps.azure.outcome == 'success'",
+        "steps.sign-files.outcome == 'success'",
+    ]
+    assert "          push: ${{ !inputs.dry_run }}\n" in one("uses: docker/build-push-action@")
+    announce = one("secrets.DISCORD_BETA_WEBHOOK")
+    stop = announce.index('if [ "${{ inputs.dry_run }}" = "true" ]; then')
+    assert stop < announce.index("exit 0", stop) < announce.index("curl ")

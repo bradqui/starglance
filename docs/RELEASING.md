@@ -170,6 +170,38 @@ When a feature changes, change its page in `site/` in the same pull request.
 
 One-time setup (done): **Settings → Pages → Source: GitHub Actions**.
 
+## The UEX token
+
+The price lists come from UEX, which knows an app by a token of its own. Releases and test builds carry Starglance's (`packaging/uextoken.py`, decision 350.1), so UEX can tell it's us and we can cut an old version off. **It isn't in the source, and it isn't a secret once it's out:** anyone can read it out of the exe, and UEX lets open-source projects use its API. It's kept out of the repository and the logs so that it's ours to change, not because it protects anything.
+
+- **Where it is:** the repository secret `UEX_TOKEN`, one for releases and test builds, because UEX allows one app for each account.
+- **Which builds have it:** Stable releases, betas and [test builds](#releases-are-immutable), so it gets a real try before a beta. Pull requests' checks, forks and an exe you build yourself have none, never fail over it, and ask UEX without one.
+- **Who can read it:** anyone who can push a branch to this repository, since a branch's own workflow can ask for it, and anyone at all once a release is out. Pull requests from forks can't. Only the Release workflow names it, and a test keeps it so (`tests/test_release_path.py`).
+- **How it gets in:** the `agent` job writes it to `build/uex-token`, and the spec packs that as `starglance/uex-token`, beside the agent's own modules. The last check before the checksum opens the finished exe and says whether it holds the token it was given, yes or no. The run fails if it doesn't, a dry run too.
+- **Without the secret a release fails**, Stable or beta, once the app has the code that sends the token: UEX's lock and its counts only work if every call carries it. Until that code is on `main` the release goes ahead with a warning, on the run's page too. So **add the secret before the first release that has the Finder.** If a release stopped for this, add the secret and run it again (**Actions → Release → Run workflow**, with the tag). A dry run without the secret only warns.
+
+**Setting it up** (the repository's owner):
+
+1. On UEX, under **My Apps**, make the app's key, and list the client versions it's for: `0` and `1`. The app sends a small number of its own as `X-Client-Version`, which isn't Starglance's version: `1` from every release, Stable and beta, until it's raised, and always `0` from a test build.
+2. On GitHub: **Settings → Secrets and variables → Actions → Secrets → New repository secret**, name `UEX_TOKEN`. Paste the key there and nowhere else: not in an issue, a chat or a session with an AI.
+3. Make sure the `release` environment has no secret of that name (**Settings → Environments → release**). An environment's secret wins over the repository's, so releases would use that one and test builds the other, and the two could drift apart.
+4. Try it with a [dry run](#releases-are-immutable): the check on the finished exe says `starglance.exe holds a UEX token: yes`. That shows it's in the exe, not that UEX takes it: start that test build, switch the price lists on and see them arrive.
+
+**Running from source**, a maintainer can put the token in a file named `uex-token` beside the agent's modules (`agent/starglance/uex-token`, one line). Git ignores it.
+
+**Cutting test builds off:** take `0` off the key's list. That stops every test build and no player; put it back when test builds should work again. It's never raised.
+
+**Cutting old versions off** takes no new key:
+
+1. Raise the number releases send, in a pull request.
+2. On UEX, add the new number to the key's list and keep the old one. Do this before the release: UEX refuses a number that isn't listed.
+3. Release it, as a beta and then as Stable.
+4. When enough people have updated, take the old number off the list. Wait until a **Stable** release sends the new one, since going back from Beta to Stable brings the old number back. An automatic update on Stable waits a day, and some people update by hand.
+
+A version that's cut off keeps the last lists it downloaded and gets no new ones; everything else in it works. It doesn't try again without the token, or cutting it off would do nothing.
+
+**A new key is the last resort,** only for one that's being abused where taking a number off the list doesn't stop it: whoever copied the key can copy the number too. Releases and test builds share the key, and a release that's out can't be changed, so its key can't be either. **If My Apps can only replace a key, every copy already out, a player's or a tester's, stops getting new lists at that moment** and until it's updated. So have the release ready first, then replace the key with the same numbers on its list, update the secret, release and check. If My Apps lets the old key go on working beside the new one, release with the new one first and switch the old one off when enough people have updated.
+
 ## Building the exe yourself
 
 ```
@@ -177,6 +209,8 @@ cd web && npm install && npm run build && cd ..
 uv run --extra app --with pyinstaller==6.22.3 pyinstaller packaging/starglance.spec --noconfirm
 dist\starglance.exe --help
 ```
+
+An exe you build has no [UEX token](#the-uex-token) and asks UEX without one.
 
 After a release, check it end to end: download `starglance.exe` and `SHA256SUMS.txt` from the release, then `sha256sum -c SHA256SUMS.txt` and `gh attestation verify starglance.exe --repo bradqui/starglance --signer-workflow bradqui/starglance/.github/workflows/release.yml --source-ref refs/tags/v1.5.0` (with the release's tag: without those two options it passes for a file built by any workflow here).
 
