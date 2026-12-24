@@ -130,6 +130,10 @@ class _Client:
             if self.remote and not (self.deck or self.full):  # a device without Actions
                 return
             self.messages.append(json.dumps({"type": "actions_deck", "deck": payload}))
+        elif kind == "actions":  # the game's list was read again: ask for it (#256)
+            if self.remote and not (self.deck or self.full):
+                return
+            self.messages.append(json.dumps({"type": "actions"}))
         elif kind in ("layouts", "themes"):  # your own: every page that shows the cockpit
             self.messages.append(json.dumps({"type": kind, kind: payload}))
         elif kind in ("crew", "crew_notice"):

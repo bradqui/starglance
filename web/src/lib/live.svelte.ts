@@ -239,6 +239,9 @@ export class LiveConnection {
       case "actions_deck":
         actionsStore.fromAgent(msg.deck);
         break;
+      case "actions": // the agent read the game's list again (the game was updated)
+        if (actionsStore.catalog) void actionsStore.refreshCatalog();
+        break;
       case "layouts":
         layoutStore.fromAgent(msg.layouts);
         break;

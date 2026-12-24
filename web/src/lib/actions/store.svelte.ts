@@ -16,6 +16,8 @@ export interface PressResult {
 }
 
 const SAVE_DELAY_MS = 400;
+/** A hub's page asks again this often while the PC has no list to give (a game update). */
+const ASK_AGAIN_MS = 30_000;
 
 /** Where Actions go: this PC's agent; the hub, for one member's ship (the fleet page); or
  * this PC's agent passing them to its fleet's hub (the app's Fleet view, spec decision 66). */
@@ -44,6 +46,7 @@ export class ActionsStore {
   #byName = new Map<string, CatalogAction>();
   #saving: ReturnType<typeof setTimeout> | null = null;
   #lastSaved = "";
+  #asking: ReturnType<typeof setTimeout> | null = null;
 
   /** An action from the catalog (reactive: reads the catalog, so buttons drawn before it
    * arrives update when it does). */
@@ -75,6 +78,8 @@ export class ActionsStore {
   }
 
   #switch(source: ActionsSource): void {
+    if (this.#asking) clearTimeout(this.#asking);
+    this.#asking = null;
     this.source = source;
     this.role = null;
     this.catalog = null;
@@ -127,6 +132,19 @@ export class ActionsStore {
       this.custom = false;
     } else this.fromAgent(body.deck ?? null);
     this.error = null;
+    if (!body.catalog.actions.length) this.#askAgain(s);
+  }
+
+  /** The PC couldn't read the game's files (issue #256). Its own pages are told when it can;
+   * a hub's page has to ask, and only while somebody can see it. */
+  #askAgain(s: ActionsSource): void {
+    if (this.#asking) clearTimeout(this.#asking);
+    this.#asking = setTimeout(() => {
+      this.#asking = null;
+      if (this.source !== s) return;
+      if (!document.hidden) return void this.load();
+      document.addEventListener("visibilitychange", () => this.source === s && void this.load(), { once: true });
+    }, ASK_AGAIN_MS);
   }
 
   async load(): Promise<void> {

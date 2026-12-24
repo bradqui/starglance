@@ -9,8 +9,9 @@
 
   // The after-action report (spec decision 40): written when the op ended, from who was in
   // game during it (sampled every minute) and the event log. Kept until deleted. Copy it for
-  // Discord, or download it.
-  let { op, report, canDelete = false }: { op: Op; report: OpReport; canDelete?: boolean } = $props();
+  // Discord, or download it. `onHub`: this is the hub's own page, so its address opens for
+  // anyone in the fleet; in the app the address is this PC's, and no use to them (#310).
+  let { op, report, canDelete = false, onHub = false }: { op: Op; report: OpReport; canDelete?: boolean; onHub?: boolean } = $props();
 
   const t = $derived(report.totals);
   const tiles = $derived([
@@ -53,7 +54,7 @@
     if (report.timeline.length) {
       lines.push("", ...report.timeline.slice(0, 15).map((e) => `${clock(e.t)} ${e.text}`));
     }
-    lines.push("", `${location.origin}/#op=${op.id}`);
+    if (onHub) lines.push("", `${location.origin}/#op=${op.id}`);
     return lines.join("\n");
   }
   let copied = $state(false);

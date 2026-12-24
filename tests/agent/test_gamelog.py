@@ -543,6 +543,32 @@ def test_route_states():
     assert r.route(5000 + ARRIVED_SHOWN_MS + 1, False) is None
 
 
+def test_obstructed_blocks_only_a_trip_that_is_on():
+    """The game says "obstructed" as the ship drops out at the end of a trip, and when you
+    pick a place it can't reach: neither undoes the arrival (issue #264)."""
+    r = RouteTracker()
+    r.on_log(parse_line(SELECTED), 1000)
+    r.on_log(parse_line(ARRIVED), 5000)
+    assert r.on_log(parse_line(BLOCKED), 5700) == [], "dropping out"
+    assert r.route(5800, False).state == "arrived"
+    [ev] = r.on_log(parse_line(BLOCKED), 45_000)
+    assert ev.kind == "quantum_blocked" and "destination" not in ev.data, "somewhere else"
+    route = r.route(45_100, False)
+    assert route.state == "arrived" and route.destination == "Aberdeen"
+    later = 5000 + ARRIVED_SHOWN_MS + 1
+    assert r.route(later, False) is None
+    assert r.on_log(parse_line(BLOCKED), later + 1000), "told"
+    assert r.route(later + 1100, False) is None, "and no blocked trip out of nowhere"
+
+    r.on_log(parse_line(SELECTED), 900_000)
+    [ev] = r.on_log(parse_line(BLOCKED), 901_000)
+    assert ev.data["destination"] == "Aberdeen"
+    assert r.route(901_100, False).state == "blocked"
+    r.on_log(parse_line(BLOCKED), 905_000)
+    assert r.route(905_100, False).state == "blocked", "said twice"
+    assert r.route(906_000, True).state == "en_route", "it went after all"
+
+
 def test_the_same_route_twice_is_one_event():
     """The game often writes the route line twice; a hub showed it as two routes."""
     r = RouteTracker()
