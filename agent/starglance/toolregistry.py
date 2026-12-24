@@ -6,5 +6,6 @@ from __future__ import annotations
 
 from .toolkit import Tool
 from .toolmining import Mining
+from .toolrefinery import Refinery
 
-TOOLS: tuple[type[Tool], ...] = (Mining,)
+TOOLS: tuple[type[Tool], ...] = (Mining, Refinery)
