@@ -30,7 +30,7 @@ import aiohttp
 import pytest
 import starglance_hub
 from aiohttp.test_utils import TestServer
-from starglance_hub import errors
+from starglance_hub import errors, ops
 from starglance_hub.fleet import ProtocolError
 from starglance_hub.looks import LookError
 from starglance_hub.ops import OpError
@@ -467,6 +467,55 @@ def test_answers_carry_the_code_beside_the_english(tmp_path):
                     "message": "This PC was unlinked.",
                     "error_code": "pc.unlinked",
                 }
+
+    asyncio.run(main())
+
+
+def test_a_limit_is_a_value_and_a_count_doesnt_change_the_words(tmp_path):
+    """A number the hub checks against is a value in its sentence, filled from the same
+    constant, so another language says it in its own place; and no sentence needs another
+    form of a word for one than for several."""
+    kills = ops._auto({"kind": "kills", "value": ops.MAX_KILLS})
+    assert kills == {"kind": "kills", "value": 999}
+    with pytest.raises(OpError) as too_many:
+        ops._auto({"kind": "kills", "value": ops.MAX_KILLS + 1})
+    assert too_many.value.said == {
+        "error": "Kills is a number, 1 to 999.",
+        "code": "objective.bad_kills",
+        "values": {"limit": 999},
+    }
+    assert str(ops._too_long("notes", 1000)) == "Notes are at most 1000 characters."
+
+    async def main():
+        async with running_hub(tmp_path) as (hub, _srv), browser() as admin:
+            await sign_in(admin, hub, "Kestrel")
+            plan = {"title": "", "kind": "combat", "starts_at": 0, "length_min": 60}
+            resp = await post(admin, hub, "/api/ops", plan)
+            assert (resp.status, await resp.json()) == (
+                400,
+                {
+                    "error": "Give the op a title (up to 60 characters).",
+                    "code": "op.bad_title",
+                    "values": {"limit": 60},
+                },
+            )
+            status, body = await call(admin, hub, "PUT", "/api/admin/ranks", {"ranks": [{}] * 21})
+            assert (status, body) == (
+                400,
+                {
+                    "error": "ranks is a list (up to 20).",
+                    "code": "rank.bad_list",
+                    "values": {"limit": 20},
+                },
+            )
+            token = await link_agent(hub, admin)
+            async with aiohttp.ClientSession() as http, agent_socket(http, hub, token) as agent:
+                await until(agent, lambda d: d["type"] == "welcome")
+                await agent.send_json({"type": "snapshot", "state": "none"})
+                error = await until(agent, lambda d: d["type"] == "error")
+                count = error["error_values"]["count"]
+                assert error["error_code"] == "message.invalid" and count >= 1
+                assert error["message"] == f"invalid snapshot (errors: {count})"
 
     asyncio.run(main())
 

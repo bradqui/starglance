@@ -134,7 +134,8 @@ class FleetYards:
             self._wait_until = max(self._wait_until, reset or now_ms() + WAIT_DEFAULT_S * 1000)
 
     def _pause(self) -> FleetYardsError:
-        """One minute and several are two sentences: another language may need more."""
+        """One minute has a sentence of its own; several are counted in "min", which reads
+        the same for any number in any language."""
         left = max(1, -(-(self._wait_until - now_ms()) // 60_000))
         if left == 1:
             return FleetYardsError(
@@ -142,7 +143,7 @@ class FleetYards:
                 "fleetyards.wait_a_minute",
             )
         return FleetYardsError(
-            "FleetYards asked for a pause: trying again in {minutes} minutes.",
+            "FleetYards asked for a pause: trying again in {minutes} min.",
             "fleetyards.wait_minutes",
             minutes=left,
         )
