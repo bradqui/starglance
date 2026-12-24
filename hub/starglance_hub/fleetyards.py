@@ -35,6 +35,7 @@ from email.utils import parsedate_to_datetime
 import aiohttp
 
 from .db import Database, Member, now_ms
+from .errors import Coded
 
 log = logging.getLogger(__name__)
 
@@ -71,13 +72,9 @@ def _when_ms(value: str | None) -> int | None:
     return None
 
 
-def _minutes(until_ms: int) -> str:
-    left = max(1, -(-(until_ms - now_ms()) // 60_000))
-    return "a minute" if left == 1 else f"{left} minutes"
-
-
-class FleetYardsError(Exception):
-    pass
+class FleetYardsError(Coded):
+    """FleetYards' data couldn't be had: the hub's sentence with its code (decision 331.1).
+    What FleetYards or the connection said (a status, an error's name) is a value in it."""
 
 
 def model_summary(m: dict) -> dict:
@@ -136,12 +133,34 @@ class FleetYards:
             reset = _when_ms(headers.get("X-RateLimit-Reset"))
             self._wait_until = max(self._wait_until, reset or now_ms() + WAIT_DEFAULT_S * 1000)
 
-    def _pause(self) -> str:
-        return f"FleetYards asked for a pause: trying again in {_minutes(self._wait_until)}."
+    def _pause(self) -> FleetYardsError:
+        """One minute and several are two sentences: another language may need more."""
+        left = max(1, -(-(self._wait_until - now_ms()) // 60_000))
+        if left == 1:
+            return FleetYardsError(
+                "FleetYards asked for a pause: trying again in a minute.",
+                "fleetyards.wait_a_minute",
+            )
+        return FleetYardsError(
+            "FleetYards asked for a pause: trying again in {minutes} minutes.",
+            "fleetyards.wait_minutes",
+            minutes=left,
+        )
+
+    def _failed(self, exc: FleetYardsError | None, at: int | None = None) -> dict:
+        """What the cache keeps of the last failure, or of none: the sentence as before, its
+        code and values beside it, for the admin page and the Hangar."""
+        told = exc.said if exc else {}
+        out = {
+            "error": told.get("error"),
+            "error_code": told.get("code"),
+            "error_values": told.get("values"),
+        }
+        return {**out, "error_at": at} if exc else out
 
     async def _get(self, http: aiohttp.ClientSession, path: str, params=None) -> dict:
         if now_ms() < self._wait_until:
-            raise FleetYardsError(self._pause())
+            raise self._pause()
         try:
             async with http.get(f"{self.api}{path}", params=params, headers=HEADERS) as resp:
                 self._budget(resp.headers)
@@ -150,16 +169,25 @@ class FleetYards:
                     self._wait_until = max(
                         self._wait_until, wait or now_ms() + WAIT_DEFAULT_S * 1000
                     )
-                    raise FleetYardsError(self._pause())
+                    raise self._pause()
                 if resp.status == 404:
-                    raise FleetYardsError("FleetYards doesn't know that fleet, or it isn't public.")
+                    raise FleetYardsError(
+                        "FleetYards doesn't know that fleet, or it isn't public.",
+                        "fleetyards.unknown_fleet",
+                    )
                 if resp.status != 200:
-                    raise FleetYardsError(f"FleetYards answered {resp.status}.")
+                    raise FleetYardsError(
+                        "FleetYards answered {status}.", "fleetyards.answered", status=resp.status
+                    )
                 data = await resp.json(content_type=None)
         except (TimeoutError, aiohttp.ClientError, ValueError) as exc:
-            raise FleetYardsError(f"Can't reach FleetYards ({exc.__class__.__name__}).") from exc
+            raise FleetYardsError(
+                "Can't reach FleetYards ({reason}).",
+                "fleetyards.unreachable",
+                reason=exc.__class__.__name__,
+            ) from exc
         if not isinstance(data, dict):
-            raise FleetYardsError("FleetYards sent something unexpected.")
+            raise FleetYardsError("FleetYards sent something unexpected.", "fleetyards.unexpected")
         return data
 
     async def _all(self, http: aiohttp.ClientSession, path: str) -> list[dict]:
@@ -175,10 +203,13 @@ class FleetYards:
     async def check(self, http: aiohttp.ClientSession, slug: str) -> str:
         """The fleet's name, if FleetYards has it public; else FleetYardsError."""
         if not SLUG.match(slug):
-            raise FleetYardsError("That's not a FleetYards fleet name (as in its web address).")
+            raise FleetYardsError(
+                "That's not a FleetYards fleet name (as in its web address).",
+                "fleetyards.bad_fleet_name",
+            )
         data = await self._get(http, f"/v1/public/fleets/{slug}")
         if data.get("publicFleet") is False:
-            raise FleetYardsError("That fleet isn't public on FleetYards.")
+            raise FleetYardsError("That fleet isn't public on FleetYards.", "fleetyards.not_public")
         return str(data.get("name") or slug)
 
     # -- refreshing
@@ -190,7 +221,7 @@ class FleetYards:
         if not slug:
             return
         if now_ms() < self._wait_until:  # what FleetYards asked: not a failure of ours
-            self._save(error=self._pause(), error_at=now_ms())
+            self._save(**self._failed(self._pause(), now_ms()))
             return
         if not force and now_ms() < self._retry_at:
             return
@@ -220,13 +251,15 @@ class FleetYards:
                     extra = [
                         model_summary(v["model"]) for v in items if isinstance(v.get("model"), dict)
                     ]
-                    self._save(vehicles=vehicles, fleet_at=now, fleet_models=extra, error=None)
+                    self._save(
+                        vehicles=vehicles, fleet_at=now, fleet_models=extra, **self._failed(None)
+                    )
                     log.info("FleetYards: %d ships in %s", len(vehicles), slug)
                 self._fails, self._retry_at = 0, 0
             except FleetYardsError as exc:
                 self._fails += 1
                 self._retry_at = now + min(PAUSE_MS * 2 ** (self._fails - 1), PAUSE_MAX_MS)
-                self._save(error=str(exc), error_at=now)
+                self._save(**self._failed(exc, now))
                 log.warning("FleetYards: %s", exc)
         self.on_change()
 
@@ -263,6 +296,8 @@ class FleetYards:
             "fleet": self.fleet(),
             "updated_at": cache.get("fleet_at"),
             "error": cache.get("error"),
+            "error_code": cache.get("error_code"),
+            "error_values": cache.get("error_values"),
             "models": list(models.values()),
             "ships": ships,
         }

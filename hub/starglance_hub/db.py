@@ -23,7 +23,14 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from .errors import Coded
 from .vault import Vault
+
+
+class NoAdminLeft(Coded, ValueError):
+    """A change to the ranks that would leave no active admin (``Database.save_ranks``):
+    the sentence with its code (decision 331.1)."""
+
 
 MIGRATIONS: list[str] = [
     # 1: accounts owned by the hub; Discord optional
@@ -717,8 +724,8 @@ class Database:
     def save_ranks(self, ranks: list[dict]) -> None:
         """Replace the ladder: ``key`` is an existing rank's id as text (kept, its members
         with it) or new; ranks left out are removed (their members keep their level). Every
-        member's level follows their rank. Raises ValueError, changing nothing, if no active
-        admin would be left."""
+        member's level follows their rank. Raises NoAdminLeft (a ValueError), changing
+        nothing, if no active admin would be left."""
         self.conn.execute("BEGIN")
         try:
             keep = []
@@ -746,7 +753,7 @@ class Database:
                 "WHERE rank_id IS NOT NULL"
             )
             if self.admin_count() < 1:
-                raise ValueError("That would leave the fleet without an admin.")
+                raise NoAdminLeft("That would leave the fleet without an admin.", "admin.none_left")
             self.conn.execute("COMMIT")
         except BaseException:
             self.conn.execute("ROLLBACK")
