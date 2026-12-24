@@ -4,14 +4,8 @@
 // from it is typed in cSCU.
 
 import { assignSlots, bandOf, scu, type MLine } from "./mining";
+import type { RRun, Sale } from "./sales";
 import { toolCall, type Materials } from "./tools.svelte";
-
-/** Which session some material came from; `id` null: ore you had, from none. */
-export interface RRun {
-  id: string | null;
-  started: number | null;
-  amount: number;
-}
 
 export interface RLine {
   id: string;
@@ -73,10 +67,13 @@ export interface RefineryState {
   jobs: RJob[];
   done: RJob[];
   stock: RStock[];
+  sales: Sale[];
+  /** How many there are in all: `sales` is the last ones. */
+  sales_count?: number;
   result: { t: number; lines: string[] } | null;
 }
 
-export const refineryCall = (body: Record<string, unknown>) => toolCall("refinery", body);
+export const refineryCall = <T = unknown>(body: Record<string, unknown>) => toolCall<T>("refinery", body);
 
 /** SCU as the terminal's whole cSCU. */
 export const cscu = (x: number) => Math.round(x * 100);
@@ -181,18 +178,6 @@ export function expected(lines: RLine[]): { scu: number; all: boolean } {
   };
 }
 
-/** "from the runs of Sun 20 Dec and Mon 21 Dec": the sessions it came from. */
-export function runsLabel(runs: RRun[]): string {
-  const day = (t: number) => new Date(t).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
-  const days = [...new Set(runs.filter((r) => r.started != null).map((r) => day(r.started as number)))];
-  const parts = days.length ? [`${days.length === 1 ? "run of" : "runs of"} ${list(days)}`] : [];
-  if (runs.some((r) => !r.id)) parts.push("ore you had");
-  return parts.join(", ");
-}
-function list(xs: string[]): string {
-  return xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
-}
-
 export interface RRow {
   what: string;
   /** By band, collected and still refining (expected) together; then each of them in all. */
@@ -260,5 +245,9 @@ export interface PickForm {
   back: Record<string, string>;
   to: string;
   place: string;
+  /** Selling it: SCU (null: all of it), aUEC, and where (null: where you are). */
+  amount: string | null;
+  got: string;
+  at: string | null;
 }
-export const pickForm = (): PickForm => ({ back: {}, to: "station", place: "" });
+export const pickForm = (): PickForm => ({ back: {}, to: "station", place: "", amount: null, got: "", at: null });
