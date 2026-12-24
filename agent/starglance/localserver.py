@@ -56,6 +56,7 @@ from urllib.parse import urlencode
 from aiohttp import WSMsgType, web
 from starglance_shared import Event, Snapshot
 from starglance_shared.pagepolicy import page_policy
+from starglance_shared.prices import MAX_ROWS
 from starglance_shared.webfiles import page_file
 
 from . import __version__, kept, localcall, looks, paths, winenv
@@ -1008,6 +1009,7 @@ class LocalServer:
                 category=ask.get("category", ""),
                 way=ask.get("way", ""),
                 here=ask.get("here") == "1",
+                ids=ask["ids"][:2000].split(",")[:MAX_ROWS] if "ids" in ask else None,
                 sort=ask.get("sort", "near"),
                 offset=number("offset", 0),
                 limit=number("limit", 40),

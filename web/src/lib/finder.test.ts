@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { age, groupOffers, NEAREST, price, shopsFor, toParams, whereabouts, type Offer } from "./finder.svelte";
+import { age, best, groupOffers, MAX_RECENT, NEAREST, price, recent, savedRecent, shopsFor, shortLabel, toParams, trust, viewed, whereabouts, type Offer } from "./finder.svelte";
 
 const offer = (o: Partial<Offer> = {}): Offer => ({
   shop: "Example Outfitters",
@@ -68,11 +68,47 @@ describe("an item sold in many shops", () => {
   });
 });
 
+describe("what an item's prices come down to", () => {
+  it("is the nearest and the cheapest", () => {
+    const [near, low] = [offer({ ring: 0, price: 120 }), offer({ ring: 3, price: 90 })];
+    expect(best([near, offer({ ring: 0, price: 130 }), low, offer({ way: "rent", price: 1 })])).toEqual({ way: "buy", near, low });
+    expect(best([])).toBe(null);
+  });
+  it("is what it rents for when nobody sells it, and never a guess at the nearest", () => {
+    const rent = offer({ way: "rent", ring: null });
+    expect(best([rent])).toEqual({ way: "rent", near: null, low: rent });
+  });
+  it("says how far to trust a price", () => {
+    expect(trust(offer({ t: 0, old: true, before: true }), "5.0", 90 * DAY)).toBe("3 mo, old, before 5.0");
+    expect(trust(offer({ t: 0, before: true }), null, DAY)).toBe("1 d");
+  });
+});
+
+describe("a section's short label", () => {
+  it("is ours, or made from a new section's name", () => {
+    expect(["Ships and vehicles", "Personal Weapons", "9 New-Things", ""].map(shortLabel)).toEqual(["SHIP", "FPS", "NEW", ""]);
+  });
+});
+
+describe("what was viewed", () => {
+  it("is the last few, newest first, each once", () => {
+    for (let n = 0; n < MAX_RECENT + 3; n++) viewed(`i${n}`);
+    viewed("i9");
+    expect(recent.ids.slice(0, 2)).toEqual(["i9", `i${MAX_RECENT + 2}`]);
+    expect([recent.ids.length, new Set(recent.ids).size]).toEqual([MAX_RECENT, MAX_RECENT]);
+    const none = { q: "", section: "", category: "", way: "" as const, shop: "recent" as const, sort: "near" as const };
+    expect(toParams(none).get("ids")).toBe(recent.ids.join(","));
+  });
+  it("is nothing when what was kept isn't a list", () => {
+    expect(["{}", "no", null, '[1,"a"]'].map(savedRecent)).toEqual([[], [], [], ["a"]]);
+  });
+});
+
 describe("a search", () => {
   it("sends only what's set", () => {
-    const none = { q: "  ", section: "", category: "", way: "" as const, here: false, sort: "near" as const };
+    const none = { q: "  ", section: "", category: "", way: "" as const, shop: "" as const, sort: "near" as const };
     expect(toParams(none).toString()).toBe("sort=near&limit=40");
-    const p = toParams({ ...none, q: " beam & co ", here: true, way: "rent" }, 40);
+    const p = toParams({ ...none, q: " beam & co ", shop: "here", way: "rent" }, 40);
     expect([p.get("q"), p.get("here"), p.get("way"), p.get("offset")]).toEqual(["beam & co", "1", "rent", "40"]);
   });
 });

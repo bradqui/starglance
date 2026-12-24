@@ -8,13 +8,19 @@
   import {
     age,
     finderItem,
+    forgetRecent,
     PAGE,
+    picked,
     price,
     query,
+    recent,
     searchFinder,
+    shortLabel,
+    viewed,
     whereabouts,
     type FinderItem,
     type FinderResults,
+    type Shop,
     type Sort,
     type Way,
   } from "../../../lib/finder.svelte";
@@ -27,6 +33,7 @@
   import Row from "../../settings/Row.svelte";
   import Seg from "../../settings/Seg.svelte";
   import FinderDetail from "./FinderDetail.svelte";
+  import "../shop.css";
 
   // It keeps no records, so its state is empty (decision 287.5).
   let { host }: { state?: unknown; host: ToolHostInfo } = $props();
@@ -50,13 +57,21 @@
     );
   });
 
+  // Off deletes the lists, and what was viewed from them, on every device that hears it.
+  $effect(() => {
+    if (s && !s.uex.on && recent.ids.length) forgetRecent();
+  });
+
   let switching = $state(false);
   async function set(on: boolean) {
     switching = true;
     failed = "";
     try {
       await switchUex(on, "finder");
-      if (!on) picked = null;
+      if (!on) {
+        picked.id = null;
+        query.shop = "";
+      }
     } catch (e) {
       failed = (e as Error).message;
     } finally {
@@ -69,7 +84,8 @@
   let searchFailed = $state("");
   let more = $state(false);
   let list = $state<HTMLElement>();
-  const asked = $derived(JSON.stringify(query));
+  /** What you viewed is only asked for again when that's what is shown. */
+  const asked = $derived(JSON.stringify({ ...query, ids: query.shop === "recent" ? recent.ids : [] }));
   let lastAsked = "";
 
   $effect(() => {
@@ -121,7 +137,7 @@
   }
 
   const located = $derived(results?.located ?? false);
-  const narrowed = $derived(!!(query.q.trim() || query.section || query.way || query.here));
+  const narrowed = $derived(!!(query.q.trim() || query.section || query.way || query.shop));
   /** With nothing looked for, the sections to pick from. */
   const browse = $derived(results?.sections?.length ? results.sections : null);
   let root = $state<HTMLElement>();
@@ -135,15 +151,14 @@
     if (!framed) root?.scrollIntoView({ block: "start" });
   }
   function clear() {
-    Object.assign(query, { q: "", section: "", category: "", way: "", here: false });
+    Object.assign(query, { q: "", section: "", category: "", way: "", shop: "" });
   }
 
   // ---------------------------------------------------------------- the picked item
-  let picked = $state<string | null>(null);
   let item = $state.raw<FinderItem | null>(null);
   let itemFailed = $state("");
   $effect(() => {
-    const id = picked;
+    const id = picked.id;
     void where;
     void s?.uex.fetched;
     if (!id) {
@@ -166,14 +181,15 @@
     return () => stop.abort();
   });
   function pick(id: string) {
-    picked = picked === id ? null : id;
+    picked.id = picked.id === id ? null : id;
+    if (picked.id) viewed(id);
   }
   function onkeydown(e: KeyboardEvent) {
-    if (e.key !== "Escape" || !picked || e.defaultPrevented) return;
+    if (e.key !== "Escape" || !picked.id || e.defaultPrevented) return;
     // Esc in a search with something in it clears that first, as search fields do.
     if (e.target instanceof HTMLInputElement && e.target.value) return;
-    const back = picked;
-    picked = null;
+    const back = picked.id;
+    picked.id = null;
     queueMicrotask(() => untrack(() => list?.querySelector<HTMLElement>(`[data-id="${back}"]`)?.focus()));
   }
 
@@ -181,10 +197,10 @@
   let width = $state(0);
   const single = $derived(phone.on || (width > 0 && width < 700));
   const aside = $derived(!single && width >= 1000);
-  const listShown = $derived(!single || !picked);
+  const listShown = $derived(!single || !picked.id);
   // On a phone the filters fold behind a button, which says how many are on.
   let unfolded = $state(false);
-  const filtersOn = $derived((query.way ? 1 : 0) + (query.here ? 1 : 0));
+  const filtersOn = $derived((query.way ? 1 : 0) + (query.shop ? 1 : 0));
 
   const SORTS: { id: Sort; label: string }[] = [
     { id: "near", label: "Nearest" },
@@ -196,6 +212,33 @@
     { id: "buy", label: "Buy" },
     { id: "rent", label: "Rent" },
   ];
+  /** The place's name once an answer said it, so the button says where "here" is. */
+  const here = $derived(results?.here ?? null);
+  const SHOPS = $derived<{ id: Shop; label: string; short: string }[]>([
+    { id: "", label: "Everything", short: "Everything" },
+    { id: "here", label: here ? `Sold here · ${here}` : "Sold here", short: "Sold here" },
+    { id: "recent", label: "Recently viewed", short: "Recent" },
+  ]);
+  const crumb = $derived(
+    [
+      query.shop || !query.section ? SHOPS.find((x) => x.id === query.shop)?.label : "",
+      query.section,
+      query.category !== query.section ? query.category : "",
+    ]
+      .filter(Boolean)
+      .join(" › "),
+  );
+  const nothing = $derived(
+    query.shop === "recent" && !recent.ids.length
+      ? "Nothing viewed yet. What you open shows here."
+      : query.shop === "here" && !located
+        ? "Starglance doesn't know where you are right now."
+        : query.shop === "here"
+          ? "Nothing like that is sold where you are."
+          : query.shop === "recent"
+            ? "Nothing like that among what you viewed."
+            : "Nobody sells anything like that, as far as UEX knows.",
+  );
   const chosen = $derived(query.section ? `${query.section}|${query.category}` : "");
 </script>
 
@@ -206,15 +249,6 @@
     <span class="label">Get it by</span>
     <Seg label="Get it by" options={WAYS} bind:value={query.way} fill />
   </div>
-  <button
-    type="button"
-    class="set-btn here"
-    class:on={query.here}
-    aria-pressed={query.here}
-    disabled={!located && !query.here}
-    title={located || query.here ? undefined : "Starglance doesn't know where you are right now."}
-    onclick={() => (query.here = !query.here)}>Sold where you are</button
-  >
 {/snippet}
 
 {#snippet off()}
@@ -227,7 +261,7 @@
   />
 {/snippet}
 
-<div class="finder" class:single class:page={framed} bind:clientWidth={width} bind:this={root}>
+<div class="shop" class:single class:page={framed} bind:clientWidth={width} bind:this={root}>
   {#if !s}
     <p class="wait">{failed || (socket === "open" ? "Waiting for the agent…" : view.remote ? "Can't reach the PC." : "Can't reach the agent.")}</p>
   {:else if !s.uex.on}
@@ -241,7 +275,7 @@
             <button type="button" class="set-btn primary" disabled={switching} onclick={() => set(true)}>Switch it on</button>
           {/if}
           {#snippet more()}
-            {#if view.remote}<p class="small">You can switch this on at the PC.</p>{/if}
+            {#if view.remote}<p class="note">You can switch this on at the PC.</p>{/if}
             {#if failed}<p class="set-alert warn">{failed}</p>{/if}
           {/snippet}
         </Row>
@@ -270,21 +304,29 @@
           spellcheck="false"
           bind:value={query.q}
         />
-        <p class="source small">
+        <p class="source note">
           Prices from <a href={UEX_URL} target="_blank" rel="noopener noreferrer">UEX</a>, reported by players{#if s.uex.fetched}. Downloaded {age(s.uex.fetched, now) === "today" ? "today" : `${age(s.uex.fetched, now)} ago`}{/if}.
-          {#if s.uex.fetching}Updating…{:else if s.uex.error}<span class="warn">{s.uex.error}, so this copy stays for now.</span>{/if}
+          {#if s.uex.fetching}Updating…{:else if s.uex.error}<span class="late">{s.uex.error}, so this copy stays for now.</span>{/if}
         </p>
         {#if !aside && !view.remote}{@render off()}{/if}
       </div>
     {/if}
 
-    <div class="cols" class:aside class:open={!!picked && !single}>
+    <div class="cols" class:aside class:open={!!picked.id && !single}>
       {#if aside}
         <nav class="card panel-frame side" aria-label="Sections and filters">
+          <div class="field">
+            <span class="label">Shop</span>
+            {#each SHOPS as x (x.id)}
+              <button type="button" class="sec" class:on={query.shop === x.id} aria-pressed={query.shop === x.id} onclick={() => (query.shop = x.id)}
+                ><span>{x.label}</span>{#if x.id === "recent" && recent.ids.length}<span class="n num">{recent.ids.length}</span>{/if}</button
+              >
+            {/each}
+          </div>
           {@render filters()}
           <div class="field">
             <span class="label">Sections</span>
-            <button type="button" class="sec" class:on={!query.section} aria-current={!query.section} onclick={() => section("")}><span>Everything</span></button>
+            <button type="button" class="sec" class:on={!query.section} aria-current={!query.section} onclick={() => section("")}><span>All sections</span></button>
             {#each s.sections as sec (sec.name)}
               <button
                 type="button"
@@ -312,7 +354,7 @@
             {#if !aside}
               <div class="pickers">
                 <select class="set-select" aria-label="Section" value={chosen} onchange={(e) => section(...(e.currentTarget.value.split("|") as [string, string?]))}>
-                  <option value="">Everything</option>
+                  <option value="">All sections</option>
                   {#each s.sections as sec (sec.name)}
                     <option value="{sec.name}|">{sec.name} ({sec.n})</option>
                     {#if sec.categories.length > 1}
@@ -326,14 +368,22 @@
                   >
                 {/if}
               </div>
-              {#if !single || unfolded}<div class="tight" id="finder-filters">{@render filters()}</div>{/if}
+              {#if !single || unfolded}
+                <div class="tight" id="finder-filters">
+                  <div class="field">
+                    <span class="label">Shop</span>
+                    <Seg label="Shop" options={SHOPS.map((x) => ({ id: x.id, label: x.short, title: x.label }))} bind:value={query.shop} fill />
+                  </div>
+                  {@render filters()}
+                </div>
+              {/if}
             {/if}
             <div class="row">
-              <h2 class="title">{query.category || query.section || "Everything"} <span class="muted num" aria-live="polite">{results ? price(results.total) : ""}</span></h2>
-              {#if !browse}<Seg label="Sort by" options={SORTS} bind:value={query.sort} />{/if}
+              <h2 class="title">{crumb} <span class="muted num" aria-live="polite">{results ? price(results.total) : ""}</span></h2>
+              {#if !browse && query.shop !== "recent"}<Seg label="Sort by" options={SORTS} bind:value={query.sort} />{/if}
             </div>
-            {#if results && !browse && !located && query.sort === "near"}
-              <p class="small">Starglance doesn't know where you are right now, so the lowest price comes first.</p>
+            {#if results?.rows.length && !browse && !located && query.sort === "near" && query.shop !== "recent"}
+              <p class="note">Starglance doesn't know where you are right now, so the lowest price comes first.</p>
             {/if}
             {#if searchFailed}<p class="set-alert warn">{searchFailed}</p>{/if}
           </div>
@@ -341,7 +391,8 @@
             {#if browse}
               {#each browse as sec (sec.name)}
                 <div class="sect">
-                  <button type="button" class="item whole" onclick={() => enter(sec.name)}>
+                  <button type="button" class="item pictured whole" onclick={() => enter(sec.name)}>
+                    <span class="tile" aria-hidden="true">{shortLabel(sec.name)}</span>
                     <span class="what">
                       <span class="name">{sec.name}</span>
                       {#if single && sec.categories.length > 1}<span class="sub">{sec.categories.map((c) => c.name).join(", ")}</span>{/if}
@@ -359,22 +410,26 @@
               {/each}
             {:else}
               {#each results?.rows ?? [] as r (r.id)}
-                <button type="button" class="item" class:on={picked === r.id} aria-pressed={picked === r.id} data-id={r.id} onclick={() => pick(r.id)}>
-                  <span class="what">
-                    <span class="name">{r.name}</span>
-                    <span class="sub">{r.category}{#if r.ways.includes("rent")}<span class="chip way">{r.ways.length > 1 ? "Buy or rent" : "Rent"}</span>{/if}</span>
-                    <span class="sub">{r.near.shop}, {whereabouts(r.near)}</span>
-                  </span>
-                  <span class="cost">
-                    <span class="price num">{price(r.near.price)}</span>
-                    <span class="sub num" class:warn={r.near.old}>{age(r.near.t, now)}</span>
-                    {#if r.low < r.near.price}<span class="sub num">from {price(r.low)}</span>{/if}
-                  </span>
-                </button>
+                <div class="withadd" class:on={picked.id === r.id}>
+                  <button type="button" class="item pictured" aria-pressed={picked.id === r.id} data-id={r.id} onclick={() => pick(r.id)}>
+                    <span class="tile" aria-hidden="true">{shortLabel(r.section)}</span>
+                    <span class="what">
+                      <span class="name">{r.name}</span>
+                      <span class="sub">{r.category}</span>
+                      <span class="sub">{r.near.shop}, {whereabouts(r.near)}</span>
+                      <span class="tags">{#each r.ways as w (w)}<span class="chip waychip {w}">{w === "buy" ? "Buy" : "Rent"}</span>{/each}</span>
+                    </span>
+                    <span class="cost">
+                      <span class="price num">{price(r.near.price)}</span>
+                      <span class="sub num" class:late={r.near.old}>{age(r.near.t, now)}</span>
+                      {#if r.low < r.near.price}<span class="sub num">from {price(r.low)}</span>{/if}
+                    </span>
+                  </button>
+                </div>
               {:else}
                 {#if results}
                   <p class="none">
-                    {query.here ? "Nothing like that is sold where you are." : "Nobody sells anything like that, as far as UEX knows."}
+                    {nothing}
                     {#if narrowed}<button type="button" class="set-btn small" onclick={clear}>Start over</button>{/if}
                   </p>
                 {/if}
@@ -389,309 +444,11 @@
         </section>
       {/if}
 
-      {#if picked}
+      {#if picked.id}
         <section class="card panel-frame detail" aria-label="The picked item">
-          <FinderDetail {item} failed={itemFailed} {now} patch={s.patch} back={single} onclose={() => (picked = null)} />
+          <FinderDetail {item} failed={itemFailed} {now} patch={s.patch} back={single} onclose={() => (picked.id = null)} />
         </section>
       {/if}
     </div>
   {/if}
 </div>
-
-<style>
-  .finder {
-    display: flex;
-    flex-direction: column;
-    gap: var(--gap);
-    min-width: 0;
-    min-height: 0;
-  }
-  .finder.page {
-    flex: 1;
-  }
-  .wait,
-  .none {
-    color: var(--text-3);
-    text-align: center;
-  }
-  .wait {
-    margin-top: 18vh;
-  }
-  .none {
-    padding: 32px 12px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-    grid-column: 1 / -1;
-  }
-  .intro {
-    width: min(100%, 760px);
-    margin: 14px auto;
-  }
-  p.small {
-    margin: 0;
-    font-size: 0.78rem;
-    color: var(--text-3);
-  }
-  p.small a {
-    color: var(--accent);
-  }
-  .muted {
-    color: var(--text-3);
-    font-weight: 400;
-  }
-  .warn {
-    color: var(--warn);
-  }
-  .bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 14px;
-  }
-  .search {
-    flex: 1 1 260px;
-    max-width: 520px;
-    padding: 8px 10px;
-    font-size: 0.9rem;
-  }
-  .single .search {
-    max-width: none;
-  }
-  .source {
-    flex: 1 1 240px;
-  }
-
-  /* The columns: a frame as tall as the page leaves, each part scrolling on its own. */
-  .cols {
-    flex: 1;
-    min-height: 0;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--gap);
-  }
-  .cols.open {
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  }
-  .cols.aside {
-    grid-template-columns: 230px minmax(0, 1fr);
-  }
-  .cols.aside.open {
-    grid-template-columns: 230px minmax(0, 1.15fr) minmax(0, 1fr);
-  }
-  .card {
-    min-width: 0;
-    min-height: 0;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 12px;
-  }
-  .side,
-  .detail {
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-gutter: stable;
-  }
-  .side {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
-  .field {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-  }
-  .field > .label {
-    margin-bottom: 3px;
-  }
-  .here {
-    justify-content: center;
-  }
-  .off {
-    margin-top: auto;
-  }
-  .sec {
-    all: unset;
-    box-sizing: border-box;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-    padding: 5px 8px;
-    border-radius: var(--radius-sm);
-    color: var(--text-2);
-    font-size: 0.84rem;
-    cursor: pointer;
-  }
-  .sec.sub {
-    padding-left: 20px;
-    font-size: 0.8rem;
-  }
-  .sec .n {
-    color: var(--text-3);
-    font-size: 0.74rem;
-  }
-  @media (hover: hover) {
-    .sec:hover,
-    .item:hover {
-      background: var(--panel-2);
-      color: var(--text);
-    }
-  }
-  .sec.on {
-    background: var(--accent-dim);
-    color: var(--text);
-    font-weight: 600;
-  }
-  .sec:focus-visible,
-  .item:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
-  }
-
-  .results {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding-bottom: 0;
-  }
-  .head {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .pickers {
-    display: flex;
-    gap: 8px;
-  }
-  .pickers > select {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-  .fold {
-    flex: none;
-  }
-  .tight {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: end;
-    gap: 8px;
-  }
-  .tight .field {
-    flex: 1 1 180px;
-  }
-  .tight .here {
-    flex: 1 1 150px;
-  }
-  .row {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 6px 12px;
-  }
-  .title {
-    margin: 0;
-    font-size: 0.98rem;
-  }
-  .list {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-gutter: stable;
-    margin: 0 -6px;
-    padding-bottom: 8px;
-    border-top: 1px solid var(--line);
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
-    grid-auto-rows: max-content;
-    gap: 0 10px;
-  }
-  .item {
-    all: unset;
-    box-sizing: border-box;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 4px 12px;
-    padding: 9px 8px;
-    border-bottom: 1px solid var(--line);
-    cursor: pointer;
-  }
-  .item.on {
-    background: var(--accent-dim);
-    box-shadow: inset 3px 0 0 var(--accent);
-  }
-  .sect {
-    border-bottom: 1px solid var(--line);
-  }
-  .item.whole {
-    width: 100%;
-    align-items: center;
-    border-bottom: 0;
-  }
-  .cats {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    padding: 0 8px 12px;
-  }
-  .what,
-  .cost {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-  }
-  .cost {
-    align-items: flex-end;
-    text-align: right;
-  }
-  .name {
-    color: var(--text);
-    font-size: 0.9rem;
-    font-weight: 600;
-    overflow-wrap: anywhere;
-  }
-  .price {
-    color: var(--text);
-    font-family: var(--font-display);
-    font-weight: var(--display-weight);
-    font-size: 0.98rem;
-  }
-  .sub {
-    color: var(--text-3);
-    font-size: 0.76rem;
-  }
-  .sub.warn {
-    color: var(--warn);
-  }
-  .way {
-    margin-left: 6px;
-    padding: 1px 5px;
-  }
-  .more {
-    grid-column: 1 / -1;
-    display: flex;
-    justify-content: center;
-    padding: 12px;
-  }
-
-  /* A phone, or a window too short to share, is one page that scrolls, not a frame. */
-  .finder:not(.page) .side,
-  .finder:not(.page) .detail,
-  .finder:not(.page) .list {
-    overflow: visible;
-  }
-  @media (pointer: coarse) {
-    .sec {
-      min-height: 44px;
-    }
-    .search {
-      min-height: 44px;
-    }
-  }
-</style>
