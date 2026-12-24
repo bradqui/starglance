@@ -37,6 +37,14 @@ class BadList(ValueError):
     """What came back isn't the list it should be."""
 
 
+REFUSALS = {
+    "upgrade_required": "key",  # the key with a version that isn't the one set for it
+    "not_allowed": "key",
+    "requests_limit_reached": "limit",
+}
+"""UEX's own words for no."""
+
+
 def refusal(raw: bytes) -> str | None:
     """What UEX says when it doesn't give a list, in an answer of its own: ``key`` (it takes no
     requests with this key, or this version of it), ``limit`` (too many), ``other``; None when
@@ -51,7 +59,7 @@ def refusal(raw: bytes) -> str | None:
     status = said.get("status") if isinstance(said, dict) else None
     if not isinstance(status, str) or status == "ok":
         return None
-    return {"not_allowed": "key", "requests_limit_reached": "limit"}.get(status, "other")
+    return REFUSALS.get(status, "other")
 
 
 def _text(row: dict, *keys: str) -> str:

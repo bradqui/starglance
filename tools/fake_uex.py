@@ -120,8 +120,15 @@ def data(now: float | None = None) -> dict[str, list[dict] | dict]:
 
 
 def refused() -> web.Response:
-    """UEX's no to a key, or to a version of it."""
-    return web.json_response({"status": "not_allowed", "http_code": 403}, status=403)
+    """UEX's no to a version that isn't the one set for the key, word for word as it came on
+    2026-12-24."""
+    said = {
+        "status": "upgrade_required",
+        "http_code": 426,
+        "data": {"expected": "1.0", "input": "99"},
+        "message": "Version 99 is not supported. Please update your software to version 1.0.",
+    }
+    return web.json_response(said, status=426)
 
 
 def app(*, refuse: bool = False) -> web.Application:
