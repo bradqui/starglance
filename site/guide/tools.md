@@ -33,7 +33,7 @@ The game doesn't tell Starglance anything about ore, so you copy it from the gam
 - **Lost or swapped something?** **Remove…** on a ship's card, or beside bags that aren't in a ship:
   - **Some bags:** tick the ones that are gone.
   - **All cargo:** the ship was destroyed and you'll claim it again. Its bags and ore are lost; the ship stays on your list, empty.
-  - **The ship:** it's gone, or you swapped it. Say whether what was aboard was lost with it, moved to another of your ships, or left at a station.
+  - **The ship:** it's gone, or you swapped it. Say whether what was aboard was lost with it, moved to another of your ships, or left at a station (bags and refined material can be; loose ore can't).
 
   What you mined still counts: lost ore is shown beside it, in the session and in History. If you only typed something wrong, fix it in Update contents instead.
 - **Inert** fills bags like ore but has no value and never counts as mined.

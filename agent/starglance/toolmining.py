@@ -471,10 +471,12 @@ class Mining(Tool):
         """Take a ship off your list. With anything aboard, ``aboard`` says what became of it
         (decision 308.1): ``lost`` with the ship; ``ship``, moved to your ship ``to`` (its
         attached bags on a mining ship's rack while there's room, the rest stowed); or
-        ``station``, its bags left at ``place`` (its own hold's ore can't be: that's lost)."""
+        ``station``, its bags and the refined material in its hold left at ``place`` (its own
+        hold's ore can't be: that's lost)."""
         row = self._container(cid, "ship")
         bags = self._bags_in(cid)
         full = bool(bags) or self.ledger.fill(cid) > EPS
+        refined = list(self.ledger.lines(cid, "refined").values())
         target = None
         if full and aboard not in ("lost", "ship", "station"):
             raise ValueError(f"What became of what's aboard {row['name']}?")
@@ -486,8 +488,8 @@ class Mining(Tool):
             place = (place or "").strip()
             if not place:
                 raise ValueError("Name the station.")
-            if not bags:
-                raise ValueError("Only bags can be left at a station.")
+            if not bags and not refined:
+                raise ValueError("Only bags and refined material can be left at a station.")
         t = self._now()
         said = f"Removed {row['name']}."
         with self.store.write() as db:
@@ -495,7 +497,14 @@ class Mining(Tool):
                 said += self._move_all(db, cid, bags, target, t)
             elif full and aboard == "station":
                 self._to_station(db, row, bags, place or "", t)
-                said += f" {self._names(bags)} left at {place}."
+                left = [self._names(bags)] if bags else []
+                for h in refined:  # a station's inventory takes it, as it doesn't raw ore
+                    now = self.ledger.pour(db, h["id"], None, t, place=place)
+                    data = {"from": cid, "to": place, "amount": h["amount"], "now": now}
+                    self.event(db, "moved", "holding", h["id"], data, t)
+                if refined:
+                    left.append(f"{sum(h['amount'] for h in refined):.2f} SCU of refined material")
+                said += f" {', plus '.join(left)} left at {place}."
                 said += self._lost_said(self._lose(db, [cid], t, ship=cid)).replace(
                     " in it ", " in its own hold "
                 )

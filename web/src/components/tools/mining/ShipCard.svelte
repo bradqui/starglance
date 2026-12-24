@@ -30,6 +30,7 @@
     now,
     pick,
     writes,
+    refines = false,
     onpick,
     onaddbags,
     onresult,
@@ -50,6 +51,8 @@
     /** What Update contents is on. */
     pick: { kind: "ship" | "bag"; id: string } | null;
     writes: boolean;
+    /** A refinery job can be started from here: Refine › is offered. */
+    refines?: boolean;
     onpick: (p: { kind: "ship" | "bag"; id: string }) => void;
     /** Go to Update contents, on this ship: from Unload, when it's due first. */
     onupdate: () => void;
@@ -202,7 +205,7 @@
         {#if ship.role === "mining" && carriers.length}
           <button type="button" class="set-btn small" disabled={busy} onclick={openUnload}>{unloadTo}</button>
         {/if}
-        {#if hasOre && ship.refined}<button type="button" class="set-btn small" onclick={refine}>Refine ›</button>{/if}
+        {#if hasOre && refines}<button type="button" class="set-btn small" onclick={refine}>Refine ›</button>{/if}
         <button type="button" class="set-btn small" onclick={() => onaddbags(ship.id)}>+ Bags</button>
         <button type="button" class="set-btn small" aria-expanded={removing} onclick={() => ((unloading = false), (removing = !removing))}>Remove…</button>
       </span>

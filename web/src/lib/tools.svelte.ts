@@ -78,6 +78,8 @@ export interface ToolHostInfo {
   framed: boolean;
   /** This page may change the tool: the PC, or a device with Full control. */
   writes: boolean;
+  /** The same of any tool: whether a way into it leads somewhere (Mining's Refine ›). */
+  may: (tool: ToolId) => boolean;
   /** The tool's sessions, for one that has them. */
   session: {
     running: boolean;

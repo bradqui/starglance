@@ -293,3 +293,28 @@ def test_what_the_page_sends_is_checked(two_runs):
     r.do_start(Ask({**base, "lines": [line(Q7, 1)]}))
     with pytest.raises(ValueError):
         r.do_collect(Ask({"action": "collect", "id": r.state()["jobs"][0]["id"], "got": [1]}))
+
+
+def test_a_removed_ships_refined_material_can_be_left_at_a_station(two_runs):
+    tools, ships, clock, a, b = two_runs
+    m, r, p = tools.tool("mining"), tools.tool("refinery"), ships["Prospector"]
+    for back in (2, 2.5):  # some in the station already, and some in the ship
+        j = job(tools, p, [line(Q7, 5)])
+        r.collect(j["id"], {j["lines"][0]["id"]: back}, None if back == 2 else p)
+    clock.t += HOUR
+    tools.start("mining")
+    said = m.ship_remove(p, "station", place="HUR-L1")["lines"][0]
+    assert said.endswith("Bag 4, plus 2.50 SCU of refined material left at HUR-L1.")
+    (stock,) = r.state()["stock"]
+    assert (stock["amount"], stock["place"], stock["ship"]) == (4.5, "HUR-L1", None)
+    assert m.totals(tools.running)["lost"] == 0
+    # With no bags too; loose ore still can't be.
+    lib = ships["Liberator"]
+    m.bags_remove([x["id"] for x in m.state()["bags"] if x["in"] == lib])
+    m.update(lib, [line(Q7, 3)])
+    with pytest.raises(ValueError, match="Only bags and refined"):
+        m.ship_remove(lib, "station", place="ARC-L1")
+    r.move(stock["id"], to=lib)
+    said = m.ship_remove(lib, "station", place="ARC-L1")["lines"][0]
+    assert "4.50 SCU of refined material left at ARC-L1. 3.00 SCU in its own hold is lost" in said
+    assert r.state()["stock"][0]["place"] == "ARC-L1"
