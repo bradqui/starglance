@@ -123,6 +123,12 @@ INVITE_DAYS = {1, 7, 30}
 INVITE_USES = {1, 5, 25}
 ACTION_RATE = 10
 """Actions a member may send through the hub, a second (the PC has its own limit too)."""
+MAX_RANKS = 20
+"""Ranks an org can have (decision 41)."""
+MAX_WING_DESCRIPTION = 200
+"""Characters in a wing's description."""
+MAX_GRANTS = 12
+"""Members an agent can say may use Actions on its ship (decision 65)."""
 
 
 class RateLimit:
@@ -781,7 +787,7 @@ class Hub:
 
     def _create_from_invite(self, code: str, name: str) -> Member:
         if not clean_name(name):
-            raise _json_error(400, "choose a display name", "name.missing")
+            raise _json_error(400, "Choose a display name.", "name.missing")
         invite = self.db.use_invite(code)
         if invite is None:
             raise _json_error(410, "This invite has expired or was already used.", "invite.used")
@@ -1039,7 +1045,7 @@ class Hub:
         member = await self._member(request)
         name = clean_name(str((await _body(request)).get("name", "")))
         if not name:
-            raise _json_error(400, "choose a display name", "name.missing")
+            raise _json_error(400, "Choose a display name.", "name.missing")
         if self.db.name_taken(name, but=member.id):
             raise _json_error(409, "Someone in the fleet has that name already.", "name.taken")
         self.db.rename(member.id, name)
@@ -1116,7 +1122,7 @@ class Hub:
         member = await self._member(request)
         public_id = request.match_info["id"]
         if not self.db.end_member_session(member.id, public_id):
-            raise _json_error(404, "no such device", "device.not_found")
+            raise _json_error(404, "No such device.", "device.unknown")
         await self.fleet.close_viewers(member.id, public_id)
         resp = web.json_response({"ok": True})
         if public_id == self.db.session_public_id(self.auth.sid(request)):
@@ -1326,8 +1332,10 @@ class Hub:
         await self._admin(request)
         body = await _body(request)
         ranks = body.get("ranks")
-        if not isinstance(ranks, list) or len(ranks) > 20:
-            raise _json_error(400, "ranks is a list (up to 20).", "rank.bad_list")
+        if not isinstance(ranks, list) or len(ranks) > MAX_RANKS:
+            raise _json_error(
+                400, "ranks is a list (up to {limit}).", "rank.bad_list", limit=MAX_RANKS
+            )
         clean, names, shorts = [], set(), set()
         for r in ranks:
             name = clean_name(str(r.get("name") or ""))
@@ -1405,9 +1413,12 @@ class Hub:
             out["colour"] = colour
         if "description" in body:
             text = " ".join(str(body["description"] or "").split())
-            if len(text) > 200:
+            if len(text) > MAX_WING_DESCRIPTION:
                 raise _json_error(
-                    400, "Keep the description under 200 characters.", "wing.description_too_long"
+                    400,
+                    "Keep the description under {limit} characters.",
+                    "wing.description_too_long",
+                    limit=MAX_WING_DESCRIPTION,
                 )
             out["description"] = text or None
         if "voice" in body:
@@ -1918,8 +1929,10 @@ class Hub:
         agent, member = self._agent_member(request)
         body = await _body(request)
         grants = body.get("grants")
-        if not isinstance(grants, list) or len(grants) > 12:
-            raise _json_error(400, "grants is a list (at most 12)", "crew.bad_grants")
+        if not isinstance(grants, list) or len(grants) > MAX_GRANTS:
+            raise _json_error(
+                400, "grants is a list (at most {limit})", "crew.bad_grants", limit=MAX_GRANTS
+            )
         crew: dict[str, dict] = {}
         for g in grants:
             ok = (

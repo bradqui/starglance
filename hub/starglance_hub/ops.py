@@ -84,6 +84,10 @@ GRACE_MS = 2 * 3600_000
 KEEP_MS = 14 * 86_400_000
 """Ended and cancelled ops stay on the page this long."""
 MAX_WINGS, MAX_SLOTS, MAX_COUNT = 12, 60, 20
+MAX_TITLE, MAX_ROLE = 60, 40
+"""Characters: an op's title, a slot's role."""
+MAX_KILLS = 999
+"""The most kills an objective that ticks itself can ask for."""
 MAX_OBJECTIVES = 20
 """Per team."""
 MAX_PREP = 20
@@ -1078,8 +1082,13 @@ class Ops:
         """The plan in a request, checked: the op's fields, its wings and slots."""
         f: dict = {}
         title = " ".join(str(body.get("title") or "").split())
-        if not title or len(title) > 60:
-            raise OpError(400, "Give the op a title (up to 60 characters).", "op.bad_title")
+        if not title or len(title) > MAX_TITLE:
+            raise OpError(
+                400,
+                "Give the op a title (up to {limit} characters).",
+                "op.bad_title",
+                limit=MAX_TITLE,
+            )
         f["title"] = title
         if body.get("kind") not in KINDS:
             raise OpError(400, "kind is one of {options}", "op.bad_kind", options=", ".join(KINDS))
@@ -1167,9 +1176,12 @@ class Ops:
                 raise OpError(400, "Each slot needs its own key.", "op.slot_bad_key")
             if s.get("wing") not in keys:
                 raise OpError(400, "Each slot belongs to one of the op's wings.", "op.slot_no_wing")
-            if not role or len(role) > 40:
+            if not role or len(role) > MAX_ROLE:
                 raise OpError(
-                    400, "Each slot needs a role (up to 40 characters).", "op.slot_bad_role"
+                    400,
+                    "Each slot needs a role (up to {limit} characters).",
+                    "op.slot_bad_role",
+                    limit=MAX_ROLE,
                 )
             if kind not in SHIP_KINDS:
                 raise OpError(
@@ -1564,7 +1576,7 @@ class Ops:
             raise OpError(
                 400, "A team needs a name, a 2 to 4 letter tag, and a color.", "op.team_incomplete"
             )
-        role = " ".join(str(body.get("role") or "Member").split())[:40]
+        role = " ".join(str(body.get("role") or "Member").split())[:MAX_ROLE]
         count = body.get("count", 4)
         if not isinstance(count, int) or not 1 <= count <= MAX_COUNT:
             raise OpError(
@@ -1752,8 +1764,10 @@ def _auto(value) -> dict | None:
             raise OpError(400, "Fuel is a percentage, 1 to 100.", "objective.bad_fuel")
         return {"kind": kind, "value": v}
     if kind == "kills":
-        if not isinstance(v, int) or isinstance(v, bool) or not 1 <= v <= 999:
-            raise OpError(400, "Kills is a number, 1 to 999.", "objective.bad_kills")
+        if not isinstance(v, int) or isinstance(v, bool) or not 1 <= v <= MAX_KILLS:
+            raise OpError(
+                400, "Kills is a number, 1 to {limit}.", "objective.bad_kills", limit=MAX_KILLS
+            )
         return {"kind": kind, "value": v}
     if kind in ("contract", "arrive", "quantum"):
         text = _text(v, 60, "rule_name")
@@ -1826,7 +1840,7 @@ def _too_long(what: str, limit: int) -> OpError:
             )
         case "notes":
             return OpError(
-                400, "The notes is at most {limit} characters.", "op.notes_too_long", limit=limit
+                400, "Notes are at most {limit} characters.", "op.notes_too_long", limit=limit
             )
         case "slot_ship":
             return OpError(

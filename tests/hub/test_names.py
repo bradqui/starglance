@@ -510,7 +510,7 @@ def test_a_refusal_costs_nothing_but_a_wait(tmp_path):
     limits = {"certs_per_hour": 1, "certs_per_address_per_day": 1}
     down, at_once, reached, later, counted = asyncio.run(_service(tmp_path, work, **limits))
     assert down == 502
-    assert at_once[0] == 429 and "15 minutes" in at_once[1]
+    assert at_once[0] == 429 and "15 min." in at_once[1]
     assert reached == 0, "not asked again while it waits"
     assert (later, counted) == (200, 1), "the failed try took nothing from the budget"
 
@@ -557,7 +557,7 @@ def test_one_visitor_cant_hold_up_everyone(tmp_path):
     got, refused, reached, new, renewal = asyncio.run(_service(tmp_path, work, **limits))
     assert got == 200
     assert refused[0][0] == 502
-    assert [status for status, _ in refused[1:]] == [429] * 11 and "15 minutes" in refused[1][1]
+    assert [status for status, _ in refused[1:]] == [429] * 11 and "15 min." in refused[1][1]
     assert reached == 1, "the CA heard from that visitor once"
     assert (new, renewal) == (200, 200)
 
@@ -585,7 +585,7 @@ def test_a_renewal_thats_due_gets_through_while_new_ones_wait(tmp_path):
     waiting, ca_down, own_wait, renewed = asyncio.run(_service(tmp_path, work, **limits))
     assert waiting == 503, "new certificates wait out the hour"
     assert ca_down == 502, "the renewal was tried all the same"
-    assert own_wait[0] == 429 and "15 minutes" in own_wait[1]
+    assert own_wait[0] == 429 and "15 min." in own_wait[1]
     assert renewed == 200
 
 

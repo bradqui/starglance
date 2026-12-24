@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from . import ocr, readscreen
-from .actions import SCREENSHOT
+from .actions import MESSAGES, SCREENSHOT
 from .toolkit import Refused
 from .toolmaterials import INERT, ORES
 from .toolstore import NotNow
@@ -58,7 +58,7 @@ async def capture(
     notes: list[str] = []
     path = None
     ours = False
-    why = "Starglance can't press keys here."
+    status = ""  # why the key didn't go to the game: the press's own word for it
     if press and delay:
         await asyncio.sleep(delay)
     if press and desk.actions is not None:
@@ -77,15 +77,9 @@ async def capture(
                     "capture.none_appeared",
                 )
         else:
-            why = pressed.as_dict()["message"] or "The key couldn't go to the game."
+            status = pressed.status
             if delay:
-                raise Refused(
-                    409,
-                    "{why} Switch to the game before the countdown ends, "
-                    "with the cargo list showing.",
-                    "capture.switch_to_game",
-                    why=why,
-                )
+                raise _switch_to_game(status)
     game = (desk.actions.last_dir or desk.actions.install_dir) if desk.actions else None
     if game is None:
         raise Refused(
@@ -100,14 +94,9 @@ async def capture(
             except readscreen.NoScreenshot:
                 if not press:
                     raise
-                raise readscreen.NoScreenshot(
-                    "{why} No screenshot could be taken, and there's none from the last "
-                    "10 minutes. Use Capture Cargo from your phone or tablet while you're "
-                    "in the game, or press Print Screen in the game first.",
-                    "capture.none_taken",
-                    why=why,
-                ) from None
+                raise _none_taken(status, readscreen.RECENT_S // 60) from None
             if press:
+                why = MESSAGES.get(status) or "The key couldn't go to the game."
                 notes.append(f"{why} No screenshot was taken, so your newest one was read.")
         panel = await asyncio.to_thread(readscreen.read, path, _reader(), ORES, INERT)
     except readscreen.NoScreenshot as exc:
@@ -137,6 +126,129 @@ async def capture(
             mining.changed()
     out["notes"] = notes + out["notes"]
     return {"suggestion": out}
+
+
+def _switch_to_game(status: str) -> Refused:
+    """Capture in 5 s whose key didn't go to the game: why, then what to do. ``status`` is the
+    press's own (``actions.Result.status``), and each one a press of Take a screenshot can end
+    in has a whole sentence and a code of its own, beginning with what Actions says for it
+    (``actions.MESSAGES``), so no value is an English sentence and another language says the
+    whole of it (spec decision 336.1). Any other status says only that the key couldn't go."""
+    match status:
+        case "not_in_front":
+            return Refused(
+                409,
+                "Star Citizen isn't the window in front. Switch to the game before the countdown "
+                "ends, with the cargo list showing.",
+                "capture.switch_to_game_not_in_front",
+            )
+        case "no_bindings":
+            return Refused(
+                409,
+                "Can't read the game's key bindings. Switch to the game before the countdown "
+                "ends, with the cargo list showing.",
+                "capture.switch_to_game_no_bindings",
+            )
+        case "unknown":
+            return Refused(
+                409,
+                "This version of the game doesn't have that action. Switch to the game before the "
+                "countdown ends, with the cargo list showing.",
+                "capture.switch_to_game_unknown",
+            )
+        case "too_fast":
+            return Refused(
+                409,
+                "That's too fast. You can use 10 actions a second at most. Switch to the game "
+                "before the countdown ends, with the cargo list showing.",
+                "capture.switch_to_game_too_fast",
+            )
+        case "blocked":
+            return Refused(
+                409,
+                "Windows blocked the key. If Star Citizen runs as administrator, run Starglance "
+                "the same way. Switch to the game before the countdown ends, with the cargo list "
+                "showing.",
+                "capture.switch_to_game_blocked",
+            )
+        case "unsupported":
+            return Refused(
+                409,
+                "Pressing keys only works on Windows. Switch to the game before the countdown "
+                "ends, with the cargo list showing.",
+                "capture.switch_to_game_unsupported",
+            )
+        case _:
+            return Refused(
+                409,
+                "The key couldn't go to the game. Switch to the game before the countdown ends, "
+                "with the cargo list showing.",
+                "capture.switch_to_game",
+            )
+
+
+def _none_taken(status: str, minutes: int) -> readscreen.NoScreenshot:
+    """Capture Cargo whose key didn't go to the game, with no screenshot of the last
+    ``minutes`` to read in its place: why, then what to do, as ``_switch_to_game``."""
+    match status:
+        case "not_in_front":
+            return readscreen.NoScreenshot(
+                "Star Citizen isn't the window in front. No screenshot could be taken, and "
+                "there's none from the last {minutes} min. Use Capture Cargo from your phone or "
+                "tablet while you're in the game, or press Print Screen in the game first.",
+                "capture.none_taken_not_in_front",
+                minutes=minutes,
+            )
+        case "no_bindings":
+            return readscreen.NoScreenshot(
+                "Can't read the game's key bindings. No screenshot could be taken, and there's "
+                "none from the last {minutes} min. Use Capture Cargo from your phone or tablet "
+                "while you're in the game, or press Print Screen in the game first.",
+                "capture.none_taken_no_bindings",
+                minutes=minutes,
+            )
+        case "unknown":
+            return readscreen.NoScreenshot(
+                "This version of the game doesn't have that action. No screenshot could be taken, "
+                "and there's none from the last {minutes} min. Use Capture Cargo from your phone "
+                "or tablet while you're in the game, or press Print Screen in the game first.",
+                "capture.none_taken_unknown",
+                minutes=minutes,
+            )
+        case "too_fast":
+            return readscreen.NoScreenshot(
+                "That's too fast. You can use 10 actions a second at most. No screenshot could be "
+                "taken, and there's none from the last {minutes} min. Use Capture Cargo from your "
+                "phone or tablet while you're in the game, or press Print Screen in the game "
+                "first.",
+                "capture.none_taken_too_fast",
+                minutes=minutes,
+            )
+        case "blocked":
+            return readscreen.NoScreenshot(
+                "Windows blocked the key. If Star Citizen runs as administrator, run Starglance "
+                "the same way. No screenshot could be taken, and there's none from the last "
+                "{minutes} min. Use Capture Cargo from your phone or tablet while you're in the "
+                "game, or press Print Screen in the game first.",
+                "capture.none_taken_blocked",
+                minutes=minutes,
+            )
+        case "unsupported":
+            return readscreen.NoScreenshot(
+                "Pressing keys only works on Windows. No screenshot could be taken, and there's "
+                "none from the last {minutes} min. Use Capture Cargo from your phone or tablet "
+                "while you're in the game, or press Print Screen in the game first.",
+                "capture.none_taken_unsupported",
+                minutes=minutes,
+            )
+        case _:
+            return readscreen.NoScreenshot(
+                "The key couldn't go to the game. No screenshot could be taken, and there's none "
+                "from the last {minutes} min. Use Capture Cargo from your phone or tablet while "
+                "you're in the game, or press Print Screen in the game first.",
+                "capture.none_taken",
+                minutes=minutes,
+            )
 
 
 async def _screenshot_since(game: Path, since: float) -> Path | None:

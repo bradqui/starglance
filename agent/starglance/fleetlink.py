@@ -125,9 +125,7 @@ class FleetSettings:
     def pick(self, which: str | None) -> Fleet:
         """The fleet a command means: by hub address or org name, or the only one."""
         if not self.fleets:
-            raise LinkError(
-                "Not in a fleet. Join one with: starglance link <invite link>", "fleetlink.no_fleet"
-            )
+            raise LinkError("Not in a fleet.", "fleetlink.no_fleet")
         if which:
             w = which.strip().rstrip("/").lower()
             for f in self.fleets:
@@ -143,7 +141,7 @@ class FleetSettings:
             return self.fleets[0]
         names = ", ".join(f"{f.label} ({f.hub_url})" for f in self.fleets)
         raise LinkError(
-            "You're in more than one fleet: say which with --hub. {names}",
+            "You're in more than one fleet: {names}",
             "fleetlink.which_fleet",
             names=names,
         )

@@ -64,7 +64,7 @@ def newest(where: Path, now: float | None = None, recent_s: float = RECENT_S) ->
             return best
     minutes = int(recent_s // 60)
     raise NoScreenshot(
-        "No screenshot from the last {minutes} minutes. In the game, with the cargo panel "
+        "No screenshot from the last {minutes} min. In the game, with the cargo panel "
         "showing, press Print Screen or the Screenshot button, then read again.",
         "capture.none_recent",
         minutes=minutes,

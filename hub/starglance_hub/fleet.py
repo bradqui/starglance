@@ -909,7 +909,7 @@ class Fleet:
                 return None
         except ValidationError as exc:
             raise ProtocolError(
-                "invalid {kind}: {count} error(s)",
+                "invalid {kind} (errors: {count})",
                 "message.invalid",
                 kind=str(kind),
                 count=exc.error_count(),

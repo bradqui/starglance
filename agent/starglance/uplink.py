@@ -305,10 +305,7 @@ class Uplink:
                     if exc.status == 401:
                         self._set_status(
                             state="rejected",
-                            told=said(
-                                "This PC isn't linked any more. Run: starglance link",
-                                "uplink.not_linked",
-                            ),
+                            told=said("This PC isn't linked any more.", "uplink.not_linked"),
                         )
                         log.warning("Hub refused the token; not retrying")
                         return

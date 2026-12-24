@@ -368,7 +368,7 @@ class NameService:
         just = (
             429,
             said(
-                "The certificate authority just refused. Try again in {minutes} minutes.",
+                "The certificate authority just refused. Try again in {minutes} min.",
                 "nameservice.ca_just_refused",
                 minutes=FAILED_WAIT_S // 60,
             ),
