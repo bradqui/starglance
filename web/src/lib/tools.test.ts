@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { pickTool, toolPick, unsaved, type ToolId } from "./tools.svelte";
+import { pickTool, toolLine, toolPick, unsaved, type ToolId, type ToolSession } from "./tools.svelte";
 
 // Two tools' names, whatever the list has: only their being different matters here.
 const [here, there] = ["mining", "another"] as ToolId[];
@@ -27,4 +27,12 @@ describe("picking a tool with something unsaved (318.1)", () => {
     pickTool(here);
     expect(unsaved.next).toBeNull();
   });
+});
+
+it("says a tool's running session where it's picked, else what it's for", () => {
+  const run = { activity: "mining", active_ms: 3600000, active_since: 1000 } as ToolSession;
+  const mining = { id: "mining", sub: "Your mining runs" };
+  expect(toolLine(mining, null, 1000)).toEqual({ text: "Your mining runs", live: false });
+  expect(toolLine(mining, run, 1000 + 12 * 60000)).toEqual({ text: "Session running · 1h 12m in the game", live: true });
+  expect(toolLine({ id: "refinery", sub: "Your refinery jobs" }, run, 1000).live).toBe(false);
 });
