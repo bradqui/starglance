@@ -4,6 +4,7 @@ import type { Component } from "svelte";
 import type { ToolHostInfo, ToolId } from "../../lib/tools.svelte";
 import FinderPage from "./finder/FinderPage.svelte";
 import MiningPage from "./mining/MiningPage.svelte";
+import RefineryPage from "./refinery/RefineryPage.svelte";
 
 export interface ToolPage {
   // Its state is its own shape, which only its page knows.
@@ -11,6 +12,9 @@ export interface ToolPage {
   page: Component<{ state: any; host: ToolHostInfo }>;
   /** It has sessions: Start and End, and a history. */
   sessions: boolean;
+  /** A device with Full control may change it too: its route is in the agent's
+   * `lanview.FULL_ROUTES`, by a spec decision. Without this, such a device only reads it. */
+  devices?: boolean;
   /** It keeps no records, so it's shown even when they can't be opened, and what's said about
    * them isn't said over it (decision 287.5). */
   recordless?: boolean;
@@ -19,6 +23,7 @@ export interface ToolPage {
 }
 
 export const PAGES: Record<ToolId, ToolPage> = {
-  mining: { page: MiningPage, sessions: true },
+  mining: { page: MiningPage, sessions: true, devices: true },
+  refinery: { page: RefineryPage, sessions: false, devices: true },
   finder: { page: FinderPage, sessions: false, recordless: true, wide: true },
 };

@@ -7,5 +7,6 @@ from __future__ import annotations
 from .toolfinder import Finder
 from .toolkit import Tool
 from .toolmining import Mining
+from .toolrefinery import Refinery
 
-TOOLS: tuple[type[Tool], ...] = (Mining, Finder)
+TOOLS: tuple[type[Tool], ...] = (Mining, Refinery, Finder)
