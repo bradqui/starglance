@@ -1,66 +1,59 @@
 <script lang="ts">
   import type { ShipCtx } from "../../lib/context";
+  import { t } from "../../lib/lang/lang.svelte";
 
   let { ctx }: { ctx: ShipCtx } = $props();
 
   // The power plant feeds a bus; each system hangs off it. A system that's on is a lit
   // pill with a feed line from the bus; one that's off is a dashed outline with no feed.
-  const ORDER: [string, string][] = [
-    ["engines", "Engines"],
-    ["shield_generators", "Shield gen"],
-    ["shield_emitters", "Emitters"],
-    ["weapons", "Weapons"],
-    ["coolers", "Coolers"],
-    ["life_support", "Life support"],
-    ["sensors", "Sensors"],
-    ["gravity_generators", "Gravity"],
-  ];
+  // (Each system's name is the key `power.sys.<system>`.)
+  const ORDER = ["engines", "shield_generators", "shield_emitters", "weapons", "coolers", "life_support", "sensors", "gravity_generators"] as const;
   const plant = $derived(ctx.ship.power.powerplants);
-  const systems = $derived(ORDER.filter(([k]) => ctx.ship.power[k] !== undefined));
+  const systems = $derived(ORDER.filter((k) => ctx.ship.power[k] !== undefined));
 
   // The game has no quantum drive power flag. Its warning light is lit when the
   // drive is available (NAV) and off in SCM; the jump itself is inferred.
   const qdrv = $derived(ctx.ship.lights.qdrv);
   const quantum = $derived(
     ctx.ship.flight.quantum
-      ? { on: true, state: "Jumping", cls: "jump" }
+      ? { on: true, state: "jumping", cls: "jump" }
       : qdrv === undefined
         ? null
         : qdrv === "off"
-          ? { on: false, state: "SCM", cls: "" }
+          ? { on: false, state: "scm", cls: "" }
           : qdrv === "nominal"
-            ? { on: true, state: "Ready", cls: "" }
-            : { on: true, state: "Fault", cls: "fault" },
+            ? { on: true, state: "ready", cls: "" }
+            : { on: true, state: "fault", cls: "fault" },
   );
   const total = $derived(systems.length + (plant === undefined ? 0 : 1) + (quantum ? 1 : 0));
   const online = $derived(
-    systems.filter(([k]) => ctx.ship.power[k]).length + (plant ? 1 : 0) + (quantum?.on ? 1 : 0),
+    systems.filter((k) => ctx.ship.power[k]).length + (plant ? 1 : 0) + (quantum?.on ? 1 : 0),
   );
 </script>
 
 {#if total === 0}
-  <p class="muted">There's no power data for this ship.</p>
+  <p class="muted">{t("power.none")}</p>
 {:else}
   <div class="bus" class:live={plant !== false}>
     <div class="top">
       <div class="plant" class:on={plant}>
-        <span class="name">Power plant</span><em>{plant ? "On" : plant === false ? "Off" : "?"}</em>
+        <span class="name">{t("power.plant")}</span><em>{plant ? t("power.on") : plant === false ? t("power.off") : "?"}</em>
       </div>
       <div class="summary">
         <span class="count num"><b>{online}</b>/{total}</span>
-        <span class="label">online</span>
+        <span class="label">{t("power.online")}</span>
       </div>
     </div>
     <div class="feeds">
-      {#each systems as [key, name] (key)}
+      {#each systems as key (key)}
         {@const on = ctx.ship.power[key] === true}
         <div class="sys" class:on>
-          <span class="name">{name}</span><em>{on ? "On" : "Off"}</em>
+          <span class="name">{t(`power.sys.${key}`)}</span><em>{on ? t("power.on") : t("power.off")}</em>
         </div>
       {/each}
       {#if quantum}
-        <div class="sys {quantum.cls}" class:on={quantum.on} title="Quantum drive: {quantum.state}">
-          <span class="name">Quantum</span><em>{quantum.state}</em>
+        <div class="sys {quantum.cls}" class:on={quantum.on} title={t("power.quantum.title", { state: quantum.state })}>
+          <span class="name">{t("power.quantum.label")}</span><em>{t("power.quantum.state", { state: quantum.state })}</em>
         </div>
       {/if}
     </div>

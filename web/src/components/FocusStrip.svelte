@@ -33,7 +33,7 @@
       case "landing": {
         const agl = f?.radar_alt;
         return [
-          ["agl", agl == null ? "—" : reading(String(Math.round(agl)), t("place.altitude.m")), agl != null && agl < 20 ? "warn" : ""],
+          ["agl", agl == null ? "—" : reading(String(Math.round(agl)), t("unit.m")), agl != null && agl < 20 ? "warn" : ""],
           ["vsi", f?.vsi == null ? "—" : reading(`${f.vsi > 0 ? "+" : ""}${fixed(f.vsi, 1)}`, t("unit.ms")), f?.vsi != null && f.vsi < -10 ? "warn" : ""],
           // (A state this page doesn't know shows as its own name, capitalized.)
           ["gear", ship?.gear ? t("strip.gear", { state: ship.gear, name: ship.gear[0].toUpperCase() + ship.gear.slice(1) }) : "—", ship?.gear === "retracted" ? "warn" : ""],

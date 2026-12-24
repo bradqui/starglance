@@ -2,7 +2,8 @@
 // The Flight panel and the placeable parts (lib/parts) draw the same dials from these, so
 // a dial reads the same wherever it is.
 import { DASH, niceMax, num, speedIn } from "./format";
-import { modeOf } from "./mode";
+import { fixed, t } from "./lang/lang.svelte";
+import { modeOf, type Mode } from "./mode";
 import { driveFrom } from "./quantum";
 import type { Flight, Ship } from "./types";
 
@@ -30,7 +31,14 @@ export interface DialLook {
 // The scales' words: the same functions every time, so a dial's face isn't worked out again.
 const climbTick = (v: number) => (v === 0 ? "0" : v > 0 ? "500" : "−500");
 export const whole = (v: number) => String(Math.round(v));
-const short = (v: number) => (v >= 1000 ? `${+(v / 1000).toFixed(1)}k` : String(Math.round(v)));
+/** 1.5k, 2k: thousands to one decimal, with no ".0". */
+const short = (v: number) => {
+  if (v < 1000) return String(Math.round(v));
+  const k = +(v / 1000).toFixed(1);
+  return t("gauge.thousands", { n: fixed(k, Number.isInteger(k) ? 0 : 1) });
+};
+/** The word under the speed for a master mode: the game's own for NAV and SCM. */
+const modeWord = (mode: Mode) => (mode === "NAV" ? t("mode.nav") : mode === "SCM" ? t("mode.scm") : t("flight.dial.stealth"));
 
 /** As many labelled steps (3 to 6) as give round numbers. */
 export function roundSteps(max: number): number {
@@ -57,9 +65,9 @@ export function speedDial(ship: Ship, peakSpeed: number, speedUnit: "ms" | "kmh"
     max,
     labels: roundSteps(max),
     tick: short,
-    display: quantum ? (eta ?? "QT") : sp.value,
-    unit: quantum ? (eta ? "ETA" : "JUMP") : sp.unit.toUpperCase(),
-    mode: quantum ? "QUANTUM" : (mode ?? (ship.powered === false ? "OFF" : "")),
+    display: quantum ? (eta ?? t("mode.qt")) : sp.value,
+    unit: quantum ? (eta ? t("flight.dial.eta") : t("flight.dial.jump")) : sp.unit.toUpperCase(),
+    mode: quantum ? t("flight.dial.quantum") : mode ? modeWord(mode) : ship.powered === false ? t("flight.dial.off") : "",
     tone: quantum ? "nav" : f.boost_engaged ? "warn" : mode === "NAV" ? "nav" : "accent",
     peak: quantum || !peakSpeed ? null : peakSpeed * factor,
     boost: f.boost_reserve,
@@ -78,8 +86,8 @@ export function climbDial(f: Flight): DialLook {
     labels: 2,
     tick: climbTick,
     display: quantum ? DASH : num(f.vsi, 0),
-    unit: "m/s",
-    sub: f.vsi == null || quantum ? "" : Math.abs(f.vsi) < 0.5 ? "Level" : f.vsi > 0 ? "Climbing" : "Descending",
+    unit: t("unit.ms"),
+    sub: f.vsi == null || quantum ? "" : Math.abs(f.vsi) < 0.5 ? t("flight.vsi.level") : f.vsi > 0 ? t("flight.vsi.climbing") : t("flight.vsi.descending"),
     tone: f.vsi != null && f.vsi < -20 ? "warn" : "data",
   };
 }
@@ -92,8 +100,8 @@ export function gDial(f: Flight): DialLook {
     labels: 4,
     tick: whole,
     display: num(f.g, 1),
-    unit: "g",
-    sub: f.g_max ? `Peak ${num(f.g_max, 1)}` : "",
+    unit: t("unit.g"),
+    sub: f.g_max ? t("flight.g.peak", { g: num(f.g_max, 1) }) : "",
     peak: f.g_max || null,
     alarm: 9,
     tone: f.g == null ? "good" : f.g > 9 ? "bad" : f.g > 5 ? "warn" : "good",

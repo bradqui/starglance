@@ -1,13 +1,15 @@
 <script lang="ts">
   import { slides } from "../../lib/motion";
   import type { ShipCtx } from "../../lib/context";
+  import { pct } from "../../lib/format";
   import type { Face, GunState } from "../../lib/holo/engine";
   import { canDraw, modelsAllowed, modelsChoice } from "../../lib/holo/support.svelte";
+  import { fixed, t } from "../../lib/lang/lang.svelte";
   import Bar from "../Bar.svelte";
   import ShipChips from "../ShipChips.svelte";
   import ShipHolo from "../ShipHolo.svelte";
   import { ENGINES, GEAR, LIGHTS, LINES, OUTLINE } from "../../lib/holo/generic2d";
-  import { FACE_LABEL, faceList, filled, ringArcs, shieldTone } from "../../lib/shields";
+  import { faceList, faceName, filled, ringArcs, shieldTone } from "../../lib/shields";
 
   // chips: false when the Ship panel shows power, engines and gear with the lights below.
   let { ctx, chips = true }: { ctx: ShipCtx; chips?: boolean } = $props();
@@ -46,9 +48,9 @@
   const shieldState = $derived(
     faceList(shields.faces).length ? "faces" : shields.powered === true ? "up" : shields.powered === false ? "down" : "unknown",
   );
-  const shieldsNote = $derived(
-    shields.powered === true ? "Up · level n/a" : shields.powered === false ? "Down" : "No data",
-  );
+  // What the game says of the shields when it sends no level: up, down, or nothing.
+  const shieldsPower = $derived(shields.powered === true ? "up" : shields.powered === false ? "down" : "unknown");
+  const shieldsNote = $derived(t("ship.shields.note", { state: shieldsPower }));
   const engines = $derived(ship.power.engines === true);
   const boost = $derived(ship.flight.boost_engaged === true);
   const gearDown = $derived(ship.gear === "deployed" || ship.gear === "deploying");
@@ -110,19 +112,19 @@
       onNote={(n) => (note = n)}
     />
     <div class="corner hull-box">
-      <Bar label="Hull" value={ship.hull} empty="No data from game" />
-      <span class="label shield-note">Shields · {shields.level != null ? `${Math.round(shields.level * 100)}%` : shieldsNote}</span>
+      <Bar label={t("ship.hull.label")} value={ship.hull} empty={t("ship.hull.none")} />
+      <span class="label shield-note">{t("ship.shields.line", { state: shields.level != null ? "level" : shieldsPower, percent: pct(shields.level) })}</span>
     </div>
     <div class="corner chips-box">
-      <div class="view-tabs small" use:slides={view} role="group" aria-label="Ship view">
-        <button type="button" class="tap" class:on={view === "orbit"} aria-pressed={view === "orbit"} onclick={() => (view = "orbit")}>3D</button>
-        <button type="button" class="tap" class:on={view === "top"} aria-pressed={view === "top"} onclick={() => (view = "top")}>Top</button>
+      <div class="view-tabs small" use:slides={view} role="group" aria-label={t("ship.view.label")}>
+        <button type="button" class="tap" class:on={view === "orbit"} aria-pressed={view === "orbit"} onclick={() => (view = "orbit")}>{t("ship.view.orbit")}</button>
+        <button type="button" class="tap" class:on={view === "top"} aria-pressed={view === "top"} onclick={() => (view = "top")}>{t("ship.view.top")}</button>
       </div>
       {#if chips}<ShipChips {ship} show={["power", "engines", "gear"]} column />{/if}
     </div>
     <div class="face-labels">
       {#each labelled as f (f.face)}
-        <span class="face-label {shieldTone(f.level)}" bind:this={labelEls[f.face]}><b class="num display">{Math.round(f.level * 100)}</b><small class="label">{FACE_LABEL[f.face]}</small></span>
+        <span class="face-label {shieldTone(f.level)}" bind:this={labelEls[f.face]}><b class="num display">{fixed(Math.round(f.level * 100))}</b><small class="label">{faceName(f.face)}</small></span>
       {/each}
     </div>
     {#if note && !(modelsChoice(ctx.prefs) === "ask" && modelsAllowed.fleetyards)}<span class="note label">{note}</span>{/if}
@@ -130,7 +132,7 @@
 {:else}
 <div class="shipview" class:own={ctx.own}>
   <div class="diagram">
-  <svg viewBox="0 0 160 164" role="img" aria-label="Ship diagram: hull {ship.hull ?? 'unknown'}, shields {shieldState}">
+  <svg viewBox="0 0 160 164" role="img" aria-label={t("ship.diagram", { hull: ship.hull == null ? "unknown" : String(ship.hull), shields: shieldState })}>
     <defs>
       <radialGradient id="eng" cx="0.5" cy="0.5" r="0.5">
         <stop offset="0" stop-color="#fff" />
@@ -173,14 +175,14 @@
        picture, it would shrink with it). -->
   {#each labelled as f (f.face)}
     {@const [x, y] = LABEL_AT[f.face]}
-    <span class="arc-num num {f.face} {shieldTone(f.level)}" class:off={shieldsOff} style:left="{(x / 160) * 100}%" style:top="{(y / 164) * 100}%">{Math.round(f.level * 100)}</span>
+    <span class="arc-num num {f.face} {shieldTone(f.level)}" class:off={shieldsOff} style:left="{(x / 160) * 100}%" style:top="{(y / 164) * 100}%">{fixed(Math.round(f.level * 100))}</span>
   {/each}
   </div>
 
   <div class="side">
-    <Bar label="Hull" value={ship.hull} empty="No data from game" />
+    <Bar label={t("ship.hull.label")} value={ship.hull} empty={t("ship.hull.none")} />
     <Bar
-      label="Shields"
+      label={t("ship.shields.label")}
       value={shields.level}
       empty={shieldsNote}
       tone={shields.level == null ? (shields.powered ? "accent" : "muted") : "auto"}

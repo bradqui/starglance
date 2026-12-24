@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { PanelCtx } from "../../lib/context";
   import { num, temp } from "../../lib/format";
+  import { t } from "../../lib/lang/lang.svelte";
   import Readout from "../Readout.svelte";
 
   let { ctx }: { ctx: PanelCtx } = $props();
@@ -10,26 +11,26 @@
 </script>
 
 {#if !v || !env}
-  <p class="muted">There's no environment data yet.</p>
+  <p class="muted">{t("env.none")}</p>
 {:else}
   <div class="readouts">
     <Readout
-      label="Outside"
+      label={t("env.outside")}
       value={temp(env.temperature)}
       tone={env.temperature != null && (env.temperature < -40 || env.temperature > 60) ? "warn" : ""}
     />
-    <Readout label="Gravity" value={num(v.gravity, 2)} unit="g" />
+    <Readout label={t("env.gravity")} value={num(v.gravity, 2)} unit={t("unit.g")} />
     <Readout
-      label="Pressure"
-      value={vacuum ? "Vacuum" : num(v.pressure, 2)}
-      unit={vacuum ? "" : "atm"}
+      label={t("env.pressure")}
+      value={vacuum ? t("env.vacuum") : num(v.pressure, 2)}
+      unit={vacuum ? "" : t("unit.atm")}
       tone={vacuum ? "warn" : ""}
     />
-    <Readout label="Radiation" value={num(env.radiation, 2)} tone={env.radiation ? "warn" : ""} />
+    <Readout label={t("env.radiation")} value={num(env.radiation, 2)} tone={env.radiation ? "warn" : ""} />
     <div class="air">
       <span class="chip" class:on={env.breathable} class:bad={env.breathable === false}>
         <span class="dot"></span>
-        {env.breathable ? "Breathable air" : env.breathable === false ? "Not breathable" : "Air unknown"}
+        {t("env.air", { air: env.breathable ? "yes" : env.breathable === false ? "no" : "unknown" })}
       </span>
     </div>
   </div>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { fit as fitBox } from "../lib/fit";
+  import { t } from "../lib/lang/lang.svelte";
   import { news } from "../lib/motion";
   import { SPANS, type Span } from "../lib/panels";
 
@@ -73,17 +74,17 @@
     <span class="label panel-title">{title}</span>
     {#if editing}
       <div class="tools">
-        <button class="tool" onclick={() => onMove?.(-1)} title="Move earlier" aria-label="Move {title} earlier">‹</button>
-        <button class="tool" onclick={() => onMove?.(1)} title="Move later" aria-label="Move {title} later">›</button>
+        <button class="tool" onclick={() => onMove?.(-1)} title={t("dash.panel.earlier")} aria-label={t("dash.panel.earlier_label", { panel: title })}>‹</button>
+        <button class="tool" onclick={() => onMove?.(1)} title={t("dash.panel.later")} aria-label={t("dash.panel.later_label", { panel: title })}>›</button>
         <select
           class="tool"
           value={span}
           onchange={(e) => onSpan?.(Number(e.currentTarget.value) as Span)}
-          aria-label="Width of {title}"
+          aria-label={t("layoutset.panel.width", { panel: title })}
         >
-          {#each SPANS as s (s.span)}<option value={s.span}>{s.label}</option>{/each}
+          {#each SPANS as s (s.span)}<option value={s.span}>{t(`span.${s.span}`)}</option>{/each}
         </select>
-        <button class="tool" onclick={() => onHide?.()} title="Hide" aria-label="Hide {title}">✕</button>
+        <button class="tool" onclick={() => onHide?.()} title={t("dash.panel.hide")} aria-label={t("dash.panel.hide_label", { panel: title })}>✕</button>
       </div>
     {:else if head}
       {@render head()}

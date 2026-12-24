@@ -1,50 +1,49 @@
 <script lang="ts">
   import type { PanelCtx } from "../../lib/context";
   import { num, temp } from "../../lib/format";
+  import { t } from "../../lib/lang/lang.svelte";
   import Ring from "../gauges/Ring.svelte";
 
   let { ctx }: { ctx: PanelCtx } = $props();
   const v = $derived(ctx.snap.vitals);
   const bpm = $derived(v?.heart_rate ?? null);
-  const where = $derived(
-    ctx.snap.status?.locomotion === "eva" ? "EVA" : ctx.snap.status?.locomotion === "seated" ? "Seated" : "On foot",
-  );
+  const where = $derived(t("vitals.state.value", { state: ctx.snap.status?.locomotion ?? "foot" }));
 </script>
 
 {#if !v}
-  <p class="muted">There aren't any vitals yet.</p>
+  <p class="muted">{t("vitals.none")}</p>
 {:else}
   <div class="rings">
-    <Ring label="Health" value={v.health} />
-    <Ring label="Oxygen" value={v.oxygen} />
-    <Ring label="Hunger" value={v.hunger} />
-    <Ring label="Thirst" value={v.thirst} />
+    <Ring label={t("vitals.health")} value={v.health} />
+    <Ring label={t("vitals.oxygen")} value={v.oxygen} />
+    <Ring label={t("vitals.hunger")} value={v.hunger} />
+    <Ring label={t("vitals.thirst")} value={v.thirst} />
   </div>
   <div class="stats">
     <div class="stat">
-      <span class="label">Heart</span>
-      <span class="val num" class:warn={bpm != null && bpm > 150}>{num(bpm, 0)}<small>bpm</small></span>
+      <span class="label">{t("vitals.heart")}</span>
+      <span class="val num" class:warn={bpm != null && bpm > 150}>{num(bpm, 0)}<small>{t("unit.bpm")}</small></span>
     </div>
     <div class="stat">
-      <span class="label">Body</span>
+      <span class="label">{t("vitals.body")}</span>
       <span class="val num">{temp(v.body_temp)}</span>
     </div>
     <div class="stat">
-      <span class="label">State</span>
+      <span class="label">{t("vitals.state.label")}</span>
       <span class="val">{where}</span>
     </div>
     {#if v.intoxication}
       <div class="stat">
-        <span class="label">Intox</span>
+        <span class="label">{t("vitals.intox")}</span>
         <span class="val num warn">{v.intoxication}</span>
       </div>
     {/if}
   </div>
   {#if v.injuries?.length}
-    <div class="injuries" aria-label="Injuries">
+    <div class="injuries" aria-label={t("vitals.injuries")}>
       {#each v.injuries as inj (inj.part)}
-        <span class="inj {inj.severity}" title="{inj.severity} injury: tier {inj.tier} treatment required">
-          {inj.part}<b>{inj.severity}</b><em>T{inj.tier}</em>
+        <span class="inj {inj.severity}" title={t("vitals.injury.title", { severity: inj.severity, tier: inj.tier })}>
+          {inj.part}<b>{t("vitals.injury.severity", { severity: inj.severity })}</b><em>{t("vitals.injury.tier", { tier: inj.tier })}</em>
         </span>
       {/each}
     </div>

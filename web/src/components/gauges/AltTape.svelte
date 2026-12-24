@@ -1,5 +1,6 @@
 <script lang="ts">
   import { altitude } from "../../lib/format";
+  import { fixed, t } from "../../lib/lang/lang.svelte";
 
   // A slim vertical altitude tape: the scale moves past a fixed pointer, and the ground is
   // hatched in when it's within the window (from the height above ground the game sends).
@@ -15,7 +16,7 @@
   const step = $derived(alt == null ? 100 : alt < 1500 ? 100 : alt < 15_000 ? 1000 : 10_000);
   const span = $derived(step * 8); // metres shown top to bottom (taller tape, more scale)
   const y = (m: number) => MID - ((m - (alt ?? 0)) / span) * H;
-  const label = (m: number) => (step >= 1000 ? `${m / 1000}k` : String(m));
+  const label = (m: number) => (step >= 1000 ? t("gauge.thousands", { n: fixed(m / 1000) }) : fixed(m));
 
   const ticks = $derived.by(() => {
     if (alt == null) return [];
@@ -34,7 +35,11 @@
   const near = $derived(agl != null && agl < 50);
 </script>
 
-<div class="tape alt-tape" role="img" aria-label={alt == null ? "Altitude: in space" : `Altitude ${shown.value} ${shown.unit}${agl != null ? `, ${Math.round(agl)} m above ground` : ""}`}>
+<div class="tape alt-tape" role="img" aria-label={alt == null
+    ? t("gauge.alt.in_space")
+    : agl != null
+      ? t("gauge.alt.label_agl", { value: shown.value, unit: shown.unit, agl: fixed(Math.round(agl)) })
+      : t("gauge.alt.label", { value: shown.value, unit: shown.unit })}>
   <svg viewBox="0 0 {W} {H}" preserveAspectRatio="none" aria-hidden="true">
     <defs>
       <pattern id="ground-{uid}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -57,11 +62,11 @@
     {#if t.text}<span class="tl num" style:top="{(t.y / H) * 100}%">{t.text}</span>{/if}
   {/each}
   {#if alt == null}
-    <span class="space">SPACE</span>
+    <span class="space">{t("gauge.alt.space")}</span>
   {:else}
     <span class="now num" class:near>{shown.value}<small>{shown.unit}</small></span>
   {/if}
-  <span class="agl num">AGL {agl == null ? "—" : `${Math.round(agl)}m`}</span>
+  <span class="agl num">{agl == null ? t("gauge.alt.agl_none") : t("gauge.alt.agl", { agl: fixed(Math.round(agl)) })}</span>
 </div>
 
 <style>

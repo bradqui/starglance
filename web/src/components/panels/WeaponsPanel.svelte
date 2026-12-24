@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { PanelCtx } from "../../lib/context";
-  import { titleCase } from "../../lib/format";
+  import { t } from "../../lib/lang/lang.svelte";
   import Bar from "../Bar.svelte";
   import { keyed } from "../../lib/keys";
 
@@ -38,16 +38,16 @@
 </script>
 
 {#if !w}
-  <p class="muted">There's no weapons data for this seat.</p>
+  <p class="muted">{t("weapons.none")}</p>
 {:else}
   <div class="top">
-    <span class="count" role="img" aria-label="{ready} of {total} guns ready">
+    <span class="count" role="img" aria-label={t("weapons.ready.label", { ready, total })}>
       <span class="big num" class:warn={total > 0 && ready < total}>{ready}<small>/{total}</small></span>
-      <span class="label">ready</span>
+      <span class="label">{t("weapons.ready.word")}</span>
     </span>
-    {#if w.group != null}<span class="chip group">{w.group_name ?? `Group ${w.group + 1}`}</span>{/if}
+    {#if w.group != null}<span class="chip group">{w.group_name ?? t("weapons.group", { n: w.group + 1 })}</span>{/if}
     <span class="chip" class:on={w.gimbals_locked} class:off={!w.gimbals_locked}>
-      Gimbals {w.gimbals_locked ? "locked" : w.gimbals_locked === false ? "free" : "?"}
+      {t("weapons.gimbals", { state: w.gimbals_locked ? "locked" : w.gimbals_locked === false ? "free" : "unknown" })}
     </span>
   </div>
   {#if total}
@@ -56,7 +56,7 @@
         <li class="guns-li" class:ready={gun.ready} class:off={!gun.powered}>
           <span class="led"></span>
           <span class="gname">{gun.name}</span>
-          <span class="gstate">{!gun.powered ? "off" : gun.ready ? "ready" : "not ready"}</span>
+          <span class="gstate">{t(!gun.powered ? "weapons.gun.off" : gun.ready ? "weapons.gun.ready" : "weapons.gun.not_ready")}</span>
         </li>
       {/each}
     </ul>
@@ -64,7 +64,7 @@
   {#if cms.length}
     <div class="cms">
       {#each keyed(cms, (c) => c.type) as { e: cm, key } (key)}
-        <Bar label="{titleCase(cm.type)}s" value={cm.frac} text={String(cm.count)} tone={cm.tone} />
+        <Bar label={t("weapons.cm", { type: cm.type })} value={cm.frac} text={String(cm.count)} tone={cm.tone} />
       {/each}
     </div>
   {/if}

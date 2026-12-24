@@ -283,9 +283,12 @@ Every string a page shows is a key in `web/src/lang/en.json`, and code shows it 
 - **A bold word or a link** is a tag in the message and `<T id="…" />` in the page: `Choose <b>{open}</b>.` A link's address is given by the page (`{#snippet a(words)}`), never by the message. Nothing is ever drawn with `{@html}`.
 - **A sentence that names a button** takes that button's own string as a value, so the two stay alike.
 - **Tables hold ids or keys, not words.** `t()` only follows the language where it's called while drawing, so a table made when the page loads would stay in the language it was made in. Look the words up where they're drawn: ``t(`deck.${d.id}.name`)``.
+- **A prop's default is worked out once,** like a table, so don't give a prop words for its default. Leave it unset and look the fallback up where it's drawn: `{empty ?? t("gauge.no_data")}`.
+- **Don't call a variable `t`.** It hides `t()` in that block (`{#each teams as row}`, not `as t`).
 - **Numbers, dates and lists** go through `whole`, `fixed`, `when` and `listed` (`lib/lang/lang.svelte.ts`), or `lib/format.ts`, which uses them. Not `toLocaleString`, which follows the browser, and not `toFixed` for something shown.
 - **Never read your own words.** Compare ids and codes, not labels (`role === "commander"`, not `label === "Commander"`).
-- **A short word with a set room** (a three-letter chip, a tab) gets a `max` in `web/src/lang/notes.json`, and a note there when a translator couldn't guess what it's for. Leave room: German and French run about a third longer than English.
+- **Units are keys too** (`unit.m`, `unit.kmh`, `unit.percent`). Use the one that's there before adding another.
+- **A short word with a set room** (a three-letter chip, a tab) gets a `max` in `web/src/lang/notes.json`, and a note there when a translator couldn't guess what it's for. Leave room: German and French run about a third longer than English. A `max` goes on a plain string only: a message that chooses between wordings is measured whole, so give each wording its own key when its room is set.
 - **Names stay as they are:** Starglance, makers, ships, and whatever people typed.
 
 Look at your change with `?lang=en-XA`, a made-up language of accented, longer words in brackets. Text still in plain English isn't a key yet, and a missing closing bracket is text that's cut off. `?lang=fr` shows a real one.

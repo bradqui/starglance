@@ -18,8 +18,8 @@ export function speed(v: number | null | undefined): string {
 /** Altitude: metres under 10 km, else km. null means "in space". */
 export function altitude(v: number | null | undefined): { value: string; unit: string } {
   if (v == null) return { value: t("place.altitude.space"), unit: "" };
-  if (Math.abs(v) >= 10_000) return { value: fixed(v / 1000, 1), unit: t("place.altitude.km") };
-  return { value: whole(Math.round(v)), unit: t("place.altitude.m") };
+  if (Math.abs(v) >= 10_000) return { value: fixed(v / 1000, 1), unit: t("unit.km") };
+  return { value: whole(Math.round(v)), unit: t("unit.m") };
 }
 
 export function heading(v: number | null | undefined): string {

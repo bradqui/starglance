@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { PanelCtx } from "../../lib/context";
+  import { t } from "../../lib/lang/lang.svelte";
   import { view } from "../../lib/remote.svelte";
   import ActionsDeck from "../actions/ActionsDeck.svelte";
   import { actionsStore } from "../../lib/actions/store.svelte";
@@ -10,9 +11,9 @@
 </script>
 
 {#if ctx.who}
-  <p class="note">Actions are for your own ship.</p>
+  <p class="note">{t("actionspanel.other_ship")}</p>
 {:else if view.remote && !view.actions && !view.full && !actionsStore.readonly}
-  <p class="note">Actions are off for this device. You can switch them on at the PC, under Settings → Agent → Other devices.</p>
+  <p class="note">{t("actionspanel.off_device")}</p>
 {:else}
   <div class="wrap" class:fill={!!ctx.fill}>
     <ActionsDeck snap={ctx.snap} fill={!!ctx.fill} where="panel" onWhole={() => (location.hash = "#actions")} />

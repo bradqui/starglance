@@ -21,15 +21,13 @@ export const PANEL_IDS = [
 export type PanelId = (typeof PANEL_IDS)[number];
 
 export type Span = 3 | 4 | 6 | 8 | 12;
-export const SPANS: { span: Span; label: string }[] = [
-  { span: 3, label: "¼" },
-  { span: 4, label: "⅓" },
-  { span: 6, label: "½" },
-  { span: 8, label: "⅔" },
-  { span: 12, label: "Full" },
-];
+/** The widths a panel can have, in Grid's twelve columns. Each one's word is the key
+ *  `span.<span>` (a quarter, a third, a half, two thirds, the whole row). */
+export const SPANS: { span: Span }[] = [{ span: 3 }, { span: 4 }, { span: 6 }, { span: 8 }, { span: 12 }];
 
 export interface PanelInfo {
+  /** The English of `panel.<id>.title` and `panel.<id>.blurb`, for the pages not moved to keys
+   *  yet (lang-files.test.ts holds them alike): new code shows the keys. */
   title: string;
   blurb: string;
   /** Only means something in a ship (can auto-hide on foot). */
@@ -104,18 +102,19 @@ function layout(visible: [PanelId, Span][]): Layout {
   ];
 }
 
+/** A ready-made arrangement. Its words are the keys `preset.<id>.title` and
+ *  `preset.<id>.blurb`, with the id's hyphen as an underscore (`presetKey`). */
 export interface Preset {
   id: string;
-  title: string;
-  blurb: string;
   layout: Layout;
 }
+
+/** A preset's id as its keys have it: a key has no hyphen (`preset.vr_min.title`). */
+export const presetKey = (id: string): string => id.replace("-", "_");
 
 export const PRESETS: Preset[] = [
   {
     id: "pilot",
-    title: "Pilot",
-    blurb: "Everything, with flight first",
     layout: layout([
       ["flight", 6],
       ["status", 6],
@@ -129,8 +128,6 @@ export const PRESETS: Preset[] = [
   },
   {
     id: "combat",
-    title: "Combat",
-    blurb: "Shields, warnings, and guns up front",
     layout: layout([
       ["status", 6],
       ["flight", 6],
@@ -144,8 +141,6 @@ export const PRESETS: Preset[] = [
   },
   {
     id: "explorer",
-    title: "Explorer",
-    blurb: "Flight, your surroundings, and your vitals",
     layout: layout([
       ["flight", 6],
       ["environment", 3],
@@ -156,8 +151,6 @@ export const PRESETS: Preset[] = [
   },
   {
     id: "minimal",
-    title: "Minimal",
-    blurb: "Just flight and your ship",
     layout: layout([
       ["flight", 8],
       ["status", 4],
@@ -168,8 +161,6 @@ export const PRESETS: Preset[] = [
 export const COMPACT_PRESETS: Preset[] = [
   {
     id: "vr",
-    title: "Narrow",
-    blurb: "The essentials in one column",
     layout: layout([
       ["flight", 12],
       ["status", 12],
@@ -181,8 +172,6 @@ export const COMPACT_PRESETS: Preset[] = [
   },
   {
     id: "vr-min",
-    title: "Narrow minimal",
-    blurb: "Just flight and warnings",
     layout: layout([
       ["flight", 12],
       ["warnings", 12],

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../lib/lang/lang.svelte";
   import { LIGHT_KEYS, type Level, type LightKey } from "../lib/types";
 
   let {
@@ -14,26 +15,16 @@
     columns?: number;
   } = $props();
 
-  const NAMES: Record<LightKey, string> = {
-    pwr: "Power",
-    wpn: "Weapons",
-    thr: "Thrusters",
-    shld: "Shields",
-    cool: "Cooling",
-    qdrv: "Quantum",
-    radr: "Radar",
-    prox: "Proximity",
-    hit: "Hit",
-    misl: "Missile",
-  };
+  // The ship's ten: each one's code as the game's panel writes it (`warn.code.pwr`: PWR) and
+  // its short name under it (`warn.name.pwr`).
   const shown = $derived(
-    items ?? LIGHT_KEYS.map((key) => ({ key, code: key.toUpperCase(), name: NAMES[key], level: lights[key] ?? ("off" as Level) })),
+    items ?? LIGHT_KEYS.map((key) => ({ key, code: t(`warn.code.${key}`), name: t(`warn.name.${key}`), level: lights[key] ?? ("off" as Level) })),
   );
 </script>
 
-<div class="grid annunciators" class:compact class:own={!!items} style:--cols={columns === 5 ? null : columns} role="list" aria-label={items ? undefined : "Warning lights"}>
+<div class="grid annunciators" class:compact class:own={!!items} style:--cols={columns === 5 ? null : columns} role="list" aria-label={items ? undefined : t("warn.lights")}>
   {#each shown as { key, code, name, level } (key)}
-    <div class="light {level === 'lit' ? 'minor lit' : level}" role="listitem" title={items ? (name ? `${code}: ${name}` : code) : `${name}: ${level.replace("_", " ")}`}>
+    <div class="light {level === 'lit' ? 'minor lit' : level}" role="listitem" title={items ? (name ? t("warn.lamp_title", { code, name }) : code) : t("warn.light_title", { name, level })}>
       <span class="code">{code}</span>
       {#if !compact && name}<span class="name">{name}</span>{/if}
     </div>
