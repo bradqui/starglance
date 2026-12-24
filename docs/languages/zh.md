@@ -57,3 +57,55 @@ Ship and maker names keep their Latin letters. Compass points stay N, NE, E, sin
 5. **The trust questions:** linking a fleet, Other devices and Full control, Actions from a fleet's page, Discord sign-in, the update channel.
 6. **Windows' and Discord's own words**, which were written from memory of their Chinese interfaces.
 7. **Tight labels:** the roster's two-character tags (停战, 管制, 同服, 受伤) and the landing gear chip.
+
+## Errors
+
+The 531 strings under `error.` are what the hub and the agent answer when something can't be done. They were translated from the English on 2026-12-24, each script written by hand: the Traditional ones are not the Simplified ones converted.
+
+A short refusal that the English writes without a capital or a full stop (`no such invite`, `admins only`) has no 。 either. Where the note says a sentence answers a program, the names the program sends (`grants`, `kind`, `phase`, `tap`) stay as they are and only the words around them are Chinese. Where English names a control, the string uses that control's name from the page, in the file's own quotation marks: “完全控制” and 「完全控制」.
+
+| English | Simplified | Traditional |
+|---|---|---|
+| link code / sign-in code | 代码 / 登录码 | 代碼 / 登入碼 |
+| certificate / certificate request | 证书 / 证书请求 | 憑證 / 憑證要求 |
+| certificate authority | 证书颁发机构 | 憑證授權單位 |
+| signature / code-signed | 签名 / 带有代码签名 | 簽章 / 帶有程式碼簽章 |
+| checksum | 校验和 | 總和檢查碼 |
+| publisher | 发布者 | 發行者 |
+| port | 端口 | 連接埠 |
+| secure address | 安全地址 | 安全位址 |
+| key (keyboard / API or certificate / in data) | 按键 / 密钥 / 键 | 按鍵 / 金鑰 / 鍵 |
+| key's scope | 权限范围 | 權限範圍 |
+| agent token | 代理程序令牌 | 代理程式權杖 |
+| the app | 应用 | 應用程式 |
+| object / list (in data) | 对象 / 列表 | 物件 / 清單 |
+| characters / strings | 字符 / 文字 | 字元 / 文字 |
+| the window in front | 前台窗口 | 前景視窗 |
+| run as administrator | 以管理员身份运行 | 以系統管理員身分執行 |
+| Snipping Tool / Smart App Control | 截图工具 / 智能应用控制 | 剪取工具 / 智慧型應用程式控制 |
+| mapped drive | 已映射驱动器 | 已連線網路磁碟機 |
+| screenshot / countdown | 截图 / 倒计时 | 截圖 / 倒數計時 |
+| cargo panel / cargo list | 货舱面板 / 货舱列表 | 貨艙面板 / 貨艙清單 |
+| mining bag / bag slot / rack | 矿袋 / 矿袋槽位 / 挂架 | 礦袋 / 礦袋插槽 / 掛架 |
+| attached / stowed | 挂载 / 存放 | 掛載 / 存放 |
+| ore / quality / rate | 矿石 / 品质 / 单价 | 礦石 / 品質 / 單價 |
+| mining ship / carrier / station | 采矿船 / 运输船 / 空间站 | 採礦船 / 運輸船 / 太空站 |
+| tool records / session (Tools) | 工具记录 / 作业 | 工具記錄 / 作業 |
+| suspended / membership | 已停权 / 成员资格 | 已停權 / 成員資格 |
+| crew slot / open place | 船员席位 / 空位 | 船員席位 / 空位 |
+| those who plan ops / manage wings | 策划行动的人 / 管理分队的人 | 策劃行動的人 / 管理分隊的人 |
+
+`Capture Cargo` and `Print Screen` stay in Latin letters. The Tools pages aren't translated yet, so the button a player sees still says Capture Cargo, and the mining words above are the first Chinese ones for that tool: when its pages are translated, both should agree.
+
+### Read these first
+
+1. **The 14 strings `error.capture.none_taken*` and `error.capture.switch_to_game*`.** Each begins with the sentence Actions shows for why a key didn't go to the game. Actions' own sentences aren't in the language files yet, so the seven beginnings were written here (按键没能发送到游戏。 / 按鍵沒能傳送到遊戲。, Star Citizen 不是前台窗口。 / Star Citizen 不是前景視窗。, and the rest). When Actions' sentences are translated, these have to begin with exactly those words.
+2. **Mining:** 矿袋 / 礦袋 for a bag (the game's Simplified file calls the Prospector's an 矿舱, and has no Traditional word), 矿袋槽位 / 礦袋插槽, 挂架 / 掛架 for the rack, 挂载 and 存放 for attached and stowed, 单价 / 單價 for a rate, 运输船 / 運輸船 for a carrier.
+3. **作业 / 作業 for a Tools session** (`error.tools.session_*`, `error.notice.started_session`), after "runs" in the Tools view's own line. 时段 or 会话 / 工作階段 may read better.
+4. **`error.op.not_live`, `error.op.not_running`, `error.op.not_open`, `error.op.not_forming`:** live and running are both 进行中 on the page, so two of these read almost alike (它不在进行中。 and 它没有在进行。).
+5. **`error.notice.you_on_fleet_page`:** 你（在 {org} 的页面上）takes a device's name's place in "{device} 使用了 …", and a space follows the bracket there.
+6. **`error.tools.holder_is_single` and `error.tools.inside_itself`:** the ledger's own rules, and abstract in English too (能装东西的条目只能是单独的一个。).
+7. **The data words** 键 / 鍵 for a slot's or an objective's `key`, 嵌套 / 巢狀 in `error.looks.too_deep`, and `delta` and `patch` left as they are in `error.message.no_patch`.
+8. **Windows' own names**, from memory of its Chinese interfaces: 截图工具 / 剪取工具, 以系統管理員身分執行, 安全性原則, 已連線網路磁碟機, “文档” / 「文件」 for Documents.
+9. **Certificates in Traditional:** 憑證授權單位 is Microsoft's term, and 憑證要求 for a certificate request, where many would say 憑證簽署要求.
+10. **The locked strings about who may do what** (`*_not_allowed`): "The commander, the deputy and the team's lead add objectives." became 目标由指挥官、副指挥和该队伍的队长添加。, and "Only those who plan ops cancel them." 只有策划行动的人才能取消行动。 Check that none reads softer or stronger than the English.
