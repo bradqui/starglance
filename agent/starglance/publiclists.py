@@ -64,20 +64,21 @@ SPREAD = 0.2
 """A copy is good for up to this much longer, by chance."""
 
 KEY_FILE = Path(__file__).parent / "uex-token"
-"""UEX's key for the app. A release has it (the build puts it there); the source never does."""
+"""UEX's key for the app. A release has it (the build puts it there); the source never does.
+The release looks for this name, or the header's, in the agent's code, so both stay here."""
 KEY_VERSION = "1"
 """Sent with the key: UEX takes it only from versions on its list. It isn't the app's, and goes
 up only to cut off the versions before (decision 287.7)."""
 
 
 def app_key(path: Path | None = None) -> str | None:
-    """The key, when the file is there and is one plain line; anything else is no key."""
+    """The key, when the file is there and is one plain line with no line end, as the release
+    writes it; anything else is no key."""
     try:
-        text = (path or KEY_FILE).read_text(encoding="ascii")
+        text = (path or KEY_FILE).read_bytes().decode("ascii")
     except (OSError, ValueError):
         return None
-    line = text.removesuffix("\n").removesuffix("\r")
-    return line if re.fullmatch(r"[!-~]{8,512}", line) else None
+    return text if re.fullmatch(r"[!-~]{8,1024}", text) else None
 
 
 def chance() -> float:
