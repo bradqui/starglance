@@ -2,8 +2,7 @@
 
 import pytest
 from starglance.toolkit import Ask
-from starglance.toolledger import HAD
-from starglance.toolrefinery import shares
+from starglance.toolledger import HAD, shares
 
 from .test_mining import INERT, Q7, amount, bag, line, rig  # noqa: F401
 from .test_tools import MIN, T0, snap
@@ -29,6 +28,11 @@ def came(tools, kind="ore"):
         for s, x in tools.ledger.came(row["id"]).items():
             out[s.id] = out.get(s.id, 0) + x
     return {sid: pytest.approx(x, abs=0.01) for sid, x in out.items()}
+
+
+def mined(m, sid):
+    """What a session mined, without what became of it."""
+    return {k: v for k, v in m.totals(sid).items() if k != "money"}
 
 
 def fees(tools):
@@ -64,7 +68,7 @@ def job(tools, ship, lines, **kw):
 def test_a_job_takes_ore_out_of_the_ship_and_keeps_its_runs(two_runs):
     tools, ships, _, a, b = two_runs
     m = tools.tool("mining")
-    before = {s: m.totals(s) for s in (a, b)}
+    before = {s: mined(m, s) for s in (a, b)}
     j = job(tools, ships["Prospector"], [{**line(Q7, 5), "expected": 2.2}])
     assert j["place"] == "HUR-L1" and j["cost"] == 1853 and j["ship"] == "Prospector"
     assert j["ready_at"] - j["started"] == 90 * MIN
@@ -72,7 +76,7 @@ def test_a_job_takes_ore_out_of_the_ship_and_keeps_its_runs(two_runs):
     assert [(r["id"], r["amount"]) for r in j["runs"]] == [(a, 2.0), (b, 3.0)]
     assert amount(bag(m, "Bag 1")) == pytest.approx(1.25)  # half of each bag
     assert amount(bag(m, "Bag 1"), "Inert material", None) == pytest.approx(0.75)  # stays
-    assert {s: m.totals(s) for s in (a, b)} == before  # refining is never mining
+    assert {s: mined(m, s) for s in (a, b)} == before  # refining is never mining
 
 
 def test_collecting_into_the_station(two_runs):
@@ -191,10 +195,10 @@ def test_moving_and_taking_off_refined_material(two_runs):
 def test_the_cost_is_paid_when_it_starts_by_the_runs_that_put_ore_in(two_runs):
     tools, ships, _, a, b = two_runs
     m = tools.tool("mining")
-    before = {s: m.totals(s) for s in (a, b)}
+    before = {s: mined(m, s) for s in (a, b)}
     j = job(tools, ships["Prospector"], [line(Q7, 5)], cost=1001)
     assert fees(tools) == {a: 400, b: 601}
-    assert {s: m.totals(s) for s in (a, b)} == before
+    assert {s: mined(m, s) for s in (a, b)} == before
     tools.tool("refinery").cancel(j["id"])
     assert fees(tools) == {}, "entered wrong: nothing was paid"
     tools.delete(a)
