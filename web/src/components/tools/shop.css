@@ -1,4 +1,4 @@
-/* The shop's frame (decision 287.3), shared by the Finder and Shopping: a bar, then columns
+/* The shop's frame (decision 287.3), shared by the Market and Shopping: a bar, then columns
    that each scroll on their own. Everything is under .shop, the page's root. */
 .shop {
   display: flex;

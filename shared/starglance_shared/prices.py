@@ -1,4 +1,4 @@
-"""What's sold where, whoever said so: the catalog the Finder and the other tools search
+"""What's sold where, whoever said so: the catalog the Market and the other tools search
 (spec decisions 287.1 and 287.4).
 
 Plain rows in, answers out. Nothing here downloads, keeps or logs anything, so the agent and
