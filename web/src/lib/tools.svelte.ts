@@ -122,7 +122,8 @@ export const TOOLS: { id: ToolId; name: string; sub: string; icon: string }[] = 
     id: "finder",
     name: "Market",
     sub: "Where things are sold, and for how much",
-    icon: "M7 2.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 0 0 0 -9 M10.5 10.5l3 3",
+    // A market stall: its awning, its posts and its counter.
+    icon: "M3.5 2.5h9l1.5 4H2z M2 6.5a2 2 0 0 0 4 0a2 2 0 0 0 4 0a2 2 0 0 0 4 0 M3.5 8.5v5 M12.5 8.5v5 M3.5 11h9",
   },
 ];
 
