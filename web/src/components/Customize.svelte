@@ -441,9 +441,8 @@
     <!-- CC BY 3.0 asks for it (assets/sections/CREDITS.md has each title). -->
     <p class="fan">
       <span
-        ><a href={ICON_CREDITS} target="_blank" rel="noopener noreferrer">Item icons</a> by Delapouite, Lorc, and sbed, from
-        <a href="https://game-icons.net" target="_blank" rel="noopener noreferrer">game-icons.net</a>, recolored
-        (<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">CC&nbsp;BY&nbsp;3.0</a>).</span
+        ><a class="tap" href={ICON_CREDITS} target="_blank" rel="noopener noreferrer">Item icons</a> by Delapouite, Lorc, and sbed, from
+        game-icons.net (CC&nbsp;BY&nbsp;3.0), recolored.</span
       >
     </p>
   </div>
@@ -727,6 +726,7 @@
     border-top: 0;
   }
   .fan a {
+    --tap: 14px;
     color: var(--text-2);
   }
   .fan img {
