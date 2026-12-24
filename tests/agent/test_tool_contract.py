@@ -58,9 +58,32 @@ def mining_samples(tools):
     yield {"action": "read", "ship": ship("Prospector")}
 
 
-SAMPLES = {"mining": mining_samples}
+def refinery_samples(tools):
+    """One of each thing Refinery's page can ask for, on a ship with ore in it."""
+    led, r = tools.ledger, tools.tool("refinery")
+    gold = ("Gold", "ore", 640)
+    with tools.store.write() as db:
+        ship = led.add(db, "ship", "MISC Prospector", t=T0, source="entered", name="Prospector")
+        led.put(db, ship, gold, 9, {HAD: 9}, source="entered", t=T0)
+    start = {"action": "start", "ship": ship, "place": "HUR-L1", "process": "XCR Reaction"}
+    start |= {"minutes": 60, "cost": 900, "lines": [{"what": "Gold", "quality": 640, "amount": 3}]}
+    yield start
+    yield {"action": "cancel", "id": r.state()["jobs"][0]["id"]}
+    for _ in range(2):
+        yield start
+        job = r.state()["jobs"][0]
+        yield {"action": "collect", "id": job["id"], "got": {job["lines"][0]["id"]: 1.5}}
+        stock = r.state()["stock"][0]["id"]
+        yield {"action": "move", "id": stock, "to": ship}
+        yield {"action": "remove", "id": stock, "why": "used"}
+
+
+SAMPLES = {"mining": mining_samples, "refinery": refinery_samples}
 QUIET = {"mining": {"captures_auto", "captures_delete", "capture", "read"}}
 """What changes no record of the player's: a switch, a file, a reading to check."""
+EVERYBODYS = {"refinery": {"ships"}}
+"""What a tool shows of everything you have, whichever tool added it: any ship's ore can be
+refined. The rest of its page is its own, and stays as it was."""
 
 
 def others_rows(tools) -> None:
@@ -142,12 +165,15 @@ def test_it_stands_other_tools_rows_and_leaves_them_alone(tool):
     others_rows(among)
     theirs = "SELECT id, details, amount FROM holdings ORDER BY rowid"
     before = [tuple(r) for r in among.store.db.execute(theirs)]
-    assert among.tool(tool.id).state() == alone.tool(tool.id).state()
+    own = lambda t: {  # noqa: E731
+        k: v for k, v in t.tool(tool.id).state().items() if k not in EVERYBODYS.get(tool.id, ())
+    }
+    assert own(among) == own(alone)
     for tools in (alone, among):
         tools.feed(snap(T0))
         for body in SAMPLES[tool.id](tools):
             ask(tools, tool.id, body)
-    shape = lambda t: re.sub(r"[0-9a-f]{12,32}", "id", json.dumps(t.tool(tool.id).state()))  # noqa: E731
+    shape = lambda t: re.sub(r"[0-9a-f]{12,32}", "id", json.dumps(own(t)))  # noqa: E731
     mine, theirs_too = shape(alone), shape(among)
     assert re.sub(r"Bag \d+|\"n\": \d+", "", mine) == re.sub(r"Bag \d+|\"n\": \d+", "", theirs_too)
     after = [tuple(r) for r in among.store.db.execute(theirs)]
@@ -258,7 +284,7 @@ def test_every_tool_has_a_route_and_mistakes_are_answered(monkeypatch):
     asyncio.run(main())
 
 
-DEVICES = {"mining": "280.2"}
+DEVICES = {"mining": "280.2", "refinery": "309.2"}
 """The tools a device with Full control may change, and the decision that says so."""
 
 
@@ -271,6 +297,9 @@ def test_a_device_changes_a_tool_only_by_a_decision():
     source = Path(lanview.__file__).read_text(encoding="utf-8")
     direct = set(re.findall(r'"/api/tools/(\w+)"', source))
     assert direct == {*DEVICES, "session"}, "no other way in"
+    pages = (WEB / "components" / "tools" / "pages.ts").read_text(encoding="utf-8")
+    shown = set(re.findall(r"^  (\w+): \{[^}]*devices: true", pages, re.M))
+    assert shown == set(DEVICES), "a device is offered only what the PC takes from it"
 
 
 # ---------------------------------------------------------------- what never leaves the PC
