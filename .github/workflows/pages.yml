@@ -11,6 +11,10 @@ name: Docs site
 # site wasn't published. "Check only" does all of it but publish, for a commit about to be
 # released too. The demo screenshots and clips are taken fresh each time from the demos; the
 # app ones are committed (site/public/shots/app/, from npm run shots -- app on a PC).
+#
+# The checks run side by side (decision 351.1): `what` decides which commit and what to check,
+# then the phones (a leg for each screen size), the big screens and the site itself each run
+# on a machine of their own, from that same commit. `deploy` waits for every one of them.
 
 on:
   push:
@@ -41,8 +45,11 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
 
 jobs:
-  build:
+  # Decided once, for every job below: which commit they work on, and what to check.
+  what:
+    name: what to check
     # After a Release run: only one that a pushed Stable tag started and that succeeded.
+    # (Every other job needs this one, so none of them runs for any other.)
     if: >-
       github.event_name != 'workflow_run' || (
       github.event.workflow_run.conclusion == 'success' &&
@@ -50,24 +57,33 @@ jobs:
       startsWith(github.event.workflow_run.head_branch, 'v') &&
       !contains(github.event.workflow_run.head_branch, '-'))
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
     permissions:
       contents: read
       pull-requests: read # a pull request's list of changed files, to know what to check
+    outputs:
+      commit: ${{ steps.commit.outputs.commit }} # empty: the commit this run started on
+      demos: ${{ steps.what.outputs.demos }}
+      shots: ${{ steps.what.outputs.shots }}
     steps:
+      # All of history and every tag, to find a release's commit. (Nothing else here reads a
+      # file, so any other run checks nothing out.)
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'workflow_run' || inputs.release
         with:
-          # All of history and every tag, to find a release's commit. In quotes: an
-          # expression counts a plain 0 as false, and this would always say 1.
-          fetch-depth: ${{ (github.event_name == 'workflow_run' || inputs.release) && '0' || '1' }}
+          fetch-depth: 0
           persist-credentials: false
-      # After a release this starts on main, and moves to the release's own commit only once
-      # that commit is known to be on main: nothing of it is on disk before then. A run
-      # named Release can come from any tag or branch, with a workflow file of its own that
-      # asks nobody. Only a commit on main has main's reviewed Release workflow, whose
-      # success means the approval was given, and only reviewed code is built here. By hand
-      # it's the same, and the release must be out: published, and not a beta (decision 291.1).
-      - name: The released commit is on main, and is what's built
+      # After a release this starts on main, and names the release's own commit to the jobs
+      # below only once that commit is known to be on main: nothing of it is on a disk before
+      # then, and here never. A run named Release can come from any tag or branch, with a
+      # workflow file of its own that asks nobody. Only a commit on main has main's reviewed
+      # Release workflow, whose success means the approval was given, and only reviewed code
+      # is built here. By hand it's the same, and the release must be out: published, and not
+      # a beta (decision 291.1). The jobs below are told these 40 characters, never a name
+      # (decision 268.1), and each looks for itself that they're on main before it moves to
+      # them; with none, each stays on the commit the run started on, one for all of them.
+      - name: The released commit, and that it's on main
+        id: commit
         if: github.event_name == 'workflow_run' || inputs.release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -94,7 +110,7 @@ jobs:
           git cat-file -e "$SHA^{commit}" || stop "$TAG ($SHA) isn't in this checkout."
           git merge-base --is-ancestor "$SHA" origin/main \
             || stop "$TAG ($SHA) isn't on main: the site isn't published from it."
-          git checkout --quiet --detach "$SHA"
+          echo "commit=$SHA" >> "$GITHUB_OUTPUT"
           echo "Building the site of $TAG, commit \`$SHA\`." >> "$GITHUB_STEP_SUMMARY"
       # A pull request checks what it can break (decision 276.1). The guide's text alone needs
       # only the site built. Anything else this workflow watches gets the demos, the phones
@@ -124,6 +140,41 @@ jobs:
           echo "demos=$demos" >> "$GITHUB_OUTPUT"
           echo "shots=$shots" >> "$GITHUB_OUTPUT"
           echo "Demos, phones and big screens: $demos. Screenshots and clips: $shots."
+
+  # The phone check, a leg for each screen size, all at once (decision 351.1): one after
+  # another they took 7 to 8 minutes, most of a pull request's wait. Each leg builds the
+  # demos for itself (half a minute; handing them over from a job before would take longer)
+  # and runs the whole script for its size, the ops on a test hub included. A leg that fails
+  # doesn't stop the others, so every size still says what's wrong with it.
+  phones:
+    needs: what
+    if: needs.what.outputs.demos == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        # Every size site/scripts/phone.mjs has (tests/test_release_path.py holds the two
+        # together). A language's legs go here too, with LANG_TAG for the script.
+        size: [390x844, 360x740, 844x390, 820x1180, 1180x820]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # All of history where a release's commit was named, to look for it below. In
+          # quotes: an expression counts a plain 0 as false, and this would always say 1.
+          fetch-depth: ${{ (github.event_name == 'workflow_run' || inputs.release) && '0' || '1' }}
+          persist-credentials: false
+      # This starts on main too, and moves to the commit `what` named only once it has seen
+      # for itself that it's on main: nothing of it is on this disk before then.
+      - name: The released commit is on main, and is what's checked
+        if: github.event_name == 'workflow_run' || inputs.release
+        env:
+          COMMIT: ${{ needs.what.outputs.commit }}
+        run: |
+          stop() { echo "::error::$1"; exit 1; }
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || stop "Not a commit: $COMMIT"
+          git merge-base --is-ancestor "$COMMIT" origin/main || stop "$COMMIT isn't on main."
+          git checkout --quiet --detach "$COMMIT"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
@@ -133,34 +184,122 @@ jobs:
           require-checksums: true
           # A run that publishes (after a release, or started by hand) takes and leaves no cache.
           enable-cache: ${{ github.event_name != 'workflow_run' && github.event_name != 'workflow_dispatch' }}
-      - if: steps.what.outputs.demos == 'true'
+      - run: uv sync --python 3.12 --locked
+      - name: Install
+        run: |
+          npm ci --ignore-scripts --prefix web --no-audit --no-fund
+          cd site
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Demos
+        working-directory: site
+        run: npm run demo
+      - name: Phones (spec decision 67)
+        working-directory: site
+        env:
+          PHONE_SIZE: ${{ matrix.size }}
+        run: npm run phone
+
+  screens:
+    needs: what
+    if: needs.what.outputs.demos == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # All of history where a release's commit was named, to look for it below. In
+          # quotes: an expression counts a plain 0 as false, and this would always say 1.
+          fetch-depth: ${{ (github.event_name == 'workflow_run' || inputs.release) && '0' || '1' }}
+          persist-credentials: false
+      # This starts on main too, and moves to the commit `what` named only once it has seen
+      # for itself that it's on main: nothing of it is on this disk before then.
+      - name: The released commit is on main, and is what's checked
+        if: github.event_name == 'workflow_run' || inputs.release
+        env:
+          COMMIT: ${{ needs.what.outputs.commit }}
+        run: |
+          stop() { echo "::error::$1"; exit 1; }
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || stop "Not a commit: $COMMIT"
+          git merge-base --is-ancestor "$COMMIT" origin/main || stop "$COMMIT isn't on main."
+          git checkout --quiet --detach "$COMMIT"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: latest-known # the uv this pinned commit has the checksum of, never the newest that day
+          require-checksums: true
+          # A run that publishes (after a release, or started by hand) takes and leaves no cache.
+          enable-cache: ${{ github.event_name != 'workflow_run' && github.event_name != 'workflow_dispatch' }}
+      - run: uv sync --python 3.12 --locked
+      - name: Install
+        run: |
+          npm ci --ignore-scripts --prefix web --no-audit --no-fund
+          cd site
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Demos
+        working-directory: site
+        run: npm run demo
+      - name: Big screens, big fleets (spec decision 81)
+        working-directory: site
+        run: npm run screens
+
+  # The site itself, with the demos in it, and the screenshots and clips or their stand-ins.
+  build:
+    needs: what
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # All of history where a release's commit was named, to look for it below, and
+          # for its site as it always was: each page's "last updated" is read from it. In
+          # quotes: an expression counts a plain 0 as false, and this would always say 1.
+          fetch-depth: ${{ (github.event_name == 'workflow_run' || inputs.release) && '0' || '1' }}
+          persist-credentials: false
+      # This starts on main too, and moves to the commit `what` named only once it has seen
+      # for itself that it's on main: nothing of it is on this disk before then.
+      - name: The released commit is on main, and is what's built
+        if: github.event_name == 'workflow_run' || inputs.release
+        env:
+          COMMIT: ${{ needs.what.outputs.commit }}
+        run: |
+          stop() { echo "::error::$1"; exit 1; }
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || stop "Not a commit: $COMMIT"
+          git merge-base --is-ancestor "$COMMIT" origin/main || stop "$COMMIT isn't on main."
+          git checkout --quiet --detach "$COMMIT"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: latest-known # the uv this pinned commit has the checksum of, never the newest that day
+          require-checksums: true
+          # A run that publishes (after a release, or started by hand) takes and leaves no cache.
+          enable-cache: ${{ github.event_name != 'workflow_run' && github.event_name != 'workflow_dispatch' }}
+      - if: needs.what.outputs.demos == 'true'
         run: uv sync --python 3.12 --locked
       - name: Install
         env:
-          DEMOS: ${{ steps.what.outputs.demos }}
+          DEMOS: ${{ needs.what.outputs.demos }}
+          SHOTS: ${{ needs.what.outputs.shots }}
         run: |
           if [ "$DEMOS" = true ]; then npm ci --ignore-scripts --prefix web --no-audit --no-fund; fi
           cd site
           npm ci --ignore-scripts --no-audit --no-fund
-          if [ "$DEMOS" = true ]; then npx playwright install --with-deps chromium; fi
+          if [ "$SHOTS" = true ]; then npx playwright install --with-deps chromium; fi
       - name: Demos
-        if: steps.what.outputs.demos == 'true'
+        if: needs.what.outputs.demos == 'true'
         working-directory: site
         run: npm run demo
-      - name: Phones (spec decision 67)
-        if: steps.what.outputs.demos == 'true'
-        working-directory: site
-        run: npm run phone
-      - name: Big screens, big fleets (spec decision 81)
-        if: steps.what.outputs.demos == 'true'
-        working-directory: site
-        run: npm run screens
       - name: Screenshots and clips
-        if: steps.what.outputs.shots == 'true'
+        if: needs.what.outputs.shots == 'true'
         working-directory: site
         run: npm run shots -- demo clips
       - name: Stand-ins for the screenshots and clips (a check only)
-        if: steps.what.outputs.shots != 'true'
+        if: needs.what.outputs.shots != 'true'
         working-directory: site
         run: node scripts/stand-ins.mjs
       - name: Site
@@ -170,9 +309,11 @@ jobs:
         with:
           path: site/.vitepress/dist
 
+  # Published only when the site was built and every check passed: a job here that failed,
+  # was cancelled or was skipped stops it. Never give this job a condition that runs it anyway.
   deploy:
     if: github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && !inputs.check_only)
-    needs: build
+    needs: [what, phones, screens, build]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
