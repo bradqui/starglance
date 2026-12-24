@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
+import en from "../../lang/en.json";
 import { DESIGN_IDS } from "../designs";
 import { palette, THEMES, type Scheme } from "../themes";
 import { buildTheme, colorsOf, notesFor } from "./build";
 import { contrast, over, parseColor, withAlpha } from "./color";
 import { FONT_IDS } from "./fonts";
-import { blankTheme, COLOR_KEYS, DETAIL_IDS, isThemeId, parseTheme, parseThemes, SHADOW_KINDS, type CustomTheme } from "./model";
-import { PATTERN_IDS, PATTERNS, patternLayers } from "./patterns";
+import { levelHint, levelLabel, LOOKS_LEVELS, looksHint } from "./levels";
+import { blankTheme, COLOR_GROUPS, COLOR_KEYS, DETAIL_IDS, isThemeId, parseTheme, parseThemes, SHADOW_KINDS, SHADOW_ONS, type CustomTheme } from "./model";
+import { FADE_IDS, PATTERN_IDS, PATTERNS, patternLayers } from "./patterns";
+import { READY } from "./ready";
 
 const SCHEMES: Scheme[] = ["dark", "light"];
 const mine = (more: Partial<CustomTheme> = {}): CustomTheme => ({ ...blankTheme("Mine", "SL", "precision"), ...more });
@@ -133,5 +136,27 @@ describe("a player's theme", () => {
     expect(parseColor("#abcdefFF")).toBe("#abcdef");
     expect(parseColor("#abcdef80", true)).toBe("#abcdef");
     for (const v of ["abcdef", "#abc", "#abcdeg", "rgb(1,2,3)", null, 5, "#abcdef8"]) expect(parseColor(v)).toBeNull();
+  });
+});
+
+describe("the words", () => {
+  const words = en as Record<string, string>;
+  it("has the words of every table that holds only ids", () => {
+    // (Looked up by id where they're drawn: one without its key would show the key itself.)
+    const need = [
+      ...COLOR_KEYS.flatMap((k) => [`color.${k}.name`, `color.${k}.hint`]),
+      ...COLOR_GROUPS.map((g) => `color.group.${g.id}`),
+      ...SHADOW_KINDS.map((k) => `shadow.kind.${k}`),
+      ...SHADOW_ONS.map((on) => `shadow.on.${on}`),
+      ...DETAIL_IDS.map((d) => `detail.${d}`),
+      ...PATTERN_IDS.map((p) => `backdrop.pattern.${p}`),
+      ...FADE_IDS.map((f) => `backdrop.fade.${f}`),
+      ...READY.map((r) => `ready.${r.id}.blurb`),
+      ...["display", "body", "mono"].flatMap((use) => [`font.${use}.label`, `font.${use}.hint`]),
+    ];
+    expect(need.filter((k) => !words[k])).toEqual([]);
+  });
+  it("says in the table what the keys say, until its last reader is moved to keys", () => {
+    for (const l of LOOKS_LEVELS) expect([levelLabel(l.id), levelHint(l.id, "Example Org")], l.id).toEqual([l.label, looksHint(l.id, "Example Org")]);
   });
 });

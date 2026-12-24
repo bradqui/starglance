@@ -1,7 +1,8 @@
 <script lang="ts">
   import { fold, move } from "../../lib/motion";
-  import { AUTO, canSwitch, choices, MAX_LAYOUTS, NAME_LEN, screenOf, SCREENS, type CustomLayout } from "../../lib/custom/model";
+  import { AUTO, canSwitch, choices, MAX_LAYOUTS, NAME_LEN, screenName, screenOf, type CustomLayout } from "../../lib/custom/model";
   import { layoutStore } from "../../lib/custom/store.svelte";
+  import { t } from "../../lib/lang/lang.svelte";
   import type { Prefs, QuickRow } from "../../lib/prefs.svelte";
   import { pageSize } from "../../lib/fill.svelte";
   import { phone } from "../../lib/phone.svelte";
@@ -25,12 +26,7 @@
   const auto = $derived(canSwitch(here));
   /** What's on show; nothing here while it's Center stage, Grid or the Context deck. */
   const picked = $derived(prefs.layout !== "custom" ? null : here.some((l) => l.id === prefs.custom) ? prefs.custom : auto ? AUTO : (here[0]?.id ?? AUTO));
-  const WHEN = { flight: "while you're flying", combat: "in combat", foot: "when you're on foot", ops: "during a live op" };
-  const QUICK: { id: QuickRow; label: string; hint: string }[] = [
-    { id: "bar", label: "Top bar", hint: "Gives each of your layouts a button in the top bar. If the window is too narrow for that, they move to a bar of their own underneath." },
-    { id: "below", label: "Own bar", hint: "Gives each of your layouts a button, on a bar of their own under the top bar." },
-    { id: "off", label: "Off", hint: "You can still pick a layout from the Style list." },
-  ];
+  const QUICK = $derived((["bar", "below", "off"] as QuickRow[]).map((id) => ({ id, label: t(`custom.quick.${id}.label`) })));
 
   function show(id: string) {
     prefs.custom = id;
@@ -57,7 +53,7 @@
 
   /** The page opens the editor over everything (App listens). */
   const edit = (id: string | null) => dispatchEvent(new CustomEvent("sg:layout", { detail: id }));
-  const about = (l: CustomLayout) => [SCREENS[l.screen].name, l.when && `comes up ${WHEN[l.when]}`, l.private && "kept to yourself"].filter(Boolean).join(", ");
+  const about = (l: CustomLayout) => t("custom.list.about", { screen: screenName(l.screen), when: l.when ?? "never", private: l.private ? "yes" : "no" });
 </script>
 
 {#snippet item(l: CustomLayout, shows: boolean)}
@@ -66,21 +62,21 @@
     <span class="who"><b>{l.name}</b><small>{about(l)}</small></span>
     <span class="do">
       {#if shows}
-        <button type="button" class="set-btn small" aria-pressed={picked === l.id} disabled={picked === l.id} onclick={() => show(l.id)}>{picked === l.id ? "Picked" : "Show"}</button>
+        <button type="button" class="set-btn small" aria-pressed={picked === l.id} disabled={picked === l.id} onclick={() => show(l.id)}>{picked === l.id ? t("custom.list.picked") : t("custom.list.show")}</button>
       {/if}
       {#if canEdit}
-        <button type="button" class="set-btn small" onclick={() => edit(l.id)}>Edit</button>
-        <Menu small label="More for {l.name}">
+        <button type="button" class="set-btn small" onclick={() => edit(l.id)}>{t("custom.list.edit")}</button>
+        <Menu small label={t("custom.list.more", { name: l.name })}>
           {#snippet children(close)}
-            <Ask role="menuitem" class="" label="Rename" onyes={() => (close(), rename(l))} />
-            <Ask role="menuitem" class="" label="Duplicate" disabled={!layoutStore.room} onyes={() => (close(), layoutStore.duplicate(l.id))} />
-            <Ask role="menuitem" class="" label="Share…" onyes={() => (close(), share({ layout: l }))} />
+            <Ask role="menuitem" class="" label={t("custom.list.rename")} onyes={() => (close(), rename(l))} />
+            <Ask role="menuitem" class="" label={t("custom.list.duplicate")} disabled={!layoutStore.room} onyes={() => (close(), layoutStore.duplicate(l.id))} />
+            <Ask role="menuitem" class="" label={t("custom.list.share")} onyes={() => (close(), share({ layout: l }))} />
             {#if fleetPick.choices.length || l.private}
-              <Ask role="menuitem" class="" label={l.private ? "Stop keeping it to myself" : "Keep it to myself"} onyes={() => (close(), layoutStore.keepPrivate(l.id, !l.private))} />
+              <Ask role="menuitem" class="" label={l.private ? t("custom.list.stop_private") : t("custom.list.keep_private")} onyes={() => (close(), layoutStore.keepPrivate(l.id, !l.private))} />
             {/if}
-            <Ask role="menuitem" class="" label="Move up" disabled={layoutStore.all[0]?.id === l.id} onyes={() => (close(), layoutStore.move(l.id, -1))} />
-            <Ask role="menuitem" class="" label="Move down" disabled={layoutStore.all.at(-1)?.id === l.id} onyes={() => (close(), layoutStore.move(l.id, 1))} />
-            <Ask role="menuitem" class="danger" danger label="Delete" question="Delete {l.name}?" yes="Delete it" onyes={() => (close(), layoutStore.remove(l.id))} />
+            <Ask role="menuitem" class="" label={t("custom.list.up")} disabled={layoutStore.all[0]?.id === l.id} onyes={() => (close(), layoutStore.move(l.id, -1))} />
+            <Ask role="menuitem" class="" label={t("custom.list.down")} disabled={layoutStore.all.at(-1)?.id === l.id} onyes={() => (close(), layoutStore.move(l.id, 1))} />
+            <Ask role="menuitem" class="danger" danger label={t("custom.list.delete")} question={t("custom.list.delete_ask", { name: l.name })} yes={t("custom.list.delete_yes")} onyes={() => (close(), layoutStore.remove(l.id))} />
           {/snippet}
         </Menu>
       {/if}
@@ -93,7 +89,7 @@
           maxlength={NAME_LEN}
           autocomplete="off"
           spellcheck="false"
-          aria-label="New name for {l.name}"
+          aria-label={t("custom.list.new_name", { name: l.name })}
           bind:value={newName}
           use:focus
           onkeydown={(e) => {
@@ -103,21 +99,21 @@
             }
           }}
         />
-        <button class="set-btn primary" type="submit">Save</button>
-        <button class="set-btn" type="button" onclick={() => named(false)}>Back</button>
+        <button class="set-btn primary" type="submit">{t("custom.list.save")}</button>
+        <button class="set-btn" type="button" onclick={() => named(false)}>{t("custom.list.back")}</button>
       </form>
     {/if}
   </div>
 {/snippet}
 
-<Group title="Your layouts" bare>
+<Group title={t("style.yours")} bare>
   <div class="lists" bind:this={list}>
     <div class="list">
       {#if auto}
         <div class="item" class:on={picked === AUTO}>
           <span class="pic auto" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M13 5.5A5.6 5.6 0 0 0 3 6.2 M3 3v3.3h3.3 M3 10.5a5.6 5.6 0 0 0 10-.7 M13 13V9.7H9.7" /></svg></span>
-          <span class="who"><b>Auto</b><small>Shows the layout that matches what you're doing</small></span>
-          <span class="do"><button type="button" class="set-btn small" aria-pressed={picked === AUTO} disabled={picked === AUTO} onclick={() => show(AUTO)}>{picked === AUTO ? "Picked" : "Show"}</button></span>
+          <span class="who"><b>{t("style.auto.name")}</b><small>{t("custom.auto.about")}</small></span>
+          <span class="do"><button type="button" class="set-btn small" aria-pressed={picked === AUTO} disabled={picked === AUTO} onclick={() => show(AUTO)}>{picked === AUTO ? t("custom.list.picked") : t("custom.list.show")}</button></span>
         </div>
       {/if}
       {#each here as l (l.id)}<div animate:move transition:fold>{@render item(l, true)}</div>{/each}
@@ -125,32 +121,32 @@
     {#if !here.length}
       <p class="set-note">
         {#if !layoutStore.loaded}
-          {layoutStore.error ?? "Getting your layouts from the PC…"}
+          {layoutStore.error ?? t("custom.list.loading")}
         {:else if canEdit}
-          You haven't made one for this screen yet{prefs.layout === "custom" ? `, so you'll see ${phone.on ? "the usual panels" : "Center stage"} until you do` : ""}.
+          {t("custom.list.none", { instead: prefs.layout !== "custom" ? "nothing" : phone.on ? "panels" : "center", center: t("layout.center.name") })}
         {:else}
-          There isn't one for this screen yet, but you can make one in Starglance on your PC and it'll show up here.
+          {t("custom.list.none_device")}
         {/if}
       </p>
     {/if}
     {#if others.length}
-      <span class="set-title sub">For other screens</span>
+      <span class="set-title sub">{t("custom.list.others")}</span>
       <div class="list">{#each others as l (l.id)}<div animate:move transition:fold>{@render item(l, false)}</div>{/each}</div>
     {/if}
   </div>
   {#if canEdit}
-    <div class="set-inline"><button type="button" class="set-btn" disabled={!layoutStore.room} onclick={() => edit(null)}>New layout</button><OpenFile disabled={!layoutStore.room} /></div>
-    {#if !layoutStore.room}<p class="set-note">You already have {MAX_LAYOUTS} layouts, which is the most Starglance keeps, so delete one if you want to make another.</p>{/if}
+    <div class="set-inline"><button type="button" class="set-btn" disabled={!layoutStore.room} onclick={() => edit(null)}>{t("style.new.name")}</button><OpenFile disabled={!layoutStore.room} /></div>
+    {#if !layoutStore.room}<p class="set-note">{t("custom.list.full", { n: MAX_LAYOUTS })}</p>{/if}
   {:else if here.length}
-    <p class="set-note">You can change your layouts on your PC, or on a device with Full control.</p>
+    <p class="set-note">{t("custom.list.pc_only")}</p>
   {/if}
   {#if layoutStore.loaded && layoutStore.error}<p class="set-alert" role="alert">{layoutStore.error}</p>{/if}
 </Group>
 
 {#if here.length > 1 && prefs.layout === "custom"}
-  <Group title="Switching">
-    <Row label="Quick row" hint={QUICK.find((q) => q.id === prefs.quickRow)?.hint} stack>
-      <Seg label="Quick row" options={QUICK} bind:value={prefs.quickRow} fill />
+  <Group title={t("custom.switching.title")}>
+    <Row label={t("custom.quick.row")} hint={t(`custom.quick.${prefs.quickRow}.hint`)} stack>
+      <Seg label={t("custom.quick.row")} options={QUICK} bind:value={prefs.quickRow} fill />
     </Row>
   </Group>
 {/if}

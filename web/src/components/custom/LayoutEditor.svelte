@@ -6,15 +6,15 @@
   import { actionsStore } from "../../lib/actions/store.svelte";
   import type { PanelCtx } from "../../lib/context";
   import {
-    choices, cleanText, copyFor, framed, isText, MAX_LAYOUTS, named, NAME_LEN, resized, SCREEN_IDS, SCREENS, SCROLL_ROW, sizeOf, tooSmall, withBox, withCopy, without, withPart,
+    choices, cleanText, copyFor, framed, isText, MAX_LAYOUTS, named, NAME_LEN, resized, SCREEN_IDS, screenName, SCREENS, SCROLL_ROW, sizeOf, tooSmall, withBox, withCopy, without, withPart,
     type ActionPart, type Box, type CustomLayout, type LayoutPart, type NewPart, type ScreenId,
   } from "../../lib/custom/model";
   import { grip } from "../../lib/custom/grip";
   import { madeUp } from "../../lib/custom/preview";
   import { SAMPLES, type SampleId } from "../../lib/custom/sample";
   import { layoutStore } from "../../lib/custom/store.svelte";
+  import { t } from "../../lib/lang/lang.svelte";
   import { DECKS, type Deck } from "../../lib/layouts";
-  import { PANELS } from "../../lib/panels";
   import { DISPLAYS, displaysFor, type DisplayId } from "../../lib/parts/displays";
   import { ALIGNS } from "../../lib/parts/size";
   import { READINGS } from "../../lib/parts/readings";
@@ -75,8 +75,10 @@
   let selectedId = $state<string | null>(null);
   const selected = $derived(kept?.parts.find((p) => p.id === selectedId) ?? null);
   let picking = $state<Half | null>(null);
-  const FULL = `You already have ${MAX_LAYOUTS} layouts, which is the most Starglance keeps, so delete one first.`;
-  let said = $state(""); // why the last thing asked for couldn't be done
+  const full = () => t("custom.editor.full", { n: MAX_LAYOUTS });
+  // Why the last thing asked for couldn't be done: its words are looked up where it's drawn,
+  // so it's kept as how to say it.
+  let said = $state.raw<(() => string) | null>(null);
 
   // -- changes, and taking them back
 
@@ -85,20 +87,20 @@
    * holding an arrow) are one step back. */
   function commit(next: CustomLayout | null | undefined, key = ""): boolean {
     if (!steps.commit(next, key)) return false;
-    said = "";
+    said = null;
     return true;
   }
   function open(next: string) {
     steps.clear();
     selectedId = null;
-    said = "";
+    said = null;
     onOpen(next);
   }
 
   // -- what it's drawn with: the game now, or made-up readings
 
   let doing = $state<SampleId | "live">(untrack(() => (ctx?.ship || (ctx && kept?.when === "foot") ? "live" : kept?.when === "combat" || kept?.when === "foot" ? kept.when : "flight")));
-  const shows = $derived([...(ctx ? [{ id: "live" as const, label: "Now", title: "What the game says now" }] : []), ...SAMPLES]);
+  const shows = $derived([...(ctx ? [{ id: "live" as const, label: t("custom.preview.now"), title: t("custom.preview.now_title") }] : []), ...SAMPLES.map((s) => ({ id: s.id, label: t(`custom.preview.${s.id}`) }))]);
   const started = Date.now();
   // (Made once per pick, not with each reading from the game: nothing in them changes.)
   const made = $derived(madeUp(doing === "live" ? "flight" : doing, started));
@@ -123,7 +125,7 @@
     if (!kept) return;
     const r = withPart(kept, part, at);
     if (!r) {
-      said = at ? "It doesn't fit there, so try a bigger spot." : "There's no room for it, so make another part smaller or add some rows or columns.";
+      said = at ? () => t("custom.editor.said.no_fit") : () => t("custom.editor.said.no_room");
       return;
     }
     commit(r.layout);
@@ -213,7 +215,7 @@
     if (drag && ghost && kept) {
       if (drag.how === "new") {
         if (fits) add(drag.part, ghost);
-        else said = "It doesn't fit there, so try a bigger spot.";
+        else said = () => t("custom.editor.said.no_fit");
       } else if (fits && trial && trial !== kept) commit(trial);
     }
     stop();
@@ -298,13 +300,13 @@
     const sid = selected.id;
     commit({ ...kept, parts: kept.parts.map((p) => (p.id === sid ? patch(p) : p)) }, key);
   }
-  const SIZES = [
-    { id: "auto" as const, label: "Auto", title: "Picks a size that suits the box" },
-    { id: "small" as const, label: "Small" },
-    { id: "large" as const, label: "Large" },
-    { id: "fill" as const, label: "Fill", title: "As big as the box allows" },
-  ];
-  const SIDES = ALIGNS.map((id) => ({ id, label: { left: "Left", center: "Center", right: "Right" }[id] }));
+  const SIZES = $derived([
+    { id: "auto" as const, label: t("custom.editor.text_size.auto"), title: t("custom.editor.text_size.auto_title") },
+    { id: "small" as const, label: t("custom.editor.text_size.small") },
+    { id: "large" as const, label: t("custom.editor.text_size.large") },
+    { id: "fill" as const, label: t("custom.editor.text_size.fill"), title: t("custom.editor.text_size.fill_title") },
+  ]);
+  const SIDES = $derived(ALIGNS.map((id) => ({ id, label: t(`custom.editor.align.${id}`) })));
   /** Set one of its choices, or leave it to the box again. */
   function set<K extends "text" | "align">(p: LayoutPart, key: K, v: LayoutPart[K]): LayoutPart {
     const next = { ...p, [key]: v };
@@ -312,10 +314,10 @@
     return next;
   }
   function setTitle(v: string) {
-    const t = cleanText(v);
+    const title = cleanText(v);
     change((p) => {
       const { title: _, ...rest } = p;
-      return (t ? { ...rest, title: t } : rest) as LayoutPart;
+      return (title ? { ...rest, title } : rest) as LayoutPart;
     }, "title");
   }
   /** Another way to draw it: at least the size that needs, where there's room. */
@@ -330,7 +332,7 @@
       const r = withBox(base, next.id, { x, y, w, h });
       if (r) return void commit(r);
     }
-    said = `${DISPLAYS[display].name} needs at least ${least[0]} by ${least[1]} cells, so make some room around it first.`;
+    said = () => t("custom.editor.said.display_needs", { display: DISPLAYS[display].name, w: least[0], h: least[1] });
   }
   /** Move or resize by whole cells; moving skips over what's in the way. */
   function nudge(dx: number, dy: number, dw = 0, dh = 0) {
@@ -343,9 +345,8 @@
       if (r) return void commit(r, `${dw || dh ? "size" : "move"}${p.id}`);
     }
     const { least } = sizeOf(p);
-    said = dw < 0 || dh < 0
-      ? (dw < 0 ? p.w <= least[0] : p.h <= least[1]) ? "You couldn't read it any smaller than that." : "The parts inside it need that room."
-      : "There's no room for it in that direction.";
+    const why = dw < 0 || dh < 0 ? ((dw < 0 ? p.w <= least[0] : p.h <= least[1]) ? "smallest" : "holds") : "blocked";
+    said = () => t(`custom.editor.said.${why}`);
   }
   /** As big as the free space around it lets it be. */
   function grow() {
@@ -364,7 +365,7 @@
         if (r) [l, b, more] = [r, next, true];
       }
     }
-    if (l === kept) said = "There's no free space around it.";
+    if (l === kept) said = () => t("custom.editor.said.no_space");
     else commit(l);
   }
   function remove() {
@@ -375,7 +376,7 @@
   function duplicate() {
     if (!kept || !selected) return;
     const r = withCopy(kept, selected.id);
-    if (!r) return void (said = "There isn't room for another one this size.");
+    if (!r) return void (said = () => t("custom.editor.said.no_copy"));
     commit(r.layout);
     selectedId = r.id;
   }
@@ -394,13 +395,13 @@
       case "reading":
         return p.title || READINGS[p.reading].name;
       case "panel":
-        return p.title || PANELS[p.panel].title;
+        return p.title || t(`panel.${p.panel}.title`);
       case "action":
-        return p.title || (p.action ? shortName(p.action, actionsStore.action(p.action)?.label) : "Actions button");
+        return p.title || (p.action ? shortName(p.action, actionsStore.action(p.action)?.label) : t("custom.part.action"));
       case "group":
-        return p.title || "Group";
+        return p.title || t("custom.part.group");
       case "note":
-        return p.title || "Text";
+        return p.title || t("custom.part.note");
     }
   }
 
@@ -410,7 +411,7 @@
   function setGrid(cols: number, rows: number) {
     if (!kept) return;
     const r = resized(kept, cols, rows);
-    if (!commit(r, "grid")) said = cols < kept.cols || rows < kept.rows ? "There's a part in the way, so move that first." : "That's the most a layout can have.";
+    if (!commit(r, "grid")) said = cols < kept.cols || rows < kept.rows ? () => t("custom.editor.said.in_way") : () => t("custom.editor.said.most");
   }
   function setWhen(when: Deck | null) {
     if (!kept) return;
@@ -424,19 +425,19 @@
   const copyTo = $derived(copyPick && others.includes(copyPick) ? copyPick : kept?.screen === "desktop" ? "tablet" : others[0]);
   function copyOver() {
     if (!kept) return;
-    if (!layoutStore.room) return void (said = FULL);
+    if (!layoutStore.room) return void (said = full);
     const { layout, left } = copyFor(kept, copyTo);
     // The same name, so the two are one layout on two screens; unless that's taken.
     const l = { ...layout, name: layoutStore.freeName(kept.name, copyTo) };
     layoutStore.put(l);
     open(l.id);
-    if (left) said = `${left === 1 ? "One part" : `${left} parts`} didn't fit on this screen, so ${left === 1 ? "it was" : "they were"} left out.`;
+    if (left) said = () => t("custom.editor.said.left_out", { n: left });
   }
   function another() {
     if (!kept) return;
     const l = layoutStore.duplicate(kept.id);
     if (l) open(l.id);
-    else said = FULL;
+    else said = full;
   }
   function deleteLayout() {
     layoutStore.remove(id);
@@ -480,34 +481,34 @@
 <svelte:window onkeydown={onKey} onpointermove={onMove} onpointerup={onUp} onpointercancel={stop} />
 
 {#if kept && shown}
-  <div class="editor" in:ease|global class:busy={!!drag} aria-label="Edit layout" role="region">
+  <div class="editor" in:ease|global class:busy={!!drag} aria-label={t("custom.editor.title")} role="region">
     <header class="topbar pywebview-drag-region">
-      <h1>Edit layout</h1>
-      <select class="set-select which" aria-label="Layout" value={id} onchange={(e) => (e.currentTarget.value === "+" ? ((e.currentTarget.value = id), onNew()) : open(e.currentTarget.value))}>
-        {#each layoutStore.all as l (l.id)}<option value={l.id}>{l.name} ({SCREENS[l.screen].name})</option>{/each}
-        {#if layoutStore.room}<option value="+">New layout…</option>{/if}
+      <h1>{t("custom.editor.title")}</h1>
+      <select class="set-select which" aria-label={t("custom.editor.which")} value={id} onchange={(e) => (e.currentTarget.value === "+" ? ((e.currentTarget.value = id), onNew()) : open(e.currentTarget.value))}>
+        {#each layoutStore.all as l (l.id)}<option value={l.id}>{t("custom.name_screen", { name: l.name, screen: screenName(l.screen) })}</option>{/each}
+        {#if layoutStore.room}<option value="+">{t("custom.editor.new")}</option>{/if}
       </select>
       <div class="show">
-        <span class="label">Preview</span>
+        <span class="label">{t("custom.preview.label")}</span>
         {#if phone.on}
-          <select class="set-select" aria-label="What it's drawn with" bind:value={doing}>
+          <select class="set-select" aria-label={t("custom.preview.with")} bind:value={doing}>
             {#each shows as s (s.id)}<option value={s.id}>{s.label}</option>{/each}
           </select>
         {:else}
-          <Seg label="What it's drawn with" options={shows} bind:value={doing} />
+          <Seg label={t("custom.preview.with")} options={shows} bind:value={doing} />
         {/if}
       </div>
       <span class="gap"></span>
-      <button type="button" class="set-btn" disabled={!steps.canUndo} onclick={() => steps.undo()} title="Undo (Ctrl+Z)">Undo</button>
-      <button type="button" class="set-btn" disabled={!steps.canRedo} onclick={() => steps.redo()} title="Redo (Ctrl+Shift+Z)">Redo</button>
-      <button type="button" class="set-btn primary" onclick={onClose}>Done</button>
+      <button type="button" class="set-btn" disabled={!steps.canUndo} onclick={() => steps.undo()} title={t("custom.editor.undo.title")}>{t("custom.editor.undo.label")}</button>
+      <button type="button" class="set-btn" disabled={!steps.canRedo} onclick={() => steps.redo()} title={t("custom.editor.redo.title")}>{t("custom.editor.redo.label")}</button>
+      <button type="button" class="set-btn primary" onclick={onClose}>{t("settings.done")}</button>
       <WindowButtons />
     </header>
 
-    <div class="sides"><Seg label="Panel" fill options={[{ id: "add", label: "Add" }, { id: "edit", label: selected ? nameOf(selected) : "Layout" }]} bind:value={side} /></div>
+    <div class="sides"><Seg label={t("custom.editor.sides.label")} fill options={[{ id: "add", label: t("custom.editor.sides.add") }, { id: "edit", label: selected ? nameOf(selected) : t("custom.editor.layout.title") }]} bind:value={side} /></div>
 
     <!-- (Holding a finger down would otherwise open the browser's own menu.) -->
-    <aside class="lib" class:behind={side !== "add"} aria-label="Add" bind:this={list} oncontextmenu={(e) => (held || carried) && e.preventDefault()}>
+    <aside class="lib" class:behind={side !== "add"} aria-label={t("custom.editor.sides.add")} bind:this={list} oncontextmenu={(e) => (held || carried) && e.preventDefault()}>
       <Library ctx={drawn} busy={!!drag} onPress={press} onAdd={(part) => (dragged ? (dragged = false) : add(part))} />
     </aside>
 
@@ -515,11 +516,11 @@
       <!-- The screen it's for, at its own size, drawn to fit. -->
       <div class="device" style:width="{screen.w * k}px" style:height="{wholeH * k}px">
         <div class="glass" style:width="{screen.w}px" style:height="{wholeH}px" style:transform="scale({k})">
-          <div class="stub" style:height="{screen.bar - 16}px" style:margin="8px {pad}px"><span>Top bar</span></div>
+          <div class="stub" style:height="{screen.bar - 16}px" style:margin="8px {pad}px"><span>{t("custom.editor.stub.bar")}</span></div>
           <div class="room" style:width="{roomW}px" style:height="{roomH}px" style:margin-inline="{pad}px">
-            <LayoutView layout={shown} ctx={drawn} off="Edit" editing />
+            <LayoutView layout={shown} ctx={drawn} off={t("custom.off.edit")} editing />
           </div>
-          {#if screen.nav}<div class="stub nav" style:height="{screen.nav}px"><span>Sections</span></div>{/if}
+          {#if screen.nav}<div class="stub nav" style:height="{screen.nav}px"><span>{t("custom.editor.stub.nav")}</span></div>{/if}
         </div>
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (Esc does the same) -->
         <div
@@ -544,8 +545,8 @@
               style:top="calc(var(--ch) * {p.y})"
               style:width="calc(var(--cw) * {p.w})"
               style:height="calc(var(--ch) * {p.h})"
-              aria-label="{nameOf(p)}, {p.w} by {p.h}"
-              data-tag="{nameOf(p)} · {p.w} × {p.h}"
+              aria-label={t("custom.editor.slot.label", { name: nameOf(p), w: p.w, h: p.h })}
+              data-tag={t("custom.editor.slot.tag", { name: nameOf(p), w: p.w, h: p.h })}
               aria-pressed={p.id === selectedId}
               onpointerdown={(e) => grab(e, p)}
               onclick={() => ((selectedId = p.id), (side = "edit"))}
@@ -576,18 +577,18 @@
             {/each}
           {/each}
           {#if !kept.parts.length && !drag}
-            <p class="empty">{touch.on ? "Tap a part in the list to add it, or hold it for a moment and drag it over here." : "Click a part in the list to add it, or drag it over here."}</p>
+            <p class="empty">{t("custom.editor.empty", { touch: touch.on ? "yes" : "no" })}</p>
           {/if}
         </div>
       </div>
     </section>
 
-    <aside class="inspector set-page" class:behind={side !== "edit"} aria-label={selected ? nameOf(selected) : "Layout"}>
+    <aside class="inspector set-page" class:behind={side !== "edit"} aria-label={selected ? nameOf(selected) : t("custom.editor.layout.title")}>
       {#if selected}
         {@const p = selected}
         {#if p.kind === "reading"}
           <Group title={READINGS[p.reading].name} bare>
-            <div class="displays" role="radiogroup" aria-label="How it's drawn">
+            <div class="displays" role="radiogroup" aria-label={t("custom.displays.label")}>
               {#each displaysFor(p.reading) as d (d)}
                 {@const [dw, dh] = DISPLAYS[d].size}
                 {@const s = Math.min(80 / (dw * 32), 58 / (dh * 32))}
@@ -615,30 +616,30 @@
             />
           {/key}
         {/if}
-        <Group title={p.kind === "reading" ? undefined : p.kind === "action" ? "Actions button" : p.kind === "panel" ? PANELS[p.panel].title : p.kind === "group" ? "Group" : "Text"}>
+        <Group title={p.kind === "reading" ? undefined : p.kind === "action" ? t("custom.part.action") : p.kind === "panel" ? t(`panel.${p.panel}.title`) : p.kind === "group" ? t("custom.part.group") : t("custom.part.note")}>
           {#if p.kind === "action"}
             <ActionFields
               button={asButton(p)}
               bind:picking
               onAction={(half, name) => setButton(withAction(asButton(p), half, name, (n) => !!actionsStore.action(n)))}
               onKind={(kind) => setButton(asKind(asButton(p), kind))}
-              onTreatment={(t) => setButton({ ...asButton(p), treatment: t ?? undefined })}
+              onTreatment={(how) => setButton({ ...asButton(p), treatment: how ?? undefined })}
               onLabel={setTitle}
             />
           {:else}
-            <Row label={p.kind === "note" ? "Text" : "Name"} hint={p.kind === "reading" || p.kind === "panel" ? "Leave this empty to use its usual name." : undefined} stack>
+            <Row label={p.kind === "note" ? t("custom.editor.name.text") : t("custom.editor.name.label")} hint={p.kind === "reading" || p.kind === "panel" ? t("custom.editor.name.hint") : undefined} stack>
               <input
                 class="set-input"
-                aria-label={p.kind === "note" ? "Text" : "Name"}
+                aria-label={p.kind === "note" ? t("custom.editor.name.text") : t("custom.editor.name.label")}
                 maxlength={NAME_LEN}
                 value={p.title ?? ""}
-                placeholder={p.kind === "reading" ? READINGS[p.reading].name : p.kind === "panel" ? PANELS[p.panel].title : ""}
+                placeholder={p.kind === "reading" ? READINGS[p.reading].name : p.kind === "panel" ? t(`panel.${p.panel}.title`) : ""}
                 oninput={(e) => setTitle(e.currentTarget.value)}
               />
             </Row>
             {#if p.kind === "reading" || p.kind === "panel"}
               <Toggle
-                label="Show its name"
+                label={t("custom.editor.named")}
                 checked={named(p)}
                 onchange={(on) =>
                   change((q) => {
@@ -648,44 +649,44 @@
               />
             {/if}
             {#if isText(p)}
-              <Row label="Text size" stack>
-                <Seg label="Text size" fill options={SIZES} value={p.text ?? "auto"} onchange={(v) => change((q) => set(q, "text", v === "auto" ? undefined : v))} />
+              <Row label={t("custom.editor.text_size.label")} stack>
+                <Seg label={t("custom.editor.text_size.label")} fill options={SIZES} value={p.text ?? "auto"} onchange={(v) => change((q) => set(q, "text", v === "auto" ? undefined : v))} />
               </Row>
-              <Row label="Align">
-                <Seg label="Align" options={SIDES} value={p.align ?? (p.kind === "reading" && p.display !== "words" ? "center" : "left")} onchange={(v) => change((q) => set(q, "align", v))} />
+              <Row label={t("custom.editor.align.label")}>
+                <Seg label={t("custom.editor.align.label")} options={SIDES} value={p.align ?? (p.kind === "reading" && p.display !== "words" ? "center" : "left")} onchange={(v) => change((q) => set(q, "align", v))} />
               </Row>
             {/if}
-            <Toggle label="Border and background" checked={framed(p)} onchange={(on) => change((q) => ({ ...q, frame: on }))} />
+            <Toggle label={t("custom.editor.framed")} checked={framed(p)} onchange={(on) => change((q) => ({ ...q, frame: on }))} />
           {/if}
         </Group>
-        <Group title="Place and size" note="Drag it around, or move it with the arrow keys. Hold Shift with an arrow to resize it.">
-          <Row label="From the left"><Stepper label="From the left" value={p.x} onStep={(n) => nudge(n, 0)} /></Row>
-          <Row label="From the top"><Stepper label="From the top" value={p.y} onStep={(n) => nudge(0, n)} /></Row>
-          <Row label="Width"><Stepper label="Width" value={p.w} onStep={(n) => nudge(0, 0, n, 0)} /></Row>
-          <Row label="Height"><Stepper label="Height" value={p.h} onStep={(n) => nudge(0, 0, 0, n)} /></Row>
-          <Row label="Fill the gap" hint="Grows it into the free space around it."><button type="button" class="set-btn" onclick={grow}>Fill</button></Row>
+        <Group title={t("custom.editor.place.title")} note={t("custom.editor.place.note")}>
+          <Row label={t("custom.editor.place.left")}><Stepper label={t("custom.editor.place.left")} value={p.x} onStep={(n) => nudge(n, 0)} /></Row>
+          <Row label={t("custom.editor.place.top")}><Stepper label={t("custom.editor.place.top")} value={p.y} onStep={(n) => nudge(0, n)} /></Row>
+          <Row label={t("custom.editor.place.width")}><Stepper label={t("custom.editor.place.width")} value={p.w} onStep={(n) => nudge(0, 0, n, 0)} /></Row>
+          <Row label={t("custom.editor.place.height")}><Stepper label={t("custom.editor.place.height")} value={p.h} onStep={(n) => nudge(0, 0, 0, n)} /></Row>
+          <Row label={t("custom.editor.grow.label")} hint={t("custom.editor.grow.hint")}><button type="button" class="set-btn" onclick={grow}>{t("custom.editor.grow.button")}</button></Row>
         </Group>
         <div class="set-inline">
-          <button type="button" class="set-btn" onclick={duplicate}>Duplicate</button>
+          <button type="button" class="set-btn" onclick={duplicate}>{t("custom.editor.part.duplicate")}</button>
           <Ask
-            label="Delete"
+            label={t("custom.editor.part.delete")}
             class="set-btn danger"
             danger
-            question={p.kind === "group" && kept.parts.some((q) => q.in === p.id) ? "Delete the group and everything in it?" : null}
+            question={p.kind === "group" && kept.parts.some((q) => q.in === p.id) ? t("custom.editor.part.delete_group") : null}
             onyes={remove}
           />
         </div>
       {:else}
-        <Group title="Layout" note="Select a part to change its settings.">
-          <Row label="Name" stack>
-            <input class="set-input" aria-label="Name" maxlength={NAME_LEN} value={kept.name} onchange={(e) => commit({ ...kept, name: cleanText(e.currentTarget.value) || kept.name })} />
+        <Group title={t("custom.editor.layout.title")} note={t("custom.editor.layout.note")}>
+          <Row label={t("custom.editor.name.label")} stack>
+            <input class="set-input" aria-label={t("custom.editor.name.label")} maxlength={NAME_LEN} value={kept.name} onchange={(e) => commit({ ...kept, name: cleanText(e.currentTarget.value) || kept.name })} />
           </Row>
-          <Row label="Columns" hint="More columns let you place parts more precisely."><Stepper label="Columns" value={kept.cols} onStep={(n) => setGrid(kept.cols + n, kept.rows)} /></Row>
-          <Row label="Rows"><Stepper label="Rows" value={kept.rows} onStep={(n) => setGrid(kept.cols, kept.rows + n)} /></Row>
+          <Row label={t("custom.editor.grid.cols")} hint={t("custom.editor.grid.cols_hint")}><Stepper label={t("custom.editor.grid.cols")} value={kept.cols} onStep={(n) => setGrid(kept.cols + n, kept.rows)} /></Row>
+          <Row label={t("custom.editor.grid.rows")}><Stepper label={t("custom.editor.grid.rows")} value={kept.rows} onStep={(n) => setGrid(kept.cols, kept.rows + n)} /></Row>
           {#if screen.phone}
             <Toggle
-              label="Let it scroll"
-              hint="The rows keep their height, so the layout can be longer than the screen."
+              label={t("custom.editor.scroll.label")}
+              hint={t("custom.editor.scroll.hint")}
               checked={!!kept.scroll}
               onchange={(on) => {
                 const { scroll: _, ...rest } = kept;
@@ -694,10 +695,10 @@
             />
           {/if}
         </Group>
-        <Group title="Switching">
+        <Group title={t("custom.switching.title")}>
           <Toggle
-            label="Show in the quick row"
-            hint="Gives it a button in the top bar, or just under it."
+            label={t("custom.editor.quick.label")}
+            hint={t("custom.editor.quick.hint")}
             checked={!kept.hidden}
             onchange={(on) => {
               const { hidden: _, ...rest } = kept;
@@ -705,40 +706,40 @@
             }}
           />
           <Row
-            label="Show it automatically"
-            hint={clash ? `${clash.name} is set to this too, so you'll get whichever one is higher in your list.` : "When you've picked Auto, this layout comes up whenever you're doing this."}
+            label={t("custom.editor.when.label")}
+            hint={clash ? t("custom.editor.when.clash", { name: clash.name }) : t("custom.editor.when.hint")}
             stack
           >
-            <select class="set-select" aria-label="Show it automatically" value={kept.when ?? ""} onchange={(e) => setWhen((e.currentTarget.value || null) as Deck | null)}>
-              <option value="">Never</option>
-              {#each DECKS as d (d.id)}<option value={d.id}>{{ flight: "While you're flying", combat: "In combat", foot: "When you're on foot", ops: "During a live op" }[d.id]}</option>{/each}
+            <select class="set-select" aria-label={t("custom.editor.when.label")} value={kept.when ?? ""} onchange={(e) => setWhen((e.currentTarget.value || null) as Deck | null)}>
+              <option value="">{t("custom.editor.when.never")}</option>
+              {#each DECKS as d (d.id)}<option value={d.id}>{t(`custom.editor.when.${d.id}`)}</option>{/each}
             </select>
           </Row>
         </Group>
-        <Group title="Other screens">
-          <Row label="Copy for" hint="Makes a copy that fits another screen. Each device shows the one that was made for its own screen." stack>
+        <Group title={t("custom.editor.copy.title")}>
+          <Row label={t("custom.editor.copy.label")} hint={t("custom.editor.copy.hint")} stack>
             <span class="set-inline">
-              <select class="set-select" aria-label="Copy for" value={copyTo} onchange={(e) => (copyPick = e.currentTarget.value as ScreenId)}>
-                {#each others as s (s)}<option value={s}>{SCREENS[s].name}</option>{/each}
+              <select class="set-select" aria-label={t("custom.editor.copy.label")} value={copyTo} onchange={(e) => (copyPick = e.currentTarget.value as ScreenId)}>
+                {#each others as s (s)}<option value={s}>{screenName(s)}</option>{/each}
               </select>
-              <button type="button" class="set-btn" onclick={copyOver}>Copy</button>
+              <button type="button" class="set-btn" onclick={copyOver}>{t("custom.editor.copy.button")}</button>
             </span>
           </Row>
         </Group>
         <div class="set-inline">
-          <button type="button" class="set-btn" onclick={another}>Duplicate layout</button>
-          <button type="button" class="set-btn" onclick={() => kept && share({ layout: kept })}>Share…</button>
-          <Ask label="Delete layout" class="set-btn danger" danger question="Delete {kept.name}?" yes="Delete it" onyes={deleteLayout} />
+          <button type="button" class="set-btn" onclick={another}>{t("custom.editor.duplicate")}</button>
+          <button type="button" class="set-btn" onclick={() => kept && share({ layout: kept })}>{t("custom.list.share")}</button>
+          <Ask label={t("custom.editor.delete")} class="set-btn danger" danger question={t("custom.list.delete_ask", { name: kept.name })} yes={t("custom.list.delete_yes")} onyes={deleteLayout} />
         </div>
       {/if}
       {#if small.length}
         <p class="set-alert warn">
-          {small.length === 1 ? "One button is" : `${small.length} buttons are`} smaller than a fingertip on this screen{small.length <= 3 ? ` (${small.map(nameOf).join(", ")})` : ""}, so make {small.length === 1 ? "it" : "them"} bigger or you'll probably miss.
+          {small.length <= 3 ? t("custom.editor.small.named", { n: small.length, names: small.map(nameOf).join(", ") }) : t("custom.editor.small.many", { n: small.length })}
         </p>
       {/if}
     </aside>
 
-    <p class="said" role="status">{layoutStore.error ?? said}</p>
+    <p class="said" role="status">{layoutStore.error ?? said?.() ?? ""}</p>
     {#if carried}
       <div class="carried" style:left="{carried.x / carried.z}px" style:top="{carried.y / carried.z}px"><span transition:pop={{ from: "bottom" }}>{carried.name}</span></div>
     {/if}

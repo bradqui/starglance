@@ -4,8 +4,8 @@
 import type { Scheme } from "../themes";
 import type { CustomTheme } from "./model";
 
+/** (Its one line is a word: `ready.<id>.blurb`. Its name is a name, like a built-in theme's.) */
 export interface Ready extends CustomTheme {
-  blurb: string;
   /** The side it was made for. */
   home: Scheme;
 }
@@ -13,7 +13,6 @@ export const READY: Ready[] = [
   {
     id: "blueprint",
     name: "Blueprint",
-    blurb: "White lines on drafting blue",
     home: "dark",
     base: "SG",
     design: "precision",
@@ -33,7 +32,6 @@ export const READY: Ready[] = [
   {
     id: "nightwatch",
     name: "Night watch",
-    blurb: "Deep red, easy on your eyes in a dark room",
     home: "dark",
     base: "DRAK",
     design: "instrument",
@@ -52,7 +50,6 @@ export const READY: Ready[] = [
   {
     id: "carbon",
     name: "Carbon",
-    blurb: "Woven carbon and orange, like a race car's dash",
     home: "dark",
     base: "ARGO",
     design: "bold",
@@ -73,7 +70,6 @@ export const READY: Ready[] = [
   {
     id: "nebula",
     name: "Nebula",
-    blurb: "See-through panels over violet clouds and stars",
     home: "dark",
     base: "GAMA",
     design: "glass",
@@ -92,7 +88,6 @@ export const READY: Ready[] = [
   {
     id: "phosphor",
     name: "Phosphor",
-    blurb: "An old green screen, scan lines and all",
     home: "dark",
     base: "MISC",
     design: "holo",
@@ -110,7 +105,6 @@ export const READY: Ready[] = [
   {
     id: "paper",
     name: "Paper map",
-    blurb: "Ink on a contour map, best in light",
     home: "light",
     base: "BANU",
     design: "bold",

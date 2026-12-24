@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { t } from "../../lib/lang/lang.svelte";
   import { fillCss } from "../../lib/look/build";
   import { alphaOf, solidOf, withAlpha } from "../../lib/look/color";
   import { MAX_STOPS, tidy, some, type Back, type Fill } from "../../lib/look/model";
-  import { FADE_IDS, FADES, PATTERN_IDS, patternInk, patternKind, patternLayers, type FadeId, type Pattern, type PatternId } from "../../lib/look/patterns";
+  import { FADE_IDS, PATTERN_IDS, patternInk, patternKind, patternLayers, type FadeId, type Pattern, type PatternId } from "../../lib/look/patterns";
   import Group from "../settings/Group.svelte";
   import Row from "../settings/Row.svelte";
   import Seg from "../settings/Seg.svelte";
@@ -33,10 +34,10 @@
   // -- the color
 
   const FILLS = $derived([
-    { id: "usual" as const, label: "Usual", title: "The way the style draws it" },
-    { id: "flat" as const, label: "Plain", title: page ? "Just the background color" : "Just the panel color" },
-    { id: "linear" as const, label: "Blend", title: "Colors that run into each other" },
-    { id: "radial" as const, label: "Round", title: "Colors that spread out from one spot" },
+    { id: "usual" as const, label: t("backdrop.fill.usual.label"), title: t("backdrop.fill.usual.title") },
+    { id: "flat" as const, label: t("backdrop.fill.flat.label"), title: page ? t("backdrop.fill.flat.title_page") : t("backdrop.fill.flat.title_panel") },
+    { id: "linear" as const, label: t("backdrop.fill.linear.label"), title: t("backdrop.fill.linear.title") },
+    { id: "radial" as const, label: t("backdrop.fill.radial.label"), title: t("backdrop.fill.radial.title") },
   ]);
   const fill = $derived(b.fill);
   const stops = $derived(fill && fill.kind !== "flat" ? fill.stops : []);
@@ -67,35 +68,35 @@
   const toggle = (id: string) => (open = open === id ? "" : id);
 </script>
 
-<Group title={page ? "Background" : "Panel background"}>
-  <Row label="Color" stack><Seg label="Color" fill options={FILLS} value={fill?.kind ?? "usual"} onchange={pick} /></Row>
+<Group title={page ? t("backdrop.title.page") : t("backdrop.title.panel")}>
+  <Row label={t("backdrop.color")} stack><Seg label={t("backdrop.color")} fill options={FILLS} value={fill?.kind ?? "usual"} onchange={pick} /></Row>
   {#if fill && fill.kind !== "flat"}
     <div class="blend" style:background="{fillCss(fill, flat)}, {solidOf(flat)}" aria-hidden="true"></div>
     {#each stops as c, i (i)}
-      <ColorField label="Color {i + 1}" value={c} clear open={open === `stop${i}`} onopen={() => toggle(`stop${i}`)} onchange={(v) => setStops(stops.map((s, j) => (j === i ? v : s)), `stop${i}`)} />
+      <ColorField label={t("backdrop.stop", { n: i + 1 })} value={c} clear open={open === `stop${i}`} onopen={() => toggle(`stop${i}`)} onchange={(v) => setStops(stops.map((s, j) => (j === i ? v : s)), `stop${i}`)} />
     {/each}
     <div class="set-row">
-      <span class="set-hint">{stops.length < MAX_STOPS ? `You can blend up to ${MAX_STOPS} colors.` : "That's as many as it can blend."}</span>
+      <span class="set-hint">{stops.length < MAX_STOPS ? t("backdrop.stops.up_to", { n: MAX_STOPS }) : t("backdrop.stops.most")}</span>
       <span class="set-inline">
-        <button type="button" class="set-btn" disabled={stops.length >= MAX_STOPS} onclick={() => setStops([...stops, stops[stops.length - 1]])}>Add</button>
-        <button type="button" class="set-btn" disabled={stops.length <= 2} onclick={() => setStops(stops.slice(0, -1))}>Remove</button>
+        <button type="button" class="set-btn" disabled={stops.length >= MAX_STOPS} onclick={() => setStops([...stops, stops[stops.length - 1]])}>{t("backdrop.stops.add")}</button>
+        <button type="button" class="set-btn" disabled={stops.length <= 2} onclick={() => setStops(stops.slice(0, -1))}>{t("backdrop.stops.remove")}</button>
       </span>
     </div>
     {#if fill.kind === "linear"}
-      <Slider label="Direction" value={fill.angle} min={0} max={360} step={5} unit="°" onchange={(angle) => set({ fill: { ...fill, angle } }, "angle")} />
+      <Slider label={t("backdrop.direction")} value={fill.angle} min={0} max={360} step={5} unit="°" onchange={(angle) => set({ fill: { ...fill, angle } }, "angle")} />
     {:else}
-      <Slider label="Center, left to right" value={fill.x} min={0} max={100} unit="%" onchange={(x) => set({ fill: { ...fill, x } }, "x")} />
-      <Slider label="Center, top to bottom" value={fill.y} min={0} max={100} unit="%" onchange={(y) => set({ fill: { ...fill, y } }, "y")} />
+      <Slider label={t("backdrop.center.x")} value={fill.x} min={0} max={100} unit={t("unit.percent")} onchange={(x) => set({ fill: { ...fill, x } }, "x")} />
+      <Slider label={t("backdrop.center.y")} value={fill.y} min={0} max={100} unit={t("unit.percent")} onchange={(y) => set({ fill: { ...fill, y } }, "y")} />
     {/if}
   {/if}
 </Group>
 
-<Group title="Pattern" bare>
-  <div class="set-picks" role="radiogroup" aria-label="Pattern">
-    <button type="button" class="set-pick" class:on={!pattern} role="radio" aria-checked={!pattern} onclick={() => set({ pattern: undefined })}><span class="pic"></span>None</button>
+<Group title={t("backdrop.patterns.title")} bare>
+  <div class="set-picks" role="radiogroup" aria-label={t("backdrop.patterns.title")}>
+    <button type="button" class="set-pick" class:on={!pattern} role="radio" aria-checked={!pattern} onclick={() => set({ pattern: undefined })}><span class="pic"></span>{t("backdrop.patterns.none")}</button>
     {#each ids as id (id)}
       <button type="button" class="set-pick" class:on={pattern?.id === id} role="radio" aria-checked={pattern?.id === id} onclick={() => pattern?.id !== id && set({ pattern: tidy({ id, color: pattern && !patternKind(id).material === !patternKind(pattern.id).material ? pattern.color : undefined, fade: pattern?.fade }) })}>
-        <span class="pic" style:background={picture(id)}></span>{patternKind(id).name}
+        <span class="pic" style:background={picture(id)}></span>{t(`backdrop.pattern.${id}`)}
       </button>
     {/each}
   </div>
@@ -103,11 +104,11 @@
     <div class="set-card">
       {#if pattern.id !== "nebula" && pattern.id !== "tunnel"}
         <!-- (the preview is drawn smaller than your screen: this isn't) -->
-        <div class="blend real" title="How it looks at its real size" style:background="{patternLayers(pattern, solidOf(accent), !page).join(', ')}, linear-gradient({solidOf(flat)} 0 0)" aria-hidden="true"></div>
+        <div class="blend real" title={t("backdrop.patterns.real")} style:background="{patternLayers(pattern, solidOf(accent), !page).join(', ')}, linear-gradient({solidOf(flat)} 0 0)" aria-hidden="true"></div>
       {/if}
       <ColorField
-        label="Pattern color"
-        hint={kind.material ? "This tints it, and how solid it is sets how strong it looks." : "Usually a faint version of your accent."}
+        label={t("backdrop.patterns.color.label")}
+        hint={kind.material ? t("backdrop.patterns.color.tints") : t("backdrop.patterns.color.faint")}
         value={pattern.color ?? patternInk(pattern.id, solidOf(accent), !page)}
         clear
         set={!!pattern.color}
@@ -117,17 +118,17 @@
         onreset={() => setPattern({ color: undefined })}
       />
       {#if page || !kind.one}
-        <Slider label="Size" value={pattern.size ?? kind.size[0]} min={kind.size[1]} max={kind.size[2]} set={pattern.size != null} onchange={(size) => setPattern({ size }, "size")} onreset={() => setPattern({ size: undefined })} />
+        <Slider label={t("backdrop.patterns.size")} value={pattern.size ?? kind.size[0]} min={kind.size[1]} max={kind.size[2]} set={pattern.size != null} onchange={(size) => setPattern({ size }, "size")} onreset={() => setPattern({ size: undefined })} />
       {/if}
       {#if kind.weight}
-        <Slider label="Thickness" value={pattern.weight ?? kind.weight[0]} min={kind.weight[1]} max={kind.weight[2]} step={0.5} set={pattern.weight != null} onchange={(weight) => setPattern({ weight }, "weight")} onreset={() => setPattern({ weight: undefined })} />
+        <Slider label={t("backdrop.patterns.thickness")} value={pattern.weight ?? kind.weight[0]} min={kind.weight[1]} max={kind.weight[2]} step={0.5} set={pattern.weight != null} onchange={(weight) => setPattern({ weight }, "weight")} onreset={() => setPattern({ weight: undefined })} />
       {/if}
       {#if kind.angle !== undefined}
-        <Slider label="Direction" value={pattern.angle ?? kind.angle} min={0} max={180} step={kind.turn ?? 5} unit="°" set={pattern.angle != null} onchange={(angle) => setPattern({ angle }, "turn")} onreset={() => setPattern({ angle: undefined })} />
+        <Slider label={t("backdrop.direction")} value={pattern.angle ?? kind.angle} min={0} max={180} step={kind.turn ?? 5} unit="°" set={pattern.angle != null} onchange={(angle) => setPattern({ angle }, "turn")} onreset={() => setPattern({ angle: undefined })} />
       {/if}
       {#if page}
-        <Row label="Fade it out toward" stack>
-          <Seg label="Fade it out toward" fill options={FADE_IDS.map((id) => ({ id, label: FADES[id].name }))} value={pattern.fade ?? "none"} onchange={(f: FadeId) => setPattern({ fade: f === "none" ? undefined : f })} />
+        <Row label={t("backdrop.patterns.fade")} stack>
+          <Seg label={t("backdrop.patterns.fade")} fill options={FADE_IDS.map((id) => ({ id, label: t(`backdrop.fade.${id}`) }))} value={pattern.fade ?? "none"} onchange={(f: FadeId) => setPattern({ fade: f === "none" ? undefined : f })} />
         </Row>
       {/if}
     </div>
@@ -135,9 +136,9 @@
 </Group>
 
 {#if page}
-  <Group title="Finish">
-    <Slider label="Darker edges" value={b.edges ?? 0} min={0} max={100} step={5} unit="%" onchange={(edges) => set({ edges: edges || undefined }, "edges")} />
-    <Slider label="Grain" value={b.grain ?? 0} min={0} max={100} step={5} unit="%" onchange={(grain) => set({ grain: grain || undefined }, "grain")} />
+  <Group title={t("backdrop.finish.title")}>
+    <Slider label={t("backdrop.finish.edges")} value={b.edges ?? 0} min={0} max={100} step={5} unit={t("unit.percent")} onchange={(edges) => set({ edges: edges || undefined }, "edges")} />
+    <Slider label={t("backdrop.finish.grain")} value={b.grain ?? 0} min={0} max={100} step={5} unit={t("unit.percent")} onchange={(grain) => set({ grain: grain || undefined }, "grain")} />
   </Group>
 {/if}
 

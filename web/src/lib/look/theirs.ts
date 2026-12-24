@@ -2,6 +2,7 @@
 // come from somebody else, so they go through the readers a shared file does, and into your
 // own only as a shared file does: opened, looked at, and added.
 import { parseLayout, type CustomLayout } from "../custom/model";
+import { t } from "../lang/lang.svelte";
 import { openPicked } from "../share/ask";
 import { fileName, pack, toText, type Doc } from "../share/file";
 import { saveFile } from "../share/pc";
@@ -18,7 +19,7 @@ export function parseTheirs(raw: unknown): Theirs {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   return {
     layouts: list(r.layouts).flatMap((l) => parseLayout(l, false) ?? []),
-    themes: list(r.themes).flatMap((t) => parseTheme(t, false) ?? []),
+    themes: list(r.themes).flatMap((x) => parseTheme(x, false) ?? []),
   };
 }
 
@@ -27,7 +28,7 @@ export async function askTheirs(member: string, hub: string | null): Promise<The
   const id = encodeURIComponent(member);
   const r = await fetch(hub === null ? `/api/looks/${id}` : `/api/fleet/looks?hub=${encodeURIComponent(hub)}&member=${id}`, { cache: "no-store" });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error((data as { error?: string }).error ?? `The hub said ${r.status}.`);
+  if (!r.ok) throw new Error((data as { error?: string }).error ?? t("lookedit.theirs.refused", { status: String(r.status) }));
   return parseTheirs(data);
 }
 

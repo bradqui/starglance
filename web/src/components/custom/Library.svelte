@@ -1,44 +1,72 @@
 <script lang="ts" module>
+  import { t } from "../../lib/lang/lang.svelte";
   import { PANEL_IDS, PANELS } from "../../lib/panels";
   import { displaysFor } from "../../lib/parts/displays";
   import { ABOUT } from "../../lib/parts/about";
   import { GROUPS, READING_IDS, READINGS } from "../../lib/parts/readings";
   import type { NewPart as Part_ } from "../../lib/custom/model";
 
+  // (This list is made once, so it holds what each thing is and never its words: those are
+  // looked up where they're drawn, `nameOf`, `aboutOf` and `titleOf`.)
   interface Item {
     key: string;
-    name: string;
-    /** What it is, in a sentence. */
-    about: string;
     part: Part_;
   }
   // (A section is known by its id. Its title is only what's shown.)
-  const LIB: { id: string; title: string; items: Item[] }[] = [
+  const LIB: { id: string; items: Item[] }[] = [
     {
       id: "blocks",
-      title: "Building blocks",
       items: [
-        { key: "group", name: "Group", about: "A panel that holds other parts. When you move it, everything in it moves too.", part: { kind: "group", title: "Group" } },
-        { key: "note", name: "Text", about: "Anything you want to write yourself, like a reminder or a heading.", part: { kind: "note", title: "Text" } },
-        { key: "action", name: "Actions button", about: "A button that does something in the game, like your landing gear, your lights, or push to talk.", part: { kind: "action", button: "button", action: null } },
+        // (These two titles are kept in the layout, as if the player had typed them.)
+        { key: "group", part: { kind: "group", title: "Group" } },
+        { key: "note", part: { kind: "note", title: "Text" } },
+        { key: "action", part: { kind: "action", button: "button", action: null } },
       ],
     },
     ...GROUPS.map((g) => ({
       id: g.id as string,
-      title: g.name,
-      items: READING_IDS.filter((r) => READINGS[r].group === g.id).map((r) => ({
-        key: `r:${r}`,
-        name: READINGS[r].name,
-        about: ABOUT[r],
-        part: { kind: "reading", reading: r, display: displaysFor(r)[0] } as Part_,
-      })),
+      items: READING_IDS.filter((r) => READINGS[r].group === g.id).map((r) => ({ key: `r:${r}`, part: { kind: "reading", reading: r, display: displaysFor(r)[0] } as Part_ })),
     })),
     {
       id: "panels",
-      title: "Whole panels",
-      items: PANEL_IDS.filter((p) => p !== "heading" && p !== "actions").map((p) => ({ key: `p:${p}`, name: PANELS[p].title, about: `${PANELS[p].blurb}.`, part: { kind: "panel", panel: p } as Part_ })),
+      items: PANEL_IDS.filter((p) => p !== "heading" && p !== "actions").map((p) => ({ key: `p:${p}`, part: { kind: "panel", panel: p } as Part_ })),
     },
   ];
+
+  /** A part's name in the list. */
+  function nameOf(i: Item): string {
+    const p = i.part;
+    switch (p.kind) {
+      case "reading":
+        return READINGS[p.reading].name;
+      case "panel":
+        return t(`panel.${p.panel}.title`);
+      case "group":
+        return t("custom.part.group");
+      case "note":
+        return t("custom.part.note");
+      case "action":
+        return t("custom.part.action");
+    }
+  }
+  /** What it is, in a sentence. */
+  function aboutOf(i: Item): string {
+    const p = i.part;
+    switch (p.kind) {
+      case "reading":
+        return ABOUT[p.reading];
+      case "panel":
+        return t("custom.library.panel_about", { blurb: t(`panel.${p.panel}.blurb`) });
+      case "group":
+        return t("custom.library.group.about");
+      case "note":
+        return t("custom.library.note.about");
+      case "action":
+        return t("custom.library.action.about");
+    }
+  }
+  /** A section's title. */
+  const titleOf = (id: string): string => (id === "blocks" ? t("custom.library.blocks") : id === "panels" ? t("custom.library.panels") : (GROUPS.find((g) => g.id === id)?.name ?? ""));
 </script>
 
 <script lang="ts">
@@ -79,10 +107,10 @@
   const found = $derived.by(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     if (!words.length) return null;
-    const hits = (i: Item, g: string) => words.every((w) => `${i.name} ${i.about} ${g}`.toLowerCase().includes(w));
+    const hits = (i: Item, g: string) => words.every((w) => `${nameOf(i)} ${aboutOf(i)} ${g}`.toLowerCase().includes(w));
     // Its name first, then what's said about it.
-    const named = (i: Item) => (words.every((w) => i.name.toLowerCase().includes(w)) ? 0 : 1);
-    return LIB.flatMap((g) => g.items.filter((i) => hits(i, g.title)).map((i) => ({ ...i, in: g.title }))).sort((a, b) => named(a) - named(b));
+    const named = (i: Item) => (words.every((w) => nameOf(i).toLowerCase().includes(w)) ? 0 : 1);
+    return LIB.flatMap((g) => g.items.filter((i) => hits(i, titleOf(g.id))).map((i) => ({ ...i, in: titleOf(g.id) }))).sort((a, b) => named(a) - named(b));
   });
 
   // The sections share the list's height: the open one takes what the others leave and
@@ -202,7 +230,7 @@
 
   const CELL = 34;
   const MOCK: LayoutPart[] = [
-    { id: "g", kind: "group", title: "Fuel", x: 0, y: 0, w: 12, h: 7 },
+    { id: "g", kind: "group", x: 0, y: 0, w: 12, h: 7 },
     { id: "a", kind: "reading", reading: "hydrogen", display: "ring", x: 1, y: 1, w: 5, h: 5, in: "g" },
     { id: "b", kind: "reading", reading: "quantum-fuel", display: "bar", x: 6, y: 1, w: 5, h: 2, in: "g" },
     { id: "c", kind: "reading", reading: "boost", display: "bar", x: 6, y: 3, w: 5, h: 2, in: "g" },
@@ -210,10 +238,10 @@
   const picture = $derived.by<{ layout: CustomLayout; w: number; h: number; scale: number } | null>(() => {
     if (!shown) return null;
     let part = partOf(shown);
-    if (part.kind === "action") part = { ...part, action: "v_toggle_landing_system", title: "Landing gear" };
-    if (part.kind === "note") part = { ...part, title: "Mining run, stay off comms" };
+    if (part.kind === "action") part = { ...part, action: "v_toggle_landing_system", title: t("custom.library.mock.action") };
+    if (part.kind === "note") part = { ...part, title: t("custom.library.mock.note") };
     const [w, h] = part.kind === "group" ? [12, 7] : part.kind === "note" ? [8, 1] : sizeOf(part).size;
-    const parts = part.kind === "group" ? MOCK : [{ ...part, id: "x", x: 0, y: 0, w, h } as LayoutPart];
+    const parts = part.kind === "group" ? MOCK.map((m) => (m.kind === "group" ? { ...m, title: t("custom.library.mock.fuel") } : m)) : [{ ...part, id: "x", x: 0, y: 0, w, h } as LayoutPart];
     return {
       layout: { id: `look-${shown.key}-${as ?? ""}`, name: "", screen: "desktop", cols: w, rows: h, parts },
       w: w * CELL,
@@ -241,19 +269,19 @@
 </script>
 
 {#snippet about(i: Item)}
-  {#if touch.on}<p>{i.about}</p>{/if}
+  {#if touch.on}<p>{aboutOf(i)}</p>{/if}
   {#if picture}
     <div class="pic">
       {#key picture.layout.id}
         <div class="live" in:fade style:width="{picture.w}px" style:height="{picture.h}px" style:transform="translate(-50%, -50%) scale({picture.scale})">
-          <LayoutView layout={picture.layout} ctx={drawn} off="Preview" editing />
+          <LayoutView layout={picture.layout} ctx={drawn} off={t("custom.off.preview")} editing />
         </div>
       {/key}
     </div>
   {/if}
-  {#if !touch.on}<p>{i.about}</p>{/if}
+  {#if !touch.on}<p>{aboutOf(i)}</p>{/if}
   {#if looks.length > 1}
-    <div class="looks" role="group" aria-label={touch.on ? "How it's drawn" : "Add it as"}>
+    <div class="looks" role="group" aria-label={touch.on ? t("custom.displays.label") : t("custom.library.add_as")}>
       {#each looks as d (d)}
         <button
           type="button"
@@ -271,7 +299,7 @@
       {/each}
     </div>
   {/if}
-  {#if touch.on}<small>You can also hold it for a moment, then drag it where you want it.</small>{/if}
+  {#if touch.on}<small>{t("custom.library.hold")}</small>{/if}
 {/snippet}
 
 {#snippet row(i: Item & { in?: string })}
@@ -284,7 +312,7 @@
       class="item"
       class:on={shown?.key === i.key}
       aria-expanded={touch.on ? shown?.key === i.key : undefined}
-      aria-label={touch.on ? undefined : `${i.name}: ${i.about}`}
+      aria-label={touch.on ? undefined : t("custom.library.item", { name: nameOf(i), about: aboutOf(i) })}
       onpointerdown={(e) => onPress(e, partOf(i, null))}
       onpointerenter={(e) => enter(e, i)}
       onpointerleave={leave}
@@ -293,26 +321,26 @@
       onkeydown={(e) => keys(e, i)}
       onclick={(e) => tap(i, e.currentTarget as HTMLElement)}
     >
-      <span>{i.name}</span>
+      <span>{nameOf(i)}</span>
       {#if opened}{:else if i.in}<small>{i.in}</small>{:else if reads}<small class="num">{reads}</small>{/if}
     </button>
-    {#if opened}<button type="button" class="set-btn primary" aria-label="Add {i.name}" in:pop={{ from: "right" }} onclick={() => add(i)}>Add</button>{/if}
+    {#if opened}<button type="button" class="set-btn primary" aria-label={t("custom.library.add_named", { name: nameOf(i) })} in:pop={{ from: "right" }} onclick={() => add(i)}>{t("custom.library.add")}</button>{/if}
     </div>
     {#if opened}<div class="inline" transition:fold>{@render about(i)}</div>{/if}
   </div>
 {/snippet}
 
 <div class="lib" class:shares bind:this={list} bind:clientHeight={high} onscrollcapture={() => !touch.on && hide()}>
-  <input class="set-input" type="search" placeholder="Search parts" aria-label="Search parts" bind:value={query} oninput={hide} />
+  <input class="set-input" type="search" placeholder={t("custom.library.search")} aria-label={t("custom.library.search")} bind:value={query} oninput={hide} />
   {#if found}
     <div class="items found" in:fade>
-      {#each found as i (i.key)}{@render row(i)}{:else}<p class="set-note">Nothing matches “{query}”.</p>{/each}
+      {#each found as i (i.key)}{@render row(i)}{:else}<p class="set-note">{t("custom.library.nothing", { query })}</p>{/each}
     </div>
   {:else}
     {#each LIB as g (g.id)}
       <section class:open={open === g.id} data-section={g.id}>
         <button type="button" class="head set-title" aria-expanded={open === g.id} onclick={() => section(g.id)}>
-          <span>{g.title}</span>
+          <span>{titleOf(g.id)}</span>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" /></svg>
         </button>
         {#if open === g.id}
@@ -331,7 +359,7 @@
     class="card"
     role="dialog"
     tabindex="-1"
-    aria-label={shown.name}
+    aria-label={nameOf(shown)}
     bind:this={card}
     style:left="{place.left}px"
     style:top="{place.top}px"
@@ -342,9 +370,9 @@
     onfocusout={leave}
     onkeydown={cardKeys}
   >
-    <h3>{shown.name}</h3>
+    <h3>{nameOf(shown)}</h3>
     {@render about(shown)}
-    <small>{looks.length > 1 ? "Click one to add it that way, or drag it where you want it." : "Click it to add it, or drag it where you want it."}</small>
+    <small>{looks.length > 1 ? t("custom.library.click_one") : t("custom.library.click_it")}</small>
   </div>
 {/if}
 

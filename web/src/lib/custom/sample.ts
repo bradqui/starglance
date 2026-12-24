@@ -4,11 +4,8 @@
 import type { Flight, Ship, Snapshot, TelemetryEvent, Vitals } from "../types";
 
 export type SampleId = "flight" | "combat" | "foot";
-export const SAMPLES: { id: SampleId; label: string }[] = [
-  { id: "flight", label: "Flying" },
-  { id: "combat", label: "Combat" },
-  { id: "foot", label: "On foot" },
-];
+/** (Their names are words: `custom.preview.flight`.) */
+export const SAMPLES: { id: SampleId }[] = [{ id: "flight" }, { id: "combat" }, { id: "foot" }];
 
 const FLYING: Flight = {
   speed: 214, alt: 7630, radar_alt: 412, vsi: -6.2, heading: 94, g: 1.2, g_max: 3.4, atmo_density: 0.62,
