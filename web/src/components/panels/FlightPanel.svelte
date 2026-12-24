@@ -147,7 +147,7 @@
       <div class="route {route.state}" class:jumping={quantum}>
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8h4 M4 5.5 6.5 8 4 10.5 M8 8h6.5 M11.5 5l3 3-3 3" /></svg>
         <span class="label">{t("flight.route.label")}</span>
-        <b class:unnamed={!route.destination}>{routeName}</b>
+        <b class:unnamed={!route.destination} data-fit="cut">{routeName}</b>
         <em>{routeState}</em>
       </div>
     {/if}

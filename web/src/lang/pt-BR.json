@@ -3679,7 +3679,7 @@
   "command.activity.regroup": "De volta à formação",
   "command.activity.started": "Iniciou a operação",
   "command.send.label": "Enviar {name} para",
-  "command.send.pick": "Enviar para…",
+  "command.send.pick": "Enviar a…",
   "command.doing.idle": "agente ligado · fora do jogo",
   "command.doing.aboard": "a bordo de {ship}",
   "command.doing.foot": "a pé",

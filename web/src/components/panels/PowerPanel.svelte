@@ -48,12 +48,12 @@
       {#each systems as key (key)}
         {@const on = ctx.ship.power[key] === true}
         <div class="sys" class:on>
-          <span class="name">{t(`power.sys.${key}`)}</span><em>{on ? t("power.on") : t("power.off")}</em>
+          <span class="name" data-fit="cut">{t(`power.sys.${key}`)}</span><em>{on ? t("power.on") : t("power.off")}</em>
         </div>
       {/each}
       {#if quantum}
         <div class="sys {quantum.cls}" class:on={quantum.on} title={t("power.quantum.title", { state: quantum.state })}>
-          <span class="name">{t("power.quantum.label")}</span><em>{t("power.quantum.state", { state: quantum.state })}</em>
+          <span class="name" data-fit="cut">{t("power.quantum.label")}</span><em>{t("power.quantum.state", { state: quantum.state })}</em>
         </div>
       {/if}
     </div>
