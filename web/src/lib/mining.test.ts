@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addUp, assignSlots, auec, bagNames, bagRows, bandOf, inertShare, oreColour, parseQuality, scu, segments, type MBag } from "./mining";
+import { addUp, assignSlots, auec, bagNames, bagRows, bandOf, inertShare, oreColour, parseQuality, scu, segments, shipChanges, type MBag } from "./mining";
 
 const bag = (n: number, fill: number, extra: Partial<MBag> = {}): MBag => ({
   id: `b${n}`,
@@ -84,5 +84,20 @@ describe("ore colours (decision 289.1)", () => {
     const seg = segments(lines, 12, { Gold: 1 });
     expect(seg.map((x) => [x.pct, x.colour])).toEqual([[25, "var(--ore-1)"], [25, "var(--text-3)"]]);
     expect(inertShare(lines)).toBe(50);
+  });
+});
+
+describe("changing a ship (decision 347.1)", () => {
+  const was = { name: "Prospector", role: "mining" as const, rack: 4, bag_type: "mole" };
+  const same = { ...was, bag_type: "mole" };
+  it("sends only what was changed", () => {
+    expect(shipChanges(was, same)).toEqual({});
+    expect(shipChanges(was, { ...same, name: " Prospector " })).toEqual({});
+    expect(shipChanges(was, { ...same, name: "Digger", rack: 5, bag_type: "" })).toEqual({ name: "Digger", rack: 5, bag_type: "" });
+  });
+  it("leaves a carrier's slots alone, and slots that aren't set", () => {
+    expect(shipChanges(was, { ...same, role: "carrier", rack: 9, bag_type: "" })).toEqual({ role: "carrier" });
+    expect(shipChanges({ ...was, rack: null }, { ...same, name: "Digger", rack: null })).toEqual({ name: "Digger" });
+    expect(shipChanges({ ...was, role: "carrier", rack: 0, bag_type: null }, { ...same, bag_type: "", rack: 4 })).toEqual({ role: "mining", rack: 4 });
   });
 });
