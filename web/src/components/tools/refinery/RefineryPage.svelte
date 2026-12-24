@@ -8,9 +8,11 @@
   import Group from "../../settings/Group.svelte";
   import Row from "../../settings/Row.svelte";
   import { loadSlots, oreColour, qualityLabel, saveSlots, scu } from "../../../lib/mining";
-  import { byPlace, expected, handoff, left, lineName, materialSlots, matrix, names, pickForm, refinable, runsLabel, type NewJobForm, type RefineryState, type RJob, type RStock } from "../../../lib/refinery";
+  import { byPlace, expected, handoff, left, lineName, materialSlots, matrix, names, pickForm, refinable, refineryCall, type NewJobForm, type RefineryState, type RJob, type RStock } from "../../../lib/refinery";
   import { phone } from "../../../lib/phone.svelte";
+  import { runsLabel, type SalesPart } from "../../../lib/sales";
   import { unsaved, when, type ToolHostInfo } from "../../../lib/tools.svelte";
+  import Sales from "../Sales.svelte";
   import JobPanel from "./JobPanel.svelte";
   import NewJob from "./NewJob.svelte";
 
@@ -108,6 +110,15 @@
     handoff.ship = null;
     open = true;
   });
+  let undoError = $state("");
+  async function undoSale(id: string) {
+    undoError = "";
+    try {
+      await refineryCall({ action: "unsell", id });
+    } catch (e) {
+      undoError = (e as Error).message;
+    }
+  }
   const title = $derived(job ? job.place : stock ? lineName(stock) : "New job");
   const picked = (kind: string, id: string) => (wide || open) && chosen.kind === kind && (chosen as { id: string }).id === id;
   const canStart = $derived(writes && refinable(r).length > 0);
@@ -118,7 +129,7 @@
   {#if blocked}<p class="set-alert warn">Finish or clear this first.</p>{/if}
   {#key chosen.kind === "new" ? "new" : chosen.id}
     {#if job || stock}
-      <JobPanel {job} {stock} ships={r.ships} bind:form={picking} {now} {writes} {slots} bind:dirty ondone={back} />
+      <JobPanel {job} {stock} ships={r.ships} here={r.here} bind:form={picking} {now} {writes} {slots} bind:dirty ondone={back} />
     {:else if writes}
       <NewJob {r} inert={host.materials.inert} {slots} bind:form bind:dirty ondone={() => (open = false)} />
     {:else}
@@ -211,6 +222,11 @@
             </table>
           </div>
         </section>
+      {/if}
+
+      {#if r.sales.length}
+        {#if undoError}<p class="set-alert warn">{undoError}</p>{/if}
+        <Sales sales={r.sales} count={r.sales_count} {now} {writes} onundo={undoSale} onolder={(most) => refineryCall<SalesPart>({ action: "sales", most })} />
       {/if}
 
       {#if r.done.length}
