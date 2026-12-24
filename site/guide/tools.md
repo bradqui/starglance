@@ -41,10 +41,11 @@ The game doesn't tell Starglance anything about ore, so you copy it from the gam
   - **The ship:** it's gone, or you swapped it. Say whether what was aboard was lost with it, moved to another of your ships, or left at a station (bags and refined material can be; loose ore can't).
 
   What you mined still counts: lost ore is shown beside it, in the session and in History. If you only typed something wrong, fix it in Update contents instead.
+- **Sold it raw, or handed it in for a contract?** **Sell…** on a ship's card: type what you got beside each line you sold (all of it unless you type less), and Starglance takes it out of the ship and its bags. What you mined doesn't change. Your sales are in **Settings** → **Sold**, where **Undo** puts one back. If a bag it was in is gone by then, that part goes in the ship's own hold.
 - **Inert** fills bags like ore but has no value and never counts as mined.
 - **On a phone:** tap a ship to pick it. The top of Mining shows that ship: how full it is, a bar of what's in it, and big **Update contents** and **Capture Cargo** buttons for it. It starts on the mining ship you're in. Update contents opens over the whole screen, with Save at the bottom. Your ships fold to one row each; the arrow opens one. The ore table is further down.
 - **Colours:** each ore you hold has a colour of its own, the same in the ore table, in Update contents and in every bag's bar, so you can see what's in each bag at a glance. An ore keeps its colour while you hold it. Hover over or tap a bar to see what's in it.
-- **Your rates** (in **Settings**, at the top of Mining): a price per SCU for each ore, which Starglance remembers. What you mine is valued at the rate you had then, so changing a rate later never changes an old run. History shows what each session mined, its value and aUEC per hour of time in the game.
+- **Your rates** (in **Settings**, at the top of Mining): a price per SCU for each ore, which Starglance remembers. What you mine is valued at the rate you had then, so changing a rate later never changes an old run. History shows what each session mined and what it has made so far, with aUEC per hour of time in the game: an estimate at your rates (≈) until something sells, then what it sold for, an estimate of the rest, and less what refining it cost. When ore from two runs is sold together, each gets its share by how much of the ore was its. What was lost is no longer counted as worth anything.
 - Ore that was already aboard when no session was running, or that's put in a carrier by hand, is ore you had, not ore you mined.
 
 ## Refinery
@@ -57,7 +58,8 @@ The game doesn't tell Starglance about refineries either, so you copy a job from
 - **When it's ready:** jobs are listed by refinery, with where you are first and a countdown on each. Click a job when you collect it, check what came back against the terminal, say where it went (the station's inventory or one of your ships), and click **Collected**.
 - **Stopped it early?** Type what came back and click **Stopped early…**.
 - **Entered it wrong?** **Entered wrong…** takes the job off, puts its ore back in your ship and takes its cost back out.
-- **Refined material** stays on the list, by where it is (what two jobs gave of one material and quality, in one place, is one line), until you take it off as used or lost. You can also move it. In a ship, it shows on the ship's card in Mining, and it never counts as mined.
+- **Sell it:** click refined material, type how much you sold, what you got for it in all and where, and click **Sold**. **Sold** further down lists your sales; **Undo** takes one back if you typed it wrong.
+- **Refined material** stays on the list, by where it is (what two jobs gave of one material and quality, in one place, is one line), until you sell it, or take it off as used or lost. You can also move it. In a ship, it shows on the ship's card in Mining, and it never counts as mined.
 - **Which run it came from:** Starglance remembers it for every job. When ore from two runs is mixed in your bags and only part of it is refined, it's shared between the runs by how much each put in.
 
 ## Finder

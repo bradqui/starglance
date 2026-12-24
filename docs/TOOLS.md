@@ -12,6 +12,7 @@ A tool is your own work over hours and days: Mining, and the ones that follow. T
 | Sessions | `toolsessions.py` | Runs, their time, ships and places; the live feed |
 | The contract | `toolkit.py`, `toolregistry.py` | What a tool is, and which there are |
 | Shared names | `toolmaterials.py` | Ore names and quality bands |
+| Selling | `toolsales.py` | Material sold or handed in, and taken back: a tool that has some is a `Selling` |
 | A tool | `toolmining.py` | One class |
 | The page | `web/src/components/tools/` | `ToolsView` hosts; `pages.ts` says which page draws a tool |
 
@@ -44,7 +45,7 @@ A tool is your own work over hours and days: Mining, and the ones that follow. T
 - **One line per place, thing and quality,** as the game shows it. `put` joins what's there, in a container, and `put_at` in a place's own inventory (a station's).
 - **Origins** (`origins`) name the original source only: the session it was mined in, or the purchase. How much of it went in is in the source's own unit. A job it came through is the origin's `via`. A handoff is a step like a job, never an origin.
 - **Claims** (`claims`) are what a list or an op counts on. The ledger carries them, and origins, through every split, join and move. What was used or sold still counts for what it was got for; what was lost or entered wrong doesn't.
-- **Using part of something** is `split`, then `gone` on the part used, never `take`: that drops the claims on it.
+- **Using or selling part of something** is `part`, never `take`: `part` keeps the claims on it, and `take` drops them.
 - **What you have that nothing counts on** is `spare(…)`, and what counts for something is `counted(…)`.
 - **Taking a change back:** `picture` an entry before and after it, and `put_back` undoes that one change, or refuses when the entry changed since.
 - **Your own details only:** `self.details(row)` and `self.set_details(…)`. Another tool's rows can be of the same kind and have none of yours.
@@ -54,7 +55,7 @@ A tool is your own work over hours and days: Mining, and the ones that follow. T
 
 - **A record** is something that happened: a direction (`in`, `out`, `none`), a measure (`material`, `inert`, `aUEC`), an amount. A session's figures come from its records, never from what you hold.
 - **Money counts when it moves** (315.2). A fee is an Expense when it's paid, a sale is Income when it happens. Material you haven't sold has an estimated worth, kept apart, which the sale takes the place of. Never take a fee off that worth too.
-- **A payment for several runs** is a record for each, all about the same thing (`subject_id`). What belongs to no run has no session.
+- **A payment for several runs** is a record for each, all about the same thing (`subject_id`): `ledger.money` shares it out, and `unpay` takes back one entered by mistake. What belongs to no run has no session.
 - **A correction** is a record that says what it corrects (`corrects`).
 - **Every change is an event:** `self.event(db, "moved", …)`, kept as `<tool>.moved`.
 

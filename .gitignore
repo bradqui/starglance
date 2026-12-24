@@ -21,6 +21,7 @@ web/showcase/demo-cockpit.json
 node_modules/
 
 # Local data / secrets
+uex-token
 .env
 .env.*
 !.env.example

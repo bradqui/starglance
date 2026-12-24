@@ -1,6 +1,7 @@
 """A stand-in for UEX with made-up shops, items and prices, for the public lists (decision 287.1).
 
     uv run python tools/fake_uex.py                        # on 127.0.0.1:8790
+    uv run python tools/fake_uex.py --refuse               # says no, as to a key it doesn't take
     STARGLANCE_UEX_API=http://127.0.0.1:8790/2.0/ uv run python -m starglance run --replay --open
 
 The tests use the same data. Place names are the game's, so "nearest first" works on the
@@ -9,6 +10,7 @@ recordings; the shops, what they sell and every price are invented. No UEX data 
 
 from __future__ import annotations
 
+import sys
 import time
 import uuid
 
@@ -117,8 +119,15 @@ def data(now: float | None = None) -> dict[str, list[dict] | dict]:
     }
 
 
-def app() -> web.Application:
+def refused() -> web.Response:
+    """UEX's no to a key, or to a version of it."""
+    return web.json_response({"status": "not_allowed", "http_code": 403}, status=403)
+
+
+def app(*, refuse: bool = False) -> web.Application:
     async def answer(request: web.Request) -> web.Response:
+        if refuse:
+            return refused()
         rows = data().get(request.match_info["name"])
         if rows is None:
             return web.json_response({"status": "error"}, status=404)
@@ -130,4 +139,4 @@ def app() -> web.Application:
 
 
 if __name__ == "__main__":
-    web.run_app(app(), host="127.0.0.1", port=8790)
+    web.run_app(app(refuse="--refuse" in sys.argv[1:]), host="127.0.0.1", port=8790)
