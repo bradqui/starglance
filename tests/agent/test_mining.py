@@ -2,6 +2,7 @@
 how it splits, Unload, rates and what a session mined."""
 
 import asyncio
+import json
 from pathlib import Path
 
 import aiohttp
@@ -526,3 +527,206 @@ def test_a_bag_out_of_a_ship_says_which_ship_it_came_from(rig):
     assert bag(m, "Bag 5")["came_from"] == "Liberator"
     m.bags_move([b["id"]], to=ships["Prospector"], how="stowed")
     assert bag(m, "Bag 5")["came_from"] is None
+
+
+# ---------------------------------------------------------------- changing a ship (347.1)
+
+
+def ship_of(m, cid):
+    return next(s for s in m.state()["ships"] if s["id"] == cid)
+
+
+def edits(m, cid):
+    return [
+        json.loads(r["data"])
+        for r in m.db.execute(
+            "SELECT data FROM events WHERE kind = 'mining.edited' AND subject_id = ?", (cid,)
+        )
+    ]
+
+
+def test_a_renamed_ship_is_the_same_ship(rig):
+    tools, m, ships, clock = rig
+    cid = ships["Prospector"]
+    sid = tools.start("mining")["id"]
+    m.update(cid, [line(Q7, 8)])
+    before = m.totals(sid)
+    res = m.ship_edit(cid, name=" Digger ")
+    assert res["lines"] == ["Prospector is now Digger."]
+    s = ship_of(m, cid)
+    assert (s["name"], s["type"], s["fill"], s["rack"]) == ("Digger", "MISC Prospector", 8, 4)
+    assert m.totals(sid) == before
+    assert edits(m, cid) == [{"name": ["Prospector", "Digger"]}], "history can say it"
+    tools.end()
+    clock.t = T0 + MIN
+    tools.feed(snap(T0 + MIN, operator="mining"))  # boards it again, "MISC Prospector"
+    tools.start("mining")
+    assert len(m.state()["ships"]) == 2 and ship_of(m, cid)["aboard"], "not added again"
+
+
+def test_a_name_another_ship_has_is_refused(rig):
+    _, m, ships, _ = rig
+    cid = ships["Prospector"]
+    with pytest.raises(ValueError, match="another ship named liberator"):
+        m.ship_edit(cid, name="liberator")
+    with pytest.raises(ValueError, match="needs a name"):
+        m.ship_edit(cid, name="  ")
+    m.ship_edit(cid, name="PROSPECTOR")  # its own, in capitals
+    m.ship_add("PROSPECTOR", "MISC Prospector", "mining", 4, None)  # two with one name
+    m.ship_edit(cid, rack=5)
+    assert ship_of(m, cid)["rack"] == 5, "the rest can still be changed"
+
+
+def test_a_rename_reaches_the_bags_that_left_that_ship_only(rig):
+    _, m, ships, _ = rig
+    m.ship_add("Liberator", "Anvil Liberator", "carrier", 0, None)  # another of the same name
+    other = m.state()["ships"][-1]["id"]
+    m.bags_move([bag(m, "Bag 5")["id"]], to=None, how="transit")
+    m.bags_move([bag(m, "Bag 5")["id"]], to=None, how="station", place="ARC-L1")
+    m.bags_move([bag(m, "Bag 6")["id"]], to=other, how="stowed")
+    m.bags_move([bag(m, "Bag 6")["id"]], to=None, how="transit")
+    m.ship_edit(ships["Liberator"], name="Mule")
+    assert bag(m, "Bag 5")["came_from"] == "Mule"
+    assert bag(m, "Bag 6")["came_from"] == "Liberator"
+
+
+def test_fewer_slots_than_bags_on_the_rack_is_refused(rig):
+    _, m, ships, _ = rig
+    cid = ships["Prospector"]
+    with pytest.raises(ValueError, match="4 bags on its rack"):
+        m.ship_edit(cid, rack=3, name="Digger")
+    assert ship_of(m, cid)["name"] == "Prospector", "all of it or none"
+    m.bags_move([bag(m, "Bag 1")["id"]], to=cid, how="stowed")
+    m.ship_edit(cid, rack=3)
+    assert ship_of(m, cid)["rack"] == 3
+    for bad in (0, 13, -1):
+        with pytest.raises(ValueError, match="slots"):
+            m.ship_edit(cid, rack=bad)
+    with pytest.raises(ValueError, match="Nothing is changed"):
+        m.ship_edit(cid, rack=3)
+    with pytest.raises(ValueError, match="No such ship"):
+        m.ship_edit(bag(m, "Bag 1")["id"], name="X")
+
+
+def test_a_ship_that_stops_mining_keeps_its_ore_and_what_was_mined(rig):
+    tools, m, ships, clock = rig
+    cid = ships["Prospector"]
+    m.ship_edit(cid, rack=6)
+    sid = tools.start("mining")["id"]
+    m.update(cid, [line(Q7, 8)])
+    before = m.totals(sid)
+    res = m.ship_edit(cid, role="carrier")
+    assert "stowed in it, with what's in them" in res["lines"][1]
+    s = ship_of(m, cid)
+    assert (s["role"], s["fill"], s["capacity"]) == ("carrier", 8, 0)
+    assert [amount(bag(m, f"Bag {i}")) for i in range(1, 5)] == [2] * 4
+    assert {bag(m, f"Bag {i}")["how"] for i in range(1, 5)} == {"stowed"}
+    with pytest.raises(ValueError, match="0 bag slots"):
+        m.bags_move([bag(m, "Bag 1")["id"]], to=cid, how="attached")
+    clock.t += MIN
+    m.update(cid, [line(Q7, 10)])
+    assert m.totals(sid) == before, "a carrier's isn't mined"
+    m.ship_edit(cid, role="mining")
+    assert ship_of(m, cid)["rack"] == 6, "its slots were kept"
+    assert {bag(m, f"Bag {i}")["how"] for i in range(1, 5)} == {"stowed"}, "until you attach them"
+    assert ship_of(m, cid)["fill"] == 10
+
+
+def test_a_carrier_needs_slots_to_mine(rig):
+    _, m, ships, _ = rig
+    with pytest.raises(ValueError, match="has bag slots"):
+        m.ship_edit(ships["Liberator"], role="mining")
+    m.ship_edit(ships["Liberator"], role="mining", rack=2)
+    assert ship_of(m, ships["Liberator"])["rack"] == 2
+
+
+def test_slots_not_set_stay_so_until_they_are():
+    tools, _, _ = keeper(ToolStore(None))
+    m = tools.tool("mining")
+    tools.feed(snap(T0, operator="mining"))
+    tools.start("mining")
+    cid = m.state()["ships"][0]["id"]
+    mole = m.bag_type_save("MOLE bag", 12)
+    m.ship_edit(cid, name="Digger", bag_type=mole)
+    s = ship_of(m, cid)
+    assert s["rack"] is None and s["bag_type"] == mole
+    m.ship_edit(cid, role="carrier")
+    m.ship_edit(cid, role="mining")
+    assert ship_of(m, cid)["rack"] is None
+    m.bags_add(mole, 3, ship=cid, how="attached")
+    with pytest.raises(ValueError, match="3 bags on its rack"):
+        m.ship_edit(cid, rack=2)
+    m.ship_edit(cid, rack=3, bag_type=None)
+    s = ship_of(m, cid)
+    assert s["rack"] == 3 and s["bag_type"] is None
+
+
+# ------------------------------------------ a correction is of ore that's there (348.1)
+
+
+def two_runs(rig):
+    """5 SCU from one run and 5 from the next, mixed in the Prospector's four bags."""
+    tools, m, ships, clock = rig
+    p = ships["Prospector"]
+    a = tools.start("mining")["id"]
+    m.update(p, [line(Q7, 5)])
+    tools.end()
+    clock.t = T0 + MIN
+    b = tools.start("mining")["id"]
+    m.update(p, [line(Q7, 10)])
+    assert m.totals(a)["ore"] == m.totals(b)["ore"] == 5
+    return tools, m, ships, a, b
+
+
+def test_a_correction_never_takes_back_ore_that_left_the_ship(rig):
+    tools, m, ships, a, b = two_runs(rig)
+    p = ships["Prospector"]
+    ids = [bag(m, f"Bag {i}")["id"] for i in (1, 2)]
+    m.bags_move(ids, to=ships["Liberator"], how="stowed")  # 2.5 of each run's
+    m.update(p, [])
+    assert m.totals(b)["ore"] == 2.5, "the rest is in the Liberator"
+    assert m.totals(a)["ore"] == 5
+
+
+def test_a_typing_mistake_still_comes_off_this_run_in_full(rig):
+    tools, m, ships, a, b = two_runs(rig)
+    m.update(ships["Prospector"], [line(Q7, 6)])
+    assert m.totals(b)["ore"] == 1 and m.totals(a)["ore"] == 5
+    m.update(ships["Prospector"], [line(Q7, 3)])  # 1 of this run's is there, and 5 of the other's
+    assert m.totals(b)["ore"] == 0 and m.totals(a)["ore"] == 5
+
+
+def test_a_bag_with_only_another_runs_ore_corrects_nothing_of_this_one(rig):
+    tools, m, ships, clock = rig
+    m.update(bag(m, "Bag 5")["id"], [line(Q7, 4)])  # had before, in the Liberator
+    b = tools.start("mining")["id"]
+    m.update(ships["Prospector"], [line(Q7, 5)])
+    m.update(bag(m, "Bag 5")["id"], [line(Q7, 1)])
+    assert m.totals(b)["ore"] == 5
+
+
+def test_what_a_split_rounds_off_is_corrected_too(rig):
+    tools, m, ships, _ = rig
+    p = ships["Prospector"]
+    m.bags_move([bag(m, "Bag 4")["id"]], to=p, how="stowed")
+    sid = tools.start("mining")["id"]
+    for scu in (10, 0, 7.01, 0.02, 0):  # three bags: 10 is 9.999
+        m.update(p, [line(Q7, scu)] if scu else [])
+        assert m.totals(sid)["ore"] == scu
+
+
+def test_a_correction_finds_this_runs_ore_wherever_it_is_in_the_ship(rig):
+    """One bag was full before the run: what's typed out is the run's own, not that bag's."""
+    tools, m, ships, _ = rig
+    p = ships["Prospector"]
+    for i in (2, 3, 4):
+        m.bags_move([bag(m, f"Bag {i}")["id"]], to=p, how="stowed")
+    m.update(p, [line(Q7, 8)])  # had, in Bag 1
+    m.bags_move([bag(m, "Bag 1")["id"]], to=p, how="stowed")
+    m.bags_move([bag(m, "Bag 2")["id"]], to=p, how="attached")
+    sid = tools.start("mining")["id"]
+    m.update(p, [line(Q7, 12)])
+    m.bags_move([bag(m, "Bag 1")["id"]], to=p, how="attached")
+    m.update(p, [line(Q7, 9)])
+    assert m.totals(sid)["ore"] == 1
+    assert (amount(bag(m, "Bag 1")), amount(bag(m, "Bag 2"))) == (8, 1)

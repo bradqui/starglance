@@ -21,8 +21,10 @@
     type MShip,
   } from "../../../lib/mining";
   import { fold } from "../../../lib/motion";
+  import EditForm from "./EditForm.svelte";
   import OreBar from "./OreBar.svelte";
   import RemoveForm from "./RemoveForm.svelte";
+  import SellForm from "./SellForm.svelte";
 
   let {
     m,
@@ -82,6 +84,8 @@
   // Unload: the full bags go to a carrier; the empties picked go on the rack.
   let unloading = $state(false);
   let removing = $state(false);
+  let editing = $state(false);
+  let selling = $state(false);
   let carrier = $state("");
   let chosen = $state<string[]>([]);
   const full = $derived(attached.filter((b) => b.fill >= 0.0005));
@@ -91,7 +95,7 @@
   function openUnload() {
     carrier = carriers[0]?.id ?? "";
     suggest();
-    removing = false;
+    removing = editing = selling = false;
     unloading = true;
   }
   function suggest() {
@@ -206,14 +210,22 @@
           <button type="button" class="set-btn small" disabled={busy} onclick={openUnload}>{unloadTo}</button>
         {/if}
         {#if hasOre && refines}<button type="button" class="set-btn small" onclick={refine}>Refine ›</button>{/if}
+        {#if allLines.some((l) => l.amount >= 0.005)}<button type="button" class="set-btn small" aria-expanded={selling} onclick={() => ((unloading = removing = editing = false), (selling = !selling))}>Sell…</button>{/if}
         <button type="button" class="set-btn small" onclick={() => onaddbags(ship.id)}>+ Bags</button>
-        <button type="button" class="set-btn small" aria-expanded={removing} onclick={() => ((unloading = false), (removing = !removing))}>Remove…</button>
+        <button type="button" class="set-btn small" aria-expanded={editing} onclick={() => ((unloading = removing = selling = false), (editing = !editing))}>Edit…</button>
+        <button type="button" class="set-btn small" aria-expanded={removing} onclick={() => ((unloading = editing = selling = false), (removing = !removing))}>Remove…</button>
       </span>
     {/if}
     {#if stale}<span class="nudge">You've mined for {duration(ship.mined_since_ms)} since your last update.</span>{/if}
   </div>
+  {#if editing && writes}
+    <div class="rm"><EditForm {m} {ship} {attached} {dirty} onclose={() => (editing = false)} {onresult} /></div>
+  {/if}
   {#if removing}
     <div class="rm"><RemoveForm {m} {ship} {bags} {dirty} onclose={() => (removing = false)} {onresult} /></div>
+  {/if}
+  {#if selling}
+    <div class="rm"><SellForm {ship} lines={allLines} {slots} {dirty} onclose={() => (selling = false)} {onresult} /></div>
   {/if}
   {#if unloading}
     <div class="unload" transition:fold>

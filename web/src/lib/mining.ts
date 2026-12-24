@@ -4,6 +4,7 @@
 // the PC or a device with Full control (decision 280.2). Quality is the game's own number,
 // kept as it was entered; bands only group it for showing.
 
+import type { Sale } from "./sales";
 import { toolCall, type Materials } from "./tools.svelte";
 
 export interface MLine {
@@ -23,7 +24,8 @@ export interface MShip {
   /** Whose it is, when it isn't yours (315.1). */
   whose?: string | null;
   role: "mining" | "carrier";
-  /** Bag slots; null: not set yet (a ship a session added). */
+  /** Bag slots; null: not set yet (a ship a session added). A carrier's are only kept for
+   * when it mines again. */
   rack: number | null;
   bag_type: string | null;
   place: string | null;
@@ -41,6 +43,28 @@ export interface MShip {
   updated: number | null;
   /** Time in mining mode since its last update (the ship you're in, during a session). */
   mined_since_ms: number;
+}
+
+/** A ship's own fields while they're being changed (decision 347.1). */
+export interface ShipDraft {
+  name: string;
+  role: MShip["role"];
+  rack: number | null;
+  /** "": not set. */
+  bag_type: string;
+}
+
+/** What was changed, to send: a carrier's slots and bags aren't shown, so they never are, and
+ * slots that weren't set and were left empty stay so. */
+export function shipChanges(was: Pick<MShip, "name" | "role" | "rack" | "bag_type">, d: ShipDraft): Partial<ShipDraft> {
+  const out: Partial<ShipDraft> = {};
+  if (d.name.trim() !== was.name) out.name = d.name.trim();
+  if (d.role !== was.role) out.role = d.role;
+  if (d.role === "mining") {
+    if (d.rack != null && d.rack !== was.rack) out.rack = d.rack;
+    if (d.bag_type !== (was.bag_type ?? "")) out.bag_type = d.bag_type;
+  }
+  return out;
 }
 
 export interface MBag {
@@ -71,6 +95,9 @@ export interface MTotals {
   value: number;
   /** Ore with no rate: not in the value. */
   unrated: number;
+  /** What became of it (decision 327.2): aUEC it sold for and cost, and the estimate of what
+   * isn't sold or lost. Absent from an agent before it. */
+  money?: { sold: number; costs: number; left: number; left_unrated: number };
   lines: { what: string; quality: number | null; amount: number; value: number | null }[];
 }
 
@@ -81,6 +108,10 @@ export interface MiningState {
   ships: MShip[];
   bags: MBag[];
   session: MTotals | null;
+  /** Raw ore sold, the last first (decision 327.1). Absent from an agent before it. */
+  sales?: Sale[];
+  /** How many there are in all: `sales` is the last ones. */
+  sales_count?: number;
   result: { t: number; lines: string[] } | null;
   /** The screenshots Capture Cargo had the game take, still there (decision 280.3); never
    * the player's own. Absent from an agent before them. */

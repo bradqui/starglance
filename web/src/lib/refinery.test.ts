@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { MLine } from "./mining";
 import type { Materials } from "./tools.svelte";
-import { byPlace, cscu, expected, left, materialSlots, matrix, parseCscu, parseTime, runsLabel, type RefineryState, type RJob, type RLine, type RStock } from "./refinery";
+import { byPlace, cscu, expected, left, materialSlots, matrix, parseCscu, parseTime, type RefineryState, type RJob, type RLine, type RStock } from "./refinery";
 
 const H = 3600000;
 const line = (what: string, amount: number, exp: number | null, quality: number | null = 600): RLine => ({ id: what, what, quality, amount, expected: exp, got: null });
@@ -11,7 +11,7 @@ const job = (id: string, place: string, ready_at: number, lines: RLine[] = [line
 const stock = (what: string, amount: number, place: string | null, ship: string | null = null, quality: number | null = 600): RStock => ({
   id: what + place, what, quality, amount, ship, ship_name: ship && "Liberator", place, since: 0, runs: [],
 });
-const state = (jobs: RJob[], st: RStock[] = [], here: string | null = null): RefineryState => ({ processes: [], places: [], here, ships: [], jobs, done: [], stock: st, result: null });
+const state = (jobs: RJob[], st: RStock[] = [], here: string | null = null): RefineryState => ({ processes: [], places: [], here, ships: [], jobs, done: [], stock: st, sales: [], result: null });
 const BANDS = [{ id: "lt500", label: "<500", from: 0 }, { id: "500", label: "500–699", from: 500 }] as Materials["bands"];
 
 describe("what's copied from the terminal", () => {
@@ -61,11 +61,4 @@ it("adds up what's coming and what's back, and says when a yield isn't known", (
     { what: "Tin", cells: [0, 0, 0], unknown: [false, true, false], refining: 0, short: true, collected: 0 },
   ]);
   expect(expected(r.jobs[0].lines)).toEqual({ scu: 4.5, all: false });
-});
-
-it("names the runs it came from", () => {
-  const t = new Date(2026, 11, 20, 18).getTime();
-  expect(runsLabel([{ id: "a", started: t, amount: 1 }, { id: "b", started: t + H, amount: 1 }])).toMatch(/^run of (?!.* and ).*20/);
-  expect(runsLabel([{ id: "a", started: t, amount: 1 }, { id: "b", started: t + 48 * H, amount: 1 }])).toMatch(/^runs of .* and /);
-  expect(runsLabel([{ id: null, started: null, amount: 1 }])).toBe("ore you had");
 });

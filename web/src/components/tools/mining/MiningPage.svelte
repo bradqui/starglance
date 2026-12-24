@@ -295,7 +295,7 @@
   function openBags(shipId?: string) {
     const ship = m.ships.find((s) => s.id === shipId);
     bagWhere = shipId ?? m.ships[0]?.id ?? "station";
-    const free = !ship ? 0 : ship.rack == null ? (ship.role === "mining" ? 4 : 0) : ship.rack - m.bags.filter((b) => b.in === ship.id && b.how === "attached").length;
+    const free = ship?.role !== "mining" ? 0 : ship.rack == null ? 4 : ship.rack - m.bags.filter((b) => b.in === ship.id && b.how === "attached").length;
     bagHow = ship && free > 0 ? "attached" : "stowed";
     bagCount = ship && free > 0 ? free : 4;
     bagType = (ship?.bag_type && m.bag_types.some((t) => t.id === ship.bag_type) ? ship.bag_type : typeChoices[0]?.id) ?? "new";
@@ -436,7 +436,7 @@
       {:else if host.session.start}
         <button type="button" class="set-btn small primary" disabled={host.session.busy} onclick={host.session.start}>Start a session</button>
       {/if}
-      <button type="button" class="set-btn small gear" aria-haspopup="dialog" aria-label="Mining settings" title="Your rates, screenshots and history" onclick={() => (settings = true)}>Settings</button>
+      <button type="button" class="set-btn small gear" aria-haspopup="dialog" aria-label="Mining settings" title="Your rates, sales, screenshots and history" onclick={() => (settings = true)}>Settings</button>
     </div>
     {#if host.session.endOffer}<p class="set-alert">The game closed. End the session if you're done; it carries on if you go back in.</p>{/if}
     {#if host.session.error}<p class="set-alert warn">{host.session.error}</p>{/if}
@@ -650,7 +650,7 @@
 </div>
 
 <!-- Outside the page's own box: it's a size container, which would hold a fixed dialog. -->
-{#if settings}<MiningSettings {m} {mats} {writes} history={host.session.history} onClose={() => (settings = false)} />{/if}
+{#if settings}<MiningSettings {m} {mats} {now} {writes} history={host.session.history} onClose={() => (settings = false)} />{/if}
 
 <style>
   .mining {

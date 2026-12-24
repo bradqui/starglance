@@ -42,12 +42,21 @@ def mining_samples(tools):
         "how": "attached",
     }
     yield {"action": "update", "target": ship("Prospector"), "lines": gold}
+    yield {"action": "ship_edit", "id": ship("Prospector"), "rack": 5}
     yield {
         "action": "unload",
         "ship": ship("Prospector"),
         "carrier": ship("Liberator"),
         "attach": [],
     }
+    yield {"action": "update", "target": ship("Prospector"), "lines": gold}
+    yield {
+        "action": "sell",
+        "ship": ship("Prospector"),
+        "lines": [{**gold[0], "amount": 2, "price": 900}],
+    }
+    yield {"action": "sales", "most": 40}
+    yield {"action": "unsell", "id": m.state()["sales"][0]["id"]}
     yield {"action": "bags_move", "ids": [bag(0)], "how": "station", "place": "ARC-L1"}
     yield {"action": "bags_remove", "ids": [bag(0)]}
     yield {"action": "ship_lost", "id": ship("Liberator")}
@@ -75,12 +84,18 @@ def refinery_samples(tools):
         yield {"action": "collect", "id": job["id"], "got": {job["lines"][0]["id"]: 1.5}}
         stock = r.state()["stock"][0]["id"]
         yield {"action": "move", "id": stock, "to": ship}
-        yield {"action": "remove", "id": stock, "why": "used"}
+        yield {"action": "sell", "id": stock, "amount": 0.5, "price": 4000, "place": "Area18"}
+        yield {"action": "sales", "most": 40}
+        yield {"action": "unsell", "id": r.state()["sales"][0]["id"]}
+        yield {"action": "remove", "id": r.state()["stock"][0]["id"], "why": "used"}
 
 
 SAMPLES = {"mining": mining_samples, "refinery": refinery_samples}
-QUIET = {"mining": {"captures_auto", "captures_delete", "capture", "read"}}
-"""What changes no record of the player's: a switch, a file, a reading to check."""
+QUIET = {
+    "mining": {"captures_auto", "captures_delete", "capture", "read", "sales"},
+    "refinery": {"sales"},
+}
+"""What changes no record of the player's: a switch, a file, a reading to check, a longer list."""
 EVERYBODYS = {"refinery": {"ships"}}
 """What a tool shows of everything you have, whichever tool added it: any ship's ore can be
 refined. The rest of its page is its own, and stays as it was."""
