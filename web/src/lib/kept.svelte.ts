@@ -13,6 +13,8 @@ export abstract class KeptStore<T extends { id: string; name: string; private?: 
   /** Asked for, and answered. */
   loaded = $state(false);
   error = $state<string | null>(null);
+  /** A change made here hasn't reached the PC yet (an editor says Saving, then Saved). */
+  waiting = $state(false);
   #local = false;
   #saving: ReturnType<typeof setTimeout> | null = null;
   /** The agent's copy as it was last heard of or sent. */
@@ -128,6 +130,7 @@ export abstract class KeptStore<T extends { id: string; name: string; private?: 
     // (Never before the agent's have been heard of: what's sent takes their place.)
     if (this.#local || !this.loaded) return;
     if (this.#saving) clearTimeout(this.#saving);
+    this.waiting = true;
     this.#saving = setTimeout(() => void this.flush(), SAVE_DELAY_MS);
   }
 
@@ -169,5 +172,6 @@ export abstract class KeptStore<T extends { id: string; name: string; private?: 
     } catch {
       this.error = t("kit.kept.unreachable");
     }
+    if (!this.#saving) this.waiting = false; // (unless more was changed meanwhile)
   }
 }

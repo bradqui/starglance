@@ -70,7 +70,7 @@
     transform: translateX(-50%);
     box-sizing: border-box;
     width: max-content;
-    max-width: min(420px, calc(100vw / var(--z, 1) - 24px));
+    max-width: min(420px, calc(var(--page-w) - 24px));
     display: grid;
     gap: 4px;
     padding: 12px 14px;

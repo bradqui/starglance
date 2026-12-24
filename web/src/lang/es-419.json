@@ -31,6 +31,10 @@
   "look.language.own.remove_ask": "¿Quitar {name} de esta PC? Todas las páginas que lo usan vuelven a {base}.",
   "look.language.own.unread": "Esta página no puede conectar con el agente, así que tus idiomas propios no se cargaron.",
 
+  "langedit.full": "Este idioma ya es todo lo grande que puede ser, así que lo último que escribiste no está en él. Acorta o vacía algunos textos para hacer espacio.",
+  "langedit.base.unread": "No se pudo cargar {base} ahora mismo, así que aquí sus textos se muestran en inglés.",
+  "langedit.out.copy_failed": "No se pudo copiar desde esta página.",
+
   "design.precision.blurb": "Líneas nítidas, arcos finos con marcas delicadas y luces de advertencia que brillan",
   "design.instrument.blurb": "Un panel de cabina de verdad, con anillos de LED y luces de advertencia retroiluminadas",
 
