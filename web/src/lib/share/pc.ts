@@ -5,10 +5,11 @@ import { Told, type Said } from "../actions/said";
 import { appWindow } from "../appwin.svelte";
 import { layoutStore } from "../custom/store.svelte";
 import { t } from "../lang/lang.svelte";
+import { languageStore } from "../lang/mine.svelte";
 import { themeStore } from "../look/store.svelte";
 import type { Prefs } from "../prefs.svelte";
 import { told } from "../told";
-import { fromText, pack, toText, unpack, type Doc } from "./file";
+import { fileOf, fromText, pack, toText, unpack, type Doc, type Opened } from "./file";
 import type { Made } from "./restore";
 
 /** The Starglance this page comes from. */
@@ -31,7 +32,7 @@ const bytes = (s: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(s), (
 /** Save it where the player says: the app asks with Windows' own dialog, a browser downloads
  * it. What happened, to say where it's shown; null when they changed their mind. */
 export async function saved(d: Doc, name: string): Promise<Said | null> {
-  const data = await pack(toText(d));
+  const data = await fileOf(d);
   const api = appWindow.api;
   if (api?.save_file) {
     const r = await api.save_file(name, base64(data));
@@ -73,11 +74,11 @@ async function keepDeck(d: ActionDeck | null): Promise<Said | undefined> {
 
 /** What the player made, as it is on the PC now. */
 export async function made(): Promise<Made> {
-  await Promise.all([layoutStore.flush(), themeStore.flush()]);
-  await Promise.all([layoutStore.load(), themeStore.load()]);
-  const wrong = layoutStore.error ?? themeStore.error;
+  await Promise.all([layoutStore.flush(), themeStore.flush(), languageStore.flush()]);
+  await Promise.all([layoutStore.load(), themeStore.load(), languageStore.load()]);
+  const wrong = layoutStore.error ?? themeStore.error ?? languageStore.error;
   if (wrong) throw new Told(wrong);
-  return { layouts: layoutStore.all, themes: themeStore.all, pages: (await deck())?.pages ?? [] };
+  return { layouts: layoutStore.all, themes: themeStore.all, pages: (await deck())?.pages ?? [], languages: languageStore.all };
 }
 
 // -- restoring it
@@ -90,8 +91,8 @@ export const BEFORE_CHANGED = "sg:before";
 let held: string | null = null;
 
 async function put(next: Made): Promise<void> {
-  // (The layouts' and themes' stores say why in their own words.)
-  const wrong = (await layoutStore.replace(next.layouts)) ?? (await themeStore.replace(next.themes));
+  // (The layouts', themes' and languages' stores say why in their own words.)
+  const wrong = (await layoutStore.replace(next.layouts)) ?? (await themeStore.replace(next.themes)) ?? (await languageStore.replace(next.languages));
   if (wrong) throw new Told(wrong);
   const why = wrong == null ? await keepDeck(next.pages.length ? { v: 1, pages: next.pages } : null) : undefined;
   if (why) throw new Told(why);
@@ -126,7 +127,7 @@ const kept = (): string | null => {
 };
 
 /** What there was before the last backup was restored, if that hasn't been undone. */
-export async function before(): Promise<Doc | null> {
+export async function before(): Promise<Opened | null> {
   const s = kept();
   if (!s) return null;
   try {
@@ -140,7 +141,12 @@ export async function before(): Promise<Doc | null> {
 export async function undo(): Promise<Doc | null> {
   const d = await before();
   if (!d) return null;
-  await put(d);
+  // (A copy kept by a version from before languages says nothing about them: they stay.)
+  if (d.older) {
+    await languageStore.load();
+    if (languageStore.error) throw new Told(languageStore.error);
+  }
+  await put(d.older ? { ...d, languages: languageStore.all } : d);
   held = null;
   try {
     localStorage.removeItem(BEFORE);

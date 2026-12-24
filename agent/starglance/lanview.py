@@ -151,7 +151,10 @@ FULL_ROUTES: list[tuple[str, str, str, str | None]] = [
 devices (/api/agent/lan*), installing updates (/api/agent/update, update/auto), the app's
 window (/api/app/*), and what decides whom this PC trusts (decisions 98 and 99): joining or
 linking a fleet (/api/agent/join), answering a request to link this PC (/api/agent/offer)
-and a fleet's Actions switches (/api/agent/fleet-actions)."""
+and a fleet's Actions switches (/api/agent/fleet-actions). Nor the language of the PC's own
+menus (/api/agent/language, decision 344.4): a device chooses its own page's. Nor the
+player's own languages (POST /api/languages, decision 345.3): a device reads them, and what
+the PC's pages say is changed on the PC only."""
 DID: dict[str, str] = {
     told["error"]: told["code"]
     for told in (
@@ -443,6 +446,9 @@ class LanView:
                 # Your own layouts (decision 283.2) and themes, to show here. Changing them: below.
                 web.get("/api/layouts", local._layouts),
                 web.get("/api/themes", local._themes),
+                # Your own languages (decision 345.2), to read this page in. Never changed
+                # from a device (decision 345.3): there's no route for it here.
+                web.get("/api/languages", local._languages),
                 # Full control (spec decision 68): the cockpit's own routes, guarded.
                 *[
                     web.route(method, path, self._full(getattr(local, handler), what))

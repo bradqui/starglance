@@ -34,6 +34,7 @@
   import { myOp } from "./lib/command";
   import LinkOffer from "./components/LinkOffer.svelte";
   import LooksQuestion from "./components/LooksQuestion.svelte";
+  import LanguageQuestion from "./components/LanguageQuestion.svelte";
   import DeviceActionNotice from "./components/actions/DeviceActionNotice.svelte";
   import CrewDialog from "./components/actions/CrewDialog.svelte";
   import { CREW_ACTIONS } from "./lib/actions/crew";
@@ -57,7 +58,13 @@
   import { usePageZoom } from "./lib/pagezoom.svelte";
   import { keepAwake } from "./lib/wakelock.svelte";
   import { phone } from "./lib/phone.svelte";
+  import { wordsBeside } from "./lib/lang/beside.svelte";
+  import { MINE, mineId } from "./lib/lang/choice";
+  import { chooseLanguage, followOwn } from "./lib/lang/choose";
   import { maybe, t } from "./lib/lang/lang.svelte";
+  import { ENGLISH, language } from "./lib/lang/languages";
+  import { takesOwn } from "./lib/lang/mine";
+  import { languageStore } from "./lib/lang/mine.svelte";
   import { beside } from "./lib/told";
   import T from "./components/T.svelte";
 
@@ -303,6 +310,54 @@
   });
   $effect(() => {
     if (!demo && live.socket === "open") untrack(() => (void layoutStore.load(), void themeStore.load()));
+  });
+  // A language of the player's own (decision 345.4) is the PC's to give, like those: a page
+  // that chose one asks for them, and follows what the PC has. Its words may have been
+  // replaced there, or the language removed, and then this page is in the supplied one it
+  // started from.
+  const ownLang = $derived(demo ? null : mineId(prefs.lang));
+  $effect(() => {
+    if (ownLang && live.socket === "open") untrack(() => void languageStore.want());
+  });
+  $effect(() => {
+    if (!ownLang || !languageStore.loaded) return;
+    const own = languageStore.get(ownLang);
+    untrack(() => void followOwn(prefs, own));
+  });
+  // The editor for one of them (decision 346.1), on the PC's own page only: no device
+  // changes the player's languages (decision 345.3). Changing one puts the page in it, and
+  // closing the editor leaves it there.
+  const canWord = $derived(!demo && !view.remote && !popout && takesOwn && languageStore.loaded);
+  let wording = $state<string | null>(null);
+  let wordMaking = $state(false);
+  /** The one the page is being put in, to change it. */
+  let wordNext: string | null = null;
+  async function word(id: string) {
+    wordMaking = false;
+    wordNext = id;
+    const shown = prefs.lang === MINE + id || (await chooseLanguage(prefs, MINE + id));
+    wordNext = null;
+    if (shown) wording = id;
+  }
+  // The page put in another language (in Settings, or the one being changed was removed):
+  // the editor has nothing to show its words on, and closes.
+  $effect(() => {
+    if (wording && prefs.lang !== MINE + wording && prefs.lang !== MINE + wordNext) wording = null;
+  });
+  // Beside the page, Settings stays open and shows its words changing. Where the editor
+  // covers the window (a narrow one, a phone), Settings shuts under it.
+  $effect(() => {
+    if (wording && !wordsBeside()) customizing = false;
+  });
+  onMount(() => {
+    const onWord = (e: Event) => {
+      if (!canWord) return;
+      const id = (e as CustomEvent<string | null>).detail;
+      if (id) void word(id);
+      else wordMaking = true;
+    };
+    addEventListener("sg:language", onWord);
+    return () => removeEventListener("sg:language", onWord);
   });
   $effect(() => themeStore.wear(prefs.theme));
   const screen = $derived(screenOf(pageSize().w, pageSize().h, phoneOn));
@@ -639,7 +694,7 @@
 
 {/if}
 
-{#if phoneOn && !editing && !themeEditing}
+{#if phoneOn && !editing && !themeEditing && !wording}
   <PhoneNav {sections} active={section === "hangar" || (section === "tools" && !hasTools) ? "more" : section === "ops" ? "fleet" : section} onPick={goSection} />
 {/if}
 
@@ -649,6 +704,11 @@
 
 {#if askLooks}
   <LooksQuestion uplinks={live.uplinks} />
+{/if}
+<!-- Asked once, on the PC and on a paired device alike (each browser has its own language,
+     decision 344.2): never in the demo or the Actions pop-out. -->
+{#if !demo && !popout}
+  <LanguageQuestion {prefs} hold={customizing || reporting || crewOpen || whatsNew || !!live.offer || !!editing || making || !!themeEditing || themeMaking || !!wording || wordMaking} />
 {/if}
 {#if live.offer && !view.remote && !demo}
   <LinkOffer offer={live.offer} />
@@ -679,6 +739,17 @@
     }}
     onClose={() => (themeMaking = false)}
   />
+{/if}
+<!-- (Fetched when they're asked for: few players make a language, and none while flying.) -->
+{#if wordMaking}
+  {#await import("./components/lang/NewLanguage.svelte") then { default: NewLanguage }}
+    <NewLanguage base={language(prefs.lang)?.tag ?? ENGLISH} onMake={(made) => void word(made.id)} onClose={() => (wordMaking = false)} />
+  {/await}
+{/if}
+{#if wording && canWord}
+  {#await import("./components/lang/LanguageEditor.svelte") then { default: LanguageEditor }}
+    <LanguageEditor id={wording} onOpen={(id) => void word(id)} onClose={() => (wording = null)} />
+  {/await}
 {/if}
 {#if making}
   <NewLayout {screen} fleet={inFleet} onMake={(l) => edit(l.id)} onClose={() => (making = false)} />

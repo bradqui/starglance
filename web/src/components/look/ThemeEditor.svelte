@@ -15,6 +15,7 @@
   import { themeStore } from "../../lib/look/store.svelte";
   import { cleanText } from "../../lib/custom/model";
   import { ease, slides } from "../../lib/motion";
+  import { snug } from "../../lib/snug.svelte";
   import { phone } from "../../lib/phone.svelte";
   import type { Prefs } from "../../lib/prefs.svelte";
   import { share } from "../../lib/share/ask";
@@ -207,7 +208,7 @@
           <button type="button" class="set-btn small" onclick={() => (prefs.matchShip = false)}>{t("lookedit.follow.off")}</button>
         </div>
       {/if}
-      <div class="set-tabs" use:slides={tab} role="tablist" aria-label={t("lookedit.tabs")}>
+      <div class="set-tabs" use:slides={tab} use:snug role="tablist" aria-label={t("lookedit.tabs")}>
         {#each TABS as tid (tid)}
           <button type="button" role="tab" aria-selected={tab === tid} class:on={tab === tid} onclick={() => goTab(tid)}>{t(`lookedit.tab.${tid}`)}</button>
         {/each}
@@ -386,6 +387,14 @@
       min-width: 44px;
       padding-inline: 2px;
     }
+  }
+  /* Longer words than English's (lib/snug.svelte.ts, spec decision 343.1): no space between
+     the letters, then none either side, before the row scrolls. */
+  .side .set-tabs:global([data-snug]) {
+    letter-spacing: 0;
+  }
+  .side .set-tabs:global(:is([data-snug="2"], [data-snug="3"])) button {
+    padding-inline: 0;
   }
   .follow {
     display: flex;

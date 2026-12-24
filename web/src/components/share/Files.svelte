@@ -2,13 +2,17 @@
   import { onMount } from "svelte";
   import type { Said } from "../../lib/actions/said";
   import type { ScreenId } from "../../lib/custom/model";
+  import { home } from "../../lib/lang/choose";
   import { t } from "../../lib/lang/lang.svelte";
+  import { takesOwn } from "../../lib/lang/mine";
+  import { languageStore } from "../../lib/lang/mine.svelte";
   import type { PrefsStore } from "../../lib/prefs.svelte";
   import { view } from "../../lib/remote.svelte";
   import { OPEN, SHARE, type Sharing } from "../../lib/share/ask";
   import { FileError, openFile, type Opened } from "../../lib/share/file";
   import type { Scheme, Theme } from "../../lib/themes";
   import Dialog from "../fleet/Dialog.svelte";
+  import LanguageDialog from "./LanguageDialog.svelte";
   import OpenDialog from "./OpenDialog.svelte";
   import RestoreDialog from "./RestoreDialog.svelte";
   import ShareDialog from "./ShareDialog.svelte";
@@ -44,7 +48,16 @@
     close();
     try {
       const file = await openFile(f);
-      if (!mayChange) wrong = () => t("share.open.not_here");
+      if (file.kind === "language") {
+        // The PC's own page only (decision 345.3): what its pages say isn't a device's to change.
+        if (!home.onPc() || !takesOwn) wrong = () => t("language.open.pc_only");
+        else {
+          await languageStore.want();
+          const unread = languageStore.loaded ? null : languageStore.error;
+          if (unread) wrong = unread;
+          else opened = file;
+        }
+      } else if (!mayChange) wrong = () => t("share.open.not_here");
       else if (file.kind === "backup" && (view.remote || demo)) wrong = demo ? () => t("share.open.demo") : () => t("share.open.backup_pc", { settings: t("settings.title"), agent: t("settings.tab.agent") });
       else opened = file;
     } catch (e) {
@@ -67,6 +80,8 @@
   <ShareDialog what={sharing} prefs={store.value} {theme} {scheme} onClose={close} />
 {:else if opened?.kind === "backup"}
   <RestoreDialog file={opened} {store} onClose={close} />
+{:else if opened?.kind === "language"}
+  <LanguageDialog file={opened} prefs={store.value} onClose={close} />
 {:else if opened}
   <OpenDialog file={opened} prefs={store.value} {theme} {scheme} {screen} onClose={close} />
 {:else if wrong}

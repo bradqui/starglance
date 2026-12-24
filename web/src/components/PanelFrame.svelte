@@ -233,6 +233,14 @@
     display: flex;
     gap: 4px;
   }
+  /* A title longer than English's (spec decision 343.1; English is as it was): while the Grid
+     is edited on a narrow screen, the buttons go under it before they'd run out of the panel. */
+  :global(:root:not([lang="en"])) header:has(> .tools) {
+    flex-wrap: wrap;
+  }
+  :global(:root:not([lang="en"])) header > .tools {
+    margin-left: auto;
+  }
   .tool {
     height: 22px;
     min-width: 22px;

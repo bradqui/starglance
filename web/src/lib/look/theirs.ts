@@ -41,7 +41,7 @@ export async function askTheirs(member: string, hub: string | null): Promise<The
 export function asFile(by: string, what: { layout: CustomLayout; theme?: CustomTheme | null } | { layout?: undefined; theme: CustomTheme }): { doc: Doc; name: string } {
   const { layout, theme } = what;
   return {
-    doc: { kind: layout ? "layout" : "theme", version: "", by, layouts: layout ? [layout] : [], themes: theme ? [theme] : [], pages: [], look: null },
+    doc: { kind: layout ? "layout" : "theme", version: "", by, layouts: layout ? [layout] : [], themes: theme ? [theme] : [], pages: [], languages: [], look: null },
     name: fileName((layout ?? theme)!.name, layout ? (theme ? "both" : "layout") : "theme"),
   };
 }

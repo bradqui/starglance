@@ -103,7 +103,7 @@
     left: 50%;
     top: 50%;
     transform: translate(-50%, -50%);
-    width: min(460px, calc(calc(100vw / var(--z, 1)) - 24px));
+    width: min(460px, calc(var(--page-w) - 24px));
     max-height: calc(calc(100vh / var(--z, 1)) - 24px);
     box-sizing: border-box;
     display: grid;

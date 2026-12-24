@@ -13,7 +13,7 @@ from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
 import pytest
-from starglance import app, handover, paths
+from starglance import app, handover, install, paths, words
 from starglance.localserver import LocalServer
 from starglance.runtime import Pipeline
 
@@ -132,6 +132,8 @@ def test_a_shared_file_is_saved_only_where_the_player_says(tmp_path, monkeypatch
 
     for bad in ("not base64!", base64.b64encode(b"MZ\x90\x00").decode(), None, 42):
         assert "error" in api.save_file("x.starglance", bad)
+    for almost in (b'{"other": 1, "starglance": "x"}', b'["starglance"]', b' {"starglance":1}'):
+        assert "error" in api.save_file("x.starglance", base64.b64encode(almost).decode())
     big = base64.b64encode(b"\x1f\x8b" + bytes(app.SHARED_MAX)).decode()
     assert "too big" in api.save_file("x.starglance", big)["error"]
     assert asked == [], "nothing to save: no dialog"
@@ -142,6 +144,13 @@ def test_a_shared_file_is_saved_only_where_the_player_says(tmp_path, monkeypatch
     assert api.save_file("Flight", data) == {"name": "startup.bat.starglance"}
     assert [f.name for f in tmp_path.iterdir()] == ["startup.bat.starglance"]
     assert (tmp_path / "startup.bat.starglance").read_bytes() == packed
+    # A language of your own is text, a string to a line (decision 345.1): saved as it is.
+    words = b'{\n  "starglance": "language",\n  "format": 1\n}'
+    answer[0] = str(tmp_path / "Ours language.starglance")
+    assert api.save_file("Ours language", base64.b64encode(words).decode()) == {
+        "name": "Ours language.starglance"
+    }
+    assert (tmp_path / "Ours language.starglance").read_bytes() == words
     answer[0] = str(tmp_path / "gone" / "x.starglance")
     assert "another folder" in api.save_file("x", data)["error"]
     assert "error" in app.Api().save_file("x", data), "no window, no dialog"
@@ -388,6 +397,124 @@ def test_switching_where_the_app_shows(monkeypatch):
     assert did == [("button", True)], "the tray icon stays"
     a.set_show_in("elsewhere")
     assert a.prefs["show_in"] == "both"
+
+
+LANG = Path(__file__).resolve().parents[2] / "web" / "src" / "lang"
+TRAY = [
+    "Open Starglance",
+    "Fleet",
+    "Settings",
+    "-",
+    "Mark this moment",
+    "Report a problem...",
+    "Pause other devices",
+    "Revoke all crew Actions",
+    "-",
+    "Always on top",
+    "Hide the title bar",
+    "Start with Windows",
+    "Show Starglance in",
+    "-",
+    "Go back to Stable...",
+    "Open in browser",
+    "Logs folder",
+    "Get help on Discord",
+    "-",
+    "Quit Starglance",
+]
+"""The tray menu, top to bottom, as it read before it came in languages."""
+
+
+def _said(items) -> list[str]:
+    return [i.text if i.key else "-" for i in items]
+
+
+def test_the_tray_menu_in_english_reads_as_it_always_did(monkeypatch):
+    monkeypatch.setattr(words, "lang_dir", lambda: LANG)
+    a = _app(monkeypatch, [])
+    items = a.tray_items()
+    assert _said(items) == TRAY
+    assert [i.default for i in items if i.key] == [True] + [False] * 15
+    (show,) = [i for i in items if i.items]
+    assert _said(show.items) == ["Taskbar and tray", "Tray only", "Taskbar only (closing quits)"]
+    assert all(i.radio and i.checked for i in show.items)
+    a.prefs["show_in"] = "tray"
+    assert [i.checked(None) for i in show.items] == [False, True, False]
+    # With no language file to read at all, the menu still has its words.
+    monkeypatch.setattr(words, "lang_dir", lambda: None)
+    assert _said(a.tray_items()) == TRAY
+
+
+def test_the_tray_menu_follows_the_language_without_a_restart(monkeypatch):
+    """Spec decision 344.4: the menu's words are looked up when it's made, and choosing a
+    language makes it again."""
+    monkeypatch.setattr(words, "lang_dir", lambda: LANG)
+
+    class Menu:
+        SEPARATOR = "-"
+
+        def __init__(self, *items):
+            self.items = items
+
+    class MenuItem:
+        def __init__(self, text, action, **how):
+            self._text, self.action, self.how = text, action, how
+
+        @property
+        def text(self):
+            return self._text(self)
+
+    class Icon:
+        def __init__(self, name, image, title, menu):
+            self.title, self.menu, self.made = title, menu, 0
+
+        def update_menu(self):
+            self.made += 1
+
+    tray = ModuleType("pystray")
+    tray.Menu, tray.MenuItem, tray.Icon = Menu, MenuItem, Icon
+    monkeypatch.setitem(sys.modules, "pystray", tray)
+    monkeypatch.setattr(app, "draw_icon", lambda size: None)
+    did = []
+    a = _app(monkeypatch, did)
+    a.icon = a._tray()
+
+    def shown(menu=None):
+        return [i if i == "-" else i.text for i in (menu or a.icon.menu).items]
+
+    assert shown() == TRAY and a.icon.title.startswith("Starglance ")
+    a.actions_window = SimpleNamespace(set_title=lambda title: did.append(title))
+    words.choose("fr")
+    a.language_changed()
+    french = shown()
+    assert a.icon.made == 1 and did == ["Actions · Starglance"]
+    assert french[0] == "Ouvrir Starglance" and french[-1] == "Quitter Starglance"
+    assert french[15] == "Ouvrir dans le navigateur" and french.count("-") == TRAY.count("-")
+    assert not set(french) & set(TRAY) - {"-"}, "every item has French words"
+    (show,) = [i for i in a.icon.menu.items if i != "-" and isinstance(i.action, Menu)]
+    assert shown(show.action)[1] == "Zone de notification seulement"
+    assert show.action.items[0].how["radio"] is True
+    assert a.icon.menu.items[0].how["default"] is True
+
+    words.choose("")
+    a.language_changed()
+    assert shown() == TRAY and a.icon.made == 2
+    # With no tray icon (taskbar only) and no window open, there's nothing to do.
+    a.icon = a.actions_window = None
+    a.language_changed()
+
+
+def test_the_apps_questions_are_in_the_language(monkeypatch):
+    monkeypatch.setattr(words, "lang_dir", lambda: LANG)
+    asked = []
+    words.choose("de")
+    assert not install.replace_beta("9.0.0b1", question=lambda text: asked.append(text) or False)
+    assert asked[0].startswith("Starglance 9.0.0 beta 1 ist installiert.")
+    assert "Nein" in asked[0] and "{" not in asked[0]
+    words.choose("")
+    assert not install.replace_beta("9.0.0b1", question=lambda text: asked.append(text) or False)
+    assert asked[1].startswith("Starglance 9.0.0 beta 1 is installed. Do you want to replace it")
+    assert asked[1].endswith("If you choose No, the installed beta opens.")
 
 
 def test_quitting_closes_every_window(monkeypatch):

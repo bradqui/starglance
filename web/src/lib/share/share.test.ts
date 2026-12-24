@@ -3,17 +3,20 @@ import { readyDeck } from "../actions/defaults";
 import type { DeckPage } from "../actions/model";
 import { iconFor, shortName } from "../actions/info";
 import { MAX_LAYOUTS, SCREEN_IDS, type CustomLayout } from "../custom/model";
+import en from "../../lang/en.json";
+import { MAX_LANGUAGE_BYTES, MAX_LANGUAGES, type OwnLanguage } from "../lang/own";
 import { STARTERS, starter } from "../custom/starters";
 import { buildTheme } from "../look/build";
 import { READY } from "../look/ready";
 import { parseTheme } from "../look/model";
 import { defaultPrefs, parsePrefs } from "../prefs.svelte";
 import { actionsIn, coverLayout, coverPage, plainButtons } from "./buttons";
-import { fileName, FORMAT, fromText, MAX_PACKED, MAX_PICTURE, MAX_TEXT, openFile, pack, toText, unpack, type Doc } from "./file";
+import { fileName, fileOf, FORMAT, fromText, MAX_PACKED, MAX_PICTURE, MAX_TEXT, openFile, pack, toText, unpack, type Doc } from "./file";
 import { compare, lookFor, merge, type Choice, type Made } from "./restore";
 import { rooted } from "./shot";
 
-const doc = (d: Partial<Doc>): Doc => ({ kind: "backup", version: "1.7.0", layouts: [], themes: [], pages: [], look: null, ...d });
+const doc = (d: Partial<Doc>): Doc => ({ kind: "backup", version: "1.7.0", layouts: [], themes: [], pages: [], languages: [], look: null, ...d });
+const ours = (words: Record<string, string>, more: Partial<OwnLanguage> = {}): OwnLanguage => ({ id: "g-ours1", name: "Ours", base: "fr", words, ...more });
 const blob = async (text: string) => new Blob([await pack(text)]);
 const raw = (d: object) => JSON.stringify({ starglance: "layout", format: FORMAT, version: "1.7.0", ...d });
 const button = (o: object) => ({ id: "b", kind: "action", button: "button", action: null, x: 0, y: 0, w: 4, h: 3, ...o });
@@ -50,15 +53,108 @@ describe("a file there and back", () => {
     }
   });
   it("holds a backup of everything, a newer version's settings too", async () => {
-    const all = doc({ made: 1_797_980_000_000, layouts: [{ ...starter("flight", "desktop"), mood: "newer" } as CustomLayout], themes: themes(), pages: readyDeck().pages, look: parsePrefs({ ...defaultPrefs(), speedUnit: "kmh" }) });
+    const all = doc({
+      made: 1_797_980_000_000,
+      layouts: [{ ...starter("flight", "desktop"), mood: "newer" } as CustomLayout],
+      themes: themes(),
+      pages: readyDeck().pages,
+      languages: [{ ...ours({ "kit.done": "Sorted" }, { by: "Rook", for: "en-GB" }), voice: "newer" } as OwnLanguage],
+      look: parsePrefs({ ...defaultPrefs(), speedUnit: "kmh" }),
+    });
     const back = await openFile(await blob(toText(all)));
     expect(back).toEqual({ ...all, dropped: 0 });
+    // One from before languages were kept says nothing about them, and says that it doesn't.
+    const { languages: _, ...before } = JSON.parse(toText(all));
+    expect(fromText(JSON.stringify(before))).toMatchObject({ languages: [], older: true, dropped: 0 });
+    expect(back).not.toHaveProperty("older");
+    expect(JSON.parse(toText(doc({ look: defaultPrefs() }))).languages).toEqual([]);
   });
   it("is small, and gets a name Windows takes", async () => {
     expect((await pack(toText(doc({ layouts: STARTERS.map((s) => starter(s.id, "desktop")), themes: themes() })))).length).toBeLessThan(12_000);
     expect(fileName('  Rook\'s <"best">: a/b\\c|? ', "layout")).toBe("Rook's best a b c layout.starglance");
     expect(fileName("...", "theme")).toBe("Starglance theme.starglance");
     expect(fileName("", "backup", new Date(2026, 0, 5))).toBe("Starglance backup 2026-01-05.starglance");
+  });
+});
+
+describe("a language of your own, as a file", () => {
+  const made = () => doc({ kind: "language", by: " Rook ", languages: [ours({ "kit.done": "Sorted", "settings.title": "Dials" }, { for: "en-GB", by: "Ace" }), ours({ "kit.done": "Second" })], layouts: [starter("flight", "desktop")], look: defaultPrefs(), made: 5, picture: "data:image/jpeg;base64,/9j/4AAQ" });
+
+  it("is text with a string to a line, with nothing else of the PC's in it", async () => {
+    const text = toText(made());
+    expect(text.split("\n").slice(0, 2)).toEqual(["{", '  "starglance": "language",']);
+    expect(text).toContain('\n        "kit.done": "Sorted",\n        "settings.title": "Dials"\n');
+    const file = JSON.parse(text);
+    expect(Object.keys(file).sort()).toEqual(["by", "format", "languages", "starglance", "version"]);
+    // One language, without the id it had here; who made it is the file's own `by`.
+    expect(file.languages).toEqual([{ name: "Ours", for: "en-GB", base: "fr", words: { "kit.done": "Sorted", "settings.title": "Dials" } }]);
+    expect(file.by).toBe("Rook");
+    const bytes = await fileOf(made());
+    expect(new TextDecoder().decode(bytes)).toBe(text); // as it is, to change in any editor
+    expect(fileName('Ours: "best"', "language")).toBe("Ours best language.starglance");
+    expect(fileName("...", "language")).toBe("Starglance language.starglance");
+  });
+
+  it("comes back as it went, saved as text or packed, or with an editor's mark at its start", async () => {
+    const text = toText(made());
+    for (const file of [new Blob([await fileOf(made())]), await blob(text), new Blob(["\ufeff", text])]) {
+      const back = await openFile(file);
+      expect(back).toMatchObject({ kind: "language", by: "Rook", dropped: 0, layouts: [], themes: [], pages: [], look: null });
+      expect(back.words).toMatchObject({ taken: 2, locked: 0, dropped: 0, over: false });
+      expect(back.languages).toHaveLength(1);
+      expect(back.languages[0]).toMatchObject({ name: "Ours", for: "en-GB", base: "fr", words: { "kit.done": "Sorted", "settings.title": "Dials" } });
+      expect(back.languages[0].id).not.toBe("g-ours1");
+      expect(back.languages[0]).not.toHaveProperty("by"); // the dialog shows the file's, and keeps it
+    }
+  });
+
+  it("is read string by string, and says what it left out", () => {
+    const bad = `"><img src=x onerror=alert(1)><script>alert(1)</script>`;
+    const got = fromText(
+      JSON.stringify({
+        starglance: "language",
+        format: 1,
+        by: `\u202e${bad}`,
+        languages: [
+          {
+            id: bad,
+            name: bad,
+            for: bad,
+            base: bad,
+            css: bad,
+            words: {
+              "kit.done": "Sorted",
+              "kit.close": bad, // a tag the page doesn't draw there
+              "settings.title": "Dials\u202e", // turned around
+              "share.saved.as": "Kept as {nmae}.", // a value the English never gives
+              "share.restore.yes": "Cancel", // only Starglance's own words say this
+              "share.open.name.by": "Starglance made it.",
+              "not.ours": bad,
+              "kit.save": 5,
+            },
+          },
+        ],
+      }),
+    );
+    expect(got.languages[0].words).toEqual({ "kit.done": "Sorted" });
+    expect(got.words).toMatchObject({ taken: 1, locked: 2, dropped: 5, refused: ["kit.close", "settings.title", "share.saved.as", "kit.save"] });
+    expect(got.dropped).toBe(5);
+    expect(got.languages[0]).toMatchObject({ base: "en" });
+    expect(got.languages[0]).not.toHaveProperty("for");
+    expect(got.languages[0]).not.toHaveProperty("css");
+    for (const words of [got.languages[0].name, got.by!]) expect([...words].length).toBeLessThanOrEqual(40);
+    expect(JSON.stringify({ ...got, by: "", languages: [{ ...got.languages[0], name: "" }] })).not.toMatch(/img|script|alert/);
+  });
+
+  it("is refused when it isn't one, or is bigger than one may be", () => {
+    const file = (languages: unknown) => JSON.stringify({ starglance: "language", format: 1, languages });
+    for (const junk of [undefined, null, [], "x", [null], [5], [{ name: "No words" }], [{ name: "X", words: ["kit.done"] }]]) expect(() => fromText(file(junk)), JSON.stringify(junk)).toThrow(/isn't a Starglance file/);
+    expect(() => fromText(JSON.stringify({ starglance: "language", format: FORMAT + 1, languages: [ours({})] }))).toThrow(/newer version/);
+    const huge = Object.fromEntries(Object.keys(en).map((k) => [k, (en as Record<string, string>)[k].length < 40 && !/[{<']/.test((en as Record<string, string>)[k]) ? "é".repeat(400) : (en as Record<string, string>)[k]]));
+    expect(JSON.stringify(huge).length).toBeGreaterThan(MAX_LANGUAGE_BYTES);
+    expect(() => fromText(file([ours(huge)]))).toThrow(/too big/);
+    // One with nothing it can use is still shown, to say so.
+    expect(fromText(file([{ name: "X", words: { "not.ours": "x" } }])).words).toMatchObject({ taken: 0, dropped: 1 });
   });
 });
 
@@ -178,7 +274,7 @@ describe("the picture in a shared file", () => {
 });
 
 describe("restoring a backup", () => {
-  const here = (m: Partial<Made> = {}): Made => ({ layouts: [], themes: [], pages: [], ...m });
+  const here = (m: Partial<Made> = {}): Made => ({ layouts: [], themes: [], pages: [], languages: [], ...m });
   const flight = () => ({ ...starter("flight", "desktop"), id: "l-flight" });
   const all = (c: Choice) => () => c;
 
@@ -187,10 +283,10 @@ describe("restoring a backup", () => {
     const c = compare(file, here());
     const m = merge(c, here(), all("mine"));
     expect(m).toMatchObject({ layouts: file.layouts, themes: file.themes, pages: file.pages, replaced: 0, left: [] });
-    expect(m.added).toEqual({ layouts: 1, themes: themes().length, pages: 1 });
+    expect(m.added).toEqual({ layouts: 1, themes: themes().length, pages: 1, languages: 0 });
     expect(compare(file, m).layouts[0].same).toBe(true);
     // Twice is once.
-    expect(merge(compare(file, m), m, all("both")).added).toEqual({ layouts: 0, themes: 0, pages: 0 });
+    expect(merge(compare(file, m), m, all("both")).added).toEqual({ layouts: 0, themes: 0, pages: 0, languages: 0 });
   });
   it("knows the same one under other ids, or with its parts in another order", () => {
     const l = flight();
@@ -226,6 +322,32 @@ describe("restoring a backup", () => {
     expect(m.layouts).toEqual(full.layouts);
     expect(m.left).toEqual(["One more"]);
   });
+  it("brings your own languages back, asks about a different one, and says what there's no room for", () => {
+    const mine = ours({ "kit.done": "Sorted" });
+    const file = here({ languages: [mine, ours({ "kit.done": "Klaar" }, { id: "g-nl", name: "Nederlands", for: "nl", base: "en" })] });
+    const fresh = merge(compare(file, here()), here(), all("mine"));
+    expect(fresh).toMatchObject({ languages: file.languages, replaced: 0, left: [], leftWords: [] });
+    expect(fresh.added.languages).toBe(2);
+    // The same one is skipped, whatever id it has here.
+    const same = compare(file, here({ languages: [{ ...mine, id: "g-here" }] }));
+    expect(same.languages.map((i) => [i.same, i.mine?.id])).toEqual([[true, "g-here"], [false, undefined]]);
+    // A different one of the same name: mine, the file's in its place, or both.
+    const other = here({ languages: [{ ...mine, words: { "kit.done": "All set" } }] });
+    const c = compare(here({ languages: [mine] }), other);
+    expect([c.languages[0].same, c.languages[0].mine?.id]).toEqual([false, "g-ours1"]);
+    expect(merge(c, other, all("mine")).languages).toEqual(other.languages);
+    expect(merge(c, other, all("file"))).toMatchObject({ replaced: 1, languages: [{ id: "g-ours1", words: { "kit.done": "Sorted" } }] });
+    const both = merge(c, other, all("both"));
+    expect(both.languages.map((l) => l.name)).toEqual(["Ours", "Ours 2"]);
+    expect(new Set(both.languages.map((l) => l.id)).size).toBe(2);
+    // No room: named, and in its own list, since languages have a room of their own.
+    const full = here({ languages: Array.from({ length: MAX_LANGUAGES }, (_, i) => ours({}, { id: `g-${i}`, name: `L${i}` })) });
+    const m = merge(compare(file, full), full, all("both"));
+    expect([m.languages, m.left, m.leftWords]).toEqual([full.languages, [], ["Ours", "Nederlands"]]);
+    const heavy = (id: string) => ours(Object.fromEntries(Array.from({ length: 150 }, (_, i) => [`a.k${i}`, "x".repeat(2500)])), { id, name: id });
+    const big = here({ languages: [heavy("g-a"), heavy("g-b")] });
+    expect(merge(compare(here({ languages: [heavy("g-c")] }), big), big, all("both")).leftWords).toEqual(["g-c"]);
+  });
   it("covers what can't be undone here too", () => {
     const m = merge(compare(here({ pages: [page("p", "P", [button({ kind: "button", action: "v_eject" })])] }), here()), here(), all("both"));
     expect(m.pages[0].items[0].kind).toBe("guarded");
@@ -239,5 +361,8 @@ describe("restoring a backup", () => {
     expect(lookFor(was, now, m)).toMatchObject({ layout: "custom", custom: m.layouts[1].id, theme: m.themes[1].id, shipModels: "ask" });
     expect(lookFor({ ...was, theme: "t-gone" }, now, m).theme).toBe(now.theme);
     expect(lookFor(was, { ...now, shipModels: "real" }, m).shipModels).toBe("real");
+    // The language is each browser's own choice: a file never changes it (decision 344.1).
+    expect(lookFor({ ...was, lang: "de", langAsked: true }, { ...now, lang: "fr" }, m)).toMatchObject({ lang: "fr", langAsked: false });
+    expect(lookFor({ ...was, lang: "de" }, now, m).lang).toBe("");
   });
 });

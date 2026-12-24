@@ -266,6 +266,17 @@ label.set-row {
   opacity: 0.5;
   cursor: default;
 }
+/* A language whose words are longer than English's (lib/snug.svelte.ts, spec decision
+   343.1; never in English): less air either side, then the words take a second line
+   before any is cut. */
+.set-seg[data-snug] button {
+  padding-inline: 3px;
+}
+.set-seg:is([data-snug="2"], [data-snug="3"]) button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+}
 
 /* Buttons and fields */
 .set-btn {
@@ -415,6 +426,8 @@ label.set-row {
   font-size: 0.7rem;
   line-height: 1.25;
   text-align: center;
+  /* (a name longer than its tile breaks inside the word before it runs over the next) */
+  overflow-wrap: anywhere;
   cursor: pointer;
   transition:
     border-color var(--quick),
@@ -553,7 +566,7 @@ label.set-row {
   margin: 0;
   z-index: 40;
   width: max-content;
-  max-width: min(320px, calc(100vw / var(--z, 1) - 16px));
+  max-width: min(320px, calc(var(--page-w) - 16px));
   padding: 10px 12px;
   border: 1px solid var(--line-2);
   border-radius: var(--radius-sm);
@@ -652,6 +665,27 @@ label.set-row {
 .set-tabs button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
+}
+/* A language whose words are longer than English's (lib/snug.svelte.ts, spec decision
+   343.1; never in English): less air and closer letters, then none and a size smaller, and
+   if the row still doesn't fit it scrolls, as on a phone, with a fade where more are cut off. */
+.set-tabs[data-snug] button {
+  padding-inline: 3px;
+  letter-spacing: min(var(--label-spacing), 0.05em);
+}
+.set-tabs:is([data-snug="2"], [data-snug="3"]) button {
+  padding-inline: 2px;
+  letter-spacing: 0;
+  font-size: 0.66rem;
+}
+.set-tabs[data-snug="3"] {
+  mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+}
+
+/* A word longer than the line (a language's long compound, an address) breaks inside itself
+   before it runs out of the page (spec decision 343.1). English is as it was. */
+:root:not([lang="en"]) :is(.set-note, .set-hint, .set-label, .set-alert) {
+  overflow-wrap: anywhere;
 }
 
 /* ---------------------------------------------------------------- phones (spec decision 67) */

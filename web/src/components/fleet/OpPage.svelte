@@ -710,6 +710,19 @@
       padding-inline: 8px;
     }
   }
+  /* The same in a language whose words are longer than English's (spec decision 343.1):
+     a third more room before everything is in the row. */
+  @container op-controls (max-width: 799px) {
+    :global(:root:not([lang="en"])) .controls :global(.inline) {
+      display: none;
+    }
+    :global(:root:not([lang="en"])) .controls .more {
+      display: contents;
+    }
+    :global(:root:not([lang="en"])) .controls > :global(.set-btn) {
+      padding-inline: 8px;
+    }
+  }
   .controls > :global(.set-btn.danger),
   .controls .more :global(.set-menu-box) {
     margin-left: auto;

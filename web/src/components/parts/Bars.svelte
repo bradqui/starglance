@@ -19,7 +19,7 @@
 </script>
 
 <div class="bars" style:--c={color} role="img" aria-label={t("part.aria.plain", { label, text })}>
-  <div class="head"><span class="label">{name}</span><span class="val num">{text}</span></div>
+  <div class="head"><span class="label" data-fit="cut">{name}</span><span class="val num">{text}</span></div>
   <svg viewBox="0 0 {n * 10} 100" preserveAspectRatio="none" bind:clientWidth={w} aria-hidden="true">
     {#each bars as v, i (i)}<rect x={i * 10 + 1.2} width="7.6" y={100 - v * 100} height={v * 100} opacity={0.4 + (0.6 * i) / n} />{/each}
   </svg>

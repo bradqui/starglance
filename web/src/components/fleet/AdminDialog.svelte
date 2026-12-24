@@ -1,5 +1,6 @@
 <script lang="ts">
   import { slides } from "../../lib/motion";
+  import { snug } from "../../lib/snug.svelte";
   import FleetYardsMark from "../FleetYardsMark.svelte";
   import { onMount, untrack } from "svelte";
   import { sayOf, Told, type Said } from "../../lib/actions/said";
@@ -598,7 +599,7 @@
   {unsaved}
   footer={tab === "ranks" ? ranksFoot : tab === "settings" && settings ? settingsFoot : undefined}
 >
-  <div class="set-tabs tabs" use:slides={tab} role="tablist" aria-label={t("admin.title")}>
+  <div class="set-tabs tabs" use:slides={tab} use:snug role="tablist" aria-label={t("admin.title")}>
     {#each TABS as id (id)}
       <button role="tab" aria-selected={tab === id} class:on={tab === id} onclick={() => (tab = id)}
         >{t(`admin.tab.${id}`)}{#if id === "reports" && newReports}<span class="count">{newReports}</span>{/if}</button

@@ -6,6 +6,13 @@
 //
 //   npm run demo      build the demo pages first (public/demo/)
 //   npm run screens   check them (CI runs both); SCREENS_SHOTS=<dir> also saves screenshots
+//   LANG_TAG=de npm run screens   the same in a language (spec decision 343.1; scripts/fit.mjs),
+//                     and then the desktops too: the cockpit in every layout, Settings and the
+//                     fleet's views at the four window sizes every change is checked at, each
+//                     beside the same page in English, failing on text that's cut off, out of
+//                     its box or scrolling sideways in the language and not in English.
+//                     LANG_TAG=en-XA is the made-up language (longer words, in brackets);
+//                     SCREENS_ONLY=<name> checks only the desktop pages whose name starts with it
 //
 // Costs are judged against the same page on the same machine, never against a number of
 // milliseconds: a slow CI machine and a fast PC must agree.
@@ -14,10 +21,11 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { inLang, LANG, textFit, unfit, word } from "./fit.mjs";
 
 const SITE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PUBLIC = path.join(SITE, "public");
-const PORT = 4193;
+const PORT = Number(process.env.SCREENS_PORT ?? 4193);
 const BASE = `http://127.0.0.1:${PORT}`;
 const SHOTS = process.env.SCREENS_SHOTS ?? null;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -104,12 +112,19 @@ for (const size of SIZES) {
   const page = await ctx.newPage();
   const name = `fleet, ${CROWD} members, ${size.name}`;
   try {
-    await page.goto(`${BASE}/demo/`);
-    await page.waitForSelector("#demo > .frame .board", { timeout: 20_000 });
-    await page.addStyleTag({ content: WHOLE });
-    await page.waitForSelector("#demo > .frame .cards .slot", { timeout: 20_000 });
-    await sleep(3000);
+    const open = async (to, tag) => {
+      await to.goto(inLang(`${BASE}/demo/`, tag));
+      await to.waitForSelector("#demo > .frame .board", { timeout: 20_000 });
+      await to.addStyleTag({ content: WHOLE });
+      await to.waitForSelector("#demo > .frame .cards .slot", { timeout: 20_000 });
+      await sleep(3000);
+    };
+    // (In a language: the same cards in English beside them, for what doesn't fit there either.)
+    const english = LANG ? ctx.newPage().then(async (e) => (await open(e, null), e)) : null;
+    await open(page, LANG);
     const c = await page.evaluate(cards);
+    const fit = english ? unfit(await page.evaluate(textFit, "#demo > .frame"), await (await english).evaluate(textFit, "#demo > .frame")) : [];
+    await (await english)?.close();
     if (SHOTS) {
       fs.mkdirSync(SHOTS, { recursive: true });
       await page.screenshot({ path: path.join(SHOTS, `fleet-${size.name}.png`) });
@@ -140,6 +155,7 @@ for (const size of SIZES) {
       !c.filled && c.scrolls && !/stable/.test(c.gutter) && "the cards scroll, and their area doesn't keep its scrollbar's room (scrollbar-gutter: stable)",
       asIs.passes > MAX_PASSES && `${Math.round(asIs.passes)} layout passes a second (at most ${MAX_PASSES}): something measures the page again and again`,
       share > MAX_SCROLLBAR_SHARE && asIs.ms > 5 && `${Math.round(share * 100)}% of the layout time is a scrollbar's doing (${asIs.ms.toFixed(0)} ms a second, ${steady.ms.toFixed(0)} with every scrollbar's room kept): a scrolling box whose content keeps changing needs scrollbar-gutter: stable`,
+      ...fit,
     ].filter(Boolean);
     const facts = `card ${c.card}, zoom ${c.zoom}, ${Math.round(asIs.passes)} passes and ${asIs.ms.toFixed(0)} ms of layout a second`;
     if (problems.length) {
@@ -153,9 +169,74 @@ for (const size of SIZES) {
   }
   await ctx.close();
 }
+if (LANG) await desktops();
 await browser.close();
 server.close();
 if (failed) {
-  console.log(`\n${failed} failed. A fleet of ${CROWD} must fit a big screen and cost no more to lay out than a small one (spec decision 81).`);
+  console.log(`\n${failed} failed${LANG ? ` in ${LANG}` : ""}. A fleet of ${CROWD} must fit a big screen and cost no more to lay out than a small one (spec decision 81)${LANG ? ", and a language may not cut off text that English shows whole (decision 343.1)" : ""}.`);
   process.exit(1);
+}
+
+// -- In a language: the desktops (spec decision 343.1)
+
+/** The cockpit's layouts, Settings and the fleet's views at the window sizes a change is
+ *  checked at, each at a paused moment of the recording, in the language and in English. */
+async function desktops() {
+  const DESKS = [
+    { name: "1920x1080", width: 1920, height: 1080 },
+    { name: "1440x900", width: 1440, height: 900 },
+    { name: "1366x768", width: 1366, height: 768 },
+    { name: "1280x720", width: 1280, height: 720 },
+  ];
+  const cockpit = (more) => `/demo/cockpit.html?badge=0&live&pause${more}`;
+  const fleetView = (key) => async (page, tag) => {
+    await page.addStyleTag({ content: WHOLE });
+    await page.getByRole("tab", { name: word(key, { how: "start", tag }) }).first().click();
+  };
+  // (The roster is beside both of the fleet's views.)
+  const PAGES = [
+    { name: "center", url: cockpit("&layout=center"), wait: ".dash", root: "body" },
+    { name: "center-combat", url: cockpit("&layout=center&at=combat"), wait: ".dash", root: "body" },
+    { name: "grid", url: cockpit("&layout=grid"), wait: ".dash", root: "body" },
+    { name: "grid-combat", url: cockpit("&layout=grid&at=combat"), wait: ".dash", root: "body" },
+    { name: "deck", url: cockpit("&layout=deck"), wait: ".dash", root: "body" },
+    { name: "deck-combat", url: cockpit("&layout=deck&deck=combat&at=combat"), wait: ".dash", root: "body" },
+    { name: "deck-ops", url: cockpit("&layout=deck&deck=ops&at=quantum"), wait: ".dash", root: "body" },
+    { name: "deck-foot", url: cockpit("&layout=deck&deck=foot&at=0"), wait: ".dash", root: "body" },
+    { name: "compact", url: cockpit("&compact=1"), wait: ".dash", root: "body" },
+    ...["look", "layout", "display", "alerts"].map((tab) => ({ name: `settings-${tab}`, url: cockpit(`&customize=${tab}`), wait: ".drawer", root: ".drawer" })),
+    { name: "fleet-cards", url: "/demo/", wait: "#demo > .frame .cards .slot", root: "#demo > .frame", act: fleetView("fleet.board.tab.cards") },
+    { name: "fleet-overview", url: "/demo/", wait: "#demo > .frame .board", root: "#demo > .frame", act: fleetView("fleet.board.tab.overview") },
+  ];
+  for (const size of DESKS) {
+    const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: 1 });
+    for (const s of PAGES) {
+      if (process.env.SCREENS_ONLY && !s.name.startsWith(process.env.SCREENS_ONLY)) continue;
+      const name = `${s.name} ${size.name}`;
+      const open = async (tag) => {
+        const page = await ctx.newPage();
+        await page.goto(BASE + inLang(s.url, tag));
+        await page.waitForSelector(s.wait, { timeout: 20_000 });
+        if (s.act) await s.act(page, tag);
+        await sleep(2500);
+        return page;
+      };
+      try {
+        const [page, english] = await Promise.all([open(LANG), open(null)]);
+        if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${s.name}-${size.name}.png`) });
+        const problems = unfit(await page.evaluate(textFit, s.root), await english.evaluate(textFit, s.root));
+        if (problems.length) {
+          failed++;
+          console.log(`✗ ${name}`);
+          for (const p of [...new Set(problems)].slice(0, 25)) console.log(`    ${p}`);
+        } else console.log(`✓ ${name}`);
+        await page.close();
+        await english.close();
+      } catch (e) {
+        failed++;
+        console.log(`✗ ${name}: ${e.message.split("\n")[0]}`);
+      }
+    }
+    await ctx.close();
+  }
 }

@@ -499,9 +499,13 @@
         {/if}
       </div>
       <span class="gap"></span>
-      <button type="button" class="set-btn" disabled={!steps.canUndo} onclick={() => steps.undo()} title={t("custom.editor.undo.title")}>{t("custom.editor.undo.label")}</button>
-      <button type="button" class="set-btn" disabled={!steps.canRedo} onclick={() => steps.redo()} title={t("custom.editor.redo.title")}>{t("custom.editor.redo.label")}</button>
-      <button type="button" class="set-btn primary" onclick={onClose}>{t("kit.done")}</button>
+      <!-- (One group, so on a phone the three stay together when longer words take them to a
+           line of their own: decision 343.1.) -->
+      <span class="does">
+        <button type="button" class="set-btn" disabled={!steps.canUndo} onclick={() => steps.undo()} title={t("custom.editor.undo.title")}>{t("custom.editor.undo.label")}</button>
+        <button type="button" class="set-btn" disabled={!steps.canRedo} onclick={() => steps.redo()} title={t("custom.editor.redo.title")}>{t("custom.editor.redo.label")}</button>
+        <button type="button" class="set-btn primary" onclick={onClose}>{t("kit.done")}</button>
+      </span>
       <WindowButtons />
     </header>
 
@@ -788,6 +792,9 @@
   }
   .gap {
     flex: 1;
+  }
+  .does {
+    display: contents;
   }
   .sides {
     grid-area: sides;
@@ -1103,10 +1110,17 @@
     flex: 1 1 100%;
     max-width: none;
   }
+  /* (The preview's pick keeps room for its word. When the buttons' words are longer than
+     English's and the two don't fit one line, the buttons take the next, together.) */
   :global(html.phone) .show {
-    flex: 1 1 0;
+    flex: 1 1 110px;
     min-width: 0;
     margin: 0;
+  }
+  :global(html.phone) .does {
+    display: flex;
+    gap: 8px;
+    margin-left: auto;
   }
   :global(html.phone) .show select {
     width: 100%;
@@ -1120,6 +1134,9 @@
   /* A phone on its side: side by side again, one side at a time. */
   :global(html.phone.sideways) .which {
     flex: 1.6 1 0;
+  }
+  :global(html.phone.sideways) .show {
+    flex: 1 1 0;
   }
   :global(html.phone.sideways) .editor {
     grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1.3fr) minmax(0, 1fr);

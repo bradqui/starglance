@@ -229,7 +229,7 @@
           style:left="{(c.start / dur) * 100}%"
           style:width="{((c.end - c.start) / dur) * 100}%"
         >
-          <span>{c.title}</span>
+          <span data-fit="cut">{c.title}</span>
         </div>
       {/each}
       <div class="played" style:width="{(shown / dur) * 100}%"></div>
@@ -257,7 +257,7 @@
     left: 50%;
     bottom: 10px;
     transform: translateX(-50%);
-    width: min(1440px - 32px, calc(calc(100vw / var(--z, 1)) - 20px));
+    width: min(1440px - 32px, calc(var(--page-w) - 20px));
     z-index: 20;
     padding: 10px 14px 6px;
     border-radius: var(--radius);
@@ -464,7 +464,7 @@
     position: absolute;
     right: 0;
     bottom: 40px;
-    width: min(360px, calc(calc(100vw / var(--z, 1)) - 30px));
+    width: min(360px, calc(var(--page-w) - 30px));
     max-height: min(calc(60vh / var(--z, 1)), 520px);
     overflow-y: auto;
     padding: 8px;

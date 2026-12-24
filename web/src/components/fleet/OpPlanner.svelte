@@ -515,7 +515,7 @@
               <div class="set-inline slot" class:crew={s.ship_kind === "crew"}>
                 <input class="set-input role" type="text" bind:value={s.role} maxlength="40" placeholder={t("planner.slot.role")} aria-label={t("planner.slot.role")} />
                 {#if s.ship_kind === "crew"}
-                  <select class="set-select" bind:value={s.parent} aria-label={t("planner.slot.crew_on")}>
+                  <select class="set-select" data-fit="cut" bind:value={s.parent} aria-label={t("planner.slot.crew_on")}>
                     {#each slotsOf(w.key).filter((p) => p.ship_kind === "model" || p.ship_kind === "kind" || p.ship_kind === "any") as p (p.key)}
                       <option value={p.key}>{p.role ? t("planner.slot.on", { role: p.role }) : t("planner.slot.on_a_ship")}</option>
                     {/each}

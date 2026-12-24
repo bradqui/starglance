@@ -1,4 +1,5 @@
-// The language the page is in (decisions 326.1 to 326.5).
+// The language the page is in (decisions 326.1 to 326.4, 344.1 for choosing it, and 345.4
+// for one of the player's own).
 //
 // Every word the page shows is a key in web/src/lang/en.json, and `t("key")` gives it in the
 // language on show. English is part of the page. Another language is one file, fetched from
@@ -10,6 +11,7 @@
 // does. That only works where it's called while drawing: a table made when the page loads
 // holds keys, never words.
 import en from "../../lang/en.json";
+import { baseIn, choiceIn, mineId, OWN_KEY, PREFS_KEY, starting } from "./choice";
 import { chain, ENGLISH, language, MADE_UP, nearest } from "./languages";
 import { asks, fits, format, MAX_LENGTH, parse, pieces, type Message, type Piece, type Rules, type Values } from "./message";
 import { pseudo } from "./pseudo";
@@ -67,21 +69,29 @@ class Shown implements Rules {
     readonly tables: Table[],
     /** The made-up language: the room each short word has. */
     readonly madeUp: Record<string, number> | null = null,
+    /** The language its plurals are counted in, when that's another: one of the player's
+     *  own says what it's for, and its words are written with that language's plurals. */
+    plurals?: string,
   ) {
     this.intl = intl ?? ENGLISH;
     this.#locale = intl ?? undefined;
     this.#digits = intl ? { numberingSystem: "latn" } : {};
     this.numbers = new Intl.NumberFormat(this.#locale, this.#digits);
     this.point = intl ? (this.numbers.formatToParts(1.5).find((p) => p.type === "decimal")?.value ?? ".") : ".";
-    this.#cardinal = new Intl.PluralRules(this.intl);
-    this.#ordinal = new Intl.PluralRules(this.intl, { type: "ordinal" });
+    this.#cardinal = new Intl.PluralRules(plurals ?? this.intl);
+    this.#ordinal = new Intl.PluralRules(plurals ?? this.intl, { type: "ordinal" });
   }
 
   plural(n: number, ordinal: boolean): string {
     return (ordinal ? this.#ordinal : this.#cardinal).select(n);
   }
+  /** A number with the language's thousands. French's are a narrow no-break space, which
+   *  none of the page's typefaces has, so each one would be drawn in another face: a plain
+   *  no-break space, which they all have, stands in (decision 343.1). Only in a language
+   *  somebody chose: a page nobody chose one for is as it was. */
   number(n: number): string {
-    return this.numbers.format(n);
+    const s = this.numbers.format(n);
+    return this.#locale ? s.replaceAll("\u202f", "\u00a0") : s;
   }
   date(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
     const k = JSON.stringify(options);
@@ -124,6 +134,10 @@ function intlTag(tag: string): string {
 }
 
 let shown = $state.raw(new Shown(ENGLISH, null, []));
+/** The address asked for the language on show (`?lang=fr`): a preview, never saved. */
+let previewing = $state(false);
+/** The language of the player's own that's on show, as it was given (decision 345.4). */
+let mine = $state.raw<OwnWords | null>(null);
 const NONE: Values = {};
 
 /** A string in the language on show. `values` fills in its `{names}`. */
@@ -155,13 +169,27 @@ export function wants(key: string): ReadonlySet<string> | null {
 
 /** The language on show. */
 export const lang = {
-  /** Its tag: "en", "fr", "pt-BR". */
+  /** Its tag: "en", "fr", "pt-BR". For one of the player's own, the supplied language it
+   *  starts from, which is what everything that goes by the tag should follow. */
   get tag(): string {
     return shown.tag;
   },
-  /** Every language that has a file, English first. */
+  /** The id of the player's own language on show, or null for a supplied one. */
+  get own(): string | null {
+    return mine?.id ?? null;
+  },
+  /** Is this the very one on show? (Its words may have changed on the PC since.) */
+  shows(own: OwnWords): boolean {
+    return mine === own;
+  },
+  /** Every language that has a file, English first. Only these are ever offered or chosen
+   *  (decision 344.3): the list in languages.ts names them, the build's files decide. */
   get supplied(): string[] {
     return [ENGLISH, ...Object.keys(FILES).filter((f) => f !== ENGLISH && language(f))];
+  },
+  /** The language on show is the address's (`?lang=fr`), whatever was chosen. */
+  get preview(): boolean {
+    return previewing;
   },
 };
 
@@ -169,7 +197,7 @@ export const lang = {
 
 /** A number with the language's thousands: 12,345 (12 345 in French). */
 export function whole(n: number): string {
-  return shown.numbers.format(n);
+  return shown.number(n);
 }
 
 /** A number with so many decimals and no thousands: 10.5 (10,5 in French). */
@@ -206,7 +234,11 @@ function fetchWords(tag: string): Promise<Table | null> {
     p = fetch(`${import.meta.env.BASE_URL}lang/${tag}.json?v=${FILES[tag]}`)
       .then((r) => (r.ok ? r.json() : null))
       .then(table)
-      .catch(() => null); // not there, or the page came back in its place: English
+      .catch(() => null) // not there, or the page came back in its place: English
+      .then((words) => {
+        if (!words) fetched.delete(tag); // asked for again the next time it's wanted
+        return words;
+      });
     fetched.set(tag, p);
   }
   return p;
@@ -215,13 +247,94 @@ function fetchWords(tag: string): Promise<Table | null> {
 /** Shows these words (nearest first, over English) as the language `tag`. */
 export function showWords(tag: string, tables: Table[], madeUp: Record<string, number> | null = null): void {
   shown = new Shown(tag, intlTag(madeUp ? ENGLISH : tag), tables, madeUp);
-  if (typeof document !== "undefined") document.documentElement.lang = shown.intl;
+  previewing = false;
+  mine = null;
+  // (The made-up language says it's itself, so what's styled for "not English", a row's
+  // room for longer words, shows in it too. `:lang(en)` still takes it for English.)
+  if (typeof document !== "undefined") document.documentElement.lang = madeUp ? tag : shown.intl;
 }
 
 /** Back to how a page starts: English, with nobody having chosen it. */
 export function showDefault(): void {
   shown = new Shown(ENGLISH, null, []);
+  previewing = false;
+  mine = null;
   if (typeof document !== "undefined") document.documentElement.lang = ENGLISH;
+}
+
+/** What showing one of the player's own languages needs of it (lib/lang/own.ts has the
+ *  whole shape, and reads every string before it gets here). */
+export interface OwnWords {
+  id: string;
+  base: string;
+  for?: string;
+  words: Table;
+}
+
+/** The supplied language one of the player's own really starts from here: its `base` when
+ *  this build has it, else English (decision 344.3: only what the build shipped). */
+export function baseOf(own: Pick<OwnWords, "base">): string {
+  const l = language(own.base);
+  return l && (l.tag === ENGLISH || l.tag in FILES) ? l.tag : ENGLISH;
+}
+
+/** The language `Intl` counts plurals in for this tag, when the browser knows it. */
+function pluralsIn(tag: string | undefined): string | undefined {
+  if (!tag) return undefined;
+  try {
+    return Intl.PluralRules.supportedLocalesOf(tag)[0];
+  } catch {
+    return undefined;
+  }
+}
+
+/** Puts the page in one of the player's own languages (decision 345.4): its words over the
+ *  supplied language it starts from, which fills every string it doesn't have and writes the
+ *  numbers and dates. False, and the page stays as it was, when that language's own file
+ *  can't be had just now. */
+export async function showOwn(own: OwnWords): Promise<boolean> {
+  const base = baseOf(own);
+  const files = chain(base).filter((f) => f in FILES);
+  const tables = await Promise.all(files.map(fetchWords));
+  if (files[0] === base && !tables[0]) return false;
+  shown = new Shown(base, intlTag(base), [own.words, ...tables.filter((x): x is Table => x !== null)], null, pluralsIn(own.for));
+  previewing = false;
+  mine = own;
+  // What it says it is, for whatever reads the page aloud or picks its letters.
+  if (typeof document !== "undefined") document.documentElement.lang = own.for ? intlTag(own.for) : shown.intl;
+  return true;
+}
+
+/** A supplied language's words, nearest first (itself, then the one it's based on), for
+ *  saving them as a file. Null when one of its files can't be had just now. */
+export async function wordsOf(tag: string): Promise<Table[] | null> {
+  const files = chain(tag).filter((f) => f in FILES);
+  const tables = await Promise.all(files.map(fetchWords));
+  return tables.every((x) => x !== null) ? (tables as Table[]) : null;
+}
+
+/** What a language is called in the language on show ("Dutch", "néerlandais"), or its tag
+ *  where the browser has no name for it. */
+export function languageName(tag: string): string {
+  try {
+    return new Intl.DisplayNames([shown.intl], { type: "language" }).of(tag) ?? tag;
+  } catch {
+    return tag;
+  }
+}
+
+/** A language's own words without showing it, for the question that offers it in its own
+ *  words (decision 344.2). Null when this build has no file for it, or it can't be read. */
+export async function wordsIn(tag: string): Promise<((key: Key, values?: Values) => string) | null> {
+  const l = language(tag);
+  if (!l || !(l.tag in FILES)) return null;
+  const tables = await Promise.all(chain(l.tag).filter((f) => f in FILES).map(fetchWords));
+  if (!tables[0]) return null;
+  const s = new Shown(l.tag, intlTag(l.tag), tables.filter((x): x is Table => x !== null));
+  return (key, values) => {
+    const m = s.message(key);
+    return typeof m === "string" ? m : format(m, values ?? NONE, s);
+  };
 }
 
 /** Puts the page in a language Starglance comes in, or the nearest to what was asked
@@ -234,14 +347,59 @@ export async function showLanguage(asked: string): Promise<boolean> {
   }
   const l = nearest(asked);
   if (!l) return false;
-  const tables = await Promise.all(chain(l.tag).filter((f) => f in FILES).map(fetchWords));
+  const files = chain(l.tag).filter((f) => f in FILES);
+  const tables = await Promise.all(files.map(fetchWords));
+  // Its own file is in this build and can't be had just now (the hub is out of reach): the
+  // page stays as it was, never English words with another language's numbers.
+  if (files[0] === l.tag && !tables[0]) return false;
   showWords(l.tag, tables.filter((x): x is Table => x !== null));
   return true;
 }
 
-/** The language a page starts in. For now only what the address asks for (`?lang=fr`): the
- *  setting comes when every page has been moved to keys (decision 326.5). */
-export async function startLanguage(): Promise<void> {
-  const asked = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("lang");
-  if (asked) await showLanguage(asked);
+/** How long a page waits for the PC's copy of the player's own language before it starts
+ *  in the supplied one under it. */
+const OWN_WAIT_MS = 3000;
+
+/** Starts in one of the player's own languages (decision 345.4): the PC has them, so only a
+ *  page of the agent's can ask. Any other page, and one whose agent doesn't answer in time
+ *  or no longer has it, starts in the supplied language it was made from, which this
+ *  browser remembered. */
+async function startOwn(id: string, agent: Promise<boolean>): Promise<boolean> {
+  let base = "";
+  try {
+    base = baseIn(localStorage.getItem(OWN_KEY), id);
+  } catch {
+    /* storage unavailable */
+  }
+  const fromPc = async (): Promise<boolean> => (await agent) && (await import("./mine.svelte")).showMine(id);
+  let late = false;
+  const got = await Promise.race([
+    // (Too late: the page has its language, and follows the PC's once it's known.)
+    fromPc().then((ok) => ok && !late, () => false),
+    new Promise<boolean>((done) => setTimeout(() => done(false), OWN_WAIT_MS)),
+  ]);
+  late = true;
+  return got || (!!base && lang.supplied.includes(base) && (await showLanguage(base)));
+}
+
+/** The language a page starts in (decision 344.1): what its address asks for (`?lang=fr`, a
+ *  preview that's never saved), else what was chosen in this browser, else nothing, and the
+ *  page is in English exactly as it was before it came in languages. It's in hand before the
+ *  page is built, so nothing shows in English first. `agent`: whether this page is an
+ *  agent's own and connected to it, which only a choice of the player's own language waits
+ *  to hear. */
+export async function startLanguage(agent: Promise<boolean> = Promise.resolve(false)): Promise<void> {
+  if (typeof location === "undefined") return;
+  let saved: string | null = null;
+  try {
+    saved = localStorage.getItem(PREFS_KEY);
+  } catch {
+    /* storage unavailable: nothing was chosen */
+  }
+  for (const start of starting(location.search, choiceIn(saved), lang.supplied)) {
+    const own = mineId(start.tag);
+    if (!(own ? await startOwn(own, agent) : await showLanguage(start.tag))) continue;
+    previewing = start.preview;
+    return;
+  }
 }

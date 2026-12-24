@@ -6,6 +6,7 @@
   import { sayOf, type Said } from "../../lib/actions/said";
   import type { CustomLayout } from "../../lib/custom/model";
   import { t, when } from "../../lib/lang/lang.svelte";
+  import { MAX_LANGUAGES } from "../../lib/lang/own";
   import { defaultPrefs, parsePrefs, type Prefs, type PrefsStore } from "../../lib/prefs.svelte";
   import { counted } from "../../lib/share/ask";
   import type { Opened } from "../../lib/share/file";
@@ -41,18 +42,25 @@
     { id: "file", label: t("share.restore.choice.file") },
     { id: "both", label: t("share.restore.choice.both") },
   ]);
-  const everything = $derived<Item[]>(compared ? [...compared.layouts, ...compared.themes, ...compared.pages] : []);
+  const everything = $derived<Item[]>(compared ? [...compared.layouts, ...compared.themes, ...compared.pages, ...compared.languages] : []);
   const different = $derived(everything.filter((i) => i.mine && !i.same));
   const next = $derived(compared && here && merge(compared, here, choice));
-  const kind = (i: Item) => (i.key.startsWith("layouts") ? "layout" : i.key.startsWith("themes") ? "theme" : "page");
+  const kind = (i: Item) => (i.key.startsWith("layouts") ? "layout" : i.key.startsWith("themes") ? "theme" : i.key.startsWith("languages") ? "language" : "page");
   const what = (i: Item) =>
-    kind(i) === "layout" ? t("share.restore.what.layout", { screen: (i.theirs as CustomLayout).screen.replace("-", "_") }) : kind(i) === "theme" ? t("share.restore.what.theme") : t("share.restore.what.page");
+    kind(i) === "layout"
+      ? t("share.restore.what.layout", { screen: (i.theirs as CustomLayout).screen.replace("-", "_") })
+      : kind(i) === "theme"
+        ? t("share.restore.what.theme")
+        : kind(i) === "language"
+          ? t("share.restore.what.language")
+          : t("share.restore.what.page");
   /** A page's name as it's shown (a ready-made page's is in the page's language). */
   const name = (i: Item, x: Item["theirs"]) => (kind(i) === "page" ? pageName(x as DeckPage) : x.name);
   const all = $derived<Choice | "">(different.every((i) => choice(i.key) === choice(different[0].key)) && different.length ? choice(different[0].key) : "");
 
-  // Off where this window has some already.
-  let look = $state(untrack(() => JSON.stringify(parsePrefs(store.value)) === JSON.stringify(parsePrefs(defaultPrefs()))));
+  // Off where this window has some already. (The language isn't one of them: a restore
+  // leaves it alone.)
+  let look = $state(untrack(() => JSON.stringify({ ...parsePrefs(store.value), lang: "", langAsked: false }) === JSON.stringify(parsePrefs(defaultPrefs()))));
 
   const adds = $derived(next ? counted(next.added) : "");
   const nothing = $derived(!!next && !adds && !next.replaced && !(look && file.look));
@@ -98,7 +106,7 @@
       <p class="set-note" role="status"><T id="share.restore.done" values={{ backup: t("share.backup.title"), settings: t("settings.title"), agent: t("settings.tab.agent") }} /></p>
     {:else}
       <Group note={madeOn ? (file.version ? t("share.restore.made_with", { date: madeOn, version: versionName(file.version) }) : t("share.restore.made", { date: madeOn })) : undefined}>
-        <Row label={t("share.restore.in_file")} hint={counted({ layouts: file.layouts.length, themes: file.themes.length, pages: file.pages.length }) || t("share.restore.only_look")} />
+        <Row label={t("share.restore.in_file")} hint={counted({ layouts: file.layouts.length, themes: file.themes.length, pages: file.pages.length, languages: file.languages.length }) || t("share.restore.only_look")} />
         {#if file.look}
           <Toggle
             label={t("share.restore.look.label")}
@@ -124,6 +132,9 @@
       {/if}
       {#if next?.left.length}
         <p class="set-alert warn" transition:fold>{t("share.restore.left", { n: next.left.length, names: next.left.join(", ") })}</p>
+      {/if}
+      {#if next?.leftWords.length}
+        <p class="set-alert warn" transition:fold>{t("share.restore.left_words", { n: next.leftWords.length, names: next.leftWords.join(", "), max: MAX_LANGUAGES })}</p>
       {/if}
       {#if here}<p class="set-note" role="status">{summary}</p>{:else if !error}<p class="set-note">{t("share.restore.looking")}</p>{/if}
     {/if}

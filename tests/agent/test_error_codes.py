@@ -167,6 +167,7 @@ ASKED = (
     "toolsessions.py",
     "toolstore.py",
     "uplink.py",
+    "words.py",
 )
 """The modules whose exceptions the servers answer with (``_agent_call``, the tools'
 routes): none of them raises a sentence without a code."""
@@ -645,6 +646,32 @@ def test_answers_carry_the_code_beside_the_english():
                         "error": "There can be 40 themes at most.",
                         "code": "themes.too_many",
                         "values": {"most": 40},
+                    },
+                )
+                assert await post("/api/languages", {"languages": [{}] * 9}) == (
+                    400,
+                    {
+                        "error": "There can be 8 languages at most.",
+                        "code": "languages.too_many",
+                        "values": {"most": 8},
+                    },
+                )
+                words = {"kit.done": "x" * 4001}
+                assert await post(
+                    "/api/languages", {"languages": [{"name": "Ours", "words": words}]}
+                ) == (
+                    400,
+                    {
+                        "error": "A language's words are text, 4000 characters at most each.",
+                        "code": "languages.bad_words",
+                        "values": {"most": 4000},
+                    },
+                )
+                assert await post("/api/agent/language", {"language": "tlh"}) == (
+                    400,
+                    {
+                        "error": "Starglance doesn't come in that language.",
+                        "code": "app.language_not_supplied",
                     },
                 )
                 async with http.post(f"{url}/api/layouts", data="{not json") as r:
