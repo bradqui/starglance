@@ -4,12 +4,13 @@
   // are the panels' own wherever there is one, so a part follows the page's design and
   // theme as the panels do.
   import type { PanelCtx } from "../../lib/context";
-  import { GAUGES, INNER, innerFor, piecesFor, type DisplayId, type InnerId } from "../../lib/parts/displays";
+  import { GAUGES, innerFor, innerName, piecesFor, type DisplayId, type InnerId } from "../../lib/parts/displays";
   import type { Color, Pieces } from "../../lib/parts/gauge";
   import { enlarged, remNow, type Align, type TextSize } from "../../lib/parts/size";
   import { DASH } from "../../lib/format";
-  import { along01, gaugeOf, missing, missingWhy, READINGS, speedUnit, type ReadingId } from "../../lib/parts/readings";
-  import { FACE_LABEL, faceList, shieldTone } from "../../lib/shields";
+  import { t } from "../../lib/lang/lang.svelte";
+  import { along01, gaugeOf, missingWhy, READINGS, readingName, speedUnit, type ReadingId, type Said } from "../../lib/parts/readings";
+  import { faceList, faceName, shieldTone } from "../../lib/shields";
   import Annunciators from "../Annunciators.svelte";
   import Bar from "../Bar.svelte";
   import AltTape from "../gauges/AltTape.svelte";
@@ -69,9 +70,15 @@
   } = $props();
 
   const r = $derived(READINGS[reading]);
-  const name = $derived(title || r.name);
-  const why = $derived(missing(r, ctx));
+  const name = $derived(title || readingName(reading));
+  /** Why there's nothing to show, as a code and in words. */
+  const lacks = $derived(missingWhy(r, ctx));
+  const why = $derived(lacks && t(`missing.${lacks}`));
   const look = $derived(r.read(ctx));
+  /** The longest it usually reads: the room it keeps. */
+  const room = $derived(r.longest());
+  /** What a counter rolls: the number with no thousands marks, and what's written after it. */
+  const rolled = (s: Said) => (s.digits == null ? s.text : (s.plain ?? s.digits) + (s.after ?? ""));
   const f = $derived(ctx.ship?.flight ?? null);
   /** Its scale, for whatever is drawn along one. */
   const d = $derived(gaugeOf(r.kind, look));
@@ -83,7 +90,7 @@
   const scale = $derived((card && d ? { ...d, peak: null } : d) ?? { value: null, max: 1, labels: 4, tick: String, display: look.text, unit: "", tone: "accent" as const });
   const level = $derived(along01(scale));
   const alarm = $derived(scale.alarm == null ? null : along01(scale, scale.alarm));
-  const words = $derived(look.unit ? `${look.text} ${look.unit}` : look.text);
+  const words = $derived(look.unit ? t("part.value_unit", { value: look.text, unit: look.unit }) : look.text);
   /** (A card has the number beside these already.) */
   const said = $derived(card ? "" : words);
   const label = $derived(named ? name : "");
@@ -92,7 +99,7 @@
   const second = $derived.by(() => {
     if (card || !within || within === "none" || !shape) return null;
     const l = READINGS[within].read(ctx);
-    return { value: l.value, name: INNER[within], color: l.tone === "warn" || l.tone === "bad" ? `var(--${l.tone})` : within === "boost" ? "var(--boost)" : "var(--data)" };
+    return { value: l.value, name: innerName(within), color: l.tone === "warn" || l.tone === "bad" ? `var(--${l.tone})` : within === "boost" ? "var(--boost)" : "var(--data)" };
   });
   /** A dial nobody has changed is the panels' own. */
   const built = $derived.by(() => {
@@ -115,7 +122,7 @@
   const barTone = $derived(own ? "accent" : tone);
   const paint = $derived(barTone === "accent" && color !== "var(--accent)" ? color : null);
   const history = $derived(r.history);
-  const historyUnit = $derived(reading === "speed" ? speedUnit(ctx) : reading === "altitude" ? "m" : "g");
+  const historyUnit = $derived(reading === "speed" ? speedUnit(ctx) : reading === "altitude" ? t("unit.m") : t("unit.g"));
   // These write the name themselves, in their own place.
   const OWN: DisplayId[] = [
     "bar", "tank", "trend", "trend-bars", "lamp", "lamp-grid", "light", "block",
@@ -142,13 +149,13 @@
   <div class="box" bind:clientWidth={boxW} bind:clientHeight={boxH}><div class="drawn" style:zoom={zoom === 1 ? null : zoom} style:--z={zoom}>
     {#if why}
       <!-- (A page of ship readings would say it once each.) -->
-      <p class="why" title={why}>{missingWhy(r, ctx) === "no_ship" ? DASH : why}</p>
+      <p class="why" title={why}>{lacks === "no_ship" ? DASH : why}</p>
     {:else if display === "words"}
       <Figure label={name} text={look.text} tone={own ?? look.tone} words {size} {align} />
     {:else if display === "number"}
-      <Figure label={name} text={look.text} unit={look.unit} tone={own ?? look.tone} longest={r.longest} {size} {align} />
+      <Figure label={name} text={look.text} unit={look.unit} tone={own ?? look.tone} longest={room.text} {size} {align} />
     {:else if display === "counter"}
-      <Figure label={name} text={look.text.replaceAll(",", "")} unit={look.unit} tone={own ?? look.tone} longest={r.longest.replaceAll(",", "")} rolling {size} {align} />
+      <Figure label={name} text={rolled(look)} unit={look.unit} tone={own ?? look.tone} longest={rolled(room)} rolling {size} {align} />
     {:else if usual}
       <div class="square">
         <Dial
@@ -200,13 +207,14 @@
     {:else if display === "arrow"}
       <Rise label={name} value={scale.value} text={look.text} unit={look.unit ?? ""} sub={look.sub} {color} />
     {:else if display === "digital"}
-      {#if /\d/.test(look.text) || look.text === DASH}
-        <Digits label={name} text={look.text} unit={look.unit} longest={r.longest} color={look.tone === "muted" && !own ? "var(--text-3)" : color} />
+      <!-- (Digits for a number, and for none; a reading in words is words.) -->
+      {#if look.digits != null || look.text === DASH}
+        <Digits label={name} text={look.text} digits={look.digits} after={look.after} unit={look.unit} room={room.digits} color={look.tone === "muted" && !own ? "var(--text-3)" : color} />
       {:else}
         <Figure label={name} text={look.text} tone={look.tone} words align="center" />
       {/if}
     {:else if display === "flip-board"}
-      <Flaps label={name} text={look.text} longest={r.longest} words={r.kind === "text"} color={ink} />
+      <Flaps label={name} text={look.text} longest={room.text} words={r.kind === "text"} color={ink} />
     {:else if display === "badge"}
       <Badge label={name} text={look.text} color={look.tone === "muted" ? "var(--text-3)" : color} />
     {:else if display === "light" || display === "block"}
@@ -217,7 +225,7 @@
       <Letters heading={look.value} {color} />
     {:else if display === "face-ring" || display === "face-numbers"}
       {@const faces = faceList(ctx.ship?.shields.faces)}
-      {#if faces.length}<FaceRing {faces} arcs={display === "face-ring"} />{:else}<p class="why">Not sent by the game</p>{/if}
+      {#if faces.length}<FaceRing {faces} arcs={display === "face-ring"} />{:else}<p class="why">{t("missing.not_sent")}</p>{/if}
     {:else if display === "tank"}
       <div class="tankbox" class:lying style:--accent={paint}><Tank {label} value={look.value} tone={barTone} note={look.text} /></div>
     {:else if display === "lamp"}
@@ -249,14 +257,14 @@
     {:else if display === "heart-trace"}
       <div class="heart">
         <HeartTrace bpm={look.value} />
-        <Figure label={name} text={look.text} unit={look.unit} tone={look.tone} longest={r.longest} />
+        <Figure label={name} text={look.text} unit={look.unit} tone={look.tone} longest={room.text} />
       </div>
     {:else if display === "face-bars"}
       <div class="faces" class:tight={high < 140}>
         {#each faceList(ctx.ship?.shields.faces) as { face, level } (face)}
-          <Bar label={FACE_LABEL[face]} value={level} tone={shieldTone(level) === "unknown" ? "muted" : (shieldTone(level) as "good" | "warn" | "bad")} />
+          <Bar label={faceName(face)} value={level} tone={shieldTone(level) === "unknown" ? "muted" : (shieldTone(level) as "good" | "warn" | "bad")} />
         {:else}
-          <p class="why">Not sent by the game</p>
+          <p class="why">{t("missing.not_sent")}</p>
         {/each}
       </div>
     {/if}

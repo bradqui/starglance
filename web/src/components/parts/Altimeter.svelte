@@ -5,6 +5,7 @@
   // numbers, then the hands, then what lies over them.
   import { useGauges } from "../../lib/designs";
   import { altitude } from "../../lib/format";
+  import { t } from "../../lib/lang/lang.svelte";
   import { glide } from "../../lib/parts/glide.svelte";
   import DialFace from "./DialFace.svelte";
 
@@ -16,12 +17,12 @@
   const at = glide(() => alt ?? 0);
   const ticks = Array.from({ length: 50 }, (_, i) => i);
   const P = (r: number, deg: number) => {
-    const t = ((deg - 90) * Math.PI) / 180;
-    return [120 + r * Math.cos(t), 120 + r * Math.sin(t)].map((n) => n.toFixed(2));
+    const turn = ((deg - 90) * Math.PI) / 180;
+    return [120 + r * Math.cos(turn), 120 + r * Math.sin(turn)].map((n) => n.toFixed(2));
   };
 </script>
 
-<div class="round round-face" role="img" aria-label={alt == null ? "Altitude: in space" : `Altitude ${shown.value} ${shown.unit}`}>
+<div class="round round-face" role="img" aria-label={alt == null ? t("gauge.alt.in_space") : t("gauge.alt.label", { value: shown.value, unit: shown.unit })}>
   <DialFace>
     {#each ticks as i (i)}
       {@const major = i % 5 === 0}
@@ -33,7 +34,7 @@
       {@const [x, y] = P(74, n * 36)}
       <text {x} y={Number(y) + 7} class="n display" class:inst>{n}</text>
     {/each}
-    <text x="120" y="88" class="cap" class:inst>ALT ×100 m</text>
+    <text x="120" y="88" class="cap" class:inst>{t("shown.altimeter.caption")}</text>
   </DialFace>
   <svg viewBox="0 0 240 240" class="own" aria-hidden="true">
     {#if alt != null}

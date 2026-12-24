@@ -2,16 +2,18 @@
   // A round compass. As an aircraft's, the card turns under a fixed mark so the way you're
   // heading is always at the top; or, with `needle`, north stays up and a needle turns.
   import { useGauges } from "../../lib/designs";
-  import { heading as fmt } from "../../lib/format";
+  import { DASH, heading as fmt } from "../../lib/format";
+  import { t } from "../../lib/lang/lang.svelte";
   import { glide } from "../../lib/parts/glide.svelte";
   import DialFace from "./DialFace.svelte";
 
-  let { heading, needle = false, note = "No heading" }: { heading: number | null; needle?: boolean; note?: string } = $props();
+  let { heading, needle = false, note }: { heading: number | null; needle?: boolean; /** Why there's no heading; none: that there's none. */ note?: string } = $props();
 
   const design = useGauges();
   const inst = $derived(design() === "instrument");
   const at = glide(() => heading ?? 0, 360);
-  const POINTS: Record<number, string> = { 0: "N", 90: "E", 180: "S", 270: "W" };
+  // (The letters are `heading.card.n` and the rest.)
+  const POINTS: Record<number, "n" | "e" | "s" | "w"> = { 0: "n", 90: "e", 180: "s", 270: "w" };
   const ticks = Array.from({ length: 72 }, (_, i) => i * 5);
   const names = Array.from({ length: 12 }, (_, i) => i * 30);
 </script>
@@ -21,11 +23,11 @@
     <line x1="120" x2="120" y1="17" y2={a % 30 === 0 ? 31 : a % 10 === 0 ? 26 : 22} class="tick" class:major={a % 30 === 0} class:inst transform="rotate({a} 120 120)" />
   {/each}
   {#each names as a (a)}
-    <text x="120" y={a in POINTS ? 53 : 48} class="n display" class:point={a in POINTS} class:north={a === 0} class:inst transform="rotate({a} 120 120)">{POINTS[a] ?? a / 10}</text>
+    <text x="120" y={a in POINTS ? 53 : 48} class="n display" class:point={a in POINTS} class:north={a === 0} class:inst transform="rotate({a} 120 120)">{a in POINTS ? t(`heading.card.${POINTS[a]}`) : a / 10}</text>
   {/each}
 {/snippet}
 
-<div class="round round-face" role="img" aria-label={heading == null ? note : `Heading ${fmt(heading)} degrees`}>
+<div class="round round-face" role="img" aria-label={heading == null ? (note ?? t("heading.none")) : t("shown.compass.label", { heading: fmt(heading) })}>
   <DialFace>{#if needle}{@render card()}{/if}</DialFace>
   <svg viewBox="0 0 240 240" class="own" class:none={heading == null} aria-hidden="true">
     {#if needle}
@@ -42,7 +44,7 @@
   </svg>
   <svg viewBox="0 0 240 240" class="own" aria-hidden="true">
     {#if !needle}<polygon points="120,30 111,10 129,10" class="to" />{/if}
-    <text x="120" y={needle ? 128 : 133} class="now display" class:small={needle} class:inst>{heading == null ? "—" : `${fmt(heading)}°`}</text>
+    <text x="120" y={needle ? 128 : 133} class="now display" class:small={needle} class:inst>{heading == null ? DASH : `${fmt(heading)}°`}</text>
   </svg>
 </div>
 

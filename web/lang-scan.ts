@@ -16,7 +16,7 @@ export interface Found {
 /** Attributes that are always words. */
 const WORD_ATTRS = new Set(["title", "aria-label", "aria-description", "aria-roledescription", "aria-valuetext", "placeholder", "alt", "label", "hint", "note", "subtitle", "footer", "sub", "confirm", "empty", "heading", "caption"]);
 /** Names that stay as they are in every language. */
-const NAMES = ["Starglance", "Star Citizen", "FleetYards", "Discord", "GitHub", "Ko-fi", "Esc"];
+const NAMES = ["Starglance", "Star Citizen", "FleetYards.net", "FleetYards", "Discord", "GitHub", "Ko-fi", "Esc"];
 /** Single capitalized words that code uses for itself: keys on a keyboard, and the like. */
 const CODE_WORDS = new Set(
   "Escape Enter Tab Backspace Delete Home End Shift Control Alt Meta Space ArrowUp ArrowDown ArrowLeft ArrowRight PageUp PageDown Accept Authorization Origin Range Bearer Lax Strict None Infinity Segoe Arial Helvetica Consolas Menlo".split(" "),

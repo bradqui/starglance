@@ -1,12 +1,14 @@
 <script lang="ts">
   // The way you're heading in letters, as you'd say it to a wingmate (issue 249).
-  import { heading as fmt } from "../../lib/format";
+  import { DASH, heading as fmt } from "../../lib/format";
+  import { t } from "../../lib/lang/lang.svelte";
   let { heading, color = "var(--accent)" }: { heading: number | null; color?: string } = $props();
-  const NAMES = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
-  const name = $derived(heading == null ? "—" : NAMES[Math.round(heading / 45) % 8]);
+  // (The letters are `heading.card.n` and the rest.)
+  const POINTS = ["n", "ne", "e", "se", "s", "sw", "w", "nw"] as const;
+  const name = $derived(heading == null ? DASH : t(`heading.card.${POINTS[Math.round(heading / 45) % 8]}`));
 </script>
 
-<div class="letters" style:--c={color} role="img" aria-label="Heading {name}"><b class="display">{name}</b><span class="num">{heading == null ? "" : `${fmt(heading)}°`}</span></div>
+<div class="letters" style:--c={color} role="img" aria-label={t("shown.letters.label", { name })}><b class="display">{name}</b><span class="num">{heading == null ? "" : `${fmt(heading)}°`}</span></div>
 
 <style>
   .letters {

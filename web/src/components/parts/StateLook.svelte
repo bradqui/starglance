@@ -1,12 +1,13 @@
 <script lang="ts">
   // Other ways to say a state (issue 249): a small round light beside its name, or a block
   // of color. A state that says what it is by itself ("Landed") comes with no name.
+  import { t } from "../../lib/lang/lang.svelte";
   import type { Lamp } from "../../lib/parts/readings";
   let { kind, name, label, text, level }: { kind: "led" | "block"; name: string; label: string; text: string; level: Lamp } = $props();
   const tone = $derived(level === "off" ? "off" : level === "lit" || level === "nominal" ? "good" : level.startsWith("major") ? "bad" : "warn");
 </script>
 
-<div class="state {kind} {tone}" role="img" aria-label="{label}: {text}">
+<div class="state {kind} {tone}" role="img" aria-label={t("part.aria.named", { label, text })}>
   {#if kind === "led"}<i></i>{#if name}<span class="n">{name}</span>{/if}<span class="t">{text}</span>
   {:else}{#if name}<span class="n">{name}</span>{/if}<b class="display">{text}</b>{/if}
 </div>
