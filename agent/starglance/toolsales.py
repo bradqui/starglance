@@ -1,0 +1,124 @@
+"""Selling material, the same for every tool that has some (spec decision 327.1).
+
+- **What's sold leaves the ledger as it was:** split off its line, kept as gone, with where it
+  came from. So a sale can be taken back exactly, and what became of a run's ore is known.
+- **The money is Income when it's sold** (decision 315.2), a record for each run by how much
+  of its ore is in what was sold, and one in no session for material from none.
+- **Handed in** is the same with a contract's pay for a price.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from typing import NamedTuple
+
+from .toolkit import Ask, Tool
+from .toolledger import Came, by_run, merge, rounded
+
+WHYS = ("sold", "handed in")
+MAX_PRICE = 1e12
+
+
+class Sale(NamedTuple):
+    what: str
+    kind: str
+    quality: int | None
+    parts: list[tuple[str, float]]
+    """The lines it's taken from, and how much of each."""
+    price: int
+
+
+def price_of(v: object, name: str) -> int:
+    if isinstance(v, bool) or not isinstance(v, int | float) or not 0 <= v <= MAX_PRICE:
+        raise ValueError(f"{name}: how many aUEC did you get?")
+    return round(v)
+
+
+class Selling(Tool):
+    """A tool whose material can be sold: ``sells`` says which kinds are its."""
+
+    sells: tuple[str, ...] = ()
+
+    def do_unsell(self, ask: Ask) -> dict:
+        return self.unsell(ask.text("id"))
+
+    def _sell(
+        self, db: sqlite3.Connection, sale: Sale, *, why: str, place: str | None, t: int
+    ) -> None:
+        if why not in WHYS:
+            raise ValueError("Was it sold, or handed in?")
+        led = self.ledger
+        gone = [led.part(db, eid, amount, why, t) for eid, amount in sale.parts]
+        came: Came = {}
+        for eid in gone:
+            came = merge(came, led.came(eid))
+        d = {
+            "t": t,
+            "price": sale.price,
+            "amount": rounded(sum(x for _, x in sale.parts)),
+            "place": (place or "").strip()[:80] or None,
+            "parts": gone,
+        }
+        self.set_details(db, gone[0], sale=d)
+        led.money(
+            db,
+            tool=self.id,
+            type="handed_in" if why == "handed in" else "sale",
+            direction="in",
+            amount=sale.price,
+            runs=by_run(came),
+            subject_id=gone[0],
+            t=t,
+            whose=self.sessions.handle,
+        )
+        data = {**d, "what": sale.what, "kind": sale.kind, "quality": sale.quality, "why": why}
+        self.event(db, "sold", "holding", gone[0], data, t)
+
+    def _sales(self) -> list[tuple[sqlite3.Row, dict]]:
+        """This tool's sales, the last first."""
+        rows = [r for kind in self.sells for why in WHYS for r in self.ledger.past(kind, why)]
+        sales = [(r, self.details(r).get("sale")) for r in rows]
+        return sorted(((r, d) for r, d in sales if d), key=lambda x: -x[1]["t"])
+
+    def unsell(self, eid: str) -> dict:
+        """A sale entered wrong: what was sold goes back where it was, and the money goes."""
+        found = next(((r, d) for r, d in self._sales() if r["id"] == eid), None)
+        if found is None:
+            raise ValueError("No such sale.")
+        row, d = found
+        t = self.sessions.clock()
+        with self.store.write() as db:
+            self.ledger.unpay(db, self.id, eid)
+            self.set_details(db, eid, sale=None)
+            for part in d["parts"]:
+                self.ledger.back(db, part, t)
+            self.event(db, "unsold", "holding", eid, {}, t)
+        return self.done([f"Taken back: {d['amount']:.2f} SCU of {row['what']} is yours again."])
+
+    def runs(self, came: Came) -> list[dict]:
+        """The sessions these came from, oldest first; ``id`` None: yours already, from none."""
+        out = []
+        for sid, amount in by_run(came).items():
+            row = self.db.execute("SELECT started FROM sessions WHERE id = ?", (sid,)).fetchone()
+            started = row["started"] if row else None
+            out.append({"id": sid, "started": started, "amount": rounded(amount)})
+        return sorted(out, key=lambda r: (r["started"] is None, r["started"] or 0))
+
+    def sales_state(self, most: int = 20) -> list[dict]:
+        out = []
+        for r, d in self._sales()[:most]:
+            came: Came = {}
+            for part in d["parts"]:
+                came = merge(came, self.ledger.came(part))
+            out.append(
+                {
+                    "id": r["id"],
+                    "what": r["what"],
+                    "kind": r["kind"],
+                    "quality": r["quality"],
+                    "why": r["state"],
+                    **{k: d[k] for k in ("t", "price", "amount", "place")},
+                    "runs": self.runs(came),
+                }
+            )
+        return out

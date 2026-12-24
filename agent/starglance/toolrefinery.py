@@ -18,6 +18,8 @@ line, the time and the cost.
   from, how much, and the job. A difference from what was expected stays in the job, never a
   Loss. Before it's ready, that's Stop & Collect: what came back is all that's kept.
 - **A job entered wrong is put back:** its ore returns to the ship, and its cost goes.
+- **Sold** (decision 327.1): refined material, all of a line or part of it, as Income of the
+  runs its ore came from.
 - **Refining is never mining:** what a session mined doesn't change here.
 """
 
@@ -26,9 +28,10 @@ from __future__ import annotations
 import sqlite3
 from typing import TYPE_CHECKING
 
-from .toolkit import Ask, Tool
-from .toolledger import EPS, Came, merge, rounded
+from .toolkit import Ask
+from .toolledger import EPS, Came, by_run, merge, rounded
 from .toolmaterials import ore_id
+from .toolsales import Sale, Selling, price_of
 
 if TYPE_CHECKING:
     from .toolsessions import ToolSessions
@@ -48,7 +51,7 @@ PROCESSES: tuple[str, ...] = (
 MAX_MINUTES = 60 * 24 * 30
 RECENT_JOBS = 20
 GONE = ("used", "lost")
-"""Why refined material leaves the list, besides a sale (its own step)."""
+"""Why refined material leaves the list, besides a sale."""
 
 
 def _num(v: object, what: str, top: float) -> float:
@@ -61,24 +64,12 @@ def _name(what: str, quality: int | None) -> str:
     return what if quality is None else f"{what} {quality}"
 
 
-def shares(cost: int, parts: dict[str | None, float]) -> dict[str | None, int]:
-    """A cost shared out by ``parts``, in whole aUEC that add up to it."""
-    total = sum(parts.values())
-    if total <= 0:
-        return {None: cost}
-    out, given, seen = {}, 0, 0.0
-    for sid, x in parts.items():
-        seen += x
-        upto = cost if len(out) == len(parts) - 1 else round(cost * seen / total)
-        out[sid], given = upto - given, upto
-    return out
-
-
-class Refinery(Tool):
+class Refinery(Selling):
     """The Refinery tool. It has no sessions: a job runs over days, whatever you're doing."""
 
     id = "refinery"
     label = "Refinery"
+    sells = ("refined",)
 
     def __init__(self, sessions: ToolSessions) -> None:
         super().__init__(sessions)
@@ -108,6 +99,11 @@ class Refinery(Tool):
 
     def do_move(self, ask: Ask) -> dict:
         return self.move(ask.text("id"), to=ask.text("to") or None, place=ask.text("place") or None)
+
+    def do_sell(self, ask: Ask) -> dict:
+        return self.sell(
+            ask.text("id"), ask.number("amount"), ask.body.get("price"), ask.text("place")
+        )
 
     def do_remove(self, ask: Ask) -> dict:
         return self.remove(ask.text("id"), ask.text("why"))
@@ -249,7 +245,7 @@ class Refinery(Tool):
                 ready_at=ready,
             )
             led.known(db, jid, t, place, self.sessions.where)
-            kept, runs = [], {}
+            kept, every = [], {}
             for key, amount, expected in takes:
                 took = led.take_from(db, cids, key, amount, source="assumed", t=t)
                 came: Came = {}
@@ -276,35 +272,25 @@ class Refinery(Tool):
                         "from": {c: rounded(x) for c, (x, _) in took.items()},
                     }
                 )
-                for s, x in came.items():
-                    sid = s.id if s.kind == "session" else None
-                    runs[sid] = runs.get(sid, 0.0) + x
+                every = merge(every, came)
             self.set_details(db, jid, lines=kept)
-            for sid, x in shares(paid or 0, runs).items():
-                if x:
-                    self._fee(db, jid, sid, x, t)
+            led.money(
+                db,
+                tool=self.id,
+                type="fee",
+                direction="out",
+                amount=paid or 0,
+                runs=by_run(every),
+                subject_id=jid,
+                t=t,
+                whose=self.sessions.handle,
+            )
             data = {**details, "ready_at": ready, "place": place, "lines": kept}
             self.event(db, "job_started", "holding", jid, data, t)
         n = len(takes)
         total = sum(a for _, a, _ in takes)
         said = f"Started at {place}: {total:.2f} SCU from {row['name']}, {n} line"
         return self.done([said + ("." if n == 1 else "s.")])
-
-    def _fee(self, db: sqlite3.Connection, jid: str, sid: str | None, amount: int, t: int) -> None:
-        self.ledger.record(
-            db,
-            tool=self.id,
-            type="fee",
-            role="expense",
-            direction="out",
-            measure="aUEC",
-            amount=amount,
-            unit="aUEC",
-            t=t,
-            session_id=sid,
-            subject_id=jid,
-            whose=self.sessions.handle,
-        )
 
     def cancel(self, jid: str) -> dict:
         """A job entered wrong: its ore goes back where it was taken from, or into the ship's
@@ -334,7 +320,7 @@ class Refinery(Tool):
                         what_id=ore_id(key[0]),
                         whose=self.sessions.handle,
                     )
-            db.execute("DELETE FROM records WHERE tool = ? AND subject_id = ?", (self.id, jid))
+            led.unpay(db, self.id, jid)
             led.gone(db, jid, "entered wrong", t)
             self.event(db, "job_cancelled", "holding", jid, {}, t)
         cost = " Its cost is taken back too." if d["cost"] else ""
@@ -361,6 +347,7 @@ class Refinery(Tool):
                 back = rounded(amounts[ln["id"]])
                 ln["got"] = back
                 if back <= EPS:
+                    led.gone(db, ln["id"], "lost", t)  # nothing came of this ore
                     continue
                 # What it was made from, in the ore's own amount, and the job that made it.
                 came = {
@@ -419,6 +406,22 @@ class Refinery(Tool):
             self.event(db, "moved", "holding", hid, data, t)
         return self.done([f"{h['what']} moved to {ship['name'] if ship else at}."])
 
+    def sell(self, hid: str, amount: float, price: object, place: str = "") -> dict:
+        """Refined material sold, all of a line or part of it, for ``price`` aUEC in all."""
+        h = self._stock(hid)
+        name = _name(h["what"], h["quality"])
+        got = price_of(price, name)
+        if amount < 0.005:
+            raise ValueError(f"{name}: how much did you sell?")
+        if amount > h["amount"] + 0.006:
+            raise ValueError(f"You have {h['amount']:.2f} SCU of {name} there.")
+        amount = h["amount"] if amount > h["amount"] - 0.006 else amount
+        t = self.sessions.clock()
+        with self.store.write() as db:
+            sale = Sale(h["what"], h["kind"], h["quality"], [(hid, amount)], got)
+            self._sell(db, sale, why="sold", place=place, t=t)
+        return self.done([f"Sold {amount:.2f} SCU of {name} for {got:,} aUEC."])
+
     def remove(self, hid: str, why: str) -> dict:
         """Refined material you no longer have: used, or lost."""
         h = self._stock(hid)
@@ -432,28 +435,11 @@ class Refinery(Tool):
 
     # ------------------------------------------------------------ what the page gets
 
-    def _runs(self, hids: list[str]) -> list[dict]:
-        """The sessions these came from, oldest first; ``id`` None: ore you had, from none."""
-        runs: dict[str | None, float] = {}
-        for hid in hids:
-            for s, x in self.ledger.came(hid).items():
-                if s.kind in ("session", "had"):
-                    sid = s.id if s.kind == "session" else None
-                    runs[sid] = runs.get(sid, 0.0) + x
-        out = []
-        for sid, amount in runs.items():
-            row = self.db.execute("SELECT started FROM sessions WHERE id = ?", (sid,)).fetchone()
-            out.append(
-                {
-                    "id": sid,
-                    "started": row["started"] if row else None,
-                    "amount": rounded(amount),
-                }
-            )
-        return sorted(out, key=lambda r: (r["started"] is None, r["started"] or 0))
-
     def _job_state(self, row: sqlite3.Row) -> dict:
         d = self.details(row)
+        came: Came = {}
+        for ln in d["lines"]:
+            came = merge(came, self.ledger.came(ln["id"]))
         return {
             "id": row["id"],
             "place": row["place"],
@@ -469,7 +455,7 @@ class Refinery(Tool):
                 {k: ln.get(k) for k in ("id", "what", "quality", "amount", "expected", "got")}
                 for ln in d["lines"]
             ],
-            "runs": self._runs([ln["id"] for ln in d["lines"]]),
+            "runs": self.runs(came),
         }
 
     def _ships_state(self) -> list[dict]:
@@ -504,7 +490,8 @@ class Refinery(Tool):
         material you got some other way is another tool's to show."""
         out = []
         for h in self.ledger.entries("refined"):
-            times = [collected[s.via] for s in self.ledger.came(h["id"]) if s.via in collected]
+            came = self.ledger.came(h["id"])
+            times = [collected[s.via] for s in came if s.via in collected]
             if not times:
                 continue
             out.append(
@@ -517,7 +504,7 @@ class Refinery(Tool):
                     "ship_name": ships.get(h["container_id"]),
                     "place": h["place"],
                     "since": max(times),
-                    "runs": self._runs([h["id"]]),
+                    "runs": self.runs(came),
                 }
             )
         key = lambda s: (s["what"], -1 if s["quality"] is None else s["quality"])  # noqa: E731
@@ -538,5 +525,6 @@ class Refinery(Tool):
                 {r["id"]: self.details(r)["collected"] for r in done},
                 {s["id"]: s["name"] for s in ships},
             ),
+            "sales": self.sales_state(),
             "result": self.result,
         }

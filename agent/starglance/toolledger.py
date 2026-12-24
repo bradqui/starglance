@@ -71,6 +71,28 @@ def session(sid: str | None) -> Source:
     return Source("session", sid) if sid else HAD
 
 
+def by_run(came: Came) -> dict[str | None, float]:
+    """How much of it each session put in; None: from no session (yours already, bought)."""
+    out: dict[str | None, float] = {}
+    for s, x in came.items():
+        sid = s.id if s.kind == "session" else None
+        out[sid] = out.get(sid, 0.0) + x
+    return out
+
+
+def shares(amount: int, parts: dict[str | None, float]) -> dict[str | None, int]:
+    """Money shared out by ``parts``, in whole aUEC that add up to it."""
+    total = sum(parts.values())
+    if total <= 0:
+        return {None: amount}
+    out, given, seen = {}, 0, 0.0
+    for sid, x in parts.items():
+        seen += x
+        upto = amount if len(out) == len(parts) - 1 else round(amount * seen / total)
+        out[sid], given = upto - given, upto
+    return out
+
+
 class Ledger:
     def __init__(self, store: ToolStore) -> None:
         self.store = store
@@ -530,6 +552,26 @@ class Ledger:
         self.set_came(db, there["id"], came)
         return there["id"]
 
+    def part(self, db: sqlite3.Connection, eid: str, amount: float, why: str, t: int) -> str:
+        """``amount`` of a line leaves your hands as ``why``, the rest stays: the entry that's
+        gone, which keeps where it was and what it came from."""
+        row = self.entry(eid)
+        if row is None or amount <= 0:
+            raise ValueError("No such material.")
+        amount = rounded(amount)
+        one = eid if amount >= row["amount"] - EPS else self.split(db, eid, amount)
+        self.gone(db, one, why, t)
+        return one
+
+    def back(self, db: sqlite3.Connection, eid: str, t: int) -> str:
+        """Material that's gone by mistake goes back where it was, joining the line there."""
+        row = self.db.execute(ENTRY + "WHERE h.id = ? AND h.phase = 'gone'", (eid,)).fetchone()
+        if row is None:
+            raise ValueError("No such material.")
+        if row["container_id"] is not None and self.entry(row["container_id"]) is None:
+            raise ValueError("What it was in isn't on your list any more.")
+        return self.pour(db, eid, row["container_id"], t, place=row["place"])
+
     def sure(self, db: sqlite3.Connection, cid: str, t: int) -> None:
         """Every line in it was just entered by hand."""
         db.execute(
@@ -582,6 +624,20 @@ class Ledger:
                 for s, x in came.items()
             ],
         )
+
+    def parted(self, sid: str, *whys: str) -> dict[tuple[str, int | None], float]:
+        """How much of what a session mined left your hands as one of ``whys``, by what it was
+        when it was mined: as it was, or as what was made of it."""
+        return {
+            (r["what"], r["quality"]): float(r["x"])
+            for r in self.db.execute(
+                "SELECT o.what, o.quality, SUM(o.amount) AS x FROM origins o "
+                "JOIN holdings h ON h.id = o.holding_id WHERE o.kind = 'session' "
+                "AND o.source_id = ? AND h.phase = 'gone' "
+                f"AND h.state IN ({','.join('?' * len(whys))}) GROUP BY o.what, o.quality",
+                (sid, *whys),
+            )
+        }
 
     def forget_session(self, db: sqlite3.Connection, sid: str) -> None:
         """A session was deleted: what it mined that you still have is yours all the same."""
@@ -720,3 +776,52 @@ class Ledger:
             ),
         )
         return rid
+
+    def money(
+        self,
+        db: sqlite3.Connection,
+        *,
+        tool: str,
+        type: str,
+        direction: str,
+        amount: int,
+        runs: dict[str | None, float],
+        subject_id: str,
+        t: int,
+        whose: str | None = None,
+    ) -> None:
+        """Money paid (``out``) or got (``in``) about something, as it moves (decision 315.2):
+        a record for each of the ``runs`` it's about, by how much of it was theirs."""
+        for sid, x in shares(amount, runs).items():
+            if x:
+                self.record(
+                    db,
+                    tool=tool,
+                    type=type,
+                    role="income" if direction == "in" else "expense",
+                    direction=direction,
+                    measure="aUEC",
+                    amount=x,
+                    unit="aUEC",
+                    t=t,
+                    session_id=sid,
+                    subject_id=subject_id,
+                    whose=whose,
+                )
+
+    def unpay(self, db: sqlite3.Connection, tool: str, subject_id: str) -> None:
+        """Money ``tool`` entered by mistake about something never moved."""
+        db.execute(
+            "DELETE FROM records WHERE tool = ? AND subject_id = ? AND measure = 'aUEC'",
+            (tool, subject_id),
+        )
+
+    def money_of(self, sid: str) -> tuple[int, int]:
+        """What a session's things sold for, and what they cost, so far."""
+        row = self.db.execute(
+            "SELECT SUM(amount) FILTER (WHERE direction = 'in') AS got, "
+            "SUM(amount) FILTER (WHERE direction = 'out') AS paid "
+            "FROM records WHERE session_id = ? AND measure = 'aUEC'",
+            (sid,),
+        ).fetchone()
+        return round(row["got"] or 0), round(row["paid"] or 0)

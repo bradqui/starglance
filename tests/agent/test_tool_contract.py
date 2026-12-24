@@ -48,6 +48,13 @@ def mining_samples(tools):
         "carrier": ship("Liberator"),
         "attach": [],
     }
+    yield {"action": "update", "target": ship("Prospector"), "lines": gold}
+    yield {
+        "action": "sell",
+        "ship": ship("Prospector"),
+        "lines": [{**gold[0], "amount": 2, "price": 900}],
+    }
+    yield {"action": "unsell", "id": m.state()["sales"][0]["id"]}
     yield {"action": "bags_move", "ids": [bag(0)], "how": "station", "place": "ARC-L1"}
     yield {"action": "bags_remove", "ids": [bag(0)]}
     yield {"action": "ship_lost", "id": ship("Liberator")}
@@ -75,7 +82,9 @@ def refinery_samples(tools):
         yield {"action": "collect", "id": job["id"], "got": {job["lines"][0]["id"]: 1.5}}
         stock = r.state()["stock"][0]["id"]
         yield {"action": "move", "id": stock, "to": ship}
-        yield {"action": "remove", "id": stock, "why": "used"}
+        yield {"action": "sell", "id": stock, "amount": 0.5, "price": 4000, "place": "Area18"}
+        yield {"action": "unsell", "id": r.state()["sales"][0]["id"]}
+        yield {"action": "remove", "id": r.state()["stock"][0]["id"], "why": "used"}
 
 
 SAMPLES = {"mining": mining_samples, "refinery": refinery_samples}
