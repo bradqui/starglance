@@ -1,18 +1,18 @@
-"""The UEX app token inside a released starglance.exe (spec decision 350.1;
+"""The UEX app token inside starglance.exe (spec decision 350.1;
 docs/RELEASING.md, "The UEX token").
 
 UEX (the public price lists) knows an app by a token. Anyone can read ours out of the exe,
-so it's no secret once released; it's kept out of the repository, the logs and test builds,
-and can be changed without a commit. The release workflow's ``agent`` job runs both commands,
+so it's no secret once released; it's kept out of the repository and the logs, and can be
+changed without a commit. The release workflow's ``agent`` job runs both commands,
 with the token in the environment as ``UEX_TOKEN`` and never on a command line:
 
 1. ``python packaging/uextoken.py write build/uex-token``: the token into a file, which the
    spec packs beside the agent's modules when ``STARGLANCE_UEX_TOKEN_FILE`` names it. With no
    token it writes nothing, and stops the release if this app is one that sends it: UEX's
-   lock and its counts only work if every call carries it. An app that doesn't read it yet,
-   and a fork, which can't have it, get a warning;
+   lock and its counts only work if every call carries it. An app that doesn't read it yet, a
+   dry run (``DRY_RUN``) and a fork, which can't have it, get a warning;
 2. ``python packaging/uextoken.py check dist/starglance.exe``: the finished exe holds exactly
-   that token, or none when there is none (a dry run, a fork). It says yes or no.
+   that token, or none when there is none. It says yes or no.
 
 Nothing here ever prints the token or anything made from it: GitHub hides the exact value in
 a log, and nothing else.
@@ -58,7 +58,8 @@ def write(file: Path, *, agent: Path = AGENT) -> bool:
     value = token()
     file.unlink(missing_ok=True)  # never one an earlier build left
     if not value:
-        if os.environ.get("GITHUB_REPOSITORY") == OURS and reads(agent):
+        dry_run = os.environ.get("DRY_RUN") == "true"  # anything else is a release
+        if os.environ.get("GITHUB_REPOSITORY") == OURS and not dry_run and reads(agent):
             raise SystemExit(
                 f"::error::No {ENV} secret in the release environment, and this app sends it "
                 'with every call to UEX. Add it first (docs/RELEASING.md, "The UEX token").'

@@ -20,6 +20,7 @@ def _no_token(monkeypatch):
     monkeypatch.delenv("UEX_TOKEN", raising=False)
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
     monkeypatch.delenv("GITHUB_REPOSITORY", raising=False)  # CI sets it
+    monkeypatch.delenv("DRY_RUN", raising=False)
 
 
 def test_the_token_is_written_as_one_plain_line_and_never_said(tmp_path, monkeypatch, capsys):
@@ -53,9 +54,14 @@ def test_an_app_that_sends_the_token_isnt_released_without_it(tmp_path, monkeypa
         monkeypatch.setenv("UEX_TOKEN", given)
     assert uextoken.write(file, agent=agent) is False  # nothing reads it yet: a warning
     (agent / "part" / "reader.py").write_text(code, encoding="utf-8")
-    with pytest.raises(SystemExit) as stop:
-        uextoken.write(file, agent=agent)
-    assert "::error::No UEX_TOKEN" in str(stop.value) and not file.exists()
+    for dry_run in ("", "false"):  # a pushed tag has no inputs; a run by hand says false
+        monkeypatch.setenv("DRY_RUN", dry_run)
+        with pytest.raises(SystemExit) as stop:
+            uextoken.write(file, agent=agent)
+        assert "::error::No UEX_TOKEN" in str(stop.value) and not file.exists()
+    monkeypatch.setenv("DRY_RUN", "true")  # a test build goes on without
+    assert uextoken.write(file, agent=agent) is False
+    monkeypatch.setenv("DRY_RUN", "false")
     monkeypatch.setenv("GITHUB_REPOSITORY", "someone/starglance")  # a fork can't have it
     assert uextoken.write(file, agent=agent) is False
     monkeypatch.setenv("GITHUB_REPOSITORY", uextoken.OURS)
@@ -77,7 +83,7 @@ def test_what_isnt_one_plain_line_stops_the_build_and_isnt_said(tmp_path, monkey
     ("given", "inside", "good"),
     [
         (MADE_UP, {uextoken.NAME: MADE_UP.encode()}, True),
-        ("", {}, True),  # a dry run, a fork, or no secret
+        ("", {}, True),  # a fork, or no secret
         (MADE_UP, {}, False),
         (MADE_UP, {uextoken.NAME: b"another-made-up-one"}, False),
         (MADE_UP, {"uex-token": MADE_UP.encode()}, False),  # where the agent doesn't look

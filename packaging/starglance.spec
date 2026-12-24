@@ -11,8 +11,8 @@
 #   STARGLANCE_STAGE=<folder>   build nothing: copy the program files to sign into <folder>
 #   STARGLANCE_SIGNED=<folder>  pack the (signed) copies in <folder> in place of the originals
 #
-# A release also packs the UEX app token (uextoken.py beside this file); without the file, as
-# in every other build, the exe has none and works the same:
+# The workflow's builds also pack the UEX app token (uextoken.py beside this file); without
+# the file, as in a build at home, the exe has none and works the same:
 #
 #   STARGLANCE_UEX_TOKEN_FILE=<file>
 import os
