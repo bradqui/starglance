@@ -4,6 +4,7 @@
 // the PC or a device with Full control (decision 280.2). Quality is the game's own number,
 // kept as it was entered; bands only group it for showing.
 
+import type { Sale } from "./sales";
 import { toolCall, type Materials } from "./tools.svelte";
 
 export interface MLine {
@@ -33,8 +34,11 @@ export interface MShip {
   /** What its attached bags hold, in SCU. */
   capacity: number;
   fill: number;
-  /** Its own hold. */
+  /** Its own hold: ore and inert. */
   lines: MLine[];
+  /** Refined material in its hold: another tool's to change (decision 309.1). Absent from an agent
+   * before it. */
+  refined?: MLine[];
   updated: number | null;
   /** Time in mining mode since its last update (the ship you're in, during a session). */
   mined_since_ms: number;
@@ -68,6 +72,9 @@ export interface MTotals {
   value: number;
   /** Ore with no rate: not in the value. */
   unrated: number;
+  /** What became of it (decision 327.2): aUEC it sold for and cost, and the estimate of what
+   * isn't sold or lost. Absent from an agent before it. */
+  money?: { sold: number; costs: number; left: number; left_unrated: number };
   lines: { what: string; quality: number | null; amount: number; value: number | null }[];
 }
 
@@ -78,6 +85,10 @@ export interface MiningState {
   ships: MShip[];
   bags: MBag[];
   session: MTotals | null;
+  /** Raw ore sold, the last first (decision 327.1). Absent from an agent before it. */
+  sales?: Sale[];
+  /** How many there are in all: `sales` is the last ones. */
+  sales_count?: number;
   result: { t: number; lines: string[] } | null;
   /** The screenshots Capture Cargo had the game take, still there (decision 280.3); never
    * the player's own. Absent from an agent before them. */
