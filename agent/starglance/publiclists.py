@@ -36,6 +36,7 @@ import logging
 import os
 import random
 import re
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -71,12 +72,14 @@ KEY_VERSION = "1"
 """Sent with the key: UEX takes it only from versions on its list. It isn't the app's, and goes
 up only to cut off the versions before (decision 287.7)."""
 TEST_KEY_VERSION = "0"
-"""A test build's instead, whatever a release's is: releases and test builds have one key, so
-this is how a bad test build is cut off without touching players."""
+"""A test build's instead, and a copy's run from source, whatever a release's is: they all have
+one key, so this is how a bad test build is cut off without touching players."""
 
 
 def key_version() -> str:
-    return TEST_KEY_VERSION if BUILD else KEY_VERSION
+    """A release's number is only for the packaged app players have."""
+    release = getattr(sys, "frozen", False) and not BUILD
+    return KEY_VERSION if release else TEST_KEY_VERSION
 
 
 def app_key(path: Path | None = None) -> str | None:

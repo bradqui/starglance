@@ -650,12 +650,16 @@ def test_the_repo_has_no_key():
     assert "uex-token" in (root / ".gitignore").read_text(encoding="utf-8").splitlines()
 
 
-def test_a_test_build_has_a_number_of_its_own_whatever_a_releases_is(monkeypatch):
+@pytest.mark.parametrize(
+    ("packaged", "build", "version"),
+    [(True, "", "7"), (True, "feat-tools-finder", "0"), (False, "", "0")],
+    ids=["release", "test build", "from source"],
+)
+def test_only_a_release_has_a_releases_number(monkeypatch, packaged, build, version):
     monkeypatch.setattr(publiclists, "KEY_VERSION", "7")
-    monkeypatch.setattr(publiclists, "BUILD", "")
-    assert publiclists.key_version() == "7"
-    monkeypatch.setattr(publiclists, "BUILD", "feat-tools-finder")
-    assert publiclists.key_version() == "0"
+    monkeypatch.setattr(publiclists, "BUILD", build)
+    monkeypatch.setattr(sys, "frozen", packaged, raising=False)
+    assert publiclists.key_version() == version
 
 
 def test_the_key_goes_to_uex_alone_and_is_seen_nowhere_else(home, monkeypatch, caplog):
@@ -676,7 +680,7 @@ def test_the_key_goes_to_uex_alone_and_is_seen_nowhere_else(home, monkeypatch, c
             await real.set_on(True, "finder")
             await settled(real)
             assert sorted(site.asked[-len(LISTS) :]) == sorted(LISTS), "every list there is"
-            assert site.keys == [(f"Bearer {KEY}", publiclists.KEY_VERSION)] * len(LISTS)
+            assert site.keys == [(f"Bearer {KEY}", publiclists.key_version())] * len(LISTS)
             states.append(real.state())
             await real.set_on(False)
 
@@ -706,6 +710,7 @@ def says(status: str, code: int):
 )
 def test_a_refused_key_is_asked_less_and_less_and_never_without(monkeypatch, no, build, version):
     monkeypatch.setattr(publiclists, "BUILD", build)
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
 
     async def work():
         async with Uex() as site:
