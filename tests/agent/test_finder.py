@@ -626,8 +626,10 @@ KEY = "made-up-key-0123456789"
     ("text", "key"),
     [
         (KEY, KEY),
-        (KEY + "\n", KEY),
-        (KEY + "\r\n", KEY),
+        ("k" * 1024, "k" * 1024),
+        ("k" * 1025, None),
+        (KEY + "\n", None),
+        (KEY + "\r\n", None),
         ("", None),
         ("short", None),
         (KEY + "\n" + KEY, None),
