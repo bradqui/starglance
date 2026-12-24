@@ -12,6 +12,7 @@ A tool is your own work over hours and days: Mining, and the ones that follow. T
 | Sessions | `toolsessions.py` | Runs, their time, ships and places; the live feed |
 | The contract | `toolkit.py`, `toolregistry.py` | What a tool is, and which there are |
 | Shared names | `toolmaterials.py` | Ore names and quality bands |
+| Selling | `toolsales.py` | Material sold or handed in, and taken back: a tool that has some is a `Selling` |
 | A tool | `toolmining.py` | One class |
 | The page | `web/src/components/tools/` | `ToolsView` hosts; `pages.ts` says which page draws a tool |
 
@@ -51,7 +52,7 @@ A tool is your own work over hours and days: Mining, and the ones that follow. T
 
 - **A record** is something that happened: a direction (`in`, `out`, `none`), a measure (`material`, `inert`, `aUEC`), an amount. A session's figures come from its records, never from what you hold.
 - **Money counts when it moves** (315.2). A fee is an Expense when it's paid, a sale is Income when it happens. Material you haven't sold has an estimated worth, kept apart, which the sale takes the place of. Never take a fee off that worth too.
-- **A payment for several runs** is a record for each, all about the same thing (`subject_id`). What belongs to no run has no session.
+- **A payment for several runs** is a record for each, all about the same thing (`subject_id`): `ledger.money` shares it out, and `unpay` takes back one entered by mistake. What belongs to no run has no session.
 - **A correction** is a record that says what it corrects (`corrects`).
 - **Every change is an event:** `self.event(db, "moved", …)`, kept as `<tool>.moved`.
 

@@ -12,6 +12,11 @@ shows a price reads them here (the Finder first), and nothing is named for one t
   another shape, never replaces one that works. When a source can't be reached it's left
   alone for a while (``RETRY_S``, or as long as it says). A list that came but can't be read
   won't mend by itself, so that one waits longer each time (``UNREAD_S``).
+- **UEX's key** (decision 287.7), when this build has one, says it's Starglance asking. It
+  goes to UEX's own address only, and never in a log, a page or a report. When UEX refuses it
+  there's no try without it: that's how an old version is switched off.
+- **Every PC with one key shares its limits**, so they don't ask at the same moment: how long
+  a copy is good for and how long a wait is each differ a little by chance.
 - **Nothing else depends on it**, and no such data is in this repo: the tests and
   ``tools/fake_uex.py`` use made-up shops and prices.
 
@@ -29,6 +34,8 @@ import gzip
 import json
 import logging
 import os
+import random
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -52,6 +59,30 @@ MAX_BYTES = 40_000_000
 """Unpacked. The largest list (UEX's item prices) is about 7 MB."""
 RETRY_S = 15 * 60
 UNREAD_S = (RETRY_S, HOUR, 6 * HOUR, 24 * HOUR)
+MAX_BUSY_S = 6 * HOUR
+SPREAD = 0.2
+"""A copy is good for up to this much longer, by chance."""
+
+KEY_FILE = Path(__file__).parent / "uex-token"
+"""UEX's key for the app. A release has it (the build puts it there); the source never does."""
+KEY_VERSION = "1"
+"""Sent with the key: UEX takes it only from versions on its list. It isn't the app's, and goes
+up only to cut off the versions before (decision 287.7)."""
+
+
+def app_key(path: Path | None = None) -> str | None:
+    """The key, when the file is there and is one plain line; anything else is no key."""
+    try:
+        text = (path or KEY_FILE).read_text(encoding="ascii")
+    except (OSError, ValueError):
+        return None
+    line = text.removesuffix("\n").removesuffix("\r")
+    return line if re.fullmatch(r"[!-~]{8,512}", line) else None
+
+
+def chance() -> float:
+    """0 to 1."""
+    return random.random()
 
 
 def settings_file() -> Path:
@@ -77,6 +108,10 @@ def load_on() -> bool:
 def save_on(on: bool) -> None:
     """Keys a newer version added stay as they are."""
     settings_file().write_text(json.dumps({**_load(), uex.SOURCE: on}, indent=2), encoding="utf-8")
+
+
+class KeyRefused(RuntimeError):
+    """UEX takes no requests from this version of Starglance."""
 
 
 class Refused(RuntimeError):
@@ -115,9 +150,11 @@ class PublicLists:
         *,
         api: str | None = None,
         clock: Callable[[], float] = time.time,
+        key: str | None = None,
     ) -> None:
         # The stand-in for trying the page without UEX (tools/fake_uex.py).
         self.api = api or os.environ.get("STARGLANCE_UEX_API") or uex.API
+        self._key = key or app_key()
         self.on = False
         self.catalog: Catalog | None = None
         self._notify = notify
@@ -127,6 +164,9 @@ class PublicLists:
         self._task: asyncio.Task | None = None
         self._error: str | None = None
         self._wait_until = 0.0
+        self._refused = self._busy = 0
+        """How often in a row UEX refused this version, and said there were too many requests."""
+        self._spread = 1 + SPREAD * chance()
         self._unread: dict[str, tuple[int, float]] = {}
         """Lists that came and couldn't be read: how often, and until when they wait."""
         self._files = threading.Lock()
@@ -165,6 +205,7 @@ class PublicLists:
                 "on": self.on,
                 "fetching": self._task is not None,
                 "error": self._error or self._unreadable(),
+                "refused": self._refused > 0,
                 "fetched": min(prices) * 1000 if c is not None and prices else None,
             },
             "ready": c is not None,
@@ -184,7 +225,7 @@ class PublicLists:
         return [
             n
             for n in NEEDS.get(tool, ())
-            if not 0 <= now - self._fetched.get(n, 0) < uex.LISTS[n]
+            if not 0 <= now - self._fetched.get(n, 0) < uex.LISTS[n] * self._spread
             and now >= self._unread.get(n, (0, 0.0))[1]
         ]
 
@@ -249,8 +290,17 @@ class PublicLists:
                     fetched = int(self._clock())
                     await asyncio.to_thread(self._keep, name, fetched, rows)
                     self._lists[name], self._fetched[name] = rows, fetched
+                    self._refused = self._busy = 0
+        except KeyRefused:
+            # Never again without the key, and never given up for good: it could be a mistake.
+            wait = UNREAD_S[min(self._refused, len(UNREAD_S) - 1)]
+            self._refused += 1
+            log.warning("Public lists: UEX takes no requests from this version of Starglance")
+            self._failed("UEX takes no requests from this version of Starglance", wait)
         except Refused as exc:
-            self._failed("UEX is busy", max(exc.wait_s, RETRY_S))
+            wait = max(exc.wait_s, min(RETRY_S * 2**self._busy, MAX_BUSY_S))
+            self._busy = min(self._busy + 1, 10)
+            self._failed("UEX is busy", wait * (1 + chance()))
         except (aiohttp.ClientError, TimeoutError):
             self._failed("UEX can't be reached", RETRY_S)
         except OSError:
@@ -274,10 +324,21 @@ class PublicLists:
         log.warning("Public lists: UEX's %s can't be used: %s", name, why)
 
     async def _get(self, http: aiohttp.ClientSession, name: str) -> bytes:
-        async with http.get(self.api + name, allow_redirects=False) as r:
+        headers = {}
+        if self._key and self.api == uex.API:  # UEX itself, never a stand-in
+            headers = {"Authorization": f"Bearer {self._key}", "X-Client-Version": KEY_VERSION}
+        async with http.get(self.api + name, allow_redirects=False, headers=headers) as r:
+            after = r.headers.get("Retry-After", "")
+            wait_s = min(float(after), 24 * HOUR) if after.isdecimal() else 0
             if r.status == 429:
-                after = r.headers.get("Retry-After", "")
-                raise Refused(min(float(after), 24 * HOUR) if after.isdecimal() else 0)
+                raise Refused(wait_s)
+            if r.status == 401:
+                raise KeyRefused
+            if r.status == 403:
+                # UEX's own no is about the key; another's (a firewall's page) will pass.
+                if uex.refusal((await r.content.read(10_001))[:10_001]) is not None:
+                    raise KeyRefused
+                raise aiohttp.ClientError("HTTP 403")
             if r.status in (301, 302, 303, 307, 308, 400, 404, 410):
                 raise BadList(f"HTTP {r.status}")  # it moved or is gone, and stays so
             if r.status != 200:
@@ -287,4 +348,10 @@ class PublicLists:
                 body += chunk
                 if len(body) > MAX_BYTES:
                     raise BadList("far too large")
-            return bytes(body)
+            raw = bytes(body)
+            no = uex.refusal(raw)
+            if no == "key":
+                raise KeyRefused
+            if no == "limit":
+                raise Refused(wait_s)
+            return raw

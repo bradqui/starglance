@@ -27,7 +27,7 @@ It never reads the game's memory or touches Easy Anti-Cheat. It only sends the g
 - The hubs of the fleets you join get your display name and a name for your PC. That's your Windows computer name unless you change it when you join, and the hub forgets it when the PC leaves. After that, each hub only gets what you choose to share with it.
 - Each hub also gets the list of game actions with your key bindings, so it can show buttons to you. It only gets your own pages of buttons if you switch on **Actions from its page** for that fleet. The hub keeps both in memory while you're connected, and it doesn't show your pages to anybody else.
 - GitHub gets asked for the latest version every few hours. That doesn't include anything about you, and you can switch it off. Updates are downloaded from GitHub too.
-- If you switch on **Public price lists from UEX** (in the Finder), your PC downloads public price lists from UEX, a community site, and searches them itself. UEX sees your IP address and that it's Starglance. It never gets what you search for or where you are.
+- If you switch on **Public price lists from UEX** (in the Finder), your PC downloads public price lists from UEX, a community site, and searches them itself. UEX sees your IP address, and that it's Starglance and which version. Starglance's maintainers see only totals there, such as how many requests all copies of the app made. It never gets what you search for or where you are.
 - A problem report only goes to the fleet you pick, and only when you click Send.
 
 If you never join a fleet, pair a device, or switch on UEX's price lists, the only thing the agent contacts is GitHub, to ask for the latest version.

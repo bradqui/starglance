@@ -326,6 +326,7 @@ class Uex:
     def __init__(self) -> None:
         self.asked: list[str] = []
         self.agents: set[str] = set()
+        self.keys: list[tuple[str | None, str | None]] = []
         self.instead = None
 
     async def __aenter__(self) -> "Uex":
@@ -334,6 +335,9 @@ class Uex:
             name = request.match_info["name"]
             self.asked.append(name)
             self.agents.add(request.headers["User-Agent"])
+            self.keys.append(
+                (request.headers.get("Authorization"), request.headers.get("X-Client-Version"))
+            )
             if self.instead is not None and (r := self.instead(name)) is not None:
                 return r
             return web.json_response({"data": fake_uex.data(NOW)[name]})
@@ -355,6 +359,8 @@ class Uex:
 def home(tmp_path, monkeypatch):
     monkeypatch.setenv("STARGLANCE_HOME", str(tmp_path))
     monkeypatch.setenv("STARGLANCE_UEX_API", "http://127.0.0.1:1/never/")
+    monkeypatch.setattr(publiclists, "chance", lambda: 0.0)
+    monkeypatch.setattr(publiclists, "KEY_FILE", tmp_path / "no-key-here")
     return tmp_path
 
 
@@ -609,3 +615,158 @@ def test_a_device_searches_and_never_switches():
         routes
     )
     assert ("POST", "/api/lists") not in routes
+
+
+# ---------------------------------------------------------------- UEX's key (decision 287.7)
+
+KEY = "made-up-key-0123456789"
+
+
+@pytest.mark.parametrize(
+    ("text", "key"),
+    [
+        (KEY, KEY),
+        (KEY + "\n", KEY),
+        (KEY + "\r\n", KEY),
+        ("", None),
+        ("short", None),
+        (KEY + "\n" + KEY, None),
+        (f" {KEY}", None),
+        (KEY + "é", None),
+    ],
+)
+def test_a_key_is_one_plain_line_or_none(tmp_path, text, key):
+    file = tmp_path / "uex-token"
+    file.write_bytes(text.encode())
+    assert publiclists.app_key(file) == key
+    assert publiclists.app_key(tmp_path / "missing") is None
+
+
+def test_the_repo_has_no_key():
+    root = Path(__file__).resolve().parents[2]
+    assert not (root / "agent" / "starglance" / "uex-token").exists()
+    assert "uex-token" in (root / ".gitignore").read_text(encoding="utf-8").splitlines()
+
+
+def test_the_key_goes_to_uex_alone_and_is_seen_nowhere_else(home, monkeypatch, caplog):
+    caplog.set_level("DEBUG")
+    states: list[dict] = []
+
+    async def work():
+        async with Uex() as site:
+            stand_in = PublicLists(states.append, api=site.url, key=KEY)
+            await stand_in.set_on(True, "finder")
+            await settled(stand_in)
+            assert set(site.keys) == {(None, None)}, "never to a stand-in"
+            await stand_in.set_on(False)
+
+            monkeypatch.setattr(uex, "API", site.url)  # now it's UEX's own address
+            site.keys.clear()
+            real = PublicLists(states.append, api=site.url, key=KEY)
+            await real.set_on(True, "finder")
+            await settled(real)
+            assert sorted(site.asked[-len(LISTS) :]) == sorted(LISTS), "every list there is"
+            assert site.keys == [(f"Bearer {KEY}", publiclists.KEY_VERSION)] * len(LISTS)
+            states.append(real.state())
+            await real.set_on(False)
+
+            site.keys.clear()
+            site.instead = lambda n: web.HTTPFound("https://example.org/")
+            moved = PublicLists(states.append, api=site.url, key=KEY)
+            await moved.set_on(True, "finder")
+            await settled(moved)
+            assert len(site.keys) == len(LISTS), "asked once each, and no redirect followed"
+
+    asyncio.run(work())
+    assert KEY not in caplog.text and KEY not in json.dumps(states)
+    assert not [f for f in home.rglob("*") if f.is_file() and KEY.encode() in f.read_bytes()]
+
+
+def says(status: str, code: int):
+    return lambda _name: web.json_response({"status": status, "http_code": code}, status=code)
+
+
+@pytest.mark.parametrize(
+    "no",
+    [says("not_allowed", 403), says("not_allowed", 200), lambda n: web.Response(status=401)],
+    ids=["403", "200", "401"],
+)
+def test_a_refused_key_is_asked_less_and_less_and_never_without(monkeypatch, no):
+    async def work():
+        async with Uex() as site:
+            monkeypatch.setattr(uex, "API", site.url)
+            now = [NOW]
+            f = PublicLists(api=site.url, clock=lambda: now[0], key=KEY)
+            await f.set_on(True, "finder")
+            await settled(f)
+            kept = f.catalog
+            site.instead, now[0] = no, NOW + 25 * 3600
+            for wait in (900, 3600, 6 * 3600, 24 * 3600, 24 * 3600):
+                site.asked.clear()
+                site.keys.clear()
+                f.touch("finder")
+                await settled(f)
+                assert len(site.asked) == 1, "the rest of the download stops"
+                assert site.keys == [(f"Bearer {KEY}", "1")], "and no try without the key"
+                said = f.state()["uex"]
+                assert said["refused"] and "this version" in said["error"]
+                assert f.catalog.things.keys() == kept.things.keys(), "the last lists stay"
+                now[0] += wait - 1
+                f.touch("finder")
+                assert f._task is None, f"left alone for {wait} s"
+                now[0] += 1
+            site.instead = None  # a mistake, put right
+            f.touch("finder")
+            await settled(f)
+            assert f.state()["uex"]["error"] is None and not f.state()["uex"]["refused"]
+
+    asyncio.run(work())
+
+
+def test_a_firewalls_no_isnt_uexs():
+    async def work():
+        async with Uex() as site:
+            f = PublicLists(api=site.url, clock=lambda: NOW)
+            site.instead = lambda n: web.Response(status=403, text="<html>blocked</html>")
+            await f.set_on(True, "finder")
+            await settled(f)
+            said = f.state()["uex"]
+            assert said["error"] == "UEX can't be reached" and not said["refused"]
+
+    asyncio.run(work())
+
+
+@pytest.mark.parametrize("no", [says("requests_limit_reached", 200), says("x", 429)])
+def test_too_many_requests_waits_longer_each_time_and_not_all_at_once(monkeypatch, no):
+    async def work():
+        async with Uex() as site:
+            now, luck = [NOW], [0.5]
+            monkeypatch.setattr(publiclists, "chance", lambda: luck[0])
+            f = PublicLists(api=site.url, clock=lambda: now[0])
+            site.instead = no
+            await f.set_on(True, "finder")
+            for base in (900, 1800, 3600, 7200, 14400, 21600, 21600):
+                await settled(f)
+                assert f.state()["uex"]["error"] == "UEX is busy"
+                assert f._wait_until - now[0] == base * 1.5
+                now[0] = f._wait_until
+                f.touch("finder")
+            await settled(f)
+
+    asyncio.run(work())
+
+
+def test_a_copy_is_good_for_a_little_longer_by_chance(monkeypatch):
+    async def work():
+        async with Uex() as site:
+            monkeypatch.setattr(publiclists, "chance", lambda: 1.0)
+            now = [NOW]
+            f = PublicLists(api=site.url, clock=lambda: now[0])
+            await f.set_on(True, "finder")
+            await settled(f)
+            now[0] += int(14.3 * 3600)
+            assert f._due("finder") == []
+            now[0] += 600
+            assert all("prices" in n for n in f._due("finder")) and f._due("finder")
+
+    asyncio.run(work())

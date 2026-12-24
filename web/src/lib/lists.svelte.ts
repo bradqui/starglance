@@ -16,6 +16,8 @@ export interface ListsState {
     fetching: boolean;
     /** Why the last download failed ("UEX can't be reached"). */
     error: string | null;
+    /** UEX takes no requests from this version: only a newer one can bring new prices. */
+    refused: boolean;
     /** When the oldest of the price lists was downloaded. */
     fetched: number | null;
   };

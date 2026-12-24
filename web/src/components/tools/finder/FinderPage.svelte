@@ -269,7 +269,7 @@
       <Group title="Finder" note="Search ship parts, weapons, armor, and ships, and see where each one is sold or rented, nearest to you first.">
         <Row
           label="Public price lists from UEX"
-          hint="Your PC downloads the public price lists of uexcorp.space, a community site where players report prices, and searches them itself. UEX sees that a PC running Starglance took a list. It never sees what you look for or where you are. Other tools that show prices will use the same lists."
+          hint="Your PC downloads the public price lists of uexcorp.space, a community site where players report prices, and searches them itself. UEX sees your IP address, and that a PC running this version of Starglance took a list. Starglance's maintainers see only totals there, like how many requests were made. Nobody sees what you look for or where you are. Other tools that show prices will use the same lists."
         >
           {#if !view.remote}
             <button type="button" class="set-btn primary" disabled={switching} onclick={() => set(true)}>Switch it on</button>
@@ -286,7 +286,7 @@
       <Group title="Finder">
         <Row
           label={s.uex.fetching ? "Downloading the price lists…" : "No price lists yet"}
-          hint={s.uex.fetching ? "This takes a few seconds." : `${s.uex.error ?? "They haven't been downloaded"}. Starglance tries again in a while, when you open the Finder.`}
+          hint={s.uex.fetching ? "This takes a few seconds." : `${s.uex.error ?? "They haven't been downloaded"}. ${s.uex.refused ? "A newer version can bring them. " : ""}Starglance tries again in a while, when you open the Finder.`}
         >
           {#if !view.remote}<button type="button" class="set-btn" disabled={switching} onclick={() => set(false)}>Switch it off</button>{/if}
         </Row>
@@ -306,7 +306,7 @@
         />
         <p class="source note">
           Prices from <a href={UEX_URL} target="_blank" rel="noopener noreferrer">UEX</a>, reported by players{#if s.uex.fetched}. Downloaded {age(s.uex.fetched, now) === "today" ? "today" : `${age(s.uex.fetched, now)} ago`}{/if}.
-          {#if s.uex.fetching}Updating…{:else if s.uex.error}<span class="late">{s.uex.error}, so this copy stays for now.</span>{/if}
+          {#if s.uex.fetching}Updating…{:else if s.uex.error}<span class="late">{s.uex.error}, so this copy stays for now.{s.uex.refused ? " A newer version can bring new ones." : ""}</span>{/if}
         </p>
         {#if !aside && !view.remote}{@render off()}{/if}
       </div>
