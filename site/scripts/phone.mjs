@@ -15,7 +15,9 @@
 //                    PHONE_ONLY=<name> checks only the pages whose name starts with it (the
 //                    ops' pages too: ops, op-member, live-commander…)
 //                    and PHONE_SIZE=<390x844> only that size (PHONE_PORT=<n> lets several
-//                    of those run side by side, with PHONE_HUB_PORT=<n> for the test hub)
+//                    of those run side by side, with PHONE_HUB_PORT=<n> for the test hub).
+//                    CI runs a leg for each size, all at once (spec decision 351.1), so a
+//                    size added to SIZES goes in .github/workflows/pages.yml too
 //   LANG_TAG=de npm run phone   the same in a language (spec decision 343.1; scripts/fit.mjs):
 //                    every page is loaded in English beside it, and text that's cut off, out
 //                    of its box or scrolling sideways there and not in English fails too.
@@ -46,6 +48,11 @@ const SIZES = {
 };
 /** Tablets: the desktop layouts, not the phone's. */
 const TABLETS = new Set(["820x1180", "1180x820"]);
+// (A size that isn't one of these would check nothing and pass.)
+if (process.env.PHONE_SIZE && !SIZES[process.env.PHONE_SIZE]) {
+  console.error(`PHONE_SIZE=${process.env.PHONE_SIZE} isn't a size checked here: ${Object.keys(SIZES).join(", ")}`);
+  process.exit(2);
+}
 
 // What a page does before it's judged takes `w`: the word for a key in the language that
 // page is in (never the English written here, which only one of them would have).
