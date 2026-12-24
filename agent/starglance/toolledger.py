@@ -253,6 +253,10 @@ class Ledger:
             "UPDATE holdings SET what_id = ? WHERE id = ? AND what_id IS NULL", (what_id, eid)
         )
 
+    def rename(self, db: sqlite3.Connection, eid: str, name: str) -> None:
+        """What the player calls one that holds things. What it is (``what``) stays."""
+        db.execute("UPDATE containers SET name = ? WHERE id = ?", (name, eid))
+
     def inside(self, eid: str) -> list[str]:
         """Everything in it you still have, at any depth, itself not included."""
         return [
