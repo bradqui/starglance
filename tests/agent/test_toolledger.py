@@ -368,6 +368,8 @@ def test_a_file_from_before_carries_over(tmp_path):
     assert mining["rates"] == page["rates"]
     assert mining["bag_types"] == page["bag_types"]
     kept = now["recent"] + ([now["running"]] if now["running"] else [])
+    for s in kept:
+        s["totals"].pop("money")  # new since (decision 327.2)
     assert [{k: s[k] for k in page["sessions"][0]} for s in kept] == page["sessions"]
 
     q = store.db.execute
