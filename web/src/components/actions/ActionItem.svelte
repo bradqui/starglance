@@ -29,8 +29,9 @@
     span?: { w: number; h: number } | null;
     /** In a box of its own that it fills (a custom layout), of this many pixels. */
     room?: { w: number; h: number } | null;
-    /** Why no button works here (Actions are off for this device, the demo): it's greyed, a
-     * tap says why, and nothing is sent. */
+    /** Why no button works here (Actions are off for this device, the demo), a whole sentence or
+     * word of the caller's own, in the language on show: it's greyed, a tap says why, and
+     * nothing is sent. */
     off?: string | null;
   } = $props();
   const alone = $derived(!!room);
@@ -175,7 +176,8 @@
 
   function begin(action: string | null | undefined, half: Half = "") {
     if (editing || !action) return;
-    if (off) return show("fail", asCame(off));
+    // (Said from the prop where it's drawn, so it follows the language as the caller's word does.)
+    if (off) return show("fail", () => off ?? "");
     pressed = half || "face";
     if (guarded) {
       if (!open) {

@@ -3,7 +3,7 @@
   // (decision 307.1). Nothing is sent before it's answered, and it's asked on the PC only.
   // Built from the settings kit (settings.css, docs/THEMES.md).
   import { dialog, fade } from "../lib/motion";
-  import { LOOKS_LEVELS, looksHint, type LooksLevel } from "../lib/look/levels";
+  import { levelChoices, levelHint, type LooksLevel } from "../lib/look/levels";
   import type { UplinkStatus } from "../lib/types";
   import Group from "./settings/Group.svelte";
   import Row from "./settings/Row.svelte";
@@ -71,11 +71,11 @@
     <div class="body set-page">
       <p class="set-note">{t("looksq.intro", { fleet: ask.label })}</p>
       <Group>
-        <Row label={t("looksq.label")} hint={looksHint(level, ask.label)} stack>
-          <Seg label={t("looksq.who")} options={LOOKS_LEVELS} bind:value={level} fill />
+        <Row label={t("looksq.label")} hint={levelHint(level, ask.label)} stack>
+          <Seg label={t("looksq.who")} options={levelChoices()} bind:value={level} fill />
         </Row>
       </Group>
-      <p class="set-note"><T id="looksq.note" values={{ keep: t("looksq.keep") }} /></p>
+      <p class="set-note"><T id="looksq.note" values={{ keep: t("looksq.keep"), settings: t("settings.title"), agent: t("settings.tab.agent") }} /></p>
       {#if error}<p class="set-alert" role="alert">{error}</p>{/if}
     </div>
     <footer class="foot">

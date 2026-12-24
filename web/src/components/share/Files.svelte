@@ -45,7 +45,7 @@
     try {
       const file = await openFile(f);
       if (!mayChange) wrong = () => t("share.open.not_here");
-      else if (file.kind === "backup" && (view.remote || demo)) wrong = demo ? () => t("share.open.demo") : () => t("share.open.backup_pc");
+      else if (file.kind === "backup" && (view.remote || demo)) wrong = demo ? () => t("share.open.demo") : () => t("share.open.backup_pc", { settings: t("settings.title"), agent: t("settings.tab.agent") });
       else opened = file;
     } catch (e) {
       wrong = e instanceof FileError ? e.say : () => t("share.open.failed");

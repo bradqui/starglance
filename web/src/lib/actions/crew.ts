@@ -4,6 +4,7 @@
 
 import type { CatalogAction } from "./info";
 import { freeSpot, type ActionDeck, type DeckItem, type DeckPage } from "./model";
+import { t } from "../lang/lang.svelte";
 import { hasState } from "./state";
 
 export type CrewRole = "copilot" | "engineer" | "captain" | "custom";
@@ -12,14 +13,12 @@ export type CrewRole = "copilot" | "engineer" | "captain" | "custom";
  * (`starglance_shared.CREW_ACTIONS`). The Crew button and dialog stay hidden while it is. */
 export const CREW_ACTIONS = false;
 
-/** The English of `crew.role.<role>`, for the fleet page's files, which aren't moved to keys
- * yet: new code shows the keys. */
-export const ROLE_NAMES: Record<CrewRole, string> = {
-  copilot: "Co-pilot",
-  engineer: "Engineer",
-  captain: "Captain",
-  custom: "Custom",
-};
+const ROLES: readonly string[] = ["copilot", "engineer", "captain", "custom"] satisfies CrewRole[];
+
+/** A role's name in the language on show (`crew.role.<role>`); null for one this page doesn't know. */
+export function crewRoleName(role: string | null | undefined): string | null {
+  return role != null && ROLES.includes(role) ? t(`crew.role.${role as CrewRole}`) : null;
+}
 
 const FLIGHT = [
   "v_toggle_landing_system",

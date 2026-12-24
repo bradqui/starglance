@@ -5,6 +5,7 @@
   import { usePageZoom } from "../lib/pagezoom.svelte";
   import { PrefsStore } from "../lib/prefs.svelte";
   import { DESIGNS } from "../lib/designs";
+  import { maybe, t } from "../lib/lang/lang.svelte";
   import { applyTheme, forcedTheme, palette, THEME_BY_ID, THEMES } from "../lib/themes";
   import type { Account, HubMode } from "../lib/types";
   // The write-up around a live demo: the real fleet page, on recorded telemetry
@@ -117,23 +118,23 @@
               role="radio"
               aria-checked={prefs.design === d.id}
               onclick={() => (prefs.design = d.id)}
-              title={d.blurb}>{d.name}</button
+              title={t(`design.${d.id}.blurb`)}>{t(`design.${d.id}.name`)}</button
             >
           {/each}
         </div>
         <span class="lbl">Your theme</span>
         <div class="brands" role="radiogroup" aria-label="Your theme">
-          {#each THEMES as t (t.id)}
-            {@const p = palette(t, prefs.scheme)}
+          {#each THEMES as theme (theme.id)}
+            {@const p = palette(theme, prefs.scheme)}
             <button
               class="brand"
-              class:on={prefs.theme === t.id}
+              class:on={prefs.theme === theme.id}
               role="radio"
-              aria-checked={prefs.theme === t.id}
-              onclick={() => (prefs.theme = t.id)}
-              title="{t.name}: {t.tagline}"
+              aria-checked={prefs.theme === theme.id}
+              onclick={() => (prefs.theme = theme.id)}
+              title="{theme.name}: {maybe(`theme.${theme.id.toLowerCase()}.tagline`) ?? ''}"
             >
-              <span class="sw" style:background="linear-gradient(135deg, {p.panel} 0 50%, {p.accent} 50%)"></span>{t.short}
+              <span class="sw" style:background="linear-gradient(135deg, {p.panel} 0 50%, {p.accent} 50%)"></span>{theme.short}
             </button>
           {/each}
         </div>

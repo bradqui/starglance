@@ -965,7 +965,7 @@
       {@render moveTo(p, wingId)}
     </div>
     <small class="doing">
-      {#if !r}{t("command.doing.no_pc")}{:else if r.ship}{@const mode = modeOf(r.ship)}{r.ship.model}{mode ? ` · ${modeText(mode)}` : ""}{r.location?.landing ? ` · ${r.location.landing}` : ""}{:else if r.presence === "offline"}{t("command.doing.offline")}{:else if r.presence === "idle"}{t("command.doing.idle")}{:else}{r.location?.aboard ? t("command.doing.aboard", { ship: r.location.aboard.ship }) : t("command.doing.foot")}{r.location?.landing ? ` · ${r.location.landing}` : ""}{/if}
+      {#if !r}{t("wings.presence.none")}{:else if r.ship}{@const mode = modeOf(r.ship)}{r.ship.model}{mode ? ` · ${modeText(mode)}` : ""}{r.location?.landing ? ` · ${r.location.landing}` : ""}{:else if r.presence === "offline"}{t("wings.presence.offline")}{:else if r.presence === "idle"}{t("command.doing.idle")}{:else}{r.location?.aboard ? t("command.doing.aboard", { ship: r.location.aboard.ship }) : t("command.doing.foot")}{r.location?.landing ? ` · ${r.location.landing}` : ""}{/if}
       {#if s}<span class="asks">· {t("command.doing.wants", { ship: shipText(s, op) })}</span>{/if}
     </small>
     {#if c || op.ready_check_at || pt}

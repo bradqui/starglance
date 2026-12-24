@@ -61,7 +61,7 @@
   const why = $derived.by(() => {
     if (part.kind !== "panel") return null;
     if (standsBy(part.panel, !!ctx.ship, logOnly)) return t("dash.standby", { why: logOnly ? "log" : "ship" });
-    if (part.panel === "wingmates" && !ctx.wing) return ctx.who ? t("custom.placed.theirs") : t("custom.placed.no_fleet");
+    if (part.panel === "wingmates" && !ctx.wing) return ctx.who ? t("missing.their_screen") : t("missing.no_fleet");
     return null;
   });
 </script>

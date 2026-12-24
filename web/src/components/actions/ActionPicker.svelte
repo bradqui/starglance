@@ -58,7 +58,7 @@
 <div class="picker panel-frame" transition:dialog role="dialog" aria-modal="true" aria-label={title ?? t("actions.picker.title")} tabindex="-1" onkeydown={keydown}>
   <header>
     <h2 class="label">{title ?? t("actions.picker.title")}</h2>
-    <button type="button" class="close" aria-label={t("actions.picker.close")} onclick={onClose}>✕</button>
+    <button type="button" class="close" aria-label={t("kit.close")} onclick={onClose}>✕</button>
   </header>
   <input
     bind:this={input}

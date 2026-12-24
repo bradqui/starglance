@@ -3,10 +3,9 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { NO_CAUTION } from "./src/lib/alerts";
 import { DESIGNS } from "./src/lib/designs";
-import { CATEGORIES, LIGHT_NAMES, ROLE_NAMES } from "./src/lib/format";
-import { ROLE_NAMES as CREW_ROLES } from "./src/lib/actions/crew";
-import { COMPACT_PRESETS, PANEL_IDS, PANELS, presetKey, PRESETS, SPANS } from "./src/lib/panels";
-import { FACE_LABEL } from "./src/lib/shields";
+import { CATEGORIES } from "./src/lib/format";
+import { COMPACT_PRESETS, PANEL_IDS, presetKey, PRESETS, SPANS } from "./src/lib/panels";
+import { CLOCKWISE } from "./src/lib/shields";
 import { THEMES } from "./src/lib/themes";
 import { LIGHT_KEYS } from "./src/lib/types";
 import en from "./src/lang/en.json";
@@ -52,28 +51,25 @@ describe("the English file", () => {
     for (const [k, n] of Object.entries(about)) expect(Object.keys(n).every((f) => ["note", "max", "locked"].includes(f)), k).toBe(true);
   });
 
-  it("says what the tables say, until their last reader is moved to keys", () => {
-    for (const d of DESIGNS) expect([english[`design.${d.id}.name`], english[`design.${d.id}.blurb`]], d.id).toEqual([d.name, d.blurb]);
-    for (const th of THEMES) expect(english[`theme.${th.id.toLowerCase()}.tagline`], th.id).toBe(th.tagline);
-    for (const [k, name] of Object.entries(LIGHT_NAMES)) expect(english[`light.${k}`], k).toBe(name);
-    for (const c of CATEGORIES) expect(english[`activity.category.${c.id}`], c.id).toBe(c.label);
-    for (const [role, name] of Object.entries(CREW_ROLES)) expect(english[`crew.role.${role}`], role).toBe(name);
-    for (const [k, name] of Object.entries(ROLE_NAMES)) expect(english[`role.${k}`], k).toBe(name);
-    for (const id of PANEL_IDS) expect([english[`panel.${id}.title`], english[`panel.${id}.blurb`]], id).toEqual([PANELS[id].title, PANELS[id].blurb]);
-    for (const [face, name] of Object.entries(FACE_LABEL)) expect(english[`shield.face.${face}`], face).toBe(name);
-    for (const light of Object.keys(NO_CAUTION)) expect(english[`warn.no_caution.${light}`], light).toBeTruthy();
-  });
-
   it("has the words of every table that holds only ids", () => {
-    // (These tables' words are looked up by id where they're drawn: one without its key
-    // would show nothing, or the key itself.)
+    // (No table carries words: they're looked up by id where they're drawn, and one without
+    // its key would show nothing, or the key itself.)
     const missing: string[] = [];
     const need = (key: string) => {
       if (!english[key]) missing.push(key);
     };
+    for (const d of DESIGNS) for (const part of ["name", "blurb"]) need(`design.${d.id}.${part}`);
+    for (const th of THEMES) need(`theme.${th.id.toLowerCase()}.tagline`);
+    for (const c of CATEGORIES) need(`activity.category.${c.id}`);
+    for (const role of ["copilot", "engineer", "captain", "custom"]) need(`crew.role.${role}`);
+    for (const id of PANEL_IDS) for (const part of ["title", "blurb"]) need(`panel.${id}.${part}`);
+    for (const face of [...CLOCKWISE, "all"]) need(`shield.face.${face}`);
+    for (const light of Object.keys(NO_CAUTION)) need(`warn.no_caution.${light}`);
     for (const p of [...PRESETS, ...COMPACT_PRESETS]) for (const part of ["title", "blurb"]) need(`preset.${presetKey(p.id)}.${part}`);
     for (const s of SPANS) need(`span.${s.span}`);
     for (const light of LIGHT_KEYS) for (const part of ["code", "name"]) need(`warn.${part}.${light}`);
+    for (const light of LIGHT_KEYS) need(`light.${light}`);
+    for (const seat of ["pilot", "copilot", "gunner", "crew"]) need(`role.${seat}`);
     expect(missing).toEqual([]);
   });
 });

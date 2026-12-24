@@ -5,7 +5,7 @@ import { palette, THEMES, type Scheme } from "../themes";
 import { buildTheme, colorsOf, notesFor } from "./build";
 import { contrast, over, parseColor, withAlpha } from "./color";
 import { FONT_IDS } from "./fonts";
-import { levelHint, levelLabel, LOOKS_LEVELS, looksHint } from "./levels";
+import { levelChoices, levelHint, levelLabel, LOOKS_LEVELS } from "./levels";
 import { blankTheme, COLOR_GROUPS, COLOR_KEYS, DETAIL_IDS, isThemeId, parseTheme, parseThemes, SHADOW_KINDS, SHADOW_ONS, type CustomTheme } from "./model";
 import { FADE_IDS, PATTERN_IDS, PATTERNS, patternLayers } from "./patterns";
 import { READY } from "./ready";
@@ -156,7 +156,11 @@ describe("the words", () => {
     ];
     expect(need.filter((k) => !words[k])).toEqual([]);
   });
-  it("says in the table what the keys say, until its last reader is moved to keys", () => {
-    for (const l of LOOKS_LEVELS) expect([levelLabel(l.id), levelHint(l.id, "Example Org")], l.id).toEqual([l.label, looksHint(l.id, "Example Org")]);
+  it("names every level, and says what it means for the fleet", () => {
+    for (const l of LOOKS_LEVELS) {
+      expect(levelLabel(l.id), l.id).toBe(words[`lookedit.fleet.${l.id}.label`]);
+      expect(levelHint(l.id, "Example Org"), l.id).toBe(words[`lookedit.fleet.${l.id}.hint`].replace("{fleet}", "Example Org"));
+    }
+    expect(levelChoices().map((c) => c.id)).toEqual(LOOKS_LEVELS.map((l) => l.id));
   });
 });

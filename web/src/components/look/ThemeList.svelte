@@ -64,7 +64,7 @@
                   <Ask role="menuitem" class="" label={t("lookedit.list.duplicate")} disabled={!themeStore.room} onyes={() => (close(), themeStore.duplicate(th.id))} />
                   <Ask role="menuitem" class="" label={t("lookedit.list.share")} onyes={() => (close(), share({ theme: th }))} />
                   {#if fleetPick.choices.length || th.private}
-                    <Ask role="menuitem" class="" label={th.private ? t("lookedit.list.stop_private") : t("lookedit.list.keep_private")} onyes={() => (close(), themeStore.keepPrivate(th.id, !th.private))} />
+                    <Ask role="menuitem" class="" label={th.private ? t("lookedit.list.stop_private") : t("looksq.keep")} onyes={() => (close(), themeStore.keepPrivate(th.id, !th.private))} />
                   {/if}
                   <Ask role="menuitem" class="" label={t("lookedit.list.up")} disabled={themeStore.all[0]?.id === th.id} onyes={() => (close(), themeStore.move(th.id, -1))} />
                   <Ask role="menuitem" class="" label={t("lookedit.list.down")} disabled={themeStore.all.at(-1)?.id === th.id} onyes={() => (close(), themeStore.move(th.id, 1))} />
@@ -91,8 +91,8 @@
                   }
                 }}
               />
-              <button class="set-btn primary" type="submit">{t("lookedit.list.save")}</button>
-              <button class="set-btn" type="button" onclick={() => named(false)}>{t("lookedit.list.back")}</button>
+              <button class="set-btn primary" type="submit">{t("kit.save")}</button>
+              <button class="set-btn" type="button" onclick={() => named(false)}>{t("kit.back")}</button>
             </form>
           {/if}
         </div>

@@ -115,7 +115,7 @@
   <div class="head">
     <div class="titlebar">
       <span class="label panel-title">{t("roster.title")}</span>
-      {#if onHide}<DockHide edge="left" what="the roster" {onHide} />{/if}
+      {#if onHide}<DockHide edge="left" title={t("dock.hide.roster")} {onHide} />{/if}
     </div>
     <div class="view-tabs small seg" use:slides={by} role="radiogroup" aria-label={t("roster.group_by")}>
       {#each choices as id (id)}
@@ -177,7 +177,7 @@
         {/each}
       </section>
     {:else}
-      <p class="empty"><T id="roster.empty" /></p>
+      <p class="empty"><T id="roster.empty" values={{ admin: t("fleet.bar.menu.admin"), invites: t("admin.tab.invites") }} /></p>
     {/each}
   </div>
 </div>

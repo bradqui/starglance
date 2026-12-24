@@ -324,7 +324,7 @@
     );
     if (r.status === "new") void setStatus(r, "forwarded");
   }
-  const kb = (n: number) => (n < 1024 ? t("admin.reports.size.b", { n: String(n) }) : t("admin.reports.size.kb", { n: String(Math.round(n / 1024)) }));
+  const kb = (n: number) => (n < 1024 ? t("report.size.b", { n: String(n) }) : t("report.size.kb", { n: String(Math.round(n / 1024)) }));
 
   // -- integrations
   let keyName = $state("");
@@ -918,7 +918,7 @@
 
       <Group
         title="Discord"
-        note={settings.discord ? t("admin.discord.note.on") : t("admin.discord.note.off")}
+        note={settings.discord ? t("admin.discord.note.on") : t("admin.discord.note.off", { button: t("signin.discord.button") })}
       >
         <Row label={t("admin.discord.howto.label")} hint={t("admin.discord.howto.hint")}>
           <button class="set-btn" aria-expanded={howto ?? !settings.discord} onclick={() => (howto = !(howto ?? !settings!.discord))}

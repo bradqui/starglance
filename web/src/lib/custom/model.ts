@@ -19,10 +19,8 @@ import { isReading, READINGS, type ReadingId } from "../parts/readings";
 
 export type ScreenId = "desktop" | "ultrawide" | "tablet" | "tablet-upright" | "phone" | "phone-sideways";
 
+/** A screen. Its name is `screen.<id>.name` (`screenName`). */
 export interface Screen {
-  /** The English of `screen.<id>.name`, for the pages not moved to keys yet (custom.test.ts
-   * holds them alike): new code shows `screenName`. */
-  name: string;
   /** In the page's own pixels: what the editor draws the layout at. */
   w: number;
   h: number;
@@ -37,12 +35,12 @@ export interface Screen {
 }
 
 export const SCREENS: Record<ScreenId, Screen> = {
-  desktop: { name: "Desktop", w: 1920, h: 1080, cols: 48, rows: 25, bar: 60, nav: 0, touch: false, phone: false },
-  ultrawide: { name: "Ultrawide", w: 2560, h: 1080, cols: 64, rows: 25, bar: 60, nav: 0, touch: false, phone: false },
-  tablet: { name: "Tablet", w: 1180, h: 820, cols: 30, rows: 19, bar: 60, nav: 0, touch: true, phone: false },
-  "tablet-upright": { name: "Tablet, upright", w: 820, h: 1180, cols: 20, rows: 28, bar: 60, nav: 0, touch: true, phone: false },
-  phone: { name: "Phone", w: 390, h: 844, cols: 12, rows: 22, bar: 82, nav: 62, touch: true, phone: true },
-  "phone-sideways": { name: "Phone, sideways", w: 844, h: 390, cols: 24, rows: 9, bar: 48, nav: 0, touch: true, phone: true },
+  desktop: { w: 1920, h: 1080, cols: 48, rows: 25, bar: 60, nav: 0, touch: false, phone: false },
+  ultrawide: { w: 2560, h: 1080, cols: 64, rows: 25, bar: 60, nav: 0, touch: false, phone: false },
+  tablet: { w: 1180, h: 820, cols: 30, rows: 19, bar: 60, nav: 0, touch: true, phone: false },
+  "tablet-upright": { w: 820, h: 1180, cols: 20, rows: 28, bar: 60, nav: 0, touch: true, phone: false },
+  phone: { w: 390, h: 844, cols: 12, rows: 22, bar: 82, nav: 62, touch: true, phone: true },
+  "phone-sideways": { w: 844, h: 390, cols: 24, rows: 9, bar: 48, nav: 0, touch: true, phone: true },
 };
 export const SCREEN_IDS = Object.keys(SCREENS) as ScreenId[];
 const isScreen = (v: unknown): v is ScreenId => typeof v === "string" && Object.hasOwn(SCREENS, v);

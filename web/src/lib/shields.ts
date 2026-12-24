@@ -14,16 +14,6 @@ export function faceName(face: Face | "all"): string {
   return t(`shield.face.${face}`);
 }
 
-/** The faces' names in English, for the pages not moved to keys yet (lang-files.test.ts
- *  holds them to the keys): new code uses `faceName`. */
-export const FACE_LABEL: Record<Face | "all", string> = {
-  front: "Front",
-  right: "Right",
-  rear: "Back",
-  left: "Left",
-  all: "All",
-};
-
 /** Which face each of the game's values is, by how many it sends. */
 const GAME_ORDER: Record<number, (Face | "all")[]> = {
   1: ["all"],

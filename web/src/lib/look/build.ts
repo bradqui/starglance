@@ -200,7 +200,6 @@ export function buildTheme(th: CustomTheme): Theme {
     id: th.id,
     name: th.name,
     short: th.name,
-    tagline: "",
     house: false,
     design: th.design,
     fonts: {

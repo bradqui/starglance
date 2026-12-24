@@ -13,7 +13,7 @@
 {#if ctx.who}
   <p class="note">{t("actionspanel.other_ship")}</p>
 {:else if view.remote && !view.actions && !view.full && !actionsStore.readonly}
-  <p class="note">{t("actionspanel.off_device")}</p>
+  <p class="note">{t("actionspanel.off_device", { settings: t("settings.title"), agent: t("settings.tab.agent"), devices: t("devices.title") })}</p>
 {:else}
   <div class="wrap" class:fill={!!ctx.fill}>
     <ActionsDeck snap={ctx.snap} fill={!!ctx.fill} where="panel" onWhole={() => (location.hash = "#actions")} />

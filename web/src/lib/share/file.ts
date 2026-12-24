@@ -100,9 +100,8 @@ export async function pack(text: string): Promise<Uint8Array<ArrayBuffer>> {
 const safeName = (name: string): string => name.replace(/[<>:"/\\|?*]/g, " ").replace(/\s+/g, " ").replace(/^[. ]+|[. ]+$/g, "");
 
 /** What to call it: its name without what a file's name can't have. The words around it are
- * in the language the page is in when the file is saved. (`both`, or "layout and theme": a
- * layout with its theme.) */
-export function fileName(name: string, kind: FileKind | "both" | "layout and theme", now = new Date()): string {
+ * in the language the page is in when the file is saved. (`both`: a layout with its theme.) */
+export function fileName(name: string, kind: FileKind | "both", now = new Date()): string {
   if (kind === "backup") {
     const two = (n: number) => String(n).padStart(2, "0");
     const date = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;

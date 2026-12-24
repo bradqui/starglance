@@ -85,7 +85,7 @@ describe("placing", () => {
 describe("the starters", () => {
   for (const s of STARTERS)
     for (const screen of SCREEN_IDS)
-      it(`${s.name} for ${SCREENS[screen].name}`, () => {
+      it(`${s.id} for ${screen}`, () => {
         for (const fleet of [true, false]) {
           const l = starter(s.id, screen, { fleet });
           // Every part is there: none was dropped for overlapping, sticking out or a wrong name.
@@ -236,13 +236,13 @@ describe("reading a layout", () => {
 });
 
 describe("the words", () => {
-  // These tables keep their English for the pages not moved to keys yet (decision 326.1),
-  // held to the keys here until the last of those is moved and the fields can go.
-  it("says in the tables what the keys say", () => {
-    for (const id of SCREEN_IDS) expect([en[`screen.${screenKey(id)}.name`], screenName(id)], id).toEqual([SCREENS[id].name, SCREENS[id].name]);
+  // A starter's name is kept in the layout that's made from it, as if the player had typed
+  // it, so the table has it: what's shown is the key, and the two say the same in English.
+  it("shows a starter by the name it's kept under", () => {
     for (const s of STARTERS) expect(en[`starter.${s.id}.name`], s.id).toBe(s.name);
   });
   it("has the words of every table that holds only ids", () => {
+    for (const id of SCREEN_IDS) expect(en[`screen.${screenKey(id)}.name`] && screenName(id), id).toBe(en[`screen.${screenKey(id)}.name`]);
     for (const s of STARTERS) expect(en[`starter.${s.id}.blurb`], s.id).toBeTruthy();
     for (const s of SAMPLES) expect(en[`custom.preview.${s.id}`], s.id).toBeTruthy();
   });

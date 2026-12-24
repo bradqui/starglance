@@ -78,7 +78,7 @@
     </Group>
   </form>
   {#snippet footer()}
-    <button type="button" class="set-btn" onclick={onClose}>{t("custom.new.cancel")}</button>
+    <button type="button" class="set-btn" onclick={onClose}>{t("kit.cancel")}</button>
     <button type="button" class="set-btn primary" onclick={make}>{t("custom.new.make")}</button>
   {/snippet}
 </Dialog>

@@ -70,7 +70,7 @@
     </Group>
     <p class="set-alert warn">{t("linkpc.confirm.warning")}</p>
     <div class="actions">
-      <button class="set-btn primary" onclick={confirm}>{t("linkpc.confirm.yes")}</button>
+      <button class="set-btn primary" onclick={confirm}>{t("link.this_pc")}</button>
       <a class="set-btn" href="/">{t("linkpc.cancel")}</a>
     </div>
   {:else}

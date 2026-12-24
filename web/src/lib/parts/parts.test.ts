@@ -6,7 +6,7 @@ import { showDefault, showWords } from "../lang/lang.svelte";
 import { defaultPrefs } from "../prefs.svelte";
 import type { Trends } from "../trends.svelte";
 import type { Ship, Snapshot } from "../types";
-import { ABOUT, aboutReading } from "./about";
+import { aboutReading } from "./about";
 import { sample, SAMPLES } from "../custom/sample";
 import { displayName, DISPLAYS, displaysFor, GAUGES, INNER_IDS, innerName, isDisplay, type DisplayId } from "./displays";
 import { nearest } from "./glide.svelte";
@@ -38,13 +38,13 @@ describe("readings", () => {
       expect(displaysFor(id).length, id).toBeGreaterThan(0);
       for (const d of displaysFor(id)) expect(isDisplay(d)).toBe(true);
     }
-    expect(new Set(READING_IDS.map((id) => READINGS[id].name)).size).toBe(READING_IDS.length);
+    expect(new Set(READING_IDS.map((id) => readingName(id))).size).toBe(READING_IDS.length);
   });
   it("each says in the library what it is, in a sentence or two", () => {
     for (const id of READING_IDS) {
-      expect(ABOUT[id], id).toMatch(/^[A-Z].*[.]$/);
-      expect(ABOUT[id].length, id).toBeLessThan(140);
-      expect(ABOUT[id], id).not.toMatch(/[\u2013\u2014]/);
+      expect(aboutReading(id), id).toMatch(/^[A-Z].*[.]$/);
+      expect(aboutReading(id).length, id).toBeLessThan(140);
+      expect(aboutReading(id), id).not.toMatch(/[\u2013\u2014]/);
     }
   });
   it("read without an error, and without inventing anything, when the game says nothing", () => {
@@ -138,15 +138,15 @@ describe("readings in another language", () => {
   const THIN = "\u202f";
   const flying = (flight: object) => inShip({ flight });
 
-  // Pages not moved to keys yet read the tables' English: the keys say the same until they are.
-  it("have keys that say what the tables say", () => {
+  // No table carries words: each is looked up by id, and one without its key would show the key.
+  it("have a key for every name", () => {
+    const said = (key: string, shown: string) => expect(english[key] && shown, key).toBe(english[key]);
     for (const id of READING_IDS) {
-      expect(english[`reading.${keyOf(id)}.name`], id).toBe(READINGS[id].name);
-      expect(english[`about.${keyOf(id)}`], id).toBe(ABOUT[id]);
-      expect([readingName(id), aboutReading(id)], id).toEqual([READINGS[id].name, ABOUT[id]]);
+      said(`reading.${keyOf(id)}.name`, readingName(id));
+      said(`about.${keyOf(id)}`, aboutReading(id));
     }
-    for (const id of Object.keys(DISPLAYS) as DisplayId[]) expect([english[`shown.${keyOf(id)}.name`], displayName(id)], id).toEqual([DISPLAYS[id].name, DISPLAYS[id].name]);
-    for (const g of GROUPS) expect([english[`part.group.${g.id}`], groupName(g.id)], g.id).toEqual([g.name, g.name]);
+    for (const id of Object.keys(DISPLAYS) as DisplayId[]) said(`shown.${keyOf(id)}.name`, displayName(id));
+    for (const g of GROUPS) said(`part.group.${g.id}`, groupName(g.id));
     for (const id of INNER_IDS) expect(innerName(id).length, id).toBeLessThanOrEqual(7);
   });
   it("are named and said in the language on show", () => {
@@ -177,7 +177,7 @@ describe("readings in another language", () => {
     expect(read("g", fast)).toMatchObject({ text: "10,3", digits: "10,3" });
     expect(read("g", fast).plain).toBeUndefined();
     expect(read("altitude", flying({ alt: 123_456 }))).toMatchObject({ text: "123,5", digits: "123,5", unit: "km" });
-    expect(read("body-temperature", { vitals: { environment: {}, body_temp: 36.6 } })).toMatchObject({ text: "36,6°C", digits: "36,6", after: "°C" });
+    expect(read("body-temperature", { vitals: { environment: {}, body_temp: 36.6 } })).toMatchObject({ text: "36,6\u00a0°C", digits: "36,6", after: "°C" }); // (French puts a no-break space before the sign)
     expect(gaugeOf("temperature", read("body-temperature", { vitals: { environment: {}, body_temp: 36.6 } }))).toMatchObject({ display: "36,6", unit: "°C" });
     expect(read("earned", { session: { earned: 9850 } })).toMatchObject({ text: `9${THIN}850`, plain: "9850" });
     expect(read("earned", { session: { earned: 45_200 } })).toMatchObject({ text: "45,2k", digits: "45,2", after: "k" });
@@ -186,6 +186,9 @@ describe("readings in another language", () => {
   });
   it("a level's number and its percent sign", () => {
     expect(levelLook(0.8)).toMatchObject({ text: "80%", digits: "80", after: "%" });
+    showWords("fr", [fr]);
+    expect(levelLook(0.8)).toMatchObject({ text: "80\u00a0%", digits: "80", after: "%" });
+    showDefault();
     expect(gaugeOf("level", levelLook(0.8))).toMatchObject({ value: 80, display: "80", unit: "%" });
     expect(gaugeOf("level", read("shields", inShip({ shields: { powered: true, level: null, faces: null } })))).toMatchObject({ value: null, display: "Up", unit: "" });
   });

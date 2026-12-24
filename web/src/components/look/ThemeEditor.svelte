@@ -187,7 +187,7 @@
       <span class="gap"></span>
       <button type="button" class="set-btn" disabled={!steps.canUndo} onclick={() => steps.undo()} title={t("custom.editor.undo.title")}>{t("custom.editor.undo.label")}</button>
       <button type="button" class="set-btn" disabled={!steps.canRedo} onclick={() => steps.redo()} title={t("custom.editor.redo.title")}>{t("custom.editor.redo.label")}</button>
-      <button type="button" class="set-btn primary" onclick={onClose}>{t("settings.done")}</button>
+      <button type="button" class="set-btn primary" onclick={onClose}>{t("kit.done")}</button>
       <WindowButtons />
     </header>
 

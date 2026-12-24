@@ -125,7 +125,7 @@
         <!-- Docked: the dock's name and its Hide (a row of their own in a narrow dock). -->
         <span class="titlerow">
           <span class="label panel-title dock-title">{title}</span>
-          {#if onHide}<DockHide {edge} what={t("panel.actions.title")} {onHide} />{/if}
+          {#if onHide}<DockHide {edge} title={t("dock.hide.actions")} {onHide} />{/if}
         </span>
       {/if}
       {#if canEdit}
@@ -148,11 +148,11 @@
       {/if}
       {#if hasMore}
         <span class="more-wrap" bind:this={moreEl}>
-          <button type="button" class="tool" class:on={moreOpen} title={t("actions.deck.more")} aria-label={t("actions.deck.more")} aria-expanded={moreOpen} onclick={() => ((moreOpen = !moreOpen), (confirmRestore = false))}>
+          <button type="button" class="tool" class:on={moreOpen} title={t("kit.more")} aria-label={t("kit.more")} aria-expanded={moreOpen} onclick={() => ((moreOpen = !moreOpen), (confirmRestore = false))}>
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h.01 M8 8h.01 M12.5 8h.01" /></svg>
           </button>
           {#if moreOpen}
-            <div class="menu" class:up={edge === "bottom"} class:left={edge === "left"} transition:pop={{ from: edge === "bottom" ? "bottom" : "top", duration: QUICK }} role="menu" aria-label={t("actions.deck.more")}>
+            <div class="menu" class:up={edge === "bottom"} class:left={edge === "left"} transition:pop={{ from: edge === "bottom" ? "bottom" : "top", duration: QUICK }} role="menu" aria-label={t("kit.more")}>
               {#if onWhole}
                 <button type="button" role="menuitem" class="item" onclick={() => ((moreOpen = false), onWhole?.())}>
                   <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6V2.5H6 M10 2.5h3.5V6 M13.5 10v3.5H10 M6 13.5H2.5V10" /></svg>
@@ -184,7 +184,7 @@
           {/if}
         </span>
       {/if}
-      {#if onHide && !title}<DockHide {edge} what={t("panel.actions.title")} {onHide} />{/if}
+      {#if onHide && !title}<DockHide {edge} title={t("dock.hide.actions")} {onHide} />{/if}
     </div>
   </nav>
 

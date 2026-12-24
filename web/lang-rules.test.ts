@@ -4,7 +4,11 @@ import { describe, expect, it } from "vitest";
 import { plainWords, wordy } from "./lang-scan";
 import en from "./src/lang/en.json";
 import notYet from "./lang-not-yet.json";
+import { DESIGNS } from "./src/lib/designs";
 import { asks, parse } from "./src/lib/lang/message";
+import { FONT_IDS, fontName, fontOf } from "./src/lib/look/fonts";
+import { READY } from "./src/lib/look/ready";
+import { THEMES } from "./src/lib/themes";
 
 // The page's words live in web/src/lang/en.json, and code shows them with t() (decisions
 // 326.1 to 326.3; docs/UI.md, "Words in other languages"). What a test can hold of that:
@@ -20,18 +24,49 @@ const files = (readdirSync(SRC, { recursive: true }) as string[])
   .sort()
   .map((file) => ({ file, text: readFileSync(resolve(SRC, file), "utf8") }));
 
-/** Words that stay as they're written, with why. A file's entry is how each one starts; `*` is the whole file. */
-const KEPT: Record<string, { why: string; starts: string[] }> = {
+/** A table's names that the scanner reads as words: each kept as it is, and nothing else in its file. */
+const named = (names: string[]): string[] => [...new Set(names)].filter(wordy);
+const typefaces = (f: { display: string; body: string; mono: string }): string[] => [f.display, f.body, f.mono];
+/** What a player's file holds in English today, as if they had typed it. */
+const SAVED = "is saved into a player's file in English as if they had typed it, and what's saved is the maintainer's decision to make";
+
+/** Words that stay as they're written, with why. A file's entry is how each one starts (`*` is
+ *  the whole file), or `names`: a table's names, each kept whole. */
+const KEPT: Record<string, { why: string; starts?: string[]; names?: string[] }> = {
   "components/Customize.svelte": {
     why: "the notice CIG asks fan sites to carry, in CIG's own words, and the name of its badge",
     starts: ["This is an unofficial Star Citizen fan site", "Made by the Community"],
   },
+  "components/custom/Library.svelte": { why: `the title a new group or text block is given ${SAVED} (the library lists them by custom.part.group and custom.part.note)`, names: ["Group", "Text"] },
+  "components/look/ThemeStage.svelte": { why: "a made-up ship's name in the theme editor's sample of a page: a ship's name is the game's, alike in every language", names: ["Cutlass Black"] },
+  "lib/actions/crew.ts": {
+    why: "a crew page's English name, which its id is built from (crew-flight) and its `name` holds, as a page in a player's file does: what ids and saved names hold is the maintainer's decision to make, and the page is shown by crew.page.<name>",
+    names: ["Flight", "Power", "Shields", "More"],
+  },
+  "lib/actions/info.ts": { why: "SYNONYMS: English words a player may type when searching for an action, matched against the game's own English labels and never shown", names: ["push to talk", "flight / systems ready"] },
+  "lib/custom/model.ts": { why: `the name a layout with none is given ${SAVED}`, names: ["New layout", "Layout"] },
+  "lib/custom/sample.ts": { why: "made-up game data for previews (a ship, places, contracts, an injury): the game's own words, which come from the game's files and aren't the page's to translate", starts: ["*"] },
+  "lib/custom/starters.ts": {
+    why: `a ready-made layout's name and its groups' titles, each of which ${SAVED}: the starters are shown by starter.<id>.name`,
+    names: ["Flight", "Combat", "On foot", "Ship", "Hydrogen", "Quantum", "Ground", "Speed and G", "Vitals"],
+  },
+  "lib/designs.ts": { why: "typefaces' names, as their makers spell them and as CSS asks for them", names: named(DESIGNS.flatMap((d) => typefaces(d.fonts))) },
+  "lib/holo/engine.ts": {
+    why: "FleetYards' own names for kinds of hardpoint, which are compared and never shown, and two errors for whoever reads the console: every failure here is caught and the generic ship drawn (the player reads holo.note.*)",
+    names: ["Turret", "Missile", "the worker stopped", "no landed model"],
+  },
+  "lib/holo/lean.ts": { why: "an option's name in the meshoptimizer library's own spelling", names: ["Permissive"] },
+  "lib/holo/models.ts": { why: "an error for whoever reads the console: the engine catches it and draws the generic ship, and nothing shows its words", names: ["FleetYards asked for a pause"] },
   "lib/lang/languages.ts": { why: "each language's name, in its own language and in English for the project's lists", starts: ["*"] },
+  "lib/look/fonts.ts": { why: "typefaces' names, as their makers spell them, as CSS asks for them and as the picker lists them", names: named(FONT_IDS.flatMap((id) => [fontOf(id).family, fontName(id)])) },
+  "lib/look/model.ts": { why: `the name a theme with none is given ${SAVED}`, names: ["Theme"] },
+  "lib/look/ready.ts": { why: "the ready-made themes' names, which are names like a built-in theme's and become the name of the theme a player makes from one", names: named(READY.map((r) => r.name)) },
+  "lib/themes.ts": { why: "themes' names and short names (Starglance's own and the game's ship makers'), and typefaces' names: names, alike in every language", names: named(THEMES.flatMap((th) => [th.name, th.short, ...typefaces(th.fonts)])) },
 };
 
 const found = files.map(({ file, text }) => {
-  const kept = KEPT[file]?.starts ?? [];
-  return { file, words: plainWords(file, text).filter((w) => !kept.some((k) => k === "*" || w.text.startsWith(k))) };
+  const kept = KEPT[file];
+  return { file, words: plainWords(file, text).filter((w) => !kept?.starts?.some((k) => k === "*" || w.text.startsWith(k)) && !kept?.names?.includes(w.text)) };
 });
 const waiting = new Set(notYet as string[]);
 
@@ -60,9 +95,11 @@ describe("the page's words (docs/UI.md)", () => {
   });
 
   it("keeps nothing that's gone", () => {
-    for (const [file, { starts }] of Object.entries(KEPT)) {
+    for (const [file, { starts, names, why }] of Object.entries(KEPT)) {
       const words = plainWords(file, files.find((f) => f.file === file)!.text);
-      for (const s of starts) expect(words.some((w) => s === "*" || w.text.startsWith(s)), `${file}: ${s}`).toBe(true);
+      expect(why.length, file).toBeGreaterThan(20);
+      for (const s of starts ?? []) expect(words.some((w) => s === "*" || w.text.startsWith(s)), `${file}: ${s}`).toBe(true);
+      for (const n of names ?? []) expect(words.some((w) => w.text === n), `${file}: ${n}`).toBe(true);
     }
   });
 

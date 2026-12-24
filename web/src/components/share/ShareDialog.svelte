@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { sayOf, type Said } from "../../lib/actions/said";
-  import { cleanText, NAME_LEN, SCREENS } from "../../lib/custom/model";
+  import { cleanText, NAME_LEN, screenName } from "../../lib/custom/model";
   import { layoutStore } from "../../lib/custom/store.svelte";
   import { t } from "../../lib/lang/lang.svelte";
   import { buildTheme } from "../../lib/look/build";
@@ -77,7 +77,7 @@
           <select class="set-select" aria-label={t("share.send.layout.label")} bind:value={along}>
             <option value="">{t("share.send.layout.none")}</option>
             <!-- (The screen's name is the layouts' table's own word, until that's moved to keys.) -->
-            {#each layoutStore.all as l (l.id)}<option value={l.id}>{t("share.send.layout.option", { name: l.name, screen: SCREENS[l.screen].name })}</option>{/each}
+            {#each layoutStore.all as l (l.id)}<option value={l.id}>{t("share.send.layout.option", { name: l.name, screen: screenName(l.screen) })}</option>{/each}
           </select>
         </Row>
       {/if}
@@ -89,7 +89,7 @@
     {#if done}<p class="set-note" role="status">{done()}</p>{/if}
   </form>
   {#snippet footer()}
-    <button type="button" class="set-btn" onclick={onClose}>{done ? t("settings.done") : t("share.cancel")}</button>
+    <button type="button" class="set-btn" onclick={onClose}>{done ? t("kit.done") : t("kit.cancel")}</button>
     <button type="submit" form="share-form" class="set-btn primary" disabled={busy}>{t("share.send.save")}</button>
   {/snippet}
 </Dialog>

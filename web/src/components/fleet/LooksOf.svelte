@@ -2,9 +2,9 @@
   // One member's layouts and themes to take a copy of (decision 307.1): sketches, and a
   // button for each. In the cockpit it goes into your own, after the look a shared file gets;
   // on the hub's page it's saved as a file, to open in Starglance.
-  import { SCREENS, type CustomLayout } from "../../lib/custom/model";
-  import { DESIGN_BY_ID } from "../../lib/designs";
-  import { maybe, t } from "../../lib/lang/lang.svelte";
+  import { screenKey, screenName, type CustomLayout } from "../../lib/custom/model";
+  import type { Said } from "../../lib/actions/said";
+  import { t } from "../../lib/lang/lang.svelte";
   import { buildTheme } from "../../lib/look/build";
   import type { CardLook } from "../../lib/look/card";
   import type { CustomTheme } from "../../lib/look/model";
@@ -51,10 +51,11 @@
 
   type Picked = { layout: CustomLayout; theme: CustomTheme | null } | { layout?: undefined; theme: CustomTheme };
   let shown = $state.raw<Picked | null>(null);
-  let said = $state("");
+  // (Kept as what to say, and worded where it's drawn, so it follows the language.)
+  let said = $state.raw<Said | null>(null);
   const file = (p: Picked) => asFile(member.name, p);
   function pick(p: Picked) {
-    said = "";
+    said = null;
     if (!mayAdd) {
       shown = p;
       return;
@@ -65,9 +66,10 @@
   async function keep() {
     if (!shown) return;
     try {
-      said = (await keepFile(file(shown))) ?? "";
+      said = await keepFile(file(shown));
     } catch (e) {
-      said = t("looksof.not_saved", { error: (e as Error).message });
+      const error = (e as Error).message;
+      said = () => t("looksof.not_saved", { error });
     }
   }
 </script>
@@ -83,8 +85,8 @@
 {#if theirs}
   <ul>
     <!-- (A screen's id goes with underscores, as a message's choices are written.) -->
-    {#each theirs.layouts as l (l.id)}{@render one(l.name, t("looksof.layout", { screen: l.screen.replaceAll("-", "_"), name: SCREENS[l.screen].name.toLowerCase() }), { layout: l, theme: worn })}{/each}
-    {#each theirs.themes as theme (theme.id)}{@render one(theme.name, t("looksof.theme", { design: maybe(`design.${theme.design}.name`) ?? DESIGN_BY_ID[theme.design].name }), { theme })}{/each}
+    {#each theirs.layouts as l (l.id)}{@render one(l.name, t("looksof.layout", { screen: screenKey(l.screen), name: screenName(l.screen) }), { layout: l, theme: worn })}{/each}
+    {#each theirs.themes as theme (theme.id)}{@render one(theme.name, t("looksof.theme", { design: t(`design.${theme.design}.name`) }), { theme })}{/each}
   </ul>
 {:else if error}
   <p class="set-alert" role="alert">{error}</p>
@@ -98,10 +100,10 @@
     <div class="set-page">
       <Picture layout={shown.layout ?? null} theme={drawn} {scheme} {prefs} />
       <p class="set-note">{t("looksof.dialog.how")}</p>
-      {#if said}<p class="set-note" role="status">{said}</p>{/if}
+      {#if said}<p class="set-note" role="status">{said()}</p>{/if}
     </div>
     {#snippet footer()}
-      <button type="button" class="set-btn" onclick={() => (shown = null)}>{t("looksof.dialog.close")}</button>
+      <button type="button" class="set-btn" onclick={() => (shown = null)}>{t("kit.close")}</button>
       <button type="button" class="set-btn primary" onclick={keep}>{t("looksof.dialog.save")}</button>
     {/snippet}
   </Dialog>

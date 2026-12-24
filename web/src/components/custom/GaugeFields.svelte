@@ -10,7 +10,7 @@
   import { fold } from "../../lib/motion";
   import { colored, DISPLAYS, GAUGES, holdsInner, INNER_IDS, innerFor, piecesFor, type InnerId } from "../../lib/parts/displays";
   import { build, cant, COLORS, MARKS, NUMBERS, OUTERS, POINTERS, RINGS, WIDTHS, type Color, type Pieces } from "../../lib/parts/gauge";
-  import { READINGS } from "../../lib/parts/readings";
+  import { readingName } from "../../lib/parts/readings";
   import Part from "../parts/Part.svelte";
   import Group from "../settings/Group.svelte";
   import Row from "../settings/Row.svelte";
@@ -127,7 +127,7 @@
       <Row label={t("custom.gauge.inner.label")} hint={t("custom.gauge.inner.hint")} stack>
         <select class="set-select" aria-label={t("custom.gauge.inner.label")} value={part.inner ?? usual ?? "none"} onchange={(e) => { const v = e.currentTarget.value as InnerId | "none"; set({ inner: v === (usual ?? "none") ? undefined : v }); }}>
           <option value="none">{t("custom.gauge.inner.none")}</option>
-          {#each INNER_IDS.filter((i) => i !== part.reading) as i (i)}<option value={i}>{READINGS[i].name}</option>{/each}
+          {#each INNER_IDS.filter((i) => i !== part.reading) as i (i)}<option value={i}>{readingName(i)}</option>{/each}
         </select>
       </Row>
     {/if}

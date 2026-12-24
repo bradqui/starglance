@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { actionsStore } from "../../lib/actions/store.svelte";
-  import { cleanText, copyFor, MAX_LAYOUTS, NAME_LEN, SCREENS, type ScreenId } from "../../lib/custom/model";
+  import { cleanText, copyFor, MAX_LAYOUTS, NAME_LEN, screenName, type ScreenId } from "../../lib/custom/model";
   import { layoutStore } from "../../lib/custom/store.svelte";
   import { t } from "../../lib/lang/lang.svelte";
   import { buildTheme } from "../../lib/look/build";
@@ -97,7 +97,7 @@
         <input class="set-input" aria-label={t("share.open.name.label")} maxlength={NAME_LEN} autocomplete="off" spellcheck="false" placeholder={suggested} value={typed ?? ""} oninput={(e) => (typed = e.currentTarget.value)} />
       </Row>
       {#if theirs}
-        <Row label={t("share.open.screen.label")} hint={fits ? t("share.open.screen.fits") : t("share.open.screen.other")}><span class="is">{SCREENS[theirs.screen].name}</span></Row>
+        <Row label={t("share.open.screen.label")} hint={fits ? t("share.open.screen.fits") : t("share.open.screen.other", { copy: t("custom.editor.copy.label") })}><span class="is">{screenName(theirs.screen)}</span></Row>
       {:else}
         <Row label={t("share.open.preview")}>
           <Seg label={t("share.open.preview")} options={[{ id: "dark", label: t("look.scheme.dark") }, { id: "light", label: t("look.scheme.light") }]} bind:value={scheme} />
@@ -131,7 +131,7 @@
     {/if}
   </form>
   {#snippet footer()}
-    <button type="button" class="set-btn" onclick={onClose}>{t("share.cancel")}</button>
+    <button type="button" class="set-btn" onclick={onClose}>{t("kit.cancel")}</button>
     <button type="submit" form="open-form" class="set-btn primary" disabled={!room || asking}>{t("share.open.add")}</button>
   {/snippet}
 </Dialog>

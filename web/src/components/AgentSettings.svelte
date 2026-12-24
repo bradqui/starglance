@@ -19,7 +19,7 @@
   import Toggle from "./settings/Toggle.svelte";
   import Seg from "./settings/Seg.svelte";
   import { DISCORD_URL } from "../lib/help";
-  import { LOOKS_LEVELS, looksHint, type LooksLevel } from "../lib/look/levels";
+  import { levelChoices, levelHint, type LooksLevel } from "../lib/look/levels";
   import { t, when } from "../lib/lang/lang.svelte";
   import T from "./T.svelte";
 
@@ -323,7 +323,7 @@
         {#if f.actions}
           <Toggle
             label={t("agent.fleet.guarded.label")}
-            hint={t("agent.fleet.guarded.hint")}
+            hint={t("devices.guarded.hint")}
             checked={!!f.guarded}
             disabled={view.remote || busy === `acts-${f.hub}`}
             onchange={(guarded) => fleetActions(f, { guarded })}
@@ -332,12 +332,12 @@
         {#if uplinks[f.hub]?.looks}
           <Row
             label={t("looksq.label")}
-            hint={view.remote ? t("agent.fleet.looks.hint_device", { hint: looksHint(f.looks ?? "off", f.label) }) : looksHint(f.looks ?? "off", f.label)}
+            hint={view.remote ? t("agent.fleet.looks.hint_device", { hint: levelHint(f.looks ?? "off", f.label) }) : levelHint(f.looks ?? "off", f.label)}
             stack
           >
             <Seg
               label={t("looksq.who")}
-              options={LOOKS_LEVELS}
+              options={levelChoices()}
               value={f.looks ?? "off"}
               disabled={view.remote || busy === `looks-${f.hub}`}
               onchange={(looks) => act(`looks-${f.hub}`, "looks", { hub: f.hub, looks })}
@@ -400,12 +400,12 @@
                   >
                 {/if}
                 <label class="set-field"
-                  >{t("agent.join.pc_name")}
+                  >{t("link.pc.name")}
                   <input class="set-input" type="text" bind:value={pcName} maxlength="32" autocomplete="off" spellcheck="false" /></label
                 >
                 <div class="buttons">
                   <button class="set-btn primary" type="submit" disabled={busy === "join" || !target.trim()}>
-                    {t(busy === "join" ? (info?.joining ? "agent.join.confirming" : "agent.join.joining") : isInvite ? "agent.join.submit" : "link.this_pc")}
+                    {t(busy === "join" ? (info?.joining ? "agent.join.confirming" : "link.joining") : isInvite ? "agent.join.submit" : "link.this_pc")}
                   </button>
                   {#if info?.fleets.length}<button class="set-btn" type="button" onclick={() => (adding = false)}>{t("kit.cancel")}</button>{/if}
                 </div>

@@ -40,7 +40,7 @@
   const builtIn = (th: Theme, design: DesignId, more?: Partial<Start>): Start => ({
     id: th.id,
     name: th.short,
-    blurb: maybe(`theme.${th.id.toLowerCase()}.tagline`) ?? th.tagline,
+    blurb: maybe(`theme.${th.id.toLowerCase()}.tagline`) ?? "",
     theme: th,
     scheme: prefs.scheme,
     make: () => blankTheme("", th.id, design),
@@ -101,7 +101,7 @@
     {/each}
   </form>
   {#snippet footer()}
-    <button type="button" class="set-btn" onclick={onClose}>{t("lookedit.new.cancel")}</button>
+    <button type="button" class="set-btn" onclick={onClose}>{t("kit.cancel")}</button>
     <button type="button" class="set-btn primary" onclick={make}>{t("lookedit.new.make")}</button>
   {/snippet}
 </Dialog>

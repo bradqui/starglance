@@ -107,8 +107,8 @@
     { id: "auto" as const, label: t("display.size.option_auto") },
     ...SCALES.map((z) => ({ id: z, label: String(Math.round(z * 100)) })),
   ]);
-  /** A built-in theme's one line: its own key, or the line it came with. */
-  const tagline = (theme: { id: string; tagline: string }) => maybe(`theme.${theme.id.toLowerCase()}.tagline`) ?? theme.tagline;
+  /** A built-in theme's one line. */
+  const tagline = (theme: { id: string }) => maybe(`theme.${theme.id.toLowerCase()}.tagline`) ?? "";
   const shipModel = $derived(prefs.shipModels === "ask" ? "generic" : prefs.shipModels);
   const layout = $derived<Layout>(compact ? prefs.compact : prefs.full);
   const presets = $derived(compact ? COMPACT_PRESETS : PRESETS);
@@ -163,7 +163,7 @@
           {tab === "agent" ? t("settings.saved.pc") : t("settings.saved.browser", { view: compact ? "compact" : "full" })}
         </p>
       </div>
-      <button class="done tap" onclick={onClose}>{t("settings.done")}</button>
+      <button class="done tap" onclick={onClose}>{t("kit.done")}</button>
     </header>
     <div class="set-tabs" use:slides={tab} role="tablist" aria-label={t("settings.title")}>
       {#each TABS as id (id)}

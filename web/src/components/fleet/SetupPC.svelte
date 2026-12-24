@@ -110,14 +110,14 @@
         >{/snippet}
     </Row>
     <Row label={t("setup.link.label")}>
-      {#snippet hint()}<T id="setup.link.hint" values={{ join: t("setup.link.join") }} />{/snippet}
+      {#snippet hint()}<T id="setup.link.hint" values={{ join: t("link.join") }} />{/snippet}
       <button class="set-btn primary" disabled={phase === "opening"} onclick={linkPC}
-        >{phase === "idle" ? t("setup.link.button") : t("setup.link.again")}</button
+        >{phase === "idle" ? t("link.this_pc") : t("setup.link.again")}</button
       >
       {#snippet more()}
         {#if phase === "waiting" || phase === "opening"}
           <!-- The button's own word for trying again, so the two can't drift apart. -->
-          <p class="set-alert warn" aria-live="polite"><T id="setup.link.waiting" values={{ again: t("setup.link.again"), host: location.host }} /></p>
+          <p class="set-alert warn" aria-live="polite"><T id="setup.link.waiting" values={{ again: t("setup.link.again"), host: location.host, settings: t("settings.title"), agent: t("settings.tab.agent"), manual: t("agent.join.manual") }} /></p>
         {/if}
         {#if error}<p class="set-alert" role="alert">{error}</p>{/if}
       {/snippet}

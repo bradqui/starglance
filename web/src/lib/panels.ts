@@ -25,11 +25,8 @@ export type Span = 3 | 4 | 6 | 8 | 12;
  *  `span.<span>` (a quarter, a third, a half, two thirds, the whole row). */
 export const SPANS: { span: Span }[] = [{ span: 3 }, { span: 4 }, { span: 6 }, { span: 8 }, { span: 12 }];
 
+/** What a panel is like. Its words are the keys `panel.<id>.title` and `panel.<id>.blurb`. */
 export interface PanelInfo {
-  /** The English of `panel.<id>.title` and `panel.<id>.blurb`, for the pages not moved to keys
-   *  yet (lang-files.test.ts holds them alike): new code shows the keys. */
-  title: string;
-  blurb: string;
   /** Only means something in a ship (can auto-hide on foot). */
   ship: boolean;
   /** Needs the game's telemetry though it isn't about the ship: with Game.log alone
@@ -42,48 +39,22 @@ export interface PanelInfo {
 }
 
 export const PANELS: Record<PanelId, PanelInfo> = {
-  heading: { title: "Heading", blurb: "Your heading on a compass tape", ship: true, height: 0.4 },
-  flight: {
-    title: "Flight",
-    blurb: "Your speed, altitude, climb, and G, plus the compass and trends if those panels are off",
-    ship: true,
-    height: 1.6,
-  },
-  ship: { title: "Hull & shields", blurb: "A diagram of your ship with its hull and shields", ship: true, height: 1.3 },
-  warnings: { title: "Warnings", blurb: "The ten warning lights, your landing gear, and whether you're landed", ship: true, height: 0.8 },
-  status: { title: "Ship", blurb: "Your hull, shields, power, landing gear, and the ten warning lights", ship: true, height: 1.5 },
-  trends: { title: "Trends", blurb: "Your speed, altitude, and G over the last 3 minutes", ship: true, height: 1 },
-  fuel: { title: "Fuel", blurb: "Your hydrogen fuel, quantum fuel, and boost", ship: true, height: 1 },
-  power: { title: "Power", blurb: "Which ship systems are on", ship: true, height: 1 },
-  weapons: { title: "Weapons", blurb: "Your guns, gimbals, and countermeasures", ship: true, height: 1 },
-  vitals: { title: "Vitals", blurb: "Your health, oxygen, hunger, thirst, and heart rate", ship: false, stream: true, height: 1 },
-  environment: { title: "Environment", blurb: "The temperature, gravity, pressure, and air around you", ship: false, stream: true, height: 0.8 },
-  mission: { title: "Contract", blurb: "Your contract, its objective, and what it pays", ship: false, height: 1 },
-  events: {
-    title: "Activity",
-    blurb: "What just happened this session, plus your contract if that panel is off",
-    ship: false,
-    height: 1.1,
-  },
-  wingmates: {
-    title: "Wingmates",
-    blurb: "Everyone in your fleet, with their ship, mode, speed, and altitude",
-    ship: false,
-    height: 1,
-  },
-  actions: {
-    title: "Actions",
-    blurb: "Your buttons for landing gear, power, push to talk, and more",
-    ship: false,
-    height: 1.2,
-  },
-  performance: {
-    title: "Performance",
-    blurb: "Your FPS, ping, and the server's FPS, with Game Telemetry Debug Info on in the game",
-    ship: false,
-    stream: true,
-    height: 0.8,
-  },
+  heading: { ship: true, height: 0.4 },
+  flight: { ship: true, height: 1.6 },
+  ship: { ship: true, height: 1.3 },
+  warnings: { ship: true, height: 0.8 },
+  status: { ship: true, height: 1.5 },
+  trends: { ship: true, height: 1 },
+  fuel: { ship: true, height: 1 },
+  power: { ship: true, height: 1 },
+  weapons: { ship: true, height: 1 },
+  vitals: { ship: false, stream: true, height: 1 },
+  environment: { ship: false, stream: true, height: 0.8 },
+  mission: { ship: false, height: 1 },
+  events: { ship: false, height: 1.1 },
+  wingmates: { ship: false, height: 1 },
+  actions: { ship: false, height: 1.2 },
+  performance: { ship: false, stream: true, height: 0.8 },
 };
 
 export interface Slot {

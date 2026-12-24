@@ -2,7 +2,7 @@
   import { slides } from "../../lib/motion";
   import type { ShipCtx } from "../../lib/context";
   import { pct } from "../../lib/format";
-  import type { Face, GunState } from "../../lib/holo/engine";
+  import type { Face, GunState, HoloNote } from "../../lib/holo/engine";
   import { canDraw, modelsAllowed, modelsChoice } from "../../lib/holo/support.svelte";
   import { fixed, t } from "../../lib/lang/lang.svelte";
   import Bar from "../Bar.svelte";
@@ -18,7 +18,8 @@
   // can't draw it.
   const holo = $derived(modelsChoice(ctx.prefs) !== "outline" && canDraw());
   let view = $state<"orbit" | "top">("orbit");
-  let note = $state("");
+  // (Which note, not its words: they're looked up where it's drawn.)
+  let note = $state<HoloNote | "">("");
   const LIT = new Set(["minor", "minor_flashing", "major", "major_flashing"]);
   // The guns fitted (the telemetry's class names find FleetYards' models of them).
   const fitted = $derived(
@@ -127,7 +128,7 @@
         <span class="face-label {shieldTone(f.level)}" bind:this={labelEls[f.face]}><b class="num display">{fixed(Math.round(f.level * 100))}</b><small class="label">{faceName(f.face)}</small></span>
       {/each}
     </div>
-    {#if note && !(modelsChoice(ctx.prefs) === "ask" && modelsAllowed.fleetyards)}<span class="note label">{note}</span>{/if}
+    {#if note && !(modelsChoice(ctx.prefs) === "ask" && modelsAllowed.fleetyards)}<span class="note label">{t(`holo.note.${note}`)}</span>{/if}
   </div>
 {:else}
 <div class="shipview" class:own={ctx.own}>

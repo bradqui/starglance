@@ -27,7 +27,7 @@
   import Overview from "./Overview.svelte";
   import { fetchHangar, type Hangar } from "../../lib/fleetyards";
   import { commandOps, crewOf, liveOpOf, myOp, undecided } from "../../lib/command";
-  import { ROLE_NAMES, type CrewRole } from "../../lib/actions/crew";
+  import { crewRoleName } from "../../lib/actions/crew";
   import { api } from "../../lib/api";
   import CommandView from "./CommandView.svelte";
   import HangarView from "./HangarView.svelte";
@@ -458,7 +458,7 @@
         {#if !prefs.rosterOpen}
           <!-- Folded (spec decision 69): a bar down the edge, the whole of it opening the roster. -->
           <div class="rail">
-            <DockRail edge="left" name={t("fleet.board.rail.name")} what={t("fleet.board.rail.what")} onOpen={() => (prefs.rosterOpen = true)}>
+            <DockRail edge="left" name={t("fleet.board.rail.name")} title={t("dock.show.roster")} onOpen={() => (prefs.rosterOpen = true)}>
               {#if rosterWarn}<i class="warn-dot" title={t("fleet.board.rail.warning")}></i>{/if}
               <b class="num online" title={t("fleet.board.rail.online")}>{rows.filter((r) => r.presence !== "offline").length}</b>
             </DockRail>
@@ -514,40 +514,40 @@
           <div class="phone-more">
             <Group>
                 {#if wingsDialog}
-                <Row label={t("fleet.board.more.wings.label")} hint={t("fleet.board.more.wings.hint")}>
-                  <button type="button" class="set-btn" onclick={() => openWings()}>{t("fleet.board.more.open")}</button>
+                <Row label={t("fleet.bar.menu.wings")} hint={t("fleet.board.more.wings.hint")}>
+                  <button type="button" class="set-btn" onclick={() => openWings()}>{t("kit.open")}</button>
                 </Row>
               {/if}
               <Row label={t("fleet.board.more.look.label")} hint={t("fleet.board.more.look.hint")}>
-                <button type="button" class="set-btn" onclick={() => (customizing = true)}>{t("fleet.board.more.open")}</button>
+                <button type="button" class="set-btn" onclick={() => (customizing = true)}>{t("kit.open")}</button>
               </Row>
               {#if !embedded}<WhatsNewRow onOpen={() => (dialog = "whatsnew")} />{/if}
             </Group>
             <Group>
               {#if !demo}
-                <Row label={t("fleet.board.more.account.label")} hint={me.name}>
-                  <button type="button" class="set-btn" onclick={() => (dialog = "account")}>{t("fleet.board.more.open")}</button>
+                <Row label={t("fleet.bar.menu.account")} hint={me.name}>
+                  <button type="button" class="set-btn" onclick={() => (dialog = "account")}>{t("kit.open")}</button>
                 </Row>
               {/if}
               {#if onSettings}
-                <Row label={t("fleet.board.more.settings.label")}>
-                  <button type="button" class="set-btn" onclick={() => onSettings("account")}>{t("fleet.board.more.open")}</button>
+                <Row label={t("fleet.bar.menu.settings")}>
+                  <button type="button" class="set-btn" onclick={() => onSettings("account")}>{t("kit.open")}</button>
                 </Row>
               {/if}
               {#if me.role === "admin" && !demo && !onSettings}
-                <Row label={t("fleet.board.more.admin.label")} hint={t("fleet.board.more.admin.hint")}>
-                  <button type="button" class="set-btn" onclick={() => (dialog = "admin")}>{t("fleet.board.more.open")}</button>
+                <Row label={t("fleet.bar.menu.admin")} hint={t("fleet.board.more.admin.hint")}>
+                  <button type="button" class="set-btn" onclick={() => (dialog = "admin")}>{t("kit.open")}</button>
                 </Row>
               {/if}
-              <Row label={t("fleet.board.more.help.label")} hint={t("fleet.board.more.help.hint")}>
+              <Row label={t("more.help.label")} hint={t("more.help.hint")}>
                 <a class="set-btn" href={DISCORD_URL} target="_blank" rel="noopener noreferrer">Discord</a>
               </Row>
-              <Row label={t("fleet.board.more.tip.label")} hint={t("fleet.board.more.tip.hint")}>
+              <Row label={t("more.tip.label")} hint={t("more.tip.hint")}>
                 <a class="set-btn" href={TIP_URL} target="_blank" rel="noopener noreferrer">{t("tip.label")}</a>
               </Row>
               {#if !demo}
-                <Row label={t("fleet.board.more.sign_out.label")}>
-                  <button type="button" class="set-btn" onclick={signOut}>{t("fleet.board.more.sign_out.button")}</button>
+                <Row label={t("fleet.bar.menu.sign_out")}>
+                  <button type="button" class="set-btn" onclick={signOut}>{t("fleet.bar.menu.sign_out")}</button>
                 </Row>
               {/if}
             </Group>
@@ -558,8 +558,7 @@
           {#if fleet.crew.length}
             <div class="deciding crewing">
               {#each keyed(fleet.crew, (x) => x.member) as { e: c, key } (key)}
-                <!-- (The role's name is still the Actions table's own: its keys aren't in yet.) -->
-                <span>{t("fleet.board.crew.on", { name: c.name, role: ROLE_NAMES[c.role as CrewRole] ?? c.role })}</span>
+                <span>{t("fleet.board.crew.on", { name: c.name, role: crewRoleName(c.role) ?? c.role })}</span>
                 <button onclick={() => open(c.member)}>{t("fleet.board.crew.open")}</button>
               {/each}
             </div>
