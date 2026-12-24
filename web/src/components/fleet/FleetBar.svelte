@@ -3,7 +3,8 @@
   import { avatarUrl } from "../../lib/safe";
   import Logo from "../Logo.svelte";
   import { chosen, defaultAlerts, type Alerts } from "../../lib/alerts";
-  import { LIGHT_NAMES } from "../../lib/format";
+  import { lightName } from "../../lib/format";
+  import { t } from "../../lib/lang/lang.svelte";
   import type { Account, MemberSummary, Wing } from "../../lib/types";
   import TipLink from "../TipLink.svelte";
   import WindowButtons from "../WindowButtons.svelte";
@@ -76,7 +77,7 @@
   /** Who needs attention: the lights this browser chose (by default, warnings for getting
    * hit or hostiles on radar; no cautions: thruster damage stays on for minutes), held a
    * second by the hub, and anyone badly hurt. Everything else stays on cards and dashboards. */
-  const said = (lights: string[]) => lights.map((l) => LIGHT_NAMES[l] ?? l).join(", ");
+  const said = (lights: string[]) => lights.map(lightName).join(", ");
   const wingById = $derived(new Map(wings.map((w) => [w.id, w])));
   const alarms = $derived.by(() => {
     const out: { id: string; name: string; text: string; level: "bad" | "warn"; wing?: Wing }[] = [];
@@ -89,7 +90,7 @@
       const { warning, caution } = chosen(lit, alerts);
       const hurt = alerts.hurt && (m.vitals?.injury === "severe" || (m.vitals?.health != null && m.vitals.health < 0.3));
       if (warning.length || hurt) {
-        const text = [said(warning), hurt ? "Badly hurt" : ""].filter(Boolean).join(", ");
+        const text = [said(warning), hurt ? t("fleet.bar.alarm.hurt") : ""].filter(Boolean).join(", ");
         out.push({ id: m.id, name: m.name, text, level: "bad", wing: wingOf(m) });
       } else if (caution.length) {
         out.push({ id: m.id, name: m.name, text: said(caution), level: "warn", wing: wingOf(m) });
@@ -125,18 +126,18 @@
         onBack?.();
       }}
       fleet={socket === "open" ? "connected" : "connecting"}
-      fleetTitle="Your fleet"
+      fleetTitle={t("view.your_fleet")}
     />
   {/if}
 
   <!-- Which fleet, and how many are about: where the cockpit has your ship. -->
   <div class="who">
     {#if switcher}{@render orgName()}{/if}
-    <div class="counts" aria-label="Fleet status">
-      <span class="kv"><b>Online</b><span class="num">{online.length}<small>/{rows.length}</small></span></span>
-      <span class="kv"><b>In game</b><span class="num">{inGame.length}</span></span>
-      <span class="kv"><b>In ships</b><span class="num">{inShips.length}</span></span>
-      {#if onOps != null}<span class="kv onops"><b>On ops</b><span class="num">{onOps}</span></span>{/if}
+    <div class="counts" aria-label={t("fleet.bar.counts.label")}>
+      <span class="kv"><b>{t("fleet.bar.counts.online")}</b><span class="num">{online.length}<small>/{rows.length}</small></span></span>
+      <span class="kv"><b>{t("fleet.bar.counts.in_game")}</b><span class="num">{inGame.length}</span></span>
+      <span class="kv"><b>{t("fleet.bar.counts.in_ships")}</b><span class="num">{inShips.length}</span></span>
+      {#if onOps != null}<span class="kv onops"><b>{t("fleet.bar.counts.on_ops")}</b><span class="num">{onOps}</span></span>{/if}
     </div>
   </div>
 
@@ -144,9 +145,9 @@
   <div class="mid">
     {#if alarms.length}
       <div class="alarms" role="alert">
-        <span class="tag {worst}">{worst === "bad" ? "Warning" : "Caution"}</span>
+        <span class="tag {worst}">{t(worst === "bad" ? "alarm.warning" : "alarm.caution")}</span>
         {#each alarms.slice(0, 4) as a (a.id)}
-          <button class="who-alarm {a.level}" onclick={() => onOpen(a.id)} title="Open {a.name}">
+          <button class="who-alarm {a.level}" onclick={() => onOpen(a.id)} title={t("fleet.bar.alarm.open", { name: a.name })}>
             {#if a.wing}<WingTag wing={a.wing} />{/if}<b>{a.name}</b>{a.text}
           </button>
         {/each}
@@ -159,42 +160,42 @@
        settings and the connection. -->
   <div class="right">
     <div class="me">
-      <button class="hd-btn tap" onclick={() => (menu = !menu)} aria-expanded={menu} aria-haspopup="menu" title="Your account">
+      <button class="hd-btn tap" onclick={() => (menu = !menu)} aria-expanded={menu} aria-haspopup="menu" title={t("fleet.bar.me.title")}>
         {#if avatarUrl(me.avatar)}<img src={avatarUrl(me.avatar)} alt="" referrerpolicy="no-referrer" />{/if}<span class="nm">{me.name}</span>
         <svg class="caret" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.5 8 10l3.5-3.5" /></svg>
       </button>
       {#if menu}
         <div class="menu" transition:pop={{ from: "top", duration: QUICK }} role="menu">
-          {#if !demo}<button role="menuitem" onclick={() => ((menu = false), onAccount())}>Your account</button>{/if}
+          {#if !demo}<button role="menuitem" onclick={() => ((menu = false), onAccount())}>{t("fleet.bar.menu.account")}</button>{/if}
           {#if onHub}
-            <button role="menuitem" onclick={() => ((menu = false), onHub())}>Open on the hub</button>
+            <button role="menuitem" onclick={() => ((menu = false), onHub())}>{t("fleet.bar.menu.hub")}</button>
           {/if}
           {#if onWings}
-            <button role="menuitem" onclick={() => ((menu = false), onWings())}>Wings</button>
+            <button role="menuitem" onclick={() => ((menu = false), onWings())}>{t("fleet.bar.menu.wings")}</button>
           {/if}
           {#if onSettings}
-            <button role="menuitem" onclick={() => ((menu = false), onSettings("account"))}>Fleet settings</button>
+            <button role="menuitem" onclick={() => ((menu = false), onSettings("account"))}>{t("fleet.bar.menu.settings")}</button>
             {#if me.role === "admin"}
-              <button role="menuitem" onclick={() => ((menu = false), onSettings("admin"))}>Admin</button>
+              <button role="menuitem" onclick={() => ((menu = false), onSettings("admin"))}>{t("fleet.bar.menu.admin")}</button>
             {/if}
           {/if}
           {#if me.role === "admin" && !demo}
-            <button role="menuitem" onclick={() => ((menu = false), onAdmin())}>Admin</button>
+            <button role="menuitem" onclick={() => ((menu = false), onAdmin())}>{t("fleet.bar.menu.admin")}</button>
           {/if}
-          {#if !demo}<button role="menuitem" onclick={() => ((menu = false), onSignOut())}>Sign out</button>{/if}
+          {#if !demo}<button role="menuitem" onclick={() => ((menu = false), onSignOut())}>{t("fleet.bar.menu.sign_out")}</button>{/if}
         </div>
       {/if}
     </div>
     <TipLink />
-    <button class="hd-btn hd-icon settings" onclick={onCustomize} title="Settings: theme, layout and alerts" aria-label="Settings">
+    <button class="hd-btn hd-icon settings" onclick={onCustomize} title={t("fleet.bar.settings.title")} aria-label={t("topbar.settings.label")}>
       <svg viewBox="0 0 16 16" aria-hidden="true"
         ><path d="M2 4h7M13 4h1M2 12h1M7 12h7M11 2.5v3M5 10.5v3M2 8h3M9 8h5M7 6.5v3" /></svg
       >
     </button>
     <Conn
       state={socket === "open" ? "live" : "waiting"}
-      label={socket === "open" ? "Live" : "Connecting"}
-      title={socket === "open" ? "Connected to the hub" : "Reconnecting"}
+      label={t(socket === "open" ? "conn.live" : "conn.connecting")}
+      title={t(socket === "open" ? "fleet.bar.conn.connected" : "fleet.bar.conn.reconnecting")}
     />
     <WindowButtons />
   </div>
@@ -206,8 +207,8 @@
       class="display orgpick"
       value={fleetHub}
       onchange={(e) => onPickFleet?.(e.currentTarget.value)}
-      aria-label="Which fleet"
-      title="Your fleets"
+      aria-label={t("fleet.bar.pick.label")}
+      title={t("fleet.bar.pick.title")}
     >
       {#each fleets as f (f.hub)}<option value={f.hub}>{f.label}</option>{/each}
     </select>

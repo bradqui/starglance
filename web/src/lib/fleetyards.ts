@@ -1,5 +1,6 @@
 // FleetYards' public data on the page (spec decision 38): the fleet's ships and the catalog,
 // kinds of ship ("medium combat", "transport, 96 SCU or more"), and matching names to models.
+import { t } from "./lang/lang.svelte";
 
 /** FleetYards' own site, where its logo links (components/FleetYardsMark.svelte). */
 export const FLEETYARDS_URL = "https://fleetyards.net";
@@ -51,14 +52,31 @@ export function kindSpec(k: Kind): string {
   return `${k.cls}/${k.size}/${k.cargo ?? ""}`;
 }
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replaceAll("_", " ");
+/** A type of ship as FleetYards classes them ("combat", "multi_role"), as a name: "Combat".
+ * One the page has no word for shows as it came, capitalized. */
+export function className(cls: string): string {
+  return t("hangar.class_name", { cls, name: cap(cls) });
+}
+/** A size as FleetYards gives it ("medium"), as a name: "Medium". */
+export function sizeName(size: string): string {
+  return t("hangar.size_name", { size, name: cap(size) });
+}
 /** "Medium combat ship", "Transport ship, 96 SCU or more". */
 export function kindText(spec: string | null): string {
   const k = parseKind(spec);
-  const what = [k.size ? cap(k.size) : "", k.cls ? (k.size ? k.cls.replaceAll("_", " ") : cap(k.cls)) : ""]
-    .filter(Boolean)
-    .join(" ");
-  const base = what ? `${what} ship` : "A ship";
-  return k.cargo ? `${base}, ${k.cargo} SCU or more` : base;
+  // The size and the class go in as the words they are inside a phrase, so each language
+  // can put them where they belong ("Vaisseau de combat de taille moyenne").
+  const size = k.size ? t("hangar.kind.size_word", { size: k.size, name: cap(k.size) }) : "";
+  const base =
+    k.size && k.cls
+      ? t("hangar.kind.both", { size, cls: t("hangar.kind.class_word", { cls: k.cls, name: k.cls.replaceAll("_", " ") }) })
+      : k.size
+        ? t("hangar.kind.size", { size })
+        : k.cls
+          ? t("hangar.kind.class", { cls: k.cls, name: cap(k.cls) })
+          : t("hangar.kind.any");
+  // (The cargo goes as text: written as it always was, with no thousands.)
+  return k.cargo ? t("hangar.kind.cargo", { kind: base, cargo: String(k.cargo) }) : base;
 }
 export function fits(m: FyModel, spec: string | null): boolean {
   const k = parseKind(spec);

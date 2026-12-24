@@ -1,4 +1,5 @@
 import { shardLabel } from "../../lib/format";
+import { t } from "../../lib/lang/lang.svelte";
 import { liveOpOf } from "../../lib/command";
 import type { MemberSummary, Op, Rank, Wing } from "../../lib/types";
 
@@ -46,17 +47,19 @@ export function crewKey(m: MemberSummary): string | null {
 export function aboardText(m: MemberSummary, nameOf: (id: string) => string | undefined): string | null {
   const a = m.location?.aboard;
   if (!a) return null;
-  if (a.owner_id === m.id) return `own ${a.ship}`;
+  if (a.owner_id === m.id) return t("roster.aboard.own", { ship: a.ship });
   const owner = (a.owner_id && nameOf(a.owner_id)) || a.owner;
-  return `${owner}'s ${a.ship}`;
+  return t("roster.aboard.theirs", { owner, ship: a.ship });
 }
 
 /** What someone not in a seat is doing: "On foot · aboard Nyota's RSI Constellation Taurus". */
 export function footLine(m: MemberSummary, nameOf: (id: string) => string | undefined): string {
   // With Game.log alone (`log_only`) on foot or seated isn't known: in game is.
-  const base = m.log_only ? "In game" : m.locomotion === "eva" ? "EVA" : m.locomotion === "seated" ? "Seated" : "On foot";
-  const aboard = aboardText(m, nameOf);
-  return aboard ? `${base} · aboard ${aboard}` : base;
+  const state = m.log_only ? "game" : m.locomotion === "eva" ? "eva" : m.locomotion === "seated" ? "seated" : "foot";
+  const a = m.location?.aboard;
+  if (!a) return t("roster.foot.plain", { state });
+  if (a.owner_id === m.id) return t("roster.foot.own", { state, ship: a.ship });
+  return t("roster.foot.theirs", { state, owner: (a.owner_id && nameOf(a.owner_id)) || a.owner, ship: a.ship });
 }
 
 /** Crews: seated members' ships, with people aboard on foot added to theirs. */
@@ -74,7 +77,7 @@ export function crews(rows: MemberSummary[]): MemberSummary[][] {
 
 /** A crew's ship name: the seated member's model, else the channel's. */
 export function crewTitle(crew: MemberSummary[]): string {
-  return crew[0].ship?.model ?? crew[0].location?.aboard?.ship ?? "Ship";
+  return crew[0].ship?.model ?? crew[0].location?.aboard?.ship ?? t("roster.crew.ship");
 }
 
 /** The wings in the order the page shows them: yours first, then the busiest. */
@@ -101,7 +104,7 @@ function groupByWing(rows: MemberSummary[], wings: Wing[], myWing: number | null
     out.push({
       key: `wing:${w.id}`,
       title: w.name,
-      sub: [w.id === myWing ? "your wing" : "", w.kind === "pickup" ? "pick-up" : ""].filter(Boolean).join(" · ") || undefined,
+      sub: w.id === myWing || w.kind === "pickup" ? t("roster.group.wing_sub", { which: w.id !== myWing ? "pickup" : w.kind === "pickup" ? "both" : "mine" }) : undefined,
       mine: w.id === myWing,
       wing: w,
       // online of everyone in it, linked PC or not (as the Overview's Wings box says)
@@ -111,9 +114,9 @@ function groupByWing(rows: MemberSummary[], wings: Wing[], myWing: number | null
   }
   const loose = rows.filter((m) => m.wing == null || !known.has(m.wing));
   const live = loose.filter(online).sort(byName);
-  if (live.length) out.push({ key: "nowing", title: "No wing", members: live });
+  if (live.length) out.push({ key: "nowing", title: t("roster.group.no_wing"), members: live });
   const offline = loose.filter((m) => !online(m)).sort(byName);
-  if (offline.length) out.push({ key: "offline", title: "Offline", members: offline });
+  if (offline.length) out.push({ key: "offline", title: t("roster.group.offline"), members: offline });
   return out;
 }
 
@@ -137,7 +140,7 @@ function groupByRank(rows: MemberSummary[], ranks: Rank[]): Group[] {
   const rest = rows.filter((m) => m.rank == null || !known.has(m.rank));
   if (rest.length) {
     const live = rest.filter(online).sort(byName);
-    out.push({ key: "norank", title: "No rank", count: `${live.length}/${rest.length}`, members: [...live, ...rest.filter((m) => !online(m)).sort(byName)] });
+    out.push({ key: "norank", title: t("roster.group.no_rank"), count: `${live.length}/${rest.length}`, members: [...live, ...rest.filter((m) => !online(m)).sort(byName)] });
   }
   return out;
 }
@@ -154,7 +157,7 @@ function groupByOp(rows: MemberSummary[], ops: Op[], me: string | null): Group[]
     out.push({
       key: `op:${op.id}`,
       title: op.title,
-      sub: op.phase === "forming" ? "forming" : "running",
+      sub: t("roster.group.op_phase", { phase: op.phase === "forming" ? "forming" : "running" }),
       mine: !!me && of.get(me)?.id === op.id,
       count: `${live.length}/${members.length}`,
       members: [...live, ...members.filter((m) => !online(m)).sort(byName)],
@@ -162,9 +165,9 @@ function groupByOp(rows: MemberSummary[], ops: Op[], me: string | null): Group[]
   }
   const rest = rows.filter((m) => !of.has(m.id));
   const live = rest.filter(online).sort(byName);
-  if (live.length) out.push({ key: "noop", title: "Not on an op", members: live });
+  if (live.length) out.push({ key: "noop", title: t("roster.group.no_op"), members: live });
   const offline = rest.filter((m) => !online(m)).sort(byName);
-  if (offline.length) out.push({ key: "offline", title: "Offline", members: offline });
+  if (offline.length) out.push({ key: "offline", title: t("roster.group.offline"), members: offline });
   return out;
 }
 
@@ -189,7 +192,7 @@ export function groupRoster(
   if (by === "name") {
     // Static: everyone A to Z, offline included, so nobody moves when they board or log off.
     const all = [...rows].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
-    return all.length ? [{ key: "all", title: "Everyone", sub: `${live.length} online`, members: all }] : [];
+    return all.length ? [{ key: "all", title: t("roster.group.everyone"), sub: t("roster.group.online", { n: live.length }), members: all }] : [];
   }
   if (by === "ship") {
     const groups = crews(live).sort(
@@ -200,12 +203,12 @@ export function groupRoster(
       out.push({
         key: crewKey(crew[0])!,
         title: crewTitle(crew),
-        sub: crew.length > 1 ? `${crew.length} aboard` : (ship?.manufacturer ?? undefined),
+        sub: crew.length > 1 ? t("roster.group.aboard", { n: crew.length }) : (ship?.manufacturer ?? undefined),
         members: crew,
       });
     }
     const loose = live.filter((m) => !crewKey(m));
-    if (loose.length) out.push({ key: "loose", title: "Not in a ship", members: loose.sort(byName) });
+    if (loose.length) out.push({ key: "loose", title: t("roster.group.no_ship"), members: loose.sort(byName) });
   } else if (by === "server") {
     const servers = new Map<string, MemberSummary[]>();
     for (const m of live) {
@@ -223,23 +226,23 @@ export function groupRoster(
       const mine = !!k && k === myShard;
       out.push({
         key: `srv:${k}`,
-        title: k ? (mine ? "Your server" : `Server ${shardLabel(k)}`) : "Server unknown",
+        title: k ? (mine ? t("roster.group.your_server") : t("roster.group.server", { shard: String(shardLabel(k)) })) : t("roster.group.server_unknown"),
         sub: mine ? (shardLabel(k) ?? undefined) : undefined,
         mine,
         members: servers.get(k)!.sort(byName),
       });
     }
   } else {
-    const buckets: [string, string, (m: MemberSummary) => boolean][] = [
-      ["flying", "In a ship", (m) => !!m.ship],
-      ["foot", "On foot", (m) => !m.ship && m.presence !== "idle"],
-      ["idle", "Agent on, not in game", (m) => !m.ship && m.presence === "idle"],
+    const buckets: ["flying" | "foot" | "idle", (m: MemberSummary) => boolean][] = [
+      ["flying", (m) => !!m.ship],
+      ["foot", (m) => !m.ship && m.presence !== "idle"],
+      ["idle", (m) => !m.ship && m.presence === "idle"],
     ];
-    for (const [key, title, test] of buckets) {
+    for (const [key, test] of buckets) {
       const members = live.filter(test).sort(byName);
-      if (members.length) out.push({ key, title, members });
+      if (members.length) out.push({ key, title: t(`roster.status.${key}`), members });
     }
   }
-  if (offline.length) out.push({ key: "offline", title: "Offline", members: offline });
+  if (offline.length) out.push({ key: "offline", title: t("roster.group.offline"), members: offline });
   return out;
 }

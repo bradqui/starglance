@@ -1,6 +1,7 @@
 <script lang="ts">
   // The Looks tab (decision 307.1): everybody who lets the fleet take copies of their layouts
   // and themes, and what they made.
+  import { t } from "../../lib/lang/lang.svelte";
   import type { CardLook } from "../../lib/look/card";
   import type { Prefs } from "../../lib/prefs.svelte";
   import type { Scheme } from "../../lib/themes";
@@ -22,9 +23,7 @@
 </script>
 
 <div class="set-page looks">
-  <p class="set-note">
-    These are layouts and themes people in your fleet made and don't mind sharing. {mayAdd ? "Add one, and it's yours to change however you like." : "Save one as a file, and open it in Starglance on your PC to use it."}
-  </p>
+  <p class="set-note">{mayAdd ? t("looksof.intro.add") : t("looksof.intro.save")}</p>
   {#each from as m (m.id)}
     <Group title={m.name} bare><LooksOf member={m} look={looks[m.id]} {hub} {prefs} {scheme} {mayAdd} /></Group>
   {/each}

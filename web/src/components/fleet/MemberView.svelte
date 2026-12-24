@@ -3,7 +3,8 @@
   import { modeOf } from "../../lib/mode";
   import { avatarUrl } from "../../lib/safe";
   import type { PanelCtx } from "../../lib/context";
-  import { ago, placeText, ROLE_NAMES } from "../../lib/format";
+  import { ago, placeText, roleName } from "../../lib/format";
+  import { t } from "../../lib/lang/lang.svelte";
   import type { Prefs } from "../../lib/prefs.svelte";
   import type { Trends } from "../../lib/trends.svelte";
   import type { MemberSummary, Snapshot, TelemetryEvent } from "../../lib/types";
@@ -87,10 +88,9 @@
   // theme. The deck follows what they're doing; one you pick here holds only while you look.
   const hasTheirs = $derived(!isMe && (!!theirs?.theme || !!page));
   const asTheirs = $derived(hasTheirs && prefs.theirView);
-  const WHOSE = [
-    { id: "theirs", label: "Theirs", title: "The way they see it" },
-    { id: "mine", label: "Mine", title: "Your own layout and theme" },
-  ];
+  // (Their words are `member.whose.<id>.label` and `.title`, looked up while drawing.)
+  const WHOSE = ["theirs", "mine"] as const;
+  const whose = $derived(WHOSE.map((id) => ({ id, label: t(`member.whose.${id}.label`), title: t(`member.whose.${id}.title`) })));
   let combatUntil = $state(0);
   $effect(() => {
     if (snap && inCombat(snap)) combatUntil = Date.now() + COMBAT_HOLD_MS;
@@ -168,29 +168,31 @@
   $effect(() => {
     if (!canAct) actionsOpen = false;
   });
-  const noButtons = $derived(!isMe ? `Only ${member.name} can use this` : canAct ? null : onDevice ? "Off on this device" : "Only while you're playing");
+  const noButtons = $derived(!isMe ? t("member.buttons.only", { name: member.name }) : canAct ? null : onDevice ? t("member.buttons.off_device") : t("member.buttons.not_playing"));
 
   const where = $derived.by(() => {
-    if (member.presence === "offline") return member.last_seen ? `Offline · seen ${ago(member.last_seen, now)}` : "Offline";
-    if (member.presence === "stale") return "Connection lost";
-    if (member.presence === "idle") return "Agent running · not in game";
-    if (ship) return `${ship.model}${snap?.status?.role ? ` · ${ROLE_NAMES[snap.status.role]}` : ""}`;
+    if (member.presence === "offline") return member.last_seen ? t("member.where.offline_seen", { ago: ago(member.last_seen, now) }) : t("presence.offline");
+    if (member.presence === "stale") return t("presence.stale");
+    if (member.presence === "idle") return t("member.where.idle");
+    if (ship) return snap?.status?.role ? t("roster.line.ship_role", { ship: ship.model, role: roleName(snap.status.role) }) : ship.model;
     return footLine({ ...member, locomotion: snap?.status?.locomotion ?? member.locomotion }, nameOf);
   });
   // (Whether it's quantum travel is asked of the ship, never of the chip's own word.)
   const quantum = $derived(!!ship?.flight.quantum);
-  const mode = $derived(quantum ? "QT" : ship?.powered === false ? null : modeOf(ship));
+  // The chip's mode as an id (its class), and its word.
+  const mode = $derived(quantum ? "qt" : ship?.powered === false ? null : (modeOf(ship)?.toLowerCase() as "nav" | "scm" | "stealth" | undefined) ?? null);
+  const modeText = $derived(mode === null ? null : mode === "stealth" ? t("member.mode.stealth") : t(`mode.${mode}`));
 </script>
 
 <div class="member" in:ease|global class:fill={filling && !!ctx && !custom?.scroll} bind:this={el}>
   <header>
-    <button class="back tap" onclick={onClose} title="Back to the fleet (Esc)">
+    <button class="back tap" onclick={onClose} title={t("member.back.title")}>
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg>
-      <span>Fleet</span>
+      <span>{t("member.back.label")}</span>
     </button>
     {#if avatarUrl(member.avatar)}<img src={avatarUrl(member.avatar)} alt="" referrerpolicy="no-referrer" />{/if}
     <div class="who">
-      <b class="display">{member.name}{#if isMe}<em>you</em>{/if}</b>
+      <b class="display">{member.name}{#if isMe}<em>{t("member.you")}</em>{/if}</b>
       <small class="p-{member.presence}">{where}</small>
     </div>
     {#if loc}<LocationChips {loc} {place} sameServer={same} />{/if}
@@ -198,24 +200,24 @@
       <button
         class="acts tap"
         onclick={() => (actionsOpen = true)}
-        title={isMe ? "Use Actions on your ship" : `Use the Actions ${member.name} granted you`}
+        title={isMe ? t("member.actions.title_own") : t("member.actions.title_crew", { name: member.name })}
       >
-        {isMe ? "Actions" : `Actions · ${CREW_ROLES[crewRole as CrewRole] ?? "Crew"}`}
+        {isMe ? t("member.actions.button") : t("member.actions.button_crew", { role: CREW_ROLES[crewRole as CrewRole] ?? t("member.actions.crew") })}
       </button>
     {/if}
     {#if crewRole && onDevice && member.presence === "live"}
-      <small class="crewhint">Crew Actions: open your fleet's page</small>
+      <small class="crewhint">{t("member.actions.crew_hint")}</small>
     {/if}
     {#if mode}
-      <span class="mode {mode.toLowerCase()}" title={quantum && loc?.route?.destination ? `Quantum to ${loc.route.destination}` : undefined}
-        >{mode}{#if quantum && loc?.route?.destination}<small>{loc.route.destination}</small>{/if}</span
+      <span class="mode {mode}" title={quantum && loc?.route?.destination ? t("topbar.quantum_to", { destination: loc.route.destination }) : undefined}
+        >{modeText}{#if quantum && loc?.route?.destination}<small>{loc.route.destination}</small>{/if}</span
       >
     {/if}
     {#if !isMe && theirs?.save}
-      <button type="button" class="hd-btn" onclick={() => (taking = true)}>Save a copy…</button>
+      <button type="button" class="hd-btn" onclick={() => (taking = true)}>{t("member.save_copy")}</button>
     {/if}
     {#if hasTheirs}
-      <span class="whose"><Seg label="Whose look" options={WHOSE} value={prefs.theirView ? "theirs" : "mine"} onchange={(w) => (prefs.theirView = w === "theirs")} /></span>
+      <span class="whose"><Seg label={t("member.whose.pick")} options={whose} value={prefs.theirView ? "theirs" : "mine"} onchange={(w) => (prefs.theirView = w === "theirs")} /></span>
     {/if}
     {#if ctx && !custom && layoutMode === "deck"}
       <!-- Their deck follows what they're doing; one you pick holds while you look. -->
@@ -235,16 +237,8 @@
     />
   {:else}
     <section class="none panel-frame">
-      <h2>{member.presence === "offline" ? "Offline" : member.presence === "idle" ? "Not in game" : "Waiting for telemetry"}</h2>
-      <p>
-        {#if member.presence === "offline"}
-          {member.name} isn't running the agent right now.
-        {:else if member.presence === "idle"}
-          {member.name}'s agent is running; their telemetry appears here once they load into the game.
-        {:else}
-          Their next update will show here.
-        {/if}
-      </p>
+      <h2>{t("member.none.title", { presence: member.presence })}</h2>
+      <p>{t("member.none.text", { presence: member.presence, name: member.name })}</p>
     </section>
   {/if}
 </div>
@@ -256,9 +250,9 @@
 {/if}
 
 {#if taking && theirs}
-  <Dialog title="What {member.name} made" onClose={() => (taking = false)}>
+  <Dialog title={t("member.looks.title", { name: member.name })} onClose={() => (taking = false)}>
     <div class="set-page"><LooksOf {member} look={theirs} hub={lookHub} {prefs} scheme={forced.scheme ?? prefs.scheme} mayAdd={mayAddLooks} before={() => (taking = false)} /></div>
-    {#snippet footer()}<button type="button" class="set-btn" onclick={() => (taking = false)}>Done</button>{/snippet}
+    {#snippet footer()}<button type="button" class="set-btn" onclick={() => (taking = false)}>{t("settings.done")}</button>{/snippet}
   </Dialog>
 {/if}
 

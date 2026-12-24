@@ -1,7 +1,9 @@
 <script lang="ts">
   import { ease, slides } from "../../lib/motion";
-  import { catalogValues, type FyModel, type Hangar } from "../../lib/fleetyards";
+  import { catalogValues, className, sizeName, type FyModel, type Hangar } from "../../lib/fleetyards";
+  import { t } from "../../lib/lang/lang.svelte";
   import FleetYardsMark from "../FleetYardsMark.svelte";
+  import T from "../T.svelte";
   import type { MemberSummary } from "../../lib/types";
   import { touch } from "../../lib/touch.svelte";
 
@@ -43,7 +45,10 @@
     const i = SIZES.indexOf(s ?? "");
     return i < 0 ? 99 : i;
   };
-  const label = (s: string | null | undefined) => (s ? s.charAt(0).toUpperCase() + s.slice(1).replaceAll("_", " ") : "Other");
+  // FleetYards' ids for a type and a size, as names. (Looked up where they're drawn.)
+  const typeName = (c: string | null | undefined) => (c ? className(c) : t("hangar.group.other"));
+  const sizeLabel = (z: string | null | undefined) => (z ? sizeName(z) : t("hangar.group.other"));
+  const GROUPS: Group[] = ["type", "owner", "maker", "size", "none"];
   const values = $derived(catalogValues(hangar));
   const names = $derived(new Map(rows.map((r) => [r.id, r.name])));
 
@@ -129,7 +134,7 @@
     );
     return keys.map((k) => ({
       key: k,
-      title: group === "owner" || group === "maker" ? k || "Other" : group === "none" ? "Every ship" : label(k),
+      title: group === "owner" || group === "maker" ? k || t("hangar.group.other") : group === "none" ? t("hangar.group.every") : group === "size" ? sizeLabel(k) : typeName(k),
       outside: group === "owner" && !member.get(k),
       rows: rowsOf(by.get(k)!, group === "owner"),
       ships: by.get(k)!.filter((s) => !s.loaner).length,
@@ -143,57 +148,63 @@
     cls = size = query = "";
     membersOnly = flyingOnly = false;
   }
-  const ago = (t: number) => {
-    const m = Math.round((now - t) / 60_000);
-    return m < 60 ? `${m}m ago` : `${Math.round(m / 60)}h ago`;
-  };
+  // How many ships and owners, and how long ago the hub last asked FleetYards. (The minutes
+  // and hours go as text, written as they always were.)
+  const summary = $derived.by(() => {
+    if (!hangar.updated_at) return t("hangar.summary.plain", { ships: total, owners });
+    const m = Math.round((now - hangar.updated_at) / 60_000);
+    return m < 60
+      ? t("hangar.summary.minutes", { ships: total, owners, m: String(m) })
+      : t("hangar.summary.hours", { ships: total, owners, h: String(Math.round(m / 60)) });
+  });
 </script>
 
 <div class="hangar" in:ease>
   <div class="head">
-    <span class="label">Fleet hangar</span>
-    <span class="from">from <FleetYardsMark size={18} /></span>
-    <small>{total} ships, {owners} owners{hangar.updated_at ? ` · updated ${ago(hangar.updated_at)}` : ""}</small>
-    <input type="search" bind:value={query} placeholder="Find a ship or an owner" aria-label="Find" />
+    <span class="label">{t("hangar.title")}</span>
+    <!-- FleetYards' own mark, whatever the language writes inside the tag. -->
+    <span class="from"><T id="hangar.from">{#snippet fy()}<FleetYardsMark size={18} />{/snippet}</T></span>
+    <small>{summary}</small>
+    <input type="search" bind:value={query} placeholder={t("hangar.find.placeholder")} aria-label={t("hangar.find.label")} />
   </div>
   <div class="tools">
-    <div class="view-tabs small" use:slides={group} role="radiogroup" aria-label="Group by">
-      {#each [["type", "Type"], ["owner", "Owner"], ["maker", "Maker"], ["size", "Size"], ["none", "A–Z"]] as [id, text] (id)}
-        <button role="radio" aria-checked={group === id} class:on={group === id} onclick={() => (group = id as Group)}>{text}</button>
+    <div class="view-tabs small" use:slides={group} role="radiogroup" aria-label={t("hangar.group_by.label")}>
+      {#each GROUPS as id (id)}
+        <button role="radio" aria-checked={group === id} class:on={group === id} onclick={() => (group = id)}>{t(`hangar.group_by.${id}`)}</button>
       {/each}
     </div>
-    <select bind:value={sort} aria-label="Sort">
-      <option value="name">Sort: name</option>
-      <option value="count">Sort: most owned</option>
-      <option value="size">Sort: size</option>
-      <option value="cargo">Sort: cargo</option>
+    <select bind:value={sort} aria-label={t("hangar.sort.label")}>
+      <option value="name">{t("hangar.sort.name")}</option>
+      <option value="count">{t("hangar.sort.count")}</option>
+      <option value="size">{t("hangar.sort.size")}</option>
+      <option value="cargo">{t("hangar.sort.cargo")}</option>
     </select>
-    <select bind:value={cls} aria-label="Type">
-      <option value="">Every type</option>
-      {#each values.classes as c (c)}<option value={c}>{label(c)}</option>{/each}
+    <select bind:value={cls} aria-label={t("hangar.filter.type")}>
+      <option value="">{t("hangar.filter.type_every")}</option>
+      {#each values.classes as c (c)}<option value={c}>{typeName(c)}</option>{/each}
     </select>
-    <select bind:value={size} aria-label="Size">
-      <option value="">Every size</option>
-      {#each values.sizes as z (z)}<option value={z}>{label(z)}</option>{/each}
+    <select bind:value={size} aria-label={t("hangar.filter.size")}>
+      <option value="">{t("hangar.filter.size_every")}</option>
+      {#each values.sizes as z (z)}<option value={z}>{sizeLabel(z)}</option>{/each}
     </select>
     {#if touch.on}
       <!-- Touch screens (spec decision 85): switches, a finger's size. -->
-      <label class="sw">Fleet members only <input class="set-switch" type="checkbox" role="switch" bind:checked={membersOnly} /></label>
-      <label class="sw">Flying now <input class="set-switch" type="checkbox" role="switch" bind:checked={flyingOnly} /></label>
+      <label class="sw">{t("hangar.filter.members")} <input class="set-switch" type="checkbox" role="switch" bind:checked={membersOnly} /></label>
+      <label class="sw">{t("hangar.filter.flying")} <input class="set-switch" type="checkbox" role="switch" bind:checked={flyingOnly} /></label>
     {:else}
-      <label><input type="checkbox" bind:checked={membersOnly} /> Fleet members only</label>
-      <label><input type="checkbox" bind:checked={flyingOnly} /> Flying now</label>
+      <label><input type="checkbox" bind:checked={membersOnly} /> {t("hangar.filter.members")}</label>
+      <label><input type="checkbox" bind:checked={flyingOnly} /> {t("hangar.filter.flying")}</label>
     {/if}
-    {#if filtered}<button class="clear" onclick={clear}>Clear</button>{/if}
+    {#if filtered}<button class="clear" onclick={clear}>{t("hangar.filter.clear")}</button>{/if}
   </div>
-  {#if hangar.error}<p class="warn">{hangar.error} Showing the last copy.</p>{/if}
+  {#if hangar.error}<p class="warn">{t("hangar.error", { error: hangar.error })}</p>{/if}
 
   {#each groups as g (g.key)}
     <section class="panel-frame">
       <h3>
         {g.title}
-        {#if g.outside}<em>not linked to a member</em>{/if}
-        <small>{g.ships} ship{g.ships === 1 ? "" : "s"}</small>
+        {#if g.outside}<em>{t("hangar.group.outside")}</em>{/if}
+        <small>{t("hangar.group.ships", { n: g.ships })}</small>
       </h3>
       <table>
         <tbody>
@@ -205,18 +216,22 @@
                 <small>{r.model.maker ?? ""}</small>
               </td>
               <td class="meta">
-                {group !== "type" && r.model.class ? `${label(r.model.class)} · ` : ""}{group !== "size" ? (r.model.size ?? "") : ""}{r.model.cargo
-                  ? ` · ${r.model.cargo} SCU`
-                  : ""}
+                {t("hangar.row.meta", {
+                  has_class: group !== "type" && r.model.class ? "yes" : "no",
+                  cls: typeName(r.model.class),
+                  size: group !== "size" && r.model.size ? t("hangar.row.size", { size: r.model.size }) : "",
+                  has_cargo: r.model.cargo ? "yes" : "no",
+                  cargo: String(r.model.cargo ?? ""),
+                })}
               </td>
               {#if group !== "owner"}
                 <td class="who">
-                  {r.owners.join(", ")}{#if r.loaners}<small> (+{r.loaners} loaner{r.loaners > 1 ? "s" : ""})</small>{/if}
+                  {r.owners.join(", ")}{#if r.loaners}<small> {t("hangar.row.loaners", { n: r.loaners })}</small>{/if}
                 </td>
               {:else}
-                <td class="who">{#if r.loaners && !r.count}<small>loaner</small>{/if}</td>
+                <td class="who">{#if r.loaners && !r.count}<small>{t("hangar.row.loaner")}</small>{/if}</td>
               {/if}
-              <td class="now">{#if fly.length}<span class="flying">flying now: {fly.join(", ")}</span>{/if}</td>
+              <td class="now">{#if fly.length}<span class="flying">{t("hangar.row.flying", { names: fly.join(", ") })}</span>{/if}</td>
             </tr>
           {/each}
         </tbody>
@@ -224,11 +239,10 @@
     </section>
   {:else}
     <p class="muted">
-      {#if filtered}Nothing matches. <button class="clear" onclick={clear}>Clear the filters</button>{:else}No ships on the fleet's
-        FleetYards page yet.{/if}
+      {#if filtered}<T id="hangar.none.filtered">{#snippet reset(words: string)}<button class="clear" onclick={clear}>{words}</button>{/snippet}</T>{:else}{t("hangar.none.empty")}{/if}
     </p>
   {/each}
-  <p class="muted small">This is FleetYards' public data. "Owns" means a ship is in someone's FleetYards hangar, not that they're flying it.</p>
+  <p class="muted small">{t("hangar.about")}</p>
 </div>
 
 <style>
