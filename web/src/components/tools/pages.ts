@@ -27,5 +27,5 @@ export const PAGES: Record<ToolId, ToolPage> = {
   mining: { page: MiningPage, sessions: true, devices: true },
   refinery: { page: RefineryPage, sessions: false, devices: true },
   finder: { page: FinderPage, sessions: false, recordless: true, wide: true },
-  shopping: { page: ShoppingPage, sessions: false, wide: true },
+  shopping: { page: ShoppingPage, sessions: false, devices: true, wide: true },
 };

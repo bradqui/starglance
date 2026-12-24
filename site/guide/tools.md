@@ -64,9 +64,9 @@ The game doesn't tell Starglance about refineries either, so you copy a job from
 
 The Finder answers "where can I buy this?" for ship parts, weapons, armor, other items, and ships. It's off until you switch on **Public price lists from UEX** there, because it needs the lists of [UEX](https://uexcorp.space), a community site where players report prices.
 
-- **Search** by name, or pick a section to browse. Hyphens don't matter: "multitool" finds a Multi-Tool. You can narrow it to what you can buy, what you can rent, or what's sold where you are. On a phone, that's behind **Filters**.
+- **Search** by name, or pick a section to browse. Hyphens don't matter: "multitool" finds a Multi-Tool. You can narrow it to what you can buy, what you can rent, what's sold where you are, what's on your shopping lists, or what you viewed last (kept only on the device you viewed it on). On a phone, that's behind **Filters**.
 - **Nearest first.** While the game is running, Starglance knows where you are, so shops where you are come first, then the ones around the same planet, then the same system, then everywhere else. When it doesn't know, the lowest price comes first.
-- **Click a result** to see the 10 nearest shops that sell it, and a button for the rest, with each price and how long ago a player reported it. Prices older than 60 days are marked as old, and one from before the current patch says so, because patches change prices. Press Esc or click it again to close it.
+- **Click a result** to see its nearest and cheapest price, then the 10 nearest shops that sell it, and a button for the rest, with each price and how long ago a player reported it. Prices older than 60 days are marked as old, and one from before the current patch says so, because patches change prices. Press Esc or click it again to close it.
 - **It's all searched on your PC.** Starglance downloads the whole lists, so UEX never sees what you look for or where you are. It downloads them again only while you have the Finder open and the prices are more than 12 hours old. If UEX can't be reached, the last copy stays.
 - **On a phone or tablet** paired with *Show on other devices*, you can search the lists your PC has. Switching UEX's price lists on or off is done on the PC. Switching them off deletes them, for every tool that uses them.
 
@@ -78,6 +78,7 @@ Shopping keeps lists of the items and ships you want, and works out where to go 
 
 - **Add to a list from the Finder.** **+ Add** on a result adds one, from any shop. Click the result to choose how many, or to add it from a shop you pick. **Adding to** says which list it goes on, and if you have no list yet, the first one is made for you. Adding something that's already on the list adds to its amount.
 - **What** shows what you're getting and how much of it you have. **How** shows where to go: the places to stop at, nearest to you first, and what to buy at each. **Cheapest** picks the lowest price for each line. **Fewest stops** picks shops that have the most on your list together.
+- **On a phone or tablet** with **Full control**, you can do all of this too. Without it, you can only read your lists.
 - **Click a line** to change how many you want, pick a shop, or take it off the list. If you don't pick a shop, the plan does.
 - **Got it** records that you have something: how many, where they are, and what you paid, if you want that kept as an expense. Starglance doesn't notice purchases by itself yet, so you say when you've got something.
 - **More than you needed?** What's left over is still yours. The next list that wants the same thing offers it under **Yours already**, and so are things from your other tools, such as a ship in Mining.
@@ -88,7 +89,7 @@ Your lists stay readable if you switch UEX's price lists off, but then there are
 
 ## Where they're kept
 
-Your sessions, ships, bags, what's in them, your rates, your refinery jobs and your shopping lists are kept on your PC only, in `%LOCALAPPDATA%\Starglance\tools`, with a copy a day for a week in its `backups` folder. They're never in a problem report and never sent to your fleet. A phone or tablet paired with *Show on other devices* can see them and start or end a session. With **Full control** switched on for it, it can also change Mining (ships, bags, Update contents, Read the screen, rates) and Refinery, as the PC does. Entering or deleting a session, and changing your shopping lists, is done on the PC.
+Your sessions, ships, bags, what's in them, your rates, your refinery jobs and your shopping lists are kept on your PC only, in `%LOCALAPPDATA%\Starglance\tools`, with a copy a day for a week in its `backups` folder. They're never in a problem report and never sent to your fleet. A phone or tablet paired with *Show on other devices* can see them and start or end a session. With **Full control** switched on for it, it can also change Mining (ships, bags, Update contents, Read the screen, rates), Refinery and your shopping lists, as the PC does. Entering or deleting a session is done on the PC.
 
 The PTU and the other test servers have records of their own, in a folder beside LIVE's: they're separate characters, and they get wiped. The Tools page follows the game Starglance is reading, and says so when it isn't LIVE. HOTFIX plays on your LIVE progress, so it uses LIVE's records.
 

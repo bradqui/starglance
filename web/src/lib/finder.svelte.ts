@@ -1,4 +1,4 @@
-// The Finder (spec decisions 287.1 to 287.3): where items and ships are sold or rented. The
+// The Finder (spec decisions 287.1 to 287.8): where items and ships are sold or rented. The
 // price lists are on the PC and the agent searches them, so a page only ever holds the
 // results it shows and one item's prices. Nothing here contacts UEX.
 
@@ -31,6 +31,7 @@ export interface Offer {
 export interface FinderRow {
   id: string;
   name: string;
+  section: string;
   category: string;
   maker: string;
   ways: Way[];
@@ -46,6 +47,8 @@ export interface FinderResults {
   sections: ListsSection[] | null;
   /** The agent knows where you are, in names the lists know. */
   located: boolean;
+  /** Where that is, when something is sold there. */
+  here: string | null;
   rows: FinderRow[];
 }
 
@@ -65,30 +68,73 @@ export interface FinderQuery {
   section: string;
   category: string;
   way: "" | Way;
-  here: boolean;
+  shop: Shop;
   sort: Sort;
 }
 
+/** Which things to look among: everything, what's sold where you are, what's on
+ * your open shopping lists, or what you viewed. */
+export type Shop = "" | "here" | "recent" | "lists";
+
 export const PAGE = 40;
 /** What's being looked for. Kept while the page is open, whichever tool is picked. */
+export const query = $state<FinderQuery>({ q: "", section: "", category: "", way: "", shop: "", sort: "near" });
+
 /** The item whose prices are open. */
 export const picked = $state<{ id: string | null }>({ id: null });
 
-export const query = $state<FinderQuery>({ q: "", section: "", category: "", way: "", here: false, sort: "near" });
+/** The last things opened, newest first: kept in this browser only, and gone when the price
+ * lists are switched off. */
+const RECENT_KEY = "sg.finder.recent";
+export const MAX_RECENT = 12;
+export function savedRecent(text: string | null): string[] {
+  try {
+    const ids: unknown = JSON.parse(text ?? "[]");
+    return Array.isArray(ids) ? ids.filter((x) => typeof x === "string").slice(0, MAX_RECENT) : [];
+  } catch {
+    return [];
+  }
+}
+function stored(): string | null {
+  try {
+    return localStorage.getItem(RECENT_KEY);
+  } catch {
+    return null; // storage unavailable: fine
+  }
+}
+export const recent = $state<{ ids: string[] }>({ ids: savedRecent(stored()) });
+function keepRecent(ids: string[]): void {
+  recent.ids = ids;
+  try {
+    if (ids.length) localStorage.setItem(RECENT_KEY, JSON.stringify(ids));
+    else localStorage.removeItem(RECENT_KEY);
+  } catch {
+    /* storage unavailable: fine */
+  }
+}
+export function viewed(id: string): void {
+  keepRecent([id, ...recent.ids.filter((x) => x !== id)].slice(0, MAX_RECENT));
+}
+export function forgetRecent(): void {
+  keepRecent([]);
+}
 
-export function toParams(q: FinderQuery, offset = 0): URLSearchParams {
+/** `listed`: the ids of what's on your lists, for a search among those. */
+export function toParams(q: FinderQuery, offset = 0, listed: string[] = []): URLSearchParams {
   const p = new URLSearchParams({ sort: q.sort, limit: String(PAGE) });
   if (q.q.trim()) p.set("q", q.q.trim());
   if (q.section) p.set("section", q.section);
   if (q.category) p.set("category", q.category);
   if (q.way) p.set("way", q.way);
-  if (q.here) p.set("here", "1");
+  if (q.shop === "here") p.set("here", "1");
+  if (q.shop === "recent") p.set("ids", recent.ids.join(","));
+  if (q.shop === "lists") p.set("ids", listed.join(","));
   if (offset) p.set("offset", String(offset));
   return p;
 }
 
-export function searchFinder(q: FinderQuery, offset: number, signal: AbortSignal): Promise<FinderResults> {
-  return ask(`/api/finder/search?${toParams(q, offset)}`, { signal, cache: "no-store" });
+export function searchFinder(q: FinderQuery, offset: number, signal: AbortSignal, listed: string[] = []): Promise<FinderResults> {
+  return ask(`/api/finder/search?${toParams(q, offset, listed)}`, { signal, cache: "no-store" });
 }
 
 export function finderItem(id: string, signal: AbortSignal): Promise<FinderItem> {
@@ -107,6 +153,40 @@ export function shopsFor(offers: Offer[], way: Way, all: boolean): { shown: Offe
   const shown = all ? mine : mine.slice(0, NEAREST);
   const low = mine.reduce<Offer | null>((a, o) => (!a || o.price < a.price ? o : a), null);
   return { shown, more: mine.length - shown.length, count: mine.length, low };
+}
+
+/** What an item's prices come down to: the nearest and the cheapest, bought if anybody sells
+ * it, else rented. The nearest only when the agent knows where you are. */
+export function best(offers: Offer[]): { way: Way; near: Offer | null; low: Offer } | null {
+  const way: Way = offers.some((o) => o.way === "buy") ? "buy" : "rent";
+  const mine = offers.filter((o) => o.way === way);
+  if (!mine.length) return null;
+  const low = mine.reduce((a, o) => (o.price < a.price ? o : a));
+  return { way, near: mine[0].ring == null ? null : mine[0], low };
+}
+
+/** A section's short label, for the tile that stands where a picture would. */
+const SHORT: Record<string, string> = {
+  "Ships and vehicles": "SHIP",
+  "Personal Weapons": "FPS",
+  "Vehicle Weapons": "VWP",
+  Armor: "ARM",
+  Avionics: "AVI",
+  Clothing: "CLO",
+  Commodities: "COM",
+  Decorations: "DEC",
+  Flair: "FLR",
+  Liveries: "LIV",
+  Miscellaneous: "MSC",
+  Module: "MOD",
+  Propulsion: "PRP",
+  Systems: "SYS",
+  Technology: "TEC",
+  Undersuits: "UND",
+  Utility: "UTL",
+};
+export function shortLabel(section: string): string {
+  return SHORT[section] ?? section.replace(/[^a-z]/gi, "").slice(0, 3).toUpperCase();
 }
 
 export const RINGS = ["Where you are", "Around the same planet", "In this system", "Elsewhere"];

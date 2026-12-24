@@ -217,6 +217,7 @@
   box-sizing: border-box;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   gap: 4px 12px;
   padding: 9px 8px;
   border-bottom: 1px solid var(--line);
@@ -271,9 +272,61 @@
 .shop .sub.late {
   color: var(--warn);
 }
+/* A picture's place, until there are pictures: the section's short label on a hatch. */
+.shop .tile {
+  flex: none;
+  box-sizing: border-box;
+  width: 48px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: repeating-linear-gradient(135deg, var(--bg-2) 0 6px, var(--panel-2) 6px 12px);
+  color: var(--text-2);
+  font-family: var(--font-display);
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+.shop .tile.big {
+  width: 72px;
+  font-size: 0.9rem;
+}
+.shop.single .item .tile {
+  width: 40px;
+  font-size: 0.6rem;
+}
+/* How to get it, each way in its color, always with its word. */
+.shop .tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
 .shop .waychip {
-  margin-left: 6px;
-  padding: 1px 5px;
+  padding: 1px 6px;
+}
+.shop .waychip.listed {
+  --way: var(--accent);
+}
+.shop .waychip.buy,
+.shop .waychip.rent,
+.shop .waychip.listed {
+  color: color-mix(in srgb, var(--way) 60%, var(--text));
+  border-color: color-mix(in srgb, var(--way) 40%, transparent);
+  background: color-mix(in srgb, var(--way) 13%, transparent);
+}
+/* Bold fills its status chips and leaves the rest gray: these are filled too. */
+[data-design="bold"] .shop .chip.chip.chip.waychip:is(.buy, .rent, .listed) {
+  background: color-mix(in srgb, var(--way) 26%, var(--bg-2));
+  color: color-mix(in srgb, var(--way) 45%, var(--text));
+}
+.shop .waychip.buy {
+  --way: var(--data);
+}
+.shop .waychip.rent {
+  --way: var(--nav);
 }
 .shop .more {
   grid-column: 1 / -1;
@@ -318,4 +371,8 @@
 }
 .shop .withadd > .set-btn {
   margin-right: 6px;
+}
+/* A row that starts with its tile. */
+.shop .item.pictured {
+  grid-template-columns: auto minmax(0, 1fr) auto;
 }

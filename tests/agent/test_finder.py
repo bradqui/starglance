@@ -280,6 +280,21 @@ def test_sold_here_ways_and_sections(catalog):
     ]
 
 
+def test_only_what_was_viewed_in_its_order(catalog):
+    ids = [catalog.search(q=q)["rows"][0]["id"] for q in ("rampart", "heron", "bastion mini")]
+    found = catalog.search(AREA18, ids=[ids[2], "gone", ids[0], ids[1], ids[2]])
+    assert [r["id"] for r in found["rows"]] == [ids[2], ids[0], ids[1]] and found["total"] == 3
+    assert found["sections"] is None, "the things themselves, never sections to pick from"
+    assert names(catalog.search(ids=ids, q="heron", sort="name")) == ["Example Heron"]
+    assert catalog.search(ids=[])["rows"] == []
+
+
+def test_it_says_where_here_is(catalog):
+    assert catalog.search(AREA18)["here"] == "Area 18"
+    assert catalog.search(Location(body="Daymar", system="Stanton"))["here"] is None
+    assert catalog.search(None)["here"] is None
+
+
 def test_a_ship_is_known_by_its_price_not_its_rent(catalog):
     (heron,) = catalog.search(AREA18, q="heron")["rows"]
     assert heron["ways"] == ["buy", "rent"] and heron["low"] == 2_550_000

@@ -2,10 +2,11 @@
   // One line of a list: how many, what you got for it, and where to get it (decision
   // 290.2). Every change applies at once; the result line has Undo.
   import { untrack } from "svelte";
-  import { age, finderItem, groupOffers, picked, price, trust, whereabouts, type FinderItem, type Way } from "../../../lib/finder.svelte";
+  import { age, finderItem, groupOffers, NEAREST, picked, price, shopsFor, shortLabel, trust, whereabouts, type FinderItem, type Way } from "../../../lib/finder.svelte";
   import { lists } from "../../../lib/lists.svelte";
   import { changeShopping, parsePrice, shopping, type Line } from "../../../lib/shopping.svelte";
   import { pickTool } from "../../../lib/tools.svelte";
+  import Best from "../finder/Best.svelte";
   import Amount from "./Amount.svelte";
 
   let {
@@ -63,8 +64,10 @@
 
   const WAYS: { way: Way; title: string }[] = [
     { way: "buy", title: "Buy" },
-    { way: "rent", title: "Rent, per day" },
+    { way: "rent", title: "Rent" },
   ];
+  /** The shops shown in full, by line and way: another line starts with the nearest again. */
+  let opened = $state<string[]>([]);
   const at = (p: string | null) => (p ? `at ${p}` : "place not said");
 </script>
 
@@ -72,8 +75,11 @@
   <button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? "Back to the list" : "Close"}</button>
 </div>
 <header>
-  <p class="sub">{line.category}</p>
-  <h2 class="display">{line.what}</h2>
+  <span class="tile big" aria-hidden="true">{shortLabel(line.section)}</span>
+  <div>
+    <p class="sub">{line.section}{line.category !== line.section ? ` › ${line.category}` : ""}</p>
+    <h2 class="display">{line.what}</h2>
+  </div>
 </header>
 
 <div class="want">
@@ -82,6 +88,8 @@
     <Amount label="How many you want" value={line.amount} onchange={(amount) => changeShopping({ action: "amount", need: line.id, amount })} />
   {/if}
 </div>
+
+{#if item && line.left}<Best offers={item.offers} patch={lists.state?.patch} {now} />{/if}
 
 {#if writes && line.left}
   <section>
@@ -137,10 +145,12 @@
       <span class="at"><b>Any shop</b><span class="sub">The plan picks one.</span></span>
     </button>
     {#each WAYS as { way, title } (way)}
-      {@const groups = groupOffers(item.offers, way)}
-      {#if groups.length}
-        <h4 class="label">{title}</h4>
-        {#each groups as g (g.name)}
+      {@const key = `${line.id} ${way}`}
+      {@const picks = line.how?.t === way ? item.offers.find((o) => o.way === way && o.at === line.how?.at) : undefined}
+      {@const { shown, more, count } = shopsFor(item.offers, way, opened.includes(key))}
+      {#if count}
+        <h4><span class="chip waychip {way}">{title}</span>{#if way === "rent"}<span class="sub">per day</span>{/if}</h4>
+        {#each groupOffers(picks && !shown.includes(picks) ? [...shown, picks] : shown, way) as g (g.name)}
           <p class="sub ring">{g.name}</p>
           {#each g.offers as o (o.at)}
             {@const on = line.how?.t === way && line.how.at === o.at}
@@ -150,6 +160,11 @@
             </button>
           {/each}
         {/each}
+        {#if more}
+          <button type="button" class="set-btn rest" onclick={() => (opened = [...opened, key])}>{more === 1 ? "Show the other shop" : `Show the other ${more} shops`}</button>
+        {:else if count > NEAREST}
+          <button type="button" class="set-btn rest" onclick={() => (opened = opened.filter((k) => k !== key))}>Show only the nearest {NEAREST}</button>
+        {/if}
       {/if}
     {/each}
   </section>
@@ -176,7 +191,16 @@
 
 <style>
   header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
     margin: 8px 0;
+  }
+  header > div {
+    min-width: 0;
+  }
+  .rest {
+    margin: 8px 0 4px;
   }
   h2 {
     margin: 2px 0;
@@ -188,7 +212,10 @@
     font-size: 0.92rem;
   }
   h4 {
-    margin: 10px 0 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 12px 0 0;
   }
   section {
     padding: 12px 0;

@@ -1,10 +1,11 @@
 <script lang="ts">
   // One item or ship: every shop that sells it, then every place that rents it, nearest
   // first, each price with its age (decision 287.3). The nearest few, until asked for the
-  // rest (decision 287.6).
-  import { groupOffers, NEAREST, price, shopsFor, trust, whereabouts, type FinderItem, type Way } from "../../../lib/finder.svelte";
-  import { addToList } from "../../../lib/shopping.svelte";
+  // rest (decision 287.6), and what they come down to at the top (287.8).
+  import { best, groupOffers, NEAREST, price, shopsFor, shortLabel, trust, whereabouts, type FinderItem, type Way } from "../../../lib/finder.svelte";
+  import { addToList, shopping, wantedOn } from "../../../lib/shopping.svelte";
   import Amount from "../shopping/Amount.svelte";
+  import Best from "./Best.svelte";
 
   let {
     item,
@@ -36,8 +37,10 @@
 
   const WAYS: { way: Way; title: string }[] = [
     { way: "buy", title: "Buy" },
-    { way: "rent", title: "Rent, per day" },
+    { way: "rent", title: "Rent" },
   ];
+  /** The lowest price is said at the top already, for this way. */
+  const said = $derived(best(item?.offers ?? [])?.way);
   /** The lists opened in full, by item, so another item starts short again. */
   let opened = $state<string[]>([]);
   function toggle(key: string) {
@@ -58,10 +61,17 @@
   <p class="set-alert warn">{failed}</p>
 {:else if item}
   <header>
-    <p class="sub">{item.section}{item.category !== item.section ? `, ${item.category.toLowerCase()}` : ""}</p>
-    <h2 class="display">{item.name}</h2>
-    {#if item.maker || item.note}<p class="sub">{[item.maker, item.note].filter(Boolean).join(" · ")}</p>{/if}
+    <span class="tile big" aria-hidden="true">{shortLabel(item.section)}</span>
+    <div>
+      <p class="sub">{item.section}{item.category !== item.section ? ` › ${item.category}` : ""}</p>
+      <h2 class="display">{item.name}</h2>
+      {#if item.maker || item.note}<p class="sub">{[item.maker, item.note].filter(Boolean).join(" · ")}</p>{/if}
+    </div>
   </header>
+  <Best offers={item.offers} {patch} {now} />
+  {#each wantedOn(shopping.part, item) as w (w.list)}
+    <p class="sub onlist"><span class="chip waychip listed">On list</span> {w.list}: {w.amount} wanted{w.met ? `, ${w.met} met` : ""}</p>
+  {/each}
   {#if adds}
     <div class="addbar">
       <Amount label="How many" bind:value={amount} />
@@ -74,7 +84,7 @@
     {@const { shown, more, count, low } = shopsFor(item.offers, way, all)}
     {#if count}
       <section class="way">
-        <h3>{title}</h3>
+        <h3><span class="chip waychip {way}">{title}</span>{#if way === "rent"}<span class="sub">per day</span>{/if}</h3>
         {#each groupOffers(shown, way) as g (g.name)}
           <h4 class="label">{g.name}</h4>
           <ul>
@@ -83,7 +93,7 @@
                 <span class="at"><b>{o.shop}</b><span class="sub">{whereabouts(o, true)}</span></span>
                 <span class="cost">
                   <span class="price num">{price(o.price)}</span>
-                  <span class="sub num" class:warn={o.old}>{trust(o, patch, now)}</span>
+                  <span class="sub num" class:late={o.old}>{trust(o, patch, now)}</span>
                 </span>
                 {#if low?.price === o.price && count > 1}<span class="chip on low">Lowest</span>{/if}
                 {#if adds}<button type="button" class="set-btn small add" aria-label="Add it from {o.shop}, {o.place}" onclick={() => addToList({ item: item.id, amount, way, shop: o.at })}>+ Add</button>{/if}
@@ -93,7 +103,7 @@
         {/each}
         {#if count > NEAREST}
           <div class="rest">
-            {#if low && !shown.some((o) => o.price === low.price)}
+            {#if low && !shown.some((o) => o.price === low.price) && way !== said}
               <p class="sub">Lowest of all: <b class="num">{price(low.price)}</b> at {low.shop}, {whereabouts(low)}</p>
             {/if}
             <button type="button" class="set-btn" aria-expanded={all} onclick={() => toggle(key)}
@@ -122,7 +132,16 @@
     margin-right: auto;
   }
   header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
     margin: 0 0 12px;
+  }
+  header > div {
+    min-width: 0;
+  }
+  .onlist {
+    margin: 0 0 8px;
   }
   h2 {
     margin: 2px 0;
@@ -130,6 +149,9 @@
     overflow-wrap: anywhere;
   }
   h3 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     margin: 14px 0 4px;
     font-size: 0.95rem;
   }
@@ -196,7 +218,7 @@
     color: var(--text-3);
     font-size: 0.78rem;
   }
-  .sub.warn {
+  .sub.late {
     color: var(--warn);
   }
   .foot {

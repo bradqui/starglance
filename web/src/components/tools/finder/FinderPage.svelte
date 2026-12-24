@@ -8,21 +8,26 @@
   import {
     age,
     finderItem,
+    forgetRecent,
     PAGE,
     picked,
     price,
     query,
+    recent,
     searchFinder,
+    shortLabel,
+    viewed,
     whereabouts,
     type FinderItem,
     type FinderResults,
+    type Shop,
     type Sort,
     type Way,
   } from "../../../lib/finder.svelte";
   import { lists, openLists, switchUex, UEX_URL } from "../../../lib/lists.svelte";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
-  import { addToList, shopping, type ShoppingPart } from "../../../lib/shopping.svelte";
+  import { addToList, listedIds, shopping, wantedOn, type ShoppingPart } from "../../../lib/shopping.svelte";
   import type { ToolHostInfo } from "../../../lib/tools.svelte";
   import Ask from "../../settings/Ask.svelte";
   import Group from "../../settings/Group.svelte";
@@ -55,13 +60,21 @@
     );
   });
 
+  // Off deletes the lists, and what was viewed from them, on every device that hears it.
+  $effect(() => {
+    if (s && !s.uex.on && recent.ids.length) forgetRecent();
+  });
+
   let switching = $state(false);
   async function set(on: boolean) {
     switching = true;
     failed = "";
     try {
       await switchUex(on, "finder");
-      if (!on) picked.id = null;
+      if (!on) {
+        picked.id = null;
+        query.shop = "";
+      }
     } catch (e) {
       failed = (e as Error).message;
     } finally {
@@ -74,7 +87,12 @@
   let searchFailed = $state("");
   let more = $state(false);
   let list = $state<HTMLElement>();
-  const asked = $derived(JSON.stringify(query));
+  /** What's on your open lists, for its badges and its place in the Shop group. */
+  const listed = $derived(listedIds(shopping.part));
+  /** Yours, in the order it was kept: not sorted. */
+  const kept = $derived(query.shop === "recent" || query.shop === "lists");
+  /** What you viewed is only asked for again when that's what is shown. */
+  const asked = $derived(JSON.stringify({ ...query, ids: query.shop === "recent" ? recent.ids : query.shop === "lists" ? listed : [] }));
   let lastAsked = "";
 
   $effect(() => {
@@ -91,7 +109,7 @@
     const timer = setTimeout(
       () => {
         lastAsked = next;
-        searchFinder({ ...query }, 0, stop.signal).then(
+        searchFinder({ ...query }, 0, stop.signal, listed).then(
           (r) => {
             results = r;
             searchFailed = "";
@@ -115,7 +133,7 @@
     if (!from || more) return;
     more = true;
     try {
-      const next = await searchFinder({ ...query }, from.rows.length, new AbortController().signal);
+      const next = await searchFinder({ ...query }, from.rows.length, new AbortController().signal, listed);
       // Only when nothing else was asked for meanwhile.
       if (results === from) results = { ...from, total: next.total, rows: [...from.rows, ...next.rows] };
     } catch (e) {
@@ -126,7 +144,7 @@
   }
 
   const located = $derived(results?.located ?? false);
-  const narrowed = $derived(!!(query.q.trim() || query.section || query.way || query.here));
+  const narrowed = $derived(!!(query.q.trim() || query.section || query.way || query.shop));
   /** With nothing looked for, the sections to pick from. */
   const browse = $derived(results?.sections?.length ? results.sections : null);
   let root = $state<HTMLElement>();
@@ -140,7 +158,7 @@
     if (!framed) root?.scrollIntoView({ block: "start" });
   }
   function clear() {
-    Object.assign(query, { q: "", section: "", category: "", way: "", here: false });
+    Object.assign(query, { q: "", section: "", category: "", way: "", shop: "" });
   }
 
   // ---------------------------------------------------------------- the picked item
@@ -171,6 +189,7 @@
   });
   function pick(id: string) {
     picked.id = picked.id === id ? null : id;
+    if (picked.id) viewed(id);
   }
   function onkeydown(e: KeyboardEvent) {
     if (e.key !== "Escape" || !picked.id || e.defaultPrevented) return;
@@ -185,7 +204,7 @@
   let width = $state(0);
   const single = $derived(phone.on || (width > 0 && width < 700));
   const aside = $derived(!single && width >= 1000);
-  /** Adding is Shopping's to allow: the PC's, until a decision lets a device. */
+  /** Adding is Shopping's to allow (decision 290.6). */
   const adds = $derived(host.may("shopping") && !!host.part("shopping"));
   $effect(() => {
     shopping.part = (host.part("shopping") as ShoppingPart | undefined) ?? null;
@@ -193,7 +212,7 @@
   const listShown = $derived(!single || !picked.id);
   // On a phone the filters fold behind a button, which says how many are on.
   let unfolded = $state(false);
-  const filtersOn = $derived((query.way ? 1 : 0) + (query.here ? 1 : 0));
+  const filtersOn = $derived((query.way ? 1 : 0) + (query.shop ? 1 : 0));
 
   const SORTS: { id: Sort; label: string }[] = [
     { id: "near", label: "Nearest" },
@@ -205,6 +224,36 @@
     { id: "buy", label: "Buy" },
     { id: "rent", label: "Rent" },
   ];
+  /** The place's name once an answer said it, so the button says where "here" is. */
+  const here = $derived(results?.here ?? null);
+  const SHOPS = $derived<{ id: Shop; label: string; short: string }[]>([
+    { id: "", label: "Everything", short: "Everything" },
+    { id: "here", label: here ? `Sold here · ${here}` : "Sold here", short: "Sold here" },
+    ...(listed.length || query.shop === "lists" ? [{ id: "lists" as const, label: "On your lists", short: "On lists" }] : []),
+    { id: "recent", label: "Recently viewed", short: "Recent" },
+  ]);
+  const crumb = $derived(
+    [
+      query.shop || !query.section ? SHOPS.find((x) => x.id === query.shop)?.label : "",
+      query.section,
+      query.category !== query.section ? query.category : "",
+    ]
+      .filter(Boolean)
+      .join(" › "),
+  );
+  const nothing = $derived(
+    query.shop === "recent" && !recent.ids.length
+      ? "Nothing viewed yet. What you open shows here."
+      : query.shop === "here" && !located
+        ? "Starglance doesn't know where you are right now."
+        : query.shop === "here"
+          ? "Nothing like that is sold where you are."
+          : query.shop === "recent"
+            ? "Nothing like that among what you viewed."
+            : query.shop === "lists"
+              ? "Nothing like that on your open lists."
+            : "Nobody sells anything like that, as far as UEX knows.",
+  );
   const chosen = $derived(query.section ? `${query.section}|${query.category}` : "");
 </script>
 
@@ -215,15 +264,6 @@
     <span class="label">Get it by</span>
     <Seg label="Get it by" options={WAYS} bind:value={query.way} fill />
   </div>
-  <button
-    type="button"
-    class="set-btn here"
-    class:on={query.here}
-    aria-pressed={query.here}
-    disabled={!located && !query.here}
-    title={located || query.here ? undefined : "Starglance doesn't know where you are right now."}
-    onclick={() => (query.here = !query.here)}>Sold where you are</button
-  >
 {/snippet}
 
 {#snippet off()}
@@ -291,10 +331,18 @@
     <div class="cols" class:aside class:open={!!picked.id && !single}>
       {#if aside}
         <nav class="card panel-frame side" aria-label="Sections and filters">
+          <div class="field">
+            <span class="label">Shop</span>
+            {#each SHOPS as x (x.id)}
+              <button type="button" class="sec" class:on={query.shop === x.id} aria-pressed={query.shop === x.id} onclick={() => (query.shop = x.id)}
+                ><span>{x.label}</span>{#if x.id === "recent" && recent.ids.length}<span class="n num">{recent.ids.length}</span>{:else if x.id === "lists"}<span class="n num">{listed.length}</span>{/if}</button
+              >
+            {/each}
+          </div>
           {@render filters()}
           <div class="field">
             <span class="label">Sections</span>
-            <button type="button" class="sec" class:on={!query.section} aria-current={!query.section} onclick={() => section("")}><span>Everything</span></button>
+            <button type="button" class="sec" class:on={!query.section} aria-current={!query.section} onclick={() => section("")}><span>All sections</span></button>
             {#each s.sections as sec (sec.name)}
               <button
                 type="button"
@@ -322,7 +370,7 @@
             {#if !aside}
               <div class="pickers">
                 <select class="set-select" aria-label="Section" value={chosen} onchange={(e) => section(...(e.currentTarget.value.split("|") as [string, string?]))}>
-                  <option value="">Everything</option>
+                  <option value="">All sections</option>
                   {#each s.sections as sec (sec.name)}
                     <option value="{sec.name}|">{sec.name} ({sec.n})</option>
                     {#if sec.categories.length > 1}
@@ -336,13 +384,21 @@
                   >
                 {/if}
               </div>
-              {#if !single || unfolded}<div class="tight" id="finder-filters">{@render filters()}</div>{/if}
+              {#if !single || unfolded}
+                <div class="tight" id="finder-filters">
+                  <div class="field">
+                    <span class="label">Shop</span>
+                    <Seg label="Shop" options={SHOPS.map((x) => ({ id: x.id, label: x.short, title: x.label }))} bind:value={query.shop} fill />
+                  </div>
+                  {@render filters()}
+                </div>
+              {/if}
             {/if}
             <div class="row">
-              <h2 class="title">{query.category || query.section || "Everything"} <span class="muted num" aria-live="polite">{results ? price(results.total) : ""}</span></h2>
-              {#if !browse}<Seg label="Sort by" options={SORTS} bind:value={query.sort} />{/if}
+              <h2 class="title">{crumb} <span class="muted num" aria-live="polite">{results ? price(results.total) : ""}</span></h2>
+              {#if !browse && !kept}<Seg label="Sort by" options={SORTS} bind:value={query.sort} />{/if}
             </div>
-            {#if results && !browse && !located && query.sort === "near"}
+            {#if results?.rows.length && !browse && !located && query.sort === "near" && !kept}
               <p class="note">Starglance doesn't know where you are right now, so the lowest price comes first.</p>
             {/if}
             {#if searchFailed}<p class="set-alert warn">{searchFailed}</p>{/if}
@@ -351,7 +407,8 @@
             {#if browse}
               {#each browse as sec (sec.name)}
                 <div class="sect">
-                  <button type="button" class="item whole" onclick={() => enter(sec.name)}>
+                  <button type="button" class="item pictured whole" onclick={() => enter(sec.name)}>
+                    <span class="tile" aria-hidden="true">{shortLabel(sec.name)}</span>
                     <span class="what">
                       <span class="name">{sec.name}</span>
                       {#if single && sec.categories.length > 1}<span class="sub">{sec.categories.map((c) => c.name).join(", ")}</span>{/if}
@@ -369,12 +426,15 @@
               {/each}
             {:else}
               {#each results?.rows ?? [] as r (r.id)}
+                {@const on = wantedOn(shopping.part, r)}
                 <div class="withadd" class:on={picked.id === r.id}>
-                  <button type="button" class="item" aria-pressed={picked.id === r.id} data-id={r.id} onclick={() => pick(r.id)}>
+                  <button type="button" class="item pictured" aria-pressed={picked.id === r.id} data-id={r.id} onclick={() => pick(r.id)}>
+                    <span class="tile" aria-hidden="true">{shortLabel(r.section)}</span>
                     <span class="what">
                       <span class="name">{r.name}</span>
-                      <span class="sub">{r.category}{#if r.ways.includes("rent")}<span class="chip waychip">{r.ways.length > 1 ? "Buy or rent" : "Rent"}</span>{/if}</span>
+                      <span class="sub">{r.category}</span>
                       <span class="sub">{r.near.shop}, {whereabouts(r.near)}</span>
+                      <span class="tags">{#each r.ways as w (w)}<span class="chip waychip {w}">{w === "buy" ? "Buy" : "Rent"}</span>{/each}{#if on.length}<span class="chip waychip listed" title={on.map((x) => `${x.list}: ${x.amount}`).join(", ")}>On list × {on.reduce((n, x) => n + x.amount, 0)}</span>{/if}</span>
                     </span>
                     <span class="cost">
                       <span class="price num">{price(r.near.price)}</span>
@@ -387,7 +447,7 @@
               {:else}
                 {#if results}
                   <p class="none">
-                    {query.here ? "Nothing like that is sold where you are." : "Nobody sells anything like that, as far as UEX knows."}
+                    {nothing}
                     {#if narrowed}<button type="button" class="set-btn small" onclick={clear}>Start over</button>{/if}
                   </p>
                 {/if}

@@ -91,7 +91,7 @@ class Refinery(Tool):
 
 ## Phones and tablets
 
-A paired device sees every tool and changes none. **A tool is changed from a device only by a spec decision of its own,** which puts its route in `lanview.FULL_ROUTES` and in the test's `DEVICES`, and `devices: true` on its page in `pages.ts`. Deciding what happens to the file itself is never a device's.
+A paired device sees every tool and changes none. **A tool is changed from a device only by a spec decision of its own,** which puts its route in `lanview.FULL_ROUTES` and in the test's `DEVICES`, and `devices: true` on its page in `pages.ts`. Deciding what happens to the file itself is never a device's. An action that changes nothing goes in the tool's `asks`, so the PC shows no notice for it.
 
 ## The page
 

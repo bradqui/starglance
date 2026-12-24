@@ -87,6 +87,7 @@ class Shopping(Tool):
 
     id = "shopping"
     label = "Shopping"
+    asks = frozenset({"plan"})
 
     def __init__(self, sessions: ToolSessions) -> None:
         super().__init__(sessions)
@@ -565,7 +566,9 @@ class Shopping(Tool):
             "kind": need["kind"],
             "unit": unit,
             "quality": need["quality_min"],
+            "section": self._own(need).get("section", ""),
             "category": self._own(need).get("category", ""),
+            "ref": self._me(need)[0],
             "amount": self._shown(need["amount"], unit),
             "met": self._shown(met, unit),
             "left": self._shown(max(0.0, rounded(need["amount"] - met)), unit),

@@ -238,6 +238,18 @@ def test_a_newer_file_is_shown_and_refused(tool):
     assert not tools.store.db.execute("SELECT COUNT(*) FROM events").fetchone()[0]
 
 
+@pytest.mark.parametrize("tool", TOOLS, ids=lambda t: t.id)
+def test_what_only_asks_changes_nothing(tool):
+    """``Tool.asks``: no notice on the PC says a device changed something."""
+    assert tool.asks <= set(tool.actions()) and tool.asks <= QUIET.get(tool.id, set())
+    tools = new()
+    for body in SAMPLES[tool.id](tools):
+        before = list(tools.store.db.iterdump()), tools.tool(tool.id).state()
+        ask(tools, tool.id, body)
+        if body["action"] in tool.asks:
+            assert (list(tools.store.db.iterdump()), tools.tool(tool.id).state()) == before
+
+
 # ---------------------------------------------------------------- a tool that fails
 
 
@@ -327,7 +339,7 @@ def test_every_tool_has_a_route_and_mistakes_are_answered(monkeypatch):
     asyncio.run(main())
 
 
-DEVICES = {"mining": "280.2", "refinery": "309.2"}
+DEVICES = {"mining": "280.2", "refinery": "309.2", "shopping": "290.6"}
 """The tools a device with Full control may change, and the decision that says so."""
 
 

@@ -56,6 +56,7 @@ from urllib.parse import urlencode
 from aiohttp import WSMsgType, web
 from starglance_shared import Event, Snapshot
 from starglance_shared.pagepolicy import page_policy
+from starglance_shared.prices import MAX_ROWS
 from starglance_shared.webfiles import page_file
 
 from . import __version__, kept, localcall, looks, paths, winenv
@@ -1008,6 +1009,7 @@ class LocalServer:
                 category=ask.get("category", ""),
                 way=ask.get("way", ""),
                 here=ask.get("here") == "1",
+                ids=ask["ids"][:4000].split(",")[:MAX_ROWS] if "ids" in ask else None,
                 sort=ask.get("sort", "near"),
                 offset=number("offset", 0),
                 limit=number("limit", 40),
@@ -1105,18 +1107,21 @@ class LocalServer:
         """What a tool's page asks of it (decision 318.1): every tool in ``toolregistry`` has
         this route on this PC. A device with Full control uses only the ones
         ``lanview.FULL_ROUTES`` lists, each by its own spec decision."""
-        from .toolkit import Ask, Refused
+        from .toolkit import ASKED, Ask, Refused
         from .toolstore import NotNow, ReadOnly
 
         if self.tools is None:
             return self._no_tools()
         tool = self.tools.tool(request.path.rsplit("/", 1)[-1])
+        request[ASKED] = False
         try:
             try:
                 body = await request.json()
             except ValueError:
                 body = None
-            result = await tool.act(Ask(body, self))
+            ask = Ask(body, self)
+            request[ASKED] = ask.action in tool.asks
+            result = await tool.act(ask)
         except Refused as exc:
             return web.json_response({"error": str(exc)}, status=exc.status)
         except (NotNow, ReadOnly) as exc:

@@ -1,7 +1,7 @@
 <script lang="ts">
   // Shopping's page (decision 290.2), in the Finder's frame: your lists, the list as What
   // (what you're getting) or How (where to go), and the picked line.
-  import { age, price, RINGS, trust, whereabouts } from "../../../lib/finder.svelte";
+  import { age, price, RINGS, shortLabel, trust, whereabouts } from "../../../lib/finder.svelte";
   import { lists as prices, openLists, UEX_URL } from "../../../lib/lists.svelte";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
@@ -132,11 +132,16 @@
 {/snippet}
 
 {#snippet lineRow(l: Line)}
-  <button type="button" class="item" class:on={line === l.id} aria-pressed={line === l.id} onclick={() => (line = line === l.id ? null : l.id)}>
+  <button type="button" class="item pictured" class:on={line === l.id} aria-pressed={line === l.id} onclick={() => (line = line === l.id ? null : l.id)}>
+    <span class="tile" aria-hidden="true">{shortLabel(l.section)}</span>
     <span class="what">
       <span class="name">{l.what}</span>
-      <span class="sub">{l.category}{#if l.how}<span class="chip waychip" title="You picked where to get it">Your pick</span>{/if}</span>
+      <span class="sub">{l.category}</span>
       <span class="sub">{status(l)}</span>
+      {#if l.left && (l.offer || l.how)}
+        {@const way = l.offer?.way ?? l.how!.t}
+        <span class="tags"><span class="chip waychip {way}">{way === "buy" ? "Buy" : "Rent"}</span>{#if l.how}<span class="chip waychip" title="You picked where to get it">Your pick</span>{/if}</span>
+      {/if}
     </span>
     <span class="cost">
       <span class="price num" class:met={!l.left}>{l.met} / {l.amount}</span>
@@ -228,7 +233,7 @@
                 {figures}{#if priced && toGet.length}. Prices from <a href={UEX_URL} target="_blank" rel="noopener noreferrer">UEX</a>, reported by players.{/if}
               </p>
               {#if view.remote && !writes}
-                <p class="note">Where to go is shown on the PC.</p>
+                <p class="note">Where to go is shown on the PC, and on a device with Full control.</p>
               {:else if known && !priced}
                 <p class="note">
                   {prices.state?.uex.on ? "The price lists aren't here yet, so there's no plan of where to go." : "Switch on UEX's price lists in the Finder to add to your lists and see where to go."}

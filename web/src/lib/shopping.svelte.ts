@@ -26,7 +26,10 @@ export interface Line {
   kind: string;
   /** "count", or "SCU" for material. */
   unit: string;
+  section: string;
   category: string;
+  /** The price lists' id for it, or "" when it had none. */
+  ref: string;
   amount: number;
   met: number;
   left: number;
@@ -143,6 +146,26 @@ export async function changeShopping(body: Record<string, unknown>): Promise<{ l
 /** The list that's shown: the one you're working on, else the first open one. */
 export function shown(s: ShoppingPart | null, list: string | null): List | null {
   return s?.lists.find((l) => l.id === list) ?? s?.lists.find((l) => !l.done) ?? null;
+}
+
+/** One item is one item by the game's id, else by its name too: a source's number may go to
+ * another item (decision 290.4). */
+const GAME_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+function isIt(l: Line, thing: { id: string; name: string }): boolean {
+  return l.ref === thing.id && (GAME_ID.test(l.ref) || l.what.toLowerCase() === thing.name.toLowerCase());
+}
+
+/** The open lists that want something, with how many. */
+export function wantedOn(s: ShoppingPart | null, thing: { id: string; name: string }): { list: string; amount: number; met: number }[] {
+  return (s?.lists ?? [])
+    .filter((l) => !l.done)
+    .flatMap((l) => l.lines.filter((x) => isIt(x, thing)).map((x) => ({ list: l.name, amount: x.amount, met: x.met })));
+}
+
+/** What's on the open lists, as the ids to look up, each once: as many as one answer has. */
+export function listedIds(s: ShoppingPart | null): string[] {
+  const ids = (s?.lists ?? []).filter((l) => !l.done).flatMap((l) => l.lines.map((x) => x.ref));
+  return [...new Set(ids.filter(Boolean))].slice(0, 100);
 }
 
 /** The open list that's added to: the one you're working on, else the first open one. */

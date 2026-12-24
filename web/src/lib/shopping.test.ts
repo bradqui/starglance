@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { parsePrice, shown, stopCost, stops, target, withPlan, type Line, type List, type ShoppingPart, type Where } from "./shopping.svelte";
+import { listedIds, parsePrice, shown, stopCost, stops, target, wantedOn, withPlan, type Line, type List, type ShoppingPart, type Where } from "./shopping.svelte";
 
 const line = (what: string, place: string, ring: number | null, extra: Partial<Line> = {}, shop = "Example Outfitters", price = 10): Line => ({
   id: what,
   what,
   kind: "item",
   unit: "count",
+  section: "Systems",
   category: "",
+  ref: what,
   item: "i1",
   amount: 2,
   met: 0,
@@ -68,5 +70,25 @@ describe("a price as it's typed", () => {
     expect(["24000", "24,000", "24.000", " 1 200 000 ", "0"].map(parsePrice)).toEqual([24000, 24000, 24000, 1200000, 0]);
     for (const odd of ["1.5", "24,00", "-5", "5k", "1,2000"]) expect(parsePrice(odd), odd).toBeNaN();
     expect(parsePrice("  ")).toBe(null);
+  });
+});
+
+describe("what's on your lists, in the Finder", () => {
+  const list = (name: string, lines: Line[], done = false): List => ({ id: name, name, done, closed: null, lines, met: 0, spent: 0 });
+  const uuid = "00000000-0000-0000-0000-000000000001";
+  const known = line("Shield", "Lorville", 0, { ref: uuid, amount: 3, met: 1 });
+  const numbered = line("Cola", "Lorville", 0, { ref: "uex-i7" });
+  const s = { lists: [list("A", [known, numbered]), list("B", [known, line("x", "", 0, { ref: "" })]), list("Old", [line("y", "", 0)], true)], undo: null } as ShoppingPart;
+  it("is what the open ones want, each thing once", () => {
+    expect(listedIds(s)).toEqual([uuid, "uex-i7"]);
+    expect(listedIds(null)).toEqual([]);
+  });
+  it("is the same thing by the game's id, or by a number and its name", () => {
+    expect(wantedOn(s, { id: uuid, name: "Renamed" }).map((w) => [w.list, w.amount, w.met])).toEqual([
+      ["A", 3, 1],
+      ["B", 3, 1],
+    ]);
+    expect(wantedOn(s, { id: "uex-i7", name: "COLA" })).toHaveLength(1);
+    expect(wantedOn(s, { id: "uex-i7", name: "Another drink" })).toEqual([]);
   });
 });

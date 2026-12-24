@@ -276,6 +276,15 @@ class Catalog:
         name = f"{joined} {spaced}"
         return 3 if all(a in name or b in name for a, b in words) else 4
 
+    @staticmethod
+    def _order(sort: str, rings: dict[int, int] | None) -> Callable[[tuple], tuple]:
+        """The best match first, then as asked: by name, by the lowest price, or nearest."""
+        if sort == "name":
+            return lambda f: (f[0], f[1].keys)
+        if sort == "price" or rings is None:
+            return lambda f: (f[0], f[3].price, f[1].keys)
+        return lambda f: (f[0], rings[f[2].at], f[2].price, f[1].keys)
+
     def search(
         self,
         where: Location | None = None,
@@ -285,19 +294,24 @@ class Catalog:
         category: str = "",
         way: str = "",
         here: bool = False,
+        ids: list[str] | None = None,
         sort: str = "near",
         offset: int = 0,
         limit: int = 40,
     ) -> dict:
         """A page of results: each with its nearest price, its lowest, and how many shops.
-        With nothing looked for, also which sections they're in, to pick one from."""
+        With nothing looked for, also which sections they're in, to pick one from. ``ids``:
+        only among these, in their order (what the player viewed)."""
         rings = self.rings(where)
         # Each word joined and as it's spaced: "multi-tool" finds "Multi Tool" too.
         both = [(a, " ".join(b.split())) for a, b in map(spellings, q.split())]
         words = [w for w in both if w[0]][:8]
         phrases = {" ".join(w[n] for w in words) for n in (0, 1)}
         found = []
-        for t in self.things.values():
+        among = self.things.values()
+        if ids is not None:
+            among = [self.things[i] for i in dict.fromkeys(ids) if i in self.things]
+        for t in among:
             if (section and t.section != section) or (category and t.category != category):
                 continue
             if words and not all(a in t.words or b in t.words for a, b in words):
@@ -313,22 +327,24 @@ class Catalog:
             near = min(bought, key=lambda o: (rings[o.at], o.price)) if rings else low
             rank = self._rank(t, words, phrases) if words else 0
             found.append((rank, t, near, low, offers))
-        if sort == "name":
-            found.sort(key=lambda f: (f[0], f[1].keys))
-        elif sort == "price" or rings is None:
-            found.sort(key=lambda f: (f[0], f[3].price, f[1].keys))
-        else:
-            found.sort(key=lambda f: (f[0], rings[f[2].at], f[2].price, f[1].keys))
+        if ids is None:
+            found.sort(key=self._order(sort, rings))
         limit = max(1, min(limit, MAX_ROWS))
         offset = max(0, offset)
         return {
             "total": len(found),
             "located": rings is not None,
-            "sections": None if words or section else self.sections(f[1] for f in found),
+            "here": next(
+                (self.shops[s]["place"] for s, r in (rings or {}).items() if r == HERE), None
+            ),
+            "sections": None
+            if words or section or ids is not None
+            else self.sections(f[1] for f in found),
             "rows": [
                 {
                     "id": t.id,
                     "name": t.name,
+                    "section": t.section,
                     "category": t.category,
                     "maker": t.maker,
                     "ways": sorted({o.way for o in offers}),
