@@ -411,7 +411,7 @@
     top: 0;
     right: 0;
     bottom: 0;
-    width: min(400px, calc(100vw / var(--z, 1)));
+    width: min(400px, var(--page-w));
     z-index: 30;
     overflow-y: auto;
     background: color-mix(in srgb, var(--bg) 92%, transparent);

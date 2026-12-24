@@ -103,17 +103,33 @@ export function weight(l: Pick<OwnLanguage, "words">): number {
   return n;
 }
 
-/** Can a language show this string for that English one? */
-export function usable(text: unknown, english: Message | null): text is string {
-  if (typeof text !== "string" || english === null || text.length > MAX_LENGTH || hidden(text)) return false;
+/** Why a language can't show a string for an English one: it's too long, has a character
+ *  that can't be seen, isn't a message the reader takes, uses a value or a tag the English
+ *  doesn't have (`name`), or has lost a tag the English has. The editor says it beside the
+ *  string (decision 346.3); a file's reader only counts it. */
+export type Refusal = { why: "long" | "hidden" | "unread" } | { why: "value" | "tag" | "lost"; name: string };
+
+/** Why not, or null when a language can show this string for that English one. */
+export function refusal(text: unknown, english: Message | null): Refusal | null {
+  if (typeof text !== "string" || english === null) return { why: "unread" };
+  if (text.length > MAX_LENGTH) return { why: "long" };
+  if (hidden(text)) return { why: "hidden" };
   const m = parse(text);
-  if (m === null || !fits(m, english)) return false;
-  if (typeof english === "string") return true;
+  if (m === null) return { why: "unread" };
+  const has = asks(m);
+  const wants = asks(english);
+  for (const name of has.values) if (!wants.values.has(name)) return { why: "value", name };
+  for (const name of has.tags) if (!wants.tags.has(name)) return { why: "tag", name };
+  if (!fits(m, english)) return { why: "unread" }; // (never: `fits` is those two lines)
   // A tag the English has is a link or a bold word the page draws: one that lost it would
   // lose the way to click it.
-  const has = asks(m).tags;
-  for (const tag of asks(english).tags) if (!has.has(tag)) return false;
-  return true;
+  for (const name of wants.tags) if (!has.tags.has(name)) return { why: "lost", name };
+  return null;
+}
+
+/** Can a language show this string for that English one? */
+export function usable(text: unknown, english: Message | null): text is string {
+  return refusal(text, english) === null;
 }
 
 const TAG = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$/;

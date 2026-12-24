@@ -138,6 +138,11 @@ html.fx {
   --safe-bottom: calc(env(safe-area-inset-bottom, 0px) / var(--z, 1));
   --safe-left: calc(env(safe-area-inset-left, 0px) / var(--z, 1));
 }
+/* The page's width in its own pixels, for what's fixed to the window and sized by it (a
+   dialog, a drawer, a notice): the window's, less what sits beside the page (below). */
+:root {
+  --page-w: calc(100vw / var(--z, 1) - var(--words-w, 0px));
+}
 #app {
   position: relative;
   z-index: 1;
@@ -145,6 +150,22 @@ html.fx {
   /* Breakpoints ask the page's width (@container page), not the screen's: with the page
      zoomed (Settings -> Look -> Size) the page is narrower than the screen. */
   container: page / inline-size;
+}
+/* The editor for a language of your own beside the page (decision 346.1,
+   components/lang/LanguageEditor.svelte): the page keeps the window's width less the
+   editor's, with everything that's fixed to the window (Settings, a dialog and its dimmed
+   page, the notices) inside it, so each can be opened and read while its words are changed.
+   The page scrolls in #app then, and the editor sits just past the page's right edge. */
+html.wording body {
+  position: fixed;
+  inset: 0 var(--words-w, 0px) 0 0;
+  min-height: 0;
+  overflow: visible;
+  contain: layout;
+}
+html.wording #app {
+  height: 100%;
+  overflow: hidden auto;
 }
 /* The phone layout (spec decision 67, lib/phone.svelte.ts): room for the sections' bar
    (PhoneNav) along the bottom, or down the left edge with the phone on its side. */

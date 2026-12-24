@@ -87,7 +87,7 @@
     top: calc(8dvh / var(--z, 1) + var(--safe-top));
     left: 50%;
     transform: translateX(-50%);
-    width: min(520px, calc(calc(100vw / var(--z, 1)) - 32px));
+    width: min(520px, calc(var(--page-w) - 32px));
     /* dvh: the screen as it is now, with Safari's bars showing (vh assumes they're gone) */
     max-height: calc(84vh / var(--z, 1) - var(--safe-top) - var(--safe-bottom));
     max-height: calc(84dvh / var(--z, 1) - var(--safe-top) - var(--safe-bottom));
@@ -143,7 +143,7 @@
     background: var(--panel-2);
   }
   .dialog.wide {
-    width: min(860px, calc(calc(100vw / var(--z, 1)) - 32px));
+    width: min(860px, calc(var(--page-w) - 32px));
   }
   .dialog.inline {
     position: static;

@@ -19,13 +19,15 @@ You don't need the project to use your own words. A language file is plain text 
 3. Give it a `name`, say which language it is in `for` if it's a new one (`nl`, `pl`), and leave `base` as it is. That's the language every string you didn't change shows in.
 4. Back in **Settings → Look**, click **Open a file** and pick yours. Starglance shows how many strings it will use and how many it left out, and why, before it adds anything.
 
-The rules below hold for your file too, but nothing is refused whole: a string that breaks one is left out and shows in the `base` language. There's no `max` check for a file of your own, so look at the page and see that your words fit.
+**Or make it in the app.** Under **Settings → Look → Language** on your PC, **Make your own** starts a new language from the one that's picked, and **Change** opens one of your own. The editor lists every string with the English beside it, the note for translators and the room a short word has, and it checks each string as you type it. The page beside it changes as you go, so you can open the part of Starglance you're translating and read it. Search for the words you see on the page to find their string. A string that chooses its words by a number is edited as text: change the words inside the inner braces, keep `#` where the number goes, and add the forms your language needs (`few {…} many {…}`) beside `one` and `other`.
+
+The rules below hold for your file too, but nothing is refused whole: a string that breaks one is left out and shows in the `base` language. A file of your own isn't held to `max`. The editor warns you when a string is longer than its room, and either way it's worth looking at the page to see that your words fit.
 
 The strings marked `locked` in `notes.json` are never taken from a file of your own. They ask people to trust something, so only the languages the project supplies may word them. Saving a language's words leaves them out already.
 
 [FILES.md](../FILES.md) has the format.
 
-**To send your language to the project,** so that everybody gets it, or so that your fixes go into a language Starglance already comes in: open a pull request that puts your strings into `web/src/lang/<tag>.json`, or open an issue and attach your file if pull requests aren't your thing. A language Starglance doesn't come in yet starts with an issue, because the list is the game's own languages for now.
+**To send your language to the project,** so that everybody gets it, or so that your fixes go into a language Starglance already comes in: open a pull request that puts your strings into `web/src/lang/<tag>.json`, or open an issue and attach your file if pull requests aren't your thing. The editor's **About** tab makes that file for you: **Copy as JSON** (and **Save as JSON** in a browser) gives only your strings, in the shape of the project's own files, with the keys in the English file's order. For a language Starglance already comes in, paste your lines over the same keys in its file. For a new one, the JSON is the whole file, named after the language's tag (`nl.json`). A language Starglance doesn't come in yet starts with an issue, because the list is the game's own languages for now.
 
 ## The rules a file has to keep
 
