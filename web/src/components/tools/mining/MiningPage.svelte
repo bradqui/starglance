@@ -558,7 +558,7 @@
         {/if}
         <div class="ships">
           {#each m.ships as s (s.id)}
-            <ShipCard {m} ship={s} {now} {pick} {writes} {slots} dirty={open && dirty} folds={onPhone} onpick={choose} onupdate={() => (docked ? choose({ kind: "ship", id: s.id }) : openEditor({ kind: "ship", id: s.id }))} onaddbags={(id) => openBags(id)} onresult={(e) => (error = e)} />
+            <ShipCard {m} ship={s} {now} {pick} {writes} refines={host.may("refinery")} {slots} dirty={open && dirty} folds={onPhone} onpick={choose} onupdate={() => (docked ? choose({ kind: "ship", id: s.id }) : openEditor({ kind: "ship", id: s.id }))} onaddbags={(id) => openBags(id)} onresult={(e) => (error = e)} />
           {/each}
         </div>
         {#each [{ title: "In transit", list: transit }, { title: "At a station", list: atStation }] as group (group.title)}

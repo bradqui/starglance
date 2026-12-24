@@ -29,7 +29,7 @@ A tool is your own work over hours and days: Mining, and the ones that follow. T
 | `container_id`, `how` | What it's in, and how: `attached`, `stowed`, `fitted`, `worn` |
 | `place_id` | Where it is, when it's in nothing |
 | `state`, `phase` | The state is the tool's own word; the phase is one of four everybody understands |
-| `ready_at` | When a pending thing is ready, once, on the thing itself |
+| `ready_at` | When a pending thing is ready, once, on the thing itself (`add(…, ready_at=…)`) |
 | `source` | How it's known: `seen`, `entered`, `assumed` |
 | `details` | Each tool's own fields, **under its id** |
 
@@ -41,7 +41,7 @@ A tool is your own work over hours and days: Mining, and the ones that follow. T
 | `gone` | Sold, used, lost. It's kept, never deleted |
 
 - **Ask the ledger; never write SQL against its tables.** It adds up, moves, splits and joins. A sum of your own will count a bag as an SCU one day.
-- **One line per place, thing and quality,** as the game shows it. `put` joins what's there.
+- **One line per place, thing and quality,** as the game shows it. `put` joins what's there, in a container, and `put_at` in a place's own inventory (a station's).
 - **Origins** (`origins`) name the original source only: the session it was mined in, or the purchase. How much of it went in is in the source's own unit. A job it came through is the origin's `via`. A handoff is a step like a job, never an origin.
 - **Claims** (`claims`) are what a list or an op counts on. The ledger carries them, and origins, through every split, join and move.
 - **Your own details only:** `self.details(row)` and `self.set_details(…)`. Another tool's rows can be of the same kind and have none of yours.
@@ -88,7 +88,7 @@ class Refinery(Tool):
 
 ## Phones and tablets
 
-A paired device sees every tool and changes none. **A tool is changed from a device only by a spec decision of its own,** which puts its route in `lanview.FULL_ROUTES` and in the test's `DEVICES`. Deciding what happens to the file itself is never a device's.
+A paired device sees every tool and changes none. **A tool is changed from a device only by a spec decision of its own,** which puts its route in `lanview.FULL_ROUTES` and in the test's `DEVICES`, and `devices: true` on its page in `pages.ts`. Deciding what happens to the file itself is never a device's.
 
 ## The page
 
