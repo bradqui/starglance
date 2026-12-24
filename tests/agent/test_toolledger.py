@@ -151,6 +151,16 @@ def test_something_made_of_two_materials_names_both(led):
         assert led.came(rifle) == {gold: 0.12, quant: 0.05}, "not 71% and 29% of a rifle"
 
 
+def test_a_name_is_the_players_and_what_it_is_stays():
+    tools, _, _ = keeper()
+    led = tools.ledger
+    with tools.store.write() as db:
+        ids = [led.add(db, "ship", "MISC Prospector", t=T0, source="entered", name=n) for n in "AB"]
+        led.rename(db, ids[0], "Digger")
+    assert [led.entry(i)["name"] for i in ids] == ["Digger", "B"]
+    assert led.entry(ids[0])["what"] == "MISC Prospector"
+
+
 # ---------------------------------------------------------------- Mining on it
 
 
