@@ -137,7 +137,7 @@ jobs:
               demos=false shots=false
             fi
           fi
-          shots=false # MEASURING ONLY (taken out again in the next commit): a usual pull request, without the screenshots
+          demos=false shots=false # MEASURING ONLY (taken out again in the next commit): a pull request of the guide's text alone
           echo "demos=$demos" >> "$GITHUB_OUTPUT"
           echo "shots=$shots" >> "$GITHUB_OUTPUT"
           echo "Demos, phones and big screens: $demos. Screenshots and clips: $shots."
