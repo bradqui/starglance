@@ -42,6 +42,7 @@ def mining_samples(tools):
         "how": "attached",
     }
     yield {"action": "update", "target": ship("Prospector"), "lines": gold}
+    yield {"action": "ship_edit", "id": ship("Prospector"), "rack": 5}
     yield {
         "action": "unload",
         "ship": ship("Prospector"),

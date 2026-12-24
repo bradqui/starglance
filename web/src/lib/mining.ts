@@ -23,7 +23,8 @@ export interface MShip {
   /** Whose it is, when it isn't yours (315.1). */
   whose?: string | null;
   role: "mining" | "carrier";
-  /** Bag slots; null: not set yet (a ship a session added). */
+  /** Bag slots; null: not set yet (a ship a session added). A carrier's are only kept for
+   * when it mines again. */
   rack: number | null;
   bag_type: string | null;
   place: string | null;
@@ -38,6 +39,28 @@ export interface MShip {
   updated: number | null;
   /** Time in mining mode since its last update (the ship you're in, during a session). */
   mined_since_ms: number;
+}
+
+/** A ship's own fields while they're being changed (decision 347.1). */
+export interface ShipDraft {
+  name: string;
+  role: MShip["role"];
+  rack: number | null;
+  /** "": not set. */
+  bag_type: string;
+}
+
+/** What was changed, to send: a carrier's slots and bags aren't shown, so they never are, and
+ * slots that weren't set and were left empty stay so. */
+export function shipChanges(was: Pick<MShip, "name" | "role" | "rack" | "bag_type">, d: ShipDraft): Partial<ShipDraft> {
+  const out: Partial<ShipDraft> = {};
+  if (d.name.trim() !== was.name) out.name = d.name.trim();
+  if (d.role !== was.role) out.role = d.role;
+  if (d.role === "mining") {
+    if (d.rack != null && d.rack !== was.rack) out.rack = d.rack;
+    if (d.bag_type !== (was.bag_type ?? "")) out.bag_type = d.bag_type;
+  }
+  return out;
 }
 
 export interface MBag {
