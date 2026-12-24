@@ -47,11 +47,11 @@ async def capture(
     own Capture in 5 s (decision 280.3), time to switch to the game; then a key that can't go
     to the game is an error, never another screenshot."""
     if not ocr.available():
-        raise Refused(501, "This build can't read the screen.")
+        raise Refused(501, "This build can't read the screen.", "capture.cant_read_screen")
     state = mining.state()
     ship = next((s for s in state["ships"] if s["id"] == ship_id), None)
     if ship is None:
-        raise Refused(400, "Pick a ship to capture cargo for.")
+        raise Refused(400, "Pick a ship to capture cargo for.", "capture.pick_ship")
     have = list(ship["lines"]) + [
         ln for b in state["bags"] if b["in"] == ship_id for ln in b["lines"]
     ]
@@ -74,18 +74,25 @@ async def capture(
                     "Print Screen was pressed, but no screenshot appeared in "
                     "the game's screenshots folder. Check that Print Screen takes one "
                     "in the game (Windows can keep the key for its own Snipping Tool).",
+                    "capture.none_appeared",
                 )
         else:
             why = pressed.as_dict()["message"] or "The key couldn't go to the game."
             if delay:
                 raise Refused(
                     409,
-                    f"{why} Switch to the game before the countdown ends, "
+                    "{why} Switch to the game before the countdown ends, "
                     "with the cargo list showing.",
+                    "capture.switch_to_game",
+                    why=why,
                 )
     game = (desk.actions.last_dir or desk.actions.install_dir) if desk.actions else None
     if game is None:
-        raise Refused(409, "Starglance doesn't know where the game is installed yet.")
+        raise Refused(
+            409,
+            "Starglance doesn't know where the game is installed yet.",
+            "capture.no_game_folder",
+        )
     try:
         if path is None:
             try:
@@ -94,24 +101,27 @@ async def capture(
                 if not press:
                     raise
                 raise readscreen.NoScreenshot(
-                    f"{why} No screenshot could be taken, and there's none from the last "
+                    "{why} No screenshot could be taken, and there's none from the last "
                     "10 minutes. Use Capture Cargo from your phone or tablet while you're "
-                    "in the game, or press Print Screen in the game first."
+                    "in the game, or press Print Screen in the game first.",
+                    "capture.none_taken",
+                    why=why,
                 ) from None
             if press:
                 notes.append(f"{why} No screenshot was taken, so your newest one was read.")
         panel = await asyncio.to_thread(readscreen.read, path, _reader(), ORES, INERT)
     except readscreen.NoScreenshot as exc:
-        raise Refused(404, str(exc)) from exc
+        raise Refused.saying(404, exc.said) from exc
     except OSError as exc:
         log.exception("Capture Cargo: can't read the screenshot")
-        raise Refused(500, "Can't open the screenshot.") from exc
+        raise Refused(500, "Can't open the screenshot.", "capture.cant_open") from exc
     except Exception as exc:  # the OCR engine, never an unexplained 500
         log.exception("Capture Cargo failed")
         raise Refused(
             500,
-            f"Reading the screenshot failed ({type(exc).__name__}). "
-            "Starglance's log has the details.",
+            "Reading the screenshot failed ({kind}). Starglance's log has the details.",
+            "capture.read_failed",
+            kind=type(exc).__name__,
         ) from exc
     out = readscreen.suggest(panel, have)
     stat = path.stat()

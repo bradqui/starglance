@@ -13,6 +13,8 @@ import sqlite3
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar
 
+from .errors import Coded, Invalid, Value
+
 if TYPE_CHECKING:
     from .toolledger import Ledger
     from .toolsessions import ToolSessions
@@ -29,12 +31,20 @@ class Activity:
     """``status.operator`` while doing it: when it's set and no session runs, Start is offered."""
 
 
-class Refused(RuntimeError):
-    """What was asked can't be done, in words for the player, with the answer's status."""
+class Refused(Coded, RuntimeError):
+    """What was asked can't be done, in words for the player, with the answer's status and
+    the sentence's code (spec decision 336.1, errors.py)."""
 
-    def __init__(self, status: int, message: str) -> None:
-        super().__init__(message)
+    def __init__(self, status: int, template: str, code: str, /, **values: Value) -> None:
+        super().__init__(template, code, **values)
         self.status = status
+
+    @classmethod
+    def saying(cls, status: int, told: dict) -> Refused:
+        """With that status, what another error said already, code and all."""
+        exc = cls.of(told)
+        exc.status = status
+        return exc
 
 
 class Ask:
@@ -43,7 +53,7 @@ class Ask:
 
     def __init__(self, body: object, desk: object = None) -> None:
         if not isinstance(body, dict) or not isinstance(body.get("action"), str):
-            raise ValueError("Bad request.")
+            raise Invalid("Bad request.", "request.bad")
         self.body = body
         self.action: str = body["action"]
         self.desk = desk
@@ -59,7 +69,7 @@ class Ask:
     def number(self, name: str) -> float:
         v = self.body.get(name)
         if isinstance(v, bool) or not isinstance(v, int | float):
-            raise ValueError(f"{name}: a number.")
+            raise Invalid("{name}: a number.", "tools.not_a_number", name=name)
         return float(v)
 
     def maybe_number(self, name: str) -> float | None:
@@ -68,7 +78,7 @@ class Ask:
     def items(self, name: str) -> list:
         v = self.body.get(name)
         if not isinstance(v, list):
-            raise ValueError("Bad request.")
+            raise Invalid("Bad request.", "request.bad")
         return v
 
 
@@ -122,7 +132,7 @@ class Tool:
     async def act(self, ask: Ask) -> object:
         do = getattr(self, f"do_{ask.action}", None) if ask.action.isidentifier() else None
         if do is None:
-            raise ValueError("Bad request.")
+            raise Invalid("Bad request.", "request.bad")
         out = do(ask)
         return await out if inspect.isawaitable(out) else out
 

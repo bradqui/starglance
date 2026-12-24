@@ -28,7 +28,7 @@ own, and the agent can be pointed at it or switched off. Run it with
 ``python -m starglance_hub.names`` (deploy/README.md, "Name service").
 """
 
-VERSION = 4
+VERSION = 5
 """The name service's own version, raised only when the service itself changes.
 
 It ships in every hub image, so each Starglance release is also a release of it; this
@@ -46,4 +46,6 @@ when the code changes without it.
   key but P-256, anything but the name) never reaches one; refusals count by address, so
   the wait for everyone takes many addresses; a renewal that's due waits only on that PC's
   own refusal; an IPv6 visitor is counted as their /56.
+- 5: every error carries a code and its values beside the English (decision 331.1,
+  ../errors.py), for an app in another language. Nothing else changed: no hurry to update.
 """

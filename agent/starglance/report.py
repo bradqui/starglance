@@ -27,6 +27,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 from . import __version__, hotkey, paths, winenv
+from .errors import Invalid, beside, carried
 from .fleetlink import hub_session
 from .recent import (
     KEEP_MS,
@@ -218,6 +219,11 @@ class Reports:
             "hotkey": self.hotkey.key or load_settings()["hotkey"],
             "hotkey_on": self.hotkey.key is not None,
             "hotkey_error": self.hotkey.error,
+            **(
+                beside(self.hotkey.error_told, "hotkey_error")
+                if self.hotkey.error and self.hotkey.error_told
+                else {}
+            ),
             "hotkeys": [{"id": k, "label": v[0]} for k, v in hotkey.PRESETS.items()],
             "marks": [{"id": m.id, "t": m.t, "source": m.source} for m in self.buffer.marks],
         }
@@ -259,7 +265,9 @@ class Reports:
     def mark(self, source: str = "app") -> dict:
         m = self.buffer.mark(source)
         if m is None:
-            raise ValueError("Keeping the last 30 minutes is off (Settings -> Agent).")
+            raise Invalid(
+                "Keeping the last 30 minutes is off (Settings -> Agent).", "report.keep_off"
+            )
         return {"id": m.id, "t": m.t, **self.status()}
 
     def _hotkey_pressed(self) -> None:
@@ -313,15 +321,17 @@ class Reports:
 
     async def preview(self, body: dict) -> dict:
         if not self.live:
-            raise ValueError("Reports are made from live play, not a replay.")
+            raise Invalid(
+                "Reports are made from live play, not a replay.", "report.not_from_replay"
+            )
         at = int(body.get("t") or self.buffer.clock())
         before = int(body.get("before") or 3)
         after = int(body.get("after") or 1)
         if before not in BEFORE_MIN or after not in AFTER_MIN:
-            raise ValueError("Pick a window from the list.")
+            raise Invalid("Pick a window from the list.", "report.pick_window")
         what = str(body.get("what") or "").strip()
         if not what:
-            raise ValueError("Say what happened.")
+            raise Invalid("Say what happened.", "report.say_what")
         fields = {
             "at": at,
             "start": at - before * 60_000,
@@ -343,7 +353,7 @@ class Reports:
         the preview shows a long file in parts, and this is each part after the first."""
         whole = self._the_draft(draft_id).texts.get(name)
         if whole is None or offset < 0:
-            raise ValueError("No such file in that report.")
+            raise Invalid("No such file in that report.", "report.no_file")
         part = whole[offset : offset + PREVIEW_CHARS]
         end = offset + len(part)
         return {"name": name, "text": part, "next": end if end < len(whole) else None}
@@ -351,7 +361,7 @@ class Reports:
     def _the_draft(self, draft_id: str) -> Draft:
         d = self._draft
         if d is None or d.id != draft_id or not d.path.exists():
-            raise ValueError("That report is gone; make it again.")
+            raise Invalid("That report is gone; make it again.", "report.gone")
         return d
 
     def _reported(self, d: Draft) -> None:
@@ -387,7 +397,7 @@ class Reports:
         fleet = fleet_settings().get(hub)
         token = load_token(fleet.hub_url) if fleet else None
         if fleet is None or not token:
-            raise ValueError("This PC isn't linked to that fleet.")
+            raise Invalid("This PC isn't linked to that fleet.", "fleetlink.pc_not_linked")
         data = await asyncio.to_thread(d.path.read_bytes)
         try:
             async with (
@@ -407,15 +417,30 @@ class Reports:
                     body = {}
                 status = resp.status
         except (aiohttp.ClientError, TimeoutError) as exc:
-            raise ValueError(f"Can't reach {fleet.label}'s hub: {exc}") from exc
+            raise Invalid(
+                "Can't reach {fleet}'s hub: {reason}",
+                "report.hub_unreachable",
+                fleet=fleet.label,
+                reason=str(exc),
+            ) from exc
         body = body if isinstance(body, dict) else {}
         if status in (404, 405):
-            raise ValueError(
-                f"{fleet.label}'s hub is too old to take reports. Ask its admin to update it, "
-                "or save the report for a GitHub issue."
+            raise Invalid(
+                "{fleet}'s hub is too old to take reports. Ask its admin to update it, "
+                "or save the report for a GitHub issue.",
+                "report.hub_too_old",
+                fleet=fleet.label,
             )
         if status != 200:
-            raise ValueError(body.get("error") or f"{fleet.label}'s hub refused it ({status}).")
+            theirs = carried(body)  # the hub's own words, with its code (decision 336.1)
+            if theirs is not None:
+                raise Invalid.of(theirs)
+            raise Invalid(
+                "{fleet}'s hub refused it ({status}).",
+                "report.hub_refused",
+                fleet=fleet.label,
+                status=status,
+            )
         self._reported(d)
         return {"ok": True, "hub": fleet.hub_url, "label": fleet.label}
 

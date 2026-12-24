@@ -51,6 +51,7 @@ from starglance_shared.versions import newer
 from . import looks
 from .config import Config
 from .db import Database, Member, now_ms
+from .errors import Coded, beside
 
 log = logging.getLogger(__name__)
 
@@ -97,11 +98,22 @@ def fits(snapshot: dict) -> bool:
     return len(json.dumps(snapshot, separators=(",", ":"))) <= MAX_SNAPSHOT_BYTES
 
 
-class ProtocolError(Exception):
-    """A message an agent shouldn't send. ``fatal``: close the connection."""
+class ProtocolError(Coded):
+    """A message an agent shouldn't send. ``fatal``: close the connection. ``code`` is what
+    the agent does about it (``version`` and ``revoked`` stop it for good) and stays as it
+    is; ``named``, the sentence's own code, goes out beside it (decision 331.1)."""
 
-    def __init__(self, message: str, *, code: str = "bad_message", fatal: bool = False) -> None:
-        super().__init__(message)
+    def __init__(
+        self,
+        message: str,
+        named: str,
+        /,
+        *,
+        code: str = "bad_message",
+        fatal: bool = False,
+        **values: str | int,
+    ) -> None:
+        super().__init__(message, named, **values)
         self.code = code
         self.fatal = fatal
 
@@ -115,10 +127,14 @@ def too_old(agent_version: str) -> None:
 
     if newer(MIN_AGENT_VERSION, agent_version):
         raise ProtocolError(
-            f"Your agent ({agent_version}) is older than this hub supports "
-            f"({MIN_AGENT_VERSION} or newer). Download the latest: {RELEASES_URL}",
+            "Your agent ({agent}) is older than this hub supports "
+            "({least} or newer). Download the latest: {url}",
+            "agent.too_old",
             code="version",
             fatal=True,
+            agent=agent_version,
+            least=MIN_AGENT_VERSION,
+            url=RELEASES_URL,
         )
 
 
@@ -699,15 +715,24 @@ class Fleet:
             m.in_game = False
         self.refresh_roster()
 
-    async def drop_agent(self, member_id: str, agent_id: int, reason: str) -> None:
+    async def drop_agent(self, member_id: str, agent_id: int, reason: dict) -> None:
+        """Tell a PC why it's cut off, and close it. ``reason``: the sentence with its code
+        (``errors.said``); the agent shows the sentence, and the code goes beside it."""
         m = self.members.get(member_id)
         ws = m.sockets.get(agent_id) if m else None
         if ws is not None:
             with contextlib.suppress(Exception):
-                await ws.send_json({"type": "error", "code": "revoked", "message": reason})
-            await ws.close(code=4001, message=reason.encode()[:120])
+                await ws.send_json(
+                    {
+                        "type": "error",
+                        "code": "revoked",
+                        "message": reason["error"],
+                        **beside(reason),
+                    }
+                )
+            await ws.close(code=4001, message=reason["error"].encode()[:120])
 
-    async def drop_member(self, member_id: str, reason: str, *, forget: bool = False) -> None:
+    async def drop_member(self, member_id: str, reason: dict, *, forget: bool = False) -> None:
         """Disconnect a member's PCs; ``forget``: also take them off the roster."""
         m = self.members.get(member_id)
         if m is None:
@@ -808,14 +833,16 @@ class Fleet:
     def agent_message(self, m: MemberLive, data: Any, agent_id: int | None = None) -> dict | None:
         """Apply one message from an agent. Returns a reply to send back, if any."""
         if not isinstance(data, dict):
-            raise ProtocolError("not a JSON object")
+            raise ProtocolError("not a JSON object", "message.not_object")
         kind = data.get("type")
         v = data.get("v")
         if v is not None and v != SCHEMA_VERSION:
             raise ProtocolError(
-                f"This hub speaks version {SCHEMA_VERSION}; please update your agent.",
+                "This hub speaks version {version}; please update your agent.",
+                "agent.other_schema",
                 code="version",
                 fatal=True,
+                version=SCHEMA_VERSION,
             )
         m.last_seen = now_ms()
         try:
@@ -841,7 +868,9 @@ class Fleet:
             if kind == "snapshot":
                 snap = Snapshot.model_validate(data).model_dump(mode="json", by_alias=True)
                 if not fits(snap):
-                    raise ProtocolError("more than a ship's state can be", code="too_big")
+                    raise ProtocolError(
+                        "more than a ship's state can be", "message.too_big", code="too_big"
+                    )
                 self._set_snapshot(m, snap)
                 return None
             if kind == "delta":
@@ -849,7 +878,7 @@ class Fleet:
                     return {"type": "resync"}  # we lost the base (hub restarted)
                 patch = data.get("patch")
                 if not isinstance(patch, dict):
-                    raise ProtocolError("delta without a patch")
+                    raise ProtocolError("delta without a patch", "message.no_patch")
                 merged = apply_patch(m.snapshot, enforce_sharing(dict(patch), m.share))
                 try:
                     snap = Snapshot.model_validate(merged)
@@ -879,8 +908,14 @@ class Fleet:
                     self.refresh_roster()
                 return None
         except ValidationError as exc:
-            raise ProtocolError(f"invalid {kind}: {exc.error_count()} error(s)") from exc
-        raise ProtocolError(f"unknown message type {kind!r}")
+            raise ProtocolError(
+                "invalid {kind}: {count} error(s)",
+                "message.invalid",
+                kind=str(kind),
+                count=exc.error_count(),
+            ) from exc
+        # What was sent, as Python writes it: a name in quotes, or None, a number, a list.
+        raise ProtocolError("unknown message type {kind}", "message.unknown_type", kind=repr(kind))
 
     def _set_snapshot(self, m: MemberLive, state: dict) -> None:
         m.snapshot = enforce_sharing(state, m.share)
@@ -928,12 +963,13 @@ class Fleet:
             ):
                 await v.ws.close(code=4001, message=b"signed out")
 
-    async def close_member_views(self, member_id: str, reason: str) -> None:
+    async def close_member_views(self, member_id: str, reason: dict) -> None:
         """A member was suspended, lost the role or was removed: every fleet view they
-        have open closes, browsers and PCs' relays alike."""
+        have open closes, browsers and PCs' relays alike. ``reason`` as for ``drop_agent``:
+        a close carries only its sentence, which no page shows."""
         for v in list(self.viewers):
             if v.member_id == member_id:
-                await v.ws.close(code=4003, message=reason.encode()[:120])
+                await v.ws.close(code=4003, message=reason["error"].encode()[:120])
 
     async def close_agent_views(self, agent_id: int) -> None:
         """A PC was unlinked: the fleet view its key opened closes."""

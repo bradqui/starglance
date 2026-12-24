@@ -19,6 +19,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from . import fleetlink, gamebuild
+from .errors import Coded
 from .gamecfg import CfgFile
 from .installs import Install
 
@@ -27,7 +28,7 @@ MAX_LENGTH = 128
 HEADER = "authorization"
 
 
-class PassphraseError(ValueError):
+class PassphraseError(Coded, ValueError):
     """A pasted passphrase the game couldn't have made."""
 
 
@@ -64,8 +65,10 @@ def paste(channel: str, text: str) -> None:
         return
     if not usable(text):
         raise PassphraseError(
-            f"That isn't a passphrase the game makes: up to {MAX_LENGTH} letters, digits "
-            "and symbols. Copy it again from the game's Options."
+            "That isn't a passphrase the game makes: up to {most} letters, digits "
+            "and symbols. Copy it again from the game's Options.",
+            "game.bad_passphrase",
+            most=MAX_LENGTH,
         )
     fleetlink.save_token(_key(channel), text)
 
