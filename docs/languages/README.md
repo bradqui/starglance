@@ -10,6 +10,23 @@ Every language but English was first translated by a machine. It stays marked th
 - **Read a language through:** start with the list on its page. When you've been through the file, say so in your pull request, and the app will name you as its reader.
 - **Change a term:** change it everywhere it's used, and in the table on the language's page, in the same pull request.
 
+## A language of your own
+
+You don't need the project to use your own words. A language file is plain text that Starglance opens on your PC, and it can be a whole translation or just a handful of strings: your org's name for a wing, say.
+
+1. In the app, open **Settings → Look**, pick the language you want to start from under **Language**, and click **Save the words as a file**.
+2. Open the file in any text editor. Under `words` there's one string on each line, with its key on the left. Change the text on the right. You can delete every line you didn't change, and the file still works.
+3. Give it a `name`, say which language it is in `for` if it's a new one (`nl`, `pl`), and leave `base` as it is. That's the language every string you didn't change shows in.
+4. Back in **Settings → Look**, click **Open a file** and pick yours. Starglance shows how many strings it will use and how many it left out, and why, before it adds anything.
+
+The rules below hold for your file too, but nothing is refused whole: a string that breaks one is left out and shows in the `base` language. There's no `max` check for a file of your own, so look at the page and see that your words fit.
+
+The strings marked `locked` in `notes.json` are never taken from a file of your own. They ask people to trust something, so only the languages the project supplies may word them. Saving a language's words leaves them out already.
+
+[FILES.md](../FILES.md) has the format.
+
+**To send your language to the project,** so that everybody gets it, or so that your fixes go into a language Starglance already comes in: open a pull request that puts your strings into `web/src/lang/<tag>.json`, or open an issue and attach your file if pull requests aren't your thing. A language Starglance doesn't come in yet starts with an issue, because the list is the game's own languages for now.
+
 ## The rules a file has to keep
 
 `web/lang-files.test.ts` checks them, and `npm test` in `web/` runs it.

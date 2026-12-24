@@ -41,7 +41,7 @@
     error = null;
     try {
       const shot = (await picture.take()) ?? undefined;
-      done = await saved({ kind: layout ? "layout" : "theme", version: await version(), by: cleanText(by), layouts: layout ? [layout] : [], themes: mine ? [mine] : [], pages: [], look: null, picture: shot }, fileName(name, kind));
+      done = await saved({ kind: layout ? "layout" : "theme", version: await version(), by: cleanText(by), layouts: layout ? [layout] : [], themes: mine ? [mine] : [], pages: [], languages: [], look: null, picture: shot }, fileName(name, kind));
     } catch (e) {
       const why = sayOf(e);
       error = () => t("share.send.failed", { why: why() });

@@ -58,7 +58,10 @@
   import { usePageZoom } from "./lib/pagezoom.svelte";
   import { keepAwake } from "./lib/wakelock.svelte";
   import { phone } from "./lib/phone.svelte";
+  import { mineId } from "./lib/lang/choice";
+  import { followOwn } from "./lib/lang/choose";
   import { maybe, t } from "./lib/lang/lang.svelte";
+  import { languageStore } from "./lib/lang/mine.svelte";
   import T from "./components/T.svelte";
 
   // The demo page (GitHub Pages) passes a recording player instead of the agent's socket,
@@ -303,6 +306,19 @@
   });
   $effect(() => {
     if (!demo && live.socket === "open") untrack(() => (void layoutStore.load(), void themeStore.load()));
+  });
+  // A language of the player's own (decision 345.4) is the PC's to give, like those: a page
+  // that chose one asks for them, and follows what the PC has. Its words may have been
+  // replaced there, or the language removed, and then this page is in the supplied one it
+  // started from.
+  const ownLang = $derived(demo ? null : mineId(prefs.lang));
+  $effect(() => {
+    if (ownLang && live.socket === "open") untrack(() => void languageStore.want());
+  });
+  $effect(() => {
+    if (!ownLang || !languageStore.loaded) return;
+    const own = languageStore.get(ownLang);
+    untrack(() => void followOwn(prefs, own));
   });
   $effect(() => themeStore.wear(prefs.theme));
   const screen = $derived(screenOf(pageSize().w, pageSize().h, phoneOn));

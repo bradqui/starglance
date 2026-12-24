@@ -30,6 +30,10 @@ Under **Settings → Look**, the **design** is how the dashboard is drawn, and t
 - **Theme** has two of our own and one for each of seventeen ship makers. Ours are **Starlight**, which is the default, and **Deep Space**. The makers' themes have their colors, their typefaces, and details you'd recognize, like Drake's hazard stripes or Argo's orange band.
 - **Scheme** is dark or light, and every design has both.
 - **Language** puts Starglance in one of the languages Star Citizen comes in, and on your PC the tray menu follows. Every language but English was first translated by a machine, and the setting says so until someone who speaks it has read it through. The Tools pages are still in English.
+
+  You can also use a language of your own, from a file. It can be a whole translation into a language Starglance doesn't come in, or only your org's words for a few things. On your PC, **Save the words as a file** saves every string of the language you picked as plain text. Change the ones you want in any text editor, delete the rest if you like, and click **Open a file**. Starglance shows you who the file says made it and how many strings it changes before it adds anything, and then it's in the list under **Your own**. Anything the file doesn't change stays in the language it started from.
+
+  A file from somebody else is safe to open. Starglance reads every string first and leaves out any it can't use. The strings that ask you to trust something, like the ones about linking a fleet or giving a device Full control, always stay in Starglance's own words, whatever a file says. Your own languages are kept on your PC, and your phone or tablet can use them once it's paired. You can only open or remove one on the PC.
 - **Your themes** are the ones you made yourself, with your own colors, backgrounds, gauges, and typefaces. [Your own themes](/guide/themes) explains how to make one.
 
 <div class="shots">

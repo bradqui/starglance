@@ -371,14 +371,18 @@ def shared_name(name: object) -> str:
     return (stem or "Starglance") + SHARED_EXT
 
 
+_SHARED_TEXT = re.compile(rb'\{\s*"starglance"\s*:')
+
+
 def shared_file(data: object) -> bytes:
     """The bytes the page made, checked for being its kind of file: compressed, or the plain
-    text of one."""
+    text of one (a language of your own is saved as text with a string to a line, to be
+    changed in any editor: decision 345.1)."""
     try:
         content = base64.b64decode(str(data), validate=True)
     except ValueError:
         content = b""
-    if not content.startswith((b"\x1f\x8b", b'{"starglance":')):
+    if not (content.startswith(b"\x1f\x8b") or _SHARED_TEXT.match(content)):
         raise ValueError("That isn't a Starglance file.")
     if len(content) > SHARED_MAX:
         raise ValueError("It's too big for one file.")
@@ -459,9 +463,9 @@ class Api:
         return str(chosen[0]) if chosen else None
 
     def save_file(self, name: str, data: str) -> dict:
-        """A layout, a theme or a backup (decision 304.1), saved where the player says in
-        Windows' own dialog. Only that: always our extension, never larger than a page could
-        read again, and nothing is written without the dialog."""
+        """A layout, a theme, a language or a backup (decisions 304.1 and 345.1), saved where
+        the player says in Windows' own dialog. Only that: always our extension, never larger
+        than a page could read again, and nothing is written without the dialog."""
         a = self._app
         if a is None or a.window is None:
             return {"error": "The app's window isn't open."}

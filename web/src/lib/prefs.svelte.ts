@@ -9,7 +9,8 @@ import { DEFAULT_THEME, THEME_BY_ID, type Scheme } from "./themes";
 import { isThemeId } from "./look/id";
 import { readAngle, type Angle } from "./holo/angle";
 import { PREFS_KEY, readChoice } from "./lang/choice";
-import { lang, showDefault, showLanguage } from "./lang/lang.svelte";
+import { showChoice } from "./lang/choose";
+import { lang } from "./lang/lang.svelte";
 
 export type ShipModels = "ask" | "real" | "generic" | "outline";
 /** Which holograms stay still (issue 263): none (they turn), the Ship panel's, or every one. */
@@ -83,8 +84,9 @@ export interface Prefs {
   /** Grid's arrangement. */
   full: Layout;
   compact: Layout;
-  /** The language chosen in this browser (decision 344.1): a tag Starglance comes in, or ""
-   * while nobody has chosen. "" is English as the page always was, numbers and dates the
+  /** The language chosen in this browser (decision 344.1): a tag Starglance comes in,
+   * `mine:<id>` for one of the player's own that the PC keeps (decision 345.4), or "" while
+   * nobody has chosen. "" is English as the page always was, numbers and dates the
    * browser's way; "en" is English chosen, with English numbers. */
   lang: string;
   /** The question a new version asks once was answered Not now (decision 344.2). */
@@ -211,9 +213,7 @@ export class PrefsStore {
       this.#heard = true;
       this.value.lang = tag;
       this.value.langAsked = asked;
-      if (!shows) return;
-      if (tag && lang.supplied.includes(tag)) void showLanguage(tag);
-      else showDefault();
+      if (shows) void showChoice(tag);
     });
   }
 

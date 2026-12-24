@@ -29,10 +29,16 @@ beatCss();
 installHints();
 const target = document.getElementById("app")!;
 // The page's language is in hand before anything is drawn, so nothing shows in English first.
-const [hub] = await Promise.all([detectMode(), startLanguage()]);
+// (A language of the player's own is the PC's to give, so only a connected page of the
+// agent's asks for one: decision 345.4.)
+const mode = detectMode();
+const [hub] = await Promise.all([mode, startLanguage(mode.then((fleet) => !fleet && connected))]);
 // Only this PC's own cockpit page tells the agent which language its menus take (decision
 // 344.4): a hub's page and a paired device each have their own, and no say over the PC's.
-if (!hub && connected) home.onPc = () => !view.remote;
+if (!hub && connected) {
+  home.onPc = () => !view.remote;
+  home.cockpit = () => true;
+}
 // Each home loads only its own code (the shared parts are split out by the build).
 export default hub
   ? mount((await import("./components/fleet/FleetApp.svelte")).default, { target, props: { mode: hub } })

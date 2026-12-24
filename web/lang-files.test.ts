@@ -10,7 +10,10 @@ import { THEMES } from "./src/lib/themes";
 import { LIGHT_KEYS } from "./src/lib/types";
 import en from "./src/lang/en.json";
 import notes from "./src/lang/notes.json";
+import { lockedKeys } from "./lang";
+import { hidden } from "./src/lib/lang/hidden";
 import { KEY } from "./src/lib/lang/lang.svelte";
+import { LOCKED } from "./src/lib/lang/locked";
 import { language, LANGUAGES } from "./src/lib/lang/languages";
 import { asks, fits, parse, pluralCases } from "./src/lib/lang/message";
 
@@ -23,9 +26,7 @@ const about = notes as Record<string, { note?: string; max?: number; locked?: bo
 const tags = readdirSync(DIR).filter((f) => f.endsWith(".json") && f !== "notes.json").map((f) => f.slice(0, -5));
 const read = (tag: string) => JSON.parse(readFileSync(resolve(DIR, `${tag}.json`), "utf8")) as Record<string, unknown>;
 const length = (s: string) => [...new Intl.Segmenter().segment(s)].length;
-/** What never belongs in a string: control characters, ones that turn the text's direction
- *  around, and ones that can't be seen. (A no-break space is fine: French needs it.) */
-const HIDDEN = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/;
+// (What never belongs in a string, the project's or a player's own: lib/lang/hidden.ts.)
 
 describe("the English file", () => {
   it("has keys of one shape, none the start of another", () => {
@@ -39,7 +40,7 @@ describe("the English file", () => {
   it("has only messages the reader takes, within the room they're given", () => {
     for (const [k, text] of Object.entries(english)) {
       expect(typeof text === "string" && parse(text) !== null, k).toBe(true);
-      expect(HIDDEN.test(text), k).toBe(false);
+      expect(hidden(text), k).toBe(false);
       expect(text, k).toBe(text.trim());
       const max = about[k]?.max;
       if (max) expect(length(text), `${k} is longer than ${max}`).toBeLessThanOrEqual(max);
@@ -74,6 +75,27 @@ describe("the English file", () => {
   });
 });
 
+describe("the strings only a supplied language may word", () => {
+  // A language of the player's own never changes them (decision 345.1). The page knows
+  // which they are from the build (web/lang.ts, `__LOCKED__`), not from the notes, which
+  // aren't shipped.
+  const locked = Object.keys(about).filter((k) => about[k].locked);
+
+  it("are handed to the page by the build, every one and nothing else", () => {
+    expect(locked.length).toBeGreaterThan(400);
+    expect(lockedKeys()).toEqual(locked);
+    expect(LOCKED && [...LOCKED]).toEqual(locked);
+    for (const config of ["vite.config.ts", "vite.showcase.config.ts"]) expect(readFileSync(resolve(__dirname, config), "utf8"), config).toMatch(/plugins: \[[^\]]*\blang\(\)/);
+  });
+
+  it("include everything the dialog that opens a player's language file says about it", () => {
+    // (No file can reword the dialog that checks it, the line that says whose it is, or
+    // the question that removes it.)
+    for (const k of ["language.open.title", "language.open.base.hint", "language.open.covers.hint", "language.open.locked", "language.open.dropped", "language.open.dropped_why", "language.open.nothing", "language.open.add", "share.open.name.by", "look.language.hint.own", "look.language.hint.own_unnamed", "look.language.own.remove_ask", "look.language.own.remove_yes"])
+      expect(locked, k).toContain(k);
+  });
+});
+
 describe("every other language's file", () => {
   it("is one of the languages Starglance comes in", () => {
     expect(tags).toContain("en");
@@ -99,7 +121,7 @@ describe("every other language's file", () => {
           if (m === null) wrong.push(`${k}: not a message`);
           else if (!fits(m, e)) wrong.push(`${k}: uses a value or a tag the English doesn't have`);
           else if ([...asks(e).tags].some((x) => !asks(m).tags.has(x))) wrong.push(`${k}: lost a tag the English has`);
-          else if (HIDDEN.test(text as string)) wrong.push(`${k}: has a character that can't be seen`);
+          else if (hidden(text as string)) wrong.push(`${k}: has a character that can't be seen`);
           else if (text !== (text as string).trim()) wrong.push(`${k}: starts or ends with a space`);
           else if (about[k]?.max && length(text as string) > about[k].max!) wrong.push(`${k}: longer than ${about[k].max}`);
           else for (const p of pluralCases(m)) for (const c of p.cases) if (!categories(p.ordinal).includes(c)) wrong.push(`${k}: ${tag} has no plural "${c}"`);
