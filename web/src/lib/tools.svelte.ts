@@ -105,8 +105,8 @@ export const TOOLS: { id: ToolId; name: string; sub: string; icon: string }[] = 
     id: "mining",
     name: "Quarry",
     sub: "Your mining runs, ships and bags",
-    // A pickaxe: the handle and the head.
-    icon: "M3 13.5 10 6.5 M6.5 3.5c3 -1 5.5 -0.5 7 2 M9 4.5l2.5 2.5",
+    // A pickaxe: the handle and a two-pointed head.
+    icon: "M2.5 14 11 5.5 M5.5 2.5Q12.5 4 14 11Q11.8 7.2 10.55 5.95Q9.3 4.7 5.5 2.5z",
   },
   {
     id: "refinery",
