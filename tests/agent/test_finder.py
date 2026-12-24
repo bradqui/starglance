@@ -650,16 +650,9 @@ def test_the_repo_has_no_key():
     assert "uex-token" in (root / ".gitignore").read_text(encoding="utf-8").splitlines()
 
 
-@pytest.mark.parametrize(
-    ("packaged", "build", "version"),
-    [(True, "", "7"), (True, "feat-tools-finder", "0"), (False, "", "0")],
-    ids=["release", "test build", "from source"],
-)
-def test_only_a_release_has_a_releases_number(monkeypatch, packaged, build, version):
-    monkeypatch.setattr(publiclists, "KEY_VERSION", "7")
-    monkeypatch.setattr(publiclists, "BUILD", build)
-    monkeypatch.setattr(sys, "frozen", packaged, raising=False)
-    assert publiclists.key_version() == version
+def test_the_version_is_as_its_set_on_uex():
+    """One exact version, for every build: anything else is refused."""
+    assert publiclists.KEY_VERSION == "1.0"
 
 
 def test_the_key_goes_to_uex_alone_and_is_seen_nowhere_else(home, monkeypatch, caplog):
@@ -680,7 +673,7 @@ def test_the_key_goes_to_uex_alone_and_is_seen_nowhere_else(home, monkeypatch, c
             await real.set_on(True, "finder")
             await settled(real)
             assert sorted(site.asked[-len(LISTS) :]) == sorted(LISTS), "every list there is"
-            assert site.keys == [(f"Bearer {KEY}", publiclists.key_version())] * len(LISTS)
+            assert site.keys == [(f"Bearer {KEY}", "1.0")] * len(LISTS)
             states.append(real.state())
             await real.set_on(False)
 
@@ -701,17 +694,18 @@ def says(status: str, code: int):
 
 
 @pytest.mark.parametrize(
-    ("build", "version"), [("", "1"), ("feat-tools-finder", "0")], ids=["release", "test build"]
-)
-@pytest.mark.parametrize(
     "no",
-    [says("not_allowed", 403), says("not_allowed", 200), lambda n: web.Response(status=401)],
-    ids=["403", "200", "401"],
+    [
+        lambda n: fake_uex.refused(),
+        says("upgrade_required", 200),
+        says("not_allowed", 403),
+        says("not_allowed", 200),
+        lambda n: web.Response(status=401),
+        lambda n: web.Response(status=426),
+    ],
+    ids=["as UEX says it", "with a 200", "403", "200", "401", "426"],
 )
-def test_a_refused_key_is_asked_less_and_less_and_never_without(monkeypatch, no, build, version):
-    monkeypatch.setattr(publiclists, "BUILD", build)
-    monkeypatch.setattr(sys, "frozen", True, raising=False)
-
+def test_a_refused_key_is_asked_less_and_less_and_never_without(monkeypatch, no):
     async def work():
         async with Uex() as site:
             monkeypatch.setattr(uex, "API", site.url)
@@ -727,9 +721,11 @@ def test_a_refused_key_is_asked_less_and_less_and_never_without(monkeypatch, no,
                 f.touch("finder")
                 await settled(f)
                 assert len(site.asked) == 1, "the rest of the download stops"
-                assert site.keys == [(f"Bearer {KEY}", version)], "and no try without the key"
+                assert site.keys == [(f"Bearer {KEY}", "1.0")], "and no try without the key"
                 said = f.state()["uex"]
                 assert said["refused"] and "this version" in said["error"]
+                shown = json.dumps(f.state())
+                assert "1.0" not in shown and "not supported" not in shown, "not in UEX's words"
                 assert f.catalog.things.keys() == kept.things.keys(), "the last lists stay"
                 now[0] += wait - 1
                 f.touch("finder")

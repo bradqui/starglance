@@ -36,7 +36,6 @@ import logging
 import os
 import random
 import re
-import sys
 import threading
 import time
 from collections.abc import Callable
@@ -47,7 +46,7 @@ from starglance_shared import uex
 from starglance_shared.prices import OLD_DAYS, Catalog
 from starglance_shared.uex import BadList
 
-from . import BUILD, __version__, paths
+from . import __version__, paths
 
 log = logging.getLogger(__name__)
 
@@ -68,18 +67,10 @@ KEY_FILE = Path(__file__).parent / "uex-token"
 """UEX's key for the app. The build of a release or a test build puts it there; the source
 never has it. The build looks for this name, or the header's, in the agent's code, so both
 stay in this file."""
-KEY_VERSION = "1"
-"""Sent with the key: UEX takes it only from versions on its list. It isn't the app's, and goes
-up only to cut off the versions before (decision 287.7)."""
-TEST_KEY_VERSION = "0"
-"""A test build's instead, and a copy's run from source, whatever a release's is: they all have
-one key, so this is how a bad test build is cut off without touching players."""
-
-
-def key_version() -> str:
-    """A release's number is only for the packaged app players have."""
-    release = getattr(sys, "frozen", False) and not BUILD
-    return KEY_VERSION if release else TEST_KEY_VERSION
+KEY_VERSION = "1.0"
+"""Sent with the key, by every build that has it: UEX takes the key only with the one version
+that's set there, exactly as written. It isn't the app's. Raising it on UEX cuts off every copy
+that sends the old one at once, so it's for an emergency (decision 287.7)."""
 
 
 def app_key(path: Path | None = None) -> str | None:
@@ -348,13 +339,13 @@ class PublicLists:
     async def _get(self, http: aiohttp.ClientSession, name: str) -> bytes:
         headers = {}
         if self._key and self.api == uex.API:  # UEX itself, never a stand-in
-            headers = {"Authorization": f"Bearer {self._key}", "X-Client-Version": key_version()}
+            headers = {"Authorization": f"Bearer {self._key}", "X-Client-Version": KEY_VERSION}
         async with http.get(self.api + name, allow_redirects=False, headers=headers) as r:
             after = r.headers.get("Retry-After", "")
             wait_s = min(float(after), 24 * HOUR) if after.isdecimal() else 0
             if r.status == 429:
                 raise Refused(wait_s)
-            if r.status == 401:
+            if r.status in (401, 426):  # 426: seen for a version that isn't the one set
                 raise KeyRefused
             if r.status == 403:
                 # UEX's own no is about the key; another's (a firewall's page) will pass.
