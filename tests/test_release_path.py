@@ -226,7 +226,14 @@ def test_the_uex_token_is_only_in_the_agent_job_and_never_in_a_dry_run():
     assert "run: python packaging/uextoken.py write build/uex-token" in write
     assert "          UEX_TOKEN: ${{ !inputs.dry_run && secrets.UEX_TOKEN || '' }}\n" in check
     assert "run: uv run --no-sync python packaging/uextoken.py check dist/starglance.exe" in check
+    # A release whose app sends the token stops here without one (packaging/uextoken.py), and
+    # nothing lets it go on; a dry run skips the step, so it never fails over the token.
+    script = (ROOT / "packaging" / "uextoken.py").read_text(encoding="utf-8")
+    stops = script.split("def write(", 1)[1].split("def ", 1)[0]
+    assert "== OURS and reads(agent):\n            raise SystemExit(" in stops
+    assert 'OURS = "bradqui/starglance"' in script
     for step in (write, check):
+        assert "continue-on-error" not in step and "||" not in step.split("run:", 1)[1]
         assert step.count("secrets.") == 1 and "UEX_TOKEN" not in step.split("run:", 1)[1]
     # Written after the program files are signed, packed next, checked in the exe that ships.
     order = [

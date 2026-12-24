@@ -175,15 +175,15 @@ One-time setup (done): **Settings → Pages → Source: GitHub Actions**.
 The price lists come from UEX, which knows an app by a token of its own. Releases carry Starglance's (`packaging/uextoken.py`, decision 350.1), so UEX can tell it's us and we can cut an old version off. **It isn't in the source, and it isn't a secret once it's out:** anyone can read it out of the exe, and UEX lets open-source projects use its API. It's kept out of the repository, the logs and test builds so that it's ours to change, not because it protects anything.
 
 - **Where it is:** the secret `UEX_TOKEN` of the `release` environment. Never make it a *repository* secret: any workflow on any branch could read that, dry runs included.
-- **Which builds have it:** Stable releases and betas, once they're approved. Dry runs, pull requests, forks and an exe you build yourself have none and work the same, asking UEX without one.
+- **Which builds have it:** Stable releases and betas, once they're approved. Dry runs, pull requests, forks and an exe you build yourself have none, never fail over it, and ask UEX without one.
 - **How it gets in:** the `agent` job writes it to `build/uex-token`, and the spec packs that as `starglance/uex-token`, beside the agent's own modules. The last check before the checksum opens the finished exe and says whether it holds the token it was given, yes or no; the release fails if it doesn't, and a dry run fails if the exe holds any.
-- **Without the secret** the release goes ahead with a warning, on the run's page too, and its exe asks UEX without a token.
+- **Without the secret a release fails**, Stable or beta, once the app has the code that sends the token: UEX's lock and its counts only work if every call carries it. Until that code is on `main` the release goes ahead with a warning, on the run's page too. So **add the secret before the first release that has the Finder.** If a release stopped for this, add the secret and run it again (**Actions → Release → Run workflow**, with the tag).
 
 **Setting it up** (the repository's owner):
 
 1. On UEX, under **My Apps**, make the app's key, and list the client versions it's for. The app sends a small number of its own as `X-Client-Version`, first `1`. It isn't Starglance's version: one key and one number serve every release, Stable and beta.
 2. On GitHub: **Settings → Environments → release → Environment secrets → Add environment secret**, name `UEX_TOKEN`. Paste the key there and nowhere else: not in an issue, a chat or a session with an AI.
-3. The next release has it. The run's page has no warning about it, and the check says `starglance.exe holds a UEX token: yes`. That shows it's in the exe, not that UEX takes it: install that release (a beta first), switch the price lists on and see them arrive.
+3. The next release has it: the check on the finished exe says `starglance.exe holds a UEX token: yes`. That shows it's in the exe, not that UEX takes it: install that release (a beta first), switch the price lists on and see them arrive.
 
 **Cutting old versions off** takes no new key:
 

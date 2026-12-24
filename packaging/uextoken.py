@@ -8,7 +8,9 @@ with the token in the environment as ``UEX_TOKEN`` and never on a command line:
 
 1. ``python packaging/uextoken.py write build/uex-token``: the token into a file, which the
    spec packs beside the agent's modules when ``STARGLANCE_UEX_TOKEN_FILE`` names it. With no
-   token it writes nothing and warns, and the exe asks UEX without one;
+   token it writes nothing, and stops the release if this app is one that sends it: UEX's
+   lock and its counts only work if every call carries it. An app that doesn't read it yet,
+   and a fork, which can't have it, get a warning;
 2. ``python packaging/uextoken.py check dist/starglance.exe``: the finished exe holds exactly
    that token, or none when there is none (a dry run, a fork). It says yes or no.
 
@@ -27,6 +29,11 @@ from pathlib import Path
 ENV = "UEX_TOKEN"
 NAME = "starglance/uex-token"
 """Inside the exe: beside the agent's own modules, where the agent reads it."""
+OURS = "bradqui/starglance"
+"""The repository whose releases must have it."""
+AGENT = Path(__file__).resolve().parents[1] / "agent" / "starglance"
+_READER = ("uex-token", "X-Client-Version")
+"""What the agent's code says once it reads the token's file, or sends the token."""
 _PLAIN = re.compile(r"[\x21-\x7e]{8,1024}")
 """One line that can go in a header: no spaces, no line ends, nothing past ASCII."""
 
@@ -39,11 +46,23 @@ def token() -> str:
     return value
 
 
-def write(file: Path) -> bool:
-    """The token into ``file``; no token, no file. Says which."""
+def reads(agent: Path = AGENT) -> bool:
+    """Does the agent being built have the code that reads the token?"""
+    return any(
+        word in path.read_text(encoding="utf-8") for path in agent.rglob("*.py") for word in _READER
+    )
+
+
+def write(file: Path, *, agent: Path = AGENT) -> bool:
+    """The token into ``file``; no token, no file, and no release if the app would send it."""
     value = token()
     file.unlink(missing_ok=True)  # never one an earlier build left
     if not value:
+        if os.environ.get("GITHUB_REPOSITORY") == OURS and reads(agent):
+            raise SystemExit(
+                f"::error::No {ENV} secret in the release environment, and this app sends it "
+                'with every call to UEX. Add it first (docs/RELEASING.md, "The UEX token").'
+            )
         said = f"No {ENV} secret: this exe asks UEX for its lists without a token."
         print(f"::warning::{said}")
         if summary := os.environ.get("GITHUB_STEP_SUMMARY"):

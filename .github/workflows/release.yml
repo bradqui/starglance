@@ -298,8 +298,8 @@ jobs:
           exclude-environment-credential: true # only the sign-in above
       # The UEX app token (packaging/uextoken.py, docs/RELEASING.md "The UEX token"): a secret
       # of the `release` environment, so no run gets it before the approval, and a dry run
-      # never. It comes in by the environment, only here and in the check below; without it
-      # the exe is built the same and asks UEX without one.
+      # never. It comes in by the environment, only here and in the check below. Without it
+      # this step stops a release whose app sends it, and only warns before there is one.
       - name: The UEX token, for the exe
         if: ${{ !inputs.dry_run }}
         env:

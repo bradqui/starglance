@@ -19,6 +19,7 @@ EXE = Path("starglance.exe")
 def _no_token(monkeypatch):
     monkeypatch.delenv("UEX_TOKEN", raising=False)
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    monkeypatch.delenv("GITHUB_REPOSITORY", raising=False)  # CI sets it
 
 
 def test_the_token_is_written_as_one_plain_line_and_never_said(tmp_path, monkeypatch, capsys):
@@ -39,6 +40,27 @@ def test_no_token_is_a_warning_and_no_file(tmp_path, monkeypatch, capsys):
     assert not file.exists()
     assert "::warning::" in capsys.readouterr().out
     assert "without a token" in summary.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("given", [None, "", " \n"])
+@pytest.mark.parametrize("code", ['FILE = "uex-token"', 'headers = {"X-Client-Version": "1"}'])
+def test_an_app_that_sends_the_token_isnt_released_without_it(tmp_path, monkeypatch, given, code):
+    agent, file = tmp_path / "starglance", tmp_path / "uex-token"
+    (agent / "part").mkdir(parents=True)
+    (agent / "__init__.py").write_text("", encoding="utf-8")
+    monkeypatch.setenv("GITHUB_REPOSITORY", uextoken.OURS)
+    if given is not None:
+        monkeypatch.setenv("UEX_TOKEN", given)
+    assert uextoken.write(file, agent=agent) is False  # nothing reads it yet: a warning
+    (agent / "part" / "reader.py").write_text(code, encoding="utf-8")
+    with pytest.raises(SystemExit) as stop:
+        uextoken.write(file, agent=agent)
+    assert "::error::No UEX_TOKEN" in str(stop.value) and not file.exists()
+    monkeypatch.setenv("GITHUB_REPOSITORY", "someone/starglance")  # a fork can't have it
+    assert uextoken.write(file, agent=agent) is False
+    monkeypatch.setenv("GITHUB_REPOSITORY", uextoken.OURS)
+    monkeypatch.setenv("UEX_TOKEN", MADE_UP)
+    assert uextoken.write(file, agent=agent) is True
 
 
 @pytest.mark.parametrize("bad", ["made-up one", "made-up\nof-two-lines", "made-up-tokén", "short"])
