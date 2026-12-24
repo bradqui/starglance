@@ -74,6 +74,20 @@ SHARE_LABEL = {
     "combat": "Combat",
 }
 
+TERMINAL_STEPS = {"uplink.not_linked": " Run: starglance link"}
+"""What the terminal's line about a fleet adds after a status's sentence, by its code: the
+sentence says only what's wrong, since pages show it in any language, and what to type next
+is for whoever reads the terminal (it reads as it always did)."""
+
+
+def fleet_line(label: str, s: dict) -> str:
+    """The terminal's line for a fleet's link that connected or was refused (``s``: the
+    uplink's status)."""
+    who = f" as {s['member']}" if s.get("member") else ""
+    words = s.get("message") or ""
+    words += TERMINAL_STEPS.get(s.get("message_code") or "", "")
+    return f"Fleet {label}: {s['state']}{who}. {words}".rstrip()
+
 
 class AgentControl:
     """One uplink per fleet that's switched on (a PC can be in several orgs' fleets)."""
@@ -157,10 +171,7 @@ class AgentControl:
         def status(s: dict) -> None:
             self.pipeline._notify("uplink", s)
             if s.get("state") in ("connected", "rejected"):
-                who = f" as {s['member']}" if s.get("member") else ""
-                self.announce(
-                    f"Fleet {fleet.label}: {s['state']}{who}. {s.get('message') or ''}".rstrip()
-                )
+                self.announce(fleet_line(fleet.label, s))
             update = s.get("update")
             if update and s.get("state") == "connected":
                 self.announce(
@@ -920,7 +931,7 @@ class AgentControl:
             if invite:
                 name = name.strip() or self.state()["suggested_name"] or ""
                 if not name:
-                    raise LinkError("Choose a display name.", "fleetlink.name_missing")
+                    raise LinkError("Choose a display name.", "name.missing")
                 fleet = await join(hub, invite, name, machine=pc)
             else:
                 self._joining = hub
