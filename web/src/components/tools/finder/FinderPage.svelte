@@ -1,7 +1,8 @@
 <script lang="ts">
   // The Finder's page (decision 287.3): a shop's layout. Sections and filters, the results,
   // and the picked item's prices, each scrolling on its own on a big screen; with less room
-  // the sections become a list, and on a phone the picked item takes the page. The agent
+  // the sections become a list, and on a phone the filters fold away and the picked item
+  // takes the page. With nothing looked for it shows the sections (decision 287.6). The agent
   // searches (lib/finder.svelte.ts); only the PC switches it on or off (decision 287.2).
   import { untrack } from "svelte";
   import {
@@ -121,9 +122,17 @@
 
   const located = $derived(results?.located ?? false);
   const narrowed = $derived(!!(query.q.trim() || query.section || query.way || query.here));
+  /** With nothing looked for, the sections to pick from. */
+  const browse = $derived(results?.sections?.length ? results.sections : null);
+  let root = $state<HTMLElement>();
   function section(name: string, category = "") {
     query.section = name;
     query.category = category;
+  }
+  /** From the sections shown as results: what's picked starts at the top, on a page too. */
+  function enter(name: string, category = "") {
+    section(name, category);
+    if (!framed) root?.scrollIntoView({ block: "start" });
   }
   function clear() {
     Object.assign(query, { q: "", section: "", category: "", way: "", here: false });
@@ -173,6 +182,9 @@
   const single = $derived(phone.on || (width > 0 && width < 700));
   const aside = $derived(!single && width >= 1000);
   const listShown = $derived(!single || !picked);
+  // On a phone the filters fold behind a button, which says how many are on.
+  let unfolded = $state(false);
+  const filtersOn = $derived((query.way ? 1 : 0) + (query.here ? 1 : 0));
 
   const SORTS: { id: Sort; label: string }[] = [
     { id: "near", label: "Nearest" },
@@ -215,7 +227,7 @@
   />
 {/snippet}
 
-<div class="finder" class:single class:page={framed} bind:clientWidth={width}>
+<div class="finder" class:single class:page={framed} bind:clientWidth={width} bind:this={root}>
   {#if !s}
     <p class="wait">{failed || (socket === "open" ? "Waiting for the agent…" : view.remote ? "Can't reach the PC." : "Can't reach the agent.")}</p>
   {:else if !s.uex.on}
@@ -298,52 +310,80 @@
         <section class="card panel-frame results" aria-label="Results">
           <div class="head">
             {#if !aside}
-              <select class="set-select" aria-label="Section" value={chosen} onchange={(e) => section(...(e.currentTarget.value.split("|") as [string, string?]))}>
-                <option value="">Everything</option>
-                {#each s.sections as sec (sec.name)}
-                  <option value="{sec.name}|">{sec.name} ({sec.n})</option>
-                  {#if sec.categories.length > 1}
-                    {#each sec.categories as c (c.name)}<option value="{sec.name}|{c.name}">&nbsp;&nbsp;{c.name} ({c.n})</option>{/each}
-                  {/if}
-                {/each}
-              </select>
-              <div class="tight">{@render filters()}</div>
+              <div class="pickers">
+                <select class="set-select" aria-label="Section" value={chosen} onchange={(e) => section(...(e.currentTarget.value.split("|") as [string, string?]))}>
+                  <option value="">Everything</option>
+                  {#each s.sections as sec (sec.name)}
+                    <option value="{sec.name}|">{sec.name} ({sec.n})</option>
+                    {#if sec.categories.length > 1}
+                      {#each sec.categories as c (c.name)}<option value="{sec.name}|{c.name}">&nbsp;&nbsp;{c.name} ({c.n})</option>{/each}
+                    {/if}
+                  {/each}
+                </select>
+                {#if single}
+                  <button type="button" class="set-btn fold" class:on={filtersOn > 0} aria-expanded={unfolded} aria-controls="finder-filters" onclick={() => (unfolded = !unfolded)}
+                    >{filtersOn ? `Filters: ${filtersOn} on` : "Filters"}</button
+                  >
+                {/if}
+              </div>
+              {#if !single || unfolded}<div class="tight" id="finder-filters">{@render filters()}</div>{/if}
             {/if}
             <div class="row">
               <h2 class="title">{query.category || query.section || "Everything"} <span class="muted num" aria-live="polite">{results ? price(results.total) : ""}</span></h2>
-              <Seg label="Sort by" options={SORTS} bind:value={query.sort} />
+              {#if !browse}<Seg label="Sort by" options={SORTS} bind:value={query.sort} />{/if}
             </div>
-            {#if results && !located && query.sort === "near"}
+            {#if results && !browse && !located && query.sort === "near"}
               <p class="small">Starglance doesn't know where you are right now, so the lowest price comes first.</p>
             {/if}
             {#if searchFailed}<p class="set-alert warn">{searchFailed}</p>{/if}
           </div>
           <div class="list" bind:this={list}>
-            {#each results?.rows ?? [] as r (r.id)}
-              <button type="button" class="item" class:on={picked === r.id} aria-pressed={picked === r.id} data-id={r.id} onclick={() => pick(r.id)}>
-                <span class="what">
-                  <span class="name">{r.name}</span>
-                  <span class="sub">{r.category}{#if r.ways.includes("rent")}<span class="chip way">{r.ways.length > 1 ? "Buy or rent" : "Rent"}</span>{/if}</span>
-                  <span class="sub">{r.near.shop}, {whereabouts(r.near)}</span>
-                </span>
-                <span class="cost">
-                  <span class="price num">{price(r.near.price)}</span>
-                  <span class="sub num" class:warn={r.near.old}>{age(r.near.t, now)}</span>
-                  {#if r.low < r.near.price}<span class="sub num">from {price(r.low)}</span>{/if}
-                </span>
-              </button>
+            {#if browse}
+              {#each browse as sec (sec.name)}
+                <div class="sect">
+                  <button type="button" class="item whole" onclick={() => enter(sec.name)}>
+                    <span class="what">
+                      <span class="name">{sec.name}</span>
+                      {#if single && sec.categories.length > 1}<span class="sub">{sec.categories.map((c) => c.name).join(", ")}</span>{/if}
+                    </span>
+                    <span class="sub num">{price(sec.n)}</span>
+                  </button>
+                  {#if !single && sec.categories.length > 1}
+                    <div class="cats">
+                      {#each sec.categories as c (c.name)}
+                        <button type="button" class="set-btn small" onclick={() => enter(sec.name, c.name)}>{c.name} <span class="muted num">{price(c.n)}</span></button>
+                      {/each}
+                    </div>
+                  {/if}
+                </div>
+              {/each}
             {:else}
-              {#if results}
-                <p class="none">
-                  {query.here ? "Nothing like that is sold where you are." : "Nobody sells anything like that, as far as UEX knows."}
-                  {#if narrowed}<button type="button" class="set-btn small" onclick={clear}>Show everything</button>{/if}
-                </p>
+              {#each results?.rows ?? [] as r (r.id)}
+                <button type="button" class="item" class:on={picked === r.id} aria-pressed={picked === r.id} data-id={r.id} onclick={() => pick(r.id)}>
+                  <span class="what">
+                    <span class="name">{r.name}</span>
+                    <span class="sub">{r.category}{#if r.ways.includes("rent")}<span class="chip way">{r.ways.length > 1 ? "Buy or rent" : "Rent"}</span>{/if}</span>
+                    <span class="sub">{r.near.shop}, {whereabouts(r.near)}</span>
+                  </span>
+                  <span class="cost">
+                    <span class="price num">{price(r.near.price)}</span>
+                    <span class="sub num" class:warn={r.near.old}>{age(r.near.t, now)}</span>
+                    {#if r.low < r.near.price}<span class="sub num">from {price(r.low)}</span>{/if}
+                  </span>
+                </button>
+              {:else}
+                {#if results}
+                  <p class="none">
+                    {query.here ? "Nothing like that is sold where you are." : "Nobody sells anything like that, as far as UEX knows."}
+                    {#if narrowed}<button type="button" class="set-btn small" onclick={clear}>Start over</button>{/if}
+                  </p>
+                {/if}
+              {/each}
+              {#if results && results.rows.length < results.total}
+                <div class="more">
+                  <button type="button" class="set-btn" disabled={more} onclick={showMore}>Show {Math.min(PAGE, results.total - results.rows.length)} more</button>
+                </div>
               {/if}
-            {/each}
-            {#if results && results.rows.length < results.total}
-              <div class="more">
-                <button type="button" class="set-btn" disabled={more} onclick={showMore}>Show {Math.min(PAGE, results.total - results.rows.length)} more</button>
-              </div>
             {/if}
           </div>
         </section>
@@ -389,12 +429,12 @@
     width: min(100%, 760px);
     margin: 14px auto;
   }
-  .small {
+  p.small {
     margin: 0;
     font-size: 0.78rem;
     color: var(--text-3);
   }
-  .small a {
+  p.small a {
     color: var(--accent);
   }
   .muted {
@@ -523,6 +563,17 @@
     flex-direction: column;
     gap: 8px;
   }
+  .pickers {
+    display: flex;
+    gap: 8px;
+  }
+  .pickers > select {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .fold {
+    flex: none;
+  }
   .tight {
     display: flex;
     flex-wrap: wrap;
@@ -573,6 +624,20 @@
   .item.on {
     background: var(--accent-dim);
     box-shadow: inset 3px 0 0 var(--accent);
+  }
+  .sect {
+    border-bottom: 1px solid var(--line);
+  }
+  .item.whole {
+    width: 100%;
+    align-items: center;
+    border-bottom: 0;
+  }
+  .cats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 0 8px 12px;
   }
   .what,
   .cost {

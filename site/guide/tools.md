@@ -49,9 +49,9 @@ The game doesn't tell Starglance anything about ore, so you copy it from the gam
 
 The Finder answers "where can I buy this?" for ship parts, weapons, armor, other items, and ships. It's off until you switch on **Public price lists from UEX** there, because it needs the lists of [UEX](https://uexcorp.space), a community site where players report prices.
 
-- **Search** by name, or browse by section. You can narrow it to what you can buy, what you can rent, or what's sold where you are.
+- **Search** by name, or pick a section to browse. Hyphens don't matter: "multitool" finds a Multi-Tool. You can narrow it to what you can buy, what you can rent, or what's sold where you are. On a phone, that's behind **Filters**.
 - **Nearest first.** While the game is running, Starglance knows where you are, so shops where you are come first, then the ones around the same planet, then the same system, then everywhere else. When it doesn't know, the lowest price comes first.
-- **Click a result** to see every shop that sells it, with each price and how long ago a player reported it. Prices older than 60 days are marked as old, and one from before the current patch says so, because patches change prices. Press Esc or click it again to close it.
+- **Click a result** to see the 10 nearest shops that sell it, and a button for the rest, with each price and how long ago a player reported it. Prices older than 60 days are marked as old, and one from before the current patch says so, because patches change prices. Press Esc or click it again to close it.
 - **It's all searched on your PC.** Starglance downloads the whole lists, so UEX never sees what you look for or where you are. It downloads them again only while you have the Finder open and the prices are more than 12 hours old. If UEX can't be reached, the last copy stays.
 - **On a phone or tablet** paired with *Show on other devices*, you can search the lists your PC has. Switching UEX's price lists on or off is done on the PC. Switching them off deletes them, for every tool that uses them.
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { age, groupOffers, price, toParams, whereabouts, type Offer } from "./finder.svelte";
+import { age, groupOffers, NEAREST, price, shopsFor, toParams, whereabouts, type Offer } from "./finder.svelte";
 
 const offer = (o: Partial<Offer> = {}): Offer => ({
   shop: "Example Outfitters",
@@ -47,6 +47,24 @@ describe("an item's prices", () => {
       ["Stanton", 2],
       ["Pyro", 1],
     ]);
+  });
+});
+
+describe("an item sold in many shops", () => {
+  const many = Array.from({ length: 14 }, (_, n) => offer({ shop: `Shop ${n}`, ring: n < 3 ? 0 : 3, price: 200 - n }));
+  it("shows the nearest ten, and how many more there are", () => {
+    const { shown, more, count, low } = shopsFor([...many, offer({ way: "rent", price: 1 })], "buy", false);
+    expect(shown).toEqual(many.slice(0, NEAREST));
+    expect([more, count]).toEqual([4, 14]);
+    expect(low?.shop).toBe("Shop 13"); // the lowest is known even while it isn't shown
+  });
+  it("shows them all when asked", () => {
+    const { shown, more } = shopsFor(many, "buy", true);
+    expect([shown.length, more]).toEqual([14, 0]);
+  });
+  it("has nothing to hide with ten or fewer, or none", () => {
+    expect(shopsFor(many.slice(0, 10), "buy", false).more).toBe(0);
+    expect(shopsFor(many, "rent", false)).toEqual({ shown: [], more: 0, count: 0, low: null });
   });
 });
 

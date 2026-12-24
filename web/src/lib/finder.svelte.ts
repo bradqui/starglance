@@ -2,7 +2,7 @@
 // price lists are on the PC and the agent searches them, so a page only ever holds the
 // results it shows and one item's prices. Nothing here contacts UEX.
 
-import { ask } from "./lists.svelte";
+import { ask, type ListsSection } from "./lists.svelte";
 
 export type Way = "buy" | "rent";
 export type Sort = "near" | "price" | "name";
@@ -39,6 +39,9 @@ export interface FinderRow {
 
 export interface FinderResults {
   total: number;
+  /** Which sections they're in, when nothing is looked for: the page shows these to pick
+   * from, not the items (decision 287.6). */
+  sections: ListsSection[] | null;
   /** The agent knows where you are, in names the lists know. */
   located: boolean;
   rows: FinderRow[];
@@ -88,6 +91,18 @@ export function finderItem(id: string, signal: AbortSignal): Promise<FinderItem>
 }
 
 // ---------------------------------------------------------------- words
+
+/** How many shops an item shows before it's asked for the rest (decision 287.6). */
+export const NEAREST = 10;
+
+/** One way to get an item: the shops to show, how many more there are, and the lowest price
+ * of all of them. ``offers`` come nearest first, then cheapest. */
+export function shopsFor(offers: Offer[], way: Way, all: boolean): { shown: Offer[]; more: number; count: number; low: Offer | null } {
+  const mine = offers.filter((o) => o.way === way);
+  const shown = all ? mine : mine.slice(0, NEAREST);
+  const low = mine.reduce<Offer | null>((a, o) => (!a || o.price < a.price ? o : a), null);
+  return { shown, more: mine.length - shown.length, count: mine.length, low };
+}
 
 export const RINGS = ["Where you are", "Around the same planet", "In this system", "Elsewhere"];
 
