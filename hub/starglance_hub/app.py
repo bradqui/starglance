@@ -1334,7 +1334,7 @@ class Hub:
         ranks = body.get("ranks")
         if not isinstance(ranks, list) or len(ranks) > MAX_RANKS:
             raise _json_error(
-                400, "ranks is a list (up to {limit}).", "rank.bad_list", limit=MAX_RANKS
+                400, "ranks is a list (up to {most}).", "rank.bad_list", most=MAX_RANKS
             )
         clean, names, shorts = [], set(), set()
         for r in ranks:
@@ -1931,7 +1931,7 @@ class Hub:
         grants = body.get("grants")
         if not isinstance(grants, list) or len(grants) > MAX_GRANTS:
             raise _json_error(
-                400, "grants is a list (at most {limit})", "crew.bad_grants", limit=MAX_GRANTS
+                400, "grants is a list (at most {most})", "crew.bad_grants", most=MAX_GRANTS
             )
         crew: dict[str, dict] = {}
         for g in grants:
