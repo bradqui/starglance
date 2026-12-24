@@ -92,7 +92,7 @@ html[data-design="bold"] body,
 @scope ([data-design="glass"]) to ([data-design]) {
   .panel-frame.panel-frame.panel-frame.panel-frame,
   .topbar.topbar.topbar.topbar {
-    background: color-mix(in srgb, var(--panel-2) 52%, transparent);
+    background: color-mix(in srgb, var(--panel-2) var(--glass-solid, 52%), transparent);
     border: 1px solid var(--frame-edge, var(--glass-line));
     box-shadow:
       0 14px 34px var(--glass-shadow),
