@@ -675,7 +675,7 @@ def test_full_control_changes_mining_as_the_pc_does(tmp_path):
                 job = {"action": "cancel", "id": "none"}  # Refinery's too (decision 309.2)
                 out["off"] = await call(rate, {"Origin": url})
                 out["job_off"] = await call(job, {"Origin": url}, "refinery")
-                shop = {"action": "list_add", "name": "Outfit"}  # and Shopping's (290.6)
+                shop = {"action": "list_add", "name": "Outfit"}  # and Requisitions' (290.6)
                 out["shop_off"] = await call(shop, {"Origin": url}, "shopping")
                 await _settings(local, server, "lan/device", {"id": device.id, "full": True})
                 out["no_origin"] = (await call(rate, {}))[0]

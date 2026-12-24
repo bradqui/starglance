@@ -1,6 +1,6 @@
 <script lang="ts">
-  // The Finder's "Adding to": the open lists, and the one + Add goes to. It's the list
-  // Shopping shows, so the two always agree.
+  // The Market's "Adding to": the open lists, and the one + Add goes to. It's the list
+  // Requisitions shows, so the two always agree.
   import { shopping, target, workOn } from "../../../lib/shopping.svelte";
   const open = $derived((shopping.part?.lists ?? []).filter((l) => !l.done));
   const to = $derived(target(shopping.part, shopping.list));

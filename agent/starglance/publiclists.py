@@ -1,6 +1,6 @@
 """Public lists: what community sites publish for everyone, downloaded to this PC (spec
 decisions 287.1 and 287.4). The first source is UEX's shops and prices; every tool that
-shows a price reads them here (the Finder first), and nothing is named for one tool.
+shows a price reads them here (the Market first), and nothing is named for one tool.
 
 - **Off until the player says yes**, for each source by name (``public-lists.json``).
   Switching one off deletes its lists.

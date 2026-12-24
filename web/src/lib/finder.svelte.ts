@@ -1,4 +1,4 @@
-// The Finder (spec decisions 287.1 to 287.8): where items and ships are sold or rented. The
+// The Market (spec decisions 287.1 to 287.8): where items and ships are sold or rented. The
 // price lists are on the PC and the agent searches them, so a page only ever holds the
 // results it shows and one item's prices. Nothing here contacts UEX.
 

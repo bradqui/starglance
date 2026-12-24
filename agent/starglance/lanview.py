@@ -142,7 +142,7 @@ FULL_ROUTES: list[tuple[str, str, str, str | None]] = [
     ("POST", "/api/tools/mining", "_tool", "changed your mining records"),
     # Refinery's (decision 309.2): jobs, and the refined material waiting.
     ("POST", "/api/tools/refinery", "_tool", "changed your refinery records"),
-    # Shopping's (decision 290.6): lists, what was got for them, and where to go.
+    # Requisitions' (decision 290.6): lists, what was got for them, and where to go.
     ("POST", "/api/tools/shopping", "_tool", "changed your shopping lists"),
     ("POST", "/api/layouts", "_layouts_save", "changed your layouts"),
     ("POST", "/api/themes", "_themes_save", "changed your themes"),

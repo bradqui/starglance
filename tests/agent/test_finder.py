@@ -1,4 +1,4 @@
-"""The Finder's price lists (decision 287.1) and who may search and switch it (287.2).
+"""The Market's price lists (decision 287.1) and who may search and switch it (287.2).
 Every shop and price here is made up (tools/fake_uex.py)."""
 
 import asyncio

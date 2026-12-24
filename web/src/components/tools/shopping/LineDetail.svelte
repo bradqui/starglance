@@ -171,7 +171,7 @@
 {:else if line.how?.shop}
   <section>
     <h3>Where to get it</h3>
-    <p class="sub">You picked {line.how.shop}, {line.how.place}. Its price isn't in the Finder's lists right now.</p>
+    <p class="sub">You picked {line.how.shop}, {line.how.place}. Its price isn't in the Market's lists right now.</p>
   </section>
 {/if}
 
@@ -183,7 +183,7 @@
       onclick={() => {
         picked.id = line.item ?? null;
         pickTool("finder");
-      }}>See it in the Finder</button
+      }}>See it in the Market</button
     >
   {/if}
   {#if writes}<button type="button" class="set-btn small danger" onclick={() => changeShopping({ action: "remove", need: line.id })}>Remove from the list</button>{/if}

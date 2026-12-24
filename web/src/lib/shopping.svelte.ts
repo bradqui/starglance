@@ -1,7 +1,7 @@
-// Shopping (spec decisions 290.1 to 290.5): your lists, kept on the PC. They come in the live
+// Requisitions (spec decisions 290.1 to 290.5): your lists, kept on the PC. They come in the live
 // feed, like every tool's; where to go is worked out by the agent from the price lists, for
-// the list that's shown. The list you're working on is this page's choice: the Finder adds to
-// it, and Shopping shows it.
+// the list that's shown. The list you're working on is this page's choice: the Market adds to
+// it, and Requisitions shows it.
 
 import type { Offer, Way } from "./finder.svelte";
 import { toolCall } from "./tools.svelte";
@@ -38,7 +38,7 @@ export interface Line {
   got: Held[];
   /** Yours, and not counted for any list. */
   have: Held[];
-  /** The Finder's id for it, when its lists have it, and where to get what's left: from the
+  /** The Market's id for it, when its lists have it, and where to get what's left: from the
    * plan (`withPlan`). */
   item?: string | null;
   offer?: Offer | null;
@@ -54,7 +54,7 @@ export interface List {
   spent: number;
 }
 
-/** Shopping's part of the live feed. */
+/** Requisitions' part of the live feed. */
 export interface ShoppingPart {
   lists: List[];
   undo: { rev: number; said: string } | null;
@@ -63,7 +63,7 @@ export interface ShoppingPart {
 /** Where to go for what's left of one list. */
 export interface Where {
   list: string;
-  /** The Finder's price lists are there. */
+  /** The Market's price lists are there. */
   priced: boolean;
   located: boolean;
   here: string | null;

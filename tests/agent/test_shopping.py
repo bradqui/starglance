@@ -38,7 +38,7 @@ def cat() -> Catalog:
 
 
 class Shop:
-    """Shopping as a page uses it."""
+    """Requisitions as a page uses it."""
 
     def __init__(self, cat: Catalog | None, store: ToolStore | None = None) -> None:
         self.t = NOW * 1000
@@ -545,7 +545,7 @@ def test_the_pc_changes_lists_over_http(tmp_path, monkeypatch, cat):
                 assert status == 200 and out["said"] == "Outfit is ready to fill."
                 item = {"list": out["list"], "item": str(uuid.UUID(int=1)), "amount": 1}
                 status, said = await post(action="add", **item)
-                assert status == 400 and "Finder" in said["error"], "no price lists yet"
+                assert status == 400 and "Market" in said["error"], "no price lists yet"
                 server.lists = PublicLists()
                 server.lists.catalog = cat
                 assert (await post(action="add", **item))[0] == 200

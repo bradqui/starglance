@@ -73,7 +73,7 @@ describe("a price as it's typed", () => {
   });
 });
 
-describe("what's on your lists, in the Finder", () => {
+describe("what's on your lists, in the Market", () => {
   const list = (name: string, lines: Line[], done = false): List => ({ id: name, name, done, closed: null, lines, met: 0, spent: 0 });
   const uuid = "00000000-0000-0000-0000-000000000001";
   const known = line("Shield", "Lorville", 0, { ref: uuid, amount: 3, met: 1 });

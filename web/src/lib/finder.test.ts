@@ -18,7 +18,7 @@ const offer = (o: Partial<Offer> = {}): Offer => ({
 });
 const DAY = 86400000;
 
-describe("the Finder's words", () => {
+describe("the Market's words", () => {
   it("says how far to trust a price", () => {
     const now = 70 * DAY;
     expect(trust(offer({ t: now - 3 * DAY }), "5.0", now)).toBe("3 d");

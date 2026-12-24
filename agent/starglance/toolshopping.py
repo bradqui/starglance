@@ -1,4 +1,4 @@
-"""Shopping: lists of what you want, and what you got for them (spec decisions 290.1 to 290.5;
+"""Requisitions: lists of what you want, and what you got for them (spec decisions 290.1 to 290.5;
 spaceport ``product/tools.md``, "Needs").
 
 - **A list has lines** (needs): an item or a ship, how many, and maybe the way the player
@@ -83,10 +83,10 @@ def _who(row: sqlite3.Row, own: dict) -> tuple[str, str]:
 
 
 class Shopping(Tool):
-    """The Shopping tool. It has no sessions: a list lasts as long as it takes."""
+    """The Requisitions tool. It has no sessions: a list lasts as long as it takes."""
 
     id = "shopping"
-    label = "Shopping"
+    label = "Requisitions"
     asks = frozenset({"plan"})
 
     def __init__(self, sessions: ToolSessions) -> None:
@@ -295,7 +295,7 @@ class Shopping(Tool):
         catalog = self._catalog(ask)
         thing = catalog.things.get(ask.text("item")) if catalog is not None else None
         if thing is None:
-            raise ValueError("The Finder doesn't list that any more.")
+            raise ValueError("The Market doesn't list that any more.")
         amount, how = int(self._amount(ask)), self._way(ask, thing, catalog)
         row = self._list(ask.text("list")) if ask.body.get("list") is not None else None
         if row is not None and row["state"] != "open":

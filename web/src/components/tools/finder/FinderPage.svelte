@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The Finder's page (decision 287.3): a shop's layout. Sections and filters, the results,
+  // The Market's page (decision 287.3): a shop's layout. Sections and filters, the results,
   // and the picked item's prices, each scrolling on its own on a big screen; with less room
   // the sections become a list, and on a phone the filters fold away and the picked item
   // takes the page. With nothing looked for it shows the sections (decision 287.6). The agent
@@ -204,7 +204,7 @@
   let width = $state(0);
   const single = $derived(phone.on || (width > 0 && width < 700));
   const aside = $derived(!single && width >= 1000);
-  /** Adding is Shopping's to allow (decision 290.6). */
+  /** Adding is Requisitions' to allow (decision 290.6). */
   const adds = $derived(host.may("shopping") && !!host.part("shopping"));
   $effect(() => {
     shopping.part = (host.part("shopping") as ShoppingPart | undefined) ?? null;
@@ -281,7 +281,7 @@
     <p class="wait">{failed || (socket === "open" ? "Waiting for the agent…" : view.remote ? "Can't reach the PC." : "Can't reach the agent.")}</p>
   {:else if !s.uex.on}
     <div class="set-page intro">
-      <Group title="Finder" note="Search ship parts, weapons, armor, and ships, and see where each one is sold or rented, nearest to you first.">
+      <Group title="Market" note="Search ship parts, weapons, armor, and ships, and see where each one is sold or rented, nearest to you first.">
         <Row
           label="Public price lists from UEX"
           hint="Your PC downloads the public price lists of uexcorp.space, a community site where players report prices, and searches them itself. UEX sees your IP address, and that a PC running this version of Starglance took a list. Starglance's maintainers see only totals there, like how many requests were made. Nobody sees what you look for or where you are. Other tools that show prices will use the same lists."
@@ -298,10 +298,10 @@
     </div>
   {:else if !s.ready}
     <div class="set-page intro">
-      <Group title="Finder">
+      <Group title="Market">
         <Row
           label={s.uex.fetching ? "Downloading the price lists…" : "No price lists yet"}
-          hint={s.uex.fetching ? "This takes a few seconds." : `${s.uex.error ?? "They haven't been downloaded"}. ${s.uex.refused ? "A newer version can bring them. " : ""}Starglance tries again in a while, when you open the Finder.`}
+          hint={s.uex.fetching ? "This takes a few seconds." : `${s.uex.error ?? "They haven't been downloaded"}. ${s.uex.refused ? "A newer version can bring them. " : ""}Starglance tries again in a while, when you open the Market.`}
         >
           {#if !view.remote}<button type="button" class="set-btn" disabled={switching} onclick={() => set(false)}>Switch it off</button>{/if}
         </Row>

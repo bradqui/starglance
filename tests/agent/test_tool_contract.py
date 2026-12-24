@@ -101,12 +101,12 @@ def refinery_samples(tools):
 
 
 def finder_samples(tools):
-    """The Finder asks nothing of the records (decision 287.5)."""
+    """The Market asks nothing of the records (decision 287.5)."""
     return iter(())
 
 
 def shopping_samples(tools):
-    """One of each thing Shopping's page can ask for."""
+    """One of each thing Requisitions' page can ask for."""
     s = tools.tool("shopping")
     line = lambda: s.state()["lists"][0]["lines"][0]  # noqa: E731
     yield {"action": "add", "list": None, "item": THING, "amount": 3}
@@ -374,7 +374,7 @@ def test_a_device_changes_a_tool_only_by_a_decision():
 
 
 def test_a_phone_can_pick_a_tool_when_the_records_cant_be_opened():
-    """The button to pick one is over all of it (287.5, 349.1): the Finder needs no records, so
+    """The button to pick one is over all of it (287.5, 349.1): the Market needs no records, so
     it has to be reachable without them."""
     view = (WEB / "components" / "tools" / "ToolsView.svelte").read_text(encoding="utf-8")
     page = view[view.index("<section") :]

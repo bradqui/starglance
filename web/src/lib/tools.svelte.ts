@@ -84,7 +84,7 @@ export interface ToolHostInfo {
   writes: boolean;
   /** The same of any tool: whether a way into it leads somewhere (Mining's Refine ›). */
   may: (tool: ToolId) => boolean;
-  /** Another tool's own part, for a way into it (the Finder's + Add): none while it can't be
+  /** Another tool's own part, for a way into it (the Market's + Add): none while it can't be
    * shown. */
   part: (tool: ToolId) => unknown;
   /** The tool's sessions, for one that has them. */
@@ -123,14 +123,14 @@ export const TOOLS: { id: ToolId; name: string; sub: string; icon: string }[] = 
   },
   {
     id: "finder",
-    name: "Finder",
-    sub: "Where items and ships are sold",
+    name: "Market",
+    sub: "Where things are sold, and for how much",
     icon: "M7 2.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 0 0 0 -9 M10.5 10.5l3 3",
   },
   {
     id: "shopping",
-    name: "Shopping",
-    sub: "Lists of what you want, and where to go",
+    name: "Requisitions",
+    sub: "Lists of what you need, and where to get it",
     icon: "M2 3h2l1.6 7h6.6l1.3-5H4.6 M6.5 13h.01 M11.5 13h.01",
   },
 ];

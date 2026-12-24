@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Shopping's page (decision 290.2), in the Finder's frame: your lists, the list as What
+  // Requisitions' page (decision 290.2), in the Market's frame: your lists, the list as What
   // (what you're getting) or How (where to go), and the picked line.
   import { age, price, RINGS, shortLabel, trust, whereabouts } from "../../../lib/finder.svelte";
   import { lists as prices, openLists, UEX_URL } from "../../../lib/lists.svelte";
@@ -41,7 +41,7 @@
   const wanted = $derived(JSON.stringify((summary?.lines ?? []).map((l) => [l.id, l.left, l.how])));
   $effect(() => {
     void [wanted, where, prices.state?.uex.fetched, prices.state?.ready];
-    // A device that may not change Shopping can't ask for this either.
+    // A device that may not change Requisitions can't ask for this either.
     if (socket !== "open" || !listId || (view.remote && !writes)) return;
     let gone = false;
     whereToGo(listId, shopping.plan).then(
@@ -236,8 +236,8 @@
                 <p class="note">Where to go is shown on the PC, and on a device with Full control.</p>
               {:else if known && !priced}
                 <p class="note">
-                  {prices.state?.uex.on ? "The price lists aren't here yet, so there's no plan of where to go." : "Switch on UEX's price lists in the Finder to add to your lists and see where to go."}
-                  <button type="button" class="set-btn small" onclick={() => pickTool("finder")}>Open the Finder</button>
+                  {prices.state?.uex.on ? "The price lists aren't here yet, so there's no plan of where to go." : "Switch on UEX's price lists in the Market to add to your lists and see where to go."}
+                  <button type="button" class="set-btn small" onclick={() => pickTool("finder")}>Open the Market</button>
                 </p>
               {:else if known && tab === "how" && toGet.length}
                 <div class="row">
@@ -252,13 +252,13 @@
           <div class="list" class:how={tab === "how"}>
             {#if !summary}
               <p class="none">
-                {writes ? "No list yet. Make one, or add something from the Finder." : "No lists yet. Make one on the PC, or from a device with Full control."}
-                <button type="button" class="set-btn small" onclick={() => pickTool("finder")}>Open the Finder</button>
+                {writes ? "No list yet. Make one, or add something from the Market." : "No lists yet. Make one on the PC, or from a device with Full control."}
+                <button type="button" class="set-btn small" onclick={() => pickTool("finder")}>Open the Market</button>
               </p>
             {:else if !lines.length}
               <p class="none">
-                This list is empty. Add to it from the Finder.
-                <button type="button" class="set-btn small" onclick={() => pickTool("finder")}>Open the Finder</button>
+                This list is empty. Add to it from the Market.
+                <button type="button" class="set-btn small" onclick={() => pickTool("finder")}>Open the Market</button>
               </p>
             {:else if tab === "what"}
               {#each toGet as l (l.id)}{@render lineRow(l)}{/each}
