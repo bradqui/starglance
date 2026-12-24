@@ -79,10 +79,10 @@ jobs:
       # workflow file of its own that asks nobody. Only a commit on main has main's reviewed
       # Release workflow, whose success means the approval was given, and only reviewed code
       # is built here. By hand it's the same, and the release must be out: published, and not
-      # a beta (decision 291.1). The jobs below check out these 40 characters, never a name
-      # (as the Release workflow's do, decision 268.1); with none, the commit the run started
-      # on, which is one commit for all of them.
-      - name: The released commit is on main, and is what's built
+      # a beta (decision 291.1). The jobs below are told these 40 characters, never a name
+      # (decision 268.1), and each looks for itself that they're on main before it moves to
+      # them; with none, each stays on the commit the run started on, one for all of them.
+      - name: The released commit, and that it's on main
         id: commit
         if: github.event_name == 'workflow_run' || inputs.release
         env:
@@ -160,8 +160,21 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.what.outputs.commit }} # the released commit, checked to be on main; else this run's own
+          # All of history where a release's commit was named, to look for it below. In
+          # quotes: an expression counts a plain 0 as false, and this would always say 1.
+          fetch-depth: ${{ (github.event_name == 'workflow_run' || inputs.release) && '0' || '1' }}
           persist-credentials: false
+      # This starts on main too, and moves to the commit `what` named only once it has seen
+      # for itself that it's on main: nothing of it is on this disk before then.
+      - name: The released commit is on main, and is what's checked
+        if: github.event_name == 'workflow_run' || inputs.release
+        env:
+          COMMIT: ${{ needs.what.outputs.commit }}
+        run: |
+          stop() { echo "::error::$1"; exit 1; }
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || stop "Not a commit: $COMMIT"
+          git merge-base --is-ancestor "$COMMIT" origin/main || stop "$COMMIT isn't on main."
+          git checkout --quiet --detach "$COMMIT"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
@@ -195,8 +208,21 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.what.outputs.commit }} # the released commit, checked to be on main; else this run's own
+          # All of history where a release's commit was named, to look for it below. In
+          # quotes: an expression counts a plain 0 as false, and this would always say 1.
+          fetch-depth: ${{ (github.event_name == 'workflow_run' || inputs.release) && '0' || '1' }}
           persist-credentials: false
+      # This starts on main too, and moves to the commit `what` named only once it has seen
+      # for itself that it's on main: nothing of it is on this disk before then.
+      - name: The released commit is on main, and is what's checked
+        if: github.event_name == 'workflow_run' || inputs.release
+        env:
+          COMMIT: ${{ needs.what.outputs.commit }}
+        run: |
+          stop() { echo "::error::$1"; exit 1; }
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || stop "Not a commit: $COMMIT"
+          git merge-base --is-ancestor "$COMMIT" origin/main || stop "$COMMIT isn't on main."
+          git checkout --quiet --detach "$COMMIT"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
@@ -228,12 +254,22 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.what.outputs.commit }} # the released commit, checked to be on main; else this run's own
-          # All of history for a release's site, as it always had: each page's "last updated"
-          # is read from it. In quotes: an expression counts a plain 0 as false, and this
-          # would always say 1.
+          # All of history where a release's commit was named, to look for it below, and
+          # for its site as it always was: each page's "last updated" is read from it. In
+          # quotes: an expression counts a plain 0 as false, and this would always say 1.
           fetch-depth: ${{ (github.event_name == 'workflow_run' || inputs.release) && '0' || '1' }}
           persist-credentials: false
+      # This starts on main too, and moves to the commit `what` named only once it has seen
+      # for itself that it's on main: nothing of it is on this disk before then.
+      - name: The released commit is on main, and is what's built
+        if: github.event_name == 'workflow_run' || inputs.release
+        env:
+          COMMIT: ${{ needs.what.outputs.commit }}
+        run: |
+          stop() { echo "::error::$1"; exit 1; }
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || stop "Not a commit: $COMMIT"
+          git merge-base --is-ancestor "$COMMIT" origin/main || stop "$COMMIT isn't on main."
+          git checkout --quiet --detach "$COMMIT"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24

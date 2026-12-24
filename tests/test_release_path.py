@@ -128,7 +128,10 @@ def test_every_action_is_pinned_by_commit():
 
 PAGES = (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
 ON_MAIN = "git merge-base --is-ancestor"
-THE_COMMIT = "ref: ${{ needs.what.outputs.commit }}"
+RELEASED = "if: github.event_name == 'workflow_run' || inputs.release\n"
+ALL_HISTORY = (
+    "fetch-depth: ${{ (github.event_name == 'workflow_run' || inputs.release) && '0' || '1' }}"
+)
 
 
 def test_the_docs_site_is_published_after_a_release_never_beside_it():
@@ -141,12 +144,30 @@ def test_the_docs_site_is_published_after_a_release_never_beside_it():
     what, deploy = all_jobs["what"], all_jobs["deploy"]
     for needed in ("conclusion == 'success'", "event == 'push'", "!contains("):
         assert needed in what, needed
-    # The check that the commit is on main is the first job's, which runs nothing of that
+    # The first job finds the commit and checks that it's on main. It runs nothing of that
     # commit's and never has its files; only then is the commit named to the others.
     assert what.index(ON_MAIN) < what.index('echo "commit=$SHA" >> "$GITHUB_OUTPUT"')
     assert "commit: ${{ steps.commit.outputs.commit }}" in what
     for never in ("git checkout", "setup-node", "setup-uv", "uv ", "npm ", "npx ", "node "):
         assert never not in what, never
+    # Every other job starts on main as well, and looks for itself before it moves to the
+    # commit: before anything of that commit's runs, and only to 40 characters.
+    for name in ("phones", "screens", "build"):
+        job = all_jobs[name]
+        step = job.split("name: The released commit is on main", 1)[1].split("\n      - ", 1)[0]
+        assert RELEASED in step, name
+        assert "COMMIT: ${{ needs.what.outputs.commit }}" in step, name
+        script = step.split("run: |", 1)[1]
+        assert "${{" not in script, name
+        order = (
+            '[[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] ||',
+            ON_MAIN,
+            'git checkout --quiet --detach "$COMMIT"',
+        )
+        at = [script.index(part) for part in order]
+        assert at == sorted(at), name
+        assert job.index(ON_MAIN) < min(job.index(s) for s in ("setup-node", "uv sync", "npm ci"))
+        assert ALL_HISTORY in job, name
     assert "refs/tags" not in deploy
     for name, job in all_jobs.items():
         assert ("pages: write" in job) == (name == "deploy"), name
@@ -167,25 +188,24 @@ def test_a_site_published_by_hand_is_a_releases_own_or_mains():
     what, build, deploy = (lines(jobs(PAGES)[name]) for name in ("what", "build", "deploy"))
     assert "github.event_name == 'workflow_dispatch' && !inputs.check_only" in deploy
     # Finding a release's commit needs all of history, after a release and by hand.
-    released = "if: github.event_name == 'workflow_run' || inputs.release\n"
     checkout = what.split("actions/checkout@", 1)[1].split("\n      - ", 1)[0]
-    assert released in checkout and "fetch-depth: 0\n" in checkout
-    step = what.split("name: The released commit is on main", 1)[1].split("\n      - ", 1)[0]
-    assert released in step
+    assert RELEASED in checkout and "fetch-depth: 0\n" in checkout
+    step = what.split("name: The released commit, and that it's on main", 1)[1]
+    step = step.split("\n      - ", 1)[0]
+    assert RELEASED in step
     for needed in (".draft or .prerelease", "refs/tags/$TAG^{commit}", "origin/main"):
         assert needed in step, needed
     # What someone typed reaches the script through the environment, never pasted into it.
     assert "${{" not in step.split("run: |", 1)[1]
     # The site's "last updated" dates come from the history, so a release's site has it all.
-    assert "(github.event_name == 'workflow_run' || inputs.release) && '0' || '1'" in build, (
-        "fetch-depth"
-    )
+    assert ALL_HISTORY in build
 
 
 def test_the_docs_sites_checks_run_side_by_side_on_one_commit():
     """Decision 351.1: the Pages checks are jobs of their own, at the same time. Each works on
-    the commit the first job decided, by its 40 characters; only the first reads the pull
-    request; every one has a time limit and runs nothing but what the lockfiles say."""
+    the commit the first job decided (the test above); only the first reads the pull
+    request; every one has a time limit and runs nothing but what the lockfiles say. No job
+    hands the checkout step a commit or a name to take: each starts where the run did."""
     all_jobs = {name: lines(job) for name, job in jobs(PAGES).items()}
     assert list(all_jobs) == ["what", "phones", "screens", "build", "deploy"]
     for name, job in all_jobs.items():
@@ -195,9 +215,7 @@ def test_the_docs_sites_checks_run_side_by_side_on_one_commit():
         if name in ("what", "deploy"):
             continue
         assert re.search(r"(?m)^    needs: what$", job), name
-        checkouts = job.count("actions/checkout@")
-        assert checkouts == 1 and job.count(THE_COMMIT) == 1, name
-        assert job.index(THE_COMMIT) < job.index("setup-node"), name
+        assert job.count("actions/checkout@") == 1, name
         assert "persist-credentials: false" in job, name
         assert "npm ci --ignore-scripts" in job, name
     # Both checks build the demos they look at, and only when there's something to check.
@@ -205,6 +223,7 @@ def test_the_docs_sites_checks_run_side_by_side_on_one_commit():
         job = all_jobs[name] + "\n"
         assert "if: needs.what.outputs.demos == 'true'\n" in job, name
         assert job.index("npm run demo\n") < job.index(check), name
+    assert not re.search(r"(?m)^\s+ref:", lines(PAGES))
     build = all_jobs["build"]
     assert "npm run shots -- demo clips" in build and "node scripts/stand-ins.mjs" in build
     assert build.index("npm run build") < build.index("actions/upload-pages-artifact@")
