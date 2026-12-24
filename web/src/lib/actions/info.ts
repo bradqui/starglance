@@ -30,6 +30,17 @@ export interface Catalog {
   report: { total: number; pressable: number; stick: number; mouse: number; none: number; shared: number; api?: number } | null;
 }
 
+/** Why there's no list at all, which isn't the same as an action the game doesn't have
+ * (issue #256): `tag` for a button, `note` for over them. Null when there is one. */
+export function noList(c: Catalog | null): { tag: string; note: string } | null {
+  if (!c || c.actions.length) return null;
+  if (!c.channel) return { tag: "No game found", note: "Starglance can't find Star Citizen on the PC, so there's nothing for these buttons to use." };
+  return {
+    tag: "Can't read game files",
+    note: "Starglance can't read the game's files right now. If the game is updating, your buttons will come back by themselves once it's done.",
+  };
+}
+
 // -- short names for buttons
 
 const SHORT: Record<string, string> = {

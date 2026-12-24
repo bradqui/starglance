@@ -46,18 +46,18 @@
     } catch {
       loadError = "The demo data didn't load. Reload the page to try again.";
     }
-    // #ace, #rook...: open that pilot (a link straight to someone)
+    // #han, #leia...: open that pilot (a link straight to someone)
     const named = pilots.find((p) => `#${p.who.toLowerCase()}` === location.hash.toLowerCase());
     if (named) setTimeout(() => openPilot(named.id), 50);
   });
 
   const pilots = [
-    { id: "m_rook", who: "Rook", what: "Aegis Gladius, in a dogfight with three kills and a contract" },
-    { id: "m_ace", who: "Ace", what: "Drake Cutlass Black, quantum jumping to Bounty Beacon" },
-    { id: "m_kestrel", who: "Kestrel", what: "RSI Constellation, moving between seats, with Wren as co-pilot" },
-    { id: "m_vale", who: "Vale", what: "Anvil Hornet, leaving an armistice zone" },
-    { id: "m_mara", who: "Mara", what: "MISC Freelancer, landing and climbing out" },
-    { id: "m_nova", who: "Nova", what: "on foot in a spaceport" },
+    { id: "m_leia", who: "Leia", what: "Aegis Gladius, in a dogfight with three kills and a contract" },
+    { id: "m_han", who: "Han", what: "Drake Cutlass Black, quantum jumping to Bounty Beacon" },
+    { id: "m_leeloo", who: "Leeloo", what: "RSI Constellation, moving between seats, with Nyota as co-pilot" },
+    { id: "m_lando", who: "Lando", what: "Anvil Hornet, leaving an armistice zone" },
+    { id: "m_chani", who: "Chani", what: "MISC Freelancer, landing and climbing out" },
+    { id: "m_murph", who: "Murph", what: "on foot in a spaceport" },
   ];
   function openPilot(id: string) {
     fleet?.open(id);
@@ -153,7 +153,7 @@
       {#each pilots as p (p.id)}
         <button onclick={() => openPilot(p.id)}><b>{p.who}</b> {p.what}</button>
       {/each}
-      <span class="note">You'll also see Pike, who isn't in the game, and Juno, who's offline. We changed the ship names to show more makers, but the telemetry is just as it was recorded.</span>
+      <span class="note">You'll also see Spock, who isn't in the game, and Zoe, who's offline. We changed the ship names to show more makers, but the telemetry is just as it was recorded.</span>
     </div>
   </section>
 

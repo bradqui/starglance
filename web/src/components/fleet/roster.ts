@@ -42,7 +42,7 @@ export function crewKey(m: MemberSummary): string | null {
   return a.ship_id ? `ship:${a.ship_id}` : `aboard:${a.owner.toLowerCase()}:${a.ship}`;
 }
 
-/** "Wren's RSI Constellation Taurus" / "own Origin M80": whose ship someone is aboard. */
+/** "Nyota's RSI Constellation Taurus" / "own Origin M80": whose ship someone is aboard. */
 export function aboardText(m: MemberSummary, nameOf: (id: string) => string | undefined): string | null {
   const a = m.location?.aboard;
   if (!a) return null;
@@ -51,7 +51,7 @@ export function aboardText(m: MemberSummary, nameOf: (id: string) => string | un
   return `${owner}'s ${a.ship}`;
 }
 
-/** What someone not in a seat is doing: "On foot · aboard Wren's RSI Constellation Taurus". */
+/** What someone not in a seat is doing: "On foot · aboard Nyota's RSI Constellation Taurus". */
 export function footLine(m: MemberSummary, nameOf: (id: string) => string | undefined): string {
   // With Game.log alone (`log_only`) on foot or seated isn't known: in game is.
   const base = m.log_only ? "In game" : m.locomotion === "eva" ? "EVA" : m.locomotion === "seated" ? "Seated" : "On foot";

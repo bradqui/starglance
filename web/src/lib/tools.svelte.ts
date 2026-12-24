@@ -3,7 +3,8 @@
 // messages); changing them is the PC's (POST /api/tools/session), except that any paired
 // device may start and end a session (decision 271.4: the same route on its own server).
 
-import type { MiningState, MTotals } from "./mining";
+import type { Snippet } from "svelte";
+import type { MTotals } from "./mining";
 
 export interface ToolSpan {
   value: string;
@@ -36,6 +37,10 @@ export interface ToolsState {
   newer: boolean;
   /** Kept on this PC (false: a replay, kept in memory only). */
   kept: boolean;
+  /** Whose records these are, when they aren't LIVE's: "PTU". */
+  universe?: string | null;
+  /** The records were damaged, so new ones were started: the damaged file's name. */
+  set_aside?: string | null;
   activities: { id: string; label: string }[];
   /** You're doing an activity and no session runs: the quiet Start (271.2). */
   offer: string | null;
@@ -43,8 +48,55 @@ export interface ToolsState {
   end_offer: boolean;
   running: ToolSession | null;
   recent: ToolSession[];
-  /** The Mining tool's ships, bags and what's in them (272.2). */
-  mining?: MiningState;
+  /** Ore names and quality bands, the same for every tool. */
+  materials: Materials;
+  /** Each tool's own part, by its id: it comes by itself, and only when it changed (318.1). */
+  parts: Record<string, ToolPart>;
+}
+
+export interface Materials {
+  /** How qualities are grouped to show them, each from its lowest quality. */
+  bands: { id: string; label: string; from: number }[];
+  ores: string[];
+  inert: string;
+}
+
+export interface ToolPart {
+  id: string;
+  /** What its page draws: its own shape (Mining's is `MiningState`). */
+  state?: unknown;
+  /** It can't be shown, in the agent's words: the other tools carry on. */
+  error?: string;
+}
+
+/** What the Tools view gives every tool's page (318.1): one object, so a new tool gets what the
+ * others do. */
+export interface ToolHostInfo {
+  now: number;
+  /** Where you are, as one text that changes only when you get somewhere else. */
+  where: string;
+  /** Whether the agent is there: a page that asks it for things waits for this. */
+  socket: "connecting" | "open" | "closed";
+  materials: Materials;
+  /** The page fills the screen: only its columns scroll (decision 293.4). */
+  framed: boolean;
+  /** This page may change the tool: the PC, or a device with Full control. */
+  writes: boolean;
+  /** The tool's sessions, for one that has them. */
+  session: {
+    running: boolean;
+    /** In a line ("Mining · Aaron Halo · 2h 14m · Prospector"), or why there's none. */
+    line: string;
+    /** The game closed with one running: say it can be ended. */
+    endOffer: boolean;
+    /** Start or end it, where this page may (decision 271.4); absent: it can't. */
+    start?: () => void;
+    end?: () => void;
+    busy: boolean;
+    error: string;
+    /** The ones kept, for the tool's settings. */
+    history: Snippet;
+  };
 }
 
 /** The tools in the Tool pick list: the activities, then the standing tools. */
@@ -77,7 +129,16 @@ function savedTool(): ToolId {
 }
 /** The tool picked last (a saved preference: no Auto, it never follows what you do). */
 export const toolPick = $state<{ id: ToolId }>({ id: savedTool() });
-export function pickTool(id: ToolId): void {
+/** What's typed on the tool's page and not saved, in a word or two ("Update contents"): its page
+ * says so, and picking another tool asks first (318.1). */
+export const unsaved = $state<{ what: string | null; next: ToolId | null }>({ what: null, next: null });
+/** Pick a tool; with something unsaved, ask first. `sure`: asked, and the answer was to go. */
+export function pickTool(id: ToolId, sure = false): void {
+  if (unsaved.what && !sure && id !== toolPick.id) {
+    unsaved.next = id;
+    return;
+  }
+  unsaved.what = unsaved.next = null;
   toolPick.id = id;
   try {
     localStorage.setItem(PICK_KEY, id);
@@ -86,8 +147,20 @@ export function pickTool(id: ToolId): void {
   }
 }
 
-export async function sessionCall(body: Record<string, unknown>): Promise<{ session: ToolSession | null; tools: ToolsState }> {
-  const r = await fetch("/api/tools/session", {
+/** Why your tool records can't be opened, in the agent's words. */
+export interface ToolsProblem {
+  problem: string;
+  /** They're another build's: new ones can be started beside them, on the PC (317.1). */
+  can_start_new?: boolean;
+}
+
+/** Start new records, keeping the file that can't be used beside them. */
+export async function startNewRecords(): Promise<void> {
+  await post("records", { action: "new" });
+}
+
+async function post(path: string, body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const r = await fetch(`/api/tools/${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -95,6 +168,15 @@ export async function sessionCall(body: Record<string, unknown>): Promise<{ sess
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.error ?? `The agent said ${r.status}.`);
   return data;
+}
+
+/** Ask a tool to do something (its `do_<action>`): its answer, or an Error in plain words. */
+export async function toolCall<T = unknown>(tool: ToolId, body: Record<string, unknown>): Promise<T> {
+  return (await post(tool, body)).result as T;
+}
+
+export async function sessionCall(body: Record<string, unknown>): Promise<ToolSession | null> {
+  return (await post("session", body)).session as ToolSession | null;
 }
 
 /** Active time now: closed spans plus the open one. */

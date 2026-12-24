@@ -20,25 +20,21 @@
   import { lists, openLists, switchUex, UEX_URL } from "../../../lib/lists.svelte";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
+  import type { ToolHostInfo } from "../../../lib/tools.svelte";
   import Ask from "../../settings/Ask.svelte";
   import Group from "../../settings/Group.svelte";
   import Row from "../../settings/Row.svelte";
   import Seg from "../../settings/Seg.svelte";
   import FinderDetail from "./FinderDetail.svelte";
 
-  let {
-    now,
-    where,
-    framed = false,
-    socket,
-  }: {
-    now: number;
-    /** Changes when the player gets somewhere else, so "nearest" is asked for again. */
-    where: string;
-    /** The view fills the screen, and each part scrolls on its own (decision 293.4). */
-    framed?: boolean;
-    socket: "connecting" | "open" | "closed";
-  } = $props();
+  // It keeps no records, so its state is empty (decision 287.5).
+  let { host }: { state?: unknown; host: ToolHostInfo } = $props();
+  const now = $derived(host.now);
+  /** Changes when the player gets somewhere else, so "nearest" is asked for again. */
+  const where = $derived(host.where);
+  /** The view fills the screen, and each part scrolls on its own (decision 293.4). */
+  const framed = $derived(host.framed);
+  const socket = $derived(host.socket);
 
   const s = $derived(lists.state);
   let failed = $state("");
@@ -272,7 +268,7 @@
 
     <div class="cols" class:aside class:open={!!picked && !single}>
       {#if aside}
-        <nav class="card side" aria-label="Sections and filters">
+        <nav class="card panel-frame side" aria-label="Sections and filters">
           {@render filters()}
           <div class="field">
             <span class="label">Sections</span>
@@ -299,7 +295,7 @@
       {/if}
 
       {#if listShown}
-        <section class="card results" aria-label="Results">
+        <section class="card panel-frame results" aria-label="Results">
           <div class="head">
             {#if !aside}
               <select class="set-select" aria-label="Section" value={chosen} onchange={(e) => section(...(e.currentTarget.value.split("|") as [string, string?]))}>
@@ -354,7 +350,7 @@
       {/if}
 
       {#if picked}
-        <section class="card detail" aria-label="The picked item">
+        <section class="card panel-frame detail" aria-label="The picked item">
           <FinderDetail {item} failed={itemFailed} {now} patch={s.patch} back={single} onclose={() => (picked = null)} />
         </section>
       {/if}

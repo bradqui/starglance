@@ -34,6 +34,8 @@
     version?: string | null;
     last_seen: number | null;
     presence: string;
+    /** They let the fleet see their own layouts and themes, and whether an admin hid them. */
+    look?: "shown" | "hidden" | null;
   }
   interface Invite {
     id: number;
@@ -80,6 +82,8 @@
     fleetyards: { fleet: string | null; updated_at: number | null; ships: number; error: string | null };
     /** Ship holograms from FleetYards on the fleet page (spec decision 53). */
     ship_models: boolean;
+    /** Members who say so are shown in their own layouts and themes (decision 307.1). */
+    member_looks: boolean;
   }
 
   let members = $state<MemberRow[]>([]);
@@ -132,6 +136,12 @@
     await run(`member:${m.id}`, async () => {
       await api("PATCH", `/api/admin/members/${m.id}`, { rank: value ? Number(value) : null });
       await Promise.all([load.members(), load.ranks()]);
+    });
+  }
+  async function hideLook(m: MemberRow, hide: boolean) {
+    await run(`member:${m.id}`, async () => {
+      await api("PATCH", `/api/admin/members/${m.id}`, { hide_look: hide });
+      await load.members();
     });
   }
   async function setActive(m: MemberRow, active: boolean) {
@@ -349,6 +359,7 @@
       [...s.officer_can].sort(),
       s.pickup_starters,
       s.ship_models,
+      s.member_looks,
       fy.trim(),
     ]);
   function took(s: Settings) {
@@ -376,6 +387,7 @@
         officer_can: settings!.officer_can,
         pickup_starters: settings!.pickup_starters,
         ship_models: settings!.ship_models,
+        member_looks: settings!.member_looks,
         fleetyards_fleet: fyFleet.trim(),
       });
       discordSecret = "";
@@ -616,6 +628,9 @@
             >
               {#each LEVELS as l (l.id)}<option value={l.id}>{l.label}</option>{/each}
             </select>
+            {#if m.look}
+              <button class="set-btn" title={m.look === "hidden" ? "Shows their own layouts and themes to the fleet again" : "Stops showing the fleet their own layouts and themes"} onclick={() => hideLook(m, m.look !== "hidden")}>{m.look === "hidden" ? "Show look" : "Hide look"}</button>
+            {/if}
             {#if m.id !== me.id}
               <button class="set-btn" onclick={() => setActive(m, !m.active)}>{m.active ? "Suspend" : "Restore"}</button>
               <Ask class="set-btn danger" label="Remove" question="Remove {m.name}? Their PCs are unlinked and their history is deleted." danger onyes={() => remove(m)} />
@@ -909,6 +924,14 @@
           label="Ship models"
           hint="Shows members' ships as holograms of the real models. Each person is asked first, and their browser loads them from FleetYards. If this is off, everyone sees a generic ship."
           bind:checked={settings.ship_models}
+        />
+      </Group>
+
+      <Group title="Looks">
+        <Toggle
+          label="Members' own looks"
+          hint="Anyone who chooses to can show the fleet the layouts and themes they made, on their card and their page. If this is off, nobody sees them."
+          bind:checked={settings.member_looks}
         />
       </Group>
 

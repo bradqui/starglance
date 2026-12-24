@@ -1,7 +1,7 @@
 <script lang="ts">
   import { dialog, fade } from "../../lib/motion";
   import { onMount } from "svelte";
-  import { CONTEXTS, ICONS, iconFor, search, shortName, type CatalogAction, type Context } from "../../lib/actions/info";
+  import { CONTEXTS, ICONS, iconFor, noList, search, shortName, type CatalogAction, type Context } from "../../lib/actions/info";
   import { actionsStore as store } from "../../lib/actions/store.svelte";
   import Toggle from "../settings/Toggle.svelte";
 
@@ -95,7 +95,7 @@
         </button>
       </li>
     {:else}
-      <li class="empty">{store.catalog ? "Nothing matches." : "Loading your bindings…"}</li>
+      <li class="empty">{noList(store.catalog)?.note ?? (store.catalog ? "Nothing matches." : "Loading your bindings…")}</li>
     {/each}
   </ul>
   {#if found.length > shown.length}<p class="more">There are {found.length - shown.length} more. Search to narrow them down.</p>{/if}

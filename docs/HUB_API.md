@@ -40,7 +40,7 @@ Everyone with a linked PC, as the fleet page's roster shows them, the fleet's wi
   "members": [
     {
       "id": "m_3f2a9c1d4b5e6f70",   // stable member id
-      "name": "Ace",
+      "name": "Han",
       "avatar": null,               // image URL when they connected Discord
       "wing": 1,                    // the wing they fly with (an id in "wings"), or null
       "rank": 2,                    // their rank (an id in "ranks"), or null
@@ -132,8 +132,8 @@ Everyone with a linked PC, as the fleet page's roster shows them, the fleet's wi
       "voice": "https://discord.com/channels/...",   // its voice channel, or null
       "lead": "m_3f2a9c1d4b5e6f70", // member id, or null
       "created_at": 1795496765924,
-      "members": [{"id": "m_3f2a9c1d4b5e6f70", "name": "Ace"}],  // everyone in it, PC or not
-      "asked": [{"id": "m_123", "name": "Talon"}],               // asked to join
+      "members": [{"id": "m_3f2a9c1d4b5e6f70", "name": "Han"}],  // everyone in it, PC or not
+      "asked": [{"id": "m_123", "name": "Picard"}],              // asked to join
       "ops_30d": 6                  // ops it was brought to and flew, last 30 days
     }
   ],
@@ -206,7 +206,7 @@ Posted, running and recently ended or cancelled ops (not drafts), each whole, pl
   "id": 7, "title": "Cargo night", "kind": "cargo",   // cargo mining salvage bounty combat rescue training social
   "state": "live",                                  // posted | live | ended | cancelled
   "phase": "forming",                               // while live: forming | running; else null
-  "phases": [{"t": 1795500000000, "phase": "forming", "by": "Vale"}],   // each change, the start first
+  "phases": [{"t": 1795500000000, "phase": "forming", "by": "Lando"}],   // each change, the start first
   "starts_at": 1795500000000, "length_min": 120,    // ms, UTC; planned length
   "meeting": "Seraphim Station", "region": "US", "notes": "...",
   "audience": [], "everyone_at": null,              // standing wing ids it's for ([]: everyone)
@@ -218,12 +218,12 @@ Posted, running and recently ended or cancelled ops (not drafts), each whole, pl
   "wings": [{"id": 1, "name": "Escort", "tag": "ESC", "colour": "violet", "lead": "m_...", "standing": 3,
              "held_until": null}],
   "slots": [{"id": 4, "wing": 1, "parent": null, "role": "Fighter pilot", "ship_kind": "any", "ship": null, "count": 2}],
-  "signups": [{"member": "m_...", "name": "Vale", "slot": 4, "answer": "going", "ship": "F7C Hornet Mk II",
+  "signups": [{"member": "m_...", "name": "Lando", "slot": 4, "answer": "going", "ship": "F7C Hornet Mk II",
                "note": null, "waitlist": false, "at": 1795490000000,
                "ready_at": 1795500100000}],          // answered the latest ready check if >= ready_check_at
-  "invited": [{"member": "m_...", "name": "Kestrel", "wing": 1, "by": "m_...", "at": 1795490000000,
+  "invited": [{"member": "m_...", "name": "Leeloo", "wing": 1, "by": "m_...", "at": 1795490000000,
                "declined_at": null}],                // "Not now": when they said no
-  "requests": [{"member": "m_...", "name": "Juno", "wing": 1, "note": "Gladius ready", "at": 1795500000000}],
+  "requests": [{"member": "m_...", "name": "Zoe", "wing": 1, "note": "Gladius ready", "at": 1795500000000}],
   "away": [],                                       // its people on another live op right now
   // Each team's objectives in order; done_by is a member id, note their note.
   // auto: it ticks itself when this holds (in_game, in_ships, fuel, left_armistice, contract, kills).
@@ -240,7 +240,7 @@ Posted, running and recently ended or cancelled ops (not drafts), each whole, pl
                     "at": 1795500050000, "ack_by": null, "ack_at": null}],
   "ready_check_at": 1795500090000, "ready_check_by": "m_...",   // the latest ready check, or null
   "summary": {"id": 7, "title": "Cargo night", "kind": "cargo", "state": "posted", "starts_at": 1795500000000,
-              "length_min": 120, "meeting": "Seraphim Station", "region": "US", "commander": "Vale",
+              "length_min": 120, "meeting": "Seraphim Station", "region": "US", "commander": "Lando",
               "deputy": null, "url": "https://fleet.example.org/#op=7"}
 }]
 ```
@@ -275,14 +275,14 @@ Link people to `data.op.url`: it opens the op on the fleet page.
 ### `POST /api/v1/invites` (invites)
 
 ```json
-{"uses": 1, "days": 7, "note": "for Ace"}
+{"uses": 1, "days": 7, "note": "for Han"}
 ```
 
 `uses`: 1, 5, 25 or `null` (unlimited). `days`: 1, 7, 30 or `null` (never expires). Returns `201` with `{"url": "https://fleet.example.org/join/...", "expires_at": ..., "max_uses": 1, ...}`. Keys can only make member invites.
 
 ## Files members share
 
-A layout or a theme somebody posts as a `.starglance` file has nothing to do with the hub, but a bot can read it and show a picture of it. [FILES.md](FILES.md) has the format and an example.
+A layout or a theme somebody posts as a `.starglance` file has nothing to do with the hub, but a bot can read it and show a picture of it. The looks members share with their fleet (decision 307.1) aren't in this API. [FILES.md](FILES.md) has the format and an example.
 
 ## Example: a Discord bot
 

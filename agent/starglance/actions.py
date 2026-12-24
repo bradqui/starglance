@@ -228,6 +228,42 @@ class Result:
         }
 
 
+READ_AGAIN_S = 30
+READ_AGAIN_MAX_S = 600
+"""How long after a read of the game's files that failed the next one is, doubling."""
+SETTLED_S = 10
+"""How long the archive has held still before it's read: the launcher writes it for long."""
+
+
+def _archive(game_dir: Path) -> tuple[int, int] | None:
+    """What tells one Data.p4k from the next (as ``bindings.cache_file``); None: no file."""
+    try:
+        st = (game_dir / "Data.p4k").stat()
+    except OSError:
+        return None
+    return st.st_size, st.st_mtime_ns
+
+
+@dataclass
+class _Read:
+    """What reading one install's bindings gave."""
+
+    bindings: bindings_mod.Bindings | None
+    archive: tuple[int, int] | None
+    """The archive ``bindings`` came from."""
+    seen: tuple[int, int] | None
+    """The archive as last looked at."""
+    not_before: float = 0.0
+    fails: int = 0
+
+    def due(self, archive: tuple[int, int] | None, now: float) -> bool:
+        if archive != self.seen:  # it changed since the last look: let it settle
+            self.seen, self.fails, self.not_before = archive, 0, now + SETTLED_S
+        if self.bindings is not None and archive == self.archive:
+            return False
+        return now >= self.not_before
+
+
 class Actions:
     def __init__(
         self,
@@ -260,7 +296,10 @@ class Actions:
         self._front_unplaced = False
         self._load = load
         self.clock = clock
-        self._bindings: dict[Path, bindings_mod.Bindings | None] = {}
+        self._bindings: dict[Path, _Read] = {}
+        self._reading = threading.Lock()
+        self.reads = 0
+        """How often a list was replaced by a newer one: the pages' copy is then old."""
         self._recent: dict[str, deque[float]] = {}
         self._held: dict[tuple[str, str], tuple[list[int], float]] = {}
         self._watching: asyncio.Future | None = None
@@ -269,16 +308,53 @@ class Actions:
 
     # -- bindings
 
-    def bindings(self, game_dir: Path | None) -> bindings_mod.Bindings | None:
+    def bindings(
+        self, game_dir: Path | None, *, again: bool = True
+    ) -> bindings_mod.Bindings | None:
+        """The bindings of the install in ``game_dir``, None while they can't be read.
+
+        Read again after the game's archive changed, and after a read that failed (issue
+        #256: the launcher was still writing it), a while later and once it holds still.
+        Until then the last good list stays. ``again=False`` never waits for that: a tap
+        uses what there is."""
         if game_dir is None:
             return None
         key = game_dir.resolve() if game_dir.exists() else game_dir
-        if key not in self._bindings:
-            self._bindings[key] = self._load(game_dir)
-        b = self._bindings[key]
+        read = self._bindings.get(key)
+        # The first read is waited for; a later one never holds up whoever has a list.
+        due = read is None or (again and read.due(_archive(game_dir), self.clock()))
+        if due and self._reading.acquire(blocking=read is None):
+            try:
+                if self._bindings.get(key) is read:  # nobody else just did
+                    self._read(key, game_dir)
+            finally:
+                self._reading.release()
+        b = self._bindings[key].bindings
         if b is not None:
             b.refresh()
         return b
+
+    def _read(self, key: Path, game_dir: Path) -> None:
+        old, archive = self._bindings.get(key), _archive(game_dir)
+        b = self._load(game_dir)
+        if b is None:
+            fails = old.fails + 1 if old else 1
+            wait = min(READ_AGAIN_S * 2 ** min(fails - 1, 10), READ_AGAIN_MAX_S)
+            kept = old.bindings if old else None
+            of = old.archive if old else None
+            self._bindings[key] = _Read(kept, of, archive, self.clock() + wait, fails)
+            return
+        self._bindings[key] = _Read(b, archive, archive)
+        if old is not None:
+            self.reads += 1
+
+    def check_again(self) -> int:
+        """Read the list again if it's due and somebody has asked for one: ``reads``, which
+        tells whether it was replaced since. Run on a timer, off the event loop."""
+        game_dir = self.last_dir or self.install_dir
+        if self._bindings and game_dir is not None:
+            self.bindings(game_dir)
+        return self.reads
 
     def _front(self) -> Path | None:
         """The folder of the Star Citizen in front; None when it isn't in front.
@@ -408,7 +484,7 @@ class Actions:
         if game_dir is None:
             status = "no_bindings" if self._front_unplaced else "not_in_front"
             return Result(status, name), None, None
-        b = self.bindings(game_dir)
+        b = self.bindings(game_dir, again=False)
         own = OWN.get(name)
         if own is not None and (b is None or not _game_has(b, name)):
             if api:

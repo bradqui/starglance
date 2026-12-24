@@ -6,7 +6,7 @@ import { cleanText } from "./custom/model";
 
 const SAVE_DELAY_MS = 400;
 
-export abstract class KeptStore<T extends { id: string; name: string }> {
+export abstract class KeptStore<T extends { id: string; name: string; private?: true }> {
   all = $state.raw<T[]>([]);
   /** Asked for, and answered. */
   loaded = $state(false);
@@ -72,6 +72,14 @@ export abstract class KeptStore<T extends { id: string; name: string }> {
     const x = this.get(id);
     const clean = cleanText(name);
     if (x && clean && clean !== x.name) this.put({ ...x, name: clean });
+  }
+
+  /** Never leaves this PC, or again goes where the player lets their looks go. */
+  keepPrivate(id: string, on: boolean): void {
+    const x = this.get(id);
+    if (!x) return;
+    const { private: _, ...open } = x;
+    this.put((on ? { ...open, private: true } : open) as T);
   }
 
   remove(id: string): void {

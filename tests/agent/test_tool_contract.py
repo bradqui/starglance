@@ -1,0 +1,307 @@
+"""What every tool must keep to (decision 318.1; docs/TOOLS.md). These run over the registry, so
+a new tool is held to them by being in it: give it an entry in ``SAMPLES``."""
+
+import asyncio
+import json
+import re
+from pathlib import Path
+
+import aiohttp
+import pytest
+from starglance import lanview, report, toolstore
+from starglance.localserver import LocalServer
+from starglance.runtime import Pipeline
+from starglance.toolkit import Activity, Ask, Refused, Tool
+from starglance.toolledger import HAD
+from starglance.toolregistry import TOOLS
+from starglance.toolsessions import ToolSessions
+from starglance.toolstore import MIGRATIONS, ReadOnly, ToolStore
+
+from .test_tools import MIN, ORIGIN, T0, Clock, snap
+
+WEB = Path(__file__).resolve().parents[2] / "web" / "src"
+
+
+def mining_samples(tools):
+    """One of each thing Mining's page can ask for, in an order that works."""
+    m = tools.tool("mining")
+    ship = lambda n: next(s["id"] for s in m.state()["ships"] if s["name"] == n)  # noqa: E731
+    bag = lambda i: m.state()["bags"][i]["id"]  # noqa: E731
+    gold = [{"what": "Gold", "quality": 640, "amount": 5}]
+    yield {"action": "bag_type", "name": "MOLE bag", "capacity": 12}
+    kind = m.state()["bag_types"][0]["id"]
+    yield {"action": "rate", "what": "Gold", "rate": 100}
+    add = {"action": "ship_add", "role": "mining", "rack": 4, "bag_type": kind}
+    yield {**add, "name": "Prospector", "type": "MISC Prospector"}
+    yield {**add, "name": "Liberator", "type": "Anvil Liberator", "role": "carrier", "rack": 0}
+    yield {
+        "action": "bags_add",
+        "type": kind,
+        "count": 3,
+        "ship": ship("Prospector"),
+        "how": "attached",
+    }
+    yield {"action": "update", "target": ship("Prospector"), "lines": gold}
+    yield {
+        "action": "unload",
+        "ship": ship("Prospector"),
+        "carrier": ship("Liberator"),
+        "attach": [],
+    }
+    yield {"action": "bags_move", "ids": [bag(0)], "how": "station", "place": "ARC-L1"}
+    yield {"action": "bags_remove", "ids": [bag(0)]}
+    yield {"action": "ship_lost", "id": ship("Liberator")}
+    yield {"action": "ship_remove", "id": ship("Liberator")}
+    yield {"action": "captures_auto", "on": True}
+    yield {"action": "captures_delete"}
+    yield {"action": "capture", "ship": ship("Prospector")}
+    yield {"action": "read", "ship": ship("Prospector")}
+
+
+def finder_samples(tools):
+    """The Finder asks nothing of the records (decision 287.5)."""
+    return iter(())
+
+
+SAMPLES = {"mining": mining_samples, "finder": finder_samples}
+QUIET = {"mining": {"captures_auto", "captures_delete", "capture", "read"}}
+"""What changes no record of the player's: a switch, a file, a reading to check."""
+
+
+def others_rows(tools) -> None:
+    """Another tool's entries, of the same kinds as everybody's, and one that keeps nothing."""
+    led = tools.ledger
+    with tools.store.write() as db:
+        hull = led.add(
+            db,
+            "ship",
+            "MISC Hull C",
+            t=T0,
+            source="entered",
+            name="Hull",
+            tool="hauling",
+            details={"route": "a"},
+        )
+        led.put(db, hull, ("Gold", "refined", 640), 96, {HAD: 96}, source="entered", t=T0)
+        led.put(db, hull, ("Gold", "ore", 640), 7, {HAD: 7}, source="entered", t=T0)
+        led.add(db, "ship", "Drake Cutter", t=T0, source="entered", name="Cutter")
+        led.add(db, "crate", "8 SCU crate", t=T0, source="entered", amount=3)
+        job = led.add(db, "job", "A job", t=T0, source="entered", name="Job", state="crafting")
+        led.put(db, job, ("Gold", "ore", 640), 1, {HAD: 1}, source="entered", t=T0)
+        bag = led.add(db, "bag", "MOLE bag", t=T0, source="entered", name="Bag 77", inside=hull)
+        led.put(db, bag, ("Gold", "ore", 640), 2, {HAD: 2}, source="entered", t=T0)
+
+
+def new(**kw) -> ToolSessions:
+    return ToolSessions(ToolStore(None), clock=Clock(), **kw)
+
+
+def ask(tools, tid: str, body: dict):
+    """Ask as the server does; a screenshot can't be taken here, which is an answer too."""
+    desk = type("Desk", (), {"actions": None})()
+    try:
+        return asyncio.run(tools.tool(tid).act(Ask(body, desk)))
+    except Refused as exc:
+        return exc
+
+
+# ---------------------------------------------------------------- the registry
+
+
+def test_every_tool_is_listed_once_and_named_as_the_page_has_it():
+    ids = [t.id for t in TOOLS]
+    assert len(set(ids)) == len(ids) and all(re.fullmatch(r"[a-z]+", i) for i in ids)
+    assert not {"session", "records", "sessions"} & set(ids), "those are the sessions' own"
+    assert all(t.activity is None or t.activity.id == t.id for t in TOOLS)
+    page = (WEB / "lib" / "tools.svelte.ts").read_text(encoding="utf-8")
+    listed = page[page.index("export const TOOLS") :]
+    assert re.findall(r'^    id: "(\w+)"', listed, re.M) == ids
+    assert set(SAMPLES) == set(ids), "a tool needs samples, to be held to the rest of this"
+
+
+@pytest.mark.parametrize("tool", TOOLS, ids=lambda t: t.id)
+def test_every_action_is_sampled_and_leaves_an_event(tool):
+    tools = new()
+    tools.feed(snap(T0))
+    if tool.activity:
+        tools.start(tool.id)
+    db, done = tools.store.db, set()
+    for body in SAMPLES[tool.id](tools):
+        seen = db.execute("SELECT COALESCE(MAX(seq), 0) FROM events").fetchone()[0]
+        ask(tools, tool.id, body)
+        done.add(body["action"])
+        fresh = db.execute("SELECT tool, kind FROM events WHERE seq > ?", (seen,)).fetchall()
+        if body["action"] not in QUIET.get(tool.id, ()):
+            assert fresh, f"{body['action']} left no event"
+        assert all(r["tool"] == tool.id and r["kind"].startswith(f"{tool.id}.") for r in fresh)
+    assert done == set(tool.actions())
+    kept = db.execute("SELECT details FROM holdings").fetchall()
+    assert {k for r in kept for k in json.loads(r["details"])} <= {tool.id}, "its own only"
+    kept = db.execute("SELECT details FROM records").fetchall()
+    assert {k for r in kept for k in json.loads(r["details"])} <= {tool.id}
+
+
+@pytest.mark.parametrize("tool", TOOLS, ids=lambda t: t.id)
+def test_it_stands_other_tools_rows_and_leaves_them_alone(tool):
+    alone, among = new(), new()
+    others_rows(among)
+    theirs = "SELECT id, details, amount FROM holdings ORDER BY rowid"
+    before = [tuple(r) for r in among.store.db.execute(theirs)]
+    assert among.tool(tool.id).state() == alone.tool(tool.id).state()
+    for tools in (alone, among):
+        tools.feed(snap(T0))
+        for body in SAMPLES[tool.id](tools):
+            ask(tools, tool.id, body)
+    shape = lambda t: re.sub(r"[0-9a-f]{12,32}", "id", json.dumps(t.tool(tool.id).state()))  # noqa: E731
+    mine, theirs_too = shape(alone), shape(among)
+    assert re.sub(r"Bag \d+|\"n\": \d+", "", mine) == re.sub(r"Bag \d+|\"n\": \d+", "", theirs_too)
+    after = [tuple(r) for r in among.store.db.execute(theirs)]
+    assert after[: len(before)] == before
+
+
+@pytest.mark.parametrize("tool", TOOLS, ids=lambda t: t.id)
+def test_a_newer_file_is_shown_and_refused(tool):
+    samples = new()
+    tools = new()
+    tools.store.newer = True
+    assert "error" not in tools.part(tools.tool(tool.id))
+    for body in SAMPLES[tool.id](samples):
+        ask(samples, tool.id, body)
+        if body["action"] in QUIET.get(tool.id, ()):
+            continue
+        with pytest.raises((ReadOnly, ValueError)):
+            ask(tools, tool.id, body)
+    assert not tools.store.db.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+
+
+# ---------------------------------------------------------------- a tool that fails
+
+
+class Broken(Tool):
+    id = "broken"
+    label = "Broken"
+    activity = Activity("broken", "Broken", operator="salvage")
+    calm = False
+
+    def _oops(self, *_):
+        if not self.calm:
+            raise KeyError("oops")
+        return {"fine": True}
+
+    seen = session_started = session_ended = totals = state = _oops
+
+    def do_break(self, ask):
+        self.calm = False
+        self.changed()
+        return "saved"
+
+    def do_explode(self, ask):
+        raise KeyError("oops")
+
+
+def test_one_tools_mistake_is_its_own():
+    told = []
+    tools = ToolSessions(
+        ToolStore(None),
+        clock=Clock(),
+        tools=(*TOOLS, Broken),
+        notify=lambda kind, part: told.append((kind, part)),
+    )
+    tools.feed(snap(T0, operator="salvage"))
+    tools.start("broken")
+    tools.feed(snap(T0 + MIN, place="Lorville"))
+    done = tools.end()
+    assert done["totals"] is None and done["ended"], "the session is kept all the same"
+    ask(tools, "mining", {"action": "rate", "what": "Gold", "rate": 5})
+    parts = {part["id"]: part for kind, part in told if kind == "tool"}
+    assert "error" in parts["broken"] and "safe" in parts["broken"]["error"]
+    assert parts["mining"]["state"]["rates"] == {"Gold": 5.0}
+    assert ask(tools, "broken", {"action": "break"}) == "saved", "saved is said, whatever shows"
+
+
+def test_only_what_changed_is_sent():
+    told = []
+    tools = new(tools=TOOLS, notify=lambda kind, part: told.append((kind, part.get("id"))))
+    tools.changed()
+    first = len(told)
+    tools.changed()
+    assert len(told) == first, "nothing did"
+    ask(tools, "mining", {"action": "rate", "what": "Gold", "rate": 5})
+    assert told[first:] == [("tool", "mining")]
+
+
+# ---------------------------------------------------------------- the routes and devices
+
+
+def test_every_tool_has_a_route_and_mistakes_are_answered(monkeypatch):
+    from starglance import localserver
+
+    monkeypatch.setattr(localserver, "TOOLS", (*TOOLS, Broken))
+
+    async def main():
+        server = LocalServer(Pipeline(), port=0, web_dir=Path("does-not-exist"))
+        await server.start()
+        url = f"http://127.0.0.1:{server.port}/api/tools/"
+        try:
+            async with aiohttp.ClientSession() as http:
+
+                async def post(tool, body):
+                    async with http.post(url + tool, headers=ORIGIN(server), json=body) as r:
+                        return r.status, await r.json() if r.status not in (404, 405) else None
+
+                assert (await post("mining", {"action": "read"}))[0] == 503, "no records yet"
+                server.tools = new(tools=(*TOOLS, Broken))
+                for tool in TOOLS:
+                    for bad in ([], {}, {"action": 5}, {"action": "__init__"}, {"action": "x y"}):
+                        assert (await post(tool.id, bad))[0] == 400
+                status, body = await post("broken", {"action": "explode"})
+                assert status == 500 and "log" in body["error"]
+                assert (await post("nothing", {"action": "x"}))[0] in (404, 405)
+        finally:
+            await server.stop()
+
+    asyncio.run(main())
+
+
+DEVICES = {"mining": "280.2"}
+"""The tools a device with Full control may change, and the decision that says so."""
+
+
+def test_a_device_changes_a_tool_only_by_a_decision():
+    """A new tool is this PC's alone until it's put here, with its decision, and there."""
+    routes = [r for r in lanview.FULL_ROUTES if r[1].startswith("/api/tools/")]
+    assert {(m, p) for m, p, *_ in routes} == {("POST", f"/api/tools/{t}") for t in DEVICES}
+    spec = (Path(__file__).resolve().parents[2] / "docs" / "SPEC.md").read_text(encoding="utf-8")
+    assert all(f"\n**{n}. " in spec for n in DEVICES.values())
+    source = Path(lanview.__file__).read_text(encoding="utf-8")
+    direct = set(re.findall(r'"/api/tools/(\w+)"', source))
+    assert direct == {*DEVICES, "session"}, "no other way in"
+
+
+# ---------------------------------------------------------------- what never leaves the PC
+
+
+def test_nothing_from_the_records_is_in_a_report():
+    source = Path(report.__file__).read_text(encoding="utf-8")
+    assert "toolstore" not in source and "tools.db" not in source
+
+
+def test_private_things_stay_out_of_what_is_shared():
+    """What a hub could ever be given is entries, records and references: a file's path (it
+    has the Windows account's name) is in none of them."""
+    tools = new()
+    m = tools.tool("mining")
+    m.capture_kept(Path("C:/Users/someone/screenshots/shot.jpg"), 10, T0)
+    for (name,) in tools.store.db.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name != 'private'"
+    ).fetchall():
+        rows = tools.store.db.execute(f'SELECT * FROM "{name}"').fetchall()
+        assert not any("someone" in str(v) for r in rows for v in tuple(r)), name
+    assert "someone" not in json.dumps(tools.state())
+
+
+def test_the_rules_are_written_down():
+    text = (Path(toolstore.__file__).parents[2] / "docs" / "TOOLS.md").read_text(encoding="utf-8")
+    for word in ("holdings", "origins", "claims", "private", "FULL_ROUTES", "SAMPLES"):
+        assert word in text, word
+    assert str(len(MIGRATIONS) + 1) in text, "the next change's number"

@@ -21,7 +21,7 @@ from pathlib import Path
 import aiohttp
 from starglance_shared import SHARE_CATEGORIES
 
-from . import BUILD, __version__, gamebuild, gamecfg, gamepass, installs, switch
+from . import BUILD, __version__, gamebuild, gamecfg, gamepass, installs, looks, switch
 from .fleetlink import (
     Fleet,
     FleetSettings,
@@ -34,11 +34,13 @@ from .fleetlink import (
     link,
     load_settings,
     load_token,
+    member_looks,
     parse_app_link,
     parse_target,
     pc_name,
     redeem_pc_link,
     save_settings,
+    send_looks,
     set_pc_name,
     unlink,
 )
@@ -174,6 +176,7 @@ class AgentControl:
             on_action=self.hub_action,
             actions_info=lambda hub=fleet.hub_url: self.actions_info(hub),
             crew_info=lambda hub=fleet.hub_url: self.crew.listed(hub),
+            looks_info=lambda hub=fleet.hub_url: self.looks_for(hub),
         )
         uplink.status["org"] = fleet.org
         uplink.start()
@@ -275,6 +278,37 @@ class AgentControl:
             + "."
         )
         return self.state()
+
+    # -- the player's own layouts and themes, for their fleets (decision 307.1)
+
+    def looks_for(self, hub_url: str) -> dict | None:
+        fleet = load_settings().get(hub_url)
+        return looks.for_hub(fleet.looks if fleet is not None else None)
+
+    async def set_looks(self, hub_url: str, level: str) -> dict:
+        """Who in that fleet may have them. Decided on this PC only, as the Actions switches."""
+        if level not in looks.LEVELS:
+            raise LinkError("That isn't one of the choices.")
+        async with self._lock:
+            settings = load_settings()
+            fleet = self._fleet(settings, hub_url)
+            fleet.looks = level
+            save_settings(settings)
+        uplink = self.uplinks.get(fleet.hub_url)
+        if uplink is not None:
+            uplink.looks_changed(0)
+        elif level == "off" and (token := load_token(fleet.hub_url)):
+            # Paused, so nothing else would tell the hub to let go of its copy.
+            with contextlib.suppress(Exception):
+                await send_looks(fleet.hub_url, token, {"level": "off"})
+        self.announce(f"Fleet {fleet.label}: your layouts and themes: {level}.")
+        return self.state()
+
+    async def fleet_looks(self, hub_url: str | None, member: str) -> dict:
+        uplink = self._uplink(hub_url)
+        if uplink is None or not member:
+            raise LinkError("This PC isn't connected to that fleet.")
+        return await member_looks(uplink.hub_url, uplink.token, member)
 
     async def hub_action(self, hub_url: str, msg: dict) -> dict:
         """An action a hub sends: from you, signed in on that fleet's page, if this PC lets
@@ -538,6 +572,7 @@ class AgentControl:
                     ],
                     "actions": f.actions,
                     "guarded": f.guarded and f.actions,
+                    "looks": f.looks,
                 }
                 for f in settings.fleets
             ],

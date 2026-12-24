@@ -11,6 +11,7 @@
   import { prepCrew, prepLines, prepTallies } from "../../lib/prep";
   import { autoRule, autoText, commandsOp, heldUntil, myInvite, opTime, opWhen, plansOps, shipText, slotPeople } from "../../lib/ops";
   import type { Account, FleetEvent, MemberSummary, Op, Rank, Wing } from "../../lib/types";
+  import type { CardLook } from "../../lib/look/card";
   import type { Prefs } from "../../lib/prefs.svelte";
   import Ask from "../settings/Ask.svelte";
   import Seg from "../settings/Seg.svelte";
@@ -48,6 +49,7 @@
     ranks = [],
     onOpenMember,
     prefs,
+    looks = {},
   }: {
     op: Op;
     /** Other live (or nearly) ops, to switch to. */
@@ -70,6 +72,8 @@
     onOpenMember: (id: string) => void;
     /** The page's preferences: units and the like on Your team's cards. */
     prefs?: Prefs;
+    /** How each member made theirs look, for their cards. */
+    looks?: Record<string, CardLook>;
   } = $props();
 
   const soon = $derived(opSoon(op, now));
@@ -377,7 +381,7 @@
       <span class="grow"></span>
       {#if onOpenOp}<button class="set-btn" onclick={() => onOpenOp(op.id)}>Details</button>{/if}
     </header>
-    <OpReportView {op} report={op.report} canDelete={false} />
+    <OpReportView {op} report={op.report} canDelete={false} onHub={!act && !viewOnly} />
   </div>
 {:else}
   <div class="command" in:ease|global>
@@ -630,6 +634,7 @@
                       <div class="tbox">
                         {#if r}
                           <MemberCard
+                            theirs={looks[r.id] ?? null}
                             m={r}
                             {prefs}
                             {now}

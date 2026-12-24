@@ -5,7 +5,7 @@
   // browser says when its width changes (another typeface, a longer reading), so nothing is
   // measured per update (docs/PERFORMANCE.md, rule 7) and the size stays the same while the
   // digits change.
-  import { remNow, setNumber, setWords, type Align, type TextSize } from "../../lib/parts/size";
+  import { asZeros, remNow, setNumber, setWords, type Align, type TextSize } from "../../lib/parts/size";
 
   let {
     text,
@@ -37,7 +37,7 @@
   } = $props();
 
   // (Both: "SPACE" has fewer letters than "12,345" and is wider.)
-  const asRoom = (t: string) => t.replace(/\d/g, "0");
+  const asRoom = asZeros;
   let wide = $state(0);
   // The unit is measured by itself: beside a small number it stops shrinking (still
   // readable on a phone) and the number gives it the room.
@@ -49,10 +49,15 @@
   let room = $state<DOMRectReadOnly>();
   const w = $derived(Math.round(room?.width ?? 0));
   const h = $derived(Math.round(room?.height ?? 0));
+  // (Each by itself: a new reading with the same unit and size changes none of them.)
+  const hasUnit = $derived(!!unit);
+  const asked = $derived(size);
+  const inWords = $derived(words);
+  const asCounter = $derived(rolling);
   const set = $derived.by(() => {
     if (!w || !h || !wide) return null;
-    const box = { w, h, ems: wide / 100, unit: unit ? unitWide / 100 : 0, rem: remNow(), size, word: wordWide / 100 };
-    return words ? setWords(box) : setNumber({ ...box, rolling });
+    const box = { w, h, ems: wide / 100, unit: hasUnit ? unitWide / 100 : 0, rem: remNow(), size: asked, word: wordWide / 100 };
+    return inWords ? setWords(box) : setNumber({ ...box, rolling: asCounter });
   });
 </script>
 
@@ -147,7 +152,9 @@
   }
   i {
     display: inline-block;
-    width: 0.8em;
+    /* As wide as a digit of this typeface needs: most are narrower than 0.8em, but a wide
+       face's are not (Michroma's are 0.95em), and they spilled over the window's right edge. */
+    width: max(0.8em, 1.1ch);
     margin: 0 0.06em;
     line-height: 1.35;
     text-align: center;
