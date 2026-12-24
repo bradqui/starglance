@@ -210,7 +210,8 @@ def test_a_dry_run_names_its_test_build_by_its_branch_and_never_pastes_it():
 
 
 def test_the_uex_token_is_only_in_the_agent_job_and_never_in_a_dry_run():
-    """Decision 350.1: the token is a secret of the `release` environment, and two steps of the one job the environment guards see it, by their environment."""
+    """Decision 350.1: the token is a secret of the `release` environment, and
+    two steps of the one job that environment guards see it, by their own environment."""
     for path in WORKFLOWS:
         if path.name != "release.yml":
             assert "UEX_TOKEN" not in path.read_text(encoding="utf-8"), path.name
