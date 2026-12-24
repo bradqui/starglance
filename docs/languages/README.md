@@ -27,6 +27,7 @@ Every language but English was first translated by a machine. It stays marked th
 | Language | File | Page |
 |---|---|---|
 | French | `fr.json` | (to come) |
+| German | `de.json` | [de.md](de.md) |
 | Japanese | `ja.json` | [ja.md](ja.md) |
 | Spanish, and Latin American Spanish | `es.json`, `es-419.json` | [es.md](es.md) |
 | Chinese, Simplified and Traditional | `zh-Hans.json`, `zh-Hant.json` | [zh.md](zh.md) |
