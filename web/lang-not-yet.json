@@ -36,6 +36,7 @@
   "lib/parts/readings.ts",
   "lib/prep.ts",
   "lib/refinery.ts",
+  "lib/sales.ts",
   "lib/shields.ts",
   "lib/themes.ts",
   "lib/tools.svelte.ts",
