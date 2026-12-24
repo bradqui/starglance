@@ -30,5 +30,6 @@ Every language but English was first translated by a machine. It stays marked th
 | German | `de.json` | [de.md](de.md) |
 | Japanese | `ja.json` | [ja.md](ja.md) |
 | Korean | `ko.json` | [ko.md](ko.md) |
+| Portuguese (Brazil) | `pt-BR.json` | [pt-BR.md](pt-BR.md) |
 | Spanish, and Latin American Spanish | `es.json`, `es-419.json` | [es.md](es.md) |
 | Chinese, Simplified and Traditional | `zh-Hans.json`, `zh-Hant.json` | [zh.md](zh.md) |
