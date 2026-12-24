@@ -272,7 +272,8 @@
 .shop .sub.late {
   color: var(--warn);
 }
-/* A picture's place, until there are pictures: the section's short label on a hatch. */
+/* A picture's place, until there are pictures: the section's drawing over its short label
+   (SectionTile), or the label alone on a hatch for a section we have no drawing of. */
 .shop .tile {
   flex: none;
   box-sizing: border-box;
@@ -294,8 +295,32 @@
   font-size: 0.9rem;
 }
 .shop.single .item .tile {
-  width: 40px;
-  font-size: 0.6rem;
+  width: 44px;
+  font-size: 0.62rem;
+}
+.shop .tile.drawn {
+  align-content: center;
+  gap: 2px;
+  background: var(--panel-2);
+  font-size: 0.62rem;
+  line-height: 1;
+}
+.shop .tile svg {
+  width: 26px;
+  height: 26px;
+  fill: currentColor;
+}
+.shop .tile.big.drawn {
+  gap: 4px;
+  font-size: 0.72rem;
+}
+.shop .tile.big svg {
+  width: 42px;
+  height: 42px;
+}
+.shop.single .item .tile svg {
+  width: 24px;
+  height: 24px;
 }
 /* How to get it, each way in its color, always with its word. */
 .shop .tags {

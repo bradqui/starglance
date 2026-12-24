@@ -15,7 +15,6 @@
     query,
     recent,
     searchFinder,
-    shortLabel,
     viewed,
     whereabouts,
     type FinderItem,
@@ -32,6 +31,7 @@
   import Group from "../../settings/Group.svelte";
   import Row from "../../settings/Row.svelte";
   import Seg from "../../settings/Seg.svelte";
+  import SectionTile from "../SectionTile.svelte";
   import FinderDetail from "./FinderDetail.svelte";
   import "../shop.css";
 
@@ -392,7 +392,7 @@
               {#each browse as sec (sec.name)}
                 <div class="sect">
                   <button type="button" class="item pictured whole" onclick={() => enter(sec.name)}>
-                    <span class="tile" aria-hidden="true">{shortLabel(sec.name)}</span>
+                    <SectionTile section={sec.name} />
                     <span class="what">
                       <span class="name">{sec.name}</span>
                       {#if single && sec.categories.length > 1}<span class="sub">{sec.categories.map((c) => c.name).join(", ")}</span>{/if}
@@ -412,7 +412,7 @@
               {#each results?.rows ?? [] as r (r.id)}
                 <div class="withadd" class:on={picked.id === r.id}>
                   <button type="button" class="item pictured" aria-pressed={picked.id === r.id} data-id={r.id} onclick={() => pick(r.id)}>
-                    <span class="tile" aria-hidden="true">{shortLabel(r.section)}</span>
+                    <SectionTile section={r.section} />
                     <span class="what">
                       <span class="name">{r.name}</span>
                       <span class="sub">{r.category}</span>
