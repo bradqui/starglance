@@ -110,6 +110,12 @@ def _plain(text: str) -> str:
     return " ".join(text.replace("\\n", " ").replace("\xa0", " ").replace("\u202f", " ").split())
 
 
+def _inside(outer: str, inner: str) -> str:
+    """One of the game's strings with another in its first blank."""
+    blank = _BLANK.search(outer)
+    return outer[: blank.start()] + inner + outer[blank.end() :] if blank else outer
+
+
 class _Template:
     """One of the game's strings in two languages: finds it in the player's, gives the English."""
 
@@ -172,10 +178,13 @@ class Notices:
         self._whole = [t for t in map(template, WHOLE) if t]
         for outer, inner in NESTED:
             # One string inside another, in whichever language each of the two is in.
-            lo, li = local.get(outer) or english_words.get(outer), local.get(inner) or english_words.get(inner)
+            lo, li = (
+                local.get(outer) or english_words.get(outer),
+                local.get(inner) or english_words.get(inner),
+            )
             eo, ei = english_words.get(outer), english_words.get(inner)
             if lo and li and eo and ei and (pair(outer) or pair(inner)):
-                self._whole.append(_Template(_BLANK.sub(lambda _: li, lo, 1), _BLANK.sub(lambda _: ei, eo, 1)))
+                self._whole.append(_Template(_inside(lo, li), _inside(eo, ei)))
         # The longest first, so "Leaving Restricted Area" isn't taken for "Restricted Area".
         self._whole.sort(key=lambda t: -t.literal)
         self._pieces = {_plain(p[0]): _plain(p[1]) for p in map(pair, PIECES) if p}
@@ -200,21 +209,24 @@ class Notices:
         """A notice's text as the English game would have written it; itself when it isn't
         one of the game's strings in the player's language (most are English already)."""
         t = _plain(text)
-        for template in self._whole:
-            if (back := template.back(t)) is not None:
-                return back
-        core = t.rstrip(" :")
+        core = t.rstrip(" :")  # (the game ends most notices with ": ")
         tail = t[len(core) :]
+        for template in self._whole:
+            if (back := template.back(core)) is not None:
+                return back + tail
         if " - " in core and self._pieces:
             parts = [p.strip() for p in core.split(" - ")]
             if any(p in self._pieces for p in parts):
                 return " - ".join(self._pieces.get(p, p) for p in parts) + tail
         title, colon, body = t.partition(":")
         english_title = self._titles.get(title.strip())
-        english_body = next((e for start, e in self._bodies if body.strip().startswith(start)), None)
+        english_body = next(
+            (e for start, e in self._bodies if body.strip().startswith(start)), None
+        )
         if english_title is None and english_body is None:
             return text
-        return f"{english_title or title.strip()}{colon}{' ' + (english_body or body.strip()) if colon else ''}"
+        under = f" {english_body or body.strip()}" if colon else ""
+        return f"{english_title or title.strip()}{colon}{under}"
 
 
 # -- reading the game's files
@@ -249,7 +261,7 @@ def loose_file(install: Path, lang: str) -> Path | None:
 
 
 def read_keys(raw: bytes, keys: frozenset[str] = KEYS) -> dict[str, str]:
-    """The strings of a ``global.ini`` that Starglance needs, by key (lower-cased, flags dropped)."""
+    """The strings of a ``global.ini`` that Starglance reads, by key (lower-cased, no flags)."""
     text = raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig", "replace")
     out: dict[str, str] = {}
     for line in text.splitlines():
@@ -286,7 +298,11 @@ def load(install: Path) -> Notices | None:
             kept = json.loads(cache.read_text(encoding="utf-8"))
             local, english_words = kept["local"], kept["english"]
         else:
-            entries = {e.name.lower(): e for e in places.p4k_entries(p4k) if e.name.lower().endswith("\\global.ini")}
+            entries = {
+                e.name.lower(): e
+                for e in places.p4k_entries(p4k)
+                if e.name.lower().endswith("\\global.ini")
+            }
 
             def own(name: str) -> dict[str, str]:
                 entry = entries.get(f"data\\localization\\{name}\\global.ini")
@@ -294,13 +310,23 @@ def load(install: Path) -> Notices | None:
 
             english_words = own(ENGLISH)
             # The player's file first, then the game's own for that language.
-            local = {**(own(lang) if lang != ENGLISH else {}), **(read_keys(loose.read_bytes()) if loose else {})}
+            local = {
+                **(own(lang) if lang != ENGLISH else {}),
+                **(read_keys(loose.read_bytes()) if loose else {}),
+            }
             cache.parent.mkdir(parents=True, exist_ok=True)
             for old in cache.parent.glob("notices-*.json"):
                 old.unlink(missing_ok=True)
-            cache.write_text(json.dumps({"local": local, "english": english_words}), encoding="utf-8")
+            cache.write_text(
+                json.dumps({"local": local, "english": english_words}), encoding="utf-8"
+            )
         notices = Notices(local, english_words)
-        log.info("Game language: %s%s, %s", lang, " with the player's own file" if loose else "", "notices read by key" if notices else "notices as in English")
+        log.info(
+            "Game language: %s%s, %s",
+            lang,
+            " with the player's own file" if loose else "",
+            "notices read by key" if notices else "notices as in English",
+        )
         return notices or None
     except (OSError, places.P4kError, ValueError, KeyError, ImportError):
         log.warning("Game language: can't read the notices of %s", install, exc_info=True)

@@ -130,6 +130,8 @@ class Pipeline:
         self.schema_source: str | None = None
         self.names = None
         """Place names (places.Names), read from the game's files in the background."""
+        self.notices = None
+        """The game's notices in its own language (gamelang.Notices), when it isn't English."""
 
     def subscribe(self, listener: Callable[[str, object], None]) -> Callable[[], None]:
         """``listener(kind, payload)``: kind "snapshot" | "event" | "state" | "reset" | "replay"."""
@@ -171,6 +173,10 @@ class Pipeline:
             self.state = new
             self._record({"state": new.as_dict()}, new.since)
             self._notify("state", new)
+
+    def set_notices(self, notices) -> None:
+        """How Game.log's notices read in the game's language (gamelang.load); None: English."""
+        self.notices = notices
 
     def set_names(self, names) -> None:
         """Place names from the game's own files (places.load), once read."""
@@ -314,7 +320,7 @@ class Pipeline:
 
     def on_log(self, line: str, t: int | None = None, quiet: bool = False) -> None:
         """A Game.log line. ``quiet``: history being caught up on, so state only, no events."""
-        ev = parse_line(line)
+        ev = parse_line(line, self.notices)
         if ev is None:
             return
         if not quiet and not private(line):

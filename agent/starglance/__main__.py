@@ -120,8 +120,17 @@ def _follow(pipeline, loop, install: Install, watch=None, still=lambda: True):
     def line(text: str, quiet: bool) -> None:
         loop.call_soon_threadsafe(lambda: still() and pipeline.on_log(text, None, quiet))
 
+    def notices():
+        # (On the follower's own thread, before its first line: the first time after a game
+        # update this opens the game's archive, which takes a few seconds.)
+        from . import gamelang
+
+        found = gamelang.load(install.path)
+        loop.call_soon_threadsafe(lambda: still() and pipeline.set_notices(found))
+        return found
+
     return GameLogTail(
-        install.game_log, line, new_log, watch.on_line if watch is not None else None
+        install.game_log, line, new_log, watch.on_line if watch is not None else None, notices
     )
 
 

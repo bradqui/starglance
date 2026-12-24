@@ -17,6 +17,7 @@ This page is the short version. The full policy, with every file and setting, is
 - The game's `user.cfg`, only when you switch telemetry on or off. It backs the file up first and restores it exactly.
 - The Options the game saved, from Star Citizen 5.0 on. Those say whether Game Telemetry is on and what passphrase the game asks for. Starglance sends the passphrase back to the game on your PC and nowhere else.
 - The game's own place names from its `Data.p4k`, once per game version, so you see "Lorville" and not an internal ID.
+- Which language your game is set to, and that language's wording of the notices Starglance looks for in the log. This comes from `user.cfg`, your own language file in the game's folder if you have one, and `Data.p4k`.
 
 It never reads the game's memory or touches Easy Anti-Cheat. It only sends the game two things. One is the game's own passphrase, on Star Citizen 5.0. The other is an Actions button you use, as a key you bound yourself or, where Star Citizen 5.0 lets apps use that action directly, the action's name, and only while Star Citizen is the window in front. That button can be in the cockpit, on a phone or tablet you've allowed, or on your fleet's page when you're signed in.
 
