@@ -94,6 +94,7 @@
   "lib/parts/displays.ts",
   "lib/parts/readings.ts",
   "lib/prep.ts",
+  "lib/refinery.ts",
   "lib/share/ask.ts",
   "lib/share/file.ts",
   "lib/share/pc.ts",
