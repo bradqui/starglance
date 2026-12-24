@@ -207,10 +207,8 @@ jobs:
     timeout-minutes: 90
     # Signing happens in the "release" environment: Azure trusts this repository's runs in
     # that environment and nothing else, and the environment can ask for an approval first.
-    # A dry run has one of its own, `test-build`, with no approval, for its UEX token and
-    # nothing else (spec decision 350.1): Azure doesn't know it, and every step that signs,
-    # attests, pushes or publishes looks for a dry run itself. None before signing is set up.
-    environment: ${{ inputs.dry_run && 'test-build' || vars.ARTIFACT_SIGNING_ACCOUNT != '' && 'release' || '' }}
+    # No environment for a dry run, or before signing is set up.
+    environment: ${{ (vars.ARTIFACT_SIGNING_ACCOUNT != '' && !inputs.dry_run) && 'release' || '' }}
     permissions:
       contents: read
       id-token: write # the attestation's signing certificate (Sigstore), and signing in to Azure
@@ -298,10 +296,10 @@ jobs:
           timestamp-digest: SHA256
           cache-dependencies: false # a release never runs tools out of a cache
           exclude-environment-credential: true # only the sign-in above
-      # The UEX app token (packaging/uextoken.py, docs/RELEASING.md "The UEX token"): a secret
-      # of this job's environment, `release` or a dry run's `test-build`, never the
-      # repository's. It comes in by the environment, only here and in the check below.
-      # Without it this step stops a release whose app sends it; a dry run only warns.
+      # The UEX app token (packaging/uextoken.py, docs/RELEASING.md "The UEX token"): one secret
+      # of the repository, for releases and test builds alike. It comes in by the environment,
+      # only here and in the check below. Without it this step stops a release whose app sends
+      # it; a dry run only warns.
       - name: The UEX token, for the exe
         env:
           UEX_TOKEN: ${{ secrets.UEX_TOKEN }}

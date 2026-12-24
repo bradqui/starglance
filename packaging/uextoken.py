@@ -61,7 +61,7 @@ def write(file: Path, *, agent: Path = AGENT) -> bool:
         dry_run = os.environ.get("DRY_RUN") == "true"  # anything else is a release
         if os.environ.get("GITHUB_REPOSITORY") == OURS and not dry_run and reads(agent):
             raise SystemExit(
-                f"::error::No {ENV} secret in the release environment, and this app sends it "
+                f"::error::No {ENV} secret in this repository, and this app sends it "
                 'with every call to UEX. Add it first (docs/RELEASING.md, "The UEX token").'
             )
         said = f"No {ENV} secret: this exe asks UEX for its lists without a token."

@@ -210,8 +210,8 @@ def test_a_dry_run_names_its_test_build_by_its_branch_and_never_pastes_it():
 
 
 def test_the_uex_token_is_only_in_the_agent_job():
-    """Decision 350.1: the token is a secret of the job's environment, `release` or a dry
-    run's `test-build`, and two steps of that one job see it, by their own environment."""
+    """Decision 350.1: the token is a secret of the repository, which any workflow here could
+    ask for: only two steps of this one job do, by their own environment."""
     for path in WORKFLOWS:
         if path.name != "release.yml":
             assert "UEX_TOKEN" not in path.read_text(encoding="utf-8"), path.name
@@ -259,15 +259,14 @@ def test_the_uex_token_is_only_in_the_agent_job():
 
 
 def test_a_dry_run_can_only_build():
-    """Decision 350.1 gave a dry run an environment, `test-build`, for its UEX token. Nothing
-    else may hang on it: Azure trusts the `release` environment alone, and each step that
-    signs, attests, pushes or publishes is off in a dry run by its own condition, or by that
-    of the step it follows."""
+    """A dry run builds any branch with no approval, and carries the UEX token (decision
+    350.1). It's never in the `release` environment, the only one Azure trusts, and each step
+    that signs, attests, pushes or publishes is off in it by its own condition, or by that of
+    the step it follows."""
     all_jobs = {name: lines(job) for name, job in jobs(RELEASE).items()}
     environments = re.findall(r"(?m)^    environment: (.+)$", "\n".join(all_jobs.values()))
     assert environments == [
-        "${{ inputs.dry_run && 'test-build' "
-        "|| vars.ARTIFACT_SIGNING_ACCOUNT != '' && 'release' || '' }}"
+        "${{ (vars.ARTIFACT_SIGNING_ACCOUNT != '' && !inputs.dry_run) && 'release' || '' }}"
     ]
     assert "\n    environment:\n" not in "\n".join(all_jobs.values())
     steps = [s for job in all_jobs.values() for s in re.split(r"(?m)^      - ", job)[1:]]

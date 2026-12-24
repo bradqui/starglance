@@ -174,31 +174,31 @@ One-time setup (done): **Settings → Pages → Source: GitHub Actions**.
 
 The price lists come from UEX, which knows an app by a token of its own. Releases and test builds carry Starglance's (`packaging/uextoken.py`, decision 350.1), so UEX can tell it's us and we can cut an old version off. **It isn't in the source, and it isn't a secret once it's out:** anyone can read it out of the exe, and UEX lets open-source projects use its API. It's kept out of the repository and the logs so that it's ours to change, not because it protects anything.
 
-- **Where it is:** a secret named `UEX_TOKEN` in two environments: `release`, for releases, and `test-build`, for dry runs. Never make it a *repository* secret: every workflow could then read it, and it would stand in without a word for one that's missing.
-- **Which builds have it:** Stable releases and betas, once they're approved, and [test builds](#releases-are-immutable), so it gets a real try before a beta. Pull requests, forks and an exe you build yourself have none, never fail over it, and ask UEX without one.
-- **What `test-build` costs:** it has no approval and any branch may use it, so anyone who can push a branch to this repository can read its key. Pull requests from forks can't. Nothing else hangs on it: Azure signs only for `release`, and a dry run still can't sign, attest, push or publish anything (`tests/test_release_path.py`). Put nothing else in it.
+- **Where it is:** the repository secret `UEX_TOKEN`, one for releases and test builds, because UEX allows one app for each account.
+- **Which builds have it:** Stable releases, betas and [test builds](#releases-are-immutable), so it gets a real try before a beta. Pull requests' checks, forks and an exe you build yourself have none, never fail over it, and ask UEX without one.
+- **Who can read it:** anyone who can push a branch to this repository, since a branch's own workflow can ask for it, and anyone at all once a release is out. Pull requests from forks can't. Only the Release workflow names it, and a test keeps it so (`tests/test_release_path.py`).
 - **How it gets in:** the `agent` job writes it to `build/uex-token`, and the spec packs that as `starglance/uex-token`, beside the agent's own modules. The last check before the checksum opens the finished exe and says whether it holds the token it was given, yes or no. The run fails if it doesn't, a dry run too.
 - **Without the secret a release fails**, Stable or beta, once the app has the code that sends the token: UEX's lock and its counts only work if every call carries it. Until that code is on `main` the release goes ahead with a warning, on the run's page too. So **add the secret before the first release that has the Finder.** If a release stopped for this, add the secret and run it again (**Actions → Release → Run workflow**, with the tag). A dry run without the secret only warns.
 
 **Setting it up** (the repository's owner):
 
 1. On UEX, under **My Apps**, make the app's key, and list the client versions it's for. The app sends a small number of its own as `X-Client-Version`, first `1`. It isn't Starglance's version: one key and one number serve every release, Stable and beta.
-2. On GitHub: **Settings → Environments → release → Environment secrets → Add environment secret**, name `UEX_TOKEN`. Paste the key there and nowhere else: not in an issue, a chat or a session with an AI.
-3. **Settings → Environments → New environment**, name `test-build`, with no reviewers and no limit on branches, and a secret `UEX_TOKEN` of its own. (A dry run started before this makes the environment itself, empty.) If **My Apps** allows a second app or key, make one for test builds: a leak, heavy testing or switching it off then never touches players, and test use shows up apart from theirs. Otherwise the same key goes in both. List the same client versions for it.
-4. Try it with a [dry run](#releases-are-immutable): the check on the finished exe says `starglance.exe holds a UEX token: yes`. That shows it's in the exe, not that UEX takes it: start that test build, switch the price lists on and see them arrive. Do the same with the first beta, whose key may be another one.
+2. On GitHub: **Settings → Secrets and variables → Actions → Secrets → New repository secret**, name `UEX_TOKEN`. Paste the key there and nowhere else: not in an issue, a chat or a session with an AI.
+3. Make sure the `release` environment has no secret of that name (**Settings → Environments → release**). An environment's secret wins over the repository's, so releases would use that one and test builds the other, and the two could drift apart.
+4. Try it with a [dry run](#releases-are-immutable): the check on the finished exe says `starglance.exe holds a UEX token: yes`. That shows it's in the exe, not that UEX takes it: start that test build, switch the price lists on and see them arrive.
 
 **Running from source**, a maintainer can put the token in a file named `uex-token` beside the agent's modules (`agent/starglance/uex-token`, one line). Git ignores it.
 
 **Cutting old versions off** takes no new key:
 
 1. Raise the number the app sends, in a pull request.
-2. On UEX, add the new number to the key's list, the test builds' key too, and keep the old one. Do this before the release, or a test build of that pull request: UEX refuses a number that isn't listed.
+2. On UEX, add the new number to the key's list and keep the old one. Do this before the release, or a test build of that pull request: UEX refuses a number that isn't listed.
 3. Release it, as a beta and then as Stable.
 4. When enough people have updated, take the old number off the list. Wait until a **Stable** release sends the new one, since going back from Beta to Stable brings the old number back. An automatic update on Stable waits a day, and some people update by hand.
 
 A version that's cut off keeps the last lists it downloaded and gets no new ones; everything else in it works. It doesn't try again without the token, or cutting it off would do nothing.
 
-**A new key** is only for one that's being abused, because the number doesn't stop that: whoever copied the key can copy the number too. If it's the test builds' own key, change it whenever you like: only test builds notice. For the releases' key, make the new one with the same numbers, update the secret (in `test-build` too if they share it), release, check, then switch the old key off; at once if it can't wait, and every version already out then stops getting new lists. A release that's out can't be changed, so its key can't be either.
+**A new key** is only for one that's being abused, because the number doesn't stop that: whoever copied the key can copy the number too. Make the new one with the same numbers, update the secret, release, check, then switch the old key off; at once if it can't wait. **Releases and test builds share the key, so switching it off or replacing it hits players and testers alike:** every copy already out, whichever it is, then stops getting new lists until it's updated. A release that's out can't be changed, so its key can't be either.
 
 ## Building the exe yourself
 
