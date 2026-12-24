@@ -49,6 +49,7 @@
   import ResizeEdges from "./components/ResizeEdges.svelte";
   import TopBar from "./components/TopBar.svelte";
   import ToolsView from "./components/tools/ToolsView.svelte";
+  import { TOOLS, toolSheet } from "./lib/tools.svelte";
   import type { ViewPick } from "./components/header/ViewSwitch.svelte";
   import ActionsDrawer from "./components/actions/ActionsDrawer.svelte";
   import ActionsPage from "./components/actions/ActionsPage.svelte";
@@ -654,7 +655,7 @@
 {/if}
 
 {#if phoneOn && !editing && !themeEditing}
-  <PhoneNav {sections} active={section === "hangar" || (section === "tools" && !hasTools) ? "more" : section === "ops" ? "fleet" : section} onPick={goSection} />
+  <PhoneNav {sections} active={section === "hangar" || (section === "tools" && !hasTools) ? "more" : section === "ops" ? "fleet" : section} onPick={(id) => (id === "tools" && toolsOpen && TOOLS.length > 1 && !customizing ? (toolSheet.open = true) : goSection(id))} />
 {/if}
 
 {#if live.replay && !fleetOpen && !editing && !themeEditing && (demo || !view.remote)}

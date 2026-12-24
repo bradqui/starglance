@@ -7,6 +7,7 @@
     title,
     wide = false,
     inline = false,
+    short = false,
     onClose,
     unsaved,
     footer,
@@ -16,6 +17,9 @@
     wide?: boolean;
     /** On the Fleet settings page: a section of the page, not a pop-up (no scrim, no ×). */
     inline?: boolean;
+    /** On a phone: only as tall as what's in it, the page still showing above. For a pick from
+     * a list, under the thumb. */
+    short?: boolean;
     onClose: () => void;
     /** Asked before Esc, the × or a click outside closes it: true (a form with changes not
      * yet saved) asks in the dialog first, rather than losing them. */
@@ -56,7 +60,7 @@
   </section>
 {:else}
   <div class="scrim" transition:fade|global onclick={close} role="presentation"></div>
-  <div class="dialog panel-frame" transition:dialog|global class:wide class:footed={!!footer} class:leaving role="dialog" aria-modal="true" aria-label={title}>
+  <div class="dialog panel-frame" transition:dialog|global class:wide class:short class:footed={!!footer} class:leaving role="dialog" aria-modal="true" aria-label={title}>
     <header>
       <h2>{title}</h2>
       <button class="x tap" style:--tap-x="10px" onclick={close} aria-label={t("kit.close")}>×</button>
@@ -109,6 +113,15 @@
     border: 0;
     border-radius: 0;
     padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  }
+  :global(html.phone) .dialog.short:not(.inline) {
+    inset: auto 0 0;
+    max-height: calc(92vh / var(--z, 1) - var(--safe-top));
+    max-height: calc(92dvh / var(--z, 1) - var(--safe-top));
+    border-top: 1px solid var(--line-2);
+    padding-top: 0;
+    /* The dimmed page is right behind it: Glass is less see-through here, to be read. */
+    --glass-solid: 90%;
   }
   .dialog.footed {
     grid-template-rows: auto minmax(0, 1fr) auto;

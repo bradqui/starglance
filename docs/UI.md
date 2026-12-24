@@ -156,7 +156,7 @@ On a touch screen the kit's controls are 44 px by themselves. On a phone it adap
 
 ## Tabs and switches
 
-Six kinds, each for one job. Pick by the job, and copy the existing one rather than drawing a new style.
+Seven kinds, each for one job. Pick by the job, and copy the existing one rather than drawing a new style.
 
 | Job | What to use | Looks like | Example |
 |---|---|---|---|
@@ -165,6 +165,7 @@ Six kinds, each for one job. Pick by the job, and copy the existing one rather t
 | Grouping a list, or a view's angle, inside a panel | `view-tabs small`, `role="radiogroup"` with `role="radio"` buttons (or `aria-pressed`), each `tap` | The same row, smaller; on a touch screen as tall as the buttons beside it, each at least 44 px wide, still one line | The roster's and the hangar's *Group by*, the Ship panel's 3D \| Top |
 | Which view, and the layout | `header/ViewSwitch.svelte` (View: Cockpit, Compact, Fleet) and `header/StylePick.svelte` (Style: layout, your own layouts and deck), both made of `header/PickList.svelte` | A pick list at the top bar's height: the pick on the button, a list under it; arrow keys, Enter, Esc | Top bars, a member's dashboard |
 | Filtering a list | Small chip filters | Chips, several may be on | Activity's filters (`panels/EventsPanel.svelte`) |
+| Which tool, on a phone | `tools/PhoneToolPick.svelte` | A button that says which one is up, as wide as the page; it, or Tools tapped again in the bar, opens a `short` sheet of them all, a line under each | The Tools section |
 | Getting around on a phone | `PhoneNav.svelte` sections | A bar along the bottom, or a rail on the left when sideways | Ship, Actions, Tools, Fleet (its Roster, Cards and Ops as tabs), More |
 
 `set-tabs` and `view-tabs` follow the theme's label case. Every tab row needs an `aria-label` saying what it switches between.
@@ -177,7 +178,7 @@ Use `fleet/Dialog.svelte` rather than building a pop-up:
 - `guard` is asked before it closes: a form with unsaved changes returns `false` and asks first, so nothing is lost by a stray click.
 - `footer` holds the dialog's buttons in a bar that stays at the bottom while the body scrolls: the `primary` action, then the rest.
 - `wide` for content that needs room (Admin, the planner); `inline` makes it a section of a page instead of a pop-up (Fleet settings uses this).
-- On a phone it becomes a sheet that covers the screen, with its buttons above the home indicator.
+- On a phone it becomes a sheet that covers the screen, with its buttons above the home indicator. `short` makes it only as tall as what's in it, for picking from a list.
 - The body is built from the settings kit. Text shown once to be copied (a key or a link) goes in a `.secret` box.
 
 ## Top bars
