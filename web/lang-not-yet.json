@@ -127,6 +127,7 @@
   "lib/prep.ts",
   "lib/refinery.ts",
   "lib/reports.ts",
+  "lib/sales.ts",
   "lib/share/ask.ts",
   "lib/share/file.ts",
   "lib/share/pc.ts",
