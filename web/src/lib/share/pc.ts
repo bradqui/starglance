@@ -1,10 +1,13 @@
 // Files on their way in and out of this page: saving one, reading what's on the PC for a
 // backup, and restoring one (all of it, or none).
 import { parseDeck, type ActionDeck } from "../actions/model";
+import { Told, type Said } from "../actions/said";
 import { appWindow } from "../appwin.svelte";
 import { layoutStore } from "../custom/store.svelte";
+import { t } from "../lang/lang.svelte";
 import { themeStore } from "../look/store.svelte";
 import type { Prefs } from "../prefs.svelte";
+import { told } from "../told";
 import { fromText, pack, toText, unpack, type Doc } from "./file";
 import type { Made } from "./restore";
 
@@ -26,21 +29,23 @@ const base64 = (b: Uint8Array): string => {
 const bytes = (s: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
 /** Save it where the player says: the app asks with Windows' own dialog, a browser downloads
- * it. What happened, in words; null when they changed their mind. */
-export async function saveFile(d: Doc, name: string): Promise<string | null> {
+ * it. What happened, to say where it's shown; null when they changed their mind. */
+export async function saved(d: Doc, name: string): Promise<Said | null> {
   const data = await pack(toText(d));
   const api = appWindow.api;
   if (api?.save_file) {
     const r = await api.save_file(name, base64(data));
-    if (r.error) throw new Error(r.error);
-    return r.name ? `Saved as ${r.name}.` : null;
+    const wrong = told(r);
+    if (wrong) throw new Told(wrong);
+    const as = r.name;
+    return as ? () => t("share.saved.as", { name: as }) : null;
   }
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([data], { type: "application/octet-stream" }));
   a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
-  return `Saved as ${name}. It's wherever your browser puts its downloads.`;
+  return () => t("share.saved.download", { name });
 }
 
 // -- everything, for a backup
@@ -49,16 +54,20 @@ const DECK = "/api/actions/deck";
 /** The player's Actions pages; null while they use the ready-made ones. */
 async function deck(): Promise<ActionDeck | null> {
   const r = await fetch(DECK, { cache: "no-store" });
-  if (!r.ok) throw new Error("Your Actions pages can't be read right now. Try again.");
+  if (!r.ok) throw new Told(() => t("share.pc.deck_unread"));
   return parseDeck(((await r.json()) as { deck: unknown }).deck);
 }
 /** Undefined when it's kept, else why not. */
-async function keepDeck(d: ActionDeck | null): Promise<string | undefined> {
+async function keepDeck(d: ActionDeck | null): Promise<Said | undefined> {
   try {
     const r = await fetch(DECK, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ deck: d }) });
-    return r.ok ? undefined : (((await r.json().catch(() => ({}))) as { error?: string }).error ?? `The agent turned them down (${r.status}).`);
+    if (r.ok) return undefined;
+    const body = (await r.json().catch(() => ({}))) as { error?: string };
+    const status = String(r.status);
+    if (body.error != null) return told(body) ?? undefined;
+    return () => t("share.pc.deck_refused", { status });
   } catch {
-    return "This page can't reach the agent.";
+    return () => t("share.pc.unreachable");
   }
 }
 
@@ -67,7 +76,7 @@ export async function made(): Promise<Made> {
   await Promise.all([layoutStore.flush(), themeStore.flush()]);
   await Promise.all([layoutStore.load(), themeStore.load()]);
   const wrong = layoutStore.error ?? themeStore.error;
-  if (wrong) throw new Error(wrong);
+  if (wrong) throw new Told(wrong);
   return { layouts: layoutStore.all, themes: themeStore.all, pages: (await deck())?.pages ?? [] };
 }
 
@@ -81,11 +90,11 @@ export const BEFORE_CHANGED = "sg:before";
 let held: string | null = null;
 
 async function put(next: Made): Promise<void> {
-  const wrong =
-    (await layoutStore.replace(next.layouts)) ??
-    (await themeStore.replace(next.themes)) ??
-    (await keepDeck(next.pages.length ? { v: 1, pages: next.pages } : null));
-  if (wrong) throw new Error(wrong);
+  // (The layouts' and themes' stores say why in their own words.)
+  const wrong = (await layoutStore.replace(next.layouts)) ?? (await themeStore.replace(next.themes));
+  if (wrong) throw new Told(wrong);
+  const why = wrong == null ? await keepDeck(next.pages.length ? { v: 1, pages: next.pages } : null) : undefined;
+  if (why) throw new Told(why);
 }
 
 /** Put this in place of what's here, and keep a copy of that to go back to once. When any of

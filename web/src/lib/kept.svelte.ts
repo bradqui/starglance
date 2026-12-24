@@ -2,7 +2,10 @@
 // agent/starglance/kept.py), so every window and paired device has the same ones. Changed on
 // the PC, or on a device with Full control. Without an agent (the demo) it lasts until the
 // page closes.
+import type { Said } from "./actions/said";
 import { cleanText } from "./custom/model";
+import { t } from "./lang/lang.svelte";
+import { told } from "./told";
 
 const SAVE_DELAY_MS = 400;
 
@@ -10,7 +13,8 @@ export abstract class KeptStore<T extends { id: string; name: string; private?: 
   all = $state.raw<T[]>([]);
   /** Asked for, and answered. */
   loaded = $state(false);
-  error = $state<string | null>(null);
+  /** Why they couldn't be read or kept, said where it's drawn (`store.error()`). */
+  error = $state.raw<Said | null>(null);
   #local = false;
   #saving: ReturnType<typeof setTimeout> | null = null;
   /** The agent's copy as it was last heard of or sent. */
@@ -37,7 +41,8 @@ export abstract class KeptStore<T extends { id: string; name: string; private?: 
       this.fromAgent(((await r.json()) as Record<string, unknown>)[this.#key]);
       this.error = null;
     } catch {
-      this.error = `This page can't reach the agent, so your ${this.#key} didn't load.`;
+      const kind = this.#key;
+      this.error = () => t("kit.kept.load", { kind });
     }
   }
 
@@ -126,7 +131,7 @@ export abstract class KeptStore<T extends { id: string; name: string; private?: 
 
   /** These in place of all there are, at once (a backup restored). Null when they're kept,
    * else why not, and then nothing has changed. */
-  async replace(next: T[]): Promise<string | null> {
+  async replace(next: T[]): Promise<Said | null> {
     await this.flush();
     const before = this.all;
     this.all = next.slice(0, this.#most);
@@ -157,10 +162,12 @@ export abstract class KeptStore<T extends { id: string; name: string; private?: 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ [this.#key]: this.all }),
       });
-      const body = (await r.json().catch(() => ({}))) as { error?: string };
-      this.error = r.ok ? null : `Your changes weren't saved. ${body.error ?? `The agent turned them down (${r.status}).`}`;
+      const body: unknown = await r.json().catch(() => ({}));
+      const status = String(r.status);
+      const why = told(body, () => t("kit.kept.refused", { status }));
+      this.error = r.ok ? null : () => t("kit.kept.unsaved", { why: why() });
     } catch {
-      this.error = "Your changes weren't saved because this page can't reach the agent.";
+      this.error = () => t("kit.kept.unreachable");
     }
   }
 }

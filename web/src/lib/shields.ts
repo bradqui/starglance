@@ -4,17 +4,15 @@
 // clockwise from the nose, so the order is turned here and nowhere else.
 
 import type { Face } from "./holo/engine";
+import { t } from "./lang/lang.svelte";
 
 /** The faces in the order pages draw them: clockwise from the nose. */
 export const CLOCKWISE: Face[] = ["front", "right", "rear", "left"];
 
-export const FACE_LABEL: Record<Face | "all", string> = {
-  front: "Front",
-  right: "Right",
-  rear: "Back",
-  left: "Left",
-  all: "All",
-};
+/** A face's name in the language on show (`shield.face.front`). */
+export function faceName(face: Face | "all"): string {
+  return t(`shield.face.${face}`);
+}
 
 /** Which face each of the game's values is, by how many it sends. */
 const GAME_ORDER: Record<number, (Face | "all")[]> = {

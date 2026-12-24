@@ -15,20 +15,22 @@ import type { Phase } from "./phase";
 export type LayoutMode = "center" | "grid" | "deck" | "custom";
 /** The ones that are fixed arrangements. */
 export type FixedLayout = "center" | "deck";
-export const LAYOUT_MODES: { id: LayoutMode; name: string; blurb: string }[] = [
-  { id: "center", name: "Center stage", blurb: "Puts Flight large in the middle" },
-  { id: "grid", name: "Grid", blurb: "Lets you arrange your own panels" },
-  { id: "deck", name: "Context deck", blurb: "Changes with what you're doing" },
-  { id: "custom", name: "Custom", blurb: "Shows a layout you made yourself" },
+// (Their names and one-line descriptions are words: `layout.center.name`, `layout.center.blurb`.)
+export const LAYOUT_MODES: { id: LayoutMode }[] = [
+  { id: "center" },
+  { id: "grid" },
+  { id: "deck" },
+  { id: "custom" },
 ];
 export const DEFAULT_LAYOUT: LayoutMode = "center";
 
 export type Deck = "flight" | "combat" | "foot" | "ops";
-export const DECKS: { id: Deck; name: string; blurb: string }[] = [
-  { id: "flight", name: "Flight", blurb: "Fuel, power, activity" },
-  { id: "combat", name: "Combat", blurb: "Guns, contract, activity" },
-  { id: "foot", name: "On foot", blurb: "Vitals, contract, wing" },
-  { id: "ops", name: "Ops", blurb: "Contract, activity, wing or op" },
+// (`deck.flight.name`, `deck.flight.blurb`.)
+export const DECKS: { id: Deck }[] = [
+  { id: "flight" },
+  { id: "combat" },
+  { id: "foot" },
+  { id: "ops" },
 ];
 
 export function isLayout(v: unknown): v is LayoutMode {

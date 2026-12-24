@@ -1,9 +1,11 @@
 <script lang="ts">
   import FleetYardsMark from "./FleetYardsMark.svelte";
+  import T from "./T.svelte";
   import { onMount } from "svelte";
   import { useDesign, type DesignId } from "../lib/designs";
-  import type { Face, GunState, HoloColors, HoloStyle, HoloView } from "../lib/holo/engine";
+  import type { Face, GunState, HoloColors, HoloNote, HoloStyle, HoloView } from "../lib/holo/engine";
   import { modelsAllowed, modelsChoice } from "../lib/holo/support.svelte";
+  import { t } from "../lib/lang/lang.svelte";
   import type { Prefs } from "../lib/prefs.svelte";
   import type { Deployment } from "../lib/types";
 
@@ -46,7 +48,7 @@
     shieldsOff?: boolean;
     view?: "orbit" | "top";
     labels?: Partial<Record<Face, HTMLElement>> | null;
-    onNote?: (note: string) => void;
+    onNote?: (note: HoloNote | "") => void;
     /** FleetYards' model or nothing, never the generic ship (the fleet page's cards). */
     realOnly?: boolean;
     /** Whether a ship is on show. */
@@ -165,11 +167,12 @@
 <div class="holo" class:mini class:failed>
   <div class="view" bind:this={host}></div>
   {#if asking}
-    <div class="ask" role="group" aria-label="Real ship models">
-      <span class="q"><FleetYardsMark size={16} /> Show real ship models from this community site?</span>
+    <div class="ask" role="group" aria-label={t("holo.ask.label")}>
+      <!-- (The site's own mark, linked, stands where the sentence names it.) -->
+      <span class="q"><T id="holo.ask.question">{#snippet site()}<FleetYardsMark size={16} />{/snippet}</T></span>
       <span class="btns">
-        <button type="button" class="set-btn small primary tap" onclick={() => (prefs.shipModels = "real")}>Show them</button>
-        <button type="button" class="set-btn small tap" onclick={() => (prefs.shipModels = "generic")}>Not now</button>
+        <button type="button" class="set-btn small primary tap" onclick={() => (prefs.shipModels = "real")}>{t("holo.ask.yes")}</button>
+        <button type="button" class="set-btn small tap" onclick={() => (prefs.shipModels = "generic")}>{t("holo.ask.no")}</button>
       </span>
     </div>
   {/if}

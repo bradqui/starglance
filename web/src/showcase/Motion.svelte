@@ -13,6 +13,7 @@
   import type { DeckItem } from "../lib/actions/model";
   import { actionsStore } from "../lib/actions/store.svelte";
   import { DEFAULT_DESIGN, DESIGNS, provideDesign, type DesignId } from "../lib/designs";
+  import { t } from "../lib/lang/lang.svelte";
   import { calm, dialog, drawer, ease, fade, fold, LARGE, move, news, pop, QUICK, shift, slides, USUAL } from "../lib/motion";
   import { applyTheme, forcedTheme, THEME_BY_ID, type Scheme } from "../lib/themes";
   import type { Snapshot } from "../lib/types";
@@ -105,7 +106,7 @@
   <header>
     <h1 class="display">Motion</h1>
     <div class="picks">
-      <Seg options={DESIGNS.map((d) => ({ id: d.id, label: d.name }))} bind:value={design} label="Design" />
+      <Seg options={DESIGNS.map((d) => ({ id: d.id, label: t(`design.${d.id}.name`) }))} bind:value={design} label="Design" />
       <Seg options={[{ id: "dark", label: "Dark" }, { id: "light", label: "Light" }]} bind:value={scheme} label="Scheme" />
       <Seg options={SPEEDS} bind:value={slow} label="Speed" />
     </div>
@@ -278,7 +279,7 @@
   <h2 class="label">Actions buttons: each design's own</h2>
   <div class="all">
     <section class="wide">
-      <h3>{DESIGNS.find((d) => d.id === design)?.name}'s buttons</h3>
+      <h3>{t(`design.${design}.name`)}'s buttons</h3>
       <p>Use these. How a key feels belongs to its design, so look at all five.</p>
       <p class="where">Actions pages, the drawer, and your own layouts</p>
       <div class="keys">

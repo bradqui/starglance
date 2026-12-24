@@ -7,6 +7,7 @@
 // just far enough that it can (`readable`).
 import { DESIGN_BY_ID, loadDesignFonts, type DesignId } from "../designs";
 import { DEFAULT_THEME, inkOn, loadFonts, palette, shapeOf, THEME_BY_ID, type Mine, type Palette, type Scheme, type Theme, type Worn } from "../themes";
+import { t } from "../lang/lang.svelte";
 import { alphaOf, apart, contrast, luminance, over, shifted, solidOf, withAlpha } from "./color";
 import { fontOf, loadFont } from "./fonts";
 import { COLOR_KEYS, SHADOWS, SHADOW_ONS, sideFor, type Back, type ColorKey, type CustomTheme, type Fill, type Shadow, type ShadowOn } from "./model";
@@ -14,7 +15,7 @@ import { FADES, grainLayer, patternLayers, patternPeak } from "./patterns";
 
 export type Colors = Record<ColorKey, string>;
 
-export const baseOf = (t: CustomTheme): Theme => THEME_BY_ID[t.base] ?? THEME_BY_ID[DEFAULT_THEME];
+export const baseOf = (th: CustomTheme): Theme => THEME_BY_ID[th.base] ?? THEME_BY_ID[DEFAULT_THEME];
 const plain = (theme: Theme, scheme: Scheme): Colors => {
   const p = palette(theme, scheme);
   return Object.fromEntries(COLOR_KEYS.map((k) => [k, p[k]])) as Colors;
@@ -22,10 +23,10 @@ const plain = (theme: Theme, scheme: Scheme): Colors => {
 
 /** Every color as the player set it; one they left alone is the base theme's, or follows the
  * one it goes with (the raised part of a panel, its panel). */
-export function colorsOf(t: CustomTheme, scheme: Scheme): Colors {
-  const base = baseOf(t);
+export function colorsOf(th: CustomTheme, scheme: Scheme): Colors {
+  const base = baseOf(th);
   const from = plain(base, scheme);
-  const set = sideFor(t, scheme).colors;
+  const set = sideFor(th, scheme).colors;
   const c = { ...from, ...set };
   if (set.panel && !set.panel2) c.panel2 = withAlpha(shifted(set.panel, from.panel, from.panel2), alphaOf(set.panel));
   if (set.bg && !set.bg2) c.bg2 = shifted(set.bg, from.bg, from.bg2);
@@ -58,10 +59,10 @@ export function readable(c: string, on: string[], least: number): string {
 
 /** The colors Starglance is drawn in: panels as they look over the page, so what has to be
  * solid is, and everything that has to be read can be. */
-function paletteOf(t: CustomTheme, scheme: Scheme): Palette {
-  const c = colorsOf(t, scheme);
+function paletteOf(th: CustomTheme, scheme: Scheme): Palette {
+  const c = colorsOf(th, scheme);
   const p: Colors = { ...c, panel: over(c.panel, c.bg), panel2: over(c.panel2, c.bg) };
-  if (!Object.keys(sideFor(t, scheme).colors).length) return p;
+  if (!Object.keys(sideFor(th, scheme).colors).length) return p;
   const on = [p.bg, p.bg2, p.panel, p.panel2];
   for (const [k, least] of Object.entries(LEAST) as [ColorKey, number][]) p[k] = readable(p[k], on, least);
   return p;
@@ -137,30 +138,30 @@ export function shadowCss(s: Shadow, on: ShadowOn, scheme: Scheme, c: Colors, li
 
 // -- all of it, for one scheme
 
-function wornOf(t: CustomTheme, scheme: Scheme): Worn {
-  const side = sideFor(t, scheme);
+function wornOf(th: CustomTheme, scheme: Scheme): Worn {
+  const side = sideFor(th, scheme);
   const set = side.colors;
-  const c = colorsOf(t, scheme);
+  const c = colorsOf(th, scheme);
   const marks: string[] = [];
   const vars: Record<string, string> = {};
   const back = side.panel;
   const picked = !!(set.panel || set.panel2);
   if (picked || back) {
     marks.push("panel");
-    const under = back?.fill ? fillCss(back.fill, c.panel) : designFill(t.design, c, picked);
+    const under = back?.fill ? fillCss(back.fill, c.panel) : designFill(th.design, c, picked);
     vars["--my-panel"] = [...(back?.pattern ? patternLayers(back.pattern, solidOf(c.accent), true) : []), under].join(", ");
     // (what an instrument panel's title sits on)
     if (picked) vars["--plate"] = over(c.panel, c.bg);
   }
-  if (t.border != null || set.line) marks.push("edge");
+  if (th.border != null || set.line) marks.push("edge");
   if (set.bg) Object.assign(vars, { "--holo-bg": c.bg, "--page-hi": c.bg, "--page-lo": c.bg });
-  if (set.bad) vars["--on-bad"] = inkOn(paletteOf(t, scheme).bad ?? c.bad);
-  if (t.chip != null) vars["--radius-sm"] = `${Math.min(12, t.chip)}px`;
+  if (set.bad) vars["--on-bad"] = inkOn(paletteOf(th, scheme).bad ?? c.bad);
+  if (th.chip != null) vars["--radius-sm"] = `${Math.min(12, th.chip)}px`;
   for (const on of SHADOW_ONS) {
-    const s = t.shadows?.[on];
+    const s = th.shadows?.[on];
     if (!s) continue;
     marks.push(`${on}-shadow`);
-    const { css, plain } = shadowCss(s, on, scheme, c, t.light_from);
+    const { css, plain } = shadowCss(s, on, scheme, c, th.light_from);
     vars[`--my-${on}-shadow`] = css;
     vars[`--my-${on}-shadow-plain`] = plain;
     if (on === "text") {
@@ -185,23 +186,22 @@ let made = 0;
 const built = new WeakMap<CustomTheme, Theme>();
 
 /** The theme to wear. The same one for the same CustomTheme, so asking again costs nothing. */
-export function buildTheme(t: CustomTheme): Theme {
-  const had = built.get(t);
+export function buildTheme(th: CustomTheme): Theme {
+  const had = built.get(th);
   if (had) return had;
-  const base = baseOf(t);
-  const design = DESIGN_BY_ID[t.design];
+  const base = baseOf(th);
+  const design = DESIGN_BY_ID[th.design];
   const shape = shapeOf(base, design);
-  const f = t.fonts ?? {};
-  const mine: Mine = { rev: String(++made), gauge: t.gauge ?? t.design, dark: wornOf(t, "dark"), light: wornOf(t, "light") };
+  const f = th.fonts ?? {};
+  const mine: Mine = { rev: String(++made), gauge: th.gauge ?? th.design, dark: wornOf(th, "dark"), light: wornOf(th, "light") };
   const theme: Theme = {
     ...base,
     ...shape,
-    id: t.id,
-    name: t.name,
-    short: t.name,
-    tagline: "",
+    id: th.id,
+    name: th.name,
+    short: th.name,
     house: false,
-    design: t.design,
+    design: th.design,
     fonts: {
       display: f.display ? fontOf(f.display).family : shape.fonts.display,
       body: f.body ? fontOf(f.body).family : shape.fonts.body,
@@ -213,17 +213,17 @@ export function buildTheme(t: CustomTheme): Theme {
       else loadFonts(base);
       for (const id of [f.display, f.body, f.mono]) if (id) loadFont(id);
     },
-    labelCase: t.caps == null ? base.labelCase : t.caps ? "uppercase" : "none",
-    labelSpacing: t.spacing == null ? base.labelSpacing : `${t.spacing / 100}em`,
-    ...(t.radius == null ? {} : { radius: `${t.radius}px` }),
-    ...(t.chip == null ? {} : { radiusChip: `${t.chip}px` }),
-    ...(t.border == null ? {} : { border: `${t.border}px` }),
-    deco: t.detail == null ? base.deco : t.detail === "none" ? "" : t.detail,
-    dark: paletteOf(t, "dark"),
-    light: paletteOf(t, "light"),
+    labelCase: th.caps == null ? base.labelCase : th.caps ? "uppercase" : "none",
+    labelSpacing: th.spacing == null ? base.labelSpacing : `${th.spacing / 100}em`,
+    ...(th.radius == null ? {} : { radius: `${th.radius}px` }),
+    ...(th.chip == null ? {} : { radiusChip: `${th.chip}px` }),
+    ...(th.border == null ? {} : { border: `${th.border}px` }),
+    deco: th.detail == null ? base.deco : th.detail === "none" ? "" : th.detail,
+    dark: paletteOf(th, "dark"),
+    light: paletteOf(th, "light"),
     mine,
   };
-  built.set(t, theme);
+  built.set(th, theme);
   return theme;
 }
 
@@ -231,21 +231,22 @@ export function buildTheme(t: CustomTheme): Theme {
 
 export interface Note {
   key: string;
+  /** In the language on show: worked out when it's asked for, so ask while drawing. */
   say: string;
 }
 /** What the player may want to change: nothing the theme it started from has as well. */
-export function notesFor(t: CustomTheme, scheme: Scheme): Note[] {
-  const base = baseOf(t);
+export function notesFor(th: CustomTheme, scheme: Scheme): Note[] {
+  const base = baseOf(th);
   const usual = new Map(look(plain(base, scheme), {}).map((n) => [n.key, n.by]));
-  const raw = colorsOf(t, scheme);
-  const shown = paletteOf(t, scheme) as Colors;
+  const raw = colorsOf(th, scheme);
+  const shown = paletteOf(th, scheme) as Colors;
   const moved: Note[] = [];
-  for (const [k, name] of [["text", "Text"], ["text2", "Quieter text"], ["text3", "Faint text"], ["accent", "Your accent"], ["good", "Good"], ["warn", "Caution"], ["bad", "Alarm"]] as [ColorKey, string][]) {
+  for (const k of ["text", "text2", "text3", "accent", "good", "warn", "bad"] as const) {
     if (shown[k] === raw[k]) continue;
-    const way = luminance(solidOf(shown[k])) > luminance(solidOf(raw[k])) ? "lighter" : "darker";
-    moved.push({ key: k, say: `${name} was too close to what's behind it, so Starglance shows it ${way}.` });
+    const lighter = luminance(solidOf(shown[k])) > luminance(solidOf(raw[k]));
+    moved.push({ key: k, say: t(lighter ? "lookedit.note.lighter" : "lookedit.note.darker", { color: k, name: t(`color.${k}.name`) }) });
   }
-  const side = sideFor(t, scheme);
+  const side = sideFor(th, scheme);
   const rest = look(raw, side).filter((n) => n.by < (usual.get(n.key) ?? Infinity) && !moved.some((m) => n.key.split("~").includes(m.key)));
   return [...moved, ...rest.map(({ key, say }) => ({ key, say }))];
 }
@@ -254,21 +255,22 @@ export function notesFor(t: CustomTheme, scheme: Scheme): Note[] {
  * two are, to tell whether the theme it started from was any better. */
 function look(c: Colors, side: { page?: Back; panel?: Back }): (Note & { by: number })[] {
   const out: (Note & { by: number })[] = [];
-  const check = (key: string, by: number, least: number, say: string) => by < least && out.push({ key, by, say });
+  const check = (key: string, by: number, least: number, say: () => string) => by < least && out.push({ key, by, say: say() });
   const stops = (b: Back | undefined) => (b?.fill && b.fill.kind !== "flat" ? b.fill.stops : null);
   const pages = (stops(side.page) ?? [c.bg]).map((s) => over(s, c.bg));
   const panels = pages.flatMap((p) => (stops(side.panel) ?? [c.panel, c.panel2]).map((s) => over(s, p)));
   const worst = (x: string) => Math.min(...panels.map((p) => contrast(over(x, p), p)));
-  check("text", worst(c.text), 4.5, "Text is hard to read on your panels.");
-  check("text2", worst(c.text2), 4, "Quieter text is hard to read on your panels.");
+  check("text", worst(c.text), 4.5, () => t("lookedit.note.read", { name: t("color.text.name") }));
+  check("text2", worst(c.text2), 4, () => t("lookedit.note.read", { name: t("color.text2.name") }));
   // A pattern's lightest and its plain ground, whichever the text is harder to see on.
   const drawn = side.panel?.pattern && patternPeak(side.panel.pattern, solidOf(c.accent), true);
-  if (drawn && worst(c.text2) >= 4) check("text2~pattern", Math.min(...panels.map((p) => contrast(over(c.text2, over(drawn, p)), over(drawn, p)))), 3.6, "Your panels' pattern makes small text hard to read. A fainter pattern color helps.");
-  for (const [k, name] of [["warn", "Caution"], ["bad", "Alarm"]] as const) {
-    check(k, worst(c[k]), 2.6, `${name} is hard to see on your panels.`);
-    check(`${k}~accent`, apart(c[k], c.accent), 45, `${name} looks a lot like your accent, so you could miss a warning.`);
-    if (c.data !== c.accent) check(`${k}~data`, apart(c[k], c.data), 45, `${name} looks a lot like Healthy, so you could miss a warning.`);
+  if (drawn && worst(c.text2) >= 4) check("text2~pattern", Math.min(...panels.map((p) => contrast(over(c.text2, over(drawn, p)), over(drawn, p)))), 3.6, () => t("lookedit.note.pattern"));
+  for (const k of ["warn", "bad"] as const) {
+    const name = () => t(`color.${k}.name`);
+    check(k, worst(c[k]), 2.6, () => t("lookedit.note.hard", { name: name() }));
+    check(`${k}~accent`, apart(c[k], c.accent), 45, () => t("lookedit.note.like_accent", { name: name() }));
+    if (c.data !== c.accent) check(`${k}~data`, apart(c[k], c.data), 45, () => t("lookedit.note.like_healthy", { name: name(), healthy: t("color.data.name") }));
   }
-  check("warn~bad", apart(c.warn, c.bad), 45, "Caution and Alarm look alike, so you couldn't tell which one you're seeing.");
+  check("warn~bad", apart(c.warn, c.bad), 45, () => t("lookedit.note.alike", { caution: t("color.warn.name"), alarm: t("color.bad.name") }));
   return out;
 }

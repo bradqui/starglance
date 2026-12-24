@@ -2,6 +2,7 @@
   // A clock's face: the hour, minute and second hands. It moves once a second, with the
   // page's clock, so it needs no layer or glide of its own.
   import { useGauges } from "../../lib/designs";
+  import { t } from "../../lib/lang/lang.svelte";
   import DialFace from "./DialFace.svelte";
 
   let { seconds, label, note = "" }: { /** Seconds into the day. */ seconds: number; label: string; /** "UTC". */ note?: string } = $props();
@@ -9,12 +10,12 @@
   const design = useGauges();
   const inst = $derived(design() === "instrument");
   const P = (r: number, deg: number) => {
-    const t = ((deg - 90) * Math.PI) / 180;
-    return [120 + r * Math.cos(t), 120 + r * Math.sin(t)].map((n) => n.toFixed(2));
+    const turn = ((deg - 90) * Math.PI) / 180;
+    return [120 + r * Math.cos(turn), 120 + r * Math.sin(turn)].map((n) => n.toFixed(2));
   };
 </script>
 
-<div class="round round-face" role="img" aria-label={note ? `${label} ${note}` : label}>
+<div class="round round-face" role="img" aria-label={note ? t("part.aria.plain", { label, text: note }) : label}>
   <DialFace>
     {#each Array.from({ length: 60 }, (_, i) => i) as i (i)}
       {@const major = i % 5 === 0}

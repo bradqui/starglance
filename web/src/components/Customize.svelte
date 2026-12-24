@@ -8,7 +8,7 @@
 
 <script lang="ts">
   import { drawer, slides } from "../lib/motion";
-  import { COMPACT_PRESETS, PANELS, PRESETS, SPANS, type Layout, type Span } from "../lib/panels";
+  import { COMPACT_PRESETS, presetKey, PRESETS, SPANS, type Layout, type Span } from "../lib/panels";
   import type { PrefsStore } from "../lib/prefs.svelte";
   import { DESIGNS } from "../lib/designs";
   import { LAYOUT_MODES } from "../lib/layouts";
@@ -32,6 +32,8 @@
   import Toggle from "./settings/Toggle.svelte";
   import WhatsNewRow from "./WhatsNewRow.svelte";
   import { touch } from "../lib/touch.svelte";
+  import { maybe, t, type Key } from "../lib/lang/lang.svelte";
+  import T from "./T.svelte";
 
   let {
     store,
@@ -91,51 +93,22 @@
     went = at;
     yours.scrollIntoView({ block: "start" });
   });
-  const TABS = $derived<[SettingsTab, string][]>([
-    ["look", "Look"],
-    ["layout", "Layout"],
-    ["display", "Display"],
-    ["alerts", "Alerts"],
-    ...(agent ? ([["agent", "Agent"]] as [SettingsTab, string][]) : []),
-  ]);
+  const TABS = $derived<SettingsTab[]>(["look", "layout", "display", "alerts", ...(agent ? (["agent"] as const) : [])]);
 
   const prefs = $derived(store.value);
   /** The one being worn, when the player made it. */
   const yourTheme = $derived(themeStore.get(prefs.theme));
   const wake = wakeSupport();
-  const FOCUS: { id: Focus; label: string; hint: string }[] = [
-    { id: "off", label: "Off", hint: "Panels look the same no matter what you're doing." },
-    {
-      id: "spot",
-      label: "Spotlight",
-      hint: "Lights up the panels that matter for what you're doing and dims the rest.",
-    },
-    { id: "strip", label: "Focus strip", hint: "Adds a band at the top with the numbers that matter right now." },
-    { id: "both", label: "Both", hint: "Lights up the panels that matter and adds the band of numbers." },
-  ];
-  const SHIP_MODELS: { id: "real" | "generic" | "outline"; label: string; hint: string }[] = [
-    {
-      id: "real",
-      label: "Real",
-      hint: "Shows each ship's real model. This browser loads them from FleetYards (fleetyards.net), a community site, and only tells it which model it needs.",
-    },
-    {
-      id: "generic",
-      label: "Generic",
-      hint: "Shows every ship as the same hologram, the SF-1 White Ghost by ARTEL_3D_STUDIO (CC BY 4.0).",
-    },
-    { id: "outline", label: "Outline", hint: "Draws every ship as the White Ghost from above, which is easiest on an older PC." },
-  ];
-  const DESTROYED: { id: Destroyed; label: string; hint: string }[] = [
-    { id: "none", label: "None", hint: "Leaves destroyed ships out of Activity." },
-    { id: "fleet", label: "Fleet", hint: "Lists the ships your fleet destroys or loses." },
-    { id: "players", label: "Players", hint: "Adds ships destroyed nearby when a player shot or lost one. Those are smaller and gray." },
-    { id: "all", label: "All", hint: "Adds every ship destroyed nearby, including NPCs. Those are smaller and gray." },
-  ];
+  // A choice's words are keys (`focus.spot.label`, `focus.spot.hint`), read when it's drawn.
+  const FOCUS = $derived((["off", "spot", "strip", "both"] as Focus[]).map((id) => ({ id, label: t(`focus.${id}.label`) })));
+  const SHIP_MODELS = $derived((["real", "generic", "outline"] as const).map((id) => ({ id, label: t(`display.models.${id}.label`) })));
+  const DESTROYED = $derived((["none", "fleet", "players", "all"] as Destroyed[]).map((id) => ({ id, label: t(`display.destroyed.${id}.label`) })));
   const SIZES = $derived([
-    { id: "auto" as const, label: "Auto" },
+    { id: "auto" as const, label: t("display.size.option_auto") },
     ...SCALES.map((z) => ({ id: z, label: String(Math.round(z * 100)) })),
   ]);
+  /** A built-in theme's one line. */
+  const tagline = (theme: { id: string }) => maybe(`theme.${theme.id.toLowerCase()}.tagline`) ?? "";
   const shipModel = $derived(prefs.shipModels === "ask" ? "generic" : prefs.shipModels);
   const layout = $derived<Layout>(compact ? prefs.compact : prefs.full);
   const presets = $derived(compact ? COMPACT_PRESETS : PRESETS);
@@ -154,32 +127,47 @@
     if (e.key === "Escape") onClose();
   }
   const wakeHint = $derived(
-    wake === "insecure"
-      ? "Only works on an https page, and this one isn't."
-      : wake === "unsupported"
-        ? "This browser can't do it. iPhones and iPads need iOS 18.4 or later."
-        : awake.status === "refused"
-          ? "The browser said no, maybe because of low power mode. Tap the page to try again."
-          : "Keeps a phone or tablet's screen on while this page is open.",
+    t(
+      wake === "insecure"
+        ? "display.awake.insecure"
+        : wake === "unsupported"
+          ? "display.awake.unsupported"
+          : awake.status === "refused"
+            ? "display.awake.refused"
+            : "display.awake.hint",
+    ),
   );
+  const followHint = $derived.by(() => {
+    const hint = t(`focus.${prefs.focus}.hint`);
+    const dims = prefs.focus === "spot" || prefs.focus === "both";
+    return layouts && prefs.layout === "custom" && dims ? t("layoutset.follow.with_custom", { hint }) : hint;
+  });
+  const sizeHint = $derived(
+    prefs.scale !== "auto"
+      ? t("display.size.set", { percent: Math.round(prefs.scale * 100) })
+      : zoom !== 1
+        ? t("display.size.auto_at", { percent: Math.round(zoom * 100) })
+        : t("display.size.auto"),
+  );
+  const aboutLayout = $derived<Key>(`layout.${prefs.layout}.about`);
 </script>
 
 <svelte:window onkeydown={onKey} />
 
-<aside class="drawer" transition:drawer aria-label="Settings">
+<aside class="drawer" transition:drawer aria-label={t("settings.title")}>
   <div class="top">
     <header>
       <div>
-        <h2>Settings</h2>
+        <h2>{t("settings.title")}</h2>
         <p>
-          {tab === "agent" ? "Saved on the PC" : `${compact ? "Compact" : "Full"} view, saved in this browser`}
+          {tab === "agent" ? t("settings.saved.pc") : t("settings.saved.browser", { view: compact ? "compact" : "full" })}
         </p>
       </div>
-      <button class="done tap" onclick={onClose}>Done</button>
+      <button class="done tap" onclick={onClose}>{t("kit.done")}</button>
     </header>
-    <div class="set-tabs" use:slides={tab} role="tablist" aria-label="Settings">
-      {#each TABS as [id, label] (id)}
-        <button role="tab" aria-selected={tab === id} class:on={tab === id} onclick={() => (tab = id)}>{label}</button>
+    <div class="set-tabs" use:slides={tab} role="tablist" aria-label={t("settings.title")}>
+      {#each TABS as id (id)}
+        <button role="tab" aria-selected={tab === id} class:on={tab === id} onclick={() => (tab = id)}>{t(`settings.tab.${id}`)}</button>
       {/each}
     </div>
   </div>
@@ -191,22 +179,22 @@
       <Group>
         {#if likePc}
           <Toggle
-            label="Match your PC"
-            hint="This page wears whatever Starglance is wearing on your PC. Pick something else below and it stops."
+            label={t("look.match_pc.label")}
+            hint={t("look.match_pc.hint")}
             bind:checked={prefs.likePc}
           />
         {/if}
         <Toggle
-          label="Follow the ship"
-          hint="In a ship, you get its maker's theme and design instead of yours."
+          label={t("look.follow_ship.label")}
+          hint={t("look.follow_ship.hint")}
           bind:checked={prefs.matchShip}
         />
       </Group>
 
       {#if editThemes || themeStore.all.length}<ThemeList {prefs} canEdit={editThemes} />{/if}
 
-      <Group title="Design" note={yourTheme ? `${yourTheme.name} has its own style, so this is for the themes below.` : prefs.matchShip ? "You get this one when you're not in a ship." : undefined} bare>
-        <div class="designs" role="radiogroup" aria-label="Design">
+      <Group title={t("look.design.title")} note={yourTheme ? t("look.design.note_yours", { theme: yourTheme.name }) : prefs.matchShip ? t("look.design.note_ship") : undefined} bare>
+        <div class="designs" role="radiogroup" aria-label={t("look.design.title")}>
           {#each DESIGNS as d (d.id)}
             <button
               class="design"
@@ -214,42 +202,42 @@
               onclick={() => (prefs.design = d.id)}
               role="radio"
               aria-checked={!yourTheme && prefs.design === d.id}
-              title={d.blurb}
+              title={t(`design.${d.id}.blurb`)}
             >
               <span class="pv" aria-hidden="true"><DesignPreview design={d.id} /></span>
-              <b>{d.name}</b>
+              <b>{t(`design.${d.id}.name`)}</b>
             </button>
           {/each}
         </div>
       </Group>
 
-      <Group title={themeStore.all.length ? "Built-in themes" : "Theme"} bare>
-        <div class="themes" role="radiogroup" aria-label="Theme">
-          {#each THEMES as t (t.id)}
-            {@const p = palette(t, prefs.scheme)}
+      <Group title={t(themeStore.all.length ? "look.themes.title_builtin" : "look.themes.title")} bare>
+        <div class="themes" role="radiogroup" aria-label={t("look.themes.title")}>
+          {#each THEMES as theme (theme.id)}
+            {@const p = palette(theme, prefs.scheme)}
             <button
               class="theme"
-              class:on={prefs.theme === t.id}
-              onclick={() => (prefs.theme = t.id)}
+              class:on={prefs.theme === theme.id}
+              onclick={() => (prefs.theme = theme.id)}
               role="radio"
-              aria-checked={prefs.theme === t.id}
-              title={t.name}
+              aria-checked={prefs.theme === theme.id}
+              title={theme.name}
             >
               <span class="sw" style:background="linear-gradient(135deg, {p.panel} 0 50%, {p.accent} 50%)"></span>
-              <b>{t.short}</b>
-              <small>{t.tagline}</small>
+              <b>{theme.short}</b>
+              <small>{tagline(theme)}</small>
             </button>
           {/each}
         </div>
       </Group>
 
       <Group>
-        <Row label="Scheme">
+        <Row label={t("look.scheme.label")}>
           <Seg
-            label="Scheme"
+            label={t("look.scheme.label")}
             options={[
-              { id: "dark", label: "Dark" },
-              { id: "light", label: "Light" },
+              { id: "dark", label: t("look.scheme.dark") },
+              { id: "light", label: t("look.scheme.light") },
             ]}
             bind:value={prefs.scheme}
           />
@@ -257,19 +245,18 @@
       </Group>
 
       {#if fleet}
-        <Group title="The fleet">
+        <Group title={t("look.fleet.title")}>
           <Toggle
-            label="Everyone's own look on Cards"
-            hint="Each card wears the theme and gauges its member picked, if they share them. If this is off, every card looks the usual way."
+            label={t("look.their_cards.label")}
+            hint={t("look.their_cards.hint")}
             bind:checked={prefs.theirCards}
           />
         </Group>
       {/if}
     {:else if tab === "layout"}
       {#if layouts && !compact}
-        {@const mode = LAYOUT_MODES.find((m) => m.id === prefs.layout)}
-        <Group title="Layout" bare>
-          <div class="modes" role="radiogroup" aria-label="Layout">
+        <Group title={t("layoutset.title")} bare>
+          <div class="modes" role="radiogroup" aria-label={t("layoutset.title")}>
             {#each LAYOUT_MODES as m (m.id)}
               <button
                 class="preset mode"
@@ -279,25 +266,11 @@
                 onclick={() => (prefs.layout = m.id)}
               >
                 <span class="mini {m.id}" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-                <b>{m.name}</b>
+                <b>{t(`layout.${m.id}.name`)}</b>
               </button>
             {/each}
           </div>
-          <p class="set-note after">
-            {#if prefs.layout === "center"}
-              <b>{mode?.name}</b> puts Flight large in the middle and fills the screen. Panels with nothing to show give their
-              space to the others.
-            {:else if prefs.layout === "deck"}
-              <b>{mode?.name}</b> switches the deck under Flight and Ship to match what you're doing, whether that's combat, a live op,
-              being on foot, or just flying. Click a deck to keep it there, and click it again to let it switch.
-            {:else if prefs.layout === "custom"}
-              <b>{mode?.name}</b> shows a layout you made yourself. You decide which gauges, panels, and Actions buttons are on it, where
-              they go, how big they are, and what they look like.
-            {:else}
-              <b>{mode?.name}</b> lets you arrange the panels yourself. Start with a preset, then change it below or drag panels on the
-              page.
-            {/if}
-          </p>
+          <p class="set-note after"><T id={aboutLayout} values={{ name: t(`layout.${prefs.layout}.name`) }} /></p>
         </Group>
         {#if prefs.layout === "custom" || layoutStore.all.length}
           <div class="yours" bind:this={yours}><LayoutList {prefs} canEdit={editLayouts} /></div>
@@ -305,41 +278,42 @@
       {/if}
 
       {#if gridEditing}
-        <Group title={layouts && !compact ? "Grid presets" : "Layouts"} bare>
+        <Group title={t(layouts && !compact ? "layoutset.presets.title_grid" : "layoutset.presets.title")} bare>
           <div class="presets">
             {#each presets as p (p.id)}
               <button class="preset" onclick={() => applyPreset(p.layout)}>
-                <b>{p.title}</b><span>{p.blurb}</span>
+                <b>{maybe(`preset.${presetKey(p.id)}.title`)}</b><span>{maybe(`preset.${presetKey(p.id)}.blurb`)}</span>
               </button>
             {/each}
           </div>
         </Group>
 
-        <Group title="Panels" note="Drag panels on the page, or move them with the arrows here.">
+        <Group title={t("layoutset.panels.title")} note={t("layoutset.panels.note")}>
           {#each layout as slot, i (slot.id)}
+            {@const panel = t(`panel.${slot.id}.title`)}
             <!-- A shown panel's width and place, under its switch; a hidden one is one line. -->
             {#snippet size()}
               <div class="size">
                 <Seg
-                  label="Width of {PANELS[slot.id].title}"
-                  options={SPANS.map((s) => ({ id: s.span as Span, label: s.label }))}
+                  label={t("layoutset.panel.width", { panel })}
+                  options={SPANS.map((s) => ({ id: s.span as Span, label: t(`span.${s.span}`) }))}
                   value={slot.span}
                   onchange={(v) => (slot.span = v)}
                 />
-                <button class="set-btn arrow" onclick={() => move(i, -1)} disabled={i === 0} aria-label="Move {PANELS[slot.id].title} up"
+                <button class="set-btn arrow" onclick={() => move(i, -1)} disabled={i === 0} aria-label={t("layoutset.panel.up", { panel })}
                   >↑</button
                 >
                 <button
                   class="set-btn arrow"
                   onclick={() => move(i, 1)}
                   disabled={i === layout.length - 1}
-                  aria-label="Move {PANELS[slot.id].title} down">↓</button
+                  aria-label={t("layoutset.panel.down", { panel })}>↓</button
                 >
               </div>
             {/snippet}
             <Toggle
-              label={PANELS[slot.id].title}
-              hint={PANELS[slot.id].blurb}
+              label={panel}
+              hint={t(`panel.${slot.id}.blurb`)}
               checked={!slot.hidden}
               onchange={(on) => (slot.hidden = !on)}
               more={slot.hidden ? undefined : size}
@@ -348,76 +322,64 @@
         </Group>
       {/if}
 
-      <Group title="Flight phases">
-        <Row
-          label="Follow the flight"
-          hint="{FOCUS.find((f) => f.id === prefs.focus)?.hint}{layouts && prefs.layout === 'custom' && (prefs.focus === 'spot' || prefs.focus === 'both') ? ' It never dims the layouts you made yourself.' : ''}"
-          stack
-        >
-          <Seg label="Follow the flight" options={FOCUS} bind:value={prefs.focus} fill />
+      <Group title={t("layoutset.phases.title")}>
+        <Row label={t("layoutset.follow.label")} hint={followHint} stack>
+          <Seg label={t("layoutset.follow.label")} options={FOCUS} bind:value={prefs.focus} fill />
         </Row>
       </Group>
     {:else if tab === "display"}
-      <Group title="Screen">
-        <Row
-          label="Size"
-          hint={prefs.scale === "auto"
-            ? `Fits the dashboard to big screens like 1440p and 4K${zoom !== 1 ? `. It's at ${Math.round(zoom * 100)}% here` : ""}.`
-            : `Everything is at ${Math.round(prefs.scale * 100)}%. Auto fits it to the screen.`}
-          stack
-        >
-          <Seg label="Size" options={SIZES} bind:value={prefs.scale} fill />
+      <Group title={t("display.screen.title")}>
+        <Row label={t("display.size.label")} hint={sizeHint} stack>
+          <Seg label={t("display.size.label")} options={SIZES} bind:value={prefs.scale} fill />
         </Row>
-        <Toggle label="Effects" hint="Glows, Holo's backdrop, and Glass's blur. Turn them off on an older PC." bind:checked={prefs.effects} />
+        <Toggle label={t("display.effects.label")} hint={t("display.effects.hint")} bind:checked={prefs.effects} />
         <Toggle
-          label="Keep the screen awake"
+          label={t("display.awake.label")}
           hint={wakeHint}
           bind:checked={prefs.awake}
           disabled={wake !== "ok" && !prefs.awake}
         />
-        <Row label="Speed in">
+        <Row label={t("display.speed.label")}>
           <Seg
-            label="Speed in"
+            label={t("display.speed.label")}
             options={[
-              { id: "ms", label: "m/s" },
-              { id: "kmh", label: "km/h" },
+              { id: "ms", label: t("unit.ms") },
+              { id: "kmh", label: t("unit.kmh") },
             ]}
             bind:value={prefs.speedUnit}
           />
         </Row>
       </Group>
 
-      <Group title="Ships">
-        <Row label="Ship models" hint={SHIP_MODELS.find((o) => o.id === shipModel)?.hint} stack>
-          <Seg label="Ship models" options={SHIP_MODELS} value={shipModel} onchange={(v) => (prefs.shipModels = v)} fill />
+      <Group title={t("display.ships.title")}>
+        <Row label={t("display.models.label")} hint={t(`display.models.${shipModel}.hint`)} stack>
+          <Seg label={t("display.models.label")} options={SHIP_MODELS} value={shipModel} onchange={(v) => (prefs.shipModels = v)} fill />
         </Row>
         <Toggle
-          label="Disable cockpit 3D ship rotation"
-          hint={prefs.still === "all"
-            ? "On while all 3D ship rotation is disabled."
-            : `The Ship panel's model stops turning. Drag it to the angle you want, or ${touch.on ? "double-tap" : "double-click"} it to start over.`}
+          label={t("display.still.label")}
+          hint={prefs.still === "all" ? t("display.still.hint_all") : t("display.still.hint", { touch: touch.on ? "yes" : "no" })}
           checked={prefs.still !== "none"}
           disabled={prefs.still === "all"}
           onchange={(on) => (prefs.still = on ? "ship" : "none")}
         />
         <Toggle
-          label="Disable all 3D ship rotation"
-          hint="Your wingmates' and the fleet's ships too, all at the Ship panel's angle."
+          label={t("display.still_all.label")}
+          hint={t("display.still_all.hint")}
           checked={prefs.still === "all"}
           onchange={(on) => (prefs.still = on ? "all" : "ship")}
         />
-        <Toggle label="Hide ship panels on foot" hint="Otherwise they stay on the page in standby." bind:checked={prefs.autoHide} />
+        <Toggle label={t("display.autohide.label")} hint={t("display.autohide.hint")} bind:checked={prefs.autoHide} />
       </Group>
 
-      <Group title="Activity">
-        <Row label="Ships destroyed" hint={DESTROYED.find((n) => n.id === prefs.destroyed)?.hint} stack>
-          <Seg label="Ships destroyed" options={DESTROYED} bind:value={prefs.destroyed} fill />
+      <Group title={t("display.activity.title")}>
+        <Row label={t("display.destroyed.label")} hint={t(`display.destroyed.${prefs.destroyed}.hint`)} stack>
+          <Seg label={t("display.destroyed.label")} options={DESTROYED} bind:value={prefs.destroyed} fill />
         </Row>
       </Group>
 
       <Group>
-        <Row label="Reset everything" hint="Puts the settings in this browser back to how they started.">
-          <button class="set-btn danger" onclick={() => store.reset()}>Reset</button>
+        <Row label={t("display.reset.label")} hint={t("display.reset.hint")}>
+          <button class="set-btn danger" onclick={() => store.reset()}>{t("display.reset.button")}</button>
         </Row>
       </Group>
     {:else if tab === "alerts"}

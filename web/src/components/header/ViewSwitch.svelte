@@ -9,6 +9,7 @@
 <script lang="ts">
   import { ICONS } from "../PhoneNav.svelte";
   import PickList from "./PickList.svelte";
+  import { t } from "../../lib/lang/lang.svelte";
   // The View pick list (decision 261.1, in place of decision 74's Cockpit | Fleet switch and
   // the Compact button): Cockpit, Compact and, in a fleet, Fleet, in the same place in both
   // views' top bars (just after the logo). Never on a phone, which has its own sections.
@@ -19,7 +20,7 @@
     onPick,
     withFleet = true,
     fleet = "connected",
-    fleetTitle = "Your fleet",
+    fleetTitle,
     icons = false,
     withTools = true,
   }: {
@@ -36,34 +37,31 @@
     withTools?: boolean;
   } = $props();
 
-  const NAMES: Record<ViewPick, string> = { cockpit: "Cockpit", compact: "Compact", fleet: "Fleet", tools: "Tools" };
   const ICON: Record<ViewPick, string> = { cockpit: ICONS.ship, compact: COMPACT_ICON, fleet: ICONS.fleet, tools: TOOLS_ICON };
   const groups = $derived([
     {
       options: [
-        { id: "cockpit", name: "Cockpit", sub: "Your ship's instruments", icon: ICONS.ship, on: view === "cockpit" },
-        { id: "compact", name: "Compact", sub: "One narrow column, beside the game", icon: COMPACT_ICON, on: view === "compact" },
+        { id: "cockpit", name: t("view.cockpit.name"), sub: t("view.cockpit.sub"), icon: ICONS.ship, on: view === "cockpit" },
+        { id: "compact", name: t("view.compact.name"), sub: t("view.compact.sub"), icon: COMPACT_ICON, on: view === "compact" },
         ...(withFleet
-          ? [{ id: "fleet", name: "Fleet", sub: "Everyone in your fleet, and the op's tab", icon: ICONS.fleet, on: view === "fleet", dot: fleet }]
+          ? [{ id: "fleet", name: t("view.fleet.name"), sub: t("view.fleet.sub"), icon: ICONS.fleet, on: view === "fleet", dot: fleet }]
           : []),
-        ...(withTools
-          ? [{ id: "tools", name: "Tools", sub: "Your runs and records, over days", icon: TOOLS_ICON, on: view === "tools" }]
-          : []),
+        ...(withTools ? [{ id: "tools", name: t("view.tools.name"), sub: t("view.tools.sub"), icon: TOOLS_ICON, on: view === "tools" }] : []),
       ],
     },
   ]);
 </script>
 
 <PickList
-  label="View"
+  label={t("view.label")}
   icon={ICON[view]}
   {icons}
-  title={view === "fleet" ? fleetTitle : "Pick a view"}
+  title={view === "fleet" ? (fleetTitle ?? t("view.your_fleet")) : t("view.title")}
   {groups}
-  footer={view === "fleet" ? "Esc comes back to the cockpit" : undefined}
+  footer={view === "fleet" ? t("view.footer") : undefined}
   onPick={(id) => id !== view && onPick(id as ViewPick)}
 >
-  {#snippet face()}{NAMES[view]}{#if withFleet}<i class="link {fleet}" aria-hidden="true"></i>{/if}{/snippet}
+  {#snippet face()}{t(`view.${view}.name`)}{#if withFleet}<i class="link {fleet}" aria-hidden="true"></i>{/if}{/snippet}
 </PickList>
 
 <style>

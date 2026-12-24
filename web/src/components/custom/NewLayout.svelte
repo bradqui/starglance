@@ -1,8 +1,9 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { blank, cleanText, copyFor, NAME_LEN, SCREEN_IDS, SCREENS, type CustomLayout, type ScreenId } from "../../lib/custom/model";
+  import { blank, cleanText, copyFor, NAME_LEN, SCREEN_IDS, screenName, type CustomLayout, type ScreenId } from "../../lib/custom/model";
   import { starter, STARTERS, type Starter } from "../../lib/custom/starters";
   import { layoutStore } from "../../lib/custom/store.svelte";
+  import { t } from "../../lib/lang/lang.svelte";
   import Dialog from "../fleet/Dialog.svelte";
   import Group from "../settings/Group.svelte";
   import Row from "../settings/Row.svelte";
@@ -27,10 +28,12 @@
   let screen = $state<ScreenId>(untrack(() => here));
   let from = $state<Starter["id"] | "blank">("flight");
   let typed = $state<string | null>(null);
-  const suggested = $derived(layoutStore.freeName(from === "blank" ? "My layout" : STARTERS.find((s) => s.id === from)!.name, screen));
+  // (What's suggested is what the layout is called when nothing is typed, so it's kept as the
+  // player's own word, in the language it was suggested in.)
+  const suggested = $derived(layoutStore.freeName(from === "blank" ? t("custom.new.my_layout") : t(`starter.${from}.name`), screen));
   const starts = $derived([
-    ...STARTERS.map((s) => ({ id: s.id, name: s.name, blurb: s.blurb, layout: starter(s.id, screen, { fleet }) })),
-    { id: "blank" as const, name: "Empty", blurb: "You place every part yourself", layout: blank("", screen) },
+    ...STARTERS.map((s) => ({ id: s.id, name: t(`starter.${s.id}.name`), blurb: t(`starter.${s.id}.blurb`), layout: starter(s.id, screen, { fleet }) })),
+    { id: "blank" as const, name: t("custom.new.blank.name"), blurb: t("custom.new.blank.blurb"), layout: blank("", screen) },
   ]);
 
   function make() {
@@ -44,7 +47,7 @@
   }
 </script>
 
-<Dialog title="New layout" {onClose}>
+<Dialog title={t("style.new.name")} {onClose}>
   <form
     class="set-page"
     onsubmit={(e) => {
@@ -53,17 +56,17 @@
     }}
   >
     <Group>
-      <Row label="Name" stack>
-        <input class="set-input" aria-label="Name" maxlength={NAME_LEN} placeholder={suggested} value={typed ?? ""} oninput={(e) => (typed = e.currentTarget.value)} />
+      <Row label={t("custom.new.name")} stack>
+        <input class="set-input" aria-label={t("custom.new.name")} maxlength={NAME_LEN} placeholder={suggested} value={typed ?? ""} oninput={(e) => (typed = e.currentTarget.value)} />
       </Row>
-      <Row label="Screen" hint={screen === here ? "This is the screen you're on right now." : "The editor shows your layout at this screen's size."}>
-        <select class="set-select" aria-label="Screen" bind:value={screen}>
-          {#each SCREEN_IDS as id (id)}<option value={id}>{SCREENS[id].name}</option>{/each}
+      <Row label={t("custom.new.screen.label")} hint={screen === here ? t("custom.new.screen.here") : t("custom.new.screen.other")}>
+        <select class="set-select" aria-label={t("custom.new.screen.label")} bind:value={screen}>
+          {#each SCREEN_IDS as id (id)}<option value={id}>{screenName(id)}</option>{/each}
         </select>
       </Row>
     </Group>
-    <Group title="Start from" bare>
-      <div class="starts" role="radiogroup" aria-label="Start from">
+    <Group title={t("custom.new.from")} bare>
+      <div class="starts" role="radiogroup" aria-label={t("custom.new.from")}>
         {#each starts as s (s.id)}
           <button type="button" class="start" class:on={from === s.id} role="radio" aria-checked={from === s.id} onclick={() => (from = s.id)}>
             <span class="pic"><LayoutThumb layout={s.layout} /></span>
@@ -75,8 +78,8 @@
     </Group>
   </form>
   {#snippet footer()}
-    <button type="button" class="set-btn" onclick={onClose}>Cancel</button>
-    <button type="button" class="set-btn primary" onclick={make}>Make it</button>
+    <button type="button" class="set-btn" onclick={onClose}>{t("kit.cancel")}</button>
+    <button type="button" class="set-btn primary" onclick={make}>{t("custom.new.make")}</button>
   {/snippet}
 </Dialog>
 

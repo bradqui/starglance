@@ -6,7 +6,9 @@
 // checked before it's parsed, and then every value is rebuilt by the readers the PC's own
 // copies go through (custom/model.ts, look/model.ts, actions/model.ts, prefs.svelte.ts).
 import { MAX_LAYOUTS, cleanText, parseLayout, parseLayouts, type CustomLayout } from "../custom/model";
-import { parseDeck, type DeckPage } from "../actions/model";
+import { english, parseDeck, type DeckPage } from "../actions/model";
+import { Told } from "../actions/said";
+import { t, type Key } from "../lang/lang.svelte";
 import { MAX_THEMES, parseTheme, parseThemes, type CustomTheme } from "../look/model";
 import { parsePrefs, type Prefs } from "../prefs.svelte";
 
@@ -25,10 +27,14 @@ export const MAX_PAGES = 40;
 /** Of a shared file's picture, as text. */
 export const MAX_PICTURE = 400_000;
 
-/** Why a file can't be opened, in words for whoever opened it. */
-export class FileError extends Error {}
-const NOT_OURS = "This isn't a Starglance file, or it's damaged.";
-const TOO_BIG = "This file is too big to be a Starglance file.";
+/** Why a file can't be opened, in words for whoever opened it (`say`, where it's shown). */
+export class FileError extends Told {
+  constructor(key: Key) {
+    super(() => t(key));
+  }
+}
+const NOT_OURS: Key = "share.file.not_ours";
+const TOO_BIG: Key = "share.file.too_big";
 
 export interface Doc {
   kind: FileKind;
@@ -90,14 +96,20 @@ export async function pack(text: string): Promise<Uint8Array<ArrayBuffer>> {
   return new Uint8Array(await new Response(through(plain, new CompressionStream("gzip"))).arrayBuffer());
 }
 
-/** What to call it: its name without what a file's name can't have. */
-export function fileName(name: string, kind: FileKind | "layout and theme", now = new Date()): string {
+/** Without what a file's name can't have. */
+const safeName = (name: string): string => name.replace(/[<>:"/\\|?*]/g, " ").replace(/\s+/g, " ").replace(/^[. ]+|[. ]+$/g, "");
+
+/** What to call it: its name without what a file's name can't have. The words around it are
+ * in the language the page is in when the file is saved. (`both`: a layout with its theme.) */
+export function fileName(name: string, kind: FileKind | "both", now = new Date()): string {
   if (kind === "backup") {
     const two = (n: number) => String(n).padStart(2, "0");
-    return `Starglance backup ${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}${EXT}`;
+    const date = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+    return `${safeName(t("share.file.name.backup", { date }))}${EXT}`;
   }
-  const safe = cleanText(name).replace(/[<>:"/\\|?*]/g, " ").replace(/\s+/g, " ").replace(/^[. ]+|[. ]+$/g, "");
-  return `${safe || "Starglance"} ${kind}${EXT}`;
+  const safe = safeName(cleanText(name)) || "Starglance";
+  const named = kind === "layout" ? t("share.file.name.layout", { name: safe }) : kind === "theme" ? t("share.file.name.theme", { name: safe }) : t("share.file.name.both", { name: safe });
+  return `${safeName(named)}${EXT}`; // (again: a language's own words may have a colon in them)
 }
 
 // -- reading one
@@ -107,7 +119,7 @@ export async function unpack(data: Uint8Array<ArrayBuffer>): Promise<string> {
   if (data.length > MAX_PACKED) throw new FileError(TOO_BIG);
   let bytes = data;
   if (data[0] === 0x1f && data[1] === 0x8b) {
-    if (typeof DecompressionStream === "undefined") throw new FileError("This browser is too old to open Starglance files. Try it on your PC.");
+    if (typeof DecompressionStream === "undefined") throw new FileError("share.file.old_browser");
     const parts: Uint8Array[] = [];
     let got = 0;
     const reader = through(data, new DecompressionStream("gzip")).getReader();
@@ -162,7 +174,7 @@ export function pagesOf(raw: unknown): DeckPage[] {
   const pages = parseDeck({ pages: list(raw, MAX_PAGES) })?.pages ?? [];
   return pages.map((p) => ({
     ...p,
-    name: cleanText(p.name) || "Page",
+    name: cleanText(p.name) || english("actions.page.unnamed"),
     items: p.items.map(({ label, ...i }) => {
       const words = cleanText(label);
       return words ? { ...i, label: words } : i;
@@ -182,7 +194,7 @@ export function fromText(text: string): Opened {
   if (!record(raw)) throw new FileError(NOT_OURS);
   const kind = (["layout", "theme", "backup"] as const).find((k) => k === raw.starglance);
   if (!kind || typeof raw.format !== "number") throw new FileError(NOT_OURS);
-  if (raw.format > FORMAT) throw new FileError("This file was made with a newer version of Starglance. Update yours, and then open it again.");
+  if (raw.format > FORMAT) throw new FileError("share.file.newer");
   const out: Opened = {
     kind,
     version: typeof raw.version === "string" && /^[\w.+-]{1,40}$/.test(raw.version) ? raw.version : "",
@@ -214,7 +226,7 @@ export function fromText(text: string): Opened {
     const theme = t === undefined ? null : parseTheme(t, false);
     if (theme) out.themes = [theme];
   }
-  if (!(out.layouts.length || out.themes.length || out.pages.length || out.look)) throw new FileError(kind === "backup" ? "There's nothing in this backup." : NOT_OURS);
+  if (!(out.layouts.length || out.themes.length || out.pages.length || out.look)) throw new FileError(kind === "backup" ? "share.file.empty_backup" : NOT_OURS);
   if (kind === "layout" && !out.layouts.length) throw new FileError(NOT_OURS);
   return out;
 }
@@ -225,7 +237,7 @@ export async function openFile(f: Blob): Promise<Opened> {
   try {
     data = await f.arrayBuffer();
   } catch {
-    throw new FileError("This file can't be read right now. Try again.");
+    throw new FileError("share.file.unreadable");
   }
   return fromText(await unpack(new Uint8Array(data)));
 }

@@ -1,8 +1,11 @@
 <script lang="ts">
+  import { itemLabel } from "../../lib/actions/defaults";
   import { ICONS, defaultTreatment, iconFor, noList, shortName } from "../../lib/actions/info";
   import type { DeckItem, Treatment } from "../../lib/actions/model";
+  import { asCame, type Said } from "../../lib/actions/said";
   import { stateOf } from "../../lib/actions/state";
   import { actionsStore as store } from "../../lib/actions/store.svelte";
+  import { t } from "../../lib/lang/lang.svelte";
   import type { Snapshot } from "../../lib/types";
 
   // One item on a page of Actions: a button, a toggle switch, a rocker or a guarded switch.
@@ -26,8 +29,9 @@
     span?: { w: number; h: number } | null;
     /** In a box of its own that it fills (a custom layout), of this many pixels. */
     room?: { w: number; h: number } | null;
-    /** Why no button works here (Actions are off for this device, the demo): it's greyed, a
-     * tap says why, and nothing is sent. */
+    /** Why no button works here (Actions are off for this device, the demo), a whole sentence or
+     * word of the caller's own, in the language on show: it's greyed, a tap says why, and
+     * nothing is sent. */
     off?: string | null;
   } = $props();
   const alone = $derived(!!room);
@@ -47,11 +51,11 @@
   const st = $derived(stateOf(item.action, snap));
   const guarded = $derived(item.kind === "guarded");
   const treatment = $derived<Treatment>(item.treatment ?? defaultTreatment(item.action, info?.mode));
-  const label = $derived(item.label || shortName(item.action, info?.label));
+  const label = $derived(itemLabel(item) || shortName(item.action, info?.label));
   const icon = $derived(st?.on && st.onIcon && !item.icon ? st.onIcon : iconFor(item.action, item.icon));
   // Moving (the gear on its way) is neither on nor off.
   const on = $derived(st?.moving ? null : (st?.on ?? null));
-  const word = $derived(st == null || st.on == null ? "" : st.moving ? "Moving" : st.on ? st.onLabel : st.off);
+  const word = $derived(st == null || st.on == null ? "" : st.moving ? t("act.state.moving") : st.on ? st.onLabel : st.off);
   // Holo's ring turns while what the button controls is on its way, then coasts to a stop. It
   // may only start to coast where its segments line up again (the end of a step), so it never
   // jumps. The other designs draw nothing for these.
@@ -76,16 +80,15 @@
   // in this game version, or no key bound.
   const blocked = $derived.by(() => {
     if (off) return off;
-    if (!item.action) return "Pick an action";
-    if (menu) return "Menu open";
+    if (!item.action) return t("act.pick");
+    if (menu) return t("act.blocked.menu");
     if (!store.catalog) return null;
-    if (!info) return noList(store.catalog)?.tag ?? "Not in this game version";
-    if (!info.pressable)
-      return info.why === "stick" ? "Only on a stick" : info.why === "mouse" ? "Only on the mouse" : "No key bound";
+    if (!info) return noList(store.catalog)?.tag ?? t("act.blocked.version");
+    if (!info.pressable) return info.why === "stick" ? t("act.blocked.stick") : info.why === "mouse" ? t("act.blocked.mouse") : t("act.blocked.none");
     return null;
   });
   const title = $derived(
-    [info?.label ?? item.action, info?.keys ? `Key: ${info.keys}` : null, blocked].filter(Boolean).join(" · "),
+    [info?.label ?? item.action, info?.keys ? t("act.key", { keys: info.keys }) : null, blocked].filter(Boolean).join(" · "),
   );
 
   type Half = "" | "up" | "down";
@@ -93,10 +96,10 @@
   // -- feedback: the flash when the key was sent (on the half that sent it), the reason when not
   let flash = $state<"" | "sent" | "fail">("");
   let flashHalf = $state<Half>("");
-  let message = $state("");
+  let message = $state.raw<Said | null>(null);
   let busy = $state(false);
   let flashTimer: ReturnType<typeof setTimeout> | undefined;
-  function show(kind: "sent" | "fail", text = "", half: Half = "") {
+  function show(kind: "sent" | "fail", text: Said | null = null, half: Half = "") {
     clearTimeout(flashTimer);
     flash = "";
     flashHalf = half;
@@ -104,7 +107,7 @@
     requestAnimationFrame(() => {
       flash = kind;
       message = text;
-      flashTimer = setTimeout(() => ((flash = ""), (message = "")), kind === "sent" ? 600 : 2600);
+      flashTimer = setTimeout(() => ((flash = ""), (message = null)), kind === "sent" ? 600 : 2600);
     });
   }
   // A ring of light where you pressed (the designs that draw one).
@@ -118,14 +121,14 @@
   }
   async function fire(action: string, phase: "tap" | "down" | "up" = "tap", half: Half = "") {
     // Letting go always goes through: a held key is never left down.
-    if (menu && phase !== "up") return show("fail", "A menu is open in the game");
+    if (menu && phase !== "up") return show("fail", () => t("act.fail.menu"));
     if (phase !== "up") rippleAt(half);
     busy = phase !== "up";
     const r = await store.press(action, phase);
     busy = false;
     if (phase === "up") return;
-    if (r.ok) show("sent", "", half);
-    else show("fail", r.message || "Not sent");
+    if (r.ok) show("sent", null, half);
+    else show("fail", r.say ?? (r.message ? asCame(r.message) : () => t("act.fail.not_sent")));
   }
 
   // -- hold to arm: the button fills from the bottom; let go early and it drains
@@ -173,7 +176,8 @@
 
   function begin(action: string | null | undefined, half: Half = "") {
     if (editing || !action) return;
-    if (off) return show("fail", off);
+    // (Said from the prop where it's drawn, so it follows the language as the caller's word does.)
+    if (off) return show("fail", () => off ?? "");
     pressed = half || "face";
     if (guarded) {
       if (!open) {
@@ -252,7 +256,11 @@
   function keyup(e: KeyboardEvent) {
     if (e.key === "Enter" || e.key === " ") finish();
   }
-  const faceLabel = $derived(guarded ? (open ? `Hold to ${label.toLowerCase()}` : `${label}: covered, tap to lift`) : label);
+  // (The label may be the game's own, so it goes in as it always did: lowercase.)
+  const holdLabel = $derived(t("act.guard.hold", { action: label.toLowerCase() }));
+  /** What a rocker's lower half does, in the game's words. */
+  const lower = $derived(info2?.label ?? item.action2);
+  const faceLabel = $derived(guarded ? (open ? holdLabel : t("act.guard.covered", { action: label })) : label);
 </script>
 
 {#snippet rippleOf(half: Half)}
@@ -305,7 +313,7 @@
       class="act-face act-half up"
       class:pressed={pressed === "up"}
       class:sent={flash === "sent" && flashHalf === "up"}
-      aria-label="{label}: {info?.label ?? item.action}"
+      aria-label={t("act.rocker.half", { name: label, action: info?.label ?? item.action ?? "" })}
       onpointerdown={(e) => down(e, item.action, "up")}
       oncontextmenu={(e) => e.preventDefault()}
       onpointerup={finish}
@@ -324,7 +332,7 @@
       class="act-face act-half down"
       class:pressed={pressed === "down"}
       class:sent={flash === "sent" && flashHalf === "down"}
-      aria-label="{label}: {info2?.label ?? item.action2 ?? 'nothing'}"
+      aria-label={lower == null ? t("act.rocker.none", { name: label }) : t("act.rocker.half", { name: label, action: lower })}
       onpointerdown={(e) => down(e, item.action2, "down")}
       oncontextmenu={(e) => e.preventDefault()}
       onpointerup={finish}
@@ -362,9 +370,9 @@
             <span class="act-label">{label}</span>
           </span>
           <span class="act-switch" class:on={on === true} class:unknown={st?.on == null}>
-            <span class="act-side side-off">{st?.off ?? "Off"}</span>
+            <span class="act-side side-off">{st?.off ?? t("act.state.off")}</span>
             <span class="act-track"><span class="act-lever"></span></span>
-            <span class="act-side side-on">{st?.onLabel ?? "On"}</span>
+            <span class="act-side side-on">{st?.onLabel ?? t("act.state.on")}</span>
           </span>
           {#if word}<span class="act-state">{word}</span>{/if}
         {:else}
@@ -372,12 +380,12 @@
           <span class="act-leg">
             {@render emitter(icon)}
             {#if guarded}
-              <span class="act-label">{open ? `Hold to ${label.toLowerCase()}` : label}</span>
+              <span class="act-label">{open ? holdLabel : label}</span>
             {:else}
               <span class="act-label">{label}</span>
             {/if}
           </span>
-          {#if guarded && open}<span class="act-hint">Tap to cover</span>{/if}
+          {#if guarded && open}<span class="act-hint">{t("act.guard.cover")}</span>{/if}
         {/if}
       </span>
       {@render rippleOf("")}
@@ -389,6 +397,6 @@
     {/if}
   {/if}
 
-  {#if message}<span class="act-msg">{message}</span>{/if}
+  {#if message}<span class="act-msg">{message()}</span>{/if}
   {#if blocked && !off && !editing && !message}<span class="act-tag">{blocked}</span>{/if}
 </div>

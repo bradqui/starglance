@@ -5,6 +5,7 @@
   import EventIcon from "./EventIcon.svelte";
   import { keyedEvents } from "../lib/keys";
   import Dialog from "./fleet/Dialog.svelte";
+  import { t } from "../lib/lang/lang.svelte";
 
   // Everything in Activity's history, newest first, whatever room the panel has: a pop-up
   // over the dashboard (the one list there that scrolls), with the panel's filters.
@@ -31,11 +32,11 @@
 </script>
 
 <div use:portal>
-  <Dialog title="Activity" wide {onClose}>
+  <Dialog title={t("activity.history.title")} wide {onClose}>
     <div class="history">
-      <div class="filters" role="tablist" aria-label="Filter activity">
+      <div class="filters" role="tablist" aria-label={t("activity.filter.label")}>
         <button class:on={filter === "all"} onclick={() => (filter = "all")} role="tab" aria-selected={filter === "all"}>
-          All<b class="num">{events.length}</b>
+          {t("activity.filter.all")}<b class="num">{events.length}</b>
         </button>
         {#each CATEGORIES as c (c.id)}
           <button
@@ -58,7 +59,7 @@
             <time class="num" title={clock(e.t)}>{clock(e.t)} · {since(e.t, now)}</time>
           </li>
         {:else}
-          <li class="none">Nothing {filter === "all" ? "yet" : "in this category"}.</li>
+          <li class="none">{t(filter === "all" ? "activity.history.none" : "activity.history.none_here")}</li>
         {/each}
       </ol>
     </div>

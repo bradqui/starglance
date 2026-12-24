@@ -1,5 +1,6 @@
 <script lang="ts">
   import { pct } from "../lib/format";
+  import { t } from "../lib/lang/lang.svelte";
 
   type Tone = "auto" | "accent" | "good" | "warn" | "bad" | "muted";
 
@@ -7,13 +8,14 @@
     label,
     value,
     tone = "auto",
-    empty = "No data",
+    empty,
     detail = "",
     text = "",
   }: {
     label: string;
     value: number | null;
     tone?: Tone;
+    /** Shown in place of the level when there's none. Default: "No data". */
     empty?: string;
     detail?: string;
     /** Shown instead of the percentage (a count, say). */
@@ -33,7 +35,7 @@
 <div class="bar" class:unknown={value == null}>
   <div class="head">
     <span class="label">{label}</span>
-    <span class="val num">{value == null ? empty : text || pct(value)}{#if detail}<small>{detail}</small>{/if}</span>
+    <span class="val num">{value == null ? (empty ?? t("gauge.no_data")) : text || pct(value)}{#if detail}<small>{detail}</small>{/if}</span>
   </div>
   <div class="track {resolved}">
     <div class="fill" style:width="{width}%"></div>

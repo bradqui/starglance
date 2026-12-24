@@ -1,13 +1,14 @@
 <script lang="ts">
   // A round tank: it fills from the bottom, with its reading in the middle (issue 249).
   import { useGauges } from "../../lib/designs";
+  import { t } from "../../lib/lang/lang.svelte";
   let { value, text, color, label }: { value: number | null; text: string; color: string; label: string } = $props();
   const design = useGauges();
   const d = $derived(design());
   const level = $derived(Math.max(0, Math.min(1, value ?? 0)));
 </script>
 
-<div class="orb round-face {d}" style:--c={color} style:--lvl={level} role="img" aria-label="{label} {text}">
+<div class="orb round-face {d}" style:--c={color} style:--lvl={level} role="img" aria-label={t("part.aria.plain", { label, text })}>
   <div class="in">{#if value != null}<div class="liquid"><i></i></div>{/if}</div>
   <span class="v num display">{text}</span>
 </div>

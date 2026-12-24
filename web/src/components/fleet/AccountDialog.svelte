@@ -1,12 +1,15 @@
 <script lang="ts">
+  import { sayOf, type Said } from "../../lib/actions/said";
   import { onDestroy, onMount, untrack } from "svelte";
   import { api } from "../../lib/api";
   import { ago } from "../../lib/format";
+  import { maybe, t } from "../../lib/lang/lang.svelte";
   import type { Account } from "../../lib/types";
   import Group from "../settings/Group.svelte";
   import Ask from "../settings/Ask.svelte";
   import Row from "../settings/Row.svelte";
   import Dialog from "./Dialog.svelte";
+  import T from "../T.svelte";
 
   let {
     me,
@@ -40,19 +43,14 @@
     status: string;
   }
   let sent = $state<SentReport[] | null>(null);
-  const HOW: Record<string, string> = {
-    invite: "joined with an invite",
-    code: "signed in with a code",
-    link: "opened from your PC",
-    device: "opened from a device paired with your PC, for a day",
-    discord: "signed in with Discord",
-    dev: "test sign-in",
-  };
-  let error = $state("");
+  /** How a device was signed in, by the hub's name for it ("invite", "code", "link", "device",
+   * "discord", "dev"); one this page doesn't know shows as that name. */
+  const how = (id: string) => maybe(`account.devices.how.${id}`) ?? id;
+  let error = $state.raw<Said | null>(null);
   let name = $state("");
   let saved = $state(false);
   let deviceCode = $state<{ code: string; until: number } | null>(null);
-  let deviceError = $state("");
+  let deviceError = $state.raw<Said | null>(null);
   let now = $state(Date.now());
   const hub = location.origin;
 
@@ -65,32 +63,32 @@
         api<SentReport[]>("GET", "/api/me/reports").catch(() => []),
       ]);
     } catch (e) {
-      error = String((e as Error).message);
+      error = sayOf(e);
     }
   });
   const timer = setInterval(() => (now = Date.now()), 1000);
   onDestroy(() => clearInterval(timer));
 
   async function rename() {
-    error = "";
+    error = null;
     try {
       await api("PATCH", "/api/me", { name });
       saved = true;
       setTimeout(() => (saved = false), 1500);
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     }
   }
   let fyName = $state(untrack(() => me.fleetyards ?? ""));
   let fySaved = $state(false);
   async function saveFleetYards() {
-    error = "";
+    error = null;
     try {
       await api("PUT", "/api/me/fleetyards", { username: fyName.trim() });
       fySaved = true;
       setTimeout(() => (fySaved = false), 1500);
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     }
   }
   async function deleteReport(r: SentReport) {
@@ -98,7 +96,7 @@
       await api("DELETE", `/api/me/reports/${r.id}`);
       sent = (sent ?? []).filter((x) => x.id !== r.id);
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     }
   }
   async function unlink(pc: Pc) {
@@ -106,7 +104,7 @@
       await api("POST", `/api/me/agents/${pc.id}/revoke`);
       pcs = (pcs ?? []).filter((p) => p.id !== pc.id);
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     }
   }
   async function signOutDevice(d: Device) {
@@ -115,7 +113,7 @@
       if (d.current) location.href = "/";
       else devices = (devices ?? []).filter((x) => x.id !== d.id);
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     }
   }
   async function signOutOthers() {
@@ -123,16 +121,16 @@
       await api("POST", "/api/me/sessions/others/end");
       devices = (devices ?? []).filter((x) => x.current);
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     }
   }
   async function addDevice() {
-    deviceError = "";
+    deviceError = null;
     try {
       const r = await api<{ code: string; expires_in: number }>("POST", "/api/me/device-code");
       deviceCode = { code: r.code, until: Date.now() + r.expires_in * 1000 };
     } catch (e) {
-      deviceError = (e as Error).message; // a page a paired device opened can't make one
+      deviceError = sayOf(e); // a page a paired device opened can't make one
     }
   }
   async function disconnectDiscord() {
@@ -144,121 +142,125 @@
       await api("DELETE", "/api/me");
       location.href = "/";
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     }
   }
   const left = $derived(deviceCode ? Math.max(0, Math.round((deviceCode.until - now) / 1000)) : 0);
 </script>
 
-<Dialog title="Your account" {inline} {onClose}>
+<Dialog title={t("account.title")} {inline} {onClose}>
   <div class="set-page">
-    {#if error}<p class="set-alert" role="alert">{error}</p>{/if}
+    {#if error}<p class="set-alert" role="alert">{error()}</p>{/if}
 
-    <Group title="You">
-      <Row label="Display name" hint="How the fleet sees you.">
+    <Group title={t("account.you.title")}>
+      <Row label={t("account.name.label")} hint={t("account.name.hint")}>
         <form class="set-inline" onsubmit={(e) => (e.preventDefault(), rename())}>
-          <input class="set-input field" type="text" bind:value={name} maxlength="32" required aria-label="Display name" />
-          <button class="set-btn" type="submit">{saved ? "Saved" : "Save"}</button>
+          <input class="set-input field" type="text" bind:value={name} maxlength="32" required aria-label={t("account.name.label")} />
+          <button class="set-btn" type="submit">{saved ? t("account.saved") : t("kit.save")}</button>
         </form>
       </Row>
       {#if fleetyards}
-        <Row label="FleetYards username" hint="Shows the ships you have there as yours. Leave it empty if it's the same as your name here.">
+        <Row label={t("account.fleetyards.label")} hint={t("account.fleetyards.hint")}>
           <form class="set-inline" onsubmit={(e) => (e.preventDefault(), saveFleetYards())}>
             <input
               class="set-input field"
               type="text"
               bind:value={fyName}
               maxlength="64"
-              placeholder="Your FleetYards username"
-              aria-label="FleetYards username"
+              placeholder={t("account.fleetyards.placeholder")}
+              aria-label={t("account.fleetyards.label")}
             />
-            <button class="set-btn" type="submit">{fySaved ? "Saved" : "Save"}</button>
+            <button class="set-btn" type="submit">{fySaved ? t("account.saved") : t("kit.save")}</button>
           </form>
         </Row>
       {/if}
     </Group>
 
-    <Group title="Your PCs">
+    <Group title={t("account.pcs.title")}>
       {#snippet note()}
-        These PCs send your telemetry to the fleet. To add one, open <a href="/setup">{hub}/setup</a> on it and follow the steps.
+        <T id="account.pcs.note" values={{ address: `${hub}/setup` }}>{#snippet a(words: string)}<a href="/setup">{words}</a>{/snippet}</T>
       {/snippet}
       {#if pcs === null}
-        <Row label="Loading…" />
+        <Row label={t("kit.loading")} />
       {:else}
         {#each pcs as pc (pc.id)}
           <Row label={pc.machine}>
             {#snippet hint()}
               <span class="seen"
                 ><span class="set-dot" class:ok={pc.connected}></span>{pc.connected
-                  ? "Connected now"
+                  ? t("account.pcs.connected")
                   : pc.last_seen
-                    ? `Last seen ${ago(pc.last_seen, now)}`
-                    : "Never connected"}</span
+                    ? t("account.pcs.seen", { ago: ago(pc.last_seen, now) })
+                    : t("account.pcs.never")}</span
               >
             {/snippet}
-            <Ask class="set-btn danger" label="Unlink" question="Unlink {pc.machine}? It will stop sending to the fleet until you link it again." danger onyes={() => unlink(pc)} />
+            <Ask class="set-btn danger" label={t("account.pcs.unlink.button")} question={t("account.pcs.unlink.question", { name: pc.machine })} danger onyes={() => unlink(pc)} />
           </Row>
         {:else}
-          <Row label="No PCs linked yet" />
+          <Row label={t("account.pcs.none")} />
         {/each}
       {/if}
     </Group>
 
-    <Group title="Signed-in devices" note="These browsers are signed in to the fleet page. If you lost a phone, sign it out here.">
+    <Group title={t("account.devices.title")} note={t("account.devices.note")}>
       {#if devices === null}
-        <Row label="Loading…" />
+        <Row label={t("kit.loading")} />
       {:else}
         {#each devices as d (d.id)}
-          <Row label={d.label ?? "A browser"}>
+          <Row label={d.label ?? t("account.devices.browser")}>
             {#snippet hint()}
               <span class="seen"
-                ><span class="set-dot" class:ok={d.current}></span>{#if d.current}<b class="here">This device</b> ·
-                {/if}{d.how ? `${HOW[d.how] ?? d.how} · ` : ""}{d.current
-                  ? "active now"
-                  : `last active ${ago(d.last_seen ?? d.created_at, now)}`}</span
+                ><span class="set-dot" class:ok={d.current}></span>{#if d.current}<b class="here">{t("account.devices.this")}</b> ·
+                {/if}{d.how ? `${how(d.how)} · ` : ""}{d.current
+                  ? t("account.devices.active")
+                  : t("account.devices.last_active", { ago: ago(d.last_seen ?? d.created_at, now) })}</span
               >
             {/snippet}
-            <Ask class="set-btn danger" label="Sign out" question="Sign out {d.current ? 'this device' : (d.label ?? 'that device')}? You'll need a new code or Discord to sign it back in." danger onyes={() => signOutDevice(d)} />
+            <Ask
+              class="set-btn danger"
+              label={t("account.devices.sign_out.button")}
+              question={t("account.devices.sign_out.question", { which: d.current ? "this" : d.label != null ? "named" : "that", name: d.label ?? "" })}
+              danger
+              onyes={() => signOutDevice(d)}
+            />
           </Row>
         {/each}
         {#if devices.length > 1}
-          <Row label="Every other device" hint="Only this one stays signed in.">
-            <Ask class="set-btn" label="Sign out all" question="Sign out every other device? Only this one stays signed in." danger onyes={signOutOthers} />
+          <Row label={t("account.devices.others.label")} hint={t("account.devices.others.hint")}>
+            <Ask class="set-btn" label={t("account.devices.others.button")} question={t("account.devices.others.question")} danger onyes={signOutOthers} />
           </Row>
         {/if}
       {/if}
     </Group>
 
     {#if sent?.length}
-      <Group title="Problem reports you sent" note="The admins can read these. They're deleted after 30 days, or you can delete them now.">
+      <Group title={t("account.reports.title")} note={t("account.reports.note")}>
         {#each sent as r (r.id)}
           <Row
-            label={r.what.split("\n")[0] || "Problem report"}
-            hint="{ago(r.created_at, now)}{r.status === 'forwarded' ? ' · sent on to the project' : ''}"
+            label={r.what.split("\n")[0] || t("account.reports.untitled")}
+            hint={`${ago(r.created_at, now)}${r.status === "forwarded" ? ` · ${t("account.reports.forwarded")}` : ""}`}
           >
-            <Ask class="set-btn danger" label="Delete" question="Delete this report? The admins won't be able to see it anymore." danger onyes={() => deleteReport(r)} />
+            <Ask class="set-btn danger" label={t("account.reports.delete.button")} question={t("account.reports.delete.question")} danger onyes={() => deleteReport(r)} />
           </Row>
         {/each}
       </Group>
     {/if}
 
-    <Group title="Sign in on another device">
+    <Group title={t("account.code.title")}>
       {#if deviceCode && left > 0}
-        <Row label="Your code" stack>
-          {#snippet hint()}
-            On your phone or other PC, open <b>{hub}</b>, choose “I have a code” and enter it.
-          {/snippet}
+        <Row label={t("account.code.yours")} stack>
+          {#snippet hint()}<T id="account.code.how" values={{ hub, code: t("signin.code.title") }} />{/snippet}
           {#snippet more()}
             <div class="code">
               <b class="display">{deviceCode?.code}</b>
-              <small>{Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")} left</small>
+              <small>{t("account.code.left", { time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` })}</small>
             </div>
           {/snippet}
         </Row>
       {:else}
-        <Row label="A one-time code" hint="Type it on the other device. It works once and lasts 10 minutes.">
-          <button class="set-btn" onclick={addDevice}>Show a code</button>
-          {#snippet more()}{#if deviceError}<p class="set-alert" role="alert">{deviceError}</p>{/if}{/snippet}
+        <Row label={t("account.code.label")} hint={t("account.code.hint")}>
+          <button class="set-btn" onclick={addDevice}>{t("account.code.show")}</button>
+          {#snippet more()}{#if deviceError}<p class="set-alert" role="alert">{deviceError()}</p>{/if}{/snippet}
         </Row>
       {/if}
     </Group>
@@ -266,20 +268,20 @@
     {#if discord}
       <Group title="Discord">
         {#if me.discord}
-          <Row label="Connected" hint="You can sign in with Discord on any device.">
-            <button class="set-btn" onclick={disconnectDiscord}>Disconnect</button>
+          <Row label={t("account.discord.on.label")} hint={t("account.discord.on.hint")}>
+            <button class="set-btn" onclick={disconnectDiscord}>{t("account.discord.disconnect")}</button>
           </Row>
         {:else}
-          <Row label="Not connected" hint="Connect Discord to sign in with it on any device.">
-            <a class="set-btn" href="/auth/discord?mode=connect&next=/">Connect Discord</a>
+          <Row label={t("account.discord.off.label")} hint={t("account.discord.off.hint")}>
+            <a class="set-btn" href="/auth/discord?mode=connect&next=/">{t("account.discord.connect")}</a>
           </Row>
         {/if}
       </Group>
     {/if}
 
-    <Group title="Leave">
-      <Row label="Delete my account" hint="Unlinks your PCs and removes your history from the fleet. This can't be undone.">
-        <Ask class="set-btn danger" label="Delete" question="Delete your account? This unlinks your PCs and removes your history from the fleet, and it can't be undone." yes="Delete my account" no="Keep it" danger onyes={deleteAccount} />
+    <Group title={t("account.leave.title")}>
+      <Row label={t("account.delete.label")} hint={t("account.delete.hint")}>
+        <Ask class="set-btn danger" label={t("account.delete.button")} question={t("account.delete.question")} yes={t("account.delete.yes")} no={t("account.delete.no")} danger onyes={deleteAccount} />
       </Row>
     </Group>
   </div>

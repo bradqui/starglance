@@ -5,6 +5,8 @@
   import { beat, onBeat } from "../../lib/beat.svelte";
   import { useGauges } from "../../lib/designs";
   import { glow } from "../../lib/glow.svelte";
+  import { pct } from "../../lib/format";
+  import { t } from "../../lib/lang/lang.svelte";
   import { asZeros, widthOf } from "../../lib/parts/size";
 
   // A 270° dial, drawn the way the page's design draws dials (designs.ts): Precision's thin
@@ -219,10 +221,10 @@
     document.fonts?.addEventListener("loadingdone", measure);
     return () => document.fonts?.removeEventListener("loadingdone", measure);
   });
-  const boostPct = $derived(boost == null ? "" : `${Math.round(Math.max(0, Math.min(1, boost)) * 100)}%`);
+  const boostPct = $derived(boost == null ? "" : pct(Math.max(0, Math.min(1, boost))));
 </script>
 
-<div class="dial round-face" class:compact role="img" aria-label="{label} {display} {unit}">
+<div class="dial round-face" class:compact role="img" aria-label={t("gauge.dial.label", { label, display, unit })}>
   {#if d === "precision"}
     <svg viewBox="0 0 240 240" aria-hidden="true">
       <defs>
@@ -242,7 +244,7 @@
       {#if boost != null}
         <rect x="82" y="204" width="76" height="4" rx="2" style="fill:var(--line-2)" />
         <rect x="82" y="204" width={76 * Math.max(0, Math.min(1, boost))} height="4" rx="2" style="fill:var(--boost)" />
-        <text x="120" y="224" class="tiny">BOOST {boostPct}</text>
+        <text x="120" y="224" class="tiny">{t("gauge.dial.boost_caps", { percent: boostPct })}</text>
       {/if}
     </svg>
     <canvas class="own" {@attach glow(() => (has ? { box: 240, blur: 4, alpha: 0.55, color, draw: (c) => strokeArc(c, 96, az, av, 6) } : null))}></canvas>
@@ -372,7 +374,7 @@
         {#each Array.from({ length: 10 }, (_, i) => i) as i (i)}
           <rect x={86 + i * 7} y="200" width="5" height="8" style="fill:var(--boost);opacity:{i < Math.round(boost * 10) ? 0.95 : 0.15}" />
         {/each}
-        <text x="120" y="224" class="tiny">BOOST {boostPct}</text>
+        <text x="120" y="224" class="tiny">{t("gauge.dial.boost_caps", { percent: boostPct })}</text>
       {/if}
     </svg>
     <canvas class="own" {@attach glow(() => (has ? { box: 240, blur: 3, alpha: 1, color, draw: (c) => strokeArc(c, holo.r, az, av, 13, holo.n) } : null))}></canvas>
@@ -501,7 +503,7 @@
         <rect x="88" y="168" width="64" height="24" rx="12" style="fill:{color}" />
         <text x="120" y="185" class="mode display heavy small" style="fill:var(--bg)">{mode}</text>
       {:else if sub}<text x="120" y="190" class="sub bold">{sub}</text>{/if}
-      {#if boost != null}<text x="120" y="216" class="tiny bold">Boost {boostPct}</text>{/if}
+      {#if boost != null}<text x="120" y="216" class="tiny bold">{t("gauge.dial.boost", { percent: boostPct })}</text>{/if}
     </svg>
     <svg viewBox="0 0 240 240" aria-hidden="true" class="own">
       {#if has}

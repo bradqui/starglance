@@ -1,9 +1,10 @@
 <script lang="ts">
   // A word on a plate of its own color (issue 249): the master mode, a system, a law.
+  import { t } from "../../lib/lang/lang.svelte";
   let { text, color, label }: { text: string; color: string; label: string } = $props();
 </script>
 
-<div class="badge" style:--c={color} style:--n={Math.max(4, text.length)} role="img" aria-label="{label}: {text}"><b class="display">{text}</b></div>
+<div class="badge" style:--c={color} style:--n={Math.max(4, text.length)} role="img" aria-label={t("part.aria.named", { label, text })}><b class="display">{text}</b></div>
 
 <style>
   .badge {

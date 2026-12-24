@@ -3,11 +3,15 @@
   // agent asked the hub whose it is, and here the person says yes or no. Nothing is linked
   // before Join. Any website can open such a link, so the hub's address is shown plainly.
   // Built from the settings kit (settings.css, docs/THEMES.md).
+  import { sayOf, Told, type Said } from "../lib/actions/said";
   import { dialog, fade } from "../lib/motion";
+  import { beside, told } from "../lib/told";
   import type { LinkOffer } from "../lib/types";
   import Group from "./settings/Group.svelte";
   import Row from "./settings/Row.svelte";
   import Toggle from "./settings/Toggle.svelte";
+  import { t } from "../lib/lang/lang.svelte";
+  import T from "./T.svelte";
 
   let { offer }: { offer: LinkOffer } = $props();
 
@@ -17,7 +21,7 @@
   // svelte-ignore state_referenced_locally
   let machine = $state(offer.machine);
   let busy = $state(false);
-  let error = $state("");
+  let error = $state.raw<Said | null>(null);
   let switched = $state(false);
   // Any website can open a link, and a new one replaces the request shown here. Join waits
   // a moment after that, so a click meant for the request before can't land on this one.
@@ -26,8 +30,8 @@
     void offer.id;
     void offer.hub;
     settled = false;
-    const t = setTimeout(() => (settled = true), 1500);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => (settled = true), 1500);
+    return () => clearTimeout(timer);
   });
 
   const host = $derived.by(() => {
@@ -39,19 +43,23 @@
   });
   const title = $derived(
     offer.state === "checking"
-      ? "Checking the link…"
+      ? t("link.title.checking")
       : offer.state === "error"
-        ? "Can't use this link"
+        ? t("link.title.error")
         : offer.state === "done"
-          ? `You're in ${offer.org ?? "the fleet"}`
+          ? offer.org != null
+            ? t("link.title.done", { org: offer.org })
+            : t("link.title.done_unnamed")
           : // Any website can open a link, and the fleet's name is whatever its hub says:
             // the address is what you're saying yes to (spec decision 100).
-            `Join the fleet at ${host || "this address"}?`,
+            host
+            ? t("link.title.ask", { host })
+            : t("link.title.ask_unnamed"),
   );
 
   async function answer(accept: boolean) {
     busy = true;
-    error = "";
+    error = null;
     try {
       const r = await fetch("/api/agent/offer", {
         method: "POST",
@@ -64,11 +72,14 @@
         }),
       });
       const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(data.error ?? `The agent said ${r.status}.`);
+      if (!r.ok) {
+        const status = String(r.status);
+        throw new Told(told(data, () => t("kit.said.agent", { status })));
+      }
       if (data.telemetry_changed) switched = true;
       if (accept) dispatchEvent(new CustomEvent("ft:fleets-changed"));
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     } finally {
       busy = false;
     }
@@ -83,36 +94,33 @@
 </script>
 
 <div class="scrim" transition:fade role="presentation" onclick={close}></div>
-<div class="dialog panel-frame" role="dialog" aria-modal="true" aria-label="Join a fleet" transition:dialog>
+<div class="dialog panel-frame" role="dialog" aria-modal="true" aria-label={t("link.label")} transition:dialog>
   <header><h2>{title}</h2></header>
 
   <div class="body set-page">
     {#if offer.state === "checking"}
-      <p class="set-note">Asking {host || "the hub"} whose link this is…</p>
+      <p class="set-note">{host ? t("link.checking", { host }) : t("link.checking_unnamed")}</p>
     {:else if offer.state === "error"}
-      <p class="set-alert" role="alert">{offer.error}</p>
+      <p class="set-alert" role="alert">{beside(offer, "error")?.() ?? offer.error}</p>
     {:else if offer.state === "done"}
       <Group>
-        <Row label="You" hint="Who this PC sends as"><span class="val">{offer.member}</span></Row>
+        <Row label={t("link.you.label")} hint={t("link.you.hint")}><span class="val">{offer.member}</span></Row>
       </Group>
       {#if switched}
-        <p class="set-alert warn">
-          The game's telemetry is on for {offer.telemetry?.channel}. If Star Citizen is running, <b>restart it</b>, because it only reads the
-          setting when it starts.
-        </p>
+        <p class="set-alert warn"><T id="link.telemetry.switched" values={{ channel: offer.telemetry?.channel ?? "" }} /></p>
       {:else if offer.telemetry}
-        <p class="set-alert warn">The game's telemetry is still off. You can switch it on under Settings → Agent.</p>
+        <p class="set-alert warn">{t("link.telemetry.still_off", { settings: t("settings.title"), agent: t("settings.tab.agent") })}</p>
       {/if}
     {:else}
       <Group>
-        <Row label="Address" hint="Make sure this is the hub you meant."><span class="val host">{host}</span></Row>
-        <Row label="Fleet" hint="What this hub calls itself"><span class="val">{offer.org ?? "—"}</span></Row>
-        <Row label="You" hint="Who this PC sends as"><span class="val">{offer.member}</span></Row>
-        <Row label="This PC" hint="Its name on the hub, which you can change">
+        <Row label={t("link.address.label")} hint={t("link.address.hint")}><span class="val host">{host}</span></Row>
+        <Row label={t("link.fleet.label")} hint={t("link.fleet.hint")}><span class="val">{offer.org ?? "—"}</span></Row>
+        <Row label={t("link.you.label")} hint={t("link.you.hint")}><span class="val">{offer.member}</span></Row>
+        <Row label={t("link.pc.label")} hint={t("link.pc.hint")}>
           <input
             class="set-input pc"
             type="text"
-            aria-label="This PC's name on the hub"
+            aria-label={t("link.pc.name")}
             maxlength="32"
             autocomplete="off"
             spellcheck="false"
@@ -122,24 +130,21 @@
         </Row>
       </Group>
       {#if offer.already && offer.already_as && offer.already_as !== offer.member}
-        <p class="set-alert warn">This PC is already in this fleet as <b>{offer.already_as}</b>. Joining moves it to <b>{offer.member}</b>, and switches off Actions from this fleet's page until you switch them on again.</p>
+        <p class="set-alert warn"><T id="link.already.moves" values={{ was: offer.already_as, member: offer.member ?? "" }} /></p>
       {:else if offer.already}
-        <p class="set-alert warn">This PC is already in this fleet. Joining again gives it a new key.</p>
+        <p class="set-alert warn">{t("link.already.again")}</p>
       {/if}
       {#if offer.telemetry}
         <Group>
           <Toggle
-            label="Switch on the game's telemetry"
-            hint="Starglance needs this to read the game. It changes one line in user.cfg for {offer.telemetry.channel}, and switching it off puts the file back."
+            label={t("link.telemetry.label")}
+            hint={t("link.telemetry.hint", { channel: offer.telemetry.channel })}
             bind:checked={telemetry}
             disabled={offer.state === "joining"}
           />
         </Group>
       {/if}
-      <p class="set-note">
-        Whoever runs this hub can see what you share. Everything is shared at first, and you can change that under <b>Settings → Agent</b>.
-        If you didn't click <b>Link this PC</b> on a page you trust, choose Cancel.
-      </p>
+      <p class="set-note"><T id="link.note" values={{ link: t("link.this_pc"), cancel: t("link.cancel"), settings: t("settings.title"), agent: t("settings.tab.agent") }} /></p>
     {/if}
   </div>
 
@@ -147,17 +152,17 @@
     <footer class="foot">
       {#if offer.state === "error"}
         <span class="grow"></span>
-        <button class="set-btn" onclick={close}>Close</button>
+        <button class="set-btn" onclick={close}>{t("kit.close")}</button>
       {:else if offer.state === "done"}
         <span class="grow"></span>
-        <button class="set-btn" onclick={fleetSettings}>What I share…</button>
-        <button class="set-btn primary" onclick={close}>Done</button>
+        <button class="set-btn" onclick={fleetSettings}>{t("link.share")}</button>
+        <button class="set-btn primary" onclick={close}>{t("kit.done")}</button>
       {:else}
-        {#if error}<p class="set-alert foot-error" role="alert">{error}</p>{/if}
+        {#if error}<p class="set-alert foot-error" role="alert">{error()}</p>{/if}
         <span class="grow"></span>
-        <button class="set-btn" disabled={offer.state === "joining"} onclick={close}>Cancel</button>
+        <button class="set-btn" disabled={offer.state === "joining"} onclick={close}>{t("link.cancel")}</button>
         <button class="set-btn primary" disabled={busy || !settled || offer.state === "joining"} onclick={() => answer(true)}
-          >{offer.state === "joining" ? "Joining…" : "Join"}</button
+          >{t(offer.state === "joining" ? "link.joining" : "link.join")}</button
         >
       {/if}
     </footer>

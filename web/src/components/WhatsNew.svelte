@@ -7,15 +7,15 @@
   import { versionName } from "../lib/version";
   import { blocks, RELEASES_URL, split, type Block, type Inline } from "../lib/whatsnew";
   import Dialog from "./fleet/Dialog.svelte";
+  import { t, when } from "../lib/lang/lang.svelte";
+  import T from "./T.svelte";
 
   let { onClose }: { onClose: () => void } = $props();
 
   const all = notes.notes ? blocks(notes.notes) : [];
   const { lead, rest } = split(all);
   const heads = all.filter((b): b is Extract<Block, { k: "h" }> => b.k === "h");
-  const released = notes.date
-    ? new Date(`${notes.date}T12:00:00Z`).toLocaleDateString(undefined, { dateStyle: "long", timeZone: "UTC" })
-    : null;
+  const released = $derived(notes.date ? when(new Date(`${notes.date}T12:00:00Z`), { dateStyle: "long", timeZone: "UTC" }) : null);
 
   let body: HTMLElement | undefined = $state();
   // Buttons, not #links: the address's hash belongs to the page (#fleet, #actions).
@@ -49,23 +49,23 @@
 {#snippet foot()}
   <a class="history" href={RELEASES_URL} target="_blank" rel="noopener noreferrer"
     ><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3H3v10h10v-3 M9 3h4v4 M13 3 7.5 8.5" /></svg><span
-      >Every release, on <b>GitHub</b></span
+      ><T id="whatsnew.history" /></span
     ></a
   >
   <span class="grow"></span>
-  <button class="set-btn primary ok" onclick={onClose}>Got it</button>
+  <button class="set-btn primary ok" onclick={onClose}>{t("whatsnew.ok")}</button>
 {/snippet}
 
-<Dialog title="What's new in Starglance {versionName(notes.version)}" {onClose} footer={foot}>
+<Dialog title={t("whatsnew.title", { version: versionName(notes.version) })} {onClose} footer={foot}>
   <div class="whats-new" bind:this={body}>
-    {#if released}<p class="set-note when">Released {released}</p>{/if}
+    {#if released}<p class="set-note when">{t("whatsnew.released", { date: released })}</p>{/if}
     {#if heads.length > 1}
-      <nav class="sections" aria-label="Sections">
+      <nav class="sections" aria-label={t("whatsnew.sections")}>
         {#each heads as h (h.id)}<button type="button" class="set-btn small" onclick={() => jump(h.id)}>{h.s}</button>{/each}
       </nav>
     {/if}
     {#if !notes.notes}
-      <p>This version's notes are on its release page on GitHub.</p>
+      <p>{t("whatsnew.elsewhere")}</p>
     {/if}
     {#if lead.length}<div class="lead">{@render draw(lead)}</div>{/if}
     {@render draw(rest)}
@@ -119,7 +119,9 @@
   li::marker {
     color: var(--text-3);
   }
-  b {
+  /* (The link's bold word is drawn by T.svelte, so it's reached from here.) */
+  b,
+  .history :global(b) {
     color: var(--text);
     font-weight: 650;
   }
@@ -134,8 +136,8 @@
     font-size: 0.85rem;
     text-decoration: none;
   }
-  .history:hover b,
-  .history:focus-visible b {
+  .history:hover :global(b),
+  .history:focus-visible :global(b) {
     text-decoration: underline;
   }
   .history svg {

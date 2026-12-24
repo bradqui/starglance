@@ -21,17 +21,12 @@ export const PANEL_IDS = [
 export type PanelId = (typeof PANEL_IDS)[number];
 
 export type Span = 3 | 4 | 6 | 8 | 12;
-export const SPANS: { span: Span; label: string }[] = [
-  { span: 3, label: "¼" },
-  { span: 4, label: "⅓" },
-  { span: 6, label: "½" },
-  { span: 8, label: "⅔" },
-  { span: 12, label: "Full" },
-];
+/** The widths a panel can have, in Grid's twelve columns. Each one's word is the key
+ *  `span.<span>` (a quarter, a third, a half, two thirds, the whole row). */
+export const SPANS: { span: Span }[] = [{ span: 3 }, { span: 4 }, { span: 6 }, { span: 8 }, { span: 12 }];
 
+/** What a panel is like. Its words are the keys `panel.<id>.title` and `panel.<id>.blurb`. */
 export interface PanelInfo {
-  title: string;
-  blurb: string;
   /** Only means something in a ship (can auto-hide on foot). */
   ship: boolean;
   /** Needs the game's telemetry though it isn't about the ship: with Game.log alone
@@ -44,48 +39,22 @@ export interface PanelInfo {
 }
 
 export const PANELS: Record<PanelId, PanelInfo> = {
-  heading: { title: "Heading", blurb: "Your heading on a compass tape", ship: true, height: 0.4 },
-  flight: {
-    title: "Flight",
-    blurb: "Your speed, altitude, climb, and G, plus the compass and trends if those panels are off",
-    ship: true,
-    height: 1.6,
-  },
-  ship: { title: "Hull & shields", blurb: "A diagram of your ship with its hull and shields", ship: true, height: 1.3 },
-  warnings: { title: "Warnings", blurb: "The ten warning lights, your landing gear, and whether you're landed", ship: true, height: 0.8 },
-  status: { title: "Ship", blurb: "Your hull, shields, power, landing gear, and the ten warning lights", ship: true, height: 1.5 },
-  trends: { title: "Trends", blurb: "Your speed, altitude, and G over the last 3 minutes", ship: true, height: 1 },
-  fuel: { title: "Fuel", blurb: "Your hydrogen fuel, quantum fuel, and boost", ship: true, height: 1 },
-  power: { title: "Power", blurb: "Which ship systems are on", ship: true, height: 1 },
-  weapons: { title: "Weapons", blurb: "Your guns, gimbals, and countermeasures", ship: true, height: 1 },
-  vitals: { title: "Vitals", blurb: "Your health, oxygen, hunger, thirst, and heart rate", ship: false, stream: true, height: 1 },
-  environment: { title: "Environment", blurb: "The temperature, gravity, pressure, and air around you", ship: false, stream: true, height: 0.8 },
-  mission: { title: "Contract", blurb: "Your contract, its objective, and what it pays", ship: false, height: 1 },
-  events: {
-    title: "Activity",
-    blurb: "What just happened this session, plus your contract if that panel is off",
-    ship: false,
-    height: 1.1,
-  },
-  wingmates: {
-    title: "Wingmates",
-    blurb: "Everyone in your fleet, with their ship, mode, speed, and altitude",
-    ship: false,
-    height: 1,
-  },
-  actions: {
-    title: "Actions",
-    blurb: "Your buttons for landing gear, power, push to talk, and more",
-    ship: false,
-    height: 1.2,
-  },
-  performance: {
-    title: "Performance",
-    blurb: "Your FPS, ping, and the server's FPS, with Game Telemetry Debug Info on in the game",
-    ship: false,
-    stream: true,
-    height: 0.8,
-  },
+  heading: { ship: true, height: 0.4 },
+  flight: { ship: true, height: 1.6 },
+  ship: { ship: true, height: 1.3 },
+  warnings: { ship: true, height: 0.8 },
+  status: { ship: true, height: 1.5 },
+  trends: { ship: true, height: 1 },
+  fuel: { ship: true, height: 1 },
+  power: { ship: true, height: 1 },
+  weapons: { ship: true, height: 1 },
+  vitals: { ship: false, stream: true, height: 1 },
+  environment: { ship: false, stream: true, height: 0.8 },
+  mission: { ship: false, height: 1 },
+  events: { ship: false, height: 1.1 },
+  wingmates: { ship: false, height: 1 },
+  actions: { ship: false, height: 1.2 },
+  performance: { ship: false, stream: true, height: 0.8 },
 };
 
 export interface Slot {
@@ -104,18 +73,19 @@ function layout(visible: [PanelId, Span][]): Layout {
   ];
 }
 
+/** A ready-made arrangement. Its words are the keys `preset.<id>.title` and
+ *  `preset.<id>.blurb`, with the id's hyphen as an underscore (`presetKey`). */
 export interface Preset {
   id: string;
-  title: string;
-  blurb: string;
   layout: Layout;
 }
+
+/** A preset's id as its keys have it: a key has no hyphen (`preset.vr_min.title`). */
+export const presetKey = (id: string): string => id.replace("-", "_");
 
 export const PRESETS: Preset[] = [
   {
     id: "pilot",
-    title: "Pilot",
-    blurb: "Everything, with flight first",
     layout: layout([
       ["flight", 6],
       ["status", 6],
@@ -129,8 +99,6 @@ export const PRESETS: Preset[] = [
   },
   {
     id: "combat",
-    title: "Combat",
-    blurb: "Shields, warnings, and guns up front",
     layout: layout([
       ["status", 6],
       ["flight", 6],
@@ -144,8 +112,6 @@ export const PRESETS: Preset[] = [
   },
   {
     id: "explorer",
-    title: "Explorer",
-    blurb: "Flight, your surroundings, and your vitals",
     layout: layout([
       ["flight", 6],
       ["environment", 3],
@@ -156,8 +122,6 @@ export const PRESETS: Preset[] = [
   },
   {
     id: "minimal",
-    title: "Minimal",
-    blurb: "Just flight and your ship",
     layout: layout([
       ["flight", 8],
       ["status", 4],
@@ -168,8 +132,6 @@ export const PRESETS: Preset[] = [
 export const COMPACT_PRESETS: Preset[] = [
   {
     id: "vr",
-    title: "Narrow",
-    blurb: "The essentials in one column",
     layout: layout([
       ["flight", 12],
       ["status", 12],
@@ -181,8 +143,6 @@ export const COMPACT_PRESETS: Preset[] = [
   },
   {
     id: "vr-min",
-    title: "Narrow minimal",
-    blurb: "Just flight and warnings",
     layout: layout([
       ["flight", 12],
       ["warnings", 12],

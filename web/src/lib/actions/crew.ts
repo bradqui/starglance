@@ -4,6 +4,7 @@
 
 import type { CatalogAction } from "./info";
 import { freeSpot, type ActionDeck, type DeckItem, type DeckPage } from "./model";
+import { t } from "../lang/lang.svelte";
 import { hasState } from "./state";
 
 export type CrewRole = "copilot" | "engineer" | "captain" | "custom";
@@ -12,12 +13,12 @@ export type CrewRole = "copilot" | "engineer" | "captain" | "custom";
  * (`starglance_shared.CREW_ACTIONS`). The Crew button and dialog stay hidden while it is. */
 export const CREW_ACTIONS = false;
 
-export const ROLE_NAMES: Record<CrewRole, string> = {
-  copilot: "Co-pilot",
-  engineer: "Engineer",
-  captain: "Captain",
-  custom: "Custom",
-};
+const ROLES: readonly string[] = ["copilot", "engineer", "captain", "custom"] satisfies CrewRole[];
+
+/** A role's name in the language on show (`crew.role.<role>`); null for one this page doesn't know. */
+export function crewRoleName(role: string | null | undefined): string | null {
+  return role != null && ROLES.includes(role) ? t(`crew.role.${role as CrewRole}`) : null;
+}
 
 const FLIGHT = [
   "v_toggle_landing_system",
@@ -62,6 +63,8 @@ const SHIELDS = [
   "v_weapon_countermeasure_noise_launch",
 ];
 
+// Each page by its English name: its id is made from it (`crew-flight`), and it's what
+// `name` holds. Shown, it's the key `crew.page.<name, lowercase>` (`named`, for `pageName`).
 const LAYOUTS: Record<CrewRole, [string, string[]][]> = {
   copilot: [["Flight", FLIGHT]],
   engineer: [
@@ -79,6 +82,8 @@ const LAYOUTS: Record<CrewRole, [string, string[]][]> = {
 const COLS = 6;
 const ROWS = 3;
 const MAX_MORE = 6;
+/** The page for actions the game gives no category. */
+const MORE = "More";
 
 function fill(id: string, name: string, names: string[]): { page: DeckPage; left: string[] } {
   const page: DeckPage = { id, name, cols: COLS, rows: ROWS, items: [] };
@@ -106,6 +111,7 @@ export function roleDeck(role: CrewRole, actions: CatalogAction[]): ActionDeck {
     const names = wanted.filter((n) => allowed.has(n) && !used.has(n));
     if (!names.length) continue;
     const { page } = fill(`crew-${name.toLowerCase()}`, name, names);
+    page.named = { key: `crew.page.${name.toLowerCase()}` };
     page.items.forEach((i) => i.action && used.add(i.action));
     pages.push(page);
   }
@@ -114,7 +120,7 @@ export function roleDeck(role: CrewRole, actions: CatalogAction[]): ActionDeck {
   for (const a of actions) {
     if (used.has(a.name)) continue;
     // "Vehicles - Shields and countermeasures" -> "Shields and countermeasures"
-    const key = (a.category || "More").split(" - ").pop()?.trim() || "More";
+    const key = (a.category || MORE).split(" - ").pop()?.trim() || MORE;
     byCategory.set(key, [...(byCategory.get(key) ?? []), a.name]);
   }
   for (const [category, names] of byCategory) {
@@ -123,6 +129,9 @@ export function roleDeck(role: CrewRole, actions: CatalogAction[]): ActionDeck {
     while (rest.length && pages.length < LAYOUTS[role].length + MAX_MORE) {
       const title = n === 1 ? category : `${category} ${n}`;
       const { page, left } = fill(`crew-more-${pages.length}`, title, rest);
+      // (A category is the game's own word, shown as it comes.)
+      if (category === MORE) page.named = n === 1 ? { key: "crew.page.more" } : { key: "crew.page.more_n", values: { n: String(n) } };
+      else if (n > 1) page.named = { key: "crew.page.numbered", values: { name: category, n: String(n) } };
       pages.push(page);
       rest = left;
       n += 1;

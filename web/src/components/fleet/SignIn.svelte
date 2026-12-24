@@ -1,11 +1,14 @@
 <script lang="ts">
+  import { sayOf, type Said } from "../../lib/actions/said";
   import { api } from "../../lib/api";
   import { DISCORD_URL } from "../../lib/help";
+  import { t } from "../../lib/lang/lang.svelte";
   import type { HubMode } from "../../lib/types";
   import Group from "../settings/Group.svelte";
   import Row from "../settings/Row.svelte";
   import Card from "./Card.svelte";
   import DiscordAsks from "./DiscordAsks.svelte";
+  import T from "../T.svelte";
 
   let { mode }: { mode: HubMode } = $props();
   const next = location.pathname + location.search + location.hash;
@@ -13,16 +16,16 @@
   let code = $state("");
   let invite = $state("");
   let devName = $state("");
-  let error = $state("");
+  let error = $state.raw<Said | null>(null);
 
   async function useCode(e: Event) {
     e.preventDefault();
-    error = "";
+    error = null;
     try {
       await api("POST", "/api/signin/code", { code });
       location.reload();
     } catch (err) {
-      error = (err as Error).message;
+      error = sayOf(err);
     }
   }
   function useInvite(e: Event) {
@@ -35,74 +38,72 @@
 
 <Card title={mode.org} subtitle="Starglance" host={mode.host}>
   {#if mode.setup}
-    <p class="set-alert warn">
-      This hub has no admin yet. Its setup link is in the hub's log (for Docker: <code>docker compose logs hub</code>).
-    </p>
+    <p class="set-alert warn"><T id="signin.setup" /></p>
   {/if}
 
   <div class="intro">
     {#if mode.discord_join}
-      <h1>Join {mode.org}</h1>
-      <p>If you're in the {mode.org} Discord, sign in with Discord to join the fleet or sign back in. After that, this page helps you set up Starglance on your PC.</p>
+      <h1>{t("signin.join.title", { org: mode.org })}</h1>
+      <p>{t("signin.join.text", { org: mode.org })}</p>
     {:else}
-      <h1>Sign in to see the fleet</h1>
+      <h1>{t("signin.title")}</h1>
     {/if}
   </div>
 
   {#if mode.discord}
-    <a class="discord" href="/auth/discord?next={encodeURIComponent(next)}">Sign in with Discord</a>
-    <DiscordAsks org={mode.org} instead="If you'd rather not, you can join with an invite link instead." />
+    <a class="discord" href="/auth/discord?next={encodeURIComponent(next)}">{t("signin.discord.button")}</a>
+    <DiscordAsks org={mode.org} instead={t("signin.discord.instead")} />
   {/if}
 
-  <Group title="I have an invite">
-    <Row label="Invite link" hint={mode.discord_join ? undefined : "If you're new here, ask your org's admins for one."} stack>
+  <Group title={t("signin.invite.title")}>
+    <Row label={t("signin.invite.label")} hint={mode.discord_join ? undefined : t("signin.invite.hint")} stack>
       <form class="set-inline" onsubmit={useInvite}>
-        <input class="set-input" bind:value={invite} placeholder="Paste the invite link" required aria-label="Invite link" />
-        <button class="set-btn">Open</button>
+        <input class="set-input" bind:value={invite} placeholder={t("signin.invite.placeholder")} required aria-label={t("signin.invite.label")} />
+        <button class="set-btn">{t("signin.invite.open")}</button>
       </form>
     </Row>
   </Group>
 
-  <Group title="I have a code">
-    <Row label="Your code" stack>
-      {#snippet hint()}Get one from <b>Your account → Sign in on another device</b> on a device that's signed in.{/snippet}
+  <Group title={t("signin.code.title")}>
+    <Row label={t("signin.code.label")} stack>
+      <!-- (The menu's own word for the account, so the two can't drift apart.) -->
+      {#snippet hint()}<T id="signin.code.hint" values={{ account: t("fleet.bar.menu.account"), code: t("account.code.title") }} />{/snippet}
       <form class="set-inline" onsubmit={useCode}>
         <input
           class="set-input"
           bind:value={code}
-          placeholder="ABCD-1234"
+          placeholder={t("signin.code.placeholder")}
           maxlength="10"
           autocomplete="one-time-code"
           required
-          aria-label="Your code"
+          aria-label={t("signin.code.label")}
         />
-        <button class="set-btn">Sign in</button>
+        <button class="set-btn">{t("signin.submit")}</button>
       </form>
-      {#snippet more()}{#if error}<p class="set-alert" role="alert">{error}</p>{/if}{/snippet}
+      {#snippet more()}{#if error}<p class="set-alert" role="alert">{error()}</p>{/if}{/snippet}
     </Row>
   </Group>
 
-  <Group title="From your gaming PC">
-    <Row label="Already linked?">
-      {#snippet hint()}In Starglance, open <b>Fleet</b>, then <b>Open on the hub</b> in your name's menu.{/snippet}
+  <Group title={t("signin.pc.title")}>
+    <Row label={t("signin.pc.label")}>
+      <!-- (The view's and the menu item's own words.) -->
+      {#snippet hint()}<T id="signin.pc.hint" values={{ fleet: t("view.fleet.name"), hub: t("fleet.bar.menu.hub") }} />{/snippet}
     </Row>
   </Group>
 
   {#if mode.dev_login}
-    <Group title="Test sign-in (local hub only)">
-      <Row label="Name" hint="Use any name, because this hub lets anyone in for testing." stack>
+    <Group title={t("signin.dev.title")}>
+      <Row label={t("signin.dev.label")} hint={t("signin.dev.hint")} stack>
         <form class="set-inline" method="get" action="/auth/dev">
           <input type="hidden" name="next" value={next} />
-          <input class="set-input" name="name" placeholder="Any name" bind:value={devName} required maxlength="32" aria-label="Name" />
-          <button class="set-btn" type="submit">Sign in</button>
+          <input class="set-input" name="name" placeholder={t("signin.dev.placeholder")} bind:value={devName} required maxlength="32" aria-label={t("signin.dev.label")} />
+          <button class="set-btn" type="submit">{t("signin.submit")}</button>
         </form>
       </Row>
     </Group>
   {/if}
 
   <p class="set-note">
-    If you get stuck, your org's admins can help, or you can ask on the <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer"
-      >Starglance Discord</a
-    >.
+    <T id="signin.stuck">{#snippet a(words: string)}<a href={DISCORD_URL} target="_blank" rel="noopener noreferrer">{words}</a>{/snippet}</T>
   </p>
 </Card>

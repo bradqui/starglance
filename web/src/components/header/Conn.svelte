@@ -1,6 +1,7 @@
 <script lang="ts">
   import { pop, QUICK } from "../../lib/motion";
   import type { Snippet } from "svelte";
+  import { t } from "../../lib/lang/lang.svelte";
 
   // Live, Replay, Log only, Connecting, Offline: the page's connection, in the top bar. A short word,
   // last in the bar and only as wide as it is (decision 312.1), so no empty space is kept at the bar's end
@@ -50,7 +51,7 @@
       ><span class="dot"></span>{label}<svg class="caret" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg></button
     >
     {#if open}
-      <div class="panel" transition:pop={{ from: "top", duration: QUICK }} role="dialog" aria-label="Connection">{@render details()}</div>
+      <div class="panel" transition:pop={{ from: "top", duration: QUICK }} role="dialog" aria-label={t("conn.label")}>{@render details()}</div>
     {/if}
   </span>
 {:else}

@@ -6,11 +6,13 @@
   // else is on the op's tab, which the panel opens (on Your team). The controls go through
   // this PC (POST /api/fleet/op, as the op's tab in the app does), and only from the PC or a
   // device with Full control.
+  import { sayOf, type Said } from "../../lib/actions/said";
   import { api } from "../../lib/api";
   import { brief, type BriefFix } from "../../lib/brief";
   import type { PanelCtx } from "../../lib/context";
   import { myOp } from "../../lib/command";
   import { since } from "../../lib/format";
+  import { t } from "../../lib/lang/lang.svelte";
   import { openOpTab } from "../../lib/optab";
   import { asPC } from "../../lib/remote.svelte";
   import { wingVar } from "../../lib/safe";
@@ -42,16 +44,16 @@
   const b = $derived(op && meId && wing ? brief(op, meId, wing.roster, { now, acts }) : null);
 
   let busy = $state(false);
-  let error = $state("");
+  let error = $state.raw<Said | null>(null);
   async function call(action: string, extra: Record<string, unknown> = {}) {
     if (!op) return;
-    error = "";
+    error = null;
     busy = true;
     try {
       const hub = wing?.hub;
       await api("POST", `/api/fleet/op${hub ? `?hub=${encodeURIComponent(hub)}` : ""}`, { action, op: op.id, ...extra });
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     } finally {
       busy = false;
     }
@@ -64,7 +66,8 @@
   const opTab = () => openOpTab();
   // The whole panel opens the op's tab, except where a button is.
   function onPanel(e: MouseEvent) {
-    if ((e.target as HTMLElement).closest("button, select, input, a, .set-ask")) return;
+    const target = e.target as HTMLElement;
+    if (target.closest("button, select, input, a, .set-ask")) return;
     opTab();
   }
   const ICON = { bad: "!", warn: "!", ask: "+" } as const;
@@ -75,17 +78,17 @@
   <div class="op" onclick={onPanel}>
     <div class="top">
       <span class="opname display">{b.op.title}</span>
-      <span class="chip {b.phase === 'running' ? 'on' : 'warn'}">{b.phase === "running" ? "Running" : "Forming"} · <span class="num">{since(b.since, now)}</span></span>
+      <span class="chip {b.phase === 'running' ? 'on' : 'warn'}">{t(b.phase === "running" ? "op.phase.running" : "op.phase.forming")} · <span class="num">{since(b.since, now)}</span></span>
     </div>
     <div class="me">
-      {#if b.role === "command"}<em>{b.op.commander === meId ? "COMMANDER" : "DEPUTY"}</em>{/if}
+      {#if b.role === "command"}<em>{t(b.op.commander === meId ? "op.role.commander" : "op.role.deputy")}</em>{/if}
       {#if b.team}
         <span class="tag" style:--w={wingVar(b.team.colour)}>{b.team.tag}</span>
         <b>{b.team.name}</b>
         {#if b.slot}<span>· {b.slot}</span>{/if}
-        {#if b.role === "lead"}<em>LEAD</em>{:else if b.team.leadName && b.team.lead !== meId}<span>· lead {b.team.leadName}</span>{/if}
+        {#if b.role === "lead"}<em>{t("op.role.lead")}</em>{:else if b.team.leadName && b.team.lead !== meId}<span>· {t("op.lead", { name: b.team.leadName })}</span>{/if}
       {:else if b.role !== "command"}
-        <span>Reserve</span>
+        <span>{t("op.reserve")}</span>
       {/if}
     </div>
 
@@ -96,17 +99,17 @@
           {#if b.now.kind === "go"}<small>{b.now.sub}</small>{/if}
         </span>
         {#if b.acts && b.now.kind === "ready"}
-          <button class="set-btn small primary tap" disabled={busy} onclick={() => call("ready", { ready: true })}>I'm ready</button>
+          <button class="set-btn small primary tap" disabled={busy} onclick={() => call("ready", { ready: true })}>{t("op.ready")}</button>
         {:else if b.acts && b.now.kind === "go"}
-          <Ask class="set-btn small primary tap" label="Go" question={b.now.ask ?? ""} yes="Go" disabled={busy} onyes={() => call("go")} />
-          <button class="set-btn small tap" disabled={busy} onclick={() => call("ready_check")}>Ready check</button>
+          <Ask class="set-btn small primary tap" label={t("op.go")} question={b.now.ask ?? ""} yes={t("op.go")} disabled={busy} onyes={() => call("go")} />
+          <button class="set-btn small tap" disabled={busy} onclick={() => call("ready_check")}>{t("op.ready_check")}</button>
         {/if}
       </div>
     {/if}
 
     {#if b.counts.length}
       <div class="chips">
-        {#each b.counts as c (c.label)}<span class="chip {c.tone ?? ''}">{c.label}<b class="num">{c.value}</b></span>{/each}
+        {#each b.counts as c, i (b.countIds[i])}<span class="chip {c.tone ?? ''}">{c.label}<b class="num">{c.value}</b></span>{/each}
       </div>
     {/if}
 
@@ -114,51 +117,51 @@
       <ul class="list">
         {#if b.check}<li class={b.check.tone}><i>!</i><span>{b.check.text}</span></li>{/if}
         {#if b.prepLeft}
-          <li class="warn"><i>○</i><span>Prep: {b.prepLeft} item{b.prepLeft === 1 ? "" : "s"} left</span>
-            <button class="set-btn small tap" onclick={opTab}>Prep</button></li>
+          <li class="warn"><i>○</i><span>{t("op.prep.left", { n: b.prepLeft })}</span>
+            <button class="set-btn small tap" onclick={opTab}>{t("op.prep.button")}</button></li>
         {/if}
       </ul>
     {/if}
 
     {#if b.needs.length}
-      <div class="sec"><span class="label">{b.role === "lead" ? `${b.team?.name} needs you` : "Needs you"}<b class="num">{b.needs.length + b.needsMore}</b></span></div>
+      <div class="sec"><span class="label">{b.role === "lead" ? t("op.needs.team", { team: String(b.team?.name) }) : t("op.needs.you")}<b class="num">{b.needs.length + b.needsMore}</b></span></div>
       <ul class="list">
         {#each b.needs as n (n.key)}
           <li class={n.tone}><i>{ICON[n.tone]}</i><span>{n.text}</span>
             {#if n.fix}<button class="set-btn small tap" disabled={busy} onclick={() => fix(n.fix!)}>{n.fix.label}</button>{/if}</li>
         {/each}
-        {#if b.needsMore}<li class="more">{b.needsMore} more on the op's tab</li>{/if}
+        {#if b.needsMore}<li class="more">{t("op.needs.more", { n: b.needsMore })}</li>{/if}
       </ul>
     {/if}
 
     {#if b.objective && b.team}
       {@const o = b.objective}
       <div class="sec obj-sec" style:--w={wingVar(b.team.colour)}>
-        <span class="label">{b.team.name} · objective<b class="num">{o.done}/{o.of}</b></span>
+        <span class="label">{t("op.objective.label", { team: b.team.name })}<b class="num">{o.done}/{o.of}</b></span>
         <span class="bar"><i style:width="{(100 * o.done) / o.of}%"></i></span>
       </div>
       <div class="obj" style:--w={wingVar(b.team.colour)}>
         <span class="n num">{o.n}</span>
         <span class="b"><b>{o.text}</b>{#if o.sub}<small>{o.sub}</small>{/if}</span>
-        {#if o.tick}<button class="set-btn small tap" disabled={busy} onclick={() => call("objective", { id: o.id, done: true })}>Done</button>{/if}
+        {#if o.tick}<button class="set-btn small tap" disabled={busy} onclick={() => call("objective", { id: o.id, done: true })}>{t("op.objective.done")}</button>{/if}
       </div>
     {/if}
 
     {#if b.teams.length}
-      <div class="sec teams-sec"><span class="label">Teams</span></div>
+      <div class="sec teams-sec"><span class="label">{t("op.teams.title")}</span></div>
       <ul class="teams">
-        {#each b.teams as t (t.team.id)}
+        {#each b.teams as row (row.team.id)}
           <li>
-            <span class="tag" style:--w={wingVar(t.team.colour)}>{t.team.tag}</span>
-            <span class="num">{t.of ? `${t.done}/${t.of}` : "–"}</span>
-            <span class="cur">{t.current ?? (t.of ? "Done" : "No objectives")}</span>
-            <span class="dot {t.problem ?? 'good'}" title={t.problem ? "Something needs its lead" : "Nothing wrong"}></span>
+            <span class="tag" style:--w={wingVar(row.team.colour)}>{row.team.tag}</span>
+            <span class="num">{row.of ? `${row.done}/${row.of}` : "–"}</span>
+            <span class="cur">{row.current ?? (row.of ? t("op.teams.done") : t("op.teams.none"))}</span>
+            <span class="dot {row.problem ?? 'good'}" title={row.problem ? t("op.teams.problem") : t("op.teams.fine")}></span>
           </li>
         {/each}
       </ul>
     {/if}
 
-    {#if error}<p class="err" role="alert">{error}</p>{/if}
+    {#if error}<p class="err" role="alert">{error()}</p>{/if}
   </div>
 {/if}
 

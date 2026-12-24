@@ -7,7 +7,8 @@
   import type { PanelCtx } from "../../lib/context";
   import { framed, named, type LayoutPart } from "../../lib/custom/model";
   import { GROWN } from "../../lib/fit";
-  import { PANELS, standsBy, type PanelId } from "../../lib/panels";
+  import { t } from "../../lib/lang/lang.svelte";
+  import { standsBy, type PanelId } from "../../lib/panels";
   import { drawnFor } from "../../lib/parts/size";
   import ActionItem from "../actions/ActionItem.svelte";
   import PanelFrame from "../PanelFrame.svelte";
@@ -33,7 +34,7 @@
   // The Wingmates panel's place is the Op panel while you're on a live op (decision 260.1).
   const isOp = $derived(part.kind === "panel" && part.panel === "wingmates" && !!liveOpFor(ctx.wing));
   const Panel = $derived(part.kind === "panel" ? (isOp ? OpPanel : PANEL_VIEWS[part.panel]) : null);
-  const title = $derived(part.title || (part.kind === "panel" ? (isOp ? "Op" : PANELS[part.panel].title) : ""));
+  const title = $derived(part.title || (part.kind === "panel" ? (isOp ? t("dash.op.title") : t(`panel.${part.panel}.title`)) : ""));
   // Panels of a set size are drawn larger in a bigger box: instruments up to GROWN, words
   // less, since bigger letters don't say more. The rest fill theirs already: Flight's dials,
   // the ship, a list with room for more rows. Some are rows of short words that touch before
@@ -59,13 +60,13 @@
   const logOnly = $derived(!!ctx.snap.status?.log_only);
   const why = $derived.by(() => {
     if (part.kind !== "panel") return null;
-    if (standsBy(part.panel, !!ctx.ship, logOnly)) return `Standby · ${logOnly ? "no telemetry from the game" : "not in a ship"}`;
-    if (part.panel === "wingmates" && !ctx.wing) return ctx.who ? "Only on their own screen" : "Not in a fleet";
+    if (standsBy(part.panel, !!ctx.ship, logOnly)) return t("dash.standby", { why: logOnly ? "log" : "ship" });
+    if (part.panel === "wingmates" && !ctx.wing) return ctx.who ? t("missing.their_screen") : t("missing.no_fleet");
     return null;
   });
 </script>
 
-{#snippet line()}<Figure label="Text" text={title} words plain size={part.text} align={part.align} />{/snippet}
+{#snippet line()}<Figure label={t("custom.part.note")} text={title} words plain size={part.text} align={part.align} />{/snippet}
 {#snippet inside()}
   {#if part.kind === "reading"}
     <Part {ctx} reading={part.reading} display={part.display} title={part.title} named={named(part)} size={part.text} align={part.align} pieces={part.pieces} color={part.color} inner={part.inner} />
@@ -88,13 +89,13 @@
   </div>
 {:else if part.kind === "note"}
   {#if frame}
-    <PanelFrame title={title || "Text"} span={12} plain>{@render line()}</PanelFrame>
+    <PanelFrame title={title || t("custom.part.note")} span={12} plain>{@render line()}</PanelFrame>
   {:else}
     {@render line()}
   {/if}
 {:else if part.kind === "group"}
   {#if frame}
-    <PanelFrame title={title || "Group"} span={12} plain={!title} />
+    <PanelFrame title={title || t("custom.part.group")} span={12} plain={!title} />
   {:else if title}
     <span class="label heading">{title}</span>
   {/if}

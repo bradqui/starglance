@@ -2,12 +2,14 @@
   import { dialog, slides } from "../../lib/motion";
   import { untrack } from "svelte";
   import { portal } from "../../lib/portal";
+  import { pageName, readyNames } from "../../lib/actions/defaults";
   import { shortName } from "../../lib/actions/info";
   import {
     KINDS,
     MAX_COLS,
     MAX_ROWS,
     MAX_SPAN,
+    english,
     fits,
     freeSpot,
     newId,
@@ -18,6 +20,7 @@
   } from "../../lib/actions/model";
   import { asKind, withAction, type Half } from "../../lib/actions/pick";
   import { actionsStore as store } from "../../lib/actions/store.svelte";
+  import { listed, t, whole } from "../../lib/lang/lang.svelte";
   import type { Snapshot } from "../../lib/types";
   import ActionFields from "./ActionFields.svelte";
   import ActionItem from "./ActionItem.svelte";
@@ -45,7 +48,8 @@
   // -- pages
 
   function addPage() {
-    const p: DeckPage = { id: newId("p"), name: "New page", cols: 6, rows: 3, items: [] };
+    // (Its name is kept as if you'd typed it, in English as it always was: see `english`.)
+    const p: DeckPage = { id: newId("p"), name: english("actions.page.new"), cols: 6, rows: 3, items: [] };
     store.deck.pages.push(p);
     pageId = p.id;
     selectedId = null;
@@ -131,16 +135,16 @@
     page.items[page.items.indexOf(selected)] = next;
     changed();
   }
-  function setTreatment(t: Treatment | null) {
+  function setTreatment(how: Treatment | null) {
     if (!selected) return;
-    if (t) selected.treatment = t;
+    if (how) selected.treatment = how;
     else delete selected.treatment;
     changed();
   }
   function setLabel(v: string) {
     if (!selected) return;
-    const t = v.trim().slice(0, 40);
-    if (t) selected.label = t;
+    const text = v.trim().slice(0, 40);
+    if (text) selected.label = text;
     else delete selected.label;
     changed();
   }
@@ -223,23 +227,23 @@
 
 <!-- Out of the drawer or panel it opens from, so it covers the window (lib/portal.ts). -->
 <div use:portal>
-<div class="editor" transition:dialog|global role="dialog" aria-modal="true" aria-label="Edit Actions">
+<div class="editor" transition:dialog|global role="dialog" aria-modal="true" aria-label={t("actions.editor.title")}>
   <header class="topbar">
-    <h2 class="title">Edit Actions</h2>
-    <button type="button" class="set-btn primary" onclick={close}>Done</button>
+    <h2 class="title">{t("actions.editor.title")}</h2>
+    <button type="button" class="set-btn primary" onclick={close}>{t("kit.done")}</button>
   </header>
   <div class="tabs">
-    <div class="set-tabs pages" use:slides={page?.id} role="tablist" aria-label="Pages">
+    <div class="set-tabs pages" use:slides={page?.id} role="tablist" aria-label={t("actions.deck.pages")}>
       {#each store.deck.pages as p (p.id)}
-        <button type="button" role="tab" class:on={p.id === page?.id} aria-selected={p.id === page?.id} onclick={() => ((pageId = p.id), (selectedId = null))}>{p.name}</button>
+        <button type="button" role="tab" class:on={p.id === page?.id} aria-selected={p.id === page?.id} onclick={() => ((pageId = p.id), (selectedId = null))}>{pageName(p)}</button>
       {/each}
     </div>
-    <button type="button" class="set-btn" onclick={addPage}>+ Page</button>
+    <button type="button" class="set-btn" onclick={addPage}>{t("actions.editor.add_page")}</button>
   </div>
 
   <div class="body">
     <aside class="palette set-page">
-      <Group title="Add" note="Click one to add it, or drag it onto the page. You can drag a button to move it, or its corner to resize it.">
+      <Group title={t("actions.editor.add.title")} note={t("actions.editor.add.note")}>
         {#each KINDS as k (k.kind)}
           <button
             type="button"
@@ -251,10 +255,10 @@
             }}
             ondragend={() => ((dragKind = null), (over = null))}
             onclick={() => add(k.kind)}
-            title="Drag onto the page, or click to add"
+            title={t("actions.editor.add.hint")}
           >
             <span class="kind-pic kind-{k.kind}" aria-hidden="true"></span>
-            <span class="set-text"><span class="set-label">{k.name}</span><span class="set-hint">{k.blurb}</span></span>
+            <span class="set-text"><span class="set-label">{t(`act.kind.${k.kind}.name`)}</span><span class="set-hint">{t(`act.kind.${k.kind}.blurb`)}</span></span>
           </button>
         {/each}
       </Group>
@@ -311,7 +315,7 @@
                 style:grid-row="{live.y + 1} / span {live.h}"
                 role="button"
                 tabindex="0"
-                aria-label="{shortName(item.action, store.action(item.action)?.label)}: select"
+                aria-label={t("actions.editor.select", { name: shortName(item.action, store.action(item.action)?.label) })}
                 onpointerdown={(e) => grab(e, item, "move")}
                 onkeydown={(e) => e.key === "Enter" && (selectedId = item.id)}
                 ondblclick={() => ((selectedId = item.id), (picking = "action"))}
@@ -320,7 +324,7 @@
                 <span
                   class="corner"
                   role="presentation"
-                  title="Drag to resize"
+                  title={t("actions.editor.resize")}
                   onpointerdown={(e) => grab(e, item, "size")}
                 ></span>
               </div>
@@ -328,82 +332,83 @@
           </div>
         </div>
       {:else}
-        <p class="hint">There aren't any pages. Add one with + Page.</p>
+        <p class="hint">{t("actions.editor.none", { add: t("actions.editor.add_page") })}</p>
       {/if}
     </section>
 
     <aside class="inspector set-page">
       {#if selected}
-        <Group title="Button" note="Select an empty spot on the page for the page's own settings.">
+        <Group title={t("actions.editor.button.title")} note={t("actions.editor.button.note")}>
           <ActionFields button={selected} bind:picking onAction={picked} onKind={setKind} onTreatment={setTreatment} onLabel={setLabel} />
-          <Row label="Width" hint="How many grid cells across">
+          <Row label={t("actions.editor.width.label")} hint={t("actions.editor.width.hint")}>
             <span class="stepper">
-              <button type="button" class="set-btn" onclick={() => sizeBy(-1, 0)} aria-label="Narrower">−</button>
-              <b>{selected.w}</b>
-              <button type="button" class="set-btn" onclick={() => sizeBy(1, 0)} aria-label="Wider">+</button>
+              <button type="button" class="set-btn" onclick={() => sizeBy(-1, 0)} aria-label={t("actions.editor.width.less")}>−</button>
+              <b>{whole(selected.w)}</b>
+              <button type="button" class="set-btn" onclick={() => sizeBy(1, 0)} aria-label={t("actions.editor.width.more")}>+</button>
             </span>
           </Row>
-          <Row label="Height" hint="How many grid cells down">
+          <Row label={t("actions.editor.height.label")} hint={t("actions.editor.height.hint")}>
             <span class="stepper">
-              <button type="button" class="set-btn" onclick={() => sizeBy(0, -1)} aria-label="Shorter">−</button>
-              <b>{selected.h}</b>
-              <button type="button" class="set-btn" onclick={() => sizeBy(0, 1)} aria-label="Taller">+</button>
+              <button type="button" class="set-btn" onclick={() => sizeBy(0, -1)} aria-label={t("actions.editor.height.less")}>−</button>
+              <b>{whole(selected.h)}</b>
+              <button type="button" class="set-btn" onclick={() => sizeBy(0, 1)} aria-label={t("actions.editor.height.more")}>+</button>
             </span>
           </Row>
-          <Row label="Remove button" hint="Takes it off this page.">
-            <button type="button" class="set-btn danger" onclick={remove}>Remove</button>
+          <Row label={t("actions.editor.remove.label")} hint={t("actions.editor.remove.hint")}>
+            <button type="button" class="set-btn danger" onclick={remove}>{t("actions.editor.remove.button")}</button>
           </Row>
         </Group>
       {:else if page}
-        <Group title="Page" note="Select a button to change it or its action.">
-          <Row label="Name" stack>
-            <input class="set-input" value={page.name} maxlength="40" oninput={(e) => ((page.name = e.currentTarget.value || "Page"), changed())} />
+        <Group title={t("actions.editor.page.title")} note={t("actions.editor.page.note")}>
+          <Row label={t("actions.editor.name")} stack>
+            <!-- (A name that's emptied is kept as "Page", in English as it always was: see `english`.) -->
+            <input class="set-input" value={pageName(page)} maxlength="40" oninput={(e) => ((page.name = e.currentTarget.value || english("actions.page.unnamed")), changed())} />
           </Row>
-          <Row label="Columns">
+          <Row label={t("actions.editor.cols.label")}>
             <span class="stepper">
-              <button type="button" class="set-btn" onclick={() => resizePage(-1, 0)} aria-label="Fewer columns">−</button>
-              <b>{page.cols}</b>
-              <button type="button" class="set-btn" onclick={() => resizePage(1, 0)} aria-label="More columns">+</button>
+              <button type="button" class="set-btn" onclick={() => resizePage(-1, 0)} aria-label={t("actions.editor.cols.less")}>−</button>
+              <b>{whole(page.cols)}</b>
+              <button type="button" class="set-btn" onclick={() => resizePage(1, 0)} aria-label={t("actions.editor.cols.more")}>+</button>
             </span>
           </Row>
-          <Row label="Rows">
+          <Row label={t("actions.editor.rows.label")}>
             <span class="stepper">
-              <button type="button" class="set-btn" onclick={() => resizePage(0, -1)} aria-label="Fewer rows">−</button>
-              <b>{page.rows}</b>
-              <button type="button" class="set-btn" onclick={() => resizePage(0, 1)} aria-label="More rows">+</button>
+              <button type="button" class="set-btn" onclick={() => resizePage(0, -1)} aria-label={t("actions.editor.rows.less")}>−</button>
+              <b>{whole(page.rows)}</b>
+              <button type="button" class="set-btn" onclick={() => resizePage(0, 1)} aria-label={t("actions.editor.rows.more")}>+</button>
             </span>
           </Row>
-          <Row label="Order" hint="Where its tab sits">
-            <button type="button" class="set-btn" onclick={() => movePage(-1)} aria-label="Move page left">Move left</button>
-            <button type="button" class="set-btn" onclick={() => movePage(1)} aria-label="Move page right">Move right</button>
+          <Row label={t("actions.editor.order.label")} hint={t("actions.editor.order.hint")}>
+            <button type="button" class="set-btn" onclick={() => movePage(-1)} aria-label={t("actions.editor.order.left_label")}>{t("actions.editor.order.left")}</button>
+            <button type="button" class="set-btn" onclick={() => movePage(1)} aria-label={t("actions.editor.order.right_label")}>{t("actions.editor.order.right")}</button>
           </Row>
           {#if asking === "delete-page"}
-            <Row label="Delete “{page.name}”?" hint="Its buttons go with it.">
-              <button type="button" class="set-btn danger" onclick={deletePage}>Delete</button>
-              <button type="button" class="set-btn" onclick={() => (asking = null)}>Keep</button>
+            <Row label={t("actions.editor.delete.ask", { page: pageName(page) })} hint={t("actions.editor.delete.hint")}>
+              <button type="button" class="set-btn danger" onclick={deletePage}>{t("actions.editor.delete.yes")}</button>
+              <button type="button" class="set-btn" onclick={() => (asking = null)}>{t("actions.editor.delete.no")}</button>
             </Row>
           {:else}
-            <Row label="Delete page" hint="Its buttons go with it.">
-              <button type="button" class="set-btn danger" onclick={() => (asking = "delete-page")}>Delete</button>
+            <Row label={t("actions.editor.delete.label")} hint={t("actions.editor.delete.hint")}>
+              <button type="button" class="set-btn danger" onclick={() => (asking = "delete-page")}>{t("actions.editor.delete.yes")}</button>
             </Row>
           {/if}
         </Group>
         {#if store.custom}
           <Group>
             {#if asking === "restore"}
-              <Row label="Replace all your pages?" hint="You'll get the four ready-made ones, and yours will be deleted.">
-                <button type="button" class="set-btn danger" onclick={restore}>Restore</button>
-                <button type="button" class="set-btn" onclick={() => (asking = null)}>Cancel</button>
+              <Row label={t("actions.editor.restore.ask")} hint={t("actions.editor.restore.ask_hint")}>
+                <button type="button" class="set-btn danger" onclick={restore}>{t("actions.editor.restore.yes")}</button>
+                <button type="button" class="set-btn" onclick={() => (asking = null)}>{t("kit.cancel")}</button>
               </Row>
             {:else}
-              <Row label="Ready-made pages" hint="Start over with General, Flight, Ship combat, and On foot.">
-                <button type="button" class="set-btn" onclick={() => (asking = "restore")}>Restore</button>
+              <Row label={t("actions.editor.restore.label")} hint={t("actions.editor.restore.hint", { pages: listed(readyNames()) })}>
+                <button type="button" class="set-btn" onclick={() => (asking = "restore")}>{t("actions.editor.restore.yes")}</button>
               </Row>
             {/if}
           </Group>
         {/if}
       {:else}
-        <p class="set-note">There aren't any pages. Add one with + Page.</p>
+        <p class="set-note">{t("actions.editor.none", { add: t("actions.editor.add_page") })}</p>
       {/if}
     </aside>
   </div>

@@ -4,7 +4,8 @@
   import { modeChip, modeOf } from "../lib/mode";
   import Logo from "./Logo.svelte";
   import { alertLights, chosen, defaultAlerts, type AlertPick } from "../lib/alerts";
-  import { LIGHT_NAMES, placeText, ROLE_NAMES as ROLE, shardLabel } from "../lib/format";
+  import { lightName, placeText, roleName, shardLabel } from "../lib/format";
+  import { t } from "../lib/lang/lang.svelte";
   import { openOnHub } from "../lib/hub";
   import { markNow, openReport } from "../lib/reports";
   import { asPC, view } from "../lib/remote.svelte";
@@ -17,6 +18,8 @@
   import StylePick from "./header/StylePick.svelte";
   import ToolPick from "./header/ToolPick.svelte";
   import type { Deck, LayoutMode } from "../lib/layouts";
+  import { sayOf, type Said } from "../lib/actions/said";
+  import { beside } from "../lib/told";
   import type { AgentState, ReportsStatus, Snapshot, UpdaterStatus, UplinkStatus } from "../lib/types";
   import { versionName } from "../lib/version";
 
@@ -89,16 +92,18 @@
   // session runs. Never a prompt; gone when it's no longer true. Any paired device may start
   // one (decision 271.4). A refusal is said on the button itself: a title never shows on a touch.
   const offered = $derived(tools?.offer && !tools.running && !tools.newer ? tools.activities.find((a) => a.id === tools.offer) : null);
+  // (The activity's own name is the agent's word for it, for one this page has no sentence for.)
+  const activity = $derived({ activity: offered?.id ?? "", name: offered?.label.toLowerCase() ?? "" });
   let starting = $state(false);
-  let startError = $state("");
+  let startError = $state.raw<Said | null>(null);
   async function startSession() {
     if (!offered) return;
     starting = true;
-    startError = "";
+    startError = null;
     try {
       await sessionCall({ action: "start", activity: offered.id });
     } catch (e) {
-      startError = (e as Error).message;
+      startError = sayOf(e);
     } finally {
       starting = false;
     }
@@ -108,11 +113,9 @@
   const connState = $derived(
     socket !== "open" ? "off" : agent?.streaming ? (replay ? "replay" : "live") : agent?.log_only ? "log" : "waiting",
   );
-  const connLabel = $derived(
-    { off: "Offline", replay: "Replay", live: "Live", log: "Log only", waiting: agent ? "Waiting" : "Connecting" }[
-      connState
-    ],
-  );
+  /** What the agent says it's doing, by its code where it gave one (lib/told.ts). */
+  const agentSays = $derived(beside(agent, "message")?.() ?? agent?.message);
+  const connLabel = $derived(t(connState === "waiting" && !agent ? "conn.connecting" : `conn.${connState}`));
   const ship = $derived(snapshot?.ship ?? null);
   const status = $derived(snapshot?.status ?? null);
   // The game's mode (5.0), named only when it isn't the universe or the menus: Arena
@@ -141,11 +144,12 @@
   const fleetTitle = $derived(
     links
       .map((u) => {
-        const name = u.org || u.hub;
-        if (u.state === "connected") return `${name}: sending${u.member ? ` as ${u.member}` : ""}`;
-        return `${name}: ${u.message ?? (u.state === "rejected" ? "refused" : "connecting")}`;
+        const fleet = u.org || u.hub;
+        if (u.state === "connected") return u.member ? t("topbar.fleet.sending_as", { fleet, member: u.member }) : t("topbar.fleet.sending", { fleet });
+        if (u.message) return t("topbar.fleet.says", { fleet, message: beside(u, "message")?.() ?? u.message });
+        return t(u.state === "rejected" ? "topbar.fleet.refused" : "topbar.fleet.connecting", { fleet });
       })
-      .join("\n") + "\nClick to see the fleet.",
+      .join("\n") + `\n${t("topbar.fleet.click")}`,
   );
   // A newer release, whoever said so: the agent's own check of GitHub (start, then every 6 h;
   // a solo player's only source) or a fleet's hub (which the updater hears too).
@@ -159,11 +163,11 @@
   const updating = $derived(updater && ["downloading", "checking", "installing"].includes(updater.state));
   const updateLabel = $derived.by(() => {
     if (!updater || !update) return "";
-    if (updater.state === "downloading") return `Updating ${Math.round((updater.progress ?? 0) * 100)}%`;
-    if (updater.state === "checking") return "Checking…";
-    if (updater.state === "installing") return "Restarting…";
-    if (updater.state === "error") return "Update failed";
-    return `Update ${versionName(update.version)}`;
+    if (updater.state === "downloading") return t("update.downloading", { percent: Math.round((updater.progress ?? 0) * 100) });
+    if (updater.state === "checking") return t("update.checking");
+    if (updater.state === "installing") return t("update.restarting");
+    if (updater.state === "error") return t("update.failed");
+    return t("update.get", { version: versionName(update.version) });
   });
   async function updateNow() {
     await fetch("/api/agent/update", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(
@@ -185,10 +189,14 @@
     }
     lastMark = newest ?? "";
   });
-  let markError = $state("");
+  let markError = $state.raw<Said | null>(null);
+  /** The key that marks from inside the game, when that's switched on. */
+  const markKey = $derived(
+    reports?.hotkey_on && reports.hotkey ? (reports.hotkeys.find((h) => h.id === reports?.hotkey)?.label ?? reports.hotkey) : "",
+  );
   async function mark() {
-    markError = "";
-    await markNow().catch((e: Error) => (markError = e.message));
+    markError = null;
+    await markNow().catch((e: unknown) => (markError = sayOf(e)));
   }
 
   // The ship you're aboard on foot (its comms channel): yours, or someone else's.
@@ -196,7 +204,7 @@
     const a = loc?.aboard;
     if (!a) return null;
     const mine = !!status?.handle && a.owner.toLowerCase() === status.handle.toLowerCase();
-    return mine ? `your ${a.ship}` : `${a.owner}'s ${a.ship}`;
+    return mine ? t("topbar.aboard.yours", { ship: a.ship }) : t("topbar.aboard.theirs", { owner: a.owner, ship: a.ship });
   });
 
 
@@ -204,7 +212,7 @@
     if (!ship) return null;
     // THR in NAV is the quantum drive locking the thrusters, not a fault (alertLights).
     const { warning, caution } = chosen(alertLights(ship.lights, ship.master_mode), alerts);
-    const names = (ls: string[]) => ls.map((k) => LIGHT_NAMES[k] ?? k.toUpperCase()).join(" · ");
+    const names = (ls: string[]) => ls.map(lightName).join(" · ");
     if (warning.length) return { level: "warning", text: names(warning) };
     return caution.length ? { level: "caution", text: names(caution) } : null;
   });
@@ -235,24 +243,24 @@
     {#if ship}
       <span class="ship display">{ship.model}</span>
       {#if ship.flight.quantum}
-        <span class="mode qt" title={loc?.route?.destination ? `Quantum to ${loc.route.destination}` : "Quantum travel"}>QT</span>
+        <span class="mode qt" title={loc?.route?.destination ? t("topbar.quantum_to", { destination: loc.route.destination }) : t("topbar.quantum")}>{t("mode.qt")}</span>
       {:else if modeOf(ship)}
         {@const chip = modeChip(modeOf(ship)!)}
         <span class="mode {chip.cls}">{chip.text}</span>
       {:else if ship.powered === false}
-        <span class="mode off" title="Powered down">Off</span>
+        <span class="mode off" title={t("topbar.powered_down")}>{t("mode.off")}</span>
       {/if}
       {#if !compact && !phone && ship.manufacturer}<span class="maker">{ship.manufacturer}</span>{/if}
-      {#if status?.role}<span class="seat">{ROLE[status.role] ?? status.role}</span>{/if}
-      {#if gameMode}<span class="seat" title="The game's mode">{gameMode}</span>{/if}
+      {#if status?.role}<span class="seat">{roleName(status.role)}</span>{/if}
+      {#if gameMode}<span class="seat" title={t("topbar.game_mode")}>{gameMode}</span>{/if}
     {:else if status?.locomotion === "seated"}
-      <span class="ship">Boarding…</span>
+      <span class="ship">{t("topbar.boarding")}</span>
     {:else if status?.log_only}
       <!-- Game.log alone: in the universe, and whether on foot or seated isn't known. -->
-      <span class="ship muted">In game{#if aboard}<span class="aboard"> · aboard {aboard}</span>{/if}</span>
+      <span class="ship muted">{t("topbar.in_game")}{#if aboard}<span class="aboard"> · {aboard}</span>{/if}</span>
     {:else if status}
       <span class="ship muted"
-        >{status.locomotion === "eva" ? "EVA" : "On foot"}{#if aboard}<span class="aboard"> · aboard {aboard}</span>{/if}</span
+        >{t(status.locomotion === "eva" ? "topbar.eva" : "topbar.on_foot")}{#if aboard}<span class="aboard"> · {aboard}</span>{/if}</span
       >
     {/if}
   </div>
@@ -263,7 +271,7 @@
     {#if loc}<LocationChips {loc} {place} route={status?.log_only ? loc.route : null} bar server={phone} />{/if}
     {#if alarm}
       <div class="alarm {alarm.level}" in:fade role="alert">
-        <span class="tag">{alarm.level === "warning" ? "Warning" : "Caution"}</span>
+        <span class="tag">{t(alarm.level === "warning" ? "alarm.warning" : "alarm.caution")}</span>
         <span class="what">{alarm.text}</span>
       </div>
     {/if}
@@ -280,8 +288,8 @@
         class:busy={starting}
         disabled={starting}
         onclick={startSession}
-        title={startError || `You're ${offered.label.toLowerCase()}. Start a session to keep its time, ships and places. Nothing starts by itself.`}
-        >{startError ? "Not started: try again" : `Start a ${offered.label.toLowerCase()} session`}</button
+        title={startError?.() || t("topbar.session.title", activity)}
+        >{startError ? t("topbar.session.failed") : t("topbar.session.start", activity)}</button
       >
     {/if}
     {#if update && view.remote}
@@ -294,8 +302,8 @@
         disabled={!!updating}
         onclick={updateNow}
         title={updater.state === "error"
-          ? `${updater.error ?? "The update failed."} Click to try again.`
-          : `Starglance ${versionName(update.version)} is out. Click to download it, check it, and restart in a few seconds. You'll keep your settings.`}
+          ? t("update.title.again", { error: beside(updater, "error")?.() ?? updater.error ?? t("update.failed_why") })
+          : t("update.title.app", { version: versionName(update.version) })}
         >{updateLabel}</button
       >
     {:else if update}
@@ -305,8 +313,8 @@
         href={update.url}
         target="_blank"
         rel="noopener noreferrer"
-        title="Agent {versionName(update.version)} is out. Download it from the project's releases page."
-        >Update {versionName(update.version)}</a
+        title={t("update.title.source", { version: versionName(update.version) })}
+        >{t("update.get", { version: versionName(update.version) })}</a
       >
     {/if}
     {#if layout && !compact && !phone && onPin && !toolsView}
@@ -321,8 +329,8 @@
           in:pop
           class="hd-btn marked"
           class:fresh
-          title="These moments are marked for a problem report and kept on the PC for a day. To report one, click this on the PC."
-          >⚑ {marked} marked</span
+          title={t("topbar.marked.title_device")}
+          >⚑ {t("topbar.marked.count", { n: marked })}</span
         >
       {:else if marked}
         <button
@@ -330,27 +338,26 @@
           class="hd-btn marked"
           class:fresh
           onclick={openReport}
-          title="These moments are marked for a problem report and kept for a day. Click to report one.">⚑ {marked} marked</button
+          title={t("topbar.marked.title")}>⚑ {t("topbar.marked.count", { n: marked })}</button
         >
       {/if}
       <button
         class="hd-btn hd-icon"
         onclick={mark}
-        title={markError ||
-          `Mark this moment for a problem report${reports?.hotkey_on && reports.hotkey ? ` (or ${reports.hotkeys.find((h) => h.id === reports?.hotkey)?.label ?? reports.hotkey} in game)` : ""}`}
-        aria-label="Mark this moment"
+        title={markError?.() || (markKey ? t("topbar.mark.title_key", { key: markKey }) : t("topbar.mark.title"))}
+        aria-label={t("topbar.mark.label")}
       >
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 14.5V2 M3.5 2.5h9l-2 3 2 3h-9" /></svg>
       </button>
     {/if}
-    <button class="hd-btn hd-icon" onclick={onCustomize} title="Settings: look, layout, alerts and the agent" aria-label="Settings">
+    <button class="hd-btn hd-icon" onclick={onCustomize} title={t("topbar.settings.title")} aria-label={t("topbar.settings.label")}>
       <svg viewBox="0 0 16 16" aria-hidden="true"
         ><path d="M2 4h7M13 4h1M2 12h1M7 12h7M11 2.5v3M5 10.5v3M2 8h3M9 8h5M7 6.5v3" /></svg
       >
     </button>
     <!-- The server is here, not in the location (decision 278.1). A phone's dot opens
          nothing: its location line is the place for the server. -->
-    <Conn state={connState} label={connLabel} title={agent?.message ?? ""} details={phone ? undefined : connDetails} />
+    <Conn state={connState} label={connLabel} title={agentSays ?? ""} details={phone ? undefined : connDetails} />
     <WindowButtons />
   </div>
 </header>
@@ -358,16 +365,16 @@
 {#snippet connDetails()}
   {@const server = shardLabel(loc?.shard)}
   <div class="cd-row">
-    <span class="cd-k">Game</span><span class="cd-v">{connLabel}</span>
-    {#if agent?.message}<span class="cd-h">{agent.message}</span>{/if}
+    <span class="cd-k">{t("conn.game")}</span><span class="cd-v">{connLabel}</span>
+    {#if agentSays}<span class="cd-h">{agentSays}</span>{/if}
   </div>
   <div class="cd-row">
-    <span class="cd-k">Server</span>
+    <span class="cd-k">{t("conn.server")}</span>
     {#if server}
       <span class="cd-v mono" title={loc?.shard ?? ""}>{server}</span>
     {:else}
-      <span class="cd-v none">Not known yet</span>
-      <span class="cd-h">The game's log says which server, once you're in the universe.</span>
+      <span class="cd-v none">{t("conn.server_unknown")}</span>
+      <span class="cd-h">{t("conn.server_hint")}</span>
     {/if}
   </div>
 {/snippet}

@@ -1,17 +1,20 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { cleanText, NAME_LEN, SCREENS } from "../../lib/custom/model";
+  import { sayOf, type Said } from "../../lib/actions/said";
+  import { cleanText, NAME_LEN, screenName } from "../../lib/custom/model";
   import { layoutStore } from "../../lib/custom/store.svelte";
+  import { t } from "../../lib/lang/lang.svelte";
   import { buildTheme } from "../../lib/look/build";
   import { themeStore } from "../../lib/look/store.svelte";
   import type { Sharing } from "../../lib/share/ask";
   import { fileName } from "../../lib/share/file";
-  import { saveFile, version } from "../../lib/share/pc";
+  import { saved, version } from "../../lib/share/pc";
   import type { Scheme, Theme } from "../../lib/themes";
   import type { Prefs } from "../../lib/prefs.svelte";
   import Dialog from "../fleet/Dialog.svelte";
   import Group from "../settings/Group.svelte";
   import Row from "../settings/Row.svelte";
+  import T from "../T.svelte";
   import Picture from "./Picture.svelte";
 
   // A layout, a theme, or one of each, saved as a file for somebody else (issues 249 and 252).
@@ -23,31 +26,32 @@
   const layout = $derived("layout" in what ? what.layout : layoutStore.get(along));
   const mine = $derived("theme" in what ? what.theme : themeStore.get(along));
   const both = $derived(!!layout && !!mine);
-  const kind = $derived(both ? "layout and theme" : layout ? "layout" : "theme");
+  const kind = $derived(both ? "both" : layout ? "layout" : "theme");
   let picture: Picture;
   let by = $state("");
   let busy = $state(false);
-  let error = $state("");
-  let done = $state("");
+  let error = $state.raw<Said | null>(null);
+  let done = $state.raw<Said | null>(null);
 
   const name = $derived(("layout" in what ? what.layout : what.theme).name);
   const words = $derived(!!layout?.parts.some((p) => p.title));
 
   async function save() {
     busy = true;
-    error = "";
+    error = null;
     try {
       const shot = (await picture.take()) ?? undefined;
-      done = (await saveFile({ kind: layout ? "layout" : "theme", version: await version(), by: cleanText(by), layouts: layout ? [layout] : [], themes: mine ? [mine] : [], pages: [], look: null, picture: shot }, fileName(name, kind))) ?? "";
+      done = await saved({ kind: layout ? "layout" : "theme", version: await version(), by: cleanText(by), layouts: layout ? [layout] : [], themes: mine ? [mine] : [], pages: [], look: null, picture: shot }, fileName(name, kind));
     } catch (e) {
-      error = `It wasn't saved. ${(e as Error).message}`;
+      const why = sayOf(e);
+      error = () => t("share.send.failed", { why: why() });
     } finally {
       busy = false;
     }
   }
 </script>
 
-<Dialog title="Share {name}" {onClose}>
+<Dialog title={t("share.send.title", { name })} {onClose}>
   <form
     class="set-page"
     id="share-form"
@@ -58,34 +62,34 @@
   >
     <Picture bind:this={picture} {layout} theme={mine ? buildTheme(mine) : theme} {scheme} {prefs} />
     <p class="set-note">
-      This saves your {kind} as {both ? "one" : "a"} file that you can send to anyone. They open it from <b>{layout ? "Settings → Layout" : "Settings → Look"}</b> in their Starglance.
-      {#if words}The names and text you typed on the layout go along too.{/if}
+      <T id="share.send.about" values={{ kind }} />{#if words}{" "}{t("share.send.words")}{/if}
     </p>
     <Group>
       {#if "layout" in what && themeStore.all.length}
-        <Row label="Include a theme" hint={mine ? "Your layout looks the same on their screen." : "They'll see your layout in whatever theme they're using."}>
-          <select class="set-select" aria-label="Include a theme" bind:value={along}>
-            <option value="">None</option>
-            {#each themeStore.all as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
+        <Row label={t("share.send.theme.label")} hint={mine ? t("share.send.theme.with") : t("share.send.theme.without")}>
+          <select class="set-select" aria-label={t("share.send.theme.label")} bind:value={along}>
+            <option value="">{t("share.send.theme.none")}</option>
+            {#each themeStore.all as th (th.id)}<option value={th.id}>{th.name}</option>{/each}
           </select>
         </Row>
       {:else if "theme" in what && layoutStore.all.length}
-        <Row label="Include a layout" hint="They get both from the same file.">
-          <select class="set-select" aria-label="Include a layout" bind:value={along}>
-            <option value="">None</option>
-            {#each layoutStore.all as l (l.id)}<option value={l.id}>{l.name} ({SCREENS[l.screen].name})</option>{/each}
+        <Row label={t("share.send.layout.label")} hint={t("share.send.layout.hint")}>
+          <select class="set-select" aria-label={t("share.send.layout.label")} bind:value={along}>
+            <option value="">{t("share.send.layout.none")}</option>
+            <!-- (The screen's name is the layouts' table's own word, until that's moved to keys.) -->
+            {#each layoutStore.all as l (l.id)}<option value={l.id}>{t("share.send.layout.option", { name: l.name, screen: screenName(l.screen) })}</option>{/each}
           </select>
         </Row>
       {/if}
-      <Row label="Made by" hint="Leave this empty if you don't want your name in it. Nothing else in the file says who you are.">
-        <input class="set-input" aria-label="Made by" maxlength={NAME_LEN} autocomplete="off" spellcheck="false" bind:value={by} />
+      <Row label={t("share.send.by.label")} hint={t("share.send.by.hint")}>
+        <input class="set-input" aria-label={t("share.send.by.label")} maxlength={NAME_LEN} autocomplete="off" spellcheck="false" bind:value={by} />
       </Row>
     </Group>
-    {#if error}<p class="set-alert" role="alert">{error}</p>{/if}
-    {#if done}<p class="set-note" role="status">{done}</p>{/if}
+    {#if error}<p class="set-alert" role="alert">{error()}</p>{/if}
+    {#if done}<p class="set-note" role="status">{done()}</p>{/if}
   </form>
   {#snippet footer()}
-    <button type="button" class="set-btn" onclick={onClose}>{done ? "Done" : "Cancel"}</button>
-    <button type="submit" form="share-form" class="set-btn primary" disabled={busy}>Save the file…</button>
+    <button type="button" class="set-btn" onclick={onClose}>{done ? t("kit.done") : t("kit.cancel")}</button>
+    <button type="submit" form="share-form" class="set-btn primary" disabled={busy}>{t("share.send.save")}</button>
   {/snippet}
 </Dialog>

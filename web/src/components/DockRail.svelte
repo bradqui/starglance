@@ -10,15 +10,15 @@
   let {
     edge,
     name,
-    what,
+    title,
     onOpen,
     children,
   }: {
     edge: DockEdge;
     /** The dock's name: "Roster", "Actions". */
     name: string;
-    /** For the tooltip: "Show the roster". */
-    what?: string;
+    /** The tooltip, a whole sentence of the caller's own: "Show the roster". */
+    title: string;
     onOpen: () => void;
     children?: Snippet;
   } = $props();
@@ -33,7 +33,7 @@
   };
 </script>
 
-<button type="button" in:fade|global={{ duration: USUAL }} class="dock-rail panel-frame edge-{edge}" class:side onclick={onOpen} title="Show {what ?? name}" aria-label="Show {what ?? name}">
+<button type="button" in:fade|global={{ duration: USUAL }} class="dock-rail panel-frame edge-{edge}" class:side onclick={onOpen} {title} aria-label={title}>
   <svg viewBox="0 0 16 16" aria-hidden="true"><path d={CHEVRON[edge]} /></svg>
   <span class="name">{name}</span>
   {#if children}<span class="status">{@render children()}</span>{/if}

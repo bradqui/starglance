@@ -9,10 +9,10 @@
     eventText,
     eventTone,
     heading,
-    LIGHT_NAMES,
     niceMax,
+    pct,
     placeName,
-    ROLE_NAMES,
+    roleName,
     speedIn,
     distance,
     timeLeft,
@@ -28,12 +28,13 @@
   import { byPriority } from "../../lib/priority";
   import { keyedEvents } from "../../lib/keys";
   import { aboardText, footLine } from "./roster";
-  import { FACE_LABEL, faceList } from "../../lib/shields";
+  import { faceList, faceName } from "../../lib/shields";
   import { cardCtx, FIGURES, fitOn, memberLook, STRIPS, type CardLook, type CardPart } from "../../lib/look/card";
   import type { ReadingId } from "../../lib/parts/readings";
   import CardInstrument from "./CardInstrument.svelte";
   import RankChip from "./RankChip.svelte";
   import WingTag from "./WingTag.svelte";
+  import { fixed, maybe, t, whole, type Key } from "../../lib/lang/lang.svelte";
 
   // One player at a glance (spec decisions 72 and 76): the cockpit's own instruments, small,
   // first; then what runs out; then where, the contract and the rest, by rank. In a ship, the
@@ -113,9 +114,9 @@
   const dialPx = $derived(lg ? 172 : cw >= 380 && ch >= 300 ? 116 : 96);
 
   const where = $derived.by(() => {
-    if (m.presence === "offline") return m.last_seen ? `Offline · ${ago(m.last_seen, now)}` : "Offline";
-    if (m.presence === "idle") return "Agent on · not in game";
-    if (m.presence === "stale") return "Connection lost";
+    if (m.presence === "offline") return m.last_seen ? t("presence.offline_ago", { ago: ago(m.last_seen, now) }) : t("presence.offline");
+    if (m.presence === "idle") return t("presence.idle");
+    if (m.presence === "stale") return t("presence.stale");
     return footLine(m, nameOf);
   });
 
@@ -132,7 +133,12 @@
   // progress. The mode's word stays short: a small dial has no room for a longer one.
   const drive = $derived(driveOfMember(s));
   const speedTone = $derived(quantum || s?.master_mode === "NAV" ? "nav" : "accent");
-  const modeWord = $derived(quantum ? (drive?.eta ? "QT" : "NAV") : (modeOf(s) ?? (s?.powered === false ? "OFF" : "")));
+  const modeWord = $derived.by(() => {
+    if (quantum) return drive?.eta ? t("mode.qt") : t("mode.nav");
+    const own = modeOf(s);
+    if (own) return own === "NAV" ? t("mode.nav") : own === "SCM" ? t("mode.scm") : t("flight.dial.stealth");
+    return s?.powered === false ? t("flight.dial.off") : "";
+  });
   // NAV switches the shields off by itself: not worth a red flag on everyone who travels.
   const shieldsDown = $derived(s?.shields.powered === false && s.master_mode !== "NAV" && !quantum);
   const alt = $derived(altitude(s?.alt));
@@ -145,16 +151,17 @@
   const signed = (n: number | null | undefined) => (n == null ? "—" : `${n > 0 ? "+" : ""}${n}`);
   const route = $derived(m.location?.route ?? null);
   const lastArrived = $derived(m.location?.last_arrived ?? null);
-  const ROUTE_STATE: Record<string, string> = {
-    plotted: "Route set",
-    en_route: "En route",
-    arrived: "Arrived",
-    blocked: "Obstructed",
+  // (Keys, looked up where the route is drawn.)
+  const ROUTE_STATE: Record<string, Key> = {
+    plotted: "card.route.plotted",
+    en_route: "card.route.en_route",
+    arrived: "card.route.arrived",
+    blocked: "card.route.blocked",
   };
   const mode = $derived.by(() => {
     if (!s) return null;
-    if (s.quantum) return { text: "QT", cls: "qt" };
-    if (s.powered === false) return { text: "OFF", cls: "off" };
+    if (s.quantum) return { text: t("mode.qt"), cls: "qt" };
+    if (s.powered === false) return { text: t("wingmates.mode.off"), cls: "off" };
     return chipOf(s);
   });
   // Shields: the faces' average, else the level the game sends.
@@ -162,16 +169,29 @@
   const shieldLevel = $derived(
     shieldFaces.length ? shieldFaces.reduce((a, b) => a + b, 0) / shieldFaces.length : (s?.shields.level ?? null),
   );
-  // What runs out, those the game sends (today's live game sends no hull or shields).
+  // What runs out, those the game sends (today's live game sends no hull or shields). A meter
+  // is known by its reading's id, never by its label: the label is only what's shown, and
+  // its words are looked up where it's drawn.
+  type MeterId = "hydrogen" | "shields" | "hull" | "quantum-fuel" | "health" | "oxygen" | "hunger" | "thirst";
+  const METER_NAME: Record<MeterId, Key> = {
+    hydrogen: "card.meter.hydrogen",
+    shields: "card.meter.shields",
+    hull: "card.meter.hull",
+    "quantum-fuel": "card.meter.quantum_fuel",
+    health: "card.meter.health",
+    oxygen: "card.meter.oxygen",
+    hunger: "card.meter.hunger",
+    thirst: "card.meter.thirst",
+  };
   const meters = $derived(
     s
       ? (
           [
-            ["Fuel", s.h2_fuel, true],
-            ["Shields", shieldLevel, false],
-            ["Hull", s.hull, false],
-            ["Quantum", s.qt_fuel, true],
-          ] as [string, number | null | undefined, boolean][]
+            ["hydrogen", s.h2_fuel, true],
+            ["shields", shieldLevel, false],
+            ["hull", s.hull, false],
+            ["quantum-fuel", s.qt_fuel, true],
+          ] as [MeterId, number | null | undefined, boolean][]
         )
           .filter(([, x]) => x != null)
           .slice(0, wide ? 4 : 3)
@@ -179,62 +199,62 @@
   );
   // Each face where it is on the ship, clockwise from the nose (the game's order isn't).
   const faceRow = $derived(faceList(s?.shields.faces));
-  const POWER: [string, string][] = [
-    ["engines", "Engines"],
-    ["shield_generators", "Shields"],
-    ["weapons", "Weapons"],
-    ["coolers", "Coolers"],
-    ["life_support", "Life support"],
-    ["sensors", "Sensors"],
-    ["gravity_generators", "Gravity"],
+  const POWER: [string, Key][] = [
+    ["engines", "power.sys.engines"],
+    ["shield_generators", "card.system.shields"],
+    ["weapons", "power.sys.weapons"],
+    ["coolers", "power.sys.coolers"],
+    ["life_support", "power.sys.life_support"],
+    ["sensors", "power.sys.sensors"],
+    ["gravity_generators", "power.sys.gravity_generators"],
   ];
   const systems = $derived(s?.power ? POWER.filter(([k]) => s.power![k] !== undefined) : []);
 
   // ---- on foot ----
   const eva = $derived(m.locomotion === "eva");
   // The gauge that matters most takes the speed dial's place: oxygen on an EVA, else health.
-  const hero = $derived(eva ? { label: "Oxygen", value: v?.oxygen ?? null } : { label: "Health", value: v?.health ?? null });
+  const hero = $derived(eva ? { label: t(METER_NAME.oxygen), value: v?.oxygen ?? null } : { label: t(METER_NAME.health), value: v?.health ?? null });
   const rest = $derived(
     v
       ? ([
-          eva ? ["Health", v.health] : ["Oxygen", v.oxygen],
-          ["Food", v.hunger],
-          ["Water", v.thirst],
-        ] as [string, number | null][])
+          eva ? ["health", v.health] : ["oxygen", v.oxygen],
+          ["hunger", v.hunger],
+          ["thirst", v.thirst],
+        ] as [MeterId, number | null][])
       : [],
   );
   const aboard = $derived(m.location?.aboard ?? null);
   const loco = $derived.by(() => {
     if (s) return null;
-    if (eva) return { text: "EVA", cls: "eva" };
-    if (aboard) return { text: "ABOARD", cls: "aboard" };
+    if (eva) return { text: t("card.chip.eva"), cls: "eva" };
+    if (aboard) return { text: t("card.chip.aboard"), cls: "aboard" };
     // Their game isn't sending telemetry: on foot or seated isn't known, and saying so
     // explains the missing instruments.
-    if (m.log_only) return { text: "LOG ONLY", cls: "foot" };
-    if (m.locomotion === "seated") return { text: "SEATED", cls: "foot" };
-    return { text: "ON FOOT", cls: "foot" };
+    if (m.log_only) return { text: t("card.chip.log_only"), cls: "foot" };
+    if (m.locomotion === "seated") return { text: t("card.chip.seated"), cls: "foot" };
+    return { text: t("card.chip.on_foot"), cls: "foot" };
   });
   const place = $derived.by(() => {
     const loc = m.location;
     const region = (...xs: (string | null | undefined)[]) => xs.filter(Boolean).join(" · ");
     if (aboard)
-      return { lbl: "Aboard", big: aboardText(m, nameOf) ?? aboard.ship, reg: region(loc?.landing ?? loc?.body, loc?.system), known: true };
+      return { lbl: t("card.place.aboard"), big: aboardText(m, nameOf) ?? aboard.ship, reg: region(loc?.landing ?? loc?.body, loc?.system), known: true };
     const name = placeName(loc);
-    const lbl = eva ? "EVA near" : m.log_only ? "At" : m.locomotion === "seated" ? "Seated at" : "On foot at";
+    const lbl = eva ? t("card.place.eva") : m.log_only ? t("card.place.at") : m.locomotion === "seated" ? t("card.place.seated") : t("card.place.on_foot");
     if (loc?.landing) return { lbl, big: loc.landing, reg: region(loc.body, loc.system), known: true };
     if (name) return { lbl, big: name, reg: region(loc?.system), known: true };
     // No place from Game.log yet (the chip already says on foot or seated): said quietly.
-    return { lbl: "", big: loc?.system ? `Somewhere in ${loc.system}` : "Place not known yet", reg: "", known: false };
+    return { lbl: "", big: loc?.system ? t("card.place.somewhere", { system: loc.system }) : t("card.place.unknown"), reg: "", known: false };
   });
   const env = $derived(v?.environment ?? null);
   const SEV: Record<string, number> = { minor: 1, moderate: 2, severe: 3 };
   const sevTone = (x: string | null | undefined) => ((SEV[x ?? ""] ?? 0) >= 3 ? "bad" : "warn");
   // Each injury by body part (hub 1.5+); an older hub sends only the worst and how many.
   const injured = $derived(
-    v?.injured ?? (v?.injury ? [{ part: v.injuries > 1 ? `${v.injuries} injuries, worst` : "Injury", severity: v.injury }] : []),
+    v?.injured ?? (v?.injury ? [{ part: v.injuries > 1 ? t("card.injury.worst", { n: v.injuries }) : t("card.injury.one"), severity: v.injury }] : []),
   );
   const bodyTone = $derived(v?.body_temp == null ? "" : v.body_temp < 35.5 ? "cold" : v.body_temp > 37.5 ? "warn" : "");
-  const tempAt = (t: number) => Math.max(0, Math.min(100, ((t - 33) / 8) * 100));
+  const tempAt = (c: number) => Math.max(0, Math.min(100, ((c - 33) / 8) * 100));
 
   // ---- their own instruments ----
   const mine = $derived(theirs?.card.size ? theirs.card : null);
@@ -261,11 +281,10 @@
   const climbOwn = $derived(lg ? round("climb", 104, 104) : null);
   const gOwn = $derived(lg ? round("g", 104, 104) : null);
   const heroOwn = $derived(round(eva ? "oxygen" : "health", dialPx, dialPx - 14));
-  const METER: Record<string, ReadingId> = { Fuel: "hydrogen", Shields: "shields", Hull: "hull", Quantum: "quantum-fuel", Health: "health", Oxygen: "oxygen", Food: "hunger", Water: "thirst" };
   // A large card has the height for the round ones among its meters.
   const RING_H = 66;
-  const rings = $derived(lg && s && meters.some(([label]) => ringOf(label)));
-  const ringOf = (label: string): Slot => slot(METER[label], RING_H, RING_H);
+  const rings = $derived(lg && s && meters.some(([id]) => ringOf(id)));
+  const ringOf = (id: MeterId): Slot => slot(id, RING_H, RING_H);
   let meterW = $state(0);
   /** Inside one of the boxes beside the dial (two to a row; two px of border, 16 of room).
    * Where that's narrow its unit goes, so the number is never cut short. */
@@ -279,16 +298,25 @@
   const tally = $derived(
     session
       ? [
-          ["Kills", String(session.kills)],
-          ["Deaths", String(session.deaths)],
-          ["Contracts", String(session.contracts)],
-          ["Earned", earnedShared ? compactUec(session.earned) : "—"],
+          ["kills", t("card.tally.kills"), String(session.kills)],
+          ["deaths", t("card.tally.deaths"), String(session.deaths)],
+          ["contracts", t("card.tally.contracts"), String(session.contracts)],
+          ["earned", t("card.tally.earned"), earnedShared ? compactUec(session.earned) : "—"],
         ]
       : null,
   );
   function compactUec(n: number): string {
-    return n >= 1_000_000 ? `${+(n / 1_000_000).toFixed(1)}M` : n >= 10_000 ? `${Math.round(n / 1000)}k` : n.toLocaleString();
+    return n >= 1_000_000 ? `${trim1(n / 1_000_000)}M` : n >= 10_000 ? `${Math.round(n / 1000)}k` : whole(n);
   }
+  /** To one decimal, with no ".0": 1.5, 2. */
+  function trim1(x: number): string {
+    const r = +x.toFixed(1);
+    return fixed(r, Number.isInteger(r) ? 0 : 1);
+  }
+  /** A large card's speed scale: 1.5k, 2k, 800. */
+  const onScale = (x: number) => (x >= 1000 ? t("gauge.thousands", { n: trim1(x / 1000) }) : String(Math.round(x)));
+  /** A warning light's name, or its code as it came. */
+  const light = (l: string) => maybe(`light.${l}`) ?? l;
   // The real hologram (FleetYards'), only when this browser said yes to real models: their
   // ship, else the ship they're aboard (by its id when its owner is flying it, else by name).
   const holoShip = $derived.by(() => {
@@ -304,23 +332,33 @@
   const corner = $derived(wide && playing && (!!holoShip || !!tally));
   // This session goes in the body when the corner holds the ship, or there's no corner.
   const sessionInBody = $derived(!!session && !(corner && !holoShown && tally));
-  /** What a meter's label says where the whole word would run into its number (a narrow card). */
-  const BRIEF: Record<string, string> = { Oxygen: "O2", Health: "HP", Shields: "Shld", Quantum: "QT" };
-  const pct = (x: number | null | undefined) => (x == null ? "—" : `${Math.round(x * 100)}%`);
+  /** What a meter's label says where the whole word would run into its number (a narrow card):
+   *  in English the word itself where it's short already. */
+  const BRIEF: Record<MeterId, Key> = {
+    hydrogen: "card.meter_short.hydrogen",
+    shields: "card.meter_short.shields",
+    hull: "card.meter_short.hull",
+    "quantum-fuel": "card.meter_short.quantum_fuel",
+    health: "card.meter_short.health",
+    oxygen: "card.meter_short.oxygen",
+    hunger: "card.meter_short.hunger",
+    thirst: "card.meter_short.thirst",
+  };
   const tone = (x: number | null | undefined) => (x == null ? "" : x < 0.25 ? "bad" : x < 0.5 ? "warn" : "good");
 </script>
 
-{#snippet meterRow(items: [string, number | null | undefined, boolean][])}
+{#snippet meterRow(items: [MeterId, number | null | undefined, boolean][])}
   <div class="meters" style:--n={items.length}>
-    {#each items as [label, x, data] (label)}
+    {#each items as [id, x, data] (id)}
+      {@const label = t(METER_NAME[id])}
       <!-- (They're all as wide as the first.) -->
       <div bind:clientWidth={() => meterW, (w) => (meterW = w)} class="meter {data ? 'data' : tone(x)}">
         <div class="meter-row">
           <span class="label whole">{label}</span>
-          <span class="label brief" title={label}>{BRIEF[label] ?? label}</span>
+          <span class="label brief" title={label}>{t(BRIEF[id])}</span>
           <b class="num">{pct(x)}</b>
         </div>
-        {#if cctx && strip(METER[label]) && meterW}<CardInstrument part={strip(METER[label])!} ctx={cctx} w={meterW} h={15} />{:else}<i style:--v={x ?? 0}></i>{/if}
+        {#if cctx && strip(id) && meterW}<CardInstrument part={strip(id)!} ctx={cctx} w={meterW} h={15} />{:else}<i style:--v={x ?? 0}></i>{/if}
       </div>
     {/each}
   </div>
@@ -351,8 +389,8 @@
       {/key}
     {/if}
     {#if !holoShown && tally}
-      <div class="tally" aria-label="This session">
-        {#each tally as [label, value] (label)}
+      <div class="tally" aria-label={t("card.tally.label")}>
+        {#each tally as [id, label, value] (id)}
           <div><span class="label">{label}</span><b class="num display">{value}</b></div>
         {/each}
       </div>
@@ -369,7 +407,7 @@
   class:pinnable
   use:themed={{ theme: look.theme, design: look.design, scheme: forced.scheme ?? prefs.scheme }}
   onclick={() => onOpen(m.id)}
-  title="Open {m.name}"
+  title={t("card.open", { name: m.name })}
   bind:clientWidth={cw}
   bind:clientHeight={ch}
 >
@@ -378,12 +416,12 @@
     <b class="name display">{m.name}</b>
     {#if rank}<RankChip {rank} />{/if}
     {#if wing}<WingTag {wing} />{/if}
-    {#if isMe}<em>you</em>{/if}
+    {#if isMe}<em>{t("card.you")}</em>{/if}
     <span class="tags">
       {#if s?.alarm}
-        <span class="alarm {s.alarm}" title={s.lights.map((l) => LIGHT_NAMES[l] ?? l).join(", ")}>!</span>
+        <span class="alarm {s.alarm}" title={s.lights.map(light).join(", ")}>!</span>
       {:else if !s && playing && hero.value != null && hero.value < 0.5}
-        <span class="alarm {hero.value < 0.25 ? 'major' : 'minor'}" title="{hero.label} {pct(hero.value)}">!</span>
+        <span class="alarm {hero.value < 0.25 ? 'major' : 'minor'}" title={t("card.alarm.vital", { name: hero.label, percent: pct(hero.value) })}>!</span>
       {/if}
       {#if mode}<span class="mode {mode.cls}">{mode.text}</span>{:else if playing && loco}<span class="mode {loco.cls}">{loco.text}</span>{/if}
     </span>
@@ -398,7 +436,7 @@
       <div class="top" class:corner={corner} data-p="1">
         <div class="who">
           <p class="line">
-            <span>{s.model}{m.role ? ` · ${ROLE_NAMES[m.role]}` : ""}</span>{#if !quantum && placeName(m.location)}<span
+            <span>{m.role ? t("card.ship.role", { model: s.model, role: roleName(m.role) }) : s.model}</span>{#if !quantum && placeName(m.location)}<span
                 class="at"
               >
                 · <b>{placeName(m.location)}</b></span
@@ -415,11 +453,11 @@
         <div class="dial" style:width="{dialPx}px" style:height="{dialPx}px">
           {#if speedOwn && cctx}<CardInstrument {...speedOwn} ctx={cctx} />{:else}<Dial
             compact={!lg}
-            label="Speed"
+            label={t("flight.speed.label")}
             value={quantum ? speedMax : drive?.progress != null ? drive.progress * speedMax : s.speed == null ? null : s.speed * (kmh ? 3.6 : 1)}
             max={speedMax}
             labels={4}
-            format={lg ? (x) => (x >= 1000 ? `${+(x / 1000).toFixed(1)}k` : String(Math.round(x))) : () => ""}
+            format={lg ? onScale : () => ""}
             display={drive ? drive.reading : spd.value}
             unit={drive ? drive.unit : spd.unit.toUpperCase()}
             mode={modeWord}
@@ -432,7 +470,7 @@
               <div class="mini">
                 {#if climbOwn && cctx}<CardInstrument {...climbOwn} ctx={cctx} />{:else}<Dial
                   compact
-                  label="Vertical speed"
+                  label={t("flight.vsi.label")}
                   value={quantum ? null : vsiFrac}
                   min={-1}
                   max={1}
@@ -440,47 +478,48 @@
                   labels={2}
                   format={() => ""}
                   display={quantum ? "—" : signed(s.vsi)}
-                  unit="M/S"
+                  unit={t("unit.ms").toUpperCase()}
                   color={s.vsi != null && s.vsi < -20 ? "var(--warn)" : "var(--data)"}
                 />{/if}
-                <span class="label">Vert speed</span>
+                <span class="label">{t("flight.vsi.short")}</span>
               </div>
               <div class="mini">
                 {#if gOwn && cctx}<CardInstrument {...gOwn} ctx={cctx} />{:else}<Dial
                   compact
-                  label="G-force"
+                  label={t("flight.g.label")}
                   value={s.g ?? null}
                   max={gScale}
                   labels={4}
                   format={() => ""}
-                  display={s.g == null ? "—" : s.g.toFixed(1)}
-                  unit="G"
+                  display={s.g == null ? "—" : fixed(s.g, 1)}
+                  unit={t("unit.g").toUpperCase()}
                   alarm={9}
                   color="var(--{gTone})"
                 />{/if}
-                <span class="label">G-force</span>
+                <span class="label">{t("flight.g.label")}</span>
               </div>
             </div>
             <div class="tiles" class:narrow={tileW < tight}>
-              <div class="tile"><span class="label">Alt</span>{#if figure("altitude") && cctx}{@render figureOr("altitude", tileW)}{:else}<b class="num">{alt.value}<small>{alt.unit}</small></b>{/if}</div>
-              <div class="tile"><span class="label">Hdg</span>{#if figure("heading") && cctx}{@render figureOr("heading", tileW)}{:else}<b class="num">{s.heading == null ? "—" : `${heading(s.heading)}°`}</b>{/if}</div>
+              <div class="tile"><span class="label">{t("card.tile.alt")}</span>{#if figure("altitude") && cctx}{@render figureOr("altitude", tileW)}{:else}<b class="num">{alt.value}<small>{alt.unit}</small></b>{/if}</div>
+              <div class="tile"><span class="label">{t("card.tile.hdg")}</span>{#if figure("heading") && cctx}{@render figureOr("heading", tileW)}{:else}<b class="num">{s.heading == null ? "—" : t("amount.degrees", { n: heading(s.heading) })}</b>{/if}</div>
             </div>
           </div>
         {:else}
           <div class="tiles" class:narrow={tileW < tight}>
-            <div class="tile"><span class="label">Alt</span>{#if figure("altitude") && cctx}{@render figureOr("altitude", tileW)}{:else}<b class="num">{alt.value}<small>{alt.unit}</small></b>{/if}</div>
-            <div class="tile"><span class="label">V/S</span>{#if figure("climb") && cctx}{@render figureOr("climb", tileW)}{:else}<b class="num">{signed(s.vsi)}{#if tileW >= 84 || signed(s.vsi).length < 4}<small>m/s</small>{/if}</b>{/if}</div>
-            <div class="tile"><span class="label">Hdg</span>{#if figure("heading") && cctx}{@render figureOr("heading", tileW)}{:else}<b class="num">{s.heading == null ? "—" : `${heading(s.heading)}°`}</b>{/if}</div>
-            <div class="tile"><span class="label">G</span>{#if figure("g") && cctx}{@render figureOr("g", tileW)}{:else}<b class="num">{s.g == null ? "—" : s.g.toFixed(1)}</b>{/if}</div>
+            <div class="tile"><span class="label">{t("card.tile.alt")}</span>{#if figure("altitude") && cctx}{@render figureOr("altitude", tileW)}{:else}<b class="num">{alt.value}<small>{alt.unit}</small></b>{/if}</div>
+            <div class="tile"><span class="label">{t("card.tile.vs")}</span>{#if figure("climb") && cctx}{@render figureOr("climb", tileW)}{:else}<b class="num">{signed(s.vsi)}{#if tileW >= 84 || signed(s.vsi).length < 4}<small>{t("unit.ms")}</small>{/if}</b>{/if}</div>
+            <div class="tile"><span class="label">{t("card.tile.hdg")}</span>{#if figure("heading") && cctx}{@render figureOr("heading", tileW)}{:else}<b class="num">{s.heading == null ? "—" : t("amount.degrees", { n: heading(s.heading) })}</b>{/if}</div>
+            <div class="tile"><span class="label">{t("flight.g.short")}</span>{#if figure("g") && cctx}{@render figureOr("g", tileW)}{:else}<b class="num">{s.g == null ? "—" : fixed(s.g, 1)}</b>{/if}</div>
           </div>
         {/if}
       </div>
       {#if rings && cctx}
         <div class="meters round" data-p="2" style:--n={meters.length}>
-          {#each meters as [label, x, data] (label)}
-            {@const o = ringOf(label)}
+          {#each meters as [id, x, data] (id)}
+            {@const label = t(METER_NAME[id])}
+            {@const o = ringOf(id)}
             <div class="mini">
-              {#if o}<CardInstrument {...o} ctx={cctx} /><span class="label">{label}</span>{:else}<div class="alone">{@render meterRow([[label, x, data]])}</div>{/if}
+              {#if o}<CardInstrument {...o} ctx={cctx} /><span class="label">{label}</span>{:else}<div class="alone">{@render meterRow([[id, x, data]])}</div>{/if}
             </div>
           {/each}
         </div>
@@ -491,29 +530,29 @@
       {/if}
       {#if s.guns || s.countermeasures}
         <p class="kv" data-p="4">
-          {#if s.guns}<span><span class="label">Guns</span><b class="num">{s.guns.ready}/{s.guns.total}</b></span>{/if}
-          {#if s.countermeasures?.decoy != null}<span><span class="label">Decoys</span><b class="num">{s.countermeasures.decoy}</b></span>{/if}
-          {#if s.countermeasures?.noise != null}<span><span class="label">Noise</span><b class="num">{s.countermeasures.noise}</b></span>{/if}
+          {#if s.guns}<span><span class="label">{t("card.weapons.guns")}</span><b class="num">{s.guns.ready}/{s.guns.total}</b></span>{/if}
+          {#if s.countermeasures?.decoy != null}<span><span class="label">{t("card.weapons.decoys")}</span><b class="num">{s.countermeasures.decoy}</b></span>{/if}
+          {#if s.countermeasures?.noise != null}<span><span class="label">{t("card.weapons.noise")}</span><b class="num">{s.countermeasures.noise}</b></span>{/if}
         </p>
       {/if}
       {#if crew.length}
-        <p class="crew" data-p="4"><span class="label">Aboard</span> {crew.join(", ")}</p>
+        <p class="crew" data-p="4"><span class="label">{t("card.crew.label")}</span> {crew.join(", ")}</p>
       {/if}
       {@render contractBox("5")}
       {#if faceRow.length >= 2}
-        <div class="faces" data-p="6" aria-label="Shields by face" style:--n={faceRow.length}>
+        <div class="faces" data-p="6" aria-label={t("card.faces.label")} style:--n={faceRow.length}>
           {#each faceRow as f (f.face)}
-            <span class="face {tone(f.level)}"><span class="label">{FACE_LABEL[f.face]}</span><i style:--v={f.level}></i></span>
+            <span class="face {tone(f.level)}"><span class="label">{faceName(f.face)}</span><i style:--v={f.level}></i></span>
           {/each}
         </div>
       {/if}
       {#if systems.length}
-        <div class="systems" data-p="7" aria-label="Systems">
-          {#each systems as [k, name] (k)}<span class="sys" class:on={s.power?.[k]}>{name}</span>{/each}
+        <div class="systems" data-p="7" aria-label={t("card.systems.label")}>
+          {#each systems as [k, name] (k)}<span class="sys" class:on={s.power?.[k]}>{t(name)}</span>{/each}
         </div>
       {/if}
       {#if s.agl != null && s.agl < 5000}
-        <p class="kv" data-p="7"><span><span class="label">Above ground</span><b class="num">{Math.round(s.agl).toLocaleString()} m</b></span></p>
+        <p class="kv" data-p="7"><span><span class="label">{t("strip.label.agl")}</span><b class="num">{t("strip.reading", { value: whole(Math.round(s.agl)), unit: t("unit.m") })}</b></span></p>
       {/if}
       {@render sessionRow("8")}
       {@render activity("8")}
@@ -541,26 +580,26 @@
               format={lg ? (x) => String(Math.round(x * 100)) : () => ""}
               display={pct(hero.value)}
               unit={hero.label.toUpperCase()}
-              sub={lg && injured.length ? (injured[0].severity ?? "").toUpperCase() : ""}
+              sub={lg && injured.length ? t("vitals.injury.severity", { severity: injured[0].severity ?? "" }).toUpperCase() : ""}
               color="var(--{tone(hero.value) || 'text-3'})"
             />{/if}
           </div>
           <div class="tiles" class:narrow={tileW < tight}>
             <div class="tile heart">
-              <span class="label">Heart</span>
+              <span class="label">{t("vitals.heart")}</span>
               <!-- As wide as the widest rate, whatever the rate: a reading never changes the
                    trace's width (issue #159). -->
               <b class="num rate"
-                ><span class="hold" aria-hidden="true">000<small>bpm</small></span><span class="hold" aria-hidden="true"
-                  >888<small>bpm</small></span
-                ><span>{v.heart_rate ?? "—"}<small>bpm</small></span></b
+                ><span class="hold" aria-hidden="true">000<small>{t("unit.bpm")}</small></span><span class="hold" aria-hidden="true"
+                  >888<small>{t("unit.bpm")}</small></span
+                ><span>{v.heart_rate ?? "—"}<small>{t("unit.bpm")}</small></span></b
               >
               <span class="trace"><HeartTrace bpm={v.heart_rate} /></span>
             </div>
             {#if lg}
               <div class="tile wide thermo {bodyTone}">
-                <span class="label">Body{bodyTone === "cold" ? " · cold" : bodyTone === "warn" ? " · fever" : ""}</span>
-                <b class="num">{v.body_temp == null ? "—" : `${v.body_temp.toFixed(1)}°C`}</b>
+                <span class="label">{t("card.tile.body", { tone: bodyTone })}</span>
+                <b class="num">{v.body_temp == null ? "—" : t("amount.celsius", { n: fixed(v.body_temp, 1) })}</b>
                 {#if v.body_temp != null}
                   <span class="scale"
                     ><span class="ok" style:left="{tempAt(36.1)}%" style:right="{100 - tempAt(37.5)}%"></span><span
@@ -572,20 +611,20 @@
               </div>
             {:else}
               <div class="tile {bodyTone}">
-                <span class="label">Body</span>
-                <b class="num">{v.body_temp == null ? "—" : v.body_temp.toFixed(1)}<small>°C</small></b>
+                <span class="label">{t("vitals.body")}</span>
+                <b class="num">{v.body_temp == null ? "—" : fixed(v.body_temp, 1)}<small>{t("unit.celsius")}</small></b>
               </div>
               {#if eva}
                 <!-- Oxygen has the dial on an EVA: health takes this box. -->
                 <div class="tile">
-                  <span class="label">Health</span>
+                  <span class="label">{t("vitals.health")}</span>
                   <b class="num {tone(v.health)}">{pct(v.health)}</b>
                 </div>
               {:else}
                 <div class="tile">
-                  <span class="label">Injury</span>
+                  <span class="label">{t("card.tile.injury")}</span>
                   <b class="num {injured.length ? sevTone(injured[0].severity) : 'good'}"
-                    >{injured.length ? (injured[0].severity ?? "?") : "None"}{#if injured.length > 1}<small>×{injured.length}</small>{/if}</b
+                    >{injured.length ? t("vitals.injury.severity", { severity: injured[0].severity ?? "?" }) : t("card.injury.none")}{#if injured.length > 1}<small>×{injured.length}</small>{/if}</b
                   >
                 </div>
               {/if}
@@ -594,28 +633,29 @@
         </div>
         {#if env && (env.temperature != null || env.breathable != null || env.radiation != null)}
           <!-- Outside: before food and water on an EVA, after them elsewhere. -->
-          <div class="env" data-p={eva ? "2" : "3"} aria-label="Outside">
-            <span class="label">Outside</span>
-            {#if env.temperature != null}<b class="num">{env.temperature}°C</b>{/if}
-            {#if env.breathable != null}<span class="air" class:bad={!env.breathable}>{env.breathable ? "Breathable" : "Not breathable"}</span>{/if}
+          <div class="env" data-p={eva ? "2" : "3"} aria-label={t("env.outside")}>
+            <span class="label">{t("env.outside")}</span>
+            {#if env.temperature != null}<b class="num">{t("amount.celsius", { n: String(env.temperature) })}</b>{/if}
+            {#if env.breathable != null}<span class="air" class:bad={!env.breathable}>{t("card.outside.air", { air: env.breathable ? "yes" : "no" })}</span>{/if}
             {#if env.radiation != null}<span class="rad" class:warn={env.radiation > 0}
-                ><span class="label">Rad</span> <b class="num">{env.radiation.toFixed(2)}</b></span
+                ><span class="label">{t("card.outside.rad")}</span> <b class="num">{fixed(env.radiation, 2)}</b></span
               >{/if}
           </div>
         {/if}
         {#if lg}
           <div class="rings" data-p="2">
-            {#each rest as [label, x] (label)}
-              {@const o = ringOf(label)}
-              {#if o && cctx && mine?.get(METER[label])?.display !== "ring"}<div class="mini"><CardInstrument {...o} ctx={cctx} /><span class="label">{label}</span></div>{:else}<Ring value={x} {label} size={66} />{/if}
+            {#each rest as [id, x] (id)}
+              {@const label = t(METER_NAME[id])}
+              {@const o = ringOf(id)}
+              {#if o && cctx && mine?.get(id)?.display !== "ring"}<div class="mini"><CardInstrument {...o} ctx={cctx} /><span class="label">{label}</span></div>{:else}<Ring value={x} {label} size={66} />{/if}
             {/each}
           </div>
         {:else}
-          <div data-p="2">{@render meterRow(rest.map(([l, x]) => [l, x, l === "Oxygen"]))}</div>
+          <div data-p="2">{@render meterRow(rest.map(([id, x]) => [id, x, id === "oxygen"]))}</div>
         {/if}
         {#if injured.length && (lg || injured.length > 1)}
-          <ul class="hurt" data-p="3" aria-label="Injuries">
-            {#each injured as i, n (n)}<li class={sevTone(i.severity)}><b>{i.part ?? "Injury"}</b> {i.severity}</li>{/each}
+          <ul class="hurt" data-p="3" aria-label={t("vitals.injuries")}>
+            {#each injured as i, n (n)}<li class={sevTone(i.severity)}><b>{i.part ?? t("card.injury.one")}</b> {t("vitals.injury.severity", { severity: i.severity ?? "" })}</li>{/each}
           </ul>
         {/if}
       {/if}
@@ -631,13 +671,13 @@
   {#if quantum || (route && route.state !== "arrived")}
     <p class="route" class:qt={quantum}>
       <!-- 5.0 names only the leg being flown: an unnamed one shows just the state. -->
-      <span>{quantum ? (route?.destination ? "Quantum to" : "Quantum travel") : (ROUTE_STATE[route?.state ?? ""] ?? "Route")}</span>
+      <span>{quantum ? (route?.destination ? t("card.route.quantum_to") : t("card.route.quantum")) : t(ROUTE_STATE[route?.state ?? ""] ?? "card.route.unknown")}</span>
       {#if route?.destination}<b>{route.destination}</b>{/if}
-      {#if drive?.remaining != null}<small class="num">{distance(drive.remaining)} left</small>{/if}
+      {#if drive?.remaining != null}<small class="num">{t("flight.route.left", { distance: distance(drive.remaining) })}</small>{/if}
     </p>
   {:else if lastArrived}
-    <p class="route last" title="Where their last quantum jump ended. They may not be there anymore.">
-      <span>Arrived</span>
+    <p class="route last" title={t("card.route.last_title")}>
+      <span>{t("card.route.arrived")}</span>
       <b>{lastArrived.destination}</b>
       <small>{ago(lastArrived.since, now)}</small>
     </p>
@@ -647,10 +687,10 @@
 {#snippet flagRow()}
   {#if s && (m.location?.crime_stat || shieldsDown || v?.injury || s.lights.length)}
     <div class="flags">
-      {#if m.location?.crime_stat}<span class="flag bad">CrimeStat {m.location.crime_stat}</span>{/if}
-      {#if shieldsDown}<span class="flag bad">Shields down</span>{/if}
-      {#if v?.injury}<span class="flag {v.injury === 'severe' ? 'bad' : 'warn'}">{v.injury} injury</span>{/if}
-      {#each s.lights as l (l)}<span class="flag {s.alarm === 'major' ? 'bad' : 'warn'}">{LIGHT_NAMES[l] ?? l}</span>{/each}
+      {#if m.location?.crime_stat}<span class="flag bad">{t("place.crimestat.label", { level: String(m.location.crime_stat) })}</span>{/if}
+      {#if shieldsDown}<span class="flag bad">{t("card.flag.shields_down")}</span>{/if}
+      {#if v?.injury}<span class="flag {v.injury === 'severe' ? 'bad' : 'warn'}">{t("card.flag.injury", { severity: v.injury })}</span>{/if}
+      {#each s.lights as l (l)}<span class="flag {s.alarm === 'major' ? 'bad' : 'warn'}">{light(l)}</span>{/each}
     </div>
   {/if}
 {/snippet}
@@ -659,11 +699,11 @@
   {#if m.mission?.title}
     <div class="contract" data-p={p}>
       <span class="label"
-        >Contract{#if m.mission.objectives > 1}<span class="num"> · {m.mission.objectives_done}/{m.mission.objectives}</span>{/if}</span
+        >{t("activity.pinned.title")}{#if m.mission.objectives > 1}<span class="num"> · {m.mission.objectives_done}/{m.mission.objectives}</span>{/if}</span
       >
       <b>{m.mission.title}</b>
       {#if m.mission.objective}<small>{m.mission.objective}</small>{/if}
-      {#if m.mission.ends_at}<small class="num">{timeLeft(m.mission.ends_at, now)} left</small>{/if}
+      {#if m.mission.ends_at}<small class="num">{t("card.contract.left", { time: timeLeft(m.mission.ends_at, now) })}</small>{/if}
     </div>
   {/if}
 {/snippet}
@@ -671,10 +711,10 @@
 {#snippet sessionRow(p: string)}
   {#if sessionInBody && session && (session.kills || session.deaths || session.contracts || session.quantum_trips)}
     <p class="kv" data-p={p}>
-      <span><span class="label">Kills</span><b class="num">{session.kills}</b></span>
-      <span><span class="label">Deaths</span><b class="num">{session.deaths}</b></span>
-      <span><span class="label">Contracts</span><b class="num">{session.contracts}</b></span>
-      <span><span class="label">Jumps</span><b class="num">{session.quantum_trips}</b></span>
+      <span><span class="label">{t("card.tally.kills")}</span><b class="num">{session.kills}</b></span>
+      <span><span class="label">{t("card.tally.deaths")}</span><b class="num">{session.deaths}</b></span>
+      <span><span class="label">{t("card.tally.contracts")}</span><b class="num">{session.contracts}</b></span>
+      <span><span class="label">{t("card.tally.jumps")}</span><b class="num">{session.quantum_trips}</b></span>
     </p>
   {/if}
 {/snippet}
@@ -697,12 +737,12 @@
 {#snippet zoneChips()}
   {#if m.location}
     <span class="zones">
-      {#if m.location.armistice}<span class="zone good">Armistice</span>{/if}
-      {#if !s && m.location.crime_stat}<span class="zone bad">CrimeStat {m.location.crime_stat}</span>{/if}
-      {#if m.location.restricted}<span class="zone bad">Restricted</span>{/if}
-      {#if m.location.comms === false}<span class="zone warn">Comms down</span>{/if}
+      {#if m.location.armistice}<span class="zone good">{t("place.armistice.label")}</span>{/if}
+      {#if !s && m.location.crime_stat}<span class="zone bad">{t("place.crimestat.label", { level: String(m.location.crime_stat) })}</span>{/if}
+      {#if m.location.restricted}<span class="zone bad">{t("place.restricted.label")}</span>{/if}
+      {#if m.location.comms === false}<span class="zone warn">{t("place.comms.label")}</span>{/if}
       {#if m.location.jurisdiction}<span class="jur">{m.location.jurisdiction}</span>{/if}
-      {#if same}<span class="zone srv" title="On your server">Your server</span>{/if}
+      {#if same}<span class="zone srv" title={t("card.server.title")}>{t("card.server.label")}</span>{/if}
     </span>
   {/if}
 {/snippet}

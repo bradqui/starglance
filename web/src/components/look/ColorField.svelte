@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../../lib/lang/lang.svelte";
   import { alphaOf, parseColor, solidOf, withAlpha } from "../../lib/look/color";
   import { fold } from "../../lib/motion";
   import Slider from "../settings/Slider.svelte";
@@ -43,17 +44,17 @@
   <button type="button" class="head" aria-expanded={open} onclick={onopen}>
     <i style:--c={value}></i>
     <span class="set-label">{label}</span>
-    <span class="is num" class:own={set}>{set || !onreset ? value : "Usual"}</span>
+    <span class="is num" class:own={set}>{set || !onreset ? value : t("lookedit.color.usual")}</span>
     <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2l4 4-4 4" /></svg>
   </button>
   {#if open}
     <div class="wrap" transition:fold>
       {#if hint}<p class="set-hint">{hint}</p>{/if}
       <div class="pick">
-        <input type="color" aria-label="Pick {label}" value={solidOf(value)} oninput={(e) => onchange(withAlpha(e.currentTarget.value, alphaOf(value)))} />
+        <input type="color" aria-label={t("lookedit.color.pick", { label })} value={solidOf(value)} oninput={(e) => onchange(withAlpha(e.currentTarget.value, alphaOf(value)))} />
         <input
           class="set-input num"
-          aria-label="{label} as a hex code"
+          aria-label={t("lookedit.color.hex", { label })}
           aria-invalid={wrong}
           maxlength={9}
           spellcheck="false"
@@ -62,10 +63,10 @@
           oninput={(e) => type(e.currentTarget.value.trim())}
           onblur={() => (typed = null)}
         />
-        {#if onreset}<button type="button" class="set-btn" disabled={!set} onclick={onreset}>Usual</button>{/if}
+        {#if onreset}<button type="button" class="set-btn" disabled={!set} onclick={onreset}>{t("lookedit.color.usual")}</button>{/if}
       </div>
       {#if clear}
-        <Slider label="How solid it is" value={Math.round(alphaOf(value) * 100)} min={0} max={100} unit="%" onchange={(v) => onchange(withAlpha(value, v / 100))} />
+        <Slider label={t("lookedit.color.solid")} value={Math.round(alphaOf(value) * 100)} min={0} max={100} unit={t("unit.percent")} onchange={(v) => onchange(withAlpha(value, v / 100))} />
       {/if}
     </div>
   {/if}

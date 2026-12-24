@@ -3,17 +3,19 @@
   import { onMount } from "svelte";
   import { CONTEXTS, ICONS, iconFor, noList, search, shortName, type CatalogAction, type Context } from "../../lib/actions/info";
   import { actionsStore as store } from "../../lib/actions/store.svelte";
+  import { t } from "../../lib/lang/lang.svelte";
   import Toggle from "../settings/Toggle.svelte";
 
   // Pick the action a button sends: search in plain words ("gear", "flares", "talk"), filter
   // by where you'd use it, see each one's key from your bindings, or why it can't be pressed.
   let {
     current = null,
-    title = "Pick an action",
+    title,
     onPick,
     onClose,
   }: {
     current?: string | null;
+    /** Without one: "Pick an action". */
     title?: string;
     onPick: (name: string) => void;
     onClose: () => void;
@@ -36,12 +38,12 @@
   const report = $derived(store.catalog?.report ?? null);
 
   function why(a: CatalogAction): string {
-    if (a.api) return "Through the game";
+    if (a.api) return t("actions.picker.game");
     if (a.pressable) return a.keys ?? "";
-    if (a.why === "stick") return "Only on a stick";
-    if (a.why === "mouse") return "Only on the mouse";
-    if (a.why === "unpressable") return `Can't send ${a.keys}`;
-    return "No key bound";
+    if (a.why === "stick") return t("act.blocked.stick");
+    if (a.why === "mouse") return t("act.blocked.mouse");
+    if (a.why === "unpressable") return t("actions.picker.unsendable", { keys: a.keys ?? "" });
+    return t("act.blocked.none");
   }
   function keydown(e: KeyboardEvent) {
     if (e.key === "Escape") {
@@ -53,31 +55,30 @@
 </script>
 
 <div class="scrim" transition:fade role="presentation" onclick={onClose}></div>
-<div class="picker panel-frame" transition:dialog role="dialog" aria-modal="true" aria-label={title} tabindex="-1" onkeydown={keydown}>
+<div class="picker panel-frame" transition:dialog role="dialog" aria-modal="true" aria-label={title ?? t("actions.picker.title")} tabindex="-1" onkeydown={keydown}>
   <header>
-    <h2 class="label">{title}</h2>
-    <button type="button" class="close" aria-label="Close" onclick={onClose}>✕</button>
+    <h2 class="label">{title ?? t("actions.picker.title")}</h2>
+    <button type="button" class="close" aria-label={t("kit.close")} onclick={onClose}>✕</button>
   </header>
   <input
     bind:this={input}
     bind:value={query}
     class="q"
     type="search"
-    placeholder="Search for gear, flares, talk, quantum…"
-    aria-label="Search actions"
+    placeholder={t("actions.picker.search.placeholder")}
+    aria-label={t("actions.picker.search.label")}
   />
   <div class="filters">
     {#each CONTEXTS as c (c.id)}
-      <button type="button" class="chip" class:on={context === c.id} onclick={() => (context = c.id)}>{c.name}</button>
+      <button type="button" class="chip" class:on={context === c.id} onclick={() => (context = c.id)}>{t(`actinfo.context.${c.id}`)}</button>
     {/each}
   </div>
   {#if report}
     {@const r = report}
     <div class="set-card">
-      <Toggle label="Only ones I can use" bind:checked={onlyPressable}>
+      <Toggle label={t("actions.picker.usable.label")} bind:checked={onlyPressable}>
         {#snippet hint()}
-          {r.pressable} of {r.total} can be used{#if r.api}: {r.api} through the game itself, the rest{/if} with your key bindings{#if r.stick}{` · ${r.stick} only on a stick`}{/if}{#if r.mouse}{` · ${r.mouse} only on the mouse`}{/if}.
-          Bind a keyboard key in the game's Controls options to use the rest.
+          {t("actions.picker.usable.hint", { usable: r.pressable, total: r.total, game: r.api ?? 0, stick: r.stick, mouse: r.mouse })}
         {/snippet}
       </Toggle>
     </div>
@@ -95,10 +96,10 @@
         </button>
       </li>
     {:else}
-      <li class="empty">{noList(store.catalog)?.note ?? (store.catalog ? "Nothing matches." : "Loading your bindings…")}</li>
+      <li class="empty">{noList(store.catalog)?.note ?? (store.catalog ? t("actions.picker.none") : t("actions.picker.loading"))}</li>
     {/each}
   </ul>
-  {#if found.length > shown.length}<p class="more">There are {found.length - shown.length} more. Search to narrow them down.</p>{/if}
+  {#if found.length > shown.length}<p class="more">{t("actions.picker.more", { n: found.length - shown.length })}</p>{/if}
 </div>
 
 <style>

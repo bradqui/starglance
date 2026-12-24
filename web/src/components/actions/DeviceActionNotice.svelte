@@ -1,34 +1,36 @@
 <script lang="ts">
   import { pop } from "../../lib/motion";
   import { ICONS, iconFor, shortName } from "../../lib/actions/info";
+  import { asCame, type Said } from "../../lib/actions/said";
   import { actionsStore } from "../../lib/actions/store.svelte";
+  import { parts, t } from "../../lib/lang/lang.svelte";
+  import { beside } from "../../lib/told";
+  import type { DeviceAction } from "../../lib/types";
 
   // On the PC: which device just used which action (spec decision 63), or changed what
   // (Full control, decision 68), for a few seconds, so nothing you didn't do goes unnoticed.
   // Never takes the pointer. The action stands out (its icon, its name in the accent):
   // a chip is bold all through, so bold alone wouldn't tell it from the rest.
-  let {
-    latest,
-  }: { latest: { device: string; action?: string; text?: string; at: number } | null } = $props();
+  let { latest }: { latest: DeviceAction | null } = $props();
 
   const SHOW_MS = 4000;
-  let shown = $state<{ device: string; label: string; did: string; icon: string | null } | null>(null);
+  // Who and what are kept as what to say: the agent's words for them come with a code
+  // ("You, on Example Org's page", "changed your layouts"), and a device's own name comes
+  // as it is.
+  let shown = $state.raw<{ device: Said; action: string | null; did: Said | null } | null>(null);
 
   $effect(() => {
     if (!latest) return;
-    if (latest.text) shown = { device: latest.device, did: latest.text, label: "", icon: null };
-    else {
-      const a = actionsStore.action(latest.action);
-      const icon = iconFor(latest.action ?? null);
-      shown = {
-        device: latest.device,
-        did: "used",
-        label: shortName(latest.action ?? "", a?.label, 40),
-        icon: icon === "dot" ? null : icon, // no icon of its own: the name alone
-      };
-    }
-    const t = setTimeout(() => (shown = null), SHOW_MS);
-    return () => clearTimeout(t);
+    const device = beside(latest, "device") ?? asCame(latest.device);
+    shown = latest.text ? { device, did: beside(latest, "text"), action: null } : { device, did: null, action: latest.action ?? "" };
+    const timer = setTimeout(() => (shown = null), SHOW_MS);
+    return () => clearTimeout(timer);
+  });
+  /** The action it used: its name, and its icon when it has one of its own. */
+  const used = $derived.by(() => {
+    if (shown?.action == null) return null;
+    const icon = iconFor(shown.action || null);
+    return { label: shortName(shown.action, actionsStore.action(shown.action)?.label, 40), icon: icon === "dot" ? null : icon };
   });
 </script>
 
@@ -36,12 +38,22 @@
   <div transition:pop={{ from: "bottom", by: 14 }} class="notice chip" role="status" aria-live="polite">
     <span class="dot"></span>
     <span class="text">
-      <span class="who">{shown.device} {shown.did}</span>
-      {#if shown.label}
-        <span class="what">
-          {#if shown.icon}<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d={ICONS[shown.icon]} /></svg>{/if}
-          <span>{shown.label}</span>
-        </span>
+      {#if used}
+        <!-- "Leia's tablet used [Gear]": the action is the message's <what>, wherever a language puts it. -->
+        {#each parts("act.device.used", { device: shown.device(), action: used.label }) as p, i (i)}
+          {#if p.tag === "what"}
+            {#if p.text}
+              <span class="what">
+                {#if used.icon}<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d={ICONS[used.icon]} /></svg>{/if}
+                <span>{p.text}</span>
+              </span>
+            {/if}
+          {:else if p.text.trim()}
+            <span class="who">{p.text.trim()}</span>
+          {/if}
+        {/each}
+      {:else}
+        <span class="who">{t("act.device.did", { device: shown.device(), did: shown.did?.() ?? "" })}</span>
       {/if}
     </span>
   </div>

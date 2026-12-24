@@ -1,27 +1,35 @@
 <script lang="ts">
+  import { sayOf, type Said } from "../../lib/actions/said";
   import { ease } from "../../lib/motion";
   import { onMount, untrack } from "svelte";
   import { api } from "../../lib/api";
   import { opCalls } from "../../lib/opcalls";
+  import { t } from "../../lib/lang/lang.svelte";
   import {
-    ANSWER_NAMES,
+    answerName,
     clashes,
     gameShips,
+    kindName,
     knownShips,
     lengthText,
     mySignup,
+    OP_ANSWERS,
+    opClock,
     opTime,
     opWhen,
+    opWhenCase,
     commandsOp,
+    heldText,
     heldUntil,
     myInvite,
     openPlaces,
     placesTotal,
     plansOps,
+    regionName,
     runsOp,
     shipText,
     slotPeople,
-    STATE_NAMES,
+    stateName,
   } from "../../lib/ops";
   import { fits, matchModel, myShips, type FyModel, type Hangar } from "../../lib/fleetyards";
   import type { Account, MemberSummary, Op, OpAnswer, Wing } from "../../lib/types";
@@ -34,6 +42,7 @@
   import PrepList from "./PrepList.svelte";
   import { prepCrew, prepLines } from "../../lib/prep";
   import WingTag from "./WingTag.svelte";
+  import T from "../T.svelte";
   import { wingVar } from "../../lib/safe";
 
   // One op (decision 286.1: its header and facts first, an ended op's report under them): when and
@@ -82,11 +91,11 @@
   // The op's row beside Post it or Start and Change: in the row when there's room, else under
   // More (one row, never wrapping: docs/UI.md, "Buttons").
   const more = $derived.by(() => {
-    const m: { label: string; danger?: boolean; ask?: string; run: () => unknown }[] = [];
-    if (open && runs) m.push({ label: "End", ask: `End ${op.title} now?`, run: () => act("end") });
-    if (canTake && runs) m.push({ label: "Take command", ask: takeAsk, run: takeCommand });
-    if (open && plans && runs) m.push({ label: "Cancel op", ask: `Cancel ${op.title}? Everyone sees it's off.`, run: () => act("cancel") });
-    if (plans && runs) m.push({ label: "Delete op", danger: true, ask: `Delete ${op.title}? This deletes its sign-ups too.`, run: remove });
+    const m: { id: string; label: string; danger?: boolean; ask?: string; run: () => unknown }[] = [];
+    if (open && runs) m.push({ id: "end", label: t("oppage.end.button"), ask: t("oppage.end.ask", { op: op.title }), run: () => act("end") });
+    if (canTake && runs) m.push({ id: "take", label: t("ops.take_command"), ask: takeAsk, run: takeCommand });
+    if (open && plans && runs) m.push({ id: "cancel", label: t("oppage.cancel.button"), ask: t("oppage.cancel.ask", { op: op.title }), run: () => act("cancel") });
+    if (plans && runs) m.push({ id: "delete", label: t("oppage.delete.button"), danger: true, ask: t("oppage.delete.ask", { op: op.title }), run: remove });
     return m;
   });
   /** Signing up from here: open, and not a view-only device. */
@@ -101,32 +110,30 @@
   const others = $derived(clashes(op, ops, me.id));
   const leads = $derived(new Set(op.wings.filter((w) => w.lead === me.id).map((w) => w.id)));
   const canMove = (wingId: number) => open && (runs || (!viewOnly && leads.has(wingId)));
-  const audience = $derived(
-    op.audience.length
-      ? `${op.audience.map((id) => wings.find((w) => w.id === id)?.name ?? "a wing").join(", ")}${
-          op.everyone_at ? ` first, everyone from ${opTime(op.everyone_at)}` : " only"
-        }`
-      : "Whole fleet",
-  );
+  const audience = $derived.by(() => {
+    if (!op.audience.length) return t("oppage.audience.fleet");
+    const list = op.audience.map((id) => wings.find((w) => w.id === id)?.name ?? t("oppage.audience.a_wing")).join(", ");
+    return op.everyone_at ? t("oppage.audience.first", { wings: list, time: opTime(op.everyone_at) }) : t("oppage.audience.only", { wings: list });
+  });
 
   // -- signing up
   let slot = $state<number | null>(untrack(() => mine?.slot ?? null));
   let answer = $state<OpAnswer>(untrack(() => mine?.answer ?? "going"));
   let ship = $state(untrack(() => mine?.ship ?? ""));
   let note = $state(untrack(() => mine?.note ?? ""));
-  let error = $state("");
+  let error = $state.raw<Said | null>(null);
   /** Where the last thing tried was: signing up, or running the op (its buttons, moving
    * people), so the problem shows beside it. */
   let errorAt = $state<"signup" | "slot" | "op" | "prep">("op");
   let busy = $state(false);
   async function run(fn: () => Promise<unknown>, at: "signup" | "op" | "prep" = "op") {
-    error = "";
+    error = null;
     errorAt = at;
     busy = true;
     try {
       await fn();
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     } finally {
       busy = false;
     }
@@ -137,19 +144,20 @@
   function chooseSlot(v: string) {
     asReserve = v === "reserve";
     slot = v === "" || v === "reserve" ? null : Number(v);
-    if (errorAt === "slot") error = "";
+    if (errorAt === "slot") error = null;
   }
   function pick(id: number) {
     if (!canSign) return;
     slot = id;
     asReserve = false;
-    if (errorAt === "slot") error = "";
+    if (errorAt === "slot") error = null;
     if (answer === "cant") answer = "going";
   }
   const signUp = () => {
     if (answer !== "cant" && op.slots.length && slot === null && !asReserve) {
       errorAt = "slot";
-      error = reserve ? "Choose a slot, here or in the plan, or come as reserve." : "Choose a slot, here or in the plan.";
+      const key = reserve ? "oppage.slot.choose_reserve" : "oppage.slot.choose";
+      error = () => t(key);
       return;
     }
     return run(() => {
@@ -175,9 +183,11 @@
       "prep",
     );
   const takeCommand = () => run(() => calls.command(op.id, { commander: me.id }));
-  const takeAsk = $derived(
-    `Take command of ${op.title}?${op.commander ? ` ${nameOf(op.commander) ?? "The commander"} won't be commanding it any more.` : ""}`,
-  );
+  const takeAsk = $derived.by(() => {
+    if (!op.commander) return t("oppage.take.ask", { op: op.title });
+    const name = nameOf(op.commander);
+    return name != null ? t("oppage.take.ask_named", { op: op.title, name }) : t("oppage.take.ask_commander", { op: op.title });
+  });
   const remove = () => {
     return run(async () => {
       await calls.remove(op.id);
@@ -192,8 +202,9 @@
   const inviteTeam = $derived(invite ? op.wings.find((w) => w.id === invite.wing) : undefined);
   const teamOf = (slotId: number | null | undefined) => op.wings.find((w) => w.id === op.slots.find((s) => s.id === slotId)?.wing);
   const reserve = $derived(op.reserve !== false);
-  /** The org's wing a team was brought from, by name ("its wing" if it's gone). */
-  const wingName = (id: number | null | undefined) => wings.find((w) => w.id === id)?.name ?? "its wing";
+  /** The org's wing a team was brought from, by name (none if it's gone: the page then says "its wing"). */
+  const wingName = (id: number | null | undefined) => wings.find((w) => w.id === id)?.name ?? null;
+
   // Your own ships on FleetYards, marked when they fit the slot you picked.
   const mineOnFy = $derived(hangar.on ? myShips(hangar, me.id) : []);
   function fitsSlot(m: FyModel): boolean | null {
@@ -204,7 +215,7 @@
     return null;
   }
   const fyName = (m: FyModel) => (m.maker ? `${m.maker} ${m.name}` : m.name);
-  const ANSWERS = (["going", "maybe", "cant"] as const).map((id) => ({ id, label: ANSWER_NAMES[id] }));
+  const ANSWERS = $derived(OP_ANSWERS.map((id) => ({ id, label: answerName(id) })));
   const loose = $derived(op.signups.filter((s) => s.slot === null && s.answer !== "cant"));
   const cant = $derived(op.signups.filter((s) => s.answer === "cant"));
   const waiting = $derived(op.signups.filter((s) => s.waitlist));
@@ -217,31 +228,40 @@
     const of = slots.reduce((n, s) => n + s.count, 0);
     return { of, in: of - slots.reduce((n, s) => n + slotPeople(op, s).open, 0) };
   };
-  type Fact = { label: string; value: string; sub?: string; tone?: string; wide?: boolean };
+  type Fact = { id: string; label: string; value: string; sub?: string; tone?: string; wide?: boolean };
+  /** Under Starts: "in 2h 10m, your time". */
+  const startsSub = $derived.by(() => {
+    const w = opWhenCase(op, now);
+    if (w.id === "in") return t("oppage.starts.in", { span: w.span });
+    if (w.id === "overdue") return t("oppage.starts.overdue", { span: w.span });
+    if (w.id === "live_for") return opWhen(op, now); // (never here: a live op that started says Started)
+    return t(`oppage.starts.${w.id}`);
+  });
   // With a report, the report's own line says when it ran, for how long and who commanded,
   // so the header keeps only what the report doesn't (decision 286.1).
   const facts = $derived.by(() => {
     const when: Fact =
       op.started_at && op.state !== "posted" && op.state !== "draft"
-        ? { label: op.state === "live" ? "Started" : "Ran from", value: opTime(op.started_at), sub: opWhen(op, now), wide: true }
-        : { label: "Starts", value: opTime(op.starts_at), sub: `${opWhen(op, now)}, your time`, wide: true };
+        ? { id: "when", label: op.state === "live" ? t("oppage.fact.started") : t("oppage.fact.ran_from"), value: opTime(op.started_at), sub: opWhen(op, now), wide: true }
+        : { id: "when", label: t("oppage.fact.starts"), value: opTime(op.starts_at), sub: startsSub, wide: true };
     const filled: Fact | null = total
       ? {
-          label: "Filled",
+          id: "filled",
+          label: t("oppage.fact.filled"),
           value: `${total - free}/${total}`,
-          sub: [free ? `${free} open` : "full", waiting.length ? `${waiting.length} waiting` : null].filter(Boolean).join(" · "),
+          sub: [free ? t("oppage.places.open", { n: free }) : t("oppage.places.full"), waiting.length ? t("oppage.places.waiting", { n: waiting.length }) : null].filter(Boolean).join(" · "),
           tone: free ? "" : "good",
         }
       : null;
     const where: (Fact | null)[] = [
-      op.meeting ? { label: "Meet at", value: op.meeting } : null,
-      op.region ? { label: "Region", value: op.region } : null,
-      { label: "Who's invited", value: audience },
+      op.meeting ? { id: "meeting", label: t("oppage.fact.meeting"), value: op.meeting } : null,
+      op.region ? { id: "region", label: t("oppage.fact.region"), value: regionName(op.region) } : null,
+      { id: "invited", label: t("oppage.fact.invited"), value: audience },
     ];
-    const all = op.report ? where : [when, { label: "Length", value: lengthText(op.length_min) }, ...where, filled];
+    const all = op.report ? where : [when, { id: "length", label: t("oppage.fact.length"), value: lengthText(op.length_min) }, ...where, filled];
     return all.filter((f): f is Fact => f !== null);
   });
-  const clock = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  const clock = opClock;
   /** Ended with a report: the report leads and the plan folds away under it. */
   const reported = $derived(!!op.report);
 </script>
@@ -251,16 +271,19 @@
 <div class="oppage" in:ease|global>
 <section class="head panel-frame">
   <header>
-    <button class="back tap" onclick={onBack}>‹ Ops</button>
-    <span class="kind">{op.kind}</span>
+    <button class="back tap" onclick={onBack}>{t("oppage.back")}</button>
+    <span class="kind">{kindName(op.kind)}</span>
     <h2 class="display">{op.title}</h2>
-    {#if op.state !== "posted"}<span class="state {op.state}">{STATE_NAMES[op.state]}</span>{/if}
+    {#if op.state !== "posted"}<span class="state {op.state}">{stateName(op.state)}</span>{/if}
     {#if op.commander || op.deputy}<span class="cmdr"
-        >{#if op.commander}Commander <b>{nameOf(op.commander)}</b>{/if}{#if op.commander && op.deputy}{" · "}{/if}{#if op.deputy}Deputy <b>{nameOf(op.deputy)}</b>{/if}</span
+        >{#if op.commander}<T id="ops.commander" values={{ name: nameOf(op.commander) ?? "" }} />{/if}{#if op.commander && op.deputy}{" · "}{/if}{#if op.deputy}<T
+            id="ops.deputy"
+            values={{ name: nameOf(op.deputy) ?? "" }}
+          />{/if}</span
       >{/if}
   </header>
   <dl class="facts">
-    {#each facts as f (f.label)}
+    {#each facts as f (f.id)}
       <div class="fact stat {f.tone ?? ''}" class:wide={f.wide}>
         <dt class="label">{f.label}</dt>
         <dd>{f.value}</dd>
@@ -270,18 +293,18 @@
   </dl>
   {#if runs || plans}
     <div class="controls">
-      {#if op.state === "draft" && plans}<button class="set-btn primary tap" disabled={busy} onclick={() => act("post")}>Post it</button>{/if}
-      {#if op.state === "posted" && runs}<button class="set-btn primary tap" disabled={busy} onclick={() => act("start")}>Start the op</button>{/if}
-      {#if runs && op.state !== "ended" && op.state !== "cancelled"}<button class="set-btn tap" onclick={onEdit}>Change</button>{/if}
-      {#if canTake && !runs}<Ask class="set-btn tap" label="Take command" question={takeAsk} disabled={busy} onyes={takeCommand} />{/if}
-      {#each more as m (m.label)}
+      {#if op.state === "draft" && plans}<button class="set-btn primary tap" disabled={busy} onclick={() => act("post")}>{t("oppage.post")}</button>{/if}
+      {#if op.state === "posted" && runs}<button class="set-btn primary tap" disabled={busy} onclick={() => act("start")}>{t("ops.start")}</button>{/if}
+      {#if runs && op.state !== "ended" && op.state !== "cancelled"}<button class="set-btn tap" onclick={onEdit}>{t("oppage.change")}</button>{/if}
+      {#if canTake && !runs}<Ask class="set-btn tap" label={t("ops.take_command")} question={takeAsk} disabled={busy} onyes={takeCommand} />{/if}
+      {#each more as m (m.id)}
         <Ask class={["set-btn inline", m.danger && "danger"].filter(Boolean).join(" ")} label={m.label} question={m.ask} danger={m.danger} disabled={busy} onyes={m.run} />
       {/each}
       {#if more.length}
         <span class="more">
-          <Menu label="More for this op">
+          <Menu label={t("ops.more")}>
             {#snippet children(close)}
-              {#each more as m (m.label)}
+              {#each more as m (m.id)}
                 <Ask role="menuitem" class={m.danger ? "danger" : ""} label={m.label} question={m.ask} danger={m.danger} disabled={busy} onyes={() => (close(), m.run())} />
               {/each}
             {/snippet}
@@ -289,20 +312,20 @@
         </span>
       {/if}
     </div>
-    {#if plans && !runs}<p class="muted">This op is live, so only the commander and the deputy can change it. Take command if you need to.</p>{/if}
+    {#if plans && !runs}<p class="muted">{t("oppage.live_note")}</p>{/if}
   {/if}
-  {#if error && errorAt === "op"}<p class="set-alert op-error" role="alert">{error}</p>{/if}
+  {#if error && errorAt === "op"}<p class="set-alert op-error" role="alert">{error()}</p>{/if}
 </section>
 
 {#snippet plan()}
   {#if op.notes}
     <div class="brief">
-      <span class="label">Briefing</span>
+      <span class="label">{t("oppage.briefing")}</span>
       <p>{op.notes}</p>
     </div>
   {/if}
   <table>
-    <thead><tr><th>Slot</th><th>Ship</th><th>Who</th></tr></thead>
+    <thead><tr><th>{t("oppage.col.slot")}</th><th>{t("oppage.col.ship")}</th><th>{t("oppage.col.who")}</th></tr></thead>
     {#each op.wings as w (w.id)}
       {@const fill = teamFill(w.id)}
       {@const objs = (op.objectives ?? []).filter((o) => o.wing === w.id)}
@@ -312,19 +335,19 @@
             <div class="wing-head">
               <WingTag wing={w} title={false} />
               <b>{w.name}</b>
-              <small>{w.lead ? `led by ${nameOf(w.lead) ?? "?"}` : "no lead yet"}</small>
-              {#if heldUntil(w, now)}<small class="held">· {wingName(w.standing)} only until {opTime(heldUntil(w, now)!)}</small>{/if}
-              {#if fill.of}<small class="fill" class:full={fill.in >= fill.of}>{fill.in}/{fill.of} filled</small>{/if}
+              <small>{w.lead ? t("oppage.team.led_by", { name: nameOf(w.lead) ?? "?" }) : t("oppage.team.no_lead")}</small>
+              {#if heldUntil(w, now)}<small class="held">· {heldText(wingName(w.standing), heldUntil(w, now)!)}</small>{/if}
+              {#if fill.of}<small class="fill" class:full={fill.in >= fill.of}>{t("oppage.team.filled", { filled: fill.in, of: fill.of })}</small>{/if}
             </div>
           </td>
         </tr>
         {#if objs.length}
           <tr class="objrow">
             <td colspan="3">
-              <ul class="objlist" aria-label="{w.name}'s objectives">
+              <ul class="objlist" aria-label={t("oppage.team.objectives", { team: w.name })}>
                 {#each objs as o (o.id)}
                   <li class:done={!!o.done_at}>
-                    <i class="mark" role="img" aria-label={o.done_at ? "Done" : "To do"}>{o.done_at ? "✓" : ""}</i>
+                    <i class="mark" role="img" aria-label={o.done_at ? t("oppage.objective.done") : t("oppage.objective.todo")}>{o.done_at ? "✓" : ""}</i>
                     <span class="otext">{o.text}</span>
                     {#if o.done_at}<time>{clock(o.done_at)}</time>{/if}
                   </li>
@@ -346,8 +369,8 @@
                   aria-pressed={slot === s.id}
                   onclick={(e) => (e.stopPropagation(), pick(s.id))}
                   ><i class="radio" aria-hidden="true"></i><span>{s.parent !== null ? "↳ " : ""}{s.role}{s.count > 1 ? ` ×${s.count}` : ""}</span
-                  >{#if !people.open}<span class="sr-note"> (full: waitlist)</span>{/if}</button
-                >{#if slot === s.id}<span class="yourpick">Your pick</span>{/if}
+                  >{#if !people.open}<span class="sr-note">{t("oppage.slot.full_note")}</span>{/if}</button
+                >{#if slot === s.id}<span class="yourpick">{t("oppage.slot.your_pick")}</span>{/if}
               {:else}
                 {s.parent !== null ? "↳ " : ""}{s.role}{s.count > 1 ? ` ×${s.count}` : ""}
               {/if}
@@ -357,37 +380,37 @@
               {#each people.in as p (p.member)}
                 <span class="person {p.answer}" title={p.note ?? undefined}>
                   <i class="seat taken" aria-hidden="true"></i><b>{p.name}</b>{#if p.ship}<small> · {p.ship}</small>{/if}
-                  {#if p.answer === "maybe"}<em>maybe</em>{/if}
+                  {#if p.answer === "maybe"}<em>{t("ops.maybe")}</em>{/if}
                   {#if canMove(w.id)}
                     <select
                       class="set-select move"
                       value=""
-                      aria-label="Move {p.name}"
+                      aria-label={t("oppage.move.label", { name: p.name })}
                       onclick={(e) => e.stopPropagation()}
                       onchange={(e) => move(p.member, e.currentTarget.value)}
                     >
-                      <option value="" disabled>Move…</option>
-                      {#each op.slots as t (t.id)}<option value={String(t.id)}>{t.role}</option>{/each}
+                      <option value="" disabled>{t("oppage.move.pick")}</option>
+                      {#each op.slots as x (x.id)}<option value={String(x.id)}>{x.role}</option>{/each}
                     </select>
                   {/if}
                 </span>
               {/each}
               {#if people.open}<span class="openspot"
-                  >{#each { length: Math.min(people.open, 6) } as _, i (i)}<i class="seat" aria-hidden="true"></i>{/each}{people.open} open</span
+                  >{#each { length: Math.min(people.open, 6) } as _, i (i)}<i class="seat" aria-hidden="true"></i>{/each}{t("oppage.places.open", { n: people.open })}</span
                 >{/if}
-              {#if people.waiting.length}<small class="wait">+{people.waiting.length} waiting</small>{/if}
+              {#if people.waiting.length}<small class="wait">{t("oppage.places.more_waiting", { n: people.waiting.length })}</small>{/if}
             </td>
           </tr>
         {/each}
       </tbody>
     {/each}
   </table>
-  {#if !op.slots.length}<p class="muted">This op doesn't have slots, so just say whether you're coming.</p>{/if}
+  {#if !op.slots.length}<p class="muted">{t("oppage.no_slots")}</p>{/if}
   {#if loose.length || waiting.length || cant.length}
     <p class="lists">
-      {#if loose.length}<span><b>Reserve:</b> {loose.map((s) => s.name).join(", ")}</span>{/if}
-      {#if waiting.length}<span><b>Waitlist:</b> {waiting.map((s) => s.name).join(", ")}</span>{/if}
-      {#if cant.length}<span><b>Can't make it:</b> {cant.map((s) => s.name).join(", ")}</span>{/if}
+      {#if loose.length}<span><T id="oppage.lists.reserve" values={{ names: loose.map((s) => s.name).join(", ") }} /></span>{/if}
+      {#if waiting.length}<span><T id="oppage.lists.waitlist" values={{ names: waiting.map((s) => s.name).join(", ") }} /></span>{/if}
+      {#if cant.length}<span><T id="oppage.lists.cant" values={{ names: cant.map((s) => s.name).join(", ") }} /></span>{/if}
     </p>
   {/if}
 {/snippet}
@@ -395,7 +418,7 @@
 {#if reported}
   <OpReportView {op} report={op.report!} canDelete={plansOps(me, officerCan) && onHub} {onHub} />
   <details class="plan fold panel-frame">
-    <summary><span class="label panel-title">The plan</span><small>{op.wings.length} {op.wings.length === 1 ? "team" : "teams"} · {total} {total === 1 ? "place" : "places"}</small></summary>
+    <summary><span class="label panel-title">{t("oppage.plan.title")}</span><small>{t("oppage.plan.sum", { teams: op.wings.length, places: total })}</small></summary>
     {@render plan()}
   </details>
 {:else}
@@ -408,66 +431,80 @@
     <div class="set-page">
       {#if open && viewOnly}
         <section class="set-group">
-          <h3 class="set-title">{mine ? "Your sign-up" : "Sign up"}</h3>
+          <h3 class="set-title">{mine ? t("oppage.signup.yours") : t("oppage.signup.title")}</h3>
           <p class="set-note">
             {mine
-              ? `${mine.waitlist ? "Waitlist" : ANSWER_NAMES[mine.answer]}${teamOf(mine.slot) ? `, ${teamOf(mine.slot)!.name}` : ""}${mine.ship ? ` · ${mine.ship}` : ""}. `
-              : ""}You can't sign up from this device. Use the PC or a device with Full control.
+              ? t("oppage.signup.view_only_mine", {
+                  answer: mine.waitlist ? "waitlist" : mine.answer,
+                  has_team: teamOf(mine.slot) ? "yes" : "no",
+                  team: teamOf(mine.slot)?.name ?? "",
+                  has_ship: mine.ship ? "yes" : "no",
+                  ship: mine.ship ?? "",
+                })
+              : t("oppage.signup.view_only")}
           </p>
         </section>
       {:else if open}
-        <Group title={mine ? "Your sign-up" : "Sign up"}>
+        <Group title={mine ? t("oppage.signup.yours") : t("oppage.signup.title")}>
           {#if invite}
+            {@const by = nameOf(invite.by)}
+            {@const wing = wingName(inviteTeam?.standing)}
             <Row
-              label={inviteTeam && inviteTeam.name !== wingName(inviteTeam.standing) ? `You're invited to ${inviteTeam.name}` : "You're invited"}
-              hint="{nameOf(invite.by) ?? 'Someone'} brought {wingName(inviteTeam?.standing)}."
+              label={inviteTeam && inviteTeam.name !== wing ? t("oppage.invite.to", { team: inviteTeam.name }) : t("oppage.invite.title")}
+              hint={wing != null
+                ? by != null
+                  ? t("oppage.invite.by_wing", { by, wing })
+                  : t("oppage.invite.someone_wing", { wing })
+                : by != null
+                  ? t("oppage.invite.by_gone", { by })
+                  : t("oppage.invite.someone_gone")}
             />
           {/if}
-          <Row label="Coming?" stack>
-            <Seg label="Coming?" fill bind:value={answer} options={ANSWERS} />
+          <Row label={t("oppage.coming")} stack>
+            <Seg label={t("oppage.coming")} fill bind:value={answer} options={ANSWERS} />
             {#snippet more()}
               {#if others.length && answer !== "cant"}
-                <p class="set-alert warn">You're also down for {others.map((o) => o.title).join(", ")} at the same time.</p>
+                <p class="set-alert warn">{t("oppage.clash", { ops: others.map((o) => o.title).join(", ") })}</p>
               {/if}
             {/snippet}
           </Row>
           {#if answer !== "cant" && op.slots.length}
-            <Row label="Slot" hint={reserve ? "Choose one here or in the plan, or come as reserve." : "Choose one here or in the plan."} stack>
+            <Row label={t("oppage.slot.label")} hint={reserve ? t("oppage.slot.hint_reserve") : t("oppage.slot.hint")} stack>
               <select
                 class="set-select"
-                aria-label="Slot"
+                aria-label={t("oppage.slot.label")}
                 value={slotValue}
                 onchange={(e) => chooseSlot(e.currentTarget.value)}
               >
-                <option value="" disabled>Choose a slot…</option>
-                {#if reserve}<option value="reserve">Reserve (no slot)</option>{/if}
+                <option value="" disabled>{t("oppage.slot.pick")}</option>
+                {#if reserve}<option value="reserve">{t("oppage.slot.reserve")}</option>{/if}
                 {#each op.wings as w (w.id)}
                   {@const ws = op.slots.filter((x) => x.wing === w.id)}
                   {#if ws.length}
                     <optgroup label={w.name}>
                       {#each ws as x (x.id)}
                         {@const room = slotPeople(op, x).open}
-                        <option value={String(x.id)}>{x.parent !== null ? "↳ " : ""}{x.role} · {shipText(x, op)} · {room ? `${room} open` : "full, waitlist"}</option>
+                        <option value={String(x.id)}>{x.parent !== null ? "↳ " : ""}{x.role} · {shipText(x, op)} · {room ? t("oppage.places.open", { n: room }) : t("oppage.places.full_waitlist")}</option>
                       {/each}
                     </optgroup>
                   {/if}
                 {/each}
               </select>
               {#snippet more()}
-                {#if error && errorAt === "slot"}<p class="set-alert" role="alert">{error}</p>{/if}
+                {#if error && errorAt === "slot"}<p class="set-alert" role="alert">{error()}</p>{/if}
               {/snippet}
             </Row>
           {/if}
           {#if answer !== "cant"}
-            <Row label="Ship" hint="Search the list or type one." stack>
+            <Row label={t("oppage.ship.label")} hint={t("oppage.ship.hint")} stack>
               <input
                 class="set-input"
                 type="text"
                 list="op-ships-{op.id}"
                 bind:value={ship}
-                placeholder="Search ships"
+                placeholder={t("ops.search_ships")}
                 maxlength="60"
-                aria-label="The ship you'll bring"
+                aria-label={t("oppage.ship.yours")}
               />
               <datalist id="op-ships-{op.id}">{#each ships as s (s)}<option value={s}></option>{/each}</datalist>
               {#snippet more()}
@@ -476,57 +513,56 @@
                     class="set-select"
                     value={mineOnFy.some((m) => fyName(m) === ship) ? ship : ""}
                     onchange={(e) => e.currentTarget.value && (ship = e.currentTarget.value)}
-                    aria-label="Your ships on FleetYards"
+                    aria-label={t("oppage.ship.fleetyards")}
                   >
-                    <option value="">Or one of your ships on FleetYards…</option>
+                    <option value="">{t("oppage.ship.fleetyards_pick")}</option>
                     {#each mineOnFy as m (m.slug)}
                       {@const ok = fitsSlot(m)}
-                      <option value={fyName(m)}>{m.name}{ok ? " ✓ fits the slot" : ok === false ? " (doesn't fit)" : ""}</option>
+                      <option value={fyName(m)}>{ok ? t("oppage.ship.fits", { ship: m.name }) : ok === false ? t("oppage.ship.no_fit", { ship: m.name }) : m.name}</option>
                     {/each}
                   </select>
                 {/if}
               {/snippet}
             </Row>
           {/if}
-          <Row label="Note" hint="Optional." stack>
-            <input class="set-input" type="text" bind:value={note} maxlength="200" placeholder="Might be 10 minutes late" aria-label="Note" />
+          <Row label={t("oppage.note.label")} hint={t("oppage.note.hint")} stack>
+            <input class="set-input" type="text" bind:value={note} maxlength="200" placeholder={t("oppage.note.example")} aria-label={t("oppage.note.label")} />
           </Row>
         </Group>
         <div class="set-group">
           <div class="acts">
-            <button class="set-btn primary tap" disabled={busy} onclick={signUp}>{mine ? "Update" : "Sign up"}</button>
-            {#if mine}<button class="set-btn tap" disabled={busy} onclick={withdraw}>Withdraw</button>{/if}
+            <button class="set-btn primary tap" disabled={busy} onclick={signUp}>{mine ? t("oppage.signup.update") : t("oppage.signup.button")}</button>
+            {#if mine}<button class="set-btn tap" disabled={busy} onclick={withdraw}>{t("oppage.signup.withdraw")}</button>{/if}
           </div>
-          {#if error && errorAt === "signup"}<p class="set-alert" role="alert">{error}</p>{/if}
+          {#if error && errorAt === "signup"}<p class="set-alert" role="alert">{error()}</p>{/if}
           {#if mine?.waitlist}
             {@const team = teamOf(mine.slot)}
             {@const held = team ? heldUntil(team, now) : null}
+            {@const wing = wingName(team?.standing)}
             <p class="set-alert warn">
               {held
-                ? `${team!.name} is for ${wingName(team!.standing)} until ${opTime(held)}: you're on the waitlist, and move up then if there's room.`
-                : "That slot is full, so you're on its waitlist. You'll move up when a place opens."}
+                ? wing != null
+                  ? t("oppage.waitlist.held", { team: team!.name, wing, time: opTime(held) })
+                  : t("oppage.waitlist.held_gone", { team: team!.name, time: opTime(held) })
+                : t("oppage.waitlist.full")}
             </p>
           {/if}
         </div>
         {#if myLines.length}
-          <section class="set-group yours" aria-label="Your prep">
-            <h3 class="set-title">Your prep · {myDone} of {myLines.length}</h3>
+          <section class="set-group yours" aria-label={t("ops.prep.yours")}>
+            <h3 class="set-title">{t("oppage.prep.title", { done: myDone, of: myLines.length })}</h3>
             <p class="set-note">
-              {myDone === myLines.length ? "You're all done. Change one if it stops being true." : "Here's what to get ready before the op. If you choose Can't, the commander sees why."}
+              {myDone === myLines.length ? t("oppage.prep.done") : t("oppage.prep.todo")}
             </p>
             <PrepList {op} lines={myLines} {now} {busy} name={nameOf} onAnswer={answerPrep} />
-            {#if error && errorAt === "prep"}<p class="set-alert" role="alert">{error}</p>{/if}
+            {#if error && errorAt === "prep"}<p class="set-alert" role="alert">{error()}</p>{/if}
           </section>
         {/if}
       {:else}
         <section class="set-group">
-          <h3 class="set-title">Sign up</h3>
+          <h3 class="set-title">{t("oppage.signup.title")}</h3>
           <p class="set-note">
-            {op.state === "draft"
-              ? "This is a draft. The fleet will see it once you post it."
-              : op.state === "cancelled"
-                ? "This op was canceled."
-                : "This op is over."}
+            {op.state === "draft" ? t("oppage.closed.draft") : op.state === "cancelled" ? t("oppage.closed.cancelled") : t("oppage.closed.over")}
           </p>
         </section>
       {/if}

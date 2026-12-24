@@ -5,10 +5,17 @@
     unit = "",
     size = "md",
     tone = "",
-  }: { label: string; value: string; unit?: string; size?: "xl" | "lg" | "md"; tone?: string } = $props();
-
-  // Words like "SPACE" are shown smaller than numbers so they fit the column.
-  const word = $derived(/^[A-Za-z]{3,}$/.test(value));
+    word = false,
+  }: {
+    label: string;
+    value: string;
+    unit?: string;
+    size?: "xl" | "lg" | "md";
+    tone?: string;
+    /** The value is a word ("Vacuum"), not a number: shown smaller, so it fits the column.
+     * Said by whoever knows, not guessed from its letters, which only English has. */
+    word?: boolean;
+  } = $props();
 </script>
 
 <div class="readout {size}">

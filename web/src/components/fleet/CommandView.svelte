@@ -1,15 +1,17 @@
 <script lang="ts">
+  import { sayOf, type Said } from "../../lib/actions/said";
   import { ease, slides } from "../../lib/motion";
   import { wingVar } from "../../lib/safe";
-  import { modeOf } from "../../lib/mode";
+  import { modeOf, type Mode } from "../../lib/mode";
   import { api } from "../../lib/api";
   import { untrack } from "svelte";
   import { brief as briefOf, goQuestion } from "../../lib/brief";
   import { checksFor, inOp, isReady, needsYou, onOp, opShard, opSoon, type Check, type Checks, type Fix } from "../../lib/command";
-  import { eventText, since, LIGHT_NAMES } from "../../lib/format";
+  import { eventText, pct, since } from "../../lib/format";
   import type { Hangar } from "../../lib/fleetyards";
-  import { prepCrew, prepLines, prepTallies } from "../../lib/prep";
-  import { autoRule, autoText, commandsOp, heldUntil, myInvite, opTime, opWhen, plansOps, shipText, slotPeople } from "../../lib/ops";
+  import { maybe, t, whole } from "../../lib/lang/lang.svelte";
+  import { prepCrew, prepLines, prepSeen, prepTallies } from "../../lib/prep";
+  import { autoNote, autoRule, commandsOp, heldText, heldUntil, kindName, myInvite, opTime, opWhen, opWhenCase, plansOps, regionName, shipText, slotPeople, span, stateName } from "../../lib/ops";
   import type { Account, FleetEvent, MemberSummary, Op, Rank, Wing } from "../../lib/types";
   import type { CardLook } from "../../lib/look/card";
   import type { Prefs } from "../../lib/prefs.svelte";
@@ -21,6 +23,7 @@
   import OpReportView from "./OpReport.svelte";
   import PrepList from "./PrepList.svelte";
   import RankChip from "./RankChip.svelte";
+  import T from "../T.svelte";
   import WingTag from "./WingTag.svelte";
 
   // The op's own tab (spec decisions 39, 44), named after it. Overview, always first: its
@@ -101,7 +104,8 @@
     return by;
   });
   const phaseSince = $derived(op.phases?.length ? op.phases[op.phases.length - 1].t : op.started_at);
-  const wingName = (id: number | null) => wings.find((w) => w.id === id)?.name ?? "its wing";
+  /** The org's wing a team was brought from, by name (none if it's gone: the page then says "its wing"). */
+  const wingName = (id: number | null) => wings.find((w) => w.id === id)?.name ?? null;
   // Team objectives (decision 45): each team's queue; progress across teams.
   const objectives = $derived(op.objectives ?? []);
   const objDone = $derived(objectives.filter((o) => o.done_at).length);
@@ -123,16 +127,19 @@
   // What the op's row shows beside its main step: in the row when there's room, else under
   // More (one row, never wrapping: docs/UI.md, "Buttons").
   const more = $derived.by(() => {
-    const m: { label: string; danger?: boolean; ask?: string; run: () => unknown }[] = [];
-    if (callsReady && soon) m.push({ label: "Ready check", run: () => call("ready_check") });
-    if (runs && op.state === "live" && op.phase === "running") m.push({ label: "Back to forming", ask: "Go back to forming so you can regroup?", run: () => call("regroup") });
-    if (runs && op.state === "live") m.push({ label: "End op", danger: true, ask: `End ${op.title} now? Its report is written.`, run: () => call("end") });
-    if (canTake)
+    const m: { id: string; label: string; danger?: boolean; ask?: string; run: () => unknown }[] = [];
+    if (callsReady && soon) m.push({ id: "ready", label: t("op.ready_check"), run: () => call("ready_check") });
+    if (runs && op.state === "live" && op.phase === "running") m.push({ id: "regroup", label: t("command.regroup.button"), ask: t("command.regroup.ask"), run: () => call("regroup") });
+    if (runs && op.state === "live") m.push({ id: "end", label: t("command.end.button"), danger: true, ask: t("command.end.ask", { op: op.title }), run: () => call("end") });
+    if (canTake) {
+      const commander = name(op.commander);
       m.push({
-        label: "Take command",
-        ask: `Take command of ${op.title}? ${name(op.commander) ?? "The commander"} won't be commanding it anymore.`,
+        id: "take",
+        label: t("ops.take_command"),
+        ask: commander != null ? t("command.take.ask_named", { op: op.title, name: commander }) : t("command.take.ask_commander", { op: op.title }),
         run: () => call("command", { commander: me.id }),
       });
+    }
     return m;
   });
   const canMove = (wingId: number) => runs || (!viewOnly && op.wings.some((w) => w.id === wingId && w.lead === me.id));
@@ -172,7 +179,7 @@
   // Prep (decision 104): each person's tally, and your own list. The commander, the deputy
   // and a person's team lead acknowledge their can't.
   const tallies = $derived(prepTallies(op, roster));
-  const prepDone = $derived([...tallies.values()].filter((t) => t.done === t.of).length);
+  const prepDone = $derived([...tallies.values()].filter((x) => x.done === x.of).length);
   const myLines = $derived(!viewOnly && prepCrew(op).includes(me.id) ? prepLines(op, me.id, roster) : []);
   const myDone = $derived(myLines.filter((l) => l.state === "done").length);
   /** Your prep folds away once the op is running (Show opens it again). */
@@ -183,8 +190,8 @@
     return s?.slot != null ? (op.slots.find((x) => x.id === s.slot)?.wing ?? null) : null;
   };
   const acks = (id: string) => {
-    const t = teamOfMember(id);
-    return runs || (t !== null && myTeams.has(t));
+    const team = teamOfMember(id);
+    return runs || (team !== null && myTeams.has(team));
   };
   /** Go asks first when prep isn't finished, naming who and any can't not acknowledged. */
   const goAsk = $derived(goQuestion(tallies, name));
@@ -267,11 +274,11 @@
     for (const s of people) {
       const r = roster[s.member];
       const c = checks.get(s.member);
-      if (!r) away.push(`${s.name} has no PC linked`);
-      else if (c?.game !== "good") away.push(`${s.name} not in game`);
+      if (!r) away.push(t("command.need.no_pc", { name: s.name }));
+      else if (c?.game !== "good") away.push(t("command.gather.not_in_game", { name: s.name }));
       else if (c.srv === "good") on.push(s.name);
-      else if (c.srv === "bad") away.push(`${s.name} on another server`);
-      else away.push(`${s.name}: server not known`);
+      else if (c.srv === "bad") away.push(t("command.gather.server", { name: s.name }));
+      else away.push(t("command.gather.unknown", { name: s.name }));
     }
     return { on, away };
   });
@@ -281,10 +288,18 @@
     people
       .map((s) => ({ s, r: roster[s.member] }))
       .filter(({ r }) => r && r.presence !== "offline" && (r.ship?.alarm === "major" || r.vitals?.injury === "severe"))
-      .map(({ s, r }) => ({
-        id: s.member,
-        text: `${s.name}: ${r!.ship?.alarm === "major" ? (r!.ship.lights.map((l) => LIGHT_NAMES[l] ?? l).join(", ") || "warning") : "badly hurt"}`,
-      })),
+      .map(({ s, r }) => {
+        const lights = r!.ship?.alarm === "major" ? r!.ship.lights.map((l) => maybe(`light.${l}`) ?? l).join(", ") : null;
+        return {
+          id: s.member,
+          text:
+            lights === null
+              ? t("command.alarm.hurt", { name: s.name })
+              : lights
+                ? t("command.alarm.lights", { name: s.name, lights })
+                : t("command.alarm.warning", { name: s.name }),
+        };
+      }),
   );
 
   // The op's activity: its players' events since it started, the ready answers and its phases.
@@ -295,29 +310,38 @@
       .filter((e) => e.t >= from && who.has(e.member))
       .map((e) => ({ t: e.t, who: name(e.member) ?? "?", text: eventText(e.kind, e.data) }));
     if (op.ready_check_at) {
-      out.push({ t: op.ready_check_at, who: name(op.ready_check_by ?? null) ?? "?", text: "Called a ready check" });
-      for (const s of people) if (isReady(op, s)) out.push({ t: s.ready_at!, who: s.name, text: "Ready" });
+      out.push({ t: op.ready_check_at, who: name(op.ready_check_by ?? null) ?? "?", text: t("command.activity.ready_check") });
+      for (const s of people) if (isReady(op, s)) out.push({ t: s.ready_at!, who: s.name, text: t("command.activity.ready") });
     }
     for (const o of objectives) {
-      if (o.done_at) out.push({ t: o.done_at, who: name(o.done_by) ?? "?", text: `${o.text}: done${o.note ? ` (${o.note})` : ""}` });
+      if (o.done_at)
+        out.push({
+          t: o.done_at,
+          who: name(o.done_by) ?? "?",
+          text: o.note ? t("command.activity.objective_note", { objective: o.text, note: o.note }) : t("command.activity.objective", { objective: o.text }),
+        });
     }
-    for (const [id, t] of tallies) {
-      if (t.doneAt) out.push({ t: t.doneAt, who: name(id) ?? "?", text: "Prep done" });
+    for (const [id, tally] of tallies) {
+      if (tally.doneAt) out.push({ t: tally.doneAt, who: name(id) ?? "?", text: t("command.activity.prep_done") });
     }
     for (const a of op.prep_answers ?? []) {
       const item = op.prep?.find((p) => p.id === a.item);
       if (!item || a.state !== "cant") continue;
-      out.push({ t: a.at, who: name(a.member) ?? "?", text: `Can't: ${item.text}${a.reason ? ` (${a.reason})` : ""}` });
-      if (a.ack_by && a.ack_at) out.push({ t: a.ack_at, who: name(a.ack_by) ?? "?", text: `Acknowledged ${name(a.member)}'s can't: ${item.text}` });
+      out.push({
+        t: a.at,
+        who: name(a.member) ?? "?",
+        text: a.reason ? t("command.activity.cant_why", { item: item.text, why: a.reason }) : t("command.activity.cant", { item: item.text }),
+      });
+      if (a.ack_by && a.ack_at) out.push({ t: a.ack_at, who: name(a.ack_by) ?? "?", text: t("command.activity.acked", { name: String(name(a.member)), item: item.text }) });
     }
     for (const [i, p] of (op.phases ?? []).entries()) {
-      out.push({ t: p.t, who: p.by, text: i === 0 ? "Started the op: forming" : p.phase === "running" ? "Go: running" : "Back to forming" });
+      out.push({ t: p.t, who: p.by, text: i === 0 ? t("command.activity.started_forming") : p.phase === "running" ? t("command.activity.go") : t("command.activity.regroup") });
     }
-    if (op.started_at && !op.phases?.length) out.push({ t: op.started_at, who: name(op.commander) ?? "?", text: "Started the op" });
+    if (op.started_at && !op.phases?.length) out.push({ t: op.started_at, who: name(op.commander) ?? "?", text: t("command.activity.started") });
     return out.sort((a, b) => b.t - a.t).slice(0, 40);
   });
 
-  let error = $state("");
+  let error = $state.raw<Said | null>(null);
   let busy = $state(false);
   /** A team's new objective, from its field (Enter or Add). */
   async function addObjective(wingId: number) {
@@ -332,7 +356,7 @@
   }
   async function call(action: string, extra: Record<string, unknown> = {}) {
     const id = op.id;
-    error = "";
+    error = null;
     busy = true;
     try {
       if (act) await act({ action, op: id, ...extra });
@@ -353,21 +377,34 @@
       else if (action === "prep_ack") await api("POST", `/api/ops/${id}/prep/${extra.id}/ack`, { member: extra.member });
       else await api("POST", `/api/ops/${id}/${action}`);
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     } finally {
       busy = false;
     }
   }
-  const LABELS: [keyof Checks, string, string][] = [
-    ["game", "GAME", "In game"],
-    ["srv", "SRV", "On the op's server"],
-    ["ship", "SHIP", "In the ship the slot asks for (or crewing it)"],
-    ["meet", "MEET", "At the meeting point"],
-    ["fuel", "FUEL", "Fuel"],
-  ];
-  const TITLE: Record<Check, string> = { good: "yes", warn: "low", bad: "no", unknown: "not shared or not known" };
+  /** The checks, in the order they're shown. Their words are keys by id: a chip's few letters
+   * (`short`), what it checks (`long`), and how it stands (`checkTitle`). */
+  const CHECKS: (keyof Checks)[] = ["game", "srv", "ship", "meet", "fuel"];
+  const short = (k: keyof Checks) => t(`command.check.${k}.short`);
+  const long = (k: keyof Checks) => t(`command.check.${k}.long`);
+  /** A chip's title: "In game: yes". */
+  const checkTitle = (k: keyof Checks, state: Check) => t("command.check.title", { check: long(k), state: t(`command.check.state.${state}`) });
   /** The checks that fail (or are low), for the Overview. */
-  const failing = (c: Checks | undefined) => (c ? LABELS.filter(([k]) => c[k] === "bad" || c[k] === "warn") : []);
+  const failing = (c: Checks | undefined) => (c ? CHECKS.filter((k) => c[k] === "bad" || c[k] === "warn") : []);
+  /** The chip of an op that isn't live: "Draft", or "Due in 2h 10m". */
+  const dueText = $derived.by(() => {
+    if (op.state === "draft") return stateName("draft");
+    const w = opWhenCase(op, now);
+    if (w.id === "in") return t("command.due.in", { span: w.span });
+    if (w.id === "overdue") return t("command.due.overdue", { span: w.span });
+    if (w.id === "ended") return t("command.due.ended");
+    if (w.id === "cancelled") return t("command.due.cancelled");
+    return opWhen(op, now); // (never here: a live op has its phase's chip)
+  });
+  /** A ship's master mode on somebody's line, as the game's HUD writes it. */
+  const modeText = (mode: Mode) => (mode === "NAV" ? t("mode.nav") : mode === "SCM" ? t("mode.scm") : t("command.doing.stealth"));
+  /** What tells a need's fixes apart, whatever their words. */
+  const fixKey = (f: Fix) => (f.kind === "swap" ? `swap:${f.with}` : f.kind === "move" ? `move:${f.member}:${f.slot}` : f.kind);
   // Reserve: who came without a slot.
   const loose = $derived(people.filter((s) => s.slot === null));
 </script>
@@ -375,11 +412,11 @@
 {#if op.state === "ended" && op.report}
   <div class="command" in:ease|global>
     <header class="bar">
-      <span class="kind">{op.kind}</span>
+      <span class="kind">{kindName(op.kind)}</span>
       <b class="title display">{op.title}</b>
-      <span class="state">Done</span>
+      <span class="state">{t("command.done")}</span>
       <span class="grow"></span>
-      {#if onOpenOp}<button class="set-btn" onclick={() => onOpenOp(op.id)}>Details</button>{/if}
+      {#if onOpenOp}<button class="set-btn" onclick={() => onOpenOp(op.id)}>{t("command.details")}</button>{/if}
     </header>
     <OpReportView {op} report={op.report} canDelete={false} onHub={!act && !viewOnly} />
   </div>
@@ -387,46 +424,62 @@
   <div class="command" in:ease|global>
     <header class="bar">
       {#if others.length && onPick}
-        <select class="set-select" value={String(op.id)} onchange={(e) => onPick(Number(e.currentTarget.value))} aria-label="Which op">
+        <select class="set-select" value={String(op.id)} onchange={(e) => onPick(Number(e.currentTarget.value))} aria-label={t("command.which_op")}>
           {#each [op, ...others] as o (o.id)}<option value={String(o.id)}>{o.title}</option>{/each}
         </select>
       {/if}
-      <span class="kind">{op.kind}</span>
+      <span class="kind">{kindName(op.kind)}</span>
       <b class="title display">{op.title}</b>
       {#if op.state === "live"}
         <span class="state live {op.phase ?? 'running'}"
-          >{op.phase === "forming" ? "Forming" : "Running"}{phaseSince ? ` · ${opWhen({ ...op, started_at: phaseSince }, now).replace("live for ", "")}` : ""}</span
+          >{op.phase === "forming" ? t("op.phase.forming") : t("op.phase.running")}{phaseSince ? ` · ${span(now - phaseSince)}` : ""}</span
         >
       {:else}
-        <span class="state">{op.state === "draft" ? "Draft" : `Due ${opWhen(op, now)}`}</span>
+        <span class="state">{dueText}</span>
       {/if}
       <span class="meta"
-        >{[op.state === "live" ? null : opTime(op.starts_at), op.meeting, op.region].filter(Boolean).join(" · ")}{op.commander
-          ? " · Commander "
-          : ""}<b>{name(op.commander) ?? ""}</b>{op.deputy ? " · Deputy " : ""}<b>{name(op.deputy ?? null) ?? ""}</b></span
+        >{[op.state === "live" ? null : opTime(op.starts_at), op.meeting, op.region ? regionName(op.region) : null].filter(Boolean).join(" · ")}{#if op.commander}{" · "}<T
+            id="ops.commander"
+            values={{ name: name(op.commander) ?? "" }}
+          />{/if}{#if op.deputy}{" · "}<T id="ops.deputy" values={{ name: name(op.deputy) ?? "" }} />{/if}</span
       >
       <span class="grow"></span>
-      {#if objectives.length}<span class="readyn" title="Objectives done, every team">Objectives <b>{objDone}/{objectives.length}</b></span>{/if}
-      {#if soon && people.length}<span class="readyn" title="On the op's server">Server <b>{gathering.on.length}/{people.length}</b></span>{/if}
-      {#if tallies.size}<span class="readyn" title="Everyone with all their prep done">Prep <b>{prepDone}/{tallies.size}</b></span>{/if}
-      {#if op.ready_check_at}<span class="readyn">Ready <b>{readyCount}/{people.length}</b></span>{/if}
+      {#if objectives.length}<span class="readyn" title={t("command.count.objectives_title")}><T id="command.count.objectives" values={{ count: `${objDone}/${objectives.length}` }} /></span>{/if}
+      {#if soon && people.length}<span class="readyn" title={t("command.gather.label")}><T id="command.count.server" values={{ count: `${gathering.on.length}/${people.length}` }} /></span>{/if}
+      {#if tallies.size}<span class="readyn" title={t("command.count.prep_title")}><T id="command.count.prep" values={{ count: `${prepDone}/${tallies.size}` }} /></span>{/if}
+      {#if op.ready_check_at}<span class="readyn"><T id="command.count.ready" values={{ count: `${readyCount}/${people.length}` }} /></span>{/if}
     </header>
     {#if myInv}
+      {@const by = name(myInv.by)}
+      {@const team = teamName(myInv.wing)}
       <div class="banner">
         <span
-          >{name(myInv.by) ?? "Someone"} invites you{teamName(myInv.wing) ? ` to ${teamName(myInv.wing)}` : ""}.</span
+          >{by != null
+            ? team
+              ? t("command.invite.by_team", { name: by, team })
+              : t("command.invite.by", { name: by })
+            : team
+              ? t("command.invite.someone_team", { team })
+              : t("command.invite.someone")}</span
         >
-        <Ask class="set-btn primary" label="Join" question={onOther ? `You're on ${onOther.title}. Switch to ${op.title}?` : null} yes="Switch" disabled={busy} onyes={join} />
-        <button class="set-btn" disabled={busy} onclick={() => call("decline")}>Not now</button>
+        <Ask
+          class="set-btn primary"
+          label={t("command.join")}
+          question={onOther ? t("command.switch.ask_from", { other: onOther.title, op: op.title }) : null}
+          yes={t("command.switch.yes")}
+          disabled={busy}
+          onyes={join}
+        />
+        <button class="set-btn" disabled={busy} onclick={() => call("decline")}>{t("command.not_now")}</button>
       </div>
     {:else if away && op.state === "live"}
       <div class="banner">
-        <span>You're on another live op{onOther ? `, ${onOther.title}` : ""}. Your minutes there count for that op.</span>
-        <Ask class="set-btn primary" label="Switch to this one" question="Switch to {op.title}?" yes="Switch" disabled={busy} onyes={() => call("on")} />
+        <span>{onOther ? t("command.away.named", { other: onOther.title }) : t("command.away.other")}</span>
+        <Ask class="set-btn primary" label={t("command.switch.button")} question={t("command.switch.ask", { op: op.title })} yes={t("command.switch.yes")} disabled={busy} onyes={() => call("on")} />
       </div>
     {/if}
     <div class="controls">
-      <div class="view-tabs" use:slides={tab} role="tablist" aria-label="View">
+      <div class="view-tabs" use:slides={tab} role="tablist" aria-label={t("command.tabs.label")}>
         {#if onTheOp}
           <button
             class="tap"
@@ -434,23 +487,23 @@
             aria-selected={yours}
             class:on={yours}
             disabled={!soon}
-            title={soon ? undefined : "Opens an hour before the op"}
-            onclick={() => (tab = "yours")}>{commandsIt ? "Teams" : "Your team"}</button
+            title={soon ? undefined : t("command.tabs.soon")}
+            onclick={() => (tab = "yours")}>{commandsIt ? t("command.tabs.teams") : t("command.tabs.yours")}</button
           >
         {/if}
-        <button class="tap" role="tab" aria-selected={tab === "overview"} class:on={tab === "overview"} onclick={() => (tab = "overview")}>Overview</button>
+        <button class="tap" role="tab" aria-selected={tab === "overview"} class:on={tab === "overview"} onclick={() => (tab = "overview")}>{t("command.tabs.overview")}</button>
         <button
           class="tap"
           role="tab"
           aria-selected={readiness}
           class:on={readiness}
           disabled={!soon}
-          title={soon ? undefined : "Opens an hour before the op"}
-          onclick={() => (tab = "readiness")}>Readiness</button
+          title={soon ? undefined : t("command.tabs.soon")}
+          onclick={() => (tab = "readiness")}>{t("command.tabs.readiness")}</button
         >
       </div>
       <div class="acts">
-        {#if onOpenOp}<button class="set-btn tap" onclick={() => onOpenOp(op.id)}>Details{mine || viewOnly ? "" : " and sign-up"}</button>{/if}
+        {#if onOpenOp}<button class="set-btn tap" onclick={() => onOpenOp(op.id)}>{mine || viewOnly ? t("command.details") : t("command.details_signup")}</button>{/if}
         <span class="grow"></span>
         {#if yours && ((commandsIt && op.wings.length > 1) || prefs)}
           <!-- Teams' picker and List | Cards (decisions 260.1, 262.1), with the op's buttons rather
@@ -458,34 +511,34 @@
           <div class="viewrow" class:slim={!(commandsIt && op.wings.length > 1)}>
             {#if commandsIt && op.wings.length > 1}
               <label class="teampick"
-                ><span class="label">Team</span>
-                <select class="set-select" value={String(yourTeam?.id ?? "")} onchange={(e) => (pickedTeam = Number(e.currentTarget.value))} aria-label="Which team">
+                ><span class="label">{t("command.team.label")}</span>
+                <select class="set-select" value={String(yourTeam?.id ?? "")} onchange={(e) => (pickedTeam = Number(e.currentTarget.value))} aria-label={t("command.team.which")}>
                   {#each op.wings as w (w.id)}<option value={String(w.id)}>{w.name}</option>{/each}
                 </select></label
               >
             {/if}
             {#if prefs}
-              <Seg label="Show your team as" options={[{ id: "list", label: "List" }, { id: "cards", label: "Cards" }]} bind:value={teamView} />
+              <Seg label={t("command.show.label")} options={[{ id: "list", label: t("command.show.list") }, { id: "cards", label: t("command.show.cards") }]} bind:value={teamView} />
             {/if}
           </div>
         {/if}
         {#if mine && op.ready_check_at && !viewOnly}
           {#if isReady(op, mine)}
-            <button class="set-btn on tap" disabled={busy} onclick={() => call("ready", { ready: false })}>You're ready ✓</button>
+            <button class="set-btn on tap" disabled={busy} onclick={() => call("ready", { ready: false })}>{t("command.ready.yes")}</button>
           {:else}
-            <button class="set-btn primary tap" disabled={busy} onclick={() => call("ready", { ready: true })}>I'm ready</button>
+            <button class="set-btn primary tap" disabled={busy} onclick={() => call("ready", { ready: true })}>{t("op.ready")}</button>
           {/if}
         {/if}
-        {#each more as m (m.label)}
+        {#each more as m (m.id)}
           <Ask class={["set-btn inline tap", m.danger && "danger"].filter(Boolean).join(" ")} label={m.label} question={m.ask} danger={m.danger} disabled={busy} onyes={m.run} />
         {/each}
-        {#if runs && op.state === "posted"}<button class="set-btn primary tap" disabled={busy} onclick={() => call("start")}>Start the op</button>{/if}
-        {#if runs && op.state === "live" && op.phase === "forming"}<Ask class="set-btn primary tap" label="Go" question={goAsk} yes="Go" disabled={busy} onyes={() => call("go")} />{/if}
+        {#if runs && op.state === "posted"}<button class="set-btn primary tap" disabled={busy} onclick={() => call("start")}>{t("ops.start")}</button>{/if}
+        {#if runs && op.state === "live" && op.phase === "forming"}<Ask class="set-btn primary tap" label={t("op.go")} question={goAsk} yes={t("op.go")} disabled={busy} onyes={() => call("go")} />{/if}
         {#if more.length}
           <span class="more">
-            <Menu label="More for this op">
+            <Menu label={t("ops.more")}>
               {#snippet children(close)}
-                {#each more as m (m.label)}
+                {#each more as m (m.id)}
                   <Ask role="menuitem" class={m.danger ? "danger" : ""} label={m.label} question={m.ask} danger={m.danger} disabled={busy} onyes={() => (close(), m.run())} />
                 {/each}
               {/snippet}
@@ -496,35 +549,35 @@
     </div>
     {#if readiness}
       <div class="strip">
-        <span class="label">On the op's server</span>
-        <b>{gathering.on.length} of {people.length}</b>
+        <span class="label">{t("command.gather.label")}</span>
+        <b>{t("command.gather.count", { n: gathering.on.length, of: people.length })}</b>
         {#if gathering.away.length}<span class="away">{gathering.away.join(" · ")}</span>{/if}
-        {#if !shard}<span class="away">nobody's server known yet</span>{/if}
+        {#if !shard}<span class="away">{t("command.gather.nobody")}</span>{/if}
         <span class="grow"></span>
         <span class="legend">
-          {#each LABELS as [k, short, long] (k)}{#if k !== "meet" || op.meeting}<span class="ck good" title={long}>{short}</span>{/if}{/each}
-          {#if tallies.size}<span class="ck good" title="Everything on their list is done.">PREP</span>{/if}
-          <small>dashed: not shared</small>
+          {#each CHECKS as k (k)}{#if k !== "meet" || op.meeting}<span class="ck good" title={long(k)}>{short(k)}</span>{/if}{/each}
+          {#if tallies.size}<span class="ck good" title={t("command.prep.chip.legend")}>{t("command.prep.chip.done")}</span>{/if}
+          <small>{t("command.legend.dashed")}</small>
         </span>
       </div>
     {/if}
     {#if alarms.length}
       <div class="alarms" role="alert">
-        <span class="tag">Warning</span>
+        <span class="tag">{t("command.alarm.tag")}</span>
         {#each alarms as a (a.id)}<button class="tap" onclick={() => onOpenMember(a.id)}>{a.text}</button>{/each}
       </div>
     {/if}
-    {#if error}<p class="error">{error}</p>{/if}
+    {#if error}<p class="error">{error()}</p>{/if}
 
     {#if yours && mine}
-      <section class="you panel-frame" aria-label="You">
-        <span class="label panel-title">You</span>
+      <section class="you panel-frame" aria-label={t("command.you.title")}>
+        <span class="label panel-title">{t("command.you.title")}</span>
         {@render person(mine, op.slots.find((x) => x.id === mine.slot), ownTeam)}
         <ul class="todo">
-          {#if myBrief?.now?.kind === "ready"}<li class="warn"><i>!</i><span>{myBrief.now.text}: answer it</span></li>{/if}
-          {#if myBrief?.check}<li class={myBrief.check.tone}><i>!</i><span>{myBrief.check.text.replace(/^You: (.)/, (_, c) => c.toUpperCase())}</span></li>{/if}
-          {#if myBrief?.prepLeft}<li class="warn"><i>○</i><span>Prep: {myBrief.prepLeft} item{myBrief.prepLeft === 1 ? "" : "s"} left</span></li>{/if}
-          {#if myBrief && !myBrief.check && !myBrief.prepLeft && myBrief.now?.kind !== "ready"}<li class="good"><i>✓</i><span>Nothing needs you</span></li>{/if}
+          {#if myBrief?.now?.kind === "ready"}<li class="warn"><i>!</i><span>{op.ready_check_by ? t("command.you.ready_from", { name: String(name(op.ready_check_by)) }) : t("command.you.ready")}</span></li>{/if}
+          {#if myBrief?.check}<li class={myBrief.check.tone}><i>!</i><span>{myBrief.check.plain}</span></li>{/if}
+          {#if myBrief?.prepLeft}<li class="warn"><i>○</i><span>{t("op.prep.left", { n: myBrief.prepLeft })}</span></li>{/if}
+          {#if myBrief && !myBrief.check && !myBrief.prepLeft && myBrief.now?.kind !== "ready"}<li class="good"><i>✓</i><span>{t("command.you.nothing")}</span></li>{/if}
         </ul>
       </section>
     {/if}
@@ -549,9 +602,9 @@
             <header>
               <WingTag wing={w} title={false} />
               <b>{w.name}</b>
-              <span class="lead">{name(w.lead) ?? "no lead"}{#if w.lead}<em>LEAD</em>{/if}</span>
+              <span class="lead">{name(w.lead) ?? t("command.team.no_lead")}{#if w.lead}<em>{t("command.team.lead_tag")}</em>{/if}</span>
             </header>
-            {#if held}<small class="held">{wingName(w.standing)} only until {opTime(held)}</small>{/if}
+            {#if held}<small class="held">{heldText(wingName(w.standing), held)}</small>{/if}
             {#if !readiness && (objectivesOf(w.id).length || leadsTeam(w.id))}
               {@const list = objectivesOf(w.id)}
               <ol class="objs">
@@ -566,19 +619,19 @@
                         type="checkbox"
                         checked={!!o.done_at}
                         disabled={busy}
-                        aria-label="{o.text}: done"
+                        aria-label={t("command.objective.done_label", { objective: o.text })}
                         onchange={(e) => call("objective", { id: o.id, done: e.currentTarget.checked })}
                       />
                     {:else}
                       <span class="onum">{o.done_at ? "✓" : i + 1}</span>
                     {/if}
                     <span class="obody">
-                      <span class="otext">{o.text}{#if cur}<span class="nowtag">NOW</span>{/if}</span>
+                      <span class="otext">{o.text}{#if cur}<span class="nowtag">{t("command.objective.now")}</span>{/if}</span>
                       {#if o.note || o.done_at || o.auto}<small class="ometa"
                           >{[
                             o.note,
-                            o.done_at ? (o.done_by ? name(o.done_by) : "by the game") : null,
-                            !o.done_at && o.auto ? `checks itself off: ${autoText(o.auto)?.toLowerCase()}` : null,
+                            o.done_at ? (o.done_by ? name(o.done_by) : t("command.objective.by_game")) : null,
+                            !o.done_at && o.auto ? autoNote(o.auto) : null,
                           ]
                             .filter(Boolean)
                             .join(" · ")}</small
@@ -590,8 +643,8 @@
                         class="onote"
                         type="text"
                         maxlength="120"
-                        placeholder="Note"
-                        aria-label="A note on {o.text}"
+                        placeholder={t("command.objective.note")}
+                        aria-label={t("command.objective.note_label", { objective: o.text })}
                         bind:value={notes[o.id]}
                         onkeydown={(e) => {
                           if (e.key === "Enter" && notes[o.id]?.trim()) call("objective", { id: o.id, note: notes[o.id].trim() });
@@ -605,18 +658,18 @@
                     <input
                       type="text"
                       maxlength="80"
-                      placeholder="New objective"
-                      aria-label="A new objective for {w.name}"
+                      placeholder={t("command.objective.new")}
+                      aria-label={t("command.objective.new_label", { team: w.name })}
                       bind:value={adding[w.id]}
                       onkeydown={(e) => e.key === "Enter" && void addObjective(w.id)}
                     />
-                    <button class="set-btn small tap" disabled={busy || !adding[w.id]?.trim()} onclick={() => void addObjective(w.id)}>Add</button>
+                    <button class="set-btn small tap" disabled={busy || !adding[w.id]?.trim()} onclick={() => void addObjective(w.id)}>{t("command.objective.add")}</button>
                     {#if adding[w.id]?.trim()}
                       <span class="arule"
                         ><AutoRulePicker
                           bind:kind={() => addingRule[w.id]?.kind ?? "", (kind) => (addingRule[w.id] = { value: addingRule[w.id]?.value ?? "", kind })}
                           bind:value={() => addingRule[w.id]?.value ?? "", (value) => (addingRule[w.id] = { kind: addingRule[w.id]?.kind ?? "", value })}
-                          label="The new objective checks itself off when"
+                          label={t("command.objective.new_auto")}
                           disabled={busy}
                         /></span
                       >
@@ -646,14 +699,14 @@
                             events={eventsBy.get(p.member) ?? []}
                           />
                         {:else}
-                          <div class="nopc panel-frame"><b>{p.name}</b><small>No PC linked</small></div>
+                          <div class="nopc panel-frame"><b>{p.name}</b><small>{t("command.no_pc.card")}</small></div>
                         {/if}
                       </div>
                       {@render strip(p, s)}
                     </div>
                   {/each}
                   {#each Array(Math.max(0, s.count - people.filter((p) => p.slot === s.id).length)) as _, i (i)}
-                    <div class="tcard open-card"><small>{s.parent !== null ? "↳ " : ""}{s.role}</small><em>open</em></div>
+                    <div class="tcard open-card"><small>{s.parent !== null ? "↳ " : ""}{s.role}</small><em>{t("command.open")}</em></div>
                   {/each}
                 {/each}
               </div>
@@ -664,7 +717,7 @@
                 {#if readiness || yours}{@render person(p, s, w.id)}{:else}{@render brief(p, s, w.id)}{/if}
               {/each}
               {#each Array(Math.max(0, s.count - here.length)) as _, i (i)}
-                <div class="open"><small>{s.parent !== null ? "↳ " : ""}{s.role}</small> <em>open</em></div>
+                <div class="open"><small>{s.parent !== null ? "↳ " : ""}{s.role}</small> <em>{t("command.open")}</em></div>
               {/each}
             {/each}
             {/if}
@@ -673,8 +726,8 @@
         {#if yours}
           {@const rest = op.wings.filter((w) => w.id !== yourTeam?.id)}
           {#if rest.length}
-            <section class="rest panel-frame" aria-label="The rest of the op">
-              <span class="label panel-title">The rest of the op</span>
+            <section class="rest panel-frame" aria-label={t("command.rest.title")}>
+              <span class="label panel-title">{t("command.rest.title")}</span>
               <ul>
                 {#each rest as w (w.id)}
                   {@const q = objectivesOf(w.id)}
@@ -684,9 +737,9 @@
                     <WingTag wing={w} title={false} />
                     <b>{w.name}</b>
                     <span class="num">{q.length ? `${q.filter((o) => o.done_at).length}/${q.length}` : "–"}</span>
-                    <span class="cur">{q.find((o) => !o.done_at)?.text ?? (q.length ? "Done" : "No objectives")}</span>
-                    <span class="lead">{name(w.lead) ?? "no lead"}</span>
-                    <span class="dot {bad ? 'bad' : 'good'}" title={bad ? "Someone isn't in game or in their ship" : "Nothing wrong"}></span>
+                    <span class="cur">{q.find((o) => !o.done_at)?.text ?? (q.length ? t("op.teams.done") : t("op.teams.none"))}</span>
+                    <span class="lead">{name(w.lead) ?? t("command.team.no_lead")}</span>
+                    <span class="dot {bad ? 'bad' : 'good'}" title={bad ? t("command.rest.bad") : t("op.teams.fine")}></span>
                   </li>
                 {/each}
               </ul>
@@ -697,14 +750,14 @@
             class="wing reserve"
             class:over={over === "reserve"}
             role="group"
-            aria-label="Reserve"
+            aria-label={t("command.reserve.title")}
             ondragover={(e) => {
               if (dragging && op.reserve !== false) (e.preventDefault(), (over = "reserve"));
             }}
             ondragleave={() => over === "reserve" && (over = null)}
             ondrop={(e) => (e.preventDefault(), dropOn("reserve"))}
           >
-            <header><b>Reserve</b><span class="lead">{loose.length || "nobody"}</span></header>
+            <header><b>{t("command.reserve.title")}</b><span class="lead">{loose.length ? whole(loose.length) : t("command.reserve.nobody")}</span></header>
             {#each loose as p (p.member)}
               {#if readiness}{@render person(p, undefined, null)}{:else}{@render brief(p, undefined, null)}{/if}
             {/each}
@@ -720,57 +773,61 @@
               if (!error) newTeam = "";
             }}
           >
-            <input type="text" maxlength="32" placeholder="New team, e.g. Salvage" aria-label="New team's name" bind:value={newTeam} />
-            <button class="set-btn tap" type="submit" disabled={busy || !newTeam.trim()}>+ Team</button>
+            <input type="text" maxlength="32" placeholder={t("command.team.new")} aria-label={t("command.team.new_label")} bind:value={newTeam} />
+            <button class="set-btn tap" type="submit" disabled={busy || !newTeam.trim()}>{t("ops.add_team")}</button>
           </form>
         {/if}
       </div>
       <div class="side">
       {#if needs.length || requests.length}
-        <aside class="needs panel-frame" aria-label="Needs you">
-          <span class="label panel-title">Needs you <b>{needs.length + requests.length}</b></span>
+        <aside class="needs panel-frame" aria-label={t("op.needs.you")}>
+          <span class="label panel-title">{t("op.needs.you")} <b>{needs.length + requests.length}</b></span>
           <ul class:all={needsAll}>
             {#each requests as r (r.member)}
+              {@const team = teamName(r.wing)}
+              {@const noted = r.note ? "yes" : "no"}
               <li class="ask">
                 <span
-                  >{r.name} asks to join {teamName(r.wing) ?? "the op"}{r.note ? ` · "${r.note}"` : ""}</span
+                  >{team != null
+                    ? t("command.request.team", { name: r.name, team, noted, note: r.note ?? "" })
+                    : t("command.request.op", { name: r.name, noted, note: r.note ?? "" })}</span
                 >
-                <button class="set-btn small tap" disabled={busy} onclick={() => call("answer", { member: r.member, accept: true })}>Accept</button>
-                <button class="set-btn small tap" disabled={busy} onclick={() => call("answer", { member: r.member, accept: false })}>Decline</button>
+                <button class="set-btn small tap" disabled={busy} onclick={() => call("answer", { member: r.member, accept: true })}>{t("ops.request.accept")}</button>
+                <button class="set-btn small tap" disabled={busy} onclick={() => call("answer", { member: r.member, accept: false })}>{t("ops.request.decline")}</button>
               </li>
             {/each}
             {#each needs as n, i (n.key)}
               <li class={n.tone} class:extra={requests.length + i >= NEEDS_FOLDED}>
                 <span>{n.text}</span>
-                {#each n.fixes as f (f.label)}<Ask class="set-btn small tap" label={f.label} question={f.kind === "remove" ? f.ask : null} yes={f.label} danger={f.kind === "remove"} disabled={busy} onyes={() => fix(f)} />{/each}
+                {#each n.fixes as f (fixKey(f))}<Ask class="set-btn small tap" label={f.label} question={f.kind === "remove" ? f.ask : null} yes={f.label} danger={f.kind === "remove"} disabled={busy} onyes={() => fix(f)} />{/each}
               </li>
             {/each}
           </ul>
           {#if requests.length + needs.length > NEEDS_FOLDED}
             <!-- Only where the page stacks (a phone, a tablet): the list comes first there. -->
             <button class="set-btn small tap fold" onclick={() => (needsAll = !needsAll)}
-              >{needsAll ? "Show fewer" : `Show ${requests.length + needs.length - NEEDS_FOLDED} more`}</button
+              >{needsAll ? t("command.fold.fewer") : t("command.fold.more", { n: requests.length + needs.length - NEEDS_FOLDED })}</button
             >
           {/if}
         </aside>
       {/if}
       {#if myLines.length}
-        <aside class="prep panel-frame" aria-label="Your prep">
+        <aside class="prep panel-frame" aria-label={t("ops.prep.yours")}>
           <span class="label panel-title"
-            >Your prep <b class:all={myDone === myLines.length}>{myDone}/{myLines.length}</b>{#if op.phase === "running" || prepShown !== null}<button
+            >{t("ops.prep.yours")} <b class:all={myDone === myLines.length}>{myDone}/{myLines.length}</b>{#if op.phase === "running" || prepShown !== null}<button
                 class="set-btn small tap fold-prep"
-                onclick={() => (prepShown = !prepOpen)}>{prepOpen ? "Hide" : "Show"}</button
+                onclick={() => (prepShown = !prepOpen)}>{prepOpen ? t("command.prep.hide") : t("command.prep.show")}</button
               >{/if}</span
           >
           {#if prepOpen}
-            <small class="hint">{myDone === myLines.length ? "All done. Change one if it stops being true." : "Done when you have it. Can't tells the commander why."}</small>
+            <small class="hint">{myDone === myLines.length ? t("command.prep.all_done") : t("command.prep.hint")}</small>
             <PrepList {op} lines={myLines} {now} {busy} {name} onAnswer={(id, state, reason) => call("prep", { id, state, reason })} />
           {/if}
         </aside>
       {/if}
       {#if outside.length}
-        <aside class="outside panel-frame" aria-label="Online, not on the op">
-          <span class="label panel-title">Online, not on the op</span>
+        <aside class="outside panel-frame" aria-label={t("command.outside.title")}>
+          <span class="label panel-title">{t("command.outside.title")}</span>
           <ul>
             {#each outside as r (r.id)}
               <li>
@@ -778,7 +835,7 @@
                 <button
                   class="set-btn small tap"
                   disabled={busy}
-                  onclick={() => call("invite", { member: r.id, wing: runs ? null : ([...myTeams][0] ?? null) })}>Invite</button
+                  onclick={() => call("invite", { member: r.id, wing: runs ? null : ([...myTeams][0] ?? null) })}>{t("command.outside.invite")}</button
                 >
               </li>
             {/each}
@@ -786,17 +843,17 @@
         </aside>
       {/if}
       <aside class="activity panel-frame">
-        <span class="label panel-title">The op's activity</span>
+        <span class="label panel-title">{t("command.activity.title")}</span>
         <ol class:all={activityAll}>
           {#each activity as a, i (i)}
             <li class:extra={i >= ACTIVITY_FOLDED}><b>{a.who}</b> <span>{a.text}</span> <time>{since(a.t, now)}</time></li>
           {:else}
-            <li class="muted">Nothing yet.</li>
+            <li class="muted">{t("command.activity.none")}</li>
           {/each}
         </ol>
         {#if activity.length > ACTIVITY_FOLDED}
           <button class="set-btn small tap fold" onclick={() => (activityAll = !activityAll)}
-            >{activityAll ? "Show fewer" : `Show ${activity.length - ACTIVITY_FOLDED} more`}</button
+            >{activityAll ? t("command.fold.fewer") : t("command.fold.more", { n: activity.length - ACTIVITY_FOLDED })}</button
           >
         {/if}
       </aside>
@@ -807,10 +864,10 @@
 
 {#snippet moveTo(p: Op["signups"][number], wingId: number | null)}
   {#if (wingId !== null && canMove(wingId)) || (wingId === null && runs)}
-    <select class="set-select move" value="" aria-label="Send {p.name} to" onchange={(e) => call("move", { member: p.member, slot: e.currentTarget.value === "none" ? null : Number(e.currentTarget.value) })}>
-      <option value="" disabled>Send to…</option>
-      {#each op.slots.filter((t) => runs || t.wing === wingId) as t (t.id)}<option value={String(t.id)}>{op.wings.find((w) => w.id === t.wing)?.tag} · {t.role}</option>{/each}
-      {#if op.reserve !== false && runs}<option value="none">Reserve</option>{/if}
+    <select class="set-select move" value="" aria-label={t("command.send.label", { name: p.name })} onchange={(e) => call("move", { member: p.member, slot: e.currentTarget.value === "none" ? null : Number(e.currentTarget.value) })}>
+      <option value="" disabled>{t("command.send.pick")}</option>
+      {#each op.slots.filter((x) => runs || x.wing === wingId) as x (x.id)}<option value={String(x.id)}>{op.wings.find((w) => w.id === x.wing)?.tag} · {x.role}</option>{/each}
+      {#if op.reserve !== false && runs}<option value="none">{t("command.reserve.title")}</option>{/if}
     </select>
   {/if}
 {/snippet}
@@ -834,7 +891,7 @@
   >
     <div class="line1">
       <button class="nm tap" onclick={() => onOpenMember(p.member)}
-        >{p.name}{#if p.answer === "maybe"}<em>maybe</em>{/if}</button
+        >{p.name}{#if p.answer === "maybe"}<em>{t("ops.maybe")}</em>{/if}</button
       >
       {@render moveTo(p, wingId)}
     </div>
@@ -843,8 +900,8 @@
     >
     {#if (soon && (!r || bad.length)) || op.ready_check_at || prepShow}
       <div class="cks">
-        {#if soon && !r}<span class="ck bad" title="They don't have a PC linked, so the game can't show anything.">NO PC</span>{/if}
-        {#each bad as [k, short, long] (k)}<span class="ck {c?.[k]}" title="{long}: {TITLE[c?.[k] as Check]}">{short}</span>{/each}
+        {#if soon && !r}<span class="ck bad" title={t("command.no_pc.title")}>{t("command.no_pc.chip")}</span>{/if}
+        {#each bad as k (k)}<span class="ck {c?.[k]}" title={checkTitle(k, c?.[k] as Check)}>{short(k)}</span>{/each}
         {#if prepShow && pt}{@render prepChip(pt)}{/if}
         {@render ready(p)}
       </div>
@@ -854,13 +911,13 @@
 
 <!-- Prep (decision 104): PREP when all's done, else how much; CAN'T while something can't be
      done (amber once acknowledged: someone's on it). -->
-{#snippet prepChip(t: { done: number; of: number; cant: unknown[]; unacked: unknown[] })}
-  {#if t.cant.length}
-    <span class="ck {t.unacked.length ? 'bad' : 'warn'}" title={t.unacked.length ? "They can't do something, and nobody has acknowledged it yet." : "They can't do something, and someone has acknowledged it."}>CAN'T</span>
-  {:else if t.done === t.of}
-    <span class="ck good" title="Prep: all done">PREP</span>
+{#snippet prepChip(pt: { done: number; of: number; cant: unknown[]; unacked: unknown[] })}
+  {#if pt.cant.length}
+    <span class="ck {pt.unacked.length ? 'bad' : 'warn'}" title={pt.unacked.length ? t("command.prep.chip.cant_open") : t("command.prep.chip.cant_acked")}>{t("command.prep.chip.cant")}</span>
+  {:else if pt.done === pt.of}
+    <span class="ck good" title={t("command.prep.chip.done_title")}>{t("command.prep.chip.done")}</span>
   {:else}
-    <span class="ck warn" title="Prep: {t.done} of {t.of} done">PREP {t.done}/{t.of}</span>
+    <span class="ck warn" title={t("command.prep.chip.some_title", { done: pt.done, of: pt.of })}>{t("command.prep.chip.some", { count: `${pt.done}/${pt.of}` })}</span>
   {/if}
 {/snippet}
 
@@ -869,8 +926,8 @@
 {#snippet ready(p: Op["signups"][number])}
   {#if op.ready_check_at}
     {@const yes = isReady(op, p)}
-    <span class="ck rd" class:good={yes} title={yes ? "They're ready." : "They haven't answered the ready check yet."}
-      >{yes ? "READY" : "WAITING"}</span
+    <span class="ck rd" class:good={yes} title={yes ? t("command.ready.title_yes") : t("command.ready.title_no")}
+      >{yes ? t("command.ready.chip_yes") : t("command.ready.chip_no")}</span
     >
   {/if}
 {/snippet}
@@ -880,11 +937,11 @@
   {@const c = checks.get(p.member)}
   {@const pt = tallies.get(p.member)}
   <div class="strip">
-    <small class="role">{s ? `${s.parent !== null ? "↳ " : ""}${s.role}` : "Reserve"}{#if p.answer === "maybe"} <em>maybe</em>{/if}</small>
+    <small class="role">{s ? `${s.parent !== null ? "↳ " : ""}${s.role}` : t("command.reserve.title")}{#if p.answer === "maybe"}<em>{t("ops.maybe")}</em>{/if}</small>
     <div class="cks">
-      {#each c ? LABELS : [] as [k, short, long] (k)}
+      {#each c ? CHECKS : [] as k (k)}
         {#if c?.[k] != null && c[k] !== "good"}
-          <span class="ck {c[k]}" title="{long}: {TITLE[c[k] as Check]}">{short}</span>
+          <span class="ck {c[k]}" title={checkTitle(k, c[k] as Check)}>{short(k)}</span>
         {/if}
       {/each}
       {#if pt}{@render prepChip(pt)}{/if}
@@ -900,24 +957,24 @@
   {@const rank = r?.rank != null ? ranks.find((x) => x.id === r.rank) : undefined}
   <div class="who">
     <div class="line1">
-      <small class="role">{s ? `${s.parent !== null ? "↳ " : ""}${s.role}` : "Reserve"}</small>
+      <small class="role">{s ? `${s.parent !== null ? "↳ " : ""}${s.role}` : t("command.reserve.title")}</small>
     </div>
     <div class="line1">
       <button class="nm tap" onclick={() => onOpenMember(p.member)}
-        >{p.name}{#if rank}{" "}<RankChip {rank} />{/if}{#if p.answer === "maybe"}<em>maybe</em>{/if}</button
+        >{p.name}{#if rank}{" "}<RankChip {rank} />{/if}{#if p.answer === "maybe"}<em>{t("ops.maybe")}</em>{/if}</button
       >
       {@render moveTo(p, wingId)}
     </div>
     <small class="doing">
-      {#if !r}no PC linked{:else if r.ship}{r.ship.model}{modeOf(r.ship) ? ` · ${modeOf(r.ship)}` : ""}{r.location?.landing ? ` · ${r.location.landing}` : ""}{:else if r.presence === "offline"}offline{:else if r.presence === "idle"}agent on · not in game{:else}{r.location?.aboard ? `aboard ${r.location.aboard.ship}` : "on foot"}{r.location?.landing ? ` · ${r.location.landing}` : ""}{/if}
-      {#if s}<span class="asks"> · wants {shipText(s, op)}</span>{/if}
+      {#if !r}{t("wings.presence.none")}{:else if r.ship}{@const mode = modeOf(r.ship)}{r.ship.model}{mode ? ` · ${modeText(mode)}` : ""}{r.location?.landing ? ` · ${r.location.landing}` : ""}{:else if r.presence === "offline"}{t("wings.presence.offline")}{:else if r.presence === "idle"}{t("command.doing.idle")}{:else}{r.location?.aboard ? t("command.doing.aboard", { ship: r.location.aboard.ship }) : t("command.doing.foot")}{r.location?.landing ? ` · ${r.location.landing}` : ""}{/if}
+      {#if s}<span class="asks">· {t("command.doing.wants", { ship: shipText(s, op) })}</span>{/if}
     </small>
     {#if c || op.ready_check_at || pt}
       <div class="cks">
-        {#each c ? LABELS : [] as [k, short, long] (k)}
+        {#each c ? CHECKS : [] as k (k)}
           {#if c?.[k] != null}
-            <span class="ck {c[k]}" title="{long}: {TITLE[c[k] as Check]}"
-              >{k === "fuel" && r?.ship?.h2_fuel != null && c.fuel === "warn" ? `${Math.round(r.ship.h2_fuel * 100)}%` : short}</span
+            <span class="ck {c[k]}" title={checkTitle(k, c[k] as Check)}
+              >{k === "fuel" && r?.ship?.h2_fuel != null && c.fuel === "warn" ? pct(r.ship.h2_fuel) : short(k)}</span
             >
           {/if}
         {/each}
@@ -927,28 +984,28 @@
     {/if}
     {#if pt && pt.done < pt.of}
       {@const lines = prepLines(op, p.member, roster).filter((l) => l.state !== "done")}
-      <ul class="prepleft" aria-label="{p.name}'s prep left">
+      <ul class="prepleft" aria-label={t("command.prepleft.label", { name: p.name })}>
         {#if !pt.done && lines.length > 3}
-          <li><i>○</i> Nothing's checked off yet, with {lines.length} to go</li>
+          <li><i>○</i> {t("command.prepleft.none", { n: lines.length })}</li>
         {:else}
           {#each lines as l (l.item.id)}
             {#if l.state === "cant"}
               <li class="bad">
                 <i>✕</i><span
-                  >{l.item.text}{l.answer?.reason ? `: ${l.answer.reason}` : ""}{#if l.answer?.ack_by}<em> · acknowledged by {name(l.answer.ack_by)}</em>{/if}</span
+                  >{l.answer?.reason ? t("command.prepleft.why", { item: l.item.text, why: l.answer.reason }) : l.item.text}{#if l.answer?.ack_by}<em>· {t("command.prepleft.acked", { name: String(name(l.answer.ack_by)) })}</em>{/if}</span
                 >
               </li>
               {#if !l.answer?.ack_by && acks(p.member)}
-                <li class="ackrow"><button class="set-btn small tap" disabled={busy} onclick={() => call("prep_ack", { id: l.item.id, member: p.member })}>Acknowledge</button></li>
+                <li class="ackrow"><button class="set-btn small tap" disabled={busy} onclick={() => call("prep_ack", { id: l.item.id, member: p.member })}>{t("command.fix.ack")}</button></li>
               {/if}
             {:else}
-              <li><i>○</i><span>{l.item.text}{l.reading ? ` (the game sees ${l.reading.text})` : ""}</span></li>
+              <li><i>○</i><span>{l.item.text}{l.reading ? ` ${prepSeen(l)}` : ""}</span></li>
             {/if}
           {/each}
         {/if}
       </ul>
     {/if}
-    {#if p.note}<small class="note">"{p.note}"</small>{/if}
+    {#if p.note}<small class="note">{t("ops.quote", { text: p.note })}</small>{/if}
   </div>
 {/snippet}
 

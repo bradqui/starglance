@@ -3,6 +3,9 @@
     enabled: boolean;
     running: boolean;
     error: string | null;
+    /** `error`'s code and values (decision 336.1; lib/told.ts). */
+    error_code?: string | null;
+    error_values?: Record<string, string | number> | null;
     port: number;
     addresses: string[];
     code: { code: string; expires_in: number; tries: number } | null;
@@ -34,6 +37,8 @@
       names: string;
       status: "off" | "idle" | "working" | "ready" | "error";
       error: string | null;
+      error_code?: string | null;
+      error_values?: Record<string, string | number> | null;
       name: string | null;
       url: string | null;
       resolves: boolean | null;
@@ -53,7 +58,8 @@
   import Ask from "./settings/Ask.svelte";
   import Row from "./settings/Row.svelte";
   import Toggle from "./settings/Toggle.svelte";
-
+  import { t } from "../lib/lang/lang.svelte";
+  import { beside } from "../lib/told";
 
   let {
     lan,
@@ -75,8 +81,8 @@
   $effect(() => {
     if (!lan.running) return;
     const quick = lan.code || lan.secure?.status === "working";
-    const t = setInterval(() => void refresh().catch(() => {}), quick ? 2000 : 15000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => void refresh().catch(() => {}), quick ? 2000 : 15000);
+    return () => clearInterval(timer);
   });
 
   // The code's countdown, between check-backs.
@@ -90,8 +96,8 @@
   });
   $effect(() => {
     if (!lan.code) return;
-    const t = setInterval(() => (now = Date.now()), 1000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => (now = Date.now()), 1000);
+    return () => clearInterval(timer);
   });
   const left = $derived(lan.code ? Math.max(0, lan.code.expires_in - Math.floor((now - codeAt) / 1000)) : 0);
   const clock = $derived(`${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`);
@@ -116,7 +122,7 @@
   function setNames(el: HTMLSelectElement): void {
     const choice = el.value;
     if (choice === "custom") {
-      const url = prompt("Your name service's address (https://…):", customNames || "https://");
+      const url = prompt(t("devices.secure.prompt"), customNames || "https://");
       if (!url) {
         el.value = namesChoice;
         return;
@@ -126,13 +132,13 @@
     } else void act("names", "lan/names", { names: choice });
   }
   const secureText = $derived.by(() => {
-    if (!secure || secure.status === "off") return "Devices connect over plain HTTP.";
-    if (secure.status === "idle") return "Starts the first time you pair a device.";
-    if (secure.status === "working") return "Getting this PC's secure name…";
-    if (secure.status === "error") return `Starglance couldn't get a secure name, so devices will pair over plain HTTP for now. ${secure.error ?? ""}`;
+    if (!secure || secure.status === "off") return t("devices.secure.off_hint");
+    if (secure.status === "idle") return t("devices.secure.idle");
+    if (secure.status === "working") return t("devices.secure.working");
+    if (secure.status === "error") return t("devices.secure.error", { error: beside(secure, "error")?.() ?? secure.error ?? "" });
     if (secure.resolves === false)
-      return `Your router won't look up ${secure.name}, so devices pair over plain HTTP. Allow ${secure.name?.split(".").slice(1).join(".")} in the router's DNS rebinding protection, or use a phone with private DNS turned on.`;
-    return `On, at ${secure.url}`;
+      return t("devices.secure.unresolved", { name: String(secure.name), domain: String(secure.name?.split(".").slice(1).join(".")) });
+    return t("devices.secure.on", { url: String(secure.url) });
   });
 
   /** The QR: the pairing page with the code filled in. Dark on light, whatever the theme:
@@ -150,10 +156,10 @@
 
   function ago(ms: number): string {
     const s = Math.max(0, (Date.now() - ms) / 1000);
-    if (s < 90) return "just now";
-    if (s < 3600) return `${Math.round(s / 60)} min ago`;
-    if (s < 86400 * 2) return `${Math.round(s / 3600)} h ago`;
-    return `${Math.round(s / 86400)} days ago`;
+    if (s < 90) return t("devices.ago.now");
+    if (s < 3600) return t("devices.ago.minutes", { n: Math.round(s / 60) });
+    if (s < 86400 * 2) return t("devices.ago.hours", { n: Math.round(s / 3600) });
+    return t("devices.ago.days", { n: String(Math.round(s / 86400)) });
   }
 
   // Naming a device, in its row (decision 227.1).
@@ -170,32 +176,23 @@
   const forget = (id: string | null) => act(`forget-${id ?? "all"}`, "lan/forget", { id });
 </script>
 
-<Group title="Other devices">
-  {#snippet note()}
-    {#if lan.running}
-      If Windows asks, allow Starglance on private networks.
-      {#if secureUrl}New devices pair over HTTPS. Any you paired over plain HTTP stay that way until you pair them
-        again.{:else}It's plain HTTP, so use it at home and not on public Wi-Fi.{/if}
-    {:else}
-      Put this cockpit view and your fleet on a tablet or phone on your home network.
-    {/if}
-  {/snippet}
+<Group title={t("devices.title")} note={t(!lan.running ? "devices.note.off" : secureUrl ? "devices.note.https" : "devices.note.http")}>
   <Toggle
-    label="Show on other devices"
-    hint="Paired devices can only watch, unless you give them Actions or Full control."
+    label={t("devices.show.label")}
+    hint={t("devices.show.hint")}
     checked={lan.enabled}
     disabled={busy === "lan"}
     onchange={(on) => act("lan", "lan", { on })}
   >
     {#snippet more()}
-      {#if lan.error}<p class="set-alert" role="alert">{lan.error}</p>{/if}
+      {#if lan.error}<p class="set-alert" role="alert">{beside(lan, "error")?.()}</p>{/if}
     {/snippet}
   </Toggle>
 
   {#if fleets || lan.devices.some((d) => d.actions || d.full)}
     <Toggle
-      label="Pause other devices"
-      hint="Stops devices and your fleets' pages from using Actions or changing anything. They can still watch. You can also do this from the tray."
+      label={t("devices.pause.label")}
+      hint={t("devices.pause.hint")}
       checked={!!lan.paused}
       disabled={busy === "pause"}
       onchange={(paused) => act("pause", "lan/pause", { paused })}
@@ -203,38 +200,38 @@
   {/if}
 
   {#if lan.running}
-    <Row label="On the device, open">
+    <Row label={t("devices.open.label")}>
       {#snippet hint()}
-        <b class="addr">{main}</b>{#if others.length}<span class="others">or {others.join(" · ")}</span>{/if}
+        <b class="addr">{main}</b>{#if others.length}<span class="others">{t("devices.open.or", { addresses: others.join(" · ") })}</span>{/if}
       {/snippet}
-      <button class="set-btn copy" onclick={copyAddress} title="If the device can't scan the code, paste this address there and type the pairing code."
-        >{copied ? "Copied" : "Copy address"}</button
+      <button class="set-btn copy" onclick={copyAddress} title={t("devices.copy.title")}
+        >{t(copied ? "devices.copy.done" : "devices.copy.button")}</button
       >
     </Row>
 
     {#if lan.code}
-      <Row label="Pair a device" stack>
+      <Row label={t("devices.pair.label")} stack>
         {#snippet more()}
           <div class="pair">
             {#if qr}
-              <svg class="qr" viewBox="-2 -2 {qr.n + 4} {qr.n + 4}" shape-rendering="crispEdges" role="img" aria-label="QR code for pairing">
+              <svg class="qr" viewBox="-2 -2 {qr.n + 4} {qr.n + 4}" shape-rendering="crispEdges" role="img" aria-label={t("devices.pair.qr")}>
                 <rect x="-2" y="-2" width={qr.n + 4} height={qr.n + 4} />
                 <path d={qr.d} />
               </svg>
             {/if}
             <div class="codebox">
-              {#if secureUrl}<span class="lock">HTTPS</span>{/if}
-              <span class="label">Pairing code</span>
+              {#if secureUrl}<span class="lock">{t("devices.pair.https")}</span>{/if}
+              <span class="label">{t("devices.pair.code")}</span>
               <b class="display code">{lan.code?.code.slice(0, 3)} {lan.code?.code.slice(3)}</b>
-              <small>Scan the QR code or type this code. You have {clock} left.</small>
-              <button class="set-btn" onclick={() => act("code", "lan/code", { cancel: true })}>Cancel</button>
+              <small>{t("devices.pair.how", { time: clock })}</small>
+              <button class="set-btn" onclick={() => act("code", "lan/code", { cancel: true })}>{t("devices.pair.cancel")}</button>
             </div>
           </div>
         {/snippet}
       </Row>
     {:else}
-      <Row label="Pair a device" hint="You only have to pair each device once.">
-        <button class="set-btn primary" disabled={busy === "code"} onclick={() => act("code", "lan/code", {})}>Pair</button>
+      <Row label={t("devices.pair.label")} hint={t("devices.pair.hint")}>
+        <button class="set-btn primary" disabled={busy === "code"} onclick={() => act("code", "lan/code", {})}>{t("devices.pair.button")}</button>
       </Row>
     {/if}
 
@@ -242,9 +239,9 @@
       <Row label={d.name}>
         {#snippet hint()}
           <span class="seen"
-            ><span class="set-dot" class:ok={d.online}></span>{d.online ? "Watching now" : `Last seen ${ago(d.seen)}`} · paired {ago(
-              d.paired,
-            )}</span
+            ><span class="set-dot" class:ok={d.online}></span>{d.online
+              ? t("devices.device.watching", { paired: ago(d.paired) })
+              : t("devices.device.seen", { seen: ago(d.seen), paired: ago(d.paired) })}</span
           >
         {/snippet}
         <button
@@ -253,12 +250,12 @@
           onclick={() => {
             newName = d.name;
             naming = naming === d.id ? null : d.id;
-          }}>Rename</button
+          }}>{t("devices.device.rename")}</button
         >
         <Ask
           class="set-btn danger"
-          label="Remove"
-          question="Remove {d.name}? It will stop showing this PC right away."
+          label={t("devices.device.remove")}
+          question={t("devices.device.remove_question", { name: d.name })}
           danger
           disabled={busy === `forget-${d.id}`}
           onyes={() => forget(d.id)}
@@ -272,8 +269,8 @@
                 maxlength="40"
                 autocomplete="off"
                 spellcheck="false"
-                aria-label="Name for {d.name}"
-                placeholder={d.named ? "Leave empty for its own name" : "Kitchen tablet"}
+                aria-label={t("devices.device.name_for", { name: d.name })}
+                placeholder={t(d.named ? "devices.device.name_empty" : "devices.device.name_example")}
                 bind:value={newName}
                 use:focus
                 onkeydown={(e) => {
@@ -283,45 +280,40 @@
                   }
                 }}
               />
-              <button class="set-btn primary" type="submit">Save</button>
+              <button class="set-btn primary" type="submit">{t("kit.save")}</button>
             </form>
           {/if}
           <div class="set-card sub">
             {#if d.again}
               <Row
-                label="Is this a device you paired before?"
-                hint="{d.again.name}, last seen {ago(d.again.seen)}, is already on this list. If this is the same device, it takes over that place{d
-                  .again.keeps
-                  ? ' and keeps its Actions and Full control switches'
-                  : ''}."
+                label={t("devices.again.label")}
+                hint={t("devices.again.hint", { name: d.again.name, seen: ago(d.again.seen), keeps: d.again.keeps ? "yes" : "no" })}
                 stack
               >
                 <button
                   class="set-btn primary"
                   disabled={busy === `same-${d.id}`}
-                  onclick={() => act(`same-${d.id}`, "lan/same", { id: d.id, same: true })}>Same device</button
+                  onclick={() => act(`same-${d.id}`, "lan/same", { id: d.id, same: true })}>{t("devices.again.same")}</button
                 >
                 <button
                   class="set-btn"
                   disabled={busy === `same-${d.id}`}
-                  onclick={() => act(`same-${d.id}`, "lan/same", { id: d.id, same: false })}>Keep both</button
+                  onclick={() => act(`same-${d.id}`, "lan/same", { id: d.id, same: false })}>{t("devices.again.both")}</button
                 >
               </Row>
             {/if}
             {#if d.secure}
               <Toggle
-                label="Actions"
-                hint={d.full ? "On with Full control." : "Lets this device use your buttons in the game."}
+                label={t("devices.actions.label")}
+                hint={t(d.full ? "devices.full.includes" : "devices.actions.hint")}
                 checked={!!d.actions}
                 disabled={busy === `dev-${d.id}` || !!d.full}
                 onchange={(actions) => act(`dev-${d.id}`, "lan/device", { id: d.id, actions })}
               />
               {#if d.actions}
                 <Toggle
-                  label="Guarded actions"
-                  hint={d.full
-                    ? "On with Full control."
-                    : "Adds eject, emergency exit, respawn, and the door locks, which you can't undo."}
+                  label={t("devices.guarded.label")}
+                  hint={t(d.full ? "devices.full.includes" : "devices.guarded.hint")}
                   checked={!!d.guarded}
                   disabled={busy === `dev-${d.id}` || !!d.full}
                   onchange={(guarded) => act(`dev-${d.id}`, "lan/device", { id: d.id, guarded })}
@@ -329,39 +321,37 @@
               {/if}
               {#if d.full_ended}
                 <Row
-                  label="Full control was switched off"
-                  hint="Full control now includes every Action, guarded ones too. Switch it on again if you want that for this device."
+                  label={t("devices.full.ended.label")}
+                  hint={t("devices.full.ended.hint")}
                   stack
                 >
                   <button
                     class="set-btn"
                     disabled={busy === `dev-${d.id}`}
-                    onclick={() => act(`dev-${d.id}`, "lan/device", { id: d.id, noted: true })}>OK</button
+                    onclick={() => act(`dev-${d.id}`, "lan/device", { id: d.id, noted: true })}>{t("devices.full.ended.ok")}</button
                   >
                 </Row>
               {/if}
               <Toggle
-                label="Full control"
-                hint={d.full
-                  ? "This device can do most of what you can do here, and use every Action. It can't join a fleet, change a fleet's Actions switches, change this list, install updates, or control the window. You'll see a notice for each change it makes."
-                  : "Lets this device do most of what you can do here, including every Action and Fleet settings signed in as you. So could anyone holding it unlocked."}
+                label={t("devices.full.label")}
+                hint={t(d.full ? "devices.full.on" : "devices.full.off")}
                 checked={!!d.full}
                 disabled={busy === `dev-${d.id}`}
                 onchange={(full) => act(`dev-${d.id}`, "lan/device", { id: d.id, full })}
               />
             {:else}
-              <Row label="Watch only" hint="You paired this one over plain HTTP. Pair it again to use Actions or Full control." off />
+              <Row label={t("devices.watch_only.label")} hint={t("devices.watch_only.hint")} off />
             {/if}
           </div>
         {/snippet}
       </Row>
     {/each}
     {#if lan.devices.length > 1}
-      <Row label="Every paired device" hint="They all stop showing this PC right away.">
+      <Row label={t("devices.all.label")} hint={t("devices.all.hint")}>
         <Ask
           class="set-btn danger"
-          label="Remove all"
-          question="Remove every device? They will all stop showing this PC right away."
+          label={t("devices.all.remove")}
+          question={t("devices.all.question")}
           danger
           disabled={busy === "forget-all"}
           onyes={() => forget(null)}
@@ -369,17 +359,17 @@
       </Row>
     {/if}
 
-    <Row label="Secure connection" hint={secureText}>
+    <Row label={t("devices.secure.label")} hint={secureText}>
       <select
         class="set-select"
-        aria-label="Secure connection"
+        aria-label={t("devices.secure.label")}
         value={namesChoice}
         disabled={busy === "names"}
         onchange={(e) => setNames(e.currentTarget)}
       >
-        <option value="starglance">Starglance name service</option>
-        <option value="custom">My own name service…</option>
-        <option value="off">Off</option>
+        <option value="starglance">{t("devices.secure.starglance")}</option>
+        <option value="custom">{t("devices.secure.custom")}</option>
+        <option value="off">{t("devices.secure.off")}</option>
       </select>
     </Row>
   {/if}

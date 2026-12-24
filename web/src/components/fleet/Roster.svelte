@@ -2,12 +2,14 @@
   import { ease, slides } from "../../lib/motion";
   import { chipOf } from "../../lib/mode";
   import { driveOfMember } from "../../lib/quantum";
-  import { ago, LIGHT_NAMES, placeName, ROLE_NAMES } from "../../lib/format";
+  import { ago, placeName, roleName } from "../../lib/format";
+  import { maybe, t } from "../../lib/lang/lang.svelte";
   import type { MemberSummary, Op, Rank, Wing } from "../../lib/types";
   import RankChip from "./RankChip.svelte";
   import { footLine, groupRoster, type GroupBy } from "./roster";
   import WingTag from "./WingTag.svelte";
   import DockHide from "../DockHide.svelte";
+  import T from "../T.svelte";
 
   let {
     rows,
@@ -69,37 +71,30 @@
       /* fine */
     }
   }
-  const choices = $derived(
-    [
-      ["op", "Op"],
-      ["wing", "Wing"],
-      ["rank", "Rank"],
-      ["ship", "Ship"],
-      ["server", "Server"],
-      ["status", "Status"],
-      ["name", "A–Z"],
-    ].filter(([id]) => (id !== "op" || anyLive) && (id !== "wing" || wings.length) && (id !== "rank" || ranks.length)) as [GroupBy, string][],
-  );
+  // (Each one's word is `roster.by.<id>`, looked up where it's drawn.)
+  const BY: GroupBy[] = ["op", "wing", "rank", "ship", "server", "status", "name"];
+  const choices = $derived(BY.filter((id) => (id !== "op" || anyLive) && (id !== "wing" || wings.length) && (id !== "rank" || ranks.length)));
 
   const wingById = $derived(new Map(wings.map((w) => [w.id, w])));
   const rankById = $derived(new Map(ranks.map((r) => [r.id, r])));
   const groups = $derived(groupRoster(rows, by, myShard, wings, myWing, ranks, ops, me));
 
   function line(m: MemberSummary): string {
-    if (m.presence === "offline") return m.last_seen ? `Offline · ${ago(m.last_seen, now)}` : "Offline";
-    if (m.presence === "stale") return "Connection lost";
-    if (m.presence === "idle") return "Agent on · not in game";
+    if (m.presence === "offline") return m.last_seen ? t("presence.offline_ago", { ago: ago(m.last_seen, now) }) : t("presence.offline");
+    if (m.presence === "stale") return t("presence.stale");
+    if (m.presence === "idle") return t("presence.idle");
     const jump = m.ship?.quantum ? driveOfMember(m.ship) : null;
-    const at = jump ? jump.eta && `${m.location?.route?.destination ?? "Jump"} in ${jump.eta}` : placeName(m.location);
+    const dest = m.location?.route?.destination;
+    const at = jump ? jump.eta && (dest ? t("roster.line.jump_to", { destination: dest, eta: jump.eta }) : t("roster.line.jump", { eta: jump.eta })) : placeName(m.location);
     if (m.ship) {
-      const role = m.role ? ROLE_NAMES[m.role] : null;
-      const base = by === "ship" ? (role ?? "Aboard") : `${m.ship.model}${role ? ` · ${role}` : ""}`;
-      return at ? `${base} · ${at}` : base;
+      const role = m.role ? roleName(m.role) : null;
+      const base = by === "ship" ? (role ?? t("roster.line.aboard")) : role ? t("roster.line.ship_role", { ship: m.ship.model, role }) : m.ship.model;
+      return at ? t("roster.line.at", { what: base, where: at }) : base;
     }
     // Grouped by ship, the group already names the ship they're aboard.
-    if (by === "ship" && m.location?.aboard) return m.locomotion === "eva" ? "EVA" : "On foot";
+    if (by === "ship" && m.location?.aboard) return t("roster.foot.plain", { state: m.locomotion === "eva" ? "eva" : "foot" });
     const foot = footLine(m, nameOf);
-    return at && !m.location?.aboard ? `${foot} · ${at}` : foot;
+    return at && !m.location?.aboard ? t("roster.line.at", { what: foot, where: at }) : foot;
   }
   const names = $derived(new Map(rows.map((r) => [r.id, r.name])));
   const nameOf = (id: string) => names.get(id);
@@ -109,9 +104,9 @@
     if (!s || m.presence === "offline") return null;
     if (s.quantum) {
       const dest = m.location?.route?.destination;
-      return { text: "QT", cls: "qt", title: dest ? `Quantum to ${dest}` : "Quantum travel" };
+      return { text: t("mode.qt"), cls: "qt", title: dest ? t("topbar.quantum_to", { destination: dest }) : t("topbar.quantum") };
     }
-    if (s.powered === false) return { text: "OFF", cls: "off", title: "Powered down" };
+    if (s.powered === false) return { text: t("wingmates.mode.off"), cls: "off", title: t("topbar.powered_down") };
     return chipOf(s);
   }
 </script>
@@ -119,12 +114,12 @@
 <div class="roster panel-frame">
   <div class="head">
     <div class="titlebar">
-      <span class="label panel-title">Roster</span>
-      {#if onHide}<DockHide edge="left" what="the roster" {onHide} />{/if}
+      <span class="label panel-title">{t("roster.title")}</span>
+      {#if onHide}<DockHide edge="left" title={t("dock.hide.roster")} {onHide} />{/if}
     </div>
-    <div class="view-tabs small seg" use:slides={by} role="radiogroup" aria-label="Group by">
-      {#each choices as [id, text] (id)}
-        <button class="tap" role="radio" aria-checked={by === id} class:on={by === id} onclick={() => pick(id)}>{text}</button>
+    <div class="view-tabs small seg" use:slides={by} role="radiogroup" aria-label={t("roster.group_by")}>
+      {#each choices as id (id)}
+        <button class="tap" role="radio" aria-checked={by === id} class:on={by === id} onclick={() => pick(id)}>{t(`roster.by.${id}`)}</button>
       {/each}
     </div>
   </div>
@@ -145,27 +140,27 @@
           {@const lead = by === "wing" && g.wing?.lead === m.id}
           {@const rank = by !== "rank" && m.rank != null ? rankById.get(m.rank) : undefined}
           <button in:ease class="row {m.presence}" class:open={focus === m.id} onclick={() => onOpen(m.id)}>
-            <span class="pres" title={m.presence}></span>
+            <span class="pres" title={t("roster.presence", { state: m.presence })}></span>
             <span class="who">
               <b
-                >{#if wing}<WingTag {wing} />{" "}{/if}{m.name}{#if rank}{" "}<RankChip {rank} />{/if}{#if lead}<span class="lead" title="Wing lead">LEAD</span>{/if}</b
+                >{#if wing}<WingTag {wing} />{" "}{/if}{m.name}{#if rank}{" "}<RankChip {rank} />{/if}{#if lead}<span class="lead" title={t("roster.lead.title")}>{t("roster.lead.chip")}</span>{/if}</b
               >
               <small>{line(m)}</small>
             </span>
             <span class="tags">
-              {#if m.location?.armistice}<span class="z good" title="Armistice zone">ARM</span>{/if}
-              {#if m.location?.restricted}<span class="z bad" title="Restricted area">RES</span>{/if}
-              {#if same && by !== "server"}<span class="z srv" title="On your server">SRV</span>{/if}
+              {#if m.location?.armistice}<span class="z good" title={t("roster.tag.arm_title")}>{t("roster.tag.arm")}</span>{/if}
+              {#if m.location?.restricted}<span class="z bad" title={t("place.restricted.title")}>{t("roster.tag.res")}</span>{/if}
+              {#if same && by !== "server"}<span class="z srv" title={t("roster.tag.srv_title")}>{t("roster.tag.srv")}</span>{/if}
               {#if m.vitals?.injury}
-                <span class="z {m.vitals.injury === 'severe' ? 'bad' : 'warn'}" title="{m.vitals.injury} injury"
-                  >INJ</span
+                <span class="z {m.vitals.injury === 'severe' ? 'bad' : 'warn'}" title={t("roster.tag.inj_title", { severity: m.vitals.injury })}
+                  >{t("roster.tag.inj")}</span
                 >
               {/if}
               {#if m.ship?.alarm}
                 <span
                   class="alarm {m.ship.alarm}"
-                  title={m.ship.lights.map((l) => LIGHT_NAMES[l] ?? l).join(", ")}
-                  aria-label="Warning: {m.ship.lights.join(', ')}">!</span
+                  title={m.ship.lights.map((l) => maybe(`light.${l}`) ?? l).join(", ")}
+                  aria-label={t("roster.alarm", { lights: m.ship.lights.join(", ") })}>!</span
                 >
               {/if}
               {#if md}<span class="mode {md.cls}" title={md.title}>{md.text}</span>{/if}
@@ -174,18 +169,15 @@
               {@const fuel = m.ship.h2_fuel}
               {@const hp = m.vitals?.health ?? null}
               <span class="meters" aria-hidden="true">
-                <i class="fuel" class:low={fuel != null && fuel < 0.25} style:--v={fuel ?? 0} title="Fuel"></i>
-                <i class="hp" class:low={hp != null && hp < 0.5} style:--v={hp ?? 0} title="Health"></i>
+                <i class="fuel" class:low={fuel != null && fuel < 0.25} style:--v={fuel ?? 0} title={t("roster.meter.fuel")}></i>
+                <i class="hp" class:low={hp != null && hp < 0.5} style:--v={hp ?? 0} title={t("roster.meter.health")}></i>
               </span>
             {/if}
           </button>
         {/each}
       </section>
     {:else}
-      <p class="empty">
-        Nobody has linked a PC yet. Admins make invite links (your name → Admin → Invites); players run
-        <code>starglance link &lt;invite link&gt;</code>.
-      </p>
+      <p class="empty"><T id="roster.empty" values={{ admin: t("fleet.bar.menu.admin"), invites: t("admin.tab.invites") }} /></p>
     {/each}
   </div>
 </div>
@@ -445,7 +437,8 @@
     padding: 12px;
     margin: 0;
   }
-  code {
+  /* (The command is drawn by T.svelte, from the message.) */
+  .empty :global(code) {
     font-family: var(--mono);
     font-size: 0.85em;
   }

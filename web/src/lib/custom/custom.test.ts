@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import en from "../../lang/en.json";
 import {
   autoLayout, blank, canSwitch, choices, cleanText, copyFor, framed, freeSpot, MAX_LAYOUTS, MAX_PARTS, named, NAME_LEN, needsFleet, parseLayout, parseLayouts, placeAt, resized,
-  screenOf, SCREEN_IDS, SCREENS, shownLayout, tooSmall, withBox, withCopy, without, withPart, type CustomLayout, type LayoutPart, type NewPart, type PanelPart, type ScreenId,
+  screenKey, screenName, screenOf, SCREEN_IDS, SCREENS, shownLayout, tooSmall, withBox, withCopy, without, withPart, type CustomLayout, type LayoutPart, type NewPart, type PanelPart, type ScreenId,
 } from "./model";
+import { SAMPLES } from "./sample";
 import { starter, starterRows, STARTERS } from "./starters";
 
 const speed: NewPart = { kind: "reading", reading: "speed", display: "number" };
@@ -83,7 +85,7 @@ describe("placing", () => {
 describe("the starters", () => {
   for (const s of STARTERS)
     for (const screen of SCREEN_IDS)
-      it(`${s.name} for ${SCREENS[screen].name}`, () => {
+      it(`${s.id} for ${screen}`, () => {
         for (const fleet of [true, false]) {
           const l = starter(s.id, screen, { fleet });
           // Every part is there: none was dropped for overlapping, sticking out or a wrong name.
@@ -230,5 +232,18 @@ describe("reading a layout", () => {
     expect(new Set(parseLayouts([raw([]), raw([])]).map((l) => l.id)).size).toBe(2);
     expect([...cleanText("🚀".repeat(400))]).toHaveLength(NAME_LEN);
     expect(cleanText("a\u200b\u2066b\u3164c\t\td")).toBe("a b c d");
+  });
+});
+
+describe("the words", () => {
+  // A starter's name is kept in the layout that's made from it, as if the player had typed
+  // it, so the table has it: what's shown is the key, and the two say the same in English.
+  it("shows a starter by the name it's kept under", () => {
+    for (const s of STARTERS) expect(en[`starter.${s.id}.name`], s.id).toBe(s.name);
+  });
+  it("has the words of every table that holds only ids", () => {
+    for (const id of SCREEN_IDS) expect(en[`screen.${screenKey(id)}.name`] && screenName(id), id).toBe(en[`screen.${screenKey(id)}.name`]);
+    for (const s of STARTERS) expect(en[`starter.${s.id}.blurb`], s.id).toBeTruthy();
+    for (const s of SAMPLES) expect(en[`custom.preview.${s.id}`], s.id).toBeTruthy();
   });
 });

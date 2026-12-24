@@ -4,6 +4,7 @@
   import type { PanelCtx } from "../lib/context";
   import { eventPanel, eventTone } from "../lib/format";
   import { arrange, type Deck, type FixedLayout } from "../lib/layouts";
+  import { t } from "../lib/lang/lang.svelte";
   import { gridRows, PANELS, standsBy, type Layout, type PanelId, type Span } from "../lib/panels";
   import PanelFrame from "./PanelFrame.svelte";
   import OpPanel from "./panels/OpPanel.svelte";
@@ -48,7 +49,7 @@
   const liveOp = $derived(liveOpFor(ctx.wing));
   const commandsLive = $derived(!!liveOp && (liveOp.commander === opMe || liveOp.deputy === opMe));
   const panelOf = (id: PanelId) => (id === "wingmates" && liveOp ? OpPanel : PANEL_VIEWS[id]);
-  const titleOf = (id: PanelId) => (id === "wingmates" && liveOp ? "Op" : PANELS[id].title);
+  const titleOf = (id: PanelId) => (id === "wingmates" && liveOp ? t("dash.op.title") : t(`panel.${id}.title`));
   // Where the panels stack (a phone, a small window), the Op panel comes right after the
   // dashboard's own readings, ahead of the contract, activity and the rest.
   const DASH = new Set<PanelId>(["heading", "flight", "ship", "warnings", "status", "trends", "fuel", "power", "weapons", "vitals", "environment"]);
@@ -190,7 +191,7 @@
 </script>
 
 {#snippet opLink()}
-  <button class="set-btn small tap op-link" onclick={openOpTab} title="Open {commandsLive ? "the op's teams" : 'your team'} on the op's tab">{commandsLive ? "Teams" : "Your team"} ›</button>
+  <button class="set-btn small tap op-link" onclick={openOpTab} title={t("dash.op.open", { who: commandsLive ? "commander" : "member" })}>{commandsLive ? t("dash.op.teams") : t("dash.op.team")} ›</button>
 {/snippet}
 
 {#if arrangement}
@@ -217,7 +218,7 @@
           pulse={pulses[id] ?? null}
         >
           {#if standsBy(id, !!ctx.ship, logOnly)}
-            <p class="standby">Standby · {logOnly ? "no telemetry from the game" : "not in a ship"}</p>
+            <p class="standby">{t("dash.standby", { why: logOnly ? "log" : "ship" })}</p>
           {:else}
             <Panel ctx={pctx} />
           {/if}
@@ -266,7 +267,7 @@
         onMove={(d) => move(slot.id, d)}
       >
         {#if standsBy(slot.id, !!ctx.ship, logOnly)}
-          <p class="standby">Standby · {logOnly ? "no telemetry from the game" : "not in a ship"}</p>
+          <p class="standby">{t("dash.standby", { why: logOnly ? "log" : "ship" })}</p>
         {:else}
           <Panel ctx={pctx} />
         {/if}
