@@ -132,7 +132,8 @@ export const TOOLS: { id: ToolId; name: string; sub: string; icon: string }[] = 
     id: "shopping",
     name: "Requisitions",
     sub: "What you need, and where to get it",
-    icon: "M2 3h2l1.6 7h6.6l1.3-5H4.6 M6.5 13h.01 M11.5 13h.01",
+    // A clipboard: its board, its clip and its lines.
+    icon: "M5.5 3.5h-2v10.5h9V3.5h-2 M5.5 2h5v3h-5z M6 8h4 M6 11h4",
   },
 ];
 
