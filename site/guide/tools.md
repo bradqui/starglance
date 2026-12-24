@@ -4,7 +4,7 @@ description: "Starglance's Tools view keeps your own records on your PC, such as
 
 # Tools
 
-**Tools** is a view of its own, beside Cockpit and Fleet: your own work over hours and days, with the game running or not. Pick it from the **View** list in the top bar, and the tool from the **Tool** list beside it. On a phone it's **Tools** in the bar along the bottom, and with more than one tool they're a row at the top. To make room, a fleet's **Ops** is inside **Fleet**, beside its roster and cards.
+**Tools** is a view of its own, beside Cockpit and Fleet: your own work over hours and days, with the game running or not. Pick it from the **View** list in the top bar, and the tool from the **Tool** list beside it. On a phone it's **Tools** in the bar along the bottom. With more than one tool, the button at the top says which one you're in: tap it, or tap **Tools** again, to see them all and pick another. To make room, a fleet's **Ops** is inside **Fleet**, beside its roster and cards.
 
 There are four tools so far:
 
@@ -35,6 +35,7 @@ The game doesn't tell Starglance anything about ore, so you copy it from the gam
 - **One bag exactly:** pick a bag to enter just that one. What it gained is first taken from the bags that shared with it, so nothing is counted twice.
 - **Unload** a mining ship into your carrier: its full bags go into the carrier, and you pick the empties that go back on the rack. Moving ore never counts as mining it. If you've been in mining mode since your last update, the ship's card reminds you to update first.
 - **On a tablet or the PC**, the top of the page stays put: your ships and the ore table scroll on the left, and **Update contents** is always on the right (below them on a tablet held upright). Click or tap a ship or a bag to update it there.
+- **Edit…** on a ship's card changes your name for it, what it's for, its bag slots and the bags it takes. Bags never leave the rack by themselves, so to have fewer slots than bags on it, stow or move some first. A mining ship you turn into a carrier has its bags stowed with what's in them, and keeps its number of slots for when it mines again. What you mined never changes.
 - **Lost or swapped something?** **Remove…** on a ship's card, or beside bags that aren't in a ship:
   - **Some bags:** tick the ones that are gone.
   - **All cargo:** the ship was destroyed and you'll claim it again. Its bags and ore are lost; the ship stays on your list, empty.
