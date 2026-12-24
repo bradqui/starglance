@@ -3,6 +3,7 @@
   import { actionsStore } from "../../lib/actions/store.svelte";
   import { cleanText, copyFor, MAX_LAYOUTS, NAME_LEN, SCREENS, type ScreenId } from "../../lib/custom/model";
   import { layoutStore } from "../../lib/custom/store.svelte";
+  import { t } from "../../lib/lang/lang.svelte";
   import { buildTheme } from "../../lib/look/build";
   import { MAX_THEMES, newThemeId } from "../../lib/look/model";
   import { themeStore } from "../../lib/look/store.svelte";
@@ -49,17 +50,17 @@
   let now = $state(true);
 
   const layout = $derived(theirs && !theirNames ? plainButtons(theirs) : theirs);
-  const what = $derived(theirs ? (their ? "layout and theme" : "layout") : "theme");
+  const what = $derived(theirs ? (their ? "both" : "layout") : "theme");
   const suggested = $derived(theirs ? layoutStore.freeName(theirs.name, theirs.screen) : themeStore.freeName(their!.name));
   const room = $derived(theirs ? layoutStore.room : themeStore.room);
   const drawn = $derived(their && (!theirs || (withTheme && themeStore.room)) ? buildTheme(their) : theme);
 
   function add() {
     if (their && themeStore.room && (!theirs || withTheme)) {
-      const t = { ...their, id: newThemeId(), name: themeStore.freeName((!theirs && cleanText(typed)) || their.name) };
-      themeStore.put(t);
+      const mine = { ...their, id: newThemeId(), name: themeStore.freeName((!theirs && cleanText(typed)) || their.name) };
+      themeStore.put(mine);
       if (now && (!theirs || fits)) {
-        prefs.theme = t.id;
+        prefs.theme = mine.id;
         if (!theirs) prefs.scheme = scheme;
       }
     }
@@ -78,7 +79,7 @@
   }
 </script>
 
-<Dialog title="Add this {what}?" {onClose}>
+<Dialog title={t("share.open.title", { what })} {onClose}>
   <form
     class="set-page"
     id="open-form"
@@ -89,49 +90,49 @@
   >
     <Picture {layout} theme={drawn} scheme={theirs ? here : scheme} {prefs} />
     {#if file.dropped}
-      <p class="set-alert warn">This version of Starglance can't use {file.dropped === 1 ? "one of its parts, so it's" : `${file.dropped} of its parts, so they're`} left out.</p>
+      <p class="set-alert warn">{t("share.open.dropped", { n: file.dropped })}</p>
     {/if}
     <Group>
-      <Row label="Name" hint={file.by ? `The file says ${file.by} made it.` : undefined}>
-        <input class="set-input" aria-label="Name" maxlength={NAME_LEN} autocomplete="off" spellcheck="false" placeholder={suggested} value={typed ?? ""} oninput={(e) => (typed = e.currentTarget.value)} />
+      <Row label={t("share.open.name.label")} hint={file.by ? t("share.open.name.by", { name: file.by }) : undefined}>
+        <input class="set-input" aria-label={t("share.open.name.label")} maxlength={NAME_LEN} autocomplete="off" spellcheck="false" placeholder={suggested} value={typed ?? ""} oninput={(e) => (typed = e.currentTarget.value)} />
       </Row>
       {#if theirs}
-        <Row label="Screen" hint={fits ? "That's the kind of screen you're on." : "That's not the screen you're on, but you can use Copy for in the editor to make a version that fits."}><span class="is">{SCREENS[theirs.screen].name}</span></Row>
+        <Row label={t("share.open.screen.label")} hint={fits ? t("share.open.screen.fits") : t("share.open.screen.other")}><span class="is">{SCREENS[theirs.screen].name}</span></Row>
       {:else}
-        <Row label="Preview">
-          <Seg label="Preview" options={[{ id: "dark", label: "Dark" }, { id: "light", label: "Light" }]} bind:value={scheme} />
+        <Row label={t("share.open.preview")}>
+          <Seg label={t("share.open.preview")} options={[{ id: "dark", label: t("look.scheme.dark") }, { id: "light", label: t("look.scheme.light") }]} bind:value={scheme} />
         </Row>
       {/if}
       {#if theirs && their}
-        <Toggle label="Add the theme too" hint={themeStore.room ? `The layout came with ${their.name}.` : `The layout came with ${their.name}, but you already have ${MAX_THEMES} themes, so delete one first if you want it.`} disabled={!themeStore.room} bind:checked={() => withTheme && themeStore.room, (v) => (withTheme = v)} />
+        <Toggle label={t("share.open.theme.label")} hint={themeStore.room ? t("share.open.theme.came", { theme: their.name }) : t("share.open.theme.full", { theme: their.name, max: MAX_THEMES })} disabled={!themeStore.room} bind:checked={() => withTheme && themeStore.room, (v) => (withTheme = v)} />
       {/if}
       {#if fits || !theirs}
-        <Toggle label={theirs ? "Show it now" : "Use it now"} hint={!theirs && prefs.matchShip ? "You'll see it when you're not in a ship, because Follow the ship is on." : undefined} bind:checked={now} />
+        <Toggle label={theirs ? t("share.open.now.show") : t("share.open.now.use")} hint={!theirs && prefs.matchShip ? t("share.open.now.follow", { follow: t("look.follow_ship.label") }) : undefined} bind:checked={now} />
       {/if}
     </Group>
     {#if used.length}
-      <Group title="What its buttons do" note="{asking ? "Looking up what the game calls them…" : theGames ? "These are the game's own names for them." : "Starglance can't find the game's names for them right now, so these are its own."} Anything you can't take back, like ejecting, always gets a cover you have to lift first.">
+      <Group title={t("share.open.buttons.title")} note={t("share.open.buttons.note", { names: asking ? "asking" : theGames ? "game" : "ours" })}>
         <ul class:asking>
           {#each used as a (a.name)}
             <li>
-              <span class="does"><b>{a.says}</b>{#if a.called.length}<small>They named it {a.called.map((c) => `“${c}”`).join(", ")}</small>{/if}</span>
-              {#if a.guarded}<span class="chip warn">Guarded</span>{/if}
-              {#if a.unknown}<span class="chip">Not in your game</span>{/if}
+              <span class="does"><b>{a.says}</b>{#if a.called.length}<small>{t("share.open.buttons.named", { names: a.called.map((c) => t("share.open.buttons.quoted", { name: c })).join(", ") })}</small>{/if}</span>
+              {#if a.guarded}<span class="chip warn">{t("share.open.buttons.guarded")}</span>{/if}
+              {#if a.unknown}<span class="chip">{t("share.open.buttons.unknown")}</span>{/if}
             </li>
           {/each}
         </ul>
         {#if named}
-          <Toggle label="Use their names and icons" hint="Check the list first, because a button does what's listed here no matter what's written on it." disabled={asking} bind:checked={theirNames} />
+          <Toggle label={t("share.open.buttons.theirs.label")} hint={t("share.open.buttons.theirs.hint")} disabled={asking} bind:checked={theirNames} />
         {/if}
       </Group>
     {/if}
     {#if !room}
-      <p class="set-alert" role="alert">You already have {theirs ? `${MAX_LAYOUTS} layouts` : `${MAX_THEMES} themes`}, which is the most Starglance keeps. Delete one, and then open this file again.</p>
+      <p class="set-alert" role="alert">{t("share.open.full", { what: theirs ? "layout" : "theme", max: theirs ? MAX_LAYOUTS : MAX_THEMES })}</p>
     {/if}
   </form>
   {#snippet footer()}
-    <button type="button" class="set-btn" onclick={onClose}>Cancel</button>
-    <button type="submit" form="open-form" class="set-btn primary" disabled={!room || asking}>Add it</button>
+    <button type="button" class="set-btn" onclick={onClose}>{t("share.cancel")}</button>
+    <button type="submit" form="open-form" class="set-btn primary" disabled={!room || asking}>{t("share.open.add")}</button>
   {/snippet}
 </Dialog>
 

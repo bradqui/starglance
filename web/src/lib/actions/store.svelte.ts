@@ -3,16 +3,21 @@
 // cockpit, and devices at home: spec decisions 60, 63), or through your fleet's hub for
 // your own ship on its page (decision 64), where the pages can't be edited.
 
+import { t } from "../lang/lang.svelte";
 import { roleDeck, type CrewRole } from "./crew";
 import { readyDeck } from "./defaults";
 import type { Catalog, CatalogAction } from "./info";
 import { parseDeck, type ActionDeck } from "./model";
+import { asCame, type Said } from "./said";
 
 export interface PressResult {
   ok: boolean;
   status: string;
   action: string;
+  /** The agent's or the hub's words for it. */
   message: string;
+  /** This page's own words for it, when nothing answered or the answer had none. */
+  say?: Said;
 }
 
 const SAVE_DELAY_MS = 400;
@@ -27,8 +32,8 @@ export type ActionsSource =
   | { kind: "relay"; member: string; hub: string | null };
 
 /** Your PC doesn't let this fleet's page use Actions: where to switch them on. */
-export const FLEET_OFF =
-  "Actions from this fleet's page are off on your PC. Switch them on in Starglance there: Settings → Agent, under this fleet.";
+export const FLEET_OFF: Said = () => t("actions.error.fleet_off");
+const UNAVAILABLE: Said = () => t("actions.error.unavailable");
 
 export class ActionsStore {
   catalog = $state.raw<Catalog | null>(null);
@@ -37,7 +42,8 @@ export class ActionsStore {
   /** You've changed the pages (the agent keeps yours). */
   custom = $state(false);
   loading = $state(false);
-  error = $state<string | null>(null);
+  /** Why there's nothing to show, said where it's drawn (`store.error()`). */
+  error = $state.raw<Said | null>(null);
   source = $state.raw<ActionsSource>({ kind: "agent" });
   /** On someone else's ship: the role you were granted (spec decision 65), else null. */
   role = $state<CrewRole | null>(null);
@@ -99,7 +105,7 @@ export class ActionsStore {
     const json = (r.headers.get("Content-Type") ?? "").includes("json");
     if (!json) {
       // Not an answer about Actions at all (a page, an older agent or hub).
-      this.error = "Actions aren't available here.";
+      this.error = UNAVAILABLE;
       return;
     }
     const body = (await r.json().catch(() => ({}))) as {
@@ -111,7 +117,7 @@ export class ActionsStore {
       error?: string;
     };
     if (!r.ok) {
-      this.error = body.error ?? "Actions aren't available here.";
+      this.error = body.error == null ? UNAVAILABLE : body.error ? asCame(body.error) : null;
       return;
     }
     if (body.online && body.allowed === false) {
@@ -120,7 +126,7 @@ export class ActionsStore {
       return;
     }
     if (!body.online || !body.catalog) {
-      this.error = "That PC isn't connected to the hub, or Star Citizen isn't running there.";
+      this.error = () => t("actions.error.offline");
       return;
     }
     this.#byName = new Map(body.catalog.actions.map((a) => [a.name, a]));
@@ -155,7 +161,7 @@ export class ActionsStore {
       try {
         await this.#loadHub(s);
       } catch {
-        this.error = "Can't reach the hub.";
+        this.error = () => t("actions.error.hub");
       } finally {
         this.loading = false;
       }
@@ -171,7 +177,7 @@ export class ActionsStore {
       this.fromAgent(deck.deck);
       this.error = null;
     } catch {
-      this.error = "Can't reach the agent.";
+      this.error = () => t("actions.error.agent");
     } finally {
       this.loading = false;
     }
@@ -220,7 +226,7 @@ export class ActionsStore {
         body: JSON.stringify({ deck: this.deck }),
       });
     } catch {
-      this.error = "Couldn't save your pages.";
+      this.error = () => t("actions.error.save");
     }
   }
 
@@ -255,9 +261,11 @@ export class ActionsStore {
       });
       const body = (await r.json().catch(() => ({}))) as Partial<PressResult> & { error?: string };
       if (typeof body.status === "string") return body as PressResult;
-      return { ok: false, status: "refused", action, message: body.error ?? `Refused (${r.status}).` };
+      if (body.error != null) return { ok: false, status: "refused", action, message: body.error };
+      const status = String(r.status);
+      return { ok: false, status: "refused", action, message: "", say: () => t("actions.error.refused", { status }) };
     } catch {
-      return { ok: false, status: "offline", action, message: "Can't reach the agent." };
+      return { ok: false, status: "offline", action, message: "", say: () => t("actions.error.agent") };
     }
   }
 }

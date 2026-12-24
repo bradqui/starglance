@@ -1,9 +1,11 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { sayOf, type Said } from "../../lib/actions/said";
+  import { t, when } from "../../lib/lang/lang.svelte";
   import { parsePrefs, type PrefsStore } from "../../lib/prefs.svelte";
   import { counted } from "../../lib/share/ask";
   import { fileName, type Doc } from "../../lib/share/file";
-  import { before, BEFORE_CHANGED, made, saveFile, undo, version } from "../../lib/share/pc";
+  import { before, BEFORE_CHANGED, made, saved, undo, version } from "../../lib/share/pc";
   import Ask from "../settings/Ask.svelte";
   import Group from "../settings/Group.svelte";
   import Row from "../settings/Row.svelte";
@@ -14,8 +16,8 @@
   let { store }: { store: PrefsStore } = $props();
 
   let busy = $state(false);
-  let said = $state("");
-  let error = $state("");
+  let said = $state.raw<Said | null>(null);
+  let error = $state.raw<Said | null>(null);
   let was = $state.raw<Doc | null>(null);
   const look = () => void before().then((d) => (was = d));
   onMount(() => {
@@ -24,13 +26,13 @@
     return () => removeEventListener(BEFORE_CHANGED, look);
   });
 
-  async function run(f: () => Promise<string | null>) {
+  async function run(f: () => Promise<Said | null>) {
     busy = true;
-    error = said = "";
+    error = said = null;
     try {
-      said = (await f()) ?? "";
+      said = await f();
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     } finally {
       busy = false;
     }
@@ -39,33 +41,33 @@
     run(async () => {
       const all = await made();
       const now = Date.now();
-      const saved = await saveFile({ kind: "backup", version: await version(), made: now, ...all, look: parsePrefs($state.snapshot(store.value)) }, fileName("", "backup", new Date(now)));
-      const n = counted({ layouts: all.layouts.length, themes: all.themes.length, pages: all.pages.length }, "your look settings");
-      return saved && `${saved} It has ${n}.`;
+      const where = await saved({ kind: "backup", version: await version(), made: now, ...all, look: parsePrefs($state.snapshot(store.value)) }, fileName("", "backup", new Date(now)));
+      const n = { layouts: all.layouts.length, themes: all.themes.length, pages: all.pages.length };
+      return where && (() => t("share.backup.saved", { saved: where(), what: counted(n, t("share.count.look")) }));
     });
   const back = () =>
     run(async () => {
       const d = await undo();
       if (d?.look) store.value = d.look;
-      return d && "Everything's back to the way it was.";
+      return d && (() => t("share.backup.undone"));
     });
-  const at = $derived(was?.made ? new Date(was.made).toLocaleString([], { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" }) : "");
+  const at = $derived(was?.made ? when(was.made, { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" }) : "");
 </script>
 
-<Group title="Back up" note="Saves everything you've made in one file: your layouts, themes, Actions pages, and how this window looks. Reinstalling Windows deletes all of that, so keep the file somewhere other than this PC.">
-  <Row label="Save a backup" hint="Your fleets and paired devices aren't in it, because those are the keys to your account. You'd link and pair them again.">
-    <button type="button" class="set-btn" disabled={busy} onclick={save}>Save…</button>
+<Group title={t("share.backup.title")} note={t("share.backup.note")}>
+  <Row label={t("share.backup.save.label")} hint={t("share.backup.save.hint")}>
+    <button type="button" class="set-btn" disabled={busy} onclick={save}>{t("share.backup.save.button")}</button>
   </Row>
-  <Row label="Restore a backup" hint="Adds what you're missing, and asks before it replaces anything.">
-    <OpenFile label="Open…" disabled={busy} />
+  <Row label={t("share.backup.restore.label")} hint={t("share.backup.restore.hint")}>
+    <OpenFile label={t("share.backup.restore.button")} disabled={busy} />
   </Row>
   {#if was}
-    <Row label="Undo the last restore" hint="Goes back to what you had on {at}, before you restored a backup.">
-      <Ask label="Undo" question="Undo it? Anything you've changed since {at} is lost too." yes="Undo it" danger disabled={busy} onyes={back} />
+    <Row label={t("share.backup.undo.label")} hint={t("share.backup.undo.hint", { at })}>
+      <Ask label={t("share.backup.undo.button")} question={t("share.backup.undo.ask", { at })} yes={t("share.backup.undo.yes")} danger disabled={busy} onyes={back} />
     </Row>
   {/if}
-  {#if said}<p class="set-row said" role="status">{said}</p>{/if}
-  {#if error}<p class="set-alert" role="alert">{error}</p>{/if}
+  {#if said}<p class="set-row said" role="status">{said()}</p>{/if}
+  {#if error}<p class="set-alert" role="alert">{error()}</p>{/if}
 </Group>
 
 <style>

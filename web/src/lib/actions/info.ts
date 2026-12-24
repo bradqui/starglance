@@ -2,6 +2,7 @@
 // for buttons, icons, how a press should feel by default, where an action belongs (the
 // picker's filter) and plain-English search.
 
+import { maybe, t } from "../lang/lang.svelte";
 import type { ItemKind, Treatment } from "./model";
 
 /** One action as the agent's catalog gives it (GET /api/actions). */
@@ -34,100 +35,27 @@ export interface Catalog {
  * (issue #256): `tag` for a button, `note` for over them. Null when there is one. */
 export function noList(c: Catalog | null): { tag: string; note: string } | null {
   if (!c || c.actions.length) return null;
-  if (!c.channel) return { tag: "No game found", note: "Starglance can't find Star Citizen on the PC, so there's nothing for these buttons to use." };
-  return {
-    tag: "Can't read game files",
-    note: "Starglance can't read the game's files right now. If the game is updating, your buttons will come back by themselves once it's done.",
-  };
+  if (!c.channel) return { tag: t("actinfo.no_game.tag"), note: t("actinfo.no_game.note") };
+  return { tag: t("actinfo.unread.tag"), note: t("actinfo.unread.note") };
 }
 
 // -- short names for buttons
 
-const SHORT: Record<string, string> = {
-  v_toggle_landing_system: "Gear",
-  v_deploy_landing_system: "Gear down",
-  v_retract_landing_system: "Gear up",
-  v_flightready: "Flight ready",
-  v_atc_request: "Contact ATC", // landing, takeoff, docking: whatever the tower handles
-  v_toggle_all_doors: "Doors",
-  v_open_all_doors: "Open doors",
-  v_close_all_doors: "Close doors",
-  v_toggle_all_doorlocks: "Door locks",
-  v_lights: "Lights",
-  v_lights_on: "Lights on",
-  v_lights_off: "Lights off",
-  v_power_toggle: "Power",
-  v_power_toggle_thrusters: "Engines",
-  v_power_toggle_shields: "Shields",
-  v_power_toggle_weapons: "Weapons",
-  v_toggle_scan_mode: "Scan",
-  v_toggle_mining_mode: "Mining",
-  v_toggle_quantum_mode: "Quantum",
-  v_set_quantum_mode: "Quantum",
-  v_toggle_qdrive_engagement: "Engage QT",
-  v_view_cycle_fwd: "Camera",
-  thirdperson: "3rd person",
-  free_thirdperson_camera: "Free look",
-  sg_screenshot: "Screenshot", // Starglance's own: the game's Print Screen (decision 281.1)
-  foip_pushtotalk: "Talk",
-  foip_pushtotalk_proximity: "Talk nearby",
-  v_starmap: "Map",
-  mobiglas: "mobiGlas",
-  pl_exit: "Exit seat",
-  notification_accept: "Accept",
-  notification_decline: "Decline",
-  ui_notification_accept: "Accept",
-  ui_notification_decline: "Decline",
-  toggle_chat: "Chat",
-  v_engineering_assignment_weapons_increase: "Weapons +",
-  v_engineering_assignment_weapons_decrease: "Weapons −",
-  v_engineering_assignment_engine_increase: "Engines +",
-  v_engineering_assignment_engine_decrease: "Engines −",
-  v_engineering_assignment_shields_increase: "Shields +",
-  v_engineering_assignment_shields_decrease: "Shields −",
-  v_engineering_assignment_reset: "Reset power",
-  v_shield_raise_level_forward: "Front",
-  v_shield_raise_level_back: "Back",
-  v_shield_raise_level_left: "Left",
-  v_shield_raise_level_right: "Right",
-  v_shield_raise_level_up: "Top",
-  v_shield_raise_level_down: "Bottom",
-  v_shield_reset_level: "Reset",
-  v_weapon_gimbals_state_toggle: "Gimbals",
-  v_target_cycle_hostile_reset: "Nearest hostile",
-  v_target_cycle_hostile_fwd: "Next hostile",
-  v_target_lock_selected: "Lock target",
-  v_target_unlock: "Unlock",
-  v_weapon_countermeasure_decoy_launch: "Decoys",
-  v_weapon_countermeasure_decoy_launch_panic: "Panic decoys",
-  v_weapon_countermeasure_noise_launch: "Noise",
-  v_master_mode_cycle: "Mode",
-  v_master_mode_set_nav: "NAV",
-  v_master_mode_set_scm: "SCM",
-  toggle_flashlight: "Flashlight",
-  visor_wipe: "Visor wipe",
-  respawn: "Respawn",
-  force_respawn: "Respawn",
-  downedRevivalRequest: "Rescue",
-  v_eject: "Eject",
-  v_emergency_exit: "Emergency exit",
-  v_jettison_volatile_cargo: "Jettison",
-  v_vtol_toggle: "VTOL",
-  v_ifcs_vector_decoupling_toggle: "Decoupled",
-  v_ifcs_toggle_gforce_safety: "G-safe",
-  v_ifcs_proximity_assist_toggle: "Proximity",
-  v_ifcs_toggle_esp: "ESP",
-  v_ifcs_speed_limiter_toggle: "Limiter",
-  v_toggle_jump_request: "Request jump",
-  v_target_hail: "Hail",
-  v_invoke_ping: "Ping",
-  v_scanning_trigger_scan: "Scan",
-};
+// Ours are the keys `actinfo.short.<action>` in the language files: "Gear" for
+// v_toggle_landing_system, "Contact ATC" for v_atc_request (landing, takeoff, docking:
+// whatever the tower handles), "Screenshot" for sg_screenshot (Starglance's own: the game's
+// Print Screen, decision 281.1).
+
+/** An action's name as a key's last part: lowercase letters, digits and underscores. */
+const keyOf = (name: string): string => name.toLowerCase().replace(/[^a-z0-9_]/g, "_");
+/** Our own short name for an action, when it has one. */
+const ours = (name: string): string | null => maybe(`actinfo.short.${keyOf(name)}`);
 
 /** A short name for a button: ours, or the game's label without "(Toggle)" and the like. */
 export function shortName(name: string | null, label?: string, max = 22): string {
-  if (!name) return "Pick an action";
-  if (Object.hasOwn(SHORT, name)) return SHORT[name]; // (a file's "constructor" isn't one)
+  if (!name) return t("act.pick");
+  const own = ours(name); // (a file's "constructor" isn't one)
+  if (own !== null) return own;
   const clean = (label || name)
     .replace(/\s*\((toggle|tap|hold|short press|long press|toggle, hold)\)\s*/gi, " ")
     .replace(/^(toggle|enable \/ disable)\s+/i, "")
@@ -283,15 +211,8 @@ export function opposite(name: string): string | null {
 // -- where an action belongs (the picker's filter)
 
 export type Context = "all" | "ship" | "combat" | "ground" | "foot" | "work" | "comms";
-export const CONTEXTS: { id: Context; name: string }[] = [
-  { id: "all", name: "Everything" },
-  { id: "ship", name: "Flying" },
-  { id: "combat", name: "Combat" },
-  { id: "work", name: "Mining, salvage, scanning" },
-  { id: "ground", name: "Ground vehicles" },
-  { id: "foot", name: "On foot" },
-  { id: "comms", name: "Voice and prompts" },
-];
+/** In the picker's order. Each one's name is the key `actinfo.context.<id>`. */
+export const CONTEXTS: { id: Context }[] = [{ id: "all" }, { id: "ship" }, { id: "combat" }, { id: "work" }, { id: "ground" }, { id: "foot" }, { id: "comms" }];
 const MAP_CONTEXT: [RegExp, Exclude<Context, "all">][] = [
   [/^spaceship_(weapons|missiles|defensive|targeting|targeting_advanced|auto_weapons)$|^turret_/, "combat"],
   [/^spaceship_(mining|salvage|scanning|docking)$|^mining$|^tractor_beam$/, "work"],
@@ -387,7 +308,7 @@ export function search(actions: CatalogAction[], query: string, context: Context
       }
     }
     // Ours first (the actions people mean), then ones you can press, then shorter names.
-    if (all) scored.push([score + (SHORT[a.name] ? 2 : 0) + (a.pressable ? 0.5 : 0) - a.label.length / 400, a]);
+    if (all) scored.push([score + (ours(a.name) !== null ? 2 : 0) + (a.pressable ? 0.5 : 0) - a.label.length / 400, a]);
   }
   return scored.sort((x, y) => y[0] - x[0]).map(([, a]) => a);
 }

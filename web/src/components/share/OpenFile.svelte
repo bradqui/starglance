@@ -1,10 +1,12 @@
 <script lang="ts">
   import { EXT } from "../../lib/share/file";
   import { openPicked } from "../../lib/share/ask";
+  import { t } from "../../lib/lang/lang.svelte";
   import { touch } from "../../lib/touch.svelte";
 
   // Picks a Starglance file; the dialog that shows what's in it opens over the page.
-  let { label = "Open a file…", disabled = false }: { label?: string; disabled?: boolean } = $props();
+  // (Without a label: "Open a file…".)
+  let { label, disabled = false }: { label?: string; disabled?: boolean } = $props();
   let input: HTMLInputElement;
 </script>
 
@@ -20,4 +22,4 @@
     if (f) openPicked(f);
   }}
 />
-<button type="button" class="set-btn" {disabled} onclick={() => input.click()}>{label}</button>
+<button type="button" class="set-btn" {disabled} onclick={() => input.click()}>{label ?? t("share.open.file")}</button>

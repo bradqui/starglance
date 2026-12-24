@@ -3,8 +3,10 @@
   import { pop, QUICK } from "../../lib/motion";
   import { onMount, type Snippet } from "svelte";
   import { CREW_ACTIONS } from "../../lib/actions/crew";
+  import { pageName } from "../../lib/actions/defaults";
   import type { DeckItem } from "../../lib/actions/model";
   import { actionsStore as store } from "../../lib/actions/store.svelte";
+  import { t, whole } from "../../lib/lang/lang.svelte";
   import { asPC, view } from "../../lib/remote.svelte";
   import type { Snapshot } from "../../lib/types";
   import ActionItem from "./ActionItem.svelte";
@@ -105,7 +107,7 @@
 <svelte:window onpointerdown={outside} onkeydown={(e) => e.key === "Escape" && (moreOpen = false)} />
 
 <div class="deck" class:fill class:bottom={tabs === "bottom"} class:docked={!!title}>
-  <nav class="tabs" aria-label="Pages">
+  <nav class="tabs" aria-label={t("actions.deck.pages")}>
     <div class="tab-list" role="tablist">
       {#each store.deck.pages as p (p.id)}
         <button
@@ -114,7 +116,7 @@
           class="tab chip"
           class:on={p.id === page?.id}
           aria-selected={p.id === page?.id}
-          onclick={() => pick(p.id)}>{p.name}</button
+          onclick={() => pick(p.id)}>{pageName(p)}</button
         >
       {/each}
     </div>
@@ -123,13 +125,13 @@
         <!-- Docked: the dock's name and its Hide (a row of their own in a narrow dock). -->
         <span class="titlerow">
           <span class="label panel-title dock-title">{title}</span>
-          {#if onHide}<DockHide {edge} what="Actions" {onHide} />{/if}
+          {#if onHide}<DockHide {edge} what={t("panel.actions.title")} {onHide} />{/if}
         </span>
       {/if}
       {#if canEdit}
-        <button type="button" class="tool" title="Edit your pages of Actions" onclick={() => (editing = true)}>
+        <button type="button" class="tool" title={t("actions.deck.edit.title")} onclick={() => (editing = true)}>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 2.5l3 3-8 8h-3v-3z M9 4l3 3" /></svg>
-          <span class="word">Edit</span>
+          <span class="word">{t("actions.deck.edit.label")}</span>
         </button>
       {/if}
       {#if canCrew}
@@ -137,44 +139,44 @@
           type="button"
           class="tool"
           class:lit={crew > 0}
-          title={crew > 0 ? `${crew} crew can use Actions on your ship` : "Let fleet members use Actions on your ship"}
+          title={crew > 0 ? t("crew.count", { n: crew }) : t("crew.button.title")}
           onclick={() => dispatchEvent(new CustomEvent("sg:crew"))}
         >
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 7.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm-4.5 6c0-2.2 2-3.8 4.5-3.8s4.5 1.6 4.5 3.8 M11 7a2 2 0 1 0 0-4 M12 9.8c1.6.4 2.8 1.7 2.8 3.4" /></svg>
-          <span class="word">Crew</span>{#if crew > 0}<b class="num count">{crew}</b>{/if}
+          <span class="word">{t("crew.button.label")}</span>{#if crew > 0}<b class="num count">{whole(crew)}</b>{/if}
         </button>
       {/if}
       {#if hasMore}
         <span class="more-wrap" bind:this={moreEl}>
-          <button type="button" class="tool" class:on={moreOpen} title="More" aria-label="More" aria-expanded={moreOpen} onclick={() => ((moreOpen = !moreOpen), (confirmRestore = false))}>
+          <button type="button" class="tool" class:on={moreOpen} title={t("actions.deck.more")} aria-label={t("actions.deck.more")} aria-expanded={moreOpen} onclick={() => ((moreOpen = !moreOpen), (confirmRestore = false))}>
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h.01 M8 8h.01 M12.5 8h.01" /></svg>
           </button>
           {#if moreOpen}
-            <div class="menu" class:up={edge === "bottom"} class:left={edge === "left"} transition:pop={{ from: edge === "bottom" ? "bottom" : "top", duration: QUICK }} role="menu" aria-label="More">
+            <div class="menu" class:up={edge === "bottom"} class:left={edge === "left"} transition:pop={{ from: edge === "bottom" ? "bottom" : "top", duration: QUICK }} role="menu" aria-label={t("actions.deck.more")}>
               {#if onWhole}
                 <button type="button" role="menuitem" class="item" onclick={() => ((moreOpen = false), onWhole?.())}>
                   <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6V2.5H6 M10 2.5h3.5V6 M13.5 10v3.5H10 M6 13.5H2.5V10" /></svg>
-                  Whole screen
+                  {t("actions.deck.whole")}
                 </button>
               {/if}
               {#if onPopout}
                 <button type="button" role="menuitem" class="item" onclick={() => ((moreOpen = false), onPopout?.())}>
                   <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2.5h4.5V7 M13.5 2.5 7.5 8.5 M11.5 9.5v4h-9v-9h4" /></svg>
-                  Open in its own window
+                  {t("actions.deck.popout")}
                 </button>
               {/if}
               {@render more?.()}
               {#if canEdit && store.custom}
                 {#if confirmRestore}
                   <div class="confirm">
-                    <span>Replace your pages with the ready-made ones?</span>
-                    <button type="button" class="set-btn danger" onclick={() => ((moreOpen = false), (confirmRestore = false), void store.restore())}>Replace</button>
-                    <button type="button" class="set-btn" onclick={() => (confirmRestore = false)}>Keep mine</button>
+                    <span>{t("actions.deck.restore.ask")}</span>
+                    <button type="button" class="set-btn danger" onclick={() => ((moreOpen = false), (confirmRestore = false), void store.restore())}>{t("actions.deck.restore.yes")}</button>
+                    <button type="button" class="set-btn" onclick={() => (confirmRestore = false)}>{t("actions.deck.restore.no")}</button>
                   </div>
                 {:else}
                   <button type="button" role="menuitem" class="item" onclick={() => (confirmRestore = true)}>
                     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8a5 5 0 1 0 1.5-3.6 M2.5 2.5v3h3" /></svg>
-                    Back to the ready-made pages
+                    {t("actions.deck.restore.label")}
                   </button>
                 {/if}
               {/if}
@@ -182,18 +184,18 @@
           {/if}
         </span>
       {/if}
-      {#if onHide && !title}<DockHide {edge} what="Actions" {onHide} />{/if}
+      {#if onHide && !title}<DockHide {edge} what={t("panel.actions.title")} {onHide} />{/if}
     </div>
   </nav>
 
   {#if view.remote && view.paused}
-    <p class="note">Actions are paused on the PC.</p>
+    <p class="note">{t("actions.deck.paused")}</p>
   {/if}
   {#if none}
     <p class="note">{none.note}</p>
   {/if}
   {#if store.error && !store.catalog}
-    <p class="note">{store.error}</p>
+    <p class="note">{store.error()}</p>
   {:else if page && flow && flowed}
     <div class="stage flow {flow.axis} align-{flow.align ?? 'start'}">
       <div class="canvas flow {flow.axis}" class:stretch={flow.stretch} style:--n={flow.n}>
@@ -211,7 +213,7 @@
       </div>
     </div>
   {:else}
-    <p class="note">There aren't any pages yet. Use the pencil to make one.</p>
+    <p class="note">{t("actions.deck.none")}</p>
   {/if}
 </div>
 

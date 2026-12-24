@@ -4,7 +4,8 @@ import { opposite, suggestedKind } from "./info";
 import type { DeckItem, ItemKind } from "./model";
 import { hasState } from "./state";
 
-export type Button = Pick<DeckItem, "kind" | "action" | "action2" | "label" | "treatment">;
+/** (`id`: a page's button has one, and the ready-made pages' labels go by it.) */
+export type Button = Pick<DeckItem, "kind" | "action" | "action2" | "label" | "treatment"> & { id?: string };
 export type Half = "action" | "action2";
 
 /** The button drawn another way. */
