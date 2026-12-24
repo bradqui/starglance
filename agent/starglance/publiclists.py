@@ -46,7 +46,7 @@ from starglance_shared import uex
 from starglance_shared.prices import OLD_DAYS, Catalog
 from starglance_shared.uex import BadList
 
-from . import __version__, paths
+from . import BUILD, __version__, paths
 
 log = logging.getLogger(__name__)
 
@@ -70,6 +70,13 @@ stay in this file."""
 KEY_VERSION = "1"
 """Sent with the key: UEX takes it only from versions on its list. It isn't the app's, and goes
 up only to cut off the versions before (decision 287.7)."""
+TEST_KEY_VERSION = "0"
+"""A test build's instead, whatever a release's is: releases and test builds have one key, so
+this is how a bad test build is cut off without touching players."""
+
+
+def key_version() -> str:
+    return TEST_KEY_VERSION if BUILD else KEY_VERSION
 
 
 def app_key(path: Path | None = None) -> str | None:
@@ -338,7 +345,7 @@ class PublicLists:
     async def _get(self, http: aiohttp.ClientSession, name: str) -> bytes:
         headers = {}
         if self._key and self.api == uex.API:  # UEX itself, never a stand-in
-            headers = {"Authorization": f"Bearer {self._key}", "X-Client-Version": KEY_VERSION}
+            headers = {"Authorization": f"Bearer {self._key}", "X-Client-Version": key_version()}
         async with http.get(self.api + name, allow_redirects=False, headers=headers) as r:
             after = r.headers.get("Retry-After", "")
             wait_s = min(float(after), 24 * HOUR) if after.isdecimal() else 0
