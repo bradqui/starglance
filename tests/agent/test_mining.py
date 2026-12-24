@@ -528,7 +528,7 @@ def test_a_bag_out_of_a_ship_says_which_ship_it_came_from(rig):
     assert bag(m, "Bag 5")["came_from"] is None
 
 
-# ------------------------------------------ a correction is of ore that's there (PRNUM.1)
+# ------------------------------------------ a correction is of ore that's there (348.1)
 
 
 def two_runs(rig):

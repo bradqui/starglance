@@ -343,7 +343,7 @@ class Mining(Tool):
 
     def _own(self, sid: str | None, key: Key, amount: float, cids: list[str]) -> float:
         """How much of ``amount``, about to be typed out of these, can be a correction of what
-        this session mined (decision PRNUM.1): only its ore that's there. What left (lost, sold,
+        this session mined (decision 348.1): only its ore that's there. What left (lost, sold,
         in another ship) was mined all the same."""
         if sid is None:
             return 0.0
