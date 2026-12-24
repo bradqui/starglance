@@ -25,6 +25,7 @@ from collections.abc import Callable, Iterable
 from starglance_shared import Location, Snapshot
 from starglance_shared.shipid import ship_words
 
+from .errors import Invalid, beside, said
 from .runtime import GameState, now_ms
 from .toolkit import Activity, Tool
 from .toolledger import Ledger
@@ -273,9 +274,11 @@ class ToolSessions:
 
     def start(self, activity: str) -> dict:
         if activity not in self.activities:
-            raise ValueError(f"Unknown activity: {activity}")
+            raise Invalid(
+                "Unknown activity: {activity}", "tools.unknown_activity", activity=activity
+            )
         if self.running is not None:
-            raise ValueError("A session is already running: end it first.")
+            raise Invalid("A session is already running: end it first.", "tools.session_running")
         t = self._now()
         sid = uuid.uuid4().hex
         with self.store.write() as db:
@@ -354,9 +357,13 @@ class ToolSessions:
     def enter(self, activity: str, started: int, ended: int) -> dict:
         """A session entered afterwards: its times are approximate, and all of it active."""
         if activity not in self.activities:
-            raise ValueError(f"Unknown activity: {activity}")
+            raise Invalid(
+                "Unknown activity: {activity}", "tools.unknown_activity", activity=activity
+            )
         if not 0 < started < ended <= self.clock() + 60_000:
-            raise ValueError("A session ends after it starts, and not in the future.")
+            raise Invalid(
+                "A session ends after it starts, and not in the future.", "tools.bad_session_times"
+            )
         sid = uuid.uuid4().hex
         with self.store.write() as db:
             db.execute(
@@ -390,7 +397,7 @@ class ToolSessions:
             self.ledger.forget_session(db, sid)
             db.execute("DELETE FROM records WHERE session_id = ? AND measure != 'aUEC'", (sid,))
             if db.execute("DELETE FROM sessions WHERE id = ?", (sid,)).rowcount == 0:
-                raise ValueError("No such session.")
+                raise Invalid("No such session.", "tools.session_not_found")
             self.store.event(
                 db,
                 tool="sessions",
@@ -417,8 +424,12 @@ class ToolSessions:
             part = {"id": tool.id, "state": tool.state()}
         except Exception:
             self._failed(tool, "state")
-            error = f"{tool.label} can't show its records right now. They're safe."
-            return {"id": tool.id, "error": error}
+            told = said(
+                "{tool} can't show its records right now. They're safe.",
+                "tools.tool_cant_show",
+                tool=tool.label,
+            )
+            return {"id": tool.id, "error": told["error"], **beside(told)}
         self._broken.discard((tool.id, "state"))
         return part
 

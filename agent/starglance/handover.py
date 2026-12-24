@@ -174,7 +174,9 @@ async def _update(exe: Path, current: str, channel: str, say: Callable[[str], No
     beta = await selfupdate.latest_beta() if channel == selfupdate.BETA else None
     version = target(current, channel, stable, beta)
     if stable is None and version is None:
-        raise selfupdate.UpdateError("GitHub didn't say which release is the latest.")
+        raise selfupdate.UpdateError(
+            "GitHub didn't say which release is the latest.", "update.no_latest"
+        )
     if version is None:
         say(f"Starglance {version_name(current)} is the newest there is. Nothing to do.")
         return False

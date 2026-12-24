@@ -24,6 +24,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .errors import Coded
 from .ocr import Box, Reader
 
 RECENT_S = 10 * 60
@@ -36,8 +37,9 @@ CORNER = (0.55, 0.6)
 """The part of the screen that's read: right of 55% across and below 60% down."""
 
 
-class NoScreenshot(Exception):
-    """Nothing recent to read; the message says what to do."""
+class NoScreenshot(Coded):
+    """Nothing recent to read; the message says what to do (with its code: spec decision
+    336.1, errors.py)."""
 
 
 def folder(game_dir: Path) -> Path:
@@ -62,8 +64,10 @@ def newest(where: Path, now: float | None = None, recent_s: float = RECENT_S) ->
             return best
     minutes = int(recent_s // 60)
     raise NoScreenshot(
-        f"No screenshot from the last {minutes} minutes. In the game, with the cargo panel "
-        "showing, press Print Screen or the Screenshot button, then read again."
+        "No screenshot from the last {minutes} minutes. In the game, with the cargo panel "
+        "showing, press Print Screen or the Screenshot button, then read again.",
+        "capture.none_recent",
+        minutes=minutes,
     )
 
 
@@ -260,7 +264,8 @@ def read(path: Path, reader: Reader, ores: tuple[str, ...], inert: str) -> Panel
     if panel is None:
         raise NoScreenshot(
             "No cargo panel in the newest screenshot. Take one in the game with the mining "
-            "HUD's cargo list showing, then read again."
+            "HUD's cargo list showing, then read again.",
+            "capture.no_panel",
         )
     return panel
 

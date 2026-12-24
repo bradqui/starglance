@@ -301,7 +301,9 @@ def test_every_error_class_is_known_here():
     def all_of(cls: type) -> set[type]:
         return {cls} | {s for sub in cls.__subclasses__() for s in all_of(sub)}
 
-    names = {cls.__name__ for cls in all_of(errors.Coded)}
+    # (The agent's errors are Coded too, by the same mechanism: decision 336.1.)
+    ours = ("starglance_hub.", "starglance_shared.")
+    names = {c.__name__ for c in all_of(errors.Coded) if c.__module__.startswith(ours)}
     assert names <= set(MAKERS), f"add to MAKERS: {sorted(names - set(MAKERS))}"
     assert set(MAKERS) - names == {"said", "_json_error"}
 

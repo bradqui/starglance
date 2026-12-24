@@ -43,6 +43,7 @@ from typing import TYPE_CHECKING
 
 from starglance_shared.shipid import ship_words
 
+from .errors import Invalid
 from .toolkit import Activity, Ask, Tool
 from .toolledger import EPS, Came, Key, merge, rounded, session
 from .toolmaterials import INERT, QUALITY_MAX, ore_id
@@ -87,6 +88,20 @@ def _order(line: sqlite3.Row) -> tuple:
     """Ore by name and quality, inert last."""
     q = line["quality"]
     return line["kind"] == "inert", line["what"], -1 if q is None else q
+
+
+def _bad_quality(what: str) -> Invalid:
+    """A line's quality isn't one: named by its ore where the line has one."""
+    if what:
+        return Invalid("{what}: quality is a number, 0 to 1000.", "mining.bad_quality", what=what)
+    return Invalid("A line: quality is a number, 0 to 1000.", "mining.bad_quality_unnamed")
+
+
+def _bad_amount(what: str) -> Invalid:
+    """The same for how much there is."""
+    if what:
+        return Invalid("{what}: how many SCU?", "mining.bad_amount", what=what)
+    return Invalid("A line: how many SCU?", "mining.bad_amount_unnamed")
 
 
 class Mining(Tool):
@@ -254,7 +269,9 @@ class Mining(Tool):
     def _container(self, cid: str, kind: str | None = None) -> sqlite3.Row:
         row = self.ledger.entry(cid, kind)
         if row is None or row["kind"] not in ("ship", "bag") or not self.details(row):
-            raise ValueError("No such ship." if kind == "ship" else "No such bag.")
+            if kind == "ship":
+                raise Invalid("No such ship.", "mining.no_ship")
+            raise Invalid("No such bag.", "mining.no_bag")
         return row
 
     def _bags_in(self, ship_id: str, how: str | None = None) -> list[sqlite3.Row]:
@@ -355,13 +372,15 @@ class Mining(Tool):
     def ship_add(self, name: str, type_: str, role: str, rack: int, bag_type: str | None) -> dict:
         name, type_ = name.strip(), type_.strip()
         if not name or not type_:
-            raise ValueError("A ship needs a name and its type, as the game names it.")
+            raise Invalid(
+                "A ship needs a name and its type, as the game names it.", "mining.ship_incomplete"
+            )
         if role not in ("mining", "carrier"):
-            raise ValueError("A ship is for mining or a carrier.")
+            raise Invalid("A ship is for mining or a carrier.", "mining.bad_role")
         if not 0 <= rack <= 12:
-            raise ValueError("Bag slots: 0 to 12.")
+            raise Invalid("Bag slots: 0 to 12.", "mining.bad_slots")
         if role == "mining" and rack < 1:
-            raise ValueError("A mining ship has bag slots.")
+            raise Invalid("A mining ship has bag slots.", "mining.needs_slots")
         if bag_type is not None:
             self._bag_type(bag_type)
         self._insert_ship(name, type_, {"role": role, "rack": rack, "bag_type": bag_type})
@@ -449,7 +468,7 @@ class Mining(Tool):
         row = self._container(cid, "ship")
         bags = [b["id"] for b in self._bags_in(cid)]
         if not bags and self.ledger.fill(cid) <= EPS:
-            raise ValueError(f"Nothing is aboard {row['name']}.")
+            raise Invalid("Nothing is aboard {ship}.", "mining.nothing_aboard", ship=row["name"])
         t = self._now()
         with self.store.write() as db:
             lost = self._lose(db, [cid, *bags], t, ship=cid)
@@ -477,17 +496,19 @@ class Mining(Tool):
         full = bool(bags) or self.ledger.fill(cid) > EPS
         target = None
         if full and aboard not in ("lost", "ship", "station"):
-            raise ValueError(f"What became of what's aboard {row['name']}?")
+            raise Invalid(
+                "What became of what's aboard {ship}?", "mining.what_became", ship=row["name"]
+            )
         if full and aboard == "ship":
             target = self._container(to or "", "ship")
             if to == cid:
-                raise ValueError("Pick another ship.")
+                raise Invalid("Pick another ship.", "mining.pick_another_ship")
         if full and aboard == "station":
             place = (place or "").strip()
             if not place:
-                raise ValueError("Name the station.")
+                raise Invalid("Name the station.", "mining.name_station")
             if not bags:
-                raise ValueError("Only bags can be left at a station.")
+                raise Invalid("Only bags can be left at a station.", "mining.only_bags_at_station")
         t = self._now()
         said = f"Removed {row['name']}."
         with self.store.write() as db:
@@ -550,7 +571,7 @@ class Mining(Tool):
     def bag_type_save(self, name: str, capacity: float, tid: str | None = None) -> str:
         name = name.strip()
         if not name or not 0 < capacity <= 1000:
-            raise ValueError("A bag type has a name and a capacity in SCU.")
+            raise Invalid("A bag type has a name and a capacity in SCU.", "mining.bad_bag_type")
         tid = tid or uuid.uuid4().hex[:12]
         with self.store.write() as db:
             db.execute(
@@ -569,7 +590,7 @@ class Mining(Tool):
             (tid,),
         ).fetchone()
         if row is None:
-            raise ValueError("No such bag type.")
+            raise Invalid("No such bag type.", "mining.no_bag_type")
         return {"id": tid, **json.loads(row["value"])}
 
     def bag_types(self) -> list[dict]:
@@ -592,11 +613,11 @@ class Mining(Tool):
     ) -> dict:
         kind = self._bag_type(bag_type)
         if not 1 <= count <= 64:
-            raise ValueError("Add 1 to 64 bags at a time.")
+            raise Invalid("Add 1 to 64 bags at a time.", "mining.bad_bag_count")
         if ship is not None:
             s = self._container(ship, "ship")
             if how not in ("attached", "stowed"):
-                raise ValueError("Bags in a ship are attached or stowed.")
+                raise Invalid("Bags in a ship are attached or stowed.", "mining.bad_how")
             if how == "attached":
                 self._room_on_rack(s, count)
             where = f"{'on' if how == 'attached' else 'stowed in'} {s['name']}"
@@ -604,7 +625,9 @@ class Mining(Tool):
             how = "station"
             place = (place or "").strip()
             if not place:
-                raise ValueError("Where are they? Pick a ship or name the station.")
+                raise Invalid(
+                    "Where are they? Pick a ship or name the station.", "mining.where_are_they"
+                )
             where = f"at {place}"
         t = self._now()
         first = 1 + max((_n(name) for name in self.ledger.names("bag")), default=0)
@@ -640,10 +663,29 @@ class Mining(Tool):
         rack = int(rack)
         have = len(self._bags_in(ship["id"], "attached")) - leaving
         if have + adding > rack:
-            raise ValueError(
-                f"{ship['name']} has {rack} bag slot{'s' if rack != 1 else ''}"
-                f"{f' and {have} in use' if have else ''}."
-            )
+            # A whole sentence for one slot or several, with some in use or none.
+            name = ship["name"]
+            if rack == 1 and have:
+                raise Invalid(
+                    "{ship} has {slots} bag slot and {used} in use.",
+                    "mining.one_slot_in_use",
+                    ship=name,
+                    slots=rack,
+                    used=have,
+                )
+            if rack == 1:
+                raise Invalid(
+                    "{ship} has {slots} bag slot.", "mining.one_slot", ship=name, slots=rack
+                )
+            if have:
+                raise Invalid(
+                    "{ship} has {slots} bag slots and {used} in use.",
+                    "mining.slots_in_use",
+                    ship=name,
+                    slots=rack,
+                    used=have,
+                )
+            raise Invalid("{ship} has {slots} bag slots.", "mining.slots", ship=name, slots=rack)
 
     def bags_move(
         self, ids: list[str], *, to: str | None, how: str, place: str | None = None
@@ -651,12 +693,12 @@ class Mining(Tool):
         """Attach or stow bags in a ship, leave them at a station, or detach them (in transit
         between your own ships: no confirmation needed). Everything inside moves too."""
         if not ids:
-            raise ValueError("Pick a bag.")
+            raise Invalid("Pick a bag.", "mining.pick_bag")
         bags = [self._container(i, "bag") for i in ids]
         t = self._now()
         if how in ("attached", "stowed"):
             if to is None:
-                raise ValueError("Pick a ship.")
+                raise Invalid("Pick a ship.", "mining.pick_ship")
             ship = self._container(to, "ship")
             if how == "attached":
                 moving_off = sum(
@@ -670,12 +712,12 @@ class Mining(Tool):
             if how == "station":
                 place = (place or "").strip()
                 if not place:
-                    raise ValueError("Name the station.")
+                    raise Invalid("Name the station.", "mining.name_station")
                 said = f"left at {place}"
             else:
                 said = "detached: in transit"
         else:
-            raise ValueError("Bad move.")
+            raise Invalid("Bad move.", "mining.bad_move")
         with self.store.write() as db:
             for b in bags:
                 was = self.ledger.entry(b["container_id"]) if b["container_id"] else None
@@ -715,7 +757,7 @@ class Mining(Tool):
         more. What's in them is lost with them (decision 308.1)."""
         ids = list(dict.fromkeys(ids))
         if not ids:
-            raise ValueError("Pick a bag.")
+            raise Invalid("Pick a bag.", "mining.pick_bag")
         bags = [self._container(i, "bag") for i in ids]
         t = self._now()
         with self.store.write() as db:
@@ -732,14 +774,16 @@ class Mining(Tool):
         ship = self._container(ship_id, "ship")
         carrier = self._container(carrier_id, "ship")
         if ship_id == carrier_id:
-            raise ValueError("Unload into another ship.")
+            raise Invalid("Unload into another ship.", "mining.unload_elsewhere")
         full = [b for b in self._bags_in(ship_id, "attached") if self.ledger.fill(b["id"]) > EPS]
         empties = [self._container(i, "bag") for i in attach]
         for b in empties:
             if self.ledger.fill(b["id"]) > EPS:
-                raise ValueError(f"{b['name']} isn't empty.")
+                raise Invalid("{bag} isn't empty.", "mining.bag_not_empty", bag=b["name"])
         if not full and not empties:
-            raise ValueError(f"Nothing on {ship['name']}'s rack to unload.")
+            raise Invalid(
+                "Nothing on {ship}'s rack to unload.", "mining.nothing_to_unload", ship=ship["name"]
+            )
         self._room_on_rack(ship, len(empties), len(full))
         t = self._now()
         with self.store.write() as db:
@@ -789,7 +833,7 @@ class Mining(Tool):
         out: dict[Key, float] = {}
         for ln in lines:
             if not isinstance(ln, dict):
-                raise ValueError("Bad line.")
+                raise Invalid("Bad line.", "mining.bad_line")
             what = str(ln.get("what") or "").strip()
             kind = "inert" if ln.get("kind") == "inert" or what == INERT else "ore"
             quality = ln.get("quality")
@@ -797,22 +841,20 @@ class Mining(Tool):
                 what, quality = INERT, None
             elif quality is not None:
                 if isinstance(quality, bool) or not isinstance(quality, (int, float, str)):
-                    raise ValueError(f"{what or 'A line'}: quality is a number, 0 to 1000.")
+                    raise _bad_quality(what)
                 try:
                     q = float(quality)
                 except ValueError:
-                    raise ValueError(
-                        f"{what or 'A line'}: quality is a number, 0 to 1000."
-                    ) from None
+                    raise _bad_quality(what) from None
                 if q != int(q) or not 0 <= q <= QUALITY_MAX:
-                    raise ValueError(f"{what or 'A line'}: quality is a number, 0 to 1000.")
+                    raise _bad_quality(what)
                 quality = int(q)
             try:
                 amount = float(ln.get("amount"))  # type: ignore[arg-type]
             except (TypeError, ValueError):
-                raise ValueError(f"{what or 'A line'}: how many SCU?") from None
+                raise _bad_amount(what) from None
             if not what or not 0 <= amount <= 100_000:
-                raise ValueError(f"{what or 'A line'}: how many SCU?")
+                raise _bad_amount(what)
             key = (what, kind, quality)
             out[key] = out.get(key, 0.0) + amount
         return out
@@ -1155,7 +1197,7 @@ class Mining(Tool):
     def rate_set(self, what: str, rate: float | None) -> dict:
         what = what.strip()
         if not what or what == INERT:
-            raise ValueError("A rate is for an ore.")
+            raise Invalid("A rate is for an ore.", "mining.rate_needs_ore")
         t = self.sessions.clock()
         with self.store.write() as db:
             if rate is None:
@@ -1166,7 +1208,7 @@ class Mining(Tool):
                 )
             else:
                 if not 0 <= rate <= 10_000_000:
-                    raise ValueError("A rate in aUEC per SCU.")
+                    raise Invalid("A rate in aUEC per SCU.", "mining.bad_rate")
                 db.execute(
                     "INSERT OR REPLACE INTO refs (scope, tool, name, key, value, updated) "
                     "VALUES ('mine', 'mining', 'rate', ?, ?, ?)",
