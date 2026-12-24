@@ -1,5 +1,6 @@
 <script lang="ts">
   import { slides } from "../../lib/motion";
+  import { snug } from "../../lib/snug.svelte";
   import type { ShipCtx } from "../../lib/context";
   import { pct } from "../../lib/format";
   import type { Face, GunState, HoloNote } from "../../lib/holo/engine";
@@ -117,7 +118,7 @@
       <span class="label shield-note">{t("ship.shields.line", { state: shields.level != null ? "level" : shieldsPower, percent: pct(shields.level) })}</span>
     </div>
     <div class="corner chips-box">
-      <div class="view-tabs small" use:slides={view} role="group" aria-label={t("ship.view.label")}>
+      <div class="view-tabs small" use:slides={view} use:snug role="group" aria-label={t("ship.view.label")}>
         <button type="button" class="tap" class:on={view === "orbit"} aria-pressed={view === "orbit"} onclick={() => (view = "orbit")}>{t("ship.view.orbit")}</button>
         <button type="button" class="tap" class:on={view === "top"} aria-pressed={view === "top"} onclick={() => (view = "top")}>{t("ship.view.top")}</button>
       </div>

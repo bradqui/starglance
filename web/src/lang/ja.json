@@ -806,7 +806,7 @@
   "power.sys.life_support": "生命維持",
   "power.sys.sensors": "センサー",
   "power.sys.gravity_generators": "重力",
-  "power.quantum.label": "量子ドライブ",
+  "power.quantum.label": "量子",
   "power.quantum.state": "{state, select, jumping {ジャンプ中} scm {SCM} ready {準備完了} other {故障}}",
   "power.quantum.title": "{state, select, jumping {量子ドライブ：ジャンプ中} scm {量子ドライブ：SCM} ready {量子ドライブ：準備完了} other {量子ドライブ：故障}}",
 
@@ -3815,7 +3815,7 @@
   "oppage.ship.no_fit": "{ship}（合いません）",
   "oppage.note.label": "メモ",
   "oppage.note.hint": "任意です。",
-  "oppage.note.example": "10分ほど遅れるかもしれません",
+  "oppage.note.example": "10分ほど遅れるかも",
   "oppage.waitlist.full": "その枠は満員のため、キャンセル待ちになりました。空きが出ると繰り上がります。",
   "oppage.waitlist.held": "{team}は{time}まで{wing}専用です。あなたはキャンセル待ちになり、その時点で空きがあれば繰り上がります。",
   "oppage.waitlist.held_gone": "{team}は{time}まで元のウィング専用です。あなたはキャンセル待ちになり、その時点で空きがあれば繰り上がります。",

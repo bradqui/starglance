@@ -1,5 +1,6 @@
 <script lang="ts">
   import { ease, slides } from "../../lib/motion";
+  import { snug } from "../../lib/snug.svelte";
   import { wingVar } from "../../lib/safe";
   import { modeOf, type Mode } from "../../lib/mode";
   import { api } from "../../lib/api";
@@ -478,7 +479,7 @@
       </div>
     {/if}
     <div class="controls">
-      <div class="view-tabs" use:slides={tab} role="tablist" aria-label={t("command.tabs.label")}>
+      <div class="view-tabs" use:slides={tab} use:snug role="tablist" aria-label={t("command.tabs.label")}>
         {#if onTheOp}
           <button
             class="tap"
@@ -863,7 +864,7 @@
 
 {#snippet moveTo(p: Op["signups"][number], wingId: number | null)}
   {#if (wingId !== null && canMove(wingId)) || (wingId === null && runs)}
-    <select class="set-select move" value="" aria-label={t("command.send.label", { name: p.name })} onchange={(e) => call("move", { member: p.member, slot: e.currentTarget.value === "none" ? null : Number(e.currentTarget.value) })}>
+    <select class="set-select move" data-fit="cut" value="" aria-label={t("command.send.label", { name: p.name })} onchange={(e) => call("move", { member: p.member, slot: e.currentTarget.value === "none" ? null : Number(e.currentTarget.value) })}>
       <option value="" disabled>{t("command.send.pick")}</option>
       {#each op.slots.filter((x) => runs || x.wing === wingId) as x (x.id)}<option value={String(x.id)}>{op.wings.find((w) => w.id === x.wing)?.tag} · {x.role}</option>{/each}
       {#if op.reserve !== false && runs}<option value="none">{t("command.reserve.title")}</option>{/if}
@@ -1011,6 +1012,8 @@
 <style>
   .command {
     display: grid;
+    /* (never wider than its room, however long its tabs' and buttons' words are) */
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--gap);
     align-content: start;
     /* .tap's reach on touch screens: enough for the kit's small buttons (19px) to make 44. */
@@ -1106,6 +1109,19 @@
       padding-inline: 8px;
     }
   }
+  /* The same in a language whose words are longer than English's (spec decision 343.1):
+     a third more room before everything is in the row. */
+  @container acts (max-width: 745px) {
+    :global(:root:not([lang="en"])) .acts :global(.inline) {
+      display: none;
+    }
+    :global(:root:not([lang="en"])) .acts .more {
+      display: contents;
+    }
+    :global(:root:not([lang="en"])) .acts > :global(.set-btn) {
+      padding-inline: 8px;
+    }
+  }
   /* Your team's picker and List | Cards take their own line under the buttons before
      they'd wrap: the buttons need up to 560px (above), the picker and the switch about 240px
      more, the switch alone (slim) about 100px. Below 560px the buttons fold. */
@@ -1118,6 +1134,26 @@
   }
   @container acts (max-width: 679px) {
     .viewrow.slim {
+      order: 1;
+      flex-basis: 100%;
+      justify-content: flex-end;
+    }
+  }
+  /* (In another language the buttons go under the tabs when the two can't share a line:
+     beside a tablet's roster their words leave the buttons too little.) */
+  :global(:root:not([lang="en"])) .acts {
+    flex-basis: 320px;
+  }
+  /* (and in another language, a third sooner: decision 343.1) */
+  @container acts (max-width: 1090px) {
+    :global(:root:not([lang="en"])) .viewrow:not(.slim) {
+      order: 1;
+      flex-basis: 100%;
+      justify-content: flex-end;
+    }
+  }
+  @container acts (max-width: 905px) {
+    :global(:root:not([lang="en"])) .viewrow.slim {
       order: 1;
       flex-basis: 100%;
       justify-content: flex-end;
@@ -1338,6 +1374,10 @@
   .legend small {
     margin-left: 6px;
     color: var(--text-3);
+  }
+  /* (a language's longer code keeps its chip as wide as it is, where English's is squeezed) */
+  :global(:root:not([lang="en"])) .legend .ck {
+    flex: none;
   }
   .alarms {
     border-color: var(--bad);

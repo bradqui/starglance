@@ -85,8 +85,13 @@ class Shown implements Rules {
   plural(n: number, ordinal: boolean): string {
     return (ordinal ? this.#ordinal : this.#cardinal).select(n);
   }
+  /** A number with the language's thousands. French's are a narrow no-break space, which
+   *  none of the page's typefaces has, so each one would be drawn in another face: a plain
+   *  no-break space, which they all have, stands in (decision 343.1). Only in a language
+   *  somebody chose: a page nobody chose one for is as it was. */
   number(n: number): string {
-    return this.numbers.format(n);
+    const s = this.numbers.format(n);
+    return this.#locale ? s.replaceAll("\u202f", "\u00a0") : s;
   }
   date(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
     const k = JSON.stringify(options);
@@ -184,7 +189,7 @@ export const lang = {
 
 /** A number with the language's thousands: 12,345 (12 345 in French). */
 export function whole(n: number): string {
-  return shown.numbers.format(n);
+  return shown.number(n);
 }
 
 /** A number with so many decimals and no thousands: 10.5 (10,5 in French). */
@@ -236,7 +241,9 @@ export function showWords(tag: string, tables: Table[], madeUp: Record<string, n
   shown = new Shown(tag, intlTag(madeUp ? ENGLISH : tag), tables, madeUp);
   previewing = false;
   mine = null;
-  if (typeof document !== "undefined") document.documentElement.lang = shown.intl;
+  // (The made-up language says it's itself, so what's styled for "not English", a row's
+  // room for longer words, shows in it too. `:lang(en)` still takes it for English.)
+  if (typeof document !== "undefined") document.documentElement.lang = madeUp ? tag : shown.intl;
 }
 
 /** Back to how a page starts: English, with nobody having chosen it. */

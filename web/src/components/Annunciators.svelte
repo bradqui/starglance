@@ -115,6 +115,15 @@
     font-size: var(--tile-code, 0.8rem);
     letter-spacing: 0.06em;
   }
+  /* In a language whose words are longer than English's, the lamps under the lights don't
+     widen a narrow panel (WarningsPanel.svelte), so there the codes close up to stay inside
+     their tiles (spec decision 343.1). English is as it was. */
+  @container panel (max-width: 310px) {
+    :global(:root:not([lang="en"])) .code {
+      font-size: calc(var(--tile-code, 0.8rem) * 0.9);
+      letter-spacing: 0;
+    }
+  }
   .name {
     font-size: 0.54rem;
     letter-spacing: 0.06em;

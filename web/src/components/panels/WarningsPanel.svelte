@@ -17,4 +17,11 @@
   .row {
     margin-top: 6px;
   }
+  /* In a language whose words are longer than English's, the lamps never make the panel
+     wider than the lights over them do: they take the row's width and end in "…" (spec
+     decision 343.1). English is as it was. */
+  :global(:root:not([lang="en"])) .row {
+    width: 0;
+    min-width: 100%;
+  }
 </style>

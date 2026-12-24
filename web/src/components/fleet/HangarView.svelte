@@ -1,5 +1,6 @@
 <script lang="ts">
   import { ease, slides } from "../../lib/motion";
+  import { snug } from "../../lib/snug.svelte";
   import { catalogValues, className, sizeName, type FyModel, type Hangar } from "../../lib/fleetyards";
   import { t } from "../../lib/lang/lang.svelte";
   import FleetYardsMark from "../FleetYardsMark.svelte";
@@ -168,7 +169,7 @@
     <input type="search" bind:value={query} placeholder={t("hangar.find.placeholder")} aria-label={t("hangar.find.label")} />
   </div>
   <div class="tools">
-    <div class="view-tabs small" use:slides={group} role="radiogroup" aria-label={t("hangar.group_by.label")}>
+    <div class="view-tabs small" use:slides={group} use:snug role="radiogroup" aria-label={t("hangar.group_by.label")}>
       {#each GROUPS as id (id)}
         <button role="radio" aria-checked={group === id} class:on={group === id} onclick={() => (group = id)}>{t(`hangar.group_by.${id}`)}</button>
       {/each}
