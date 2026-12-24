@@ -1,0 +1,71 @@
+import { describe, expect, it } from "vitest";
+import type { MLine } from "./mining";
+import type { Materials } from "./tools.svelte";
+import { byPlace, cscu, expected, left, materialSlots, matrix, parseCscu, parseTime, runsLabel, type RefineryState, type RJob, type RLine, type RStock } from "./refinery";
+
+const H = 3600000;
+const line = (what: string, amount: number, exp: number | null, quality: number | null = 600): RLine => ({ id: what, what, quality, amount, expected: exp, got: null });
+const job = (id: string, place: string, ready_at: number, lines: RLine[] = [line("Gold", 10, 4.5)]): RJob => ({
+  id, place, ship: "Prospector", process: "XCR Reaction", cost: null, started: 0, ready_at, collected: null, early: false, to: null, lines, runs: [],
+});
+const stock = (what: string, amount: number, place: string | null, ship: string | null = null, quality: number | null = 600): RStock => ({
+  id: what + place, what, quality, amount, ship, ship_name: ship && "Liberator", place, since: 0, runs: [],
+});
+const state = (jobs: RJob[], st: RStock[] = [], here: string | null = null): RefineryState => ({ processes: [], places: [], here, ships: [], jobs, done: [], stock: st, result: null });
+const BANDS = [{ id: "lt500", label: "<500", from: 0 }, { id: "500", label: "500–699", from: 500 }] as Materials["bands"];
+
+describe("what's copied from the terminal", () => {
+  it("reads its times", () => {
+    expect(["9h 20m", "1d 4h", "45m", "9:20", "1h2m30s", "0:59:10", "2H"].map(parseTime)).toEqual([560, 1680, 45, 560, 63, 60, 120]);
+    for (const bad of ["", "560", "soon", "9:75", "20m 9h"]) expect(parseTime(bad), bad).toBeNaN();
+  });
+  it("reads cSCU as SCU", () => {
+    expect(["2151", "1,853", " 7 ", ""].map(parseCscu)).toEqual([21.51, 18.53, 0.07, null]);
+    for (const bad of ["21.51", "-3", "x"]) expect(parseCscu(bad), bad).toBeNaN();
+    expect(cscu(21.509)).toBe(2151);
+  });
+});
+
+it("says how long is left", () => {
+  expect([0, -5, 30000, 12 * 60000, 3.5 * H, 28 * H].map((t) => left(t, 0))).toEqual(["Ready", "Ready", "<1m", "12m", "3h 30m", "1d 4h"]);
+});
+
+it("puts where you are first, then what's ready, then what's next", () => {
+  const r = state([job("a", "ARC-L1", 9 * H), job("b", "CRU-L1", 2 * H), job("c", "MIC-L1", H), job("d", "arc-l1 ", 3 * H), job("e", "HUR-L1", 5 * H)], [stock("Gold", 2, "HUR-L2"), stock("Tin", 1, null, "s1")], "hur-l1");
+  const { places, ships } = byPlace(r, 2 * H - 1);
+  expect(places.map((p) => p.name)).toEqual(["HUR-L1", "MIC-L1", "CRU-L1", "ARC-L1", "HUR-L2"]);
+  expect(places[1].ready).toBe(1);
+  expect(places[3].jobs.map((j) => j.id)).toEqual(["d", "a"]);
+  expect(ships).toHaveLength(1);
+});
+
+it("has a card where you are, if you've refined there", () => {
+  const r = { ...state([], [], "HUR-L1"), places: ["hur-l1"] };
+  expect(byPlace(r, 0).places.map((p) => [p.name, p.here])).toEqual([["HUR-L1", true]]);
+  expect(byPlace({ ...r, places: ["ARC-L1"] }, 0).places).toEqual([]);
+});
+
+it("gives a material Mining's colour, and never takes one of Mining's", () => {
+  const aboard = (ores: string[]) => [{ id: "s", name: "Prospector", aboard: false, lines: ores.map((what) => ({ what, kind: "ore" }) as MLine) }];
+  const r = { ...state([job("a", "X", 1, [line("Gold", 1, 1), line("Agricium", 1, 1)])]), ships: aboard(["Gold", "Tin"]) };
+  const s = materialSlots(r, { Gold: 5 });
+  expect(s.Gold).toBe(5);
+  expect(new Set([s.Gold, s.Tin, s.Agricium]).size).toBe(3);
+  expect(materialSlots({ ...r, ships: aboard(["A", "B", "C", "D", "E", "F", "G", "H"]) }, {}).Agricium).toBeUndefined();
+});
+
+it("adds up what's coming and what's back, and says when a yield isn't known", () => {
+  const r = state([job("a", "X", 1, [line("Gold", 10, 4.5), line("Tin", 5, null)])], [stock("Gold", 2, "X", null, 400), stock("Gold", 1, "Y", null, null)]);
+  expect(matrix(r, BANDS)).toEqual([
+    { what: "Gold", cells: [2, 4.5, 1], unknown: [false, false, false], refining: 4.5, short: false, collected: 3 },
+    { what: "Tin", cells: [0, 0, 0], unknown: [false, true, false], refining: 0, short: true, collected: 0 },
+  ]);
+  expect(expected(r.jobs[0].lines)).toEqual({ scu: 4.5, all: false });
+});
+
+it("names the runs it came from", () => {
+  const t = new Date(2026, 11, 20, 18).getTime();
+  expect(runsLabel([{ id: "a", started: t, amount: 1 }, { id: "b", started: t + H, amount: 1 }])).toMatch(/^run of (?!.* and ).*20/);
+  expect(runsLabel([{ id: "a", started: t, amount: 1 }, { id: "b", started: t + 48 * H, amount: 1 }])).toMatch(/^runs of .* and /);
+  expect(runsLabel([{ id: null, started: null, amount: 1 }])).toBe("ore you had");
+});
