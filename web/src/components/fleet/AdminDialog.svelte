@@ -4,6 +4,7 @@
   import { onMount, untrack } from "svelte";
   import { api, copy } from "../../lib/api";
   import { ago } from "../../lib/format";
+  import { maybe, t, when } from "../../lib/lang/lang.svelte";
   import { issueUrl, type IssueFields } from "../../lib/issue";
   import type { Account, HubHost, Rank, Role } from "../../lib/types";
   import Group from "../settings/Group.svelte";
@@ -12,6 +13,7 @@
   import Seg from "../settings/Seg.svelte";
   import Toggle from "../settings/Toggle.svelte";
   import Dialog from "./Dialog.svelte";
+  import T from "../T.svelte";
   import { isBeta, versionName } from "../../lib/version";
 
   type Tab = "members" | "ranks" | "invites" | "reports" | "integrations" | "settings";
@@ -204,21 +206,21 @@
       setTimeout(() => (ranksSaved = false), 1500);
     });
   }
-  /** A sample ladder to start from. */
+  /** A sample ladder to start from, named in the language on show when it's asked for. */
+  const SAMPLE = [
+    ["admiral", "admin"],
+    ["captain", "officer"],
+    ["lieutenant", "officer"],
+    ["pilot", "member"],
+    ["recruit", "member"],
+  ] as const;
   function sampleLadder() {
-    const sample: [string, string, Role][] = [
-      ["Admiral", "ADM", "admin"],
-      ["Captain", "CPT", "officer"],
-      ["Lieutenant", "LT", "officer"],
-      ["Pilot", "PLT", "member"],
-      ["Recruit", "RCT", "member"],
-    ];
-    ladder = sample.map(([name, short, level], i) => ({
+    ladder = SAMPLE.map(([id, level], i) => ({
       key: `new${++fresh}`,
-      name,
-      short,
+      name: t(`admin.ranks.sample.${id}.name`),
+      short: t(`admin.ranks.sample.${id}.short`),
       level,
-      starting: i === sample.length - 1,
+      starting: i === SAMPLE.length - 1,
       members: 0,
     }));
   }
@@ -258,7 +260,7 @@
   let openReport = $state<number | null>(null);
   let texts = $state<Record<string, string> | null>(null);
   let shown = $state("gamelog.txt");
-  const STATUS: Record<Report["status"], string> = { new: "New", forwarded: "Forwarded", not_a_bug: "Not a bug" };
+  const STATUSES: Report["status"][] = ["new", "forwarded", "not_a_bug"];
   async function viewReport(r: Report) {
     if (openReport === r.id) {
       openReport = null;
@@ -295,7 +297,7 @@
       const res = await fetch(`/api/admin/reports/${r.id}/download`);
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        throw new Error((body as { error?: string }).error ?? `The hub said ${res.status}.`);
+        throw new Error((body as { error?: string }).error ?? t("kit.said.hub", { status: String(res.status) }));
       }
       const name =
         /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? `Starglance-report-${r.id}.zip`;
@@ -311,18 +313,18 @@
       }, 2500);
     } catch (e) {
       delete saving[r.id];
-      errors[`report:${r.id}`] = `Couldn't download the report: ${(e as Error).message}`;
+      errors[`report:${r.id}`] = t("admin.reports.download_failed", { error: (e as Error).message });
     }
   }
   function forward(r: Report) {
     window.open(
-      issueUrl(r, "Sent through a fleet hub. Report file: drop it here."),
+      issueUrl(r, t("admin.reports.issue_logs")),
       "_blank",
       "noopener,noreferrer",
     );
     if (r.status === "new") void setStatus(r, "forwarded");
   }
-  const kb = (n: number) => (n < 1024 ? `${n} B` : `${Math.round(n / 1024)} KB`);
+  const kb = (n: number) => (n < 1024 ? t("admin.reports.size.b", { n: String(n) }) : t("admin.reports.size.kb", { n: String(Math.round(n / 1024)) }));
 
   // -- integrations
   let keyName = $state("");
@@ -332,7 +334,7 @@
   async function createKey() {
     await run("key", async () => {
       const scopes = [...(keyRead ? ["read"] : []), ...(keyInvites ? ["invites"] : [])];
-      const r = await api<{ key: string }>("POST", "/api/admin/keys", { name: keyName || "Integration", scopes });
+      const r = await api<{ key: string }>("POST", "/api/admin/keys", { name: keyName || t("admin.keys.default_name"), scopes });
       newKey = r.key;
       keyName = "";
       await load.integrations();
@@ -437,7 +439,7 @@
       const res = await fetch("/api/admin/export");
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        throw new Error((body as { error?: string }).error ?? `The hub said ${res.status}.`);
+        throw new Error((body as { error?: string }).error ?? t("kit.said.hub", { status: String(res.status) }));
       }
       const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? "starglance-data.zip";
       const url = URL.createObjectURL(await res.blob());
@@ -452,7 +454,7 @@
       }, 2500);
     } catch (e) {
       exporting = null;
-      errors.export = `Couldn't download the data: ${(e as Error).message}`;
+      errors.export = t("admin.settings.data.failed", { error: (e as Error).message });
     }
   }
   let closeName = $state("");
@@ -494,52 +496,52 @@
           return;
         }
       }
-      throw new Error("The hub hasn't come back yet. Give it another minute, then ask whoever runs its server.");
+      throw new Error(t("admin.settings.hub.restart.late"));
     });
     if (restarting === "busy") restarting = null;
   }
 
-  const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  const day = (ms: number) => when(ms, { day: "numeric", month: "short", year: "numeric" });
 
-  function roleName(role: string): string {
-    return role.charAt(0).toUpperCase() + role.slice(1);
-  }
+  /** A level this page doesn't know, as it was always shown: the hub's id with a capital. */
+  const capital = (id: string) => id.charAt(0).toUpperCase() + id.slice(1);
 
   function expires(i: Invite): string {
-    if (!i.expires_at) return "never expires";
+    if (!i.expires_at) return t("admin.invites.open.never");
     const days = Math.ceil((i.expires_at - now) / 86_400_000);
-    return days <= 1 ? "expires today" : `expires in ${days} days`;
+    return days <= 1 ? t("admin.invites.open.today") : t("admin.invites.open.days", { n: days });
+  }
+  /** An open invite's line: how often it was used, when it ends, and the level it gives. */
+  function inviteLine(i: Invite): string {
+    const used = t("admin.invites.open.used", { limited: i.max_uses ? "yes" : "no", uses: i.uses, max: i.max_uses ?? 0 });
+    const role = i.role === "member" ? "" : ` · ${maybe(`admin.invites.open.role.${i.role}`) ?? i.role}`;
+    return `${used} · ${expires(i)}${role}`;
   }
 
-  const LEVELS: { id: Role; label: string }[] = [
-    { id: "member", label: "Member" },
-    { id: "officer", label: "Officer" },
-    { id: "admin", label: "Admin" },
-  ];
-  const ROLE_HINT: Record<string, string | undefined> = {
-    officer: "Officers start and run wings, as Settings allows.",
-    admin: "Admins manage everything, this screen included.",
-  };
-  const people = (n: number) => `${n} member${n === 1 ? "" : "s"}`;
-  const rankName = (r: Draft) => r.name.trim() || "New rank";
+  /** Where a member is: their presence as the hub names it, or when they were last seen. */
+  function seen(m: MemberRow): string {
+    if (m.presence !== "offline") return maybe(`admin.members.presence.${m.presence}`) ?? m.presence;
+    return m.last_seen ? t("admin.members.seen", { ago: ago(m.last_seen, now) }) : t("admin.members.never_seen");
+  }
+
+  // The levels are ids: their words are looked up where they're drawn.
+  const LEVELS: Role[] = ["member", "officer", "admin"];
+  const levels = $derived(LEVELS.map((id) => ({ id, label: t(`standing.${id}`) })));
+  const rankName = (r: Draft) => r.name.trim() || t("admin.ranks.new");
+  /** A rank's line: who holds it, and whether new members start there. */
+  const rankLine = (r: Draft) =>
+    `${r.members ? t("admin.ranks.members", { n: r.members }) : t("admin.ranks.nobody")}${r.starting ? ` · ${t("admin.ranks.starting")}` : ""}`;
   const startKey = $derived(ladder.find((r) => r.starting)?.key ?? "");
   function startAt(key: string) {
     const i = ladder.findIndex((r) => r.key === key);
     setStarting(i, i >= 0);
   }
-  const SCOPE: Record<string, string> = { read: "reads the fleet", invites: "creates invites" };
-  function scopes(k: Key): string {
-    const text = k.scopes.map((s) => SCOPE[s] ?? s).join(", ") || "no access";
-    return text[0].toUpperCase() + text.slice(1);
+  /** A key's line: what it may do, by its scopes together ("read_invites"), and when it was last used. */
+  function keyLine(k: Key): string {
+    const does = t("admin.keys.does", { scopes: k.scopes.join("_") || "none", ids: k.scopes.join(", ") });
+    return `${does} · ${k.last_used ? t("admin.keys.used", { ago: ago(k.last_used, now) }) : t("admin.keys.never_used")}`;
   }
-  const TABS: [Tab, string][] = [
-    ["members", "Members"],
-    ["ranks", "Ranks"],
-    ["invites", "Invites"],
-    ["reports", "Reports"],
-    ["integrations", "Integrations"],
-    ["settings", "Settings"],
-  ];
+  const TABS: Tab[] = ["members", "ranks", "invites", "reports", "integrations", "settings"];
   /** Changes not yet saved: the pop-up asks before it closes. */
   const unsaved = () => settingsChanged || ladderChanged;
 </script>
@@ -554,11 +556,11 @@
     <p class="set-alert foot-error" role="alert">{errors.ranks}</p>
   {:else}
     <span class="foot-note" class:changed={ladderChanged}
-      >{ladderChanged ? "You have changes to save." : ranksSaved ? "Saved." : "Changes to the ranks are saved together."}</span
+      >{ladderChanged ? t("admin.unsaved") : ranksSaved ? t("admin.saved_note") : t("admin.ranks.foot")}</span
     >
   {/if}
-  {#if ladderChanged}<button class="set-btn" onclick={() => (ladder = ranks.map(draft))}>Undo</button>{/if}
-  <button class="set-btn primary" disabled={!ladderChanged && !ranksSaved} onclick={saveRanks}>{ranksSaved ? "Saved" : "Save ranks"}</button>
+  {#if ladderChanged}<button class="set-btn" onclick={() => (ladder = ranks.map(draft))}>{t("admin.undo")}</button>{/if}
+  <button class="set-btn primary" disabled={!ladderChanged && !ranksSaved} onclick={saveRanks}>{ranksSaved ? t("admin.saved") : t("admin.ranks.save")}</button>
 {/snippet}
 
 {#snippet settingsFoot()}
@@ -566,25 +568,25 @@
     <p class="set-alert foot-error" role="alert">{errors.settings}</p>
   {:else}
     <span class="foot-note" class:changed={settingsChanged}
-      >{settingsChanged ? "You have changes to save." : saved ? "Saved." : "Changes to the settings are saved together."}</span
+      >{settingsChanged ? t("admin.unsaved") : saved ? t("admin.saved_note") : t("admin.settings.foot")}</span
     >
   {/if}
-  {#if settingsChanged}<button class="set-btn" onclick={undoSettings}>Undo</button>{/if}
-  <button class="set-btn primary" disabled={!settingsChanged} onclick={saveSettings}>{saved ? "Saved" : "Save"}</button>
+  {#if settingsChanged}<button class="set-btn" onclick={undoSettings}>{t("admin.undo")}</button>{/if}
+  <button class="set-btn primary" disabled={!settingsChanged} onclick={saveSettings}>{saved ? t("admin.saved") : t("kit.save")}</button>
 {/snippet}
 
 <Dialog
-  title="Admin"
+  title={t("admin.title")}
   wide
   {inline}
   {onClose}
   {unsaved}
   footer={tab === "ranks" ? ranksFoot : tab === "settings" && settings ? settingsFoot : undefined}
 >
-  <div class="set-tabs tabs" use:slides={tab} role="tablist" aria-label="Admin">
-    {#each TABS as [id, label] (id)}
+  <div class="set-tabs tabs" use:slides={tab} role="tablist" aria-label={t("admin.title")}>
+    {#each TABS as id (id)}
       <button role="tab" aria-selected={tab === id} class:on={tab === id} onclick={() => (tab = id)}
-        >{label}{#if id === "reports" && newReports}<span class="count">{newReports}</span>{/if}</button
+        >{t(`admin.tab.${id}`)}{#if id === "reports" && newReports}<span class="count">{newReports}</span>{/if}</button
       >
     {/each}
   </div>
@@ -593,27 +595,23 @@
     <div class="set-page narrow-stack">
       {@render alert("members")}
       <Group
-        title="Members · {members.length}"
-        note="A person's rank sets their level, so choosing a level here takes their rank away. Admins manage everything, and officers can do what you allow in Settings."
+        title={t("admin.members.title", { n: members.length })}
+        note={t("admin.members.note")}
       >
         {#each members as m (m.id)}
           <Row label={m.name}>
             {#snippet hint()}
-              {#if m.id === me.id}<b class="you">You</b>{" · "}{/if}{#if !m.active}<b class="sus">Suspended</b>{" · "}{/if}{m.pcs} PC{m.pcs === 1
-                ? ""
-                : "s"} · {m.presence === "offline" ? (m.last_seen ? `seen ${ago(m.last_seen, now)}` : "never seen") : m.presence}{m.discord
-                ? " · Discord"
-                : ""}{m.version ? ` · Starglance ${versionName(m.version)}` : ""}
+              {#if m.id === me.id}<b class="you">{t("admin.members.you")}</b>{" · "}{/if}{#if !m.active}<b class="sus">{t("admin.members.suspended")}</b>{" · "}{/if}{t("admin.members.pcs", { n: m.pcs })} · {seen(m)}{m.discord ? " · Discord" : ""}{m.version ? ` · Starglance ${versionName(m.version)}` : ""}
             {/snippet}
             {#if ranks.length}
               <select
                 class="set-select"
                 value={m.rank != null ? String(m.rank) : ""}
                 onchange={(e) => setRank(m, (e.target as HTMLSelectElement).value)}
-                aria-label="Rank"
-                title="Their rank, which gives its level (Ranks tab)"
+                aria-label={t("admin.members.rank.label")}
+                title={t("admin.members.rank.title")}
               >
-                <option value="">No rank</option>
+                <option value="">{t("admin.members.rank.none")}</option>
                 {#each ranks as r (r.id)}<option value={String(r.id)}>{r.name}</option>{/each}
               </select>
             {/if}
@@ -621,19 +619,17 @@
               class="set-select"
               value={m.role}
               onchange={(e) => setRole(m, (e.target as HTMLSelectElement).value)}
-              aria-label="Role"
-              title={m.rank != null
-                ? "Set by their rank; choosing a level here takes the rank away"
-                : "Officers start and run wings, as Settings allows; admins manage everything"}
+              aria-label={t("admin.members.role.label")}
+              title={m.rank != null ? t("admin.members.role.title_ranked") : t("admin.members.role.title")}
             >
-              {#each LEVELS as l (l.id)}<option value={l.id}>{l.label}</option>{/each}
+              {#each levels as l (l.id)}<option value={l.id}>{l.label}</option>{/each}
             </select>
             {#if m.look}
-              <button class="set-btn" title={m.look === "hidden" ? "Shows their own layouts and themes to the fleet again" : "Stops showing the fleet their own layouts and themes"} onclick={() => hideLook(m, m.look !== "hidden")}>{m.look === "hidden" ? "Show look" : "Hide look"}</button>
+              <button class="set-btn" title={m.look === "hidden" ? t("admin.members.look.show_title") : t("admin.members.look.hide_title")} onclick={() => hideLook(m, m.look !== "hidden")}>{m.look === "hidden" ? t("admin.members.look.show") : t("admin.members.look.hide")}</button>
             {/if}
             {#if m.id !== me.id}
-              <button class="set-btn" onclick={() => setActive(m, !m.active)}>{m.active ? "Suspend" : "Restore"}</button>
-              <Ask class="set-btn danger" label="Remove" question="Remove {m.name}? Their PCs are unlinked and their history is deleted." danger onyes={() => remove(m)} />
+              <button class="set-btn" onclick={() => setActive(m, !m.active)}>{m.active ? t("admin.members.suspend") : t("admin.members.restore")}</button>
+              <Ask class="set-btn danger" label={t("admin.members.remove.button")} question={t("admin.members.remove.question", { name: m.name })} danger onyes={() => remove(m)} />
             {/if}
             {#snippet more()}{@render alert(`member:${m.id}`)}{/snippet}
           </Row>
@@ -643,60 +639,57 @@
   {:else if tab === "ranks"}
     <div class="set-page narrow-stack">
       <Group
-        title="Ranks, highest first"
-        note="Each rank sets a level, which is member, officer, or admin. To promote someone, pick their new rank on the Members tab. Ranks show next to people's names, and you can group the roster by them."
+        title={t("admin.ranks.title")}
+        note={t("admin.ranks.note")}
       >
         {#each ladder as r, i (r.key)}
-          <Row label={rankName(r)} hint="{r.members ? people(r.members) : 'Nobody yet'}{r.starting ? ' · new members start here' : ''}">
-            <button class="set-btn icon" disabled={i === 0} onclick={() => moveRank(i, -1)} aria-label="Move up" title="Move up">▲</button>
+          <Row label={rankName(r)} hint={rankLine(r)}>
+            <button class="set-btn icon" disabled={i === 0} onclick={() => moveRank(i, -1)} aria-label={t("admin.ranks.up")} title={t("admin.ranks.up")}>▲</button>
             <button
               class="set-btn icon"
               disabled={i === ladder.length - 1}
               onclick={() => moveRank(i, 1)}
-              aria-label="Move down"
-              title="Move down">▼</button
+              aria-label={t("admin.ranks.down")}
+              title={t("admin.ranks.down")}>▼</button
             >
             <Ask
               class="set-btn danger"
-              label="Remove"
-              question={r.members ? `Remove ${r.name || "this rank"}? Its ${r.members} member${r.members === 1 ? "" : "s"} keep their level, with no rank.` : null}
+              label={t("admin.ranks.remove.button")}
+              question={r.members ? t("admin.ranks.remove.question", { named: r.name ? "yes" : "no", name: r.name, n: r.members }) : null}
               danger
               onyes={() => dropRank(i)}
             />
             {#snippet more()}
               <div class="rank-edit">
-                <input class="set-input rname" type="text" bind:value={r.name} placeholder="Name, like Lieutenant" maxlength="32" aria-label="Name" />
+                <input class="set-input rname" type="text" bind:value={r.name} placeholder={t("admin.ranks.name.placeholder")} maxlength="32" aria-label={t("admin.ranks.name.label")} />
                 <input
                   class="set-input rshort"
                   type="text"
                   bind:value={r.short}
                   oninput={() => (r.short = r.short.toUpperCase())}
-                  placeholder="LT"
+                  placeholder={t("admin.ranks.short.placeholder")}
                   maxlength="4"
-                  aria-label="Short form"
-                  title="2 to 4 capitals or digits, shown by names"
+                  aria-label={t("admin.ranks.short.label")}
+                  title={t("admin.ranks.short.title")}
                 />
-                <Seg label="Level" options={LEVELS} bind:value={r.level} />
+                <Seg label={t("admin.ranks.level")} options={levels} bind:value={r.level} />
               </div>
             {/snippet}
           </Row>
         {:else}
-          <Row label="No ranks yet" hint="Start from a sample and change it, or add your own.">
-            <button class="set-btn" onclick={sampleLadder}>Start from a sample</button>
+          <Row label={t("admin.ranks.empty.label")} hint={t("admin.ranks.empty.hint")}>
+            <button class="set-btn" onclick={sampleLadder}>{t("admin.ranks.empty.sample")}</button>
           </Row>
         {/each}
-        <Row label="Add a rank" hint={ladder.length >= 20 ? "You can have up to twenty." : "It goes at the bottom, and you can move it with the arrows."}>
-          <button class="set-btn" onclick={addRank} disabled={ladder.length >= 20}>Add</button>
+        <Row label={t("admin.ranks.add.label")} hint={ladder.length >= 20 ? t("admin.ranks.add.full") : t("admin.ranks.add.hint")}>
+          <button class="set-btn" onclick={addRank} disabled={ladder.length >= 20}>{t("admin.ranks.add.button")}</button>
         </Row>
       </Group>
       {#if ladder.length}
-        <Group title="New members">
-          <Row
-            label="They start at"
-            hint={startKey ? "People you invite as officers or admins start without a rank." : "They start without a rank."}
-          >
-            <select class="set-select" value={startKey} onchange={(e) => startAt(e.currentTarget.value)} aria-label="New members start at">
-              <option value="">No rank</option>
+        <Group title={t("admin.ranks.start.title")}>
+          <Row label={t("admin.ranks.start.label")} hint={startKey ? t("admin.ranks.start.hint") : t("admin.ranks.start.none_hint")}>
+            <select class="set-select" value={startKey} onchange={(e) => startAt(e.currentTarget.value)} aria-label={t("admin.ranks.start.aria")}>
+              <option value="">{t("admin.ranks.start.none")}</option>
               {#each ladder as r (r.key)}<option value={r.key}>{rankName(r)}</option>{/each}
             </select>
           </Row>
@@ -706,176 +699,160 @@
   {:else if tab === "invites"}
     <div class="set-page narrow-stack">
       {@render alert("invites")}
-      <Group title="New invite">
-        <Row label="Uses" hint={invUses === "1" ? "For one person." : undefined}>
+      <Group title={t("admin.invites.new.title")}>
+        <Row label={t("admin.invites.uses.label")} hint={invUses === "1" ? t("admin.invites.uses.one") : undefined}>
           <Seg
-            label="Uses"
+            label={t("admin.invites.uses.label")}
             bind:value={invUses}
             options={[
               { id: "1", label: "1" },
               { id: "5", label: "5" },
               { id: "25", label: "25" },
-              { id: "none", label: "Unlimited" },
+              { id: "none", label: t("admin.invites.uses.unlimited") },
             ]}
           />
         </Row>
-        <Row label="Expires">
+        <Row label={t("admin.invites.expires.label")}>
           <Seg
-            label="Expires"
+            label={t("admin.invites.expires.label")}
             bind:value={invDays}
             options={[
-              { id: "1", label: "1 day" },
-              { id: "7", label: "7 days" },
-              { id: "30", label: "30 days" },
-              { id: "none", label: "Never" },
+              { id: "1", label: t("admin.invites.expires.days", { n: 1 }) },
+              { id: "7", label: t("admin.invites.expires.days", { n: 7 }) },
+              { id: "30", label: t("admin.invites.expires.days", { n: 30 }) },
+              { id: "none", label: t("admin.invites.expires.never") },
             ]}
           />
         </Row>
-        <Row label="Role" hint={ROLE_HINT[invRole]}>
-          <Seg label="Role" bind:value={invRole} options={LEVELS} />
+        <Row label={t("admin.invites.role.label")} hint={maybe(`admin.invites.role_hint.${invRole}`) ?? undefined}>
+          <Seg label={t("admin.invites.role.label")} bind:value={invRole} options={levels} />
         </Row>
-        <Row label="Note" hint="Who it's for, so you can tell the links apart">
-          <input class="set-input field" type="text" bind:value={invNote} placeholder="Optional" maxlength="80" aria-label="Note" />
+        <Row label={t("admin.invites.note.label")} hint={t("admin.invites.note.hint")}>
+          <input class="set-input field" type="text" bind:value={invNote} placeholder={t("admin.invites.note.placeholder")} maxlength="80" aria-label={t("admin.invites.note.label")} />
         </Row>
-        <Row label="Make the link" hint="It's only shown once, so copy it and send it.">
-          <button class="set-btn primary" onclick={createInvite}>Create</button>
+        <Row label={t("admin.invites.make.label")} hint={t("admin.invites.make.hint")}>
+          <button class="set-btn primary" onclick={createInvite}>{t("admin.invites.make.button")}</button>
           {#snippet more()}
             {@render alert("invite")}
             {#if newInvite}
-              <span class="set-hint">Send this link. People can open it in a browser or run <code>starglance link &lt;link&gt;</code>.</span>
+              <span class="set-hint"><T id="admin.invites.made" /></span>
               <div class="secret">
                 <code>{newInvite}</code>
-                <button class="set-btn" onclick={() => copyNow(newInvite!)}>{copied ? "Copied" : "Copy"}</button>
+                <button class="set-btn" onclick={() => copyNow(newInvite!)}>{copied ? t("admin.copied") : t("admin.copy")}</button>
               </div>
             {/if}
           {/snippet}
         </Row>
       </Group>
-      <Group title="Open invites">
+      <Group title={t("admin.invites.open.title")}>
         {#each invites as i (i.id)}
-          <Row
-            label={i.note ?? (i.role === "member" ? "Invite" : `${roleName(i.role)} invite`)}
-            hint="{i.uses}{i.max_uses ? ` of ${i.max_uses}` : ''} used · {expires(i)}{i.role !== 'member' ? ` · ${i.role}` : ''}"
-          >
-            <button class="set-btn danger" onclick={() => revokeInvite(i)}>Revoke</button>
+          <Row label={i.note ?? t("admin.invites.open.name", { role: i.role, name: capital(i.role) })} hint={inviteLine(i)}>
+            <button class="set-btn danger" onclick={() => revokeInvite(i)}>{t("admin.invites.revoke")}</button>
             {#snippet more()}{@render alert(`invite:${i.id}`)}{/snippet}
           </Row>
         {:else}
-          <Row label="None" hint="A link is only shown when you make it." />
+          <Row label={t("admin.invites.open.none")} hint={t("admin.invites.open.none_hint")} />
         {/each}
       </Group>
     </div>
   {:else if tab === "reports"}
     <div class="set-page narrow-stack">
       {@render alert("reports")}
-      <Group title="Problem reports">
-        {#snippet note()}
-          These are reports your members sent from Starglance. They have a few minutes of telemetry and Game.log, with names, IDs,
-          and addresses taken out, and they're deleted after 30 days. If one looks like a real bug, download it, choose <b>Open a
-          GitHub issue</b>, and attach it to the form.
-        {/snippet}
+      <Group title={t("admin.reports.title")}>
+        {#snippet note()}<T id="admin.reports.note" values={{ issue: t("admin.reports.issue") }} />{/snippet}
         {#each reports as r (r.id)}
           <Row
-            label={r.what.split("\n")[0] || "Problem report"}
+            label={r.what.split("\n")[0] || t("admin.reports.untitled")}
             hint="{r.member.name}{r.machine ? ` (${r.machine})` : ''} · {ago(r.created_at, now)} · Starglance {versionName(
               r.agent_version ?? '?',
             )}{r.game ? ` · ${r.game}` : ''} · {kb(r.size)}"
           >
-            <select class="set-select" value={r.status} onchange={(e) => setStatus(r, (e.target as HTMLSelectElement).value)} aria-label="Status">
-              {#each Object.entries(STATUS) as [id, label] (id)}<option value={id}>{label}</option>{/each}
+            <select class="set-select" value={r.status} onchange={(e) => setStatus(r, (e.target as HTMLSelectElement).value)} aria-label={t("admin.reports.status.label")}>
+              {#each STATUSES as id (id)}<option value={id}>{t(`admin.reports.status.${id}`)}</option>{/each}
             </select>
             {#snippet more()}
               <div class="buttons">
                 <button class="set-btn" aria-expanded={openReport === r.id} onclick={() => viewReport(r)}
-                  >{openReport === r.id ? "Hide" : "View"}</button
+                  >{openReport === r.id ? t("admin.reports.hide") : t("admin.reports.view")}</button
                 >
                 <button
                   class="set-btn"
                   class:saved={saving[r.id] === "saved"}
                   disabled={saving[r.id] === "busy"}
                   onclick={() => download(r)}
-                  >{saving[r.id] === "busy" ? "Downloading…" : saving[r.id] === "saved" ? "Saved ✓" : "Download"}</button
+                  >{saving[r.id] === "busy" ? t("admin.reports.downloading") : saving[r.id] === "saved" ? t("admin.reports.saved") : t("admin.reports.download")}</button
                 >
-                <button class="set-btn" onclick={() => forward(r)}>Open a GitHub issue</button>
-                <Ask class="set-btn danger" label="Delete" question="Delete {r.member.name}'s report? It can't be brought back." danger onyes={() => deleteReport(r)} />
+                <button class="set-btn" onclick={() => forward(r)}>{t("admin.reports.issue")}</button>
+                <Ask class="set-btn danger" label={t("admin.reports.delete.button")} question={t("admin.reports.delete.question", { name: r.member.name })} danger onyes={() => deleteReport(r)} />
               </div>
               {@render alert(`report:${r.id}`)}
               {#if openReport === r.id}
-                {#if r.expected}<p class="said"><b>Expected:</b> {r.expected}</p>{/if}
-                {#if r.part}<p class="said"><b>Where:</b> {r.part}</p>{/if}
+                {#if r.expected}<p class="said"><T id="admin.reports.expected" values={{ text: r.expected }} /></p>{/if}
+                {#if r.part}<p class="said"><T id="admin.reports.where" values={{ text: r.part }} /></p>{/if}
                 {#if texts}
-                  <div class="set-tabs files" use:slides={shown} role="tablist" aria-label="Files in the report">
+                  <div class="set-tabs files" use:slides={shown} role="tablist" aria-label={t("admin.reports.files")}>
                     {#each Object.keys(texts) as name (name)}
                       <button role="tab" aria-selected={shown === name} class:on={shown === name} onclick={() => (shown = name)}>{name}</button>
                     {/each}
                   </div>
-                  <pre>{texts[shown] || "(empty)"}</pre>
+                  <pre>{texts[shown] || t("admin.reports.empty_file")}</pre>
                 {:else}
-                  <p class="said">Loading…</p>
+                  <p class="said">{t("kit.loading")}</p>
                 {/if}
               {/if}
             {/snippet}
           </Row>
         {:else}
-          <Row label="None yet" hint="Members send them from Starglance with Report a problem." />
+          <Row label={t("admin.reports.none")} hint={t("admin.reports.none_hint", { report: t("report.title") })} />
         {/each}
       </Group>
     </div>
   {:else if tab === "integrations"}
     <div class="set-page narrow-stack">
       {@render alert("integrations")}
-      <Group title="New key">
-        {#snippet note()}
-          API keys let a Discord bot or a script read the fleet, follow events, and create invites. <code>docs/HUB_API.md</code> in the
-          project explains how.
-        {/snippet}
-        <Row label="Name" hint="What will use it">
-          <input class="set-input field" type="text" bind:value={keyName} placeholder="Discord bot" maxlength="32" aria-label="Name" />
+      <Group title={t("admin.keys.new.title")}>
+        {#snippet note()}<T id="admin.keys.new.note" />{/snippet}
+        <Row label={t("admin.keys.name.label")} hint={t("admin.keys.name.hint")}>
+          <input class="set-input field" type="text" bind:value={keyName} placeholder={t("admin.keys.name.placeholder")} maxlength="32" aria-label={t("admin.keys.name.label")} />
         </Row>
-        <Toggle label="Read the fleet" hint="The roster, members' live status, ops, and events" bind:checked={keyRead} />
-        <Toggle label="Create invites" hint="Only for members, never officers or admins" bind:checked={keyInvites} />
-        <Row label="Make the key" hint="It's only shown once, so copy it now.">
-          <button class="set-btn primary" onclick={createKey}>Create key</button>
+        <Toggle label={t("scope.read.label")} hint={t("scope.read.hint")} bind:checked={keyRead} />
+        <Toggle label={t("scope.invites.label")} hint={t("scope.invites.hint")} bind:checked={keyInvites} />
+        <Row label={t("admin.keys.make.label")} hint={t("admin.keys.make.hint")}>
+          <button class="set-btn primary" onclick={createKey}>{t("admin.keys.make.button")}</button>
           {#snippet more()}
             {@render alert("key")}
             {#if newKey}
               <div class="secret">
                 <code>{newKey}</code>
-                <button class="set-btn" onclick={() => copyNow(newKey!)}>{copied ? "Copied" : "Copy"}</button>
+                <button class="set-btn" onclick={() => copyNow(newKey!)}>{copied ? t("admin.copied") : t("admin.copy")}</button>
               </div>
             {/if}
           {/snippet}
         </Row>
       </Group>
-      <Group title="Keys">
+      <Group title={t("admin.keys.list.title")}>
         {#each keys as k (k.id)}
-          <Row
-            label={k.name}
-            hint="{scopes(k)} · {k.last_used ? `used ${ago(k.last_used, now)}` : 'never used'}"
-          >
-            <Ask class="set-btn danger" label="Delete" question={`Delete the key "${k.name}"? Anything using it stops working.`} danger onyes={() => deleteKey(k)} />
+          <Row label={k.name} hint={keyLine(k)}>
+            <Ask class="set-btn danger" label={t("admin.keys.delete.button")} question={t("admin.keys.delete.question", { name: k.name })} danger onyes={() => deleteKey(k)} />
             {#snippet more()}{@render alert(`key:${k.id}`)}{/snippet}
           </Row>
         {:else}
-          <Row label="No keys yet" />
+          <Row label={t("admin.keys.none")} />
         {/each}
       </Group>
     </div>
   {:else if settings}
     <div class="set-page">
-      <Group title="Org">
-        <Row label="Org name" hint="Shows on the fleet page and its invites.">
-          <input class="set-input field" type="text" bind:value={settings.org_name} maxlength="32" aria-label="Org name" />
+      <Group title={t("admin.settings.org.title")}>
+        <Row label={t("admin.settings.org.name.label")} hint={t("admin.settings.org.name.hint")}>
+          <input class="set-input field" type="text" bind:value={settings.org_name} maxlength="32" aria-label={t("admin.settings.org.name.label")} />
         </Row>
       </Group>
 
-      <Group
-        title="What officers can do"
-        note="Officers can't manage members, invites, keys, or settings. A wing's lead can always run their own wing."
-      >
+      <Group title={t("admin.settings.officers.title")} note={t("admin.settings.officers.note")}>
         {#each Object.entries(settings.officer_options) as [key, text] (key)}
           <Toggle
-            label={text}
+            label={maybe(`perm.${key}`) ?? text}
             checked={settings.officer_can.includes(key)}
             onchange={(on) =>
               (settings!.officer_can = on ? [...settings!.officer_can, key] : settings!.officer_can.filter((k) => k !== key))}
@@ -883,12 +860,12 @@
         {/each}
       </Group>
 
-      <Group title="Pick-up wings" note="These wings are for one night. Anyone can join, and they close when everyone leaves or has been offline for 2 hours.">
-        <Row label="Who can start one">
-          <select class="set-select" bind:value={settings.pickup_starters} aria-label="Who can start a pick-up wing">
-            <option value="members">Everyone</option>
-            <option value="officers">Officers and admins</option>
-            <option value="admins">Admins only</option>
+      <Group title={t("admin.settings.pickup.title")} note={t("admin.settings.pickup.note")}>
+        <Row label={t("admin.settings.pickup.label")}>
+          <select class="set-select" bind:value={settings.pickup_starters} aria-label={t("admin.settings.pickup.aria")}>
+            <option value="members">{t("admin.settings.pickup.members")}</option>
+            <option value="officers">{t("admin.settings.pickup.officers")}</option>
+            <option value="admins">{t("admin.settings.pickup.admins")}</option>
           </select>
         </Row>
       </Group>
@@ -896,24 +873,28 @@
       <Group title="FleetYards">
         {#snippet icon()}<FleetYardsMark size={18} name={false} />{/snippet}
         {#snippet note()}
-          Show your org's ships from <a href="https://fleetyards.net" target="_blank" rel="noopener noreferrer">FleetYards.net</a>. You get a
-          Hangar tab with who owns what, and you can ask for a kind of ship when you plan ops, like "medium combat" or "96 SCU or more."
-          Your fleet has to be public there. The hub reads FleetYards' public data every few hours and doesn't send anything about your members.
+          <T id="admin.fleetyards.note"
+            >{#snippet a(words: string)}<a href="https://fleetyards.net" target="_blank" rel="noopener noreferrer">{words}</a>{/snippet}</T
+          >
         {/snippet}
         {#if !settings.fleetyards?.fleet}
-          <Row label="Not on FleetYards yet?" hint="Make your org's fleet there and set it to public, then enter its name below.">
+          <Row label={t("admin.fleetyards.not_yet.label")} hint={t("admin.fleetyards.not_yet.hint")}>
             <FleetYardsMark size={18} />
           </Row>
         {/if}
         <Row
-          label="Your fleet on FleetYards"
+          label={t("admin.fleetyards.fleet.label")}
           hint={settings.fleetyards?.fleet
-            ? `On: ${settings.fleetyards.ships} ships${settings.fleetyards.updated_at ? `, updated ${ago(settings.fleetyards.updated_at, now)}` : ", reading…"}.`
-            : "Off. The name in your fleet's FleetYards address; empty switches it off."}
+            ? t("admin.fleetyards.fleet.on", {
+                read: settings.fleetyards.updated_at ? "yes" : "no",
+                n: settings.fleetyards.ships,
+                ago: settings.fleetyards.updated_at ? ago(settings.fleetyards.updated_at, now) : "",
+              })
+            : t("admin.fleetyards.fleet.off")}
         >
-          <input class="set-input field" type="text" bind:value={fyFleet} placeholder="your-fleet" aria-label="FleetYards fleet" />
+          <input class="set-input field" type="text" bind:value={fyFleet} placeholder={t("admin.fleetyards.fleet.placeholder")} aria-label={t("admin.fleetyards.fleet.aria")} />
           {#if settings.fleetyards?.fleet}
-            <button class="set-btn" disabled={fyBusy} onclick={fyRefresh}>{fyBusy ? "Reading…" : "Refresh"}</button>
+            <button class="set-btn" disabled={fyBusy} onclick={fyRefresh}>{fyBusy ? t("admin.fleetyards.reading") : t("admin.fleetyards.refresh")}</button>
           {/if}
           {#snippet more()}
             {#if settings?.fleetyards?.error}<p class="set-alert warn">{settings.fleetyards.error}</p>{/if}
@@ -921,149 +902,138 @@
           {/snippet}
         </Row>
         <Toggle
-          label="Ship models"
-          hint="Shows members' ships as holograms of the real models. Each person is asked first, and their browser loads them from FleetYards. If this is off, everyone sees a generic ship."
+          label={t("admin.fleetyards.models.label")}
+          hint={t("admin.fleetyards.models.hint")}
           bind:checked={settings.ship_models}
         />
       </Group>
 
-      <Group title="Looks">
+      <Group title={t("admin.settings.looks.title")}>
         <Toggle
-          label="Members' own looks"
-          hint="Anyone who chooses to can show the fleet the layouts and themes they made, on their card and their page. If this is off, nobody sees them."
+          label={t("admin.settings.looks.label")}
+          hint={t("admin.settings.looks.hint")}
           bind:checked={settings.member_looks}
         />
       </Group>
 
       <Group
         title="Discord"
-        note={settings.discord
-          ? "On: members can connect Discord and sign in with it, through your own Discord application."
-          : "Off. To offer “Sign in with Discord”, connect your org's Discord application and server."}
+        note={settings.discord ? t("admin.discord.note.on") : t("admin.discord.note.off")}
       >
-        <Row label="How to set it up" hint="Do these three steps in Discord, then fill in the four fields below.">
+        <Row label={t("admin.discord.howto.label")} hint={t("admin.discord.howto.hint")}>
           <button class="set-btn" aria-expanded={howto ?? !settings.discord} onclick={() => (howto = !(howto ?? !settings!.discord))}
-            >{(howto ?? !settings.discord) ? "Hide" : "Show"}</button
+            >{(howto ?? !settings.discord) ? t("admin.discord.howto.hide") : t("admin.discord.howto.show")}</button
           >
           {#snippet more()}
             {#if howto ?? !settings?.discord}
               <ol class="howto">
                 <li>
-                  At <a href="https://discord.com/developers/applications" target="_blank" rel="noopener noreferrer"
-                    >discord.com/developers</a
-                  >, choose <b>New Application</b> and name it after your org. Members see the name when they sign in.
-                </li>
-                <li>
-                  On its <b>OAuth2</b> page, add this redirect, then copy the Client ID and Client Secret below:
-                  <span class="redirect"
-                    ><code>{settings?.discord_redirect_uri}</code>
-                    <button class="set-btn" onclick={copyRedirect}>{copiedRedirect ? "Copied" : "Copy"}</button></span
+                  <T id="admin.discord.howto.step1"
+                    >{#snippet a(words: string)}<a href="https://discord.com/developers/applications" target="_blank" rel="noopener noreferrer"
+                        >{words}</a
+                      >{/snippet}</T
                   >
                 </li>
                 <li>
-                  In Discord, turn on <b>Developer Mode</b> (User Settings → Advanced). Right-click your server's icon →
-                  <b>Copy Server ID</b>; for a member role, Server Settings → Roles → right-click it → <b>Copy Role ID</b>.
+                  <T id="admin.discord.howto.step2" />
+                  <span class="redirect"
+                    ><code>{settings?.discord_redirect_uri}</code>
+                    <button class="set-btn" onclick={copyRedirect}>{copiedRedirect ? t("admin.copied") : t("admin.copy")}</button></span
+                  >
                 </li>
+                <li><T id="admin.discord.howto.step3" /></li>
               </ol>
             {/if}
           {/snippet}
         </Row>
-        <Row label="Client ID">
-          <input class="set-input field" type="text" bind:value={settings.discord_client_id} inputmode="numeric" autocomplete="off" aria-label="Client ID" />
+        <Row label={t("admin.discord.client_id")}>
+          <input class="set-input field" type="text" bind:value={settings.discord_client_id} inputmode="numeric" autocomplete="off" aria-label={t("admin.discord.client_id")} />
         </Row>
-        <Row label="Client secret" hint={settings.discord_secret_set ? "Saved. Type a new one to change it." : undefined}>
-          <input class="set-input field" type="password" bind:value={discordSecret} autocomplete="new-password" aria-label="Client secret" />
+        <Row label={t("admin.discord.secret.label")} hint={settings.discord_secret_set ? t("admin.discord.secret.saved") : undefined}>
+          <input class="set-input field" type="password" bind:value={discordSecret} autocomplete="new-password" aria-label={t("admin.discord.secret.label")} />
         </Row>
-        <Row label="Server ID" hint="Only Discord accounts in your server can sign in.">
-          <input class="set-input field" type="text" bind:value={settings.discord_guild_id} inputmode="numeric" autocomplete="off" aria-label="Server ID" />
+        <Row label={t("admin.discord.server.label")} hint={t("admin.discord.server.hint")}>
+          <input class="set-input field" type="text" bind:value={settings.discord_guild_id} inputmode="numeric" autocomplete="off" aria-label={t("admin.discord.server.label")} />
         </Row>
-        <Row
-          label="Member role ID"
-          hint="Optional. Only people with this role can sign in. Members who connected Discord are suspended if they lose it and restored if they get it back."
-        >
+        <Row label={t("admin.discord.role.label")} hint={t("admin.discord.role.hint")}>
           <input
             class="set-input field"
             type="text"
             bind:value={settings.discord_member_role_id}
             inputmode="numeric"
-            placeholder="Any member"
-            aria-label="Member role ID"
+            placeholder={t("admin.discord.role.placeholder")}
+            aria-label={t("admin.discord.role.label")}
           />
         </Row>
         {#if settings.discord}
           <Row
-            label="Members' Discord tokens"
+            label={t("admin.discord.tokens.label")}
             hint={settings.discord_tokens_encrypted
-              ? "Encrypted in this hub's database, with a key kept outside it."
+              ? t("admin.discord.tokens.encrypted")
               : settings.host
-                ? `Stored without encryption. ${settings.host.name} can switch it on for this hub.`
-                : "These aren't encrypted. Set HUB_SECRET_KEY where the hub runs to encrypt them. The guide explains how under Setting up a hub."}
+                ? t("admin.discord.tokens.hosted", { host: settings.host.name })
+                : t("admin.discord.tokens.plain")}
           />
-          <Toggle label="Join without an invite" hint="People with the member role can join just by signing in with Discord." bind:checked={settings.discord_autojoin} />
-          <Row label="Turn off Discord" hint="Members sign in with their PCs' links or codes instead.">
-            <Ask class="set-btn danger" label="Turn off" question="Turn off Discord sign-in? Members sign in with their PCs' links or codes instead." danger onyes={discordOff} />
+          <Toggle label={t("admin.discord.autojoin.label")} hint={t("admin.discord.autojoin.hint")} bind:checked={settings.discord_autojoin} />
+          <Row label={t("admin.discord.off.label")} hint={t("admin.discord.off.hint")}>
+            <Ask class="set-btn danger" label={t("admin.discord.off.button")} question={t("admin.discord.off.question")} danger onyes={discordOff} />
             {#snippet more()}{@render alert("discord")}{/snippet}
           </Row>
         {/if}
       </Group>
 
-      <Group title="Your data">
-        <Row
-          label="Download everything"
-          hint="Saves everything this hub keeps as one file. Tokens and keys in it are only hashes. Use it as a backup or to run your own hub."
-        >
+      <Group title={t("admin.settings.data.title")}>
+        <Row label={t("admin.settings.data.all.label")} hint={t("admin.settings.data.all.hint")}>
           <button class="set-btn" class:saved={exporting === "saved"} disabled={exporting === "busy"} onclick={downloadAll}
-            >{exporting === "busy" ? "Preparing…" : exporting === "saved" ? "Saved ✓" : "Download"}</button
+            >{exporting === "busy" ? t("admin.settings.data.preparing") : exporting === "saved" ? t("admin.settings.data.saved") : t("admin.settings.data.download")}</button
           >
           {#snippet more()}{@render alert("export")}{/snippet}
         </Row>
       </Group>
 
-      <Group title="This hub">
+      <Group title={t("admin.settings.hub.title")}>
         {@const onBeta = isBeta(settings.version)}
         {@const asked = settings.update_channel}
         {@const beta = asked?.channel === "beta"}
-        <Row label="This hub runs {versionName(settings.version)}">
+        <Row label={t("admin.settings.hub.runs", { version: versionName(settings.version) })}>
           {#snippet hint()}
             {#if !settings?.host}
-              Whoever runs the hub's server updates it and chooses its channel.
+              {t("admin.hosting.channel.own")}
             {:else if beta && onBeta}
-              You're on Beta, so this hub gets new versions early.
+              {t("admin.hosting.channel.beta")}
             {:else if beta}
-              {asked?.by} asked for Beta on {day(asked?.at ?? 0)}. {settings.host.name} moves this hub to the next beta when they update it.
+              {t("admin.hosting.channel.asked", { by: asked?.by ?? "", date: day(asked?.at ?? 0), host: settings.host.name })}
             {:else if onBeta}
-              You're going back to Stable. This hub stays on the beta until a Stable release is newer. If you can't wait, ask {settings.host
-                .name} to restore the backup from before the switch.
+              {t("admin.hosting.channel.leaving", { host: settings.host.name })}
             {:else}
-              You're on Stable. Beta gets new versions early, so some things may not work yet.
+              {t("admin.hosting.channel.stable")}
             {/if}
           {/snippet}
           {#if settings.host && beta && onBeta}
-            <Ask
-              label="Switch to Stable"
-              question="Switch this hub back to Stable? It stays on this beta until a Stable release is newer, and nothing is lost."
-              onyes={() => setChannel("stable")}
-            />
+            <Ask label={t("admin.hosting.channel.to_stable.button")} question={t("admin.hosting.channel.to_stable.question")} onyes={() => setChannel("stable")} />
           {:else if settings.host && beta}
-            <button class="set-btn" onclick={() => setChannel("stable")}>Stay on Stable</button>
+            <button class="set-btn" onclick={() => setChannel("stable")}>{t("admin.hosting.channel.stay_stable")}</button>
           {:else if settings.host && onBeta}
-            <button class="set-btn" onclick={() => setChannel("beta")}>Stay on Beta</button>
+            <button class="set-btn" onclick={() => setChannel("beta")}>{t("admin.hosting.channel.stay_beta")}</button>
           {:else if settings.host}
             <Ask
-              label="Switch to Beta"
-              question="Switch this hub to Beta? {settings.host
-                .name} backs it up first. To come back, you wait for the next Stable release, or they restore that backup and you lose what changed since. Members choose their own app's channel."
+              label={t("admin.hosting.channel.to_beta.button")}
+              question={t("admin.hosting.channel.to_beta.question", { host: settings.host.name })}
               onyes={() => setChannel("beta")}
             />
           {/if}
           {#snippet more()}{@render alert("channel")}{/snippet}
         </Row>
         {#if settings.can_restart}
-          <Row label="Restart the hub" hint="Try this if something on it is stuck. Everyone reconnects by themselves within a few seconds.">
+          <Row label={t("admin.settings.hub.restart.label")} hint={t("admin.settings.hub.restart.hint")}>
             <Ask
-              label={restarting === "busy" ? "Restarting…" : restarting === "done" ? "Restarted ✓" : "Restart"}
-              question="Restart the hub? The fleet page and everyone's connection drop for a few seconds. Nothing is lost."
-              yes="Restart"
+              label={restarting === "busy"
+                ? t("admin.settings.hub.restart.busy")
+                : restarting === "done"
+                  ? t("admin.settings.hub.restart.done")
+                  : t("admin.settings.hub.restart.button")}
+              question={t("admin.settings.hub.restart.question")}
+              yes={t("admin.settings.hub.restart.button")}
               disabled={restarting !== null}
               onyes={restartHub}
             />
@@ -1073,35 +1043,36 @@
       </Group>
 
       {#if settings.host}
-        <Group title="Hosting">
+        <Group title={t("admin.hosting.title")}>
           {#snippet note()}
-            {settings?.host?.name} runs this hub for {settings?.org_name}{#if settings?.host?.url}{" "}(<a
-                href={settings.host.url}
-                target="_blank"
-                rel="noopener noreferrer">privacy and terms</a
-              >){/if}.
+            {#if settings?.host?.url}
+              <T id="admin.hosting.note_link" values={{ host: settings.host.name, org: settings.org_name }}
+                >{#snippet a(words: string)}<a href={settings?.host?.url} target="_blank" rel="noopener noreferrer">{words}</a>{/snippet}</T
+              >
+            {:else}
+              {t("admin.hosting.note", { host: settings?.host?.name ?? "", org: settings?.org_name ?? "" })}
+            {/if}
           {/snippet}
           {#if settings.close_request}
             <Row
-              label="Closing requested"
-              hint="{settings.close_request.by} asked {settings.host.name} on {day(settings.close_request
-                .at)} to close this org. They delete the org and all its data; download it first if you want to keep it."
+              label={t("admin.hosting.closing.label")}
+              hint={t("admin.hosting.closing.hint", { by: settings.close_request.by, host: settings.host.name, date: day(settings.close_request.at) })}
             >
-              <button class="set-btn" onclick={cancelClose}>Withdraw</button>
+              <button class="set-btn" onclick={cancelClose}>{t("admin.hosting.closing.withdraw")}</button>
               {#snippet more()}{@render alert("close")}{/snippet}
             </Row>
           {:else}
             <Row
-              label="Close this org"
-              hint="Asks {settings.host.name} to delete it and everything in it. Download your data first if you want to keep it. Type the org's name to confirm."
+              label={t("admin.hosting.close.label")}
+              hint={t("admin.hosting.close.hint", { host: settings.host.name })}
               stack
             >
               <div class="set-inline close">
-                <input class="set-input" type="text" bind:value={closeName} placeholder={settings.org_name} aria-label="The org's name" />
+                <input class="set-input" type="text" bind:value={closeName} placeholder={settings.org_name} aria-label={t("admin.hosting.close.name")} />
                 <button
                   class="set-btn danger"
                   disabled={closeName.trim().toLowerCase() !== settings.org_name.trim().toLowerCase()}
-                  onclick={askToClose}>Ask to close this org</button
+                  onclick={askToClose}>{t("admin.hosting.close.button")}</button
                 >
               </div>
               {#snippet more()}{@render alert("close")}{/snippet}
