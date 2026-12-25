@@ -178,8 +178,6 @@ function savedTool(): ToolId {
   }
   return TOOLS[0].id;
 }
-/** A phone's sheet of tools is open: from its button, or Tools tapped again in the bar. */
-export const toolSheet = $state({ open: false });
 /** The tool picked last (a saved preference: no Auto, it never follows what you do). */
 export const toolPick = $state<{ id: ToolId }>({ id: savedTool() });
 /** What's typed on the tool's page and not saved, in a word or two ("Update contents"): its page

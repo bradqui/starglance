@@ -48,7 +48,7 @@
   import ResizeEdges from "./components/ResizeEdges.svelte";
   import TopBar from "./components/TopBar.svelte";
   import ToolsView from "./components/tools/ToolsView.svelte";
-  import { TOOLS, toolSheet } from "./lib/tools.svelte";
+  import { TOOLS } from "./lib/tools.svelte";
   import type { ViewPick } from "./components/header/ViewSwitch.svelte";
   import ActionsDrawer from "./components/actions/ActionsDrawer.svelte";
   import ActionsPage from "./components/actions/ActionsPage.svelte";
@@ -57,7 +57,7 @@
   import { canFill, FILL_MIN_H, pageSize } from "./lib/fill.svelte";
   import { usePageZoom } from "./lib/pagezoom.svelte";
   import { keepAwake } from "./lib/wakelock.svelte";
-  import { phone } from "./lib/phone.svelte";
+  import { phone, pickSheet } from "./lib/phone.svelte";
 
   // The demo page (GitHub Pages) passes a recording player instead of the agent's socket,
   // and demo: no agent, so no Agent settings or problem reports, but the replay bar.
@@ -101,6 +101,12 @@
     hash = location.hash;
     customizing = false;
     scrollTo(0, 0);
+  }
+  /** Picked in the bar. The section you're in already: its sheet of places (PhonePick). */
+  function pickSection(id: string) {
+    const again = id === "tools" ? toolsOpen && TOOLS.length > 1 : id === "fleet" && (section === "fleet" || section === "ops");
+    if (again && !customizing) pickSheet.open = true;
+    else goSection(id);
   }
   // The fleet, in this page (#fleet): the agent relays the hub's fleet stream.
   const fleetOpen = $derived(hash === "#fleet" || (phoneOn && (section === "ops" || section === "hangar")));
@@ -643,7 +649,7 @@
 {/if}
 
 {#if phoneOn && !editing && !themeEditing}
-  <PhoneNav {sections} active={section === "hangar" || (section === "tools" && !hasTools) ? "more" : section === "ops" ? "fleet" : section} onPick={(id) => (id === "tools" && toolsOpen && TOOLS.length > 1 && !customizing ? (toolSheet.open = true) : goSection(id))} />
+  <PhoneNav {sections} active={section === "hangar" || (section === "tools" && !hasTools) ? "more" : section === "ops" ? "fleet" : section} onPick={pickSection} />
 {/if}
 
 {#if live.replay && !fleetOpen && !editing && !themeEditing && (demo || !view.remote)}

@@ -160,12 +160,12 @@ Seven kinds, each for one job. Pick by the job, and copy the existing one rather
 | Job | What to use | Looks like | Example |
 |---|---|---|---|
 | Sections of a settings page or dialog | `set-tabs`: a row of `<button role="tab" aria-selected class:on>` inside `role="tablist"` | Small label text, an accent underline under the chosen one | Settings drawer, Admin, Report a problem's files |
-| Switching what a section shows | `view-tabs` (`app.css`): `<button role="tab" aria-selected class:on>` inside `<div class="view-tabs" role="tablist">` | A joined row like `Seg` in the label style, the chosen one filled with the accent; on a touch screen 44 px tall, and on a phone the row's full width | Roster \| Cards, Overview \| Cards \| Ops, an op's Overview \| Readiness |
+| Switching what a section shows | `view-tabs` (`app.css`): `<button role="tab" aria-selected class:on>` inside `<div class="view-tabs" role="tablist">` | A joined row like `Seg` in the label style, the chosen one filled with the accent; on a touch screen 44 px tall, and on a phone the row's full width | Overview \| Cards \| Ops on the fleet page, your op \| All ops, an op's Overview \| Readiness |
 | Grouping a list, or a view's angle, inside a panel | `view-tabs small`, `role="radiogroup"` with `role="radio"` buttons (or `aria-pressed`), each `tap` | The same row, smaller; on a touch screen as tall as the buttons beside it, each at least 44 px wide, still one line | The roster's and the hangar's *Group by*, the Ship panel's 3D \| Top |
 | Which view, and the layout | `header/ViewSwitch.svelte` (View: Cockpit, Compact, Fleet) and `header/StylePick.svelte` (Style: layout, your own layouts and deck), both made of `header/PickList.svelte` | A pick list at the top bar's height: the pick on the button, a list under it; arrow keys, Enter, Esc | Top bars, a member's dashboard |
 | Filtering a list | Small chip filters | Chips, several may be on | Activity's filters (`panels/EventsPanel.svelte`) |
-| Which tool, on a phone | `tools/PhoneToolPick.svelte` | A button that says which one is up, as wide as the page; it, or Tools tapped again in the bar, opens a `short` sheet of them all, a line under each | The Tools section |
-| Getting around on a phone | `PhoneNav.svelte` sections | A bar along the bottom, or a rail on the left when sideways | Ship, Actions, Tools, Fleet (its Roster, Cards and Ops as tabs), More |
+| Which place in a section, on a phone | `PhonePick.svelte` | A button that says which one is up, as wide as the page, and what's live in another; it, or the section tapped again in the bar, opens a `short` sheet of them all, a line under each | Tools' tools; Fleet's Roster, Cards, Ops and Looks |
+| Getting around on a phone | `PhoneNav.svelte` sections | A bar along the bottom, or a rail on the left when sideways | Ship, Actions, Tools, Fleet (Ops is in it), More |
 
 `set-tabs` and `view-tabs` follow the theme's label case. Every tab row needs an `aria-label` saying what it switches between.
 

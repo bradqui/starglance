@@ -35,13 +35,15 @@
   import OpsView from "./OpsView.svelte";
   import Roster from "./Roster.svelte";
   import WingsDialog from "./WingsDialog.svelte";
-  import { phone } from "../../lib/phone.svelte";
+  import { phone, pickSheet } from "../../lib/phone.svelte";
   import { TIP_URL } from "../../lib/tip";
   import { DISCORD_URL } from "../../lib/help";
   import PhoneNav, { ICONS, type PhoneSection } from "../PhoneNav.svelte";
+  import PhonePick, { type Place } from "../PhonePick.svelte";
   import DockRail from "../DockRail.svelte";
   import { chosen } from "../../lib/alerts";
   import { keyed } from "../../lib/keys";
+  import { opsLine, rosterLine } from "../../lib/fleetplaces";
   import { OP_TAB_EVENT, takeOpTab } from "../../lib/optab";
   import Group from "../settings/Group.svelte";
   import Row from "../settings/Row.svelte";
@@ -100,8 +102,8 @@
     hangarUrl?: string;
     /** In the cockpit's phone layout: which of its sections this is (spec decision 67). */
     section?: "roster" | "ops" | "hangar";
-    /** The cockpit's phone layout has Ops inside Fleet (decision 292.1): the roster's tabs
-     * gain Ops, and pick it here. */
+    /** The cockpit's phone layout has Ops inside Fleet (decision 292.1): the places to
+     * pick (PhonePick) gain Ops, and pick it here. */
     onSection?: (s: "roster" | "ops") => void;
   } = $props();
 
@@ -165,7 +167,8 @@
   // The phone layout (spec decision 67): one section at a time. The hub's page has its own
   // bar (Roster, Overview, Ops, Hangar, More); in the cockpit, its bar picks (`section`).
   // A member opens over the roster; Ops shows your op, with All ops beside it. The roster's
-  // section switches between the roster and the cards, on both pages (issue #153).
+  // section holds the roster, the cards and the looks, on both pages (issue #153), picked from
+  // a sheet (decision 358.1).
   type PhoneSec = "roster" | "overview" | "ops" | "hangar" | "cards" | "looks" | "more";
   let hubSection = $state<PhoneSec>(opAtStart !== null ? "ops" : "roster");
   let rosterPick = $state<"roster" | "cards" | "looks">("roster");
@@ -193,7 +196,7 @@
   // Back to the fleet: Esc (unless a dialog or the Customize drawer has it), or clicking
   // the open member in the roster again.
   function onKey(e: KeyboardEvent) {
-    if (e.key !== "Escape" || customizing || dialog) return;
+    if (e.key !== "Escape" || customizing || dialog || pickSheet.open) return;
     if (fleet.focus) open(null);
     else onBack?.(); // the cockpit page: Esc on the fleet goes back to your dashboard
   }
@@ -335,7 +338,26 @@
     if (fleet.focus) open(null);
     scrollTo(0, 0);
   }
+  // The places in the roster's section, and Ops in the cockpit (decision 292.1).
+  const places = $derived<Place[]>([
+    { id: "roster", name: "Roster", icon: ICONS.roster, line: rosterLine(rows) },
+    { id: "cards", name: "Cards", icon: ICONS.cards, line: { text: "Everyone's ship at a glance", live: false } },
+    ...(onSection ? [{ id: "ops", name: "Ops", icon: ICONS.ops, line: opsLine(fleet.ops, now, tabOp) }] : []),
+    ...(toSave ? [{ id: "looks", name: "Looks", icon: ICONS.looks, line: { text: "Layouts and themes you can copy", live: false } }] : []),
+  ]);
+  function pickPlace(id: string) {
+    if (id === "ops") return onSection?.("ops");
+    if (phoneSec === "ops") onSection?.("roster");
+    pickRoster(id as typeof rosterPick);
+  }
+  // The section tapped again with a member open over it: back to it first.
+  $effect(() => {
+    if (!pickSheet.open || !phone.on || !fleet.focus) return;
+    pickSheet.open = false;
+    untrack(() => open(null));
+  });
   function pickSection(id: string) {
+    if (id === "roster" && picking && !customizing) return void (pickSheet.open = true);
     hubSection = id as PhoneSec;
     if (fleet.focus) open(null);
     if (id === "hangar") loadHangar();
@@ -398,6 +420,8 @@
     }),
   );
   const member = $derived(fleet.focus ? (fleet.roster[fleet.focus] ?? null) : null);
+  /** On a phone, somewhere the button picks from (PhonePick); not under an open member. */
+  const picking = $derived(phone.on && !member && places.some((p) => p.id === phoneSec));
   // Depends on the events and who's open, not on their roster row (that changes constantly).
   const memberEvents = $derived(fleet.focus ? fleet.eventsOf(fleet.focus) : []);
 
@@ -408,22 +432,6 @@
 </script>
 
 <svelte:window onkeydown={onKey} />
-
-<!-- On a phone, the roster's section: the roster or everyone's cards (issue #153). -->
-{#snippet rosterTabs()}
-  {#snippet pickTab(id: typeof rosterPick, label: string)}
-    <button class="tap" role="tab" aria-selected={phoneSec === id} class:on={phoneSec === id} onclick={() => { if (phoneSec === "ops") onSection?.("roster"); pickRoster(id); }}>{label}</button>
-  {/snippet}
-  <div class="view-tabs views" use:slides={phoneSec} role="tablist" aria-label="Fleet">
-    {@render pickTab("roster", "Roster")}
-    {@render pickTab("cards", "Cards")}
-    {#if onSection}
-      <!-- The cockpit on a phone: Ops is part of Fleet (decision 292.1). -->
-      <button class="tap" role="tab" aria-selected={phoneSec === "ops"} class:on={phoneSec === "ops"} onclick={() => onSection("ops")}>Ops</button>
-    {/if}
-    {#if toSave}{@render pickTab("looks", "Looks")}{/if}
-  </div>
-{/snippet}
 
 {#if !embedded}<PageBack {theme} {scheme} design={pageDesign} effects={prefs.effects} />{/if}
 <div class="board" class:embedded class:paged={!!theme.mine?.[scheme].page} bind:this={root}>
@@ -452,7 +460,10 @@
       {fleetHub}
       {onPickFleet}
     />
-    <div class="body" class:folded={!prefs.rosterOpen}>
+    <div class="body" class:folded={!prefs.rosterOpen} class:picking>
+      {#if picking}
+        <PhonePick title="Fleet" what="Fleet" {places} at={phoneSec} mark={onSection && liveOps && phoneSec !== "ops" ? "Op live" : null} onPick={pickPlace} />
+      {/if}
       <aside>
         {#if !prefs.rosterOpen}
           <!-- Folded (spec decision 69): a bar down the edge, the whole of it opening the roster. -->
@@ -463,7 +474,6 @@
             </DockRail>
           </div>
         {/if}
-        {#if phone.on && phoneSec === "roster"}{@render rosterTabs()}{/if}
         <div class="roster-slot">
         <Roster
           {rows}
@@ -569,7 +579,6 @@
             </div>
           {/if}
           {#if phone.on}
-            {#if phoneSec === "cards" || phoneSec === "looks" || (phoneSec === "ops" && onSection)}{@render rosterTabs()}{/if}
             {#if phoneSec === "ops" && tabOp}
               <div class="view-tabs views" use:slides={shownView} role="tablist" aria-label="Ops">
                 <button class="tap optab" role="tab" aria-selected={shownView === "command"} class:on={shownView === "command"} onclick={() => (opsPick = "op")}
@@ -686,7 +695,7 @@
   </main>
 
   {#if phone.on && !embedded}
-    <PhoneNav sections={phoneSections} active={phoneSec === "cards" ? "roster" : phoneSec} onPick={pickSection} />
+    <PhoneNav sections={phoneSections} active={phoneSec === "cards" || phoneSec === "looks" ? "roster" : phoneSec} onPick={pickSection} />
   {/if}
 
   {#if customizing}
@@ -861,6 +870,13 @@
   main.phone .body.body {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* The button that picks a place (PhonePick), and the place under it. */
+  main.phone .body.picking {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  main.phone .body > :global(.pick.pick) {
+    margin-bottom: 0;
+  }
   main.phone .rail.rail {
     display: none;
   }
@@ -872,7 +888,7 @@
     display: flex;
     flex-direction: column;
   }
-  /* Under the Roster | Cards switch: the rest of the screen, never under the bar. */
+  /* Under the button that picks a place: the rest of the screen, never under the bar. */
   main.phone .roster-slot.roster-slot {
     flex: 1 1 auto;
     min-height: 0;

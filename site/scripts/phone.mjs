@@ -7,7 +7,8 @@
 // Ops aren't in the demos (no hub behind them), so they're checked on a test hub: one with
 // test sign-in in a temporary folder, an upcoming op with sign-ups and a live op with a
 // ready check, seen by its commander, a member and an admin (the list, an op's page, the
-// planner, the live op's Overview and Readiness). Needs uv, and builds web/dist if missing.
+// planner, the live op's Overview and Readiness), and the sheet that picks a place in Fleet.
+// Needs uv, and builds web/dist if missing.
 //
 //   npm run demo     build the demo pages first (public/demo/)
 //   npm run phone    check them (CI runs both); PHONE_SHOTS=<dir> also saves screenshots,
@@ -354,6 +355,8 @@ async function opsCheck() {
       { name: "live-readiness", who: "Han", go: async (p) => (await opsSection(p), await p.getByRole("tab", { name: "Readiness" }).click(), await sleep(800)) },
       { name: "live-member", who: "Chani", go: opsSection },
       { name: "live-planner", who: "Leia", hash: `#op=${live}` },
+      // Fleet's places, picked from a sheet (decision 358.1); a tablet has tabs instead.
+      { name: "fleet-places", who: "Han", go: async (p) => { if (await onPhone(p)) await p.locator("button.pick").click(); await sleep(800); } },
     ];
     for (const [size, viewport] of Object.entries(SIZES)) {
       if (process.env.PHONE_SIZE && size !== process.env.PHONE_SIZE) continue;
