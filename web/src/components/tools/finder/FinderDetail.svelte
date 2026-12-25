@@ -2,9 +2,12 @@
   // One item or ship: every shop that sells it, then every place that rents it, nearest
   // first, each price with its age (decision 287.3). The nearest few, until asked for the
   // rest (decision 287.6), and what they come down to at the top (287.8).
-  import { best, groupOffers, NEAREST, price, RINGS, shopsFor, trust, whereabouts, type FinderItem, type Way } from "../../../lib/finder.svelte";
+  import { best, groupOffers, NEAREST, price, shopsFor, trust, whereabouts, type FinderItem, type Way } from "../../../lib/finder.svelte";
   import type { Prefs } from "../../../lib/prefs.svelte";
+  import { addToList, shopping, wantedOn } from "../../../lib/shopping.svelte";
   import ItemPicture from "../ItemPicture.svelte";
+  import Amount from "../shopping/Amount.svelte";
+  import Best from "./Best.svelte";
 
   let {
     item,
@@ -13,6 +16,7 @@
     prefs,
     patch,
     back,
+    adds,
     onclose,
   }: {
     item: FinderItem | null;
@@ -23,14 +27,24 @@
     patch: string | null;
     /** It has the page to itself: closing goes back to the results. */
     back: boolean;
+    /** It can be added to a list from here. */
+    adds: boolean;
     onclose: () => void;
   } = $props();
+
+  let amount = $state(1);
+  const itemId = $derived(item?.id);
+  $effect(() => {
+    void itemId;
+    amount = 1;
+  });
 
   const WAYS: { way: Way; title: string }[] = [
     { way: "buy", title: "Buy" },
     { way: "rent", title: "Rent" },
   ];
-  const sum = $derived(best(item?.offers ?? []));
+  /** The lowest price is said at the top already, for this way. */
+  const said = $derived(best(item?.offers ?? [])?.way);
   /** The lists opened in full, by item, so another item starts short again. */
   let opened = $state<string[]>([]);
   function toggle(key: string) {
@@ -55,16 +69,14 @@
     <h2 class="display">{item.name}</h2>
     {#if item.maker || item.note}<p class="sub">{[item.maker, item.note].filter(Boolean).join(" · ")}</p>{/if}
   </ItemPicture>
-  {#if sum}
-    <div class="sum">
-      {#each sum.near && sum.near.price > sum.low.price ? [{ label: "Nearest", o: sum.near }, { label: "Cheapest", o: sum.low }] : [{ label: sum.near ? "Nearest and cheapest" : "Cheapest", o: sum.near ?? sum.low }] as s (s.label)}
-        <div>
-          <span class="label">{s.label}</span>
-          <span><b class="price num">{price(s.o.price)}</b>{#if sum.way === "rent"}<span class="sub"> a day</span>{/if}</span>
-          <span class="sub">{s.o.shop}, {whereabouts(s.o)}</span>
-          <span class="sub num" class:late={s.o.old}>{s.o.ring === null ? "" : `${RINGS[s.o.ring]} · `}{trust(s.o, patch, now)}</span>
-        </div>
-      {/each}
+  <Best offers={item.offers} {patch} {now} />
+  {#each wantedOn(shopping.part, item) as w (w.list)}
+    <p class="sub onlist"><span class="chip waychip listed">On list</span> {w.list}: {w.amount} wanted{w.met ? `, ${w.met} met` : ""}</p>
+  {/each}
+  {#if adds}
+    <div class="addbar">
+      <Amount label="How many" bind:value={amount} />
+      <button type="button" class="set-btn primary" onclick={() => addToList({ item: item.id, amount })}>Add, from any shop</button>
     </div>
   {/if}
   {#each WAYS as { way, title } (way)}
@@ -85,13 +97,14 @@
                   <span class="sub num" class:late={o.old}>{trust(o, patch, now)}</span>
                 </span>
                 {#if low?.price === o.price && count > 1}<span class="chip on low">Lowest</span>{/if}
+                {#if adds}<button type="button" class="set-btn small add" aria-label="Add it from {o.shop}, {o.place}" onclick={() => addToList({ item: item.id, amount, way, shop: o.at })}>+ Add</button>{/if}
               </li>
             {/each}
           </ul>
         {/each}
         {#if count > NEAREST}
           <div class="rest">
-            {#if low && !shown.some((o) => o.price === low.price) && way !== sum?.way}
+            {#if low && !shown.some((o) => o.price === low.price) && way !== said}
               <p class="sub">Lowest of all: <b class="num">{price(low.price)}</b> at {low.shop}, {whereabouts(low)}</p>
             {/if}
             <button type="button" class="set-btn" aria-expanded={all} onclick={() => toggle(key)}
@@ -123,23 +136,8 @@
   .top > :global(.set-btn:not(.close)) {
     margin-right: auto;
   }
-  .sum {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
-    gap: 10px 14px;
-    padding: 10px 12px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--radius);
-    background: var(--panel-2);
-  }
-  .sum > div {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-    min-width: 0;
-  }
-  .sum .price {
-    font-size: 1.1rem;
+  .onlist {
+    margin: 0 0 8px;
   }
   h2 {
     margin: 2px 0;
@@ -190,6 +188,18 @@
   .low {
     grid-column: 1;
     justify-self: start;
+  }
+  .add {
+    grid-column: 2;
+    justify-self: end;
+  }
+  .addbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 10px 0;
+    border-block: 1px solid var(--line);
   }
   .rest {
     display: flex;

@@ -78,7 +78,7 @@ The Focus strip takes up about 45 pixels, and everything else still fits on a 10
   - **Outline** draws that ship from above, which is easier on an older PC.
 
   On the fleet page, member cards only show a ship if you chose **Real** and FleetYards has a model of it.
-- **Show pictures from FleetYards** shows a picture of each item or ship you open in the [Market](/guide/tools#market). It's off until you switch it on, on each device by itself, because FleetYards then sees your IP address and which ones you open. The fleet page doesn't have this switch, because it has no Market.
+- **Show pictures from FleetYards** shows a picture of each item or ship you open in the [Market](/guide/tools#market) or on a list in [Requisitions](/guide/tools#requisitions). It's off until you switch it on, on each device by itself, because FleetYards then sees your IP address and which ones you open. The fleet page doesn't have this switch, because it has neither.
 - **Disable cockpit 3D ship rotation** stops the Ship panel's hologram from turning. Drag it to the angle you want and it stays there, even after you close the app. Double-click it (double-tap on a touch screen) to go back to the usual view.
 - **Disable all 3D ship rotation** does the same for your wingmates' ships and the fleet's cards, all at the angle you set on the Ship panel.
 - **Hide ship panels on foot** puts them away when you're out of your ship. Otherwise they stay on the page in standby.

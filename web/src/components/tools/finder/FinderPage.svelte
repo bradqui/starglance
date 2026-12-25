@@ -26,11 +26,14 @@
   import { lists, openLists, switchUex, UEX_URL } from "../../../lib/lists.svelte";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
+  import { addToList, listedIds, shopping, wantedOn, type ShoppingPart } from "../../../lib/shopping.svelte";
   import type { ToolHostInfo } from "../../../lib/tools.svelte";
   import Ask from "../../settings/Ask.svelte";
   import Group from "../../settings/Group.svelte";
   import Row from "../../settings/Row.svelte";
   import Seg from "../../settings/Seg.svelte";
+  import AddingTo from "../shopping/AddingTo.svelte";
+  import Said from "../shopping/Said.svelte";
   import SectionTile from "../SectionTile.svelte";
   import FinderDetail from "./FinderDetail.svelte";
   import "../shop.css";
@@ -84,8 +87,12 @@
   let searchFailed = $state("");
   let more = $state(false);
   let list = $state<HTMLElement>();
+  /** What's on your open lists, for its badges and its place in the Shop group. */
+  const listed = $derived(listedIds(shopping.part));
+  /** Yours, in the order it was kept: not sorted. */
+  const kept = $derived(query.shop === "recent" || query.shop === "lists");
   /** What you viewed is only asked for again when that's what is shown. */
-  const asked = $derived(JSON.stringify({ ...query, ids: query.shop === "recent" ? recent.ids : [] }));
+  const asked = $derived(JSON.stringify({ ...query, ids: query.shop === "recent" ? recent.ids : query.shop === "lists" ? listed : [] }));
   let lastAsked = "";
 
   $effect(() => {
@@ -102,7 +109,7 @@
     const timer = setTimeout(
       () => {
         lastAsked = next;
-        searchFinder({ ...query }, 0, stop.signal).then(
+        searchFinder({ ...query }, 0, stop.signal, listed).then(
           (r) => {
             results = r;
             searchFailed = "";
@@ -126,7 +133,7 @@
     if (!from || more) return;
     more = true;
     try {
-      const next = await searchFinder({ ...query }, from.rows.length, new AbortController().signal);
+      const next = await searchFinder({ ...query }, from.rows.length, new AbortController().signal, listed);
       // Only when nothing else was asked for meanwhile.
       if (results === from) results = { ...from, total: next.total, rows: [...from.rows, ...next.rows] };
     } catch (e) {
@@ -197,6 +204,11 @@
   let width = $state(0);
   const single = $derived(phone.on || (width > 0 && width < 700));
   const aside = $derived(!single && width >= 1000);
+  /** Adding is Requisitions' to allow (decision 290.6). */
+  const adds = $derived(host.may("shopping") && !!host.part("shopping"));
+  $effect(() => {
+    shopping.part = (host.part("shopping") as ShoppingPart | undefined) ?? null;
+  });
   const listShown = $derived(!single || !picked.id);
   // On a phone the filters fold behind a button, which says how many are on.
   let unfolded = $state(false);
@@ -217,6 +229,7 @@
   const SHOPS = $derived<{ id: Shop; label: string; short: string }[]>([
     { id: "", label: "Everything", short: "Everything" },
     { id: "here", label: here ? `Sold here · ${here}` : "Sold here", short: "Sold here" },
+    ...(listed.length || query.shop === "lists" ? [{ id: "lists" as const, label: "On your lists", short: "On lists" }] : []),
     { id: "recent", label: "Recently viewed", short: "Recent" },
   ]);
   const crumb = $derived(
@@ -237,6 +250,8 @@
           ? "Nothing like that is sold where you are."
           : query.shop === "recent"
             ? "Nothing like that among what you viewed."
+            : query.shop === "lists"
+              ? "Nothing like that on your open lists."
             : "Nobody sells anything like that, as far as UEX knows.",
   );
   const chosen = $derived(query.section ? `${query.section}|${query.category}` : "");
@@ -308,6 +323,7 @@
           Prices from <a href={UEX_URL} target="_blank" rel="noopener noreferrer">UEX</a>, reported by players{#if s.uex.fetched}. Downloaded {age(s.uex.fetched, now) === "today" ? "today" : `${age(s.uex.fetched, now)} ago`}{/if}.
           {#if s.uex.fetching}Updating…{:else if s.uex.error}<span class="late">{s.uex.error}, so this copy stays for now.{s.uex.refused ? " A newer version can bring new ones." : ""}</span>{/if}
         </p>
+        {#if adds}<AddingTo />{/if}
         {#if !aside && !view.remote}{@render off()}{/if}
       </div>
     {/if}
@@ -319,7 +335,7 @@
             <span class="label">Shop</span>
             {#each SHOPS as x (x.id)}
               <button type="button" class="sec" class:on={query.shop === x.id} aria-pressed={query.shop === x.id} onclick={() => (query.shop = x.id)}
-                ><span>{x.label}</span>{#if x.id === "recent" && recent.ids.length}<span class="n num">{recent.ids.length}</span>{/if}</button
+                ><span>{x.label}</span>{#if x.id === "recent" && recent.ids.length}<span class="n num">{recent.ids.length}</span>{:else if x.id === "lists"}<span class="n num">{listed.length}</span>{/if}</button
               >
             {/each}
           </div>
@@ -380,9 +396,9 @@
             {/if}
             <div class="row">
               <h2 class="title">{crumb} <span class="muted num" aria-live="polite">{results ? price(results.total) : ""}</span></h2>
-              {#if !browse && query.shop !== "recent"}<Seg label="Sort by" options={SORTS} bind:value={query.sort} />{/if}
+              {#if !browse && !kept}<Seg label="Sort by" options={SORTS} bind:value={query.sort} />{/if}
             </div>
-            {#if results?.rows.length && !browse && !located && query.sort === "near" && query.shop !== "recent"}
+            {#if results?.rows.length && !browse && !located && query.sort === "near" && !kept}
               <p class="note">Starglance doesn't know where you are right now, so the lowest price comes first.</p>
             {/if}
             {#if searchFailed}<p class="set-alert warn">{searchFailed}</p>{/if}
@@ -410,6 +426,7 @@
               {/each}
             {:else}
               {#each results?.rows ?? [] as r (r.id)}
+                {@const on = wantedOn(shopping.part, r)}
                 <div class="withadd" class:on={picked.id === r.id}>
                   <button type="button" class="item pictured" aria-pressed={picked.id === r.id} data-id={r.id} onclick={() => pick(r.id)}>
                     <SectionTile section={r.section} />
@@ -417,7 +434,7 @@
                       <span class="name">{r.name}</span>
                       <span class="sub">{r.category}</span>
                       <span class="sub">{r.near.shop}, {whereabouts(r.near)}</span>
-                      <span class="tags">{#each r.ways as w (w)}<span class="chip waychip {w}">{w === "buy" ? "Buy" : "Rent"}</span>{/each}</span>
+                      <span class="tags">{#each r.ways as w (w)}<span class="chip waychip {w}">{w === "buy" ? "Buy" : "Rent"}</span>{/each}{#if on.length}<span class="chip waychip listed" title={on.map((x) => `${x.list}: ${x.amount}`).join(", ")}>On list × {on.reduce((n, x) => n + x.amount, 0)}</span>{/if}</span>
                     </span>
                     <span class="cost">
                       <span class="price num">{price(r.near.price)}</span>
@@ -425,6 +442,7 @@
                       {#if r.low < r.near.price}<span class="sub num">from {price(r.low)}</span>{/if}
                     </span>
                   </button>
+                  {#if adds}<button type="button" class="set-btn small" aria-label="Add {r.name}" title="Add one, from any shop" onclick={() => addToList({ item: r.id, amount: 1 })}>+ Add</button>{/if}
                 </div>
               {:else}
                 {#if results}
@@ -446,9 +464,10 @@
 
       {#if picked.id}
         <section class="card panel-frame detail" aria-label="The picked item">
-          <FinderDetail {item} failed={itemFailed} {now} prefs={host.prefs} patch={s.patch} back={single} onclose={() => (picked.id = null)} />
+          <FinderDetail {item} failed={itemFailed} {now} prefs={host.prefs} patch={s.patch} back={single} {adds} onclose={() => (picked.id = null)} />
         </section>
       {/if}
     </div>
+    {#if adds}<Said />{/if}
   {/if}
 </div>

@@ -1,16 +1,17 @@
 ---
-description: "Starglance's Tools view keeps your own records on your PC, such as mining runs, what each was worth, and your refinery jobs, and finds where items and ships are sold, nearest to you first."
+description: "Starglance's Tools view keeps your own records on your PC, such as mining runs, refinery jobs and shopping lists, and finds where items and ships are sold, nearest to you first."
 ---
 
 # Tools
 
 **Tools** is a view of its own, beside Cockpit and Fleet: your own work over hours and days, with the game running or not. Pick it from the **View** list in the top bar, and the tool from the **Tool** list beside it. On a phone it's **Tools** in the bar along the bottom. With more than one tool, the button at the top says which one you're in: tap it, or tap **Tools** again, to see them all and pick another. To make room, a fleet's **Ops** is inside **Fleet**, beside its roster and cards.
 
-There are three tools, each named after a place:
+There are four tools, each named after a place:
 
 - **Quarry** is for mining: it has your mining sessions, your ships and mining bags, what's in them, and what each run mined.
 - **[Refinery](#refinery)** has your refinery jobs, when each is ready, and the refined material you haven't used yet.
 - **[Market](#market)** shows where items and ships are sold or rented, nearest to you first.
+- **[Requisitions](#requisitions)** keeps lists of what you want and shows which shops to visit.
 
 ## Sessions
 
@@ -66,7 +67,7 @@ The game doesn't tell Starglance about refineries either, so you copy a job from
 
 The Market answers "where can I buy this?" for ship parts, weapons, armor, other items, and ships. It's off until you switch on **Public price lists from UEX** there, because it needs the lists of [UEX](https://uexcorp.space), a community site where players report prices.
 
-- **Search** by name, or pick a section to browse. Hyphens don't matter: "multitool" finds a Multi-Tool. You can narrow it to what you can buy, what you can rent, what's sold where you are, or what you viewed last (kept only on the device you viewed it on). On a phone, that's behind **Filters**.
+- **Search** by name, or pick a section to browse. Hyphens don't matter: "multitool" finds a Multi-Tool. You can narrow it to what you can buy, what you can rent, what's sold where you are, what's on your shopping lists, or what you viewed last (kept only on the device you viewed it on). On a phone, that's behind **Filters**.
 - **Nearest first.** While the game is running, Starglance knows where you are, so shops where you are come first, then the ones around the same planet, then the same system, then everywhere else. When it doesn't know, the lowest price comes first.
 - **Click a result** to see its nearest and cheapest price, then the 10 nearest shops that sell it, and a button for the rest, with each price and how long ago a player reported it. Prices older than 60 days are marked as old, and one from before the current patch says so, because patches change prices. Press Esc or click it again to close it.
 - **Pictures** of the item or ship you open come from [FleetYards.net](/fleet/fleetyards), a community site, if you want them. They're off until you say yes. The Market asks when you open something, until you answer, and **Settings → Display → Show pictures from FleetYards** changes it later, on each device by itself. FleetYards then sees your IP address and which item or ship you open, but never your searches. Not everything has a picture. Starglance only shows one when it's sure it's the same thing, and the section's icon stays when it isn't.
@@ -75,9 +76,24 @@ The Market answers "where can I buy this?" for ship parts, weapons, armor, other
 
 The prices are what players reported, so the shop in the game may charge something else or be out of stock. The Market only lists what UEX says is sold or rented, and it doesn't show an item's size or stats yet.
 
+## Requisitions
+
+Requisitions keeps lists of the items and ships you want, and works out where to go for them.
+
+- **Add to a list from the Market.** **+ Add** on a result adds one, from any shop. Click the result to choose how many, or to add it from a shop you pick. **Adding to** says which list it goes on, and if you have no list yet, the first one is made for you. Adding something that's already on the list adds to its amount.
+- **What** shows what you're getting and how much of it you have. **How** shows where to go: the places to stop at, nearest to you first, and what to buy at each. **Cheapest** picks the lowest price for each line. **Fewest stops** picks shops that have the most on your list together.
+- **On a phone or tablet** with **Full control**, you can do all of this too. Without it, you can only read your lists.
+- **Click a line** to see its picture, if you switched pictures on, and to change how many you want, pick a shop, or take it off the list. If you don't pick a shop, the plan does.
+- **Got it** records that you have something: how many, where they are, and what you paid, if you want that kept as an expense. Starglance doesn't notice purchases by itself yet, so you say when you've got something.
+- **More than you needed?** What's left over is still yours. The next list that wants the same thing offers it under **Yours already**, and so are things from your other tools, such as a ship in Quarry.
+- **Undo** takes back the last change you made, until you make another one or the thing itself changes. After you close the line that offers it, or switch tools, it's in the list's **…** menu.
+- **Finish the list** when you're done. It moves to **Finished**, and you can open it again. Deleting a list doesn't delete what you got for it.
+
+Your lists stay readable if you switch UEX's price lists off, but then there are no prices and no plan of where to go. How is a suggestion based on the prices players reported to UEX. It knows which places are in the same system as you, but not how long each trip takes.
+
 ## Where they're kept
 
-Your sessions, ships, bags, what's in them, your rates and your refinery jobs are kept on your PC only, in `%LOCALAPPDATA%\Starglance\tools`, with a copy a day for a week in its `backups` folder. They're never in a problem report and never sent to your fleet. A phone or tablet paired with *Show on other devices* can see them and start or end a session. With **Full control** switched on for it, it can also change Quarry (ships, bags, Update contents, Read the screen, rates) and Refinery, as the PC does. Entering or deleting a session is done on the PC.
+Your sessions, ships, bags, what's in them, your rates, your refinery jobs and your shopping lists are kept on your PC only, in `%LOCALAPPDATA%\Starglance\tools`, with a copy a day for a week in its `backups` folder. They're never in a problem report and never sent to your fleet. A phone or tablet paired with *Show on other devices* can see them and start or end a session. With **Full control** switched on for it, it can also change Quarry (ships, bags, Update contents, Read the screen, rates), Refinery and your shopping lists, as the PC does. Entering or deleting a session is done on the PC.
 
 The PTU and the other test servers have records of their own, in a folder beside LIVE's: they're separate characters, and they get wiped. The Tools page follows the game Starglance is reading, and says so when it isn't LIVE. HOTFIX plays on your LIVE progress, so it uses LIVE's records.
 

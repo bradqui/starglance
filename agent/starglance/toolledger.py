@@ -34,6 +34,10 @@ EPS = 0.0005
 Key = tuple[str, str, int | None]
 """A line of material: (what, kind, quality), quality as the game shows it."""
 
+NEVER_MET = ("lost", "entered wrong")
+"""How something left that means it did nothing for what counted on it. One that was used,
+sold or installed did what it was got for, so it still counts."""
+
 ENTRY = (
     "SELECT h.*, c.name, c.capacity, p.label AS place FROM holdings h "
     "LEFT JOIN containers c ON c.id = h.id LEFT JOIN places p ON p.id = h.place_id "
@@ -684,15 +688,42 @@ class Ledger:
         )
 
     def claimed(self, for_kind: str, for_id: str) -> float:
-        """How much you still have of what's counted for it."""
-        return float(
-            self.db.execute(
-                "SELECT COALESCE(SUM(c.amount), 0) FROM claims c JOIN holdings h "
-                "ON h.id = c.holding_id "
-                "WHERE c.for_kind = ? AND c.for_id = ? AND h.phase != 'gone'",
+        """How much counts for it: what you have, and what's gone but for ``NEVER_MET``."""
+        return float(sum(x for _, x in self.counted(for_kind, for_id)))
+
+    def counted(self, for_kind: str, for_id: str) -> list[tuple[sqlite3.Row, float]]:
+        """What counts for it (``claimed``), and how much of each, oldest first."""
+        out = []
+        for eid, amount in self.claims_for(for_kind, for_id):
+            row = self.db.execute(ENTRY + "WHERE h.id = ?", (eid,)).fetchone()
+            if row["phase"] != "gone" or row["state"] not in NEVER_MET:
+                out.append((row, amount))
+        return out
+
+    def claims_for(self, for_kind: str, for_id: str) -> list[tuple[str, float]]:
+        """Every claim for it, oldest first, on things that no longer count too: what
+        ``unclaim`` would take away."""
+        return [
+            (c["holding_id"], float(c["amount"]))
+            for c in self.db.execute(
+                "SELECT holding_id, amount FROM claims WHERE for_kind = ? AND for_id = ? "
+                "ORDER BY created, rowid",
                 (for_kind, for_id),
-            ).fetchone()[0]
+            )
+        ]
+
+    def spare(self, *kinds: str) -> list[tuple[sqlite3.Row, float]]:
+        """The ones of these kinds you can use that nothing counts on yet, and how much of
+        each is free, oldest first."""
+        counted = dict(
+            self.db.execute("SELECT holding_id, SUM(amount) FROM claims GROUP BY holding_id")
         )
+        return [
+            (r, free)
+            for r in self.entries(*kinds)
+            if r["phase"] in ("available", "moving")
+            and (free := rounded(r["amount"] - counted.get(r["id"], 0.0))) > EPS
+        ]
 
     def _trim_claims(self, db: sqlite3.Connection, eid: str, amount: float) -> None:
         """No more is counted of an entry than there is: the newest claim gives way first."""
@@ -722,6 +753,66 @@ class Ledger:
             over = c["amount"] - (now["amount"] if now else 0.0)
             if over > EPS:
                 self.claim(db, c["for_kind"], c["for_id"], new, over, c["created"])
+
+    # ------------------------------------------------------------ taking a change back
+
+    _ABOUT = (
+        ("containers", "id", "id"),
+        ("origins", "holding_id", "rowid"),
+        ("claims", "holding_id", "created, rowid"),
+        ("records", "subject_id", "t, rowid"),
+    )
+    """What's kept about an entry, besides itself."""
+
+    def picture(self, eid: str) -> dict[str, list[dict]] | None:
+        """An entry and all that's kept about it, as it is now: taken before and after a
+        change, so that ``put_back`` can take that one back. None: there's no such entry."""
+        row = self.db.execute("SELECT * FROM holdings WHERE id = ?", (eid,)).fetchone()
+        if row is None:
+            return None
+        return {
+            "holdings": [dict(row)],
+            **{
+                table: [
+                    dict(r)
+                    for r in self.db.execute(
+                        f"SELECT * FROM {table} WHERE {col} = ? ORDER BY {order}", (eid,)
+                    )
+                ]
+                for table, col, order in self._ABOUT
+            },
+        }
+
+    def put_back(self, db: sqlite3.Connection, eid: str, before: dict | None, after: dict) -> None:
+        """Take one change to an entry back: only what it changed (``before`` against
+        ``after``), and refused when that isn't as the change left it. What's in the entry
+        is never touched."""
+        now = self.picture(eid)
+        parts = [p for p in after if before is None or before[p] != after[p]]
+        if now is None or any(now[p] != after[p] for p in parts):
+            raise ValueError("That changed since, so it can't be undone.")
+        if before is None:
+            if self.inside(eid):
+                raise ValueError("There's something in it now, so that can't be undone.")
+            db.execute("DELETE FROM records WHERE subject_id = ?", (eid,))
+            db.execute("DELETE FROM holdings WHERE id = ?", (eid,))
+            return
+        if "holdings" in parts:
+            row = before["holdings"][0]
+            db.execute(
+                f"UPDATE holdings SET {', '.join(f'{k} = ?' for k in row)} WHERE id = ?",
+                (*row.values(), eid),
+            )
+        for table, col, _ in self._ABOUT:
+            if table in parts:
+                db.execute(f"DELETE FROM {table} WHERE {col} = ?", (eid,))
+                for r in before[table]:
+                    db.execute(
+                        f"INSERT INTO {table} ({', '.join(r)}) VALUES ({', '.join('?' * len(r))})",
+                        tuple(r.values()),
+                    )
+        row = db.execute("SELECT amount FROM holdings WHERE id = ?", (eid,)).fetchone()
+        self._trim_claims(db, eid, row["amount"])
 
     # ------------------------------------------------------------ records
 

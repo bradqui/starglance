@@ -16,10 +16,20 @@ from starglance.toolledger import HAD
 from starglance.toolregistry import TOOLS
 from starglance.toolsessions import ToolSessions
 from starglance.toolstore import MIGRATIONS, ReadOnly, ToolStore
+from starglance_shared.prices import Catalog, Price, Thing
 
 from .test_tools import MIN, ORIGIN, T0, Clock, snap
 
 WEB = Path(__file__).resolve().parents[2] / "web" / "src"
+THING = "00000000-0000-0000-0000-000000000001"
+SHELF = Catalog(
+    [
+        {"id": 1, "shop": "Test Bench", "place": "Lorville", "shown": "Lorville"}
+        | {"system": "Stanton", "planet": "Hurston", "moon": ""}
+    ],
+    [Thing(THING, "Example Shield", "Systems", "Shields", offers=[Price(1, 50, 1, "buy", "test")])],
+)
+"""One made-up thing in one made-up shop, for tools that look at the price lists."""
 
 
 def mining_samples(tools):
@@ -95,10 +105,38 @@ def finder_samples(tools):
     return iter(())
 
 
-SAMPLES = {"mining": mining_samples, "refinery": refinery_samples, "finder": finder_samples}
+def shopping_samples(tools):
+    """One of each thing Requisitions' page can ask for."""
+    s = tools.tool("shopping")
+    line = lambda: s.state()["lists"][0]["lines"][0]  # noqa: E731
+    yield {"action": "add", "list": None, "item": THING, "amount": 3}
+    lid, need = s.state()["lists"][0]["id"], line()["id"]
+    yield {"action": "plan", "list": lid}
+    yield {"action": "amount", "need": need, "amount": 4}
+    yield {"action": "way", "need": need, "way": "buy", "shop": 1}
+    yield {"action": "got", "need": need, "amount": 2, "place": "Lorville", "price": 50}
+    held = line()["got"][0]["id"]
+    yield {"action": "release", "need": need, "holding": held}
+    yield {"action": "use", "need": need, "holding": held}
+    yield {"action": "undo", "rev": s.rev}
+    yield {"action": "forget", "holding": held}
+    yield {"action": "remove", "need": need}
+    yield {"action": "list_rename", "list": lid, "name": "Else"}
+    yield {"action": "list_done", "list": lid, "done": True}
+    yield {"action": "list_remove", "list": lid}
+    yield {"action": "list_add", "name": "Another"}
+
+
+SAMPLES = {
+    "mining": mining_samples,
+    "refinery": refinery_samples,
+    "finder": finder_samples,
+    "shopping": shopping_samples,
+}
 QUIET = {
     "mining": {"captures_auto", "captures_delete", "capture", "read", "sales"},
     "refinery": {"sales"},
+    "shopping": {"plan"},
 }
 """What changes no record of the player's: a switch, a file, a reading to check, a longer list."""
 EVERYBODYS = {"refinery": {"ships"}}
@@ -136,7 +174,8 @@ def new(**kw) -> ToolSessions:
 
 def ask(tools, tid: str, body: dict):
     """Ask as the server does; a screenshot can't be taken here, which is an answer too."""
-    desk = type("Desk", (), {"actions": None})()
+    lists = type("Lists", (), {"catalog": SHELF})()
+    desk = type("Desk", (), {"actions": None, "lists": lists})()
     try:
         return asyncio.run(tools.tool(tid).act(Ask(body, desk)))
     except Refused as exc:
@@ -224,6 +263,18 @@ def test_a_newer_file_is_shown_and_refused(tool):
         with pytest.raises((ReadOnly, ValueError)):
             ask(tools, tool.id, body)
     assert not tools.store.db.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+
+
+@pytest.mark.parametrize("tool", TOOLS, ids=lambda t: t.id)
+def test_what_only_asks_changes_nothing(tool):
+    """``Tool.asks``: no notice on the PC says a device changed something."""
+    assert tool.asks <= set(tool.actions()) and tool.asks <= QUIET.get(tool.id, set())
+    tools = new()
+    for body in SAMPLES[tool.id](tools):
+        before = list(tools.store.db.iterdump()), tools.tool(tool.id).state()
+        ask(tools, tool.id, body)
+        if body["action"] in tool.asks:
+            assert (list(tools.store.db.iterdump()), tools.tool(tool.id).state()) == before
 
 
 # ---------------------------------------------------------------- a tool that fails
@@ -315,7 +366,7 @@ def test_every_tool_has_a_route_and_mistakes_are_answered(monkeypatch):
     asyncio.run(main())
 
 
-DEVICES = {"mining": "280.2", "refinery": "309.2"}
+DEVICES = {"mining": "280.2", "refinery": "309.2", "shopping": "290.6"}
 """The tools a device with Full control may change, and the decision that says so."""
 
 

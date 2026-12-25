@@ -87,6 +87,9 @@ export interface ToolHostInfo {
   writes: boolean;
   /** The same of any tool: whether a way into it leads somewhere (Mining's Refine ›). */
   may: (tool: ToolId) => boolean;
+  /** Another tool's own part, for a way into it (the Market's + Add): none while it can't be
+   * shown. */
+  part: (tool: ToolId) => unknown;
   /** The tool's sessions, for one that has them. */
   session: {
     running: boolean;
@@ -106,7 +109,7 @@ export interface ToolHostInfo {
 
 /** The tools in the Tool pick list: in the agent's order (toolregistry.py). A tool's name is a
  * place and only what's shown; its id is what everything is kept under, and never changes. */
-export type ToolId = "mining" | "refinery" | "finder";
+export type ToolId = "mining" | "refinery" | "finder" | "shopping";
 export const TOOLS: { id: ToolId; name: string; sub: string; icon: string }[] = [
   {
     id: "mining",
@@ -128,6 +131,13 @@ export const TOOLS: { id: ToolId; name: string; sub: string; icon: string }[] = 
     sub: "Where things are sold, and for how much",
     // A market stall: its awning, its posts and its counter.
     icon: "M3.5 2.5h9l1.5 4H2z M2 6.5a2 2 0 0 0 4 0a2 2 0 0 0 4 0a2 2 0 0 0 4 0 M3.5 8.5v5 M12.5 8.5v5 M3.5 11h9",
+  },
+  {
+    id: "shopping",
+    name: "Requisitions",
+    sub: "What you need, and where to get it",
+    // A clipboard: its board, its clip and its lines.
+    icon: "M5.5 3.5h-2v10.5h9V3.5h-2 M5.5 2h5v3h-5z M6 8h4 M6 11h4",
   },
 ];
 

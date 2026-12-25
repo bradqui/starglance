@@ -1,4 +1,4 @@
-/* The shop's frame (decision 287.3), shared by the Market and Shopping: a bar, then columns
+/* The shop's frame (decision 287.3), shared by the Market and Requisitions: a bar, then columns
    that each scroll on their own. Everything is under .shop, the page's root. */
 .shop {
   display: flex;
@@ -332,14 +332,18 @@
 .shop .waychip {
   padding: 1px 6px;
 }
+.shop .waychip.listed {
+  --way: var(--accent);
+}
 .shop .waychip.buy,
-.shop .waychip.rent {
+.shop .waychip.rent,
+.shop .waychip.listed {
   color: color-mix(in srgb, var(--way) 60%, var(--text));
   border-color: color-mix(in srgb, var(--way) 40%, transparent);
   background: color-mix(in srgb, var(--way) 13%, transparent);
 }
 /* Bold fills its status chips and leaves the rest gray: these are filled too. */
-[data-design="bold"] .shop .chip.chip.chip.waychip:is(.buy, .rent) {
+[data-design="bold"] .shop .chip.chip.chip.waychip:is(.buy, .rent, .listed) {
   background: color-mix(in srgb, var(--way) 26%, var(--bg-2));
   color: color-mix(in srgb, var(--way) 45%, var(--text));
 }

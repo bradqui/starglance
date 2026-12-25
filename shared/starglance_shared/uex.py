@@ -11,7 +11,7 @@ import math
 import re
 from collections.abc import Callable
 
-from .prices import SHIPS, Catalog, Patch, Price, Thing, norm
+from .prices import SHIPS, Catalog, Patch, Price, Thing, games_own, norm
 
 SOURCE = "uex"
 API = "https://api.uexcorp.uk/2.0/"
@@ -204,7 +204,9 @@ def _ids(rows: list[dict], letter: str) -> dict[int, str]:
     seen: dict[str, int] = {}
     for g in game.values():
         seen[g] = seen.get(g, 0) + 1
-    return {n: g if g and seen[g] == 1 else f"{SOURCE}-{letter}{n}" for n, g in game.items()}
+    return {
+        n: g if games_own(g) and seen[g] == 1 else f"{SOURCE}-{letter}{n}" for n, g in game.items()
+    }
 
 
 def patch(lists: dict[str, list[dict]]) -> Patch | None:

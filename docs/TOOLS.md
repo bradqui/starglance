@@ -51,7 +51,10 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 - **Ask the ledger; never write SQL against its tables.** It adds up, moves, splits and joins. A sum of your own will count a bag as an SCU one day.
 - **One line per place, thing and quality,** as the game shows it. `put` joins what's there, in a container, and `put_at` in a place's own inventory (a station's).
 - **Origins** (`origins`) name the original source only: the session it was mined in, or the purchase. How much of it went in is in the source's own unit. A job it came through is the origin's `via`. A handoff is a step like a job, never an origin.
-- **Claims** (`claims`) are what a list or an op counts on. The ledger carries them, and origins, through every split, join and move.
+- **Claims** (`claims`) are what a list or an op counts on. The ledger carries them, and origins, through every split, join and move. What was used or sold still counts for what it was got for; what was lost or entered wrong doesn't.
+- **Using or selling part of something** is `part`, never `take`: `part` keeps the claims on it, and `take` drops them.
+- **What you have that nothing counts on** is `spare(…)`, and what counts for something is `counted(…)`.
+- **Taking a change back:** `picture` an entry before and after it, and `put_back` undoes that one change, or refuses when the entry changed since.
 - **Your own details only:** `self.details(row)` and `self.set_details(…)`. Another tool's rows can be of the same kind and have none of yours.
 - **A thing you own joins your tool when the player says so** (or by using it, as a mining session does), not because it exists.
 
@@ -65,7 +68,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 
 ## The file
 
-- **A change to its shape** is a `Change(name, sql)` in `MIGRATIONS`. Before taking a number, look at `main` and every open pull request, take the next none uses, and say so in the draft. The next is 4.
+- **A change to its shape** is a `Change(name, sql)` in `MIGRATIONS`. Before taking a number, look at `main` and every open pull request, take the next none uses, and say so in the draft. The next is 5.
 - **Changes only add.** An older app shows a newer file read-only, so nothing is renamed or dropped after change 3.
 - **Never edit one that's in a release,** and never use a name again.
 - **What must never leave the PC** goes in `private`: a file's path has the Windows account's name in it. Not in `refs`, a record or details.
@@ -96,7 +99,7 @@ class Refinery(Tool):
 
 ## Phones and tablets
 
-A paired device sees every tool and changes none. **A tool is changed from a device only by a spec decision of its own,** which puts its route in `lanview.FULL_ROUTES` and in the test's `DEVICES`, and `devices: true` on its page in `pages.ts`. Deciding what happens to the file itself is never a device's.
+A paired device sees every tool and changes none. **A tool is changed from a device only by a spec decision of its own,** which puts its route in `lanview.FULL_ROUTES` and in the test's `DEVICES`, and `devices: true` on its page in `pages.ts`. Deciding what happens to the file itself is never a device's. An action that changes nothing goes in the tool's `asks`, so the PC shows no notice for it.
 
 ## The page
 

@@ -7,7 +7,6 @@
   import { fold } from "../../lib/motion";
   import { didntLoad, lookUp, noneNow, type Pictured } from "../../lib/pictures";
   import type { Prefs } from "../../lib/prefs.svelte";
-  import FleetYardsMark from "../FleetYardsMark.svelte";
   import PictureFrame from "./PictureFrame.svelte";
   import SectionTile from "./SectionTile.svelte";
 
@@ -69,9 +68,9 @@
 </header>
 {#if prefs.itemPictures === "ask"}
   <div class="ask" role="group" aria-label="Pictures from FleetYards" transition:fold>
-    <span class="q"><FleetYardsMark size={16} /> Show pictures from this community site? It then sees which items you open.</span>
+    <span class="q"><b>Show a picture?</b> It comes from FleetYards.net, which then sees which items you open.</span>
     <span class="btns">
-      <button type="button" class="set-btn small" onclick={() => (prefs.itemPictures = "on")}>Show them</button>
+      <button type="button" class="set-btn small" onclick={() => (prefs.itemPictures = "on")}>Show pictures</button>
       <button type="button" class="set-btn small" onclick={() => (prefs.itemPictures = "off")}>Not now</button>
     </span>
   </div>
@@ -103,9 +102,9 @@
   .q {
     flex: 1 1 220px;
   }
-  .q :global(.fy) {
-    vertical-align: middle;
-    margin-right: 4px;
+  .q b {
+    color: var(--text);
+    font-weight: 600;
   }
   .btns {
     display: inline-flex;

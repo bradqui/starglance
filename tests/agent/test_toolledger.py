@@ -434,3 +434,64 @@ def test_only_the_ledger_touches_its_tables():
 
 def test_change_3_is_the_last_that_rebuilds():
     assert MIGRATIONS[2].name == "one-ledger" and MIGRATIONS[2].shrinks == ("refs",)
+
+
+# ---------------------------------------------------------------- free, and taken back
+
+
+def test_whats_free_and_whats_counted(led):
+    with led.store.write() as db:
+        pens = thing(led, db, "item", "MedPen", amount=6)
+        thing(led, db, "item", "Not here yet", phase="pending")
+        led.claim(db, "need", "a", pens, 2, T0)
+        led.claim(db, "op", "b", pens, 1, T0)
+        assert [(r["id"], x) for r, x in led.spare("item")] == [(pens, 3)]
+        assert [(r["id"], x) for r, x in led.counted("need", "a")] == [(pens, 2)]
+        led.claim(db, "op", "b", pens, 3, T0)
+        assert led.spare("item") == []
+
+
+@pytest.mark.parametrize(
+    ("why", "counts"),
+    [("used", 6), ("sold", 6), ("removed", 6), ("lost", 0), ("entered wrong", 0)],
+)
+def test_what_did_its_job_still_counts(led, why, counts):
+    with led.store.write() as db:
+        pens = thing(led, db, "item", "MedPen", amount=6)
+        led.claim(db, "need", "a", pens, 6, T0)
+        led.gone(db, pens, why, T0)
+    assert led.claimed("need", "a") == sum(x for _, x in led.counted("need", "a")) == counts
+    assert led.spare("item") == [] and led.claims_for("need", "a") == [(pens, 6)]
+
+
+def test_using_part_of_something_takes_its_claims_along(led):
+    with led.store.write() as db:
+        pens = thing(led, db, "item", "MedPen", amount=6)
+        led.claim(db, "need", "a", pens, 6, T0)
+        led.part(db, pens, 2, "used", T0)
+        assert led.claimed("need", "a") == 6 and led.entry(pens)["amount"] == 4
+        led.part(db, pens, 1, "lost", T0)
+        assert led.claimed("need", "a") == 5
+
+
+def test_put_back_takes_one_change_back_and_leaves_the_rest(led):
+    with led.store.write() as db:
+        pens = thing(led, db, "item", "MedPen", amount=6)
+        before = led.picture(pens)
+        led.claim(db, "need", "a", pens, 4, T0)
+        after = led.picture(pens)
+        led.known(db, pens, T0 + MIN, "Lorville")
+        led.put_back(db, pens, before, after)
+        assert led.claimed("need", "a") == 0 and led.entry(pens)["place"] == "Lorville"
+        with pytest.raises(ValueError, match="changed since"):
+            led.put_back(db, pens, before, after)
+
+        # What it counted for before, but no more than there still is.
+        led.claim(db, "need", "a", pens, 5, T0)
+        before = led.picture(pens)
+        led.unclaim(db, "need", "a")
+        after = led.picture(pens)
+        led.split(db, pens, 4)
+        led.put_back(db, pens, before, after)
+        assert led.claimed("need", "a") == 2
+        assert led.picture("nothing") is None

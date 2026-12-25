@@ -26,6 +26,7 @@ MAX_ROWS = 100
 SHIPS = "Ships and vehicles"
 HYPHENS = re.compile("[-\u2010\u2011\u2013]")
 HERE, NEAR, SYSTEM, ELSEWHERE = range(4)
+_GAME_ID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
 
 def norm(name: str | None) -> str:
@@ -42,6 +43,19 @@ def spellings(text: str) -> tuple[str, str]:
 def bare(name: str) -> str:
     """A gateway without its system: "Pyro Gateway (Stanton)" is "Pyro Gateway" in the game."""
     return re.sub(r"\s*\([^)]*\)\s*$", "", name)
+
+
+def games_own(tid: str) -> bool:
+    """The game's id for something, not a source's number for it."""
+    return _GAME_ID.fullmatch(tid) is not None
+
+
+def same(a: tuple[str, str], b: tuple[str, str]) -> bool:
+    """One item, by (id, name): by the game's id where both have it, else by name. A source's
+    number may change, so it never says two things are one (decision 290.4)."""
+    if games_own(a[0]) and games_own(b[0]):
+        return a[0] == b[0]
+    return a[1].casefold() == b[1].casefold()
 
 
 class Price(NamedTuple):
@@ -100,6 +114,7 @@ class Catalog:
         for t in self.things.values():
             t.keys = spellings(t.name)
             t.words = " ".join(spellings(f"{t.name} {t.category} {t.section} {t.maker}"))
+        self._by_name = {t.name.casefold(): t for t in self.things.values()}
 
         # Where a place or a moon is, by the names the game shows.
         self._places: dict[str, set[tuple[str, str]]] = {}
@@ -166,6 +181,7 @@ class Catalog:
         s = self.shops[o.at]
         days = self.old_days.get("item" if thing.section != SHIPS else o.way, OLD_DAYS)
         return {
+            "at": o.at,
             "shop": s["shop"],
             "place": s["place"],
             "planet": s["moon"] or s["planet"],
@@ -178,6 +194,71 @@ class Catalog:
             "old": self._clock() - o.t > days * DAY,
             "before": self.patch is not None and o.t < self.patch.t,
         }
+
+    def find(self, tid: str, name: str) -> Thing | None:
+        """Something kept elsewhere (a shopping list's line): by the game's id, else by name.
+        A source's own number only picks between two of one name."""
+        thing = self.things.get(tid)
+        if thing is not None and same((tid, name), (thing.id, thing.name)):
+            return thing
+        named = self._by_name.get(name.casefold())
+        return named if named and same((tid, name), (named.id, named.name)) else None
+
+    def plan(
+        self,
+        wants: list[tuple[str, Thing, dict | None, int]],
+        where: Location | None = None,
+        *,
+        fewest: bool = False,
+    ) -> dict[str, dict]:
+        """Where to get each of ``wants`` (key, thing, the way picked or none, how many): the
+        shop picked, where there is one; else the cheapest, or with ``fewest`` the fewest
+        places to stop at. Nothing for one nobody sells that way."""
+        rings = self.rings(where)
+
+        def near(sid: int) -> int:
+            return rings[sid] if rings else 0
+
+        def spot(sid: int) -> tuple[str, str]:
+            return self.shops[sid]["place"], self.shops[sid]["system"]
+
+        chosen: dict[str, Price] = {}
+        open_: dict[str, tuple[list[Price], int]] = {}
+        for key, thing, how, n in wants:
+            way = (how or {}).get("t") or (
+                "buy" if any(o.way == "buy" for o in thing.offers) else "rent"
+            )
+            offers = [o for o in thing.offers if o.way == way]
+            if how and "at" in how:
+                offers = [o for o in offers if o.at == how["at"]]
+                if offers:
+                    chosen[key] = offers[0]
+            elif offers and fewest:
+                open_[key] = (offers, n)
+            elif offers:
+                chosen[key] = min(offers, key=lambda o: (o.price, near(o.at)))
+        stops = {spot(o.at) for o in chosen.values()}  # you go there anyway
+        while open_:
+            at: dict[tuple[str, str], dict[str, Price]] = {}
+            for key, (offers, _) in open_.items():
+                for o in offers:
+                    best = at.setdefault(spot(o.at), {})
+                    if key not in best or o.price < best[key].price:
+                        best[key] = o
+
+            def cost(place: tuple[str, str], at=at) -> tuple:
+                found = at[place]
+                total = sum(o.price * open_[k][1] for k, o in found.items())
+                ring = min(near(o.at) for o in found.values())
+                return (place not in stops, -len(found), ring, total, place)
+
+            place = min(at, key=cost)
+            stops.add(place)
+            for key, o in at[place].items():
+                chosen[key] = o
+                del open_[key]
+        of = {key: thing for key, thing, _, _ in wants}
+        return {key: self._offer(of[key], o, rings) for key, o in chosen.items()}
 
     @staticmethod
     def _rank(t: Thing, words: list[tuple[str, str]], phrases: set[str]) -> int:

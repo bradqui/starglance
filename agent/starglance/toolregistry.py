@@ -8,5 +8,6 @@ from .toolfinder import Finder
 from .toolkit import Tool
 from .toolmining import Mining
 from .toolrefinery import Refinery
+from .toolshopping import Shopping
 
-TOOLS: tuple[type[Tool], ...] = (Mining, Refinery, Finder)
+TOOLS: tuple[type[Tool], ...] = (Mining, Refinery, Finder, Shopping)

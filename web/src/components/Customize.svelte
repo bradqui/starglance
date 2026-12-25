@@ -398,7 +398,7 @@
         {#if tools}
           <Toggle
             label="Show pictures from FleetYards"
-            hint="Shows a picture of each item or ship you open in the Market. This browser loads it from FleetYards, a community site, which sees your IP address and which one you open."
+            hint="Shows a picture of each item or ship you open in the Market or on a list in Requisitions. This browser loads it from FleetYards, a community site, which sees your IP address and which one you open."
             checked={prefs.itemPictures === "on"}
             onchange={(on) => (prefs.itemPictures = on ? "on" : "off")}
           />

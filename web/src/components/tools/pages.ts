@@ -5,6 +5,7 @@ import type { ToolHostInfo, ToolId } from "../../lib/tools.svelte";
 import FinderPage from "./finder/FinderPage.svelte";
 import MiningPage from "./mining/MiningPage.svelte";
 import RefineryPage from "./refinery/RefineryPage.svelte";
+import ShoppingPage from "./shopping/ShoppingPage.svelte";
 
 export interface ToolPage {
   // Its state is its own shape, which only its page knows.
@@ -26,4 +27,5 @@ export const PAGES: Record<ToolId, ToolPage> = {
   mining: { page: MiningPage, sessions: true, devices: true },
   refinery: { page: RefineryPage, sessions: false, devices: true },
   finder: { page: FinderPage, sessions: false, recordless: true, wide: true },
+  shopping: { page: ShoppingPage, sessions: false, devices: true, wide: true },
 };

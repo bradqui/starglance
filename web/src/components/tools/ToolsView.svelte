@@ -172,6 +172,7 @@
     framed,
     writes: may(tool.id),
     may,
+    part: (id) => tools?.parts[id]?.state,
     session: {
       running: running != null,
       line: nowLine,

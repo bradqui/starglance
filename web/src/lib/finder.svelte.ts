@@ -11,6 +11,8 @@ export type Way = "buy" | "rent";
 export type Sort = "near" | "price" | "name";
 
 export interface Offer {
+  /** The shop's id in the lists. */
+  at: number;
   shop: string;
   place: string;
   planet: string;
@@ -73,8 +75,9 @@ export interface FinderQuery {
   sort: Sort;
 }
 
-/** Which things to look among: everything, what's sold where you are, or what you viewed. */
-export type Shop = "" | "here" | "recent";
+/** Which things to look among: everything, what's sold where you are, what's on
+ * your open shopping lists, or what you viewed. */
+export type Shop = "" | "here" | "recent" | "lists";
 
 export const PAGE = 40;
 /** What's being looked for. Kept while the page is open, whichever tool is picked. */
@@ -119,7 +122,8 @@ export function forgetRecent(): void {
   keepRecent([]);
 }
 
-export function toParams(q: FinderQuery, offset = 0): URLSearchParams {
+/** `listed`: the ids of what's on your lists, for a search among those. */
+export function toParams(q: FinderQuery, offset = 0, listed: string[] = []): URLSearchParams {
   const p = new URLSearchParams({ sort: q.sort, limit: String(PAGE) });
   if (q.q.trim()) p.set("q", q.q.trim());
   if (q.section) p.set("section", q.section);
@@ -127,12 +131,13 @@ export function toParams(q: FinderQuery, offset = 0): URLSearchParams {
   if (q.way) p.set("way", q.way);
   if (q.shop === "here") p.set("here", "1");
   if (q.shop === "recent") p.set("ids", recent.ids.join(","));
+  if (q.shop === "lists") p.set("ids", listed.join(","));
   if (offset) p.set("offset", String(offset));
   return p;
 }
 
-export function searchFinder(q: FinderQuery, offset: number, signal: AbortSignal): Promise<FinderResults> {
-  return ask(`/api/finder/search?${toParams(q, offset)}`, { signal, cache: "no-store" });
+export function searchFinder(q: FinderQuery, offset: number, signal: AbortSignal, listed: string[] = []): Promise<FinderResults> {
+  return ask(`/api/finder/search?${toParams(q, offset, listed)}`, { signal, cache: "no-store" });
 }
 
 export function finderItem(id: string, signal: AbortSignal): Promise<FinderItem> {
