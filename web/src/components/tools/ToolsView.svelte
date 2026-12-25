@@ -16,6 +16,7 @@
     spanNames,
     pickTool,
     toolPick,
+    toolLine,
     toolName,
     TOOLS,
     unsaved,
@@ -34,7 +35,7 @@
   import Row from "../settings/Row.svelte";
   import Dialog from "../fleet/Dialog.svelte";
   import { PAGES } from "./pages";
-  import PhoneToolPick from "./PhoneToolPick.svelte";
+  import PhonePick from "../PhonePick.svelte";
 
   let {
     tools,
@@ -265,7 +266,13 @@
   {#if phone.on && TOOLS.length > 1}
     <!-- Over everything, so a tool that keeps no records can be reached when the records can't
          be opened (decision 287.5). -->
-    <PhoneToolPick {tool} running={tools?.running ?? null} {now} />
+    <PhonePick
+      title="Tools"
+      what="Tool"
+      places={TOOLS.map((t) => ({ id: t.id, name: t.name, icon: t.icon, line: toolLine(t, tools?.running ?? null, now) }))}
+      at={tool.id}
+      onPick={(id) => pickTool(id as ToolId)}
+    />
   {/if}
   {#if page.recordless}
     {#key tool.id}

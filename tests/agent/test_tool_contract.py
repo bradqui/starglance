@@ -393,11 +393,11 @@ def test_a_phone_can_pick_a_tool_when_the_records_cant_be_opened():
     it has to be reachable without them."""
     view = (WEB / "components" / "tools" / "ToolsView.svelte").read_text(encoding="utf-8")
     page = view[view.index("<section") :]
-    pick = page.index("<PhoneToolPick")
-    assert page.count("<PhoneToolPick") == 1
+    pick = page.index("<PhonePick")
+    assert page.count("<PhonePick") == 1
     before = re.findall(r"\{[#:]\w+[^}]*\}", page[:pick])
     assert before == ["{#if phone.on && TOOLS.length > 1}"], "it waits for nothing else"
-    assert "running={tools?.running ?? null}" in page, "nor does it need what they'd say"
+    assert "toolLine(t, tools?.running ?? null, now)" in page, "nor does it need what they'd say"
     assert pick < page.index("{#if page.recordless}") < page.index("{:else if !tools && problem}")
 
 
