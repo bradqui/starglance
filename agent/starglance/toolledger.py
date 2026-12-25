@@ -319,9 +319,13 @@ class Ledger:
             )
 
     def identify(self, db: sqlite3.Connection, eid: str, what_id: str) -> None:
-        """The game's id for what it is, once it's known."""
+        """What the game calls it, once that's known: its class, which takes the place of a
+        price list's id. A ship got for a list and one the game named are then the same model
+        by the same id."""
         db.execute(
-            "UPDATE holdings SET what_id = ? WHERE id = ? AND what_id IS NULL", (what_id, eid)
+            "UPDATE holdings SET what_id = ? WHERE id = ? "
+            "AND (what_id IS NULL OR what_id LIKE 'uuid:%')",
+            (what_id, eid),
         )
 
     def rename(self, db: sqlite3.Connection, eid: str, name: str) -> None:
@@ -863,10 +867,18 @@ class Ledger:
     def put_back(self, db: sqlite3.Connection, eid: str, before: dict | None, after: dict) -> None:
         """Take one change to an entry back: only what it changed (``before`` against
         ``after``), and refused when that isn't as the change left it. What's in the entry
-        is never touched."""
+        is never touched. The game naming a ship since (``identify``) isn't a change to it, so
+        that stays."""
+
+        def kept(picture: dict, part: str) -> list[dict]:
+            rows = picture[part]
+            if part == "holdings":
+                rows = [{k: v for k, v in r.items() if k != "what_id"} for r in rows]
+            return rows
+
         now = self.picture(eid)
         parts = [p for p in after if before is None or before[p] != after[p]]
-        if now is None or any(now[p] != after[p] for p in parts):
+        if now is None or any(kept(now, p) != kept(after, p) for p in parts):
             raise ValueError("That changed since, so it can't be undone.")
         if before is None:
             if self.inside(eid):
@@ -875,7 +887,7 @@ class Ledger:
             db.execute("DELETE FROM holdings WHERE id = ?", (eid,))
             return
         if "holdings" in parts:
-            row = before["holdings"][0]
+            row = kept(before, "holdings")[0]
             db.execute(
                 f"UPDATE holdings SET {', '.join(f'{k} = ?' for k in row)} WHERE id = ?",
                 (*row.values(), eid),

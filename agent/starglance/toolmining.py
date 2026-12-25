@@ -34,14 +34,11 @@ app works out the rest.
 
 from __future__ import annotations
 
-import contextlib
 import json
 import sqlite3
 import uuid
 from pathlib import Path
 from typing import TYPE_CHECKING
-
-from starglance_shared.shipid import ship_words
 
 from .toolkit import Activity, Ask
 from .toolledger import EPS, Came, Key, merge, rounded, session
@@ -102,7 +99,6 @@ class Mining(Selling):
         super().__init__(sessions)
         self._aboard: tuple[str, str | None, int] | None = None
         """(container id, place, time) of the ship you're in, flushed when you leave it."""
-        self._identified: set[str] = set()
 
     # ------------------------------------------------------------ what its page asks
 
@@ -206,20 +202,6 @@ class Mining(Selling):
         fresh = before is None or before[0] != cid or (place and before[1] != place)
         if not fresh or self._flush(now):
             self._aboard = now
-        self._identify(cid, ship or "")
-
-    def _identify(self, cid: str, name: str) -> None:
-        """Keep the game's class for a ship of yours, once: it's sent when you're seated, which
-        can be after you boarded, and can be of a ship inside the one you're aboard."""
-        cls, model = self.sessions.ship_class
-        words = ship_words(model)
-        if cls is None or cid in self._identified or not words or not words <= ship_words(name):
-            return
-        if self.store.newer:
-            return
-        with contextlib.suppress(NotNow), self.store.write(watching=True) as db:
-            self.ledger.identify(db, cid, f"class:{cls}")
-            self._identified.add(cid)
 
     def flush(self) -> None:
         if self._aboard is not None:
