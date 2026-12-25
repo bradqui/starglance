@@ -6,7 +6,6 @@ is, and the mining bags it has room for. Quarry asks first; what fits any mount 
 - **The database doesn't have a ship's mounts** (their own file is encrypted, and is left
   alone), but it has what each comes with. So a ship has as many bag slots as bags it comes
   with, and takes the bags that ask for the same as those do.
-- **What the makers say wins** over what the files allow (``OWN_ONLY``).
 
 ``extract`` reads the database, ``ShipFacts`` answers from what it took out.
 """
@@ -31,10 +30,6 @@ _COPY = re.compile(r"_(pu|ai|ea|unmanned|mission|template|derelict)(_|$)", re.IG
 """In the class of a ship the game flies itself, or uses for a mission or a test."""
 _NAMED = "@vehicle_name"
 """What a ship's name goes by in the text file, before its class."""
-
-OWN_ONLY = frozenset({"GAMA_Hyun"})
-"""Ships that take only the bags they come with, whatever the files allow: the maker said so
-("unique, non-changeable", the questions and answers on the ships of IAE 2956)."""
 
 
 class Bag(NamedTuple):
@@ -66,7 +61,7 @@ class ShipFacts:
         for cls, s in read["ships"].items():
             stock = [b for b in s["bags"] if b in self.bags]
             bags = list(dict.fromkeys(stock))
-            if stock and cls not in OWN_ONLY:
+            if stock:
                 like = {needs[b] for b in stock}
                 bags += [b for b in self.bags if b not in bags and needs[b] in like]
             self.ships[cls] = Ship(cls, s["name"], len(stock), tuple(bags))
@@ -172,7 +167,7 @@ def extract(data: bytes, ini: str) -> dict:
         if not may:
             continue
         first = min(may, key=lambda c: (len(c), c))
-        rest = [c for c in may if not c.lower().startswith(f"{first.lower()}_")]
+        rest = [c for c in may if c != first and not c.lower().startswith(f"{first.lower()}_")]
         left += len(rest)
         ships |= {c: same[c] for c in (first, *rest)}
     for ship in ships.values():

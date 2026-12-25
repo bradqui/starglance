@@ -166,7 +166,7 @@ def test_which_bags_go_on_a_ship(ships):
     assert of("MISC_Prospector") == (4, {PROSPECTOR, MOLE})
     assert ships.ships["ARGO_MOLE"].bags[0] == MOLE, "the one it comes with first"
     assert of("TEST_Digger") == (2, {"pod_big", "pod_bigger"}), "only what asks for that ship"
-    assert of("GAMA_Hyun") == (4, {"pod_hyun"}), "the maker said nothing else"
+    assert of("GAMA_Hyun") == (4, {"pod_hyun"}), "as its maker says too"
     assert of("TEST_Kite_K7CM") == (0, set())
 
 
