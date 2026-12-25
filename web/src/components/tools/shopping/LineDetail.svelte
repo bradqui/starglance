@@ -5,7 +5,7 @@
   import { finderItem, picked, type FinderItem, type Way } from "../../../lib/finder.svelte";
   import { lists } from "../../../lib/lists.svelte";
   import { craftTime } from "../../../lib/recipes";
-  import { canCraft, changeShopping, much, parsePrice, shopping, type Line, type Material } from "../../../lib/shopping.svelte";
+  import { canCraft, changeShopping, much, parsePrice, progress, shopping, type Line, type Material } from "../../../lib/shopping.svelte";
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { pickTool } from "../../../lib/tools.svelte";
   import Best from "../finder/Best.svelte";
@@ -96,6 +96,7 @@
   const crafted = () => changeShopping({ action: "crafted", need: line.id, amount: n, place });
   function wayOf(m: Material): string {
     if (!m.left) return "You have it";
+    if (m.met) return `${progress(m)} so far`;
     if (m.how?.t === "mine") return m.how.place ? `Mine it at ${m.how.place}` : "Mine it";
     if (m.offer) return `Buy it at ${[...new Set([m.offer.shop, m.offer.place])].join(", ")}`;
     return "Mine it or find it";

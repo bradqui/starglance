@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canCraft, lineCost, listedIds, materialsOf, much, parsePrice, parseQuality, parseScu, shown, stopCost, stops, target, waitsFor, wantedOn, withPlan, type Line, type List, type Material, type ShoppingPart, type Where } from "./shopping.svelte";
+import { canCraft, heldAt, lineCost, listedIds, materialsOf, much, oreComing, parsePrice, parseQuality, parseScu, progress, shown, stopCost, stops, target, waitsFor, wantedOn, withPlan, type Line, type List, type Material, type ShoppingPart, type Where } from "./shopping.svelte";
 
 const line = (what: string, place: string, ring: number | null, extra: Partial<Line> = {}, shop = "Example Outfitters", price = 10): Line => ({
   id: what,
@@ -102,6 +102,8 @@ describe("crafting", () => {
     left: Math.max(0, amount - met),
     quality: null,
     asked: 0,
+    loose: [],
+    coming: [],
     for: [{ id: "gun", what: "Gun", n: amount }],
     ...extra,
   });
@@ -132,6 +134,14 @@ describe("crafting", () => {
     expect(lineCost(m)).toBe(3200);
     expect(stopCost(stops([m])[0])).toBe(3200);
     expect(materialsOf(list, { ...where, list: "b" })[0].offer).toBeNull();
+  });
+
+  it("says how far along a material is, where it is and what ore is on its way", () => {
+    expect(progress(metal("Titanium", 0.3, 0.42))).toBe("0.3 of 0.42 SCU");
+    expect(progress(stones(4))).toBe("4 of 6");
+    expect([heldAt({ place: "ARC-L1", inside: "Mule" }), heldAt({ place: "ARC-L1" }), heldAt({ place: null })]).toEqual(["in Mule, at ARC-L1", "at ARC-L1", "place not said"]);
+    const ore = (n: number) => ({ id: `${n}`, n, quality: null, place: null, inside: null, refining: false, ready: null });
+    expect(oreComing(metal("Titanium", 0, 1, { coming: [ore(0.1), ore(0.2)] }))).toBe(0.3);
   });
 
   it("reads amounts and qualities as they're typed", () => {

@@ -1,11 +1,13 @@
 <script lang="ts">
-  // One of the materials a list's crafting takes (decision 361.2): how much and for what, how to
-  // get it, the quality to aim for, and what you have of it. How much is the list's to work out.
+  // One of the materials a list's crafting takes (decisions 361.2 and 365.1 to 365.3): how much
+  // and for what, filling it from what you have or what you got, how to get the rest, and the
+  // quality to aim for. How much is the list's to work out.
   import { untrack } from "svelte";
   import type { Offer } from "../../../lib/finder.svelte";
-  import { changeShopping, much, parsePrice, parseQuality, parseScu, shopping, shopsOf, type Material } from "../../../lib/shopping.svelte";
+  import { changeShopping, much, oreComing, parsePrice, parseQuality, parseScu, progress, shopping, shopsOf, heldAt, type CameBy, type Material } from "../../../lib/shopping.svelte";
   import { pickTool } from "../../../lib/tools.svelte";
   import Seg from "../../settings/Seg.svelte";
+  import Toggle from "../../settings/Toggle.svelte";
   import Shops from "./Shops.svelte";
   import Yours from "./Yours.svelte";
 
@@ -17,6 +19,7 @@
     asks,
     back,
     where,
+    enter = $bindable(false),
     onpick,
     onclose,
   }: {
@@ -28,6 +31,8 @@
     asks: boolean;
     back: boolean;
     where: string;
+    /** Opened to say what was got: straight to that. */
+    enter?: boolean;
     /** One of the lines it's for was picked. */
     onpick: (id: string) => void;
     onclose: () => void;
@@ -74,30 +79,64 @@
   const least = $derived(m.asked > 1 ? m.asked : 0);
   const aims = $derived([{ id: least, label: least ? `${least}+` : "Any" }, ...[500, 700].filter((q) => q > least).map((q) => ({ id: q, label: `${q}+` }))]);
 
-  // Got some: how much, where, what all of it cost, and its quality.
+  // What you got: how, how much, where, what all of it cost, and its quality. How much is never
+  // filled in: it's hardly ever just what the list wants.
+  const BY: { id: CameBy; label: string }[] = [
+    { id: "bought", label: "Bought" },
+    { id: "looted", label: "Looted" },
+    { id: "mined", label: "Mined" },
+  ];
+  let by = $state<CameBy>("bought");
   let n = $state("");
   let place = $state("");
   let paid = $state("");
   let quality = $state("");
-  const suggested = $derived(m.offer?.buys ?? m.left);
+  let ledger = $state(true);
+  let amountField = $state<HTMLInputElement>();
+  const clear = () => (n = paid = quality = "");
   $effect(() => {
     void id;
-    n = String(suggested);
     untrack(() => {
-      place = m.offer?.place ?? here ?? "";
-      paid = quality = "";
+      clear();
+      ledger = true;
+      by = how === "mine" ? "mined" : m.offer || how === "buy" ? "bought" : weighed ? "mined" : "looted";
+      place = usually(by);
     });
   });
-  const amount = $derived(weighed ? parseScu(n) : /^[1-9]\d{0,3}$/.test(n.trim()) ? Number(n) : NaN);
-  const cost = $derived(parsePrice(paid));
-  const grade = $derived(parseQuality(quality));
-  const wrong = $derived(
-    Number.isNaN(amount) ? (weighed ? "How much is in SCU, like 0.42." : "How many is a whole number.") : Number.isNaN(cost) ? "What you paid is a whole number, or nothing." : Number.isNaN(grade) ? "Quality is a number from 0 to 1000, or nothing." : "",
-  );
-  function got() {
-    if (wrong) return;
-    void changeShopping({ action: "got", need: id, amount, place, ...(cost !== null ? { price: cost } : {}), ...(weighed && grade !== null ? { quality: grade } : {}) });
+  /** Where it most likely is: at the plan's shop when it's bought, else where you are. */
+  const usually = (how: CameBy) => (how === "bought" && m.offer?.place) || here || "";
+  function setBy(to: CameBy) {
+    if (place === usually(by)) place = usually(to);
+    by = to;
   }
+  $effect(() => {
+    if (!enter || !amountField) return;
+    amountField.focus();
+    enter = false;
+  });
+  const priced = $derived(by === "bought" && ledger);
+  const amount = $derived(weighed ? parseScu(n) : /^[1-9]\d{0,3}$/.test(n.trim()) ? Number(n) : NaN);
+  const cost = $derived(priced ? parsePrice(paid) : null);
+  const grade = $derived(weighed ? parseQuality(quality) : null);
+  const wrong = $derived(
+    n.trim() && Number.isNaN(amount)
+      ? weighed
+        ? "How much is in SCU, like 0.42."
+        : "How many is a whole number."
+      : Number.isNaN(cost)
+        ? "What you paid is a whole number, or nothing."
+        : Number.isNaN(grade)
+          ? "Quality is a number from 0 to 1000, or nothing."
+          : "",
+  );
+  const over = $derived(amount > m.left ? Math.round((amount - m.left) * 1000) / 1000 : 0);
+  async function got() {
+    if (wrong || Number.isNaN(amount)) return;
+    const from = id;
+    const out = await changeShopping({ action: "got", need: from, amount, by, place, ledger, ...(cost !== null ? { price: cost } : {}), ...(grade !== null ? { quality: grade } : {}) });
+    if (out && id === from) clear();
+  }
+  const when = (t: number) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 </script>
 
 <div class="top">
@@ -105,7 +144,13 @@
 </div>
 <p class="sub">Material for crafting</p>
 <h2 class="display">{m.what}</h2>
-<p class="big num" class:met={!m.left}>{much(m.met, "count")} / {much(m.amount, m.unit)}</p>
+<p class="big num" class:met={!m.left}>{progress(m)}</p>
+{#if m.amount}
+  <div class="filled" class:full={!m.left} role="progressbar" aria-label="How much of it you have" aria-valuemin="0" aria-valuemax={m.amount} aria-valuenow={Math.min(m.met, m.amount)}>
+    <span style:transform="scaleX({Math.min(1, m.met / m.amount)})"></span>
+  </div>
+  <p class="sub">{m.left ? `${much(m.left, m.unit)} to go` : "All of it is counted for this list"}</p>
+{/if}
 
 {#if m.for.length}
   <section>
@@ -118,9 +163,41 @@
   <p class="sub">Nothing on this list takes it any more. What's counted here is still yours: let it go for another list.</p>
 {/if}
 
+<Yours line={m} loose={m.loose} {now} {writes} />
+
+{#if m.coming.length}
+  <section>
+    <h3>On its way<span class="sub"> · {much(oreComing(m), "SCU")} of ore</span></h3>
+    {#each m.coming as c (c.id)}
+      <p class="ore">{much(c.n, "SCU")}{c.quality != null ? `, quality ${c.quality}` : ""} <span class="sub">{c.refining ? `being refined${c.place ? ` at ${c.place}` : ""}${c.ready ? (c.ready > now ? `, ready at ${when(c.ready)}` : ", ready to collect") : ""}` : `not refined yet, ${heldAt(c)}`}</span></p>
+    {/each}
+    <p class="sub">It counts once it's refined, and that gives less than the ore.</p>
+    <button type="button" class="set-btn small" onclick={() => pickTool("refinery")}>Open the Refinery</button>
+  </section>
+{/if}
+
+{#if writes && m.left}
+  <section>
+    <h3>Enter what I got</h3>
+    <Seg label="How I got it" options={BY} value={by} disabled={shopping.busy} fill onchange={setBy} />
+    <div class="form">
+      <label class="set-field"><span>{weighed ? "SCU" : "How many"}</span><input bind:this={amountField} class="set-input num" inputmode="decimal" maxlength="9" placeholder="{much(m.left, 'count')} to go" bind:value={n} /></label>
+      {#if weighed}<label class="set-field"><span>Quality</span><input class="set-input num" inputmode="numeric" maxlength="4" placeholder={m.quality ? `${m.quality} or more` : "Optional"} bind:value={quality} /></label>{/if}
+      <label class="set-field"><span>Where it is</span><input class="set-input" maxlength="80" placeholder="Optional" bind:value={place} /></label>
+      {#if priced}<label class="set-field"><span>{weighed ? "Paid in all" : "Paid for each"}</span><input class="set-input num" inputmode="numeric" placeholder="Optional" bind:value={paid} /></label>{/if}
+    </div>
+    <div class="keep"><Toggle label="Add to Ledger" hint={ledger ? "Recorded as yours, and what's over is free for another list." : "Counts for this list only, and what's over isn't kept."} bind:checked={ledger} /></div>
+    {#if wrong}<p class="set-alert warn">{wrong}</p>{/if}
+    <div class="enter">
+      <button type="button" class="set-btn primary" disabled={shopping.busy || !!wrong || !n.trim()} onclick={got}>Enter it</button>
+      {#if over && !wrong}<span class="sub">{much(m.left, m.unit)} counts here, {much(over, m.unit)} {ledger ? "stays yours" : "isn't kept"}.</span>{/if}
+    </div>
+  </section>
+{/if}
+
 {#if m.for.length}
   <section>
-    <h3>How to get it</h3>
+    <h3>How to get {m.met ? "the rest" : "it"}</h3>
     <Seg label="How to get it" options={HOWS} value={how} disabled={!writes || shopping.busy} fill onchange={setHow} />
     {#if how === "mine"}
       <label class="set-field spot"
@@ -159,23 +236,6 @@
   {/if}
 {/if}
 
-{#if writes && m.left}
-  <section>
-    <h3>Got some</h3>
-    <div class="form">
-      <label class="set-field"><span>{weighed ? "SCU" : "How many"}</span><input class="set-input num" inputmode="decimal" maxlength="9" bind:value={n} /></label>
-      <label class="set-field"><span>Where it is</span><input class="set-input" maxlength="80" placeholder="Optional" bind:value={place} /></label>
-      <label class="set-field"><span>{weighed ? "Paid in all" : "Paid for each"}</span><input class="set-input num" inputmode="numeric" placeholder="Optional" bind:value={paid} /></label>
-      {#if weighed}<label class="set-field"><span>Quality</span><input class="set-input num" inputmode="numeric" maxlength="4" placeholder={m.quality ? `${m.quality} or more` : "Optional"} bind:value={quality} /></label>{/if}
-      <button type="button" class="set-btn primary" disabled={shopping.busy || !!wrong} onclick={got}>Got it</button>
-    </div>
-    {#if wrong}<p class="set-alert warn">{wrong}</p>{/if}
-    <p class="sub">What you mine and refine is offered here by itself, from the Refinery.</p>
-  </section>
-{/if}
-
-<Yours line={m} {now} {writes} />
-
 <style>
   .top {
     margin-bottom: 10px;
@@ -210,6 +270,37 @@
   .big.met {
     color: var(--good);
   }
+  .filled {
+    height: 6px;
+    overflow: hidden;
+    border-radius: var(--radius-sm);
+    background: var(--line);
+  }
+  .filled span {
+    display: block;
+    height: 100%;
+    background: var(--data);
+    transform-origin: left;
+    transition: transform var(--usual) var(--come);
+  }
+  .filled.full span {
+    background: var(--good);
+  }
+  /* The switch's row brings its own margin: in line with the fields above it. */
+  .keep {
+    margin: 0 -12px;
+  }
+  .ore {
+    margin: 4px 0;
+    font-size: 0.85rem;
+  }
+  .enter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin-top: 8px;
+  }
   .spot {
     margin: 10px 0 8px;
   }
@@ -218,8 +309,6 @@
     grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
     align-items: end;
     gap: 8px 10px;
-  }
-  .form .set-btn {
-    justify-content: center;
+    margin: 10px 0 4px;
   }
 </style>

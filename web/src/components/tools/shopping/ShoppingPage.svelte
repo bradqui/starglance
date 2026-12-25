@@ -5,7 +5,7 @@
   import { lists as prices, openLists, UEX_URL } from "../../../lib/lists.svelte";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
-  import { canCraft, changeShopping, lineCost, materialsOf, much, planFor, shopping, shown, stopCost, stops, waitsFor, whereToGo, withPlan, workOn, type Line, type Material, type Plan, type ShoppingPart, type Where } from "../../../lib/shopping.svelte";
+  import { canCraft, changeShopping, heldAt, lineCost, materialsOf, much, oreComing, planFor, progress, shopping, shown, stopCost, stops, waitsFor, whereToGo, withPlan, workOn, type Line, type Material, type Plan, type ShoppingPart, type Where } from "../../../lib/shopping.svelte";
   import { pickTool, type ToolHostInfo } from "../../../lib/tools.svelte";
   import Ask from "../../settings/Ask.svelte";
   import Menu from "../../settings/Menu.svelte";
@@ -104,6 +104,12 @@
   });
   /** Still counted for a craft that's off the list. */
   const over = $derived(materials.filter((m) => !m.amount));
+  /** Opens a material at what you got of it. */
+  let enter = $state(false);
+  function enterFor(id: string) {
+    line = id;
+    enter = true;
+  }
   const forWhat = (m: Material) => `for ${m.for.map((f) => f.what).join(", ")}`;
 
   const figures = $derived(
@@ -301,8 +307,8 @@
                     {#each l.have as h (h.id)}
                       <div class="go">
                         <button type="button" class="link" onclick={() => (line = l.id)}>{l.what}</button>
-                        <span class="note num">{much(h.n, l.unit)}{h.quality != null ? `, quality ${h.quality}` : ""}{h.place ? ` at ${h.place}` : ""}</span>
-                        {#if edits}<button type="button" class="set-btn small" onclick={() => changeShopping({ action: "use", need: l.id, holding: h.id })}>Use {h.n > 1 && l.unit !== "SCU" ? "them" : "it"}</button>{/if}
+                        <span class="note num">{much(h.n, l.unit)}{h.quality != null ? `, quality ${h.quality}` : ""}{h.place || h.inside ? ` ${heldAt(h)}` : ""}</span>
+                        {#if edits}<button type="button" class="set-btn small" onclick={() => changeShopping({ action: "use", need: l.id, holding: h.id })}>Use {l.unit === "SCU" ? much(Math.min(h.n, l.left), "SCU") : h.n > 1 ? "them" : "it"}</button>{/if}
                       </div>
                     {/each}
                   {/each}
@@ -321,8 +327,10 @@
                       <div class="go">
                         <button type="button" class="link" onclick={() => (line = l.id)}>{l.what}</button>
                         <span class="note num">{l.unit === "SCU" ? `${much(l.offer!.buys ?? l.left, "SCU")}${(l.offer!.buys ?? 0) > l.left ? ` (needs ${l.left})` : ""}, ${price(lineCost(l))}` : `${l.left} × ${price(l.offer!.price)}`}{l.offer!.way === "rent" ? " a day" : ""} · <span class:late={l.offer!.old}>{trust(l.offer!, prices.state?.patch, now)}</span></span>
-                        {#if edits}
-                          <button type="button" class="set-btn small" disabled={shopping.busy} title="You got {l.unit === 'SCU' ? much(l.offer!.buys ?? l.left, 'SCU') : l.left === 1 ? 'it' : `all ${l.left}`} here" onclick={() => changeShopping({ action: "got", need: l.id, amount: l.offer!.buys ?? l.left, place: stop.place })}>Got it</button>
+                        {#if edits && l.unit === "SCU"}
+                          <button type="button" class="set-btn small" onclick={() => enterFor(l.id)}>I got some</button>
+                        {:else if edits}
+                          <button type="button" class="set-btn small" disabled={shopping.busy} title="You got {l.left === 1 ? 'it' : `all ${l.left}`} here" onclick={() => changeShopping({ action: "got", need: l.id, amount: l.offer!.buys ?? l.left, place: stop.place })}>Got it</button>
                         {/if}
                       </div>
                     {/each}
@@ -335,9 +343,10 @@
                   {#each mines as [at, ms] (at)}
                     {#if at || mines.length > 1}<p class="shopname">{at || "Place not said"}</p>{/if}
                     {#each ms as m (m.id)}
-                      <div class="go two">
-                        <button type="button" class="link" onclick={() => (line = m.id)}>{m.what}<span class="note">{forWhat(m)}</span></button>
-                        <span class="note num">{much(m.left, m.unit)}{m.quality ? `, quality ${m.quality}+` : ""}</span>
+                      <div class="go" class:two={!edits}>
+                        <button type="button" class="link" onclick={() => (line = m.id)}>{m.what}<span class="note">{forWhat(m)}{m.coming.length ? ` · ${much(oreComing(m), "SCU")} of ore on its way` : ""}</span></button>
+                        <span class="note num">{m.met ? progress(m) : much(m.left, m.unit)}{m.quality ? `, quality ${m.quality}+` : ""}</span>
+                        {#if edits}<button type="button" class="set-btn small" onclick={() => enterFor(m.id)}>I got some</button>{/if}
                       </div>
                     {/each}
                   {/each}
@@ -379,7 +388,7 @@
 
       {#if material}
         <section class="card panel-frame detail" aria-label="The picked material">
-          <MaterialDetail m={material} {now} here={known?.here ?? null} writes={edits} asks={socket === "open" && priced && (!view.remote || writes)} back={single} {where} onpick={(id) => (line = id)} onclose={() => (line = null)} />
+          <MaterialDetail m={material} {now} here={known?.here ?? null} writes={edits} asks={socket === "open" && priced && (!view.remote || writes)} back={single} {where} bind:enter onpick={(id) => (line = id)} onclose={() => (line = null)} />
         </section>
       {:else if chosen}
         <section class="card panel-frame detail" aria-label="The picked line">

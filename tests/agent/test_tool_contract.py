@@ -146,6 +146,8 @@ def shopping_samples(tools):
     metal = lambda: s.state()["lists"][0]["materials"][0]  # noqa: E731
     yield {"action": "offers", "need": metal()["id"]}
     yield {"action": "material", "need": metal()["id"], "way": "mine", "place": "Lyria"}
+    yield {"action": "got", "need": metal()["id"], "amount": 0.01, "ledger": False}
+    yield {"action": "drop", "need": metal()["id"], "loose": metal()["loose"][0]["id"]}
     yield {"action": "quality", "need": metal()["id"], "quality": 500}
     yield {"action": "crafted", "need": need, "amount": 1}
     yield {"action": "remove", "need": need}

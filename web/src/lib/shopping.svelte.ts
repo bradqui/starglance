@@ -1,4 +1,4 @@
-// Requisitions (spec decisions 290.1 to 290.5, and 361.1 to 361.3 for crafting): your lists, kept on the PC. They come in the live
+// Requisitions (spec decisions 290.1 to 290.5, and 361.1 to 361.3 and 365.1 to 365.3 for crafting): your lists, kept on the PC. They come in the live
 // feed, like every tool's; where to go is worked out by the agent from the price lists, for
 // the list that's shown. The list you're working on is this page's choice: the Market adds to
 // it, and Requisitions shows it.
@@ -11,6 +11,10 @@ export interface Held {
   id: string;
   n: number;
   place: string | null;
+  /** What it's in there: a ship, a bag. */
+  inside?: string | null;
+  /** How you got it, when you said. */
+  by?: CameBy | null;
   /** Material's, when it's known. */
   quality?: number | null;
   price?: number | null;
@@ -19,6 +23,31 @@ export interface Held {
   entered: boolean;
   /** Why it's no longer yours ("used", "sold"); it still counts for the line. */
   gone: string | null;
+}
+
+/** How you got some of a material. */
+export type CameBy = "bought" | "looted" | "mined";
+
+/** Some of a material that counts for one list and is in no ledger. */
+export interface Loose {
+  id: string;
+  n: number;
+  t: number;
+  quality?: number;
+  by?: CameBy;
+  place?: string;
+}
+
+/** Ore of yours that becomes a material once it's refined. */
+export interface Coming {
+  id: string;
+  n: number;
+  quality: number | null;
+  place: string | null;
+  inside: string | null;
+  refining: boolean;
+  /** When the refinery is done with it. */
+  ready: number | null;
 }
 
 /** One of a recipe's materials, as the line keeps it. */
@@ -73,6 +102,8 @@ export interface Material extends Line {
   /** The least a recipe asks for; the rest is the player's own aim. */
   asked: number;
   for: { id: string; what: string; n: number }[];
+  loose: Loose[];
+  coming: Coming[];
 }
 
 export interface List {
@@ -176,6 +207,21 @@ export function shopsOf(need: string): Promise<{ located: boolean; offers: Offer
 export function much(n: number, unit: string): string {
   const said = n.toLocaleString("en-US", { maximumFractionDigits: 3 });
   return unit === "SCU" ? `${said} SCU` : said;
+}
+
+/** How far along it is: "0.3 of 0.42 SCU". */
+export function progress(m: { met: number; amount: number; unit: string }): string {
+  return `${much(m.met, "count")} of ${much(m.amount, m.unit)}`;
+}
+
+/** Where something is, in words. */
+export function heldAt(h: { place: string | null; inside?: string | null }): string {
+  return [h.inside ? `in ${h.inside}` : "", h.place ? `at ${h.place}` : ""].filter(Boolean).join(", ") || "place not said";
+}
+
+/** How much ore is on its way to a material, all of it. */
+export function oreComing(m: Material): number {
+  return Math.round(m.coming.reduce((sum, c) => sum + c.n, 0) * 1000) / 1000;
 }
 
 const keyOf = (unit: string, what: string) => `${unit} ${what.toLowerCase()}`;
