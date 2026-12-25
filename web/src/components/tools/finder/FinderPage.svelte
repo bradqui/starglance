@@ -474,7 +474,7 @@
 
       {#if picked.id}
         <section class="card panel-frame detail" aria-label="The picked item">
-          <FinderDetail {item} failed={itemFailed} {now} prefs={host.prefs} patch={s.patch} back={single} {adds} onclose={() => (picked.id = null)} />
+          <FinderDetail {item} failed={itemFailed} {now} prefs={host.prefs} patch={s.patch} back={single} {adds} crafting={query.way === "craft"} onclose={() => (picked.id = null)} />
         </section>
       {/if}
     </div>
