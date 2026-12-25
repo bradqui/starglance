@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addUp, andList, assignSlots, auec, bagNames, bagRows, bandOf, inertShare, oreColour, ownedTwin, parseQuality, scu, segments, shipChanges, thingsSaid, type MBag } from "./mining";
+import { addUp, andList, assignSlots, auec, bagNames, bagRows, bagsFor, bandOf, inertShare, misfit, oreColour, ownedTwin, parseQuality, roomOf, scu, segments, shipChanges, thingsSaid, type MBag } from "./mining";
 import { alsoSaid } from "./tools.svelte";
 
 const bag = (n: number, fill: number, extra: Partial<MBag> = {}): MBag => ({
@@ -118,5 +118,39 @@ describe("a ship you own already", () => {
   it("says what's aboard", () => {
     expect([undefined, [], [{ name: "Example Shield", amount: 1 }], [{ name: "Medpen", amount: 2 }, { name: "Crate", amount: 1 }]].map(thingsSaid)).toEqual(["", "", "Example Shield", "3 items"]);
     expect([[], ["a"], ["a", "b"], ["a", "b", "c"]].map(andList)).toEqual(["", "a", "a and b", "a, b and c"]);
+  });
+});
+
+describe("what the game's files say of a ship", () => {
+  const room = { slots: 2, bags: ["big", "bigger"] };
+  const m = {
+    bag_types: [
+      { id: "t1", name: "MOLE bag", capacity: 12, cls: "mole" },
+      { id: "t2", name: "Mine", capacity: 9, cls: null },
+      { id: "t3", name: "Bigger Pod", capacity: 20, cls: "bigger" },
+    ],
+    bag_presets: [{ id: "game:big", name: "Big Pod", capacity: 16, cls: "big" }],
+    mining_ships: [
+      { name: "Test Digger", room },
+      { name: "Test Digger XL", room: { slots: 4, bags: ["big"] } },
+      { name: "Other Twin", room },
+      { name: "Test Twin", room },
+    ],
+  };
+  it("finds a typed ship with or without its maker, never a guess", () => {
+    expect(["Test Digger", " digger ", "Digger XL"].map((t) => roomOf(m, t)?.slots)).toEqual([2, 2, 4]);
+    expect(["Dig", "", "Twin", "Freighter"].map((t) => roomOf(m, t))).toEqual([null, null, null, null]);
+    expect(roomOf({}, "Test Digger")).toBeNull();
+  });
+  it("offers the bags that go on it, the one it comes with first", () => {
+    expect(bagsFor(m, room).map((k) => k.id)).toEqual(["game:big", "t3", "t2"]);
+    expect(bagsFor(m, room, "t1").map((k) => k.id)).toEqual(["game:big", "t3", "t2", "t1"]);
+    expect(bagsFor(m, null).map((k) => k.id)).toEqual(["t1", "t2", "t3", "game:big"]);
+    expect(bagsFor({ ...m, bag_presets: [{ name: "Prospector bag", capacity: 8 }] }, null)).toHaveLength(3);
+  });
+  it("says when a bag doesn't go on it, and nothing when nobody knows", () => {
+    expect(misfit(m.bag_types[0], room, "Digger")).toBe("The game doesn't let a MOLE bag go on Digger.");
+    expect(misfit(m.bag_types[0], { slots: 0, bags: [] }, "Hauler")).toBe("Hauler has no room for bags on a rack.");
+    expect([misfit(m.bag_types[1], room, "x"), misfit(m.bag_types[2], room, "x"), misfit(m.bag_types[0], null, "x"), misfit(undefined, room, "x")]).toEqual(["", "", "", ""]);
   });
 });

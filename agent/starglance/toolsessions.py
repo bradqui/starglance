@@ -26,6 +26,7 @@ from starglance_shared import Location, Snapshot
 from starglance_shared.shipid import ship_words
 
 from .runtime import GameState, now_ms
+from .shipfacts import ShipFacts
 from .toolkit import Activity, Tool
 from .toolledger import Ledger
 from .toolmaterials import shared
@@ -104,8 +105,12 @@ class ToolSessions:
         """Whose ship you're in, when it isn't yours."""
         self.ship_class: tuple[str | None, str | None] = (None, None)
         """The class and model of the ship you're seated in."""
+        self.ships: ShipFacts | None = None
+        """What ships are, from the game's files; None until they're read (``know``)."""
         self._named: tuple | None = None
         """The ship named last, and the records as they were then: see ``_name_ships``."""
+        self._known: int | None = None
+        """The records as they were when ``_name_known`` last went through them."""
         self._ship_id: str | None = None
         """The ship's id then: the same for everyone aboard, and another on another server."""
         self.ledger = Ledger(store)
@@ -200,10 +205,7 @@ class ToolSessions:
         named = bool(words) and words <= ship_words(self._seen[0])
         self._ship_id = snap.ship.id if snap.ship and named else None
         self._seen_by_all(*self._seen, snap.t)
-        try:
-            self._name_ships()
-        except Exception:
-            self._failed("sessions", "naming ships")
+        self._name()
         if self.running is None or self.store.newer:
             return
         changed = False
@@ -225,6 +227,40 @@ class ToolSessions:
             changed |= self._close("mode", snap.t)
         if changed:
             self.changed()
+
+    def _name(self) -> None:
+        try:
+            self._name_known()
+            self._name_ships()
+        except Exception:
+            self._failed("sessions", "naming ships")
+
+    def know(self, ships: ShipFacts | None) -> None:
+        """What ships are came from the game's files: every tool's page may show more."""
+        self.ships = ships
+        self._known = None
+        self._name()
+        self.changed()
+
+    def _name_known(self) -> None:
+        """The game's class for every ship its files settle (decision 363.2), flown or not: by
+        the price lists' id, which is the game's own, or by a name only one ship has."""
+        if self.ships is None or self.store.newer or self._known == self.store.db.total_changes:
+            return
+        found = [
+            (r["id"], ship.cls)
+            for r in self.ledger.entries("ship")
+            if not (r["what_id"] or "").startswith("class:")
+            and (ship := self.ships.ship(r["what_id"], r["what"])) is not None
+        ]
+        if found:
+            try:
+                with self.store.write(watching=True) as db:
+                    for eid, cls in found:
+                        self.ledger.identify(db, eid, f"class:{cls}")
+            except NotNow:
+                return  # asked again
+        self._known = self.store.db.total_changes
 
     def _name_ships(self) -> None:
         """The game's class for every ship of the model you're seated in (decision 362.1),
@@ -287,6 +323,7 @@ class ToolSessions:
         """Every half minute or so: close the active span where frames stopped, end a
         forgotten session, and make today's copy of the file."""
         now = self.clock() if now is None else now
+        self._name()  # one added while the game isn't running
         if self.running is not None and not self.replay and not self.store.newer:
             if (
                 "active" in self._open

@@ -12,19 +12,22 @@
     auec,
     bagNames,
     bagRows,
+    bagsFor,
     bandOf,
     inertShare,
     loadSlots,
     miningCall,
+    misfit,
     oreColour,
     ownedTwin,
+    roomOf,
     saveSlots,
     scu,
     shipLines,
     sumCap,
     type MiningState,
   } from "../../../lib/mining";
-  import { tick, untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { dialog, fold } from "../../../lib/motion";
   import { duration, unsaved, type ToolHostInfo } from "../../../lib/tools.svelte";
   import { pageSize } from "../../../lib/fill.svelte";
@@ -32,6 +35,7 @@
   import OreBar from "./OreBar.svelte";
   import Ask from "../../settings/Ask.svelte";
   import Seg from "../../settings/Seg.svelte";
+  import Toggle from "../../settings/Toggle.svelte";
   import ContentsEditor from "./ContentsEditor.svelte";
   import MiningSettings from "./MiningSettings.svelte";
   import RemoveForm from "./RemoveForm.svelte";
@@ -45,6 +49,10 @@
   const running = $derived(host.session.running);
 
   let settings = $state(false);
+
+  // Open: the PC reads what ships are from the game's files, if it hasn't for this version
+  // (decision 363.1). What came of it is in the state.
+  onMount(() => void fetch("/api/shipfacts", { cache: "no-store" }).catch(() => {}));
 
   // ---------------------------------------------------------------- summary
   const held = $derived(addUp([...m.ships.map((s) => s.lines), ...m.bags.map((b) => b.lines)]));
@@ -265,6 +273,25 @@
   let shipRole = $state<"mining" | "carrier">("mining");
   let shipRack = $state(4);
   let shipBagType = $state("");
+  let shipBags = $state(true);
+  // What the game's files say of the ship picked or typed fills in the rest, once: what's
+  // changed after that stays.
+  const shipRoom = $derived(shipOwn ? (shipOwn.room ?? null) : roomOf(m, shipType));
+  const shipKinds = $derived(bagsFor(m, shipRoom, shipBagType));
+  const roomKey = $derived(addingShip ? `${shipPick}|${shipRoom ? `${shipRoom.slots}|${shipRoom.bags[0] ?? ""}` : ""}` : "");
+  $effect.pre(() => {
+    if (!roomKey) return;
+    untrack(() => {
+      if (!shipRoom) return;
+      shipRole = shipRoom.slots ? "mining" : "carrier";
+      if (!shipRoom.slots) return;
+      shipRack = shipRoom.slots;
+      shipBagType = bagsFor(m, shipRoom)[0]?.id ?? "";
+      shipBags = true;
+    });
+  });
+  /** With its bags: only a ship whose slots are known came with them. */
+  const withBags = $derived(shipRole === "mining" && !!shipRoom?.slots && !!shipBagType);
   const twin = $derived(shipOwn ? undefined : ownedTwin(owned, shipType));
   function openShip() {
     const seen = m.seen_ship && !m.ships.some((s) => s.type === m.seen_ship) ? m.seen_ship : "";
@@ -287,6 +314,7 @@
       role: shipRole,
       rack: shipRole === "mining" ? shipRack : 0,
       bag_type: shipRole === "mining" && shipBagType ? shipBagType : null,
+      with_bags: withBags && shipBags,
     });
     if (ok) addingShip = false;
   }
@@ -300,20 +328,24 @@
   let bagPlace = $state("");
   let newTypeName = $state("");
   let newTypeCap = $state(12);
-  const typeChoices = $derived([
-    ...m.bag_types.map((t) => ({ id: t.id, label: `${t.name} · ${t.capacity} SCU` })),
-    ...m.bag_presets
-      .filter((p) => !m.bag_types.some((t) => t.name === p.name))
-      .map((p) => ({ id: `preset:${p.name}`, label: `${p.name} · ${p.capacity} SCU` })),
-    { id: "new", label: "Another type…" },
+  const bagKinds = $derived([
+    ...m.bag_types,
+    ...m.bag_presets.filter((p) => p.id || !m.bag_types.some((t) => t.name === p.name)).map((p) => ({ ...p, id: p.id ?? `preset:${p.name}` })),
   ]);
+  const typeChoices = $derived([...bagKinds.map((t) => ({ id: t.id, label: `${t.name} · ${t.capacity} SCU` })), { id: "new", label: "Another type…" }]);
+  /** Said, never refused: the player may know better than the files. */
+  const bagMisfit = $derived.by(() => {
+    const ship = m.ships.find((s) => s.id === bagWhere);
+    return ship?.role === "mining" && bagHow === "attached" ? misfit(bagKinds.find((k) => k.id === bagType), ship.room, ship.name) : "";
+  });
   function openBags(shipId?: string) {
     const ship = m.ships.find((s) => s.id === shipId);
     bagWhere = shipId ?? m.ships[0]?.id ?? "station";
     const free = ship?.role !== "mining" ? 0 : ship.rack == null ? 4 : ship.rack - m.bags.filter((b) => b.in === ship.id && b.how === "attached").length;
     bagHow = ship && free > 0 ? "attached" : "stowed";
     bagCount = ship && free > 0 ? free : 4;
-    bagType = (ship?.bag_type && m.bag_types.some((t) => t.id === ship.bag_type) ? ship.bag_type : typeChoices[0]?.id) ?? "new";
+    const its = ship?.bag_type && m.bag_types.some((t) => t.id === ship.bag_type) ? ship.bag_type : ship?.room?.slots ? bagsFor(m, ship.room)[0]?.id : undefined;
+    bagType = its ?? typeChoices[0]?.id ?? "new";
     bagPlace = "";
     addingBags = true;
   }
@@ -526,9 +558,12 @@
                 Bags it takes
                 <select class="set-select" bind:value={shipBagType}>
                   <option value="">Not set</option>
-                  {#each m.bag_types as t (t.id)}<option value={t.id}>{t.name} · {t.capacity} SCU</option>{/each}
+                  {#each shipKinds as t (t.id)}<option value={t.id}>{t.name} · {t.capacity} SCU</option>{/each}
                 </select>
               </label>
+              {#if withBags}
+                <div class="full"><Toggle label="Its bags are on it" hint="Adds {shipRack} empty one{shipRack === 1 ? '' : 's'}. Off if yours are somewhere else." bind:checked={shipBags} /></div>
+              {/if}
             {/if}
             {#if twin}
               <p class="small full twin" aria-live="polite">You already own one{twin.place ? `, at ${twin.place}` : ""}. <button type="button" class="set-btn small" onclick={() => pickShip(twin.id)}>Use that one</button></p>
@@ -565,6 +600,7 @@
             {:else if m.ships.find((s) => s.id === bagWhere)?.role === "mining"}
               <div class="set-field">On the ship<Seg options={[{ id: "attached", label: "On the rack" }, { id: "stowed", label: "Stowed" }]} bind:value={bagHow} label="How" /></div>
             {/if}
+            {#if bagMisfit}<p class="muted small full" aria-live="polite">{bagMisfit}</p>{/if}
             <span class="btns full">
               <button type="button" class="set-btn" onclick={() => (addingBags = false)}>Cancel</button>
               <button type="button" class="set-btn primary" disabled={busy || bagCount < 1 || (bagType === "new" && !newTypeName.trim())} onclick={saveBags}>Add bags</button>
