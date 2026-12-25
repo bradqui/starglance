@@ -90,7 +90,12 @@ def refinery_samples(tools):
         yield {"action": "remove", "id": r.state()["stock"][0]["id"], "why": "used"}
 
 
-SAMPLES = {"mining": mining_samples, "refinery": refinery_samples}
+def finder_samples(tools):
+    """The Market asks nothing of the records (decision 287.5)."""
+    return iter(())
+
+
+SAMPLES = {"mining": mining_samples, "refinery": refinery_samples, "finder": finder_samples}
 QUIET = {
     "mining": {"captures_auto", "captures_delete", "capture", "read", "sales"},
     "refinery": {"sales"},
@@ -326,6 +331,19 @@ def test_a_device_changes_a_tool_only_by_a_decision():
     pages = (WEB / "components" / "tools" / "pages.ts").read_text(encoding="utf-8")
     shown = set(re.findall(r"^  (\w+): \{[^}]*devices: true", pages, re.M))
     assert shown == set(DEVICES), "a device is offered only what the PC takes from it"
+
+
+def test_a_phone_can_pick_a_tool_when_the_records_cant_be_opened():
+    """The button to pick one is over all of it (287.5, 349.1): the Market needs no records, so
+    it has to be reachable without them."""
+    view = (WEB / "components" / "tools" / "ToolsView.svelte").read_text(encoding="utf-8")
+    page = view[view.index("<section") :]
+    pick = page.index("<PhoneToolPick")
+    assert page.count("<PhoneToolPick") == 1
+    before = re.findall(r"\{[#:]\w+[^}]*\}", page[:pick])
+    assert before == ["{#if phone.on && TOOLS.length > 1}"], "it waits for nothing else"
+    assert "running={tools?.running ?? null}" in page, "nor does it need what they'd say"
+    assert pick < page.index("{#if page.recordless}") < page.index("{:else if !tools && problem}")
 
 
 # ---------------------------------------------------------------- what never leaves the PC

@@ -73,6 +73,10 @@ export interface ToolPart {
  * others do. */
 export interface ToolHostInfo {
   now: number;
+  /** Where you are, as one text that changes only when you get somewhere else. */
+  where: string;
+  /** Whether the agent is there: a page that asks it for things waits for this. */
+  socket: "connecting" | "open" | "closed";
   materials: Materials;
   /** The page fills the screen: only its columns scroll (decision 293.4). */
   framed: boolean;
@@ -99,7 +103,7 @@ export interface ToolHostInfo {
 
 /** The tools in the Tool pick list: in the agent's order (toolregistry.py). A tool's name is a
  * place and only what's shown; its id is what everything is kept under, and never changes. */
-export type ToolId = "mining" | "refinery";
+export type ToolId = "mining" | "refinery" | "finder";
 export const TOOLS: { id: ToolId; name: string; sub: string; icon: string }[] = [
   {
     id: "mining",
@@ -114,6 +118,13 @@ export const TOOLS: { id: ToolId; name: string; sub: string; icon: string }[] = 
     sub: "Your refinery jobs, and what's ready",
     // A works: its floor, its roof and its door.
     icon: "M2.5 13.5h11 M4 13.5V7.5l4-3.5 4 3.5v6 M6.5 13.5v-3h3v3",
+  },
+  {
+    id: "finder",
+    name: "Market",
+    sub: "Where things are sold, and for how much",
+    // A market stall: its awning, its posts and its counter.
+    icon: "M3.5 2.5h9l1.5 4H2z M2 6.5a2 2 0 0 0 4 0a2 2 0 0 0 4 0a2 2 0 0 0 4 0 M3.5 8.5v5 M12.5 8.5v5 M3.5 11h9",
   },
 ];
 

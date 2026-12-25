@@ -56,6 +56,7 @@ from urllib.parse import urlencode
 from aiohttp import WSMsgType, web
 from starglance_shared import Event, Snapshot
 from starglance_shared.pagepolicy import page_policy
+from starglance_shared.prices import MAX_ROWS
 from starglance_shared.webfiles import page_file
 
 from . import __version__, kept, localcall, looks, paths, winenv
@@ -144,6 +145,8 @@ class _Client:
             if self.remote:  # the PC's own notice of an action a device used
                 return
             self.messages.append(json.dumps({"type": "device_action", **payload}))  # type: ignore[dict-item]
+        elif kind == "lists":  # read on paired devices too (decision 287.2)
+            self.messages.append(json.dumps({"type": "lists", **payload}))  # type: ignore[dict-item]
         elif kind == "tools":  # read on paired devices too (decision 271.2)
             self.messages.append(json.dumps({"type": "tools", **payload}))  # type: ignore[dict-item]
         elif kind == "tool":  # one tool's part (decision 318.1)
@@ -342,6 +345,10 @@ class LocalServer:
                 web.post("/api/tools/session", self._tools_session),
                 *(web.post(f"/api/tools/{t.id}", self._tool) for t in TOOLS),
                 web.post("/api/tools/records", self._tools_records),
+                web.get("/api/lists", self._lists),
+                web.post("/api/lists", self._lists_set),
+                web.get("/api/finder/search", self._finder_search),
+                web.get("/api/finder/item", self._finder_item),
                 web.get("/api/layouts", self._layouts),
                 web.post("/api/layouts", self._layouts_save),
                 web.get("/api/themes", self._themes),
@@ -375,6 +382,9 @@ class LocalServer:
         """Your tool sessions (toolsessions.ToolSessions, decision 271.2). Paired devices
         read them over the live feed and may start and end one (lanview, decision 271.4);
         every other change is this server only (tools step 2)."""
+        self.lists = None
+        """Public price lists (publiclists.PublicLists, decisions 287.1 and 287.4). Paired
+        devices search them; only this server switches them on or off (decision 287.2)."""
         self._tasks: set[asyncio.Future] = set()
         """Background work started by a request (checking a link with its hub)."""
         self.uplinks: dict[str, dict] = {}
@@ -952,6 +962,67 @@ class LocalServer:
             return web.json_response({"error": str(exc)}, status=400)
         self.pipeline._notify("actions_deck", deck)
         return web.json_response({"deck": deck})
+
+    async def _lists(self, request: web.Request) -> web.Response:
+        """The public lists' state. A page asks when a tool that reads them opens (``for``),
+        so this is also when a list that tool needs and is due is fetched (decision 287.1)."""
+        if self.lists is None:
+            return web.json_response({"error": "Public lists aren't running."}, status=503)
+        self.lists.touch(request.query.get("for", ""))
+        return web.json_response(self.lists.state())
+
+    async def _lists_set(self, request: web.Request) -> web.Response:
+        """Switch a source on or off: whom this PC contacts, so never from a device."""
+        if self.lists is None:
+            return web.json_response({"error": "Public lists aren't running."}, status=503)
+        try:
+            body = await request.json()
+        except ValueError:
+            body = None
+        on = body.get("uex") if isinstance(body, dict) else None
+        if not isinstance(on, bool):
+            return web.json_response({"error": "Bad request."}, status=400)
+        try:
+            await self.lists.set_on(on, str(body.get("for") or ""))
+        except OSError:
+            return web.json_response({"error": "That can't be saved on this PC."}, status=500)
+        return web.json_response(self.lists.state())
+
+    def _where(self):
+        latest = self.pipeline.latest
+        return latest.location if latest is not None else None
+
+    async def _finder_search(self, request: web.Request) -> web.Response:
+        if self.lists is None or self.lists.catalog is None:
+            return web.json_response({"error": "There are no price lists yet."}, status=409)
+        ask = request.query
+
+        def number(name: str, default: int) -> int:
+            v = ask.get(name, "")
+            return int(v) if v.isdecimal() and len(v) < 7 else default
+
+        return web.json_response(
+            self.lists.catalog.search(
+                self._where(),
+                q=ask.get("q", "")[:80],
+                section=ask.get("section", ""),
+                category=ask.get("category", ""),
+                way=ask.get("way", ""),
+                here=ask.get("here") == "1",
+                ids=ask["ids"][:2000].split(",")[:MAX_ROWS] if "ids" in ask else None,
+                sort=ask.get("sort", "near"),
+                offset=number("offset", 0),
+                limit=number("limit", 40),
+            )
+        )
+
+    async def _finder_item(self, request: web.Request) -> web.Response:
+        if self.lists is None or self.lists.catalog is None:
+            return web.json_response({"error": "There are no price lists yet."}, status=409)
+        item = self.lists.catalog.item(request.query.get("id", ""), self._where())
+        if item is None:
+            return web.json_response({"error": "Nobody sells that now."}, status=404)
+        return web.json_response(item)
 
     def tools_state(self) -> dict | None:
         """What the tools share in the live feed: the sessions, or why there's nothing

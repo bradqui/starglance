@@ -106,6 +106,8 @@
   const fleetOpen = $derived(hash === "#fleet" || (phoneOn && (section === "ops" || section === "hangar")));
   // Tools (#tools, decision 271.3): your own work over hours and days. Not in the pop-out.
   const toolsOpen = $derived(hash === "#tools" && !popout && !demo);
+  // Where you are, as one text that changes only when you get somewhere else (the tools).
+  const where = $derived([live.snapshot?.location?.landing, live.snapshot?.location?.body, live.snapshot?.location?.system].join("|"));
   // It fills the screen unless that's a phone's or too short to share (decision 293.4).
   const toolsFramed = $derived(!phoneOn && pageSize().h > FILL_MIN_H);
   /** This agent keeps tool records (an older one has none): Tools in the phone's bar. */
@@ -554,7 +556,7 @@
 {:else if toolsOpen}
   <main in:fade={{ duration: USUAL }} class="tools-main" class:phone={phoneOn} class:replay={live.replay && !view.remote} class:frame={toolsFramed}>
     {@render bar(true)}
-    <ToolsView tools={live.tools} problem={live.toolsProblem} {now} framed={toolsFramed} socket={live.socket} />
+    <ToolsView tools={live.tools} problem={live.toolsProblem} {now} {where} framed={toolsFramed} socket={live.socket} />
   </main>
 {:else if actionsPage && canAct}
   <ActionsPage snap={live.snapshot} {popout} replay={live.replay && !popout} onBack={leaveActions} />

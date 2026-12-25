@@ -1,0 +1,217 @@
+<script lang="ts">
+  // One item or ship: every shop that sells it, then every place that rents it, nearest
+  // first, each price with its age (decision 287.3). The nearest few, until asked for the
+  // rest (decision 287.6), and what they come down to at the top (287.8).
+  import { best, groupOffers, NEAREST, price, RINGS, shopsFor, shortLabel, trust, whereabouts, type FinderItem, type Way } from "../../../lib/finder.svelte";
+
+  let {
+    item,
+    failed,
+    now,
+    patch,
+    back,
+    onclose,
+  }: {
+    item: FinderItem | null;
+    failed: string;
+    now: number;
+    /** The live version ("5.0"). */
+    patch: string | null;
+    /** It has the page to itself: closing goes back to the results. */
+    back: boolean;
+    onclose: () => void;
+  } = $props();
+
+  const WAYS: { way: Way; title: string }[] = [
+    { way: "buy", title: "Buy" },
+    { way: "rent", title: "Rent" },
+  ];
+  const sum = $derived(best(item?.offers ?? []));
+  /** The lists opened in full, by item, so another item starts short again. */
+  let opened = $state<string[]>([]);
+  function toggle(key: string) {
+    opened = opened.includes(key) ? opened.filter((k) => k !== key) : [...opened, key];
+  }
+</script>
+
+<div class="top">
+  {#if back}
+    <button type="button" class="set-btn" onclick={onclose}>Back to the results</button>
+  {:else}
+    <button type="button" class="set-btn small close" title="Close (Esc)" aria-label="Close" onclick={onclose}>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+    </button>
+  {/if}
+</div>
+{#if failed}
+  <p class="set-alert warn">{failed}</p>
+{:else if item}
+  <header>
+    <span class="tile big" aria-hidden="true">{shortLabel(item.section)}</span>
+    <div>
+      <p class="sub">{item.section}{item.category !== item.section ? ` › ${item.category}` : ""}</p>
+      <h2 class="display">{item.name}</h2>
+      {#if item.maker || item.note}<p class="sub">{[item.maker, item.note].filter(Boolean).join(" · ")}</p>{/if}
+    </div>
+  </header>
+  {#if sum}
+    <div class="sum">
+      {#each sum.near && sum.near.price > sum.low.price ? [{ label: "Nearest", o: sum.near }, { label: "Cheapest", o: sum.low }] : [{ label: sum.near ? "Nearest and cheapest" : "Cheapest", o: sum.near ?? sum.low }] as s (s.label)}
+        <div>
+          <span class="label">{s.label}</span>
+          <span><b class="price num">{price(s.o.price)}</b>{#if sum.way === "rent"}<span class="sub"> a day</span>{/if}</span>
+          <span class="sub">{s.o.shop}, {whereabouts(s.o)}</span>
+          <span class="sub num" class:late={s.o.old}>{s.o.ring === null ? "" : `${RINGS[s.o.ring]} · `}{trust(s.o, patch, now)}</span>
+        </div>
+      {/each}
+    </div>
+  {/if}
+  {#each WAYS as { way, title } (way)}
+    {@const key = `${item.id} ${way}`}
+    {@const all = opened.includes(key)}
+    {@const { shown, more, count, low } = shopsFor(item.offers, way, all)}
+    {#if count}
+      <section class="way">
+        <h3><span class="chip waychip {way}">{title}</span>{#if way === "rent"}<span class="sub">per day</span>{/if}</h3>
+        {#each groupOffers(shown, way) as g (g.name)}
+          <h4 class="label">{g.name}</h4>
+          <ul>
+            {#each g.offers as o, i (i)}
+              <li>
+                <span class="at"><b>{o.shop}</b><span class="sub">{whereabouts(o, true)}</span></span>
+                <span class="cost">
+                  <span class="price num">{price(o.price)}</span>
+                  <span class="sub num" class:late={o.old}>{trust(o, patch, now)}</span>
+                </span>
+                {#if low?.price === o.price && count > 1}<span class="chip on low">Lowest</span>{/if}
+              </li>
+            {/each}
+          </ul>
+        {/each}
+        {#if count > NEAREST}
+          <div class="rest">
+            {#if low && !shown.some((o) => o.price === low.price) && way !== sum?.way}
+              <p class="sub">Lowest of all: <b class="num">{price(low.price)}</b> at {low.shop}, {whereabouts(low)}</p>
+            {/if}
+            <button type="button" class="set-btn" aria-expanded={all} onclick={() => toggle(key)}
+              >{all ? `Show only the ${item.located ? "nearest" : "first"} ${NEAREST}` : more === 1 ? "Show the other shop" : `Show the other ${more} shops`}</button
+            >
+          </div>
+        {/if}
+      </section>
+    {/if}
+  {/each}
+  <p class="foot">Prices are in aUEC, with when a player last reported them. The shop in the game may differ{patch && item.offers.some((o) => o.before) ? `, most of all where the price is from before ${patch}` : ""}.</p>
+{:else}
+  <p class="foot">Looking it up…</p>
+{/if}
+
+<style>
+  .top {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 8px;
+  }
+  .top:has(.close) {
+    margin-bottom: -10px;
+  }
+  .top > :global(.set-btn:not(.close)) {
+    margin-right: auto;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 0 12px;
+  }
+  header > div {
+    min-width: 0;
+  }
+  .sum {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+    gap: 10px 14px;
+    padding: 10px 12px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius);
+    background: var(--panel-2);
+  }
+  .sum > div {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+  .sum .price {
+    font-size: 1.1rem;
+  }
+  h2 {
+    margin: 2px 0;
+    font-size: 1.25rem;
+    overflow-wrap: anywhere;
+  }
+  h3 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 14px 0 4px;
+    font-size: 0.95rem;
+  }
+  h4 {
+    margin: 10px 0 2px;
+  }
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px 12px;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .at,
+  .cost {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+  .at b {
+    font-size: 0.86rem;
+    font-weight: 600;
+  }
+  .cost {
+    align-items: flex-end;
+  }
+  .price {
+    font-family: var(--font-display);
+    font-weight: var(--display-weight);
+  }
+  .low {
+    grid-column: 1;
+    justify-self: start;
+  }
+  .rest {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 0 2px;
+  }
+  .sub,
+  .foot {
+    margin: 0;
+    color: var(--text-3);
+    font-size: 0.78rem;
+  }
+  .sub.late {
+    color: var(--warn);
+  }
+  .foot {
+    margin-top: 12px;
+  }
+</style>

@@ -276,6 +276,13 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
 
     tool_ticking = loop.create_task(tool_ticks())
 
+    # Public price lists (decisions 287.1 and 287.4): off until the player says yes, and
+    # asked for only while a tool that needs them is open.
+    from .publiclists import PublicLists
+
+    lists = server.lists = PublicLists(lambda state: pipeline._notify("lists", state))
+    await lists.start()
+
     async def log_only() -> None:
         """With no telemetry, show what Game.log alone gives while you're in the universe
         (decision 91). Once a second; the game's watcher says whether the game is running
@@ -355,6 +362,7 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
         bindings_watch.cancel()
         pruning.cancel()
         tool_ticking.cancel()
+        await lists.stop()
         await tools.close()
         if log_watch is not None:
             log_watch.cancel()

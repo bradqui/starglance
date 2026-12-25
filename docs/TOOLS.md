@@ -105,6 +105,7 @@ A paired device sees every tool and changes none. **A tool is changed from a dev
 - **Typed and not saved:** say so in `unsaved.what`, and picking another tool asks first.
 - **Undo** takes back something saved. Dropping what was typed is **Clear**.
 - **Ask before what can't be undone** (`Ask.svelte`), and not before what can.
+- **Keeps no records?** `recordless` in its entry: it's shown even when they can't be opened.
 - A card is a `panel-frame`, so a player's own theme reaches it.
 - **Explain in the guide or a tooltip,** not in paragraphs that stay on the page.
 

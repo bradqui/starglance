@@ -1,12 +1,16 @@
 ---
-description: "Starglance's Tools view keeps your own records over hours and days on your PC: mining runs, your ships and mining bags, what each run was worth, and your refinery jobs."
+description: "Starglance's Tools view keeps your own records on your PC, such as mining runs, what each was worth, and your refinery jobs, and finds where items and ships are sold, nearest to you first."
 ---
 
 # Tools
 
 **Tools** is a view of its own, beside Cockpit and Fleet: your own work over hours and days, with the game running or not. Pick it from the **View** list in the top bar, and the tool from the **Tool** list beside it. On a phone it's **Tools** in the bar along the bottom. With more than one tool, the button at the top says which one you're in: tap it, or tap **Tools** again, to see them all and pick another. To make room, a fleet's **Ops** is inside **Fleet**, beside its roster and cards.
 
-There are two tools, each named after a place. **Quarry** is for mining: it has your mining sessions, your ships and mining bags, what's in them, and what each run mined. **Refinery** has your refinery jobs, when each is ready, and the refined material you haven't used yet.
+There are three tools, each named after a place:
+
+- **Quarry** is for mining: it has your mining sessions, your ships and mining bags, what's in them, and what each run mined.
+- **[Refinery](#refinery)** has your refinery jobs, when each is ready, and the refined material you haven't used yet.
+- **[Market](#market)** shows where items and ships are sold or rented, nearest to you first.
 
 ## Sessions
 
@@ -57,6 +61,18 @@ The game doesn't tell Starglance about refineries either, so you copy a job from
 - **Sell it:** click refined material, type how much you sold, what you got for it in all and where, and click **Sold**. **Sold** further down lists your sales; **Undo** takes one back if you typed it wrong.
 - **Refined material** stays on the list, by where it is (what two jobs gave of one material and quality, in one place, is one line), until you sell it, or take it off as used or lost. You can also move it. In a ship, it shows on the ship's card in Quarry, and it never counts as mined.
 - **Which run it came from:** Starglance remembers it for every job. When ore from two runs is mixed in your bags and only part of it is refined, it's shared between the runs by how much each put in.
+
+## Market
+
+The Market answers "where can I buy this?" for ship parts, weapons, armor, other items, and ships. It's off until you switch on **Public price lists from UEX** there, because it needs the lists of [UEX](https://uexcorp.space), a community site where players report prices.
+
+- **Search** by name, or pick a section to browse. Hyphens don't matter: "multitool" finds a Multi-Tool. You can narrow it to what you can buy, what you can rent, what's sold where you are, or what you viewed last (kept only on the device you viewed it on). On a phone, that's behind **Filters**.
+- **Nearest first.** While the game is running, Starglance knows where you are, so shops where you are come first, then the ones around the same planet, then the same system, then everywhere else. When it doesn't know, the lowest price comes first.
+- **Click a result** to see its nearest and cheapest price, then the 10 nearest shops that sell it, and a button for the rest, with each price and how long ago a player reported it. Prices older than 60 days are marked as old, and one from before the current patch says so, because patches change prices. Press Esc or click it again to close it.
+- **It's all searched on your PC.** Starglance downloads the whole lists, so UEX never sees what you look for or where you are. It downloads them again only while you have the Market open and the prices are more than 12 hours old. If UEX can't be reached, the last copy stays.
+- **On a phone or tablet** paired with *Show on other devices*, you can search the lists your PC has. Switching UEX's price lists on or off is done on the PC. Switching them off deletes them, for every tool that uses them.
+
+The prices are what players reported, so the shop in the game may charge something else or be out of stock. The Market only lists what UEX says is sold or rented, and it doesn't show an item's size or stats yet.
 
 ## Where they're kept
 

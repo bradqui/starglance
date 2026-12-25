@@ -1,0 +1,374 @@
+/* The shop's frame (decision 287.3), shared by the Market and Shopping: a bar, then columns
+   that each scroll on their own. Everything is under .shop, the page's root. */
+.shop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  min-width: 0;
+  min-height: 0;
+}
+.shop.page {
+  flex: 1;
+}
+.shop .wait,
+.shop .none {
+  color: var(--text-3);
+  text-align: center;
+}
+.shop .wait {
+  margin-top: 18vh;
+}
+.shop .none {
+  padding: 32px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  grid-column: 1 / -1;
+}
+.shop .intro {
+  width: min(100%, 760px);
+  margin: 14px auto;
+}
+.shop .note {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-3);
+}
+.shop .note a {
+  color: var(--accent);
+}
+.shop .muted {
+  color: var(--text-3);
+  font-weight: 400;
+}
+.shop .late {
+  color: var(--warn);
+}
+.shop .bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+.shop .search {
+  flex: 1 1 260px;
+  max-width: 520px;
+  padding: 8px 10px;
+  font-size: 0.9rem;
+}
+.shop.single .search {
+  max-width: none;
+}
+.shop .source {
+  flex: 1 1 240px;
+}
+
+/* The columns: a frame as tall as the page leaves, each part scrolling on its own. */
+.shop .cols {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+}
+.shop .cols.open {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+}
+.shop .cols.aside {
+  grid-template-columns: 230px minmax(0, 1fr);
+}
+.shop .cols.aside.open {
+  grid-template-columns: 230px minmax(0, 1.15fr) minmax(0, 1fr);
+}
+.shop .card {
+  min-width: 0;
+  min-height: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px;
+}
+.shop .side,
+.shop .detail {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.shop .side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.shop .field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.shop .field > .label {
+  margin-bottom: 3px;
+}
+.shop .here {
+  justify-content: center;
+}
+.shop .off {
+  margin-top: auto;
+}
+.shop .sec {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+.shop .sec.sub {
+  padding-left: 20px;
+  font-size: 0.8rem;
+}
+.shop .sec .n {
+  color: var(--text-3);
+  font-size: 0.74rem;
+}
+@media (hover: hover) {
+  .shop .sec:hover,
+  .shop .item:hover {
+    background: var(--panel-2);
+    color: var(--text);
+  }
+}
+.shop .sec.on {
+  background: var(--accent-dim);
+  color: var(--text);
+  font-weight: 600;
+}
+.shop .sec:focus-visible,
+.shop .item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.shop .results {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 0;
+}
+.shop .head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.shop .pickers {
+  display: flex;
+  gap: 8px;
+}
+.shop .pickers > select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.shop .fold {
+  flex: none;
+}
+.shop .tight {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+.shop .tight .field {
+  flex: 1 1 180px;
+}
+.shop .tight .here {
+  flex: 1 1 150px;
+}
+.shop .row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px 12px;
+}
+.shop .title {
+  margin: 0;
+  font-size: 0.98rem;
+}
+.shop .list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  margin: 0 -6px;
+  padding-bottom: 8px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  grid-auto-rows: max-content;
+  gap: 0 10px;
+}
+.shop .item {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 9px 8px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+.shop .item.on {
+  background: var(--accent-dim);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+/* A section to pick from, with its categories. */
+.shop .sect {
+  border-bottom: 1px solid var(--line);
+}
+.shop .item.whole {
+  width: 100%;
+  align-items: center;
+  border-bottom: 0;
+}
+.shop .cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 8px 12px;
+}
+.shop .what,
+.shop .cost {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.shop .cost {
+  align-items: flex-end;
+  text-align: right;
+}
+.shop .name {
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.shop .price {
+  color: var(--text);
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  font-size: 0.98rem;
+}
+.shop .sub {
+  color: var(--text-3);
+  font-size: 0.76rem;
+}
+.shop .sub.late {
+  color: var(--warn);
+}
+/* A picture's place, until there are pictures: the section's short label on a hatch. */
+.shop .tile {
+  flex: none;
+  box-sizing: border-box;
+  width: 48px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: repeating-linear-gradient(135deg, var(--bg-2) 0 6px, var(--panel-2) 6px 12px);
+  color: var(--text-2);
+  font-family: var(--font-display);
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+.shop .tile.big {
+  width: 72px;
+  font-size: 0.9rem;
+}
+.shop.single .item .tile {
+  width: 40px;
+  font-size: 0.6rem;
+}
+/* How to get it, each way in its color, always with its word. */
+.shop .tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+.shop .waychip {
+  padding: 1px 6px;
+}
+.shop .waychip.buy,
+.shop .waychip.rent {
+  color: color-mix(in srgb, var(--way) 60%, var(--text));
+  border-color: color-mix(in srgb, var(--way) 40%, transparent);
+  background: color-mix(in srgb, var(--way) 13%, transparent);
+}
+/* Bold fills its status chips and leaves the rest gray: these are filled too. */
+[data-design="bold"] .shop .chip.chip.chip.waychip:is(.buy, .rent) {
+  background: color-mix(in srgb, var(--way) 26%, var(--bg-2));
+  color: color-mix(in srgb, var(--way) 45%, var(--text));
+}
+.shop .waychip.buy {
+  --way: var(--data);
+}
+.shop .waychip.rent {
+  --way: var(--nav);
+}
+.shop .more {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: center;
+  padding: 12px;
+}
+
+/* A phone, or a window too short to share, is one page that scrolls, not a frame. */
+.shop:not(.page) .side,
+.shop:not(.page) .detail,
+.shop:not(.page) .list {
+  overflow: visible;
+}
+@media (pointer: coarse) {
+  .shop .sec {
+    min-height: 44px;
+  }
+  .shop .search {
+    min-height: 44px;
+  }
+}
+
+/* A row with a button of its own beside it. */
+.shop .withadd {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.shop .withadd .item {
+  border-bottom: 0;
+}
+.shop .withadd.on {
+  background: var(--accent-dim);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.shop .withadd.on .item {
+  background: none;
+  box-shadow: none;
+}
+.shop .withadd > .set-btn {
+  margin-right: 6px;
+}
+/* A row that starts with its tile. */
+.shop .item.pictured {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}

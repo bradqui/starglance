@@ -39,6 +39,7 @@
     tools,
     problem = null,
     now,
+    where = "",
     framed = false,
     socket,
   }: {
@@ -46,6 +47,8 @@
     /** Why the records can't be opened: said here, and the rest of the cockpit carries on. */
     problem?: ToolsProblem | null;
     now: number;
+    /** Where the player is, for tools that go by it. */
+    where?: string;
     /** The view fills the screen and scrolls inside itself (decision 293.4). */
     framed?: boolean;
     socket: "connecting" | "open" | "closed";
@@ -159,6 +162,8 @@
 
   const host = $derived<ToolHostInfo>({
     now,
+    where,
+    socket,
     materials: tools?.materials ?? { bands: [], ores: [], inert: "" },
     framed,
     writes: may(tool.id),
@@ -251,8 +256,17 @@
   </Dialog>
 {/if}
 
-<section class="tools" class:framed class:own={ownNow} class:wide={page.wide} aria-label="{tool.name}: your records">
-  {#if !tools && problem}
+<section class="tools" class:framed class:own={ownNow || page.recordless} class:wide={page.wide} aria-label={page.recordless ? tool.name : `${tool.name}: your records`}>
+  {#if phone.on && TOOLS.length > 1}
+    <!-- Over everything, so a tool that keeps no records can be reached when the records can't
+         be opened (decision 287.5). -->
+    <PhoneToolPick {tool} running={tools?.running ?? null} {now} />
+  {/if}
+  {#if page.recordless}
+    {#key tool.id}
+    <div class="set-page"><page.page state={part?.state} {host} /></div>
+    {/key}
+  {:else if !tools && problem}
     <div class="set-page">
       <p class="set-alert warn" role="status">{problem.problem}</p>
       {#if problem.can_start_new}
@@ -276,9 +290,6 @@
   {:else if !tools}
     <p class="wait">{socket === "open" ? "Waiting for the agent…" : view.remote ? "Can't reach the PC." : "Can't reach the agent."}</p>
   {:else}
-    {#if phone.on && TOOLS.length > 1}
-      <PhoneToolPick {tool} running={tools.running} {now} />
-    {/if}
     {#key tool.id}
     <div class="set-page">
       {#if tools.newer}
