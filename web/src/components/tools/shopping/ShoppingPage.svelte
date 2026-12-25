@@ -1,7 +1,7 @@
 <script lang="ts">
   // Requisitions' page (decision 290.2), in the Market's frame: your lists, the list as What
   // (what you're getting) or How (where to go), and the picked line.
-  import { age, price, RINGS, shortLabel, trust, whereabouts } from "../../../lib/finder.svelte";
+  import { age, price, RINGS, trust, whereabouts } from "../../../lib/finder.svelte";
   import { lists as prices, openLists, UEX_URL } from "../../../lib/lists.svelte";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
@@ -11,6 +11,7 @@
   import Menu from "../../settings/Menu.svelte";
   import Seg from "../../settings/Seg.svelte";
   import "../shop.css";
+  import SectionTile from "../SectionTile.svelte";
   import LineDetail from "./LineDetail.svelte";
   import Said from "./Said.svelte";
 
@@ -133,7 +134,7 @@
 
 {#snippet lineRow(l: Line)}
   <button type="button" class="item pictured" class:on={line === l.id} aria-pressed={line === l.id} onclick={() => (line = line === l.id ? null : l.id)}>
-    <span class="tile" aria-hidden="true">{shortLabel(l.section)}</span>
+    <SectionTile section={l.section} />
     <span class="what">
       <span class="name">{l.what}</span>
       <span class="sub">{l.category}</span>
@@ -318,7 +319,7 @@
 
       {#if chosen}
         <section class="card panel-frame detail" aria-label="The picked line">
-          <LineDetail line={chosen} {now} here={known?.here ?? null} writes={edits} back={single} {where} onclose={() => (line = null)} />
+          <LineDetail line={chosen} {now} here={known?.here ?? null} prefs={host.prefs} writes={edits} back={single} {where} onclose={() => (line = null)} />
         </section>
       {/if}
     </div>

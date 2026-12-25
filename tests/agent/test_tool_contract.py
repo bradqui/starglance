@@ -193,7 +193,18 @@ def test_every_tool_is_listed_once_and_named_as_the_page_has_it():
     page = (WEB / "lib" / "tools.svelte.ts").read_text(encoding="utf-8")
     listed = page[page.index("export const TOOLS") :]
     assert re.findall(r'^    id: "(\w+)"', listed, re.M) == ids
+    assert re.findall(r'^    name: "([^"]+)"', listed, re.M) == [t.label for t in TOOLS]
     assert set(SAMPLES) == set(ids), "a tool needs samples, to be held to the rest of this"
+
+
+def test_quarry_is_the_tools_name_only():
+    """Its id and what a player does there keep their word: nobody's records change."""
+    (quarry,) = [t for t in TOOLS if t.id == "mining"]
+    assert (quarry.label, quarry.activity.id, quarry.activity.label) == (
+        "Quarry",
+        "mining",
+        "Mining",
+    )
 
 
 @pytest.mark.parametrize("tool", TOOLS, ids=lambda t: t.id)

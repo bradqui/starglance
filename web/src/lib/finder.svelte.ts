@@ -4,6 +4,9 @@
 
 import { ask, type ListsSection } from "./lists.svelte";
 
+// The pages that show prices take it from here.
+export { shortLabel } from "./sections";
+
 export type Way = "buy" | "rent";
 export type Sort = "near" | "price" | "name";
 
@@ -163,30 +166,6 @@ export function best(offers: Offer[]): { way: Way; near: Offer | null; low: Offe
   if (!mine.length) return null;
   const low = mine.reduce((a, o) => (o.price < a.price ? o : a));
   return { way, near: mine[0].ring == null ? null : mine[0], low };
-}
-
-/** A section's short label, for the tile that stands where a picture would. */
-const SHORT: Record<string, string> = {
-  "Ships and vehicles": "SHIP",
-  "Personal Weapons": "FPS",
-  "Vehicle Weapons": "VWP",
-  Armor: "ARM",
-  Avionics: "AVI",
-  Clothing: "CLO",
-  Commodities: "COM",
-  Decorations: "DEC",
-  Flair: "FLR",
-  Liveries: "LIV",
-  Miscellaneous: "MSC",
-  Module: "MOD",
-  Propulsion: "PRP",
-  Systems: "SYS",
-  Technology: "TEC",
-  Undersuits: "UND",
-  Utility: "UTL",
-};
-export function shortLabel(section: string): string {
-  return SHORT[section] ?? section.replace(/[^a-z]/gi, "").slice(0, 3).toUpperCase();
 }
 
 export const RINGS = ["Where you are", "Around the same planet", "In this system", "Elsewhere"];

@@ -16,6 +16,7 @@
     spanNames,
     pickTool,
     toolPick,
+    toolName,
     TOOLS,
     unsaved,
     when,
@@ -26,6 +27,7 @@
     type ToolsState,
   } from "../../lib/tools.svelte";
   import { auec, scu } from "../../lib/mining";
+  import type { Prefs } from "../../lib/prefs.svelte";
   import { madeInAll, madeLabel } from "../../lib/sales";
   import Ask from "../settings/Ask.svelte";
   import Group from "../settings/Group.svelte";
@@ -41,6 +43,7 @@
     where = "",
     framed = false,
     socket,
+    prefs,
   }: {
     tools: ToolsState | null;
     /** Why the records can't be opened: said here, and the rest of the cockpit carries on. */
@@ -51,6 +54,7 @@
     /** The view fills the screen and scrolls inside itself (decision 293.4). */
     framed?: boolean;
     socket: "connecting" | "open" | "closed";
+    prefs: Prefs;
   } = $props();
 
   const tool = $derived(TOOLS.find((t) => t.id === toolPick.id) ?? TOOLS[0]);
@@ -153,7 +157,7 @@
       const away = running.active_since == null ? "not in the game now" : "";
       return [activity.label, place, `${duration(activeMs(running, now))} in the game`, ships, away].filter(Boolean).join(" · ");
     }
-    if (other) return `A ${other.label.toLowerCase()} session is running: one at a time, so end it in ${other.label} first.`;
+    if (other) return `A ${other.label.toLowerCase()} session is running: one at a time, so end it in ${toolName(other.activity)} first.`;
     return offered
       ? `No session running · you're ${activity.label.toLowerCase()} now.`
       : "No session running. Start one when you begin; nothing starts by itself.";
@@ -164,6 +168,7 @@
     where,
     socket,
     materials: tools?.materials ?? { bands: [], ores: [], inert: "" },
+    prefs,
     framed,
     writes: may(tool.id),
     may,
@@ -248,7 +253,7 @@
 {#if unsaved.next}
   {@const to = unsaved.next}
   <Dialog title="Leave {tool.name}?" onClose={() => (unsaved.next = null)}>
-    <p>{unsaved.what} has changes that aren't saved. They're lost if you go to {TOOLS.find((t) => t.id === to)?.name} now.</p>
+    <p>{unsaved.what} has changes that aren't saved. They're lost if you go to {toolName(to)} now.</p>
     {#snippet footer()}
       <button type="button" class="set-btn" onclick={() => (unsaved.next = null)}>Stay here</button>
       <button type="button" class="set-btn danger" onclick={() => pickTool(to, true)}>Leave without saving</button>
@@ -332,7 +337,7 @@
             {/snippet}
           </Row>
         {:else if other}
-          <Row label="A {other.label.toLowerCase()} session is running" hint="One session at a time. End it in {other.label} first." off />
+          <Row label="A {other.label.toLowerCase()} session is running" hint="One session at a time. End it in {toolName(other.activity)} first." off />
         {:else}
           <Row
             label="No session running"

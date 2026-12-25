@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { age, best, groupOffers, MAX_RECENT, NEAREST, price, recent, savedRecent, shopsFor, shortLabel, toParams, trust, viewed, whereabouts, type Offer } from "./finder.svelte";
+import { age, best, groupOffers, MAX_RECENT, NEAREST, price, recent, savedRecent, shopsFor, toParams, trust, viewed, whereabouts, type Offer } from "./finder.svelte";
 
 const offer = (o: Partial<Offer> = {}): Offer => ({
   at: 1,
@@ -88,12 +88,6 @@ describe("what an item's prices come down to", () => {
   it("says how far to trust a price", () => {
     expect(trust(offer({ t: 0, old: true, before: true }), "5.0", 90 * DAY)).toBe("3 mo, old, before 5.0");
     expect(trust(offer({ t: 0, before: true }), null, DAY)).toBe("1 d");
-  });
-});
-
-describe("a section's short label", () => {
-  it("is ours, or made from a new section's name", () => {
-    expect(["Ships and vehicles", "Personal Weapons", "9 New-Things", ""].map(shortLabel)).toEqual(["SHIP", "FPS", "NEW", ""]);
   });
 });
 

@@ -556,7 +556,7 @@
 {:else if toolsOpen}
   <main in:fade={{ duration: USUAL }} class="tools-main" class:phone={phoneOn} class:replay={live.replay && !view.remote} class:frame={toolsFramed}>
     {@render bar(true)}
-    <ToolsView tools={live.tools} problem={live.toolsProblem} {now} {where} framed={toolsFramed} socket={live.socket} />
+    <ToolsView tools={live.tools} problem={live.toolsProblem} {now} {where} framed={toolsFramed} socket={live.socket} {prefs} />
   </main>
 {:else if actionsPage && canAct}
   <ActionsPage snap={live.snapshot} {popout} replay={live.replay && !popout} onBack={leaveActions} />

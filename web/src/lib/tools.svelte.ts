@@ -5,6 +5,7 @@
 
 import type { Snippet } from "svelte";
 import type { MTotals } from "./mining";
+import type { Prefs } from "./prefs.svelte";
 
 export interface ToolSpan {
   value: string;
@@ -78,6 +79,8 @@ export interface ToolHostInfo {
   /** Whether the agent is there: a page that asks it for things waits for this. */
   socket: "connecting" | "open" | "closed";
   materials: Materials;
+  /** What this browser or window is set to. */
+  prefs: Prefs;
   /** The page fills the screen: only its columns scroll (decision 293.4). */
   framed: boolean;
   /** This page may change the tool: the PC, or a device with Full control. */
@@ -104,15 +107,16 @@ export interface ToolHostInfo {
   };
 }
 
-/** The tools in the Tool pick list: in the agent's order (toolregistry.py). */
+/** The tools in the Tool pick list: in the agent's order (toolregistry.py). A tool's name is a
+ * place and only what's shown; its id is what everything is kept under, and never changes. */
 export type ToolId = "mining" | "refinery" | "finder" | "shopping";
 export const TOOLS: { id: ToolId; name: string; sub: string; icon: string }[] = [
   {
     id: "mining",
-    name: "Mining",
-    sub: "Your mining runs",
-    // A pickaxe: the handle and the head.
-    icon: "M3 13.5 10 6.5 M6.5 3.5c3 -1 5.5 -0.5 7 2 M9 4.5l2.5 2.5",
+    name: "Quarry",
+    sub: "Your mining runs, ships and bags",
+    // A pickaxe: the handle and a two-pointed head.
+    icon: "M2.5 14 11 5.5 M5.5 2.5Q12.5 4 14 11Q11.8 7.2 10.55 5.95Q9.3 4.7 5.5 2.5z",
   },
   {
     id: "refinery",
@@ -136,6 +140,9 @@ export const TOOLS: { id: ToolId; name: string; sub: string; icon: string }[] = 
     icon: "M5.5 3.5h-2v10.5h9V3.5h-2 M5.5 2h5v3h-5z M6 8h4 M6 11h4",
   },
 ];
+
+/** What a tool is called. */
+export const toolName = (id: string): string => TOOLS.find((t) => t.id === id)?.name ?? "Tools";
 
 const PICK_KEY = "sg.tool";
 function savedTool(): ToolId {

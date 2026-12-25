@@ -2,8 +2,10 @@
   // One item or ship: every shop that sells it, then every place that rents it, nearest
   // first, each price with its age (decision 287.3). The nearest few, until asked for the
   // rest (decision 287.6), and what they come down to at the top (287.8).
-  import { best, groupOffers, NEAREST, price, shopsFor, shortLabel, trust, whereabouts, type FinderItem, type Way } from "../../../lib/finder.svelte";
+  import { best, groupOffers, NEAREST, price, shopsFor, trust, whereabouts, type FinderItem, type Way } from "../../../lib/finder.svelte";
+  import type { Prefs } from "../../../lib/prefs.svelte";
   import { addToList, shopping, wantedOn } from "../../../lib/shopping.svelte";
+  import ItemPicture from "../ItemPicture.svelte";
   import Amount from "../shopping/Amount.svelte";
   import Best from "./Best.svelte";
 
@@ -11,6 +13,7 @@
     item,
     failed,
     now,
+    prefs,
     patch,
     back,
     adds,
@@ -19,6 +22,7 @@
     item: FinderItem | null;
     failed: string;
     now: number;
+    prefs: Prefs;
     /** The live version ("5.0"). */
     patch: string | null;
     /** It has the page to itself: closing goes back to the results. */
@@ -60,14 +64,11 @@
 {#if failed}
   <p class="set-alert warn">{failed}</p>
 {:else if item}
-  <header>
-    <span class="tile big" aria-hidden="true">{shortLabel(item.section)}</span>
-    <div>
-      <p class="sub">{item.section}{item.category !== item.section ? ` › ${item.category}` : ""}</p>
-      <h2 class="display">{item.name}</h2>
-      {#if item.maker || item.note}<p class="sub">{[item.maker, item.note].filter(Boolean).join(" · ")}</p>{/if}
-    </div>
-  </header>
+  <ItemPicture {item} {prefs}>
+    <p class="sub">{item.section}{item.category !== item.section ? ` › ${item.category}` : ""}</p>
+    <h2 class="display">{item.name}</h2>
+    {#if item.maker || item.note}<p class="sub">{[item.maker, item.note].filter(Boolean).join(" · ")}</p>{/if}
+  </ItemPicture>
   <Best offers={item.offers} {patch} {now} />
   {#each wantedOn(shopping.part, item) as w (w.list)}
     <p class="sub onlist"><span class="chip waychip listed">On list</span> {w.list}: {w.amount} wanted{w.met ? `, ${w.met} met` : ""}</p>
@@ -128,17 +129,12 @@
   .top:has(.close) {
     margin-bottom: -10px;
   }
+  /* A picture goes the whole way across: under the button, not beside it. */
+  .top:has(.close) + :global(.picture) {
+    margin-top: 18px;
+  }
   .top > :global(.set-btn:not(.close)) {
     margin-right: auto;
-  }
-  header {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin: 0 0 12px;
-  }
-  header > div {
-    min-width: 0;
   }
   .onlist {
     margin: 0 0 8px;

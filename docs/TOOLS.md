@@ -1,6 +1,6 @@
 # Tools: the rules for adding one
 
-A tool is your own work over hours and days: Mining, and the ones that follow. This says what every tool keeps to. The design behind it is in the numbered decisions of [SPEC.md](SPEC.md) (271.1 on); how a page looks and moves is in [UI.md](UI.md) and [MOTION.md](MOTION.md). `tests/agent/test_tool_contract.py` holds what a test can.
+A tool is your own work over hours and days: Quarry, where your mining is, and the ones that follow. This says what every tool keeps to. The design behind it is in the numbered decisions of [SPEC.md](SPEC.md) (271.1 on); how a page looks and moves is in [UI.md](UI.md) and [MOTION.md](MOTION.md). `tests/agent/test_tool_contract.py` holds what a test can.
 
 ## The parts
 
@@ -13,8 +13,15 @@ A tool is your own work over hours and days: Mining, and the ones that follow. T
 | The contract | `toolkit.py`, `toolregistry.py` | What a tool is, and which there are |
 | Shared names | `toolmaterials.py` | Ore names and quality bands |
 | Selling | `toolsales.py` | Material sold or handed in, and taken back: a tool that has some is a `Selling` |
-| A tool | `toolmining.py` | One class |
+| A tool | `toolmining.py` (Quarry) | One class |
 | The page | `web/src/components/tools/` | `ToolsView` hosts; `pages.ts` says which page draws a tool |
+
+## Its name and its id
+
+- **A tool is named after a place** you'd go to do its work: Quarry (id `mining`), Refinery, Market (the Finder) and Requisitions (Shopping), then Cargo Hold and Spacedock.
+- **The name is only shown:** `label` in its class, `name` in `TOOLS`, the guide. Its line in the picker says what it does, since the name alone may not.
+- **The id is for good:** the route, the records, saved choices and file names go by it. A new name never changes it.
+- **What a player does keeps its own word:** Quarry has mining sessions and mining ships.
 
 ## What you have: the ledger
 

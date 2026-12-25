@@ -697,4 +697,4 @@ def test_full_control_changes_mining_as_the_pc_does(tmp_path):
     notices = [p["text"] for kind, p in seen if kind == "device_action"]
     assert out["shop_off"][0] == 403 and out["shop_on"][0] == 200
     assert out["plan"][0] == 200, "where to go is asked for, and is no change"
-    assert notices == ["changed your mining records", "changed your shopping lists"]
+    assert notices == ["changed your Quarry records", "changed your shopping lists"]

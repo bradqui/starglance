@@ -126,44 +126,150 @@ def test_every_action_is_pinned_by_commit():
             assert re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", used), (path.name, used)
 
 
+PAGES = (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
+ON_MAIN = "git merge-base --is-ancestor"
+RELEASED = "if: github.event_name == 'workflow_run' || inputs.release\n"
+ALL_HISTORY = (
+    "fetch-depth: ${{ (github.event_name == 'workflow_run' || inputs.release) && '0' || '1' }}"
+)
+
+
 def test_the_docs_site_is_published_after_a_release_never_beside_it():
     """Decision 241.1: pushing a tag takes one person, so it publishes nothing. The site goes
     out when main's Release workflow has finished for a Stable tag, from a commit on main."""
-    pages = (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
-    head, body = pages.split("\njobs:\n", 1)
+    head, body = PAGES.split("\njobs:\n", 1)
     assert "tags:" not in lines(head)
     assert "workflow_run:" in head and "workflows: [Release]" in head
-    build, deploy = (lines(job) for job in (jobs(pages)["build"], jobs(pages)["deploy"]))
+    all_jobs = {name: lines(job) for name, job in jobs(PAGES).items()}
+    what, deploy = all_jobs["what"], all_jobs["deploy"]
     for needed in ("conclusion == 'success'", "event == 'push'", "!contains("):
-        assert needed in build, needed
-    # The check that the commit is on main comes before anything of that commit's runs.
-    check = build.index("git merge-base --is-ancestor")
-    assert check < min(build.index(step) for step in ("setup-node", "uv sync", "npm ci"))
+        assert needed in what, needed
+    # The first job finds the commit and checks that it's on main. It runs nothing of that
+    # commit's and never has its files; only then is the commit named to the others.
+    assert what.index(ON_MAIN) < what.index('echo "commit=$SHA" >> "$GITHUB_OUTPUT"')
+    assert "commit: ${{ steps.commit.outputs.commit }}" in what
+    for never in ("git checkout", "setup-node", "setup-uv", "uv ", "npm ", "npx ", "node "):
+        assert never not in what, never
+    # Every other job starts on main as well, and looks for itself before it moves to the
+    # commit: before anything of that commit's runs, and only to 40 characters.
+    for name in ("phones", "screens", "build"):
+        job = all_jobs[name]
+        step = job.split("name: The released commit is on main", 1)[1].split("\n      - ", 1)[0]
+        assert RELEASED in step, name
+        assert "COMMIT: ${{ needs.what.outputs.commit }}" in step, name
+        script = step.split("run: |", 1)[1]
+        assert "${{" not in script, name
+        order = (
+            '[[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] ||',
+            ON_MAIN,
+            'git checkout --quiet --detach "$COMMIT"',
+        )
+        at = [script.index(part) for part in order]
+        assert at == sorted(at), name
+        assert job.index(ON_MAIN) < min(job.index(s) for s in ("setup-node", "uv sync", "npm ci"))
+        assert ALL_HISTORY in job, name
     assert "refs/tags" not in deploy
-    assert "pages: write" in deploy and "pages: write" not in build
+    for name, job in all_jobs.items():
+        assert ("pages: write" in job) == (name == "deploy"), name
+        assert ("id-token: write" in job) == (name == "deploy"), name
+        assert ("environment:" in job) == (name == "deploy"), name
     # A run that publishes, started by hand too, follows the lockfile and takes no cache.
-    assert "uv sync --python 3.12 --locked" in build
-    assert (
-        "github.event_name != 'workflow_run' && github.event_name != 'workflow_dispatch'" in build
-    )
+    for name in ("phones", "screens", "build"):
+        job = all_jobs[name]
+        assert "uv sync --python 3.12 --locked" in job, name
+        assert (
+            "github.event_name != 'workflow_run' && github.event_name != 'workflow_dispatch'" in job
+        ), name
 
 
 def test_a_site_published_by_hand_is_a_releases_own_or_mains():
     """Decision 291.1: a release's site can be published by its tag, once the release is out
     and only from a commit on main, and tried first without publishing."""
-    pages = (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
-    build, deploy = (lines(job) for job in (jobs(pages)["build"], jobs(pages)["deploy"]))
+    what, build, deploy = (lines(jobs(PAGES)[name]) for name in ("what", "build", "deploy"))
     assert "github.event_name == 'workflow_dispatch' && !inputs.check_only" in deploy
     # Finding a release's commit needs all of history, after a release and by hand.
-    assert "(github.event_name == 'workflow_run' || inputs.release) && '0' || '1'" in build, (
-        "fetch-depth"
-    )
-    step = build.split("name: The released commit is on main", 1)[1].split("\n      - ", 1)[0]
-    assert "if: github.event_name == 'workflow_run' || inputs.release\n" in step
+    checkout = what.split("actions/checkout@", 1)[1].split("\n      - ", 1)[0]
+    assert RELEASED in checkout and "fetch-depth: 0\n" in checkout
+    step = what.split("name: The released commit, and that it's on main", 1)[1]
+    step = step.split("\n      - ", 1)[0]
+    assert RELEASED in step
     for needed in (".draft or .prerelease", "refs/tags/$TAG^{commit}", "origin/main"):
         assert needed in step, needed
     # What someone typed reaches the script through the environment, never pasted into it.
     assert "${{" not in step.split("run: |", 1)[1]
+    # The site's "last updated" dates come from the history, so a release's site has it all.
+    assert ALL_HISTORY in build
+
+
+def test_the_docs_sites_checks_run_side_by_side_on_one_commit():
+    """Decision 351.1: the Pages checks are jobs of their own, at the same time. Each works on
+    the commit the first job decided (the test above); only the first reads the pull
+    request; every one has a time limit and runs nothing but what the lockfiles say. No job
+    hands the checkout step a commit or a name to take: each starts where the run did."""
+    all_jobs = {name: lines(job) for name, job in jobs(PAGES).items()}
+    assert list(all_jobs) == ["what", "phones", "screens", "build", "deploy"]
+    for name, job in all_jobs.items():
+        assert re.search(r"(?m)^    timeout-minutes: \d+$", job), name
+        assert ("pull-requests" in job) == (name == "what"), name
+        assert "secrets." not in job, name
+        if name in ("what", "deploy"):
+            continue
+        assert re.search(r"(?m)^    needs: what$", job), name
+        assert job.count("actions/checkout@") == 1, name
+        assert "persist-credentials: false" in job, name
+        assert "npm ci --ignore-scripts" in job, name
+    # Both checks build the demos they look at, and only when there's something to check.
+    for name, check in (("phones", "npm run phone\n"), ("screens", "npm run screens\n")):
+        job = all_jobs[name] + "\n"
+        assert "if: needs.what.outputs.demos == 'true'\n" in job, name
+        assert job.index("npm run demo\n") < job.index(check), name
+    assert not re.search(r"(?m)^\s+ref:", lines(PAGES))
+    build = all_jobs["build"]
+    assert "npm run shots -- demo clips" in build and "node scripts/stand-ins.mjs" in build
+    assert build.index("npm run build") < build.index("actions/upload-pages-artifact@")
+
+
+def test_the_phone_legs_are_every_size_the_phone_check_has():
+    """Decision 351.1: a leg for each size, and nothing checked less. A size added to the
+    script and not to the workflow would never be checked; the script refuses a size it
+    doesn't have, which would check nothing and pass."""
+    phones = lines(jobs(PAGES)["phones"])
+    matrix = re.search(r"(?m)^        size: \[([^\]\n]+)\]$", phones)
+    assert matrix, "the legs' sizes"
+    legs = [size.strip() for size in matrix[1].split(",")]
+    script = (ROOT / "site" / "scripts" / "phone.mjs").read_text(encoding="utf-8")
+    sizes = re.findall(
+        r'(?m)^  "(\d+x\d+)": \{', script.split("const SIZES = {", 1)[1].split("};", 1)[0]
+    )
+    assert len(sizes) >= 5 and sorted(legs) == sorted(sizes)
+    assert "PHONE_SIZE: ${{ matrix.size }}" in phones and "run: npm run phone\n" in phones + "\n"
+    # Nothing else narrows a leg: every page and the ops, at its size.
+    for never in ("PHONE_ONLY", "PHONE_OPS", "SCREENS_ONLY", "continue-on-error"):
+        assert never not in PAGES, never
+    assert "fail-fast: false" in phones  # one size's failure doesn't hide another's
+    assert "process.env.PHONE_SIZE && !SIZES[process.env.PHONE_SIZE]" in script
+    ops = script.split("async function opsCheck()", 1)[1]
+    assert "if (process.env.PHONE_SIZE && size !== process.env.PHONE_SIZE) continue;" in ops
+
+
+def test_the_docs_site_is_published_only_after_every_check():
+    """Decision 351.1: deploy waits for every other job, and a status function (always(),
+    failure(), cancelled()) would let it run after one that failed or never ran."""
+    all_jobs = {name: lines(job) for name, job in jobs(PAGES).items()}
+    deploy = all_jobs.pop("deploy")
+    needs = re.search(r"(?m)^    needs: \[([^\]\n]+)\]$", deploy)
+    assert needs and sorted(n.strip() for n in needs[1].split(",")) == sorted(all_jobs)
+    for name, job in all_jobs.items():
+        for never in ("always()", "failure()", "cancelled()", "continue-on-error"):
+            assert never not in job, (name, never)
+    for never in (
+        "always()",
+        "failure()",
+        "cancelled()",
+        "needs.what.outputs",
+        "actions/checkout@",
+    ):
+        assert never not in deploy, never
 
 
 EMPTY = re.compile(r"&&\s*(?:-?0(?:\.0+)?|''|false|null)\s*(?:\|\||\))")

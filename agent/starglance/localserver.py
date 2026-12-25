@@ -186,7 +186,8 @@ def careful(*, window: bool = False):
         headers.setdefault("X-Content-Type-Options", "nosniff")
         headers.setdefault("X-Frame-Options", "DENY")
         headers.setdefault(
-            "Content-Security-Policy", page_policy(request.host or "", window=window)
+            "Content-Security-Policy",
+            page_policy(request.host or "", window=window, items=True),
         )
 
     @web.middleware

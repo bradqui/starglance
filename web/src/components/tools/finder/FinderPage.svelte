@@ -15,7 +15,6 @@
     query,
     recent,
     searchFinder,
-    shortLabel,
     viewed,
     whereabouts,
     type FinderItem,
@@ -35,6 +34,7 @@
   import Seg from "../../settings/Seg.svelte";
   import AddingTo from "../shopping/AddingTo.svelte";
   import Said from "../shopping/Said.svelte";
+  import SectionTile from "../SectionTile.svelte";
   import FinderDetail from "./FinderDetail.svelte";
   import "../shop.css";
 
@@ -408,7 +408,7 @@
               {#each browse as sec (sec.name)}
                 <div class="sect">
                   <button type="button" class="item pictured whole" onclick={() => enter(sec.name)}>
-                    <span class="tile" aria-hidden="true">{shortLabel(sec.name)}</span>
+                    <SectionTile section={sec.name} />
                     <span class="what">
                       <span class="name">{sec.name}</span>
                       {#if single && sec.categories.length > 1}<span class="sub">{sec.categories.map((c) => c.name).join(", ")}</span>{/if}
@@ -429,7 +429,7 @@
                 {@const on = wantedOn(shopping.part, r)}
                 <div class="withadd" class:on={picked.id === r.id}>
                   <button type="button" class="item pictured" aria-pressed={picked.id === r.id} data-id={r.id} onclick={() => pick(r.id)}>
-                    <span class="tile" aria-hidden="true">{shortLabel(r.section)}</span>
+                    <SectionTile section={r.section} />
                     <span class="what">
                       <span class="name">{r.name}</span>
                       <span class="sub">{r.category}</span>
@@ -464,7 +464,7 @@
 
       {#if picked.id}
         <section class="card panel-frame detail" aria-label="The picked item">
-          <FinderDetail {item} failed={itemFailed} {now} patch={s.patch} back={single} {adds} onclose={() => (picked.id = null)} />
+          <FinderDetail {item} failed={itemFailed} {now} prefs={host.prefs} patch={s.patch} back={single} {adds} onclose={() => (picked.id = null)} />
         </section>
       {/if}
     </div>

@@ -13,13 +13,19 @@ description: "Starglance works with FleetYards.net, the community's database of 
   </div>
 </div>
 
-Starglance uses FleetYards.net's public data and models in three places. We're grateful to its developer for building it and for keeping its data open to tools like this one.
+Starglance uses FleetYards.net's public data and models in four places. We're grateful to its developer for building it and for keeping its data open to tools like this one.
 
 ## Real ship models
 
 The **Ship** panel in your cockpit shows your ship as a hologram of its real model from FleetYards.net, with its shields around it and its guns on the hull. On the fleet page, you'll see the same models on the big member cards and in a member's full view.
 
 The Ship panel asks you the first time. Until you say yes, it shows a generic ship and doesn't contact anyone. You can change your mind later under **Settings → Display → Ship models** ([Customizing](/guide/customize#display)). Your browser loads each model straight from FleetYards.net and only asks for the model it needs, and the Starglance app itself never contacts FleetYards. Admins can turn real models off for their fleet page under **Admin → Settings → Ship models**.
+
+## Pictures of items and ships
+
+When you open an item or a ship in the [Market](/guide/tools#market), or on a list in [Requisitions](/guide/tools#requisitions), it can show its picture from FleetYards.net. This is off until you say yes, and saying yes to ship models doesn't switch it on. You can change it under **Settings → Display → Show pictures from FleetYards**, on each device by itself. Your browser asks FleetYards.net only for the one you open, and each picture has a link to FleetYards.net under it.
+
+The pictures are of Star Citizen's own ships and items, so the artwork belongs to Cloud Imperium.
 
 ## Your org's hangar
 

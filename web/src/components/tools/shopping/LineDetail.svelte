@@ -2,22 +2,26 @@
   // One line of a list: how many, what you got for it, and where to get it (decision
   // 290.2). Every change applies at once; the result line has Undo.
   import { untrack } from "svelte";
-  import { age, finderItem, groupOffers, NEAREST, picked, price, shopsFor, shortLabel, trust, whereabouts, type FinderItem, type Way } from "../../../lib/finder.svelte";
+  import { age, finderItem, groupOffers, NEAREST, picked, price, shopsFor, trust, whereabouts, type FinderItem, type Way } from "../../../lib/finder.svelte";
   import { lists } from "../../../lib/lists.svelte";
   import { changeShopping, parsePrice, shopping, type Line } from "../../../lib/shopping.svelte";
+  import type { Prefs } from "../../../lib/prefs.svelte";
   import { pickTool } from "../../../lib/tools.svelte";
   import Best from "../finder/Best.svelte";
+  import ItemPicture from "../ItemPicture.svelte";
+  import SectionTile from "../SectionTile.svelte";
   import Amount from "./Amount.svelte";
 
   let {
     line,
     now,
     here,
+    prefs,
     writes,
     back,
     where,
     onclose,
-  }: { line: Line; now: number; here: string | null; writes: boolean; back: boolean; where: string; onclose: () => void } = $props();
+  }: { line: Line; now: number; here: string | null; prefs: Prefs; writes: boolean; back: boolean; where: string; onclose: () => void } = $props();
 
   // The list is asked for again after every change, anyone's: only another line, or another
   // number left, starts these over, never what's being typed.
@@ -25,19 +29,21 @@
   const left = $derived(line.left);
   const itemId = $derived(line.item ?? null);
 
-  let item = $state.raw<FinderItem | null>(null);
+  let found = $state.raw<FinderItem | null>(null);
+  /** What the Market has on it: never another line's, while this one's is looked up. */
+  const item = $derived(found && found.id === itemId ? found : null);
   $effect(() => {
     void where;
     const id = itemId;
     if (!id) {
-      item = null;
+      found = null;
       return;
     }
     const stop = new AbortController();
     finderItem(id, stop.signal).then(
-      (i) => (item = i),
+      (i) => (found = i),
       (e: Error) => {
-        if (e.name !== "AbortError") item = null;
+        if (e.name !== "AbortError") found = null;
       },
     );
     return () => stop.abort();
@@ -74,13 +80,19 @@
 <div class="top">
   <button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? "Back to the list" : "Close"}</button>
 </div>
-<header>
-  <span class="tile big" aria-hidden="true">{shortLabel(line.section)}</span>
-  <div>
-    <p class="sub">{line.section}{line.category !== line.section ? ` › ${line.category}` : ""}</p>
-    <h2 class="display">{line.what}</h2>
-  </div>
-</header>
+{#snippet words()}
+  <p class="sub">{line.section}{line.category !== line.section ? ` › ${line.category}` : ""}</p>
+  <h2 class="display">{line.what}</h2>
+{/snippet}
+<!-- A picture needs what the price lists know of it (its id and its maker): without that, the tile. -->
+{#if item}
+  <ItemPicture {item} {prefs}>{@render words()}</ItemPicture>
+{:else}
+  <header>
+    <SectionTile section={line.section} big />
+    <div>{@render words()}</div>
+  </header>
+{/if}
 
 <div class="want">
   <span class="big num" class:met={!line.left}>{line.met} / {line.amount}</span>
@@ -194,7 +206,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    margin: 8px 0;
+    margin: 0 0 12px;
   }
   header > div {
     min-width: 0;
