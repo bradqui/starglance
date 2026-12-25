@@ -185,6 +185,12 @@ class GameDb:
             if kind == name:
                 yield from (r for r in self.records if r.type == i)
 
+    def nodes(self, name: str) -> Iterator[Node]:
+        """Every instance of a type, a record's or one inside something else."""
+        for i, kind in enumerate(self.types):
+            if kind == name:
+                yield from (Node(i, n) for n in range(self._count.get(i, 0)))
+
     def kind(self, node: Node | Record) -> str:
         return self.types[node.type]
 
