@@ -217,6 +217,13 @@ export async function toolCall<T = unknown>(tool: ToolId, body: Record<string, u
   return (await post(tool, body)).result as T;
 }
 
+/** What a tool's last change did, with the number to undo it by, or why it couldn't be made. */
+export interface ChangeSaid {
+  text: string;
+  undo: number | null;
+  error: boolean;
+}
+
 export async function sessionCall(body: Record<string, unknown>): Promise<ToolSession | null> {
   return (await post("session", body)).session as ToolSession | null;
 }

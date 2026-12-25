@@ -128,8 +128,22 @@ def shopping_samples(tools):
 
 
 def cargo_samples(tools):
-    """The Ledger tool only shows, so far (decision 356.1)."""
+    """One of each thing the Ledger's page can ask for, on what was added there."""
+    c = tools.tool("cargo")
+    mine = lambda what: next(  # noqa: E731
+        t["id"] for t in c.state()["things"] if t["what"] == what and t["added"]
+    )
     yield {"action": "look"}
+    yield {"action": "add", "name": "Example Hauler", "kind": "ship", "place": "Area18"}
+    yield {"action": "add", "name": "Example Shield", "amount": 9, "place": "Lorville"}
+    shield = mine("Example Shield")
+    yield {"action": "move", "id": shield, "amount": 2, "into": mine("Example Hauler")}
+    yield {"action": "used", "id": shield, "amount": 1}
+    yield {"action": "undo", "rev": c.rev}
+    yield {"action": "sold", "id": shield, "amount": 2, "price": 900}
+    yield {"action": "lost", "id": shield, "amount": 1}
+    yield {"action": "known", "id": shield}
+    yield {"action": "forget", "id": shield}
 
 
 SAMPLES = {
@@ -373,7 +387,7 @@ def test_every_tool_has_a_route_and_mistakes_are_answered(monkeypatch):
     asyncio.run(main())
 
 
-DEVICES = {"mining": "280.2", "refinery": "309.2", "shopping": "290.6"}
+DEVICES = {"mining": "280.2", "refinery": "309.2", "shopping": "290.6", "cargo": "356.5"}
 """The tools a device with Full control may change, and the decision that says so."""
 
 

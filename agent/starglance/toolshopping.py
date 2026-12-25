@@ -22,16 +22,12 @@ import json
 import sqlite3
 import uuid
 from collections import defaultdict
-from collections.abc import Callable
-from typing import TYPE_CHECKING, Any, NamedTuple
 
 from starglance_shared.prices import SHIPS, Catalog, Thing, games_own, same
 
-from .toolkit import Ask, Tool
+from .toolchanges import Changing, Said, Touched
+from .toolkit import Ask
 from .toolledger import EPS, Source, rounded
-
-if TYPE_CHECKING:
-    from .toolsessions import ToolSessions
 
 MAX_AMOUNT = 9999
 MAX_LISTS = 200
@@ -46,35 +42,6 @@ FOR = "need"
 """What a line's claims are for, in the ledger."""
 
 
-class Said(NamedTuple):
-    """What a change did: in words, and for its event."""
-
-    text: str
-    subject: str
-    subject_id: str
-    data: dict
-    list_id: str | None
-
-
-class Touched:
-    """The rows a change touches, as they were before it. Named before they're changed; a new
-    one is named too, as nothing."""
-
-    def __init__(self, tool: Shopping) -> None:
-        self.tool = tool
-        self.before: dict[tuple[str, str], Any] = {}
-        self.after: dict[tuple[str, str], Any] = {}
-
-    def __call__(self, what: str, rid: str, *, new: bool = False) -> str:
-        key = (what, rid)
-        if key not in self.before:
-            self.before[key] = None if new else self.tool.picture(*key)
-        return rid
-
-    def close(self) -> None:
-        self.after = {key: self.tool.picture(*key) for key in self.before}
-
-
 def _who(row: sqlite3.Row, own: dict) -> tuple[str, str]:
     """What a line or an entry is, for ``same``: the game's id for it, or a source's number
     (``own``: this tool's details), and its name."""
@@ -82,76 +49,17 @@ def _who(row: sqlite3.Row, own: dict) -> tuple[str, str]:
     return what_id[5:] if what_id.startswith("uuid:") else own.get("id") or "", row["what"]
 
 
-class Shopping(Tool):
+class Shopping(Changing):
     """The Requisitions tool. It has no sessions: a list lasts as long as it takes."""
 
     id = "shopping"
     label = "Requisitions"
     asks = frozenset({"plan"})
 
-    def __init__(self, sessions: ToolSessions) -> None:
-        super().__init__(sessions)
-        self.rev = 0
-        """Goes up with every change, so Undo is only ever of the one a page saw."""
-        self._undo: tuple[Touched, str] | None = None
+    tables = ("needs_lists", "needs")
+    about = "list"
 
     # ------------------------------------------------------------ changes
-
-    def _change(self, kind: str, work: Callable[[sqlite3.Connection, Touched, int], Said]) -> dict:
-        t = self.sessions.clock()
-        touched = Touched(self)
-        with self.store.write() as db:
-            said = work(db, touched, t)
-            self.event(db, kind, said.subject, said.subject_id, said.data, t)
-        touched.close()
-        self.rev += 1
-        self._undo = (touched, said.text)
-        self.done([said.text])
-        return {"said": said.text, "list": said.list_id, "undo": self.rev}
-
-    def picture(self, what: str, rid: str) -> dict | None:
-        """One of a change's rows as it is now: a list, a line, or an entry of the ledger's
-        with all that's kept about it."""
-        if what == "entry":
-            return self.ledger.picture(rid)
-        row = self.db.execute(f"SELECT * FROM {what} WHERE id = ?", (rid,)).fetchone()
-        return dict(row) if row is not None else None
-
-    def do_undo(self, ask: Ask) -> dict:
-        if self._undo is None or ask.body.get("rev") != self.rev:
-            raise ValueError("Something else changed since, so that can't be undone.")
-        touched, said = self._undo
-        t = self.sessions.clock()
-        rows = [(what, rid) for what, rid in touched.before if what != "entry"]
-        rows.sort(key=lambda r: r[0] != "needs_lists")  # a list before its lines
-        with self.store.write() as db:
-            if any(self.picture(*key) != touched.after[key] for key in rows):
-                raise ValueError("Something else changed since, so that can't be undone.")
-            for (what, rid), before in touched.before.items():
-                after = touched.after[what, rid]
-                if what == "entry" and before != after:
-                    self.ledger.put_back(db, rid, before, after)
-            for what, rid in reversed(rows):  # new ones go, a list after its lines
-                if touched.before[what, rid] is None:
-                    db.execute(f"DELETE FROM {what} WHERE id = ?", (rid,))
-            for what, rid in rows:
-                row = touched.before[what, rid]
-                if row is None:
-                    continue
-                if touched.after[what, rid] is None:
-                    marks = ", ".join("?" * len(row))
-                    db.execute(
-                        f"INSERT INTO {what} ({', '.join(row)}) VALUES ({marks})",
-                        tuple(row.values()),
-                    )
-                else:
-                    sets = ", ".join(f"{k} = ?" for k in row)
-                    db.execute(f"UPDATE {what} SET {sets} WHERE id = ?", (*row.values(), rid))
-            self.event(db, "undone", "shopping", "", {"undid": said}, t)
-        self._undo = None
-        self.rev += 1
-        self.done(["Undone."])
-        return {"said": "Undone.", "list": None, "undo": None}
 
     # -- what a page sent, checked
 
@@ -500,7 +408,9 @@ class Shopping(Tool):
 
         def work(db, touched, t):
             eid = touched("entry", h["id"])
-            db.execute("DELETE FROM records WHERE tool = ? AND subject_id = ?", (self.id, eid))
+            for other in self.ledger.bought_with(eid):  # some of it may be an entry of its own
+                touched("entry", other)
+            self.ledger.unbuy(db, self.id, eid)
             self.ledger.gone(db, eid, "entered wrong", t)
             data = {"what": h["what"], "amount": h["amount"], "place": h["place"]}
             said = f"{h['what']} is no longer recorded as yours."
@@ -605,7 +515,7 @@ class Shopping(Tool):
             )
         return {
             "lists": lists,
-            "undo": {"rev": self.rev, "said": self._undo[1]} if self._undo else None,
+            "undo": self.undo_state(),
         }
 
     def do_plan(self, ask: Ask) -> dict:

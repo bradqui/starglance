@@ -2,11 +2,12 @@
   // One thing you have: how much, where each part of it is, how that's known, and what's in
   // it. What another tool runs leads there (decision 356.1).
   import { age, picked } from "../../../lib/finder.svelte";
-  import { amount, around, called, kindSaid, runs, title, whereSaid, type Known, type Same, type Thing } from "../../../lib/cargo";
+  import { amount, around, called, kindSaid, runs, title, whereSaid, type Known, type Same, type Spot, type Thing } from "../../../lib/cargo";
   import { qualityLabel } from "../../../lib/mining";
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { pickTool, toolName } from "../../../lib/tools.svelte";
   import ItemPicture from "../ItemPicture.svelte";
+  import Changes from "./Changes.svelte";
   import Mark from "./Mark.svelte";
 
   let {
@@ -16,9 +17,14 @@
     now,
     prefs,
     back,
+    writes,
+    ships,
+    places,
+    here,
     onpick,
+    onchanged,
     onclose,
-  }: { same: Same; all: Thing[]; known: Known | undefined; now: number; prefs: Prefs; back: boolean; onpick: (t: Thing) => void; onclose: () => void } = $props();
+  }: { same: Same; all: Thing[]; known: Known | undefined; now: number; prefs: Prefs; back: boolean; writes: boolean; ships: Thing[]; places: Spot[]; here: string; onpick: (t: Thing) => void; onchanged: (id: string | null) => void; onclose: () => void } = $props();
 
   const t = $derived(same.first);
   const by = $derived(new Map(all.map((x) => [x.id, x])));
@@ -45,6 +51,10 @@
   </header>
 {/if}
 
+{#snippet listed(x: Thing)}
+  {#if x.counted}<span class="chip waychip listed" title="Counted for a list in Requisitions">{x.counted === x.n ? "On a list" : `${amount(x, x.counted)} on a list`}</span>{/if}
+{/snippet}
+
 {#if t.name === null || same.parts.length > 1}
   <p class="much num">{amount(t, same.n)}{#if t.quality !== null}<span class="sub">Quality {qualityLabel(t.quality)}</span>{/if}</p>
 {/if}
@@ -57,14 +67,23 @@
       <button type="button" class="part" onclick={() => onpick(x)}>
         <span class="at"><b>{x.name}</b><span class="sub">{whereSaid(x, by)}</span></span><span class="n num">{full ? amount({ unit: "SCU" }, full) : "Empty"}</span>
       </button>
+    {:else if writes && x.free && same.parts.length > 1}
+      <button type="button" class="part" title="Change this one" onclick={() => onpick(x)}>
+        <span class="at"><b>{whereSaid(x, by)}</b><span class="sub">{[around(x, by)[0]?.place, how(x)].filter(Boolean).join(" · ")}</span></span>
+        <span class="n num">{amount(x, x.n)}{@render listed(x)}</span>
+      </button>
     {:else}
     <div class="part">
       <span class="at"><b>{gone ? x.state[0].toUpperCase() + x.state.slice(1) : whereSaid(x, by)}</b><span class="sub">{[around(x, by)[0]?.place, how(x)].filter(Boolean).join(" · ")}</span></span>
-      <span class="n num">{#if same.parts.length > 1 || gone}{amount(x, x.n)}{/if}{#if x.counted && !gone}<span class="chip waychip listed" title="Counted for a list in Requisitions">{x.counted === x.n ? "On a list" : `${amount(x, x.counted)} on a list`}</span>{/if}</span>
+      <span class="n num">{#if same.parts.length > 1 || gone}{amount(x, x.n)}{/if}{#if !gone}{@render listed(x)}{/if}</span>
     </div>
     {/if}
   {/each}
 </section>
+
+{#if writes && t.free && !gone && same.parts.length === 1}
+  <Changes thing={t} {all} {ships} {places} {here} {onchanged} />
+{/if}
 
 {#if inside.length}
   <section>

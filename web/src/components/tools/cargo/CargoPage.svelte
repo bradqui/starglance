@@ -1,14 +1,17 @@
 <script lang="ts">
   // The Ledger tool's page (id `cargo`, decision 356.2), in the Market's frame: where things are, what's
-  // there, and the picked thing. It only shows, so far.
+  // there, and the picked thing, which is changed there if no other tool runs it (356.4).
   import { age, RINGS } from "../../../lib/finder.svelte";
   import { amount, byWhat, called, kindSaid, lookAt, pick, outside, scuIn, SORTS, title, wheres, whereSaid, type CargoState, type Known, type Same, type Thing, type Where } from "../../../lib/cargo";
+  import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { lists } from "../../../lib/lists.svelte";
   import { qualityLabel } from "../../../lib/mining";
   import { phone } from "../../../lib/phone.svelte";
-  import { view } from "../../../lib/remote.svelte";
+  import { asPC, view } from "../../../lib/remote.svelte";
   import type { ToolHostInfo } from "../../../lib/tools.svelte";
   import "../shop.css";
+  import Said from "../Said.svelte";
+  import AddThing from "./AddThing.svelte";
   import Mark from "./Mark.svelte";
   import ThingDetail from "./ThingDetail.svelte";
 
@@ -19,7 +22,8 @@
   const by = $derived(new Map(all.map((t) => [t.id, t])));
 
   // What the price lists on the PC know of them: sections and pictures. Asked again when a
-  // thing comes, or the lists do. A device can't ask, so there the kinds' own tiles stay.
+  // thing comes, or the lists do. A device without
+  // Full control can't ask, so there the kinds' own tiles stay.
   let known = $state.raw<Record<string, Known>>({});
   const items = $derived(
     all
@@ -29,7 +33,7 @@
   );
   $effect(() => {
     void [lists.state?.ready, lists.state?.uex.fetched];
-    if (host.socket !== "open" || !items || view.remote) return;
+    if (host.socket !== "open" || !items || !asPC()) return;
     let left = false;
     lookAt().then(
       (k) => !left && (known = k),
@@ -43,6 +47,7 @@
   let spot = $state(""); // a Where's key, "gone", or everything
   let tab = $state<"where" | "what">("where");
   let chosen = $state<string | null>(null);
+  let adding = $state(false);
 
   const spots = $derived(s ? wheres(s, host.where) : []);
   const ships = $derived(spots.filter((x) => x.kind === "ship"));
@@ -69,11 +74,32 @@
     return t ? { key: t.id, first: t, n: t.n, parts: [t] } : null;
   });
 
+  // Changes (decision 356.4): on the PC, and from a device with Full control (356.5).
+  const writes = $derived(host.writes);
+  /** Where you are, for something you have on hand: never just the system. */
+  const here = $derived(host.where.split("|").slice(0, 2).find(Boolean) ?? "");
+  /** The ships things can be put in: never one another tool runs, whose own rules empty it. */
+  const holds = $derived(all.filter((t) => t.kind === "ship" && t.free));
+  /** What Add starts with: the ship or the place that's shown. */
+  const addTo = $derived(at?.ship?.free ? { into: at.ship.id, place: "" } : at?.kind === "place" ? { into: null, place: at.name } : null);
+  function openAdd() {
+    chosen = null;
+    adding = true;
+  }
+  /** A change was made: what it was about stays picked, wherever it went. */
+  function changed(id: string | null) {
+    adding = false;
+    chosen = id;
+  }
+  /** One picked by itself, after a change or from its parts, lights the row it's in. */
+  const lit = (x: Same) => chosen === x.key || x.parts.some((p) => p.id === chosen);
+
   /** Where a row's parts are: the ship or place, or how many of them. */
   function spread(x: Same): string {
     const all = new Set(x.parts.map((p) => outside(p, by)));
     return all.size > 1 ? `In ${all.size} places` : x.parts.length > 1 ? [...all][0] : whereSaid(x.first, by);
   }
+  const undo = (rev: number) => void changeCargo({ action: "undo", rev });
   function go(key: string) {
     spot = key;
     chosen = null;
@@ -84,24 +110,25 @@
   let width = $state(0);
   const single = $derived(phone.on || (width > 0 && width < 700));
   const aside = $derived(!single && width >= 1000);
-  const listShown = $derived(!(single && same));
+  const panel = $derived(adding || !!same);
+  const listShown = $derived(!(single && panel));
 
   // A phone shows one or the other: a thing opens at its top, and Back is at the row it was.
   let root = $state<HTMLElement | null>(null);
   let opened: string | null = null;
   $effect(() => {
-    const key = single && same ? same.key : null;
+    const key = single && panel ? (same?.key ?? "add") : null;
     if (key === opened || !root) return;
     const from = opened;
     opened = key;
     if (key) root.scrollIntoView({ block: "start" });
-    else if (from) root.querySelector(`[data-row="${CSS.escape(from)}"]`)?.scrollIntoView({ block: "center" });
+    else if (from) (root.querySelector(`[data-row="${CSS.escape(from)}"]`) ?? root.querySelector(`[data-ids~="${CSS.escape(from)}"]`))?.scrollIntoView({ block: "center" });
   });
 </script>
 
 {#snippet row(x: Same, there: boolean)}
   {@const t = x.first}
-  <button type="button" class="item pictured" data-row={x.key} class:on={chosen === x.key} aria-pressed={chosen === x.key} onclick={() => (chosen = chosen === x.key ? null : x.key)}>
+  <button type="button" class="item pictured" data-row={x.key} data-ids={x.parts.length < 20 ? x.parts.map((p) => p.id).join(" ") : null} class:on={lit(x)} aria-pressed={lit(x)} onclick={() => ((adding = false), (chosen = chosen === x.key || (lit(x) && x.parts.length === 1) ? null : x.key))}>
     <Mark thing={t} known={known[t.id]} />
     <span class="what">
       <span class="name">{called(x)}</span>
@@ -122,12 +149,22 @@
 <div class="shop cargo" class:single class:page={host.framed} bind:clientWidth={width} bind:this={root}>
   {#if !s}
     <p class="wait">{host.socket === "open" ? "Waiting for the agent…" : view.remote ? "Can't reach the PC." : "Can't reach the agent."}</p>
-  {:else if !all.length && !s.gone.length}
-    <p class="wait">Nothing here yet. What you enter in Quarry, Refinery or Requisitions shows up here.</p>
+  {:else if !all.length && !s.gone.length && !adding}
+    <div class="wait">
+      <p>Nothing here yet. What you enter in Quarry, Refinery or Requisitions shows up here.</p>
+      {#if writes}<button type="button" class="set-btn" onclick={openAdd}>Add something you have</button>{/if}
+    </div>
+    {#if writes}<Said tool={cargo} onundo={undo} />{/if}
   {:else}
     {#if listShown}
       <div class="bar">
         <input class="set-input search" type="search" placeholder="Find something you have" aria-label="Find something you have" autocomplete="off" spellcheck="false" bind:value={q} />
+        {#if writes}
+          <span class="does">
+            <button type="button" class="set-btn" onclick={openAdd}>Add</button>
+            <button type="button" class="set-btn" disabled={!s.undo || cargo.busy} title={s.undo ? s.undo.said : "Nothing to undo"} onclick={() => s.undo && undo(s.undo.rev)}>Undo</button>
+          </span>
+        {/if}
         {#if !aside}
           <div class="pickers">
             <select class="set-select" aria-label="Where" value={at || gone ? spot : ""} onchange={(e) => go(e.currentTarget.value)}>
@@ -143,7 +180,7 @@
         {/if}
       </div>
     {/if}
-    <div class="cols" class:aside class:open={!!same && !single}>
+    <div class="cols" class:aside class:open={panel && !single}>
       {#if aside}
         <nav class="card panel-frame side" aria-label="Where things are">
           <div class="field">
@@ -195,12 +232,17 @@
         </section>
       {/if}
 
-      {#if same}
+      {#if adding}
+        <section class="card panel-frame detail" aria-label="Add something you have">
+          <AddThing ships={holds} places={s.places} {here} into={addTo} back={single} onadded={changed} onclose={() => (adding = false)} />
+        </section>
+      {:else if same}
         <section class="card panel-frame detail" aria-label="The picked thing">
-          <ThingDetail {same} {all} known={known[same.first.id]} {now} prefs={host.prefs} back={single} onpick={(t: Thing) => (chosen = t.id)} onclose={() => (chosen = null)} />
+          <ThingDetail {same} {all} known={known[same.first.id]} {now} prefs={host.prefs} back={single} {writes} ships={holds} places={s.places} {here} onchanged={changed} onpick={(t: Thing) => (chosen = t.id)} onclose={() => (chosen = null)} />
         </section>
       {/if}
     </div>
+    {#if writes}<Said tool={cargo} onundo={undo} />{/if}
   {/if}
 </div>
 
@@ -210,6 +252,10 @@
   }
   .pickers {
     flex: 1 1 260px;
+  }
+  .does {
+    display: flex;
+    gap: 8px;
   }
   .about {
     margin-left: 10px;

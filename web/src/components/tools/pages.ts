@@ -29,5 +29,5 @@ export const PAGES: Record<ToolId, ToolPage> = {
   refinery: { page: RefineryPage, sessions: false, devices: true },
   finder: { page: FinderPage, sessions: false, recordless: true, wide: true },
   shopping: { page: ShoppingPage, sessions: false, devices: true, wide: true },
-  cargo: { page: CargoPage, sessions: false, wide: true },
+  cargo: { page: CargoPage, sessions: false, devices: true, wide: true },
 };

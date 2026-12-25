@@ -1,5 +1,6 @@
-// The Ledger tool (id `cargo`, spec decisions 356.1 to 356.3): everything in the shared ledger, sorted out by where it
-// is or by what it is. It comes in the live feed; nothing here changes anything.
+// The Ledger tool (id `cargo`, spec decisions 356.1 to 356.5): everything in the shared ledger,
+// sorted out by where it is or by what it is. It comes in the live feed; changes are in
+// cargo.svelte.ts.
 import { toolCall, type ToolId } from "./tools.svelte";
 
 export interface Thing {
@@ -24,6 +25,10 @@ export interface Thing {
   counted: number;
   /** The tools that keep something about it. */
   tools: string[];
+  /** No other tool runs it, so it's changed here (decision 356.4). */
+  free: boolean;
+  /** Entered here by hand: it can be taken back as a mistake. */
+  added: boolean;
 }
 export interface Spot {
   label: string;
@@ -36,6 +41,8 @@ export interface CargoState {
   /** What left your hands lately, the last first: `state` says how. */
   gone: Thing[];
   places: Spot[];
+  /** The last change, while it can be undone. */
+  undo: { rev: number; said: string } | null;
 }
 
 /** What the public price lists know of an item or a ship: enough to find its picture. */
@@ -198,3 +205,7 @@ const KINDS: Record<string, string> = { ore: "Ore", refined: "Refined", inert: "
 export function kindSaid(t: Thing): string {
   return t.kind === "job" && t.state !== "refining" ? "Job" : (KINDS[t.kind] ?? t.kind);
 }
+
+/** What's directly in it that's the player's to say about when it moves or goes: what another
+ * tool runs goes along, and has to be out before it's sold or lost. */
+export const aboard = (t: Thing, all: Thing[]): Thing[] => all.filter((x) => x.in === t.id && x.free);

@@ -4,7 +4,7 @@
 // it, and Requisitions shows it.
 
 import type { Offer, Way } from "./finder.svelte";
-import { toolCall, toolPick } from "./tools.svelte";
+import { toolCall, toolPick, type ChangeSaid } from "./tools.svelte";
 
 /** Some of what you have: how many, where, and what you paid for each. */
 export interface Held {
@@ -98,7 +98,7 @@ export const shopping = $state<{
   /** The list you're working on. */
   list: string | null;
   plan: Plan;
-  said: { text: string; undo: number | null; error: boolean } | null;
+  said: ChangeSaid | null;
   busy: boolean;
 }>({
   part: null,

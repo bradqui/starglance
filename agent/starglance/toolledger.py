@@ -955,6 +955,42 @@ class Ledger:
             (tool, subject_id),
         )
 
+    def bought_with(self, eid: str) -> list[str]:
+        """The entries that came from the same purchases as this one: what was split off it, or
+        what it was split off, gone ones too."""
+        return [
+            r["holding_id"]
+            for r in self.db.execute(
+                "SELECT DISTINCT holding_id FROM origins WHERE kind = 'purchase' "
+                "AND holding_id != ? AND source_id IN "
+                "(SELECT source_id FROM origins WHERE kind = 'purchase' AND holding_id = ?)",
+                (eid, eid),
+            )
+        ]
+
+    def unbuy(self, db: sqlite3.Connection, tool: str, eid: str) -> None:
+        """What ``tool`` entered as bought never was: its Expense goes, but for the share of
+        what was split off it, which was."""
+        for s, amount in self.came(eid).items():
+            if s.kind != "purchase":
+                continue
+            whole = db.execute(
+                "SELECT SUM(amount) FROM origins WHERE kind = 'purchase' AND source_id = ?",
+                (s.id,),
+            ).fetchone()[0]
+            if whole - amount <= EPS:
+                db.execute("DELETE FROM records WHERE id = ? AND tool = ?", (s.id, tool))
+            else:
+                db.execute(
+                    "UPDATE records SET amount = ROUND(amount * ?) WHERE id = ? AND tool = ?",
+                    ((whole - amount) / whole, s.id, tool),
+                )
+            db.execute(
+                "UPDATE origins SET kind = 'had', source_id = '' WHERE holding_id = ? "
+                "AND kind = 'purchase' AND source_id = ?",
+                (eid, s.id),
+            )
+
     def money_of(self, sid: str) -> tuple[int, int]:
         """What a session's things sold for, and what they cost, so far."""
         row = self.db.execute(
