@@ -202,6 +202,9 @@
 </div>
 
 <style>
+  .top {
+    margin-bottom: 10px;
+  }
   header {
     display: flex;
     align-items: center;
