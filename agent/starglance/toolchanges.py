@@ -86,6 +86,12 @@ class Changing(Tool):
         row = self.db.execute(f"SELECT * FROM {what} WHERE id = ?", (rid,)).fetchone()
         return dict(row) if row is not None else None
 
+    def _astray(self, eid: str) -> bool:
+        """You have it, and what it's in is gone: another tool may have removed that since."""
+        row = self.ledger.entry(eid)
+        into = row["container_id"] if row is not None else None
+        return into is not None and self.ledger.entry(into) is None
+
     def do_undo(self, ask: Ask) -> dict:
         if self._undo is None or ask.body.get("rev") != self.rev:
             raise ValueError(SINCE)
@@ -100,6 +106,9 @@ class Changing(Tool):
                 after = touched.after[what, rid]
                 if what == "entry" and before != after:
                     self.ledger.put_back(db, rid, before, after)
+            # After all of them: a ship and what was in it can both be coming back.
+            if any(what == "entry" and self._astray(rid) for what, rid in touched.before):
+                raise ValueError(SINCE)
             for what, rid in reversed(rows):  # new ones go, a list after its lines
                 if touched.before[what, rid] is None:
                     db.execute(f"DELETE FROM {what} WHERE id = ?", (rid,))

@@ -395,3 +395,19 @@ def test_a_list_wants_again_what_was_lost_in_a_ship(hold_):
     assert "wants it again" not in kept["said"]
     hold_.do("undo", rev=kept["undo"])
     assert "wants it again" in hold_.do("lost", id=ship, aboard="along")["said"]
+
+
+@pytest.mark.parametrize(
+    ("action", "body"), [("move", {"place": "Lorville"}), ("used", {}), ("sold", {"price": 900})]
+)
+def test_undo_never_puts_a_thing_in_a_ship_thats_gone(hold_, action, body):
+    ship = {"action": "ship_add", "name": "Mole", "type": "ARGO MOLE", "role": "carrier"}
+    ask(hold_.tools, "mining", {**ship, "rack": 0})
+    mole = next(t["id"] for t in hold_.all().values() if t["name"] == "Mole")
+    pens = hold_.add("Medpen", amount=3, into=mole)
+    done = hold_.do(action, id=pens, **body)
+    ask(hold_.tools, "mining", {"action": "ship_remove", "id": mole})
+    before = hold_.dump()
+    with pytest.raises(ValueError, match="changed since"):
+        hold_.do("undo", rev=done["undo"])
+    assert hold_.dump() == before, "refused, it changed nothing"
