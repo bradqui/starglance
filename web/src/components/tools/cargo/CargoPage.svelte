@@ -31,9 +31,12 @@
       .map((t) => t.id)
       .join(),
   );
+  // The host is made anew on every clock tick: by value, so a tick doesn't ask again.
+  const live = $derived(host.socket === "open");
+  const listed = $derived(`${lists.state?.ready} ${lists.state?.uex.fetched}`);
   $effect(() => {
-    void [lists.state?.ready, lists.state?.uex.fetched];
-    if (host.socket !== "open" || !items || !asPC()) return;
+    void listed;
+    if (!live || !items || !asPC()) return;
     let left = false;
     lookAt().then(
       (k) => !left && (known = k),

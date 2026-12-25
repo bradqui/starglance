@@ -5,7 +5,7 @@
   import { untrack } from "svelte";
   import { aboard, title, type Spot, type Thing } from "../../../lib/cargo";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
-  import { fold } from "../../../lib/motion";
+  import { calm, fold } from "../../../lib/motion";
   import { parsePrice } from "../../../lib/shopping.svelte";
   import { alsoSaid } from "../../../lib/tools.svelte";
   import Seg from "../../settings/Seg.svelte";
@@ -72,6 +72,8 @@
     { what: "sold", label: "Sold", go: "Sold" },
     { what: "lost", label: "Lost", go: "Lost" },
   ];
+  /** On a phone the result line stays over the foot of the page: a question opens clear of it. */
+  const clear = (e: Event) => (e.currentTarget as HTMLElement).scrollIntoView({ block: "nearest", behavior: calm() ? "auto" : "smooth" });
   const go = $derived(CHOICES.find((c) => c.what === open)?.go);
 </script>
 
@@ -84,7 +86,7 @@
     {#if thing.removable}<button type="button" class="set-btn small danger" title="Entered by mistake: it's no longer recorded as yours" disabled={cargo.busy} aria-expanded={also ? open === "forget" : undefined} onclick={() => ask("forget")}>Remove</button>{/if}
   </div>
   {#if open === "forget"}
-    <div class="still" transition:fold role="group" aria-label="Do you still have it?">
+    <div class="still" transition:fold onintroend={clear} role="group" aria-label="Do you still have it?">
       <p>Do you still have it? {also}</p>
       <div class="acts end">
         <button type="button" class="set-btn small" onclick={() => (open = null)}>Yes, keep it</button>
@@ -94,6 +96,7 @@
   {:else if open}
     <form
       transition:fold
+      onintroend={clear}
       onsubmit={(e) => {
         e.preventDefault();
         if (ready) void say(open!);
@@ -138,6 +141,10 @@
     flex-direction: column;
     gap: 10px;
     padding-top: 12px;
+  }
+  :global(html.phone) form,
+  :global(html.phone) .still {
+    scroll-margin-bottom: calc(var(--phone-nav-h, 0px) + 84px); /* the result line, two lines of it */
   }
   .fields {
     display: grid;
