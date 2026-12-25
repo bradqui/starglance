@@ -2,7 +2,8 @@
   // One item or ship: every shop that sells it, then every place that rents it, nearest
   // first, each price with its age (decision 287.3). The nearest few, until asked for the
   // rest (decision 287.6), and what they come down to at the top (287.8).
-  import { best, groupOffers, NEAREST, price, RINGS, shopsFor, shortLabel, trust, whereabouts, type FinderItem, type Way } from "../../../lib/finder.svelte";
+  import { best, groupOffers, NEAREST, price, RINGS, shopsFor, trust, whereabouts, type FinderItem, type Way } from "../../../lib/finder.svelte";
+  import SectionTile from "../SectionTile.svelte";
 
   let {
     item,
@@ -47,7 +48,7 @@
   <p class="set-alert warn">{failed}</p>
 {:else if item}
   <header>
-    <span class="tile big" aria-hidden="true">{shortLabel(item.section)}</span>
+    <SectionTile section={item.section} big />
     <div>
       <p class="sub">{item.section}{item.category !== item.section ? ` › ${item.category}` : ""}</p>
       <h2 class="display">{item.name}</h2>

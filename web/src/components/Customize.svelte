@@ -113,6 +113,7 @@
     { id: "strip", label: "Focus strip", hint: "Adds a band at the top with the numbers that matter right now." },
     { id: "both", label: "Both", hint: "Lights up the panels that matter and adds the band of numbers." },
   ];
+  const ICON_CREDITS = "https://github.com/bradqui/starglance/blob/main/web/src/assets/sections/CREDITS.md";
   const SHIP_MODELS: { id: "real" | "generic" | "outline"; label: string; hint: string }[] = [
     {
       id: "real",
@@ -437,6 +438,13 @@
         Imperium Games.</span
       >
     </p>
+    <!-- CC BY 3.0 asks for it (assets/sections/CREDITS.md has each title). -->
+    <p class="fan">
+      <span
+        ><a class="tap" href={ICON_CREDITS} target="_blank" rel="noopener noreferrer">Item icons</a> by Delapouite, Lorc, and sbed, from
+        game-icons.net (CC&nbsp;BY&nbsp;3.0), recolored.</span
+      >
+    </p>
   </div>
 </aside>
 
@@ -711,6 +719,15 @@
     font-size: 0.66rem;
     line-height: 1.45;
     color: var(--text-3);
+  }
+  .fan + .fan {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+  .fan a {
+    --tap: 16px;
+    color: var(--text-2);
   }
   .fan img {
     flex: none;
