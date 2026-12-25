@@ -36,7 +36,7 @@ from pathlib import Path
 
 from starglance_shared.versions import is_beta, version_name
 
-from . import BUILD, DISCORD_URL, __version__, handover, localcall, paths, winplace
+from . import BUILD, DISCORD_URL, __version__, handover, localcall, paths, winfocus, winplace
 
 log = logging.getLogger(__name__)
 
@@ -259,10 +259,6 @@ def register_links() -> bool:
 # ---------------------------------------------------------------- the app
 
 
-WS_EX_NOACTIVATE = 0x08000000
-GWL_EXSTYLE = -20
-
-
 def _user32():
     """user32 of our own: the argument types we set stay ours. ``ctypes.windll.user32`` is
     shared with pywebview, and typing its SetWindowPos as ints broke pywebview's window
@@ -327,31 +323,6 @@ def taskbar_button(window, on: bool) -> bool:
         return False
 
 
-def no_activate(window) -> bool:
-    """Make a window one that clicking never brings to the front (WS_EX_NOACTIVATE): the
-    game keeps the keyboard, so a key sent for an Actions button reaches it. True when set.
-    The page in it can't be typed into, so it has no text boxes (pages are edited in the
-    main window)."""
-    if sys.platform != "win32":
-        return False
-    try:
-        import ctypes
-
-        hwnd = _hwnd(window)
-        user32 = _user32()
-        get = user32.GetWindowLongPtrW
-        put = user32.SetWindowLongPtrW
-        get.restype = put.restype = ctypes.c_ssize_t
-        get.argtypes = [ctypes.c_void_p, ctypes.c_int]
-        put.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_ssize_t]
-        put(hwnd, GWL_EXSTYLE, get(hwnd, GWL_EXSTYLE) | WS_EX_NOACTIVATE)
-        log.info("Actions window: won't take the keyboard")
-        return True
-    except Exception:  # noqa: BLE001 (another pywebview backend)
-        log.warning("Actions window: can't stop it taking the keyboard", exc_info=True)
-        return False
-
-
 SHARED_EXT = ".starglance"
 SHARED_MAX = 2_000_000
 """As the page's reader has them (web/src/lib/share/file.ts)."""
@@ -379,10 +350,19 @@ def shared_file(data: object) -> bytes:
 
 
 class Api:
-    """What the page may ask of the app (window.pywebview.api): its window, and links."""
+    """What the page may ask of the app (window.pywebview.api): its window, and links.
+    ``pane``: which window the page is in, "main" or "fleet" (the fleet in a window of its
+    own, spec decision 364.2)."""
 
-    def __init__(self, app: App | None = None) -> None:
+    def __init__(self, app: App | None = None, pane: str = "main") -> None:
         self._app = app
+        self._pane = pane
+
+    def _window(self):
+        """The window this page is in."""
+        if self._app is None:
+            return None
+        return self._app.fleet_window if self._pane == "fleet" else self._app.window
 
     def open_external(self, url: str) -> bool:
         """Open a link in the default browser: http(s) only."""
@@ -399,6 +379,20 @@ class Api:
         a.open_actions()
         return True
 
+    def open_fleet(self) -> bool:
+        """The fleet in a window of its own, for a second monitor (spec decision 364.2)."""
+        a = self._app
+        if a is None or a.webview is None:
+            return False
+        a.open_fleet()
+        return True
+
+    def typing(self, on: bool) -> None:
+        """With the game kept in front: somebody is about to type here, or has finished."""
+        window = self._window()
+        if window is not None:
+            self._app.typing(window, bool(on))
+
     def open_settings(self, url: str, title: str = "") -> bool:
         """Fleet settings (spec decision 35): the hub's settings page in a window of its own,
         or the browser without the app's window. http(s) only."""
@@ -414,20 +408,20 @@ class Api:
     def pick_folder(self) -> str | None:
         """Settings → Agent → Choose folder (issue #166): Windows' own folder picker. Only
         the path comes back; the page hands it to the agent, which checks it."""
-        a = self._app
-        if a is None or a.window is None:
+        window = self._window()
+        if window is None:
             return None
         import webview
 
-        chosen = a.window.create_file_dialog(webview.FOLDER_DIALOG)
+        chosen = window.create_file_dialog(webview.FOLDER_DIALOG)
         return str(chosen[0]) if chosen else None
 
     def save_file(self, name: str, data: str) -> dict:
         """A layout, a theme or a backup (decision 304.1), saved where the player says in
         Windows' own dialog. Only that: always our extension, never larger than a page could
         read again, and nothing is written without the dialog."""
-        a = self._app
-        if a is None or a.window is None:
+        window = self._window()
+        if window is None:
             return {"error": "The app's window isn't open."}
         try:
             content = shared_file(data)
@@ -437,7 +431,7 @@ class Api:
 
         from .report import downloads_dir
 
-        chosen = a.window.create_file_dialog(
+        chosen = window.create_file_dialog(
             webview.SAVE_DIALOG,
             directory=str(downloads_dir()),
             save_filename=shared_name(name),
@@ -460,31 +454,44 @@ class Api:
         return {
             "frameless": bool(a and a.prefs.get("frameless", FRAMELESS_DEFAULT)),
             "on_top": bool(a and a.prefs.get("on_top", False)),
-            "maximized": bool(a and a.maximized),
+            "keep_front": bool(a and a.prefs.get("keep_front", False)),
+            "maximized": self._maximized(),
             "autostart": autostart_enabled(),
             "show_in": a.show_in if a else SHOW_IN[0],
+            "pane": self._pane,
         }
+
+    def _maximized(self) -> bool:
+        a = self._app
+        return bool(a and (a.fleet_maximized if self._pane == "fleet" else a.maximized))
 
     def minimize(self) -> None:
         """The page's minimize button: to the tray when there's no taskbar button."""
-        if self._app and self._app.window:
+        if self._pane == "fleet":
+            if (window := self._window()) is not None:
+                window.minimize()
+        elif self._app and self._app.window:
             if self._app.show_in == "tray":
                 self._app.to_tray()
             else:
                 self._app.window.minimize()
 
     def toggle_maximize(self) -> dict:
-        if self._app and self._app.window:
-            if self._app.maximized:
-                self._app.window.restore()
+        window = self._window()
+        if window is not None:
+            if self._maximized():
+                window.restore()
             else:
-                self._app.window.maximize()
+                window.maximize()
         return self.state()
 
     def hide(self) -> None:
         """The page's close button, like the title bar's: to the tray, or quit when there's
-        no tray icon."""
-        if self._app and self._app.window:
+        no tray icon. The fleet's window just closes."""
+        if self._pane == "fleet":
+            if self._app:
+                self._app.close_fleet()
+        elif self._app and self._app.window:
             if self._app.show_in == "taskbar":
                 self._app.quit_soon()
             else:
@@ -494,11 +501,16 @@ class Api:
     def start_resize(self, edge: str) -> None:
         """Frameless: the page's edge was pressed; Windows resizes from there."""
         if self._app and edge in RESIZE_EDGES:
-            self._app.start_resize(edge)
+            self._app.start_resize(edge, self._window(), self._maximized())
 
     def set_on_top(self, on: bool) -> dict:
         if self._app:
             self._app.set_on_top(bool(on))
+        return self.state()
+
+    def set_keep_front(self, on: bool) -> dict:
+        if self._app:
+            self._app.set_keep_front(bool(on))
         return self.state()
 
     def set_frameless(self, on: bool) -> dict:
@@ -531,7 +543,12 @@ class App:
         """The Fleet settings window, while it's open (one at a time)."""
         self.actions_window = None
         """The Actions pop-out, while it's open (spec decision 60)."""
+        self.fleet_window = None
+        """The fleet in a window of its own, while it's open (spec decision 364.2)."""
         self.maximized = False
+        self.fleet_maximized = False
+        self.was_front = None
+        """The window that was in front before somebody began to type here."""
         self.icon = None
         self.quitting = False
         self.hidden = bool(getattr(args, "hidden", False))
@@ -614,6 +631,7 @@ class App:
         window.events.shown += lambda: self._measure_frame(window, size)
         window.events.shown += lambda: self._bring_back(window)
         window.events.shown += lambda: self._taskbar(window)
+        window.events.shown += lambda: self._keep_front(window)
         window.events.minimized += lambda: self._on_minimized(window)
         window.events.loaded += lambda: self._loaded(window)
         window.events.maximized += lambda: self._set_maximized(True)
@@ -665,7 +683,7 @@ class App:
             try:
                 w.show()
                 w.restore()
-                self._bring_back(w, pop=True)
+                self._bring_back(w, "actions_window")
                 return
             except Exception:  # noqa: BLE001 (closed under us)
                 self.actions_window = None
@@ -678,8 +696,8 @@ class App:
             on_top=True,
             background_color=BG,
         )
-        w.events.shown += lambda: no_activate(w)
-        w.events.shown += lambda: self._bring_back(w, pop=True)
+        w.events.shown += lambda: winfocus.no_activate(w)
+        w.events.shown += lambda: self._bring_back(w, "actions_window")
         w.events.closing += lambda: self._remember_actions(w)
         w.events.closed += lambda: self._actions_closed(w)
         self.actions_window = w
@@ -699,6 +717,127 @@ class App:
         if self.actions_window is window:
             self.actions_window = None
 
+    # -- the fleet in a window of its own (spec decision 364.2)
+
+    def open_fleet(self) -> None:
+        """The fleet beside the cockpit, for a second monitor. An ordinary window: with the
+        title bar or without, as the main one, at the place it was left; closing it closes
+        it, and one left open when Starglance quits opens again with it. Opening it again
+        brings it back."""
+        w = self.fleet_window
+        if w is not None:
+            try:
+                w.show()
+                if not self.fleet_maximized:
+                    w.restore()
+                self._bring_back(w, "fleet_window")
+                return
+            except Exception:  # noqa: BLE001 (closed under us)
+                self.fleet_window = None
+        p = self.prefs.setdefault("fleet_window", {})
+        place = winplace.saved_place(p, *USUAL_SIZE)
+        self.fleet_maximized = bool(p.get("maximized"))
+        w = self.webview.create_window(
+            f"Fleet · {APP_NAME}",
+            self.url("?window=fleet#fleet"),
+            js_api=Api(self, "fleet"),
+            **place,
+            min_size=MIN_SIZE,
+            maximized=self.fleet_maximized,
+            frameless=bool(self.prefs.get("frameless", FRAMELESS_DEFAULT)),
+            easy_drag=False,
+            background_color=BG,
+        )
+        if not self.fleet_maximized:
+            size = (place["width"], place["height"])
+            w.events.shown += lambda: self._measure_frame(w, size, "_fleet_frame")
+        w.events.shown += lambda: self._bring_back(w, "fleet_window")
+        w.events.shown += lambda: self._keep_front(w)
+        w.events.maximized += lambda: self._set_fleet_maximized(True)
+        w.events.restored += lambda: self._set_fleet_maximized(False)
+        w.events.closing += lambda: self._remember_fleet(w)
+        w.events.closed += lambda: self._fleet_closed(w)
+        self.fleet_window = w
+        if not p.get("open"):
+            p["open"] = True
+            save_prefs(self.prefs)
+
+    def _set_fleet_maximized(self, on: bool) -> None:
+        self.fleet_maximized = on
+
+    def _remember_fleet(self, window) -> None:
+        """Its place, and whether to open it with Starglance: it's closing because
+        Starglance is, or because the player closed it."""
+        if window is not self.fleet_window:
+            return
+        p = self.prefs.setdefault("fleet_window", {})
+        p["open"] = self.quitting
+        dw, dh = getattr(self, "_fleet_frame", (0, 0))
+        with contextlib.suppress(Exception):
+            if winplace.worth_keeping(window):
+                p["maximized"] = self.fleet_maximized
+                if self.fleet_maximized:
+                    # Which screen it fills: a place a little inside it, and the size from
+                    # before, for when it's made smaller again.
+                    p.update(x=window.x + 40, y=window.y + 40)
+                elif window.width > 200 and window.height > 100:
+                    p.update(
+                        x=window.x,
+                        y=window.y,
+                        width=window.width + dw,
+                        height=window.height + dh,
+                    )
+        save_prefs(self.prefs)
+
+    def _fleet_closed(self, window) -> None:
+        if self.fleet_window is window:
+            self.fleet_window = None
+
+    def close_fleet(self) -> None:
+        """The page's close button, on a thread of its own: the page is waiting for an
+        answer, and its window is what closes."""
+        w = self.fleet_window
+        if w is not None:
+            threading.Thread(target=w.destroy, name="close-fleet", daemon=True).start()
+
+    def _fleet_again(self) -> None:
+        """It was open when Starglance last quit: open it with the main window (so not while
+        that waits in the tray)."""
+        if self.fleet_window is None and (self.prefs.get("fleet_window") or {}).get("open"):
+            self.open_fleet()
+
+    # -- keeping the game in front (spec decision 364.1)
+
+    def _keep_front(self, window) -> None:
+        """At every show, since Windows' own changes to a window can drop it."""
+        winfocus.no_activate(window, bool(self.prefs.get("keep_front", False)))
+
+    def set_keep_front(self, on: bool) -> None:
+        self.prefs["keep_front"] = on
+        save_prefs(self.prefs)
+        self.was_front = None
+        for w in (self.window, self.fleet_window):
+            if w is not None:
+                self._keep_front(w)
+
+    def typing(self, window, on: bool) -> None:
+        """A text box was tapped: this window takes the keyboard after all, until the box is
+        left. Then what was in front (the game) gets it back, unless the player has gone
+        somewhere else already."""
+        if not self.prefs.get("keep_front"):
+            return
+        if on:
+            front = winfocus.front()
+            if front != winfocus.hwnd(window):
+                self.was_front = front
+            winfocus.no_activate(window, False)
+            winfocus.type_into(window)
+            return
+        self._keep_front(window)
+        back, self.was_front = self.was_front, None
+        if back is not None and winfocus.front() == winfocus.hwnd(window):
+            winfocus.give_front(back)
+
     def show(self, hash_: str | None = None, script: str | None = None) -> None:
         if self.window is None:
             webbrowser.open(self.url(hash_ or ""))
@@ -713,13 +852,16 @@ class App:
         self._bring_back(self.window)
         self.hidden = False
         self._taskbar(self.window)
+        self._keep_front(self.window)
+        self._fleet_again()
 
-    def _bring_back(self, window, *, pop: bool = False) -> None:
+    def _bring_back(self, window, key: str | None = None) -> None:
         """A window that's on no screen can't be seen or dragged back, however often it's
         shown (issue #275): it goes back to its remembered place, or to the middle of the
-        main screen. Called after every show. ``pop``: the Actions pop-out."""
-        kept = (self.prefs.get("actions_window") if pop else self.prefs) or {}
-        usual = ACTIONS_SIZE if pop else USUAL_SIZE
+        main screen. Called after every show. ``key``: where a window that isn't the main one
+        is remembered."""
+        kept = (self.prefs.get(key) if key else self.prefs) or {}
+        usual = ACTIONS_SIZE if key == "actions_window" else USUAL_SIZE
         try:
             if winplace.bring_back(window, winplace.saved_place(kept, *usual), usual):
                 log.info("The window was on no screen: brought back")
@@ -751,13 +893,13 @@ class App:
         with contextlib.suppress(Exception):
             window.restore()  # hidden, so nothing shows: the next show isn't minimized
 
-    def _measure_frame(self, window, asked: tuple[int, int]) -> None:
+    def _measure_frame(self, window, asked: tuple[int, int], keep: str = "_frame") -> None:
         """A window is made at its outer size but reports its inner size (no borders or
         title bar): remember the difference, or it would shrink a little every launch."""
         with contextlib.suppress(Exception):
             dw, dh = asked[0] - window.width, asked[1] - window.height
             if 0 <= dw <= 80 and 0 <= dh <= 120:
-                self._frame = (dw, dh)
+                setattr(self, keep, (dw, dh))
 
     def _remember(self) -> None:
         w = self.window
@@ -781,17 +923,16 @@ class App:
         self.to_tray()  # the agent keeps running
         return False
 
-    def start_resize(self, edge: str) -> None:
+    def start_resize(self, edge: str, window, maximized: bool) -> None:
         """Without a title bar the window has no border at all (and Windows won't resize
         a window without one), so the page has thin edges of its own (ResizeEdges.svelte).
         Pressing one: follow the mouse from here until the button comes up."""
-        if sys.platform != "win32" or self.window is None or self.maximized:
+        if sys.platform != "win32" or window is None or maximized:
             return
         if getattr(self, "_resizing", False):
             return
-        try:
-            hwnd = int(self.window.native.Handle.ToInt64())
-        except Exception:  # noqa: BLE001 (no native window yet)
+        hwnd = winfocus.hwnd(window)
+        if hwnd is None:
             return
         self._resizing = True
         threading.Thread(
@@ -942,6 +1083,13 @@ class App:
         self.window = self._create_window(hidden=False)
         with contextlib.suppress(Exception):
             old.destroy()
+        fleet = self.fleet_window
+        if fleet is not None:
+            self._remember_fleet(fleet)
+            self.fleet_window = None
+            self.open_fleet()
+            with contextlib.suppress(Exception):
+                fleet.destroy()
 
     # -- after an update (selfupdate): the new exe is in place
 
@@ -1019,7 +1167,7 @@ class App:
         self._stop_tray()
         if self.loop is not None and self.stop is not None:
             self.loop.call_soon_threadsafe(self.stop.set)
-        for w in (self.settings, self.actions_window, self.window):
+        for w in (self.settings, self.actions_window, self.fleet_window, self.window):
             if w is not None:
                 with contextlib.suppress(Exception):
                     w.destroy()
@@ -1072,6 +1220,12 @@ class App:
                     "Always on top",
                     lambda: self.set_on_top(not self.prefs.get("on_top", False)),
                     checked=lambda _i: bool(self.prefs.get("on_top", False)),
+                    visible=windowed,
+                ),
+                item(
+                    "Keep the game in front",
+                    lambda: self.set_keep_front(not self.prefs.get("keep_front", False)),
+                    checked=lambda _i: bool(self.prefs.get("keep_front", False)),
                     visible=windowed,
                 ),
                 item(
@@ -1188,6 +1342,8 @@ class App:
         # bar itself, a bar full of chips left nothing to grab.
         webview.settings["DRAG_REGION_DIRECT_TARGET_ONLY"] = False
         self.window = self._create_window(hidden=bool(getattr(self.args, "hidden", False)))
+        if not self.hidden:
+            self._fleet_again()
         if self.show_in != "taskbar":
             self.icon = self._tray()
             self.icon.run_detached()
