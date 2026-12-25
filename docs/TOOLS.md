@@ -11,6 +11,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 | The ledger | `toolledger.py` | What you have, where it is, what it came from: the only code that touches those tables |
 | Sessions | `toolsessions.py` | Runs, their time, ships and places; the live feed |
 | The contract | `toolkit.py`, `toolregistry.py` | What a tool is, and which there are |
+| What ships are | `shipfacts.py` | Which model a ship is, and what it has room for, from the player's own game files |
 | Shared names | `toolmaterials.py` | Ore names and quality bands |
 | Selling | `toolsales.py` | Material sold or handed in, and taken back: a tool that has some is a `Selling` |
 | Undo | `toolchanges.py` | The last change taken back, every row as it was: a tool with it is a `Changing`, and names each row it touches first |
@@ -32,7 +33,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 
 | Field | Means |
 | --- | --- |
-| `what`, `what_id` | Its name as shown, and an id that says what kind it is: `class:MISC_Prospector` (the game's class), `uuid:…` (the price lists'), `ore:bexalite` (our own, for ores on the list). A typed name has none. A ship's is its class from the first time you're seated in that model |
+| `what`, `what_id` | Its name as shown, and an id that says what kind it is: `class:MISC_Prospector` (the game's class), `uuid:…` (the price lists'), `ore:bexalite` (our own, for ores on the list). A typed name has none. A ship's is its class as soon as the game's files settle it, or from the first time you're seated in that model |
 | `kind` | What it is: `ore`, `refined`, `inert`, `item`, `ship`, `bag`, `crate`, `job`. **It belongs to no tool** |
 | `quality` | The game's own number, 0 to 1000, never a band |
 | `amount`, `unit` | SCU for material, `count` for things. Never added together |
@@ -62,6 +63,16 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 - **Off your tool isn't gone** (decision 357.1): before a tool takes away something whole, it asks `ledger.others(row, self.id)`. When anything else uses it (another tool's details, a claim), the player is asked "Do you still have it?": yes is `end_details`, no is `gone`.
 - **`gone` takes everything inside with it**, so ask what became of what's aboard first, whichever tool put it there: `lines` for material, `things` for the rest.
 - **A thing you own joins your tool when the player says so** (or by using it, as a mining session does), not because it exists.
+
+## What ships are
+
+`self.sessions.ships` is a `ShipFacts`, or None until the game's files are read (363.1). **Never keep a table of ships of your own,** and never ask a tool about one.
+
+- **`ships.ship(row["what_id"], row["what"])`** is the model an entry is, or None when nothing settles it. Never guess from part of a name.
+- **It fills in, it doesn't decide.** What the player entered stays, and what the files wouldn't allow is said, not refused.
+- **Work without it.** It isn't there in a replay, before a tool that needs it is opened, or when a patch changed the file.
+- **Its page says it's open** with `GET /api/shipfacts`, which has the files read once per game build.
+- **No game data in this repo,** tests included: they make up a database with `gamedb_file.py`.
 
 ## What happened: records and events
 
