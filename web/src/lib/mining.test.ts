@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { addUp, assignSlots, auec, bagNames, bagRows, bandOf, inertShare, oreColour, parseQuality, scu, segments, shipChanges, type MBag } from "./mining";
+import { addUp, andList, assignSlots, auec, bagNames, bagRows, bandOf, inertShare, oreColour, ownedTwin, parseQuality, scu, segments, shipChanges, thingsSaid, type MBag } from "./mining";
+import { alsoSaid } from "./tools.svelte";
 
 const bag = (n: number, fill: number, extra: Partial<MBag> = {}): MBag => ({
   id: `b${n}`,
@@ -99,5 +100,23 @@ describe("changing a ship (decision 347.1)", () => {
     expect(shipChanges(was, { ...same, role: "carrier", rack: 9, bag_type: "" })).toEqual({ role: "carrier" });
     expect(shipChanges({ ...was, rack: null }, { ...same, name: "Digger", rack: null })).toEqual({ name: "Digger" });
     expect(shipChanges({ ...was, role: "carrier", rack: 0, bag_type: null }, { ...same, bag_type: "", rack: 4 })).toEqual({ role: "mining", rack: 4 });
+  });
+});
+
+describe("a ship you own already", () => {
+  const owned = [{ id: "p", name: "Digger", type: "MISC Prospector", place: "Area18" }];
+  it("is found when it's typed as another one", () => {
+    expect([" misc prospector ", "digger", "Prospector", ""].map((t) => ownedTwin(owned, t)?.id)).toEqual(["p", "p", undefined, undefined]);
+  });
+  it("says what else uses it, in the tools' names", () => {
+    expect(alsoSaid({ tools: [], claims: [] })).toBe("");
+    expect(alsoSaid(undefined)).toBe("");
+    expect(alsoSaid({ tools: ["shopping"], claims: ["need"] })).toBe("Requisitions uses it too.");
+    expect(alsoSaid({ tools: ["refinery"], claims: ["need"] })).toBe("Refinery and Requisitions use it too.");
+    expect(alsoSaid({ tools: ["newer"], claims: [] })).toBe("Something else here uses it too.");
+  });
+  it("says what's aboard", () => {
+    expect([undefined, [], [{ name: "Example Shield", amount: 1 }], [{ name: "Medpen", amount: 2 }, { name: "Crate", amount: 1 }]].map(thingsSaid)).toEqual(["", "", "Example Shield", "3 items"]);
+    expect([[], ["a"], ["a", "b"], ["a", "b", "c"]].map(andList)).toEqual(["", "a", "a and b", "a, b and c"]);
   });
 });
