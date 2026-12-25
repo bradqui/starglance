@@ -1,7 +1,7 @@
 <script lang="ts">
   // The place an opened item's picture has (decision 354.1), always as tall: the section's
-  // tile holds it until the picture is here, and keeps it when there's none. The credit is
-  // there exactly as long as a picture is.
+  // tile holds it until the picture is here (ItemPicture takes it away when there's none). The
+  // credit is there exactly as long as a picture is.
   import { FLEETYARDS_URL } from "../../lib/fleetyards";
   import SectionTile from "./SectionTile.svelte";
 

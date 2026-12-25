@@ -136,6 +136,12 @@ async function find(item: Pictured): Promise<string | null> {
 }
 
 const known = new Map<string, Promise<string | null>>();
+/** The items known to have none. */
+const nones = new Set<string>();
+
+/** Whether there's surely no picture to wait for: it has none, or FleetYards can't be asked
+ * now. */
+export const noneNow = (item: Pictured): boolean => nones.has(item.id) || paused();
 
 /** An item's picture, or null for none, which is remembered too. It fails when FleetYards
  * can't be asked now, and that isn't remembered. */
@@ -144,21 +150,24 @@ export function pictureOf(item: Pictured): Promise<string | null> {
   let p = known.get(item.id);
   if (!p) {
     p = find(item);
-    p.catch(() => known.delete(item.id));
+    p.then(
+      (url) => void (url || nones.add(item.id)),
+      () => known.delete(item.id),
+    );
     known.set(item.id, p);
   }
   return p;
 }
 
-/** Looks an opened item's picture up and hands it over, unless the item was closed first:
- * what this returns closes it. */
-export function lookUp(item: Pictured, show: (url: string) => void): () => void {
+/** Looks an opened item's picture up and hands it over, or says there's none, unless the item
+ * was closed first: what this returns closes it. */
+export function lookUp(item: Pictured, show: (url: string) => void, none: () => void = () => {}): () => void {
   let open = true;
   pictureOf(item).then(
     (url) => {
-      if (open && url) show(url);
+      if (open) (url ? show : none)(url ?? "");
     },
-    () => {}, // no picture now: the tile stays
+    () => open && none(), // none now: it's asked for again another time
   );
   return () => {
     open = false;

@@ -117,7 +117,7 @@
     margin-bottom: -10px;
   }
   /* A picture goes the whole way across: under the button, not beside it. */
-  .top:has(.close) + :global(figure) {
+  .top:has(.close) + :global(.picture) {
     margin-top: 18px;
   }
   .top > :global(.set-btn:not(.close)) {

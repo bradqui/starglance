@@ -1,10 +1,11 @@
 <script lang="ts">
   // The top of an opened item or ship (decision 354.1): its words with its section's tile
-  // beside them or, once this browser said yes, its picture from FleetYards over them. Until
-  // it's answered, a line under them asks. For every tool that opens an item.
+  // beside them or, once this browser said yes, its picture from FleetYards over them. With no
+  // picture it folds back to the tile. Until it's answered, a line under them asks. For every
+  // tool that opens an item.
   import { untrack, type Snippet } from "svelte";
   import { fold } from "../../lib/motion";
-  import { didntLoad, lookUp, type Pictured } from "../../lib/pictures";
+  import { didntLoad, lookUp, noneNow, type Pictured } from "../../lib/pictures";
   import type { Prefs } from "../../lib/prefs.svelte";
   import FleetYardsMark from "../FleetYardsMark.svelte";
   import PictureFrame from "./PictureFrame.svelte";
@@ -26,28 +27,44 @@
   /** What was found and for which item, so an answer for one is never shown on another. */
   let found = $state.raw<{ id: string; url: string } | null>(null);
   let here = $state(false);
+  /** The item there turned out to be no picture for. */
+  let without = $state.raw<string | null>(null);
   const url = $derived(found?.id === id ? found.url : null);
+  /** Known before it's asked, so an item opened again doesn't fold a second time. */
+  const known = $derived.by(() => {
+    void id;
+    return untrack(() => noneNow(item));
+  });
+  const framed = $derived(on && !known && without !== id);
 
   $effect(() => {
     const asked = id;
     found = null;
     here = false;
+    without = null;
     if (!on) return;
-    return lookUp(untrack(() => item), (at) => (found = { id: asked, url: at }));
+    return lookUp(
+      untrack(() => item),
+      (at) => (found = { id: asked, url: at }),
+      () => (without = asked),
+    );
   });
   function lost() {
     found = null;
+    without = id;
     didntLoad();
   }
 </script>
 
-{#if on}
-  {#key id}
-    <PictureFrame section={item.section} name={item.name} {url} {here} onload={() => (here = true)} onerror={lost} />
-  {/key}
+{#if framed}
+  <div class="picture" transition:fold>
+    {#key id}
+      <PictureFrame section={item.section} name={item.name} {url} {here} onload={() => (here = true)} onerror={lost} />
+    {/key}
+  </div>
 {/if}
 <header>
-  {#if !on}<SectionTile section={item.section} big />{/if}
+  {#if !framed}<SectionTile section={item.section} big />{/if}
   <div>{@render children()}</div>
 </header>
 {#if prefs.itemPictures === "ask"}
@@ -61,6 +78,9 @@
 {/if}
 
 <style>
+  .picture {
+    display: flow-root;
+  }
   header {
     display: flex;
     align-items: center;

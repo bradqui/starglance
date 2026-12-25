@@ -138,6 +138,25 @@ describe("asking FleetYards", () => {
     expect(await pictureOf(item())).toBeNull();
     expect(calls).toHaveLength(1);
   });
+  it("knows there's none to wait for once it said so, or while FleetYards is left alone", async () => {
+    const { noneNow, lookUp } = await fresh();
+    const said: string[] = [];
+    const open = (o: Partial<Pictured>) => lookUp(item(o), (u) => said.push(u), () => said.push("none"));
+    answers = [{ rows: [] }, { rows: [part("Bastion Shield Generator", OTHER)] }, "offline"];
+    expect(noneNow(item())).toBe(false);
+    open({});
+    await vi.waitFor(() => expect(said).toEqual(["none"]));
+    expect(noneNow(item())).toBe(true);
+    open({ id: OTHER });
+    await vi.waitFor(() => expect(said).toEqual(["none", `${AT}a.webp`]));
+    expect(noneNow(item({ id: OTHER }))).toBe(false);
+    open({ id: "uex-i7" });
+    await vi.waitFor(() => expect(said).toHaveLength(3));
+    expect(said[2]).toBe("none");
+    expect(noneNow(item({ id: OTHER }))).toBe(true); // for now
+    vi.advanceTimersByTime(31_000);
+    expect([noneNow(item({ id: OTHER })), noneNow(item({ id: "uex-i7" })), noneNow(item())]).toEqual([false, false, true]);
+  });
   it("remembers no failure, and leaves FleetYards alone for a while after one", async () => {
     const { pictureOf } = await fresh();
     answers = ["offline", { rows: [part("Bastion Shield Generator", GAME)] }];
