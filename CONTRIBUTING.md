@@ -33,6 +33,6 @@ cd web && npm install && npm run check && npm run build
 
 Work on a branch and open a pull request against `main`; nothing is pushed to `main` directly, and a pull request merges once a maintainer other than its author has approved it and its checks pass (a push after the approval needs a new one). CI runs the tests on Windows and Ubuntu, type-checks and builds the page, and builds and starts the hub image.
 
-Say what players and admins will notice under `## Changelog` in the pull request's description (the template has the heading), in plain words, or `None` if they won't notice anything. Don't edit `CHANGELOG.md`: a release gathers these sections word for word, and two pull requests editing that file would conflict. A check on the pull request looks for the section.
+Say what players and admins will notice under `## Changelog` in the pull request's description (the template has the heading), in plain words, or `None` if they won't notice anything. `None` stands alone under its heading, with nothing after it; notes under another heading, such as `### The website`, are still fine. Don't edit `CHANGELOG.md`: a release gathers these sections word for word, and two pull requests editing that file would conflict. A check on the pull request looks for the section.
 
 By contributing you agree that your contribution is licensed under the project's [MIT license](LICENSE), except changes to the logo artwork, which fall under [brand/LICENSE](brand/LICENSE).
