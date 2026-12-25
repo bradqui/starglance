@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The top of an opened item or ship (decision 353.x): its words with its section's tile
+  // The top of an opened item or ship (decision 354.1): its words with its section's tile
   // beside them or, once this browser said yes, its picture from FleetYards over them. Until
   // it's answered, a line under them asks. For every tool that opens an item.
   import { untrack, type Snippet } from "svelte";

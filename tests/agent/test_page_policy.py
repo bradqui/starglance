@@ -1,4 +1,4 @@
-"""What the cockpit's page may load and run (decision 304.3): its own files and the two places
+"""What the cockpit's page may load and run (decision 304.3): its own files and the places
 PRIVACY.md names, whatever a layout or theme from another player holds."""
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ def test_only_the_places_the_privacy_page_names():
 
 
 def test_pictures_of_items_only_where_an_item_can_be_opened():
-    """Decision 353.x: FleetYards' address for files, not the whole of its API, and only for
+    """Decision 354.1: FleetYards' address for files, not the whole of its API, and only for
     pictures; a hub's page, which has no Market, may load none."""
     assert policy(items=True)["img-src"] == [*policy()["img-src"], *ITEM_PICTURES.split()]
     assert not [s for s in policy()["img-src"] if "fleetyards" in s or "fltyrd" in s]

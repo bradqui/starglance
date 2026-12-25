@@ -81,6 +81,10 @@ If you never join a fleet, pair a device, or switch on UEX's price lists, the up
 
 Starglance doesn't store any models. Your browser caches the files, and the page keeps a list of which game ship is which FleetYards model for a week. Until you say yes, the page draws its own generic ship and doesn't contact anyone. The live demos on the docs site ask you the same question.
 
+**Pictures in the Market** are only loaded if you switch on **Show pictures from FleetYards**. It's off by default, and a yes to ship models doesn't switch it on. Each device or browser has its own switch, under Settings → Display, and the Market asks when you open an item, until you answer. When you then open an item or a ship, the page asks FleetYards for that one, by its name, and shows its picture. The requests go to `api.fleetyards.net`, and the files come from `storage.fltyrd.net`. FleetYards sees your IP address and which item or ship it is. As with ship models, your browser also tells it the address the page is open at, like `http://127.0.0.1:8740` on your PC, or your PC's address or secure name on your home network on a paired device. It never gets what you type in the search, the results you don't open, where you are, or anything about your game. The agent itself never contacts FleetYards.
+
+Starglance doesn't store any pictures. Your browser caches the files, and the page remembers which item has which picture until you close it.
+
 **Discord pictures** are shown for members who connected Discord: yours in the fleet page's top bar, and a member's when you open them. The page loads each picture straight from Discord (`cdn.discordapp.com`), not from the hub. That page can be your org's fleet page, the Fleet view in the app's window, or a browser on *Show on other devices*. The request only names the picture and doesn't say which page asked for it, but Discord sees your IP address, like any website would. A member's picture is never loaded from anywhere else.
 
 **The app's window** is Microsoft Edge WebView2, which is part of Windows. Like Edge, it may contact Microsoft for its own updates and safety checks. Starglance doesn't send it anything about you.

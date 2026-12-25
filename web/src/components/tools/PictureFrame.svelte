@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The place an opened item's picture has (decision 353.x), always as tall: the section's
+  // The place an opened item's picture has (decision 354.1), always as tall: the section's
   // tile holds it until the picture is here, and keeps it when there's none. The credit is
   // there exactly as long as a picture is.
   import { FLEETYARDS_URL } from "../../lib/fleetyards";
@@ -88,6 +88,7 @@
     color: var(--text-2);
     font-size: 0.72rem;
     line-height: 1.35;
+    text-wrap: balance;
   }
   a {
     --tap: 14px;

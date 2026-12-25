@@ -1,4 +1,4 @@
-// Pictures of items and ships, from FleetYards (spec decision 353.x): one is looked up when
+// Pictures of items and ships, from FleetYards (spec decision 354.1): one is looked up when
 // it's opened, by the page and never the agent, and only once this browser said yes. Nothing
 // is stored: the browser keeps the files in its own cache, and we keep which item has which
 // picture, or none, until the page closes.

@@ -75,7 +75,7 @@ export interface Prefs {
   /** Ship holograms (decision 53): ask first; real models from FleetYards; our generic
    * ship; or the drawn outline. */
   shipModels: ShipModels;
-  /** Pictures of opened items and ships from FleetYards (decision 353.x): ask first. A yes to
+  /** Pictures of opened items and ships from FleetYards (decision 354.1): ask first. A yes to
    * ship models isn't one to these: they tell FleetYards what's looked up. */
   itemPictures: ItemPictures;
   /** Which holograms stay still instead of turning. */

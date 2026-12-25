@@ -116,6 +116,10 @@
   .top:has(.close) {
     margin-bottom: -10px;
   }
+  /* A picture goes the whole way across: under the button, not beside it. */
+  .top:has(.close) + :global(figure) {
+    margin-top: 18px;
+  }
   .top > :global(.set-btn:not(.close)) {
     margin-right: auto;
   }
