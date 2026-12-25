@@ -1,5 +1,5 @@
 """Reads the game's own database, ``Data\\Game2.dcb`` inside ``Data.p4k`` (spec decision
-PRN.1): what things are, and how they're made. Read-only, from the installed game's files,
+360.1): what things are, and how they're made. Read-only, from the installed game's files,
 never from the running game, and nothing from it ships with Starglance.
 
 The file says how it's laid out itself: struct types with their fields and parents, then
