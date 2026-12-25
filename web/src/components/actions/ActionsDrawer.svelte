@@ -234,10 +234,14 @@
     min-height: 0;
     min-width: 0;
     padding: 10px;
+    /* The panels' frame; a design with one of its own draws over it. */
+    border: var(--border-w, 1px) solid var(--line);
+    border-radius: var(--radius);
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
   }
   .drawer.side {
     --act-cell: clamp(68px, calc(5.2vw / var(--z, 1)), 104px);
-    width: max(calc(var(--n) * var(--act-cell) + (var(--n) - 1) * var(--act-gap) + 20px), 200px);
+    width: max(calc(var(--n) * var(--act-cell) + (var(--n) - 1) * var(--act-gap) + 20px + 2 * var(--border-w, 1px)), 200px);
   }
   /* The name drags the drawer to another edge. */
   .drawer :global(.dock-title) {
@@ -315,13 +319,6 @@
     .grip::after {
       opacity: 1;
     }
-    .edges button {
-      min-height: 44px;
-    }
-    .stepper button {
-      width: 44px;
-      height: 44px;
-    }
   }
   /* Where it goes when it's let go. */
   .going {
@@ -391,6 +388,15 @@
   .stepper button {
     width: 28px;
     height: 26px;
+  }
+  @media (pointer: coarse) {
+    .edges button {
+      min-height: 44px;
+    }
+    .stepper button {
+      width: 44px;
+      height: 44px;
+    }
   }
   .stepper button:disabled {
     opacity: 0.4;
