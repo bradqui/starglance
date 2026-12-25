@@ -6,12 +6,13 @@ description: "Starglance's Tools view keeps your own records on your PC, such as
 
 **Tools** is a view of its own, beside Cockpit and Fleet: your own work over hours and days, with the game running or not. Pick it from the **View** list in the top bar, and the tool from the **Tool** list beside it. On a phone it's **Tools** in the bar along the bottom. With more than one tool, the button at the top says which one you're in: tap it, or tap **Tools** again, to see them all and pick another. To make room, a fleet's **Ops** is inside **Fleet**, beside its roster and cards.
 
-There are four tools, each named after a place:
+There are five tools, each named after a place:
 
 - **Quarry** is for mining: it has your mining sessions, your ships and mining bags, what's in them, and what each run mined.
 - **[Refinery](#refinery)** has your refinery jobs, when each is ready, and the refined material you haven't used yet.
 - **[Market](#market)** shows where items and ships are sold or rented, nearest to you first.
 - **[Requisitions](#requisitions)** keeps lists of what you want and shows which shops to visit.
+- **[Cargo Hold](#cargo-hold)** shows everything you have and where it is, whichever tool you entered it in.
 
 ## Sessions
 
@@ -90,6 +91,18 @@ Requisitions keeps lists of the items and ships you want, and works out where to
 - **Finish the list** when you're done. It moves to **Finished**, and you can open it again. Deleting a list doesn't delete what you got for it.
 
 Your lists stay readable if you switch UEX's price lists off, but then there are no prices and no plan of where to go. How is a suggestion based on the prices players reported to UEX. It knows which places are in the same system as you, but not how long each trip takes.
+
+## Cargo Hold
+
+Cargo Hold shows everything you have in one place: your ships and what's in them, bags, ore and refined material, refinery jobs, and what you got for your lists.
+
+- **By where or by what.** **By where** has a heading for each ship and each place, nearest to you first. **By what** adds up the same thing wherever it is. You can also pick one ship or place, or one kind of thing.
+- **Find something** by its name, or by the ship, bag or station it's in.
+- **Click a thing** to see how much you have, where each part of it is, whether the game showed it or you entered it and when, and whether a list in Requisitions counts on it.
+- **To change something,** use the button to the tool that keeps it: Quarry for ore, bags and mining ships, Refinery for jobs and refined material. Cargo Hold itself doesn't change anything yet.
+- **Gone** has the last things you used, sold, handed in or lost.
+
+Starglance only knows what your tools know. The game doesn't tell it what's in your inventory or your ship's hold.
 
 ## Where they're kept
 

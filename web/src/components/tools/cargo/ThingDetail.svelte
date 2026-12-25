@@ -1,9 +1,8 @@
 <script lang="ts">
   // One thing you have: how much, where each part of it is, how that's known, and what's in
   // it. What another tool runs leads there (decision 356.1).
-  import { age } from "../../../lib/finder.svelte";
-  import { picked } from "../../../lib/finder.svelte";
-  import { amount, around, kindSaid, runs, title, whereSaid, type Known, type Same, type Thing } from "../../../lib/cargo";
+  import { age, picked } from "../../../lib/finder.svelte";
+  import { amount, around, called, kindSaid, runs, title, whereSaid, type Known, type Same, type Thing } from "../../../lib/cargo";
   import { qualityLabel } from "../../../lib/mining";
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { pickTool, toolName } from "../../../lib/tools.svelte";
@@ -23,7 +22,7 @@
 
   const t = $derived(same.first);
   const by = $derived(new Map(all.map((x) => [x.id, x])));
-  const inside = $derived(all.filter((x) => x.in === t.id));
+  const inside = $derived(same.parts.length > 1 ? [] : all.filter((x) => x.in === t.id));
   const tool = $derived(runs(t));
   const gone = $derived(!by.has(t.id));
   const how = (x: Thing) => [x.source === "seen" ? "Seen in the game" : x.source === "assumed" ? "Worked out" : "Entered", x.t ? (age(x.t, now) === "today" ? "today" : `${age(x.t, now)} ago`) : ""].filter(Boolean).join(" ");
@@ -34,8 +33,8 @@
 </div>
 {#snippet words()}
   <p class="sub">{known && known.section !== kindSaid(t) ? `${known.section}${known.category !== known.section ? ` › ${known.category}` : ""}` : kindSaid(t)}</p>
-  <h2 class="display">{title(t)}</h2>
-  {#if t.name && t.name !== t.what}<p class="sub">{t.what}</p>{/if}
+  <h2 class="display">{called(same)}</h2>
+  {#if same.parts.length === 1 && t.name && t.name !== t.what}<p class="sub">{t.what}</p>{/if}
 {/snippet}
 {#if known}
   <ItemPicture item={known} {prefs}>{@render words()}</ItemPicture>
@@ -46,17 +45,24 @@
   </header>
 {/if}
 
-{#if t.name === null}
+{#if t.name === null || same.parts.length > 1}
   <p class="much num">{amount(t, same.n)}{#if t.quality !== null}<span class="sub">Quality {qualityLabel(t.quality)}</span>{/if}</p>
 {/if}
 
 <section>
   <h3>{gone ? "What became of it" : "Where it is"}</h3>
   {#each same.parts as x (x.id)}
+    {#if x.name !== null && same.parts.length > 1}
+      {@const full = all.filter((y) => y.in === x.id && y.unit === "SCU").reduce((n, y) => n + y.n, 0)}
+      <button type="button" class="part" onclick={() => onpick(x)}>
+        <span class="at"><b>{x.name}</b><span class="sub">{whereSaid(x, by)}</span></span><span class="n num">{full ? amount({ unit: "SCU" }, full) : "Empty"}</span>
+      </button>
+    {:else}
     <div class="part">
       <span class="at"><b>{gone ? x.state[0].toUpperCase() + x.state.slice(1) : whereSaid(x, by)}</b><span class="sub">{[around(x, by)[0]?.place, how(x)].filter(Boolean).join(" · ")}</span></span>
       <span class="n num">{#if same.parts.length > 1 || gone}{amount(x, x.n)}{/if}{#if x.counted && !gone}<span class="chip waychip listed" title="Counted for a list in Requisitions">{x.counted === x.n ? "On a list" : `${amount(x, x.counted)} on a list`}</span>{/if}</span>
     </div>
+    {/if}
   {/each}
 </section>
 

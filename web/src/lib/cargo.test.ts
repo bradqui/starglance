@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { amount, byWhat, pick, ringOf, runs, scuIn, wheres, whereSaid, type CargoState, type Thing } from "./cargo";
+import { amount, byWhat, called, pick, ringOf, runs, scuIn, wheres, whereSaid, type CargoState, type Thing } from "./cargo";
 
 const thing = (id: string, o: Partial<Thing> = {}): Thing => ({
   id, what: id, name: null, kind: "item", n: 1, unit: "count", quality: null, in: null, how: null, place: null,
@@ -49,11 +49,14 @@ describe("where things are", () => {
 });
 
 describe("by what", () => {
-  it("adds up one item or one quality of material, and never what holds things", () => {
+  it("adds up one item, one quality of material or one kind of bag, and never ships", () => {
     const w = byWhat(s.things);
     expect(w.find((x) => x.first.what === "MedPen")).toMatchObject({ n: 6, parts: [{ id: "pens" }, { id: "pens2" }] });
     expect(w.find((x) => x.first.what === "Gold")?.n).toBe(3.3);
-    expect(byWhat([thing("a", { what: "MOLE bag", name: "Bag 1" }), thing("b", { what: "MOLE bag", name: "Bag 2" })])).toHaveLength(2);
+    const two = (kind: string) => byWhat([thing("a", { kind, what: "MOLE bag", name: "Bag 1" }), thing("b", { kind, what: "MOLE bag", name: "Bag 2" })]);
+    expect(two("bag").map((x) => [called(x), x.n])).toEqual([["MOLE bag", 2]]);
+    expect(two("ship").map(called)).toEqual(["Bag 1", "Bag 2"]);
+    expect(w.map((x) => x.first.kind)).toEqual(["ship", "item", "item", "ore", "bag"]);
     expect(byWhat([thing("a", { what: "Gold", unit: "SCU", quality: 1 }), thing("b", { what: "Gold", unit: "SCU", quality: 2 })])).toHaveLength(2);
   });
 });

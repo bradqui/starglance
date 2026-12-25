@@ -123,6 +123,9 @@ export function wheres(s: CargoState, where: string): Where[] {
   return [...[...ships.values()].sort(near), ...[...places.values()].sort(near), ...(unsaid.things.length ? [unsaid] : [])];
 }
 
+/** What a row is called: one by its name, several bags by what they are. */
+export const called = (x: Same): string => (x.parts.length > 1 ? x.first.what : title(x.first));
+
 /** One thing you have, with every part of it. */
 export interface Same {
   key: string;
@@ -130,18 +133,23 @@ export interface Same {
   n: number;
   parts: Thing[];
 }
-/** The same item, or material of one quality, wherever it is. One that holds things is itself. */
+/** Kinds whose every one is a row of its own: it has a name and things of its own. */
+const SINGLE = ["ship", "job"];
+const ORDER = ["ship", "item", "job", "refined", "ore", "inert", "crate", "bag"];
+const rank = (t: Thing) => (ORDER.indexOf(t.kind) + ORDER.length + 1) % (ORDER.length + 1);
+
+/** The same item, material of one quality, or kind of bag, wherever it is. */
 export function byWhat(things: Thing[]): Same[] {
   const out = new Map<string, Same>();
   for (const t of things) {
-    const key = t.name !== null ? t.id : [t.kind, t.unit, low(t.what), t.quality ?? ""].join("|");
+    const key = SINGLE.includes(t.kind) ? t.id : [t.kind, t.unit, low(t.what), t.quality ?? ""].join("|");
     const was = out.get(key);
     if (was) {
       was.n = Math.round((was.n + t.n) * 1000) / 1000;
       was.parts.push(t);
     } else out.set(key, { key, first: t, n: t.n, parts: [t] });
   }
-  return [...out.values()].sort((a, b) => title(a.first).localeCompare(title(b.first)) || (b.first.quality ?? 0) - (a.first.quality ?? 0));
+  return [...out.values()].sort((a, b) => rank(a.first) - rank(b.first) || called(a).localeCompare(called(b)) || (b.first.quality ?? 0) - (a.first.quality ?? 0));
 }
 
 /** The ones a search and a filter leave: by its own name, what it's in, or where. */
@@ -170,6 +178,13 @@ export const amount = (t: Pick<Thing, "unit">, n: number): string => (t.unit ===
 
 /** SCU of material in a ship, its bags included. */
 export const scuIn = (things: Thing[]): number => Math.round(things.reduce((n, t) => n + (t.unit === "SCU" ? t.n : 0), 0) * 1000) / 1000;
+
+/** The ship or the place it's in, whatever is between. */
+export function outside(t: Thing, by: Map<string, Thing>): string {
+  const outer = around(t, by);
+  const ship = outer.filter((o) => o.kind === "ship").at(-1);
+  return ship ? title(ship) : ((outer[0] ?? t).place ?? "No place said");
+}
 
 /** Where it is, in words: "Bag 2, in Prospector", "Area18". */
 export function whereSaid(t: Thing, by: Map<string, Thing>): string {
