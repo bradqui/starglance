@@ -228,7 +228,7 @@ class ToolSessions:
 
     def _name_ships(self) -> None:
         """The game's class for every ship of the model you're seated in, whichever tool added
-        it and wherever its name is from. It's sent when you're seated, which can be after you
+        it and wherever its name is from (decision 362.1). It's sent when you're seated, which can be after you
         boarded, and can be of a ship inside the one you're aboard: only when the model is in
         the name of the ship you're in. A ship is of that model when its name has the model's
         words and none that the game's name for it hasn't, but for the maker as the class
