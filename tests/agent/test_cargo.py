@@ -1,5 +1,5 @@
-"""Cargo Hold (decisions 356.1 and 356.2): it shows the ledger, whichever tool put a thing
-there, and changes nothing."""
+"""The Ledger tool (id cargo, decisions 356.1 to 356.3): it shows the shared ledger,
+whichever tool put a thing there, and changes nothing."""
 
 import time
 

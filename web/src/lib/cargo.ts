@@ -1,4 +1,4 @@
-// Cargo Hold (spec decisions 356.1 and 356.2): everything in the ledger, sorted out by where it
+// The Ledger tool (id `cargo`, spec decisions 356.1 to 356.3): everything in the shared ledger, sorted out by where it
 // is or by what it is. It comes in the live feed; nothing here changes anything.
 import { toolCall, type ToolId } from "./tools.svelte";
 

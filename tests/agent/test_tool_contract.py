@@ -128,7 +128,7 @@ def shopping_samples(tools):
 
 
 def cargo_samples(tools):
-    """Cargo Hold only shows, so far (decision 356.1)."""
+    """The Ledger tool only shows, so far (decision 356.1)."""
     yield {"action": "look"}
 
 

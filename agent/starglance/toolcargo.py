@@ -1,7 +1,10 @@
-"""Cargo Hold: everything you have, wherever it is (spec decisions 356.1 and 356.2).
+"""The Ledger tool (id ``cargo``): everything you have, wherever it is (spec decisions 356.1
+to 356.3).
 
-It keeps nothing itself. What it shows is the ledger, whichever tool put a thing there, and
-which of them keep something about it, so the page can lead to the one that runs it.
+Not to be mixed up with ``toolledger.Ledger``, the store every tool shares. This is the page
+for it, and keeps nothing itself: what it shows is what's in that store, whichever tool put a
+thing there, and which of them keep something about it, so the page can lead to the one that
+runs it.
 """
 
 from __future__ import annotations
@@ -21,10 +24,10 @@ IN_LISTS = ("item", "ship")
 
 
 class Cargo(Tool):
-    """The Cargo Hold tool. It has no sessions and no records of its own."""
+    """The tool shown as Ledger. It has no sessions and no records of its own."""
 
     id = "cargo"
-    label = "Cargo Hold"
+    label = "Ledger"
     asks = frozenset({"look"})
 
     def _thing(self, h: sqlite3.Row, counted: dict[str, float]) -> dict:

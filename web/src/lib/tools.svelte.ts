@@ -141,7 +141,7 @@ export const TOOLS: { id: ToolId; name: string; sub: string; icon: string }[] = 
   },
   {
     id: "cargo",
-    name: "Cargo Hold",
+    name: "Ledger",
     sub: "Everything you have, and where it is",
     // A crate: its outline, its lid's edges and the edge between its sides.
     icon: "M8 2l5.5 3v6L8 14l-5.5-3V5z M2.5 5L8 8l5.5-3 M8 8v6",

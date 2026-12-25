@@ -19,7 +19,7 @@ We don't receive anything from your agent or your hub, with two exceptions. If y
 | **Discord sign-in** | Discord, with your org's own application | Only if an admin sets it up | Leave it unset, because invites and codes work without it ([Admin](/hub/admin#discord)) |
 | **FleetYards fleet** | FleetYards, a community site | Only once an admin enters the org's FleetYards fleet | Leave it empty ([FleetYards](/fleet/fleetyards)) |
 | **Ship models** | FleetYards | Only in a browser where the person said yes | Admins can turn off **Admin → Settings → Ship models** for the fleet page, and players can change **Settings → Display → Ship models** |
-| **Pictures of items and ships** | FleetYards | Only in a browser where the person said yes, for each item or ship they open in the app's Market, Requisitions or Cargo Hold | **Settings → Display → Show pictures from FleetYards** |
+| **Pictures of items and ships** | FleetYards | Only in a browser where the person said yes, for each item or ship they open in the app's Market, Requisitions or Ledger | **Settings → Display → Show pictures from FleetYards** |
 
 Starglance doesn't contact anything else. The **Tip** link only opens a page in your browser when you click it. The Windows app's window is Microsoft Edge WebView2, which is part of Windows and may contact Microsoft for its own updates. [PRIVACY.md](https://github.com/bradqui/starglance/blob/main/PRIVACY.md) says exactly what each one sends.
 

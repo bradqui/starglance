@@ -34,7 +34,7 @@ If you never join a fleet, pair a device, or switch on UEX's price lists, the on
 
 **Ship models.** If you say yes to these, the page loads each ship's 3D model from FleetYards, a community site. It only asks for the model, but FleetYards sees your IP address, like any website would. Until you say yes, the page draws a generic ship and doesn't contact anyone. You can change this under **Settings → Display → Ship models**.
 
-**Pictures of items and ships.** If you switch on **Show pictures from FleetYards**, the page loads the picture of each item or ship you open, in the Market, on a list in Requisitions or in Cargo Hold, from FleetYards. FleetYards sees your IP address, which item or ship you opened, and the address the page is open at on your PC or home network. It never gets your searches, the rest of your lists or of what you have, or where you are. This is off by default, a yes to ship models doesn't switch it on, and each device has its own switch under **Settings → Display**.
+**Pictures of items and ships.** If you switch on **Show pictures from FleetYards**, the page loads the picture of each item or ship you open, in the Market, on a list in Requisitions or in the Ledger, from FleetYards. FleetYards sees your IP address, which item or ship you opened, and the address the page is open at on your PC or home network. It never gets your searches, the rest of your lists or of what you have, or where you are. This is off by default, a yes to ship models doesn't switch it on, and each device has its own switch under **Settings → Display**.
 
 **Discord pictures.** If a member connected Discord, the fleet page loads their picture straight from Discord. It only asks for the picture, but Discord sees your IP address, like any website would.
 

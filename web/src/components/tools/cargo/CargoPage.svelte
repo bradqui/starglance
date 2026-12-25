@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Cargo Hold's page (decision 356.2), in the Market's frame: where things are, what's
+  // The Ledger tool's page (id `cargo`, decision 356.2), in the Market's frame: where things are, what's
   // there, and the picked thing. It only shows, so far.
   import { age, RINGS } from "../../../lib/finder.svelte";
   import { amount, byWhat, called, kindSaid, lookAt, pick, outside, scuIn, SORTS, title, wheres, whereSaid, type CargoState, type Known, type Same, type Thing, type Where } from "../../../lib/cargo";
@@ -245,7 +245,7 @@
       align-items: center;
     }
   }
-  /* A hold can have hundreds: rows out of sight aren't laid out. */
+  /* There can be hundreds: rows out of sight aren't laid out. */
   .cargo :global(.item) {
     content-visibility: auto;
     contain-intrinsic-size: auto 68px;
