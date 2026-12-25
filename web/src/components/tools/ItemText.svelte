@@ -20,10 +20,13 @@
   const uid = $props.id();
   /** What was found and for which thing, so one's is never shown on another. */
   let found = $state.raw<{ key: string; text: string } | null>(null);
-  // By value: the page's clock makes the things around it anew each second.
-  const key = $derived(`${ship} ${name}`);
+  // By value: the page makes the thing anew with every change to the records, and one with no
+  // text would be asked for again each time.
+  const what = $derived(name);
+  const isShip = $derived(ship);
+  const key = $derived(`${isShip} ${what}`);
   $effect(() => {
-    const [asked, what, isShip] = [key, name, ship];
+    const asked = key;
     const stop = new AbortController();
     textOf(what, isShip, stop.signal).then(
       (text) => {

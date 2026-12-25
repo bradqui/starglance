@@ -384,10 +384,10 @@ class LocalServer:
         read them over the live feed and may start and end one (lanview, decision 271.4);
         every other change is this server only (tools step 2)."""
         self.lists = None
-        self.descriptions = None
-        """What the game says about an item (itemtext.Descriptions); none in a replay."""
         """Public price lists (publiclists.PublicLists, decisions 287.1 and 287.4). Paired
         devices search them; only this server switches them on or off (decision 287.2)."""
+        self.descriptions = None
+        """What the game says about an item (itemtext.Descriptions); none in a replay."""
         self._tasks: set[asyncio.Future] = set()
         """Background work started by a request (checking a link with its hub)."""
         self.uplinks: dict[str, dict] = {}
