@@ -1,7 +1,7 @@
 <script lang="ts">
   // What the game says about an opened item or ship (decision 359.1): the facts it starts
   // with, then its words, a few lines until More. Nothing at all when there's none, or while
-  // it's looked for. For every tool that opens an item, under its name.
+  // it's looked for. Whose words they are is said under them. For every tool that opens an item, under its name.
   import { fold } from "../../lib/motion";
   import { parts, textOf } from "../../lib/itemtext";
 
@@ -65,6 +65,7 @@
         <button type="button" class="set-btn small" aria-expanded={open} aria-controls="{uid}-words" onclick={() => (opened = open ? null : key)}>{open ? "Less" : "More"}</button>
       {/if}
     {/if}
+    <p class="note">Description © Cloud Imperium. <span class="fan">Unofficial fan project.</span></p>
   </section>
 {/if}
 
@@ -116,5 +117,15 @@
   }
   button {
     margin-top: 6px;
+  }
+  /* As the credit under a picture is (PictureFrame). */
+  .note {
+    margin-top: 6px;
+    font-size: 0.72rem;
+    line-height: 1.35;
+  }
+  /* A picture's credit over it says this already. */
+  :global(.picture:has(figcaption)) ~ .text .fan {
+    display: none;
   }
 </style>
