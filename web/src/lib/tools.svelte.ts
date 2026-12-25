@@ -109,7 +109,7 @@ export interface ToolHostInfo {
 
 /** The tools in the Tool pick list: in the agent's order (toolregistry.py). A tool's name is a
  * place and only what's shown; its id is what everything is kept under, and never changes. */
-export type ToolId = "mining" | "refinery" | "finder" | "shopping";
+export type ToolId = "mining" | "refinery" | "finder" | "shopping" | "cargo";
 export const TOOLS: { id: ToolId; name: string; sub: string; icon: string }[] = [
   {
     id: "mining",
@@ -138,6 +138,13 @@ export const TOOLS: { id: ToolId; name: string; sub: string; icon: string }[] = 
     sub: "What you need, and where to get it",
     // A clipboard: its board, its clip and its lines.
     icon: "M5.5 3.5h-2v10.5h9V3.5h-2 M5.5 2h5v3h-5z M6 8h4 M6 11h4",
+  },
+  {
+    id: "cargo",
+    name: "Cargo Hold",
+    sub: "Everything you have, and where it is",
+    // A crate: its outline, its lid's edges and the edge between its sides.
+    icon: "M8 2l5.5 3v6L8 14l-5.5-3V5z M2.5 5L8 8l5.5-3 M8 8v6",
   },
 ];
 

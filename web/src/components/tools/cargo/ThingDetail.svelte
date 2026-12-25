@@ -1,0 +1,187 @@
+<script lang="ts">
+  // One thing you have: how much, where each part of it is, how that's known, and what's in
+  // it. What another tool runs leads there (decision 356.1).
+  import { age } from "../../../lib/finder.svelte";
+  import { picked } from "../../../lib/finder.svelte";
+  import { amount, around, kindSaid, runs, title, whereSaid, type Known, type Same, type Thing } from "../../../lib/cargo";
+  import { qualityLabel } from "../../../lib/mining";
+  import type { Prefs } from "../../../lib/prefs.svelte";
+  import { pickTool, toolName } from "../../../lib/tools.svelte";
+  import ItemPicture from "../ItemPicture.svelte";
+  import Mark from "./Mark.svelte";
+
+  let {
+    same,
+    all,
+    known,
+    now,
+    prefs,
+    back,
+    onpick,
+    onclose,
+  }: { same: Same; all: Thing[]; known: Known | undefined; now: number; prefs: Prefs; back: boolean; onpick: (t: Thing) => void; onclose: () => void } = $props();
+
+  const t = $derived(same.first);
+  const by = $derived(new Map(all.map((x) => [x.id, x])));
+  const inside = $derived(all.filter((x) => x.in === t.id));
+  const tool = $derived(runs(t));
+  const gone = $derived(!by.has(t.id));
+  const how = (x: Thing) => [x.source === "seen" ? "Seen in the game" : x.source === "assumed" ? "Worked out" : "Entered", x.t ? (age(x.t, now) === "today" ? "today" : `${age(x.t, now)} ago`) : ""].filter(Boolean).join(" ");
+</script>
+
+<div class="top">
+  <button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? "Back" : "Close"}</button>
+</div>
+{#snippet words()}
+  <p class="sub">{known && known.section !== kindSaid(t) ? `${known.section}${known.category !== known.section ? ` › ${known.category}` : ""}` : kindSaid(t)}</p>
+  <h2 class="display">{title(t)}</h2>
+  {#if t.name && t.name !== t.what}<p class="sub">{t.what}</p>{/if}
+{/snippet}
+{#if known}
+  <ItemPicture item={known} {prefs}>{@render words()}</ItemPicture>
+{:else}
+  <header>
+    <Mark thing={t} {known} big />
+    <div>{@render words()}</div>
+  </header>
+{/if}
+
+{#if t.name === null}
+  <p class="much num">{amount(t, same.n)}{#if t.quality !== null}<span class="sub">Quality {qualityLabel(t.quality)}</span>{/if}</p>
+{/if}
+
+<section>
+  <h3>{gone ? "What became of it" : "Where it is"}</h3>
+  {#each same.parts as x (x.id)}
+    <div class="part">
+      <span class="at"><b>{gone ? x.state[0].toUpperCase() + x.state.slice(1) : whereSaid(x, by)}</b><span class="sub">{[around(x, by)[0]?.place, how(x)].filter(Boolean).join(" · ")}</span></span>
+      <span class="n num">{#if same.parts.length > 1 || gone}{amount(x, x.n)}{/if}{#if x.counted && !gone}<span class="chip waychip listed" title="Counted for a list in Requisitions">{x.counted === x.n ? "On a list" : `${amount(x, x.counted)} on a list`}</span>{/if}</span>
+    </div>
+  {/each}
+</section>
+
+{#if inside.length}
+  <section>
+    <h3>In it</h3>
+    {#each inside as x (x.id)}
+      <button type="button" class="part" onclick={() => onpick(x)}>
+        <span class="at"><b>{title(x)}</b><span class="sub">{kindSaid(x)}{x.quality !== null ? ` · quality ${qualityLabel(x.quality)}` : ""}</span></span>
+        <span class="n num">{x.name === null ? amount(x, x.n) : ""}</span>
+      </button>
+    {/each}
+  </section>
+{/if}
+
+{#if tool || known}
+  <div class="foot">
+    {#if tool && !gone}<button type="button" class="set-btn small" title="{toolName(tool)} keeps this one, so it's changed there" onclick={() => pickTool(tool)}>Open {toolName(tool)}</button>{/if}
+    {#if known}
+      <button
+        type="button"
+        class="set-btn small"
+        onclick={() => {
+          picked.id = known.id;
+          pickTool("finder");
+        }}>See it in the Market</button
+      >
+    {/if}
+  </div>
+{/if}
+
+<style>
+  .top {
+    margin-bottom: 10px;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 0 12px;
+  }
+  header > div {
+    min-width: 0;
+  }
+  h2 {
+    margin: 2px 0;
+    font-size: 1.2rem;
+    overflow-wrap: anywhere;
+  }
+  h3 {
+    margin: 0 0 6px;
+    font-size: 0.92rem;
+  }
+  section {
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+  }
+  p {
+    margin: 0;
+  }
+  .much {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding-bottom: 12px;
+    font-family: var(--font-display);
+    font-weight: var(--display-weight);
+    font-size: 1.4rem;
+  }
+  .much .sub {
+    font-family: var(--font-body, inherit);
+    font-weight: 400;
+  }
+  .part {
+    all: unset;
+    box-sizing: border-box;
+    width: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px 12px;
+    padding: 6px 0;
+    font-size: 0.86rem;
+  }
+  button.part {
+    padding: 6px 8px;
+    margin: 0 -8px;
+    width: calc(100% + 16px);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+  }
+  button.part:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  @media (hover: hover) {
+    button.part:hover {
+      background: var(--panel-2);
+    }
+  }
+  @media (pointer: coarse) {
+    button.part {
+      min-height: 44px;
+    }
+  }
+  .at {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .at b {
+    font-weight: 600;
+  }
+  .n {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 3px;
+  }
+  .foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+</style>

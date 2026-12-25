@@ -149,6 +149,40 @@ class Ledger:
             args.append(within)
         return self.db.execute(sql + " ORDER BY h.created, h.rowid", args).fetchall()
 
+    def everything(self) -> list[sqlite3.Row]:
+        """All you still have, of every kind, oldest first."""
+        return self.db.execute(
+            ENTRY + "WHERE h.phase != 'gone' ORDER BY h.created, h.rowid"
+        ).fetchall()
+
+    def left(self, whys: Iterable[str], most: int) -> list[sqlite3.Row]:
+        """What left your hands in one of these ways, whatever it is, the last first."""
+        whys = [*whys]
+        return self.db.execute(
+            ENTRY + f"WHERE h.phase = 'gone' AND h.state IN ({','.join('?' * len(whys))}) "
+            "ORDER BY h.last_known DESC, h.rowid DESC LIMIT ?",
+            (*whys, most),
+        ).fetchall()
+
+    def places(self) -> list[dict]:
+        """Where the things you have are, and what the game said of each place, if it has."""
+        return [
+            dict(r)
+            for r in self.db.execute(
+                "SELECT label, system, body, landing FROM places WHERE id IN "
+                "(SELECT place_id FROM holdings WHERE phase != 'gone') ORDER BY label"
+            )
+        ]
+
+    def counts(self) -> dict[str, float]:
+        """How much of each entry something counts on: a list, an op."""
+        return {
+            r["holding_id"]: float(r["n"])
+            for r in self.db.execute(
+                "SELECT holding_id, SUM(amount) AS n FROM claims GROUP BY holding_id"
+            )
+        }
+
     def names(self, kind: str) -> list[str]:
         """Every name one of this kind has had, gone ones' too."""
         return [
@@ -220,6 +254,10 @@ class Ledger:
         """What ``tool`` keeps on an entry; nothing when it hasn't."""
         mine = json.loads(row["details"] or "{}").get(tool)
         return mine if isinstance(mine, dict) else {}
+
+    def kept_by(self, row: sqlite3.Row) -> list[str]:
+        """The tools that keep something about an entry."""
+        return sorted(k for k, v in json.loads(row["details"] or "{}").items() if v)
 
     def start_details(self, db: sqlite3.Connection, eid: str, tool: str, details: dict) -> None:
         """``tool`` begins to keep an entry another made."""

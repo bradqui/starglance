@@ -127,19 +127,26 @@ def shopping_samples(tools):
     yield {"action": "list_add", "name": "Another"}
 
 
+def cargo_samples(tools):
+    """Cargo Hold only shows, so far (decision 356.1)."""
+    yield {"action": "look"}
+
+
 SAMPLES = {
     "mining": mining_samples,
     "refinery": refinery_samples,
     "finder": finder_samples,
     "shopping": shopping_samples,
+    "cargo": cargo_samples,
 }
 QUIET = {
     "mining": {"captures_auto", "captures_delete", "capture", "read", "sales"},
     "refinery": {"sales"},
     "shopping": {"plan"},
+    "cargo": {"look"},
 }
 """What changes no record of the player's: a switch, a file, a reading to check, a longer list."""
-EVERYBODYS = {"refinery": {"ships"}}
+EVERYBODYS = {"refinery": {"ships"}, "cargo": {"things", "gone", "places"}}
 """What a tool shows of everything you have, whichever tool added it: any ship's ore can be
 refined. The rest of its page is its own, and stays as it was."""
 
