@@ -13,7 +13,7 @@
   import "../shop.css";
   import SectionTile from "../SectionTile.svelte";
   import LineDetail from "./LineDetail.svelte";
-  import Said from "./Said.svelte";
+  import Said from "../Said.svelte";
 
   let { state: part, host }: { state: ShoppingPart | undefined; host: ToolHostInfo } = $props();
   const now = $derived(host.now);
@@ -327,7 +327,7 @@
         </section>
       {/if}
     </div>
-    {#if writes}<Said />{/if}
+    {#if writes}<Said tool={shopping} onundo={(rev) => changeShopping({ action: "undo", rev })} />{/if}
   {/if}
 </div>
 

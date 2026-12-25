@@ -130,19 +130,44 @@ def shopping_samples(tools):
     yield {"action": "list_add", "name": "Another"}
 
 
+def cargo_samples(tools):
+    """One of each thing the Ledger's page can ask for, on what was added there."""
+    c = tools.tool("cargo")
+    mine = lambda what: next(  # noqa: E731
+        t["id"] for t in c.state()["things"] if t["what"] == what and t["free"]
+    )
+    yield {"action": "look"}
+    yield {"action": "add", "name": "Example Hauler", "kind": "ship", "place": "Area18"}
+    yield {"action": "add", "name": "Example Shield", "amount": 9, "place": "Lorville"}
+    shield = mine("Example Shield")
+    yield {"action": "move", "id": shield, "amount": 2, "into": mine("Example Hauler")}
+    yield {"action": "used", "id": shield, "amount": 1}
+    yield {"action": "undo", "rev": c.rev}
+    yield {"action": "sold", "id": shield, "amount": 2, "price": 900}
+    yield {"action": "lost", "id": shield, "amount": 1}
+    yield {"action": "known", "id": shield}
+    yield {"action": "forget", "id": shield}
+
+
 SAMPLES = {
     "mining": mining_samples,
     "refinery": refinery_samples,
     "finder": finder_samples,
     "shopping": shopping_samples,
+    "cargo": cargo_samples,
 }
 QUIET = {
     "mining": {"captures_auto", "captures_delete", "capture", "read", "sales"},
     "refinery": {"sales"},
     "shopping": {"plan"},
+    "cargo": {"look"},
 }
 """What changes no record of the player's: a switch, a file, a reading to check, a longer list."""
-EVERYBODYS = {"refinery": {"ships"}, "mining": {"owned"}}
+EVERYBODYS = {
+    "refinery": {"ships"},
+    "mining": {"owned"},
+    "cargo": {"things", "gone", "places"},
+}
 """What a tool shows of everything you have, whichever tool added it: any ship's ore can be
 refined, and any ship you own can join Quarry.
 The rest of its page is its own, and stays as it was."""
@@ -370,7 +395,7 @@ def test_every_tool_has_a_route_and_mistakes_are_answered(monkeypatch):
     asyncio.run(main())
 
 
-DEVICES = {"mining": "280.2", "refinery": "309.2", "shopping": "290.6"}
+DEVICES = {"mining": "280.2", "refinery": "309.2", "shopping": "290.6", "cargo": "356.5"}
 """The tools a device with Full control may change, and the decision that says so."""
 
 

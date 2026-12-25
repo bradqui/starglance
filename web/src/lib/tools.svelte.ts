@@ -109,7 +109,7 @@ export interface ToolHostInfo {
 
 /** The tools in the Tool pick list: in the agent's order (toolregistry.py). A tool's name is a
  * place and only what's shown; its id is what everything is kept under, and never changes. */
-export type ToolId = "mining" | "refinery" | "finder" | "shopping";
+export type ToolId = "mining" | "refinery" | "finder" | "shopping" | "cargo";
 export const TOOLS: { id: ToolId; name: string; sub: string; icon: string }[] = [
   {
     id: "mining",
@@ -138,6 +138,13 @@ export const TOOLS: { id: ToolId; name: string; sub: string; icon: string }[] = 
     sub: "What you need, and where to get it",
     // A clipboard: its board, its clip and its lines.
     icon: "M5.5 3.5h-2v10.5h9V3.5h-2 M5.5 2h5v3h-5z M6 8h4 M6 11h4",
+  },
+  {
+    id: "cargo",
+    name: "Ledger",
+    sub: "Everything you have, and where it is",
+    // An open book: its two pages and the fold between them.
+    icon: "M8 4.6Q5.4 2.9 1.8 3.2v9Q5.4 11.9 8 13.6Q10.6 11.9 14.2 12.2v-9Q10.6 2.9 8 4.6z M8 4.6v9",
   },
 ];
 
@@ -225,6 +232,13 @@ async function post(path: string, body: Record<string, unknown>): Promise<Record
 /** Ask a tool to do something (its `do_<action>`): its answer, or an Error in plain words. */
 export async function toolCall<T = unknown>(tool: ToolId, body: Record<string, unknown>): Promise<T> {
   return (await post(tool, body)).result as T;
+}
+
+/** What a tool's last change did, with the number to undo it by, or why it couldn't be made. */
+export interface ChangeSaid {
+  text: string;
+  undo: number | null;
+  error: boolean;
 }
 
 export async function sessionCall(body: Record<string, unknown>): Promise<ToolSession | null> {

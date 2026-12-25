@@ -26,14 +26,14 @@
   import { lists, openLists, switchUex, UEX_URL } from "../../../lib/lists.svelte";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
-  import { addToList, listedIds, shopping, wantedOn, type ShoppingPart } from "../../../lib/shopping.svelte";
+  import { addToList, changeShopping, listedIds, shopping, wantedOn, type ShoppingPart } from "../../../lib/shopping.svelte";
   import type { ToolHostInfo } from "../../../lib/tools.svelte";
   import Ask from "../../settings/Ask.svelte";
   import Group from "../../settings/Group.svelte";
   import Row from "../../settings/Row.svelte";
   import Seg from "../../settings/Seg.svelte";
   import AddingTo from "../shopping/AddingTo.svelte";
-  import Said from "../shopping/Said.svelte";
+  import Said from "../Said.svelte";
   import SectionTile from "../SectionTile.svelte";
   import FinderDetail from "./FinderDetail.svelte";
   import "../shop.css";
@@ -468,6 +468,6 @@
         </section>
       {/if}
     </div>
-    {#if adds}<Said />{/if}
+    {#if adds}<Said tool={shopping} onundo={(rev) => changeShopping({ action: "undo", rev })} />{/if}
   {/if}
 </div>

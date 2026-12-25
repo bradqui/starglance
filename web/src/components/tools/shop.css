@@ -166,6 +166,7 @@
 }
 .shop .pickers {
   display: flex;
+  min-width: 0; /* a long place name is cut off, and never makes the row wider than the page */
   gap: 8px;
 }
 .shop .pickers > select {

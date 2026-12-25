@@ -161,6 +161,40 @@ class Ledger:
             args.append(within)
         return self.db.execute(sql + " ORDER BY h.created, h.rowid", args).fetchall()
 
+    def everything(self) -> list[sqlite3.Row]:
+        """All you still have, of every kind, oldest first."""
+        return self.db.execute(
+            ENTRY + "WHERE h.phase != 'gone' ORDER BY h.created, h.rowid"
+        ).fetchall()
+
+    def left(self, whys: Iterable[str], most: int) -> list[sqlite3.Row]:
+        """What left your hands in one of these ways, whatever it is, the last first."""
+        whys = [*whys]
+        return self.db.execute(
+            ENTRY + f"WHERE h.phase = 'gone' AND h.state IN ({','.join('?' * len(whys))}) "
+            "ORDER BY h.last_known DESC, h.rowid DESC LIMIT ?",
+            (*whys, most),
+        ).fetchall()
+
+    def places(self) -> list[dict]:
+        """Where the things you have are, and what the game said of each place, if it has."""
+        return [
+            dict(r)
+            for r in self.db.execute(
+                "SELECT label, system, body, landing FROM places WHERE id IN "
+                "(SELECT place_id FROM holdings WHERE phase != 'gone') ORDER BY label"
+            )
+        ]
+
+    def counts(self) -> dict[str, float]:
+        """How much of each entry something counts on: a list, an op."""
+        return {
+            r["holding_id"]: float(r["n"])
+            for r in self.db.execute(
+                "SELECT holding_id, SUM(amount) AS n FROM claims GROUP BY holding_id"
+            )
+        }
+
     def names(self, kind: str) -> list[str]:
         """Every name one of this kind has had, gone ones' too."""
         return [
@@ -959,6 +993,42 @@ class Ledger:
             "DELETE FROM records WHERE tool = ? AND subject_id = ? AND measure = 'aUEC'",
             (tool, subject_id),
         )
+
+    def bought_with(self, eid: str) -> list[str]:
+        """The entries that came from the same purchases as this one: what was split off it, or
+        what it was split off, gone ones too."""
+        return [
+            r["holding_id"]
+            for r in self.db.execute(
+                "SELECT DISTINCT holding_id FROM origins WHERE kind = 'purchase' "
+                "AND holding_id != ? AND source_id IN "
+                "(SELECT source_id FROM origins WHERE kind = 'purchase' AND holding_id = ?)",
+                (eid, eid),
+            )
+        ]
+
+    def unbuy(self, db: sqlite3.Connection, eid: str) -> None:
+        """What was entered as bought never was: its Expense goes, whichever tool wrote it, but
+        for the share of what was split off it, which was."""
+        for s, amount in self.came(eid).items():
+            if s.kind != "purchase":
+                continue
+            whole = db.execute(
+                "SELECT SUM(amount) FROM origins WHERE kind = 'purchase' AND source_id = ?",
+                (s.id,),
+            ).fetchone()[0]
+            if whole - amount <= EPS:
+                db.execute("DELETE FROM records WHERE id = ?", (s.id,))
+            else:
+                db.execute(
+                    "UPDATE records SET amount = ROUND(amount * ?) WHERE id = ?",
+                    ((whole - amount) / whole, s.id),
+                )
+            db.execute(
+                "UPDATE origins SET kind = 'had', source_id = '' WHERE holding_id = ? "
+                "AND kind = 'purchase' AND source_id = ?",
+                (eid, s.id),
+            )
 
     def money_of(self, sid: str) -> tuple[int, int]:
         """What a session's things sold for, and what they cost, so far."""

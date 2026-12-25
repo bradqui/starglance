@@ -13,17 +13,20 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 | The contract | `toolkit.py`, `toolregistry.py` | What a tool is, and which there are |
 | Shared names | `toolmaterials.py` | Ore names and quality bands |
 | Selling | `toolsales.py` | Material sold or handed in, and taken back: a tool that has some is a `Selling` |
+| Undo | `toolchanges.py` | The last change taken back, every row as it was: a tool with it is a `Changing`, and names each row it touches first |
 | A tool | `toolmining.py` (Quarry) | One class |
 | The page | `web/src/components/tools/` | `ToolsView` hosts; `pages.ts` says which page draws a tool |
 
 ## Its name and its id
 
-- **A tool is named after a place** you'd go to do its work: Quarry (id `mining`), Refinery, Market (the Finder) and Requisitions (Shopping), then Cargo Hold and Spacedock.
+- **A tool is named after a place** you'd go to do its work: Quarry (id `mining`), Refinery, Market (the Finder) and Requisitions (Shopping), then Spacedock. **The Ledger is the exception** (id `cargo`, decision 356.3): it's named for what it is, since it will hold more than what you own.
 - **The name is only shown:** `label` in its class, `name` in `TOOLS`, the guide. Its line in the picker says what it does, since the name alone may not.
 - **The id is for good:** the route, the records, saved choices and file names go by it. A new name never changes it.
 - **What a player does keeps its own word:** Quarry has mining sessions and mining ships.
 
 ## What you have: the ledger
+
+`Ledger` in `toolledger.py` is the store every tool shares. The tool a player sees as **Ledger** (id `cargo`, `toolcargo.py`) is a page that shows it, and has no store of its own. In these docs "the ledger" is the store.
 
 **Everything you have is one entry** in `holdings`: 3.1 SCU of Gold, twelve medpens, a ship. One that can hold things has a row in `containers` too, under the same id, with a name and a capacity. So a ship is an item on a shopping list and what holds your bags, once.
 

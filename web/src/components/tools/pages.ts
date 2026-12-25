@@ -2,6 +2,7 @@
 // view. Its entry in lib/tools.svelte.ts names it; the agent's is in toolregistry.py.
 import type { Component } from "svelte";
 import type { ToolHostInfo, ToolId } from "../../lib/tools.svelte";
+import CargoPage from "./cargo/CargoPage.svelte";
 import FinderPage from "./finder/FinderPage.svelte";
 import MiningPage from "./mining/MiningPage.svelte";
 import RefineryPage from "./refinery/RefineryPage.svelte";
@@ -28,4 +29,5 @@ export const PAGES: Record<ToolId, ToolPage> = {
   refinery: { page: RefineryPage, sessions: false, devices: true },
   finder: { page: FinderPage, sessions: false, recordless: true, wide: true },
   shopping: { page: ShoppingPage, sessions: false, devices: true, wide: true },
+  cargo: { page: CargoPage, sessions: false, devices: true, wide: true },
 };

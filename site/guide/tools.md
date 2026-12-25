@@ -6,12 +6,13 @@ description: "Starglance's Tools view keeps your own records on your PC, such as
 
 **Tools** is a view of its own, beside Cockpit and Fleet: your own work over hours and days, with the game running or not. Pick it from the **View** list in the top bar, and the tool from the **Tool** list beside it. On a phone it's **Tools** in the bar along the bottom. With more than one tool, the button at the top says which one you're in: tap it, or tap **Tools** again, to see them all and pick another. To make room, a fleet's **Ops** is inside **Fleet**, beside its roster and cards.
 
-There are four tools, each named after a place:
+There are five tools, each named after a place:
 
 - **Quarry** is for mining: it has your mining sessions, your ships and mining bags, what's in them, and what each run mined.
 - **[Refinery](#refinery)** has your refinery jobs, when each is ready, and the refined material you haven't used yet.
 - **[Market](#market)** shows where items and ships are sold or rented, nearest to you first.
 - **[Requisitions](#requisitions)** keeps lists of what you want and shows which shops to visit.
+- The **[Ledger](#ledger)** shows everything you have and where it is, whichever tool you entered it in.
 
 ## Sessions
 
@@ -91,9 +92,26 @@ Requisitions keeps lists of the items and ships you want, and works out where to
 
 Your lists stay readable if you switch UEX's price lists off, but then there are no prices and no plan of where to go. How is a suggestion based on the prices players reported to UEX. It knows which places are in the same system as you, but not how long each trip takes.
 
+## Ledger
+
+The Ledger shows everything you have in one place: your ships and what's in them, bags, ore and refined material, refinery jobs, and what you got for your lists.
+
+- **By where or by what.** **By where** has a heading for each ship with something in it and for each place, nearest to you first. An empty ship is under the place it's at. **By what** adds up the same thing wherever it is. You can also pick one ship or place, or one kind of thing.
+- **Find something** by its name, or by the ship, bag or station it's in.
+- **Click a thing** to see how much you have, where each part of it is, whether the game showed it or you entered it and when, and whether a list in Requisitions counts on it.
+- **Add** something you have: its name, how many, and where it is. If you use the Market's price lists, it suggests names as you type. If you bought it for a list, use **Got it** in Requisitions instead, which can also keep what you paid.
+- **Change an item or a ship** after you click it: **Move** it to a place or into one of your ships, or say it was **Used**, **Sold** or **Lost**. You can do that with all of them or just some. What you sold it for is optional, and is kept as income. **Still there** updates when you last saw it. **Remove** is for something you entered by mistake. If a list in Requisitions counts it and you didn't add it here, remove it from there instead.
+- **Moving, selling or losing a ship** with things in it asks what happened to them, so nothing disappears from your records by surprise.
+- **Some things are changed in their own tool:** Quarry for ore, bags and mining ships, Refinery for jobs and refined material. There's a button that takes you there. You can't sell or lose a ship here while there's ore, bags or refined material in it.
+- **Undo** takes back the last change you made here, until you make another one or the thing itself changes.
+- **On a phone or tablet** with **Full control**, you can do all of this too. Without it, you can only read the Ledger.
+- **Gone** has the last things you used, sold, handed in or lost.
+
+Starglance only knows what your tools know. The game doesn't tell it what's in your inventory or your ship's hold.
+
 ## Where they're kept
 
-Your sessions, ships, bags, what's in them, your rates, your refinery jobs and your shopping lists are kept on your PC only, in `%LOCALAPPDATA%\Starglance\tools`, with a copy a day for a week in its `backups` folder. They're never in a problem report and never sent to your fleet. A phone or tablet paired with *Show on other devices* can see them and start or end a session. With **Full control** switched on for it, it can also change Quarry (ships, bags, Update contents, Read the screen, rates), Refinery and your shopping lists, as the PC does. Entering or deleting a session is done on the PC.
+Your sessions, ships, bags, what's in them, your rates, your refinery jobs, your shopping lists and what you enter in the Ledger are kept on your PC only, in `%LOCALAPPDATA%\Starglance\tools`, with a copy a day for a week in its `backups` folder. They're never in a problem report and never sent to your fleet. A phone or tablet paired with *Show on other devices* can see them and start or end a session. With **Full control** switched on for it, it can also change Quarry (ships, bags, Update contents, Read the screen, rates), Refinery, your shopping lists and the Ledger, as the PC does. Entering or deleting a session is done on the PC.
 
 The PTU and the other test servers have records of their own, in a folder beside LIVE's: they're separate characters, and they get wiped. The Tools page follows the game Starglance is reading, and says so when it isn't LIVE. HOTFIX plays on your LIVE progress, so it uses LIVE's records.
 
