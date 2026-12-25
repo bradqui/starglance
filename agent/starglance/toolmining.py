@@ -1,5 +1,5 @@
-"""Mining: your ships and bags, what's in them, and what a session mined (spec decisions
-272.1 to 272.4; spaceport ``product/tools/mining.md``).
+"""Quarry (its id is ``mining``): your ships and bags, what's in them, and what a session
+mined (spec decisions 272.1 to 272.4; spaceport ``product/tools/mining.md``).
 
 The game says nothing about ore (no scan, extraction or cargo in the feed), so what's aboard
 is **entered**: the player copies the game's cargo panel into **Update contents**, and the
@@ -91,10 +91,10 @@ def _order(line: sqlite3.Row) -> tuple:
 
 
 class Mining(Selling):
-    """The Mining tool: your ships, bags and what's in them, and what your sessions mined."""
+    """The Quarry tool: your ships, bags and what's in them, and what your sessions mined."""
 
     id = "mining"
-    label = "Mining"
+    label = "Quarry"
     activity = Activity("mining", "Mining", operator="mining")
     sells = CARGO
 
