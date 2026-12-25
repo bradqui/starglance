@@ -6,9 +6,9 @@ description: "Starglance's Tools view keeps your own records on your PC, such as
 
 **Tools** is a view of its own, beside Cockpit and Fleet: your own work over hours and days, with the game running or not. Pick it from the **View** list in the top bar, and the tool from the **Tool** list beside it. On a phone it's **Tools** in the bar along the bottom. With more than one tool, the button at the top says which one you're in: tap it, or tap **Tools** again, to see them all and pick another. To make room, a fleet's **Ops** is inside **Fleet**, beside its roster and cards.
 
-There are three tools so far:
+There are three tools, each named after a place:
 
-- **Mining** has your mining sessions, your ships and mining bags, what's in them, and what each run mined.
+- **Quarry** is for mining: it has your mining sessions, your ships and mining bags, what's in them, and what each run mined.
 - **[Refinery](#refinery)** has your refinery jobs, when each is ready, and the refined material you haven't used yet.
 - **[Market](#market)** shows where items and ships are sold or rented, nearest to you first.
 
@@ -20,11 +20,11 @@ A session is one run: a few hours of mining, say.
 - **Time in the game** only counts while the game is sending to Starglance, so a crash or a break doesn't add to it.
 - **Ships and places** are noted as you go: a session can use a Prospector and the Liberator you unload into.
 - **Ending:** click **End session**. If you quit the game, the view suggests ending it; going back in carries it on. A session with nothing happening for 4 hours ends by itself.
-- **History:** your past sessions are in Mining's **Settings**, under **History**.
+- **History:** your past sessions are in Quarry's **Settings**, under **History**.
 - **Forgot to start one?** Enter it afterwards there, with rough times.
 - **Delete**, there too, removes a session you started by mistake.
 
-## Mining
+## Quarry
 
 The game doesn't tell Starglance anything about ore, so you copy it from the game's cargo panel. It's quick, because you only change what changed.
 
@@ -43,23 +43,23 @@ The game doesn't tell Starglance anything about ore, so you copy it from the gam
   What you mined still counts: lost ore is shown beside it, in the session and in History. If you only typed something wrong, fix it in Update contents instead.
 - **Sold it raw, or handed it in for a contract?** **Sell…** on a ship's card: type what you got beside each line you sold (all of it unless you type less), and Starglance takes it out of the ship and its bags. What you mined doesn't change. Your sales are in **Settings** → **Sold**, where **Undo** puts one back. If a bag it was in is gone by then, that part goes in the ship's own hold.
 - **Inert** fills bags like ore but has no value and never counts as mined.
-- **On a phone:** tap a ship to pick it. The top of Mining shows that ship: how full it is, a bar of what's in it, and big **Update contents** and **Capture Cargo** buttons for it. It starts on the mining ship you're in. Update contents opens over the whole screen, with Save at the bottom. Your ships fold to one row each; the arrow opens one. The ore table is further down.
+- **On a phone:** tap a ship to pick it. The top of Quarry shows that ship: how full it is, a bar of what's in it, and big **Update contents** and **Capture Cargo** buttons for it. It starts on the mining ship you're in. Update contents opens over the whole screen, with Save at the bottom. Your ships fold to one row each; the arrow opens one. The ore table is further down.
 - **Colours:** each ore you hold has a colour of its own, the same in the ore table, in Update contents and in every bag's bar, so you can see what's in each bag at a glance. An ore keeps its colour while you hold it. Hover over or tap a bar to see what's in it.
-- **Your rates** (in **Settings**, at the top of Mining): a price per SCU for each ore, which Starglance remembers. What you mine is valued at the rate you had then, so changing a rate later never changes an old run. History shows what each session mined and what it has made so far, with aUEC per hour of time in the game: an estimate at your rates (≈) until something sells, then what it sold for, an estimate of the rest, and less what refining it cost. When ore from two runs is sold together, each gets its share by how much of the ore was its. What was lost is no longer counted as worth anything.
+- **Your rates** (in **Settings**, at the top of Quarry): a price per SCU for each ore, which Starglance remembers. What you mine is valued at the rate you had then, so changing a rate later never changes an old run. History shows what each session mined and what it has made so far, with aUEC per hour of time in the game: an estimate at your rates (≈) until something sells, then what it sold for, an estimate of the rest, and less what refining it cost. When ore from two runs is sold together, each gets its share by how much of the ore was its. What was lost is no longer counted as worth anything.
 - Ore that was already aboard when no session was running, or that's put in a carrier by hand, is ore you had, not ore you mined.
 
 ## Refinery
 
 The game doesn't tell Starglance about refineries either, so you copy a job from the terminal when you start it.
 
-- **Start a job:** in Mining, **Refine ›** on a ship opens a new job with that ship's ore, or use **+ New job** in Refinery (**New job here** on the refinery you're at fills in its name). Pick the refinery and the process, and type the time the terminal shows (*9h 20m*). A job takes ore from one ship.
+- **Start a job:** in Quarry, **Refine ›** on a ship opens a new job with that ship's ore, or use **+ New job** in Refinery (**New job here** on the refinery you're at fills in its name). Pick the refinery and the process, and type the time the terminal shows (*9h 20m*). A job takes ore from one ship.
 - **What goes in:** every ore aboard is switched on. Switch one off, or type less, to leave some out. Amounts are in cSCU, as on the terminal (100 cSCU is 1 SCU). Type the terminal's yield for each line and the cost too if you want them; they can be left empty. The cost is kept as an expense of the runs the ore came from, shared by how much each put in. Inert can't be refined, so it stays aboard.
 - **Leaving ore out:** Starglance keeps it in your ship. It isn't known yet whether the terminal does, so check your ship after.
 - **When it's ready:** jobs are listed by refinery, with where you are first and a countdown on each. Click a job when you collect it, check what came back against the terminal, say where it went (the station's inventory or one of your ships), and click **Collected**.
 - **Stopped it early?** Type what came back and click **Stopped early…**.
 - **Entered it wrong?** **Entered wrong…** takes the job off, puts its ore back in your ship and takes its cost back out.
 - **Sell it:** click refined material, type how much you sold, what you got for it in all and where, and click **Sold**. **Sold** further down lists your sales; **Undo** takes one back if you typed it wrong.
-- **Refined material** stays on the list, by where it is (what two jobs gave of one material and quality, in one place, is one line), until you sell it, or take it off as used or lost. You can also move it. In a ship, it shows on the ship's card in Mining, and it never counts as mined.
+- **Refined material** stays on the list, by where it is (what two jobs gave of one material and quality, in one place, is one line), until you sell it, or take it off as used or lost. You can also move it. In a ship, it shows on the ship's card in Quarry, and it never counts as mined.
 - **Which run it came from:** Starglance remembers it for every job. When ore from two runs is mixed in your bags and only part of it is refined, it's shared between the runs by how much each put in.
 
 ## Market
@@ -77,7 +77,7 @@ The prices are what players reported, so the shop in the game may charge somethi
 
 ## Where they're kept
 
-Your sessions, ships, bags, what's in them, your rates and your refinery jobs are kept on your PC only, in `%LOCALAPPDATA%\Starglance\tools`, with a copy a day for a week in its `backups` folder. They're never in a problem report and never sent to your fleet. A phone or tablet paired with *Show on other devices* can see them and start or end a session. With **Full control** switched on for it, it can also change Mining (ships, bags, Update contents, Read the screen, rates) and Refinery, as the PC does. Entering or deleting a session is done on the PC.
+Your sessions, ships, bags, what's in them, your rates and your refinery jobs are kept on your PC only, in `%LOCALAPPDATA%\Starglance\tools`, with a copy a day for a week in its `backups` folder. They're never in a problem report and never sent to your fleet. A phone or tablet paired with *Show on other devices* can see them and start or end a session. With **Full control** switched on for it, it can also change Quarry (ships, bags, Update contents, Read the screen, rates) and Refinery, as the PC does. Entering or deleting a session is done on the PC.
 
 The PTU and the other test servers have records of their own, in a folder beside LIVE's: they're separate characters, and they get wiped. The Tools page follows the game Starglance is reading, and says so when it isn't LIVE. HOTFIX plays on your LIVE progress, so it uses LIVE's records.
 
