@@ -13,6 +13,7 @@ is, and the mining bags it has room for. Quarry asks first; what fits any mount 
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from typing import Any, NamedTuple
 
@@ -25,6 +26,11 @@ VERSION = 1
 """Of what's kept, so a change in how it's read reads it again."""
 DEEPEST = 8
 """How far a part on a part on a part is followed: the game's go four deep."""
+
+_COPY = re.compile(r"_(pu|ai|ea|unmanned|mission|template|derelict)(_|$)", re.IGNORECASE)
+"""In the class of a ship the game flies itself, or uses for a mission or a test."""
+_NAMED = "@vehicle_name"
+"""What a ship's name goes by in the text file, before its class."""
 
 OWN_ONLY = frozenset({"GAMA_Hyun"})
 """Ships that take only the bags they come with, whatever the files allow: the maker said so
@@ -54,6 +60,8 @@ class ShipFacts:
         needs = {c: frozenset(b["needs"]) for c, b in read["bags"].items()}
         self.ships: dict[str, Ship] = {}
         self._ids: dict[str, str] = {}
+        self._classes: dict[str, str] = {}
+        """In lower case, with what the text file calls it where that's another."""
         self._names: dict[frozenset[str], str | None] = {}
         for cls, s in read["ships"].items():
             stock = [b for b in s["bags"] if b in self.bags]
@@ -63,6 +71,9 @@ class ShipFacts:
                 bags += [b for b in self.bags if b not in bags and needs[b] in like]
             self.ships[cls] = Ship(cls, s["name"], len(stock), tuple(bags))
             self._ids[s["id"]] = cls
+            self._classes[cls.lower()] = cls
+            if s["also"]:
+                self._classes.setdefault(s["also"], cls)
             maker = frozenset(ship_words(s["maker"]))
             words = frozenset(ship_words(s["name"]))
             for named in {words, words - {s["name"].split()[0].lower()}, words | maker}:
@@ -73,9 +84,8 @@ class ShipFacts:
         """The model an entry is: by its class, by the price lists' id, which is the game's
         own, or by its name when only one ship has it."""
         kind, _, rest = (what_id or "").partition(":")
-        if kind == "class" and rest in self.ships:
-            return self.ships[rest]
-        cls = self._ids.get(rest.lower()) if kind == "uuid" else None
+        ids = {"class": self._classes, "uuid": self._ids}.get(kind, {})
+        cls = ids.get(rest.lower())
         return self.ships.get(cls or self._names.get(frozenset(ship_words(name))) or "")
 
 
@@ -96,16 +106,18 @@ class _Reading(Look):
         return out
 
     def bag(self, cls: str, parts: dict[str, Any]) -> dict | None:
-        """One that holds mined ore on a ship: a cargo container with a set capacity."""
+        """One that holds mined ore on a ship: a cargo container with a set capacity (the
+        game's other cargo containers have none). ``name`` is "" where the text file hasn't
+        got it."""
         what = self.go(self.go(parts.get("SAttachableComponentParams")).get("AttachDef"))
         if (what.get("Type"), what.get("SubType")) != ("Container", "Cargo"):
             return None
         holds = self.go(self.go(parts.get("ResourceContainer")).get("capacity"))
         scu = holds.get("standardCargoUnits") or 0
         name = self.text(self.go(what.get("Localization")).get("Name"))
-        if scu <= 0 or not name:  # one folded away on the ship holds nothing
+        if scu <= 0:  # one folded away on the ship holds nothing
             return None
-        needs = sorted((what.get("RequiredTags") or "").lower().split())
+        needs = sorted((what.get("RequiredTags") or "").lower().replace("$", "").split())
         return {"id": self.entities[cls].id, "name": name, "scu": round(scu, 3), "needs": needs}
 
     def aboard(self, loadout: Any, deep: int = 0) -> Iterator[str]:
@@ -113,17 +125,21 @@ class _Reading(Look):
         if deep > DEEPEST:
             return
         for entry in map(self.go, self.go(loadout).get("entries") or ()):
+            # By reference, by class, or both, which then differ now and then: the reference
+            # is the one that's sure to be there.
             ref = entry.get("entityClassReference")
             named = self.db.by_id.get(ref.id) if ref is not None else None
-            cls = named.name.rsplit(".", 1)[-1] if named else entry.get("entityClassName")
+            cls = named.name.rsplit(".", 1)[-1] if named else entry.get("entityClassName") or ""
+            cls = cls.strip()
             if cls:
                 yield cls
             yield from self.aboard(entry.get("loadout"), deep + 1)
 
 
 def extract(data: bytes, ini: str) -> dict:
-    """``{"ships": {class: {id, name, maker, bags}}, "bags": {class: {id, name, scu, needs}},
-    "left": ships that couldn't be told apart}``. A ship's ``bags``: one for each it has."""
+    """``{"ships": {class: {id, name, maker, also, bags}}, "bags": {class: {id, name, scu,
+    needs}}, "left": ships that couldn't be told apart}``. A ship's ``bags``: one for each it
+    has; ``also``: the class its name goes by, where that's another."""
     reading = _Reading(GameDb(data), texts(ini))
     bags: dict[str, dict] = {}
     named: dict[str, dict[str, dict]] = {}
@@ -138,7 +154,9 @@ def extract(data: bytes, ini: str) -> dict:
         maker = reading.go(reading.go(vehicle.get("manufacturer")).get("Localization"))
         loadout = reading.go(parts.get("SEntityComponentDefaultLoadoutParams")).get("loadout")
         aboard = [lower.get(c.lower(), c) for c in reading.aboard(loadout)]
+        key = vehicle["vehicleName"].lower().removeprefix(_NAMED)
         named.setdefault(name, {})[cls] = {
+            "also": key if key != cls.lower() else "",
             "id": record.id,
             "name": name,
             "maker": reading.text(maker.get("Name")),
@@ -147,14 +165,24 @@ def extract(data: bytes, ini: str) -> dict:
     ships: dict[str, dict] = {}
     left = 0
     for same in named.values():
-        # The game has copies of a ship under its name, for its own pilots and tests, with
-        # more on the end of the class: the player's is the one they're all called after.
-        first = min(same, key=lambda c: (len(c), c))
-        rest = [c for c in same if not c.lower().startswith(f"{first.lower()}_")]
-        left += len(rest) - 1
-        ships |= {c: same[c] for c in rest}
+        # The game has up to 31 copies of a ship under its name, for its own pilots and
+        # missions. The player's is the one the name is called after, else one that isn't
+        # marked as a copy; and a copy has more on the end of the class.
+        may = [c for c in same if not same[c]["also"]] or [c for c in same if not _COPY.search(c)]
+        if not may:
+            continue
+        first = min(may, key=lambda c: (len(c), c))
+        rest = [c for c in may if not c.lower().startswith(f"{first.lower()}_")]
+        left += len(rest)
+        ships |= {c: same[c] for c in (first, *rest)}
+    for ship in ships.values():
+        if ship["also"] in {c.lower() for c in ships}:
+            ship["also"] = ""
     for ship in ships.values():
         ship["bags"] = [c for c in ship["bags"] if c in bags]
+        for c in ship["bags"]:  # one the text file has no name for goes by its ship
+            bags[c]["name"] = bags[c]["name"] or f"{ship['name']} bag"
+    bags = {c: b for c, b in bags.items() if b["name"]}
     stock = {c for s in ships.values() for c in s["bags"]}
     seen = {_same(bags[c]) for c in stock}
     for cls in sorted(set(bags) - stock, key=lambda c: (len(c), c)):

@@ -68,14 +68,14 @@ class Game(GameDbFile):
         t("SEntityComponentDefaultLoadoutParams", {"loadout": ptr("Loadout")}, "Part")
         t("EntityClassDefinition", {"Components": ("list", ptr("Part"))})
 
-    def key(self, text: str) -> str:
-        key = f"T_{len(self.said)}"
+    def key(self, text: str, key: str = "") -> str:
+        key = key or f"T_{len(self.said)}"
         self.said[key] = text
         return f"@{key}"
 
     def bag(self, cls: str, name: str, scu: float, needs: str = "", sub="Cargo") -> str:
         what = {"Type": "Container", "SubType": sub, "RequiredTags": needs}
-        what["Localization"] = {"Name": self.key(name)}
+        what["Localization"] = {"Name": self.key(name) if name else "@not_there"}
         parts = [
             ("SAttachableComponentParams", {"AttachDef": what}),
             (
@@ -87,8 +87,10 @@ class Game(GameDbFile):
             f"EntityClassDefinition.{cls}", "EntityClassDefinition", {"Components": parts}
         )
 
-    def ship(self, cls: str, name: str, *entries: dict, maker: str | None = None) -> str:
-        parts: list = [None, ("VehicleComponentParams", {"vehicleName": self.key(name)})]
+    def ship(self, cls: str, name: str, *entries: dict, maker=None, called="") -> str:
+        """``called``: the class its name goes by, when it isn't its own."""
+        key = self.key(name, f"vehicle_Name{called or cls}")
+        parts: list = [None, ("VehicleComponentParams", {"vehicleName": key})]
         if maker:
             parts[1][1]["manufacturer"] = maker
         loadout = {"loadout": ("Manual", {"entries": list(entries)})}
@@ -120,12 +122,16 @@ def game() -> dict:
     g.bag("pod_bigger", "Test Yards Ore Pod XL", 20, "TEST_Digger")
     g.bag("pod_unnamed", "", 9)
     g.bag("fuel", "Fuel Pod", 9, sub="Fuel")
-    g.bag("pod_hyun", "Example Hyun Ore Pod", 8)
+    g.bag("pod_hyun", "", 8, "GAMA_Hyun")
     yards = g.record("M", "SCItemManufacturer", {"Localization": {"Name": g.key("Test Yards")}})
     four = [{"entityClassReference": small} for _ in range(4)]
     g.ship("MISC_Prospector", "MISC Prospector", *four, on("pod_folded"), on("seat"))
-    g.ship("MISC_Prospector_PU_AI", "MISC Prospector", *four)
-    g.ship("ARGO_MOLE", "Argo MOLE", on("arm", *[on(MOLE.upper()) for _ in range(8)]))
+    g.ship("MISC_Prospector_PU_AI", "MISC Prospector", *four, called="MISC_Prospector")
+    g.ship("AAA_AI_1", "MISC Prospector", called="MISC_Prospector")
+    g.ship("TEST_Barge_GS", "Test Barge", called="TEST_Barge")
+    g.ship("TEST_Barge_PU_AI_1", "Test Barge", called="TEST_Barge")
+    g.ship("TEST_Wreck_Derelict", "Test Wreck", called="TEST_Wreck")
+    g.ship("ARGO_MOLE", "Argo MOLE", on("arm", *[on(f" {MOLE.upper()}") for _ in range(8)]))
     g.ship("TEST_Digger", "Test Digger", on("pod_big"), on("pod_big"), maker=yards)
     g.ship("GAMA_Hyun", "Gatac Hyun", *[on("pod_hyun")] * 4)
     g.ship("TEST_Kite_K7CM", "Test K7C-M Super Kite Mk II", on("seat"), maker=yards)
@@ -142,7 +148,10 @@ def ships(game) -> ShipFacts:
 
 def test_a_ship_is_what_the_game_calls_it_and_the_bags_it_comes_with(game):
     assert list(game["ships"]["MISC_Prospector"]["bags"]) == [PROSPECTOR] * 4, "not a folded one"
-    assert "MISC_Prospector_PU_AI" not in game["ships"], "the game's own pilots' copy"
+    assert not {"MISC_Prospector_PU_AI", "AAA_AI_1"} & set(game["ships"]), "for its own pilots"
+    assert "TEST_Barge_GS" in game["ships"] and "TEST_Barge_PU_AI_1" not in game["ships"]
+    assert "TEST_Wreck_Derelict" not in game["ships"]
+    assert game["bags"]["pod_hyun"]["name"] == "Gatac Hyun bag", "it has no name of its own"
     assert game["ships"]["ARGO_MOLE"]["bags"] == [MOLE] * 8, "on what's on it, in any case"
     assert game["ships"]["TEST_Digger"]["maker"] == "Test Yards"
     assert "TEST_Nobody" not in game["ships"], "no real name"
@@ -154,7 +163,7 @@ def test_which_bags_go_on_a_ship(ships):
     def of(cls: str) -> tuple:
         return ships.ships[cls].slots, set(ships.ships[cls].bags)
 
-    assert of("MISC_Prospector") == (4, {PROSPECTOR, MOLE, "pod_hyun"})
+    assert of("MISC_Prospector") == (4, {PROSPECTOR, MOLE})
     assert ships.ships["ARGO_MOLE"].bags[0] == MOLE, "the one it comes with first"
     assert of("TEST_Digger") == (2, {"pod_big", "pod_bigger"}), "only what asks for that ship"
     assert of("GAMA_Hyun") == (4, {"pod_hyun"}), "the maker said nothing else"
@@ -172,6 +181,8 @@ def test_which_bags_go_on_a_ship(ships):
         (None, "K7C Kite Mk II", None),
         (None, "Test Twin", None),
         ("uuid:00000000-0000-0000-0000-000000000000", "Digger", "TEST_Digger"),
+        ("class:test_digger", None, "TEST_Digger"),
+        ("class:TEST_Barge", None, "TEST_Barge_GS"),
         ("class:TEST_New", "Something", None),
         (None, None, None),
     ],

@@ -277,6 +277,8 @@ class ToolSessions:
         if self._named == (cls, self._seen[0], self.store.db.total_changes):
             return  # nothing was written since: no ship was added
         may = name | {cls.split("_")[0].lower()}
+        if self.ships is not None and (ship := self.ships.ship(f"class:{cls}", None)) is not None:
+            cls = ship.cls  # one id, however the feed spells it
         unnamed = [
             r["id"]
             for r in self.ledger.entries("ship")
