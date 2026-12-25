@@ -56,6 +56,8 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 - **What you have that nothing counts on** is `spare(…)`, and what counts for something is `counted(…)`.
 - **Taking a change back:** `picture` an entry before and after it, and `put_back` undoes that one change, or refuses when the entry changed since.
 - **Your own details only:** `self.details(row)` and `self.set_details(…)`. Another tool's rows can be of the same kind and have none of yours.
+- **Off your tool isn't gone** (decision 357.1): before a tool takes away something whole, it asks `ledger.others(row, self.id)`. When anything else uses it (another tool's details, a claim), the player is asked "Do you still have it?": yes is `end_details`, no is `gone`.
+- **`gone` takes everything inside with it**, so ask what became of what's aboard first, whichever tool put it there: `lines` for material, `things` for the rest.
 - **A thing you own joins your tool when the player says so** (or by using it, as a mining session does), not because it exists.
 
 ## What happened: records and events

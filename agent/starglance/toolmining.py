@@ -650,7 +650,7 @@ class Mining(Selling):
         still: bool | None = None,
     ) -> dict:
         """Take a ship off your list. ``still``: you still have it, so it's only off Quarry's;
-        needed when anything else uses it (``Ledger.others``), and what isn't Quarry's then
+        needed when anything else uses it (``Ledger.others``, decision 357.1), and what isn't Quarry's then
         stays in it. With anything aboard that has to go, ``aboard`` says what became of it
         (decision 308.1): ``lost``; ``ship``, moved to your ship ``to`` (its attached bags on a
         mining ship's rack while there's room, the rest stowed); or ``station``, all but its

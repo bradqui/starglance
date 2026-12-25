@@ -41,7 +41,7 @@
   const going = $derived(bags.filter((b) => chosen.includes(b.id)));
   const toggle = (id: string) => (chosen = chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
 
-  // The ship: whether you still have it, asked when something else uses it, and what became
+  // The ship: whether you still have it, asked when something else uses it (decision 357.1), and what became
   // of what's aboard. Off Quarry only, what isn't Quarry's stays in it.
   const also = $derived(alsoSaid(ship?.also));
   let kept = $state("yes");
