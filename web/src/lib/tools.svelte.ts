@@ -143,8 +143,8 @@ export const TOOLS: { id: ToolId; name: string; sub: string; icon: string }[] = 
     id: "cargo",
     name: "Ledger",
     sub: "Everything you have, and where it is",
-    // A crate: its outline, its lid's edges and the edge between its sides.
-    icon: "M8 2l5.5 3v6L8 14l-5.5-3V5z M2.5 5L8 8l5.5-3 M8 8v6",
+    // An open book: its two pages and the fold between them.
+    icon: "M8 4.6Q5.4 2.9 1.8 3.2v9Q5.4 11.9 8 13.6Q10.6 11.9 14.2 12.2v-9Q10.6 2.9 8 4.6z M8 4.6v9",
   },
 ];
 
