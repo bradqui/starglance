@@ -4,7 +4,7 @@
 
 ## Changelog
 
-<!-- What players and admins will notice, in plain words, as it should read in the release notes: the release copies this section word for word. A heading groups it if that helps (### New, ### Fixes, ### Fleet page). Put changes to the website under ### The website: they go to the site's own changelog, not the app's What's new. Write None if they won't notice anything. Don't edit CHANGELOG.md or site/changelog.md here. -->
+<!-- What players and admins will notice, in plain words, as it should read in the release notes: the release copies this section word for word. A heading groups it if that helps (### New, ### Fixes, ### Fleet page). Put changes to the website under ### The website: they go to the site's own changelog, not the app's What's new. Write None if they won't notice anything, with nothing else under the same heading. Don't edit CHANGELOG.md or site/changelog.md here. -->
 
 ## Checked
 

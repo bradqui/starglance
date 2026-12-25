@@ -12,9 +12,12 @@
 //   npm run demo     build the demo pages first (public/demo/)
 //   npm run phone    check them (CI runs both); PHONE_SHOTS=<dir> also saves screenshots,
 //                    PHONE_TINY=1 lists the small text, PHONE_OPS=0 skips the ops,
-//                    PHONE_ONLY=<name> checks only the pages whose name starts with it
+//                    PHONE_ONLY=<name> checks only the pages whose name starts with it (the
+//                    ops' pages too: ops, op-member, live-commander…)
 //                    and PHONE_SIZE=<390x844> only that size (PHONE_PORT=<n> lets several
-//                    of those run side by side)
+//                    of those run side by side, with PHONE_HUB_PORT=<n> for the test hub).
+//                    CI runs a leg for each size, all at once (spec decision 351.1), so a
+//                    size added to SIZES goes in .github/workflows/pages.yml too
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
@@ -40,6 +43,11 @@ const SIZES = {
 };
 /** Tablets: the desktop layouts, not the phone's. */
 const TABLETS = new Set(["820x1180", "1180x820"]);
+// (A size that isn't one of these would check nothing and pass.)
+if (process.env.PHONE_SIZE && !SIZES[process.env.PHONE_SIZE]) {
+  console.error(`PHONE_SIZE=${process.env.PHONE_SIZE} isn't a size checked here: ${Object.keys(SIZES).join(", ")}`);
+  process.exit(2);
+}
 
 // Your own layouts (spec decision 283.4): the list in Settings, a new one, and its editor with
 // a gauge selected.
@@ -288,7 +296,7 @@ if (failed) {
 // -- Ops, on a test hub
 
 async function opsCheck() {
-  const hubPort = 8196;
+  const hubPort = Number(process.env.PHONE_HUB_PORT ?? 8196);
   const hub = `http://127.0.0.1:${hubPort}`;
   if (!fs.existsSync(path.join(ROOT, "web", "dist", "index.html"))) {
     const b = spawnSync("npm", ["run", "build", "--prefix", "web"], { cwd: ROOT, stdio: "inherit", shell: process.platform === "win32" });
@@ -348,7 +356,9 @@ async function opsCheck() {
       { name: "live-planner", who: "Leia", hash: `#op=${live}` },
     ];
     for (const [size, viewport] of Object.entries(SIZES)) {
+      if (process.env.PHONE_SIZE && size !== process.env.PHONE_SIZE) continue;
       for (const s of OPS) {
+        if (process.env.PHONE_ONLY && !s.name.startsWith(process.env.PHONE_ONLY)) continue;
         const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
         const page = await ctx.newPage();
         const name = `${s.name} ${size}`;
