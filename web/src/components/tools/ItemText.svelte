@@ -1,0 +1,117 @@
+<script lang="ts">
+  // What the game says about an opened item or ship (decision 359.1): the facts it starts
+  // with, then its words, a few lines until More. Nothing at all when there's none, or while
+  // it's looked for. For every tool that opens an item, under its name.
+  import { fold } from "../../lib/motion";
+  import { parts, textOf } from "../../lib/itemtext";
+
+  let {
+    name,
+    ship = false,
+    said = false,
+  }: {
+    /** Its whole name: it's found by nothing else. */
+    name: string;
+    ship?: boolean;
+    /** The page shows its maker and its kind already. */
+    said?: boolean;
+  } = $props();
+
+  const uid = $props.id();
+  /** What was found and for which thing, so one's is never shown on another. */
+  let found = $state.raw<{ key: string; text: string } | null>(null);
+  // By value: the page's clock makes the things around it anew each second.
+  const key = $derived(`${ship} ${name}`);
+  $effect(() => {
+    const [asked, what, isShip] = [key, name, ship];
+    const stop = new AbortController();
+    textOf(what, isShip, stop.signal).then(
+      (text) => {
+        if (!stop.signal.aborted) found = text ? { key: asked, text } : null;
+      },
+      () => {}, // the page is whole without it
+    );
+    return () => stop.abort();
+  });
+  const it = $derived(found?.key === key ? parts(found.text, said) : null);
+
+  let opened = $state<string | null>(null);
+  const open = $derived(opened === key);
+  let tall = $state(0);
+  let box = $state<HTMLElement | null>(null);
+  let wide = $state(0);
+  /** There's more than the few lines show. */
+  const more = $derived.by(() => {
+    void [wide, tall, it];
+    return !!box && box.scrollHeight > box.clientHeight + 2;
+  });
+</script>
+
+{#if it && (it.facts.length || it.words.length)}
+  <section class="text" aria-label="From the game" transition:fold>
+    {#if it.facts.length}
+      <dl>
+        {#each it.facts as f, i (i)}<div><dt>{f.label}</dt><dd>{f.value}</dd></div>{/each}
+      </dl>
+    {/if}
+    {#if it.words.length}
+      <div class="words" class:open id="{uid}-words" bind:this={box} bind:clientWidth={wide} bind:clientHeight={tall}>
+        {#each it.words as p, i (i)}<p>{p}</p>{/each}
+      </div>
+      {#if more || open}
+        <button type="button" class="set-btn small" aria-expanded={open} aria-controls="{uid}-words" onclick={() => (opened = open ? null : key)}>{open ? "Less" : "More"}</button>
+      {/if}
+    {/if}
+  </section>
+{/if}
+
+<style>
+  .text {
+    display: flow-root;
+    margin: 0 0 12px;
+    padding: 0;
+    border: 0;
+    font-size: 0.84rem;
+    line-height: 1.45;
+    color: var(--text-2);
+    overflow-wrap: anywhere;
+  }
+  dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    margin: 0 0 6px;
+  }
+  dl div {
+    display: flex;
+    gap: 5px;
+  }
+  dt {
+    color: var(--text-3);
+  }
+  dd {
+    margin: 0;
+    color: var(--text);
+  }
+  /* A few lines, so the prices stay in sight; fewer on a phone. */
+  .words {
+    max-height: calc(1.45em * 5);
+    overflow: hidden;
+  }
+  :global(html.phone) .words:not(.open) {
+    max-height: calc(1.45em * 3);
+  }
+  .words.open {
+    max-height: none;
+  }
+  p {
+    margin: 0;
+    white-space: pre-line;
+  }
+  p + p {
+    margin-top: 0.7em;
+  }
+  button {
+    margin-top: 6px;
+  }
+</style>

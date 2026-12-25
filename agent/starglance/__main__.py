@@ -282,6 +282,10 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
 
     lists = server.lists = PublicLists(lambda state: pipeline._notify("lists", state))
     await lists.start()
+    if playhead is None:  # what the game says about an item (decision 359.1)
+        from .itemtext import Descriptions
+
+        server.descriptions = Descriptions(lambda: reader.install.path if reader.install else None)
 
     async def log_only() -> None:
         """With no telemetry, show what Game.log alone gives while you're in the universe

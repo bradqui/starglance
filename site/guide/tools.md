@@ -72,10 +72,11 @@ The Market answers "where can I buy this?" for ship parts, weapons, armor, other
 - **Nearest first.** While the game is running, Starglance knows where you are, so shops where you are come first, then the ones around the same planet, then the same system, then everywhere else. When it doesn't know, the lowest price comes first.
 - **Click a result** to see its nearest and cheapest price, then the 10 nearest shops that sell it, and a button for the rest, with each price and how long ago a player reported it. Prices older than 60 days are marked as old, and one from before the current patch says so, because patches change prices. Press Esc or click it again to close it.
 - **Pictures** of the item or ship you open come from [FleetYards.net](/fleet/fleetyards), a community site, if you want them. They're off until you say yes. The Market asks when you open something, until you answer, and **Settings → Display → Show pictures from FleetYards** changes it later, on each device by itself. FleetYards then sees your IP address and which item or ship you open, but never your searches. Not everything has a picture. Starglance only shows one when it's sure it's the same thing, and the section's icon stays when it isn't.
+- **What the game says about it** is under its name: its size, grade and class where the game gives them, then its description. **More** shows the rest. Starglance reads it from your own game files, in English, so the first one can take a few seconds after a patch. Not everything has one.
 - **It's all searched on your PC.** Starglance downloads the whole lists, so UEX never sees what you look for or where you are. It downloads them again only while you have the Market open and the prices are more than 12 hours old. If UEX can't be reached, the last copy stays.
 - **On a phone or tablet** paired with *Show on other devices*, you can search the lists your PC has. Switching UEX's price lists on or off is done on the PC. Switching them off deletes them, for every tool that uses them.
 
-The prices are what players reported, so the shop in the game may charge something else or be out of stock. The Market only lists what UEX says is sold or rented, and it doesn't show an item's size or stats yet.
+The prices are what players reported, so the shop in the game may charge something else or be out of stock. The Market only lists what UEX says is sold or rented, and you can't search or filter by size or stats yet.
 
 ## Requisitions
 
@@ -98,7 +99,7 @@ The Ledger shows everything you have in one place: your ships and what's in them
 
 - **By where or by what.** **By where** has a heading for each ship with something in it and for each place, nearest to you first. An empty ship is under the place it's at. **By what** adds up the same thing wherever it is. You can also pick one ship or place, or one kind of thing.
 - **Find something** by its name, or by the ship, bag or station it's in.
-- **Click a thing** to see how much you have, where each part of it is, whether the game showed it or you entered it and when, and whether a list in Requisitions counts on it.
+- **Click a thing** to see how much you have, where each part of it is, whether the game showed it or you entered it and when, and whether a list in Requisitions counts on it. For an item or a ship, you also see what the game says about it, as in the Market.
 - **Add** something you have: its name, how many, and where it is. If you use the Market's price lists, it suggests names as you type. If you bought it for a list, use **Got it** in Requisitions instead, which can also keep what you paid.
 - **Change an item or a ship** after you click it: **Move** it to a place or into one of your ships, or say it was **Used**, **Sold** or **Lost**. You can do that with all of them or just some. What you sold it for is optional, and is kept as income. **Still there** updates when you last saw it. **Remove** is for something you entered by mistake. If a list in Requisitions counts it and you didn't add it here, remove it from there instead.
 - **Moving, selling or losing a ship** with things in it asks what happened to them, so nothing disappears from your records by surprise.

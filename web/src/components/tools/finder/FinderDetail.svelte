@@ -5,7 +5,9 @@
   import { best, groupOffers, NEAREST, price, shopsFor, trust, whereabouts, type FinderItem, type Way } from "../../../lib/finder.svelte";
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { addToList, shopping, wantedOn } from "../../../lib/shopping.svelte";
+  import { SHIPS } from "../../../lib/pictures";
   import ItemPicture from "../ItemPicture.svelte";
+  import ItemText from "../ItemText.svelte";
   import Amount from "../shopping/Amount.svelte";
   import Best from "./Best.svelte";
 
@@ -69,6 +71,7 @@
     <h2 class="display">{item.name}</h2>
     {#if item.maker || item.note}<p class="sub">{[item.maker, item.note].filter(Boolean).join(" · ")}</p>{/if}
   </ItemPicture>
+  <ItemText name={item.name} ship={item.section === SHIPS} said />
   <Best offers={item.offers} {patch} {now} />
   {#each wantedOn(shopping.part, item) as w (w.list)}
     <p class="sub onlist"><span class="chip waychip listed">On list</span> {w.list}: {w.amount} wanted{w.met ? `, ${w.met} met` : ""}</p>

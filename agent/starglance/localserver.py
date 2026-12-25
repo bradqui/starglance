@@ -56,7 +56,7 @@ from urllib.parse import urlencode
 from aiohttp import WSMsgType, web
 from starglance_shared import Event, Snapshot
 from starglance_shared.pagepolicy import page_policy
-from starglance_shared.prices import MAX_ROWS
+from starglance_shared.prices import MAX_ROWS, SHIPS
 from starglance_shared.webfiles import page_file
 
 from . import __version__, kept, localcall, looks, paths, winenv
@@ -384,6 +384,8 @@ class LocalServer:
         read them over the live feed and may start and end one (lanview, decision 271.4);
         every other change is this server only (tools step 2)."""
         self.lists = None
+        self.descriptions = None
+        """What the game says about an item (itemtext.Descriptions); none in a replay."""
         """Public price lists (publiclists.PublicLists, decisions 287.1 and 287.4). Paired
         devices search them; only this server switches them on or off (decision 287.2)."""
         self._tasks: set[asyncio.Future] = set()
@@ -1018,12 +1020,28 @@ class LocalServer:
         )
 
     async def _finder_item(self, request: web.Request) -> web.Response:
+        if "about" in request.query:
+            return await self._item_text(request)
         if self.lists is None or self.lists.catalog is None:
             return web.json_response({"error": "There are no price lists yet."}, status=409)
         item = self.lists.catalog.item(request.query.get("id", ""), self._where())
         if item is None:
             return web.json_response({"error": "Nobody sells that now."}, status=404)
         return web.json_response(item)
+
+    async def _item_text(self, request: web.Request) -> web.Response:
+        """``?about=<its whole name>`` (``&ship=1``): the game's own words about it, null when
+        there are none. By name, so it works for what's typed and with no price lists."""
+        text, name = None, request.query["about"][:120]
+        if self.descriptions is not None and name.strip():
+            catalog = self.lists.catalog if self.lists is not None else None
+            things = catalog.things.values() if catalog is not None else ()
+            text = await self.descriptions.of(
+                name,
+                ship=request.query.get("ship") == "1",
+                listed=[(t.name, t.section == SHIPS) for t in things],
+            )
+        return web.json_response({"text": text})
 
     def tools_state(self) -> dict | None:
         """What the tools share in the live feed: the sessions, or why there's nothing
