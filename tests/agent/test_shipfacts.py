@@ -135,6 +135,9 @@ def game() -> dict:
     g.ship("TEST_Digger", "Test Digger", on("pod_big"), on("pod_big"), maker=yards)
     g.ship("GAMA_Hyun", "Gatac Hyun", *[on("pod_hyun")] * 4)
     g.ship("TEST_Kite_K7CM", "Test K7C-M Super Kite Mk II", on("seat"), maker=yards)
+    g.ship("TEST_Heron", "Test Heron Mk IV")
+    g.ship("TEST_Swift_1", "Test Swift Mk I")
+    g.ship("TEST_Swift_2", "Test Swift Mk II")
     g.ship("TEST_Twin_A", "Test Twin")
     g.ship("TEST_Twin_B", "Test Twin")
     g.ship("TEST_Nobody", "")
@@ -180,6 +183,10 @@ def test_which_bags_go_on_a_ship(ships):
         (None, "K7C-M Super Kite Mk 2", "TEST_Kite_K7CM"),
         (None, "K7C Kite Mk II", None),
         (None, "Test Twin", None),
+        (None, "Heron", "TEST_Heron"),
+        (None, "Heron Mk II", None),
+        (None, "Swift", None),
+        (None, "Swift Mk II", "TEST_Swift_2"),
         ("uuid:00000000-0000-0000-0000-000000000000", "Digger", "TEST_Digger"),
         ("class:test_digger", None, "TEST_Digger"),
         ("class:TEST_Barge", None, "TEST_Barge_GS"),

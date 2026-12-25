@@ -28,6 +28,7 @@ DEEPEST = 8
 
 _COPY = re.compile(r"_(pu|ai|ea|unmanned|mission|template|derelict)(_|$)", re.IGNORECASE)
 """In the class of a ship the game flies itself, or uses for a mission or a test."""
+_MARK = re.compile(r"mk\d+")
 _NAMED = "@vehicle_name"
 """What a ship's name goes by in the text file, before its class."""
 
@@ -58,6 +59,8 @@ class ShipFacts:
         self._classes: dict[str, str] = {}
         """In lower case, with what the text file calls it where that's another."""
         self._names: dict[frozenset[str], str | None] = {}
+        self._unmarked: dict[frozenset[str], str | None] = {}
+        """The same without the mark (Mk IV), which the price lists leave out of some."""
         for cls, s in read["ships"].items():
             stock = [b for b in s["bags"] if b in self.bags]
             bags = list(dict.fromkeys(stock))
@@ -72,16 +75,21 @@ class ShipFacts:
             maker = frozenset(ship_words(s["maker"]))
             words = frozenset(ship_words(s["name"]))
             for named in {words, words - {s["name"].split()[0].lower()}, words | maker}:
-                if named:  # a name two ships have is nobody's
-                    self._names[named] = cls if self._names.get(named, cls) == cls else None
+                bare = frozenset(w for w in named if not _MARK.fullmatch(w))
+                for names, one in ((self._names, named), (self._unmarked, bare)):
+                    if one:  # a name two ships have is nobody's
+                        names[one] = cls if names.get(one, cls) == cls else None
 
     def ship(self, what_id: str | None, name: str | None) -> Ship | None:
         """The model an entry is: by its class, by the price lists' id, which is the game's
         own, or by its name when only one ship has it."""
         kind, _, rest = (what_id or "").partition(":")
         ids = {"class": self._classes, "uuid": self._ids}.get(kind, {})
+        words = frozenset(ship_words(name))
         cls = ids.get(rest.lower())
-        return self.ships.get(cls or self._names.get(frozenset(ship_words(name))) or "")
+        if cls is None:
+            cls = self._names[words] if words in self._names else self._unmarked.get(words)
+        return self.ships.get(cls or "")
 
 
 # ---------------------------------------------------------------- out of the game's files
