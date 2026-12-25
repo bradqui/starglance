@@ -304,7 +304,7 @@ def test_who_gives_a_blueprint():
     jobs = [
         g.job("Haul it", one, expert),
         g.job("Haul it", both, expert),
-        g.job("Sweep ~mission(place)", one, novice),
+        g.job("Sweep ~mission(place)\\n", one, novice),
         g.job("~mission(all of it)", one, novice),
         g.job("Never out", hidden, workInProgress=True),
         *(g.job(f"Job {n}", both, expert) for n in range(6)),

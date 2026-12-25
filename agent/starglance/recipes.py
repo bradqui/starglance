@@ -246,7 +246,7 @@ class _Reading:
         offered; "" when that's all there is."""
         for one in map(self.go, self.go(params).get("stringParamOverrides") or ()):
             if one.get("param") == param:
-                text = _BLANK.sub("…", self.text(one.get("value")))
+                text = _BLANK.sub("…", self.text(one.get("value"))).replace("\\n", " ").strip()
                 return text if re.search(r"\w", text) else ""
         return ""
 
@@ -288,9 +288,8 @@ def load(p4k: Path) -> dict:
         pass
     except (OSError, EOFError, ValueError, KeyError, TypeError):
         log.info("Recipes: what was kept can't be read, so the game's files are read again")
-    want = {GAME_DB, places.GLOBAL_INI}
-    found = {n: e for e in places.p4k_entries(p4k) if (n := e.name.lower()) in want}
-    if missing := want - set(found):
+    found = places.p4k_find(p4k, GAME_DB, places.GLOBAL_INI)
+    if missing := {GAME_DB, places.GLOBAL_INI} - set(found):
         raise places.P4kError(f"No {', '.join(sorted(missing))}.")
     ini = places.p4k_read(p4k, found[places.GLOBAL_INI]).decode("utf-8-sig", "replace")
     read = {"version": VERSION, **extract(places.p4k_read(p4k, found[GAME_DB]), ini)}
