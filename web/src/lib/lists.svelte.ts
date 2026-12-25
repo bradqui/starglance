@@ -23,6 +23,8 @@ export interface ListsState {
   };
   /** There are prices to search. */
   ready: boolean;
+  /** How many things are known to be crafted (decision 360.2). */
+  recipes: number;
   sections: ListsSection[];
   /** Days until an item's price is marked old. */
   old_days: number;

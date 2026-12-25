@@ -19,9 +19,9 @@
     whereabouts,
     type FinderItem,
     type FinderResults,
+    type Get,
     type Shop,
     type Sort,
-    type Way,
   } from "../../../lib/finder.svelte";
   import { lists, openLists, switchUex, UEX_URL } from "../../../lib/lists.svelte";
   import { phone } from "../../../lib/phone.svelte";
@@ -49,6 +49,8 @@
 
   const s = $derived(lists.state);
   let failed = $state("");
+  /** How many things are crafted: more to find once the PC has read them. */
+  const recipes = $derived(s?.recipes ?? 0);
 
   // Asked for on opening and when the agent is back. That's also when the PC checks
   // whether its lists are due.
@@ -101,6 +103,7 @@
       return;
     }
     void s.uex.fetched;
+    void recipes;
     void where;
     const next = asked;
     const changed = next !== lastAsked;
@@ -168,6 +171,7 @@
     const id = picked.id;
     void where;
     void s?.uex.fetched;
+    void recipes;
     if (!id) {
       item = null;
       itemFailed = "";
@@ -219,11 +223,13 @@
     { id: "price", label: "Cheapest" },
     { id: "name", label: "A–Z" },
   ];
-  const WAYS: { id: "" | Way; label: string }[] = [
+  const WAYS = $derived<{ id: "" | Get; label: string }[]>([
     { id: "", label: "Any" },
     { id: "buy", label: "Buy" },
     { id: "rent", label: "Rent" },
-  ];
+    ...(recipes || query.way === "craft" ? [{ id: "craft" as const, label: "Craft" }] : []),
+  ]);
+  const CHIPS: Record<Get, string> = { buy: "Buy", rent: "Rent", craft: "Craft" };
   /** The place's name once an answer said it, so the button says where "here" is. */
   const here = $derived(results?.here ?? null);
   const SHOPS = $derived<{ id: Shop; label: string; short: string }[]>([
@@ -252,7 +258,9 @@
             ? "Nothing like that among what you viewed."
             : query.shop === "lists"
               ? "Nothing like that on your open lists."
-            : "Nobody sells anything like that, as far as UEX knows.",
+            : query.way === "craft"
+              ? "Nothing like that can be crafted, as far as your game files say."
+              : "Nobody sells anything like that, as far as UEX knows.",
   );
   const chosen = $derived(query.section ? `${query.section}|${query.category}` : "");
 </script>
@@ -433,16 +441,18 @@
                     <span class="what">
                       <span class="name">{r.name}</span>
                       <span class="sub">{r.category}</span>
-                      <span class="sub">{r.near.shop}, {whereabouts(r.near)}</span>
-                      <span class="tags">{#each r.ways as w (w)}<span class="chip waychip {w}">{w === "buy" ? "Buy" : "Rent"}</span>{/each}{#if on.length}<span class="chip waychip listed" title={on.map((x) => `${x.list}: ${x.amount}`).join(", ")}>On list × {on.reduce((n, x) => n + x.amount, 0)}</span>{/if}</span>
+                      <span class="sub">{r.near ? `${r.near.shop}, ${whereabouts(r.near)}` : "Not sold in any shop"}</span>
+                      <span class="tags">{#each r.ways as w (w)}<span class="chip waychip {w}">{CHIPS[w]}</span>{/each}{#if on.length}<span class="chip waychip listed" title={on.map((x) => `${x.list}: ${x.amount}`).join(", ")}>On list × {on.reduce((n, x) => n + x.amount, 0)}</span>{/if}</span>
                     </span>
-                    <span class="cost">
-                      <span class="price num">{price(r.near.price)}</span>
-                      <span class="sub num" class:late={r.near.old}>{age(r.near.t, now)}</span>
-                      {#if r.low < r.near.price}<span class="sub num">from {price(r.low)}</span>{/if}
-                    </span>
+                    {#if r.near}
+                      <span class="cost">
+                        <span class="price num">{price(r.near.price)}</span>
+                        <span class="sub num" class:late={r.near.old}>{age(r.near.t, now)}</span>
+                        {#if r.low !== null && r.low < r.near.price}<span class="sub num">from {price(r.low)}</span>{/if}
+                      </span>
+                    {/if}
                   </button>
-                  {#if adds}<button type="button" class="set-btn small" aria-label="Add {r.name}" title="Add one, from any shop" onclick={() => addToList({ item: r.id, amount: 1 })}>+ Add</button>{/if}
+                  {#if adds && r.near}<button type="button" class="set-btn small" aria-label="Add {r.name}" title="Add one, from any shop" onclick={() => addToList({ item: r.id, amount: 1 })}>+ Add</button>{/if}
                 </div>
               {:else}
                 {#if results}

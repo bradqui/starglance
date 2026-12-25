@@ -112,7 +112,7 @@ class Game(GameDbFile):
         t("BlueprintPoolRecord", {"blueprintRewards": ("list", ("class", "BlueprintReward"))})
         t("Whitelist", {"blueprintRecords": ("list", ("ref", "CraftingBlueprintRecord"))})
         t("CraftingGlobalParams", {"defaultBlueprintSelection": ptr("Whitelist")})
-        t("STierReward", {"blueprintPool": ("ref", "BlueprintPoolRecord")})
+        t("STierReward", {"blueprintPool": ("list", ("ref", "BlueprintPoolRecord"))})
         t("ScenarioProgress", {"rewards": ptrs("STierReward")})
         t("FactionReputation", {"displayName": "key"})
         t("SReputationStandingParams", {"displayName": "key", "minReputation": "int32"})
@@ -217,7 +217,7 @@ class Game(GameDbFile):
         return self.record(f"Rank.{name}", "SReputationStandingParams", values)
 
     def job(self, title: str, pool: str, rank=None, **flags) -> dict:
-        said = [{"param": "Contractor", "value": self.key("Not the title")}]
+        said = [{"param": "Contractor", "value": self.key("Example Rescue")}]
         said += [{"param": "Title", "value": self.key(title)}] if title else []
         rewards = [("Result", {"chance": 1.0}), ("BlueprintRewards", {"blueprintPool": pool})]
         return {
@@ -292,11 +292,11 @@ def test_a_recipe_with_a_gap_is_left_out():
 def test_who_gives_a_blueprint():
     g = Game()
     tin = g.metal("Tin")
-    ids = [g.item(n) for n in ("A", "B", "C", "D")]
-    a, b, c, d = (g.blueprint(i, g.slot("X", g.scu(tin, 1))) for i in ids)
+    ids = [g.item(n) for n in ("A", "B", "C", "D", "E")]
+    a, b, c, d, e = (g.blueprint(i, g.slot("X", g.scu(tin, 1))) for i in ids)
     known = {"blueprintRecords": [c, None]}
     g.record("Params", "CraftingGlobalParams", {"defaultBlueprintSelection": known})
-    g.record("Event", "ScenarioProgress", {"rewards": [{"blueprintPool": g.pool(b)}]})
+    g.record("Event", "ScenarioProgress", {"rewards": [{}, {"blueprintPool": [None, g.pool(b)]}]})
     one, both, hidden = g.pool(a), g.pool(a, b), g.pool(d)
     novice, expert = g.rank("Novice", 0), g.rank("Expert", 900)
     yards = {"displayName": g.key("Example Yards")}
@@ -305,6 +305,7 @@ def test_who_gives_a_blueprint():
         g.job("Haul it", one, expert),
         g.job("Haul it", both, expert),
         g.job("Sweep ~mission(place)", one, novice),
+        g.job("~mission(all of it)", one, novice),
         g.job("Never out", hidden, workInProgress=True),
         *(g.job(f"Job {n}", both, expert) for n in range(6)),
     ]
@@ -313,9 +314,17 @@ def test_who_gives_a_blueprint():
     handler["introContracts"] = [g.job("", one, novice)]
     shut = {"factionReputation": yards, "notForRelease": True, "contracts": [g.job("No", hidden)]}
     g.record("Jobs", "ContractGenerator", {"generators": [handler, None, shut]})
+    nobody = {"contracts": [g.job("Rescue", g.pool(e))]}
+    g.record("More", "ContractGenerator", {"generators": [nobody]})
     how = {r["name"]: r["how"] for r in g.read()["items"].values()}
     assert how["A"]["from"] == [
-        {"by": "Example Yards", "rank": "", "need": 0, "jobs": ["The usual"], "more": False},
+        {
+            "by": "Example Yards",
+            "rank": "",
+            "need": 0,
+            "jobs": ["Sweep …", "The usual"],
+            "more": False,
+        },
         {
             "by": "Example Yards",
             "rank": "Expert",
@@ -327,6 +336,7 @@ def test_who_gives_a_blueprint():
     assert how["B"]["event"] and [f["rank"] for f in how["B"]["from"]] == ["Expert"]
     assert how["C"] == {"from": [], "start": True, "event": False}
     assert how["D"] == {"from": [], "start": False, "event": False}, "not released"
+    assert how["E"]["from"][0]["by"] == "Example Rescue", "with no faction, who it's for"
 
 
 # ---------------------------------------------------------------- in the Market

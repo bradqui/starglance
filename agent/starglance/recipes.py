@@ -18,6 +18,7 @@ import asyncio
 import gzip
 import json
 import logging
+import re
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -37,6 +38,9 @@ MAX_CHANGE = 5.0
 say nine times where the others say 0.9, so those are taken for slips and left out."""
 MAX_JOBS = 5
 """The contracts named for each faction and rank that gives a blueprint."""
+
+_BLANK = re.compile(r"~\w+\([^)]*\)")
+"""A place in a contract's text for the game to fill in (``~mission(Ship)``)."""
 
 
 def texts(ini: str) -> dict[str, str]:
@@ -191,8 +195,9 @@ class _Reading:
                     found.setdefault(b.id, {"from": {}, "start": False, "event": False})
                     found[b.id]["start"] = True
         for tier in self.db.nodes("STierReward"):
-            for source in of(self.db.read(tier).get("blueprintPool")):
-                source["event"] = True
+            for pool in self.db.read(tier).get("blueprintPool") or ():
+                for source in of(pool):
+                    source["event"] = True
         for record in self.db.of_type("ContractGenerator"):
             for handler in map(self.go, self.db.read(record).get("generators") or ()):
                 self._jobs(handler, of)
@@ -214,7 +219,8 @@ class _Reading:
         if handler.get("notForRelease") or handler.get("workInProgress"):
             return
         by = self.text(self.go(handler.get("factionReputation")).get("displayName"))
-        usual = self._title(handler.get("contractParams"))
+        usual = self._filled(handler.get("contractParams"), "Title")
+        for_whom = self._filled(handler.get("contractParams"), "Contractor")
         jobs = [*(handler.get("contracts") or ()), *(handler.get("introContracts") or ())]
         for job in map(self.go, jobs):
             if job.get("notForRelease") or job.get("workInProgress"):
@@ -227,18 +233,21 @@ class _Reading:
             standing = self.go(job.get("minStanding"))
             need = int(standing.get("minReputation") or 0)
             rank = self.text(standing.get("displayName")) if need > 0 else ""
-            title = self._title(job.get("paramOverrides")) or usual
+            own = job.get("paramOverrides")
+            title = self._filled(own, "Title") or usual
+            giver = by or self._filled(own, "Contractor") or for_whom
             for source in given:
-                named = source["from"].setdefault((by, rank, max(0, need)), [])
+                named = source["from"].setdefault((giver, rank, max(0, need)), [])
                 if title and title not in named:
                     named.append(title)
 
-    def _title(self, params: Any) -> str:
-        """A contract's title; "" for one the game only fills in when it's offered."""
+    def _filled(self, params: Any, param: str) -> str:
+        """One of a contract's texts, with "…" for what the game only fills in when it's
+        offered; "" when that's all there is."""
         for one in map(self.go, self.go(params).get("stringParamOverrides") or ()):
-            if one.get("param") == "Title":
-                title = self.text(one.get("value"))
-                return "" if "~" in title else title
+            if one.get("param") == param:
+                text = _BLANK.sub("…", self.text(one.get("value")))
+                return text if re.search(r"\w", text) else ""
         return ""
 
 
