@@ -125,7 +125,7 @@
         {#if writes}
           <span class="btns">
             <button type="button" class="set-btn small" onclick={() => changeShopping({ action: "use", need: line.id, holding: h.id })}>Use {h.n > 1 ? "them" : "it"}</button>
-            {#if h.entered}<button type="button" class="set-btn small" onclick={() => changeShopping({ action: "forget", holding: h.id })}>Not mine any more</button>{/if}
+            {#if h.entered}<button type="button" class="set-btn small" title="Entered by mistake: it's no longer recorded as yours" onclick={() => changeShopping({ action: "forget", holding: h.id })}>Remove</button>{/if}
           </span>
         {/if}
       </div>
