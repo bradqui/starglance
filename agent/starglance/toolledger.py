@@ -58,6 +58,18 @@ class Source(NamedTuple):
     quality: int | None = None
 
 
+class Users(NamedTuple):
+    """What uses an entry, besides the tool that asks."""
+
+    tools: list[str]
+    """The tools that keep details on it, by id."""
+    claims: list[str]
+    """What counts on it, by kind (``for_kind``), each once."""
+
+    def __bool__(self) -> bool:
+        return bool(self.tools or self.claims)
+
+
 HAD = Source("had")
 Came = dict[Source, float]
 """How much of each source went into a line, in the source's unit."""
@@ -240,6 +252,28 @@ class Ledger:
         every[tool] = mine
         db.execute("UPDATE holdings SET details = ? WHERE id = ?", (json.dumps(every), eid))
 
+    def end_details(self, db: sqlite3.Connection, eid: str, tool: str) -> None:
+        """``tool`` no longer keeps an entry, which stays yours; every other tool's details,
+        and what counts on it, stay too."""
+        row = db.execute("SELECT details FROM holdings WHERE id = ?", (eid,)).fetchone()
+        every = json.loads(row["details"] or "{}")
+        every.pop(tool, None)
+        db.execute("UPDATE holdings SET details = ? WHERE id = ?", (json.dumps(every), eid))
+
+    def others(self, row: sqlite3.Row, tool: str) -> Users:
+        """What else uses an entry than ``tool``: other tools' details on it, and claims. With
+        any, taking it off one tool's list isn't the same as not having it any more, so the
+        player is asked."""
+        every = json.loads(row["details"] or "{}")
+        claims = self.db.execute(
+            "SELECT DISTINCT for_kind FROM claims WHERE holding_id = ? ORDER BY for_kind",
+            (row["id"],),
+        )
+        return Users(
+            sorted(k for k, d in every.items() if k != tool and isinstance(d, dict)),
+            [c["for_kind"] for c in claims],
+        )
+
     def known(self, db, eid: str, t: int, place: str | None, at: Location | None = None) -> None:
         """It was seen at ``t``, at ``place`` if that's known too."""
         pid = self.place(db, place, at)
@@ -271,6 +305,15 @@ class Ledger:
                 (eid, eid),
             )
         ]
+
+    def things(self, cid: str) -> list[sqlite3.Row]:
+        """The counted things directly in a container, of any kind, oldest first: never the
+        material in it (``lines``), nor what's in those things."""
+        return self.db.execute(
+            ENTRY + "WHERE h.container_id = ? AND h.phase != 'gone' AND h.unit = 'count' "
+            "ORDER BY h.created, h.rowid",
+            (cid,),
+        ).fetchall()
 
     def move(
         self,

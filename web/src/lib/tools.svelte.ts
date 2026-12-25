@@ -142,6 +142,23 @@ export const TOOLS: { id: ToolId; name: string; sub: string; icon: string }[] = 
 ];
 
 /** What a tool is called. */
+/** What else uses an entry than the tool that shows it: other tools' details on it, and what
+ * counts on it (`Ledger.others` in the agent). */
+export interface Also {
+  tools: string[];
+  claims: string[];
+}
+/** Whose each kind of claim is. */
+const CLAIMS: Record<string, string> = { need: "shopping" };
+
+/** "Requisitions uses it too.", "" when nothing else does: beside "Do you still have it?". */
+export function alsoSaid(also: Also | undefined): string {
+  if (!also || !(also.tools.length || also.claims.length)) return "";
+  const ids = [...also.tools, ...also.claims.map((c) => CLAIMS[c] ?? "")];
+  const names = [...new Set(ids.map((id) => TOOLS.find((t) => t.id === id)?.name ?? "Something else here"))];
+  return `${names.join(" and ")} ${names.length > 1 ? "use" : "uses"} it too.`;
+}
+
 export const toolName = (id: string): string => TOOLS.find((t) => t.id === id)?.name ?? "Tools";
 
 const PICK_KEY = "sg.tool";
