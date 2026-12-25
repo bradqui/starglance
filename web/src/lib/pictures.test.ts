@@ -205,8 +205,8 @@ describe("on the page", () => {
     for (const v of ["on", "off"]) expect(parsePrefs({ itemPictures: v }).itemPictures).toBe(v);
   });
   it("asks once, and keeps the tile beside the name when it's off", () => {
-    expect(page("ask")).toContain("Show them");
-    for (const v of ["on", "off"] as const) expect(page(v)).not.toContain("Show them");
+    expect(page("ask")).toContain("Show pictures");
+    for (const v of ["on", "off"] as const) expect(page(v)).not.toContain("Show pictures");
     for (const v of ["ask", "off"] as const) {
       expect(page(v)).toContain("SYS");
       expect(page(v)).not.toContain("<figure");

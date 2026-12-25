@@ -86,7 +86,7 @@ Requisitions keeps lists of the items and ships you want, and works out where to
 - **Click a line** to see its picture, if you switched pictures on, and to change how many you want, pick a shop, or take it off the list. If you don't pick a shop, the plan does.
 - **Got it** records that you have something: how many, where they are, and what you paid, if you want that kept as an expense. Starglance doesn't notice purchases by itself yet, so you say when you've got something.
 - **More than you needed?** What's left over is still yours. The next list that wants the same thing offers it under **Yours already**, and so are things from your other tools, such as a ship in Quarry.
-- **Undo** takes back the last change you made, until you make another one or the thing itself changes.
+- **Undo** takes back the last change you made, until you make another one or the thing itself changes. After you close the line that offers it, or switch tools, it's in the list's **…** menu.
 - **Finish the list** when you're done. It moves to **Finished**, and you can open it again. Deleting a list doesn't delete what you got for it.
 
 Your lists stay readable if you switch UEX's price lists off, but then there are no prices and no plan of where to go. How is a suggestion based on the prices players reported to UEX. It knows which places are in the same system as you, but not how long each trip takes.

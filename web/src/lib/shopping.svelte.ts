@@ -4,7 +4,7 @@
 // it, and Requisitions shows it.
 
 import type { Offer, Way } from "./finder.svelte";
-import { toolCall } from "./tools.svelte";
+import { toolCall, toolPick } from "./tools.svelte";
 
 /** Some of what you have: how many, where, and what you paid for each. */
 export interface Held {
@@ -127,13 +127,15 @@ export function withPlan(list: List | null, where: Where | null): Line[] {
   return (list?.lines ?? []).map((l) => ({ ...l, item: w?.items[l.id] ?? null, offer: w?.offers[l.id] ?? null }));
 }
 
-/** One change. What it did, or why it couldn't, shows in the result line. */
+/** One change. What it did, or why it couldn't, shows in the result line; what it did isn't
+ * news in another tool picked meanwhile, why it couldn't is. */
 export async function changeShopping(body: Record<string, unknown>): Promise<{ list: string | null } | null> {
   if (shopping.busy) return null;
   shopping.busy = true;
+  const from = toolPick.id;
   try {
     const out = await toolCall<{ said: string; undo: number | null; list: string | null }>("shopping", body);
-    shopping.said = { text: out.said, undo: out.undo, error: false };
+    if (toolPick.id === from) shopping.said = { text: out.said, undo: out.undo, error: false };
     return out;
   } catch (e) {
     shopping.said = { text: (e as Error).message, undo: null, error: true };

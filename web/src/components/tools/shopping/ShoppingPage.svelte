@@ -209,6 +209,10 @@
                     {#if writes}
                       <Menu label="More for this list" small>
                         {#snippet children(close)}
+                          {#if s.undo}
+                            {@const last = s.undo}
+                            <button type="button" role="menuitem" title={last.said} onclick={() => (changeShopping({ action: "undo", rev: last.rev }), close())}>Undo the last change</button>
+                          {/if}
                           <button type="button" role="menuitem" onclick={() => (start("rename"), close())}>Rename</button>
                           <button type="button" role="menuitem" onclick={() => (changeShopping({ action: "list_done", list: summary.id, done: !summary.done }), close())}>{summary.done ? "Open it again" : "Finish the list"}</button>
                           <Ask
