@@ -201,6 +201,28 @@ def test_a_name_is_the_players_and_what_it_is_stays():
     assert led.entry(ids[0])["what"] == "MISC Prospector"
 
 
+def test_what_else_uses_an_entry():
+    tools, _, _ = keeper()
+    led = tools.ledger
+    with tools.store.write() as db:
+        ship = led.add(
+            db, "ship", "A ship", t=T0, source="entered", name="A", tool="a", details={"x": 1}
+        )
+        assert not led.others(led.entry(ship), "a")
+        led.start_details(db, ship, "b", {"y": 2})
+        for line in ("one", "two"):
+            led.claim(db, "need", line, ship, 1, T0)
+    assert led.others(led.entry(ship), "a") == (["b"], ["need"])
+    assert led.others(led.entry(ship), "c") == (["a", "b"], ["need"])
+    with tools.store.write() as db:
+        led.end_details(db, ship, "b")
+        led.end_details(db, ship, "never")  # it kept nothing
+        led.unclaim(db, "need", "one")
+        led.unclaim(db, "need", "two")
+    row = led.entry(ship)
+    assert not led.others(row, "a") and led.details(row, "a") == {"x": 1}
+
+
 # ---------------------------------------------------------------- Mining on it
 
 
@@ -373,7 +395,8 @@ def test_a_file_from_before_carries_over(tmp_path):
     page = json.loads((FIXTURES / "change-2-page.json").read_text(encoding="utf-8"))
     now = tools.state()
     mining = now["parts"]["mining"]["state"]
-    ships = [{k: v for k, v in s.items() if k not in ("whose", "refined")} for s in mining["ships"]]
+    since = ("whose", "refined", "things", "also")
+    ships = [{k: v for k, v in s.items() if k not in since} for s in mining["ships"]]
     assert ships == page["ships"] and mining["bags"] == page["bags"]
     assert mining["rates"] == page["rates"]
     assert mining["bag_types"] == page["bag_types"]

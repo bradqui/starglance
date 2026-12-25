@@ -17,6 +17,7 @@
     loadSlots,
     miningCall,
     oreColour,
+    ownedTwin,
     saveSlots,
     scu,
     shipLines,
@@ -248,17 +249,30 @@
     }
   }
 
-  // + Ship
+  // + Ship: one you own that isn't here yet (`shipPick`), or another, typed.
+  const owned = $derived(m.owned ?? []);
+  let shipPick = $state("");
+  const shipOwn = $derived(owned.find((o) => o.id === shipPick));
+  function pickShip(id: string) {
+    const o = owned.find((x) => x.id === id);
+    shipPick = o ? id : "";
+    shipType = "";
+    shipName = o?.name ?? "";
+  }
   let addingShip = $state(false);
   let shipName = $state("");
   let shipType = $state("");
   let shipRole = $state<"mining" | "carrier">("mining");
   let shipRack = $state(4);
   let shipBagType = $state("");
+  const twin = $derived(shipOwn ? undefined : ownedTwin(owned, shipType));
   function openShip() {
     const seen = m.seen_ship && !m.ships.some((s) => s.type === m.seen_ship) ? m.seen_ship : "";
-    shipType = seen;
-    shipName = seen.split(" ").slice(1).join(" ") || seen;
+    pickShip(owned[0]?.id ?? "");
+    if (!owned.length) {
+      shipType = seen;
+      shipName = seen.split(" ").slice(1).join(" ") || seen;
+    }
     shipRole = "mining";
     shipRack = 4;
     shipBagType = m.bag_types[0]?.id ?? "";
@@ -267,6 +281,7 @@
   async function saveShip() {
     const ok = await call({
       action: "ship_add",
+      ...(shipOwn ? { id: shipOwn.id } : {}),
       name: shipName,
       type: shipType,
       role: shipRole,
@@ -489,7 +504,20 @@
         </div>
         {#if addingShip}
           <div class="form" transition:fold>
-            <label class="set-field">The game's name for it<input class="set-input" bind:value={shipType} placeholder="MISC Prospector" /></label>
+            {#if owned.length}
+              <div class="set-field full">
+                Which ship
+                <div class="owned" role="radiogroup" aria-label="Which ship">
+                  {#each owned as o (o.id)}
+                    <label class:on={shipPick === o.id}><input type="radio" name="own-ship" checked={shipPick === o.id} onchange={() => pickShip(o.id)} /><span>{o.type}{#if o.name !== o.type && !o.type.endsWith(` ${o.name}`)}<span class="muted">{` · ${o.name}`}</span>{/if}</span><small class="muted">{o.place ?? ""}</small></label>
+                  {/each}
+                  <label class:on={!shipOwn}><input type="radio" name="own-ship" checked={!shipOwn} onchange={() => pickShip("")} /><span>Another ship</span></label>
+                </div>
+              </div>
+            {/if}
+            {#if !shipOwn}
+              <label class="set-field">The game's name for it<input class="set-input" bind:value={shipType} placeholder="MISC Prospector" /></label>
+            {/if}
             <label class="set-field">Your name for it<input class="set-input" bind:value={shipName} placeholder="Prospector" /></label>
             <div class="set-field">For<Seg options={[{ id: "mining", label: "Mining" }, { id: "carrier", label: "Carrying bags" }]} bind:value={shipRole} label="What it's for" /></div>
             {#if shipRole === "mining"}
@@ -502,10 +530,13 @@
                 </select>
               </label>
             {/if}
-            {#if m.seen_ship}<p class="muted small full">You're in: {m.seen_ship}</p>{/if}
+            {#if twin}
+              <p class="small full twin" aria-live="polite">You already own one{twin.place ? `, at ${twin.place}` : ""}. <button type="button" class="set-btn small" onclick={() => pickShip(twin.id)}>Use that one</button></p>
+            {/if}
+            {#if m.seen_ship && !shipOwn}<p class="muted small full">You're in: {m.seen_ship}</p>{/if}
             <span class="btns full">
               <button type="button" class="set-btn" onclick={() => (addingShip = false)}>Cancel</button>
-              <button type="button" class="set-btn primary" disabled={busy || !shipName.trim() || !shipType.trim()} onclick={saveShip}>Add ship</button>
+              <button type="button" class="set-btn primary" disabled={busy || !shipName.trim() || (!shipOwn && !shipType.trim())} onclick={saveShip}>Add ship</button>
             </span>
           </div>
         {/if}
@@ -835,6 +866,44 @@
   }
   .form .full {
     grid-column: 1 / -1;
+  }
+  .owned {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    max-height: 15rem;
+    overflow-y: auto;
+  }
+  .owned label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 10px;
+    font-size: 0.86rem;
+    color: var(--text);
+  }
+  .owned label + label {
+    border-top: 1px solid var(--line);
+  }
+  .owned label.on {
+    background: var(--accent-dim);
+  }
+  .owned input {
+    margin: 0;
+    flex: none;
+    accent-color: var(--accent);
+  }
+  .owned label > span {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  @media (pointer: coarse) {
+    .owned label {
+      min-height: 44px;
+    }
+  }
+  .twin {
+    margin: 0;
   }
   .ships {
     display: flex;

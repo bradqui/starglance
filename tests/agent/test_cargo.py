@@ -27,9 +27,9 @@ def test_it_shows_what_every_tool_has_and_who_keeps_it():
     ask(tools, "shopping", got)
     by = {t["what"]: t for t in hold(tools)["things"]}
     job, ship, shield = by["Refinery job"], by["MISC Prospector"], by["Example Shield"]
-    assert (job["kind"], job["place"], job["tools"]) == ("job", "HUR-L1", ["refinery"])
+    assert (job["kind"], job["place"], job["also"]["tools"]) == ("job", "HUR-L1", ["refinery"])
     assert (shield["n"], shield["counted"], shield["place"]) == (3, 2, "Lorville")
-    assert shield["tools"] == ["shopping"]
+    assert shield["also"] == {"tools": ["shopping"], "claims": ["need"]}
     held = [t for t in hold(tools)["things"] if t["what"] == "Gold"]
     assert {(t["in"], t["n"]) for t in held} == {(ship["id"], 6), (job["id"], 3)}
     assert [p["label"] for p in hold(tools)["places"]] == ["HUR-L1", "Lorville"]
@@ -129,7 +129,7 @@ def test_a_thing_is_added_by_hand_and_known_by_the_price_lists(hold_):
     boots = hold_.add("  Old   boots ", amount=2, place="Area18")
     typed = hold_.all()[boots]
     assert (typed["what"], typed["n"], typed["place"]) == ("Old boots", 2, "Area18")
-    assert typed["free"] and typed["added"] and typed["name"] is None
+    assert typed["free"] and typed["removable"] and typed["name"] is None
     listed = hold_.add("example shield")
     row = hold_.led.entry(listed)
     assert (row["what"], row["what_id"], row["place"]) == ("Example Shield", f"uuid:{THING}", None)
@@ -257,9 +257,9 @@ def test_what_another_tool_runs_is_never_changed_or_dropped_here(hold_):
     for why in ("lost", "sold"):
         with pytest.raises(ValueError, match="Material in Hull is another tool's"):
             hold_.do(why, id=ship, aboard="along")
-    with pytest.raises(ValueError, match="is Quarry's"):
-        hold_.do("add", name="Medpen", into=quarrys)
     assert hold_.dump() == before
+    pens = hold_.add("Medpen", into=quarrys)
+    assert hold_.all()[pens]["in"] == quarrys and hold_.all()[pens]["free"]
     hold_.do("move", id=ship, place="Lorville")
     assert hold_.all()[gold]["in"] == ship, "it goes along, and there's nothing to ask"
 
@@ -269,7 +269,7 @@ def test_a_ship_isnt_used_and_a_mistake_is_only_of_what_was_entered_here(hold_):
     with pytest.raises(ValueError, match="sold or lost"):
         hold_.do("used", id=ship)
     got, _ = hold_.bought(1, 50)
-    with pytest.raises(ValueError, match="entered in another tool"):
+    with pytest.raises(ValueError, match="A list in Requisitions counts that"):
         hold_.do("forget", id=got)
     hold_.do("add", name="Medpen", into=ship)
     with pytest.raises(ValueError, match="things in Hull"):
@@ -339,3 +339,59 @@ def test_every_change_can_be_undone(hold_):
         assert hold_.dump() != before, action
         hold_.do("undo", rev=done["undo"])
         assert hold_.dump() == before, action
+
+
+def test_a_mistake_a_list_counts_on_asks_if_you_still_have_it(hold_):
+    eid = hold_.add("Example Shield")
+    add = {"action": "add", "list": None, "item": THING, "amount": 1}
+    ask(hold_.tools, "shopping", add)
+    line = lambda: hold_.tools.tool("shopping").state()["lists"][0]["lines"][0]  # noqa: E731
+    ask(hold_.tools, "shopping", {"action": "use", "need": line()["id"], "holding": eid})
+    for still in ({}, {"still": True}, {"still": None}):
+        with pytest.raises(ValueError, match="Do you still have Example Shield"):
+            hold_.do("forget", id=eid, **still)
+    assert line()["met"] == 1
+    hold_.do("forget", id=eid, still=False)
+    assert line()["met"] == 0 and hold_.all() == {}
+
+
+def test_quarrys_remove_asks_about_what_was_put_in_its_ship_here(hold_):
+    ship = {"action": "ship_add", "name": "Mole", "type": "ARGO MOLE", "role": "carrier"}
+    ask(hold_.tools, "mining", {**ship, "rack": 0})
+    mole = next(t["id"] for t in hold_.all().values() if t["name"] == "Mole")
+    pens = hold_.add("Medpen", amount=3, into=mole)
+    with pytest.raises(ValueError, match="aboard Mole"):
+        ask(hold_.tools, "mining", {"action": "ship_remove", "id": mole})
+    before = hold_.dump()
+    lost = ask(hold_.tools, "mining", {"action": "ship_lost", "id": mole})
+    assert "3 items lost" in lost["lines"][0] and pens not in hold_.all()
+    assert mole in hold_.all() and before["holdings"] != hold_.dump()["holdings"]
+    pens = hold_.add("Medpen", amount=3, into=mole)
+    left = {"action": "ship_remove", "id": mole, "aboard": "station", "place": "Area18"}
+    ask(hold_.tools, "mining", left)
+    assert (hold_.all()[pens]["place"], hold_.all()[pens]["in"]) == ("Area18", None)
+
+
+def test_a_mistake_whose_list_was_deleted_is_removed_here(hold_):
+    got, _ = hold_.bought(4, 50)
+    assert not hold_.all()[got]["removable"], "its list has a Remove"
+    hold_.do("used", id=got, amount=1)
+    lists = hold_.tools.tool("shopping").state()["lists"]
+    ask(hold_.tools, "shopping", {"action": "list_remove", "list": lists[0]["id"]})
+    assert hold_.all()[got]["removable"]
+    before = hold_.dump()
+    done = hold_.do("forget", id=got)
+    assert got not in hold_.all()
+    assert hold_.rows("SELECT amount FROM records") == [(50,)], "what was used did cost that"
+    hold_.do("undo", rev=done["undo"])
+    assert hold_.dump() == before
+
+
+def test_a_list_wants_again_what_was_lost_in_a_ship(hold_):
+    got, _ = hold_.bought(2, 50)
+    ship = hold_.add("Hull", kind="ship", place="Area18")
+    hold_.do("move", id=got, into=ship)
+    kept = hold_.do("lost", id=ship, aboard="stay")
+    assert "wants it again" not in kept["said"]
+    hold_.do("undo", rev=kept["undo"])
+    assert "wants it again" in hold_.do("lost", id=ship, aboard="along")["said"]

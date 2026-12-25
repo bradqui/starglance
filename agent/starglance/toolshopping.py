@@ -410,7 +410,7 @@ class Shopping(Changing):
             eid = touched("entry", h["id"])
             for other in self.ledger.bought_with(eid):  # some of it may be an entry of its own
                 touched("entry", other)
-            self.ledger.unbuy(db, self.id, eid)
+            self.ledger.unbuy(db, eid)
             self.ledger.gone(db, eid, "entered wrong", t)
             data = {"what": h["what"], "amount": h["amount"], "place": h["place"]}
             said = f"{h['what']} is no longer recorded as yours."

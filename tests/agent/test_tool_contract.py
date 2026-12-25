@@ -70,6 +70,9 @@ def mining_samples(tools):
     yield {"action": "bags_move", "ids": [bag(0)], "how": "station", "place": "ARC-L1"}
     yield {"action": "bags_remove", "ids": [bag(0)]}
     yield {"action": "ship_lost", "id": ship("Liberator")}
+    yield {"action": "ship_remove", "id": ship("Liberator"), "still": True}
+    kept = m.state()["owned"][-1]["id"]
+    yield {**add, "id": kept, "name": "Liberator", "role": "carrier", "rack": 0}
     yield {"action": "ship_remove", "id": ship("Liberator")}
     yield {"action": "captures_auto", "on": True}
     yield {"action": "captures_delete"}
@@ -131,7 +134,7 @@ def cargo_samples(tools):
     """One of each thing the Ledger's page can ask for, on what was added there."""
     c = tools.tool("cargo")
     mine = lambda what: next(  # noqa: E731
-        t["id"] for t in c.state()["things"] if t["what"] == what and t["added"]
+        t["id"] for t in c.state()["things"] if t["what"] == what and t["free"]
     )
     yield {"action": "look"}
     yield {"action": "add", "name": "Example Hauler", "kind": "ship", "place": "Area18"}
@@ -160,9 +163,14 @@ QUIET = {
     "cargo": {"look"},
 }
 """What changes no record of the player's: a switch, a file, a reading to check, a longer list."""
-EVERYBODYS = {"refinery": {"ships"}, "cargo": {"things", "gone", "places"}}
+EVERYBODYS = {
+    "refinery": {"ships"},
+    "mining": {"owned"},
+    "cargo": {"things", "gone", "places"},
+}
 """What a tool shows of everything you have, whichever tool added it: any ship's ore can be
-refined. The rest of its page is its own, and stays as it was."""
+refined, and any ship you own can join Quarry.
+The rest of its page is its own, and stays as it was."""
 
 
 def others_rows(tools) -> None:

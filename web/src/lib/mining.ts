@@ -5,7 +5,7 @@
 // kept as it was entered; bands only group it for showing.
 
 import type { Sale } from "./sales";
-import { toolCall, type Materials } from "./tools.svelte";
+import { toolCall, type Also, type Materials } from "./tools.svelte";
 
 export interface MLine {
   what: string;
@@ -40,10 +40,38 @@ export interface MShip {
   /** Refined material in its hold: another tool's to change (decision 309.1). Absent from an agent
    * before it. */
   refined?: MLine[];
+  /** What else is in it, whichever tool put it there: never its bags. Absent from an agent
+   * before it, as `also` is. */
+  things?: { name: string; amount: number }[];
+  also?: Also;
   updated: number | null;
   /** Time in mining mode since its last update (the ship you're in, during a session). */
   mined_since_ms: number;
 }
+
+/** A ship you own that isn't on Quarry's list. */
+export interface OwnedShip {
+  id: string;
+  name: string;
+  /** What it is: "MISC Prospector". */
+  type: string;
+  place: string | null;
+}
+
+/** The ship you own that was typed as another one, by its type or your name for it. */
+export function ownedTwin(owned: OwnedShip[], typed: string): OwnedShip | undefined {
+  const t = typed.trim().toLowerCase();
+  return t ? owned.find((o) => o.type.toLowerCase() === t || o.name.toLowerCase() === t) : undefined;
+}
+
+/** "Example Shield", or "3 items"; "" for none. */
+export function thingsSaid(things: { name: string; amount: number }[] | undefined): string {
+  const n = Math.round((things ?? []).reduce((x, t) => x + t.amount, 0));
+  return !n ? "" : n === 1 ? things![0].name : `${n} items`;
+}
+
+/** "a, b and c". */
+export const andList = (parts: string[]): string => (parts.length < 2 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`);
 
 /** A ship's own fields while they're being changed (decision 347.1). */
 export interface ShipDraft {
@@ -106,6 +134,8 @@ export interface MiningState {
   bag_types: { id: string; name: string; capacity: number }[];
   rates: Record<string, number>;
   ships: MShip[];
+  /** Ships you own that aren't here, the one you're in first. Absent from an agent before it. */
+  owned?: OwnedShip[];
   bags: MBag[];
   session: MTotals | null;
   /** Raw ore sold, the last first (decision 327.1). Absent from an agent before it. */

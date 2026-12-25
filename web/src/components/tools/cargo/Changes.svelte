@@ -7,15 +7,18 @@
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { fold } from "../../../lib/motion";
   import { parsePrice } from "../../../lib/shopping.svelte";
+  import { alsoSaid } from "../../../lib/tools.svelte";
   import Seg from "../../settings/Seg.svelte";
   import Amount from "../shopping/Amount.svelte";
   import WhereTo, { type To } from "./WhereTo.svelte";
 
   let { thing, all, ships, places, here, onchanged }: { thing: Thing; all: Thing[]; ships: Thing[]; places: Spot[]; here: string; onchanged: (id: string | null) => void } = $props();
 
-  type What = "move" | "used" | "sold" | "lost";
+  type What = "move" | "used" | "sold" | "lost" | "forget";
   const ship = $derived(thing.kind === "ship");
   const inIt = $derived(aboard(thing, all));
+  /** A list counts on it: removing it asks first, in the words every tool uses (decision 357.1). */
+  const also = $derived(alsoSaid({ tools: [], claims: thing.also.claims }));
   /** The ships it can go in: never itself. One it's inside of already is where it is. */
   const others = $derived(ships.filter((s) => s.id !== thing.id && s.id !== thing.in));
 
@@ -41,6 +44,7 @@
     rest = "";
     to = { into: null, place: thing.place === here ? "" : here };
     if ((what === "used" || what === "lost") && thing.n === 1 && !inIt.length) void say(what);
+    else if (what === "forget" && !also) void say(what);
     else open = what;
   }
   const price = $derived(parsePrice(paid));
@@ -49,7 +53,8 @@
 
   async function say(action: string) {
     const body: Record<string, unknown> = { action, id: thing.id };
-    if (open) {
+    if (open === "forget") body.still = false;
+    else if (open) {
       if (thing.n > 1) body.amount = n;
       if (inIt.length) body.aboard = rest;
       if (action === "move") Object.assign(body, to.into ? { into: to.into } : { place: to.place });
@@ -76,9 +81,17 @@
       <button type="button" class="set-btn small" aria-expanded={open === c.what} disabled={cargo.busy} onclick={() => ask(c.what)}>{c.label}</button>
     {/each}
     <button type="button" class="set-btn small" title="You just saw it there" disabled={cargo.busy} onclick={() => say("known")}>Still there</button>
-    {#if thing.added}<button type="button" class="set-btn small danger" title="Entered by mistake: it's no longer recorded as yours" disabled={cargo.busy} onclick={() => say("forget")}>Remove</button>{/if}
+    {#if thing.removable}<button type="button" class="set-btn small danger" title="Entered by mistake: it's no longer recorded as yours" disabled={cargo.busy} aria-expanded={also ? open === "forget" : undefined} onclick={() => ask("forget")}>Remove</button>{/if}
   </div>
-  {#if open}
+  {#if open === "forget"}
+    <div class="still" transition:fold role="group" aria-label="Do you still have it?">
+      <p>Do you still have it? {also}</p>
+      <div class="acts end">
+        <button type="button" class="set-btn small" onclick={() => (open = null)}>Yes, keep it</button>
+        <button type="button" class="set-btn small danger" disabled={cargo.busy} onclick={() => say("forget")}>No, remove it</button>
+      </div>
+    </div>
+  {:else if open}
     <form
       transition:fold
       onsubmit={(e) => {
@@ -119,7 +132,8 @@
   .end {
     justify-content: flex-end;
   }
-  form {
+  form,
+  .still {
     display: flex;
     flex-direction: column;
     gap: 10px;

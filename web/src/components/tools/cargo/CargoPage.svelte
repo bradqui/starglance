@@ -78,10 +78,10 @@
   const writes = $derived(host.writes);
   /** Where you are, for something you have on hand: never just the system. */
   const here = $derived(host.where.split("|").slice(0, 2).find(Boolean) ?? "");
-  /** The ships things can be put in: never one another tool runs, whose own rules empty it. */
-  const holds = $derived(all.filter((t) => t.kind === "ship" && t.free));
+  /** The ships things can be put in. */
+  const holds = $derived(all.filter((t) => t.kind === "ship"));
   /** What Add starts with: the ship or the place that's shown. */
-  const addTo = $derived(at?.ship?.free ? { into: at.ship.id, place: "" } : at?.kind === "place" ? { into: null, place: at.name } : null);
+  const addTo = $derived(at?.ship ? { into: at.ship.id, place: "" } : at?.kind === "place" ? { into: null, place: at.name } : null);
   function openAdd() {
     chosen = null;
     adding = true;

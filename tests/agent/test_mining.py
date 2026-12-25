@@ -730,3 +730,168 @@ def test_a_correction_finds_this_runs_ore_wherever_it_is_in_the_ship(rig):
     m.update(p, [line(Q7, 9)])
     assert m.totals(sid)["ore"] == 1
     assert (amount(bag(m, "Bag 1")), amount(bag(m, "Bag 2"))) == (8, 1)
+
+
+# ---------------------------------------------------------------- a ship you own already
+
+
+def bought(tools, what="Drake Cutter", name=None, **kw):
+    """A ship another tool entered."""
+    with tools.store.write() as db:
+        kw = {"tool": "shopping", "details": {"got": T0}, "place": "Area18", **kw}
+        return tools.ledger.add(db, "ship", what, t=T0, source="entered", name=name or what, **kw)
+
+
+def put_in(tools, ship, what="Example Shield", n=1, **kw):
+    with tools.store.write() as db:
+        return tools.ledger.add(
+            db, "item", what, amount=n, t=T0, source="entered", inside=ship, **kw
+        )
+
+
+def names(m, key="ships"):
+    return [s["name"] for s in m.state()[key]]
+
+
+def test_a_ship_you_own_joins_quarry_as_itself(rig):
+    tools, m, _, _ = rig
+    cid = bought(tools)
+    bought(tools, "RSI Aurora", phase="pending")  # not here yet
+    (own,) = m.state()["owned"]
+    assert own == {"id": cid, "name": "Drake Cutter", "type": "Drake Cutter", "place": "Area18"}
+    with pytest.raises(ValueError, match="needs a name"):
+        m.ship_take(cid, " ", "carrier", 0, None)
+    assert m.ship_take(cid, "Cutter", "carrier", 0, None)["lines"] == ["Added Cutter."]
+    s = next(s for s in m.state()["ships"] if s["id"] == cid)
+    assert (s["name"], s["type"], s["place"], s["role"]) == (
+        "Cutter",
+        "Drake Cutter",
+        "Area18",
+        "carrier",
+    )
+    assert m.state()["owned"] == [] and s["also"] == {"tools": ["shopping"], "claims": []}
+    with pytest.raises(ValueError, match="isn't one you can add"):
+        m.ship_take(cid, "Cutter", "carrier", 0, None)
+
+
+def test_the_ship_youre_in_is_offered_first(rig):
+    tools, m, _, _ = rig
+    bought(tools)
+    aurora = bought(tools, "RSI Aurora")
+    tools.feed(snap(T0, ship="RSI Aurora"))
+    assert [o["id"] for o in m.state()["owned"]][0] == aurora
+
+
+def test_removing_a_ship_another_tool_uses_asks_if_you_still_have_it(rig):
+    tools, m, ships, _ = rig
+    cid = bought(tools)
+    m.ship_take(cid, "Cutter", "carrier", 0, None)
+    shield = put_in(tools, cid)
+    with pytest.raises(ValueError, match="Do you still have Cutter"):
+        m.ship_remove(cid, "lost")
+    # Yes: off Quarry only, with what isn't Quarry's still in it, and offered again.
+    said = m.ship_remove(cid, still=True)["lines"]
+    assert said == ["Cutter is off Quarry's list. It's still yours."]
+    assert "Cutter" not in names(m) and names(m, "owned") == ["Cutter"]
+    assert tools.ledger.entry(shield)["container_id"] == cid
+    m.ship_take(cid, "Cutter", "carrier", 0, None)
+    # No: gone in every tool.
+    m.ship_remove(cid, "lost", still=False)
+    assert tools.ledger.entry(cid) is None and m.state()["owned"] == []
+
+
+def test_a_ship_you_keep_hands_over_only_what_is_quarrys(rig):
+    tools, m, ships, _ = rig
+    p, lib = ships["Prospector"], ships["Liberator"]
+    tools.start("mining")
+    m.bags_remove([b["id"] for b in m.state()["bags"]])
+    m.update(p, [line(Q7, 4.0)])
+    with tools.store.write() as db:
+        tools.ledger.put(db, p, ("Gold", "refined", 640), 3, {}, source="entered", t=T0)
+    with pytest.raises(ValueError, match="What became of"):
+        m.ship_remove(p, still=True)
+    with pytest.raises(ValueError, match="Loose ore"):
+        m.ship_remove(p, "station", place="ARC-L1", still=True)
+    said = m.ship_remove(p, "ship", to=lib, still=True)["lines"][0]
+    assert said.endswith("still yours. 4.00 SCU in Liberator's hold. Moving is never mined.")
+    assert tools.ledger.fill(p) == 3 and tools.ledger.fill(lib) == 4
+    # And lost: only the ore is, and it's a Loss.
+    m.ship_take(p, "Prospector", "mining", 4, None)
+    m.update(p, [line(Q7, 1.0)])
+    said = m.ship_remove(p, "lost", still=True)["lines"][0]
+    assert "1.00 SCU aboard is lost" in said and tools.ledger.fill(p) == 3
+    assert m.state()["session"]["lost"] == 1.0
+
+
+def test_an_item_aboard_is_asked_about_too(rig):
+    tools, m, ships, _ = rig
+    p, lib = ships["Prospector"], ships["Liberator"]
+    m.bags_remove([b["id"] for b in m.state()["bags"]])
+    shield, pens = put_in(tools, p), put_in(tools, p, "Example Medpen", 2)
+    s = next(s for s in m.state()["ships"] if s["id"] == p)
+    assert s["things"] == [
+        {"name": "Example Shield", "amount": 1},
+        {"name": "Example Medpen", "amount": 2},
+    ]
+    with pytest.raises(ValueError, match="What became of"):
+        m.ship_remove(p)  # nothing goes with a ship unasked
+    assert m.ship_remove(p, "ship", to=lib)["lines"] == [
+        "Removed Prospector. 3 items in Liberator."
+    ]
+    assert {tools.ledger.entry(i)["container_id"] for i in (shield, pens)} == {lib}
+    said = m.ship_remove(lib, "station", place="ARC-L1")["lines"]
+    assert said == ["Removed Liberator. 3 items left at ARC-L1."]
+    at = tools.ledger.entry(shield)
+    assert (at["place"], at["container_id"], at["phase"]) == ("ARC-L1", None, "available")
+
+
+def test_an_item_is_lost_with_its_ship_or_all_its_cargo(rig):
+    tools, m, ships, _ = rig
+    p, lib = ships["Prospector"], ships["Liberator"]
+    m.bags_remove([b["id"] for b in m.state()["bags"]])
+    first = put_in(tools, p)
+    assert m.ship_lost(p)["lines"] == [
+        "Prospector: Example Shield lost. The ship is still yours, empty."
+    ]
+    second = put_in(tools, lib)
+    said = m.ship_remove(lib, "lost")["lines"]
+    assert said == ["Removed Liberator. Example Shield aboard is lost."]
+    states = [r["state"] for r in tools.ledger.past("item", "lost")]
+    assert states == ["lost", "lost"] and not tools.ledger.entry(first or second)
+
+
+def test_ore_in_a_ship_inside_a_lost_one_is_a_loss_too(rig):
+    tools, m, ships, _ = rig
+    p, lib = ships["Prospector"], ships["Liberator"]
+    tools.start("mining")
+    m.update(p, [line(Q7, 4.0)])
+    with tools.store.write() as db:
+        tools.ledger.move(db, p, into=lib, t=T0)
+    with pytest.raises(ValueError, match="Prospector is aboard Liberator"):
+        m.ship_remove(lib, "ship", to=p)
+    assert tools.ledger.entry(p), "refused, and nothing changed"
+    m.ship_remove(lib, "lost")
+    assert m.state()["session"]["lost"] == 4.0 and names(m) == []
+
+
+def test_a_ship_a_list_counts_stays_counted(rig):
+    """Decision 290.5: what's gone did what it was got for, unless it was lost."""
+    tools, m, ships, _ = rig
+    lib, led = ships["Liberator"], tools.ledger
+    m.bags_remove([b["id"] for b in m.state()["bags"]])
+    with tools.store.write() as db:
+        led.claim(db, "need", "a line", lib, 1, T0)
+    lib_row = next(s for s in m.state()["ships"] if s["id"] == lib)
+    assert lib_row["also"] == {"tools": [], "claims": ["need"]}
+    with pytest.raises(ValueError, match="Do you still have"):
+        m.ship_remove(lib)
+    m.ship_remove(lib, still=True)
+    assert led.claimed("need", "a line") == 1 and led.entry(lib)
+    assert names(m, "owned") == ["Liberator"]
+    # Gone, with what was in it lost: the ship still counts, what was lost doesn't.
+    m.ship_take(lib, "Liberator", "carrier", 0, None)
+    shield = put_in(tools, lib)
+    with tools.store.write() as db:
+        led.claim(db, "need", "another", shield, 1, T0)
+    m.ship_remove(lib, "lost", still=False)
+    assert led.claimed("need", "a line") == 1 and led.claimed("need", "another") == 0

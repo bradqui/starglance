@@ -3,14 +3,14 @@ import { aboard, amount, byWhat, called, pick, ringOf, runs, scuIn, wheres, wher
 
 const thing = (id: string, o: Partial<Thing> = {}): Thing => ({
   id, what: id, name: null, kind: "item", n: 1, unit: "count", quality: null, in: null, how: null, place: null,
-  state: "stored", ready: null, source: "entered", t: 0, counted: 0, tools: [], free: true, added: false, ...o,
+  state: "stored", ready: null, source: "entered", t: 0, counted: 0, also: { tools: [], claims: [] }, free: true, removable: false, ...o,
 });
 const spot = (label: string, body: string | null, system: string | null) => ({ label, body, system, landing: null });
 const s: CargoState = {
   undo: null,
   things: [
-    thing("ship", { what: "MISC Prospector", name: "Digger", kind: "ship", place: "Area18", tools: ["mining"] }),
-    thing("bag", { name: "Bag 1", kind: "bag", in: "ship", tools: ["mining"] }),
+    thing("ship", { what: "MISC Prospector", name: "Digger", kind: "ship", place: "Area18", also: { tools: ["mining"], claims: [] } }),
+    thing("bag", { name: "Bag 1", kind: "bag", in: "ship", also: { tools: ["mining"], claims: [] } }),
     thing("gold", { what: "Gold", kind: "ore", unit: "SCU", quality: 640, n: 1.1, in: "bag" }),
     thing("gold2", { what: "Gold", kind: "ore", unit: "SCU", quality: 640, n: 2.2, in: "ship" }),
     thing("pens", { what: "MedPen", n: 4, place: "area18 " }),
@@ -72,7 +72,7 @@ it("finds by name, by what it's in and by place, and by kind", () => {
 
 it("leads to the tool that runs a thing, and to none for the rest", () => {
   expect(s.things.map(runs)).toEqual(["mining", "mining", "mining", "mining", null, null, null]);
-  expect(runs(thing("s", { kind: "ship", tools: ["shopping"] }))).toBeNull();
+  expect(runs(thing("s", { kind: "ship", also: { tools: ["shopping"], claims: [] } }))).toBeNull();
   expect(runs(thing("r", { kind: "refined" }))).toBe("refinery");
   expect([amount({ unit: "SCU" }, 1.5), amount({ unit: "count" }, 1200)]).toEqual(["1.50 SCU", "1,200"]);
 });

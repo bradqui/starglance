@@ -19,7 +19,7 @@ from starglance_shared.prices import SHIPS, games_own
 
 from .toolchanges import Changing, Said, Touched
 from .toolkit import Ask
-from .toolledger import rounded
+from .toolledger import Users, rounded
 from .toolsales import price_of
 
 LEFT = ("used", "sold", "handed in", "lost")
@@ -29,9 +29,9 @@ RECENT = 50
 """How many of those the page gets, the last first."""
 IN_LISTS = ("item", "ship")
 """Kinds the public price lists can know, and the ones that can be changed here."""
-KEEPERS = {"cargo", "shopping"}
-"""Whose details on an entry leave it free to change here: this tool's, and Requisitions',
-which only says it was got for a list. Any other tool runs what it keeps."""
+KEEPERS = {"shopping"}
+"""Whose details on an entry, besides this tool's, leave it free to change here: Requisitions'
+only say it was got for a list. Any other tool runs what it keeps."""
 MAX_AMOUNT = 9999
 MAX_SHIPS = 20
 """Added at once: each ship is an entry of its own, because it can hold things."""
@@ -55,6 +55,7 @@ class Cargo(Changing):
     about = "thing"
 
     def _thing(self, h: sqlite3.Row, counted: dict[str, float]) -> dict:
+        also = self.ledger.others(h, self.id)
         return {
             "id": h["id"],
             "what": h["what"],
@@ -71,9 +72,9 @@ class Cargo(Changing):
             "source": h["source"],
             "t": h["last_known"],
             "counted": rounded(counted.get(h["id"], 0.0)),
-            "tools": self.ledger.kept_by(h),
-            "free": self._free(h),
-            "added": bool(self.details(h)),
+            "also": also._asdict(),
+            "free": self._free(h, also),
+            "removable": self._free(h, also) and self._removable(h, also),
         }
 
     def state(self) -> dict:
@@ -107,9 +108,16 @@ class Cargo(Changing):
 
     # ------------------------------------------------------------ what a page sent, checked
 
-    def _free(self, h: sqlite3.Row) -> bool:
+    def _free(self, h: sqlite3.Row, also: Users | None = None) -> bool:
         """No other tool runs it."""
-        return h["kind"] in IN_LISTS and KEEPERS.issuperset(self.ledger.kept_by(h))
+        also = self.ledger.others(h, self.id) if also is None else also
+        return h["kind"] in IN_LISTS and KEEPERS.issuperset(also.tools)
+
+    def _removable(self, h: sqlite3.Row, also: Users) -> bool:
+        """As a mistake, here: what was entered here, or what no list counts on, which would
+        have nowhere else to go once its list is deleted. A list that does count on it has a
+        Remove of its own."""
+        return bool(self.details(h)) or not also.claims
 
     def _mine(self, ask: Ask) -> sqlite3.Row:
         row = self.ledger.entry(ask.text("id"))
@@ -138,9 +146,6 @@ class Cargo(Changing):
         ship = self.ledger.entry(ask.text("into"), "ship")
         if ship is None:
             raise ValueError("That ship isn't in your records any more.")
-        if not self._free(ship):
-            # Its Remove takes what's in it along without asking, until 357 is here.
-            raise ValueError(f"{_title(ship)} is Quarry's, so nothing can be put in it here yet.")
         return ship, None
 
     def _put(self, db, eid: str, kind: str, ship: str | None, place: str | None, t: int) -> None:
@@ -298,7 +303,8 @@ class Cargo(Changing):
                     whose=self.sessions.handle,
                 )
             said = f"{_many(n, h)}: {why}{f' for {price:,} aUEC' if price else ''}."
-            if why == "lost" and self.ledger.counts().get(gone):
+            went = [gone] if stay else [gone, *(x["id"] for x in inside)]
+            if why == "lost" and not self.ledger.counts().keys().isdisjoint(went):
                 said += " A list in Requisitions wants it again."
             data = {"what": h["what"], "amount": n, "price": price or None, "stay": stay}
             return Said(said, "holding", gone, data, eid)
@@ -317,15 +323,22 @@ class Cargo(Changing):
         return self._change("known", work)
 
     def do_forget(self, ask: Ask) -> dict:
-        """Entered here by mistake: it was never yours."""
+        """Entered by mistake: it was never yours, and cost nothing. Something a list counts on
+        is asked about first (decision 357.1): ``still`` false, you don't have it."""
         h = self._mine(ask)
-        if not self.details(h):
-            raise ValueError("That was entered in another tool. Take it off there.")
+        also = self.ledger.others(h, self.id)
+        if not self._removable(h, also):
+            raise ValueError("A list in Requisitions counts that. Take it off there.")
         if self.ledger.inside(h["id"]):
             raise ValueError(f"There are things in {_title(h)}. Take them out first.")
+        if also.claims and ask.body.get("still") is not False:
+            raise ValueError(f"Do you still have {_title(h)}? Something else here uses it too.")
 
         def work(db, touched, t):
             eid = touched("entry", h["id"])
+            for other in self.ledger.bought_with(eid):  # some of it may be an entry of its own
+                touched("entry", other)
+            self.ledger.unbuy(db, eid)
             self.ledger.gone(db, eid, "entered wrong", t)
             data = {"what": h["what"], "amount": h["amount"], "place": h["place"]}
             said = f"{_title(h)} is no longer recorded as yours."

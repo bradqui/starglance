@@ -1,7 +1,7 @@
 // The Ledger tool (id `cargo`, spec decisions 356.1 to 356.5): everything in the shared ledger,
 // sorted out by where it is or by what it is. It comes in the live feed; changes are in
 // cargo.svelte.ts.
-import { toolCall, type ToolId } from "./tools.svelte";
+import { toolCall, type Also, type ToolId } from "./tools.svelte";
 
 export interface Thing {
   id: string;
@@ -23,12 +23,12 @@ export interface Thing {
   t: number | null;
   /** How much of it a list counts on. */
   counted: number;
-  /** The tools that keep something about it. */
-  tools: string[];
+  /** What else uses it: other tools' details, and lists. */
+  also: Also;
   /** No other tool runs it, so it's changed here (decision 356.4). */
   free: boolean;
-  /** Entered here by hand: it can be taken back as a mistake. */
-  added: boolean;
+  /** It can be taken back here as a mistake: entered here, or no list counts on it. */
+  removable: boolean;
 }
 export interface Spot {
   label: string;
@@ -179,7 +179,7 @@ export function pick(things: Thing[], q: string, sort: string, all: Thing[]): Th
 export function runs(t: Thing): ToolId | null {
   if (t.kind === "refined" || t.kind === "job") return "refinery";
   if (["ore", "inert", "bag"].includes(t.kind)) return "mining";
-  return t.tools.includes("mining") ? "mining" : null;
+  return t.also.tools.includes("mining") ? "mining" : null;
 }
 
 export const amount = (t: Pick<Thing, "unit">, n: number): string => (t.unit === "SCU" ? `${n.toFixed(2)} SCU` : n.toLocaleString("en-US"));
