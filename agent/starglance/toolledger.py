@@ -227,23 +227,29 @@ class Ledger:
         tool: str = "",
         details: dict | None = None,
         ready_at: int | None = None,
+        unit: str = "count",
+        quality: int | None = None,
     ) -> str:
-        """A new entry that's counted (a ship, a bag, an item): material goes through ``put``.
+        """A new entry that's counted (a ship, a bag, an item): material goes through ``put``,
+        except some that has to stay an entry of its own for now (``unit`` "SCU": what was
+        just bought for a list, decision 361.3).
         A ``name`` makes it one that can hold things, so it's a single one. ``known``: where it
         is was known at ``t``. ``ready_at``: when a pending one is ready."""
         if name is not None and amount != 1:
             raise ValueError("One that holds things is a single one.")
         eid = uuid.uuid4().hex
         db.execute(
-            "INSERT INTO holdings (id, what, what_id, kind, amount, unit, whose, how, place_id, "
-            "state, phase, ready_at, source, created, last_known, details) "
-            "VALUES (?,?,?,?,?, 'count', ?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO holdings (id, what, what_id, kind, quality, amount, unit, whose, how, "
+            "place_id, state, phase, ready_at, source, created, last_known, details) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 eid,
                 what,
                 what_id,
                 kind,
+                quality,
                 amount,
+                unit,
                 whose,
                 how,
                 self.place(db, place),

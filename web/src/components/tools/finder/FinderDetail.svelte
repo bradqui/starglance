@@ -82,6 +82,13 @@
     <div class="addbar">
       <Amount label="How many" bind:value={amount} />
       <button type="button" class="set-btn primary" onclick={() => addToList({ item: item.id, amount })}>Add, from any shop</button>
+      {#if item.craft}<button type="button" class="set-btn" onclick={() => addToList({ item: item.id, amount, way: "craft" })}>Add, to craft</button>{/if}
+    </div>
+  {/if}
+  {#if adds && item.craft && !item.offers.length}
+    <div class="addbar">
+      <Amount label="How many" bind:value={amount} />
+      <button type="button" class="set-btn primary" onclick={() => addToList({ item: item.id, amount, way: "craft" })}>Add, to craft</button>
     </div>
   {/if}
   {#if item.craft && crafting}<Recipe recipe={item.craft} />{/if}

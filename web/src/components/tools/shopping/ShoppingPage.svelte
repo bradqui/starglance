@@ -5,7 +5,7 @@
   import { lists as prices, openLists, UEX_URL } from "../../../lib/lists.svelte";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
-  import { changeShopping, planFor, shopping, shown, stopCost, stops, whereToGo, withPlan, workOn, type Line, type Plan, type ShoppingPart, type Where } from "../../../lib/shopping.svelte";
+  import { canCraft, changeShopping, lineCost, materialsOf, much, planFor, shopping, shown, stopCost, stops, waitsFor, whereToGo, withPlan, workOn, type Line, type Material, type Plan, type ShoppingPart, type Where } from "../../../lib/shopping.svelte";
   import { pickTool, type ToolHostInfo } from "../../../lib/tools.svelte";
   import Ask from "../../settings/Ask.svelte";
   import Menu from "../../settings/Menu.svelte";
@@ -13,6 +13,7 @@
   import "../shop.css";
   import SectionTile from "../SectionTile.svelte";
   import LineDetail from "./LineDetail.svelte";
+  import MaterialDetail from "./MaterialDetail.svelte";
   import Said from "../Said.svelte";
 
   let { state: part, host }: { state: ShoppingPart | undefined; host: ToolHostInfo } = $props();
@@ -39,7 +40,7 @@
     if (socket === "open") openLists("shopping").catch(() => {}); // the prices may be due
   });
   const listId = $derived(summary?.id ?? null);
-  const wanted = $derived(JSON.stringify((summary?.lines ?? []).map((l) => [l.id, l.left, l.how])));
+  const wanted = $derived(JSON.stringify([...(summary?.lines ?? []), ...(summary?.materials ?? [])].map((l) => [l.id, l.left, l.how, l.quality])));
   $effect(() => {
     void [wanted, where, prices.state?.uex.fetched, prices.state?.ready];
     // A device that may not change Requisitions can't ask for this either.
@@ -58,10 +59,12 @@
   const known = $derived(plan && plan.list === listId ? plan : null);
   const priced = $derived(known?.priced ?? false);
   const lines = $derived(withPlan(summary, known));
+  const materials = $derived(materialsOf(summary, known));
 
   let tab = $state<"what" | "how">("what");
   let line = $state<string | null>(null);
   const chosen = $derived(lines.find((l) => l.id === line) ?? null);
+  const material = $derived(materials.find((m) => m.id === line) ?? null);
   function pickList(id: string) {
     line = null;
     workOn(id);
@@ -84,9 +87,24 @@
 
   const toGet = $derived(lines.filter((l) => l.left));
   const met = $derived(lines.filter((l) => !l.left));
-  const yours = $derived(toGet.filter((l) => l.have.length));
-  const route = $derived(stops(toGet));
-  const nowhere = $derived(toGet.filter((l) => !l.offer));
+  const crafts = $derived(toGet.filter((l) => l.craft));
+  const gather = $derived(materials.filter((m) => m.left));
+  const yours = $derived([...toGet, ...gather].filter((l) => l.have.length));
+  const route = $derived(stops([...toGet, ...gather]));
+  const nowhere = $derived([...toGet.filter((l) => !l.offer && !l.craft), ...gather.filter((m) => !m.offer && m.how?.t === "buy")]);
+  /** To mine or pick up: what was picked to be, and what no shop has. By place, where one was said. */
+  const mines = $derived.by(() => {
+    const out = new Map<string, Material[]>();
+    for (const m of gather) {
+      if (m.offer || m.how?.t === "buy") continue;
+      const at = m.how?.place ?? "";
+      out.set(at, [...(out.get(at) ?? []), m]);
+    }
+    return [...out].sort(([a], [b]) => Number(!a) - Number(!b) || a.localeCompare(b));
+  });
+  /** Still counted for a craft that's off the list. */
+  const over = $derived(materials.filter((m) => !m.amount));
+  const forWhat = (m: Material) => `for ${m.for.map((f) => f.what).join(", ")}`;
 
   const figures = $derived(
     [
@@ -102,7 +120,7 @@
   let width = $state(0);
   const single = $derived(phone.on || (width > 0 && width < 700));
   const aside = $derived(!single && width >= 1000);
-  const listShown = $derived(!single || !chosen);
+  const listShown = $derived(!single || !(chosen || material));
   const PLANS: { id: Plan; label: string }[] = [
     { id: "cheap", label: "Cheapest" },
     { id: "fewest", label: "Fewest stops" },
@@ -115,6 +133,10 @@
   }
   function status(l: Line): string {
     if (!l.left) return "You have it";
+    if (l.craft) {
+      const waits = waitsFor(l, materials);
+      return `${l.left} to craft${waits.length ? `, waiting for ${waits.join(", ")}` : ", and you have the materials"}`;
+    }
     if (l.offer) return `${l.left} to ${l.offer.way === "rent" ? "rent" : "buy"} at ${l.offer.shop}, ${whereabouts(l.offer)}`;
     if (l.how?.shop) return `${l.left} to get at ${l.how.shop}, ${l.how.place}`;
     return priced ? `${l.left} to get. Nobody sells it, as far as UEX knows` : `${l.left} to get`;
@@ -141,7 +163,7 @@
       <span class="sub">{status(l)}</span>
       {#if l.left && (l.offer || l.how)}
         {@const way = l.offer?.way ?? l.how!.t}
-        <span class="tags"><span class="chip waychip {way}">{way === "buy" ? "Buy" : "Rent"}</span>{#if l.how}<span class="chip waychip" title="You picked where to get it">Your pick</span>{/if}</span>
+        <span class="tags"><span class="chip waychip {way}">{way === "buy" ? "Buy" : way === "rent" ? "Rent" : "Craft"}</span>{#if l.how && !l.craft}<span class="chip waychip" title="You picked where to get it">Your pick</span>{/if}</span>
       {/if}
     </span>
     <span class="cost">
@@ -155,7 +177,7 @@
   {#if !s}
     <p class="wait">{failed || (socket === "open" ? "Waiting for the agent…" : view.remote ? "Can't reach the PC." : "Can't reach the agent.")}</p>
   {:else}
-    <div class="cols" class:aside class:open={!!chosen && !single}>
+    <div class="cols" class:aside class:open={!!(chosen || material) && !single}>
       {#if aside}
         <nav class="card panel-frame side" aria-label="Your lists">
           <div class="field">
@@ -244,7 +266,7 @@
                   {prices.state?.uex.on ? "The price lists aren't here yet, so there's no plan of where to go." : "Switch on UEX's price lists in the Market to add to your lists and see where to go."}
                   <button type="button" class="set-btn small" onclick={() => pickTool("finder")}>Open the Market</button>
                 </p>
-              {:else if known && tab === "how" && toGet.length}
+              {:else if known && tab === "how" && route.length}
                 <div class="row">
                   <span class="note">{known?.located ? "Nearest to you first." : "Starglance doesn't know where you are right now, so stops are in order of name."}</span>
                   <Seg label="Plan for" options={PLANS} value={shopping.plan} onchange={planFor} />
@@ -279,8 +301,8 @@
                     {#each l.have as h (h.id)}
                       <div class="go">
                         <button type="button" class="link" onclick={() => (line = l.id)}>{l.what}</button>
-                        <span class="note num">{h.n}{h.place ? ` at ${h.place}` : ""}</span>
-                        {#if edits}<button type="button" class="set-btn small" onclick={() => changeShopping({ action: "use", need: l.id, holding: h.id })}>Use {h.n > 1 ? "them" : "it"}</button>{/if}
+                        <span class="note num">{much(h.n, l.unit)}{h.quality != null ? `, quality ${h.quality}` : ""}{h.place ? ` at ${h.place}` : ""}</span>
+                        {#if edits}<button type="button" class="set-btn small" onclick={() => changeShopping({ action: "use", need: l.id, holding: h.id })}>Use {h.n > 1 && l.unit !== "SCU" ? "them" : "it"}</button>{/if}
                       </div>
                     {/each}
                   {/each}
@@ -294,26 +316,60 @@
                     {#if stopCost(stop)}<span class="sum num">{price(stopCost(stop))}</span>{/if}
                   </h3>
                   {#each stop.shops as at (at.name)}
-                    <p class="shopname">{at.name}</p>
+                    {#if at.name !== stop.place}<p class="shopname">{at.name}</p>{/if}
                     {#each at.lines as l (l.id)}
                       <div class="go">
                         <button type="button" class="link" onclick={() => (line = l.id)}>{l.what}</button>
-                        <span class="note num">{l.left} × {price(l.offer!.price)}{l.offer!.way === "rent" ? " a day" : ""} · <span class:late={l.offer!.old}>{trust(l.offer!, prices.state?.patch, now)}</span></span>
+                        <span class="note num">{l.unit === "SCU" ? `${much(l.offer!.buys ?? l.left, "SCU")}${(l.offer!.buys ?? 0) > l.left ? ` (needs ${l.left})` : ""}, ${price(lineCost(l))}` : `${l.left} × ${price(l.offer!.price)}`}{l.offer!.way === "rent" ? " a day" : ""} · <span class:late={l.offer!.old}>{trust(l.offer!, prices.state?.patch, now)}</span></span>
                         {#if edits}
-                          <button type="button" class="set-btn small" disabled={shopping.busy} title="You got {l.left === 1 ? 'it' : `all ${l.left}`} here" onclick={() => changeShopping({ action: "got", need: l.id, amount: l.left, place: stop.place })}>Got it</button>
+                          <button type="button" class="set-btn small" disabled={shopping.busy} title="You got {l.unit === 'SCU' ? much(l.offer!.buys ?? l.left, 'SCU') : l.left === 1 ? 'it' : `all ${l.left}`} here" onclick={() => changeShopping({ action: "got", need: l.id, amount: l.offer!.buys ?? l.left, place: stop.place })}>Got it</button>
                         {/if}
                       </div>
                     {/each}
                   {/each}
                 </section>
               {/each}
+              {#if mines.length}
+                <section class="step mine">
+                  <h3>Mine or find<span class="note">{priced ? "No shop to buy these from, or you picked mining" : "Materials for crafting"}</span></h3>
+                  {#each mines as [at, ms] (at)}
+                    {#if at || mines.length > 1}<p class="shopname">{at || "Place not said"}</p>{/if}
+                    {#each ms as m (m.id)}
+                      <div class="go two">
+                        <button type="button" class="link" onclick={() => (line = m.id)}>{m.what}<span class="note">{forWhat(m)}</span></button>
+                        <span class="note num">{much(m.left, m.unit)}{m.quality ? `, quality ${m.quality}+` : ""}</span>
+                      </div>
+                    {/each}
+                  {/each}
+                </section>
+              {/if}
               {#if nowhere.length && priced}
                 <section class="step nowhere">
                   <h3>No shop known<span class="note">Nobody sells these, as far as UEX knows</span></h3>
-                  {#each nowhere as l (l.id)}<div class="go"><button type="button" class="link" onclick={() => (line = l.id)}>{l.what}</button><span class="note num">{l.left}</span></div>{/each}
+                  {#each nowhere as l (l.id)}<div class="go"><button type="button" class="link" onclick={() => (line = l.id)}>{l.what}</button><span class="note num">{much(l.left, l.unit)}</span></div>{/each}
                 </section>
               {:else if nowhere.length}
                 {#each nowhere as l (l.id)}{@render lineRow(l)}{/each}
+              {/if}
+              {#if crafts.length}
+                <section class="step craft">
+                  <h3>Then craft</h3>
+                  {#each crafts as l (l.id)}
+                    {@const waits = waitsFor(l, materials)}
+                    {@const ready = canCraft(l, materials)}
+                    <div class="go" class:two={!ready || !edits}>
+                      <button type="button" class="link" onclick={() => (line = l.id)}>{l.what}<span class="note">{waits.length ? `Waiting for ${waits.join(", ")}` : "You have the materials"}</span></button>
+                      <span class="note num">{l.left} to craft</span>
+                      {#if ready && edits}<button type="button" class="set-btn small" disabled={shopping.busy} onclick={() => changeShopping({ action: "crafted", need: l.id, amount: ready, place: known?.here ?? "" })}>Crafted {ready}</button>{/if}
+                    </div>
+                  {/each}
+                </section>
+              {/if}
+              {#if over.length}
+                <section class="step yours">
+                  <h3>Not needed any more<span class="note">Still counted for this list</span></h3>
+                  {#each over as m (m.id)}<div class="go two"><button type="button" class="link" onclick={() => (line = m.id)}>{m.what}</button><span class="note num">{much(m.met, m.unit)}</span></div>{/each}
+                </section>
               {/if}
               {#if !toGet.length}<p class="none">Everything on this list is met.</p>{/if}
             {/if}
@@ -321,9 +377,13 @@
         </section>
       {/if}
 
-      {#if chosen}
+      {#if material}
+        <section class="card panel-frame detail" aria-label="The picked material">
+          <MaterialDetail m={material} {now} here={known?.here ?? null} writes={edits} asks={socket === "open" && priced && (!view.remote || writes)} back={single} {where} onpick={(id) => (line = id)} onclose={() => (line = null)} />
+        </section>
+      {:else if chosen}
         <section class="card panel-frame detail" aria-label="The picked line">
-          <LineDetail line={chosen} {now} here={known?.here ?? null} prefs={host.prefs} writes={edits} back={single} {where} onclose={() => (line = null)} />
+          <LineDetail line={chosen} {materials} renew={known?.renew.includes(chosen.id) ?? false} onpick={(id) => (line = id)} {now} here={known?.here ?? null} prefs={host.prefs} writes={edits} back={single} {where} onclose={() => (line = null)} />
         </section>
       {/if}
     </div>
@@ -373,6 +433,13 @@
   .step.yours {
     border-left-color: var(--good);
   }
+  .step.mine {
+    border-left-color: var(--good);
+    border-left-style: dashed;
+  }
+  .step.craft {
+    border-left-color: var(--accent-2);
+  }
   .step.nowhere {
     border-left-color: var(--warn);
   }
@@ -406,6 +473,12 @@
     gap: 4px 12px;
     padding: 5px 0;
   }
+  .go.two {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .link .note {
+    display: block;
+  }
   .go + .go {
     border-top: 1px solid var(--line);
   }
@@ -435,7 +508,8 @@
     .link {
       min-height: 44px;
       display: flex;
-      align-items: center;
+      flex-direction: column;
+      justify-content: center;
     }
   }
 </style>

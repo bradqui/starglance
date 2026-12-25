@@ -268,7 +268,7 @@ def test_part_of_an_scu_is_part_of_an_scu(shop):
         shop.do("use", need="n", holding=h["id"])
     line = shop.line("Gold")
     assert (line["met"], line["left"]) == (0.12, 0) and line["have"][0]["n"] == 1.93
-    with pytest.raises(ValueError, match="where it is"):
+    with pytest.raises(ValueError, match="all of those already"):
         shop.do("got", need="n", amount=1)
     assert shop.do("amount", need="n", amount=0.5)["said"] == "Gold: 0.5 SCU wanted."
 

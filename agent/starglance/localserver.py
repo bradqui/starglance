@@ -973,7 +973,7 @@ class LocalServer:
         if self.lists is None:
             return web.json_response({"error": "Public lists aren't running."}, status=503)
         self.lists.touch(tool := request.query.get("for", ""))
-        if tool == "finder" and self.lists.on and self.recipes is not None:
+        if tool in ("finder", "shopping") and self.lists.on and self.recipes is not None:
             self.recipes.touch()
         return web.json_response(self.lists.state())
 

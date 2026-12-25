@@ -177,6 +177,8 @@ export function pick(things: Thing[], q: string, sort: string, all: Thing[]): Th
 
 /** The tool that runs it, whose rules it leaves by: only that one changes it. */
 export function runs(t: Thing): ToolId | null {
+  // Material bought for a list is that list's: the Refinery shows what its own jobs made.
+  if (t.kind === "refined" && t.also.tools.includes("shopping")) return "shopping";
   if (t.kind === "refined" || t.kind === "job") return "refinery";
   if (["ore", "inert", "bag"].includes(t.kind)) return "mining";
   return t.also.tools.includes("mining") ? "mining" : null;
