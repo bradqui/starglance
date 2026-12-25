@@ -52,7 +52,7 @@
   const sorts = $derived(SORTS.filter((x) => !x.kinds || all.some((t) => x.kinds!.includes(t.kind))));
 
   const shown = $derived(
-    (at ? [at] : spots).map((x) => ({ ...x, things: pick(x.things, q, sort, all) })).filter((x) => x.things.length || (x.ship && pick([x.ship], q, sort, all).length)),
+    spots.map((x) => ({ ...x, things: pick(x.things, q, sort, all) })).filter((x) => x.things.length), // an empty ship is a row of its place
   );
   /** By where: each heading's things, added up there. A row's key says which heading it's under. */
   const heads = $derived(tab === "where" && !at && !gone ? shown.map((x) => ({ x, rows: byWhat(x.things).map((r) => ({ ...r, key: `${x.key} ${r.key}` })) })) : []);
@@ -105,7 +105,7 @@
     <Mark thing={t} known={known[t.id]} />
     <span class="what">
       <span class="name">{called(x)}</span>
-      <span class="sub">{[known[t.id]?.category ?? kindSaid(t), t.quality !== null ? `quality ${qualityLabel(t.quality)}` : "", gone && t.t ? age(t.t, now) : ""].filter(Boolean).join(" · ")}</span>
+      <span class="sub">{[t.kind === "inert" ? "" : (known[t.id]?.category ?? kindSaid(t)), t.quality !== null ? `quality ${qualityLabel(t.quality)}` : "", gone && t.t ? age(t.t, now) : ""].filter(Boolean).join(" · ")}</span>
       {#if there}<span class="sub">{spread(x)}</span>{/if}
     </span>
     <span class="cost">
@@ -182,7 +182,7 @@
                 <h3 class="group">
                   <button type="button" class="link" onclick={() => go(x.key)}>{x.name}</button><span class="note">{about(x)}</span>
                 </h3>
-                {#each rows as r (r.key)}{@render row(r, false)}{:else}<p class="note empty">Nothing in it.</p>{/each}
+                {#each rows as r (r.key)}{@render row(r, false)}{/each}
               {/each}
               {#if !heads.length}<p class="none">Nothing like that.</p>{/if}
             {:else if gone}
@@ -237,10 +237,6 @@
     .link:hover {
       color: var(--accent);
     }
-  }
-  .empty {
-    grid-column: 1 / -1;
-    padding: 4px 8px 10px;
   }
   @media (pointer: coarse) {
     .link {

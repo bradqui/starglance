@@ -32,7 +32,7 @@
   <button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? "Back" : "Close"}</button>
 </div>
 {#snippet words()}
-  <p class="sub">{known && known.section !== kindSaid(t) ? `${known.section}${known.category !== known.section ? ` › ${known.category}` : ""}` : kindSaid(t)}</p>
+  {#if t.kind !== "inert"}<p class="sub">{known && known.section !== kindSaid(t) ? `${known.section}${known.category !== known.section ? ` › ${known.category}` : ""}` : kindSaid(t)}</p>{/if}
   <h2 class="display">{called(same)}</h2>
   {#if same.parts.length === 1 && t.name && t.name !== t.what}<p class="sub">{t.what}</p>{/if}
 {/snippet}

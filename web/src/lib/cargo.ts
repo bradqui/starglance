@@ -96,7 +96,8 @@ export function ringOf(place: string | null, spots: Spot[], where: string): numb
 const near = (a: { ring: number | null; name: string }, b: { ring: number | null; name: string }) => (a.ring ?? 9) - (b.ring ?? 9) || a.name.localeCompare(b.name);
 
 /** Every ship and place with what's there: ships first, then places from the nearest, then
- * what nobody said a place for. A ship is a row of the place it's at, too. */
+ * what nobody said a place for. A ship is a row of the place it's at, too,
+ * or of the last: by where, an empty one is only that. */
 export function wheres(s: CargoState, where: string): Where[] {
   const by = new Map(s.things.map((t) => [t.id, t]));
   const ships = new Map<string, Where>();
@@ -113,7 +114,7 @@ export function wheres(s: CargoState, where: string): Where[] {
     }
     const place = (outer[0] ?? t).place;
     if (!place) {
-      if (t.kind !== "ship") unsaid.things.push(t); // a ship has a place of its own on the page
+      unsaid.things.push(t);
       continue;
     }
     const key = `place:${low(place)}`;

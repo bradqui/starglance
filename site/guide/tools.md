@@ -96,7 +96,7 @@ Your lists stay readable if you switch UEX's price lists off, but then there are
 
 Cargo Hold shows everything you have in one place: your ships and what's in them, bags, ore and refined material, refinery jobs, and what you got for your lists.
 
-- **By where or by what.** **By where** has a heading for each ship and each place, nearest to you first. **By what** adds up the same thing wherever it is. You can also pick one ship or place, or one kind of thing.
+- **By where or by what.** **By where** has a heading for each ship with something in it and for each place, nearest to you first. An empty ship is under the place it's at. **By what** adds up the same thing wherever it is. You can also pick one ship or place, or one kind of thing.
 - **Find something** by its name, or by the ship, bag or station it's in.
 - **Click a thing** to see how much you have, where each part of it is, whether the game showed it or you entered it and when, and whether a list in Requisitions counts on it.
 - **To change something,** use the button to the tool that keeps it: Quarry for ore, bags and mining ships, Refinery for jobs and refined material. Cargo Hold itself doesn't change anything yet.

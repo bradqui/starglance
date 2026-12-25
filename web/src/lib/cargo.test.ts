@@ -39,9 +39,9 @@ describe("where things are", () => {
     expect(ringOf("Ruin Station", s.places, "Lorville|Hurston|Stanton")).toBe(3);
     expect(ringOf("Area18", s.places, "|ArcCorp|Stanton")).toBe(1);
   });
-  it("shows a ship with nothing in it and no place", () => {
+  it("shows a ship with no place as a row of what has none", () => {
     const w = wheres({ ...s, things: [thing("x", { kind: "ship", name: "Empty" })] }, "||");
-    expect(w.map((x) => [x.kind, x.things.length])).toEqual([["ship", 0]]);
+    expect(w.map((x) => [x.kind, x.things.map((t) => t.id)])).toEqual([["ship", []], ["unsaid", ["x"]]]);
   });
   it("ends with a loop, which can't be", () => {
     expect(wheres({ ...s, things: [thing("a", { in: "b" }), thing("b", { in: "a" })] }, "||")).toHaveLength(1);
