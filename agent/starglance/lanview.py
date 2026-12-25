@@ -24,7 +24,7 @@ Actions, guarded ones too (decision 236.1): switching it on switches both on, an
 can't be switched off while it's on. The cockpit's own routes reach such a device here
 (``FULL_ROUTES``: fleets and what you share, the game's telemetry
 switch, wings, op sign-ups, crew, Actions as crew, Fleet settings' sign-in links, problem
-reports, update checks, editing the pages of Actions, your mining records). Each needs HTTPS,
+reports, update checks, editing the pages of Actions, your tool records). Each needs HTTPS,
 the device's cookie, the page's own Origin and the switch, with a rate limit per device; each change
 lights the cockpit's notice naming the device and is noted in the recent buffer. Never from
 a device, whatever its switches: Other devices itself (pairing, switches, Pause), installing
@@ -137,9 +137,9 @@ FULL_ROUTES: list[tuple[str, str, str, str | None]] = [
     ("POST", "/api/agent/report/discard", "_report_discard", None),
     ("POST", "/api/actions/deck", "_actions_deck_save", "changed your pages of Actions"),
     # Mining's changes (decision 280.2): ships, bags, Update contents, Capture Cargo, rates.
-    ("POST", "/api/tools/mining", "_tool", "changed your mining records"),
+    ("POST", "/api/tools/mining", "_tool", "changed your Quarry records"),
     # Refinery's (decision 309.2): jobs, and the refined material waiting.
-    ("POST", "/api/tools/refinery", "_tool", "changed your refinery records"),
+    ("POST", "/api/tools/refinery", "_tool", "changed your Refinery records"),
     ("POST", "/api/layouts", "_layouts_save", "changed your layouts"),
     ("POST", "/api/themes", "_themes_save", "changed your themes"),
 ]
