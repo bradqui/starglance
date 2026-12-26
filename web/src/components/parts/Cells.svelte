@@ -4,6 +4,7 @@
   // counted. Drawn to its box in pixels, so a piece is never stretched, and drawn again only
   // when another piece lights or goes out.
   import { useGauges } from "../../lib/designs";
+  import { t } from "../../lib/lang/lang.svelte";
 
   type Kind = "leds" | "steps" | "chevrons" | "honeycomb" | "dots" | "pips" | "stars";
   let {
@@ -41,7 +42,7 @@
   };
   const poly = (pts: number[][]) => `M${pts.map(([x, y]) => `${n1(x)} ${n1(y)}`).join("L")}Z`;
   const around = (n: number, cx: number, cy: number, r: number, turn = 0, r2 = r) =>
-    poly(Array.from({ length: n }, (_, i) => { const t = ((i * 360) / n + turn) * (Math.PI / 180); const q = i % 2 ? r2 : r; return [cx + q * Math.cos(t), cy + q * Math.sin(t)]; }));
+    poly(Array.from({ length: n }, (_, i) => { const at = ((i * 360) / n + turn) * (Math.PI / 180); const q = i % 2 ? r2 : r; return [cx + q * Math.cos(at), cy + q * Math.sin(at)]; }));
 
   const soft = $derived(d === "bold" ? 4 : d === "glass" ? 3 : d === "holo" ? 0 : 1.5);
   const gap = $derived(d === "holo" ? 4 : d === "bold" ? 4 : 3);
@@ -60,15 +61,15 @@
     if (kind === "steps") {
       const n = clamp(Math.round(w / 15), 5, 18);
       const s = (w + gap) / n;
-      return Array.from({ length: n }, (_, i) => { const t = h * (0.22 + (0.78 * i) / (n - 1)); return rect(i * s, h - t, s - gap, t, soft); });
+      return Array.from({ length: n }, (_, i) => { const tall = h * (0.22 + (0.78 * i) / (n - 1)); return rect(i * s, h - tall, s - gap, tall, soft); });
     }
     if (kind === "chevrons") {
       const b = Math.min(h, 60);
       const y = (h - b) / 2;
       const n = clamp(Math.floor(w / (b * 0.42)), 4, 16);
       const s = (w - b * 0.4) / n;
-      const t = s * 0.62;
-      return Array.from({ length: n }, (_, i) => { const x = i * s; const p = b * 0.4; return poly([[x, y], [x + t, y], [x + t + p, y + b / 2], [x + t, y + b], [x, y + b], [x + p, y + b / 2]]); });
+      const arm = s * 0.62;
+      return Array.from({ length: n }, (_, i) => { const x = i * s; const p = b * 0.4; return poly([[x, y], [x + arm, y], [x + arm + p, y + b / 2], [x + arm, y + b], [x, y + b], [x + p, y + b / 2]]); });
     }
     if (kind === "honeycomb") {
       const rows = h > 84 ? 3 : 2;
@@ -107,7 +108,7 @@
   const join = (keep: (i: number) => boolean) => cells.filter((_, i) => keep(i)).join("");
 </script>
 
-<div class="cells {d}" style:--c={color} role="img" aria-label="{label} {text}">
+<div class="cells {d}" style:--c={color} role="img" aria-label={t("part.aria.plain", { label, text })}>
   {#if name || (text && !count)}<div class="head"><span class="label">{name}</span><span class="val num">{text}</span></div>{/if}
   <div class="art" bind:clientWidth={w} bind:clientHeight={h}>
     <svg width={w} height={h} aria-hidden="true">

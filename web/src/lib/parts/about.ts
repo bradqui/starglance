@@ -1,8 +1,14 @@
 // What each reading tells you, in a sentence, for the library of a layout's editor: a name
 // like "Landed or flying" or "G-safe" doesn't say it by itself. The displays say how it
 // looks; this says what it is.
-import type { ReadingId } from "./readings";
+import { t } from "../lang/lang.svelte";
+import { keyOf, type ReadingId } from "./readings";
 
+/** What a reading is, in the language on show. */
+export const aboutReading = (id: ReadingId): string => t(`about.${keyOf(id)}`);
+
+/** The same in English, for the pages not moved to keys yet (a test should hold these to
+ *  `about.<id>` until they are): new code uses `aboutReading`. */
 export const ABOUT: Record<ReadingId, string> = {
   speed: "How fast your ship is going, in the unit you picked in Settings.",
   altitude: "How high you are above sea level on a planet or moon. There isn't one in open space.",

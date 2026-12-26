@@ -1,6 +1,7 @@
 <script lang="ts">
   // A split-flap board, as a station's or an airport's (issue 249): a number, a time or a
   // place, a flap for each letter. A flap falls once when its letter changes.
+  import { t } from "../../lib/lang/lang.svelte";
   let { text, longest = "", words = false, color = "var(--text)", label }: { text: string; longest?: string; words?: boolean; color?: string; label: string } = $props();
   let w = $state(0);
   let h = $state(0);
@@ -39,7 +40,7 @@
   const size = $derived(board ? Math.min(board.size, 72) : 0);
 </script>
 
-<div class="flaps" style:--c={color} bind:clientWidth={w} bind:clientHeight={h} role="img" aria-label="{label}: {text}">
+<div class="flaps" style:--c={color} bind:clientWidth={w} bind:clientHeight={h} role="img" aria-label={t("part.aria.named", { label, text })}>
   <span class="probe" aria-hidden="true" bind:offsetWidth={wide}><span>W</span><span>M</span></span>
   {#if board && size > 6}
     <div class="board" class:small={size < 36} style:--s="{size - GAP}px" style:--ink={ink === INK ? null : ink.toFixed(3)} style:grid-template-columns="repeat({board.cols}, calc(var(--s) * {FLAP}))" aria-hidden="true">

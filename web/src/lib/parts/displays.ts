@@ -2,10 +2,13 @@
 // instrument that fills the box it's given (components/parts/Part.svelte draws each).
 //
 // The ids are written into people's saved and shared layouts: never rename or reuse one.
+import { t } from "../lang/lang.svelte";
 import type { Pieces, Shape } from "./gauge";
-import { READINGS, type Kind, type ReadingId } from "./readings";
+import { keyOf, READINGS, type Kind, type ReadingId } from "./readings";
 
 export interface Display {
+  /** Its name in English, for the pages not moved to keys yet (a test should hold it to
+   * `shown.<id>.name` until they are): new code uses `displayName`. */
   name: string;
   /** The size it starts at, in cells of a 48 by 27 screen, and the least it reads well at. */
   size: [w: number, h: number];
@@ -63,6 +66,8 @@ const DISPLAYS_ = {
 export type DisplayId = keyof typeof DISPLAYS_;
 export const DISPLAYS: Record<DisplayId, Display> = DISPLAYS_;
 export const isDisplay = (id: unknown): id is DisplayId => typeof id === "string" && Object.hasOwn(DISPLAYS_, id);
+/** A display's name in the language on show. */
+export const displayName = (id: DisplayId): string => t(`shown.${keyOf(id)}.name`);
 
 /** By the sort of reading, the usual one first. */
 const FOR: Record<Kind, DisplayId[]> = {
@@ -99,13 +104,12 @@ export const piecesFor = (id: ReadingId, own: Pieces = {}): Pieces => (READINGS[
 const COLORED: DisplayId[] = ["number", "words", "counter", "trend", "bar", "tank", "dial", "arc", "half-dial", "quarter-dial", "ring", "lights", "steps", "chevrons", "slider", "middle", "tape", "orb", "honeycomb", "dots", "thermometer", "digital", "flip-board", "badge", "pips", "stars", "arrow", "ground", "letters", "trend-bars"];
 export const colored = (d: DisplayId): boolean => COLORED.includes(d);
 
-/** What fits small inside a round gauge, and the word it has room for there. */
-export const INNER = {
-  boost: "Boost", hydrogen: "H2", "quantum-fuel": "QT", hull: "Hull", shields: "Shields",
-  health: "Health", oxygen: "O2", hunger: "Food", thirst: "Water", "video-memory": "VRAM",
-} satisfies Partial<Record<ReadingId, string>>;
-export type InnerId = keyof typeof INNER;
-export const INNER_IDS = Object.keys(INNER) as InnerId[];
+/** What fits small inside a round gauge. */
+const INNER = ["boost", "hydrogen", "quantum-fuel", "hull", "shields", "health", "oxygen", "hunger", "thirst", "video-memory"] as const satisfies readonly ReadingId[];
+export type InnerId = (typeof INNER)[number];
+export const INNER_IDS: InnerId[] = [...INNER];
+/** The word one has room for there: Boost, H2, QT, Hull. */
+export const innerName = (id: InnerId): string => t(`part.inner.${keyOf(id)}`);
 /** Which gauges have room for one. */
 export const holdsInner = (d: DisplayId): boolean => d === "dial" || d === "ring";
 /** The one it has until the player picks: the speed dial's boost, as on the Flight panel. */

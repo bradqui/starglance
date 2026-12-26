@@ -1,13 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import en from "../../lang/en.json";
+import fr from "../../lang/fr.json";
 import type { PanelCtx } from "../context";
+import { showDefault, showWords } from "../lang/lang.svelte";
 import { defaultPrefs } from "../prefs.svelte";
 import type { Trends } from "../trends.svelte";
 import type { Ship, Snapshot } from "../types";
-import { ABOUT } from "./about";
+import { ABOUT, aboutReading } from "./about";
 import { sample, SAMPLES } from "../custom/sample";
-import { DISPLAYS, displaysFor, GAUGES, INNER_IDS, isDisplay } from "./displays";
+import { displayName, DISPLAYS, displaysFor, GAUGES, INNER_IDS, innerName, isDisplay, type DisplayId } from "./displays";
 import { nearest } from "./glide.svelte";
-import { along01, gaugeOf, GROUPS, isReading, levelLook, missing, READING_IDS, READINGS, type ReadingId } from "./readings";
+import { along01, gaugeOf, groupName, GROUPS, isReading, keyOf, levelLook, missing, missingWhy, READING_IDS, readingName, READINGS, type ReadingId, type Said } from "./readings";
 
 const NOW = 1_800_000_000_000;
 const SHIP = {
@@ -86,6 +89,7 @@ describe("readings", () => {
   });
   it("say why there's nothing to show", () => {
     expect(missing(READINGS.speed, ctx())).toBe("Not in a ship");
+    expect(missingWhy(READINGS.speed, ctx())).toBe("no_ship"); // what code asks, whatever the words are
     expect(missing(READINGS.speed, ctx(inShip({})))).toBeNull();
     expect(missing(READINGS.health, ctx({ status: { log_only: true } }))).toBe("No telemetry");
     expect(missing(READINGS.place, ctx({ status: { log_only: true } }))).toBeNull();
@@ -123,6 +127,106 @@ describe("readings", () => {
     for (const x of ["constructor", "__proto__", "toString", "", 3, null]) {
       expect(isReading(x)).toBe(false);
       expect(isDisplay(x)).toBe(false);
+    }
+  });
+});
+
+describe("readings in another language", () => {
+  afterEach(showDefault);
+  const english = en as Record<string, string>;
+  /** A narrow no-break space, between French thousands. */
+  const THIN = "\u202f";
+  const flying = (flight: object) => inShip({ flight });
+
+  // Pages not moved to keys yet read the tables' English: the keys say the same until they are.
+  it("have keys that say what the tables say", () => {
+    for (const id of READING_IDS) {
+      expect(english[`reading.${keyOf(id)}.name`], id).toBe(READINGS[id].name);
+      expect(english[`about.${keyOf(id)}`], id).toBe(ABOUT[id]);
+      expect([readingName(id), aboutReading(id)], id).toEqual([READINGS[id].name, ABOUT[id]]);
+    }
+    for (const id of Object.keys(DISPLAYS) as DisplayId[]) expect([english[`shown.${keyOf(id)}.name`], displayName(id)], id).toEqual([DISPLAYS[id].name, DISPLAYS[id].name]);
+    for (const g of GROUPS) expect([english[`part.group.${g.id}`], groupName(g.id)], g.id).toEqual([g.name, g.name]);
+    for (const id of INNER_IDS) expect(innerName(id).length, id).toBeLessThanOrEqual(7);
+  });
+  it("are named and said in the language on show", () => {
+    showWords("fr", [fr]);
+    expect(readingName("quantum-fuel")).toBe("Carburant quantique");
+    expect(displayName("half-dial")).toBe("Demi-cadran");
+    expect(missing(READINGS.speed, ctx())).toBe("Hors d’un vaisseau");
+    expect(missingWhy(READINGS.speed, ctx())).toBe("no_ship");
+    expect(read("gear", inShip({ gear: "deploying" })).text).toBe("En sortie");
+    expect(read("route", { location: { route: { destination: "Everus Harbor", state: "blocked" } } }).text).toBe("Everus Harbor\u00a0· obstrué");
+    expect(read("route", { location: { route: { destination: null, state: "plotted" } } }).text).toBe("Pas encore nommé\u00a0· tracé");
+    expect(READINGS.gear.longest().text).toBe("En rentrée");
+    expect(READINGS.place.longest().text).toBe("En vol à Everus Harbor");
+  });
+
+  // A row of digits and a rolling counter are given the number itself: "1,234" is
+  // "1 234" in French, and "10.5" is "10,5", so neither can be found in the text.
+  it("give the number apart from its text, as each language writes it", () => {
+    const fast = flying({ speed: 1234.4, alt: 4321.6, radar_alt: 1234.5, g: 10.25 });
+    showWords("en", []);
+    expect(read("speed", fast)).toMatchObject({ text: "1,234", digits: "1,234", plain: "1234", unit: "m/s" });
+    expect(read("altitude", fast)).toMatchObject({ text: "4,322", digits: "4,322", plain: "4322", unit: "m" });
+    expect(read("g", fast)).toMatchObject({ text: "10.3", digits: "10.3" });
+    expect(READINGS.speed.longest()).toEqual({ text: "1,399", digits: "1,399", plain: "1399" });
+    showWords("fr", [fr]);
+    expect(read("speed", fast)).toMatchObject({ text: `1${THIN}234`, digits: `1${THIN}234`, plain: "1234" });
+    expect(read("agl", fast)).toMatchObject({ text: `1${THIN}235`, plain: "1235" });
+    expect(read("g", fast)).toMatchObject({ text: "10,3", digits: "10,3" });
+    expect(read("g", fast).plain).toBeUndefined();
+    expect(read("altitude", flying({ alt: 123_456 }))).toMatchObject({ text: "123,5", digits: "123,5", unit: "km" });
+    expect(read("body-temperature", { vitals: { environment: {}, body_temp: 36.6 } })).toMatchObject({ text: "36,6°C", digits: "36,6", after: "°C" });
+    expect(gaugeOf("temperature", read("body-temperature", { vitals: { environment: {}, body_temp: 36.6 } }))).toMatchObject({ display: "36,6", unit: "°C" });
+    expect(read("earned", { session: { earned: 9850 } })).toMatchObject({ text: `9${THIN}850`, plain: "9850" });
+    expect(read("earned", { session: { earned: 45_200 } })).toMatchObject({ text: "45,2k", digits: "45,2", after: "k" });
+    expect(READINGS.speed.longest()).toEqual({ text: `1${THIN}399`, digits: `1${THIN}399`, plain: "1399" });
+    expect(gaugeOf("figure", read("gravity", { vitals: { environment: {}, gravity: 0.5 } }))!.tick(0.5)).toBe("0,5");
+  });
+  it("a level's number and its percent sign", () => {
+    expect(levelLook(0.8)).toMatchObject({ text: "80%", digits: "80", after: "%" });
+    expect(gaugeOf("level", levelLook(0.8))).toMatchObject({ value: 80, display: "80", unit: "%" });
+    expect(gaugeOf("level", read("shields", inShip({ shields: { powered: true, level: null, faces: null } })))).toMatchObject({ value: null, display: "Up", unit: "" });
+  });
+  it("words have no digits, and a time has them while it counts", () => {
+    expect(read("mode", inShip({ master_mode: "NAV" })).digits).toBeUndefined();
+    expect(read("altitude", flying({ alt: null }))).toMatchObject({ text: "SPACE" });
+    expect(read("altitude", flying({ alt: null })).digits).toBeUndefined();
+    expect(read("speed", flying({ quantum: true, qt_eta: 228 }))).toMatchObject({ text: "3:48", digits: "3:48" });
+    expect(read("speed", flying({ quantum: true })).digits).toBeUndefined();
+    const left = (ms: number) => read("contract-time", { missions: [{ title: "x", objectives: [], ends_at: NOW + ms }] });
+    expect(left(38 * 60_000)).toMatchObject({ digits: "38:00", dial: { unit: "left" } });
+    expect(left(-1)).toMatchObject({ text: "Time's up", dial: { unit: "" } });
+    expect(left(-1).digits).toBeUndefined();
+  });
+  it("a clock's digits and its AM or PM, in each language's own hours", () => {
+    const at = (h: number, m: number) => READINGS["clock-utc"].read(ctx({}, { now: Date.UTC(2026, 5, 1, h, m) }));
+    showWords("en", []);
+    expect(at(18, 5)).toMatchObject({ text: "6:05 PM", digits: "6:05", after: "PM", value: 18 * 3600 + 300 });
+    expect(at(0, 59)).toMatchObject({ text: "12:59 AM", digits: "12:59", after: "AM" });
+    expect(READINGS["clock-utc"].longest()).toMatchObject({ text: "12:59 PM", digits: "12:59" });
+    showWords("fr", [fr]);
+    expect(at(18, 5)).toMatchObject({ text: "18:05", digits: "18:05" });
+    expect(at(18, 5).after).toBeUndefined();
+    // (With or without a zero before the nine, as the language has it.)
+    expect(at(9, 5).digits).toBe(at(9, 5).text);
+    expect(at(9, 5).text).toMatch(/^0?9:05$/);
+  });
+  it("say the same in digits as in text, whatever the reading", () => {
+    // (In English a number's text is its digits with commas between the thousands.)
+    showWords("en", []);
+    const whole = (l: Said) => (l.plain ?? l.digits) + (l.after ?? "");
+    for (const s of SAMPLES) {
+      const v = sample(s.id, NOW);
+      for (const id of READING_IDS) {
+        const r = READINGS[id];
+        for (const l of [r.read({ ...ctx(), snap: v, ship: v.ship }), r.longest()]) {
+          if (l.digits == null) expect(l.plain ?? l.after, id).toBeUndefined();
+          else expect(whole(l), id).toBe(l.text.replaceAll(",", "").replace(r.kind === "clock" ? " " : "", ""));
+          if (l.digits != null) expect(l.digits, id).toMatch(/^[-\u2212\d.,:/]+$/);
+        }
+      }
     }
   });
 });

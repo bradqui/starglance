@@ -21,33 +21,39 @@ export type ColorKey = keyof Palette;
 interface ColorInfo {
   name: string;
   hint: string;
-  group: "Surfaces" | "Text" | "Highlights" | "Status";
+  /** Which group it's listed in (COLOR_GROUPS): an id, never the group's name. */
+  group: "surfaces" | "text" | "highlights" | "status";
   /** May be see-through. The page, text and warnings may not. */
   clear?: boolean;
 }
 export const COLORS: Record<ColorKey, ColorInfo> = {
-  bg: { name: "Background", hint: "The page behind everything.", group: "Surfaces" },
-  panel: { name: "Panels", hint: "The panels on your cockpit. Settings and dialogs use it too, but there it's always solid.", group: "Surfaces", clear: true },
-  panel2: { name: "Raised", hint: "The top of a panel, menus, and buttons.", group: "Surfaces", clear: true },
-  bg2: { name: "Sunken", hint: "Tiles, boxes, and the empty part of a bar.", group: "Surfaces" },
-  line: { name: "Lines", hint: "Borders around panels and tiles.", group: "Surfaces", clear: true },
-  line2: { name: "Strong lines", hint: "Borders around buttons and boxes, and the marks on a gauge.", group: "Surfaces", clear: true },
-  text: { name: "Text", hint: "Numbers and names.", group: "Text" },
-  text2: { name: "Quieter text", hint: "Labels and hints.", group: "Text" },
-  text3: { name: "Faint text", hint: "Units, and anything that's switched off.", group: "Text" },
-  accent: { name: "Accent", hint: "Gauges, titles, and whatever you've picked.", group: "Highlights", clear: true },
-  accent2: { name: "Second accent", hint: "Small details.", group: "Highlights", clear: true },
-  data: { name: "Healthy", hint: "Shields, fuel, and oxygen while they're fine.", group: "Highlights", clear: true },
-  boost: { name: "Boost", hint: "Boost and what's left of it.", group: "Highlights", clear: true },
-  nav: { name: "NAV", hint: "NAV mode and quantum travel.", group: "Highlights", clear: true },
-  stripe: { name: "Stripes", hint: "The stripes on hazard and safety details.", group: "Highlights" },
-  stripe2: { name: "Between stripes", hint: "The other color in those stripes.", group: "Highlights" },
-  good: { name: "Good", hint: "Connected, ready, and on.", group: "Status" },
-  warn: { name: "Caution", hint: "Something needs a look.", group: "Status" },
-  bad: { name: "Alarm", hint: "Something's wrong right now.", group: "Status" },
+  bg: { name: "Background", hint: "The page behind everything.", group: "surfaces" },
+  panel: { name: "Panels", hint: "The panels on your cockpit. Settings and dialogs use it too, but there it's always solid.", group: "surfaces", clear: true },
+  panel2: { name: "Raised", hint: "The top of a panel, menus, and buttons.", group: "surfaces", clear: true },
+  bg2: { name: "Sunken", hint: "Tiles, boxes, and the empty part of a bar.", group: "surfaces" },
+  line: { name: "Lines", hint: "Borders around panels and tiles.", group: "surfaces", clear: true },
+  line2: { name: "Strong lines", hint: "Borders around buttons and boxes, and the marks on a gauge.", group: "surfaces", clear: true },
+  text: { name: "Text", hint: "Numbers and names.", group: "text" },
+  text2: { name: "Quieter text", hint: "Labels and hints.", group: "text" },
+  text3: { name: "Faint text", hint: "Units, and anything that's switched off.", group: "text" },
+  accent: { name: "Accent", hint: "Gauges, titles, and whatever you've picked.", group: "highlights", clear: true },
+  accent2: { name: "Second accent", hint: "Small details.", group: "highlights", clear: true },
+  data: { name: "Healthy", hint: "Shields, fuel, and oxygen while they're fine.", group: "highlights", clear: true },
+  boost: { name: "Boost", hint: "Boost and what's left of it.", group: "highlights", clear: true },
+  nav: { name: "NAV", hint: "NAV mode and quantum travel.", group: "highlights", clear: true },
+  stripe: { name: "Stripes", hint: "The stripes on hazard and safety details.", group: "highlights" },
+  stripe2: { name: "Between stripes", hint: "The other color in those stripes.", group: "highlights" },
+  good: { name: "Good", hint: "Connected, ready, and on.", group: "status" },
+  warn: { name: "Caution", hint: "Something needs a look.", group: "status" },
+  bad: { name: "Alarm", hint: "Something's wrong right now.", group: "status" },
 };
 export const COLOR_KEYS = Object.keys(COLORS) as ColorKey[];
-export const COLOR_GROUPS = ["Surfaces", "Text", "Highlights", "Status"] as const;
+export const COLOR_GROUPS = [
+  { id: "surfaces", name: "Surfaces" },
+  { id: "text", name: "Text" },
+  { id: "highlights", name: "Highlights" },
+  { id: "status", name: "Status" },
+] as const;
 
 // -- what's behind the page and in its panels
 

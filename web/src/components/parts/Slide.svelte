@@ -2,6 +2,7 @@
   // A straight scale (issue 249): a pointer beside its marks, a bar that fills away from its
   // middle, a thermometer, or a height over the ground. It lies along its box's longer side.
   import { useGauges } from "../../lib/designs";
+  import { t } from "../../lib/lang/lang.svelte";
   import { glide } from "../../lib/parts/glide.svelte";
 
   let {
@@ -49,7 +50,7 @@
   const long = $derived(up ? h : w);
   const pad = $derived(kind === "thermometer" ? 26 : kind === "ground" ? 14 : 8);
   /** Along the scale, in pixels. */
-  const X = (t: number) => (up ? h - pad - t * (h - pad - 10) : pad + t * (w - pad - 10));
+  const X = (k: number) => (up ? h - pad - k * (h - pad - 10) : pad + k * (w - pad - 10));
   const thick = $derived(d === "bold" ? 14 : kind === "slide" || kind === "ground" ? 8 : 12);
   /** Across it: where the track lies. */
   const mid = $derived(up ? w * 0.42 : Math.max(thick / 2 + 4, Math.min(h * 0.5, h - thick / 2 - 26)));
@@ -63,12 +64,12 @@
     return Array.from({ length: n + 1 }, (_, i) => { const v = min + ((max - min) * i) / n; const major = i % 5 === 0; return { at: X(i / n), major, text: major && (roomy || i === 0 || i === n) ? tick(v) : "" }; });
   });
   const line = (a: number, b: number, c: number) => (up ? { x1: b, x2: c, y1: a, y2: a } : { x1: a, x2: a, y1: b, y2: c });
-  const bar = (from: number, to: number, t = thick) => { const [a, b] = [Math.min(X(from), X(to)), Math.max(X(from), X(to))]; return up ? { x: mid - t / 2, y: a, width: t, height: Math.max(0.01, b - a) } : { x: a, y: mid - t / 2, width: Math.max(0.01, b - a), height: t }; };
+  const bar = (from: number, to: number, across = thick) => { const [a, b] = [Math.min(X(from), X(to)), Math.max(X(from), X(to))]; return up ? { x: mid - across / 2, y: a, width: across, height: Math.max(0.01, b - a) } : { x: a, y: mid - across / 2, width: Math.max(0.01, b - a), height: across }; };
   const origin = $derived(frac(zero ?? min));
   const r = $derived(d === "holo" ? 0 : d === "precision" || d === "instrument" ? 1.5 : thick / 2);
 </script>
 
-<div class="slide {d} {kind}" class:up style:--c={color} bind:clientWidth={boxW} bind:clientHeight={boxH} role="img" aria-label="{label} {text}">
+<div class="slide {d} {kind}" class:up style:--c={color} bind:clientWidth={boxW} bind:clientHeight={boxH} role="img" aria-label={t("part.aria.plain", { label, text })}>
   {#if name || text}<div class="head"><span class="label">{name}</span><span class="val num">{text}</span></div>{/if}
   <div class="art" bind:clientWidth={w} bind:clientHeight={h}>
     <svg width={w} height={h} aria-hidden="true">

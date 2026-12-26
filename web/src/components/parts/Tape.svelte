@@ -1,6 +1,7 @@
 <script lang="ts">
   // A moving tape for any number (issue 249): the scale slides past a fixed window, as the
   // speed and altitude tapes of a glass cockpit do.
+  import { t, whole } from "../../lib/lang/lang.svelte";
   import { glide } from "../../lib/parts/glide.svelte";
   let { value, step, text, unit = "", color = "var(--accent)", label }: { value: number | null; /** Between numbers. */ step: number; text: string; unit?: string; color?: string; label: string } = $props();
   let h = $state(0);
@@ -12,10 +13,10 @@
   const marks = $derived(Array.from({ length: n * 2 + 1 }, (_, i) => mid - n + i).filter((i) => i >= 0));
 </script>
 
-<div class="tape" style:--c={color} bind:clientHeight={h} role="img" aria-label="{label} {text} {unit}">
+<div class="tape" style:--c={color} bind:clientHeight={h} role="img" aria-label={t("gauge.dial.label", { label, display: text, unit })}>
   {#if value != null}
     <div class="run" style:transform="translate3d(0, {((at.at / step) * GAP).toFixed(1)}px, 0)">
-      {#each marks as i (i)}<span class="m num" style:top="{-i * GAP}px">{(i * step).toLocaleString()}</span><i style:top="{-(i + 0.5) * GAP}px"></i>{/each}
+      {#each marks as i (i)}<span class="m num" style:top="{-i * GAP}px">{whole(i * step)}</span><i style:top="{-(i + 0.5) * GAP}px"></i>{/each}
     </div>
   {/if}
   <span class="now num">{text}</span>

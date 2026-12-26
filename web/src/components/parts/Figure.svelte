@@ -5,6 +5,7 @@
   // browser says when its width changes (another typeface, a longer reading), so nothing is
   // measured per update (docs/PERFORMANCE.md, rule 7) and the size stays the same while the
   // digits change.
+  import { t } from "../../lib/lang/lang.svelte";
   import { asZeros, remNow, setNumber, setWords, type Align, type TextSize } from "../../lib/parts/size";
 
   let {
@@ -61,7 +62,7 @@
   });
 </script>
 
-{#snippet letters(t: string)}{#if rolling}{#each t.padStart(longest.length, "\u00a0") as c, i (i)}<i>{c}</i>{/each}{:else}{t}{/if}{/snippet}
+{#snippet letters(s: string)}{#if rolling}{#each s.padStart(longest.length, "\u00a0") as c, i (i)}<i>{c}</i>{/each}{:else}{s}{/if}{/snippet}
 
 <div
   class="figure {tone}"
@@ -71,7 +72,7 @@
   style:--at={align}
   bind:contentRect={room}
   role="img"
-  aria-label="{label}: {text} {unit}"
+  aria-label={t("part.aria.named_unit", { label, text, unit })}
 >
   <span class="v num probe" class:display={!plain} aria-hidden="true" bind:offsetWidth={wide}><span>{@render letters(asRoom(text))}</span>{#if longest}<span>{@render letters(asRoom(longest))}</span>{/if}</span>
   {#if parts.length > 1}<span class="v num probe" class:display={!plain} aria-hidden="true" bind:offsetWidth={wordWide}>{#each parts as p, i (i)}<span>{p}</span>{/each}</span>{/if}

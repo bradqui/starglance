@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../lib/lang/lang.svelte";
   import { fade, USUAL } from "../lib/motion";
   import type { Snippet } from "svelte";
   import type { DockEdge } from "./DockHide.svelte";
@@ -33,7 +34,7 @@
   };
 </script>
 
-<button type="button" in:fade|global={{ duration: USUAL }} class="dock-rail panel-frame edge-{edge}" class:side onclick={onOpen} title="Show {what ?? name}" aria-label="Show {what ?? name}">
+<button type="button" in:fade|global={{ duration: USUAL }} class="dock-rail panel-frame edge-{edge}" class:side onclick={onOpen} title={t("dock.show.what", { what: what ?? name })} aria-label={t("dock.show.what", { what: what ?? name })}>
   <svg viewBox="0 0 16 16" aria-hidden="true"><path d={CHEVRON[edge]} /></svg>
   <span class="name">{name}</span>
   {#if children}<span class="status">{@render children()}</span>{/if}

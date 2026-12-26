@@ -38,7 +38,7 @@ const short = (v: number) => {
   return t("gauge.thousands", { n: fixed(k, Number.isInteger(k) ? 0 : 1) });
 };
 /** The word under the speed for a master mode: the game's own for NAV and SCM. */
-const modeWord = (mode: Mode) => (mode === "NAV" ? t("mode.nav") : mode === "SCM" ? t("mode.scm") : t("flight.dial.stealth"));
+export const modeWord = (mode: Mode) => (mode === "NAV" ? t("mode.nav") : mode === "SCM" ? t("mode.scm") : t("flight.dial.stealth"));
 
 /** As many labelled steps (3 to 6) as give round numbers. */
 export function roundSteps(max: number): number {

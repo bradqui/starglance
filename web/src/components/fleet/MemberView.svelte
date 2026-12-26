@@ -177,9 +177,9 @@
     if (ship) return `${ship.model}${snap?.status?.role ? ` · ${ROLE_NAMES[snap.status.role]}` : ""}`;
     return footLine({ ...member, locomotion: snap?.status?.locomotion ?? member.locomotion }, nameOf);
   });
-  const mode = $derived(
-    ship?.flight.quantum ? "QT" : ship?.powered === false ? null : modeOf(ship),
-  );
+  // (Whether it's quantum travel is asked of the ship, never of the chip's own word.)
+  const quantum = $derived(!!ship?.flight.quantum);
+  const mode = $derived(quantum ? "QT" : ship?.powered === false ? null : modeOf(ship));
 </script>
 
 <div class="member" in:ease|global class:fill={filling && !!ctx && !custom?.scroll} bind:this={el}>
@@ -207,8 +207,8 @@
       <small class="crewhint">Crew Actions: open your fleet's page</small>
     {/if}
     {#if mode}
-      <span class="mode {mode.toLowerCase()}" title={mode === "QT" && loc?.route?.destination ? `Quantum to ${loc.route.destination}` : undefined}
-        >{mode}{#if mode === "QT" && loc?.route?.destination}<small>{loc.route.destination}</small>{/if}</span
+      <span class="mode {mode.toLowerCase()}" title={quantum && loc?.route?.destination ? `Quantum to ${loc.route.destination}` : undefined}
+        >{mode}{#if quantum && loc?.route?.destination}<small>{loc.route.destination}</small>{/if}</span
       >
     {/if}
     {#if !isMe && theirs?.save}
