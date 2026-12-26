@@ -10,9 +10,21 @@ You don't have to keep the cockpit view in Starglance's own window. You can put 
 
 Drag Starglance's window over to your second monitor. **Always on top** keeps it above the game, and **Hide the title bar** gives it the whole window. Both are in the tray menu and under **Settings → Agent → Window**. You can also open `http://127.0.0.1:8740` in a browser on that screen, once you've opened it there with **Open in browser** in the tray menu.
 
+If you're in a fleet, you can have your cockpit on one monitor and your fleet on the other. Pick **Fleet in its own window** in the top bar's View list and drag it where you want it. Starglance remembers the place, and if you leave that window open when you quit, it opens again next time.
+
 **Compact**, in the top bar's View list, is a single narrow column for a thin window beside the game or a small side screen. In a browser, you can go straight to it at `http://127.0.0.1:8740/?compact=1`. It has its own layouts, **Narrow** and **Narrow minimal**, and you can [customize](/guide/customize) them like any other.
 
 <img src="/shots/cockpit-compact.jpg" alt="The compact layout" style="max-width: 360px">
+
+## A touch screen beside the game
+
+If your second monitor is a touch screen, you can fly with your hands on the stick and tap your [Actions](/guide/actions) on the screen. Switch on **Keep the game in front** under **Settings → Agent → Window** (it's in the tray menu too). Normally Windows brings whatever you touch to the front and the game loses the keyboard, so your Actions have nowhere to go. With this on, the game stays in front while you click or tap in Starglance.
+
+Starglance does need the keyboard when you type something, like the name of a layout. It takes it when you tap a text box and gives it back to the game when you leave the box.
+
+It works best with Starglance on its own monitor. If the window is partly behind another one, tapping it won't bring it forward, so use the taskbar or the tray icon for that.
+
+The buttons get bigger the first time you touch the screen. If you'd rather have them one way all the time, pick **Touch** or **Mouse** under **Settings → Display → Buttons for**.
 
 ## A tablet or another PC at home
 
@@ -76,7 +88,7 @@ This weakens a protection Chrome gives you. Pages from an address on this list g
 
 ### On a phone
 
-On a phone, the cockpit has a bar along the bottom, or down the left side when you turn the phone sideways. **Ship** has your panels, **Actions** has your buttons, **Fleet** and **Ops** show up when you're in a fleet, and **More** has the settings, the Hangar, and the flag for marking a moment. A tablet gets the same layouts as the PC. If you'd rather have something different on it, you can [make a layout](/guide/layouts) just for your phone or tablet.
+On a phone, the cockpit has a bar along the bottom, or down the left side when you turn the phone sideways. **Ship** has your panels, **Actions** has your buttons, **Tools** has your [tools](/guide/tools), **Fleet** shows up when you're in a fleet, and **More** has the settings, the Hangar, and the flag for marking a moment. In **Fleet**, the button at the top says what you're looking at: tap it, or tap **Fleet** again, to pick the roster, everyone's cards, or the fleet's ops. Your fleet's own page works the same way under **Roster**, and keeps **Ops** in its bar. A tablet gets the same layouts as the PC. If you'd rather have something different on it, you can [make a layout](/guide/layouts) just for your phone or tablet.
 
 ### Actions on a phone or tablet
 

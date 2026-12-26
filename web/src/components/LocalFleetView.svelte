@@ -2,7 +2,8 @@
   import { fade, USUAL } from "../lib/motion";
   // One fleet in the cockpit page: that hub's fleet board, fed by this PC's agent (it signs
   // in to the hub with the PC's link and relays the stream). Same board as the hub's page.
-  import { onMount } from "svelte";
+  import { onMount, type Snippet } from "svelte";
+  import type { ActionsDock } from "../lib/actions/dock";
   import { api } from "../lib/api";
   import { FleetConnection } from "../lib/fleet.svelte";
   import { fleetPick } from "../lib/fleetpick.svelte";
@@ -20,6 +21,8 @@
     hub = null,
     section,
     onSection,
+    actions,
+    actionsDock,
   }: {
     /** Roster or Ops, picked inside Fleet on a phone (decision 292.1). */
     onSection?: (s: "roster" | "ops") => void;
@@ -29,6 +32,9 @@
     section?: "roster" | "ops" | "hangar";
     /** Which of this PC's fleets (its hub); LocalFleet remakes this view to switch. */
     hub?: string | null;
+    /** Your Actions, docked to an edge under the top bar (decision 364.3). */
+    actions?: Snippet;
+    actionsDock?: ActionsDock;
   } = $props();
 
   // svelte-ignore state_referenced_locally (a new view per fleet: see LocalFleet)
@@ -75,6 +81,8 @@
       {onBack}
       {section}
       {onSection}
+      {actions}
+      {actionsDock}
       onHub={asPC() ? () => openOnHub(hub) : undefined}
       wingAction={asPC() ? wingAction : undefined}
       opAction={asPC() ? opAction : undefined}
@@ -86,7 +94,7 @@
     />
   {:else}
     <section class="waiting">
-      <button class="back" onclick={onBack}>{t("app.fleet.back")}</button>
+      {#if onBack}<button class="back" onclick={onBack}>{t("app.fleet.back")}</button>{/if}
       {#if fleet.unlinked}
         <h1>{t("app.fleet.unlinked.title")}</h1>
         <p><T id={asPC() ? "app.fleet.unlinked.how_pc" : "app.fleet.unlinked.how_device"} values={{ link: t("link.this_pc") }} /></p>
