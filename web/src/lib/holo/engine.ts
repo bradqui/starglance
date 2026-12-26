@@ -22,7 +22,7 @@ import { SLOW_EVERY, beatOf } from "../beat";
 import { calm } from "../motion";
 import { BUDGET, detailFor, driftFor, lean, leanReady, type LeanIn, type LeanOut } from "./lean";
 import type { LeanAnswer } from "./lean.worker";
-import { FY, getJSON, gunHolo, keepHolo, partHolo, sizeOf, slugFor } from "./models";
+import { FY, fileAt, getJSON, gunHolo, keepHolo, partHolo, sizeOf, slugFor } from "./models";
 import { METAL, PICKED, PaintedShip, coatsOf, dark, hullOf, studio, withoutDecals } from "./paint";
 import { OUTSIDE, closeUp, faceOn, placeKey, portPaths, refits, shortWay, type Offset, type StockPort, type WornPart } from "./spots";
 import { filled, ringArcs, shieldTone, type RingArc } from "../shields";
@@ -89,7 +89,8 @@ export interface HoloOptions {
   /** The big view, held still: the angle it was dragged to, or none after a double-click
    * put it back at the start. */
   onAngle?: (angle: Angle | null) => void;
-  /** Spacedock's view (decision 381.1): the ship alone, still, with where its mounts are. Nothing
+  /** Spacedock's view (decision 381.1): the ship alone, still, with where its mounts are; and an
+   * opened item's (389.1), which has none. Nothing
    * in it moves by itself, so it's drawn only when something changed. */
   dock?: {
     /** Where each mark is, in the page's own pixels, after a frame that may have moved them:
@@ -363,7 +364,7 @@ type Progress = (got: number, total: number, done?: boolean) => void;
 
 /** A model file, downloaded with progress (the file host sends its size). */
 async function download(url: string, onProgress?: Progress): Promise<ArrayBuffer> {
-  const r = await fetch(url, { credentials: "omit", referrerPolicy: "no-referrer" });
+  const r = await fetch(fileAt(url), { credentials: "omit", referrerPolicy: "no-referrer" });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const total = Number(r.headers.get("content-length")) || 0;
   let buf: ArrayBuffer;
@@ -1364,6 +1365,41 @@ export class HoloView {
       this.stale = true;
       this.opts.dock.onSettled();
     }
+    this.opts.onShown?.(true);
+  }
+
+  /** Show an item from its model's file (decision 389.1), in a `dock` view. */
+  async showItem(url: string, name: string, ship: boolean): Promise<void> {
+    if (this.key === url) return;
+    this.key = url;
+    this.dropRoots();
+    this.fit = null;
+    const token = ++this.token;
+    const bag: Bag = { lease: new Lease(), mats: [] };
+    const mine: Progress = (got, total, done) => {
+      if (token !== this.token) return;
+      if (done) this.progress(`Preparing ${name}`);
+      else this.progress(`Loading ${name}`, got, total);
+    };
+    this.progress(`Loading ${name}`);
+    try {
+      const got = await bag.lease.take(glb(url, ship ? BUDGET.ship : BUDGET.item, mine));
+      if (token !== this.token) return this.discard(bag);
+      const root = new THREE.Group();
+      root.add(this.holo(got, "hull", bag));
+      this.fit = this.fitOf(root);
+      this.roots.flight = this.place(root, this.fit, bag);
+    } catch {
+      this.discard(bag);
+      if (token !== this.token) return;
+      this.key = "";
+      this.empty();
+      return this.opts.onShown?.(false);
+    }
+    this.loaded();
+    ({ yaw: this.yaw, pitch: this.pitch } = this.left = START);
+    this.swapTo(this.roots.flight);
+    this.stale = true;
     this.opts.onShown?.(true);
   }
 

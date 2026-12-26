@@ -178,8 +178,9 @@ export function lean(input: LeanIn): LeanOut {
  * wherever it's drawn: a smaller one for cards (60,000) was tried, and every FleetYards
  * model checked against its full self from eight sides: at 60,000 a few large ships lost
  * whole panels (the Galaxy, the RAFT, the Kraken, the Hull E), at this one none does, and a
- * card's ship costs the graphics card next to nothing either way (decision 78). */
-export const BUDGET = { ship: 150_000, part: 5_000 } as const;
+ * card's ship costs the graphics card next to nothing either way (decision 78). An opened item
+ * by itself is as large as a ship on a card, and simpler (389.1). */
+export const BUDGET = { ship: 150_000, item: 40_000, part: 5_000 } as const;
 
 /** How far thinning may move a surface for a budget, as a share of the model's size: under
  * a pixel in the Ship panel for a ship, more of a gun's own size for a gun. */
