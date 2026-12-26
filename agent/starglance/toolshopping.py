@@ -19,6 +19,8 @@ spaceport ``product/tools.md``, "Needs").
 - **A material fills up** (decisions 365.1, 365.2) with any part of what you have, or with what
   you enter: bought, looted or mined, as much as it was. What's entered goes in the ledger,
   unless the player says it's for this list alone (``loose``, on the material's own line).
+- **A line can be looted** (decision 369.3), at a place the Market or the player names, or
+  anywhere. The plan has no shop for it.
 - **What's to mine is shown in Quarry** (decision 366.1), added up over the open lists by the
   page: here are only which materials no shop has (``unsold``), and one place for several lists.
 - **Changes apply at once, and the last one can be undone** (until the next, or a restart):
@@ -32,7 +34,7 @@ import sqlite3
 import uuid
 from collections import defaultdict
 
-from starglance_shared.prices import CRAFT, SHIPS, Catalog, Thing, games_own, same
+from starglance_shared.prices import CRAFT, LOOT, SHIPS, Catalog, Thing, games_own, same
 
 from .toolchanges import Changing, Said, Touched
 from .toolkit import Ask
@@ -275,6 +277,9 @@ class Shopping(Changing):
             if thing is None or thing.id not in catalog.recipes:
                 raise ValueError("There's no recipe for that in your game's files.")
             return {"t": CRAFT}
+        if way == LOOT:  # anywhere the player says: they may know more than the files do
+            place = Shopping._text(ask, "place", 80)
+            return {"t": LOOT, **({"place": place} if place else {})}
         if way not in ("buy", "rent"):
             raise ValueError("Bad request.")
         if shop is None:
@@ -293,7 +298,7 @@ class Shopping(Changing):
             raise ValueError("The Market doesn't list that any more.")
         amount, how = int(self._amount(ask)), self._way(ask, thing, catalog)
         if how is None and not thing.offers:
-            how = {"t": CRAFT}  # nobody sells it
+            how = {"t": CRAFT if thing.id in catalog.recipes else LOOT}  # nobody sells it
         recipe = self._recipe(how, thing, catalog)
         row = self._list(ask.text("list")) if ask.body.get("list") is not None else None
         if row is not None and row["state"] != "open":
@@ -623,6 +628,10 @@ class Shopping(Changing):
             self._keep_recipe(db, touched, need, recipe, t)
             if recipe:
                 said = f"{need['what']}: craft it."
+                return Said(said, "need", nid, {"how": how}, need["list_id"])
+            if how and how["t"] == LOOT:
+                spot = f" at {how['place']}" if "place" in how else ""
+                said = f"{need['what']}: loot it{spot}."
                 return Said(said, "need", nid, {"how": how}, need["list_id"])
             where = f"at {how['shop']}, {how['place']}" if how and "at" in how else "at any shop"
             verb = "rent" if how and how["t"] == "rent" else "get"
@@ -1043,6 +1052,8 @@ class Shopping(Changing):
                 now = catalog.recipes.get(thing.id)
                 if now is not None and takes(now) != self._own(n).get("recipe"):
                     renew.append(n["id"])
+            elif how is not None and how["t"] == LOOT:
+                continue  # no shop is wanted
             elif (left := self._left(n)) > EPS:
                 wants.append((n["id"], thing, how, int(left)))
         uses = self._uses(lines)
