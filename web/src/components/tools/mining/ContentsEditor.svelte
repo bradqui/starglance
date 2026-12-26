@@ -37,6 +37,7 @@
     capture = false,
     onsaved,
     said = [],
+    onundo,
     failed = "",
   }: {
     /** Capture Cargo as soon as it opens (the Now card's button on a phone). */
@@ -45,6 +46,8 @@
     onsaved?: () => void;
     /** What the last save wrote (decision 272.3's one result line). */
     said?: string[];
+    /** Takes that back, when it can be. */
+    onundo?: () => void;
     /** Something else in the panel that went wrong (a bag's move). */
     failed?: string;
     /** Each ore's colour slot (decision 289.1). */
@@ -370,6 +373,7 @@
     {:else if dirty}<span>{summary}</span>
     {:else if said.length && !error && !failed}
       {#key said.join("\n")}{#each said as l, i (i)}<p>{l}</p>{/each}{/key}
+      {#if onundo}<button type="button" class="set-btn small undo" onclick={onundo}>Undo</button>{/if}
     {:else if !error && !failed}<span>{summary}</span>{/if}
     {#if over && !bad}<span class="warn">{over}</span>{/if}
     {#if error || failed}<span class="warn">{error || failed}</span>{/if}
@@ -828,6 +832,10 @@
   .foot.said {
     border-left-color: var(--good);
     padding-left: 8px;
+  }
+  .undo {
+    align-self: flex-start;
+    margin-top: 4px;
   }
   .foot p {
     margin: 0;

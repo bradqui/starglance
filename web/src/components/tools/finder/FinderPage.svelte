@@ -10,7 +10,9 @@
     finderItem,
     finderShips,
     forgetRecent,
+    goOn,
     PAGE,
+    pickable,
     picked,
     price,
     query,
@@ -19,13 +21,15 @@
     viewed,
     whereabouts,
     type FinderItem,
+    type FinderRow,
     type FinderResults,
     type FitShips,
     type Get,
     type Shop,
     type Sort,
   } from "../../../lib/finder.svelte";
-  import { lists, openLists, switchUex, UEX_URL } from "../../../lib/lists.svelte";
+  import { FLEETYARDS_URL, lists, openLists, switchMounts, switchUex, UEX_URL } from "../../../lib/lists.svelte";
+  import { lootLine } from "../../../lib/loot";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
   import { addToList, changeShopping, listedIds, shopping, wantedOn, type ShoppingPart } from "../../../lib/shopping.svelte";
@@ -53,6 +57,8 @@
   let failed = $state("");
   /** How many things are crafted: more to find once the PC has read them. */
   const recipes = $derived(s?.recipes ?? 0);
+  /** And how many are loot, the same way. */
+  const loot = $derived(s?.loot ?? 0);
 
   // Asked for on opening and when the agent is back. That's also when the PC checks
   // whether its lists are due.
@@ -85,6 +91,21 @@
   const yours = $derived(fleet.ships.filter((x) => fleet.yours.includes(x.cls)));
   const fitsOn = $derived(fleet.ships.find((x) => x.cls === query.fits)?.name ?? "");
 
+  const mounts = $derived(s?.mounts ?? null);
+  const mounted = $derived(!!mounts?.known.includes(query.fits));
+  let mountsFailed = $state("");
+  async function setMounts(on: boolean) {
+    switching = true;
+    mountsFailed = "";
+    try {
+      await switchMounts(on, query.fits);
+    } catch (e) {
+      mountsFailed = (e as Error).message;
+    } finally {
+      switching = false;
+    }
+  }
+
   let switching = $state(false);
   async function set(on: boolean) {
     switching = true;
@@ -114,6 +135,8 @@
   /** What you viewed is only asked for again when that's what is shown. */
   const asked = $derived(JSON.stringify({ ...query, ids: query.shop === "recent" ? recent.ids : query.shop === "lists" ? listed : [] }));
   let lastAsked = "";
+  /** The filters the last answer was for. */
+  let answered = "";
 
   $effect(() => {
     if (!s?.ready) {
@@ -122,10 +145,13 @@
     }
     void s.uex.fetched;
     void recipes;
+    void loot;
     void known;
+    void mounted;
     void where;
     const next = asked;
     const changed = next !== lastAsked;
+    const filters = [query.shop, query.way, query.fits].join("|");
     const typing = changed && lastAsked !== "" && JSON.parse(lastAsked).q !== query.q;
     const stop = new AbortController();
     const timer = setTimeout(
@@ -136,6 +162,11 @@
             results = r;
             searchFailed = "";
             if (changed) list?.scrollTo({ top: 0 });
+            if (filters === answered) return;
+            answered = filters;
+            // A section picked before the filter, with nothing left in it, would only be empty.
+            const next = goOn(r.within, query.section, query.category);
+            if (next !== null) section(next);
           },
           (e: Error) => {
             if (e.name !== "AbortError") searchFailed = e.message;
@@ -169,15 +200,10 @@
   const narrowed = $derived(!!(query.q.trim() || query.section || query.way || query.shop || query.fits));
   /** With nothing looked for, the sections to pick from. */
   const browse = $derived(results?.sections?.length ? results.sections : null);
-  /** The ones to pick from: with a ship picked, only those with something that goes on it. */
-  const sections = $derived((query.fits && results?.within) || (s?.sections ?? []));
-  // A section picked before the ship, with nothing for it, would only ever be empty.
-  $effect(() => {
-    if (!query.fits || !results?.within || !query.section) return;
-    const sec = results.within.find((x) => x.name === query.section);
-    if (!sec) section("");
-    else if (query.category && !sec.categories.some((c) => c.name === query.category)) section(sec.name);
-  });
+  /** The ones to pick from: only those the filters leave something in. */
+  /** A section's categories are only worth showing when there's a choice, or one is picked. */
+  const parted = (sec: { name: string; categories: unknown[] }) => sec.categories.length > 1 || (query.section === sec.name && !!query.category);
+  const sections = $derived(pickable(results?.within ?? s?.sections ?? [], query.section, query.category));
   let root = $state<HTMLElement>();
   function section(name: string, category = "") {
     query.section = name;
@@ -200,7 +226,9 @@
     void where;
     void s?.uex.fetched;
     void recipes;
+    void loot;
     void known;
+    void mounts?.known.length;
     if (!id) {
       item = null;
       itemFailed = "";
@@ -257,8 +285,14 @@
     { id: "buy", label: "Buy" },
     { id: "rent", label: "Rent" },
     ...(recipes || query.way === "craft" ? [{ id: "craft" as const, label: "Craft" }] : []),
+    ...(loot || query.way === "loot" ? [{ id: "loot" as const, label: "Loot" }] : []),
   ]);
-  const CHIPS: Record<Get, string> = { buy: "Buy", rent: "Rent", craft: "Craft" };
+  /** How + Add puts it on a list: the way that's looked for, else a shop, else what's left. */
+  function addBy(r: FinderRow): "craft" | "loot" | undefined {
+    if (query.way === "craft" || query.way === "loot") return query.way;
+    return r.near ? undefined : r.ways.includes("craft") ? "craft" : "loot";
+  }
+  const CHIPS: Record<Get, string> = { buy: "Buy", rent: "Rent", craft: "Craft", loot: "Loot" };
   /** The place's name once an answer said it, so the button says where "here" is. */
   const here = $derived(results?.here ?? null);
   const SHOPS = $derived<{ id: Shop; label: string; short: string }[]>([
@@ -292,6 +326,8 @@
               ? "Nothing like that on your open lists."
             : query.way === "craft"
               ? "Nothing like that can be crafted, as far as your game files say."
+              : query.way === "loot"
+              ? "Nothing like that turns up as loot, as far as your game files say."
               : "Nobody sells anything like that, as far as UEX knows.",
   );
   const chosen = $derived(query.section ? `${query.section}|${query.category}` : "");
@@ -328,6 +364,15 @@
     yes="Switch it off"
     onyes={() => set(false)}
   />
+  {#if mounts?.on}
+    <Ask
+      class="set-btn small"
+      label="Stop getting ships' mounts"
+      question="Stop asking FleetYards for ships' mounts, and delete them from this PC?"
+      yes="Stop"
+      onyes={() => setMounts(false)}
+    />
+  {/if}
 {/snippet}
 
 <div class="shop" class:single class:page={framed} bind:clientWidth={width} bind:this={root}>
@@ -402,10 +447,10 @@
                 type="button"
                 class="sec"
                 class:on={query.section === sec.name && !query.category}
-                aria-expanded={sec.categories.length > 1 ? query.section === sec.name : undefined}
+                aria-expanded={parted(sec) ? query.section === sec.name : undefined}
                 onclick={() => section(sec.name)}><span>{sec.name}</span><span class="n num">{sec.n}</span></button
               >
-              {#if query.section === sec.name && sec.categories.length > 1}
+              {#if query.section === sec.name && parted(sec)}
                 {#each sec.categories as c (c.name)}
                   <button type="button" class="sec sub" class:on={query.category === c.name} onclick={() => section(sec.name, c.name)}
                     ><span>{c.name}</span><span class="n num">{c.n}</span></button
@@ -427,7 +472,7 @@
                   <option value="">All sections</option>
                   {#each sections as sec (sec.name)}
                     <option value="{sec.name}|">{sec.name} ({sec.n})</option>
-                    {#if sec.categories.length > 1}
+                    {#if parted(sec)}
                       {#each sec.categories as c (c.name)}<option value="{sec.name}|{c.name}">&nbsp;&nbsp;{c.name} ({c.n})</option>{/each}
                     {/if}
                   {/each}
@@ -456,7 +501,23 @@
               <p class="note">Starglance doesn't know where you are right now, so the lowest price comes first.</p>
             {/if}
             {#if fitsOn}
-              <p class="note">What goes inside it: shields, coolers, power plants, quantum and jump drives. Starglance can't tell yet which guns, racks and other parts go on it.</p>
+              {#if mounted}
+                <p class="note">
+                  What goes on it as it comes, by its mounts from <a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">FleetYards.net</a>. Liveries aren't in it.
+                </p>
+              {:else if mounts?.fetching === query.fits}
+                <p class="note" aria-live="polite">What goes inside it. Getting its mounts from FleetYards.net, for the guns and the rest…</p>
+              {:else}
+                <p class="note">
+                  Only what goes inside it: shields, coolers, power plants, quantum and jump drives.
+                  {#if mounts?.on}{mounts.errors[query.fits] ? `${mounts.errors[query.fits]}, so guns, racks and the rest aren't shown.` : ""}{:else if mounts}Guns, racks and the rest need its mounts from <a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">FleetYards.net</a>, a community site. It then sees your IP address and which ships you pick here.{/if}
+                </p>
+                {#if mounts && !mounts.on}
+                  {#if view.remote}<p class="note">You can switch this on at the PC.</p>
+                  {:else}<div><button type="button" class="set-btn small" disabled={switching} onclick={() => setMounts(true)}>Get ships' mounts</button></div>{/if}
+                {/if}
+              {/if}
+              {#if mountsFailed}<p class="set-alert warn">{mountsFailed}</p>{/if}
             {/if}
             {#if searchFailed}<p class="set-alert warn">{searchFailed}</p>{/if}
           </div>
@@ -490,7 +551,7 @@
                     <span class="what">
                       <span class="name">{r.name}</span>
                       <span class="sub">{r.category}</span>
-                      <span class="sub">{r.near ? `${r.near.shop}, ${whereabouts(r.near)}` : "Not sold in any shop"}</span>
+                      <span class="sub">{query.way === "loot" && r.loot ? lootLine(r.loot) : r.near ? `${r.near.shop}, ${whereabouts(r.near)}` : r.loot ? lootLine(r.loot) : "Not sold in any shop"}</span>
                       <span class="tags">{#each r.ways as w (w)}<span class="chip waychip {w}">{CHIPS[w]}</span>{/each}{#if on.length}<span class="chip waychip listed" title={on.map((x) => `${x.list}: ${x.amount}`).join(", ")}>On list × {on.reduce((n, x) => n + x.amount, 0)}</span>{/if}</span>
                     </span>
                     {#if r.near}
@@ -501,7 +562,7 @@
                       </span>
                     {/if}
                   </button>
-                  {#if adds}{@const craft = !r.near || query.way === "craft"}<button type="button" class="set-btn small" aria-label="Add {r.name}" title={craft ? "Add one, to craft" : "Add one, from any shop"} onclick={() => addToList({ item: r.id, amount: 1, ...(craft ? { way: "craft" as const } : {}) })}>+ Add</button>{/if}
+                  {#if adds}{@const by = addBy(r)}<button type="button" class="set-btn small" aria-label="Add {r.name}" title={by ? `Add one, to ${by}` : "Add one, from any shop"} onclick={() => addToList({ item: r.id, amount: 1, ...(by ? { way: by } : {}) })}>+ Add</button>{/if}
                 </div>
               {:else}
                 {#if results}
@@ -523,7 +584,7 @@
 
       {#if picked.id}
         <section class="card panel-frame detail" aria-label="The picked item">
-          <FinderDetail {item} failed={itemFailed} {now} prefs={host.prefs} patch={s.patch} back={single} {adds} crafting={query.way === "craft"} onclose={() => (picked.id = null)} />
+          <FinderDetail {item} failed={itemFailed} {now} prefs={host.prefs} patch={s.patch} back={single} {adds} way={query.way} onclose={() => (picked.id = null)} />
         </section>
       {/if}
     </div>
