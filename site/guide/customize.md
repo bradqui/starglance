@@ -72,13 +72,13 @@ The Focus strip takes up about 45 pixels, and everything else still fits on a 10
 - **Effects** are the glows, Holo's tunnel, and Glass's blur. Turn them off on an older PC.
 - **Keep the screen awake** stops a phone or tablet from going to sleep while the page is open. It only works on an https page or on this PC, and iPhones and iPads need iOS 18.4 or later.
 - **Speed in** switches between m/s and km/h.
-- **Ship models** sets how your ship is drawn. The Ship panel asks you the first time.
+- **Ship models** sets how your ship is drawn. Starglance asks you once about [FleetYards.net](/fleet/fleetyards), for these and for pictures.
   - **Real** shows a hologram of each ship's real model, which your browser loads from [FleetYards.net](/fleet/fleetyards), a community site. It only tells FleetYards which model it needs. On your PC, this also lets Starglance get the mounts of the ships you pick in [Spacedock](/guide/tools#spacedock) and the [Market](/guide/tools#market) from there.
   - **Generic** shows every ship as the same hologram, the SF-1 White Ghost by [ARTEL_3D_STUDIO](https://sketchfab.com/artel_3D) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). You'll also see it when FleetYards doesn't have a model of your ship.
   - **Outline** draws that ship from above, which is easier on an older PC.
 
   On the fleet page, member cards only show a ship if you chose **Real** and FleetYards has a model of it.
-- **Show pictures from FleetYards** shows a picture of each item or ship you open in the [Market](/guide/tools#market), on a list in [Requisitions](/guide/tools#requisitions) or in the [Ledger](/guide/tools#ledger). It's off until you switch it on, on each device by itself, because FleetYards then sees your IP address and which ones you open. The fleet page doesn't have this switch, because it has none of them.
+- **Show pictures from FleetYards** shows a picture of each item or ship you open in the [Market](/guide/tools#market), on a list in [Requisitions](/guide/tools#requisitions) or in the [Ledger](/guide/tools#ledger). It comes with a yes to FleetYards, on each device by itself, and you can switch it here alone. FleetYards then sees your IP address and which ones you open. The fleet page doesn't have this switch, because it has none of them.
 - **Disable cockpit 3D ship rotation** stops the Ship panel's hologram from turning. Drag it to the angle you want and it stays there, even after you close the app. Double-click it (double-tap on a touch screen) to go back to the usual view.
 - **Disable all 3D ship rotation** does the same for your wingmates' ships and the fleet's cards, all at the angle you set on the Ship panel.
 - **Hide ship panels on foot** puts them away when you're out of your ship. Otherwise they stay on the page in standby.

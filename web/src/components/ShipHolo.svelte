@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import { useDesign } from "../lib/designs";
   import type { Face, GunState, HoloView } from "../lib/holo/engine";
+  import { answer } from "../lib/fleetyardsyes";
   import { modelsAllowed, modelsChoice } from "../lib/holo/support.svelte";
   import { STYLE, tints } from "../lib/holo/tints";
   import type { Prefs } from "../lib/prefs.svelte";
@@ -144,11 +145,11 @@
 <div class="holo" class:mini class:failed>
   <div class="view" bind:this={host}></div>
   {#if asking}
-    <div class="ask" role="group" aria-label="Real ship models">
-      <span class="q"><FleetYardsMark size={16} /> Show real ship models from this community site?</span>
+    <div class="ask" role="group" aria-label="Show what comes from FleetYards">
+      <span class="q"><FleetYardsMark size={16} /> Show 3D ships and pictures of items from this community site? It sees your IP address and which ones you open.</span>
       <span class="btns">
-        <button type="button" class="set-btn small primary tap" onclick={() => (prefs.shipModels = "real")}>Show them</button>
-        <button type="button" class="set-btn small tap" onclick={() => (prefs.shipModels = "generic")}>Not now</button>
+        <button type="button" class="set-btn small primary tap" onclick={() => answer(prefs, true)}>Show them</button>
+        <button type="button" class="set-btn small tap" onclick={() => answer(prefs, false)}>Not now</button>
       </span>
     </div>
   {/if}
