@@ -1,15 +1,18 @@
 <script lang="ts">
   // Requisitions' page (decision 290.2), in the Market's frame: your lists, the list as What
   // (what you're getting) or How (where to go), and the picked line.
-  import { age, price, RINGS, trust, whereabouts } from "../../../lib/finder.svelte";
+  import { age, price, trust, whereabouts } from "../../../lib/finder.svelte";
+  import { t } from "../../../lib/lang/lang.svelte";
   import { lists as prices, openLists, UEX_URL } from "../../../lib/lists.svelte";
   import { phone } from "../../../lib/phone.svelte";
+  import { snug } from "../../../lib/snug.svelte";
   import { view } from "../../../lib/remote.svelte";
-  import { canCraft, changeShopping, heldAt, lineCost, materialsOf, much, oreComing, planFor, progress, shopping, shown, stopCost, stops, waitsFor, whereToGo, withPlan, workOn, type Line, type Material, type Plan, type ShoppingPart, type Where } from "../../../lib/shopping.svelte";
+  import { canCraft, changeShopping, heldAt, lineCost, materialsOf, much, oreComing, planFor, progress, shopping, shown, stopCost, stops, waitsFor, whereToGo, withPlan, workOn, type Held, type Line, type Material, type Plan, type ShoppingPart, type Stop, type Where } from "../../../lib/shopping.svelte";
   import { pickTool, type ToolHostInfo } from "../../../lib/tools.svelte";
   import Ask from "../../settings/Ask.svelte";
   import Menu from "../../settings/Menu.svelte";
   import Seg from "../../settings/Seg.svelte";
+  import T from "../../T.svelte";
   import "../shop.css";
   import SectionTile from "../SectionTile.svelte";
   import LineDetail from "./LineDetail.svelte";
@@ -112,14 +115,15 @@
     line = id;
     enter = true;
   }
-  const forWhat = (m: Material) => `for ${m.for.map((f) => f.what).join(", ")}`;
+  /** What a material is for, and the ore of yours that's on its way to it. */
+  const forWhat = (m: Material) => t("req.mine.for", { things: m.for.map((f) => f.what).join(", "), coming: m.coming.length ? "yes" : "no", ore: much(oreComing(m), "SCU") });
 
   const figures = $derived(
     [
-      `${summary?.met} of ${lines.length} met`,
-      known?.cost ? `about ${price(known.cost)} aUEC to go` : "",
-      known?.stops ? `${known.stops} ${known.stops === 1 ? "stop" : "stops"}` : "",
-      summary?.spent ? `${price(summary.spent)} spent` : "",
+      t("req.figures.met", { met: String(summary?.met ?? 0), lines: String(lines.length) }),
+      known?.cost ? t("req.figures.cost", { amount: price(known.cost) }) : "",
+      known?.stops ? t("req.figures.stops", { n: known.stops }) : "",
+      summary?.spent ? t("req.figures.spent", { amount: price(summary.spent) }) : "",
     ]
       .filter(Boolean)
       .join(" · "),
@@ -129,10 +133,8 @@
   const single = $derived(phone.on || (width > 0 && width < 700));
   const aside = $derived(!single && width >= 1000);
   const listShown = $derived(!single || !(chosen || material));
-  const PLANS: { id: Plan; label: string }[] = [
-    { id: "cheap", label: "Cheapest" },
-    { id: "fewest", label: "Fewest stops" },
-  ];
+  const PLANS: Plan[] = ["cheap", "fewest"];
+  const plans = $derived(PLANS.map((id) => ({ id, label: t(`req.plan.${id}`) })));
 
   function onkeydown(e: KeyboardEvent) {
     if (e.key !== "Escape" || !line || e.defaultPrevented) return;
@@ -140,14 +142,26 @@
     line = null;
   }
   function status(l: Line): string {
-    if (!l.left) return "You have it";
+    if (!l.left) return t("req.status.have");
+    const n = String(l.left);
     if (l.craft) {
       const waits = waitsFor(l, materials);
-      return `${l.left} to craft${waits.length ? `, waiting for ${waits.join(", ")}` : ", and you have the materials"}`;
+      return waits.length ? t("req.status.craft_waiting", { n, materials: waits.join(", ") }) : t("req.status.craft_ready", { n });
     }
-    if (l.offer) return `${l.left} to ${l.offer.way === "rent" ? "rent" : "buy"} at ${l.offer.shop}, ${whereabouts(l.offer)}`;
-    if (l.how?.shop) return `${l.left} to get at ${l.how.shop}, ${l.how.place}`;
-    return priced ? `${l.left} to get. Nobody sells it, as far as UEX knows` : `${l.left} to get`;
+    if (l.offer) return l.offer.way === "rent" ? t("req.status.rent", { n, shop: l.offer.shop, place: whereabouts(l.offer) }) : t("req.status.buy", { n, shop: l.offer.shop, place: whereabouts(l.offer) });
+    if (l.how?.shop) return t("req.status.get_at", { n, shop: l.how.shop, place: l.how.place ?? "" });
+    return priced ? t("req.status.unsold", { n }) : t("req.status.get", { n });
+  }
+  /** Something of yours that would do: how much, how good and where. */
+  const yoursSaid = (l: Line, h: Held) =>
+    t("req.yours.row", { amount: much(h.n, l.unit), has_quality: h.quality != null ? "yes" : "no", quality: String(h.quality), has_where: h.place || h.inside ? "yes" : "no", where: heldAt(h) });
+  /** Whereabouts a stop is, after its name: its planet and system, and how near it is. */
+  const RING_IDS = ["here", "planet", "system", "elsewhere"];
+  function stopWhere(stop: Stop): string {
+    const names = [stop.planet !== stop.place ? stop.planet : "", stop.system].filter(Boolean).join(", ");
+    const ring = stop.ring == null ? "unknown" : RING_IDS[stop.ring];
+    if (names) return t("req.stop.where", { ring, names });
+    return stop.ring == null ? "" : t("req.stop.ring", { ring });
   }
 </script>
 
@@ -156,9 +170,9 @@
 {#snippet nameForm()}
   <form class="nameit" onsubmit={save}>
     <!-- svelte-ignore a11y_autofocus -->
-    <input class="set-input" maxlength="60" placeholder="Cutlass outfit" aria-label="The list's name" autofocus bind:value={name} />
-    <button type="submit" class="set-btn primary" disabled={!name.trim() || shopping.busy}>Save</button>
-    <button type="button" class="set-btn" onclick={() => (naming = null)}>Cancel</button>
+    <input class="set-input" maxlength="60" placeholder={t("req.name.example")} aria-label={t("req.name.label")} autofocus bind:value={name} />
+    <button type="submit" class="set-btn primary" disabled={!name.trim() || shopping.busy}>{t("kit.save")}</button>
+    <button type="button" class="set-btn" onclick={() => (naming = null)}>{t("kit.cancel")}</button>
   </form>
 {/snippet}
 
@@ -171,35 +185,35 @@
       <span class="sub">{status(l)}</span>
       {#if l.left && (l.offer || l.how)}
         {@const way = l.offer?.way ?? l.how!.t}
-        <span class="tags"><span class="chip waychip {way}">{way === "buy" ? "Buy" : way === "rent" ? "Rent" : "Craft"}</span>{#if l.how && !l.craft}<span class="chip waychip" title="You picked where to get it">Your pick</span>{/if}</span>
+        <span class="tags"><span class="chip waychip {way}">{t(`req.way.${way === "buy" || way === "rent" ? way : "craft"}`)}</span>{#if l.how && !l.craft}<span class="chip waychip" title={t("req.pick.title")}>{t("req.pick.chip")}</span>{/if}</span>
       {/if}
     </span>
     <span class="cost">
       <span class="price num" class:met={!l.left}>{l.met} / {l.amount}</span>
-      {#if l.left && l.offer}<span class="sub num">{price(l.offer.price * l.left)}{l.offer.way === "rent" ? " a day" : ""}</span>{/if}
+      {#if l.left && l.offer}<span class="sub num">{l.offer.way === "rent" ? t("req.rent.a_day", { price: price(l.offer.price * l.left) }) : price(l.offer.price * l.left)}</span>{/if}
     </span>
   </button>
 {/snippet}
 
 <div class="shop" class:single class:page={framed} bind:clientWidth={width}>
   {#if !s}
-    <p class="wait">{failed || (socket === "open" ? "Waiting for the agent…" : view.remote ? "Can't reach the PC." : "Can't reach the agent.")}</p>
+    <p class="wait">{failed || (socket === "open" ? t("req.wait.agent") : view.remote ? t("req.wait.no_pc") : t("req.wait.no_agent"))}</p>
   {:else}
     <div class="cols" class:aside class:open={!!(chosen || material) && !single}>
       {#if aside}
-        <nav class="card panel-frame side" aria-label="Your lists">
+        <nav class="card panel-frame side" aria-label={t("req.lists.label")}>
           <div class="field">
-            <span class="label">Lists</span>
+            <span class="label">{t("req.lists.open")}</span>
             {#each open as l (l.id)}
-              <button type="button" class="sec" class:on={l.id === summary?.id} aria-current={l.id === summary?.id} onclick={() => pickList(l.id)}><span>{l.name}</span><span class="n num">{l.met} of {l.lines.length}</span></button>
+              <button type="button" class="sec" class:on={l.id === summary?.id} aria-current={l.id === summary?.id} onclick={() => pickList(l.id)}><span>{l.name}</span><span class="n num">{t("req.lists.met", { met: String(l.met), lines: String(l.lines.length) })}</span></button>
             {/each}
             {#if writes}
-              {#if naming === "new"}{@render nameForm()}{:else}<button type="button" class="sec" onclick={() => start("new")}><span>+ New list</span></button>{/if}
+              {#if naming === "new"}{@render nameForm()}{:else}<button type="button" class="sec" onclick={() => start("new")}><span>{t("req.lists.add")}</span></button>{/if}
             {/if}
           </div>
           {#if done.length}
             <div class="field">
-              <span class="label">Finished</span>
+              <span class="label">{t("req.lists.finished")}</span>
               {#each done as l (l.id)}
                 <button type="button" class="sec" class:on={l.id === summary?.id} onclick={() => pickList(l.id)}><span>{l.name}</span><span class="n num">{l.closed ? age(l.closed, now) : ""}</span></button>
               {/each}
@@ -209,16 +223,16 @@
       {/if}
 
       {#if listShown}
-        <section class="card panel-frame results" aria-label={summary?.name ?? "Your list"}>
+        <section class="card panel-frame results" aria-label={summary?.name ?? t("req.list.label")}>
           <div class="head">
             {#if !aside}
               <div class="tight">
                 {#if s.lists.length}
-                  <select class="set-select pick" aria-label="List" value={summary?.id} onchange={(e) => pickList(e.currentTarget.value)}>
-                    {#each s.lists as l (l.id)}<option value={l.id}>{l.name} ({l.done ? "finished" : `${l.met} of ${l.lines.length}`})</option>{/each}
+                  <select class="set-select pick" aria-label={t("req.list.pick")} value={summary?.id} onchange={(e) => pickList(e.currentTarget.value)}>
+                    {#each s.lists as l (l.id)}<option value={l.id}>{l.done ? t("req.list.option.done", { name: l.name }) : t("req.list.option.open", { name: l.name, met: String(l.met), lines: String(l.lines.length) })}</option>{/each}
                   </select>
                 {/if}
-                {#if writes && naming !== "new"}<button type="button" class="set-btn" onclick={() => start("new")}>New list</button>{/if}
+                {#if writes && naming !== "new"}<button type="button" class="set-btn" onclick={() => start("new")}>{t("req.list.new")}</button>{/if}
               </div>
               {#if naming === "new"}{@render nameForm()}{/if}
             {/if}
@@ -227,30 +241,30 @@
                 {@render nameForm()}
               {:else}
                 <div class="row">
-                  <h2 class="title">{summary.name}{#if summary.done}<span class="muted">{" · finished"}</span>{/if}</h2>
+                  <h2 class="title">{#if summary.done}<T id="req.list.title_done" values={{ name: summary.name }}>{#snippet m(words: string)}<span class="muted">{words}</span>{/snippet}</T>{:else}{summary.name}{/if}</h2>
                   <span class="acts">
                     {#if writes && !summary.done && lines.length > 0 && summary.met === lines.length}
-                      <button type="button" class="set-btn primary" onclick={() => changeShopping({ action: "list_done", list: summary.id, done: true })}>Finish the list</button>
+                      <button type="button" class="set-btn primary" onclick={() => changeShopping({ action: "list_done", list: summary.id, done: true })}>{t("req.list.finish")}</button>
                     {/if}
-                    <span class="view-tabs small" role="radiogroup" aria-label="Show the list as">
-                      <button type="button" role="radio" class="tap" class:on={tab === "what"} aria-checked={tab === "what"} onclick={() => (tab = "what")}>What</button>
-                      <button type="button" role="radio" class="tap" class:on={tab === "how"} aria-checked={tab === "how"} onclick={() => (tab = "how")}>How</button>
+                    <span class="view-tabs small" use:snug role="radiogroup" aria-label={t("req.view.label")}>
+                      <button type="button" role="radio" class="tap" class:on={tab === "what"} aria-checked={tab === "what"} onclick={() => (tab = "what")}>{t("req.view.what")}</button>
+                      <button type="button" role="radio" class="tap" class:on={tab === "how"} aria-checked={tab === "how"} onclick={() => (tab = "how")}>{t("req.view.how")}</button>
                     </span>
                     {#if writes}
-                      <Menu label="More for this list" small>
+                      <Menu label={t("req.menu.label")} small>
                         {#snippet children(close)}
                           {#if s.undo}
                             {@const last = s.undo}
-                            <button type="button" role="menuitem" title={last.said} onclick={() => (changeShopping({ action: "undo", rev: last.rev }), close())}>Undo the last change</button>
+                            <button type="button" role="menuitem" title={last.said} onclick={() => (changeShopping({ action: "undo", rev: last.rev }), close())}>{t("req.menu.undo")}</button>
                           {/if}
-                          <button type="button" role="menuitem" onclick={() => (start("rename"), close())}>Rename</button>
-                          <button type="button" role="menuitem" onclick={() => (changeShopping({ action: "list_done", list: summary.id, done: !summary.done }), close())}>{summary.done ? "Open it again" : "Finish the list"}</button>
+                          <button type="button" role="menuitem" onclick={() => (start("rename"), close())}>{t("req.menu.rename")}</button>
+                          <button type="button" role="menuitem" onclick={() => (changeShopping({ action: "list_done", list: summary.id, done: !summary.done }), close())}>{summary.done ? t("req.menu.reopen") : t("req.list.finish")}</button>
                           <Ask
                             class="danger"
                             role="menuitem"
-                            label="Delete the list"
-                            question={lines.length ? "Delete it? What you got stays recorded as yours." : null}
-                            yes="Delete it"
+                            label={t("req.delete.button")}
+                            question={lines.length ? t("req.delete.ask") : null}
+                            yes={t("req.delete.yes")}
                             danger
                             onyes={() => {
                               line = null;
@@ -265,19 +279,19 @@
                 </div>
               {/if}
               <p class="note num">
-                {figures}{#if priced && toGet.length}. Prices from <a href={UEX_URL} target="_blank" rel="noopener noreferrer">UEX</a>, reported by players.{/if}
+                {#if priced && toGet.length}<T id="req.figures.prices" values={{ figures }}>{#snippet a(words: string)}<a href={UEX_URL} target="_blank" rel="noopener noreferrer">{words}</a>{/snippet}</T>{:else}{figures}{/if}
               </p>
               {#if view.remote && !writes}
-                <p class="note">Where to go is shown on the PC, and on a device with Full control.</p>
+                <p class="note">{t("req.plan.pc_only")}</p>
               {:else if known && !priced}
                 <p class="note">
-                  {prices.state?.uex.on ? "The price lists aren't here yet, so there's no plan of where to go." : "Switch on UEX's price lists in the Market to add to your lists and see where to go."}
-                  <button type="button" class="set-btn small" onclick={() => pickTool("finder")}>Open the Market</button>
+                  {prices.state?.uex.on ? t("req.prices.not_yet") : t("req.prices.off", { tool: t("tool.finder.name") })}
+                  <button type="button" class="set-btn small" onclick={() => pickTool("finder")}>{t("req.open.finder", { tool: t("tool.finder.name") })}</button>
                 </p>
               {:else if known && tab === "how" && route.length}
                 <div class="row">
-                  <span class="note">{known?.located ? "Nearest to you first." : "Starglance doesn't know where you are right now, so stops are in order of name."}</span>
-                  <Seg label="Plan for" options={PLANS} value={shopping.plan} onchange={planFor} />
+                  <span class="note">{known?.located ? t("req.plan.nearest") : t("req.plan.by_name")}</span>
+                  <Seg label={t("req.plan.label")} options={plans} value={shopping.plan} onchange={planFor} />
                 </div>
               {/if}
             {/if}
@@ -287,30 +301,30 @@
           <div class="list" class:how={tab === "how"}>
             {#if !summary}
               <p class="none">
-                {writes ? "No list yet. Make one, or add something from the Market." : "No lists yet. Make one on the PC, or from a device with Full control."}
-                <button type="button" class="set-btn small" onclick={() => pickTool("finder")}>Open the Market</button>
+                {writes ? t("req.none.writes", { tool: t("tool.finder.name") }) : t("req.none.reads")}
+                <button type="button" class="set-btn small" onclick={() => pickTool("finder")}>{t("req.open.finder", { tool: t("tool.finder.name") })}</button>
               </p>
             {:else if !lines.length}
               <p class="none">
-                This list is empty. Add to it from the Market.
-                <button type="button" class="set-btn small" onclick={() => pickTool("finder")}>Open the Market</button>
+                {t("req.empty", { tool: t("tool.finder.name") })}
+                <button type="button" class="set-btn small" onclick={() => pickTool("finder")}>{t("req.open.finder", { tool: t("tool.finder.name") })}</button>
               </p>
             {:else if tab === "what"}
               {#each toGet as l (l.id)}{@render lineRow(l)}{/each}
               {#if met.length}
-                <p class="label part">Met</p>
+                <p class="label part">{t("req.part.met")}</p>
                 {#each met as l (l.id)}{@render lineRow(l)}{/each}
               {/if}
             {:else}
               {#if yours.length}
                 <section class="step yours">
-                  <h3>Yours already<span class="note">Not counted for this list yet</span></h3>
+                  <h3>{t("req.yours.title")}<span class="note">{t("req.yours.note")}</span></h3>
                   {#each yours as l (l.id)}
                     {#each l.have as h (h.id)}
                       <div class="go">
                         <button type="button" class="link" onclick={() => (line = l.id)}>{l.what}</button>
-                        <span class="note num">{much(h.n, l.unit)}{h.quality != null ? `, quality ${h.quality}` : ""}{h.place || h.inside ? ` ${heldAt(h)}` : ""}</span>
-                        {#if edits}<button type="button" class="set-btn small" onclick={() => changeShopping({ action: "use", need: l.id, holding: h.id })}>Use {l.unit === "SCU" ? much(Math.min(h.n, l.left), "SCU") : h.n > 1 ? "them" : "it"}</button>{/if}
+                        <span class="note num">{yoursSaid(l, h)}</span>
+                        {#if edits}<button type="button" class="set-btn small" onclick={() => changeShopping({ action: "use", need: l.id, holding: h.id })}>{l.unit === "SCU" ? t("req.use.amount", { amount: much(Math.min(h.n, l.left), "SCU") }) : t("req.use.count", { n: h.n })}</button>{/if}
                       </div>
                     {/each}
                   {/each}
@@ -320,19 +334,24 @@
                 <section class="step" class:here={stop.ring === 0}>
                   <h3>
                     <span class="nr num">{i + 1}</span>{stop.place}
-                    <span class="note">{[stop.planet !== stop.place ? stop.planet : "", stop.system, stop.ring == null ? "" : RINGS[stop.ring].toLowerCase()].filter(Boolean).join(", ")}</span>
+                    <span class="note">{stopWhere(stop)}</span>
                     {#if stopCost(stop)}<span class="sum num">{price(stopCost(stop))}</span>{/if}
                   </h3>
                   {#each stop.shops as at (at.name)}
                     {#if at.name !== stop.place}<p class="shopname">{at.name}</p>{/if}
                     {#each at.lines as l (l.id)}
+                      {@const rent = l.offer!.way === "rent" ? "yes" : "no"}
+                      {@const trusted = trust(l.offer!, prices.state?.patch, now)}
+                      {#snippet aged(words: string)}<span class:late={l.offer!.old}>{words}</span>{/snippet}
                       <div class="go">
                         <button type="button" class="link" onclick={() => (line = l.id)}>{l.what}</button>
-                        <span class="note num">{l.unit === "SCU" ? `${much(l.offer!.buys ?? l.left, "SCU")}${(l.offer!.buys ?? 0) > l.left ? ` (needs ${l.left})` : ""}, ${price(lineCost(l))}` : `${l.left} × ${price(l.offer!.price)}`}{l.offer!.way === "rent" ? " a day" : ""} · <span class:late={l.offer!.old}>{trust(l.offer!, prices.state?.patch, now)}</span></span>
+                        <span class="note num"
+                          >{#if l.unit === "SCU"}<T id="req.stop.scu" values={{ amount: much(l.offer!.buys ?? l.left, "SCU"), boxes: (l.offer!.buys ?? 0) > l.left ? "yes" : "no", needs: much(l.left, "count"), cost: price(lineCost(l)), rent, age: trusted }} w={aged} />{:else}<T id="req.stop.count" values={{ n: String(l.left), price: price(l.offer!.price), rent, age: trusted }} w={aged} />{/if}</span
+                        >
                         {#if edits && l.unit === "SCU"}
-                          <button type="button" class="set-btn small" onclick={() => enterFor(l.id)}>I got some</button>
+                          <button type="button" class="set-btn small" onclick={() => enterFor(l.id)}>{t("req.got.some")}</button>
                         {:else if edits}
-                          <button type="button" class="set-btn small" disabled={shopping.busy} title="You got {l.left === 1 ? 'it' : `all ${l.left}`} here" onclick={() => changeShopping({ action: "got", need: l.id, amount: l.offer!.buys ?? l.left, place: stop.place })}>Got it</button>
+                          <button type="button" class="set-btn small" disabled={shopping.busy} title={t("req.got.here", { n: l.left, count: String(l.left) })} onclick={() => changeShopping({ action: "got", need: l.id, amount: l.offer!.buys ?? l.left, place: stop.place })}>{t("req.got.it")}</button>
                         {/if}
                       </div>
                     {/each}
@@ -341,14 +360,14 @@
               {/each}
               {#if mines.length}
                 <section class="step mine">
-                  <h3>Mine or find<span class="note">{priced ? "No shop to buy these from, or you picked mining" : "Materials for crafting"}</span><button type="button" class="set-btn small all" title="All your lists' mining together, at the bottom of Quarry" onclick={() => pickTool("mining")}>Open Quarry</button></h3>
+                  <h3>{t("req.mine.title")}<span class="note">{priced ? t("req.mine.note.priced") : t("req.mine.note.plain")}</span><button type="button" class="set-btn small all" title={t("req.mine.all", { tool: t("tool.mining.name") })} onclick={() => pickTool("mining")}>{t("req.open.mining", { tool: t("tool.mining.name") })}</button></h3>
                   {#each mines as [at, ms] (at)}
-                    {#if at || mines.length > 1}<p class="shopname">{at || "Place not said"}</p>{/if}
+                    {#if at || mines.length > 1}<p class="shopname">{at || t("req.mine.no_place")}</p>{/if}
                     {#each ms as m (m.id)}
                       <div class="go" class:two={!edits}>
-                        <button type="button" class="link" onclick={() => (line = m.id)}>{m.what}<span class="note">{forWhat(m)}{m.coming.length ? ` · ${much(oreComing(m), "SCU")} of ore on its way` : ""}</span></button>
-                        <span class="note num">{m.met ? progress(m) : much(m.left, m.unit)}{m.quality ? `, quality ${m.quality}+` : ""}</span>
-                        {#if edits}<button type="button" class="set-btn small" onclick={() => enterFor(m.id)}>I got some</button>{/if}
+                        <button type="button" class="link" onclick={() => (line = m.id)}>{m.what}<span class="note">{forWhat(m)}</span></button>
+                        <span class="note num">{m.quality ? t("req.mine.quality", { amount: m.met ? progress(m) : much(m.left, m.unit), quality: String(m.quality) }) : m.met ? progress(m) : much(m.left, m.unit)}</span>
+                        {#if edits}<button type="button" class="set-btn small" onclick={() => enterFor(m.id)}>{t("req.got.some")}</button>{/if}
                       </div>
                     {/each}
                   {/each}
@@ -356,7 +375,7 @@
               {/if}
               {#if nowhere.length && priced}
                 <section class="step nowhere">
-                  <h3>No shop known<span class="note">Nobody sells these, as far as UEX knows</span></h3>
+                  <h3>{t("req.nowhere.title")}<span class="note">{t("req.nowhere.note")}</span></h3>
                   {#each nowhere as l (l.id)}<div class="go"><button type="button" class="link" onclick={() => (line = l.id)}>{l.what}</button><span class="note num">{much(l.left, l.unit)}</span></div>{/each}
                 </section>
               {:else if nowhere.length}
@@ -364,36 +383,36 @@
               {/if}
               {#if crafts.length}
                 <section class="step craft">
-                  <h3>Then craft</h3>
+                  <h3>{t("req.craft.title")}</h3>
                   {#each crafts as l (l.id)}
                     {@const waits = waitsFor(l, materials)}
                     {@const ready = canCraft(l, materials)}
                     <div class="go" class:two={!ready || !edits}>
-                      <button type="button" class="link" onclick={() => (line = l.id)}>{l.what}<span class="note">{waits.length ? `Waiting for ${waits.join(", ")}` : "You have the materials"}</span></button>
-                      <span class="note num">{l.left} to craft</span>
-                      {#if ready && edits}<button type="button" class="set-btn small" disabled={shopping.busy} onclick={() => changeShopping({ action: "crafted", need: l.id, amount: ready, place: known?.here ?? "" })}>Crafted {ready}</button>{/if}
+                      <button type="button" class="link" onclick={() => (line = l.id)}>{l.what}<span class="note">{waits.length ? t("req.craft.waiting", { materials: waits.join(", ") }) : t("req.craft.ready")}</span></button>
+                      <span class="note num">{t("req.craft.left", { n: String(l.left) })}</span>
+                      {#if ready && edits}<button type="button" class="set-btn small" disabled={shopping.busy} onclick={() => changeShopping({ action: "crafted", need: l.id, amount: ready, place: known?.here ?? "" })}>{t("req.craft.did", { n: String(ready) })}</button>{/if}
                     </div>
                   {/each}
                 </section>
               {/if}
               {#if over.length}
                 <section class="step yours">
-                  <h3>Not needed any more<span class="note">Still counted for this list</span></h3>
+                  <h3>{t("req.over.title")}<span class="note">{t("req.over.note")}</span></h3>
                   {#each over as m (m.id)}<div class="go two"><button type="button" class="link" onclick={() => (line = m.id)}>{m.what}</button><span class="note num">{much(m.met, m.unit)}</span></div>{/each}
                 </section>
               {/if}
-              {#if !toGet.length}<p class="none">Everything on this list is met.</p>{/if}
+              {#if !toGet.length}<p class="none">{t("req.all_met")}</p>{/if}
             {/if}
           </div>
         </section>
       {/if}
 
       {#if material}
-        <section class="card panel-frame detail" aria-label="The picked material">
+        <section class="card panel-frame detail" aria-label={t("req.detail.material")}>
           <MaterialDetail m={material} {now} here={known?.here ?? null} writes={edits} asks={socket === "open" && priced && (!view.remote || writes)} back={single} {where} bind:enter onpick={(id) => (line = id)} onclose={() => (line = null)} />
         </section>
       {:else if chosen}
-        <section class="card panel-frame detail" aria-label="The picked line">
+        <section class="card panel-frame detail" aria-label={t("req.detail.line")}>
           <LineDetail line={chosen} {materials} renew={known?.renew.includes(chosen.id) ?? false} onpick={(id) => (line = id)} {now} here={known?.here ?? null} prefs={host.prefs} writes={edits} back={single} {where} onclose={() => (line = null)} />
         </section>
       {/if}
