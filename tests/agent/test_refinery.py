@@ -316,7 +316,7 @@ def test_a_removed_ships_refined_material_can_be_left_at_a_station(two_runs):
     lib = ships["Liberator"]
     m.bags_remove([x["id"] for x in m.state()["bags"] if x["in"] == lib])
     m.update(lib, [line(Q7, 3)])
-    with pytest.raises(ValueError, match="Only bags and refined"):
+    with pytest.raises(ValueError, match="Loose ore can't"):
         m.ship_remove(lib, "station", place="ARC-L1")
     r.move(stock["id"], to=lib)
     said = m.ship_remove(lib, "station", place="ARC-L1")["lines"][0]

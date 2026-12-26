@@ -52,31 +52,42 @@ function resetOf(r: Response): number {
   return Number.isFinite(at) ? at : Date.now() + HOUR_MS;
 }
 
-function failed(): void {
+/** FleetYards didn't answer, or something of its didn't load. */
+export function failed(): void {
   fails += 1;
   holdUntil = Math.max(holdUntil, Date.now() + Math.min(PAUSE_MS * 2 ** (fails - 1), PAUSE_MAX_MS));
+}
+
+/** Whether FleetYards asked for a pause, or has failed: then nothing is asked of it, pictures
+ * included. */
+export function paused(): boolean {
+  return Date.now() < holdUntil;
+}
+
+/** Asks FleetYards once, unless it asked for a pause. Keeps nothing. */
+export async function askFleetYards<T = unknown>(url: string): Promise<T> {
+  if (paused()) throw new Error("FleetYards asked for a pause");
+  let r: Response;
+  try {
+    r = await fetch(url, { credentials: "omit", referrerPolicy: "no-referrer" });
+  } catch (e) {
+    failed(); // no answer: offline, or FleetYards down
+    throw e;
+  }
+  const left = r.headers.get("X-RateLimit-Remaining");
+  if (left !== null && left !== "" && Number(left) < LOW) holdUntil = Math.max(holdUntil, resetOf(r));
+  if (r.status === 429) holdUntil = Math.max(holdUntil, resetOf(r));
+  else if (r.status >= 500) failed();
+  else if (r.ok) fails = 0;
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
 }
 
 /** One request per address per page load, and none while FleetYards asked for a pause. */
 export function getJSON<T = unknown>(url: string): Promise<T> {
   let p = json.get(url);
   if (!p) {
-    if (Date.now() < holdUntil) return Promise.reject(new Error("FleetYards asked for a pause"));
-    p = fetch(url, { credentials: "omit", referrerPolicy: "no-referrer" }).then(
-      (r) => {
-        const left = r.headers.get("X-RateLimit-Remaining");
-        if (left !== null && left !== "" && Number(left) < LOW) holdUntil = Math.max(holdUntil, resetOf(r));
-        if (r.status === 429) holdUntil = Math.max(holdUntil, resetOf(r));
-        else if (r.status >= 500) failed();
-        else if (r.ok) fails = 0;
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json();
-      },
-      (e) => {
-        failed(); // no answer: offline, or FleetYards down
-        throw e;
-      },
-    );
+    p = askFleetYards(url);
     p.catch(() => json.delete(url)); // try again next time
     json.set(url, p);
   }
