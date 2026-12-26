@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aboard, amount, byWhat, called, pick, ringOf, runs, scuIn, wheres, whereSaid, type CargoState, type Thing } from "./cargo";
+import { aboard, amount, byWhat, called, findShips, holds, inside, pick, ringOf, runs, scuIn, wheres, whereSaid, type CargoState, type Thing } from "./cargo";
 
 const thing = (id: string, o: Partial<Thing> = {}): Thing => ({
   id, what: id, name: null, kind: "item", n: 1, unit: "count", quality: null, in: null, how: null, place: null,
@@ -7,7 +7,7 @@ const thing = (id: string, o: Partial<Thing> = {}): Thing => ({
 });
 const spot = (label: string, body: string | null, system: string | null) => ({ label, body, system, landing: null });
 const s: CargoState = {
-  undo: null,
+  models: 0, undo: null,
   things: [
     thing("ship", { what: "MISC Prospector", name: "Digger", kind: "ship", place: "Area18", also: { tools: ["mining"], claims: [] } }),
     thing("bag", { name: "Bag 1", kind: "bag", in: "ship", also: { tools: ["mining"], claims: [] } }),
@@ -82,4 +82,21 @@ describe("what's in a ship that moves or goes", () => {
     const all = [thing("hull", { kind: "ship" }), thing("pen", { in: "hull" }), thing("rover", { kind: "ship", in: "hull" }), thing("deep", { in: "rover" }), thing("gold", { kind: "ore", in: "hull", free: false })];
     expect(aboard(all[0], all).map((t) => t.id)).toEqual(["pen", "rover"]);
   });
+  it("is all of it when the ship goes, at any depth", () => {
+    const scu = { unit: "SCU", free: false };
+    const all = [thing("hull", { kind: "ship" }), thing("bag", { kind: "bag", in: "hull", free: false }), thing("ore", { kind: "ore", in: "bag", n: 6, ...scu }), thing("pen", { in: "hull", name: null, what: "Medpen" }), thing("away")];
+    const load = inside(all[0], all);
+    expect(load.map((t) => t.id)).toEqual(["bag", "ore", "pen"]);
+    expect(holds(load)).toBe("1 bag, Medpen and 6.00 SCU");
+    expect(holds([])).toBe("");
+  });
+});
+
+it("finds a ship by any words of its name, one that starts with them first", () => {
+  const all = ["Test Barge", "Test Skite", "Yard Kite Mk II", "Yard Kite"].map((name) => ({ cls: name, name, have: 0 }));
+  const names = (q: string) => findShips(all, q).map((m) => m.name);
+  expect(names("kite")).toEqual(["Yard Kite Mk II", "Yard Kite", "Test Skite"]);
+  expect(names(" MK kite")).toEqual(["Yard Kite Mk II"]);
+  expect(names("")).toHaveLength(4);
+  expect(names("nothing")).toEqual([]);
 });

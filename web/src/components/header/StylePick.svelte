@@ -75,9 +75,9 @@
             on: here && !onAuto && mine.showing?.id === l.id,
             tag: here && onAuto && mine.showing?.id === l.id ? t("style.tag.auto") : undefined,
           })),
-          ...(mine.onEdit && here && mine.showing ? [{ id: "do:edit", name: t("style.edit.name", { name: mine.showing.name }), sub: t("style.edit.sub"), icon: EDIT, on: false }] : []),
-          ...(mine.onNew ? [{ id: "do:new", name: t("style.new.name"), sub: t("style.new.sub"), icon: NEW, on: false }] : []),
-          ...(mine.onManage ? [{ id: "do:manage", name: t("style.manage.name"), sub: t("style.manage.sub"), icon: MANAGE, on: false }] : []),
+          ...(mine.onEdit && here && mine.showing ? [{ id: "do:edit", name: t("style.edit.name", { name: mine.showing.name }), sub: t("style.edit.sub"), icon: EDIT, on: false, does: true }] : []),
+          ...(mine.onNew ? [{ id: "do:new", name: t("style.new.name"), sub: t("style.new.sub"), icon: NEW, on: false, does: true }] : []),
+          ...(mine.onManage ? [{ id: "do:manage", name: t("style.manage.name"), sub: t("style.manage.sub"), icon: MANAGE, on: false, does: true }] : []),
         ],
       });
     }

@@ -4,12 +4,15 @@
   "lib/cargo.ts",
   "lib/finder.svelte.ts",
   "lib/lists.svelte.ts",
+  "lib/loot.ts",
   "lib/mining.ts",
+  "lib/partstats.ts",
   "lib/pictures.ts",
   "lib/recipes.ts",
   "lib/refinery.ts",
   "lib/sales.ts",
   "lib/shopping.svelte.ts",
+  "lib/spacedock.ts",
   "lib/tools.svelte.ts",
   "pair/scan.ts"
 ]
