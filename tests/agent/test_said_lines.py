@@ -240,6 +240,11 @@ def test_what_no_other_test_has_a_tool_say():
         auec=auec(1_234_567),
     )
     assert said == "Sold 1250.50 SCU of Gold for 1,234,567 aUEC."
+    # Two of the Ledger's about ships: one marked as yours, and one a list had counted.
+    said = did("{name} is yours.", "cargo.did_ship_yours", name="Test Kite")
+    assert said == "Test Kite is yours."
+    said = did("Your list still counts it.", "cargo.did_list_still_counts")
+    assert list(said.told) == [{"code": "cargo.did_list_still_counts"}]
 
 
 # ---------------------------------------------------------------- writing it again
