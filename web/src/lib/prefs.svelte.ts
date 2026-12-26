@@ -9,6 +9,8 @@ import { DEFAULT_THEME, THEME_BY_ID, type Scheme } from "./themes";
 import { isThemeId } from "./look/id";
 import { readAngle, type Angle } from "./holo/angle";
 import { readDocked, type ActionsAlign, type ActionsDock, type Docked } from "./actions/dock";
+import { PREFS_KEY, readChoice } from "./lang/choice";
+import { lang, showDefault, showLanguage } from "./lang/lang.svelte";
 import { BUTTONS_FOR, type ButtonsFor } from "./touch.svelte";
 
 export type ShipModels = "ask" | "real" | "generic" | "outline";
@@ -88,9 +90,15 @@ export interface Prefs {
   /** Grid's arrangement. */
   full: Layout;
   compact: Layout;
+  /** The language chosen in this browser (decision 344.1): a tag Starglance comes in, or ""
+   * while nobody has chosen. "" is English as the page always was, numbers and dates the
+   * browser's way; "en" is English chosen, with English numbers. */
+  lang: string;
+  /** The question a new version asks once was answered Not now (decision 344.2). */
+  langAsked: boolean;
 }
 
-const KEY = "ft.prefs.v1";
+const KEY = PREFS_KEY;
 
 export function defaultPrefs(): Prefs {
   return {
@@ -126,6 +134,8 @@ export function defaultPrefs(): Prefs {
     angle: null,
     full: structuredClone(PRESETS[0].layout),
     compact: structuredClone(COMPACT_PRESETS[0].layout),
+    lang: "",
+    langAsked: false,
   };
 }
 
@@ -187,14 +197,48 @@ export function parsePrefs(saved: unknown): Prefs {
     angle: readAngle(raw.angle),
     full: upgradeLayout(repairLayout(raw.full, d.full)),
     compact: upgradeLayout(repairLayout(raw.compact, d.compact)),
+    lang: readChoice(raw.lang),
+    langAsked: raw.langAsked === true,
   };
 }
 
 /** Display preferences, saved in this browser. */
 export class PrefsStore {
   value = $state<Prefs>(load());
+  /** The next save is skipped: what changed came from storage, and is there already. */
+  #heard = false;
+
+  constructor() {
+    // Another window of this browser chose a language (the Actions pop-out shares the
+    // cockpit's storage): this one follows, so the two are never in different languages
+    // and this window's next save doesn't put the old choice back (decision 344.1).
+    if (typeof addEventListener !== "function") return;
+    addEventListener("storage", (e) => {
+      if (e.key !== KEY || e.newValue === null) return;
+      let theirs: Prefs;
+      try {
+        theirs = parsePrefs(JSON.parse(e.newValue));
+      } catch {
+        return;
+      }
+      const tag = theirs.lang;
+      const asked = theirs.langAsked || this.value.langAsked;
+      if (tag === this.value.lang && asked === this.value.langAsked) return;
+      const shows = tag !== this.value.lang && !lang.preview; // a preview in the address stays
+      this.#heard = true;
+      this.value.lang = tag;
+      this.value.langAsked = asked;
+      if (!shows) return;
+      if (tag && lang.supplied.includes(tag)) void showLanguage(tag);
+      else showDefault();
+    });
+  }
 
   save(): void {
+    if (this.#heard) {
+      this.#heard = false;
+      return;
+    }
     try {
       localStorage.setItem(KEY, JSON.stringify(this.value));
     } catch {
@@ -212,7 +256,10 @@ export class PrefsStore {
     return () => removeEventListener("storage", onStorage);
   }
 
+  /** Back to how the settings started. The language stays: nobody should lose the words
+   * they can read to get a layout back (decision 344.1). */
   reset(): void {
-    this.value = defaultPrefs();
+    const { lang: chosen, langAsked } = this.value;
+    this.value = { ...defaultPrefs(), lang: chosen, langAsked };
   }
 }

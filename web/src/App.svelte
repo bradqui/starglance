@@ -34,6 +34,7 @@
   import { myOp } from "./lib/command";
   import LinkOffer from "./components/LinkOffer.svelte";
   import LooksQuestion from "./components/LooksQuestion.svelte";
+  import LanguageQuestion from "./components/LanguageQuestion.svelte";
   import DeviceActionNotice from "./components/actions/DeviceActionNotice.svelte";
   import CrewDialog from "./components/actions/CrewDialog.svelte";
   import { CREW_ACTIONS } from "./lib/actions/crew";
@@ -696,6 +697,11 @@
 
 {#if askLooks}
   <LooksQuestion uplinks={live.uplinks} />
+{/if}
+<!-- Asked once, on the PC and on a paired device alike (each browser has its own language,
+     decision 344.2): never in the demo, the Actions pop-out or the fleet's own window. -->
+{#if !demo && !popout && !only}
+  <LanguageQuestion {prefs} hold={customizing || reporting || crewOpen || whatsNew || !!live.offer || !!editing || making || !!themeEditing || themeMaking} />
 {/if}
 {#if live.offer && !view.remote && !demo && !only}
   <LinkOffer offer={live.offer} />

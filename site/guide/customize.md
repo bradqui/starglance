@@ -29,6 +29,7 @@ Under **Settings → Look**, the **design** is how the dashboard is drawn, and t
 
 - **Theme** has two of our own and one for each of seventeen ship makers. Ours are **Starlight**, which is the default, and **Deep Space**. The makers' themes have their colors, their typefaces, and details you'd recognize, like Drake's hazard stripes or Argo's orange band.
 - **Scheme** is dark or light, and every design has both.
+- **Language** puts Starglance in one of the languages Star Citizen comes in, and on your PC the tray menu follows. Every language but English was first translated by a machine, and the setting says so until someone who speaks it has read it through. The Tools pages are still in English.
 - **Your themes** are the ones you made yourself, with your own colors, backgrounds, gauges, and typefaces. [Your own themes](/guide/themes) explains how to make one.
 
 <div class="shots">

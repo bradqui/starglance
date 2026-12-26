@@ -50,6 +50,7 @@
   import Group from "../settings/Group.svelte";
   import Row from "../settings/Row.svelte";
   import WhatsNew from "../WhatsNew.svelte";
+  import LanguageQuestion from "../LanguageQuestion.svelte";
   import WhatsNewRow from "../WhatsNewRow.svelte";
   import { t } from "../../lib/lang/lang.svelte";
 
@@ -713,6 +714,9 @@
   {#if phone.on && !embedded}
     <PhoneNav sections={phoneSections} active={phoneSec === "cards" || phoneSec === "looks" ? "roster" : phoneSec} onPick={pickSection} />
   {/if}
+
+  <!-- The hub's own page asks once too (decision 344.2); inside the cockpit, the cockpit does. -->
+  {#if onHubPage}<LanguageQuestion {prefs} hold={customizing || dialog !== null} />{/if}
 
   {#if customizing}
     <Customize {store} compact={false} selfAlerts={embedded} tools={embedded} fleet likePc={onHubPage && !!wornOn(fleet.ownLook)} editThemes={embedded && asPC() && themeStore.loaded} onClose={() => (customizing = false)} onWhatsNew={embedded ? undefined : () => (dialog = "whatsnew")} />

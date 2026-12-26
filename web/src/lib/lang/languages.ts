@@ -25,6 +25,12 @@ export const ENGLISH = "en";
  *  what's cut off and what never went through `t()`. Only by `?lang=en-XA`. */
 export const MADE_UP = "en-XA";
 
+/** Where the project says how to help with a language: fix a string, or read one through. */
+export const LANGUAGES_URL = "https://github.com/bradqui/starglance/tree/main/docs/languages";
+
+// This list names the languages; it doesn't decide alone that one is offered. A language is
+// offered, asked about or chosen only when the build shipped its file (`lang.supplied` in
+// lang.svelte.ts, decision 344.3).
 export const LANGUAGES: Language[] = [
   { tag: "en", name: "English", english: "English", game: "english", state: "checked" },
   { tag: "de", name: "Deutsch", english: "German", game: "german_(germany)", state: "machine" },

@@ -4,7 +4,9 @@ import "./designs.css";
 import "./settings.css";
 import { beatCss } from "./lib/beat-css";
 import { installHints } from "./lib/hints";
+import { home } from "./lib/lang/choose";
 import { startLanguage } from "./lib/lang/lang.svelte";
+import { view } from "./lib/remote.svelte";
 import type { HubMode } from "./lib/types";
 
 // One page, two homes: the agent serves it on 127.0.0.1 (your own cockpit view),
@@ -28,6 +30,9 @@ installHints();
 const target = document.getElementById("app")!;
 // The page's language is in hand before anything is drawn, so nothing shows in English first.
 const [hub] = await Promise.all([detectMode(), startLanguage()]);
+// Only this PC's own cockpit page tells the agent which language its menus take (decision
+// 344.4): a hub's page and a paired device each have their own, and no say over the PC's.
+if (!hub && connected) home.onPc = () => !view.remote;
 // Each home loads only its own code (the shared parts are split out by the build).
 export default hub
   ? mount((await import("./components/fleet/FleetApp.svelte")).default, { target, props: { mode: hub } })

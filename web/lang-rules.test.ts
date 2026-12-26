@@ -131,8 +131,14 @@ describe("the page's words (docs/UI.md)", () => {
     .filter((s) => s.includes("${") && /^[a-z]/.test(s) && s.includes("."))
     .map((s) => new RegExp(`^${s.split(/\$\{[^`{}]*(?:\{[^`{}]*\}[^`{}]*)*\}/).map((part) => part.replaceAll(".", "\\.")).join("[a-z0-9_]+")}$`));
 
+  // The Windows app's tray menu, window titles and boxes say keys too (decision 344.5):
+  // agent/starglance/words.py lists every one it uses, and tests/agent/test_words.py holds
+  // that each is said somewhere in the app and is a plain message in every language.
+  const app = new Set(readFileSync(resolve(__dirname, "../agent/starglance/words.py"), "utf8").match(/(?<=^ {4}")(?:tray|appwin)\.[a-z0-9_.]+(?=": )/gm));
+
   it("uses every key", () => {
-    const unused = Object.keys(en).filter((k) => !written.has(k) && !built.some((re) => re.test(k)));
+    expect(app.size).toBeGreaterThan(20);
+    const unused = Object.keys(en).filter((k) => !written.has(k) && !app.has(k) && !built.some((re) => re.test(k)));
     expect(unused, "no code shows these: take them out of en.json, and out of every other language").toEqual([]);
   });
 
