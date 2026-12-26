@@ -1,9 +1,10 @@
 """The Windows app installing itself (install.py, spec decision 58)."""
 
 import sys
+from pathlib import Path
 from types import SimpleNamespace
 
-from starglance import install
+from starglance import install, paths, words
 
 
 def _exe(path, content=b"starglance 1.2.4"):
@@ -83,4 +84,80 @@ def test_only_the_packaged_windows_app_installs_itself(monkeypatch):
 
 
 def test_uninstall_from_source_does_nothing():
-    assert "nothing to uninstall" in install.uninstall(running=lambda: False)
+    printed, shown = install.uninstall(running=lambda: False)
+    assert "nothing to uninstall" in printed and shown == printed
+
+
+LANG = Path(__file__).resolve().parents[2] / "web" / "src" / "lang"
+RUNNING = "Starglance is running. Right-click its tray icon and choose Quit, then uninstall again."
+
+
+def _as_the_windows_app(monkeypatch):
+    """Uninstall as Windows' Settings runs it, up to where it would change anything."""
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(words, "lang_dir", lambda: LANG)
+
+
+def test_uninstall_prints_english_and_its_boxes_are_what_they_were(monkeypatch):
+    """With nothing chosen and a Windows that can't tell, word for word as before."""
+    _as_the_windows_app(monkeypatch)
+    assert install.uninstall(running=lambda: True) == (RUNNING, RUNNING)
+    asked = []
+    out = install.uninstall(running=lambda: False, question=lambda t: asked.append(t) or False)
+    assert out == ("Not removed.", "Not removed.")
+    data = paths.data_dir()
+    assert asked == [
+        "Remove Starglance from this PC?\n\n"
+        f"Your settings, fleet links and tool records stay in {data}, so installing it "
+        "again picks up where you left off. To remove them too, leave your fleets first "
+        "(Settings -> Agent) and then delete that folder."
+    ]
+    assert words.FALLBACK["appwin.uninstall.removed"] == "Starglance was removed."
+
+
+def test_uninstalls_boxes_follow_the_choice_or_windows_and_the_command_line_stays_english(
+    monkeypatch,
+):
+    """Decision 374.3: uninstall comes up where no page could have asked, so with nothing
+    chosen its boxes are in Windows' display language. What it prints is English."""
+    _as_the_windows_app(monkeypatch)
+    monkeypatch.setattr(words, "windows_language", lambda: "fr-FR")
+    printed, shown = install.uninstall(running=lambda: True)
+    assert printed == RUNNING and shown.startswith("Starglance est en cours d’exécution.")
+    asked = []
+    printed, shown = install.uninstall(
+        running=lambda: False, question=lambda t: asked.append(t) or False
+    )
+    assert (printed, shown) == ("Not removed.", "Starglance n’a pas été supprimé.")
+    assert asked[0].startswith("Supprimer Starglance de ce PC\u00a0?\n\n")
+    assert f"restent dans {paths.data_dir()}," in asked[0]
+    assert "(Paramètres -> Agent)" in asked[0] and "{" not in asked[0]
+    # A language chosen in Settings wins over Windows'.
+    words.choose("de")
+    printed, shown = install.uninstall(running=lambda: True)
+    assert printed == RUNNING and shown == words.say_in("de", "appwin.uninstall.running")
+    words.choose("en")
+    assert install.uninstall(running=lambda: True) == (RUNNING, RUNNING)
+
+
+def test_the_first_starts_question_follows_windows_before_any_choice(tmp_path, monkeypatch):
+    monkeypatch.setattr(words, "lang_dir", lambda: LANG)
+    installed = _exe(tmp_path / "Programs" / "Starglance" / "starglance.exe")
+    original = _exe(tmp_path / "Downloads" / "starglance.exe")
+    asked = []
+
+    def no(text: str) -> bool:
+        asked.append(text)
+        return False
+
+    install.offer_cleanup(original, installed, question=no)
+    monkeypatch.setattr(words, "windows_language", lambda: "fr-FR")
+    install.offer_cleanup(original, installed, question=no)
+    words.choose("de")
+    install.offer_cleanup(original, installed, question=no)
+    assert asked[0].startswith("Starglance is installed: it now runs from ")
+    assert asked[1].startswith("Starglance est installé") and str(original) in asked[1]
+    assert asked[2] == words.say_in(
+        "de", "appwin.installed.ask", folder=installed.parent, file=original
+    )

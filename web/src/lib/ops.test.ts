@@ -106,7 +106,9 @@ describe("the after-action report as text", () => {
     const person: Person = { ...report.people[0], minutes: 0 };
     const list = (people: Person[]) => reportText(op, { ...report, people }, null);
     expect(list([person])).toContain("- **Rook** (Commander)");
-    expect(list([{ ...person, role: "Commandant" }])).toContain("- **Rook** (Commandant)");
+    // With no slot of their own the role is the hub's word, which the page says itself, by
+    // who they are (decision 374.1; lang-report.test.ts has the rest).
+    expect(list([{ ...person, role: "Commandant" }])).toContain("- **Rook** (Commander)");
     // Somebody else whose slot happens to be called Commander, and who never flew, isn't listed.
     expect(list([{ ...person, member: "2", name: "Ace", wing: "Alpha" }])).not.toContain("Ace");
   });

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { itemLabel } from "../../lib/actions/defaults";
-  import { ICONS, defaultTreatment, iconFor, shortName } from "../../lib/actions/info";
+  import { ICONS, defaultTreatment, fullName, iconFor, shortName } from "../../lib/actions/info";
   import { KINDS, TREATMENTS, type ItemKind, type Treatment } from "../../lib/actions/model";
   import type { Button, Half } from "../../lib/actions/pick";
   import { hasState } from "../../lib/actions/state";
@@ -43,7 +43,7 @@
     <svg viewBox="0 0 16 16" aria-hidden="true"><path d={ICONS[iconFor(name)]} /></svg>
     <span class="set-text">
       <span class="set-label">{name ? shortName(name, i?.label) : t("act.pick")}</span>
-      {#if i}<span class="set-hint">{t("actions.fields.how", { action: i.label, how: i.api ? "game" : i.pressable ? "keys" : "none", keys: i.keys ?? "" })}</span>{/if}
+      {#if i}<span class="set-hint">{t("actions.fields.how", { action: name ? fullName(name, i.label) : i.label, how: i.api ? "game" : i.pressable ? "keys" : "none", keys: i.keys ?? "" })}</span>{/if}
     </span>
     <span class="set-btn">{t("actions.fields.change")}</span>
   </button>

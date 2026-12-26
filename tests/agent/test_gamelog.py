@@ -18,6 +18,7 @@ from starglance.gamelog import (
     parse_line,
     ship_name,
     who,
+    who_kind,
 )
 from starglance.replay import Recording
 from starglance.runtime import Pipeline
@@ -202,6 +203,9 @@ def test_names():
     assert who("PU_Pilots-Human-Criminal-Pilot_Light") == "an NPC"
     assert who("AIModule_Unmanned_PU_PDC") == "a defence turret"
     assert who("ace_pilot-7") == "ace_pilot-7", "player handles can have underscores"
+    assert who("") == who("None") == "unknown"
+    kinds = ("PU_Pilots-Human-Criminal-Pilot_Light", "AIModule_Unmanned_PU_PDC", "", "ace_pilot-7")
+    assert [who_kind(n) for n in kinds] == ["npc", "turret", "unknown", None]
     assert contract_title(" A Call to Arms: ") == ("A Call to Arms", [])
 
 
@@ -452,6 +456,23 @@ def test_kills_losses_and_nearby():
     assert s.session.kills == 1 and s.session.ships_lost == 1
     [death] = feed(s, ACTOR_DEATH)
     assert death.kind == "death" and death.data["by"] == "SomeoneElse"
+    # Who isn't a player has its kind beside the English words, for a page in another
+    # language (decision 374.4); a player has none, and the words are as they always were.
+    assert events[2].data["by_kind"] == "npc"
+    assert "by_kind" not in events[1].data and "by_kind" not in death.data
+    [turret] = feed(s, ACTOR_DEATH.replace("'SomeoneElse'", "'AIModule_Unmanned_PU_PDC'"))
+    assert (turret.data["by"], turret.data["by_kind"]) == ("a defence turret", "turret")
+    [nobody] = feed(s, ACTOR_DEATH.replace("'SomeoneElse'", "'unknown'"))
+    assert (nobody.data["by"], nobody.data["by_kind"]) == ("unknown", "unknown")
+    npc, other = "'NPC_Archetypes-Human-Criminal_1'", "'Wingmate'"
+    mine = ACTOR_DEATH.replace(f"'{ME}'", "'VICTIM'").replace("'SomeoneElse'", f"'{ME}'")
+    [kill] = feed(s, mine.replace("'VICTIM'", npc))
+    assert (kill.data["target"], kill.data["target_kind"]) == ("an NPC", "npc")
+    [kill] = feed(s, mine.replace("'VICTIM'", other))
+    assert kill.data["target"] == "Wingmate" and "target_kind" not in kill.data
+    # An older hub takes an event with the new fields in it: data is any small set of facts.
+    for e in (events[2], turret, kill):
+        assert type(e).model_validate_json(e.model_dump_json()).data == e.data
 
 
 def test_injuries_and_healing():

@@ -495,6 +495,9 @@ export interface AutoRule {
   value?: number | string | null;
 }
 
+/** One value of a line in a report's timeline: text, or null for a former member. */
+export type LineValue = string | null;
+
 /** An op's after-action report (spec decision 40). Mirrors ops.py `write_report`. */
 export interface OpReport {
   started_at: number;
@@ -502,6 +505,9 @@ export interface OpReport {
   minutes: number;
   commander: string | null;
   deputy?: string | null;
+  /** Which of `commander` and `deputy` has since deleted their account, so the name is the
+   * hub's English "a former member" (decision 374.1; absent when neither). */
+  former?: string[];
   totals: { objectives?: number; objectives_of?: number; flew: number; earned: number | null; contracts: number; quantum: number; kills: number; lost: number; downed: number };
   people: {
     member: string;
@@ -519,7 +525,11 @@ export interface OpReport {
     lost: number;
     downed: number;
   }[];
-  timeline: { t: number; kind: string; text: string }[];
+  /** `text` is the hub's English. Beside it, the `code` that names the sentence and the
+   * `values` filled in (decision 374.1; reports written before have neither): a name or a
+   * place as text, who completed a contract as a list, and null for a member who has since
+   * deleted their account. Worded by `lineText` (lib/ops.ts). */
+  timeline: { t: number; kind: string; text: string; code?: string; values?: Record<string, LineValue | LineValue[]> }[];
   /** The wings brought to it, and how many of their members flew (decision 43). */
   wings?: { id: number; name: string; tag: string; colour: WingColour; flew: number }[];
 }

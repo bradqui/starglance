@@ -1,6 +1,6 @@
 # Spanish (`es`, and `es-419` for Latin America)
 
-Translated by a machine on 2026-12-24 and waiting for somebody who speaks Spanish and plays the game to read it through. `web/src/lang/es.json` has every string. `web/src/lang/es-419.json` has only the 344 that differ in Latin America, and the rest come from `es.json`. See [README.md](README.md) for how to help.
+Translated by a machine on 2026-12-24 and waiting for somebody who speaks Spanish and plays the game to read it through. `web/src/lang/es.json` has every string. `web/src/lang/es-419.json` has only the 373 that differ in Latin America, and the rest come from `es.json`. See [README.md](README.md) for how to help.
 
 The form of address is tú, as the game's Spanish uses. Quotes are «…».
 
@@ -39,13 +39,19 @@ The form of address is tú, as the game's Spanish uses. Quotes are «…».
 | shields / hull | escudo / casco |
 | decoy / noise | señuelo / interferencias |
 | incapacitated | incapacitado |
+| NPC / defence turret | PNJ / torreta defensiva |
+| nav point | marcador de navegación (punto de navegación in Latin America), as the game's two files say it |
+| party member / point of interest | miembro del grupo / punto de interés |
+| gamepad | mando (controlador in Latin America) |
+| refined material | material refinado |
+| remove (uninstall) | quitar |
 
 The game's Spanish HUD has its own short forms, and this file uses them: MCE (SCM), AEV (EVA), UCE (SCU), CTA (ATC), CPS (ESP). Warning-light codes (PWR, SHLD) stay as they are.
 
 ## What differs in Latin America
 
-- Game terms where the game's two Spanish files differ: Escudos, Advertencia, Turbo, Ruido, Acoplado / Desacoplado, Modo maestro, cama médica, mouse.
-- "la PC" for "el PC", with every agreement. That is about 100 of the 344.
+- Game terms where the game's two Spanish files differ: Escudos, Advertencia, Turbo, Ruido, Acoplado / Desacoplado, Modo maestro, cama médica, mouse, controlador, Punto de navegación.
+- "la PC" for "el PC", with every agreement. That is about 100 of the 373.
 - Regional wording ("en vivo", "video", "presionar" for "pulsar", "cuenta regresiva" for "cuenta atrás"), and the simple past for finished events ("No se guardó").
 
 ## What to read first
@@ -57,6 +63,8 @@ The game's Spanish HUD has its own short forms, and this file uses them: MCE (SC
 5. The trust questions: linking a fleet, Other devices, sharing looks, Discord sign-in.
 6. Tight labels on the real pages: "SLTO", "ESPAC.", "LÍD.", "Posq.", "Sop. vital".
 7. For Latin America: whether "la PC" and "Advertencia / Turbo / Ruido" read right.
+8. What you share (`agent.share.*`), the pairing page (`pair.*`) and the hub's sign-in messages (`hubpage.*`): they say what is shared and who is let in, so they must say exactly what the English says. `hubpage.no_account.text` names the invite page's button as this file has it, «Unirme con Discord», and `hubpage.suspended.title` is "Pertenencia suspendida", so that it fits anybody.
+9. An op report's lines (`opreport.line.*`), in the simple past in both files: "{who} consiguió una baja", "{who} cayó" for downed, "{who} destruyó un hostil: {target}" so that the ship's name needs no article.
 
 ## Errors
 
@@ -94,7 +102,7 @@ An answer to a program that asked wrongly keeps the field's name and translates 
 
 Read these first:
 
-1. The fourteen `error.capture.none_taken*` and `error.capture.switch_to_game*`. Each begins with the sentence Actions shows for that status, and those sentences have no Spanish yet, so the beginnings here are new: "No se ha podido enviar la tecla al juego.", "Windows ha bloqueado la tecla. Si Star Citizen se ejecuta como administrador, ejecuta Starglance de la misma forma.", "No se pueden leer las asignaciones de teclas del juego.", "Star Citizen no es la ventana en primer plano.", "Demasiado rápido. Puedes usar 10 acciones por segundo como máximo.", "Esta versión del juego no tiene esa acción.", "Pulsar teclas solo funciona en Windows." When Actions' own sentences are translated, they and these must be the same words.
+1. The fourteen `error.capture.none_taken*` and `error.capture.switch_to_game*`. Each begins with the sentence Actions shows for that status, and those sentences had no Spanish yet, so the beginnings were written here: "No se ha podido enviar la tecla al juego.", "Windows ha bloqueado la tecla. Si Star Citizen se ejecuta como administrador, ejecuta Starglance de la misma forma.", "No se pueden leer las asignaciones de teclas del juego.", "Star Citizen no es la ventana en primer plano.", "Demasiado rápido. Puedes usar 10 acciones por segundo como máximo.", "Esta versión del juego no tiene esa acción.", "Pulsar teclas solo funciona en Windows." Actions' own sentences (`act.status.*`) are the same words: change them together.
 2. "Impr Pant" for the Print Screen key and "el botón Captura" for the Screenshot button (`error.capture.none_recent`), and "Capture Cargo" left in English.
 3. The mining words, before the Mining page is translated: "saco", "ranura para sacos", "soporte" for the rack, "montados o guardados", "mena".
 4. "Los otros dispositivos no están disponibles aquí." and "Los otros dispositivos están en pausa en el PC." (`error.device.not_here`, `error.device.paused`), where English uses the feature's name, Other devices.

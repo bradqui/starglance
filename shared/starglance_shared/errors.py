@@ -38,7 +38,7 @@ from string import Formatter
 CODE = re.compile(r"^[a-z][a-z0-9]*(\.[a-z0-9_]+)+$")
 """A code's shape: ``invite.used``, ``op.not_found``."""
 
-Value = str | int
+Value = str | int | float
 """What a value is: a string or a number."""
 
 

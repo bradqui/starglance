@@ -4,7 +4,7 @@
   // with the numbers that matter in this phase. It never moves; only its content changes.
   import { alertLights } from "../lib/alerts";
   import type { PanelCtx } from "../lib/context";
-  import { altitude, lightName, pct, placeText, speedIn } from "../lib/format";
+  import { altitude, destinationName, lightName, pct, placeText, speedIn } from "../lib/format";
   import { fixed, t } from "../lib/lang/lang.svelte";
   import type { Phase } from "../lib/phase";
 
@@ -46,12 +46,12 @@
           ["speed", reading(spd.value, spd.unit)],
           ["altitude", alt.unit ? reading(alt.value, alt.unit) : alt.value],
           ["hydrogen", pct(f?.h2_fuel ?? null), f?.h2_fuel != null && f.h2_fuel < 0.25 ? "warn" : ""],
-          [route?.destination ? "route" : "where", route?.destination ?? place ?? "—"],
+          [route?.destination ? "route" : "where", route?.destination != null ? destinationName(route.destination) : (place ?? "—")],
         ];
       }
       case "quantum":
         return [
-          ["quantum_to", route?.destination ?? "—"],
+          ["quantum_to", route?.destination != null ? destinationName(route.destination) : "—"],
           ["quantum_fuel", f?.qt_fuel == null ? "—" : pct(f.qt_fuel)],
           ["hydrogen", pct(f?.h2_fuel ?? null)],
         ];

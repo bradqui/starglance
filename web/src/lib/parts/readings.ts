@@ -6,7 +6,7 @@
 import { myOp } from "../command";
 import type { PanelCtx } from "../context";
 import { climbDial, gDial, modeWord, roundSteps, speedDial, whole, type DialLook } from "../dials";
-import { altitude, auec, DASH, heading, niceMax, num, pct, placeText, shardLabel, temp, timeLeft } from "../format";
+import { altitude, auec, DASH, destinationName, heading, niceMax, num, pct, placeText, shardLabel, temp, timeLeft } from "../format";
 import { fixed, t, when, whole as grouped, type Key } from "../lang/lang.svelte";
 import { currentObjective, objectiveCount } from "../missions";
 import { modeOf } from "../mode";
@@ -448,7 +448,7 @@ const READINGS_ = {
       const r = loc(ctx)?.route;
       if (!r) return words(t("reading.route.none"), "muted");
       // "Everus Harbor · en route", "Not named yet · plotted".
-      return words(r.destination == null ? t("reading.route.unnamed", { state: r.state }) : t("reading.route.named", { destination: r.destination, state: r.state }), r.state === "blocked" ? "bad" : "nav");
+      return words(r.destination == null ? t("reading.route.unnamed", { state: r.state }) : t("reading.route.named", { destination: destinationName(r.destination), state: r.state }), r.state === "blocked" ? "bad" : "nav");
     },
   },
   server: { group: "place", kind: "text", longest: () => ({ text: "use1b · 150" }), read: (ctx) => words(shardLabel(loc(ctx)?.shard)) },

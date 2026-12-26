@@ -6,6 +6,7 @@ import { themeStore } from "./look/store.svelte";
 import { onNextBeat } from "./beat";
 import { checkPaired, view } from "./remote.svelte";
 import { whileSeen } from "./seen";
+import { lists, type ListsState } from "./lists.svelte";
 import type { ToolPart, ToolsProblem, ToolsState } from "./tools.svelte";
 import type {
   AgentState,
@@ -222,6 +223,11 @@ export class LiveConnection {
       case "reports":
         this.reports = msg as unknown as ReportsStatus;
         break;
+      case "lists": {
+        const { type: _type, ...rest } = msg;
+        lists.state = rest as unknown as ListsState;
+        break;
+      }
       case "tools": {
         const { type: _type, ...rest } = msg;
         this.toolsProblem = typeof msg.problem === "string" ? (rest as unknown as ToolsProblem) : null;

@@ -2,7 +2,7 @@
 import { kindText } from "./fleetyards";
 import { auec } from "./format";
 import { nameWords } from "./holo/models";
-import { maybe, t, when, type Key } from "./lang/lang.svelte";
+import { listed, maybe, t, wants, when, type Key } from "./lang/lang.svelte";
 import type { Account, AutoRule, MemberSummary, Op, OpAnswer, OpKind, OpReport, OpState } from "./types";
 
 export const OP_KINDS: OpKind[] = ["cargo", "mining", "salvage", "bounty", "combat", "rescue", "training", "social"];
@@ -356,22 +356,81 @@ export function planProblems(form: {
   return out;
 }
 
+/** A line's code as the hub makes them (ops.py `LINES`): `kill_ship`. */
+const LINE = /^[a-z][a-z0-9]*(_[a-z0-9]+)*$/;
+
+/** One of a line's values as words: a name, a ship or a place as it came, several people as
+ * the language lists them, and null, a member who has since deleted their account, in the
+ * page's own words. Undefined when it's none of those. */
+function lineValue(v: unknown): string | undefined {
+  if (v === null) return t("opreport.former");
+  if (typeof v === "string") return v;
+  if (!Array.isArray(v) || !v.length) return undefined;
+  const names: string[] = [];
+  for (const one of v) {
+    if (one !== null && typeof one !== "string") return undefined;
+    names.push(one ?? t("opreport.former"));
+  }
+  return listed(names);
+}
+
+/** A line of a report's timeline in the language on show (decision 374.1). The hub keeps each
+ * as an English sentence, `text`, with the code that names the sentence and the values that
+ * were filled in beside it; the page has that code's words as the key `opreport.line.<code>`
+ * (held to the hub's list by tests/hub/test_report_lines.py and lang-report.test.ts). A line
+ * without a code (an older hub, a report written before), with a code this page doesn't have,
+ * or whose values didn't all come is shown as it came. */
+export function lineText(e: OpReport["timeline"][number]): string {
+  const { code, values } = e;
+  if (typeof code !== "string" || code.length > 40 || !LINE.test(code)) return e.text;
+  if (!values || typeof values !== "object" || Array.isArray(values)) return e.text;
+  const key = `opreport.line.${code}`;
+  const asked = wants(key);
+  if (!asked) return e.text;
+  const got: Record<string, string> = {};
+  for (const name of asked) {
+    const v = Object.hasOwn(values, name) ? lineValue(values[name]) : undefined;
+    if (v === undefined) return e.text;
+    got[name] = v;
+  }
+  return maybe(key, got) ?? e.text;
+}
+
+/** A person's role in a report. Someone with a slot has its role, the planner's own words.
+ * For someone without one the hub writes a word of its own, "Commander" or "Deputy": that is
+ * said here in the language on show, told by who they are and not by the hub's word (an op
+ * that ended keeps its commander and deputy), so reports written before read the same. */
+export function reportRole(op: Pick<Op, "commander"> & { deputy?: string | null }, p: OpReport["people"][number]): string | null {
+  if (p.wing === null && p.role) {
+    if (p.member === op.commander) return t("opreport.role.commander");
+    if (op.deputy && p.member === op.deputy) return t("opreport.role.deputy");
+  }
+  return p.role;
+}
+
+/** Who commanded, by name. One who has since deleted their account is "a former member" in
+ * the report, in the hub's English, and `former` says which: said here in the page's words. */
+export function reportCommand(report: OpReport): { commander: string | null; deputy: string | null } {
+  const name = (who: "commander" | "deputy") => (report[who] && report.former?.includes(who) ? t("opreport.former") : (report[who] ?? null));
+  return { commander: name("commander"), deputy: name("deputy") };
+}
+
 /** The after-action report as text, for Discord or a file. `hub` is the hub's own address,
  * for a link to the op, or null where the page only has this PC's (the app, issue #310). */
-export function reportText(op: Pick<Op, "id" | "title" | "commander">, report: OpReport, hub: string | null): string {
-  // (In the language of whoever copies it. A person's role and the timeline are the hub's
-  // own words, as it stored them.)
+export function reportText(op: Pick<Op, "id" | "title" | "commander"> & { deputy?: string | null }, report: OpReport, hub: string | null): string {
+  // (All of it in the language of whoever copies it, the timeline's lines too: `lineText`.)
   const totals = report.totals;
+  const { commander, deputy } = reportCommand(report);
   const lines = [
     t("opreport.text.title", { title: op.title }),
     t("opreport.text.when", {
       from: opTime(report.started_at),
       to: opClock(report.ended_at),
       length: lengthText(report.minutes),
-      has_commander: report.commander ? "yes" : "no",
-      commander: report.commander ?? "",
-      has_deputy: report.deputy ? "yes" : "no",
-      deputy: report.deputy ?? "",
+      has_commander: commander ? "yes" : "no",
+      commander: commander ?? "",
+      has_deputy: deputy ? "yes" : "no",
+      deputy: deputy ?? "",
     }),
     [
       totals.objectives_of ? t("opreport.text.objectives", { done: String(totals.objectives), of: String(totals.objectives_of) }) : null,
@@ -392,13 +451,14 @@ export function reportText(op: Pick<Op, "id" | "title" | "commander">, report: O
       // (The commander is listed whether they flew or not. By who they are, not by the word
       // for it: with no slot of their own, their role is the hub's word, "Commander".)
       .filter((p) => p.minutes || (p.member === op.commander && p.wing === null))
+      .map((p) => ({ ...p, role: reportRole(op, p) }))
       .map(
         (p) =>
           `- **${p.name}**${p.role ? ` (${p.role})` : ""}${p.ships.length ? `, ${shipsText(p)}` : ""}, ${lengthText(p.minutes)}${p.kills ? `, ${t("opreport.text.kills", { n: p.kills })}` : ""}${p.lost ? `, ${t("opreport.text.person_lost", { n: p.lost })}` : ""}`,
       ),
   ];
   if (report.timeline.length) {
-    lines.push("", ...report.timeline.slice(0, 15).map((e) => `${opClock(e.t)} ${e.text}`));
+    lines.push("", ...report.timeline.slice(0, 15).map((e) => `${opClock(e.t)} ${lineText(e)}`));
   }
   if (hub) lines.push("", `${hub}/#op=${op.id}`);
   return lines.join("\n");

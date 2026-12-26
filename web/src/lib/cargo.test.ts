@@ -1,0 +1,85 @@
+import { describe, expect, it } from "vitest";
+import { aboard, amount, byWhat, called, pick, ringOf, runs, scuIn, wheres, whereSaid, type CargoState, type Thing } from "./cargo";
+
+const thing = (id: string, o: Partial<Thing> = {}): Thing => ({
+  id, what: id, name: null, kind: "item", n: 1, unit: "count", quality: null, in: null, how: null, place: null,
+  state: "stored", ready: null, source: "entered", t: 0, counted: 0, also: { tools: [], claims: [] }, free: true, removable: false, ...o,
+});
+const spot = (label: string, body: string | null, system: string | null) => ({ label, body, system, landing: null });
+const s: CargoState = {
+  undo: null,
+  things: [
+    thing("ship", { what: "MISC Prospector", name: "Digger", kind: "ship", place: "Area18", also: { tools: ["mining"], claims: [] } }),
+    thing("bag", { name: "Bag 1", kind: "bag", in: "ship", also: { tools: ["mining"], claims: [] } }),
+    thing("gold", { what: "Gold", kind: "ore", unit: "SCU", quality: 640, n: 1.1, in: "bag" }),
+    thing("gold2", { what: "Gold", kind: "ore", unit: "SCU", quality: 640, n: 2.2, in: "ship" }),
+    thing("pens", { what: "MedPen", n: 4, place: "area18 " }),
+    thing("pens2", { what: "medpen", n: 2, place: "Ruin Station", counted: 2 }),
+    thing("loose", { what: "Odd thing" }),
+  ],
+  gone: [],
+  places: [spot("Area18", "ArcCorp", "Stanton"), spot("Ruin Station", null, "Pyro")],
+};
+const by = new Map(s.things.map((t) => [t.id, t]));
+
+describe("where things are", () => {
+  it("is the ship they're in, at any depth, or the place, nearest first", () => {
+    const w = wheres(s, "Area18|ArcCorp|Stanton");
+    expect(w.map((x) => [x.name, x.ring, x.things.map((t) => t.id)])).toEqual([
+      ["Digger", 0, ["bag", "gold", "gold2"]],
+      ["Area18", 0, ["ship", "pens"]],
+      ["Ruin Station", 3, ["pens2"]],
+      ["No place said", null, ["loose"]],
+    ]);
+    expect(scuIn(w[0].things)).toBe(3.3);
+    expect(whereSaid(by.get("gold")!, by)).toBe("Bag 1, in Digger");
+  });
+  it("isn't guessed when nobody said it", () => {
+    expect(ringOf("Area18", s.places, "||")).toBeNull();
+    expect(ringOf("Typed by hand", s.places, "Area18|ArcCorp|Stanton")).toBeNull();
+    expect(ringOf("Ruin Station", s.places, "Lorville|Hurston|Stanton")).toBe(3);
+    expect(ringOf("Area18", s.places, "|ArcCorp|Stanton")).toBe(1);
+  });
+  it("shows a ship with no place as a row of what has none", () => {
+    const w = wheres({ ...s, things: [thing("x", { kind: "ship", name: "Empty" })] }, "||");
+    expect(w.map((x) => [x.kind, x.things.map((t) => t.id)])).toEqual([["ship", []], ["unsaid", ["x"]]]);
+  });
+  it("ends with a loop, which can't be", () => {
+    expect(wheres({ ...s, things: [thing("a", { in: "b" }), thing("b", { in: "a" })] }, "||")).toHaveLength(1);
+  });
+});
+
+describe("by what", () => {
+  it("adds up one item, one quality of material or one kind of bag, and never ships", () => {
+    const w = byWhat(s.things);
+    expect(w.find((x) => x.first.what === "MedPen")).toMatchObject({ n: 6, parts: [{ id: "pens" }, { id: "pens2" }] });
+    expect(w.find((x) => x.first.what === "Gold")?.n).toBe(3.3);
+    const two = (kind: string) => byWhat([thing("a", { kind, what: "MOLE bag", name: "Bag 1" }), thing("b", { kind, what: "MOLE bag", name: "Bag 2" })]);
+    expect(two("bag").map((x) => [called(x), x.n])).toEqual([["MOLE bag", 2]]);
+    expect(two("ship").map(called)).toEqual(["Bag 1", "Bag 2"]);
+    expect(w.map((x) => x.first.kind)).toEqual(["ship", "item", "item", "ore", "bag"]);
+    expect(byWhat([thing("a", { what: "Gold", unit: "SCU", quality: 1 }), thing("b", { what: "Gold", unit: "SCU", quality: 2 })])).toHaveLength(2);
+  });
+});
+
+it("finds by name, by what it's in and by place, and by kind", () => {
+  const ids = (q: string, sort = "") => pick(s.things, q, sort, s.things).map((t) => t.id);
+  expect(ids("medpen")).toEqual(["pens", "pens2"]);
+  expect(ids("gold digger")).toEqual(["gold", "gold2"]);
+  expect(ids("area18", "material")).toEqual(["gold", "gold2"]);
+  expect(ids("", "ship")).toEqual(["ship"]);
+});
+
+it("leads to the tool that runs a thing, and to none for the rest", () => {
+  expect(s.things.map(runs)).toEqual(["mining", "mining", "mining", "mining", null, null, null]);
+  expect(runs(thing("s", { kind: "ship", also: { tools: ["shopping"], claims: [] } }))).toBeNull();
+  expect(runs(thing("r", { kind: "refined" }))).toBe("refinery");
+  expect([amount({ unit: "SCU" }, 1.5), amount({ unit: "count" }, 1200)]).toEqual(["1.50 SCU", "1,200"]);
+});
+
+describe("what's in a ship that moves or goes", () => {
+  it("is asked about when it's yours to say, one level down", () => {
+    const all = [thing("hull", { kind: "ship" }), thing("pen", { in: "hull" }), thing("rover", { kind: "ship", in: "hull" }), thing("deep", { in: "rover" }), thing("gold", { kind: "ore", in: "hull", free: false })];
+    expect(aboard(all[0], all).map((t) => t.id)).toEqual(["pen", "rover"]);
+  });
+});

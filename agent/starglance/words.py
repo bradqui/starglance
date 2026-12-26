@@ -1,10 +1,12 @@
-"""The Windows app's own words, in the player's language (spec decisions 344.4 and 344.5).
+"""The Windows app's own words, in the player's language (spec decisions 344.4 and 344.5),
+and the pairing page's (decision 374.2).
 
 The tray menu, the app's window titles and its Windows boxes say what the page's language
 files say (``web/src/lang/<tag>.json``, decision 326.1): the page's build ships them as
 ``lang/<tag>.json`` beside the page, and this reads the same files, so nothing new is
 downloaded and "Open in browser" is translated once. From source without a build, the files
-in ``web/src/lang`` are read as they are.
+in ``web/src/lang`` are read as they are. The pairing page a device sees before it's paired
+(``lanview.py``) is written here in Python and gets its words the same way.
 
 A string comes from the first in line that has it: the language, the one it's based on
 (Latin American Spanish on Spanish), English, and last the English built in here
@@ -14,38 +16,40 @@ here raises.
 Only plain messages are read: text with ``{name}`` values. A plural or a tag is the page's
 reader's business (``web/src/lib/lang/message.ts``); one of those here counts as missing and
 the next in line is used. ``tests/agent/test_words.py`` holds that every key the app uses
-is plain in every language, so nobody adds a plural here without noticing.
+is plain in every language, so nobody adds a plural here without noticing. The reading
+itself is ``starglance_shared.words``, which the hub's own few pages use too.
 
 Which language: the player's choice in Settings, Look, on this PC's own page, which tells
 the agent (``POST /api/agent/language``, 127.0.0.1 only and never a paired device's to use).
 It's kept as ``language`` in the agent's settings file; none means English. The command line
 and the logs stay English.
+
+Two things go by something else, and neither changes that choice (decision 374.3):
+
+- A box that comes up where no page could have asked yet (the first start's, a start that
+  failed, uninstall's) is in Windows' own display language while nothing is chosen
+  (``first``, ``say_first``). The tray and the windows never are: they stay English until
+  the player chooses (decision 344.2).
+- The pairing page is in the language the device's browser asks for (``asked``), since the
+  page's own setting lives in that browser's storage, which no server sees.
 """
 
 from __future__ import annotations
 
 import json
 import logging
-import re
 import sys
 from pathlib import Path
+
+from starglance_shared import words as shared
+
+# (The reader's own names, which the app and its tests know by this module.)
+from starglance_shared.words import BASE, ENGLISH, MAX_LENGTH, NOTES, TAG, plain  # noqa: F401
 
 from . import paths
 from .errors import Invalid
 
 log = logging.getLogger(__name__)
-
-ENGLISH = "en"
-BASE = {"es-419": "es"}
-"""The language a language's gaps are filled from before English (``base`` in
-``web/src/lib/lang/languages.ts``; a test holds the two alike)."""
-NOTES = "notes.json"
-"""Not a language: what translators are told about each key."""
-TAG = re.compile(r"[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*")
-MAX_LENGTH = 4000
-"""The longest message read, as the page's reader has it."""
-_VALUE = re.compile(r"\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}")
-_HTML_TAG = re.compile(r"</?[a-z][a-z0-9]*>")
 
 FALLBACK = {
     "tray.open": "Open Starglance",
@@ -56,6 +60,7 @@ FALLBACK = {
     "tray.pause_devices": "Pause other devices",
     "tray.revoke_crew": "Revoke all crew Actions",
     "tray.on_top": "Always on top",
+    "tray.keep_front": "Keep the game in front",
     "tray.hide_title_bar": "Hide the title bar",
     "tray.autostart": "Start with Windows",
     "tray.show.title": "Show Starglance in",
@@ -69,6 +74,7 @@ FALLBACK = {
     "tray.quit": "Quit Starglance",
     "appwin.title.actions": "Actions · Starglance",
     "appwin.title.fleet_settings": "Fleet settings · Starglance",
+    "appwin.title.fleet": "Fleet · Starglance",
     "appwin.file_type": "Starglance file",
     "appwin.no_start.why": "Starglance couldn't start: {why}.\n\nDetails are in {log}.",
     "appwin.no_start.slow": "Starglance couldn't start: it took too long.\n\nDetails are in {log}.",
@@ -85,66 +91,57 @@ FALLBACK = {
         "go back to Stable?\n\nYour settings and fleet links stay. If you choose No, the "
         "installed beta opens."
     ),
+    "tray.test_build": "{name}, test build {build}",
+    "appwin.uninstall.running": (
+        "Starglance is running. Right-click its tray icon and choose Quit, then uninstall again."
+    ),
+    "appwin.uninstall.ask": (
+        "Remove Starglance from this PC?\n\n"
+        "Your settings, fleet links and tool records stay in {data}, so installing it "
+        "again picks up where you left off. To remove them too, leave your fleets first "
+        "({settings} -> {agent}) and then delete that folder."
+    ),
+    "appwin.uninstall.kept": "Not removed.",
+    "appwin.uninstall.removed": "Starglance was removed.",
+    # The pairing page (lanview.py, decision 374.2), and the page's own names it quotes.
+    "settings.title": "Settings",
+    "settings.tab.agent": "Agent",
+    "devices.title": "Other devices",
+    "devices.pair.label": "Pair a device",
+    "devices.pair.button": "Pair",
+    "devices.pair.code": "Pairing code",
+    "pair.title": "Starglance: pair this device",
+    "pair.intro": (
+        "To watch this PC's cockpit view here, use the code it shows: on the PC, open "
+        "{where} and choose {pair}."
+    ),
+    "pair.where": "{settings} → {agent} → {devices}",
+    "pair.note": (
+        "Nothing on this device can change the PC's settings. It can use Actions in the "
+        "game only if you switch them on for it on the PC."
+    ),
+    "pair.unreachable": "Can't reach the PC. Is Starglance running there?",
+    "pair.camera.label": "The camera: point it at the QR code",
+    "pair.camera.scan": "Scan the QR code",
+    "pair.camera.stop": "Stop the camera",
+    "pair.camera.unloaded": "The camera didn't load. Type the code instead.",
+    "pair.camera.denied": (
+        "The camera isn't allowed here. Allow it for this page in your browser's or "
+        "phone's settings, or type the code."
+    ),
+    "pair.camera.none": "There's no camera here. Type the code instead.",
+    "pair.camera.busy": "Another app is using the camera. Close it, or type the code.",
+    "pair.camera.failed": "The camera didn't start. Type the code instead.",
+    "pair.camera.other": "That code is for another PC.",
+    "pair.camera.unknown": "That's not a Starglance pairing code.",
+    "pair.error.no_code": "There's no code waiting. On the PC, go to {where} and choose {pair}.",
+    "pair.error.too_many_tries": "Too many tries. Make a new code on the PC.",
+    "pair.error.wrong.one": "That's not the code (1 try left).",
+    "pair.error.wrong.more": "That's not the code ({n} tries left).",
+    "pair.error.too_many_devices": "Too many devices. Remove one on the PC first.",
 }
 """Every key the app says, with its English: what's said when no language file can be read,
 and the list the tests check against ``en.json`` word for word."""
-
-
-# ---------------------------------------------------------------- reading a message
-
-
-def plain(text: object) -> tuple[str, frozenset[str]] | None:
-    """A message that is only text and ``{name}`` values: a template for ``str.format_map``
-    and the names it asks for. None for anything else (a plural, a choice, a tag, something
-    that isn't a message at all). Apostrophes as the page reads them: ``''`` is one, and
-    ``'{…}'`` is text with braces in it."""
-    if not isinstance(text, str) or len(text) > MAX_LENGTH:
-        return None
-    out: list[str] = []
-    names: set[str] = set()
-    i, n = 0, len(text)
-    while i < n:
-        c = text[i]
-        nxt = text[i + 1] if i + 1 < n else ""
-        if c == "'" and nxt == "'":
-            out.append("'")
-            i += 2
-        elif c == "'" and nxt in ("{", "}", "<"):
-            end = i + 1
-            quoted: list[str] = []
-            while True:
-                if end >= n:
-                    return None  # never closed
-                if text[end] == "'":
-                    if text[end + 1 : end + 2] != "'":
-                        break
-                    end += 1
-                quoted.append(text[end])
-                end += 1
-            out.append("".join(quoted).replace("{", "{{").replace("}", "}}"))
-            i = end + 1
-        elif c == "{":
-            m = _VALUE.match(text, i)
-            if m is None:
-                return None  # a plural or a choice, or not a message
-            names.add(m.group(1))
-            out.append("{" + m.group(1) + "}")
-            i = m.end()
-        elif c == "}":
-            return None
-        elif c == "<" and _HTML_TAG.match(text, i):
-            return None  # a tag: the page draws those
-        else:
-            out.append(c)
-            i += 1
-    return "".join(out), frozenset(names)
-
-
-class _Given(dict):
-    """A value nobody gave shows as its name in braces, as on the page."""
-
-    def __missing__(self, name: str) -> str:
-        return "{" + name + "}"
 
 
 # ---------------------------------------------------------------- the files
@@ -163,45 +160,19 @@ def lang_dir() -> Path | None:
     return None
 
 
-_tables: dict[tuple[Path, str], dict[str, str]] = {}
-
-
-def _table(tag: str) -> dict[str, str]:
-    """A language's file, read once: keys with text, and nothing else."""
-    folder = lang_dir()
-    if folder is None:
-        return {}
-    known = _tables.get((folder, tag))
-    if known is not None:
-        return known
-    words: dict[str, str] = {}
-    try:
-        raw = json.loads((folder / f"{tag}.json").read_text(encoding="utf-8"))
-        if isinstance(raw, dict):
-            words = {k: v for k, v in raw.items() if isinstance(k, str) and isinstance(v, str)}
-    except (OSError, ValueError):
-        if tag == ENGLISH:
-            log.warning("Can't read the English words in %s: using the built-in ones", folder)
-    _tables[(folder, tag)] = words
-    return words
+_words = shared.Words(lambda: lang_dir(), FALLBACK)
+"""The reader (``starglance_shared.words``). It asks ``lang_dir`` each time, by its name
+here, so a test that puts another folder in its place is read from."""
 
 
 def supplied() -> list[str]:
     """The languages this build comes in, English first: the files there are."""
-    folder = lang_dir()
-    try:
-        names = [p.name for p in folder.glob("*.json")] if folder is not None else []
-    except OSError:
-        names = []
-    tags = {name[: -len(".json")] for name in names if name != NOTES}
-    return [ENGLISH, *sorted(t for t in tags if t != ENGLISH and TAG.fullmatch(t))]
+    return _words.supplied()
 
 
 def known(tag: object) -> str | None:
     """A language this build comes in, as its file spells it ("pt-br" is "pt-BR")."""
-    if not isinstance(tag, str) or not TAG.fullmatch(tag):
-        return None
-    return next((t for t in supplied() if t.lower() == tag.lower()), None)
+    return _words.known(tag)
 
 
 # ---------------------------------------------------------------- the choice
@@ -254,16 +225,48 @@ def choose(tag: object) -> str:
     return new
 
 
+# ---------------------------------------------------------------- what else there is to go by
+
+
+def asked(header: object) -> str:
+    """The language a browser asks for (its ``Accept-Language`` header) that this build
+    comes in, or "" for none: what the pairing page is said in (decision 374.2)."""
+    return _words.asked(header)
+
+
+def windows_language() -> str:
+    """Windows' own display language for this account, as a tag ("fr-FR"), or "" when it
+    can't be told (not Windows, or Windows wouldn't say). Read on this PC and kept nowhere:
+    nothing is sent."""
+    if sys.platform != "win32":
+        return ""
+    try:
+        import ctypes
+
+        kernel = ctypes.windll.kernel32
+        name = ctypes.create_unicode_buffer(85)  # LOCALE_NAME_MAX_LENGTH
+        if kernel.LCIDToLocaleName(kernel.GetUserDefaultUILanguage() & 0xFFFF, name, 85, 0):
+            return name.value
+    except Exception:  # noqa: BLE001 (can't tell is English)
+        log.debug("Windows didn't say its display language", exc_info=True)
+    return ""
+
+
+def first() -> str:
+    """The language for a box shown where no page could have asked yet (decision 374.3):
+    the one chosen, else Windows' own display language when this build comes in it, else ""
+    (English). Only for those boxes: the tray and the windows go by ``chosen`` alone, so
+    they never change language by themselves."""
+    tag = chosen()
+    if tag:
+        return tag
+    try:
+        return shared.nearest(windows_language(), supplied()) or ""
+    except Exception:  # noqa: BLE001 (words never stop the app)
+        return ""
+
+
 # ---------------------------------------------------------------- saying it
-
-
-def _line(tag: str) -> list[str]:
-    """The languages a string is looked for in, nearest first; English is last."""
-    line = [tag] if tag and tag != ENGLISH else []
-    base = BASE.get(tag)
-    if base:
-        line.append(base)
-    return [*line, ENGLISH]
 
 
 def say(key: str, **values: object) -> str:
@@ -271,21 +274,18 @@ def say(key: str, **values: object) -> str:
     return say_in(chosen(), key, **values)
 
 
+def say_first(key: str, **values: object) -> str:
+    """The same for a box shown where no page could have asked yet (``first``)."""
+    return say_in(first(), key, **values)
+
+
 def say_in(tag: str, key: str, **values: object) -> str:
     """The same in a language named here. Never raises: a key nobody has is itself."""
-    try:
-        english = plain(_table(ENGLISH).get(key)) or plain(FALLBACK.get(key))
-        if english is None:
-            return key
-        template = english[0]
-        for language in _line(tag):
-            read = plain(_table(language).get(key))
-            # Only the values the English asks for, as on the page: anything else is a
-            # mistake in the file, and the next in line is used.
-            if read is not None and read[1] <= english[1]:
-                template = read[0]
-                break
-        return template.format_map(_Given({k: str(v) for k, v in values.items()}))
-    except Exception:  # noqa: BLE001 (words never stop the app)
-        log.debug("No words for %s", key, exc_info=True)
-        return str(FALLBACK.get(key, key))
+    return _words.say_in(tag, key, **values)
+
+
+def told(what: object) -> str:
+    """What went wrong (an error with its code, as ``errors.said`` makes it) in the chosen
+    language, by its code's words (``error.<code>``); the English sentence as it came when
+    there are none, and when nothing or English is chosen."""
+    return _words.told_in(chosen(), what)

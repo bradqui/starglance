@@ -42,6 +42,10 @@ The form of address is "você". Spelling and vocabulary are Brazil's (tela, arqu
 | shields / hull | escudos / casco |
 | decoy / noise | ilusão / ruído |
 | incapacitated | incapacitado |
+| NPC / defence turret | NPC / torreta de defesa |
+| party (the game's) / party member | time / membro do time |
+| nav point / point of interest | ponto de navegação / ponto de interesse |
+| camera (a phone's) | câmera |
 
 NAV, SCM and QT stay as pilots write them: the game's Portuguese writes SCM three different ways. The designs are Precisão, Holo, Vidro, Instrumento, Arrojado.
 
@@ -84,7 +88,7 @@ The `error.` keys are what the hub and the agent answer when something can't be 
 
 Read these first:
 
-1. **Why a key couldn't be used.** The fourteen `error.capture.none_taken*` and `error.capture.switch_to_game*` begin with the sentence Actions shows ("O Star Citizen não é a janela que está na frente.", "Rápido demais. Você pode usar no máximo 10 ações por segundo."). Actions' own sentences have no keys yet, so these seven were written here: when they get their keys, both must say the same.
+1. **Why a key couldn't be used.** The fourteen `error.capture.none_taken*` and `error.capture.switch_to_game*` begin with the sentence Actions shows ("O Star Citizen não é a janela que está na frente.", "Rápido demais. Você pode usar no máximo 10 ações por segundo."). Actions' own sentences are the `act.status.` keys, and both must say the same.
 2. **SCU.** The game's Portuguese writes UCP. The file already said SCU on the ops pages, so the errors do too.
 3. **Mining's words:** "bolsa", "encaixe de bolsa", "suporte", and above all "taxa" for a rate in aUEC per SCU, where players may say "preço" or "cotação". The Tools pages aren't translated yet, so nothing on a page settles them. The game calls a ship's ore pod "cápsula de minérios".
 4. **"Capture Cargo"** is left in English for the same reason: it's the tool's name on a page that is still English.

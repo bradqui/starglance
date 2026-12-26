@@ -13,12 +13,16 @@ import sqlite3
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar
 
-from .errors import Coded, Invalid, Value
+from .errors import Coded, Did, Invalid, Value, telling
 
 if TYPE_CHECKING:
     from .toolledger import Ledger
     from .toolsessions import ToolSessions
     from .toolstore import ToolStore
+
+
+ASKED = "asked"
+"""On a request to a tool: it only asked something, and changed nothing (``Tool.asks``)."""
 
 
 @dataclass(frozen=True)
@@ -84,20 +88,24 @@ class Ask:
 
 class Tool:
     """One tool. ``do_<action>(ask)`` is each thing its page can ask for, and what it returns
-    is the answer; ``ValueError`` says what's wrong, for the player."""
+    is the answer; ``Invalid`` says what's wrong, for the player, with its code (spec decision
+    336.1)."""
 
     id: ClassVar[str]
     """In its route, its events, its details and the page: never changed or used again."""
     label: ClassVar[str]
     activity: ClassVar[Activity | None] = None
     """Its sessions, if it has any; its id is the tool's."""
+    asks: ClassVar[frozenset[str]] = frozenset()
+    """Its actions that change nothing at all: a device's isn't a change to tell the PC of."""
 
     def __init__(self, sessions: ToolSessions) -> None:
         self.sessions = sessions
         self.store: ToolStore = sessions.store
         self.ledger: Ledger = sessions.ledger
         self.result: dict | None = None
-        """What the last change did, in plain words, for the page's result line."""
+        """What the last change did, in plain words, for the page's result line, and the
+        codes for them (``done``)."""
 
     @property
     def db(self) -> sqlite3.Connection:
@@ -174,8 +182,10 @@ class Tool:
         """Something its page shows changed."""
         self.sessions.changed()
 
-    def done(self, lines: list[str]) -> dict:
-        """A change was made: say what it did."""
-        self.result = {"t": self.sessions.clock(), "lines": lines}
+    def done(self, lines: list[Did]) -> dict:
+        """A change was made: say what it did. Each line is made with ``did``, so the English
+        goes out as it always did (``lines``) with every line's sentences as codes and values
+        beside it (``lines_told``), for a page in another language (spec decision 336.1)."""
+        self.result = {"t": self.sessions.clock(), **telling("lines", lines)}
         self.changed()
         return self.result

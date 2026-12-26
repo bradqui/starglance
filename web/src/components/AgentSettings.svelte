@@ -21,7 +21,7 @@
   import Seg from "./settings/Seg.svelte";
   import { DISCORD_URL } from "../lib/help";
   import { levelChoices, levelHint, type LooksLevel } from "../lib/look/levels";
-  import { t, when } from "../lib/lang/lang.svelte";
+  import { maybe, t, when } from "../lib/lang/lang.svelte";
   import { beside, told } from "../lib/told";
   import T from "./T.svelte";
 
@@ -97,6 +97,7 @@
     /** What this PC is called on its fleets' hubs: the Windows name unless you changed it. */
     pc_name?: string;
     installs: Install[];
+    /** In English, for older pages: this one says it by its key, agent.restart.note. */
     restart_note: string;
     lan: Lan | null;
     updates: UpdaterStatus | null;
@@ -309,8 +310,8 @@
               <div class="set-card inner">
                 {#each f.share as s (s.id)}
                   <Toggle
-                    label={s.label}
-                    hint={s.help}
+                    label={maybe(`agent.share.${s.id}.label`) ?? s.label}
+                    hint={maybe(`agent.share.${s.id}.hint`) ?? s.help}
                     checked={s.on}
                     disabled={busy === `share-${f.hub}-${s.id}`}
                     onchange={(on) => share(f, s, on)}
@@ -450,7 +451,7 @@
         onchange={(on) => telemetry(i, on)}
       >
         {#snippet more()}
-          {#if restartFor === i.channel && i.telemetry}<p class="set-alert warn">{info?.restart_note}</p>{/if}
+          {#if restartFor === i.channel && i.telemetry}<p class="set-alert warn">{t("agent.restart.note")}</p>{/if}
           {#if i.in_game && !i.telemetry}
             <p class="set-note">{t("agent.game.in_game")}</p>
           {/if}
@@ -688,6 +689,14 @@
         checked={w.on_top}
         onchange={(on) => appWindow.setOnTop(on)}
       />
+      {#if w.keep_front !== undefined}
+        <Toggle
+          label={t("agent.window.front.label")}
+          hint={t("agent.window.front.hint")}
+          checked={w.keep_front}
+          onchange={(on) => appWindow.setKeepFront(on)}
+        />
+      {/if}
       <Row label={t("agent.window.show.label")} hint={t(`agent.window.show.${w.show_in ?? "both"}.hint`)} stack>
         <Seg
           label={t("agent.window.show.label")}

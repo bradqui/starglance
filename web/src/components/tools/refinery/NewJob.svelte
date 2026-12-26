@@ -111,7 +111,7 @@
 </script>
 
 {#if !from}
-  <p class="muted small">No ore aboard your ships. It's entered in Mining.</p>
+  <p class="muted small">No ore aboard your ships. It's entered in Quarry.</p>
 {:else}
   <Chips label="From" value={from.ship.id} onpick={pickShip} options={ships.map((s) => ({ id: s.ship.id, name: s.ship.name, more: `${scu(s.ore.reduce((x, l) => x + l.amount, 0))} SCU` }))} />
   <div class="fields">
