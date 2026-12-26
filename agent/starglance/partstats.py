@@ -134,12 +134,13 @@ def _gun(look: Look, parts: dict[str, Any]) -> dict:
         }
         return {"dps": sum(hurt.values()), "kinds": _kinds(hurt), **ranges}
     out: dict[str, Any] = {}
-    shot, rate = fire, _num(fire.get("fireRate"))
+    shot, rate, other = fire, _num(fire.get("fireRate")), 0
     if entries := [look.go(e) for e in fire.get("sequenceEntries") or ()]:
         # Each barrel in turn, with a wait after each: in shots a minute, or in seconds.
         shot = look.go(entries[0].get("weaponAction"))
         waits = [_wait(e) for e in entries]
         rate = 60 * len(waits) / sum(waits) if all(waits) else 0
+        other = _num(shot.get("fireRate"))
     elif "weaponAction" in fire:
         shot = look.go(fire["weaponAction"])
         rate = _num(shot.get("fireRate"))
@@ -163,9 +164,16 @@ def _gun(look: Look, parts: dict[str, Any]) -> dict:
         "pierce": _num(look.go(bullet.get("penetrationParams")).get("basePenetrationDistance")),
         "ammo": _num(box.get("maxAmmoCount")),
     }
+    sort = look.go(look.go(parts.get("SAttachableComponentParams")).get("AttachDef"))
+    if sort.get("SubType") == "Rocket":
+        del out["ammo"]  # twice as many as the pod has tubes, and nothing says why
     if charged:
         # How soon the next one starts isn't clear, so no damage a second is made up.
         return {**out, "charge": _num(fire.get("chargeTime"))}
+    if rate and other and abs(rate - other) > 1:
+        # The wait between shots and the shot's own rate don't agree, for about 1 gun in 7, and
+        # which one the game goes by isn't known. So both are said, and nothing's made of them.
+        return {**out, "rate": min(rate, other), "rate_or": max(rate, other)}
     if rate:
         dps = alpha * rate / 60
         on, off, ends = _held(look, weapon, shot, rate / 60)
@@ -215,6 +223,18 @@ def _missile(look: Look, parts: dict[str, Any]) -> dict:
         "lock_least": _num(aim.get("lockRangeMin")),
         "lock_most": _num(aim.get("lockRangeMax")),
         "speed": _num(look.go(p.get("GCSParams")).get("linearSpeed")),
+        "arm": _num(p.get("armTime")),
+    }
+
+
+def _bomb(look: Look, parts: dict[str, Any]) -> dict:
+    p = look.go(parts.get("SCItemBombParams"))
+    blast = look.go(p.get("explosionParams"))
+    hurt = _hurt(look, blast.get("damage"))
+    return {
+        "damage": sum(hurt.values()),
+        "kinds": _kinds(hurt),
+        "blast": _num(blast.get("maxRadius")),
         "arm": _num(p.get("armTime")),
     }
 
@@ -347,7 +367,7 @@ def _nothing(_look: Look, _parts: dict[str, Any]) -> dict:
 _KINDS = {
     "WeaponGun": _gun,
     "Missile": _missile,
-    "Bomb": _missile,
+    "Bomb": _bomb,
     "Shield": _shield,
     "PowerPlant": lambda look, parts: {"made": _gives(look, parts, "Power")},
     "Cooler": lambda look, parts: {"cooling": _gives(look, parts, "Coolant")},

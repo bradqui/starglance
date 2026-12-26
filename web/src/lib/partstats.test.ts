@@ -29,6 +29,9 @@ describe("a part's figures", () => {
     });
     expect(shown({ kind: "MiningModifier", size: 1, works: "passive" }).Works).toBe("All the time");
   });
+  it("say both rates where the files don't agree", () => {
+    expect(shown({ kind: "WeaponGun", size: 1, alpha: 39, rate: 500, rate_or: 900 })).toEqual({ "Damage a shot": "39", "Rate of fire": "500 or 900 a minute" });
+  });
   it("say the least power it runs on where that's less", () => {
     expect(shown({ kind: "Radar", size: 1, power: 5, power_least: 2, aim: 1028.5 })).toEqual({ "Aim assist to": "1 km", "Power used": "2 to 5" });
     expect(shown({ kind: "MissileLauncher", size: 4, holds: 4, holds_size: 2 }).Holds).toBe("4 × S2");

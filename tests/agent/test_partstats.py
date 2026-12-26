@@ -117,6 +117,8 @@ class Bench(Game):
             },
             "Part",
         )
+        bomb = {"explosionParams": cls("Burst"), "armTime": "float"}
+        t("SCItemBombParams", bomb, "Part")
         t("Times", {"value": "float"})
         rock = ("resistanceModifier", "laserInstability", "optimalChargeWindowSizeModifier")
         t("Rock", dict.fromkeys(rock, ptr("Times")))
@@ -154,6 +156,7 @@ class Bench(Game):
     def make(self, kind: str, *components: tuple, size: int = 1, **kw) -> dict:
         """One part's figures."""
         what = {"Type": kind, "Size": size, "Localization": {"Name": self.key("A Part")}}
+        what["SubType"] = kw.pop("sub", "UNDEFINED")
         parts = [("SAttachableComponentParams", {"AttachDef": what}), *components]
         name = f"thing_{len(self.records)}"
         self.record(
@@ -242,6 +245,27 @@ def test_a_charged_gun_has_no_damage_a_second():
     assert made["alpha"] == 900 and made["charge"] == 1.75 and "dps" not in made
 
 
+@pytest.mark.parametrize(("own", "agrees"), [(0, True), (600, True), (900, False)])
+def test_two_rates_that_dont_agree(own, agrees):
+    g = Bench()
+    ammo = g.ammo(1000, 1, {"DamagePhysical": 10})
+    step = {"weaponAction": shot(own), "delay": 600, "unit": "RPM"}
+    fire = ("SWeaponActionSequenceParams", {"sequenceEntries": [step]})
+    made = g.make("WeaponGun", weapon(fire, **REGEN), box(ammo))
+    assert made["rate"] == 600 and made["alpha"] == 10
+    assert ("dps" in made, "sustained" in made, "on" in made) == (agrees,) * 3
+    assert made.get("rate_or") == (None if agrees else 900)
+
+
+def test_a_rocket_pod():
+    g = Bench()
+    ammo = g.ammo(1000, 1, {}, {"DamagePhysical": 150})
+    step = {"weaponAction": shot(), "delay": 0, "unit": "Seconds"}
+    fire = ("SWeaponActionSequenceParams", {"sequenceEntries": [step]})
+    made = g.make("WeaponGun", weapon(fire), box(ammo, 12), sub="Rocket")
+    assert made["alpha"] == 150 and not {"dps", "rate", "ammo"} & set(made)
+
+
 def test_a_beam():
     beam = {"damagePerSecond": ("Hurt", {"DamageEnergy": 300}), "zeroDamageRange": 800}
     made = Bench().make("WeaponGun", weapon(("SWeaponActionFireBeamParams", beam)))
@@ -301,6 +325,10 @@ def test_missiles_racks_and_radars():
     made = Bench().make("Missile", ("SCItemMissileParams", p))
     assert (made["damage"], made["blast"], made["follows"]) == (5000, 6, "Infrared")
     assert (made["lock"], made["lock_most"], made["speed"], made["arm"]) == (2, 9000, 800, 1.5)
+    boom = {"DamagePhysical": 100, "DamageEnergy": 300}
+    p = {"explosionParams": {"damage": ("Hurt", boom), "maxRadius": 40}, "armTime": 2}
+    made = Bench().make("Bomb", ("SCItemBombParams", p))
+    assert made == {"damage": 400, "kinds": "energy, physical", "blast": 40, "arm": 2}
     ports = [{"MaxSize": 2, "Types": [{"Type": "Missile"}]}] * 4
     ports.append({"MaxSize": 9, "Types": [{"Type": "Relay"}]})
     rack = Bench().make("MissileLauncher", ("SItemPortContainerComponentParams", {"Ports": ports}))

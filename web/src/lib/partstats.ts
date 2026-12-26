@@ -54,7 +54,7 @@ const DOES: Record<string, Shown[]> = {
     ["kinds", "Kind", word],
     ["range", "Range", far],
     ["speed", "Shot speed", pace],
-    ["rate", "Rate of fire", (v: number) => `${n(v)} a minute`],
+    ["rate", "Rate of fire", (v: number, all) => `${n(v)}${all.rate_or ? ` or ${n(all.rate_or as number)}` : ""} a minute`],
     ["pellets", "Pellets a shot", plain],
     ["ammo", "Rounds", plain],
     ["charge", "Charges for", s],
