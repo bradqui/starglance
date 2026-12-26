@@ -276,6 +276,7 @@ def catalog(lists: dict[str, list[dict]], **kw) -> Catalog:
                     "Ground vehicles" if v and v["ground"] else "Ships",
                     v["maker"] if v else "",
                     f"{v['scu']} SCU of cargo" if v and v["scu"] else "",
+                    cargo=v["scu"] if v else 0,
                 )
             thing.offers.append(Price(p["at"], p["price"], p["t"], way, SOURCE))
     goods: dict[int, Thing] = {}

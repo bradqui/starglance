@@ -486,7 +486,7 @@ class Ledger:
         """Add material to a place's own inventory (a station's), joining the line there."""
         pid = self.place(db, place)
         if pid is None:
-            raise ValueError("Name the place.")
+            raise Invalid("Name the place.", "ledger.name_place")
         self._join(db, self._line_at(pid, key), key, amount, came, source, t, what_id, whose, pid)
 
     def put(
@@ -627,7 +627,7 @@ class Ledger:
         else:
             pid = self.place(db, place)
             if pid is None:
-                raise ValueError("Name the place.")
+                raise Invalid("Name the place.", "ledger.name_place")
             there = self._line_at(pid, key)
         if there is not None and there["id"] == eid:
             return eid  # it's there already
@@ -653,7 +653,7 @@ class Ledger:
         gone, which keeps where it was and what it came from."""
         row = self.entry(eid)
         if row is None or amount <= 0:
-            raise ValueError("No such material.")
+            raise Invalid("No such material.", "ledger.no_material")
         amount = rounded(amount)
         one = eid if amount >= row["amount"] - EPS else self.split(db, eid, amount)
         self.gone(db, one, why, t)
@@ -664,12 +664,12 @@ class Ledger:
         in ``spare`` when what it was in is gone itself. How much went in the spare one."""
         row = self.db.execute(ENTRY + "WHERE h.id = ? AND h.phase = 'gone'", (eid,)).fetchone()
         if row is None:
-            raise ValueError("No such material.")
+            raise Invalid("No such material.", "ledger.no_material")
         into = row["container_id"]
         moved = into is not None and self.entry(into) is None
         if moved:
             if spare is None or self.entry(spare) is None:
-                raise ValueError("What it was in isn't on your list any more.")
+                raise Invalid("What it was in isn't on your list any more.", "ledger.holder_gone")
             into = spare
         self.pour(db, eid, into, t, place=row["place"])
         return row["amount"] if moved else 0.0
@@ -886,10 +886,15 @@ class Ledger:
         now = self.picture(eid)
         parts = [p for p in after if before is None or before[p] != after[p]]
         if now is None or any(kept(now, p) != kept(after, p) for p in parts):
-            raise ValueError("That changed since, so it can't be undone.")
+            # As ``toolchanges`` says it: an Undo that came too late, whoever found out.
+            raise Invalid(
+                "Something else changed since, so that can't be undone.", "tools.changed_since"
+            )
         if before is None:
             if self.inside(eid):
-                raise ValueError("There's something in it now, so that can't be undone.")
+                raise Invalid(
+                    "There's something in it now, so that can't be undone.", "ledger.not_empty_now"
+                )
             db.execute("DELETE FROM records WHERE subject_id = ?", (eid,))
             db.execute("DELETE FROM holdings WHERE id = ?", (eid,))
             return

@@ -101,6 +101,9 @@ class Thing:
     offers: list[Price] = field(default_factory=list)
     keys: tuple[str, ...] = ()
     words: str = ""
+    cargo: int = 0
+    """A ship's SCU of cargo, which is all its ``note`` says ("96 SCU of cargo"): the number
+    by itself, for a page in another language to say."""
 
 
 class Catalog:
@@ -475,6 +478,7 @@ class Catalog:
             "category": t.category,
             "maker": t.maker,
             "note": t.note,
+            "cargo": t.cargo or None,
             "located": self.rings(where) is not None,
             "offers": self.offers(t, where),
             "craft": self.recipes.get(t.id),

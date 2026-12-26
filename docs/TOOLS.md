@@ -105,10 +105,12 @@ class Refinery(Tool):
         with self.store.write() as db:
             ...
             self.event(db, "started", "holding", job, {...}, t)
-        return self.done(["Started at ARC-L1."])
+        return self.done([did("Started at {place}.", "refinery.did_started_at", place=place)])
 ```
 
-- **`do_<action>(ask)`** is each thing its page can ask. Read what was sent with `ask.text`, `ask.number`, `ask.ids`. Say what's wrong with `ValueError`, in words for the player.
+- **`do_<action>(ask)`** is each thing its page can ask. Read what was sent with `ask.text`, `ask.number`, `ask.ids`.
+- **Say what it did with `did`** (`errors.py`, decision 336.1): each line of `self.done([...])`, and a change's `Said`, is a literal sentence with named values and a literal code, so the English goes out as it is and the code beside it (`lines_told`, `said_told`). One whole sentence for each outcome (one bag or several, with a price or without), never one put together from pieces; a line of several is `sentences(a, b)`. A count is a number; an amount is `scu(x)` under a name that ends in `scu`, money `auec(x)` under one that ends in `auec`; several names are `Names([...])`. Never one of the app's own words as a value.
+- **Say what's wrong with `Invalid`** (`errors.py`, decision 336.1): a whole sentence for the player, with named values, and a code beside it that a page in another language says it by: `raise Invalid("{ship} has {count} bags on its rack: stow or move some first.", "mining.rack_too_full", ship=name, count=n)`. One sentence for each outcome, never one put together from pieces; a limit is `{most}`; an amount in SCU is `scu(x)` under a name that ends in `scu`. Then write the list again: `uv run python -m tests.agent.test_error_codes`.
 - **`seen`, `session_started`, `session_ended`, `totals`** are there when it needs them.
 - **Tools never call each other.** What one leaves in the ledger, another finds there.
 - **An error is its own:** its part of the page says it can't be shown, and the rest carries on. Its part is sent by itself, only when it changed.

@@ -1024,7 +1024,7 @@ class LocalServer:
         """The public lists' state. A page asks when a tool that reads them opens (``for``),
         so this is also when a list that tool needs and is due is fetched (decision 287.1)."""
         if self.lists is None:
-            return web.json_response({"error": "Public lists aren't running."}, status=503)
+            return refusal(503, "Public lists aren't running.", "lists.not_running")
         self.lists.touch(tool := request.query.get("for", ""))
         if tool in ("finder", "shopping") and self.lists.on:
             self._read_game()
@@ -1033,18 +1033,18 @@ class LocalServer:
     async def _lists_set(self, request: web.Request) -> web.Response:
         """Switch a source on or off: whom this PC contacts, so never from a device."""
         if self.lists is None:
-            return web.json_response({"error": "Public lists aren't running."}, status=503)
+            return refusal(503, "Public lists aren't running.", "lists.not_running")
         try:
             body = await request.json()
         except ValueError:
             body = None
         on = body.get("uex") if isinstance(body, dict) else None
         if not isinstance(on, bool):
-            return web.json_response({"error": "Bad request."}, status=400)
+            return refusal(400, BAD_REQUEST, "request.bad")
         try:
             await self.lists.set_on(on, str(body.get("for") or ""))
         except OSError:
-            return web.json_response({"error": "That can't be saved on this PC."}, status=500)
+            return refusal(500, "That can't be saved on this PC.", "lists.not_saved")
         if on:
             self._read_game()
         return web.json_response(self.lists.state())
@@ -1061,7 +1061,7 @@ class LocalServer:
 
     async def _finder_search(self, request: web.Request) -> web.Response:
         if self.lists is None or self.lists.catalog is None:
-            return web.json_response({"error": "There are no price lists yet."}, status=409)
+            return refusal(409, "There are no price lists yet.", "finder.no_lists")
         ask = request.query
         fits = ask.get("fits", "")
 
@@ -1089,12 +1089,12 @@ class LocalServer:
         if "about" in request.query:
             return await self._item_text(request)
         if self.lists is None or self.lists.catalog is None:
-            return web.json_response({"error": "There are no price lists yet."}, status=409)
+            return refusal(409, "There are no price lists yet.", "finder.no_lists")
         tid = request.query.get("id", "")
         item = self.lists.catalog.item(tid, self._where())
         if item is None:
-            return web.json_response(
-                {"error": "Nobody sells that now, and there's no recipe for it."}, status=404
+            return refusal(
+                404, "Nobody sells that now, and there's no recipe for it.", "finder.not_sold"
             )
         return web.json_response({**item, "fits": self.lists.goes_on(tid, self._your_ships())})
 

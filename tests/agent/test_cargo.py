@@ -306,7 +306,11 @@ def test_undo_is_of_the_last_change_and_only_while_its_as_it_was_left(hold_):
     got, need = hold_.bought(4, 50)
     before = hold_.dump()
     last = hold_.do("used", id=got, amount=1)
-    assert hold_.c.state()["undo"] == {"rev": last["undo"], "said": "Example Shield: used."}
+    assert hold_.c.state()["undo"] == {
+        "rev": last["undo"],
+        "said": "Example Shield: used.",
+        "said_told": [{"code": "cargo.did_used", "values": {"name": "Example Shield"}}],
+    }
     release = {"action": "release", "need": need, "holding": got}
     ask(hold_.tools, "shopping", release)
     with pytest.raises(ValueError, match="changed since"):
