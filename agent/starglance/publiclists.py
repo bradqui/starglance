@@ -173,6 +173,10 @@ class PublicLists:
         self.recipes: dict[str, dict] = {}
         """How things are crafted (recipes.py), for the catalog to know. Not a public list:
         it's from the player's own game files."""
+        self.looted: dict[str, dict] = {}
+        """What can turn up as loot (loot.py), the same way."""
+        self.sites: dict[str, list[dict]] = {}
+        """The sites of each kind of place it's at, by name."""
         self.ships: ShipFacts | None = None
         """What ships are (shipfacts.py), for the Market to say what goes on one. From the
         player's own game files too."""
@@ -212,7 +216,12 @@ class PublicLists:
 
         self.catalog = await asyncio.to_thread(read)
         if self.catalog is not None:
-            self.catalog.craft(self.recipes)
+            self._tell(self.catalog)
+
+    def _tell(self, catalog: Catalog) -> None:
+        """What the player's own game files say."""
+        catalog.craft(self.recipes)
+        catalog.loot(self.looted, self.sites)
 
     def _join(self) -> Catalog:
         return uex.catalog(dict(self._lists), clock=self._clock)
@@ -221,6 +230,12 @@ class PublicLists:
         self.recipes = recipes
         if self.catalog is not None:
             self.catalog.craft(recipes)
+            self._notify(self.state())
+
+    def loot(self, items: dict[str, dict], sites: dict[str, list[dict]]) -> None:
+        self.looted, self.sites = items, sites
+        if self.catalog is not None:
+            self.catalog.loot(items, sites)
             self._notify(self.state())
 
     def fit(self, ships: ShipFacts) -> None:
@@ -299,6 +314,7 @@ class PublicLists:
             },
             "ready": c is not None,
             "recipes": len(c.recipes) if c is not None else 0,
+            "loot": len(c.looted) if c is not None else 0,
             "ships": sum(1 for s in self.ships.ships.values() if s.places) if self.ships else 0,
             "mounts": self.mounts.state() if self.mounts else None,
             "sections": c.sections() if c is not None else [],
@@ -402,7 +418,7 @@ class PublicLists:
             if self._task is me:
                 if self._ready():
                     catalog = await asyncio.to_thread(self._join)
-                    catalog.craft(self.recipes)  # here, so none that just came are missed
+                    self._tell(catalog)  # here, so none that just came are missed
                     self.catalog = catalog
                 self._task = None
                 self._notify(self.state())

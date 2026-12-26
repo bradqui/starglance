@@ -338,6 +338,11 @@ class Ledger:
         """What the player calls one that holds things. What it is (``what``) stays."""
         db.execute("UPDATE containers SET name = ? WHERE id = ?", (name, eid))
 
+    def called(self, eid: str) -> str | None:
+        """The player's name for one that holds things, or held them: a gone one's too."""
+        row = self.db.execute("SELECT name FROM containers WHERE id = ?", (eid,)).fetchone()
+        return row["name"] if row is not None else None
+
     def inside(self, eid: str) -> list[str]:
         """Everything in it you still have, at any depth, itself not included."""
         return [
