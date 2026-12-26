@@ -37,6 +37,7 @@ from pathlib import Path
 from typing import Literal, NamedTuple
 
 from . import paths, winenv
+from .errors import Coded, said
 
 log = logging.getLogger(__name__)
 
@@ -386,38 +387,58 @@ UNNAMED = 2
 says no names is ours, and gets them."""
 
 
-class ReadOnly(RuntimeError):
+class ReadOnly(Coded, RuntimeError):
     """The file was changed by a newer Starglance: its records are shown, never written."""
 
 
-class NotNow(RuntimeError):
+class NotNow(Coded, RuntimeError):
     """A change couldn't be written: another program has the file, or the disk is full.
     Nothing was changed, and trying again may work."""
 
 
 Why = Literal["busy", "room", "failed", "other"]
-WHY: dict[str, str] = {
-    "busy": "Another program is using your tool records, so they can't be opened yet. "
-    "They're safe. Starglance tries again by itself.",
-    "room": "There isn't enough room on the disk to update your tool records for this "
-    "version. They're safe. Free some space, and Starglance tries again by itself.",
-    "failed": "Your tool records couldn't be updated for this version of Starglance. "
-    "They're safe, as they were before. The rest of Starglance works as usual.",
-    "other": "Your tool records were changed by a test build of Starglance, in a way this "
-    "version doesn't know. They're safe, and nothing was changed.",
+# Each as an answer carries it (``errors.said``: the sentence, with its code; decision 336.1).
+WHY: dict[str, dict] = {
+    "busy": said(
+        "Another program is using your tool records, so they can't be opened yet. "
+        "They're safe. Starglance tries again by itself.",
+        "tools.records_in_use",
+    ),
+    "room": said(
+        "There isn't enough room on the disk to update your tool records for this "
+        "version. They're safe. Free some space, and Starglance tries again by itself.",
+        "tools.records_no_room",
+    ),
+    "failed": said(
+        "Your tool records couldn't be updated for this version of Starglance. "
+        "They're safe, as they were before. The rest of Starglance works as usual.",
+        "tools.records_not_updated",
+    ),
+    "other": said(
+        "Your tool records were changed by a test build of Starglance, in a way this "
+        "version doesn't know. They're safe, and nothing was changed.",
+        "tools.records_other_build",
+    ),
 }
-NOT_NOW = {
-    "busy": "Another program is using your tool records just now. Try again in a moment.",
-    "room": "The disk is full, so that wasn't saved. Free some space and try again.",
+NOT_NOW: dict[str, dict] = {
+    "busy": said(
+        "Another program is using your tool records just now. Try again in a moment.",
+        "tools.busy",
+    ),
+    "room": said(
+        "The disk is full, so that wasn't saved. Free some space and try again.",
+        "tools.disk_full",
+    ),
 }
 
 
-class CantOpen(RuntimeError):
+class CantOpen(Coded, RuntimeError):
     """The records can't be opened, and the file is as it was. ``retry``: trying again
-    later may work."""
+    later may work. It says one of ``WHY``'s sentences, by its key."""
 
     def __init__(self, why: Why) -> None:
-        super().__init__(WHY[why])
+        self.said = dict(WHY[why])
+        RuntimeError.__init__(self, self.said["error"])
         self.why = why
         self.retry = why in ("busy", "room")
 
@@ -647,10 +668,11 @@ class ToolStore:
         many times a second, so after a refusal it waits ``REST_S`` before asking again."""
         if self.newer:
             raise ReadOnly(
-                "These records were changed by a newer Starglance: update to change them."
+                "These records were changed by a newer Starglance: update to change them.",
+                "tools.records_newer",
             )
         if watching and time.monotonic() < self._rest_until:
-            raise NotNow(NOT_NOW["busy"])
+            raise NotNow.of(NOT_NOW["busy"])
         try:
             if not self.db.in_transaction:
                 self.db.execute("BEGIN IMMEDIATE")
@@ -663,7 +685,7 @@ class ToolStore:
             if why not in NOT_NOW:
                 raise
             self._rest_until = time.monotonic() + REST_S
-            raise NotNow(NOT_NOW[why]) from exc
+            raise NotNow.of(NOT_NOW[why]) from exc
 
     def event(
         self,

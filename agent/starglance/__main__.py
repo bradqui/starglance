@@ -464,6 +464,18 @@ def _ask_name(default: str | None) -> str:
             return answer[:32]
 
 
+def _at_a_terminal(exc) -> str:
+    """A fleet's error (a ``LinkError``) as the command line says it. The error's own
+    sentence says only what's wrong, since a page in any language may show it by its code;
+    what to type next is the command line's to add, so a terminal reads as it always did."""
+    told = exc.said
+    if told.get("code") == "fleetlink.no_fleet":
+        return f"{told['error']} Join one with: starglance link <invite link>"
+    if told.get("code") == "fleetlink.which_fleet":
+        return f"You're in more than one fleet: say which with --hub. {told['values']['names']}"
+    return str(exc)
+
+
 def cmd_open(args) -> None:
     import asyncio
     import webbrowser
@@ -477,7 +489,7 @@ def cmd_open(args) -> None:
             sys.exit(f"This PC's key for {fleet.label} is missing: link it again.")
         url = asyncio.run(login_link(fleet.hub_url, token))
     except LinkError as exc:
-        sys.exit(str(exc))
+        sys.exit(_at_a_terminal(exc))
     webbrowser.open(url)
     print(f"Opened {fleet.label} ({fleet.hub_url}) in your browser.")
 
@@ -507,7 +519,7 @@ def cmd_unlink(args) -> None:
     try:
         fleets = settings.fleets if args.all else [settings.pick(args.hub)]
     except LinkError as exc:
-        sys.exit(str(exc))
+        sys.exit(_at_a_terminal(exc))
     for fleet in fleets:
         unlink(fleet.hub_url)
         print(f"Done: this PC no longer sends to {fleet.label} ({fleet.hub_url}).")
@@ -528,7 +540,7 @@ def cmd_share(args) -> None:
     try:
         fleets = [settings.pick(args.hub)] if (changes or args.hub) else settings.fleets
     except LinkError as exc:
-        sys.exit(str(exc))
+        sys.exit(_at_a_terminal(exc))
     if changes:
         for name, value in changes:
             fleets[0].share[name] = value

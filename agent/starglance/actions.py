@@ -48,6 +48,7 @@ from pathlib import Path
 from . import bindings as bindings_mod
 from . import game50, paths
 from . import keys as keys_mod
+from .errors import Coded
 from .gameapi import GameActions
 
 log = logging.getLogger(__name__)
@@ -665,8 +666,8 @@ MAX_PAGES = 40
 MAX_ITEMS = 300
 
 
-class DeckError(ValueError):
-    pass
+class DeckError(Coded, ValueError):
+    """Pages of Actions that can't be kept, with its code (spec decision 336.1)."""
 
 
 def deck_file() -> Path:
@@ -696,18 +697,20 @@ def save_deck(deck: object) -> dict | None:
         f.unlink(missing_ok=True)
         return None
     if not isinstance(deck, dict) or not isinstance(deck.get("pages"), list):
-        raise DeckError("A deck is an object with a list of pages.")
+        raise DeckError("A deck is an object with a list of pages.", "actions.deck_not_pages")
     pages = deck["pages"]
     if len(pages) > MAX_PAGES:
-        raise DeckError(f"At most {MAX_PAGES} pages.")
+        raise DeckError("At most {most} pages.", "actions.too_many_pages", most=MAX_PAGES)
     for page in pages:
         if not isinstance(page, dict) or not isinstance(page.get("items", []), list):
-            raise DeckError("A page is an object with a list of items.")
+            raise DeckError("A page is an object with a list of items.", "actions.page_not_items")
         if len(page.get("items", [])) > MAX_ITEMS:
-            raise DeckError(f"At most {MAX_ITEMS} buttons on a page.")
+            raise DeckError(
+                "At most {most} buttons on a page.", "actions.too_many_buttons", most=MAX_ITEMS
+            )
     text = json.dumps(deck, separators=(",", ":"))
     if len(text) > MAX_DECK_BYTES:
-        raise DeckError("Too big.")
+        raise DeckError("Too big.", "actions.deck_too_big")
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_suffix(".tmp")
     tmp.write_text(text, encoding="utf-8")

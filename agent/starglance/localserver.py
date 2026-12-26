@@ -62,6 +62,7 @@ from starglance_shared.prices import MAX_ROWS
 from starglance_shared.webfiles import page_file
 
 from . import __version__, kept, localcall, looks, paths, winenv
+from .errors import Invalid, answer, back, beside, failed, refusal, said, wrong
 from .report import Reports
 from .runtime import Pipeline
 from .spacedock import Dock
@@ -147,7 +148,9 @@ class _Client:
         elif kind == "device_action":
             if self.remote:  # the PC's own notice of an action a device used
                 return
-            self.messages.append(json.dumps({"type": "device_action", **payload}))  # type: ignore[dict-item]
+            # With the codes for its words (``errors.Notice``: ``text_code``, ``device_code``).
+            more = getattr(payload, "more", {})
+            self.messages.append(json.dumps({"type": "device_action", **payload, **more}))  # type: ignore[dict-item]
         elif kind == "lists":  # read on paired devices too (decision 287.2)
             self.messages.append(json.dumps({"type": "lists", **payload}))  # type: ignore[dict-item]
         elif kind == "tools":  # read on paired devices too (decision 271.2)
@@ -255,13 +258,18 @@ def local_key() -> str:
     return key
 
 
-def _hub_error(exc: Exception) -> str:
+NOT_LINKED = "not linked to a fleet"
+BAD_REQUEST = "Bad request."
+
+
+def _hub_error(exc: Exception) -> dict:
+    """Why the fleet's view can't be shown (``errors.said``), from how its hub answered."""
     status = getattr(exc, "status", None)
     if status == 401:
-        return "The hub doesn't recognise this PC any more: link it again."
+        return said("The hub doesn't recognise this PC any more: link it again.", "hub.unknown_pc")
     if status == 403:
-        return "Your membership is suspended."
-    return "Can't reach the fleet hub."
+        return said("Your membership is suspended.", "member.suspended")
+    return said("Can't reach the fleet hub.", "hub.not_reached")
 
 
 class LocalServer:
@@ -520,7 +528,7 @@ class LocalServer:
 
     async def _fleet_open(self, request: web.Request) -> web.Response:
         if self.fleet_open is None:
-            return web.json_response({"error": "not linked to a fleet"}, status=404)
+            return refusal(404, NOT_LINKED, "fleetlink.not_linked")
         try:
             # Which server took the request says whether a paired device asked (lanview's
             # FULL_ROUTES), never anything the request carries: the hub then opens a session
@@ -529,12 +537,12 @@ class LocalServer:
                 request.query.get("hub") or None, device=self._from_device(request)
             )
         except Exception as exc:  # the hub is down, the token was revoked...
-            return web.json_response({"error": str(exc)}, status=502)
+            return answer(502, failed(exc, named=False))
         return web.json_response({"url": url})
 
     async def _fleet_wing(self, request: web.Request) -> web.Response:
         if self.fleet_wing is None:
-            return web.json_response({"error": "not linked to a fleet"}, status=404)
+            return refusal(404, NOT_LINKED, "fleetlink.not_linked")
         return await self._agent_call(
             request,
             lambda b: self.fleet_wing(
@@ -545,7 +553,7 @@ class LocalServer:
 
     async def _fleet_op(self, request: web.Request) -> web.Response:
         if self.fleet_op is None:
-            return web.json_response({"error": "not linked to a fleet"}, status=404)
+            return refusal(404, NOT_LINKED, "fleetlink.not_linked")
         return await self._agent_call(
             request,
             lambda b: self.fleet_op(request.query.get("hub") or None, b),
@@ -606,7 +614,10 @@ class LocalServer:
         except Exception as exc:  # the hub is down or refused us
             log.info("Fleet view: %s", exc)
             if not ws.closed:
-                await ws.send_json({"type": "error", "message": _hub_error(exc)})
+                told = _hub_error(exc)
+                await ws.send_json(
+                    {"type": "error", "message": told["error"], **beside(told, "message")}
+                )
         if not ws.closed:
             await ws.close()
         return ws
@@ -619,19 +630,20 @@ class LocalServer:
         from .fleetlink import LinkError
 
         if needs_control and self.control is None:
-            return web.json_response({"error": "settings aren't available here"}, status=404)
+            return refusal(404, "settings aren't available here", "agent.no_settings")
         if request.method == "POST" and request.content_type != "application/json":
-            return web.json_response({"error": "expected JSON"}, status=415)
+            return refusal(415, "expected JSON", "request.not_json")
         try:
             body = await request.json() if request.method == "POST" and request.body_exists else {}
             result = action(body if isinstance(body, dict) else {})
             if asyncio.iscoroutine(result):
                 result = await result
         except (LinkError, ValueError) as exc:
-            return web.json_response({"error": str(exc)}, status=400)
+            # What it said, with its code; a hub's own error with the hub's (decision 336.1).
+            return answer(400, wrong(exc))
         except Exception as exc:  # the hub is down, the file is locked...
             log.warning("Agent settings: %s", exc)
-            return web.json_response({"error": str(exc) or exc.__class__.__name__}, status=502)
+            return answer(502, failed(exc))
         return web.json_response(result)
 
     async def _agent_settings(self, request: web.Request) -> web.Response:
@@ -678,7 +690,7 @@ class LocalServer:
         try:
             changed = looks.save_showing(await request.json())
         except ValueError as exc:
-            return web.json_response({"error": str(exc)}, status=400)
+            return answer(400, wrong(exc))
         if changed:
             self.pipeline._notify("showing", None)
         return web.json_response({"ok": True})
@@ -830,7 +842,10 @@ class LocalServer:
             if not on and self._from_device(request):
                 # A device can't install an update; it can't keep this PC from hearing of
                 # one either (decision 269.2).
-                raise ValueError("The update check can only be switched off at the PC.")
+                raise Invalid(
+                    "The update check can only be switched off at the PC.",
+                    "update.check_off_at_pc",
+                )
             return self.control.set_check_updates(on)
 
         return await self._agent_call(request, set_check)
@@ -911,7 +926,7 @@ class LocalServer:
 
     async def _app_show(self, _request: web.Request) -> web.Response:
         if self.on_show is None:
-            return web.json_response({"error": "not the app"}, status=404)
+            return refusal(404, "not the app", "app.not_the_app")
         self.on_show()
         return web.json_response({"ok": True})
 
@@ -967,8 +982,9 @@ class LocalServer:
         try:
             return web.json_response({"deck": await asyncio.to_thread(read_deck)})
         except OSError:  # not "none": a backup would leave them out and not say so
-            error = "Your Actions pages can't be read right now."
-            return web.json_response({"error": error}, status=503)
+            return refusal(
+                503, "Your Actions pages can't be read right now.", "actions.pages_unreadable"
+            )
 
     async def _actions_deck_save(self, request: web.Request) -> web.Response:
         from .actions import DeckError, save_deck
@@ -977,7 +993,7 @@ class LocalServer:
             body = await request.json()
             deck = save_deck(body.get("deck") if isinstance(body, dict) else None)
         except (ValueError, DeckError) as exc:
-            return web.json_response({"error": str(exc)}, status=400)
+            return answer(400, wrong(exc))
         self.pipeline._notify("actions_deck", deck)
         return web.json_response({"deck": deck})
 
@@ -985,7 +1001,7 @@ class LocalServer:
         """The public lists' state. A page asks when a tool that reads them opens (``for``),
         so this is also when a list that tool needs and is due is fetched (decision 287.1)."""
         if self.lists is None:
-            return web.json_response({"error": "Public lists aren't running."}, status=503)
+            return refusal(503, "Public lists aren't running.", "lists.not_running")
         self.lists.touch(tool := request.query.get("for", ""))
         if tool in ("finder", "shopping") and self.lists.on:
             self._read_game()
@@ -996,18 +1012,18 @@ class LocalServer:
     async def _lists_set(self, request: web.Request) -> web.Response:
         """Switch a source on or off: whom this PC contacts, so never from a device."""
         if self.lists is None:
-            return web.json_response({"error": "Public lists aren't running."}, status=503)
+            return refusal(503, "Public lists aren't running.", "lists.not_running")
         try:
             body = await request.json()
         except ValueError:
             body = None
         on = body.get("uex") if isinstance(body, dict) else None
         if not isinstance(on, bool):
-            return web.json_response({"error": "Bad request."}, status=400)
+            return refusal(400, BAD_REQUEST, "request.bad")
         try:
             await self.lists.set_on(on, str(body.get("for") or ""))
         except OSError:
-            return web.json_response({"error": "That can't be saved on this PC."}, status=500)
+            return refusal(500, "That can't be saved on this PC.", "lists.not_saved")
         if on:
             self._read_game()
         return web.json_response(self.lists.state())
@@ -1024,7 +1040,7 @@ class LocalServer:
 
     async def _finder_search(self, request: web.Request) -> web.Response:
         if self.lists is None or self.lists.catalog is None:
-            return web.json_response({"error": "There are no price lists yet."}, status=409)
+            return refusal(409, "There are no price lists yet.", "finder.no_lists")
         ask = request.query
         fits = ask.get("fits", "")
         self._want_mounts(fits)
@@ -1053,13 +1069,14 @@ class LocalServer:
         if "about" in request.query:
             return await self._item_text(request)
         if self.lists is None or self.lists.catalog is None:
-            return web.json_response({"error": "There are no price lists yet."}, status=409)
+            return refusal(409, "There are no price lists yet.", "finder.no_lists")
         tid = request.query.get("id", "")
         item = self.lists.catalog.item(tid, self._where())
         if item is None:
-            return web.json_response(
-                {"error": "Nobody sells that now, and the game's files don't say how to get it."},
-                status=404,
+            return refusal(
+                404,
+                "Nobody sells that now, and the game's files don't say how to get it.",
+                "finder.not_sold",
             )
         fits = self.lists.goes_on(tid, self._your_ships())
         return web.json_response({**item, "fits": fits, "stats": self.lists.stats(tid)})
@@ -1075,18 +1092,18 @@ class LocalServer:
         """Ships' mounts from FleetYards, on or off: whom this PC contacts, so never from a
         device."""
         if self.lists is None or self.lists.mounts is None:
-            return web.json_response({"error": "That isn't running."}, status=503)
+            return refusal(503, "That isn't running.", "request.not_running")
         try:
             body = await request.json()
         except ValueError:
             body = None
         on = body.get("on") if isinstance(body, dict) else None
         if not isinstance(on, bool):
-            return web.json_response({"error": "Bad request."}, status=400)
+            return refusal(400, "Bad request.", "request.bad")
         try:
             await self.lists.mounts.set_on(on)
         except OSError:
-            return web.json_response({"error": "That can't be saved on this PC."}, status=500)
+            return refusal(500, "That can't be saved on this PC.", "lists.not_saved")
         self._want_mounts(str(body.get("ship") or ""))
         return web.json_response(self.lists.state())
 
@@ -1120,7 +1137,7 @@ class LocalServer:
         on one mount."""
         facts = self.lists.ships if self.lists is not None else None
         if facts is None:
-            return web.json_response({"error": "The game's files aren't read yet."}, status=409)
+            return refusal(409, "The game's files aren't read yet.", "game.files_not_read")
         what, ask = request.match_info["what"], request.query
         if what == "ships":
             ships = sorted(facts.ships.values(), key=lambda s: s.name.casefold())
@@ -1133,7 +1150,7 @@ class LocalServer:
         else:
             answer = dock.fits(cls, ask.get("at", "")[:60], self._where())
         if answer is None:
-            return web.json_response({"error": "Your game files don't have that."}, status=404)
+            return refusal(404, "Your game files don't have that.", "game.not_in_files")
         return web.json_response(answer)
 
     def _own_ships(self) -> list[dict]:
@@ -1175,15 +1192,22 @@ class LocalServer:
             return self.tools.core()
         except Exception:
             log.exception("Tools: the records can't be shown")
-            return {"problem": "Your tool records can't be shown right now. They're safe."}
+            told = said(
+                "Your tool records can't be shown right now. They're safe.", "tools.cant_show"
+            )
+            return {"problem": told["error"], **beside(told, "problem")}
 
     def tools_parts(self) -> list[dict]:
         """Each tool's own part of the live feed."""
         return self.tools.parts() if self.tools is not None else []
 
     def _no_tools(self) -> web.Response:
-        error = (self.tools_problem or {}).get("problem") or "Tools aren't running."
-        return web.json_response({"error": error}, status=503)
+        # Why the records can't be opened, as the live feed says it (``problem``, with its
+        # code beside it), or that there are no tools here at all.
+        problem = back(self.tools_problem or {}, "problem")
+        if problem is not None:
+            return answer(503, problem)
+        return refusal(503, "Tools aren't running.", "tools.not_running")
 
     async def _tools(self, _request: web.Request) -> web.Response:
         if self.tools is None:
@@ -1199,15 +1223,18 @@ class LocalServer:
         except ValueError:
             body = None
         if not isinstance(body, dict) or body.get("action") != "new" or self.tool_host is None:
-            return web.json_response({"error": "Bad request."}, status=400)
+            return refusal(400, BAD_REQUEST, "request.bad")
         try:
             await self.tool_host.start_new()
         except ValueError as exc:
-            return web.json_response({"error": str(exc)}, status=400)
+            return answer(400, wrong(exc))
         except OSError:
             log.exception("Tool records: the file couldn't be moved")
-            error = "The file couldn't be moved. Another program may be using it."
-            return web.json_response({"error": error}, status=409)
+            return refusal(
+                409,
+                "The file couldn't be moved. Another program may be using it.",
+                "tools.file_not_moved",
+            )
         return web.json_response({"ok": True})
 
     async def _tools_session(self, request: web.Request) -> web.Response:
@@ -1221,7 +1248,7 @@ class LocalServer:
         except ValueError:
             body = None
         if not isinstance(body, dict):
-            return web.json_response({"error": "Bad request."}, status=400)
+            return refusal(400, BAD_REQUEST, "request.bad")
         action = body.get("action")
         try:
             if action == "start":
@@ -1231,17 +1258,19 @@ class LocalServer:
             elif action == "enter":
                 started, ended = body.get("started"), body.get("ended")
                 if not isinstance(started, int) or not isinstance(ended, int):
-                    raise ValueError("A session needs when it started and ended.")
+                    raise Invalid(
+                        "A session needs when it started and ended.", "tools.session_needs_times"
+                    )
                 session = self.tools.enter(str(body.get("activity") or ""), started, ended)
             elif action == "delete":
                 self.tools.delete(str(body.get("id") or ""))
                 session = None
             else:
-                return web.json_response({"error": "Bad request."}, status=400)
+                return refusal(400, BAD_REQUEST, "request.bad")
         except (NotNow, ReadOnly) as exc:
-            return web.json_response({"error": str(exc)}, status=409)
+            return answer(409, wrong(exc))
         except ValueError as exc:
-            return web.json_response({"error": str(exc)}, status=400)
+            return answer(400, wrong(exc))
         return web.json_response({"session": session})
 
     async def _tool(self, request: web.Request) -> web.Response:
@@ -1264,15 +1293,19 @@ class LocalServer:
             request[ASKED] = ask.action in tool.asks
             result = await tool.act(ask)
         except Refused as exc:
-            return web.json_response({"error": str(exc)}, status=exc.status)
+            return answer(exc.status, wrong(exc))
         except (NotNow, ReadOnly) as exc:
-            return web.json_response({"error": str(exc)}, status=409)
+            return answer(409, wrong(exc))
         except ValueError as exc:
-            return web.json_response({"error": str(exc)}, status=400)
+            return answer(400, wrong(exc))
         except Exception:
             log.exception("Tools: %s failed", tool.id)
-            error = f"{tool.label} couldn't do that. Starglance's log has the details."
-            return web.json_response({"error": error}, status=500)
+            return refusal(
+                500,
+                "{tool} couldn't do that. Starglance's log has the details.",
+                "tools.failed",
+                tool=tool.label,
+            )
         return web.json_response({"result": result})
 
     # Your own layouts (decision 283.2) and themes, as the page has them.
@@ -1293,15 +1326,14 @@ class LocalServer:
         try:
             return web.json_response({what.key: await asyncio.to_thread(what.load)})
         except OSError:  # not "none": the page would save over them
-            error = f"Your {what.key} can't be read right now."
-            return web.json_response({"error": error}, status=503)
+            return answer(503, what.unreadable())
 
     async def _kept_save(self, what: kept.Kept, request: web.Request) -> web.Response:
         try:
             body = await request.json()
             saved = what.save(body.get(what.key) if isinstance(body, dict) else None)
         except (ValueError, kept.KeptError) as exc:
-            return web.json_response({"error": str(exc)}, status=400)
+            return answer(400, wrong(exc))
         self.pipeline._notify(what.key, saved)
         return web.json_response({"ok": True})
 

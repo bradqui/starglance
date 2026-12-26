@@ -92,7 +92,10 @@ def test_the_first_add_makes_a_list(shop):
     assert out["said"] == f"2 × {SHIELD} added to {FIRST_LIST}."
     (only,) = shop.lists()
     assert only["id"] == out["list"] and (len(only["lines"]), only["met"]) == (1, 0)
-    assert shop.s.state()["undo"] == {"rev": out["undo"], "said": out["said"]}
+    told = {"code": "shopping.did_line_added_many"}
+    told["values"] = {"count": 2, "what": SHIELD, "list": FIRST_LIST}
+    assert out["said_told"] == [told]
+    assert shop.s.state()["undo"] == {"rev": out["undo"], "said": out["said"], "said_told": [told]}
 
 
 def test_adding_again_adds_to_the_line_and_a_new_way_replaces_the_old(shop):

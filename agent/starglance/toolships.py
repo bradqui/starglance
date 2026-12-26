@@ -18,9 +18,11 @@ from __future__ import annotations
 import sqlite3
 from collections import Counter
 from collections.abc import Iterable
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, NamedTuple
 
-from .toolledger import EPS, Key
+from .errors import Did, Names, did, scu, sentences
+from .toolledger import EPS, Key, rounded
 
 if TYPE_CHECKING:
     from .shipfacts import Ship
@@ -32,21 +34,169 @@ def andlist(parts: list[str]) -> str:
     return " and ".join(x for x in (", ".join(parts[:-1]), parts[-1]) if x) if parts else ""
 
 
-def things_said(things: list[sqlite3.Row]) -> str:
-    """``"Example Shield"``, or how many there are: ``"3 items"``."""
-    n = round(sum(r["amount"] for r in things))
-    return (things[0]["name"] or things[0]["what"]) if n == 1 else f"{n} items"
+@dataclass(frozen=True)
+class Aboard:
+    """What's in a ship, as it's said: its bags by how many, the things that aren't bags (one
+    by its name, more as how many) and its material in SCU.
+
+    A sentence about it is a whole one for each of the seventeen ways that can be (``shape``),
+    with its code (spec decision 336.1), never one put together from these pieces. Where the
+    page gets only the few words (``words``: ``"4 bags, Example Shield and 6.00 SCU"``), it gets
+    the figures beside them (``told``) to say them itself."""
+
+    bags: int
+    things: tuple[tuple[str, float], ...]
+    """Each by its name and how many."""
+    load: float
+
+    @classmethod
+    def of(cls, rows: Iterable[sqlite3.Row]) -> Aboard:
+        rows = list(rows)
+        things = [r for r in rows if r["unit"] == "count" and r["kind"] != "bag"]
+        return cls(
+            sum(r["kind"] == "bag" for r in rows),
+            tuple((r["name"] or r["what"], r["amount"]) for r in things),
+            sum(r["amount"] for r in rows if r["unit"] == "SCU"),
+        )
+
+    def __bool__(self) -> bool:
+        return bool(self.bags or self.things or self.load > EPS)
+
+    @property
+    def items(self) -> int:
+        """How many things there are."""
+        return round(sum(n for _, n in self.things))
+
+    @property
+    def thing(self) -> str | None:
+        """The one thing, by its name; None for none or several."""
+        return self.things[0][0] if self.things and self.items == 1 else None
+
+    @property
+    def shape(self) -> tuple[str, str, bool]:
+        """One bag or several, one thing or several items, and whether there's material."""
+        bags = "bag" if self.bags == 1 else "bags" if self.bags else ""
+        things = "thing" if self.thing is not None else "items" if self.things else ""
+        return bags, things, self.load > EPS
+
+    def words(self) -> str:
+        """In a few words: ``"4 bags, Example Shield and 6.00 SCU"``, "" for nothing."""
+        out = [f"{self.bags} bag{'' if self.bags == 1 else 's'}"] if self.bags else []
+        if self.things:
+            out.append(self.thing if self.thing is not None else f"{self.items} items")
+        return andlist([*out, *([f"{self.load:.2f} SCU"] if self.load > EPS else [])])
+
+    def told(self) -> dict:
+        """The same as figures, for a page to say in its own language: how many bags, each
+        thing by its name and how many, and the SCU of material (0 for none)."""
+        return {
+            "bags": self.bags,
+            "things": [{"name": name, "amount": rounded(n)} for name, n in self.things],
+            "scu": round(self.load, 2) if self.load > EPS else 0,
+        }
 
 
-def aboard_said(rows: Iterable[sqlite3.Row]) -> str:
-    """Entries, in a few words: ``"4 bags, Example Shield and 6.00 SCU"``, "" for none."""
-    rows = list(rows)
-    bags = sum(r["kind"] == "bag" for r in rows)
-    things = [r for r in rows if r["unit"] == "count" and r["kind"] != "bag"]
-    scu = sum(r["amount"] for r in rows if r["unit"] == "SCU")
-    out = [f"{bags} bag{'' if bags == 1 else 's'}"] if bags else []
-    out += [things_said(things)] if things else []
-    return andlist([*out, *([f"{scu:.2f} SCU"] if scu > EPS else [])])
+def _lost(a: Aboard) -> Did:
+    """That what was in a ship is lost: a whole sentence for each of what can be aboard."""
+    match a.shape:
+        case "", "thing", False:
+            return did("{thing} lost.", "mining.did_ship_lost_thing", thing=a.thing)
+        case "", "items", False:
+            return did("{items} items lost.", "mining.did_ship_lost_items", items=a.items)
+        case "bag", "", False:
+            return did("{count} bag lost.", "mining.did_ship_lost_bag", count=a.bags)
+        case "bag", "thing", False:
+            return did(
+                "{count} bag and {thing} lost.",
+                "mining.did_ship_lost_bag_thing",
+                count=a.bags,
+                thing=a.thing,
+            )
+        case "bag", "items", False:
+            return did(
+                "{count} bag and {items} items lost.",
+                "mining.did_ship_lost_bag_items",
+                count=a.bags,
+                items=a.items,
+            )
+        case "bags", "", False:
+            return did("{count} bags lost.", "mining.did_ship_lost_bags", count=a.bags)
+        case "bags", "thing", False:
+            return did(
+                "{count} bags and {thing} lost.",
+                "mining.did_ship_lost_bags_thing",
+                count=a.bags,
+                thing=a.thing,
+            )
+        case "bags", "items", False:
+            return did(
+                "{count} bags and {items} items lost.",
+                "mining.did_ship_lost_bags_items",
+                count=a.bags,
+                items=a.items,
+            )
+        case "", "", True:
+            return did("{scu} SCU lost.", "mining.did_ship_lost_scu", scu=scu(a.load))
+        case "", "thing", True:
+            return did(
+                "{thing} and {scu} SCU lost.",
+                "mining.did_ship_lost_thing_scu",
+                thing=a.thing,
+                scu=scu(a.load),
+            )
+        case "", "items", True:
+            return did(
+                "{items} items and {scu} SCU lost.",
+                "mining.did_ship_lost_items_scu",
+                items=a.items,
+                scu=scu(a.load),
+            )
+        case "bag", "", True:
+            return did(
+                "{count} bag and {scu} SCU lost.",
+                "mining.did_ship_lost_bag_scu",
+                count=a.bags,
+                scu=scu(a.load),
+            )
+        case "bag", "thing", True:
+            return did(
+                "{count} bag, {thing} and {scu} SCU lost.",
+                "mining.did_ship_lost_bag_thing_scu",
+                count=a.bags,
+                thing=a.thing,
+                scu=scu(a.load),
+            )
+        case "bag", "items", True:
+            return did(
+                "{count} bag, {items} items and {scu} SCU lost.",
+                "mining.did_ship_lost_bag_items_scu",
+                count=a.bags,
+                items=a.items,
+                scu=scu(a.load),
+            )
+        case "bags", "", True:
+            return did(
+                "{count} bags and {scu} SCU lost.",
+                "mining.did_ship_lost_bags_scu",
+                count=a.bags,
+                scu=scu(a.load),
+            )
+        case "bags", "thing", True:
+            return did(
+                "{count} bags, {thing} and {scu} SCU lost.",
+                "mining.did_ship_lost_bags_thing_scu",
+                count=a.bags,
+                thing=a.thing,
+                scu=scu(a.load),
+            )
+        case _:
+            return did(
+                "{count} bags, {items} items and {scu} SCU lost.",
+                "mining.did_ship_lost_bags_items_scu",
+                count=a.bags,
+                items=a.items,
+                scu=scu(a.load),
+            )
 
 
 class Destroyed(NamedTuple):
@@ -65,26 +215,45 @@ class Destroyed(NamedTuple):
             "ships": [r["id"] for r in self.ships],
         }
 
-    def said(self) -> str:
-        """``"4 bags and 6.00 SCU lost. What you mined still counts."``, "" for nothing."""
-        what = aboard_said(self.lost)
-        ore = any(r["kind"] in ("ore", "inert") for r in self.lost)
-        return (f"{what} lost." + (" What you mined still counts." if ore else "")) if what else ""
+    def lost_said(self) -> list[Did]:
+        """``"4 bags and 6.00 SCU lost. What you mined still counts."``, as its sentences;
+        none for nothing."""
+        what = Aboard.of(self.lost)
+        if not what:
+            return []
+        if any(r["kind"] in ("ore", "inert") for r in self.lost):
+            return [
+                _lost(what),
+                did("What you mined still counts.", "mining.did_mined_still_counts"),
+            ]
+        return [_lost(what)]
 
-    def kept_said(self) -> str:
-        """The ships that were in it, "" for none."""
-        names = andlist([r["name"] or r["what"] for r in self.ships])
-        are = "are" if len(self.ships) > 1 else "is"
-        return f"{names} {are} still yours, empty." if names else ""
+    def kept_said(self) -> list[Did]:
+        """The ships that were in it, none for none."""
+        names = [r["name"] or r["what"] for r in self.ships]
+        if len(names) > 1:
+            return [_ships_kept(names)]
+        if names:
+            return [
+                did("{ship} is still yours, empty.", "tools.did_ship_still_yours", ship=names[0])
+            ]
+        return []
 
-    def emptied_said(self, mine: bool = True) -> str:
+    def emptied_said(self, mine: bool = True) -> Did:
         """Of a ship you're keeping, with those that were in it."""
-        if mine:
-            names = andlist([r["name"] or r["what"] for r in (self.row, *self.ships)])
-            keep = f"{names} are still yours, empty." if self.ships else "It's still yours, empty."
+        was = did("{ship} was destroyed.", "tools.did_ship_destroyed", ship=self.row["name"])
+        if not mine:
+            stays = did("It stays on the list, empty.", "tools.did_stays_on_list")
+            return sentences(was, *self.lost_said(), stays, *self.kept_said())
+        if self.ships:
+            keep = _ships_kept([r["name"] or r["what"] for r in (self.row, *self.ships)])
         else:
-            keep = f"It stays on the list, empty. {self.kept_said()}".strip()
-        return " ".join(x for x in (f"{self.row['name']} was destroyed.", self.said(), keep) if x)
+            keep = did("It's still yours, empty.", "mining.did_ship_still_yours")
+        return sentences(was, *self.lost_said(), keep)
+
+
+def _ships_kept(names: list[str]) -> Did:
+    return did("{ships} are still yours, empty.", "tools.did_ships_still_yours", ships=Names(names))
 
 
 class YourShips:
@@ -156,10 +325,10 @@ class YourShips:
         """How many you own of each model the files know, by its class."""
         return Counter(s.cls for r in self.ships() if (s := self.model(r)) is not None)
 
-    def aboard(self, eid: str) -> str:
-        """What's in a ship, in a few words, "" for nothing."""
+    def aboard(self, eid: str) -> Aboard:
+        """What's in a ship, at any depth."""
         led = self.sessions.ledger
-        return aboard_said(r for r in map(led.entry, led.inside(eid)) if r is not None)
+        return Aboard.of(r for r in map(led.entry, led.inside(eid)) if r is not None)
 
     def of(self, cls: str) -> list[sqlite3.Row]:
         """The ones you own of a model, by the game's class for it."""

@@ -319,7 +319,8 @@ def test_it_stands_other_tools_rows_and_leaves_them_alone(tool):
             ask(tools, tool.id, body)
     shape = lambda t: re.sub(r"[0-9a-f]{12,32}", "id", json.dumps(own(t)))  # noqa: E731
     mine, theirs_too = shape(alone), shape(among)
-    assert re.sub(r"Bag \d+|\"n\": \d+", "", mine) == re.sub(r"Bag \d+|\"n\": \d+", "", theirs_too)
+    numbers = r"Bag \d+|\"(n|bag|first|last)\": \d+"  # another tool's bag took number 77
+    assert re.sub(numbers, "", mine) == re.sub(numbers, "", theirs_too)
     after = [tuple(r) for r in among.store.db.execute(theirs)]
     assert after[: len(before)] == before
 

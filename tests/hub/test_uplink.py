@@ -6,8 +6,11 @@ import asyncio
 import json
 
 import aiohttp
+import pytest
 from starglance import fleetlink
+from starglance.__main__ import _at_a_terminal
 from starglance.capturefile import read_frames
+from starglance.control import fleet_line
 from starglance.runtime import Pipeline
 from starglance.uplink import Uplink
 from starglance_shared import apply_sharing, event_shared
@@ -111,6 +114,15 @@ def test_uplink_gives_up_on_a_revoked_token(tmp_path):
             uplink.start()
             await asyncio.wait_for(uplink._task, 5)
             assert uplink.status["state"] == "rejected"
+            # The status says only what's wrong (a page shows it); the terminal adds the step.
+            assert uplink.status["message"] == "This PC isn't linked any more."
+            assert uplink.status["message_code"] == "uplink.not_linked"
+            assert fleet_line("Example Org", uplink.status) == (
+                "Fleet Example Org: rejected. This PC isn't linked any more. Run: starglance link"
+            )
+            assert fleet_line("Example Org", {"state": "connected", "member": "Rook"}) == (
+                "Fleet Example Org: connected as Rook."
+            )
 
     asyncio.run(main())
 
@@ -147,11 +159,27 @@ def test_fleets_each_have_their_own_sharing(tmp_path, monkeypatch):
     # Which fleet a command means: the only one, or by address or org name.
     assert again.pick("bravo").hub_url == "https://b.example"
     assert again.pick("https://a.example/").org == "Alpha"
-    try:
+    # Two fleets: it must say which. The error says what's wrong, for a page; the command
+    # line adds which option to use, so a terminal reads as it always did.
+    with pytest.raises(fleetlink.LinkError) as which:
         again.pick(None)
-        raise AssertionError("two fleets: must say which")
-    except fleetlink.LinkError as exc:
-        assert "--hub" in str(exc)
+    names = "Alpha (https://a.example), Bravo (https://b.example)"
+    assert which.value.said == {
+        "error": f"You're in more than one fleet: {names}",
+        "code": "fleetlink.which_fleet",
+        "values": {"names": names},
+    }
+    assert _at_a_terminal(which.value) == (
+        f"You're in more than one fleet: say which with --hub. {names}"
+    )
+    with pytest.raises(fleetlink.LinkError) as none:
+        fleetlink.FleetSettings().pick(None)
+    assert none.value.said == {"error": "Not in a fleet.", "code": "fleetlink.no_fleet"}
+    assert _at_a_terminal(none.value) == (
+        "Not in a fleet. Join one with: starglance link <invite link>"
+    )
+    other = fleetlink.LinkError("The link doesn't name a hub.", "fleetlink.no_hub_in_link")
+    assert _at_a_terminal(other) == "The link doesn't name a hub."
 
 
 def test_one_fleet_settings_from_0_3_carry_over(tmp_path, monkeypatch):

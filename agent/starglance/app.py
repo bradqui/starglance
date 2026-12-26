@@ -37,6 +37,7 @@ from pathlib import Path
 from starglance_shared.versions import is_beta, version_name
 
 from . import BUILD, DISCORD_URL, __version__, handover, localcall, paths, winfocus, winplace
+from .errors import Invalid, said, wrong
 
 log = logging.getLogger(__name__)
 
@@ -343,9 +344,9 @@ def shared_file(data: object) -> bytes:
     except ValueError:
         content = b""
     if not content.startswith((b"\x1f\x8b", b'{"starglance":')):
-        raise ValueError("That isn't a Starglance file.")
+        raise Invalid("That isn't a Starglance file.", "app.not_a_starglance_file")
     if len(content) > SHARED_MAX:
-        raise ValueError("It's too big for one file.")
+        raise Invalid("It's too big for one file.", "app.file_too_big")
     return content
 
 
@@ -451,11 +452,11 @@ class Api:
         read again, and nothing is written without the dialog."""
         window = self._window()
         if window is None:
-            return {"error": "The app's window isn't open."}
+            return said("The app's window isn't open.", "app.window_closed")
         try:
             content = shared_file(data)
         except ValueError as exc:
-            return {"error": str(exc)}
+            return wrong(exc)
         import webview
 
         from .report import downloads_dir
@@ -475,7 +476,7 @@ class Api:
             path.write_bytes(content)
         except OSError as exc:
             log.warning("Can't save a shared file: %s", exc.strerror)
-            return {"error": "Windows wouldn't save it there. Try another folder."}
+            return said("Windows wouldn't save it there. Try another folder.", "app.not_saved")
         return {"name": path.name}
 
     def state(self) -> dict:

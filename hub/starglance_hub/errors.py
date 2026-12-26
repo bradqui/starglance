@@ -23,45 +23,14 @@ a code that names it and, where something was filled in, the values on their own
 
 ``tests/hub/test_error_codes.py`` reads the hub's source for every one of them and holds
 ``error_codes.json``, the whole list as ``{code: template}``, equal to it.
+
+The mechanism itself is in the shared package, ``starglance_shared.errors``, since the
+agent's errors are made the same way (decision 336.1): the hub's code takes it from here,
+as it always did.
 """
 
 from __future__ import annotations
 
-import re
-from string import Formatter
+from starglance_shared.errors import CODE, Coded, beside, carried, fields, said
 
-CODE = re.compile(r"^[a-z][a-z0-9]*(\.[a-z0-9_]+)+$")
-"""A code's shape: ``invite.used``, ``op.not_found``."""
-
-
-def fields(template: str) -> list[str]:
-    """The names a template takes values for, in its order."""
-    return [name for _, name, _, _ in Formatter().parse(template) if name is not None]
-
-
-def said(template: str, code: str, /, **values: str | int) -> dict:
-    """An error as an answer carries it: the English (the template with its values filled
-    in), the code, and the values when there are any."""
-    out: dict = {"error": template.format(**values), "code": code}
-    if values:
-        out["values"] = values
-    return out
-
-
-def beside(told: dict) -> dict:
-    """The code and values of an error (``said``) for where it isn't the whole answer and
-    ``code`` means something else already: a message on the agents' socket, where ``code``
-    tells the agent what to do, and the status of FleetYards' data."""
-    out = {"error_code": told["code"]}
-    if told.get("values"):
-        out["error_values"] = told["values"]
-    return out
-
-
-class Coded(Exception):
-    """An error that knows its code: ``str()`` is the English as before, ``said`` what an
-    answer carries."""
-
-    def __init__(self, template: str, code: str, /, **values: str | int) -> None:
-        self.said = said(template, code, **values)
-        super().__init__(self.said["error"])
+__all__ = ["CODE", "Coded", "beside", "carried", "fields", "said"]

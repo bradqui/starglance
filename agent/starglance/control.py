@@ -22,6 +22,7 @@ import aiohttp
 from starglance_shared import SHARE_CATEGORIES
 
 from . import BUILD, __version__, gamebuild, gamecfg, gamepass, installs, looks, switch
+from .errors import Invalid, Notice, beside, recast, said
 from .fleetlink import (
     Fleet,
     FleetSettings,
@@ -72,6 +73,20 @@ SHARE_LABEL = {
     "mission": "Contracts",
     "combat": "Combat",
 }
+
+TERMINAL_STEPS = {"uplink.not_linked": " Run: starglance link"}
+"""What the terminal's line about a fleet adds after a status's sentence, by its code: the
+sentence says only what's wrong, since pages show it in any language, and what to type next
+is for whoever reads the terminal (it reads as it always did)."""
+
+
+def fleet_line(label: str, s: dict) -> str:
+    """The terminal's line for a fleet's link that connected or was refused (``s``: the
+    uplink's status)."""
+    who = f" as {s['member']}" if s.get("member") else ""
+    words = s.get("message") or ""
+    words += TERMINAL_STEPS.get(s.get("message_code") or "", "")
+    return f"Fleet {label}: {s['state']}{who}. {words}".rstrip()
 
 
 class AgentControl:
@@ -156,10 +171,7 @@ class AgentControl:
         def status(s: dict) -> None:
             self.pipeline._notify("uplink", s)
             if s.get("state") in ("connected", "rejected"):
-                who = f" as {s['member']}" if s.get("member") else ""
-                self.announce(
-                    f"Fleet {fleet.label}: {s['state']}{who}. {s.get('message') or ''}".rstrip()
-                )
+                self.announce(fleet_line(fleet.label, s))
             update = s.get("update")
             if update and s.get("state") == "connected":
                 self.announce(
@@ -288,7 +300,7 @@ class AgentControl:
     async def set_looks(self, hub_url: str, level: str) -> dict:
         """Who in that fleet may have them. Decided on this PC only, as the Actions switches."""
         if level not in looks.LEVELS:
-            raise LinkError("That isn't one of the choices.")
+            raise LinkError("That isn't one of the choices.", "looks.not_a_choice")
         async with self._lock:
             settings = load_settings()
             fleet = self._fleet(settings, hub_url)
@@ -307,7 +319,7 @@ class AgentControl:
     async def fleet_looks(self, hub_url: str | None, member: str) -> dict:
         uplink = self._uplink(hub_url)
         if uplink is None or not member:
-            raise LinkError("This PC isn't connected to that fleet.")
+            raise LinkError("This PC isn't connected to that fleet.", "fleetlink.not_connected")
         return await member_looks(uplink.hub_url, uplink.token, member)
 
     async def hub_action(self, hub_url: str, msg: dict) -> dict:
@@ -341,13 +353,24 @@ class AgentControl:
         if result.status == "sent" and phase != "up":
             from .crew import ROLE_NAMES
 
-            org = uplink.status.get("org") or "your fleet"
-            who = (
-                f"You, on {org}'s page"
-                if own
-                else f"{grant.name} ({ROLE_NAMES.get(grant.role, 'crew')})"  # type: ignore[union-attr]
+            # Who, as the PC's notice names them, with the code a page in another language
+            # says it by beside it (``device_code``, ``device_values``: decision 336.1).
+            org = uplink.status.get("org")
+            if own and org:
+                who = said("You, on {org}'s page", "notice.you_on_fleet_page", org=str(org))
+            elif own:
+                who = said("You, on your fleet's page", "notice.you_on_your_fleet_page")
+            else:
+                who = said(
+                    "{name} ({role})",
+                    "notice.crew_member",
+                    name=grant.name,  # type: ignore[union-attr]
+                    role=ROLE_NAMES.get(grant.role, "crew"),  # type: ignore[union-attr]
+                )
+            self.pipeline._notify(
+                "device_action",
+                Notice({"device": who["error"], "action": name}, beside(who, "device")),
             )
-            self.pipeline._notify("device_action", {"device": who, "action": name})
         return result.as_dict()
 
     # -- crew: other members with Actions on your ship (spec decision 65)
@@ -394,7 +417,7 @@ class AgentControl:
     async def crew_candidates(self, hub_url: str) -> dict:
         uplink = self._uplink(hub_url)
         if uplink is None:
-            raise LinkError("Not sending to that fleet.")
+            raise LinkError("Not sending to that fleet.", "fleetlink.not_sending")
         members = await uplink.crew_candidates()
         return {"members": [m for m in members if m.get("id") != uplink.member_id]}
 
@@ -403,13 +426,13 @@ class AgentControl:
     ) -> dict:
         uplink = self._uplink(hub_url)
         if uplink is None:
-            raise LinkError("Not sending to that fleet.")
+            raise LinkError("Not sending to that fleet.", "fleetlink.not_sending")
         if member == uplink.member_id:
-            raise ValueError("That's you: your own Actions are always yours.")
+            raise Invalid("That's you: your own Actions are always yours.", "crew.is_you")
         info = await self.actions_info()
         catalog = (info or {}).get("catalog", {}).get("actions", [])
         if not catalog:
-            raise ValueError("Can't read the game's key bindings yet.")
+            raise Invalid("Can't read the game's key bindings yet.", "crew.no_bindings")
         self.crew.grant(uplink.hub_url, member, name, role, catalog, actions)
         return self.crew_state()
 
@@ -430,18 +453,18 @@ class AgentControl:
     async def login_link(self, hub_url: str | None = None, *, device: bool = False) -> str:
         uplink = self._uplink(hub_url)
         if uplink is None:
-            raise LinkError("Not sending to that fleet.")
+            raise LinkError("Not sending to that fleet.", "fleetlink.not_sending")
         return await uplink.login_link(device=device)
 
     async def wing(self, hub_url: str | None, action: str, wing: int | None) -> dict:
         """Join, leave or fly with a wing in that fleet, for this PC's member only."""
         if action not in ("join", "leave", "fly"):
-            raise ValueError("action is join, leave or fly")
+            raise Invalid("action is join, leave or fly", "wing.bad_action")
         if wing is not None and (not isinstance(wing, int) or isinstance(wing, bool)):
-            raise ValueError("wing is a number")
+            raise Invalid("wing is a number", "wing.not_number")
         uplink = self._uplink(hub_url)
         if uplink is None:
-            raise LinkError("Not sending to that fleet.")
+            raise LinkError("Not sending to that fleet.", "fleetlink.not_sending")
         return await uplink.wing(action, wing)
 
     # What the fleet view may ask of an op through this PC's key, and the fields passed on;
@@ -509,11 +532,15 @@ class AgentControl:
         rule; ``plan`` is the planner's whole op."""
         action = body.get("action")
         if action not in self.OP_ACTIONS:
-            raise ValueError(f"action is one of {', '.join(self.OP_ACTIONS)}")
+            raise Invalid(
+                "action is one of {options}",
+                "op.unknown_action",
+                options=", ".join(self.OP_ACTIONS),
+            )
         keep = self.OP_FIELDS
         uplink = self._uplink(hub_url)
         if uplink is None:
-            raise LinkError("Not sending to that fleet.")
+            raise LinkError("Not sending to that fleet.", "fleetlink.not_sending")
         return await uplink.op({k: body[k] for k in keep if k in body})
 
     async def fleet_actions(self, hub_url: str | None, member: str) -> dict:
@@ -523,9 +550,9 @@ class AgentControl:
 
         uplink = self._uplink(hub_url)
         if uplink is None:
-            raise LinkError("Not sending to that fleet.")
+            raise LinkError("Not sending to that fleet.", "fleetlink.not_sending")
         if not member:
-            raise ValueError("Whose ship?")
+            raise Invalid("Whose ship?", "actions.whose_ship")
         return await member_actions(uplink.hub_url, uplink.token, member)
 
     async def fleet_action(self, hub_url: str | None, member: str, action: str, phase: str) -> dict:
@@ -534,9 +561,9 @@ class AgentControl:
 
         uplink = self._uplink(hub_url)
         if uplink is None:
-            raise LinkError("Not sending to that fleet.")
+            raise LinkError("Not sending to that fleet.", "fleetlink.not_sending")
         if not member or not action or phase not in ("tap", "down", "up"):
-            raise ValueError("member, action and phase (tap, down or up)")
+            raise Invalid("member, action and phase (tap, down or up)", "actions.bad_fleet_action")
         return await member_action(uplink.hub_url, uplink.token, member, action[:128], phase)
 
     async def fleetyards(self, hub_url: str | None) -> dict:
@@ -611,7 +638,7 @@ class AgentControl:
         game reader picks it up on its next try."""
         found = {i.channel: i for i in installs.find_installs()}
         if channel not in found:
-            raise LinkError(f"No {channel} install found.")
+            raise LinkError("No {channel} install found.", "game.no_install", channel=channel)
         gamepass.paste(channel, passphrase)
         return self.state()
 
@@ -619,7 +646,7 @@ class AgentControl:
 
     def _reports(self):
         if self.reports is None:
-            raise LinkError("Problem reports aren't available here.")
+            raise LinkError("Problem reports aren't available here.", "report.not_here")
         return self.reports
 
     # -- updates (selfupdate): told by the hubs or GitHub, only official releases
@@ -628,44 +655,46 @@ class AgentControl:
         from .selfupdate import UpdateError
 
         if self.updater is None:
-            raise LinkError("Updates aren't available here.")
+            raise LinkError("Updates aren't available here.", "update.not_here")
         if not self.updater.can:
             raise LinkError(
                 "Only the Starglance app can update itself. "
-                "Download the new version from the releases page."
+                "Download the new version from the releases page.",
+                "update.app_only",
             )
         if not self.updater.available:
-            raise LinkError("You're up to date.")
+            raise LinkError("You're up to date.", "update.up_to_date")
         try:
             await self.updater.start_asked()
         except UpdateError as exc:
-            raise LinkError(str(exc)) from exc
+            raise recast(LinkError, exc) from exc
         if not self.updater.available:
-            raise LinkError("You're up to date.")  # what a hub named isn't on GitHub
+            # What a hub named isn't on GitHub.
+            raise LinkError("You're up to date.", "update.up_to_date")
         return self.state()
 
     def set_auto_update(self, on: bool) -> dict:
         if self.updater is None:
-            raise LinkError("Updates aren't available here.")
+            raise LinkError("Updates aren't available here.", "update.not_here")
         self.updater.set_auto(on)
         return self.state()
 
     async def check_updates_now(self) -> dict:
         if self.updater is None:
-            raise LinkError("Updates aren't available here.")
+            raise LinkError("Updates aren't available here.", "update.not_here")
         await self.updater.check_now()
         return self.state()
 
     def set_check_updates(self, on: bool) -> dict:
         if self.updater is None:
-            raise LinkError("Updates aren't available here.")
+            raise LinkError("Updates aren't available here.", "update.not_here")
         self.updater.set_check(on)
         return self.state()
 
     def whats_new_closed(self) -> dict:
         """The app's What's new was closed (decision 274.1). The PC's page only."""
         if self.updater is None:
-            raise LinkError("Updates aren't available here.")
+            raise LinkError("Updates aren't available here.", "update.not_here")
         self.updater.whats_new_closed()
         return self.state()
 
@@ -673,21 +702,21 @@ class AgentControl:
         """Stable or Beta. ``now``, on a beta: go back to the latest Stable release rather
         than wait for the next."""
         if self.updater is None:
-            raise LinkError("Updates aren't available here.")
+            raise LinkError("Updates aren't available here.", "update.not_here")
         if now and channel == "stable":
             await self.updater.go_back()
         else:
             try:
                 self.updater.set_channel(channel)
             except UpdateError as exc:
-                raise LinkError(str(exc)) from exc
+                raise recast(LinkError, exc) from exc
         return self.state()
 
     # -- other devices (lanview): view only, on your network
 
     def _lan(self):
         if self.lan is None:
-            raise LinkError("Other devices aren't available here.")
+            raise LinkError("Other devices aren't available here.", "device.not_here")
         return self.lan
 
     async def set_lan(self, on: bool) -> dict:
@@ -699,7 +728,7 @@ class AgentControl:
         if cancel:
             lan.cancel_code()
         elif not lan.running:
-            raise LinkError("Switch on Show on other devices first.")
+            raise LinkError("Switch on Show on other devices first.", "device.switch_on_first")
         else:
             lan.new_code()
         return self.state()
@@ -731,7 +760,7 @@ class AgentControl:
                 noted=None if noted is None else bool(noted),
             )
         except ValueError as exc:
-            raise LinkError(str(exc)) from None
+            raise recast(LinkError, exc) from None
         return self.state()
 
     async def lan_same(self, device_id: str, same: bool) -> dict:
@@ -739,7 +768,7 @@ class AgentControl:
         try:
             await self._lan().same_device(device_id, same)
         except ValueError as exc:
-            raise LinkError(str(exc)) from None
+            raise recast(LinkError, exc) from None
         return self.state()
 
     async def lan_pause(self, paused: bool) -> dict:
@@ -755,7 +784,7 @@ class AgentControl:
     def _fleet(self, settings: FleetSettings, hub_url: str) -> Fleet:
         fleet = settings.get(hub_url)
         if fleet is None:
-            raise LinkError("This PC isn't in that fleet.")
+            raise LinkError("This PC isn't in that fleet.", "fleetlink.not_in_fleet")
         return fleet
 
     async def _restart(self, fleet: Fleet) -> None:
@@ -827,7 +856,7 @@ class AgentControl:
         try:
             hub, code = parse_app_link(url)
         except LinkError as exc:
-            self._set_offer({**offer, "state": "error", "error": str(exc)})
+            self._set_offer({**offer, "state": "error", "error": str(exc), **beside(exc.said)})
             return self.state()
         settings = load_settings()
         current = next((f for f in settings.fleets if f.hub_url == hub and load_token(hub)), None)
@@ -842,7 +871,7 @@ class AgentControl:
         try:
             info = await check_pc_link(hub, code)
         except LinkError as exc:
-            self._set_offer({**offer, "state": "error", "error": str(exc)})
+            self._set_offer({**offer, "state": "error", "error": str(exc), **beside(exc.said)})
             return self.state()
         if self._offer is None or self._offer.get("id") != offer["id"]:
             return self.state()  # answered or replaced while checking
@@ -866,7 +895,7 @@ class AgentControl:
         """The person's answer to the confirm dialog, with the name they gave this PC."""
         offer, code = self._offer, self._offer_code
         if offer is None or offer.get("id") != offer_id:
-            raise LinkError("That link was already dealt with.")
+            raise LinkError("That link was already dealt with.", "fleetlink.dealt_with")
         if not accept or offer.get("state") != "ready" or code is None:
             self._set_offer(None)
             return self.state()
@@ -876,7 +905,7 @@ class AgentControl:
                 fleet = await redeem_pc_link(offer["hub"], code, machine=self._pc_named(machine))
                 await self._restart(fleet)
         except LinkError as exc:
-            self._set_offer({**offer, "state": "error", "error": str(exc)})
+            self._set_offer({**offer, "state": "error", "error": str(exc), **beside(exc.said)})
             return self.state()
         self.announce(f"Fleet {fleet.label}: this PC now sends to {fleet.hub_url}.")
         changed = False
@@ -902,7 +931,7 @@ class AgentControl:
             if invite:
                 name = name.strip() or self.state()["suggested_name"] or ""
                 if not name:
-                    raise LinkError("Choose a display name.")
+                    raise LinkError("Choose a display name.", "name.missing")
                 fleet = await join(hub, invite, name, machine=pc)
             else:
                 self._joining = hub
@@ -937,16 +966,20 @@ class AgentControl:
         doesn't look in. Remembered as ``--path`` is; read from now on, no restart."""
         text = str(path or "").strip().strip('"')
         if not text:
-            raise ValueError("Choose a folder.")
+            raise Invalid("Choose a folder.", "game.no_folder")
         # Judged before the disk is asked anything, as a page's file is (webfiles.page_file):
         # only asking whether \\host\share\... exists makes Windows connect to that host,
         # and it may sign in there as this user. A mapped drive letter is fine.
         if text[:2] in ("\\\\", "//", "\\/", "/\\"):
-            raise ValueError("Choose a folder on this PC or a mapped drive, not a network path.")
+            raise Invalid(
+                "Choose a folder on this PC or a mapped drive, not a network path.",
+                "game.network_folder",
+            )
         found = installs.installs_under(Path(text).expanduser())
         if not found:
-            raise ValueError(
-                "Star Citizen isn't there. Choose the StarCitizen folder, the one with LIVE in it."
+            raise Invalid(
+                "Star Citizen isn't there. Choose the StarCitizen folder, the one with LIVE in it.",
+                "game.not_there",
             )
         installs.remember_root(installs.root_of(found[0].path))
         self._known = (float("-inf"), [])
@@ -1013,6 +1046,6 @@ class AgentControl:
         found = {i.channel: i for i in installs.find_installs()}
         install = found.get(channel)
         if install is None:
-            raise LinkError(f"No {channel} install found.")
+            raise LinkError("No {channel} install found.", "game.no_install", channel=channel)
         result = switch.switch_on(install) if on else switch.switch_off(install)
         return {**self.state(), "changed": result.cfg.changed}

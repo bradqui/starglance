@@ -762,7 +762,8 @@ def test_a_ship_you_own_joins_quarry_as_itself(rig):
     bought(tools, "RSI Aurora", phase="pending")  # not here yet
     (own,) = m.state()["owned"]
     said = {"name": "Drake Cutter", "type": "Drake Cutter", "place": "Area18"}
-    assert own == {"id": cid, **said, "room": None, "aboard": "", "bags": 0}
+    nothing = {"aboard": "", "aboard_told": {"bags": 0, "things": [], "scu": 0}}
+    assert own == {"id": cid, **said, "room": None, **nothing, "bags": 0}
     with pytest.raises(ValueError, match="needs a name"):
         m.ship_take(cid, " ", "carrier", 0, None)
     assert m.ship_take(cid, "Cutter", "carrier", 0, None)["lines"] == ["Added Cutter."]

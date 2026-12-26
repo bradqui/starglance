@@ -196,7 +196,7 @@ def test_only_the_newest_recent_screenshot_and_nothing_else(tmp_path):
     assert readscreen.newest(shots) == new
     os.utime(new, (time.time() - 3600, time.time() - 3600))
     os.utime(old, (time.time() - 3600, time.time() - 3600))
-    with pytest.raises(readscreen.NoScreenshot, match="last 10 minutes"):
+    with pytest.raises(readscreen.NoScreenshot, match=r"last 10 min\."):
         readscreen.newest(shots)
     with pytest.raises(readscreen.NoScreenshot):
         readscreen.newest(tmp_path / "nowhere")
@@ -276,7 +276,7 @@ def test_the_route_suggests_and_saves_nothing(tmp_path):
     s = body["result"]["suggestion"]
     assert s["have"] == 3.37 and len(s["lines"]) == 5 and s["taken"] > 0
     assert out["held"] == 0, "a suggestion: nothing is saved until the player saves"
-    assert out["old"][0] == 404 and "last 10 minutes" in out["old"][1]["error"]
+    assert out["old"][0] == 404 and "last 10 min." in out["old"][1]["error"]
 
 
 def test_a_failure_while_reading_is_said_never_an_unexplained_500(tmp_path, monkeypatch):
@@ -416,7 +416,13 @@ def test_capture_cargo_reads_the_newest_when_the_game_isnt_in_front(tmp_path):
         "was read."
     )
     status, body, _ = capture(tmp_path / "none", {"front": False})
-    assert status == 404 and "phone or tablet" in body["error"]
+    assert status == 404 and body == {
+        "error": "Star Citizen isn't the window in front. No screenshot could be taken, and "
+        "there's none from the last 10 min. Use Capture Cargo from your phone or tablet while "
+        "you're in the game, or press Print Screen in the game first.",
+        "code": "capture.none_taken_not_in_front",
+        "values": {"minutes": 10},
+    }
 
 
 def test_capture_cargo_says_when_the_game_wrote_nothing(tmp_path):
@@ -512,5 +518,48 @@ def test_capture_in_five_seconds_never_falls_back(tmp_path):
     status, body, pressed = capture(
         tmp_path, {"front": False}, before="prospector-dark", body={"delay": 0.2}
     )
-    assert status == 409 and "before the countdown ends" in body["error"]
+    assert status == 409 and body == {
+        "error": "Star Citizen isn't the window in front. Switch to the game before the "
+        "countdown ends, with the cargo list showing.",
+        "code": "capture.switch_to_game_not_in_front",
+    }
     assert pressed == [("sg_screenshot", "tools")]
+
+
+def test_why_the_key_didnt_go_is_part_of_the_sentence_never_a_value():
+    """A capture whose key didn't go to the game says why in the words Actions has for it
+    (``actions.MESSAGES``), then what to do: one whole sentence and one code for each
+    reason a press of Take a screenshot can end in, so a page in another language says all
+    of it. A status with no sentence of its own says only that the key couldn't go."""
+    from starglance import toolcapture
+    from starglance.actions import MESSAGES
+
+    switch = "Switch to the game before the countdown ends, with the cargo list showing."
+    none = (
+        "No screenshot could be taken, and there's none from the last 10 min. Use Capture "
+        "Cargo from your phone or tablet while you're in the game, or press Print Screen in "
+        "the game first."
+    )
+    own = ("not_in_front", "no_bindings", "unknown", "too_fast", "blocked", "unsupported")
+    for status in own:
+        late = toolcapture._switch_to_game(status)
+        assert late.status == 409 and late.said == {
+            "error": f"{MESSAGES[status]} {switch}",
+            "code": f"capture.switch_to_game_{status}",
+        }
+        missed = toolcapture._none_taken(status, 10)
+        assert missed.said == {
+            "error": f"{MESSAGES[status]} {none}",
+            "code": f"capture.none_taken_{status}",
+            "values": {"minutes": 10},
+        }
+    for status in ("", "stick", "something new"):
+        assert toolcapture._switch_to_game(status).said == {
+            "error": f"The key couldn't go to the game. {switch}",
+            "code": "capture.switch_to_game",
+        }
+        assert toolcapture._none_taken(status, 10).said == {
+            "error": f"The key couldn't go to the game. {none}",
+            "code": "capture.none_taken",
+            "values": {"minutes": 10},
+        }

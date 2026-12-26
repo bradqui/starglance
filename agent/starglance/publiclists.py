@@ -48,6 +48,7 @@ from starglance_shared.prices import OLD_DAYS, Catalog
 from starglance_shared.uex import BadList
 
 from . import __version__, paths
+from .errors import beside, said
 from .shipfacts import INSIDE
 
 if TYPE_CHECKING:
@@ -187,7 +188,8 @@ class PublicLists:
         self._lists: dict[str, list[dict]] = {}
         self._fetched: dict[str, int] = {}
         self._task: asyncio.Task | None = None
-        self._error: str | None = None
+        self._error: dict | None = None
+        """Why the lists couldn't be fetched, as a page is told (``said``)."""
         self._wait_until = 0.0
         self._refused = self._busy = 0
         """How often in a row UEX refused this version, and said there were too many requests."""
@@ -304,11 +306,13 @@ class PublicLists:
     def state(self) -> dict:
         prices = [t for n, t in self._fetched.items() if "prices" in n]
         c = self.catalog
+        told = self._error or self._unreadable()
         return {
             "uex": {
                 "on": self.on,
                 "fetching": self._task is not None,
-                "error": self._error or self._unreadable(),
+                "error": told["error"] if told else None,
+                **beside(told or {}),  # its code, for a page in another language
                 "refused": self._refused > 0,
                 "fetched": min(prices) * 1000 if c is not None and prices else None,
             },
@@ -322,10 +326,11 @@ class PublicLists:
             "patch": c.patch.version if c is not None and c.patch else None,
         }
 
-    def _unreadable(self) -> str | None:
+    def _unreadable(self) -> dict | None:
         """Prices are fine without the lists that only say how old is old."""
-        bad = self.on and any(n in uex.SHOPS for n in self._unread)
-        return "UEX sent something Starglance can't read" if bad else None
+        if self.on and any(n in uex.SHOPS for n in self._unread):
+            return said("UEX sent something Starglance can't read", "lists.uex_unreadable")
+        return None
 
     def _due(self, tool: str) -> list[str]:
         now = self._clock()
@@ -404,16 +409,22 @@ class PublicLists:
             wait = UNREAD_S[min(self._refused, len(UNREAD_S) - 1)]
             self._refused += 1
             log.warning("Public lists: UEX takes no requests from this version of Starglance")
-            self._failed("UEX takes no requests from this version of Starglance", wait)
+            self._failed(
+                said(
+                    "UEX takes no requests from this version of Starglance",
+                    "lists.uex_refuses_version",
+                ),
+                wait,
+            )
         except Refused as exc:
             wait = max(exc.wait_s, min(RETRY_S * 2**self._busy, MAX_BUSY_S))
             self._busy = min(self._busy + 1, 10)
-            self._failed("UEX is busy", wait * (1 + chance()))
+            self._failed(said("UEX is busy", "lists.uex_busy"), wait * (1 + chance()))
         except (aiohttp.ClientError, TimeoutError):
-            self._failed("UEX can't be reached", RETRY_S)
+            self._failed(said("UEX can't be reached", "lists.uex_unreachable"), RETRY_S)
         except OSError:
             log.exception("Public lists: they can't be saved")
-            self._failed("The lists can't be saved on this PC", RETRY_S)
+            self._failed(said("The lists can't be saved on this PC", "lists.cant_be_kept"), RETRY_S)
         finally:
             if self._task is me:
                 if self._ready():
@@ -423,8 +434,8 @@ class PublicLists:
                 self._task = None
                 self._notify(self.state())
 
-    def _failed(self, why: str, wait_s: float) -> None:
-        self._error = why
+    def _failed(self, told: dict, wait_s: float) -> None:
+        self._error = told
         self._wait_until = self._clock() + wait_s
 
     def _cant_read(self, name: str, why: BadList) -> None:

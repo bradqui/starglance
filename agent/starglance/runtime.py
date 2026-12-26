@@ -23,6 +23,7 @@ from starglance_shared.shipid import has_entity, whole_id
 
 from . import client, game50, gamebuild, gamepass, gameproc
 from .direct import STATES, Direct, Overlay, game_state
+from .errors import said
 from .events import EventDeriver
 from .gameapi import Session
 from .gamelog import LogState, parse_line, private
@@ -44,6 +45,43 @@ LOADING = "Connected. The game is loading"
 SWITCHED_OFF = "The game is running with telemetry switched off"
 NOT_SERVED = "Telemetry is switched on, but this build of the game isn't serving it"
 PASSPHRASE_WANTED = "The game asks for its telemetry passphrase"
+STARTING = "Starting"
+RECEIVING = "Receiving telemetry"
+STREAM_ENDED = "Game stream ended"
+REPLAYING = "Replaying"
+
+WORDS: dict[str, dict] = {
+    told["error"]: told
+    for told in (
+        said(STARTING, "state.starting"),
+        said(WAITING, "state.waiting"),
+        said(CONNECTED, "state.connected"),
+        said(LOADING, "state.loading"),
+        said(RECEIVING, "state.receiving"),
+        said(STREAM_ENDED, "state.stream_ended"),
+        said(REPLAYING, "state.replaying"),
+        said(SWITCHED_OFF, "telemetry.switched_off"),
+        said(NOT_SERVED, "telemetry.not_served"),
+        said(PASSPHRASE_WANTED, "telemetry.passphrase_wanted"),
+    )
+}
+"""What the agent's state says in words (``GameState.message``), each with the code a page
+in another language says it by (spec decision 336.1): the state carries it beside the
+English, as ``message_code``. A sentence with something filled in (the connection lost, and
+with which status) is handed to ``set_state`` as ``said`` makes it, values and all."""
+
+
+def _worded(message: str | dict) -> dict:
+    """A state's words with their code and values beside them: a sentence from ``WORDS``,
+    or one made with ``said``. Any other has no code."""
+    told = message if isinstance(message, dict) else WORDS.get(message)
+    if told is None:
+        return {"message": message, "message_code": None, "message_values": None}
+    return {
+        "message": told["error"],
+        "message_code": told.get("code"),
+        "message_values": told.get("values"),
+    }
 
 
 def why_not(install: Install, facts: client.LogFacts) -> tuple[str, str | None]:
@@ -80,7 +118,10 @@ class GameState:
     """No frames, but Game.log says you're in the universe: snapshots are made from the
     log alone (decision 91). ``message`` and ``reason`` still say why there's no stream."""
     port: int | None = None
-    message: str = "Starting"
+    message: str = STARTING
+    message_code: str | None = "state.starting"
+    """``message``'s code, and ``message_values`` what was filled in (decision 336.1)."""
+    message_values: dict | None = None
     reason: str | None = None
     """Why there's no telemetry, when the agent can tell (decision 87): "off" (the game is
     running with telemetry switched off), "not_served" (switched on, but this build of the
@@ -95,6 +136,8 @@ class GameState:
             "log_only": self.log_only,
             "port": self.port,
             "message": self.message,
+            **({"message_code": self.message_code} if self.message_code else {}),
+            **({"message_values": self.message_values} if self.message_values else {}),
             "reason": self.reason,
             "since": self.since,
         }
@@ -157,6 +200,9 @@ class Pipeline:
         self._notify("event", event)
 
     def set_state(self, **changes) -> None:
+        """``message``: a sentence, or one as ``said`` makes it (with its code)."""
+        if "message" in changes:
+            changes.update(_worded(changes["message"]))
         old = self.state
         new = GameState(**{**old.__dict__, **changes})
         if (new.connected, new.streaming, new.log_only, new.port, new.message, new.reason) != (
@@ -193,9 +239,7 @@ class Pipeline:
             return
         if not self.state.streaming:
             already_in = self.state.log_only  # the log had you in the universe: no new start
-            self.set_state(
-                streaming=True, log_only=False, message="Receiving telemetry", reason=None
-            )
+            self.set_state(streaming=True, log_only=False, message=RECEIVING, reason=None)
             if not already_in:
                 self._emit(Event(t=t, kind="game_start"))
         self._normalizer.route_active = self._log_active and self._log.route.active
@@ -354,7 +398,7 @@ class Pipeline:
             self.latest = None
             self._notify("reset", None)
 
-    def on_disconnect(self, message: str, reason: str | None = None) -> None:
+    def on_disconnect(self, message: str | dict, reason: str | None = None) -> None:
         was_streaming = self.state.streaming
         self.set_state(connected=False, streaming=False, message=message, reason=reason)
         if was_streaming:
@@ -585,7 +629,7 @@ class GameReader:
                 )
                 if self._stream(channel, schema, port):
                     backoff = 1.0
-                    self._post(self.pipeline.on_disconnect, "Game stream ended")
+                    self._post(self.pipeline.on_disconnect, STREAM_ENDED)
                 else:
                     self._post(self.pipeline.on_disconnect, PASSPHRASE_WANTED, "passphrase")
                     self._stop.wait(backoff)
@@ -593,11 +637,19 @@ class GameReader:
             except grpc.RpcError as exc:
                 if not self._stop.is_set():
                     self._post(
-                        self.pipeline.on_disconnect, f"Game connection lost ({exc.code().name})"
+                        self.pipeline.on_disconnect,
+                        said(
+                            "Game connection lost ({status})",
+                            "state.connection_lost",
+                            status=exc.code().name,
+                        ),
                     )
             except Exception as exc:  # keep the agent alive; report it
                 log.exception("Game reader error")
-                self._post(self.pipeline.on_disconnect, f"Error: {exc}")
+                self._post(
+                    self.pipeline.on_disconnect,
+                    said("Error: {detail}", "state.error", detail=str(exc)),
+                )
                 self._stop.wait(backoff)
             finally:
                 channel.close()
@@ -659,7 +711,7 @@ class ReplaySource:
             )
         else:
             self._post(
-                lambda: self.pipeline.set_state(connected=True, port=None, message="Replaying")
+                lambda: self.pipeline.set_state(connected=True, port=None, message=REPLAYING)
             )
         seq, epoch, chapter = -1, -1, 0
         last_status = 0.0

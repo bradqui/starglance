@@ -21,6 +21,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
+from .errors import Coded
+
 TELEMETRY_SETTINGS: dict[str, str] = {
     "grpc.client.server.enabled": "1",
 }
@@ -68,8 +70,9 @@ _SETTING = re.compile(
 )
 
 
-class CfgWriteError(RuntimeError):
-    """user.cfg couldn't be written (usually permissions)."""
+class CfgWriteError(Coded, RuntimeError):
+    """user.cfg couldn't be written (usually permissions): in words, with a code (spec
+    decision 336.1, errors.py), and Windows' own reason as a value."""
 
 
 # ---------------------------------------------------------------- file model
@@ -319,7 +322,12 @@ def _write_if_changed(
         try:
             backup.write_bytes(before)
         except OSError as exc:
-            raise CfgWriteError(f"Couldn't back up {cfg_path}: {exc}") from exc
+            raise CfgWriteError(
+                "Couldn't back up {path}: {reason}",
+                "game.cfg_not_backed_up",
+                path=str(cfg_path),
+                reason=str(exc),
+            ) from exc
 
     _atomic_write(cfg_path, after)
     return CfgChange(cfg_path, changed=True, backup=backup)
@@ -338,6 +346,9 @@ def _atomic_write(path: Path, data: bytes) -> None:
             raise
     except OSError as exc:
         raise CfgWriteError(
-            f"Couldn't write {path}: {exc}. If the game is installed under Program Files, "
-            "check that your Windows user can modify that folder."
+            "Couldn't write {path}: {reason}. If the game is installed under Program Files, "
+            "check that your Windows user can modify that folder.",
+            "game.cfg_not_written",
+            path=str(path),
+            reason=str(exc),
         ) from exc
