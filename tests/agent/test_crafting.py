@@ -463,7 +463,7 @@ def test_what_stays_out_of_the_ledger_can_be_undone(shop):
         assert everything(shop) == before, action
 
 
-# ---------------------------------------------------------------- one haul for several lists
+# ---------------------------------------------------------------- what several lists need mined
 
 
 def two(shop: Shop) -> tuple[str, str]:
@@ -472,76 +472,6 @@ def two(shop: Shop) -> tuple[str, str]:
     b = shop.do("list_add", name="Second")["list"]
     gun(shop, 2, b)
     return a, b
-
-
-def share(shop: Shop, of: dict[str, float], **body) -> dict:
-    parts = [{"need": material(shop, "Titanium", k)["id"], "amount": n} for k, n in of.items()]
-    return shop.do("share", parts=parts, **body)
-
-
-def met(shop: Shop, *lids: str) -> list[float]:
-    return [material(shop, "Titanium", lid)["met"] for lid in lids]
-
-
-def test_a_haul_is_split_and_whats_over_is_yours(shop):
-    a, b = two(shop)
-    out = share(shop, {a: 0.5, b: 0.25}, amount=0.9, quality=600, place="Lyria")
-    assert out["said"] == (
-        "0.75 SCU of Titanium split between 2 lists. The other 0.15 is yours to use."
-    )
-    assert met(shop, a, b) == [0.5, 0.25]
-    (entry,) = shop.led.entries("refined")
-    assert (entry["amount"], entry["quality"], entry["place"]) == (0.9, 600, "Lyria")
-    assert [h["n"] for h in material(shop, "Titanium", b)["have"]] == [0.15]
-    shop.do("undo", rev=out["undo"])
-    assert met(shop, a, b) == [0, 0] and not shop.led.entries("refined")
-
-
-def test_what_you_have_is_split_the_same_way(shop):
-    a, b = two(shop)
-    have(shop, "Titanium", 1.0)
-    held = material(shop, "Titanium", a)["have"][0]["id"]
-    with pytest.raises(ValueError, match="isn't that much"):
-        share(shop, {a: 0.5, b: 0.75}, holding=held)
-    share(shop, {a: 0.5, b: 0.5}, holding=held)
-    assert met(shop, a, b) == [0.5, 0.5] and len(shop.led.entries("refined")) == 1
-    assert material(shop, "Titanium", b)["have"] == []
-
-
-def test_a_haul_can_stay_out_of_the_ledger(shop):
-    a, b = two(shop)
-    out = share(shop, {a: 0.5, b: 0.2}, amount=5, by="looted", ledger=False)
-    assert met(shop, a, b) == [0.5, 0.2] and not shop.led.entries("refined")
-    assert material(shop, "Titanium", b)["loose"][0]["by"] == "looted"
-    assert "yours" not in out["said"]
-    shop.do("undo", rev=out["undo"])
-    assert met(shop, a, b) == [0, 0]
-
-
-def test_a_split_that_doesnt_add_up_changes_nothing(shop):
-    a, b = two(shop)
-    for of, body, why in [
-        ({a: 0.5, b: 0.5}, {"amount": 0.9}, "more than you got"),
-        ({a: 0.6}, {"amount": 2}, "Shopping list still needs"),
-        ({a: 0.5}, {"amount": 2, "by": "bought"}, "Bad request"),
-        ({a: 0}, {"amount": 2}, "How much"),
-        ({}, {"amount": 2}, "Bad request"),
-    ]:
-        with pytest.raises(ValueError, match=why):
-            share(shop, of, **body)
-    one = material(shop, "Titanium", a)["id"]
-    with pytest.raises(ValueError, match="Bad request"):
-        shop.do("share", amount=1, parts=[{"need": one, "amount": 0.1}] * 2)
-    stone = material(shop, "Glowstone", b)["id"]
-    with pytest.raises(ValueError, match="Bad request"):
-        shop.do("share", amount=1, parts=[{"need": n, "amount": 1} for n in (one, stone)])
-    shop.do("quality", need=material(shop, "Titanium", b)["id"], quality=700)
-    with pytest.raises(ValueError, match="Second wants quality 700"):
-        share(shop, {a: 0.5, b: 0.5}, amount=1, quality=500)
-    shop.do("list_done", list=a, done=True)
-    with pytest.raises(ValueError, match="finished"):
-        share(shop, {a: 0.5}, amount=1)
-    assert met(shop, a, b) == [0, 0] and not shop.led.entries("refined")
 
 
 def test_one_place_to_mine_for_several_lists(shop):
@@ -564,18 +494,3 @@ def test_what_no_shop_sells_is_to_mine_too(shop):
     assert set(shop.do("unsold")["needs"]) == {*glow, metal}, "no shop says its quality"
     shop.do("list_done", list=a, done=True)
     assert set(shop.do("unsold")["needs"]) == {glow[1], metal}
-
-
-def test_lists_go_in_the_order_you_put_them(shop):
-    a, b = two(shop)
-    out = shop.do("list_move", list=b, by=-1)
-    assert [x["id"] for x in shop.lists()] == [b, a]
-    c = shop.do("list_add", name="Third")["list"]
-    assert [x["id"] for x in shop.lists()] == [b, a, c], "a new one is last"
-    for lid, by in ((b, -1), (c, 1), (a, 2), (a, True)):
-        with pytest.raises(ValueError):
-            shop.do("list_move", list=lid, by=by)
-    with pytest.raises(ValueError):
-        shop.do("undo", rev=out["undo"])
-    shop.do("undo", rev=shop.do("list_move", list=c, by=-1)["undo"])
-    assert [x["id"] for x in shop.lists()] == [b, a, c]

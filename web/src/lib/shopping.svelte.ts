@@ -1,4 +1,4 @@
-// Requisitions (spec decisions 290.1 to 290.5, and 361.1 to 361.3 365.1 to 365.3 and 366.1 to 366.3 for crafting): your lists, kept on the PC. They come in the live
+// Requisitions (spec decisions 290.1 to 290.5, and 361.1 to 361.3 365.1 to 365.3 and 366.1 for crafting): your lists, kept on the PC. They come in the live
 // feed, like every tool's; where to go is worked out by the agent from the price lists, for
 // the list that's shown. The list you're working on is this page's choice: the Market adds to
 // it, and Requisitions shows it.
@@ -253,7 +253,6 @@ export interface Dig {
   what: string;
   unit: string;
   left: number;
-  /** In the lists' order: a haul fills the first ones first. */
   parts: { list: string; name: string; m: Material }[];
   coming: Coming[];
 }
@@ -296,20 +295,19 @@ export function byPlace(digs: Dig[]): { place: string; digs: { dig: Dig; left: n
   return [...out.values()].sort((a, b) => Number(!a.place) - Number(!b.place) || a.place.localeCompare(b.place));
 }
 
-/** A haul split between lists: what the player typed for one stands, and the rest goes to the
- * others in order, each up to what it needs. */
-export function split(amount: number, parts: { need: string; left: number; fits: boolean }[], typed: Map<string, number>): Map<string, number> {
-  const fit = parts.filter((p) => p.fits);
-  let rest = amount - fit.reduce((sum, p) => sum + (typed.get(p.need) || 0), 0);
-  return new Map(
-    fit.map((p) => {
-      const said = typed.get(p.need);
-      if (said !== undefined) return [p.need, said || 0];
-      const n = Math.max(0, Math.round(Math.min(rest, p.left) * 1e5) / 1e5);
-      rest -= n;
-      return [p.need, n];
-    }),
-  );
+/** What you have towards one that isn't counted yet: ore, what's being refined, and refined
+ * material, and how much of the ore is good enough for the list that wants the best. */
+export function towards(dig: Dig): { ore: number; refining: number; refined: number; best: number; good: number } {
+  const sum = (xs: { n: number }[]) => Math.round(xs.reduce((a, x) => a + x.n, 0) * 1000) / 1000;
+  const best = Math.max(0, ...dig.parts.map((p) => p.m.quality ?? 0));
+  const refined = [...new Map(dig.parts.flatMap((p) => p.m.have).map((h) => [h.id, h])).values()];
+  return {
+    ore: sum(dig.coming.filter((c) => !c.refining)),
+    refining: sum(dig.coming.filter((c) => c.refining)),
+    refined: sum(refined),
+    best,
+    good: sum(dig.coming.filter((c) => (c.quality ?? 0) >= best)),
+  };
 }
 
 /** One change. What it did, or why it couldn't, shows in the result line; what it did isn't

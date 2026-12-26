@@ -1,12 +1,11 @@
 <script lang="ts">
   // What your lists still need that you'll mine (decision 366.1): the last panel of Quarry's
-  // left column, so a run never needs another tool. The needs are Requisitions': this shows
-  // them by place, with the ore you already have, and splits a haul between the lists.
+  // left column, so a run never needs another tool. The needs are Requisitions'. It only keeps
+  // track: ore entered in Update contents shows here by itself, and nothing is entered here.
   import { fold } from "../../../lib/motion";
-  import { byPlace, changeShopping, much, shopping, toMine, type ShoppingPart } from "../../../lib/shopping.svelte";
-  import { toolCall, type ToolHostInfo } from "../../../lib/tools.svelte";
+  import { byPlace, changeShopping, much, shopping, toMine, towards, workOn, type Dig, type ShoppingPart } from "../../../lib/shopping.svelte";
+  import { pickTool, toolCall, type ToolHostInfo } from "../../../lib/tools.svelte";
   import Said from "../Said.svelte";
-  import HaulForm from "./HaulForm.svelte";
 
   let { host }: { host: ToolHostInfo } = $props();
   const part = $derived((host.part("shopping") as ShoppingPart | undefined) ?? null);
@@ -39,7 +38,19 @@
     const at = places.filter((p) => p.digs.some((d) => d.dig.key === key)).map((p) => p.place);
     return at.length ? `${at.includes(place) ? place : at[0]}|${key}` : null;
   });
-  const sum = (xs: { n: number }[]) => Math.round(xs.reduce((a, x) => a + x.n, 0) * 1000) / 1000;
+
+  /** One place for all its lists: what they say now, when they agree. */
+  const placesOf = (dig: Dig) => [...new Set(dig.parts.map((p) => p.m.how?.place ?? ""))];
+  function setPlace(dig: Dig, to: string) {
+    const now = placesOf(dig);
+    if (now.length > 1 ? to.trim() : to.trim() !== now[0]) void changeShopping({ action: "mine_at", needs: dig.parts.map((p) => p.m.id), place: to });
+  }
+  /** The material on one of its lists, in Requisitions. */
+  function openAt(list: string, need: string) {
+    workOn(list);
+    shopping.at = need;
+    pickTool("shopping");
+  }
 </script>
 
 {#if digs.length || shopping.said}
@@ -53,22 +64,33 @@
         <h3>{p.place || "Place not said"}</h3>
         {#each p.digs as d (d.dig.key)}
           {@const id = `${p.place}|${d.dig.key}`}
-          {@const ore = sum(d.dig.coming.filter((c) => !c.refining))}
-          {@const refining = sum(d.dig.coming.filter((c) => c.refining))}
+          {@const t = towards(d.dig)}
           <button type="button" class="need" aria-expanded={open === id} onclick={() => (picked = open === id ? null : { place: p.place, key: d.dig.key })}>
             <span class="what"
               ><b>{d.dig.what}</b><span class="muted">{d.parts.map((x) => `${x.name}${d.parts.length > 1 ? ` ${much(x.m.left, "count")}` : ""}${x.m.quality ? ` (${x.m.quality}+)` : ""}`).join(" · ")}</span></span
             >
             <b class="num">{much(d.left, d.dig.unit)}</b>
-            {#if ore || refining}<span class="muted num ore">{[ore ? `You have ${much(ore, "SCU")} of ore` : "", refining ? `${ore ? "" : "You have "}${much(refining, "SCU")} refining` : ""].filter(Boolean).join(" · ")}</span>{/if}
+            {#if t.ore || t.refining}
+              <span class="bar" aria-hidden="true"><span class="refining" style:width="{Math.min(100, (t.refining / d.dig.left) * 100)}%"></span><span class="ore" style:width="{Math.min(100, (t.ore / d.dig.left) * 100)}%"></span></span>
+            {/if}
+            {#if t.ore || t.refining || t.refined}
+              <span class="have num"
+                >{[t.ore ? `${much(t.ore, "SCU")} of ore` : "", t.refining ? `${much(t.refining, "SCU")} refining` : "", t.best && (t.ore || t.refining) ? `${much(t.good, "SCU")} of that is ${t.best}+` : "", t.refined ? `${much(t.refined, d.dig.unit)} refined, not counted yet` : ""].filter(Boolean).join(" · ")}</span
+              >
+            {/if}
           </button>
           {#if open === id}
-            <div class="more" transition:fold><HaulForm dig={d.dig} now={host.now} {writes} /></div>
+            <div class="more" transition:fold>
+              <label class="set-field"
+                ><span>Where to mine it{d.dig.parts.length > 1 ? ", for all these lists" : ""}</span><input class="set-input" maxlength="80" placeholder={placesOf(d.dig).length > 1 ? "Several places" : "Optional"} disabled={!writes || shopping.busy} value={placesOf(d.dig).length > 1 ? "" : placesOf(d.dig)[0]} onchange={(e) => setPlace(d.dig, e.currentTarget.value)} /></label
+              >
+              <span class="opens">{#each d.dig.parts as x (x.m.id)}<button type="button" class="set-btn small" onclick={() => openAt(x.list, x.m.id)}>Open {x.name}</button>{/each}</span>
+            </div>
           {/if}
         {/each}
       </div>
     {/each}
-    {#if digs.some((d) => d.coming.length)}<p class="muted foot">Ore counts once it's refined, and that gives less than the ore.</p>{/if}
+    {#if digs.some((d) => d.coming.length)}<p class="muted foot">Refining gives less than the ore, so mine more than a list needs. It counts once it's refined.</p>{/if}
     {#if writes && shopping.said}<Said tool={shopping} onundo={(rev) => changeShopping({ action: "undo", rev })} />{/if}
   </section>
 {/if}
@@ -138,9 +160,35 @@
     min-width: 0;
     overflow-wrap: anywhere;
   }
-  .ore {
+  .have {
     grid-column: 1 / -1;
     color: var(--text-2);
+    font-size: 0.78rem;
+  }
+  .bar {
+    grid-column: 1 / -1;
+    display: flex;
+    height: 5px;
+    margin-top: 2px;
+    overflow: hidden;
+    border-radius: var(--radius-sm);
+    background: var(--line);
+  }
+  .bar > span {
+    flex: none;
+    transition: width var(--usual) var(--come);
+  }
+  .bar .ore {
+    background: var(--accent);
+  }
+  .bar .refining {
+    background: var(--data);
+  }
+  .opens {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
   }
   b {
     font-weight: 600;

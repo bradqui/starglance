@@ -147,7 +147,6 @@ def shopping_samples(tools):
     yield {"action": "offers", "need": metal()["id"]}
     yield {"action": "unsold"}
     yield {"action": "mine_at", "needs": [metal()["id"]], "place": "Lyria"}
-    yield {"action": "share", "amount": 0.01, "parts": [{"need": metal()["id"], "amount": 0.01}]}
     yield {"action": "material", "need": metal()["id"], "way": "mine", "place": "Lyria"}
     yield {"action": "got", "need": metal()["id"], "amount": 0.01, "ledger": False}
     yield {"action": "drop", "need": metal()["id"], "loose": metal()["loose"][0]["id"]}
@@ -158,8 +157,6 @@ def shopping_samples(tools):
     yield {"action": "list_done", "list": lid, "done": True}
     yield {"action": "list_remove", "list": lid}
     yield {"action": "list_add", "name": "Another"}
-    yield {"action": "list_add", "name": "Third"}
-    yield {"action": "list_move", "list": s.state()["lists"][0]["id"], "by": 1}
 
 
 def cargo_samples(tools):

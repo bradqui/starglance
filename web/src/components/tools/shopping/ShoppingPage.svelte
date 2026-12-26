@@ -106,7 +106,6 @@
   });
   /** Still counted for a craft that's off the list. */
   const over = $derived(materials.filter((m) => !m.amount));
-  const at = $derived(open.findIndex((l) => l.id === summary?.id));
   /** Opens a material at what you got of it. */
   let enter = $state(false);
   function enterFor(id: string) {
@@ -245,8 +244,6 @@
                             <button type="button" role="menuitem" title={last.said} onclick={() => (changeShopping({ action: "undo", rev: last.rev }), close())}>Undo the last change</button>
                           {/if}
                           <button type="button" role="menuitem" onclick={() => (start("rename"), close())}>Rename</button>
-                          {#if at > 0}<button type="button" role="menuitem" onclick={() => (changeShopping({ action: "list_move", list: summary.id, by: -1 }), close())}>Move up</button>{/if}
-                          {#if at >= 0 && at < open.length - 1}<button type="button" role="menuitem" onclick={() => (changeShopping({ action: "list_move", list: summary.id, by: 1 }), close())}>Move down</button>{/if}
                           <button type="button" role="menuitem" onclick={() => (changeShopping({ action: "list_done", list: summary.id, done: !summary.done }), close())}>{summary.done ? "Open it again" : "Finish the list"}</button>
                           <Ask
                             class="danger"

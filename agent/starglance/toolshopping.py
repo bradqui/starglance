@@ -19,8 +19,8 @@ spaceport ``product/tools.md``, "Needs").
 - **A material fills up** (decisions 365.1, 365.2) with any part of what you have, or with what
   you enter: bought, looted or mined, as much as it was. What's entered goes in the ledger,
   unless the player says it's for this list alone (``loose``, on the material's own line).
-- **What's to mine is the same for all the lists** (decisions 366.1, 366.2): the page adds it up
-  over the open ones, and one haul is split between them (``share``) in one change.
+- **What's to mine is shown in Quarry** (decision 366.1), added up over the open lists by the
+  page: here are only which materials no shop has (``unsold``), and one place for several lists.
 - **Changes apply at once, and the last one can be undone** (until the next, or a restart):
   only the rows it touched go back, and only while they're as it left them.
 """
@@ -107,12 +107,9 @@ class Shopping(Changing):
     def _text(ask: Ask, key: str, most: int = MAX_NAME) -> str:
         return " ".join(ask.text(key).split())[:most]
 
-    @classmethod
-    def _amount(cls, ask: Ask, unit: str = "count") -> float:
-        return cls._much(ask.body.get("amount"), unit)
-
     @staticmethod
-    def _much(v: object, unit: str) -> float:
+    def _amount(ask: Ask, unit: str = "count") -> float:
+        v = ask.body.get("amount")
         if unit == "count":
             if isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= MAX_AMOUNT:
                 raise ValueError(f"How many? A whole number from 1 to {MAX_AMOUNT}.")
@@ -214,37 +211,12 @@ class Shopping(Changing):
 
         return self._change("list_renamed", work)
 
-    def do_list_move(self, ask: Ask) -> dict:
-        """One place up or down among the open lists: a haul fills the first ones first."""
-        row, by = self._list(ask.text("list")), ask.body.get("by")
-        if isinstance(by, bool) or by not in (-1, 1):
-            raise ValueError("Bad request.")
-        ids = [r["id"] for r in self._lists() if r["state"] == "open"]
-        if row["id"] not in ids:
-            raise ValueError(f"{row['name']} is finished.")
-        at = ids.index(row["id"])
-        if not 0 <= at + by < len(ids):
-            raise ValueError(f"{row['name']} is {'first' if by < 0 else 'last'} already.")
-        ids[at], ids[at + by] = ids[at + by], ids[at]
-
-        def work(db, touched, t):
-            for i, lid in enumerate(ids):
-                db.execute(
-                    "UPDATE needs_lists SET details = json_set(details, '$.order', ?) WHERE id = ?",
-                    (i, touched("needs_lists", lid)),
-                )
-            said = f"{row['name']} is now number {at + by + 1} of your lists."
-            return Said(said, "list", row["id"], {"to": at + by}, row["id"])
-
-        return self._change("list_moved", work)
-
     def _lists(self) -> list[sqlite3.Row]:
-        """The open ones as the player arranged them, new ones last, then the last finished."""
+        """The open ones first, then the last finished."""
         return self.db.execute(
             "SELECT * FROM needs_lists WHERE tool = ? ORDER BY state = 'done', "
-            "CASE WHEN state = 'done' THEN -closed END, "
-            "COALESCE(json_extract(details, '$.order'), ?), created, rowid",
-            (self.id, MAX_LISTS),
+            "CASE WHEN state = 'done' THEN -closed ELSE created END, rowid",
+            (self.id,),
         ).fetchall()
 
     def do_list_done(self, ask: Ask) -> dict:
@@ -691,7 +663,11 @@ class Shopping(Changing):
         if ship and amount > MAX_SHIPS:
             raise ValueError(f"{MAX_SHIPS} ships at once is the most.")
         place = self._text(ask, "place", 80) or None
-        quality = self._quality(ask) if weighed else None
+        quality = ask.body.get("quality") if weighed else None
+        if quality is not None and (
+            isinstance(quality, bool) or not isinstance(quality, int) or not 0 <= quality <= 1000
+        ):
+            raise ValueError("A quality from 0 to 1000, or nothing.")
         least = self._least(need, self._asked(need))
         if least and weighed and (quality or 0) < least:
             raise ValueError(f"This list wants quality {least} or better.")
@@ -724,95 +700,22 @@ class Shopping(Changing):
 
         return self._change("got", work)
 
-    @staticmethod
-    def _quality(ask: Ask) -> int | None:
-        q = ask.body.get("quality")
-        if q is not None and (isinstance(q, bool) or not isinstance(q, int) or not 0 <= q <= 1000):
-            raise ValueError("A quality from 0 to 1000, or nothing.")
-        return q
-
-    def _add_loose(self, db, touched: Touched, need: sqlite3.Row, n: float, said: dict, t: int):
+    def _got_loose(self, need: sqlite3.Row, n: float, quality, by, place) -> dict:
         """Some of a material that counts for this list and is in no ledger."""
         loose = self._own(need).get("loose", [])
         if len(loose) >= MAX_LOOSE:
             raise ValueError("That's a lot of entries for one material. Take some off first.")
-        one = {"id": uuid.uuid4().hex, "n": n, "t": t}
-        one |= {k: v for k, v in said.items() if v is not None}
-        self._set_loose(db, touched, need, [*loose, one])
 
-    def _got_loose(self, need: sqlite3.Row, n: float, quality, by, place) -> dict:
         def work(db, touched, t):
+            one = {"id": uuid.uuid4().hex, "n": n, "t": t}
             said = {"quality": quality, "by": by, "place": place}
-            self._add_loose(db, touched, need, n, said, t)
+            one |= {k: v for k, v in said.items() if v is not None}
+            self._set_loose(db, touched, need, [*loose, one])
             unit = " SCU" if need["unit"] == "SCU" else ""
             text = f"{need['what']}: {n:g}{unit} counted for this list only."
             return Said(text, "need", need["id"], {"amount": n, **said}, need["list_id"])
 
         return self._change("got_here", work)
-
-    def do_share(self, ask: Ask) -> dict:
-        """One haul of a material split between the lists that need it (``parts``: how much for
-        each): what was just got (``amount``), or something you have (``holding``). With
-        ``ledger`` false, each list keeps its part and nothing else is recorded."""
-        parts = ask.body.get("parts")
-        if not isinstance(parts, list) or not all(isinstance(p, dict) for p in parts):
-            raise ValueError("Bad request.")
-        needs = self._several([p.get("need") for p in parts])
-        what, unit = needs[0]["what"], needs[0]["unit"]
-        split = [(n, self._much(p.get("amount"), unit)) for n, p in zip(needs, parts, strict=True)]
-        for n, x in split:
-            if x > self._left(n) + EPS:
-                name = self._list(n["list_id"])["name"]
-                raise ValueError(f"That's more {what} than {name} still needs.")
-        total = rounded(sum(x for _, x in split))
-        tail = f"{what} split between {len(split)} lists" if len(split) > 1 else f"{what} counted"
-        said = f"{total:g}{' SCU of' if unit == 'SCU' else ' ×'} {tail}."
-        data = {"parts": [{"need": n["id"], "amount": x} for n, x in split]}
-
-        if ask.body.get("holding") is not None:
-            h = self._holding(ask)
-            for n, _ in split:
-                free = next((x for r, x in self._spare(n) if r["id"] == h["id"]), 0.0)
-                if total > free + EPS:
-                    raise ValueError("There isn't that much of it free for those lists.")
-
-            def use(db, touched, t):
-                touched("entry", h["id"])
-                for n, x in split:
-                    self.ledger.claim(db, FOR, n["id"], h["id"], x, t)
-                return Said(said, "need", needs[0]["id"], {**data, "holding": h["id"]}, None)
-
-            return self._change("shared", use)
-
-        amount, place = self._amount(ask, unit), self._text(ask, "place", 80) or None
-        if total > amount + EPS:
-            raise ValueError("That's more than you got.")
-        quality = self._quality(ask) if unit == "SCU" else None
-        for n, _ in split:
-            least = self._least(n, self._asked(n))
-            if unit == "SCU" and least and (quality or 0) < least:
-                name = self._list(n["list_id"])["name"]
-                raise ValueError(f"{name} wants quality {least} or better.")
-        by, ledger = ask.body.get("by", "mined"), ask.body.get("ledger", True)
-        if by not in ("mined", "looted") or not isinstance(ledger, bool):
-            raise ValueError("Bad request.")
-
-        def work(db, touched, t):
-            if ledger:
-                eid = self._bought(db, needs[0], amount, place, None, t, quality, by)
-                touched("entry", eid, new=True)
-                for n, x in split:
-                    self.ledger.claim(db, FOR, n["id"], eid, x, t)
-            else:
-                for n, x in split:
-                    own = {"quality": quality, "by": by, "place": place}
-                    self._add_loose(db, touched, n, x, own, t)
-            over = rounded(amount - total) if ledger else 0
-            more = f" The other {self._shown(over, unit):g} is yours to use." if over > EPS else ""
-            of = {**data, "amount": amount, "by": by, "place": place, "ledger": ledger}
-            return Said(said + more, "need", needs[0]["id"], of, None)
-
-        return self._change("shared", work)
 
     def do_drop(self, ask: Ask) -> dict:
         """Something counted for this list alone, taken off it again."""
