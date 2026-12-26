@@ -393,6 +393,8 @@ class LocalServer:
         self.lists = None
         """Public price lists (publiclists.PublicLists, decisions 287.1 and 287.4). Paired
         devices search them; only this server switches them on or off (decision 287.2)."""
+        self.loot = None
+        """What can turn up as loot, from the same files (loot.Loot, decision 369.1)."""
         self.descriptions = None
         """What the game says about an item (itemtext.Descriptions); none in a replay."""
         self.recipes = None
@@ -1012,7 +1014,7 @@ class LocalServer:
 
     def _read_game(self) -> None:
         """What the Market shows from the game's own files: read now, once per build."""
-        for reading in (self.recipes, self.ships):
+        for reading in (self.recipes, self.ships, self.loot):
             if reading is not None:
                 reading.touch()
 
@@ -1056,7 +1058,8 @@ class LocalServer:
         item = self.lists.catalog.item(tid, self._where())
         if item is None:
             return web.json_response(
-                {"error": "Nobody sells that now, and there's no recipe for it."}, status=404
+                {"error": "Nobody sells that now, and the game's files don't say how to get it."},
+                status=404,
             )
         fits = self.lists.goes_on(tid, self._your_ships())
         return web.json_response({**item, "fits": fits, "stats": self.lists.stats(tid)})

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aboard, amount, byWhat, called, findShips, pick, ringOf, runs, scuIn, wheres, whereSaid, type CargoState, type Thing } from "./cargo";
+import { aboard, amount, byWhat, called, findShips, holds, inside, pick, ringOf, runs, scuIn, wheres, whereSaid, type CargoState, type Thing } from "./cargo";
 
 const thing = (id: string, o: Partial<Thing> = {}): Thing => ({
   id, what: id, name: null, kind: "item", n: 1, unit: "count", quality: null, in: null, how: null, place: null,
@@ -81,6 +81,14 @@ describe("what's in a ship that moves or goes", () => {
   it("is asked about when it's yours to say, one level down", () => {
     const all = [thing("hull", { kind: "ship" }), thing("pen", { in: "hull" }), thing("rover", { kind: "ship", in: "hull" }), thing("deep", { in: "rover" }), thing("gold", { kind: "ore", in: "hull", free: false })];
     expect(aboard(all[0], all).map((t) => t.id)).toEqual(["pen", "rover"]);
+  });
+  it("is all of it when the ship goes, at any depth", () => {
+    const scu = { unit: "SCU", free: false };
+    const all = [thing("hull", { kind: "ship" }), thing("bag", { kind: "bag", in: "hull", free: false }), thing("ore", { kind: "ore", in: "bag", n: 6, ...scu }), thing("pen", { in: "hull", name: null, what: "Medpen" }), thing("away")];
+    const load = inside(all[0], all);
+    expect(load.map((t) => t.id)).toEqual(["bag", "ore", "pen"]);
+    expect(holds(load)).toBe("1 bag, Medpen and 6.00 SCU");
+    expect(holds([])).toBe("");
   });
 });
 
