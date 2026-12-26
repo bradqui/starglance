@@ -157,7 +157,6 @@
       <p>Nothing here yet. What you enter in Quarry, Refinery or Requisitions shows up here.</p>
       {#if writes}<button type="button" class="set-btn" onclick={openAdd}>Add something you have</button>{/if}
     </div>
-    {#if writes}<Said tool={cargo} onundo={undo} />{/if}
   {:else}
     {#if listShown}
       <div class="bar">
@@ -237,7 +236,7 @@
 
       {#if adding}
         <section class="card panel-frame detail" aria-label="Add something you have">
-          <AddThing ships={holds} places={s.places} {here} into={addTo} back={single} onadded={changed} onclose={() => (adding = false)} />
+          <AddThing ships={holds} models={s.models} first={sort === "ship" ? "ship" : "item"} places={s.places} {here} into={addTo} back={single} onadded={changed} onclose={() => (adding = false)} />
         </section>
       {:else if same}
         <section class="card panel-frame detail" aria-label="The picked thing">
@@ -245,8 +244,9 @@
         </section>
       {/if}
     </div>
-    {#if writes}<Said tool={cargo} onundo={undo} />{/if}
   {/if}
+  <!-- One for every view: the first thing added swaps an empty page for the list, and says so. -->
+  {#if s && writes}<Said tool={cargo} onundo={undo} />{/if}
 </div>
 
 <style>
