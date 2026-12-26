@@ -386,6 +386,9 @@ class LocalServer:
         self.lists = None
         """Public price lists (publiclists.PublicLists, decisions 287.1 and 287.4). Paired
         devices search them; only this server switches them on or off (decision 287.2)."""
+        self.recipes = None
+        """How things are crafted, from the game's files (recipes.Recipes, decision 360.1);
+        none in a replay."""
         self._tasks: set[asyncio.Future] = set()
         """Background work started by a request (checking a link with its hub)."""
         self.uplinks: dict[str, dict] = {}
@@ -969,7 +972,9 @@ class LocalServer:
         so this is also when a list that tool needs and is due is fetched (decision 287.1)."""
         if self.lists is None:
             return web.json_response({"error": "Public lists aren't running."}, status=503)
-        self.lists.touch(request.query.get("for", ""))
+        self.lists.touch(tool := request.query.get("for", ""))
+        if tool == "finder" and self.lists.on and self.recipes is not None:
+            self.recipes.touch()
         return web.json_response(self.lists.state())
 
     async def _lists_set(self, request: web.Request) -> web.Response:
@@ -987,6 +992,8 @@ class LocalServer:
             await self.lists.set_on(on, str(body.get("for") or ""))
         except OSError:
             return web.json_response({"error": "That can't be saved on this PC."}, status=500)
+        if on and self.recipes is not None:
+            self.recipes.touch()
         return web.json_response(self.lists.state())
 
     def _where(self):
@@ -1022,7 +1029,9 @@ class LocalServer:
             return web.json_response({"error": "There are no price lists yet."}, status=409)
         item = self.lists.catalog.item(request.query.get("id", ""), self._where())
         if item is None:
-            return web.json_response({"error": "Nobody sells that now."}, status=404)
+            return web.json_response(
+                {"error": "Nobody sells that now, and there's no recipe for it."}, status=404
+            )
         return web.json_response(item)
 
     def tools_state(self) -> dict | None:

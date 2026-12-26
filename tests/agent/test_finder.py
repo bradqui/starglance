@@ -603,6 +603,47 @@ def test_the_pc_searches_from_where_you_are():
     asyncio.run(work())
 
 
+def test_recipes_are_read_when_the_market_opens():
+    """Not for another tool, and not before the price lists are on (decision 360.1)."""
+
+    class Recipes:
+        touched = 0
+
+        def touch(self) -> None:
+            self.touched += 1
+
+    async def work():
+        async with Uex() as site, aiohttp.ClientSession() as http:
+            server = LocalServer(Pipeline(), port=0, web_dir=Path("does-not-exist"))
+            await server.start()
+            base = f"http://127.0.0.1:{server.port}"
+            try:
+                said: list[dict] = []
+                server.lists = PublicLists(said.append, api=site.url, clock=lambda: NOW)
+                server.recipes = Recipes()
+                await (await http.get(f"{base}/api/lists?for=finder")).read()
+                assert server.recipes.touched == 0
+                on = {"uex": True, "for": "finder"}
+                await http.post(f"{base}/api/lists", json=on, headers={"Origin": base})
+                await settled(server.lists)
+                assert server.recipes.touched == 1
+                await (await http.get(f"{base}/api/lists?for=shopping")).read()
+                assert server.recipes.touched == 1
+                await (await http.get(f"{base}/api/lists?for=finder")).read()
+                assert server.recipes.touched == 2
+                known = {"name": "Made Up Thing", "kind": ["A", "B"], "maker": ""}
+                server.lists.craft({"00000000-0000-0000-0000-0000000abcde": known})
+                assert said[-1]["recipes"] == 1, "open pages hear of it"
+                async with http.get(f"{base}/api/finder/search?way=craft") as r:
+                    [row] = (await r.json())["rows"]
+                async with http.get(f"{base}/api/finder/item?id={row['id']}") as r:
+                    assert (await r.json())["craft"] == known
+            finally:
+                await server.stop()
+
+    asyncio.run(work())
+
+
 def test_a_device_searches_and_never_switches():
     """The switch decides whom this PC contacts, so Full control doesn't include it."""
     paths = {path for _, path, _, _ in lanview.FULL_ROUTES}
