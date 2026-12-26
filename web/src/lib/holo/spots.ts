@@ -40,3 +40,74 @@ export function shortWay(from: number, to: number): number {
   const turn = 2 * Math.PI;
   return from + ((((to - from) % turn) + 1.5 * turn) % turn) - Math.PI;
 }
+
+// ---------------------------------------------------------------- other parts than it comes with
+
+/** What's at a place of the ship (decision 0.1): its class, "" for nothing. */
+export interface WornPart {
+  /** The place's path from the hull in. */
+  spot: string;
+  cls: string;
+  name: string;
+  /** The game's word for it, or for what goes there. */
+  kind: string;
+  /** The only place on the part it's on. */
+  alone: boolean;
+}
+/** Where something is from what it's on: metres, and a turn. */
+export interface Offset {
+  position: number[];
+  rotation: number[];
+}
+/** A place as the ship comes. */
+export interface StockPort {
+  cls: string;
+  offset: Offset;
+  /** FleetYards says where it is. */
+  known: boolean;
+  /** What it comes with is drawn in the hull, not as a model of its own. */
+  inHull: boolean;
+  /** Out of sight. */
+  hidden: boolean;
+}
+export interface Refit {
+  spot: string;
+  /** The new part it's on; null: the ship's own. */
+  on: string | null;
+  offset: Offset;
+  known: boolean;
+  part: WornPart;
+  /** Whether its model goes there. */
+  drawn: boolean;
+}
+
+/** Kinds that are outside, so they're drawn. */
+export const OUTSIDE = ["WeaponGun", "Turret", "MissileLauncher", "Missile", "BombLauncher", "Bomb", "TractorBeam", "WeaponMining", "UtilityTurret", "SalvageHead", "Container"];
+const HERE: Offset = { position: [0, 0, 0], rotation: [0, 0, 0, 1] };
+
+/** What to change on a ship drawn as it comes: the first of each changed branch hides what was
+ * there, with all that was on it. Nobody lists where a part's own places are, so they're
+ * `learned` from the ships that come with it; else as on the part it takes the place of, or in its
+ * middle, when it's the only one. Of several nobody places, none is drawn: they'd be in a heap. */
+export function refits(stock: Map<string, StockPort>, worn: WornPart[], learned: Map<string, Offset>): Refit[] {
+  const out = new Map<string, Refit>();
+  for (const part of [...worn].sort((a, b) => a.spot.split("/").length - b.spot.split("/").length)) {
+    if (!OUTSIDE.includes(part.kind)) continue;
+    const { spot } = part;
+    const cut = spot.lastIndexOf("/");
+    const under = cut < 0 ? undefined : out.get(spot.slice(0, cut));
+    const was = stock.get(spot);
+    if (!under) {
+      if (!was || was.cls.toLowerCase() === part.cls.toLowerCase()) continue;
+      // A gun mount in the hull stays: another one there would be drawn over it.
+      const drawn = !!part.cls && !was.hidden && !(was.inHull && part.kind === "Turret");
+      out.set(spot, { spot, on: null, offset: was.offset, known: was.known, part, drawn });
+      continue;
+    }
+    const at = learned.get(placeKey(under.part.cls, spot.slice(cut + 1))) ?? (part.alone ? (was?.offset ?? HERE) : null);
+    out.set(spot, { spot, on: under.spot, offset: at ?? HERE, known: under.known, part, drawn: !!part.cls && !!at });
+  }
+  return [...out.values()];
+}
+/** A part's place, whichever ship it's on. */
+export const placeKey = (cls: string, name: string): string => `${cls}/${name}`.toLowerCase();

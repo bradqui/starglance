@@ -2,6 +2,7 @@
 // each. The agent works it out (spacedock.py); what a mount is called, how parts are compared
 // and sorted, is here.
 import type { Get, Offer } from "./finder.svelte";
+import type { WornPart } from "./holo/spots";
 import { ask } from "./lists.svelte";
 import { statRows, type PartStats } from "./partstats";
 
@@ -215,6 +216,21 @@ export function placesOf(m: DockMount): string[][] {
   const under = (x: DockMount): string[] => [...x.on.flatMap((y) => y.spots), ...x.on.flatMap(under)];
   const deeper = under(m);
   return m.spots.map((s) => [s, ...deeper.filter((d) => d.startsWith(`${s}/`))]);
+}
+
+/** What's on the ship that it doesn't come with, and every place on that, the outer ones first
+ * (decision 0.1). */
+export function wornOf(mounts: DockMount[], under = ""): WornPart[] {
+  // One place on a part, or several alike: the rows are of every part alike, so each spot counts
+  // those on the same one.
+  const on = (spot: string) => spot.slice(0, Math.max(0, spot.lastIndexOf("/")));
+  const many = new Map<string, number>();
+  for (const m of mounts) for (const s of m.spots) many.set(on(s), (many.get(on(s)) ?? 0) + 1);
+  return mounts.flatMap((m) => {
+    const mine = m.changed || !!under;
+    const here = mine ? m.spots.map((spot) => ({ spot, cls: m.has?.cls ?? "", name: m.has?.name ?? "", kind: m.kind, alone: many.get(on(spot)) === 1 })) : [];
+    return [...here, ...wornOf(m.on, mine ? m.at : "")];
+  });
 }
 
 export type Marks = Record<string, ([number, number] | null)[]>;

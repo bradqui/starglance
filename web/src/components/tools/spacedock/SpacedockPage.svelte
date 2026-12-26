@@ -254,7 +254,7 @@
               {#if shown.whole && part}<LoadoutBar cls={shown.cls} ship={mine} {loadouts} picked={onShow} {writes} onpick={wear} />{/if}
               <Totals ship={shown} />
               {#if shown.whole}
-                <p class="note">{chosen?.changes && three ? "The 3D ship shows the parts it comes with. " : ""}Mounts from <a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">FleetYards.net</a>, parts from your game's files. Liveries aren't in it.</p>
+                <p class="note">Mounts from <a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">FleetYards.net</a>, parts from your game's files. Liveries aren't in it.</p>
               {:else if mounts?.fetching === shown.cls}
                 <p class="note" aria-live="polite">What's inside it. Getting its mounts from FleetYards.net, for the guns and the rest…</p>
               {:else}
