@@ -6,7 +6,7 @@
   import { lists } from "../../../lib/lists.svelte";
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { changeDock, dock } from "../../../lib/spacedock.svelte";
-  import { dockFits, figures, findMount, howMany, mountName, sidesSaid, sortParts, sortsFor, type DockShip, type FitPart, type Fitting } from "../../../lib/spacedock";
+  import { dockFits, figures, findMount, howMany, inShort, mountName, sidesSaid, sortParts, sortsFor, type DockShip, type FitPart, type Fitting } from "../../../lib/spacedock";
   import { pickTool } from "../../../lib/tools.svelte";
   import AddingTo from "../shopping/AddingTo.svelte";
   import FinderDetail from "../finder/FinderDetail.svelte";
@@ -146,7 +146,7 @@
       <span class="figs">
         {#each figures(p, p.now ? null : own) as f (f.key)}
           <span class="fig" class:good={f.beside > 0} class:bad={f.beside < 0}
-            ><span class="label">{f.label}</span> <span class="num">{f.value}</span>{#if f.beside}<span aria-label={f.beside > 0 ? "better than what's on it" : "worse than what's on it"} role="img">{f.beside > 0 ? "▲" : "▼"}</span>{/if}</span
+            ><span class="label">{back ? inShort(f.label) : f.label}</span> <span class="num">{f.value}</span>{#if f.beside}<span aria-label={f.beside > 0 ? "better than what's on it" : "worse than what's on it"} role="img">{f.beside > 0 ? "▲" : "▼"}</span>{/if}</span
           >
         {/each}
       </span>

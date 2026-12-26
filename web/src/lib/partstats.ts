@@ -48,14 +48,14 @@ const RACK: Shown[] = [["holds", "Holds", (v: number, all) => (all.holds_size ? 
 /** By the game's word for the part, the ones to compare first. */
 const DOES: Record<string, Shown[]> = {
   WeaponGun: [
-    ["dps", "Damage a second", plain],
+    ["dps", "Damage per second", plain],
     ["sustained", "Sustained", plain],
-    ["alpha", "Damage a shot", plain],
+    ["alpha", "Damage per shot", plain],
     ["kinds", "Kind", word],
     ["range", "Range", far],
     ["speed", "Shot speed", pace],
-    ["rate", "Rate of fire", (v: number, all) => `${n(v)}${all.rate_or ? ` or ${n(all.rate_or as number)}` : ""} a minute`],
-    ["pellets", "Pellets a shot", plain],
+    ["rate", "Rate of fire", (v: number, all) => `${n(v)}${all.rate_or ? ` or ${n(all.rate_or as number)}` : ""} per minute`],
+    ["pellets", "Pellets per shot", plain],
     ["ammo", "Rounds", plain],
     ["charge", "Charges for", s],
     ["on", "Fires for", (v: number, all) => `${s(v)}, then ${all.ends === "heat" ? "too hot" : "out of charge"}`],
@@ -67,7 +67,7 @@ const DOES: Record<string, Shown[]> = {
   Bomb: MISSILE,
   Shield: [
     ["shield", "Shield health", plain],
-    ["regen", "Regen a second", plain],
+    ["regen", "Regen per second", plain],
     ["full", "Empty to full", s],
     ["delay", "Delay after a hit", s],
     ["down", "Delay once down", s],

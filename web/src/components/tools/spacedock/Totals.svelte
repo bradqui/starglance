@@ -19,7 +19,7 @@
       </div>
     {/each}
   </dl>
-  {#if uncounted}<p class="note">{uncounted === 1 ? "One gun isn't" : `${uncounted} guns aren't`} in the damage a second: your game files don't settle how fast {uncounted === 1 ? "it fires" : "they fire"}.</p>{/if}
+  {#if uncounted}<p class="note">{uncounted === 1 ? "One gun isn't" : `${uncounted} guns aren't`} in the damage per second: your game files don't settle how fast {uncounted === 1 ? "it fires" : "they fire"}.</p>{/if}
   {#if cost}<p class="note">{cost}.</p>{/if}
 </div>
 
