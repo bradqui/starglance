@@ -681,10 +681,15 @@ def test_full_control_changes_mining_as_the_pc_does(tmp_path):
                 job = {"action": "cancel", "id": "none"}  # Refinery's too (decision 309.2)
                 out["off"] = await call(rate, {"Origin": url})
                 out["job_off"] = await call(job, {"Origin": url}, "refinery")
+                shop = {"action": "list_add", "name": "Outfit"}  # and Requisitions' (290.6)
+                out["shop_off"] = await call(shop, {"Origin": url}, "shopping")
                 await _settings(local, server, "lan/device", {"id": device.id, "full": True})
                 out["no_origin"] = (await call(rate, {}))[0]
                 out["on"] = await call(rate, {"Origin": url})
                 out["job_on"] = await call(job, {"Origin": url}, "refinery")
+                out["shop_on"] = await call(shop, {"Origin": url}, "shopping")
+                plan = {"action": "plan", "list": out["shop_on"][1]["result"]["list"]}
+                out["plan"] = await call(plan, {"Origin": url}, "shopping")
                 lan.settings.paused = True
                 out["paused"] = (await call(rate, {"Origin": url}))[0]
         return out, seen, server.tools.tool("mining").rates()
@@ -700,4 +705,6 @@ def test_full_control_changes_mining_as_the_pc_does(tmp_path):
         {"error": "No such job.", "code": "request.invalid", "values": {"detail": "No such job."}},
     )
     notices = [p["text"] for kind, p in seen if kind == "device_action"]
-    assert notices == ["changed your mining records"]
+    assert out["shop_off"][0] == 403 and out["shop_on"][0] == 200
+    assert out["plan"][0] == 200, "where to go is asked for, and is no change"
+    assert notices == ["changed your Quarry records", "changed your shopping lists"]

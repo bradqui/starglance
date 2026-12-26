@@ -1,0 +1,306 @@
+<script lang="ts">
+  // One line of a list: how many, what you got for it, and where to get it (decision
+  // 290.2). Every change applies at once; the result line has Undo.
+  import { untrack } from "svelte";
+  import { finderItem, picked, type FinderItem, type Way } from "../../../lib/finder.svelte";
+  import { lists } from "../../../lib/lists.svelte";
+  import { craftTime } from "../../../lib/recipes";
+  import { canCraft, changeShopping, much, parsePrice, progress, shopping, type Line, type Material } from "../../../lib/shopping.svelte";
+  import type { Prefs } from "../../../lib/prefs.svelte";
+  import { pickTool } from "../../../lib/tools.svelte";
+  import Best from "../finder/Best.svelte";
+  import ItemPicture from "../ItemPicture.svelte";
+  import ItemText from "../ItemText.svelte";
+  import SectionTile from "../SectionTile.svelte";
+  import Amount from "./Amount.svelte";
+  import Shops from "./Shops.svelte";
+  import Yours from "./Yours.svelte";
+
+  let {
+    line,
+    materials,
+    renew,
+    now,
+    here,
+    prefs,
+    writes,
+    back,
+    where,
+    onpick,
+    onclose,
+  }: {
+    line: Line;
+    /** The list's, for one that's crafted. */
+    materials: Material[];
+    /** Its recipe is another in the version that's installed now. */
+    renew: boolean;
+    /** A material was picked, to see how to get it. */
+    onpick: (id: string) => void;
+    now: number; here: string | null; prefs: Prefs; writes: boolean; back: boolean; where: string;
+    onclose: () => void;
+  } = $props();
+
+  // The list is asked for again after every change, anyone's: only another line, or another
+  // number left, starts these over, never what's being typed.
+  const lineId = $derived(line.id);
+  const left = $derived(line.left);
+  const itemId = $derived(line.item ?? null);
+
+  let found = $state.raw<FinderItem | null>(null);
+  /** What the Market has on it: never another line's, while this one's is looked up. */
+  const item = $derived(found && found.id === itemId ? found : null);
+  $effect(() => {
+    void where;
+    const id = itemId;
+    if (!id) {
+      found = null;
+      return;
+    }
+    const stop = new AbortController();
+    finderItem(id, stop.signal).then(
+      (i) => (found = i),
+      (e: Error) => {
+        if (e.name !== "AbortError") found = null;
+      },
+    );
+    return () => stop.abort();
+  });
+
+  // Got it: how many, where they are, what each cost. Filled in afresh for each line.
+  let n = $state(1);
+  let place = $state("");
+  let paid = $state("");
+  $effect(() => {
+    void lineId;
+    n = Math.max(1, left);
+    untrack(() => {
+      place = here ?? "";
+      paid = "";
+    });
+  });
+  const cost = $derived(parsePrice(paid));
+  const badCost = $derived(Number.isNaN(cost));
+  async function got() {
+    if (badCost) return;
+    await changeShopping({ action: "got", need: line.id, amount: n, place, ...(cost !== null ? { price: cost } : {}) });
+  }
+
+  const WAYS: { way: Way; title: string }[] = [
+    { way: "buy", title: "Buy" },
+    { way: "rent", title: "Rent" },
+  ];
+  /** Its materials, each with how the list gets it. */
+  const takes = $derived(
+    (line.craft?.of ?? []).map((t) => ({ ...t, m: materials.find((m) => m.unit === t.unit && m.what.toLowerCase() === t.what.toLowerCase()) })),
+  );
+  const ready = $derived(canCraft(line, materials));
+  const crafted = () => changeShopping({ action: "crafted", need: line.id, amount: n, place });
+  function wayOf(m: Material): string {
+    if (!m.left) return "You have it";
+    if (m.met) return `${progress(m)} so far`;
+    if (m.how?.t === "mine") return m.how.place ? `Mine it at ${m.how.place}` : "Mine it";
+    if (m.offer) return `Buy it at ${[...new Set([m.offer.shop, m.offer.place])].join(", ")}`;
+    return "Mine it or find it";
+  }
+</script>
+
+<div class="top">
+  <button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? "Back to the list" : "Close"}</button>
+</div>
+{#snippet words()}
+  <p class="sub">{line.section}{line.category !== line.section ? ` › ${line.category}` : ""}</p>
+  <h2 class="display">{line.what}</h2>
+{/snippet}
+<!-- A picture needs what the price lists know of it (its id and its maker): without that, the tile. -->
+{#if item}
+  <ItemPicture {item} {prefs}>{@render words()}</ItemPicture>
+{:else}
+  <header>
+    <SectionTile section={line.section} big />
+    <div>{@render words()}</div>
+  </header>
+{/if}
+<ItemText name={line.what} id={line.ref} ship={line.kind === "ship"} />
+
+<div class="want">
+  <span class="big num" class:met={!line.left}>{line.met} / {line.amount}</span>
+  {#if writes}
+    <Amount label="How many you want" value={line.amount} onchange={(amount) => changeShopping({ action: "amount", need: line.id, amount })} />
+  {/if}
+</div>
+
+{#if item?.offers.length && line.left && !line.craft}<Best offers={item.offers} patch={lists.state?.patch} {now} />{/if}
+
+{#if line.craft && line.left}
+  <section>
+    <h3><span class="chip waychip craft">Craft</span><span class="sub">{craftTime(line.craft.s)} each</span></h3>
+    {#if renew}
+      <p class="set-alert warn">
+        The recipe is a different one in your version of the game now.
+        {#if writes}<button type="button" class="set-btn small" onclick={() => changeShopping({ action: "way", need: line.id, way: "craft" })}>Use the new one</button>{/if}
+      </p>
+    {/if}
+    <ul>
+      {#each takes as t (t.unit + t.what)}
+        <li>
+          <button type="button" class="pickway" disabled={!t.m} onclick={() => t.m && onpick(t.m.id)}>
+            <span class="at"><b>{t.what}</b>{#if t.m}<span class="sub">{wayOf(t.m)}</span>{/if}</span>
+            <span class="cost"><span class="price num">{much(t.n * line.left, t.unit)}</span>{#if line.left > 1}<span class="sub num">{much(t.n, t.unit)} each</span>{/if}</span>
+          </button>
+        </li>
+      {/each}
+    </ul>
+    {#if line.craft.choice}<p class="sub">This recipe leaves you a choice of materials. The list counts the first ones.</p>{/if}
+    {#if writes}
+      <div class="form">
+        <span class="set-field"><span>How many</span><Amount label="How many you crafted" max={line.left} bind:value={n} /></span>
+        <label class="set-field"><span>Where they are</span><input class="set-input" maxlength="80" placeholder="Optional" bind:value={place} /></label>
+        <button type="button" class="set-btn primary" disabled={shopping.busy} onclick={crafted}>Crafted</button>
+      </div>
+      <p class="sub after">
+        {ready ? `You have the materials for ${ready === line.left ? (ready === 1 ? "it" : "all of them") : ready}.` : "Not all its materials are counted for this list yet."} Crafted takes what was counted off your records.
+      </p>
+      <button type="button" class="set-btn small" disabled={shopping.busy} onclick={() => changeShopping({ action: "got", need: line.id, amount: n, place })}>Got it another way</button>
+    {/if}
+  </section>
+{:else if writes && line.left}
+  <section>
+    <h3>Got it</h3>
+    <div class="form">
+      <span class="set-field"><span>How many</span><Amount label="How many you got" bind:value={n} /></span>
+      <label class="set-field"><span>Where they are</span><input class="set-input" maxlength="80" placeholder="Optional" bind:value={place} /></label>
+      <label class="set-field"><span>Paid for each</span><input class="set-input num" inputmode="numeric" placeholder="Optional" bind:value={paid} /></label>
+      <button type="button" class="set-btn primary" disabled={shopping.busy || badCost} onclick={got}>Got it</button>
+    </div>
+    {#if badCost}<p class="set-alert warn">What you paid is a whole number, or nothing.</p>{/if}
+  </section>
+{/if}
+
+<Yours {line} {now} {writes} />
+
+{#if item}
+  <section>
+    <h3>How to get it</h3>
+    {#if item.craft}
+      <button type="button" class="pickway" aria-pressed={!!line.craft} disabled={!writes} onclick={() => !line.craft && changeShopping({ action: "way", need: line.id, way: "craft" })}>
+        <span class="at"><b>Craft it</b><span class="sub">The list works out the materials.</span></span>
+        <span class="chip waychip craft">Craft</span>
+      </button>
+    {/if}
+    {#if item.offers.length}
+      <button type="button" class="pickway" aria-pressed={!line.how} disabled={!writes} onclick={() => line.how && changeShopping({ action: "way", need: line.id })}>
+        <span class="at"><b>Any shop</b><span class="sub">The plan picks one.</span></span>
+      </button>
+    {/if}
+    {#each WAYS as { way, title } (way)}
+      {#if item.offers.some((o) => o.way === way)}
+        <h4><span class="chip waychip {way}">{title}</span>{#if way === "rent"}<span class="sub">per day</span>{/if}</h4>
+        <Shops key={line.id} offers={item.offers} {way} picked={line.how?.t === way ? line.how.at : undefined} {now} disabled={!writes} onpick={(o) => changeShopping({ action: "way", need: line.id, way, shop: o.at })} />
+      {/if}
+    {/each}
+  </section>
+{:else if line.how?.shop}
+  <section>
+    <h3>Where to get it</h3>
+    <p class="sub">You picked {line.how.shop}, {line.how.place}. Its price isn't in the Market's lists right now.</p>
+  </section>
+{/if}
+
+<div class="foot">
+  {#if line.item}
+    <button
+      type="button"
+      class="set-btn small"
+      onclick={() => {
+        picked.id = line.item ?? null;
+        pickTool("finder");
+      }}>See it in the Market</button
+    >
+  {/if}
+  {#if writes}<button type="button" class="set-btn small danger" onclick={() => changeShopping({ action: "remove", need: line.id })}>Remove from the list</button>{/if}
+</div>
+
+<style>
+  .top {
+    margin-bottom: 10px;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 0 12px;
+  }
+  header > div {
+    min-width: 0;
+  }
+  h2 {
+    margin: 2px 0;
+    font-size: 1.2rem;
+    overflow-wrap: anywhere;
+  }
+  h3 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 6px;
+    font-size: 0.92rem;
+  }
+  h4 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 12px 0 0;
+  }
+  section {
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+  }
+  .sub {
+    margin: 0;
+    color: var(--text-3);
+    font-size: 0.78rem;
+  }
+  .want {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 14px;
+    padding-bottom: 12px;
+  }
+  .big {
+    font-family: var(--font-display);
+    font-weight: var(--display-weight);
+    font-size: 1.4rem;
+  }
+  .big.met {
+    color: var(--good);
+  }
+  .form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    align-items: end;
+    gap: 8px 10px;
+  }
+  .form .set-btn {
+    justify-content: center;
+  }
+  .foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .foot {
+    justify-content: space-between;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  ul {
+    list-style: none;
+    margin: 0 0 8px;
+    padding: 0;
+  }
+  .after {
+    margin: 8px 0;
+  }
+</style>

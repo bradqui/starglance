@@ -216,6 +216,9 @@ def test_every_answer_says_what_the_page_may_load(tmp_path):
             policy = r.headers["Content-Security-Policy"]
             script = next(p for p in policy.split("; ") if p.startswith("script-src"))
             assert script == "script-src 'self' 'wasm-unsafe-eval'"
+            # No Market here, so no pictures from FleetYards (decision 354.1).
+            pictures = next(p for p in policy.split("; ") if p.startswith("img-src"))
+            assert "fleetyards" not in pictures and "fltyrd" not in pictures
 
     fleet_test(tmp_path, run)
 

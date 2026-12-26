@@ -166,6 +166,7 @@
   "tray.pause_devices": "暫停其他裝置",
   "tray.revoke_crew": "收回全部船員動作",
   "tray.on_top": "始終置頂",
+  "tray.keep_front": "讓遊戲保持在前景",
   "tray.hide_title_bar": "隱藏標題列",
   "tray.autostart": "隨 Windows 啟動",
   "tray.show.title": "讓 Starglance 顯示在",
@@ -179,6 +180,7 @@
 
   "appwin.title.actions": "動作 · Starglance",
   "appwin.title.fleet_settings": "艦隊設定 · Starglance",
+  "appwin.title.fleet": "艦隊 · Starglance",
   "appwin.file_type": "Starglance 檔案",
   "appwin.no_start.why": "Starglance 無法啟動：{why}。\n\n詳情見 {log}。",
   "appwin.no_start.slow": "Starglance 無法啟動，因為花的時間太長了。\n\n詳情見 {log}。",

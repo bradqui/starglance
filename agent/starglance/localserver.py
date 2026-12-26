@@ -4,6 +4,7 @@
 - ``/ws``    WebSocket: state, then every snapshot (~17/s) and event as they happen
 - ``/api/state``  the latest of everything, as JSON
 - ``/api/ships``  the game's ship names, from its own files (spec decision 37)
+- ``/api/shipfacts``  a tool that goes by what ships are is open (spec decision 363.1)
 - ``/api/fleetyards?hub=``  that fleet's ships from FleetYards, through its hub (decision 38)
 - ``/api/mode``   ``{"mode": "local"}``: the same page is served by the hub in fleet mode
 - ``/api/fleet/open``  POST: a one-time link to the fleet page, signed in (when linked)
@@ -52,6 +53,7 @@ import json
 import logging
 import re
 import secrets
+import sqlite3
 import time
 from collections import deque
 from pathlib import Path
@@ -61,6 +63,7 @@ from urllib.parse import urlencode
 from aiohttp import WSMsgType, web
 from starglance_shared import Event, Snapshot
 from starglance_shared.pagepolicy import page_policy
+from starglance_shared.prices import MAX_ROWS
 from starglance_shared.webfiles import page_file
 
 from . import __version__, kept, localcall, looks, paths, winenv, words
@@ -154,6 +157,8 @@ class _Client:
             # With the codes for its words (``errors.Notice``: ``text_code``, ``device_code``).
             more = getattr(payload, "more", {})
             self.messages.append(json.dumps({"type": "device_action", **payload, **more}))  # type: ignore[dict-item]
+        elif kind == "lists":  # read on paired devices too (decision 287.2)
+            self.messages.append(json.dumps({"type": "lists", **payload}))  # type: ignore[dict-item]
         elif kind == "tools":  # read on paired devices too (decision 271.2)
             self.messages.append(json.dumps({"type": "tools", **payload}))  # type: ignore[dict-item]
         elif kind == "tool":  # one tool's part (decision 318.1)
@@ -193,7 +198,8 @@ def careful(*, window: bool = False):
         headers.setdefault("X-Content-Type-Options", "nosniff")
         headers.setdefault("X-Frame-Options", "DENY")
         headers.setdefault(
-            "Content-Security-Policy", page_policy(request.host or "", window=window)
+            "Content-Security-Policy",
+            page_policy(request.host or "", window=window, items=True),
         )
 
     @web.middleware
@@ -297,6 +303,7 @@ class LocalServer:
                 web.get("/ws", self._ws),
                 web.get("/api/state", self.api_state),
                 web.get("/api/ships", self._ships),
+                web.get("/api/shipfacts", self._shipfacts),
                 web.get("/api/fleetyards", self._fleetyards),
                 web.get("/api/mode", self._api_mode),
                 web.get("/open", self._open),
@@ -359,6 +366,11 @@ class LocalServer:
                 web.post("/api/tools/session", self._tools_session),
                 *(web.post(f"/api/tools/{t.id}", self._tool) for t in TOOLS),
                 web.post("/api/tools/records", self._tools_records),
+                web.get("/api/lists", self._lists),
+                web.post("/api/lists", self._lists_set),
+                web.get("/api/finder/search", self._finder_search),
+                web.get("/api/finder/item", self._finder_item),
+                web.get("/api/finder/ships", self._finder_ships),
                 web.get("/api/layouts", self._layouts),
                 web.post("/api/layouts", self._layouts_save),
                 web.get("/api/themes", self._themes),
@@ -396,6 +408,17 @@ class LocalServer:
         """Your tool sessions (toolsessions.ToolSessions, decision 271.2). Paired devices
         read them over the live feed and may start and end one (lanview, decision 271.4);
         every other change is this server only (tools step 2)."""
+        self.lists = None
+        """Public price lists (publiclists.PublicLists, decisions 287.1 and 287.4). Paired
+        devices search them; only this server switches them on or off (decision 287.2)."""
+        self.descriptions = None
+        """What the game says about an item (itemtext.Descriptions); none in a replay."""
+        self.recipes = None
+        """How things are crafted, from the game's files (recipes.Recipes, decision 360.1);
+        none in a replay."""
+        self.ships = None
+        """What ships are, from the game's files (shipfacts.ShipReading, decision 363.1);
+        none in a replay."""
         self._tasks: set[asyncio.Future] = set()
         """Background work started by a request (checking a link with its hub)."""
         self.uplinks: dict[str, dict] = {}
@@ -997,6 +1020,121 @@ class LocalServer:
         self.pipeline._notify("actions_deck", deck)
         return web.json_response({"deck": deck})
 
+    async def _lists(self, request: web.Request) -> web.Response:
+        """The public lists' state. A page asks when a tool that reads them opens (``for``),
+        so this is also when a list that tool needs and is due is fetched (decision 287.1)."""
+        if self.lists is None:
+            return web.json_response({"error": "Public lists aren't running."}, status=503)
+        self.lists.touch(tool := request.query.get("for", ""))
+        if tool in ("finder", "shopping") and self.lists.on:
+            self._read_game()
+        return web.json_response(self.lists.state())
+
+    async def _lists_set(self, request: web.Request) -> web.Response:
+        """Switch a source on or off: whom this PC contacts, so never from a device."""
+        if self.lists is None:
+            return web.json_response({"error": "Public lists aren't running."}, status=503)
+        try:
+            body = await request.json()
+        except ValueError:
+            body = None
+        on = body.get("uex") if isinstance(body, dict) else None
+        if not isinstance(on, bool):
+            return web.json_response({"error": "Bad request."}, status=400)
+        try:
+            await self.lists.set_on(on, str(body.get("for") or ""))
+        except OSError:
+            return web.json_response({"error": "That can't be saved on this PC."}, status=500)
+        if on:
+            self._read_game()
+        return web.json_response(self.lists.state())
+
+    def _read_game(self) -> None:
+        """What the Market shows from the game's own files: read now, once per build."""
+        for reading in (self.recipes, self.ships):
+            if reading is not None:
+                reading.touch()
+
+    def _where(self):
+        latest = self.pipeline.latest
+        return latest.location if latest is not None else None
+
+    async def _finder_search(self, request: web.Request) -> web.Response:
+        if self.lists is None or self.lists.catalog is None:
+            return web.json_response({"error": "There are no price lists yet."}, status=409)
+        ask = request.query
+        fits = ask.get("fits", "")
+
+        def number(name: str, default: int) -> int:
+            v = ask.get(name, "")
+            return int(v) if v.isdecimal() and len(v) < 7 else default
+
+        return web.json_response(
+            self.lists.catalog.search(
+                self._where(),
+                q=ask.get("q", "")[:80],
+                section=ask.get("section", ""),
+                category=ask.get("category", ""),
+                way=ask.get("way", ""),
+                here=ask.get("here") == "1",
+                ids=ask["ids"][:4000].split(",")[:MAX_ROWS] if "ids" in ask else None,
+                only=self.lists.fitting(fits) if fits else None,
+                sort=ask.get("sort", "near"),
+                offset=number("offset", 0),
+                limit=number("limit", 40),
+            )
+        )
+
+    async def _finder_item(self, request: web.Request) -> web.Response:
+        if "about" in request.query:
+            return await self._item_text(request)
+        if self.lists is None or self.lists.catalog is None:
+            return web.json_response({"error": "There are no price lists yet."}, status=409)
+        tid = request.query.get("id", "")
+        item = self.lists.catalog.item(tid, self._where())
+        if item is None:
+            return web.json_response(
+                {"error": "Nobody sells that now, and there's no recipe for it."}, status=404
+            )
+        return web.json_response({**item, "fits": self.lists.goes_on(tid, self._your_ships())})
+
+    def _your_ships(self) -> set[str]:
+        """The classes of the ships you have, whichever tool added them. The Market works
+        without the records, so when they can't be read it's as if you had none."""
+        facts = self.lists.ships
+        if self.tools is None or facts is None:
+            return set()
+        try:
+            rows = self.tools.ledger.entries("ship")
+        except sqlite3.Error:
+            log.exception("Tools: your ships can't be read")
+            return set()
+        found = (facts.ship(r["what_id"], r["what"]) for r in rows)
+        return {s.cls for s in found if s is not None}
+
+    async def _finder_ships(self, _request: web.Request) -> web.Response:
+        """The ships the Market can say what goes on (decision 368.2): yours, and all."""
+        facts = self.lists.ships if self.lists is not None else None
+        ships = [s for s in facts.ships.values() if s.places] if facts else []
+        ships.sort(key=lambda s: s.name.casefold())
+        yours = self._your_ships() if ships else set()
+        return web.json_response(
+            {
+                "ships": [{"cls": s.cls, "name": s.name} for s in ships],
+                "yours": [s.cls for s in ships if s.cls in yours],
+            }
+        )
+
+    async def _item_text(self, request: web.Request) -> web.Response:
+        """``?about=<its whole name>`` (``&id=`` where it's known, ``&ship=1``): the game's own
+        words about it, null when there are none. A name is enough, so it works for what's
+        typed and with no price lists. The first one waits for the game's files to be read."""
+        ask, text = request.query, None
+        name, tid = ask["about"][:120], ask.get("id", "")[:80]
+        if self.descriptions is not None and name.strip():
+            text = await self.descriptions.of(name, tid, ship=ask.get("ship") == "1")
+        return web.json_response({"text": text})
+
     def tools_state(self) -> dict | None:
         """What the tools share in the live feed: the sessions, or why there's nothing
         (``problem``); each tool's own part goes by itself (``tools_parts``).
@@ -1092,18 +1230,21 @@ class LocalServer:
         """What a tool's page asks of it (decision 318.1): every tool in ``toolregistry`` has
         this route on this PC. A device with Full control uses only the ones
         ``lanview.FULL_ROUTES`` lists, each by its own spec decision."""
-        from .toolkit import Ask, Refused
+        from .toolkit import ASKED, Ask, Refused
         from .toolstore import NotNow, ReadOnly
 
         if self.tools is None:
             return self._no_tools()
         tool = self.tools.tool(request.path.rsplit("/", 1)[-1])
+        request[ASKED] = False
         try:
             try:
                 body = await request.json()
             except ValueError:
                 body = None
-            result = await tool.act(Ask(body, self))
+            ask = Ask(body, self)
+            request[ASKED] = ask.action in tool.asks
+            result = await tool.act(ask)
         except Refused as exc:
             return answer(exc.status, wrong(exc))
         except (NotNow, ReadOnly) as exc:
@@ -1174,6 +1315,14 @@ class LocalServer:
         if proof is not None:
             answer["proof"] = proof
         return web.json_response(answer)
+
+    async def _shipfacts(self, _request: web.Request) -> web.Response:
+        """A tool that goes by what ships are is open (decision 363.1): this is when they're
+        read from the game's files, once per build. The tools' own parts then say what came
+        of it, so the answer is only whether there's anything to read them from."""
+        if self.ships is not None:
+            self.ships.touch()
+        return web.json_response({"reads": self.ships is not None})
 
     async def _ships(self, _request: web.Request) -> web.Response:
         from .places import ship_names

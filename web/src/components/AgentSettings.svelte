@@ -688,6 +688,14 @@
         checked={w.on_top}
         onchange={(on) => appWindow.setOnTop(on)}
       />
+      {#if w.keep_front !== undefined}
+        <Toggle
+          label={t("agent.window.front.label")}
+          hint={t("agent.window.front.hint")}
+          checked={w.keep_front}
+          onchange={(on) => appWindow.setKeepFront(on)}
+        />
+      {/if}
       <Row label={t("agent.window.show.label")} hint={t(`agent.window.show.${w.show_in ?? "both"}.hint`)} stack>
         <Seg
           label={t("agent.window.show.label")}

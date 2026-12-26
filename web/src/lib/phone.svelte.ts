@@ -56,3 +56,6 @@ class Phone {
 
 export const phone = new Phone();
 
+/** The sheet of places in the section you're in is open (PhonePick.svelte): from its button, or
+ * from the section tapped again in the bar. Only one section shows at a time, so one will do. */
+export const pickSheet = $state({ open: false });

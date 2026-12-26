@@ -2398,5 +2398,6 @@
   "error.wing.not_number": { "note": "An answer to a program that asked wrongly (a bot, a script, another version): a player rarely sees it. The names in it are what the program sends: leave them as they are." },
   "error.wing.pickup_not_allowed": { "locked": true },
   "error.wing.remove_not_allowed": { "locked": true },
-  "error.wing.start_not_allowed": { "locked": true }
+  "error.wing.start_not_allowed": { "locked": true },
+  "fleet.board.live.mark": { "max": 14, "note": "A small mark on a phone's Fleet button while an op is live." }
 }
