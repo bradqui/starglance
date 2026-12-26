@@ -124,7 +124,7 @@ def test_a_sale_isnt_taken_back_into_a_ship_thats_gone(rated):
     m, p = tools.tool("mining"), ships["Prospector"]
     m.sell(p, [{**line(Q7, 10), "price": 10000}])
     before = income(tools)
-    m.ship_remove(p, "lost")
+    m.ship_remove(p, "lost", still=False)
     with pytest.raises(ValueError, match="isn't on your list"):
         m.unsell(m.state()["sales"][0]["id"])
     assert income(tools) == before and len(m.state()["sales"]) == 1, "all or nothing"
@@ -239,14 +239,14 @@ def test_a_sale_is_taken_back_after_a_ship_swap(rated):
     tools, ships, *_ = rated
     m, p = tools.tool("mining"), ships["Prospector"]
     m.sell(p, [{**line(Q7, 10), "price": 10000}])
-    m.ship_remove(p, "ship", to=ships["Liberator"])
+    m.ship_remove(p, "ship", to=ships["Liberator"], still=False)
     assert len(m.unsell(m.state()["sales"][0]["id"])["lines"]) == 1
     assert amount(bag(m, "Bag 1")) == 2.5 and bag(m, "Bag 1")["in"] == ships["Liberator"]
     # With a bag gone as well, there's no ship of its own to put that part in.
     m.sell(ships["Liberator"], [{**line(Q7, 10), "price": 10000}])
     m.bags_remove([bag(m, "Bag 1")["id"]])
     m.bags_move([bag(m, "Bag 2")["id"]], to=None, how="transit")
-    m.ship_remove(ships["Liberator"], "station", place="ARC-L1")
+    m.ship_remove(ships["Liberator"], "station", place="ARC-L1", still=False)
     with pytest.raises(ValueError, match="isn't on your list"):
         m.unsell(m.state()["sales"][0]["id"])
     assert income(tools) and amount(bag(m, "Bag 2")) == 0, "all or nothing"

@@ -297,7 +297,7 @@
     });
   });
   /** With its bags: only a ship whose slots are known came with them. */
-  const withBags = $derived(shipRole === "mining" && !!shipRoom?.slots && !!shipBagType);
+  const withBags = $derived(shipRole === "mining" && !!shipRoom?.slots && !!shipBagType && !shipOwn?.bags);
   const twin = $derived(shipOwn ? undefined : ownedTwin(owned, shipType));
   function openShip() {
     const seen = m.seen_ship && !m.ships.some((s) => s.type === m.seen_ship) ? m.seen_ship : "";
@@ -417,6 +417,8 @@
     else if (!b.in) closeEditor(true);
   }
   let removingLoose = $state("");
+  /** Takes the last change back, where it can be (decision 380.1): said in the result line. */
+  const undo = $derived(m.undo && writes ? () => void call({ action: "undo", rev: m.undo!.rev }) : undefined);
 
   // Bags not in a ship: in transit, or at a station.
   const loose = $derived(m.bags.filter((b) => b.in == null));
@@ -443,6 +445,7 @@
         <p class="warn">{error}</p>
       {:else if m.result}
         {#each m.result.lines as l, i (i)}<p>{l}</p>{/each}
+        {#if undo}<button type="button" class="set-btn small" disabled={busy} onclick={undo}>Undo</button>{/if}
       {/if}
     {/key}
   </div>
@@ -476,7 +479,7 @@
           </div>
           {#if !docked}<button type="button" class="set-btn pclose" aria-label="Close" title="Close" onclick={() => closeEditor()}>×</button>{/if}
         </div>
-        <ContentsEditor {m} {mats} target={pick} {running} {writes} {slots} bind:dirty {blocked} onpick={choose} capture={captureFirst} onsaved={() => !docked && closeEditor(true)} said={docked ? (m.result?.lines ?? []) : []} failed={error} />
+        <ContentsEditor {m} {mats} target={pick} {running} {writes} {slots} bind:dirty {blocked} onpick={choose} capture={captureFirst} onsaved={() => !docked && closeEditor(true)} said={docked ? (m.result?.lines ?? []) : []} onundo={docked && !busy ? undo : undefined} failed={error} />
 {/snippet}
 
 <div class="mining" class:framed bind:clientWidth={width}>
@@ -547,7 +550,7 @@
                 Which ship
                 <div class="owned" role="radiogroup" aria-label="Which ship">
                   {#each owned as o (o.id)}
-                    <label class:on={shipPick === o.id}><input type="radio" name="own-ship" checked={shipPick === o.id} onchange={() => pickShip(o.id)} /><span>{o.type}{#if o.name !== o.type && !o.type.endsWith(` ${o.name}`)}<span class="muted">{` · ${o.name}`}</span>{/if}</span><small class="muted">{o.place ?? ""}</small></label>
+                    <label class:on={shipPick === o.id}><input type="radio" name="own-ship" checked={shipPick === o.id} onchange={() => pickShip(o.id)} /><span>{o.type}{#if o.name !== o.type && !o.type.endsWith(` ${o.name}`)}<span class="muted">{` · ${o.name}`}</span>{/if}</span><small class="muted">{[o.place, o.aboard].filter(Boolean).join(" · ")}</small></label>
                   {/each}
                   <label class:on={!shipOwn}><input type="radio" name="own-ship" checked={!shipOwn} onchange={() => pickShip("")} /><span>Another ship</span></label>
                 </div>
@@ -934,6 +937,11 @@
     margin: 0;
     flex: none;
     accent-color: var(--accent);
+  }
+  .owned small {
+    text-align: right;
+    max-width: 50%;
+    overflow-wrap: anywhere;
   }
   .owned label > span {
     flex: 1;

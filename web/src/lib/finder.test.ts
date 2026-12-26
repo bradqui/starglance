@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { age, best, fitLine, groupOffers, MAX_RECENT, NEAREST, price, recent, savedRecent, shopsFor, toParams, trust, viewed, whereabouts, type Offer } from "./finder.svelte";
+import { age, best, fitLine, goOn, groupOffers, MAX_RECENT, NEAREST, pickable, price, recent, savedRecent, shopsFor, toParams, trust, viewed, whereabouts, type Offer } from "./finder.svelte";
 
 const offer = (o: Partial<Offer> = {}): Offer => ({
   at: 1,
@@ -17,6 +17,29 @@ const offer = (o: Partial<Offer> = {}): Offer => ({
   ...o,
 });
 const DAY = 86400000;
+
+describe("the sections to pick from", () => {
+  const cat = (name: string, n = 1) => ({ name, n });
+  const left = [
+    { name: "Armor", n: 3, categories: [cat("Arms"), cat("Helmets", 2)] },
+    { name: "Drinks", n: 1, categories: [cat("Drinks")] },
+  ];
+  it("keeps the picked one, with nothing in it", () => {
+    expect(pickable(left, "", "")).toBe(left);
+    expect(pickable(left, "Armor", "Arms")).toBe(left);
+    expect(pickable(left, "Systems", "").at(-1)).toEqual({ name: "Systems", n: 0, categories: [] });
+    expect(pickable(left, "Armor", "Legs")[0].categories.at(-1)).toEqual(cat("Legs", 0));
+    expect(pickable([], "Armor", "Legs")).toEqual([{ name: "Armor", n: 0, categories: [cat("Legs", 0)] }]);
+  });
+  it("lets it go when a filter leaves something, and nothing in it", () => {
+    expect(goOn(left, "Systems", "Coolers")).toBe("");
+    expect(goOn(left, "Armor", "Legs")).toBe("Armor");
+    expect(goOn(left, "Armor", "Arms")).toBeNull();
+    expect(goOn(left, "", "")).toBeNull();
+    expect(goOn([], "Armor", "")).toBeNull(); // nothing anywhere: where you are isn't known
+    expect(goOn(null, "Armor", "")).toBeNull(); // no filter
+  });
+});
 
 describe("the Market's words", () => {
   it("says how far to trust a price", () => {
@@ -117,7 +140,7 @@ describe("a search", () => {
 
 describe("which ships a part goes on", () => {
   const fits = (yours: [string, number][], others: number, have = 1) =>
-    fitLine({ size: 1, have, yours: yours.map(([name, places]) => ({ name, places })), others: Array(others).fill("Test Barge") });
+    fitLine({ size: 1, all: true, have, yours: yours.map(([name, places]) => ({ name, places })), others: Array(others).fill("Test Barge") });
   it("says yours first, with how many places when there are more", () => {
     expect(fits([["Test Kite", 2], ["Test Heron", 1]], 12)).toBe("Yours: Test Kite (2), Test Heron, and 12 other ships");
     expect(fits([["Test Kite", 1]], 1)).toBe("Yours: Test Kite, and 1 other ship");
@@ -127,5 +150,10 @@ describe("which ships a part goes on", () => {
     expect(fits([], 3)).toBe("None of yours, but 3 ships");
     expect(fits([], 3, 0)).toBe("3 ships");
     expect(fits([], 0)).toBe("No ship Starglance knows of comes with one like it.");
+  });
+  it("names them when only the ones you picked can say", () => {
+    const some = { size: 3, all: false, have: 2, yours: [{ name: "Test Kite", places: 4 }], others: ["Test Barge"] };
+    expect(fitLine(some)).toBe("Test Kite (4), Test Barge");
+    expect(fitLine({ ...some, yours: [], others: [] })).toBe("No ship you've picked so far");
   });
 });
