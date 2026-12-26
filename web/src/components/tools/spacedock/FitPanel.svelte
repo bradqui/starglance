@@ -166,7 +166,7 @@
 {#if open?.listed}
   <div class="top acts">{@render fitButton(open, true)}{#if adds}<AddingTo />{/if}</div>
   {@render which()}
-  <FinderDetail {item} failed={itemFailed} {now} {prefs} patch={lists.state?.patch ?? null} back {adds} crafting={false} onclose={() => (part = "")} />
+  <FinderDetail {item} failed={itemFailed} {now} {prefs} patch={lists.state?.patch ?? null} back {adds} way="" onclose={() => (part = "")} />
 {:else if open}
   <div class="top"><button type="button" class="set-btn" onclick={() => (part = "")}>Back to the results</button></div>
   <div class="top acts">{@render fitButton(open, true)}</div>

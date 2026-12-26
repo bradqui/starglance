@@ -3,6 +3,7 @@
 // results it shows and one item's prices. Nothing here contacts UEX.
 
 import { ask, type ListsSection } from "./lists.svelte";
+import type { Loot } from "./loot";
 import type { PartStats } from "./partstats";
 import type { Recipe } from "./recipes";
 
@@ -11,8 +12,8 @@ export { shortLabel } from "./sections";
 
 /** At a shop. */
 export type Way = "buy" | "rent";
-/** Any way to get something (decision 360.2). */
-export type Get = Way | "craft";
+/** Any way to get something (decisions 360.2 and 369.2). */
+export type Get = Way | "craft" | "loot";
 export type Sort = "near" | "price" | "name";
 
 export interface Offer {
@@ -48,7 +49,9 @@ export interface FinderRow {
   maker: string;
   ways: Get[];
   shops: number;
-  /** Null for what's crafted and nobody sells. */
+  /** Whether it's loot, and where. */
+  loot: Loot | null;
+  /** Null for what nobody sells. */
   near: Offer | null;
   low: number | null;
 }
@@ -58,7 +61,8 @@ export interface FinderResults {
   /** Which sections they're in, when nothing is looked for: the page shows these to pick
    * from, not the items (decision 287.6). */
   sections: ListsSection[] | null;
-  /** With a ship picked: the sections of all that goes on it. */
+  /** With a filter on (shop, way or ship): the sections of all they leave together, whatever
+   * words or section are looked for. */
   within: ListsSection[] | null;
   /** The agent knows where you are, in names the lists know. */
   located: boolean;
@@ -77,6 +81,7 @@ export interface FinderItem {
   located: boolean;
   offers: Offer[];
   craft: Recipe | null;
+  loot: Loot | null;
   /** The ships it goes on; null when it isn't known (decision 368.2). */
   fits: Fits | null;
   /** What it does, in figures, when it's a ship's part (decision 372.1). */
@@ -171,6 +176,26 @@ export function toParams(q: FinderQuery, offset = 0, listed: string[] = []): URL
   if (q.shop === "lists") p.set("ids", listed.join(","));
   if (offset) p.set("offset", String(offset));
   return p;
+}
+
+/** The sections to pick from. The one that's picked stays, with nothing in it, when what's
+ * left has none of it: where you are changes by itself, and may bring it back. */
+export function pickable(left: ListsSection[], section: string, category: string): ListsSection[] {
+  if (!section) return left;
+  const sec = left.find((x) => x.name === section);
+  if (sec && (!category || sec.categories.some((c) => c.name === category))) return left;
+  const none = category ? [{ name: category, n: 0 }] : [];
+  if (!sec) return [...left, { name: section, n: 0, categories: none }];
+  return left.map((x) => (x === sec ? { ...x, categories: [...x.categories, ...none] } : x));
+}
+
+/** The section to go on with after a filter was changed: one with nothing left in it gives way
+ * to all of them, and a category to its section. Null: stay. */
+export function goOn(left: ListsSection[] | null, section: string, category: string): string | null {
+  if (!left?.length || !section) return null; // with nothing left at all, none is better
+  const sec = left.find((x) => x.name === section);
+  if (!sec) return "";
+  return category && !sec.categories.some((c) => c.name === category) ? section : null;
 }
 
 export function searchFinder(q: FinderQuery, offset: number, signal: AbortSignal, listed: string[] = []): Promise<FinderResults> {

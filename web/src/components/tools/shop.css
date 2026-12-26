@@ -195,6 +195,11 @@
   flex: 1 1 180px;
   min-width: 0;
 }
+/* As wide as its words, on a row of its own where the others leave less. */
+.shop .tight .field:has(> .set-seg) {
+  flex: 1 0 auto;
+  max-width: 100%;
+}
 .shop .tight .here {
   flex: 1 1 150px;
 }
@@ -350,13 +355,14 @@
 .shop .waychip.rent,
 .shop .waychip.craft,
 .shop .waychip.mine,
+.shop .waychip.loot,
 .shop .waychip.listed {
   color: color-mix(in srgb, var(--way) 60%, var(--text));
   border-color: color-mix(in srgb, var(--way) 40%, transparent);
   background: color-mix(in srgb, var(--way) 13%, transparent);
 }
 /* Bold fills its status chips and leaves the rest gray: these are filled too. */
-[data-design="bold"] .shop .chip.chip.chip.waychip:is(.buy, .rent, .craft, .mine, .listed) {
+[data-design="bold"] .shop .chip.chip.chip.waychip:is(.buy, .rent, .craft, .mine, .loot, .listed) {
   background: color-mix(in srgb, var(--way) 26%, var(--bg-2));
   color: color-mix(in srgb, var(--way) 45%, var(--text));
 }
@@ -368,6 +374,9 @@
 }
 .shop .waychip.mine {
   --way: var(--good);
+}
+.shop .waychip.loot {
+  --way: color-mix(in srgb, var(--nav) 45%, var(--bad));
 }
 .shop .waychip.craft {
   --way: var(--accent-2);

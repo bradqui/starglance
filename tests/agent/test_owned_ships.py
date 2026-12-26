@@ -126,8 +126,8 @@ def test_a_ship_has_your_name_for_it_and_no_two_the_same(tools):
     do(tools, "undo", rev=out["undo"])
     assert tools.ledger.entry(second)["name"] == "Test Kite 2"
     mined = owned(tools, "Test Heron", tool="mining")
-    with pytest.raises(ValueError, match="Another tool"):
-        do(tools, "rename", id=mined, name="Heron")
+    do(tools, "rename", id=mined, name="Heron")  # Quarry's too (decision 380.4)
+    assert tools.ledger.entry(mined)["name"] == "Heron"
 
 
 def test_a_new_name_is_taken_back_with_things_in_the_ship(tools):
