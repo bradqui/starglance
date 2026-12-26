@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { faceOn, portPaths, shortWay } from "./spots";
+import { closeUp, faceOn, portPaths, shortWay } from "./spots";
 
 it("names each place from the hull in, a name used again going by the last one before it", () => {
   const ports = [
@@ -38,6 +38,9 @@ describe("turning to a mount", () => {
   it("sees one on the middle line from a bit to a side", () => {
     expect(deg(faceOn({ x: 0, y: 0, z: -9 }, half).yaw)).toBe(140);
     expect(deg(faceOn({ x: 0, y: 0, z: 9 }, half).yaw)).toBe(40);
+  });
+  it("comes closer to one on a bigger ship, within reason", () => {
+    expect([20, 44, 126].map(closeUp)).toEqual([1.45, 2, 2.6]);
   });
   it("goes the short way round", () => {
     expect(shortWay(0.1, 2 * Math.PI - 0.1)).toBeCloseTo(-0.1);

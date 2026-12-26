@@ -22,7 +22,7 @@ import { calm } from "../motion";
 import { BUDGET, detailFor, driftFor, lean, leanReady, type LeanIn, type LeanOut } from "./lean";
 import type { LeanAnswer } from "./lean.worker";
 import { FY, getJSON, gunHolo, sizeOf, slugFor } from "./models";
-import { faceOn, portPaths, shortWay } from "./spots";
+import { closeUp, faceOn, portPaths, shortWay } from "./spots";
 import { filled, ringArcs, shieldTone, type RingArc } from "../shields";
 
 export type HoloStyle = "holo" | "glass" | "screen" | "flat";
@@ -679,8 +679,9 @@ type Fit = { k: number; c: THREE.Vector3; half: THREE.Vector3; floor: number };
 /** `gun`: which of the fitted guns this draws (its state sets the colour). */
 type ShaderMat = THREE.ShaderMaterial & { userData: { role: string; gun?: number; spot?: string; lit?: boolean } };
 type LineMat = THREE.LineBasicMaterial & { userData: { role: string; edge: boolean; gun?: number; spot?: string; lit?: boolean } };
-/** Where Spacedock's view is seen from, how close, and how much of each side is covered. */
-type Aim = { yaw: number; pitch: number; close: number; left: number; right: number };
+/** Where Spacedock's view is seen from, how close, how much of each side is covered, and the
+ * point it looks at. */
+type Aim = { yaw: number; pitch: number; close: number; left: number; right: number; x: number; y: number; z: number };
 /** What one loaded ship owns in a view: its hold on the models and its materials. */
 type Bag = { lease: Lease; mats: (ShaderMat | LineMat)[] };
 /** One shield face's piece of the ring: its faint track (full strength), its bar and the
@@ -813,6 +814,9 @@ export class HoloView {
   /** Where the player left it, to go back to from a mount. */
   private left: Angle = START;
   private settling = false;
+  /** The mount it's turned to, by its places; null: the whole ship. */
+  private mount: string[] | null = null;
+  private eye = { x: 0, y: 0, z: 0 };
   private going: { from: Aim; to: Aim; t: number } | null = null;
 
   constructor(host: HTMLElement, opts: HoloOptions) {
@@ -855,6 +859,7 @@ export class HoloView {
         if (again) {
           this.drag = null;
           if (this.opts.dock) {
+            if (this.mount) return this.turnTo(this.mount);
             this.left = START;
             this.settling = true;
             return this.turnTo(null);
@@ -879,6 +884,8 @@ export class HoloView {
         if (!this.drag) return;
         this.drag = null;
         if (this.opts.dock) {
+          // Turned while it's close to a mount: that's for looking, and the whole ship is as it was.
+          if (this.mount) return;
           this.left = { yaw: this.yaw, pitch: this.pitch };
           this.stale = true;
           return this.opts.dock.onSettled();
@@ -1300,6 +1307,8 @@ export class HoloView {
       this.light(this.lit);
       this.going = null;
       this.close = 1;
+      this.eye = { x: 0, y: 0, z: 0 };
+      this.mount = null;
       this.left = START;
       ({ yaw: this.yaw, pitch: this.pitch } = START);
       this.stale = true;
@@ -1432,13 +1441,17 @@ export class HoloView {
     if (this.aim.left !== left || this.aim.right !== right) this.go({ left, right });
   }
 
-  /** Turn so the first of these places that's known faces the viewer; null: as it was left. */
+  /** Close to the first of these places that's known, which faces the viewer; null: the whole
+   * ship, as it was left. */
   turnTo(spots: string[] | null) {
     const node = spots?.map((s) => this.spot(s)).find((n) => n);
-    if (spots && !node) return;
-    if (!node || !this.fit) return this.go({ yaw: shortWay(this.yaw, this.left.yaw), pitch: this.left.pitch, close: 1 });
-    const { yaw, pitch } = faceOn(node.getWorldPosition(this.v3), this.fit.half);
-    this.go({ yaw: shortWay(this.yaw, yaw), pitch, close: 1.15 });
+    this.mount = node ? spots : null;
+    // Nobody says where it is: the whole ship, which is as near as it gets.
+    if (!node || !this.fit) return this.go({ yaw: shortWay(this.yaw, this.left.yaw), pitch: this.left.pitch, close: 1, x: 0, y: 0, z: 0 });
+    const at = node.getWorldPosition(this.v3);
+    const { yaw, pitch } = faceOn(at, this.fit.half);
+    const near = 0.8; // of the way to it, so it's seen on the ship and not in the very middle
+    this.go({ yaw: shortWay(this.yaw, yaw), pitch, close: closeUp(1.75 / this.fit.k), x: at.x * near, y: at.y * near, z: at.z * near });
   }
 
   private spot(path: string): THREE.Object3D | undefined {
@@ -1448,12 +1461,12 @@ export class HoloView {
 
   /** Where the view is, or where it's on its way to. */
   private get aim(): Aim {
-    return this.going?.to ?? { yaw: this.yaw, pitch: this.pitch, close: this.close, ...this.room };
+    return this.going?.to ?? { yaw: this.yaw, pitch: this.pitch, close: this.close, ...this.room, ...this.eye };
   }
 
   /** On to somewhere else, from wherever it is now: what isn't said stays as it was wanted. */
   private go(change: Partial<Aim>) {
-    const from = { yaw: this.yaw, pitch: this.pitch, close: this.close, ...this.room };
+    const from = { yaw: this.yaw, pitch: this.pitch, close: this.close, ...this.room, ...this.eye };
     this.going = { from, to: { ...this.aim, ...change }, t: calm() || !this.active ? 1 : 0 };
     this.stale = true;
   }
@@ -1466,6 +1479,7 @@ export class HoloView {
     const at = (k: keyof Aim) => g.from[k] + (g.to[k] - g.from[k]) * e;
     [this.yaw, this.pitch, this.close] = [at("yaw"), at("pitch"), at("close")];
     this.room = { left: at("left"), right: at("right") };
+    this.eye = { x: at("x"), y: at("y"), z: at("z") };
     if (g.t < 1) return;
     this.going = null;
     if (!this.settling) return;
@@ -1483,9 +1497,10 @@ export class HoloView {
     const across = Math.hypot(half.x, half.z) * 0.98;
     const up = half.y * Math.cos(this.pitch) + across * Math.abs(Math.sin(this.pitch));
     const d = Math.max((h * across) / (free * tan), up / (0.92 * tan)) / this.close + across * 0.35;
-    this.persp.position.set(Math.sin(this.yaw) * Math.cos(this.pitch) * d, Math.sin(this.pitch) * d, Math.cos(this.yaw) * Math.cos(this.pitch) * d);
+    const { x, y, z } = this.eye;
+    this.persp.position.set(x + Math.sin(this.yaw) * Math.cos(this.pitch) * d, y + Math.sin(this.pitch) * d, z + Math.cos(this.yaw) * Math.cos(this.pitch) * d);
     this.persp.up.set(0, 1, 0);
-    this.persp.lookAt(0, 0, 0);
+    this.persp.lookAt(x, y, z);
     this.persp.setViewOffset(w, h, -(this.room.left - this.room.right) / 2, 0, w, h);
     this.persp.updateMatrixWorld();
   }

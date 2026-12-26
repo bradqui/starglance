@@ -21,8 +21,9 @@
     prefs,
     back,
     adds,
+    onmount,
     onclose,
-  }: { ship: DockShip; at: string; part: string; now: number; where: string; prefs: Prefs; back: boolean; adds: boolean; onclose: () => void } = $props();
+  }: { ship: DockShip; at: string; part: string; now: number; where: string; prefs: Prefs; back: boolean; adds: boolean; onmount: (at: string) => void; onclose: () => void } = $props();
 
   let fits = $state.raw<Fitting | null>(null);
   let failed = $state("");
@@ -46,6 +47,8 @@
   const found = $derived(findMount(ship.mounts, at));
   const own = $derived(found?.mount.has ?? null);
   const n = $derived(found ? howMany(found) : 1);
+  /** The mounts it's on and those on it, to go to from here: the ship's other boxes aren't shown. */
+  const near = $derived(found ? [...found.around.map((m) => ({ m, said: "It's on" })), ...found.mount.on.map((m) => ({ m, said: "On it" }))].filter((x) => !x.m.fixed) : []);
   const all = $derived(fits?.parts ?? []);
   const sorts = $derived(sortsFor(all));
   let by = $state("");
@@ -123,6 +126,11 @@
     <h2 class="display">{n > 1 ? `${n} × ` : ""}{mountName(found.mount)}</h2>
     <p class="sub now">{own ? `Comes with ${own.name || "a part your game files don't name"}` : found.mount.unknown ? "Something your game files don't name is there" : "Comes empty"}</p>
   {/if}
+  {#if near.length}
+    <div class="near">
+      {#each near as x (x.m.at)}<button type="button" class="set-btn small" onclick={() => onmount(x.m.at)}><span class="label">{x.said}</span> {x.m.has?.name || mountName(x.m)}</button>{/each}
+    </div>
+  {/if}
   {#if failed}
     <p class="set-alert warn">{failed}</p>
   {:else if !fits}
@@ -166,6 +174,12 @@
   .now {
     padding-bottom: 8px;
     border-bottom: 1px solid var(--line);
+  }
+  .near {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
   }
   .sorting {
     display: flex;

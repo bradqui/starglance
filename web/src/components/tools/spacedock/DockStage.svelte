@@ -1,6 +1,6 @@
 <script lang="ts">
   // The picked ship in 3D with its mounts around it, a line from each box to where it is
-  // (decision 381.1). With less room the ship is over the list of mounts. Boxes stay where they are
+  // (decision 381.1). With a mount open the boxes go, and the ship has the room. With less room the ship is over the list of mounts. Boxes stay where they are
   // while the ship turns, and are sorted again by hand only when it's let go. The lines are drawn
   // by the engine's own frames, which come only when something changed.
   import { onMount, untrack, type Snippet } from "svelte";
@@ -14,6 +14,7 @@
     ship,
     picked,
     flank,
+    focus,
     covered,
     onpick,
     onmissing,
@@ -23,6 +24,8 @@
     picked: string;
     /** There's room for the boxes on both sides. */
     flank: boolean;
+    /** A mount is open beside or over the ship: only the ship is shown, close to it. */
+    focus: boolean;
     /** How much of the right a mount's page covers, in the page's pixels. */
     covered: number;
     onpick: (at: string) => void;
@@ -54,16 +57,17 @@
   let ends: Record<string, [number, number]> = {};
   function measure() {
     ends = {};
+    const root = picked.split(".")[0];
+    // Its page points at it, in place of its box.
+    if (focus && covered && host) ends[root] = [host.clientWidth - covered, 40];
     for (const [col, inner] of [[left, true], [right, false]] as const) {
-      if (!col || (covered && !inner)) continue;
+      if (!col || focus) continue;
       for (const box of col.children as HTMLCollectionOf<HTMLElement>) {
         const y = box.offsetTop - col.scrollTop + 22;
         // One scrolled out of its column has no line.
         if (box.dataset.box && y > 0 && y < col.clientHeight) ends[box.dataset.box] = [inner ? col.offsetLeft + col.offsetWidth : col.offsetLeft, col.offsetTop + y];
       }
     }
-    const root = picked.split(".")[0];
-    if (covered && root && !ends[root] && host) ends[root] = [host.clientWidth - covered, 40];
     draw();
   }
   /** The mark for just the picked mount: a ring around each of its places. */
@@ -149,10 +153,10 @@
 
   let width = $state(0);
   const column = $derived(Math.round(Math.max(210, Math.min(280, width * 0.25))));
-  $effect(() => holo?.setRoom(flank ? column : 0, flank ? covered || column : 0));
+  $effect(() => holo?.setRoom(flank && !focus ? column : 0, flank ? covered || column : 0));
   // After the boxes are where they go.
   $effect(() => {
-    void [sides, flank, covered, picked, column, svg, left, right];
+    void [sides, flank, focus, covered, picked, column, svg, left, right];
     measure();
   });
 </script>
@@ -163,7 +167,7 @@
   {/each}
 {/snippet}
 
-<div class="stage" class:flank bind:clientWidth={width}>
+<div class="stage" class:flank class:focus bind:clientWidth={width}>
   <div class="sight" aria-hidden="true">
     <div class="view" bind:this={host}></div>
     <svg bind:this={svg}>
@@ -172,9 +176,9 @@
     </svg>
   </div>
   {#if flank}
-    <div class="col" style:width="{column}px" bind:this={left} onscroll={measure} role="group" aria-label="Mounts">{@render boxes(sides.left)}</div>
-    <div class="col end" style:width="{column}px" bind:this={right} onscroll={measure} inert={covered > 0} role="group" aria-label="More mounts">{@render boxes(sides.right)}</div>
-  {:else}
+    <div class="col" style:width="{column}px" bind:this={left} onscroll={measure} inert={focus} role="group" aria-label="Mounts">{@render boxes(sides.left)}</div>
+    <div class="col end" style:width="{column}px" bind:this={right} onscroll={measure} inert={focus} role="group" aria-label="More mounts">{@render boxes(sides.right)}</div>
+  {:else if !focus}
     {@render list()}
   {/if}
 </div>
@@ -196,6 +200,11 @@
   /* A finger that goes up or down scrolls the page; sideways it turns the ship. */
   .view > :global(canvas) {
     touch-action: pan-y;
+  }
+  .focus > .sight {
+    flex: 1;
+    min-height: 240px;
+    height: auto;
   }
   .flank > .sight {
     position: absolute;
@@ -243,6 +252,13 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: none;
+    transition:
+      opacity var(--quick) var(--come),
+      visibility var(--quick);
+  }
+  .focus > .col {
+    opacity: 0;
+    visibility: hidden;
   }
   .col.end {
     left: auto;

@@ -157,7 +157,7 @@
 <svelte:window {onkeydown} />
 
 {#snippet fits(ship: DockShip)}
-  <FitPanel {ship} at={pick.at} bind:part={pick.part} now={host.now} {where} prefs={host.prefs} back={single} {adds} onclose={() => (pick.at = "")} />
+  <FitPanel {ship} at={pick.at} bind:part={pick.part} now={host.now} {where} prefs={host.prefs} back={single} {adds} onmount={mount} onclose={() => (pick.at = "")} />
 {/snippet}
 
 {#snippet list()}
@@ -250,7 +250,7 @@
               {#if mountsFailed}<p class="set-alert warn">{mountsFailed}</p>{/if}
             </div>
             {#if three}
-              <DockStage ship={shown} picked={pick.at} {flank} covered={flank && panel ? over : 0} onpick={mount} onmissing={() => (missing = [...missing, shown.cls])} {list} />
+              <DockStage ship={shown} picked={pick.at} {flank} focus={panel && !single} covered={flank && panel ? over : 0} onpick={mount} onmissing={() => (missing = [...missing, shown.cls])} {list} />
             {:else}{@render list()}{/if}
           {:else}
             <p class="none">Looking it up…</p>

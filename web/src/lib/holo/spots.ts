@@ -31,6 +31,10 @@ export function faceOn(at: { x: number; y: number; z: number }, half: { x: numbe
   return { yaw, pitch: y < -0.35 ? -0.3 : 0.42 };
 }
 
+/** How close to come to a mount: a ship of `metres` is shown whole at 1. A big ship's mounts are
+ * small on it, so it comes closer to those, and never so close that the ship can't be told. */
+export const closeUp = (metres: number): number => Math.max(1.45, Math.min(2.6, metres / 22));
+
 /** The same turn, the short way round from `from`. */
 export function shortWay(from: number, to: number): number {
   const turn = 2 * Math.PI;
